@@ -137,6 +137,26 @@ void main() {
         check(RealInterval.closed(double.negativeInfinity, 1.0).toString())
             .equals('(-oo, ${1.0}]');
         check(RealInterval.empty.hashCode).equals(0);
+
+        final divNegZero =
+            RealInterval.closed(1.0, 2.0) / RealInterval.closed(-4.0, 0.0);
+        check(divNegZero.lo).equals(double.negativeInfinity);
+        check(divNegZero.hi).isCloseTo(-0.25, 1e-12);
+        check(divNegZero.hiInclusive).isTrue;
+
+        final divNegInfZero =
+            RealInterval.closed(1.0, 2.0) /
+            RealInterval.fromBounds(double.negativeInfinity, 0.0);
+        check(divNegInfZero.lo).equals(double.negativeInfinity);
+        check(divNegInfZero.hi).equals(0.0);
+        check(divNegInfZero.hiInclusive).isFalse;
+
+        final powPointInt = RealInterval.closed(
+          -2.0,
+          3.0,
+        ).pow(RealInterval.point(2.0));
+        check(powPointInt.lo).equals(0.0);
+        check(powPointInt.hi).isCloseTo(9.0, 1e-12);
       },
     );
   });

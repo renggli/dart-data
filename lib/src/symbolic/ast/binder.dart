@@ -372,8 +372,10 @@ final class Limit extends BinderExpr {
     List<Expr> nextOuters,
   ) => Limit(nextBodies[0], variable, nextOuters[0], direction: direction);
 
+  // coverage:ignore-start
   @override
   Expr _substituteFreeBinder(Expr replacement) => this;
+  // coverage:ignore-end
 
   @override
   bool operator ==(Object other) =>
@@ -423,8 +425,10 @@ final class Sum extends BinderExpr {
     List<Expr> nextOuters,
   ) => Sum(nextBodies[0], variable, nextOuters[0], nextOuters[1]);
 
+  // coverage:ignore-start
   @override
   Expr _substituteFreeBinder(Expr replacement) => this;
+  // coverage:ignore-end
 
   @override
   bool operator ==(Object other) =>
@@ -474,8 +478,10 @@ final class Product extends BinderExpr {
     List<Expr> nextOuters,
   ) => Product(nextBodies[0], variable, nextOuters[0], nextOuters[1]);
 
+  // coverage:ignore-start
   @override
   Expr _substituteFreeBinder(Expr replacement) => this;
+  // coverage:ignore-end
 
   @override
   bool operator ==(Object other) =>
@@ -521,8 +527,10 @@ final class RootSum extends BinderExpr {
     List<Expr> nextOuters,
   ) => RootSum(nextBodies[0], variable, nextBodies[1]);
 
+  // coverage:ignore-start
   @override
   Expr _substituteFreeBinder(Expr replacement) => this;
+  // coverage:ignore-end
 
   @override
   bool operator ==(Object other) =>

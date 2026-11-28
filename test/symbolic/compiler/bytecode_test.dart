@@ -249,6 +249,21 @@ void main() {
       final hypLine = hypEval.disassemble().single;
       check(hypLine).contains('hypergeometric([r1(1), r2(2)], [r3(3)], r0(x))');
 
+      final scalarHypEval = compileToBytecode(
+        Fn.hypergeometric(IntegerNumber.one, IntegerNumber.two, x),
+        ['x'],
+      );
+      check(scalarHypEval.disassemble().single)
+          .contains('hypergeometric([r1(1)], [r2(2)], r0(x))');
+      check(scalarHypEval.evaluate1D(0.25)).isCloseTo(
+        Fn.hypergeometric(
+          IntegerNumber.one,
+          IntegerNumber.two,
+          const RealNumber(0.25),
+        ).evaluate(),
+        1e-12,
+      );
+
       final pwExpr = Expr.parse(
         'piecewise(x > 0, (x + 1)^2 + (x + 1)^3, (x + 1)^2 - 1)',
       );
@@ -256,6 +271,58 @@ void main() {
         'x',
       ], optimize: true);
       check(pwEval.sharedExpressions).isNotEmpty;
+
+      // Repeated degenerate Mul/Pow and composite nodes directly in Piecewise branches
+      final repMulSingle = Mul.raw([x]);
+      final repMulEmpty = Mul.raw(const []);
+      final repPowOne = Pow.raw(x, IntegerNumber.one);
+      final repSin = Fn.sin(x);
+      final cseBranchExpr = Piecewise([
+        (relation: Relational.greaterThan(x, IntegerNumber.zero), expr: repSin),
+        (relation: Relational.equal(x, IntegerNumber.of(-4)), expr: repPowOne),
+      ], otherwise: repSin + repPowOne);
+      final cseBranchEval = compileToBytecode(cseBranchExpr, [
+        'x',
+      ], optimize: true);
+      check(cseBranchEval.evaluate1D(1.0)).isCloseTo(math.sin(1.0), 1e-12);
+      check(cseBranchEval.evaluate1D(-5.0))
+          .isCloseTo(math.sin(-5.0) - 5.0, 1e-12);
+
+      final mulSinglePw = compileToBytecode(
+        Piecewise([
+          (
+            relation: Relational.greaterThan(x, IntegerNumber.zero),
+            expr: repMulSingle,
+          ),
+        ], otherwise: repMulSingle),
+        ['x'],
+        optimize: true,
+      );
+      check(mulSinglePw.evaluate1D(3.0)).equals(3.0);
+
+      final mulEmptyPw = compileToBytecode(
+        Piecewise([
+          (
+            relation: Relational.greaterThan(x, IntegerNumber.zero),
+            expr: repMulEmpty,
+          ),
+        ], otherwise: repMulEmpty),
+        ['x'],
+        optimize: true,
+      );
+      check(mulEmptyPw.evaluate1D(3.0)).equals(1.0);
+
+      // Complex-valued Constant and RootSum bytecode compilation
+      const complexConst = Constant('c', Complex(0.0, 2.0));
+      final constEval = compileToBytecode(complexConst, const []);
+      check(constEval.evaluateComplex1D(Complex.zero))
+          .equals(const Complex(0.0, 2.0));
+
+      final rootSumEval = compileToBytecode(
+        RootSum(x * x - IntegerNumber.two, 'x', x),
+        const [],
+      );
+      check(rootSumEval.evaluate1D(0.0)).isCloseTo(0.0, 1e-12);
     });
   });
 }

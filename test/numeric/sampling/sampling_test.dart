@@ -240,6 +240,10 @@ void main() {
     test('mismatched signs throws ArgumentError', () {
       check(() => geometricSpaced(-1.0, 10.0)).throws<ArgumentError>();
       check(() => geometricSpaced(1.0, -10.0)).throws<ArgumentError>();
+      check(() => geometricSpaced(double.infinity, 10.0))
+          .throws<ArgumentError>();
+      check(() => geometricSpaced(1.0, double.infinity))
+          .throws<ArgumentError>();
     });
   });
 
@@ -340,6 +344,16 @@ void main() {
           1.0,
         );
         check(tinyAsymp.segments.length).isGreaterOrEqual(2);
+
+        // Overflowing span (b - a == infinity) computes finite step safely
+        final wideSpan = sampleCurve(
+          (x) => 1.0,
+          -double.maxFinite,
+          double.maxFinite,
+          initialPoints: 5,
+          maxPoints: 10,
+        );
+        check(wideSpan.segments).isNotEmpty;
       },
     );
   });

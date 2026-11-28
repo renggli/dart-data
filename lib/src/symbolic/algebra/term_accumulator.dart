@@ -16,12 +16,12 @@ import 'simplify/transcendental.dart';
 class MonomialAccumulator {
   /// Creates an empty monomial accumulator.
   ///
-  /// An optional [simplify] callback performs sub-expression reduction during
-  /// logarithmic and fraction combination.
-  new({this.simplify, required this.assumptions});
+  /// An optional [combine] flag enables fraction combination and
+  /// logarithmic reduction during [build] and [reduceIdentities].
+  new({this.combine = false, required this.assumptions});
 
-  /// Optional simplifier callback.
-  final Expr Function(Expr)? simplify;
+  /// Whether fraction combination and logarithmic reduction are enabled.
+  final bool combine;
 
   /// Assumptions context.
   final Assumptions assumptions;
@@ -256,7 +256,7 @@ class MonomialAccumulator {
   Expr build() {
     if (hasUndefined) return Constant.undefined;
     _absorbOrderTerms();
-    if (simplify != null) {
+    if (combine) {
       combineFractions();
     }
     terms.removeWhere((_, coeff) => coeff.isZero);
@@ -477,7 +477,7 @@ class MonomialAccumulator {
           (key: e.key, inner: inner, coeff: e.value as IntegerNumber),
     ];
 
-    if (simplify != null && lnEntries.length >= 2) {
+    if (combine && lnEntries.length >= 2) {
       var g = lnEntries.first.coeff.value.abs();
       for (var i = 1; i < lnEntries.length; i++) {
         g = g.gcd(lnEntries[i].coeff.value.abs());

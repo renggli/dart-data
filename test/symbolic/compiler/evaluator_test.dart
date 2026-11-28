@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:checks/checks.dart';
+import 'package:data/linear.dart' show Vector;
 import 'package:data/src/symbolic/compiler.dart';
 import 'package:data/src/symbolic/compiler/bytecode.dart';
 import 'package:data/symbolic.dart';
@@ -732,6 +733,133 @@ void main() {
             .toBytecode(variables: const ['x', 'y'])
             .toString(),
       ).isNotEmpty;
+
+      // Disassembly of call1, call2, callN and complex scalar formatting
+      final callDisasm =
+          (Fn.gamma(x) +
+                  Fn.beta(x, y) +
+                  Fn.appellF1([
+                    FractionNumber.half,
+                    IntegerNumber.one,
+                    IntegerNumber.two,
+                    IntegerNumber.of(3),
+                    x,
+                    y,
+                  ]))
+              .toBytecode(variables: const ['x', 'y'], optimize: false)
+              .disassemble();
+      check(callDisasm.any((l) => l.contains('gamma('))).isTrue;
+      check(callDisasm.any((l) => l.contains('beta('))).isTrue;
+      check(callDisasm.any((l) => l.contains('appellF1('))).isTrue;
+
+      final negI = ComplexNumber(IntegerNumber.zero, IntegerNumber.negativeOne);
+      final twoI = ComplexNumber(IntegerNumber.zero, IntegerNumber.two);
+      final twoPlus3I = ComplexNumber(IntegerNumber.two, IntegerNumber.of(3));
+      check(compileToBytecode(negI, const []).formatRegister(0))
+          .equals('r0(-i)');
+      check(compileToBytecode(twoI, const []).formatRegister(0))
+          .equals('r0(2*i)');
+      check(compileToBytecode(twoPlus3I, const []).formatRegister(0))
+          .equals('r0(2+3*i)');
+
+      // Tensor evaluation when expression contains complex literals but is real-valued
+      final absComplex = Fn.abs(x + ComplexNumber.i);
+      final absKernel = absComplex.compileTensorKernel(const ['x']);
+      final absIn = Float64List.fromList([0.0, 3.0, 4.0]);
+      final absOut = Float64List(3);
+      absKernel([absIn], absOut);
+      check(absOut[0]).isCloseTo(1.0, 1e-12);
+      check(absOut[1]).isCloseTo(math.sqrt(10.0), 1e-12);
+      check(absOut[2]).isCloseTo(math.sqrt(17.0), 1e-12);
+
+      // Complex VM abs branch (|re| >= |im|)
+      check(Fn.abs(x).evaluateComplex(const {'x': Complex(4.0, 3.0)}).a)
+          .isCloseTo(5.0, 1e-12);
+
+      // Complex VM evalNode for Sum, Product, and non-real context
+      const k = Variable('k');
+      final symSum = Sum(
+        Fn.sin(x * k),
+        'k',
+        IntegerNumber.one,
+        IntegerNumber.of(3),
+      );
+      final symProd = Product(
+        x + k,
+        'k',
+        IntegerNumber.one,
+        IntegerNumber.of(3),
+      );
+      check(
+        compileToBytecode(symSum, const [
+          'x',
+        ]).evaluateComplex1D(const Complex(1.0)).a,
+      ).isCloseTo(math.sin(1) + math.sin(2) + math.sin(3), 1e-12);
+      check(
+        compileToBytecode(symProd, const [
+          'x',
+        ]).evaluateComplex1D(const Complex(1.0)).a,
+      ).isCloseTo(2.0 * 3.0 * 4.0, 1e-12);
+      check(
+        compileToBytecode(
+          Integral(
+            x + k,
+            'k',
+            lower: IntegerNumber.zero,
+            upper: IntegerNumber.one,
+          ),
+          const ['x'],
+        ).evaluateComplex1D(const Complex(1.0, 1.0)).isNaN,
+      ).isTrue;
+
+      // Direct VM edge cases: evalNode on indefinite Integral and powInt with exp=0
+      final indefEval = BytecodeEvaluator(
+        variables: const ['x'],
+        code: Int32List.fromList([Op.evalNode.index, 1, 0, 0]),
+        nodes: [Integral(x, 'x')],
+        registerCount: 2,
+        resultReg: 1,
+      );
+      check(indefEval.evaluateComplex1D(const Complex(1.0, 2.0)).isNaN).isTrue;
+
+      final powZeroEval = BytecodeEvaluator(
+        variables: const ['x'],
+        code: Int32List.fromList([Op.powInt.index, 1, 0, 0]),
+        registerCount: 2,
+        resultReg: 1,
+      );
+      check(powZeroEval.evaluateComplex1D(const Complex(2.0, 3.0)))
+          .equals(Complex.one);
+
+      // Real output validation, Vector evaluation, tensor buffer errors, odd roots, RootSum in C
+      check(() => (x + ComplexNumber.i).toFunction1D('x'))
+          .throws<UnsupportedError>();
+      final vecFn = (x + y * IntegerNumber.two).toVectorFunction(['x', 'y']);
+      check(vecFn(Vector.fromList([3.0, 4.0]))).isCloseTo(11.0, 1e-12);
+
+      check(() => absKernel(const [], absOut)).throws<ArgumentError>();
+      check(() => absKernel([Float64List(1)], absOut)).throws<ArgumentError>();
+
+      check(Pow.of(x, RationalNumber(1, 3)).evaluate(const {'x': -8.0}))
+          .isCloseTo(-2.0, 1e-12);
+      check(Pow.of(x, RationalNumber(2, 3)).evaluate(const {'x': -8.0}))
+          .isCloseTo(4.0, 1e-12);
+
+      final cubicRootSum = RootSum(
+        Pow.of(x, IntegerNumber.of(3)) - IntegerNumber.two,
+        'x',
+        x,
+      );
+      check(cubicRootSum.evaluateComplex().a).isCloseTo(0.0, 1e-12);
+      check(cubicRootSum.evaluateComplex().b).isCloseTo(0.0, 1e-12);
+
+      final paramRootSum = RootSum(
+        Pow.of(x, IntegerNumber.of(3)) - y,
+        'x',
+        x * x,
+      );
+      check(paramRootSum.evaluateComplex(const {'y': Complex(2.0, 1.0)}).abs())
+          .isCloseTo(0.0, 1e-12);
     });
   });
 }

@@ -1,6 +1,7 @@
 import 'package:checks/checks.dart';
 import 'package:data/linear.dart';
 import 'package:data/symbolic.dart';
+import 'package:more/feature.dart' show isJavaScript;
 import 'package:test/scaffolding.dart';
 
 void main() {
@@ -288,6 +289,23 @@ void main() {
           type: exprDataType,
         );
         check(() => emptyVec.derivative('x', order: -1)).throws<RangeError>();
+
+        final lambdaCollide = Matrix<Expr>.fromRows([
+          [const Variable('_lambda'), IntegerNumber.zero],
+          [IntegerNumber.zero, IntegerNumber.one],
+        ], type: exprDataType);
+        final collideEigs = lambdaCollide.eigenvalues();
+        check(collideEigs.length).equals(2);
+        check([
+          for (final ev in collideEigs)
+            ev.substitute('_lambda', IntegerNumber.of(3)).simplify(),
+        ]).unorderedEquals([IntegerNumber.of(3), IntegerNumber.one]);
+
+        if (!isJavaScript) {
+          const minInt64 = -1 << 63;
+          final id2 = Matrix<Expr>.identity(2, type: exprDataType);
+          check(id2.power(minInt64).format()).equals('[[1, 0], [0, 1]]');
+        }
       },
     );
   });

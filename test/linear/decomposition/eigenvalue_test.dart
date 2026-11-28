@@ -301,5 +301,89 @@ void main() {
         check(eigBad.v.get(0, 0).isNaN).isTrue;
       }
     });
+
+    test('repeated real/complex eigenvalues and eigenvector overflow scaling', () {
+      // Repeated real eigenvalue (wVal == 0 in real backsubstitution)
+      final jordanReal = Matrix<double>.fromRows([
+        [2.0, 1.0, 0.0],
+        [0.0, 2.0, 1.0],
+        [0.0, 0.0, 2.0],
+      ]);
+      final eigJordan = jordanReal.eigenvalue;
+      check(eigJordan.realEigenvalues).deepEquals([2.0, 2.0, 2.0]);
+
+      // Near-degenerate real eigenvalue with large coupling triggers normalization (eps * tVal^2 > 1)
+      final scaleReal = Matrix<double>.fromRows([
+        [1.0, 1e10, 0.0],
+        [0.0, 1.0 + 1e-12, 1e10],
+        [0.0, 0.0, 2.0],
+      ]);
+      final eigScaleReal = scaleReal.eigenvalue;
+      check(eigScaleReal.v.rowCount).equals(3);
+
+      // Repeated complex conjugate eigenvalue pair (vr == 0 && vi == 0 in complex backsubstitution)
+      final jordanComplex = Matrix<double>.fromRows([
+        [0.0, -1.0, 1.0, 0.0],
+        [1.0, 0.0, 0.0, 1.0],
+        [0.0, 0.0, 0.0, -1.0],
+        [0.0, 0.0, 1.0, 0.0],
+      ]);
+      final eigJordanComplex = jordanComplex.eigenvalue;
+      check(eigJordanComplex.eigenvalues.length).equals(4);
+
+      // Near-degenerate complex block with large coupling triggers complex normalization
+      final scaleComplex = Matrix<double>.fromRows([
+        [0.0, -1.0, 1e10, 0.0],
+        [1.0, 0.0, 0.0, 1e10],
+        [0.0, 0.0, 0.0, -1.0],
+        [0.0, 0.0, 1.0, 0.0],
+      ]);
+      final eigScaleComplex = scaleComplex.eigenvalue;
+      check(eigScaleComplex.v.rowCount).equals(4);
+
+      // 6x6 companion / Hessenberg-dense matrix exercises multi-step QR sub-block shifts
+      final comp6 = Matrix<double>.generate(
+        6,
+        6,
+        (r, c) => c == r - 1 ? 1.0 : (r == 0 ? (c + 1).toDouble() : 0.0),
+      );
+      check(comp6.eigenvalue.eigenvalues.length).equals(6);
+
+      // Overflowing / non-convergent scale triggers _hqr2 !converged -> NaN
+      final overflowNonSym = Matrix<double>.fromRows([
+        [1e300, 1.0, 0.0, 0.0],
+        [1e300, 0.0, 1.0, 0.0],
+        [1e300, 0.0, 0.0, 1.0],
+        [-1e300, 0.0, 0.0, 0.0],
+      ]);
+      check(overflowNonSym.eigenvalue.realEigenvalues.every((x) => x.isNaN))
+          .isTrue;
+
+      // Larger cyclic / perturbed Toeplitz matrices for multi-shift QR convergence
+      for (final n in [16, 24, 32]) {
+        final cyc = Matrix<double>.generate(
+          n,
+          n,
+          (r, c) => (r == c + 1 || (r == 0 && c == n - 1)) ? 1.0 : 0.0,
+        );
+        check(cyc.eigenvalue.eigenvalues.length).equals(n);
+      }
+      final toeplitz20 = Matrix<double>.generate(20, 20, (r, c) {
+        if (c == r + 1) return 1.0;
+        if (r == c + 1) return -1.0;
+        if (r == 0 && c == 19) return 1.0;
+        return 0.0;
+      });
+      check(toeplitz20.eigenvalue.eigenvalues.length).equals(20);
+
+      // Multi-scale 4x4 matrix exercising _hqr2 iter == 30 real-shift fallback
+      final iter30Mat = Matrix<double>.fromRows([
+        [0.0, -1e115, -1e121, 1e55],
+        [1e-70, 0.0, -1e-22, -1e117],
+        [1e-9, -1e-102, 0.0, 1e106],
+        [1e124, -1e97, 1e24, 0.0],
+      ]);
+      check(iter30Mat.eigenvalue.eigenvalues.length).equals(4);
+    });
   });
 }

@@ -74,10 +74,23 @@ void main() {
         Fn.lambertW(nonLin),
         Fn.erf(nonLin),
         Fn.erfc(nonLin),
+        Fn.erfi(nonLin),
+        Fn.fresnelS(nonLin),
+        Fn.fresnelC(nonLin),
+        Fn.ei(nonLin),
+        Fn.li(nonLin),
+        Fn.si(nonLin),
+        Fn.ci(nonLin),
+        Fn.shi(nonLin),
+        Fn.chi(nonLin),
+        Fn.polylog(IntegerNumber.two, nonLin),
         Fn.gamma(x),
       ]) {
         check(f.integrate('x')).isA<Integral>();
       }
+
+      check(() => x.integrate('x', from: 0)).throws<ArgumentError>();
+      check(() => x.integrate('x', to: 1)).throws<ArgumentError>();
     });
   });
 

@@ -268,6 +268,61 @@ void main() {
           ),
         ),
       ).isTrue;
+      check(
+        oracle.isReal(
+          Fn.hypergeometric(
+            IntegerNumber.one,
+            IntegerNumber.two,
+            FractionNumber.half,
+          ),
+        ),
+      ).isTrue;
+      check(
+        oracle.isReal(
+          Fn.appellF1([
+            IntegerNumber.one,
+            IntegerNumber.one,
+            IntegerNumber.one,
+            IntegerNumber.two,
+            FractionNumber.half,
+            FractionNumber.half,
+          ]),
+        ),
+      ).isTrue;
+      check(oracle.isReal(Pow.of(const Variable('q'), FractionNumber.third)))
+          .isTrue;
+      check(oracle.isReal(Fn.factorial(FractionNumber.negativeHalf))).isTrue;
+      check(oracle.isReal(Fn.factorial(IntegerNumber.negativeOne))).isFalse;
+
+      final negOnlyOracle = DomainOracle(
+        Assumptions.none.withNegative('a').withNonPositive('b'),
+      );
+      check(negOnlyOracle.intervalOf(const Variable('a')).isStrictlyNegative)
+          .isTrue;
+      check(negOnlyOracle.intervalOf(const Variable('b')).isNonPositive).isTrue;
+      check(negOnlyOracle.signOf(const Variable('b') * IntegerNumber.two))
+          .equals(Sign.nonPositive);
+      check(
+        negOnlyOracle.signOf(Pow.of(const Variable('a'), IntegerNumber.of(-2))),
+      ).equals(Sign.positive);
+      check(
+        DomainOracle(Assumptions.real.withNegative('a').withNonPositive('b'))
+            .intervalOf(const Variable('b'))
+            .isNonPositive,
+      ).isTrue;
+
+      check(
+        oracle.signOf(Fn.ln(Fn.besselJ(IntegerNumber.zero, IntegerNumber.one))),
+      ).equals(Sign.negative);
+      check(
+        oracle.signOf(
+          Fn.ln(Fn.besselJ(IntegerNumber.zero, IntegerNumber.zero)),
+        ),
+      ).equals(Sign.zero);
+      check(
+        DomainOracle(Assumptions.none.withEven('e'))
+            .isEvenInteger(Pow.of(const Variable('e'), IntegerNumber.two)),
+      ).isTrue;
     });
   });
 }

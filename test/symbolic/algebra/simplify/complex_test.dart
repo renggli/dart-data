@@ -617,5 +617,31 @@ void main() {
       final conjVar = Fn.conj(Pow.of(varE, z)).simplify();
       check(conjVar.anyNode((n) => n == Constant.e)).isFalse;
     });
+
+    test('simplifies imaginary part of reals and conjugate of atan/asinh', () {
+      const z = Variable('z');
+      const complexZ = Assumptions(domains: {'z': VariableDomain.complex});
+      check(simplifyIm(IntegerNumber.of(3), assumptions: Assumptions.none))
+          .equals(IntegerNumber.zero);
+      check(simplifyIm(Fn.re(z), assumptions: complexZ))
+          .equals(IntegerNumber.zero);
+
+      final c1 = ComplexNumber.of(IntegerNumber.one, IntegerNumber.one);
+      final c1Conj = ComplexNumber.of(
+        IntegerNumber.one,
+        IntegerNumber.negativeOne,
+      );
+      final c2 = ComplexNumber.of(IntegerNumber.zero, FractionNumber.half);
+      final c2Conj = ComplexNumber.of(
+        IntegerNumber.zero,
+        FractionNumber.negativeHalf,
+      );
+      check(Fn.conj(Fn.atan(c1)).simplify()).equals(Fn.atan(c1Conj).simplify());
+      check(Fn.conj(Fn.atan(c2)).simplify()).equals(Fn.atan(c2Conj).simplify());
+      check(Fn.conj(Fn.asinh(c1)).simplify())
+          .equals(Fn.asinh(c1Conj).simplify());
+      check(Fn.conj(Fn.asinh(c2)).simplify())
+          .equals(Fn.asinh(c2Conj).simplify());
+    });
   });
 }

@@ -2,6 +2,7 @@ import 'package:checks/checks.dart';
 import 'package:data/src/symbolic/oracle/domain_oracle.dart' show Sign;
 import 'package:data/src/symbolic/oracle/sign.dart';
 import 'package:data/symbolic.dart';
+import 'package:more/number.dart' show Complex;
 import 'package:test/scaffolding.dart';
 
 void main() {
@@ -113,6 +114,16 @@ void main() {
         isNonPositive(ComplexNumber.of(IntegerNumber.zero, IntegerNumber.zero)),
       ).isTrue;
       check(isNonPositive(Constant.e - IntegerNumber.of(3))).isTrue;
+      const negConst = Constant('neg', Complex(-2.0));
+      check(isNegativeExpr(negConst, assumptions: Assumptions.none)).isTrue;
+      check(isNegativeExpr(Constant.pi, assumptions: Assumptions.none)).isFalse;
+      check(isNonNegativeExpr(ComplexNumber.i, assumptions: Assumptions.none))
+          .isFalse;
+      check(isNonPositiveExpr(ComplexNumber.i, assumptions: Assumptions.none))
+          .isFalse;
+      check(isNonPositiveExpr(negConst, assumptions: Assumptions.none)).isTrue;
+      check(isNonPositiveExpr(Constant.pi, assumptions: Assumptions.none))
+          .isFalse;
     });
   });
 }

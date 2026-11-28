@@ -23,7 +23,7 @@ abstract final class AccelerationManager {
   static bool get isAccelerated =>
       mode != AccelerationMode.dart &&
       (Blas.isAvailable ||
-          Lapack.isAvailable ||
-          Fft.isAvailable ||
-          Vforce.isAvailable);
+          Lapack.isAvailable || // coverage:ignore-line
+          Fft.isAvailable || // coverage:ignore-line
+          Vforce.isAvailable); // coverage:ignore-line
 }

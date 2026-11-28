@@ -564,8 +564,6 @@ PuiseuxSeries expandSeriesForLimit(
     );
   } on UnsupportedError {
     return fallback();
-  } on ArgumentError {
-    return fallback();
   }
 }
 
@@ -653,20 +651,6 @@ PuiseuxSeries _expandMulFactorsPuiseux(
   RationalNumber order,
   Assumptions assumptions,
 ) {
-  if (factors.isEmpty) {
-    return PuiseuxSeries(variable, point, {
-      IntegerNumber.zero: IntegerNumber.one,
-    }, order);
-  }
-  if (factors.length == 1) {
-    return expandToPuiseuxSeries(
-      factors.first,
-      variable,
-      point,
-      order,
-      assumptions,
-    );
-  }
   final initial = [
     for (final factor in factors)
       expandToPuiseuxSeries(factor, variable, point, order, assumptions),
@@ -781,12 +765,6 @@ PuiseuxSeries _expandPowPuiseux(
   if (!base.dependsOn(variable)) {
     final sBase = base.simplify(assumptions: assumptions);
     if (isZeroExpr(sBase)) {
-      if (!exponent.dependsOn(variable)) {
-        final sExp = exponent.simplify(assumptions: assumptions);
-        return PuiseuxSeries(variable, point, {
-          IntegerNumber.zero: Pow.of(sBase, sExp).simplify(),
-        }, order);
-      }
       throw UnsupportedError(
         'Cannot expand 0^f($variable) with variable exponent',
       );

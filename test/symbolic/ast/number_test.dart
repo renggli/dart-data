@@ -362,6 +362,28 @@ void main() {
       );
       check(hugeFrac.toDouble()).isGreaterThan(0.0);
       check(hugeFrac.reciprocal().isZero).isFalse;
+
+      check(
+        ComplexNumber(
+          RealNumber.zero,
+          const RealNumber(2.0),
+        ).powNumber(IntegerNumber.two),
+      ).equals(const RealNumber(-4.0));
+      check(() => RationalNumber(1, 0)).throws<UnsupportedError>();
+      check(RationalNumber.of(BigInt.from(5))).equals(IntegerNumber.of(5));
+      check(() => IntegerNumber(BigInt.one << 60).toInt()).throws<StateError>();
+      check(() => FractionNumber(BigInt.one << 60, BigInt.from(3)).toInt())
+          .throws<StateError>();
+      check(IntegerNumber(-(BigInt.one << 60)).reciprocal())
+          .equals(FractionNumber(-BigInt.one, BigInt.one << 60));
+      check(() => IntegerNumber.zero.powInteger(-1)).throws<UnsupportedError>();
+      check(IntegerNumber.zero.powInteger(2)).equals(IntegerNumber.zero);
+      if (!isJavaScript) {
+        const int60 = 1 << 60;
+        check(IntegerNumber.of(int60).value).equals(BigInt.one << 60);
+      }
+      check(FractionNumber(BigInt.one << 60, BigInt.from(3)).toDouble())
+          .isGreaterThan(0.0);
     });
   });
 }

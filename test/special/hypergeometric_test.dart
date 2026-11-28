@@ -673,6 +673,15 @@ void main() {
             zInv,
           ).a.isFinite,
         ).isTrue;
+        // Integer c - b >= 2 exercises the finite logarithmic j + 1 < kInt loop
+        check(
+          hypergeometric2F1Complex(
+            Complex.one,
+            const Complex(2.0),
+            const Complex(4.0),
+            zInv,
+          ).a.isFinite,
+        ).isTrue;
       }
 
       // AppellF1 bestKind == 1 Mobius transform and Euler tanh-sinh quadrature

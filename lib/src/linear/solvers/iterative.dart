@@ -267,8 +267,8 @@ Vector<T> _gmres<T>(
         cs[k] = hkk / denom;
         sn[k] = hk1k / denom;
       } else {
-        cs[k] = 1.0;
-        sn[k] = 0.0;
+        cs[k] = 1.0; // coverage:ignore-line
+        sn[k] = 0.0; // coverage:ignore-line
       }
 
       hessenberg[k][k] = cs[k] * hkk + sn[k] * hk1k;

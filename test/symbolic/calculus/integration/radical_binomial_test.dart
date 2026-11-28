@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:checks/checks.dart';
+import 'package:data/src/symbolic/calculus/integration/radical_binomial.dart';
 import 'package:data/symbolic.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
@@ -167,6 +168,73 @@ void main() {
                 Expr.parse('(1 + x^2)^(1/2) / x^2').evaluate(const {'x': 2.0}))
             .abs(),
       ).isCloseTo(0.0, 1e-10);
+    });
+
+    test('integrates degenerate linear-fractional, tan Laurent, and 2F1 binomial forms', () {
+      final zeroDetSym = Expr.parse('((a * x + a) / (b * x + b))^(1/2)')
+          .integrate('x');
+      check(zeroDetSym.anyNode((n) => n is Integral)).isFalse;
+      final zdDirect = tryFractionalLinearRadical(
+        Expr.parse('x * ((a * x + a) / (b * x + b))^(1/2)'),
+        'x',
+        assumptions: Assumptions.none,
+      );
+      check(zdDirect).isNotNull();
+      final zdEnv = {'x': 0.8, 'a': 3.2, 'b': 1.7};
+      check(
+        (zdDirect!.derivative('x').evaluate(zdEnv) -
+                Expr.parse('x * ((a * x + a) / (b * x + b))^(1/2)')
+                    .evaluate(zdEnv))
+            .abs(),
+      ).isCloseTo(0.0, 1e-8);
+
+      for (final (source, env) in const [
+        ('(1 + x + x^3) * sqrt(c * x^2) / x', {'x': 1.2, 'c': 2.3}),
+        ('tan(x)^(-1/2)', {'x': 0.5}),
+        ('tan(x)^(-3/2)', {'x': 0.5}),
+      ]) {
+        final expr = Expr.parse(source);
+        final anti = expr.integrate('x');
+        check(anti.anyNode((n) => n is Integral)).isFalse;
+        check((anti.derivative('x').evaluate(env) - expr.evaluate(env)).abs())
+            .isCloseTo(0.0, 1e-8);
+      }
+
+      final f21Sym = Expr.parse('(1 + x)^n * (2 + 3 * x)^m').integrate('x');
+      check(f21Sym.anyNode((n) => n is Integral)).isFalse;
+      check(
+        f21Sym.anyNode((n) => n is Call && n.id == FunctionId.hypergeometric),
+      ).isTrue;
+
+      final f21IntFirst = Expr.parse('(1 + x)^2 * (2 + 3 * x)^n')
+          .integrate('x');
+      check(f21IntFirst.anyNode((n) => n is Integral)).isFalse;
+
+      final f21IntSecond = tryLinearBinomialProductSpecial(
+        Mul.raw([
+          Pow.of(IntegerNumber.one + const Variable('x'), IntegerNumber.two),
+          Pow.of(
+            IntegerNumber.two + IntegerNumber.of(3) * const Variable('x'),
+            const Variable('n'),
+          ),
+        ]),
+        'x',
+        assumptions: Assumptions.none,
+      );
+      check(f21IntSecond).isNotNull();
+
+      final realBadExp =
+          (Pow.of(
+                    IntegerNumber.one + const Variable('x'),
+                    const RealNumber(-2.0),
+                  ) *
+                  Pow.of(
+                    IntegerNumber.two +
+                        IntegerNumber.of(3) * const Variable('x'),
+                    const Variable('n'),
+                  ))
+              .integrate('x');
+      check(realBadExp.anyNode((n) => n is Integral)).isFalse;
     });
   });
 }

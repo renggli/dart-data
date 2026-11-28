@@ -308,6 +308,8 @@ void main() {
       check(hadamard.toFlatList()).deepEquals([1.0, 4.0, 9.0, 16.0]);
       final symHadamard = einsum('ij,\tji\n->ij', [m, m]);
       check(symHadamard.toFlatList()).deepEquals([1.0, 6.0, 6.0, 16.0]);
+      final revHadamard = einsum('ji,ij->ij', [m, m]);
+      check(revHadamard.toFlatList()).deepEquals([1.0, 6.0, 6.0, 16.0]);
 
       // Transposed b has shape [3, 2]
       final bT = b.transpose([1, 0]);

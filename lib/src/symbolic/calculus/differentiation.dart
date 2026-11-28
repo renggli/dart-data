@@ -356,7 +356,8 @@ Expr _differentiatePow(
   if (!base.dependsOn(variable)) {
     if (base is Number && base.isZero) {
       return isPositiveExpr(exponent, assumptions: assumptions)
-          ? IntegerNumber.zero
+          ? IntegerNumber
+                .zero // coverage:ignore-line
           : Derivative(expr, variable);
     }
     return expr * Fn.ln(base) * _differentiate(exponent, variable, assumptions);

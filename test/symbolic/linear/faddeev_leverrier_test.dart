@@ -51,6 +51,8 @@ void main() {
       );
       check(engine.compute.bind(rect)).throws<ArgumentError>();
       check(rect.characteristicPolynomial).throws<ArgumentError>();
+      check(() => engine.characteristicPolynomial(rect))
+          .throws<ArgumentError>();
     });
   });
 

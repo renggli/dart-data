@@ -42,6 +42,8 @@ void main() {
           .equals('sinh(x) ^ 2 + cosh(x) ^ 2');
       check(Expr.parse('tanh(2 * x)').expandTrig().toString())
           .equals('2 * tanh(x) / (1 + tanh(x) ^ 2)');
+      check(Expr.parse('sinh(3 * x)').expandTrig().toString())
+          .equals('sinh(x) ^ 3 + 3 * sinh(x) * cosh(x) ^ 2');
     });
   });
 
@@ -118,6 +120,17 @@ void main() {
       final sinhX = Expr.parse('sinh(x)');
       check(sinhX.rewrite(RewriteTarget.exp).toString())
           .equals('1/2 * exp(x) - 1/2 * exp(-x)');
+
+      // Euler expansion of e^(a + b*i) and e^((a + b*i)*x)
+      final c = ComplexNumber.of(IntegerNumber.one, IntegerNumber.two);
+      check(Pow.of(Constant.e, c).rewrite(RewriteTarget.trig).toString())
+          .equals('e * cos(2) + i * e * sin(2)');
+      check(
+        Pow.of(
+          Constant.e,
+          c * const Variable('x'),
+        ).rewrite(RewriteTarget.trig).toString(),
+      ).equals('cos(2 * x) * exp(x) + i * sin(2 * x) * exp(x)');
 
       final expComplex = Expr.parse('exp(a + i * b)');
       check(expComplex.rewrite(RewriteTarget.trig).toString())

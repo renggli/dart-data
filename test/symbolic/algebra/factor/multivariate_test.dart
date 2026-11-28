@@ -135,6 +135,16 @@ void main() {
         check(cubes.a.toString()).equals('3 * z');
         check(cubes.b.toString()).equals('2 * x * y ^ 2');
 
+        // Both terms negative: -8 * x^3 - 27 * z^3
+        final bothNegCubes = matchSumOrDifferenceOfCubes([
+          Mul.of([IntegerNumber.of(-8), Pow.of(x, IntegerNumber.of(3))]),
+          Mul.of([IntegerNumber.of(-27), Pow.of(z, IntegerNumber.of(3))]),
+        ]);
+        check(bothNegCubes).isNotNull();
+        check(bothNegCubes!.isDifference).isTrue;
+        check(bothNegCubes.a.toString()).equals('-2 * x');
+        check(bothNegCubes.b.toString()).equals('3 * z');
+
         check(extractBaseCubeRoot(IntegerNumber.one)).equals(IntegerNumber.one);
         check(extractBaseCubeRoot(x)).isNull;
         check(integerCbrt(BigInt.zero)).equals(BigInt.zero);
@@ -155,6 +165,21 @@ void main() {
           .equals(Expr.parse('(2 + x)*sin(y)').simplify());
       check(Expr.parse('x*exp(x) + exp(x)').factor())
           .equals(Expr.parse('(1 + x)*exp(x)').simplify());
+    });
+
+    test('extracts integer GCD in linear multivariate and higher-degree homogeneous polynomials', () {
+      final lin = factorMultivariatePolynomial(
+        Expr.parse('2*x*y + 4*x*z + 6*y + 12*z').expand(),
+        ['x', 'y', 'z'],
+        assumptions: Assumptions.none,
+      );
+      check(lin).isNotNull();
+      check(
+        (lin!.expand() - Expr.parse('2*x*y + 4*x*z + 6*y + 12*z')).simplify(),
+      ).equals(IntegerNumber.zero);
+
+      final quartic = Expr.parse('x^4 + 2*x^2*y^2 + y^4').factor();
+      check(quartic).equals(Expr.parse('(x^2 + y^2)^2').simplify());
     });
   });
 }

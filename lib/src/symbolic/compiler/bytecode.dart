@@ -435,10 +435,6 @@ BytecodeEvaluator compileToBytecode(
         return finishLeaf(varIndices[name]!);
       case OrderTerm():
         return finishLeaf(realConstReg(0.0));
-      case Add(terms: []):
-        return finishLeaf(realConstReg(0.0));
-      case Add(terms: [final single]):
-        return finishLeaf(emit(single));
       case Add(:final terms):
         final dst = resolveDst(target, cseReg != null ? expr : null);
         var acc = emitIntoNew(terms.first);
@@ -505,7 +501,6 @@ BytecodeEvaluator compileToBytecode(
       case Piecewise(:final branches, :final otherwise):
         final outReg = resolveDst(target, cseReg != null ? expr : null);
         final endJumps = <int>[];
-        final initialCse = Set<int>.of(emittedCse);
         final branchCse = <Set<int>>[];
         final branchTempBase = nextTemp;
 
@@ -550,15 +545,11 @@ BytecodeEvaluator compileToBytecode(
         }
 
         emittedCse.clear();
-        if (branchCse.isNotEmpty) {
-          final common = branchCse.first.toSet();
-          for (final regs in branchCse.skip(1)) {
-            common.retainAll(regs);
-          }
-          emittedCse.addAll(common);
-        } else {
-          emittedCse.addAll(initialCse);
+        final common = branchCse.first.toSet();
+        for (final regs in branchCse.skip(1)) {
+          common.retainAll(regs);
         }
+        emittedCse.addAll(common);
         return finishComposite(outReg);
       case Integral(:final lower, :final upper)
           when lower == null || upper == null:
@@ -679,22 +670,6 @@ void _forEachChild(Expr node, void Function(Expr) visit) {
     case Pow(:final base, :final exponent):
       visit(base);
       visit(exponent);
-    case Call(id: FunctionId.hypergeometric, :final args):
-      if (args[0] case Call(id: FunctionId.tuple, args: final uArgs)) {
-        for (final u in uArgs) {
-          visit(u);
-        }
-      } else {
-        visit(args[0]);
-      }
-      if (args[1] case Call(id: FunctionId.tuple, args: final lArgs)) {
-        for (final l in lArgs) {
-          visit(l);
-        }
-      } else {
-        visit(args[1]);
-      }
-      visit(args[2]);
     case Call(:final args):
       for (final a in args) {
         visit(a);

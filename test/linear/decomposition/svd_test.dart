@@ -294,6 +294,12 @@ void main() {
       check(nanSvd.solveVector(bVec)[0].isNaN).isTrue;
       check(nanSvd.solve(bMat).get(0, 0).isNaN).isTrue;
       check(nanSvd.pseudoinverse().get(0, 0).isNaN).isTrue;
+
+      // Finite matrix whose singular values overflow inside dgesvd -> returns NaNs
+      final overflowSvd = Matrix<double>.filled(2, 2, 1e308).svd;
+      check(overflowSvd.s[0].isNaN).isTrue;
+      check(overflowSvd.u.get(0, 0).isNaN).isTrue;
+      check(overflowSvd.vt.get(0, 0).isNaN).isTrue;
     });
   });
 }

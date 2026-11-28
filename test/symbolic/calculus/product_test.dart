@@ -132,5 +132,92 @@ void main() {
         ).equals(IntegerNumber.of(2520));
       },
     );
+
+    test('handles large concrete linear bounds, descending factorials, and infinite fallbacks', () {
+      check(
+        computeProduct(
+          k,
+          'k',
+          IntegerNumber.of(-200),
+          IntegerNumber.of(200),
+          assumptions: Assumptions.none,
+        ),
+      ).equals(IntegerNumber.zero);
+
+      final oddNeg = computeProduct(
+        k,
+        'k',
+        IntegerNumber.of(-200),
+        IntegerNumber.of(-10),
+        assumptions: Assumptions.none,
+      );
+      check(oddNeg).equals(
+        (-Fn.factorial(IntegerNumber.of(200)) /
+                Fn.factorial(IntegerNumber.of(9)))
+            .simplify(),
+      );
+
+      final evenNeg = computeProduct(
+        k,
+        'k',
+        IntegerNumber.of(-200),
+        IntegerNumber.of(-11),
+        assumptions: Assumptions.none,
+      );
+      check(evenNeg).equals(
+        (Fn.factorial(IntegerNumber.of(200)) /
+                Fn.factorial(IntegerNumber.of(10)))
+            .simplify(),
+      );
+
+      final largePos = computeProduct(
+        k,
+        'k',
+        IntegerNumber.of(3),
+        IntegerNumber.of(200),
+        assumptions: Assumptions.none,
+      );
+      check(largePos).equals(
+        (Fn.factorial(IntegerNumber.of(200)) / Fn.factorial(IntegerNumber.two))
+            .simplify(),
+      );
+
+      final descFact = computeProduct(
+        n - k,
+        'k',
+        IntegerNumber.zero,
+        n - IntegerNumber.one,
+        assumptions: Assumptions.none,
+      );
+      check(descFact).equals(Fn.factorial(n));
+
+      final oscInf = computeProduct(
+        IntegerNumber.of(-2),
+        'k',
+        IntegerNumber.one,
+        Constant.infinity,
+        assumptions: Assumptions.none,
+      );
+      check(oscInf).isA<Product>();
+
+      const x = Variable('x');
+      final nonSquareEuler = computeProduct(
+        IntegerNumber.one - (IntegerNumber.two * x * x) / (k * k),
+        'k',
+        IntegerNumber.one,
+        Constant.infinity,
+        assumptions: Assumptions.none,
+      );
+      check(nonSquareEuler.toString()).contains('sin(');
+
+      final undefHead = computeProduct(
+        IntegerNumber.one - x * x / (k * k),
+        'k',
+        IntegerNumber.zero,
+        Constant.infinity,
+        assumptions: Assumptions.none,
+      );
+      check(undefHead).isA<Product>();
+    });
   });
 }

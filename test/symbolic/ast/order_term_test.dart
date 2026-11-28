@@ -58,6 +58,8 @@ void main() {
       check(Add.of([x, o2]).removeOrder()).equals(x);
       check(Add.of([IntegerNumber.one, x, o2]).removeOrder())
           .equals(Add.of([IntegerNumber.one, x]));
+      check((const Variable('a') * o2).removeOrder())
+          .equals(IntegerNumber.zero);
       check(Fn.sin(Add.of([x, o2])).removeOrder()).equals(Fn.sin(x));
     });
   });

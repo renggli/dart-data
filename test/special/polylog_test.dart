@@ -44,32 +44,34 @@ void main() {
   });
 
   group('polylogComplex', () {
-    test(
-      'evaluates negative integers, unit disk boundaries, and mid-disk series',
-      () {
-        const z = Complex(0.3, 0.4);
-        final liNeg1 = polylogComplex(const Complex(-1), z);
-        final expectedNeg1 = z / ((Complex.one - z) * (Complex.one - z));
-        check((liNeg1 - expectedNeg1).abs()).isLessThan(1e-14);
+    test('evaluates negative integers, unit disk boundaries, and mid-disk series', () {
+      const z = Complex(0.3, 0.4);
+      final liNeg1 = polylogComplex(const Complex(-1), z);
+      final expectedNeg1 = z / ((Complex.one - z) * (Complex.one - z));
+      check((liNeg1 - expectedNeg1).abs()).isLessThan(1e-14);
 
-        final liNeg3 = polylogComplex(const Complex(-3), z);
-        final expectedNeg3 =
-            (z + z * z * 4.0 + z * z * z) / (Complex.one - z).pow(4);
-        check((liNeg3 - expectedNeg3).abs()).isLessThan(1e-14);
+      final liNeg3 = polylogComplex(const Complex(-3), z);
+      final expectedNeg3 =
+          (z + z * z * 4.0 + z * z * z) / (Complex.one - z).pow(4);
+      check((liNeg3 - expectedNeg3).abs()).isLessThan(1e-14);
 
-        // Direct series in 0.5 < |z| <= 1 away from +-1: Re(Li_2(i*y)) = 0.25*Li_2(-y^2)
-        final liImag = polylogComplex(
-          const Complex(2),
-          const Complex(0.0, 0.8),
-        );
-        check(liImag.a.toDouble()).isCloseTo(0.25 * polylog(2, -0.64), 1e-13);
+      // Direct series in 0.5 < |z| <= 1 away from +-1: Re(Li_2(i*y)) = 0.25*Li_2(-y^2)
+      final liImag = polylogComplex(const Complex(2), const Complex(0.0, 0.8));
+      check(liImag.a.toDouble()).isCloseTo(0.25 * polylog(2, -0.64), 1e-13);
 
-        check(polylogComplex(const Complex(2), Complex.one).a.toDouble())
-            .isCloseTo(math.pi * math.pi / 6.0, 1e-14);
-        check(polylogComplex(const Complex(0.5), Complex.one).a.toDouble())
-            .equals(double.infinity);
-      },
-    );
+      // Near unit circle (0.95 < |z| <= 1) away from +-1 uses high-term series
+      final liNearCircle = polylogComplex(
+        const Complex(2),
+        const Complex(0.0, 0.98),
+      );
+      check(liNearCircle.a.toDouble())
+          .isCloseTo(0.25 * polylog(2, -0.98 * 0.98), 1e-12);
+
+      check(polylogComplex(const Complex(2), Complex.one).a.toDouble())
+          .isCloseTo(math.pi * math.pi / 6.0, 1e-14);
+      check(polylogComplex(const Complex(0.5), Complex.one).a.toDouble())
+          .equals(double.infinity);
+    });
 
     test('evaluates near-1 log series, near--1 duplication, and complex orders', () {
       final nearOne = polylogComplex(

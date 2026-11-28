@@ -1,4 +1,5 @@
 import 'package:checks/checks.dart';
+import 'package:data/src/symbolic/calculus/integration/transcendental.dart';
 import 'package:data/symbolic.dart';
 import 'package:test/scaffolding.dart';
 
@@ -112,6 +113,82 @@ void main() {
                 laurentExp.evaluate(const {'x': 0.5}))
             .abs(),
       ).isCloseTo(0.0, 1e-10);
+    });
+
+    test('handles coupled Laurent-polynomial, quadratic Rothstein-Trager, and tower ODEs', () {
+      for (final (source, env) in const [
+        ('(exp(x)^3 + exp(x) + 1) / (exp(x) * (exp(x) + 1))', {'x': 0.6}),
+        ('(exp(x) + 1 / exp(x)) / (exp(x) + 1)', {'x': 0.6}),
+        ('(exp(x)^4 + 1) / ((exp(x) + 1)^2 * (exp(x) + 2))', {'x': 0.5}),
+        ('(ln(x)^2 + ln(x) + 1) / (x * (ln(x) + 1))', {'x': 2.2}),
+        ('(2 * exp(2 * x) + 1) / (exp(2 * x) + 1)', {'x': 0.4}),
+        ('(2 * x + 1) * exp(x) * exp(x^2)', {'x': 0.5}),
+        ('(ln(x) + 1 / x) * exp(x)', {'x': 1.7}),
+        ('(x^2 - x - 1) * exp(1 / x) / x^2', {'x': 1.5}),
+        ('x^(x^2) * (2 * x * ln(x) + x)', {'x': 1.4}),
+        ('x^sin(x) * (cos(x) * ln(x) + sin(x) / x)', {'x': 1.2}),
+        ('((2 * x + 1) * exp(x) + 2 * x) * exp(x^2)', {'x': 0.5}),
+        ('(2 * x * ln(x) + 1 / x) * exp(x^2)', {'x': 1.7}),
+        ('x^ln(x) * (2 * ln(x) / x)', {'x': 1.7}),
+        ('x^x * (ln(x)^2 + ln(x) + 1 / x)', {'x': 1.4}),
+      ]) {
+        verifyIndefinite(source, env: env);
+      }
+
+      final expOdePoly = tryExpRischOde(
+        Expr.parse('exp(x) + exp(2 * x)'),
+        Expr.parse('exp(x)'),
+        'x',
+        assumptions: Assumptions.none,
+      );
+      check(expOdePoly).isNotNull();
+      check(
+        (expOdePoly!.derivative('x').evaluate(const {'x': 0.5}) -
+                Expr.parse('(exp(x) + exp(2 * x)) * exp(exp(x))')
+                    .evaluate(const {'x': 0.5}))
+            .abs(),
+      ).isCloseTo(0.0, 1e-7);
+
+      final deltaNeg1 = tryExpRischOde(
+        Expr.parse('(x^2 - x - 1) / x^2'),
+        Expr.parse('1 / x'),
+        'x',
+        assumptions: Assumptions.none,
+      );
+      check(deltaNeg1).isNotNull();
+      check(
+        (deltaNeg1!.derivative('x').evaluate(const {'x': 1.5}) -
+                Expr.parse('((x^2 - x - 1) / x^2) * exp(1 / x)')
+                    .evaluate(const {'x': 1.5}))
+            .abs(),
+      ).isCloseTo(0.0, 1e-8);
+
+      final nonRatTower = tryTranscendentalTower(
+        Expr.parse('x^sin(x) * (cos(x) * ln(x) + sin(x) / x)'),
+        'x',
+        assumptions: Assumptions.none,
+      );
+      check(nonRatTower).isNotNull();
+      check(
+        (nonRatTower!.derivative('x').evaluate(const {'x': 1.2}) -
+                Expr.parse('x^sin(x) * (cos(x) * ln(x) + sin(x) / x)')
+                    .evaluate(const {'x': 1.2}))
+            .abs(),
+      ).isCloseTo(0.0, 1e-8);
+
+      final expKernelFallback = tryTranscendentalTower(
+        Expr.parse('exp(a * x + x) / (exp((a + 1) * x) + 1)'),
+        'x',
+        assumptions: Assumptions.none,
+      );
+      check(expKernelFallback).isNotNull();
+      final kfEnv = {'x': 0.4, 'a': 1.3};
+      check(
+        (expKernelFallback!.derivative('x').evaluate(kfEnv) -
+                Expr.parse('exp(a * x + x) / (exp((a + 1) * x) + 1)')
+                    .evaluate(kfEnv))
+            .abs(),
+      ).isCloseTo(0.0, 1e-8);
     });
   });
 }

@@ -151,14 +151,12 @@ Expr? definiteIntegralZeroToInfinity(
   if (den == xVar) {
     final numFactors = num is Mul ? num.factors : [num];
     if (numFactors.length == 2) {
-      final f0 = numFactors[0];
-      final f1 = numFactors[1];
-      final expFac = f0 is Pow && f0.base == Constant.e
-          ? f0
-          : (f1 is Pow && f1.base == Constant.e ? f1 : null);
-      final sinFac = expFac == f0
-          ? (f1 is Call && f1.id == FunctionId.sin ? f1 : null)
-          : (f0 is Call && f0.id == FunctionId.sin ? f0 : null);
+      Pow? expFac;
+      Call? sinFac;
+      for (final f in numFactors) {
+        if (f is Pow && f.base == Constant.e) expFac = f;
+        if (f is Call && f.id == FunctionId.sin) sinFac = f;
+      }
       if (expFac != null && sinFac != null) {
         final expLin = expFac.exponent.matchLinear(variable);
         final sinLin = sinFac.args[0].matchLinear(variable);
@@ -185,14 +183,11 @@ Expr? definiteIntegralZeroToInfinity(
     ({Expr? expDecay, Expr? atanSlope}) matchSingle(Expr t) {
       var sign = IntegerNumber.one as Expr;
       var core = t;
-      if (core case Mul(:final factors) when factors.length == 2) {
-        if (factors[0] == IntegerNumber.negativeOne) {
-          sign = IntegerNumber.negativeOne;
-          core = factors[1];
-        } else if (factors[1] == IntegerNumber.negativeOne) {
-          sign = IntegerNumber.negativeOne;
-          core = factors[0];
-        }
+      if (core case Mul(
+        factors: [IntegerNumber(isNegativeOne: true), final inner],
+      )) {
+        sign = IntegerNumber.negativeOne;
+        core = inner;
       }
       if (core case Pow(base: Constant.e, :final exponent)
           when exponent.matchLinear(variable) != null) {
@@ -274,8 +269,7 @@ Expr? definiteIntegralZeroToInfinity(
       final a2 = coeffs[2] ?? IntegerNumber.zero;
       if (isProvenReal(a2, assumptions)) {
         final absA = Fn.abs(a2).simplify(assumptions: assumptions);
-        if (isPositiveExpr(absA, assumptions: assumptions) ||
-            isPositiveConstant(absA)) {
+        if (isPositiveExpr(absA, assumptions: assumptions)) {
           final fresnelVal =
               (FractionNumber.quarter *
                       Pow.of(
@@ -325,8 +319,7 @@ Expr? definiteIntegralZeroToInfinity(
   if (validGamma && expSlope != null) {
     final s = xExponent ?? IntegerNumber.zero;
     final sPlus1 = (s + IntegerNumber.one).simplify(assumptions: assumptions);
-    if (isPositiveExpr(sPlus1, assumptions: assumptions) ||
-        isPositiveConstant(sPlus1)) {
+    if (isPositiveExpr(sPlus1, assumptions: assumptions)) {
       return (Fn.gamma(sPlus1) / Pow.of(expSlope, sPlus1)).simplify(
         assumptions: assumptions,
       );
@@ -347,8 +340,7 @@ Expr? definiteIntegralZeroToInfinity(
         final posA = (-(coeffs[2] ?? IntegerNumber.zero)).simplify(
           assumptions: assumptions,
         );
-        if (isPositiveExpr(posA, assumptions: assumptions) ||
-            isPositiveConstant(posA)) {
+        if (isPositiveExpr(posA, assumptions: assumptions)) {
           gaussCoeff = posA;
           continue;
         }
@@ -373,8 +365,7 @@ Expr? definiteIntegralZeroToInfinity(
     final alpha = ((s + IntegerNumber.one) / IntegerNumber.two).simplify(
       assumptions: assumptions,
     );
-    if (isPositiveExpr(alpha, assumptions: assumptions) ||
-        isPositiveConstant(alpha)) {
+    if (isPositiveExpr(alpha, assumptions: assumptions)) {
       return (FractionNumber.half * Fn.gamma(alpha) / Pow.of(gaussCoeff, alpha))
           .simplify(assumptions: assumptions);
     }
@@ -618,10 +609,8 @@ Expr? definiteIntegralTrigDomain(
       final bArg = ((nExp + IntegerNumber.one) / IntegerNumber.two).simplify(
         assumptions: assumptions,
       );
-      if ((isPositiveExpr(aArg, assumptions: assumptions) ||
-              isPositiveConstant(aArg)) &&
-          (isPositiveExpr(bArg, assumptions: assumptions) ||
-              isPositiveConstant(bArg))) {
+      if (isPositiveExpr(aArg, assumptions: assumptions) &&
+          isPositiveExpr(bArg, assumptions: assumptions)) {
         final qVal = (FractionNumber.half * Fn.beta(aArg, bArg)).simplify(
           assumptions: assumptions,
         );
@@ -730,10 +719,8 @@ Expr? definiteIntegralUnitInterval(
     final bArg = (bMinus1 + IntegerNumber.one).simplify(
       assumptions: assumptions,
     );
-    if ((isPositiveExpr(aArg, assumptions: assumptions) ||
-            isPositiveConstant(aArg)) &&
-        (isPositiveExpr(bArg, assumptions: assumptions) ||
-            isPositiveConstant(bArg))) {
+    if (isPositiveExpr(aArg, assumptions: assumptions) &&
+        isPositiveExpr(bArg, assumptions: assumptions)) {
       return Fn.beta(aArg, bArg).simplify(assumptions: assumptions);
     }
   }

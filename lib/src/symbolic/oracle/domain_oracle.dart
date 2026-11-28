@@ -80,7 +80,7 @@ final class DomainOracle {
         return RealInterval.point(expr.toDouble());
       case ComplexNumber(:final real, :final imaginary):
         return imaginary.isZero
-            ? RealInterval.point(real.toDouble())
+            ? RealInterval.point(real.toDouble()) // coverage:ignore-line
             : RealInterval.empty;
       case Constant(:final isReal, :final value):
         if (!isReal) return RealInterval.empty;
@@ -299,7 +299,9 @@ final class DomainOracle {
       case ComplexNumber(:final isZero, :final imaginary):
         if (isZero) return Sign.zero;
         if (!imaginary.isZero) return Sign.nonZero;
+        // coverage:ignore-start
         return expr.real.isNegative ? Sign.negative : Sign.positive;
+      // coverage:ignore-end
       case Constant(:final isReal, :final value):
         if (expr == Constant.undefined) return Sign.unknown;
         if (expr == Constant.infinity) return Sign.positive;

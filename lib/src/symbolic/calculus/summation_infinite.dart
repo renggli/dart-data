@@ -221,13 +221,8 @@ Expr? _matchTwoPoleDigammaSeries(
   if (!num.dependsOn(variable)) {
     final denFactors = den is Mul ? den.factors : [den];
     final linPoles = <({Expr m, Expr d})>[];
-    final constDen = <Expr>[];
     var valid = true;
     for (final f in denFactors) {
-      if (!f.dependsOn(variable)) {
-        constDen.add(f);
-        continue;
-      }
       if (f.matchLinear(variable) case (:final a, :final b)
           when a != IntegerNumber.zero) {
         linPoles.add((m: a, d: b));
@@ -246,7 +241,7 @@ Expr? _matchTwoPoleDigammaSeries(
         final argA = (startExpr + a).simplify(assumptions: assumptions);
         final argB = (startExpr + b).simplify(assumptions: assumptions);
         if (isValidDigammaArg(argA) && isValidDigammaArg(argB)) {
-          final totalDen = Mul.of([...constDen, p1.m, p2.m, diff])
+          final totalDen = Mul.of([p1.m, p2.m, diff])
               .simplify(assumptions: assumptions);
           return ((num / totalDen) * (Fn.digamma(argB) - Fn.digamma(argA)))
               .simplify(assumptions: assumptions);
@@ -901,16 +896,8 @@ bool _isStrictlyInsideUnitDisk(
     return true;
   }
   if (r.freeVariables.isEmpty) {
-    try {
-      final v = r.evaluate();
-      return v.isFinite && v != 0.0 && v.abs() < 1.0;
-    } on UnsupportedError {
-      return false;
-    } on ArgumentError {
-      return false;
-    } on StateError {
-      return false;
-    }
+    final v = tryEvaluateReal(r);
+    return v != null && v.isFinite && v != 0.0 && v.abs() < 1.0;
   }
   return false;
 }

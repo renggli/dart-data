@@ -1,4 +1,5 @@
 import 'package:checks/checks.dart';
+import 'package:data/src/symbolic/algebra/expand.dart';
 import 'package:data/symbolic.dart';
 import 'package:test/scaffolding.dart';
 
@@ -120,6 +121,108 @@ void main() {
       ).contains('x ^ 2');
       check(Pow.of(Constant.infinity, IntegerNumber.zero).expand())
           .equals(Constant.undefined);
+      check(Pow.raw(Constant.infinity, IntegerNumber.zero).expand())
+          .equals(Constant.undefined);
+      check(
+        Pow.raw(
+          Add.of([const Variable('x'), const RealNumber(1.0)]),
+          IntegerNumber.zero,
+        ).expand(),
+      ).equals(const RealNumber(1.0));
+      check(
+        Pow.raw(
+          Add.of([const Variable('x'), IntegerNumber.one]),
+          IntegerNumber.zero,
+        ).expand(),
+      ).equals(IntegerNumber.one);
     });
+
+    test(
+      'expands polynomial differences via expandMulDiff dense and sparse paths',
+      () {
+        const x = Variable('x');
+        const y = Variable('y');
+
+        // Packed dense path with and without assumptions
+        check(expandMulDiff(x + IntegerNumber.one, x + IntegerNumber.two, x, x))
+            .equals(Expr.parse('2 + 3*x').simplify());
+        check(
+          expandMulDiff(
+            x + IntegerNumber.one,
+            x + IntegerNumber.two,
+            x,
+            x,
+            assumptions: Assumptions.real,
+          ),
+        ).equals(Expr.parse('2 + 3*x').simplify());
+
+        // Non-packable fallback path with and without assumptions
+        check(
+          expandMulDiff(
+            Fn.sin(x) + IntegerNumber.one,
+            Fn.sin(x) - IntegerNumber.one,
+            Fn.sin(x),
+            Fn.sin(x),
+          ),
+        ).equals(IntegerNumber.negativeOne);
+        check(
+          expandMulDiff(
+            Fn.sin(x) + IntegerNumber.one,
+            Fn.sin(x) - IntegerNumber.one,
+            Fn.sin(x),
+            Fn.sin(x),
+            assumptions: Assumptions.real,
+          ),
+        ).equals(IntegerNumber.negativeOne);
+
+        // Sparse packed path (totalSize > 8192) with full and partial cancellation
+        check(
+          expandMulDiff(
+            Expr.parse('x^5000 + y'),
+            Expr.parse('x^5000 - y'),
+            Expr.parse('x^5000'),
+            Expr.parse('x^5000'),
+          ),
+        ).equals((-Pow.of(y, IntegerNumber.two)).simplify());
+        check(
+          expandMulDiff(
+            Expr.parse('x^5000 + 1'),
+            Expr.parse('x^5000 + 2'),
+            Expr.parse('x^5000 + 3'),
+            Expr.parse('x^5000 + 4'),
+          ),
+        ).equals(Expr.parse('-10 - 4*x^5000').simplify());
+
+        // Large BigInt exponents exceeding 2^52 - 1 in _mergePolyFactors
+        final hugeExp = IntegerNumber(BigInt.one << 53);
+        final hugeProd = Mul.of([
+          Add.of([Pow.of(x, hugeExp), y]),
+          Add.of([x, y]),
+        ]).expand();
+        check(
+          hugeProd.anyNode(
+            (n) => n == IntegerNumber((BigInt.one << 53) + BigInt.one),
+          ),
+        ).isTrue;
+
+        // Packed materialization with RealNumber promotion on non-zero rational constant
+        final realConstProd = Mul.of([
+          Add.of([x, IntegerNumber.one]),
+          Add.of([
+            Mul.of([const RealNumber(2.0), x]),
+            IntegerNumber.two,
+          ]),
+        ]).expand();
+        check(realConstProd.toString()).contains('2.0');
+
+        final realDiffConst = expandMulDiff(
+          x + IntegerNumber.one,
+          x + IntegerNumber.one,
+          const RealNumber(2.0) * x,
+          x,
+        );
+        check(realDiffConst.toString()).contains('1.0');
+      },
+    );
   });
 }

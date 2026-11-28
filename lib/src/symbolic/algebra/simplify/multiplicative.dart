@@ -160,9 +160,6 @@ Expr simplifyMul(
     baseExponents,
     assumptions: assumptions,
   );
-  if (coeff.isZero) {
-    return coeff is RealNumber ? const RealNumber(0.0) : IntegerNumber.zero;
-  }
 
   // Combine radical factors with matching fractional exponents (e.g. sqrt(x) * sqrt(y) -> sqrt(x * y))
   _combineRadicalBases(baseExponents, assumptions: assumptions);
@@ -191,11 +188,6 @@ Expr simplifyMul(
         for (final sub in factors) {
           if (sub is Number) {
             coeff = coeff.mul(sub);
-            if (coeff.isZero) {
-              return coeff is RealNumber
-                  ? const RealNumber(0.0)
-                  : IntegerNumber.zero;
-            }
           } else {
             remainingFactors.add(sub);
           }
@@ -533,8 +525,8 @@ Expr? _multiplyWithOrderTerm(
   final isZeroPoint = p is Number && p.isZero;
 
   switch (other) {
-    case Number(:final isZero):
-      return isZero ? IntegerNumber.zero : orderTerm;
+    case Number():
+      return orderTerm;
     case Constant():
       if (other == Constant.infinity || other == Constant.undefined) {
         return Constant.undefined;

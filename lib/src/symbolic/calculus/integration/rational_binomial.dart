@@ -36,9 +36,7 @@ Expr? tryMonomialDenominator(
       if (varFactors.length == 1) {
         final inner = extractMonomial(varFactors.first);
         if (inner != null) {
-          final scale = constFactors.isEmpty
-              ? IntegerNumber.one
-              : Mul.of(constFactors).simplify(assumptions: assumptions);
+          final scale = Mul.of(constFactors).simplify(assumptions: assumptions);
           return (scale: scale, n: inner.n);
         }
       }
@@ -90,9 +88,7 @@ Expr? tryLinearPowerDenominator(
       if (varFactors.length == 1) {
         final inner = extractLinPow(varFactors.first);
         if (inner != null) {
-          final scale = constFactors.isEmpty
-              ? IntegerNumber.one
-              : Mul.of(constFactors).simplify(assumptions: assumptions);
+          final scale = Mul.of(constFactors).simplify(assumptions: assumptions);
           return (scale: scale, linBase: inner.linBase, q: inner.q);
         }
       }
@@ -325,7 +321,7 @@ Expr? tryTrigOrHypOverLinearPower(
       FunctionId.cosh =>
         ((Fn.cosh(alpha) * Fn.chi(arg) + Fn.sinh(alpha) * Fn.shi(arg)) / d)
             .simplify(assumptions: assumptions),
-      _ => throw StateError('Unreachable'),
+      _ => throw StateError('Unreachable'), // coverage:ignore-line
     };
   }
 
@@ -341,7 +337,7 @@ Expr? tryTrigOrHypOverLinearPower(
       FunctionId.cos => (-b, Fn.sin(inner)),
       FunctionId.sinh => (b, Fn.cosh(inner)),
       FunctionId.cosh => (b, Fn.sinh(inner)),
-      _ => throw StateError('Unreachable'),
+      _ => throw StateError('Unreachable'), // coverage:ignore-line
     };
     final rem = integrateK(nextFn, m - 1);
     return (term1 + (derivScale / (d * m1)) * rem).simplify(
@@ -492,17 +488,9 @@ Expr? trySumToProductTrigQuotient(
   final c1 = matchSignedCos(right.terms[1]);
   if (s0 == null || s1 == null || c0 == null || c1 == null) return null;
 
-  final ({int sign, Expr arg}) cosA;
-  final ({int sign, Expr arg}) cosB;
-  if (s0.arg == c0.arg && s1.arg == c1.arg) {
-    cosA = c0;
-    cosB = c1;
-  } else if (s0.arg == c1.arg && s1.arg == c0.arg) {
-    cosA = c1;
-    cosB = c0;
-  } else {
-    return null;
-  }
+  if (s0.arg != c0.arg || s1.arg != c1.arg) return null;
+  final cosA = c0;
+  final cosB = c1;
 
   final a = s0.arg;
   final b = s1.arg;
@@ -1382,9 +1370,7 @@ Expr? tryBinomialPowerOstrogradsky(
       if (xPow == null) return null;
       final inner = extractMonomial(xPow);
       if (inner == null) return null;
-      final c = consts.isEmpty
-          ? IntegerNumber.one
-          : Mul.of(consts).simplify(assumptions: assumptions);
+      final c = Mul.of(consts).simplify(assumptions: assumptions);
       return (
         coeff: (c * inner.coeff).simplify(assumptions: assumptions),
         exp: inner.exp,

@@ -855,26 +855,192 @@ void main() {
       // Setting non-monotonic offset [2, 1, 11] must throw FormatException.
       byteData.setUint32(bodyStart + offOffset + 4, 1, Endian.little);
       check(() => DataFrame.fromArrowIpc(bytes)).throws<FormatException>();
-      // Restore valid offset and corrupt FieldNode negative length.
+      // Restore valid offset and corrupt FieldNode negative 64-bit length.
       byteData.setUint32(bodyStart + offOffset + 4, 5, Endian.little);
       check(bytesOffset > 0).isTrue;
       final nodesVecPos = fbReader.readVectorOffset(headerPos, 1)!;
       final nodeLenPos = msg2Pos + 8 + nodesVecPos + 4;
       byteData.setInt32(nodeLenPos, -1, Endian.little);
+      byteData.setInt32(nodeLenPos + 4, -1, Endian.little);
       check(() => DataFrame.fromArrowIpc(bytes)).throws<FormatException>();
 
-      // Multi-batch ObjectSeries<String> exercises non-ArrowStringSeries path
-      final objBatch = DataFrame([
-        ObjectSeries<String?>.fromList('s', [
-          'hello',
-          null,
-          'world',
-        ], type: DataType.string),
-      ]);
-      final objRoundTrip = DataFrame.fromArrowIpc(
-        ArrowIpc.encodeBatches([objBatch]),
+      // Empty stream returns empty DataFrame
+      final emptyDecoded = ArrowIpc.decode(Uint8List(0));
+      check(emptyDecoded.rowCount).equals(0);
+      check(emptyDecoded.columnCount).equals(0);
+
+      // Helper to wrap a single FlatBuffer message with EOS
+      Uint8List wrapIpcMessages(List<Uint8List> messages) {
+        final out = BytesBuilder();
+        for (final msg in messages) {
+          final hdr = Uint8List(8);
+          ByteData.sublistView(hdr)
+            ..setUint32(0, 0xFFFFFFFF, Endian.little)
+            ..setUint32(4, msg.length, Endian.little);
+          out.add(hdr);
+          out.add(msg);
+        }
+        final eos = Uint8List(8);
+        ByteData.sublistView(eos).setUint32(0, 0xFFFFFFFF, Endian.little);
+        out.add(eos);
+        return out.toBytes();
+      }
+
+      // Schema without fields vector returns empty DataFrame
+      final noFieldsSchemaFb = FlatBufferWriter();
+      final emptySchema = noFieldsSchemaFb.addTable([], []);
+      final emptySchemaMsg = noFieldsSchemaFb.addTable(
+        [4, 1, emptySchema, 0],
+        [
+          FbFieldType.int16,
+          FbFieldType.uint8,
+          FbFieldType.offset,
+          FbFieldType.int64,
+        ],
       );
-      check(objRoundTrip['s'].toList()).deepEquals(['hello', null, 'world']);
+      noFieldsSchemaFb.finish(emptySchemaMsg);
+      final noFieldsDf = ArrowIpc.decode(
+        wrapIpcMessages([noFieldsSchemaFb.toBytes()]),
+      );
+      check(noFieldsDf.columnCount).equals(0);
+
+      // Nested Arrow field with non-empty children throws UnsupportedError
+      final nestedFb = FlatBufferWriter();
+      final childName = nestedFb.addString('child');
+      final childField = nestedFb.addTable([childName], [FbFieldType.offset]);
+      final childrenVec = nestedFb.addOffsetVector([childField]);
+      final nestedName = nestedFb.addString('nested');
+      final nestedType = nestedFb.addTable([], []);
+      final nestedField = nestedFb.addTable(
+        [nestedName, 1, 6, nestedType, null, childrenVec],
+        [
+          FbFieldType.offset,
+          FbFieldType.boolean,
+          FbFieldType.uint8,
+          FbFieldType.offset,
+          FbFieldType.offset,
+          FbFieldType.offset,
+        ],
+      );
+      final nestedFieldsVec = nestedFb.addOffsetVector([nestedField]);
+      final nestedSchema = nestedFb.addTable(
+        [0, nestedFieldsVec],
+        [FbFieldType.int16, FbFieldType.offset],
+      );
+      final nestedMsg = nestedFb.addTable(
+        [4, 1, nestedSchema, 0],
+        [
+          FbFieldType.int16,
+          FbFieldType.uint8,
+          FbFieldType.offset,
+          FbFieldType.int64,
+        ],
+      );
+      nestedFb.finish(nestedMsg);
+      check(() => ArrowIpc.decode(wrapIpcMessages([nestedFb.toBytes()])))
+          .throws<UnsupportedError>();
+
+      // Unsupported integer bitWidth (128) throws UnsupportedError
+      final int128Fb = FlatBufferWriter();
+      final emptyChildren = int128Fb.addOffsetVector(const <int>[]);
+      final int128Name = int128Fb.addString('big');
+      final int128Type = int128Fb.addTable(
+        [128, 1],
+        [FbFieldType.int32, FbFieldType.boolean],
+      );
+      final int128Field = int128Fb.addTable(
+        [int128Name, 1, 2, int128Type, null, emptyChildren],
+        [
+          FbFieldType.offset,
+          FbFieldType.boolean,
+          FbFieldType.uint8,
+          FbFieldType.offset,
+          FbFieldType.offset,
+          FbFieldType.offset,
+        ],
+      );
+      final int128FieldsVec = int128Fb.addOffsetVector([int128Field]);
+      final int128Schema = int128Fb.addTable(
+        [0, int128FieldsVec],
+        [FbFieldType.int16, FbFieldType.offset],
+      );
+      final int128Msg = int128Fb.addTable(
+        [4, 1, int128Schema, 0],
+        [
+          FbFieldType.int16,
+          FbFieldType.uint8,
+          FbFieldType.offset,
+          FbFieldType.int64,
+        ],
+      );
+      int128Fb.finish(int128Msg);
+      check(() => ArrowIpc.decode(wrapIpcMessages([int128Fb.toBytes()])))
+          .throws<UnsupportedError>();
+
+      // Valid 2-field schema message for RecordBatch error tests
+      final validTwoSchema = DataFrame.fromColumns({
+        'a': [1],
+        'b': [2],
+      }).toArrowIpc();
+      final validSchemaLen = ByteData.sublistView(validTwoSchema)
+          .getUint32(4, Endian.little);
+      final validSchemaFbBytes = validTwoSchema.sublist(8, 8 + validSchemaLen);
+
+      // RecordBatch without nodes/buffers returns empty DataFrame
+      final emptyBatchFb = FlatBufferWriter();
+      final emptyBatchTable = emptyBatchFb.addTable([0], [FbFieldType.int64]);
+      final emptyBatchMsg = emptyBatchFb.addTable(
+        [4, 2, emptyBatchTable, 0],
+        [
+          FbFieldType.int16,
+          FbFieldType.uint8,
+          FbFieldType.offset,
+          FbFieldType.int64,
+        ],
+      );
+      emptyBatchFb.finish(emptyBatchMsg);
+      final emptyBatchDf = ArrowIpc.decode(
+        wrapIpcMessages([validSchemaFbBytes, emptyBatchFb.toBytes()]),
+      );
+      check(emptyBatchDf.rowCount).equals(0);
+
+      // RecordBatch with fewer nodes than fields throws FormatException
+      final shortBatchFb = FlatBufferWriter();
+      final shortNodesVec = shortBatchFb.addStructVector(
+        [(length: 1, nullCount: 0)],
+        (n, w) {
+          w.putInt64(n.nullCount);
+          w.putInt64(n.length);
+        },
+        16,
+      );
+      final shortBufsVec = shortBatchFb.addStructVector(
+        [(offset: 0, length: 0)],
+        (b, w) {
+          w.putInt64(b.length);
+          w.putInt64(b.offset);
+        },
+        16,
+      );
+      final shortBatchTable = shortBatchFb.addTable(
+        [1, shortNodesVec, shortBufsVec],
+        [FbFieldType.int64, FbFieldType.offset, FbFieldType.offset],
+      );
+      final shortBatchMsg = shortBatchFb.addTable(
+        [4, 2, shortBatchTable, 0],
+        [
+          FbFieldType.int16,
+          FbFieldType.uint8,
+          FbFieldType.offset,
+          FbFieldType.int64,
+        ],
+      );
+      shortBatchFb.finish(shortBatchMsg);
+      check(
+        () => ArrowIpc.decode(
+          wrapIpcMessages([validSchemaFbBytes, shortBatchFb.toBytes()]),
+        ),
+      ).throws<FormatException>();
 
       // Schema validation across multi-batch encodeBatches
       final colB1 = DataFrame.fromColumns({

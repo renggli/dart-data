@@ -1,4 +1,5 @@
 import 'package:checks/checks.dart';
+import 'package:data/src/symbolic/calculus/integration/substitution.dart';
 import 'package:data/symbolic.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
@@ -511,6 +512,117 @@ void main() {
         check(sbAnti.anyNode((n) => n is Integral)).isFalse;
         check(sbAnti.derivative('x').evaluate({'x': 0.7, '_sb': 3.0}))
             .isCloseTo(sbExpr.evaluate({'x': 0.7, '_sb': 3.0}), 1e-8);
+      },
+    );
+
+    test(
+      'integrates multi-exp ratios, atan-exp powers, and factored exp sums',
+      () {
+        for (final (source, env) in const [
+          (
+            '1 / (exp((a + 1) * x) + exp((2 * a + 2) * x))',
+            {'x': 0.4, 'a': 0.7},
+          ),
+          ('x^2 * exp(atan(x)) / (x^2 + 1)^2', {'x': 0.5}),
+          ('x * exp(2 * atan(x)) / (x^2 + 1)^(3/2)', {'x': 0.5}),
+          ('(3 * x^2 - x) * exp(x^3) + x * exp(x^3)', {'x': 0.6}),
+        ]) {
+          final integrand = Expr.parse(source);
+          final antideriv = integrand.integrate('x');
+          check(antideriv.anyNode((n) => n is Integral)).isFalse;
+          check(
+            (antideriv.derivative('x').evaluate(env) - integrand.evaluate(env))
+                .abs(),
+          ).isCloseTo(0.0, 1e-8);
+        }
+
+        final symBinomReal = trySymbolicBinomialAffine(
+          Expr.parse('x * (2 * x + 1)^(-2.0)'),
+          'x',
+          assumptions: Assumptions.none,
+        );
+        check(symBinomReal).isNotNull();
+        check(
+          (symBinomReal!.derivative('x').evaluate(const {'x': 0.8}) -
+                  Expr.parse('x * (2 * x + 1)^(-2.0)')
+                      .evaluate(const {'x': 0.8}))
+              .abs(),
+        ).isCloseTo(0.0, 1e-8);
+
+        final realChain =
+            (Fn.cos(x) * Pow.of(Fn.sin(x), const RealNumber(-1.0))).integrate(
+              'x',
+            );
+        check(realChain.anyNode((n) => n is Integral)).isFalse;
+        check(
+          (realChain.derivative('x').evaluate(const {'x': 0.6}) -
+                  (Fn.cos(x) / Fn.sin(x)).evaluate(const {'x': 0.6}))
+              .abs(),
+        ).isCloseTo(0.0, 1e-8);
+
+        final mixedAtan = tryMixedTrigLogExp(
+          Expr.parse('2 * x * exp(3 * atan(x)) / (x^2 + 1)^(3/2)'),
+          'x',
+          assumptions: Assumptions.none,
+        );
+        check(mixedAtan).isNotNull();
+        check(
+          (mixedAtan!.derivative('x').evaluate(const {'x': 0.5}) -
+                  Expr.parse('2 * x * exp(3 * atan(x)) / (x^2 + 1)^(3/2)')
+                      .evaluate(const {'x': 0.5}))
+              .abs(),
+        ).isCloseTo(0.0, 1e-8);
+
+        final mixedAtanSq = tryMixedTrigLogExp(
+          Expr.parse('2 * x^2 * exp(a * b * atan(x)) / (x^2 + 1)^(5/2)'),
+          'x',
+          assumptions: Assumptions.none,
+        );
+        check(mixedAtanSq).isNotNull();
+        final mEnv = {'x': 0.5, 'a': 1.2, 'b': 1.5};
+        check(
+          (mixedAtanSq!.derivative('x').evaluate(mEnv) -
+                  Expr.parse('2 * x^2 * exp(a * b * atan(x)) / (x^2 + 1)^(5/2)')
+                      .evaluate(mEnv))
+              .abs(),
+        ).isCloseTo(0.0, 1e-8);
+
+        final chainRealNegOne = tryChainRule(
+          Pow.of(Fn.sin(x), const RealNumber(-1.0)),
+          Fn.cos(x),
+          'x',
+          assumptions: Assumptions.none,
+        );
+        check(chainRealNegOne).isNotNull();
+
+        final splitMultiLin = splitExpSumProduct(
+          Expr.parse('exp(exp(x) + x + a * x)'),
+          'x',
+        );
+        check(splitMultiLin).isA<Mul>();
+
+        final splitCommonSingle = splitExpSumProduct(
+          Expr.parse('exp(x^2) * sin(x) + exp(x^2) * cos(x)'),
+          'x',
+        );
+        check(splitCommonSingle).isA<Mul>();
+
+        final splitCommon = splitExpSumProduct(
+          Add.of([
+            Mul.raw([
+              Pow.of(Constant.e, Pow.of(Constant.e, x)),
+              Pow.of(Constant.e, x),
+              Fn.sin(x),
+            ]),
+            Mul.raw([
+              Pow.of(Constant.e, Pow.of(Constant.e, x)),
+              Pow.of(Constant.e, x),
+              Fn.cos(x),
+            ]),
+          ]),
+          'x',
+        );
+        check(splitCommon).isA<Mul>();
       },
     );
   });

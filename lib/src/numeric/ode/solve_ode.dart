@@ -406,8 +406,6 @@ OdeSolution _bdf2({
         delta = mat.solveVector(-residual);
       } on StateError {
         break;
-      } on ArgumentError {
-        break;
       }
       if (!_isFiniteVector(delta)) break;
       y1 += delta;
@@ -543,8 +541,6 @@ OdeSolution _bdf2({
       try {
         delta = cachedMat!.solveVector(-residual);
       } on StateError {
-        break;
-      } on ArgumentError {
         break;
       }
       if (!_isFiniteVector(delta)) break;

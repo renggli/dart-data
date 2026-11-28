@@ -64,24 +64,8 @@ Expr? tryExpandTrigBinomialProduct(
   final expandedBinom = varFactors[binomIdx]
       .expand(assumptions: assumptions)
       .simplify(assumptions: assumptions);
-  var scaleFactor = IntegerNumber.one as Expr;
-  Add? expandedAdd;
-  if (expandedBinom is Add) {
-    expandedAdd = expandedBinom;
-  } else if (expandedBinom is Mul) {
-    final rest = <Expr>[];
-    for (final f in expandedBinom.factors) {
-      if (f is Add && expandedAdd == null) {
-        expandedAdd = f;
-      } else {
-        rest.add(f);
-      }
-    }
-    if (rest.isNotEmpty) {
-      scaleFactor = Mul.of(rest).simplify(assumptions: assumptions);
-    }
-  }
-  if (expandedAdd == null) return null;
+  if (expandedBinom is! Add) return null;
+  final expandedAdd = expandedBinom;
 
   final otherFactors = <Expr>[
     for (var i = 0; i < varFactors.length; i++)
@@ -93,9 +77,7 @@ Expr? tryExpandTrigBinomialProduct(
 
   final results = <Expr>[];
   for (final term in expandedAdd.terms) {
-    final prod = (scaleFactor * term * otherExpr).simplify(
-      assumptions: assumptions,
-    );
+    final prod = (term * otherExpr).simplify(assumptions: assumptions);
     final res = antiDerivative(
       prod,
       variable,
@@ -152,8 +134,8 @@ Expr? _pairTrigSumToProduct(Expr t1, Expr t2, String variable) {
         final call = varFactors.first as Call;
         if ((call.id == FunctionId.sin || call.id == FunctionId.cos) &&
             call.args[0].dependsOn(variable)) {
-          final coeff = constFactors.isEmpty
-              ? IntegerNumber.one
+          final coeff = constFactors.length == 1
+              ? constFactors.first
               : Mul.of(constFactors).simplify();
           return (coeff: coeff, id: call.id, arg: call.args[0]);
         }
@@ -546,57 +528,6 @@ Expr? tryTrigPowerProduct(Expr num, Expr den, String variable) {
       );
       if (!hasUnevaluatedIntegral(res, variable)) return res;
     }
-  }
-
-  // Even positive numerator power times odd negative denominator power:
-  // sin(u)^(2k) / cos(u)^m = sum_{j=0}^k C(k,j) * (-1)^j * cos(u)^(2j - m)
-  if (p >= 2 && p.isEven && q < 0 && q.isOdd) {
-    final k = p ~/ 2;
-    final terms = <Expr>[];
-    var binom = 1;
-    for (var j = 0; j <= k; j++) {
-      if (j > 0) binom = (binom * (k - j + 1)) ~/ j;
-      final coeff = j.isOdd ? -binom : binom;
-      final termInt = antiDerivative(
-        (scale *
-                IntegerNumber.of(coeff) *
-                Pow.of(Fn.cos(inner), IntegerNumber.of(q + 2 * j)))
-            .simplify(),
-        variable,
-        depth: 2,
-        assumptions: Assumptions.none,
-      );
-      if (hasUnevaluatedIntegral(termInt, variable)) {
-        terms.clear();
-        break;
-      }
-      terms.add(termInt);
-    }
-    if (terms.isNotEmpty) return Add.of(terms).simplify();
-  }
-  if (q >= 2 && q.isEven && p < 0 && p.isOdd) {
-    final k = q ~/ 2;
-    final terms = <Expr>[];
-    var binom = 1;
-    for (var j = 0; j <= k; j++) {
-      if (j > 0) binom = (binom * (k - j + 1)) ~/ j;
-      final coeff = j.isOdd ? -binom : binom;
-      final termInt = antiDerivative(
-        (scale *
-                IntegerNumber.of(coeff) *
-                Pow.of(Fn.sin(inner), IntegerNumber.of(p + 2 * j)))
-            .simplify(),
-        variable,
-        depth: 2,
-        assumptions: Assumptions.none,
-      );
-      if (hasUnevaluatedIntegral(termInt, variable)) {
-        terms.clear();
-        break;
-      }
-      terms.add(termInt);
-    }
-    if (terms.isNotEmpty) return Add.of(terms).simplify();
   }
 
   return null;

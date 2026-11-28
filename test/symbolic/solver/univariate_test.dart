@@ -375,5 +375,141 @@ void main() {
       );
       check(expComplex.length).equals(1);
     });
+
+    test('checks VariableBounds numerical fallbacks, domain edges, and complex root validation', () {
+      const x = Variable('x');
+      final sinOne = Fn.sin(IntegerNumber.one);
+      final sinOneFloat = RealNumber(math.sin(1.0));
+
+      // Lower bound with Sign.unknown falling back to tryStaticRealValue
+      check(
+        satisfiesVariableBounds(
+          sinOne,
+          VariableBounds(lower: IntegerNumber.one, lowerInclusive: true),
+          Assumptions.none,
+        ),
+      ).isFalse;
+      check(
+        satisfiesVariableBounds(
+          sinOneFloat,
+          VariableBounds(lower: sinOne, lowerInclusive: false),
+          Assumptions.none,
+        ),
+      ).isFalse;
+
+      // Upper bound with Sign.unknown falling back to tryStaticRealValue
+      check(
+        satisfiesVariableBounds(
+          sinOne,
+          VariableBounds(upper: IntegerNumber.zero, upperInclusive: true),
+          Assumptions.none,
+        ),
+      ).isFalse;
+      check(
+        satisfiesVariableBounds(
+          sinOneFloat,
+          VariableBounds(upper: sinOne, upperInclusive: false),
+          Assumptions.none,
+        ),
+      ).isFalse;
+
+      // Larger-first deduplicateRoots branch
+      check(
+        deduplicateRoots([
+          const RealNumber(1000000.0 + 1e-9),
+          const RealNumber(1000000.0),
+        ]).length,
+      ).equals(1);
+
+      // Complex non-real branch / evaluation in domain checks
+      check(
+        satisfiesVariableDomain(
+          Fn.besselJ(IntegerNumber.zero, IntegerNumber.of(3)),
+          VariableDomain.real,
+          Assumptions.none,
+        ),
+      ).isTrue;
+      check(
+        satisfiesVariableDomain(
+          Call.symbolic('f', [IntegerNumber.one]),
+          VariableDomain.real,
+          Assumptions.none,
+        ),
+      ).isFalse;
+      check(
+        satisfiesVariableDomain(
+          Fn.besselK(IntegerNumber.zero, IntegerNumber.negativeOne),
+          VariableDomain.real,
+          Assumptions.none,
+        ),
+      ).isFalse;
+      check(
+        satisfiesVariableDomain(
+          Fn.lambertW(IntegerNumber.negativeOne),
+          VariableDomain.real,
+          Assumptions.none,
+        ),
+      ).isFalse;
+      check(
+        satisfiesVariableDomain(
+          Fn.ln(-const Variable('a')),
+          VariableDomain.real,
+          Assumptions.positive,
+        ),
+      ).isFalse;
+      check(
+        satisfiesVariableDomain(
+          const RealNumber(-1.5),
+          VariableDomain.positive,
+          Assumptions.none,
+        ),
+      ).isFalse;
+
+      // Extraneous RealNumber radical root exercising scaled Add residual check
+      check(
+        (Pow.of(x + const RealNumber(1.0), FractionNumber.half) +
+                const RealNumber(1.0))
+            .solve('x'),
+      ).isEmpty;
+
+      // Complex extraneous abs root (RealNumber parts in ComplexNumber residual)
+      check(
+        (Fn.abs(x) + ComplexNumber(const RealNumber(1.0), IntegerNumber.one))
+            .solve('x', assumptions: Assumptions.complex),
+      ).isEmpty;
+
+      // Complex quadratic with RealNumber coeffs leaving ComplexNumber(0.0, ±0.0) residual
+      final floatComplexQuad = Expr.parse('0.1 * x^2 + 0.3 * x + 0.7')
+          .solve('x', assumptions: Assumptions.complex);
+      check(floatComplexQuad.length).equals(2);
+
+      // Complex extraneous radical roots (RationalNumber and RealNumber parts)
+      check(
+        (Pow.of(x, FractionNumber.half) + ComplexNumber.i).solve(
+          'x',
+          assumptions: Assumptions.complex,
+        ),
+      ).isEmpty;
+      check(
+        (Pow.of(x, FractionNumber.half) +
+                ComplexNumber(IntegerNumber.zero, const RealNumber(1.0)))
+            .solve('x', assumptions: Assumptions.complex),
+      ).isEmpty;
+
+      // Large expression (>500 nodes) bypassing expand() in _isValidRoot
+      final hugeFactor = Add.of([
+        for (var i = 1; i <= 260; i++) Fn.sin(x + IntegerNumber.of(i)),
+      ]);
+      final hugeRoots = ((x - IntegerNumber.one) * hugeFactor).solve('x');
+      check(hugeRoots).contains(IntegerNumber.one);
+
+      // Non-Number ComplexNumber approximate() check in _isValidRoot
+      final radComplexApprox =
+          (Pow.of(x - IntegerNumber.one, FractionNumber.half) -
+                  const RealNumber(1.0) -
+                  ComplexNumber.i)
+              .solve('x', assumptions: Assumptions.complex);
+      check(radComplexApprox.length).equals(1);
+    });
   });
 }

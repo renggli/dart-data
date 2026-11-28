@@ -105,6 +105,7 @@ void main() {
       check(samples.every((x) => x >= dist.lowerBound && x <= dist.upperBound))
           .isTrue;
       check(HypergeometricDistribution(4, 3, 4).sample()).equals(3);
+      check(HypergeometricDistribution(4, 4, 4).sample()).equals(4);
       final sampleMean = samples.reduce((a, b) => a + b) / samples.length;
       check(sampleMean).isCloseTo(dist.mean, 0.06);
     });

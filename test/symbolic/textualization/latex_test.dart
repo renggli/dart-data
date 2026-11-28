@@ -242,6 +242,17 @@ void main() {
           .equals('O(x + 1)');
       check(const Variable('alpha_0').toLatex()).equals(r'\alpha_{0}');
       check(const Variable('x_1').toLatex()).equals('x_{1}');
+      check(const Variable('x_alpha').toLatex()).equals(r'x_{\alpha}');
+      check(Mul.raw([const Variable('x')]).toLatex()).equals('x');
+      check(
+        Add.canonical([
+          const Variable('x'),
+          Mul.raw([
+            IntegerNumber.negativeOne,
+            const Variable('x') + const Variable('y'),
+          ]),
+        ]).toLatex(),
+      ).equals('x - (x + y)');
     });
   });
 }

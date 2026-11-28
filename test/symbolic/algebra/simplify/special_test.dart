@@ -329,5 +329,56 @@ void main() {
       check(Fn.beta(IntegerNumber.of(1011), IntegerNumber.of(1011)).simplify())
           .equals(Expr.parse('1010!^2 / 2021!').simplify());
     });
+
+    test('handles zeta odd negative fallback, float complex logGamma/factorial/binomial, and nested min/max/gcd/lcm', () {
+      const x = Variable('x');
+      const y = Variable('y');
+      const z = Variable('z');
+
+      check(Fn.zeta(IntegerNumber.of(-17)).simplify())
+          .equals(Fn.zeta(IntegerNumber.of(-17)));
+
+      final fc = ComplexNumber.of(const RealNumber(1.0), const RealNumber(1.0));
+      check(Fn.logGamma(fc).simplify()).isA<ComplexNumber>();
+      check(Fn.factorial(fc).simplify()).isA<ComplexNumber>();
+      check(
+        Fn.binomial(
+          ComplexNumber.of(const RealNumber(2.0), const RealNumber(1.0)),
+          ComplexNumber.of(const RealNumber(1.0), const RealNumber(0.0)),
+        ).simplify(),
+      ).isA<ComplexNumber>();
+      check(
+        Fn.binomial(
+          ComplexNumber.of(IntegerNumber.two, IntegerNumber.one),
+          const RealNumber(1.5),
+        ).simplify(),
+      ).isA<ComplexNumber>();
+
+      check(
+        simplifyMin([
+          Fn.min([x, y]),
+          z,
+        ]).toString(),
+      ).equals('min(x, y, z)');
+      check(
+        simplifyMax([
+          Fn.max([x, y]),
+          z,
+        ]).toString(),
+      ).equals('max(x, y, z)');
+      check(
+        simplifyGcd([
+          Fn.gcd([x, y]),
+          z,
+        ]).toString(),
+      ).equals('gcd(x, y, z)');
+      check(
+        simplifyLcm([
+          Fn.lcm([x, y]),
+          z,
+        ]).toString(),
+      ).equals('lcm(x, y, z)');
+      check(simplifyGcd([Call(Fn.gcd, const [])])).equals(IntegerNumber.zero);
+    });
   });
 }

@@ -370,6 +370,69 @@ void main() {
           OrderTerm('x', 0, point: IntegerNumber.one),
         ]).simplify(),
       ).equals(OrderTerm('x', 0, point: IntegerNumber.one));
+
+      // Infinity sign and complex infinity accumulation
+      final infConflict = MonomialAccumulator(assumptions: Assumptions.none)
+        ..addDecomposed(IntegerNumber.one, Constant.infinity)
+        ..addDecomposed(IntegerNumber.negativeOne, Constant.infinity);
+      check(infConflict.build()).equals(Constant.undefined);
+
+      final infComplexConflict =
+          MonomialAccumulator(assumptions: Assumptions.none)
+            ..addDecomposed(IntegerNumber.one, Constant.infinity)
+            ..addDecomposed(ComplexNumber.i, Constant.infinity);
+      check(infComplexConflict.build()).equals(Constant.undefined);
+
+      final infComplexFirst = MonomialAccumulator(assumptions: Assumptions.none)
+        ..addDecomposed(ComplexNumber.i, Constant.infinity)
+        ..addDecomposed(IntegerNumber.one, Constant.infinity);
+      check(infComplexFirst.build()).equals(Constant.undefined);
+
+      final infComplexSum = MonomialAccumulator(assumptions: Assumptions.none)
+        ..addDecomposed(ComplexNumber.i, Constant.infinity)
+        ..addDecomposed(ComplexNumber.i, Constant.infinity);
+      check(infComplexSum.build().toString()).equals('2 * i * infinity');
+
+      final infComplexCancel =
+          MonomialAccumulator(assumptions: Assumptions.none)
+            ..addDecomposed(ComplexNumber.i, Constant.infinity)
+            ..addDecomposed(ComplexNumber.negativeI, Constant.infinity);
+      check(infComplexCancel.build()).equals(Constant.undefined);
+
+      // Placeholder collision avoidance in guarded expansion
+      check(
+        MonomialAccumulator.isAlgebraicallyZero(
+          Add.canonical([
+            const Variable('_hp_0'),
+            Pow.of(x + IntegerNumber.one, IntegerNumber.of(20)),
+          ]),
+        ),
+      ).isFalse;
+
+      // Raw Mul decomposition with zero or pure numbers
+      check(decomposeTerm(Mul.raw([IntegerNumber.two, IntegerNumber.of(3)])))
+          .equals((IntegerNumber.of(6), IntegerNumber.one));
+      check(decomposeTerm(Mul.raw([IntegerNumber.zero, x])))
+          .equals((IntegerNumber.zero, IntegerNumber.one));
+
+      // _extractBaseMonomial with Mul of variable factors and non-1 coeff
+      final pureVarMulAcc = MonomialAccumulator(assumptions: Assumptions.none)
+        ..addDecomposed(
+          IntegerNumber.one,
+          Mul.raw([x, Pow.of(x, IntegerNumber.two)]),
+        );
+      check(pureVarMulAcc.extractPolynomialCoefficients('x'))
+          .isNotNull()
+          .deepEquals({3: IntegerNumber.one});
+
+      final realExpMulAcc = MonomialAccumulator(assumptions: Assumptions.none)
+        ..addDecomposed(
+          IntegerNumber.one,
+          Mul.raw([const Variable('a'), Pow.of(x, const RealNumber(2.0))]),
+        );
+      final realCoeffs = realExpMulAcc.extractPolynomialCoefficients('x');
+      check(realCoeffs).isNotNull();
+      check(realCoeffs![2].toString()).equals('a');
     });
   });
 }

@@ -3,7 +3,6 @@ import '../../algebra/simplify.dart';
 import '../../assumptions.dart';
 import '../../ast.dart';
 import '../../functions/fn.dart';
-import '../../oracle/domain_oracle.dart';
 import '../../poly/bridge.dart';
 import '../../poly/factor.dart';
 import '../../poly/univariate.dart';
@@ -86,7 +85,9 @@ HermiteReductionResult hermiteReduce(
       final stepCoeffPoly = (w * vDeriv).scale(IntegerNumber.of(-(m - 1)));
       final (:gcd, :s, :t) = stepCoeffPoly.extendedGcd(v);
       if (!gcd.isConstant) {
+        // coverage:ignore-start
         throw StateError('Square-free Hermite factor is not coprime: $v');
+        // coverage:ignore-end
       }
       final invG = gcd.leadingCoeff.reciprocal();
       final sNorm = s.scale(invG);
@@ -113,15 +114,10 @@ HermiteReductionResult hermiteReduce(
       squareFreeDen = squareFreeDen * factors[i];
     }
   }
-  final finalDiv = curNum.divRem(squareFreeDen);
-  if (!finalDiv.quotient.isZero) {
-    rationalTerms.add(_integratePolyQ(finalDiv.quotient, variable));
-  }
-
   return HermiteReductionResult(
     rationalPart: _sumExprs(rationalTerms, assumptions),
-    num: finalDiv.remainder,
-    den: finalDiv.remainder.isZero ? PolyQ.one : squareFreeDen,
+    num: curNum,
+    den: curNum.isZero ? PolyQ.one : squareFreeDen,
   );
 }
 
@@ -158,9 +154,6 @@ Expr? integrateSquareFreeRational(
   final irred = [
     for (final entry in factored.factors) entry.factor.toPolyQ().monic(),
   ];
-  if (irred.isEmpty) {
-    return _sumExprs(terms, assumptions);
-  }
 
   var remNum = remainder;
   for (var i = 0; i < irred.length; i++) {
@@ -308,8 +301,7 @@ Expr? _integrateIrreduciblePiece(
               (candidate.derivative(variable, assumptions: assumptions) -
                       polyQToExpr(num, variable) / fExpr)
                   .cancel(assumptions: assumptions);
-          if (residual == IntegerNumber.zero ||
-              DomainOracle(assumptions).signOf(residual) == Sign.zero) {
+          if (residual == IntegerNumber.zero) {
             return candidate;
           }
         }

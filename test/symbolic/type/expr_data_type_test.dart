@@ -109,6 +109,48 @@ void main() {
           .isCloseTo(5.0, 1e-12);
       check(() => f.norm(x)).throws<UnsupportedError>();
 
+      final argErrSpec = UnaryFunctionSpec(
+        id: FunctionId.symbolic,
+        name: 'argErrNorm',
+        doc: 'test',
+        category: FunctionCategory.symbolic,
+        evalReal: (_) => throw ArgumentError('bad real'),
+        evalComplex: (_) => throw ArgumentError('bad complex'),
+      );
+      final stateErrSpec = UnaryFunctionSpec(
+        id: FunctionId.symbolic,
+        name: 'stateErrNorm',
+        doc: 'test',
+        category: FunctionCategory.symbolic,
+        evalReal: (_) => throw StateError('bad real state'),
+        evalComplex: (_) => throw StateError('bad complex state'),
+      );
+      check(() => f.norm(argErrSpec(IntegerNumber.one)))
+          .throws<UnsupportedError>();
+      check(() => f.norm(stateErrSpec(IntegerNumber.one)))
+          .throws<UnsupportedError>();
+      check(
+        exprDataType.equality.isClose(
+          argErrSpec(IntegerNumber.one),
+          IntegerNumber.zero,
+          1e-6,
+        ),
+      ).isFalse;
+      check(
+        exprDataType.equality.isClose(
+          Call.symbolic('symClose', [IntegerNumber.one]),
+          IntegerNumber.zero,
+          1e-6,
+        ),
+      ).isFalse;
+      check(
+        exprDataType.equality.isClose(
+          stateErrSpec(IntegerNumber.one),
+          IntegerNumber.zero,
+          1e-6,
+        ),
+      ).isFalse;
+
       // conjugate
       check(
         f.conjugate(

@@ -327,5 +327,51 @@ void main() {
       check(hugeGmres[0]).isCloseTo(1.0, 1e-8);
       check(hugeGmres[1]).isCloseTo(1.0, 1e-8);
     });
+
+    test(
+      'CG and GMRES throw StateError on overflow to non-finite residual',
+      () {
+        final a = Matrix<double>.fromRows([
+          [1e308, 0.0],
+          [0.0, 1e308],
+        ]);
+        final b = Vector<double>.fromList([1.0, 1.0]);
+        check(
+          () => solveIterative(
+            a,
+            b,
+            method: IterativeMethod.conjugateGradient,
+            x0: Vector<double>.fromList([1.0, 1.0]),
+          ),
+        ).throws<StateError>();
+        final aGmresOverflow = Matrix<double>.fromRows([
+          [1.5e308, 1.5e308],
+          [1.5e308, 0.0],
+        ]);
+        check(
+          () => solveIterative(
+            aGmresOverflow,
+            b,
+            method: IterativeMethod.gmres,
+            x0: Vector<double>.fromList([0.0, 0.0]),
+          ),
+        ).throws<StateError>();
+
+        final aCgOverflow = Matrix<double>.fromRows([
+          [1.0, 0.0, 0.0],
+          [1.5e308, 1.0, 0.0],
+          [1.5e308, 0.0, 1.0],
+        ]);
+        final b3 = Vector<double>.fromList([1.0, 0.0, 0.0]);
+        check(
+          () => solveIterative(
+            aCgOverflow,
+            b3,
+            method: IterativeMethod.conjugateGradient,
+            x0: Vector<double>.fromList([0.0, 0.0, 0.0]),
+          ),
+        ).throws<StateError>();
+      },
+    );
   });
 }

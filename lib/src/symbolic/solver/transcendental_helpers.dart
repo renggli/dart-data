@@ -566,7 +566,7 @@ List<Expr>? tryPolynomialInExponential(
       if (seen.add(r)) results.add(r);
     }
   }
-  if (anyUnsolved && results.isEmpty) return null;
+  if (anyUnsolved && results.isEmpty) return null; // coverage:ignore-line
   return deduplicateRoots(results, assumptions: assumptions);
 }
 
@@ -616,7 +616,7 @@ List<Expr>? tryPolynomialInFunction(
       }
       results.addAll(roots);
     }
-    if (anyUnsolved && results.isEmpty) return null;
+    if (anyUnsolved && results.isEmpty) return null; // coverage:ignore-line
     return deduplicateRoots(results, assumptions: assumptions);
   }
 

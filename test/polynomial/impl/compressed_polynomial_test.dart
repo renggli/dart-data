@@ -178,6 +178,12 @@ void main() {
       check(p.scale(3.0)[10000]).equals(3.0);
       check(identical(p.scale(1.0), p)).isTrue;
       check(p.scale(0.0).isZero).isTrue;
+      check(
+        (p * CompressedPolynomial<double>.zero(type: DataType.float64)).isZero,
+      ).isTrue;
+      check(
+        (CompressedPolynomial<double>.zero(type: DataType.float64) * p).isZero,
+      ).isTrue;
       final neg = -p;
       check(neg[10000]).equals(-1.0);
       check(neg[0]).equals(1.0);

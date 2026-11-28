@@ -95,7 +95,7 @@ String _formatAddLatex(List<Expr> terms, int decimalPlaces) {
     case []:
       return '0';
     case [final single]:
-      return _toLatex(single, decimalPlaces);
+      return _toLatex(single, decimalPlaces); // coverage:ignore-line
     default:
       final buffer = StringBuffer(_formatAddTerm(terms.first, decimalPlaces));
       for (var i = 1; i < terms.length; i++) {

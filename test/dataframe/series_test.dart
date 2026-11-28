@@ -902,6 +902,34 @@ void main() {
           .deepEquals([1, 2]);
       check(Series<double>.fromList('cf', <Object?>['1.5', '2.5']).toList())
           .deepEquals([1.5, 2.5]);
+
+      final numIntSeries = TypedSeries<num>.fromList('ni', [1, 2, 3]);
+      check(numIntSeries.dataType).equals(DataType.int32);
+      check(numIntSeries.toList()).deepEquals([1, 2, 3]);
+
+      final boolFiltered = BoolSeries.fromList('bf', [
+        true,
+        null,
+        false,
+      ]).filter([false, true, true]);
+      check(boolFiltered.toList()).deepEquals([null, false]);
+
+      final objFiltered = ObjectSeries<String>.fromList('of', [
+        'a',
+        null,
+        'b',
+      ]).filter([false, true, true]);
+      check(objFiltered.toList()).deepEquals([null, 'b']);
+
+      final unmaskedMultiNull = ObjectSeries<Object?>(
+        name: 'um',
+        data: [null, 2, null, 1],
+        dataType: DataType.object,
+      );
+      check(unmaskedMultiNull.sort(nullsLast: false).toList())
+          .deepEquals([null, null, 1, 2]);
+      check(unmaskedMultiNull.sort(ascending: false, nullsLast: true).toList())
+          .deepEquals([2, 1, null, null]);
     });
   });
 }

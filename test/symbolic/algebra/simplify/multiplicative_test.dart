@@ -267,6 +267,38 @@ void main() {
                   Fn.factorial(IntegerNumber.of(-102)))
               .simplify(),
         ).equals(Constant.undefined);
+
+        // Gamma cancellation with Mul terms, existing baseExponents, and partial power retention
+        check(Expr.parse('gamma(2*n + 1) / gamma(2*n)').simplify().toString())
+            .equals('2 * n');
+        check(Expr.parse('n * gamma(n + 1) / gamma(n)').simplify().toString())
+            .equals('n ^ 2');
+        check(Expr.parse('gamma(x + 1)^2 / gamma(x)').simplify().toString())
+            .equals('x * gamma(1 + x)');
+
+        // RealNumber underflow to zero during factor multiplication & 0^positive simplification
+        const x = Variable('x');
+        const y = Variable('y');
+        check(
+          simplifyMul([
+            const RealNumber(1e-200),
+            const RealNumber(1e-200),
+            x,
+          ], assumptions: Assumptions.none),
+        ).equals(const RealNumber(0.0));
+        check(
+          simplifyMul([
+            const RealNumber(1e-200),
+            Pow.raw(const RealNumber(1e200), const RealNumber(-1.0)),
+            x,
+          ], assumptions: Assumptions.none),
+        ).equals(const RealNumber(0.0));
+        check(
+          simplifyMul([
+            y,
+            Pow.raw(IntegerNumber.zero, x),
+          ], assumptions: Assumptions.positive),
+        ).equals(IntegerNumber.zero);
       },
     );
   });

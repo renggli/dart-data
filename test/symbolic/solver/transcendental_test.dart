@@ -579,5 +579,42 @@ void main() {
         check(trigRoots).isNotEmpty;
       },
     );
+
+    test(
+      'inverts odd rational roots with negative RHS and guards range errors',
+      () {
+        const x = Variable('x');
+        check(
+          invertEquation(
+            Pow.of(x, RationalNumber(1, 3)),
+            const RealNumber(-2.0),
+            'x',
+            assumptions: Assumptions.none,
+          ),
+        ).isNotNull().deepEquals([const RealNumber(-8.0)]);
+
+        check(
+          invertEquation(
+            Pow.of(x, RationalNumber(1, 3)),
+            IntegerNumber.of(-2),
+            'x',
+            assumptions: Assumptions.none,
+          ),
+        ).isNotNull().deepEquals([IntegerNumber.of(-8)]);
+
+        check(
+          isRealConstantOutOfRange(
+            Fn.lambertW(IntegerNumber.one, IntegerNumber.of(5)),
+            1.0,
+          ),
+        ).isFalse;
+        check(
+          isRealConstantOutOfRange(
+            Call.symbolic('f', [IntegerNumber.one]),
+            1.0,
+          ),
+        ).isFalse;
+      },
+    );
   });
 }

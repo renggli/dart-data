@@ -1,14 +1,9 @@
 import '../../assumptions.dart';
 import '../../ast.dart';
-import '../simplify.dart';
 import '../term_accumulator.dart';
 
 /// Simplifies an N-ary addition expression across [terms].
-Expr simplifyAdd(
-  List<Expr> terms, {
-  required Assumptions assumptions,
-  Expr Function(Expr)? simplify,
-}) {
+Expr simplifyAdd(List<Expr> terms, {required Assumptions assumptions}) {
   switch (terms) {
     case []:
       return IntegerNumber.zero;
@@ -34,10 +29,7 @@ Expr simplifyAdd(
       );
   }
 
-  final acc = MonomialAccumulator(
-    simplify: simplify ?? (e) => simplifyExpr(e, assumptions: assumptions),
-    assumptions: assumptions,
-  );
+  final acc = MonomialAccumulator(combine: true, assumptions: assumptions);
   for (final term in terms) {
     acc.add(term);
   }
@@ -65,7 +57,7 @@ Expr simplifyNeg(Expr expr, {required Assumptions assumptions}) =>
       OrderTerm() => expr,
       Add() => () {
         final acc = MonomialAccumulator(
-          simplify: (e) => simplifyExpr(e, assumptions: assumptions),
+          combine: true,
           assumptions: assumptions,
         );
         acc.add(expr, IntegerNumber.negativeOne);

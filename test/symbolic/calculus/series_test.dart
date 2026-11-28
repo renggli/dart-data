@@ -816,5 +816,113 @@ void main() {
       check(() => Fn.atan2(x, -x - IntegerNumber.one).series('x', order: 2))
           .throws<UnsupportedError>();
     });
+
+    test('handles zero-series powers, tan/tanh poles, Hurwitz zeta, and special edge cases', () {
+      const x = Variable('x');
+      final zeroSeries = PowerSeries('x', IntegerNumber.zero, const {}, 4);
+      check(() => zeroSeries.pow(FractionNumber.negativeHalf))
+          .throws<UnsupportedError>();
+      check(zeroSeries.pow(const Variable('a')).coefficients).isEmpty;
+
+      final tanPole = Fn.tan(x + Constant.pi / IntegerNumber.two)
+          .series('x', order: 1);
+      check(tanPole)
+          .equals((-IntegerNumber.one / x + OrderTerm('x', 1)).simplify());
+
+      final tanhPole = Fn.tanh(
+        x + ComplexNumber.i * Constant.pi / IntegerNumber.two,
+      ).series('x', order: 1);
+      check(tanhPole)
+          .equals((IntegerNumber.one / x + OrderTerm('x', 1)).simplify());
+
+      final hurwitzZeta = Fn.zeta(
+        IntegerNumber.two,
+        x + IntegerNumber.two,
+      ).series('x', order: 2);
+      check(
+        hurwitzZeta
+            .removeOrder()
+            .substitute('x', IntegerNumber.zero)
+            .simplify(),
+      ).equals(Fn.zeta(IntegerNumber.two, IntegerNumber.two).simplify());
+
+      // Probe doubling for high-valuation base in pow
+      final highValInv = Pow.of(
+        Pow.of(x, IntegerNumber.of(5)) + Pow.of(x, IntegerNumber.of(6)),
+        IntegerNumber.negativeOne,
+      ).series('x', order: 2);
+      check(highValInv).equals(
+        (Pow.of(x, IntegerNumber.of(-5)) -
+                Pow.of(x, IntegerNumber.of(-4)) +
+                Pow.of(x, IntegerNumber.of(-3)) -
+                Pow.of(x, IntegerNumber.of(-2)) +
+                Pow.of(x, IntegerNumber.negativeOne) -
+                IntegerNumber.one +
+                x +
+                OrderTerm('x', 2))
+            .simplify(),
+      );
+
+      // Integer power > 1 of pole series (requiredOrder > sBase.order)
+      final poleSq = Pow.of(
+        IntegerNumber.one / x + Fn.sin(x),
+        IntegerNumber.two,
+      ).series('x', order: 4);
+      check(poleSq.removeOrder().evaluate({'x': 0.1}))
+          .isCloseTo(math.pow(10.0 + math.sin(0.1), 2), 1e-4);
+
+      // Fractional power with valuation != 0 requiring order expansion
+      final zeroLead4 = Pow.of(
+        IntegerNumber.one - Fn.cos(x),
+        FractionNumber.half,
+      ).series('x', order: 4);
+      check(zeroLead4.removeOrder().evaluate({'x': 0.1}))
+          .isCloseTo(math.sqrt(1.0 - math.cos(0.1)), 1e-6);
+
+      // abs with complex constant falls back to non-differentiable
+      check(() => Fn.abs(ComplexNumber.i + x).series('x'))
+          .throws<UnsupportedError>();
+
+      // High-valuation inner arguments for lambertW and polylog
+      check(Fn.lambertW(Pow.of(x, IntegerNumber.of(5))).series('x', order: 3))
+          .equals(OrderTerm('x', 3));
+      check(
+        Fn.polylog(
+          IntegerNumber.two,
+          Pow.of(x, IntegerNumber.of(5)),
+        ).series('x', order: 3),
+      ).equals(OrderTerm('x', 3));
+
+      // Complete elliptic functions at non-zero expansion point
+      check(
+        Fn.ellipticK(x)
+            .series('x', point: FractionNumber.half, order: 2)
+            .toString(),
+      ).contains('ellipticK');
+      check(
+        Fn.ellipticE(x)
+            .series('x', point: FractionNumber.half, order: 2)
+            .toString(),
+      ).contains('ellipticE');
+
+      // Gamma pole via RealNumber evaluation and binomial(x, 0)
+      check(() => Fn.gamma(x - const RealNumber(1.0)).series('x', order: 2))
+          .throws<UnsupportedError>();
+      check(Fn.binomial(x, IntegerNumber.zero).series('x', order: 3))
+          .equals((IntegerNumber.one + OrderTerm('x', 3)).simplify());
+
+      // Regular atan2, non-zero-center polylog, and undefined Taylor point
+      check(Fn.atan2(x, IntegerNumber.one).series('x', order: 2))
+          .equals((x + OrderTerm('x', 2)).simplify());
+      check(
+        Fn.polylog(IntegerNumber.two, x + FractionNumber.half)
+            .series('x', order: 2)
+            .removeOrder()
+            .substitute('x', IntegerNumber.zero)
+            .simplify(),
+      ).equals(Fn.polylog(IntegerNumber.two, FractionNumber.half).simplify());
+      check(() => Fn.ei(x).series('x', point: IntegerNumber.zero, order: 2))
+          .throws<UnsupportedError>();
+    });
   });
 }

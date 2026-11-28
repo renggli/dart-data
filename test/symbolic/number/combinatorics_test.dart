@@ -44,4 +44,15 @@ void main() {
       check(s[5][4]).equals(BigInt.from(10));
     });
   });
+
+  group('pollardsRho', () {
+    test('handles base cases and backtracking when gcd equals n', () {
+      check(pollardsRho(BigInt.one)).isNull;
+      check(pollardsRho(BigInt.two)).equals(BigInt.two);
+      check(pollardsRho(BigInt.from(4))).equals(BigInt.two);
+      // 49 and 25 hit g == n in Brent loop and resolve via backtracking.
+      check(pollardsRho(BigInt.from(49))).equals(BigInt.from(7));
+      check(pollardsRho(BigInt.from(25))).equals(BigInt.from(5));
+    });
+  });
 }

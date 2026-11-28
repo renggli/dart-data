@@ -76,6 +76,15 @@ void main() {
         check(s).equals('bx + a');
       },
     );
+
+    test('custom Comparable coefficients use DataType comparator for sign', () {
+      const customType = _SignedTagDataType();
+      final s = formatPolynomialTerms<_SignedTag>(customType, [
+        (exponent: 1, coefficient: const _SignedTag(2)),
+        (exponent: 0, coefficient: const _SignedTag(-3)),
+      ]);
+      check(s).equals('2x - 3');
+    });
   });
 
   group('Coefficient helpers', () {
@@ -118,4 +127,75 @@ void main() {
       check(isFloatPolynomialType(DataType.int32)).isFalse;
     });
   });
+}
+
+class _SignedTag implements Comparable<_SignedTag> {
+  const new(this.value);
+
+  final int value;
+
+  @override
+  int compareTo(_SignedTag other) => value.compareTo(other.value);
+
+  @override
+  String toString() => value.toString();
+
+  @override
+  bool operator ==(Object other) => other is _SignedTag && other.value == value;
+
+  @override
+  int get hashCode => value.hashCode;
+}
+
+class _SignedTagField extends Field<_SignedTag> {
+  const new();
+
+  @override
+  _SignedTag get additiveIdentity => const _SignedTag(0);
+
+  @override
+  _SignedTag get multiplicativeIdentity => const _SignedTag(1);
+
+  @override
+  _SignedTag neg(_SignedTag a) => _SignedTag(-a.value);
+
+  @override
+  _SignedTag add(_SignedTag a, _SignedTag b) => _SignedTag(a.value + b.value);
+
+  @override
+  _SignedTag sub(_SignedTag a, _SignedTag b) => _SignedTag(a.value - b.value);
+
+  @override
+  _SignedTag inv(_SignedTag a) => throw UnsupportedError('inv');
+
+  @override
+  _SignedTag mul(_SignedTag a, _SignedTag b) => _SignedTag(a.value * b.value);
+
+  @override
+  _SignedTag scale(_SignedTag a, num factor) =>
+      _SignedTag((a.value * factor).round());
+
+  @override
+  _SignedTag div(_SignedTag a, _SignedTag b) => _SignedTag(a.value ~/ b.value);
+}
+
+final class _SignedTagDataType extends DataType<_SignedTag> {
+  const new();
+
+  @override
+  String get name => 'signedTag';
+
+  @override
+  _SignedTag get defaultValue => const _SignedTag(0);
+
+  @override
+  Field<_SignedTag> get field => const _SignedTagField();
+
+  @override
+  int comparator(_SignedTag a, _SignedTag b) => a.compareTo(b);
+
+  @override
+  _SignedTag cast(Object? value) => value is _SignedTag
+      ? value
+      : throw ArgumentError.value(value, 'value', 'Expected _SignedTag');
 }

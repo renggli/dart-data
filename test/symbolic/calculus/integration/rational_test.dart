@@ -294,5 +294,63 @@ void main() {
         ).isLessThan(1e-8);
       }
     });
+
+    test('covers scaled trig/hyp reciprocals, linear-log, atanh, polylog, exp, and Hermite fallbacks', () {
+      for (final (src, env) in [
+        ('2 / cos(3*x + 1)^3', {'x': 0.2}),
+        ('2 / sin(3*x + 1)^3', {'x': 0.2}),
+        ('5 / (3 + 2 * ln(4*x + 1))', {'x': 1.5}),
+        ('5 / (3 + ln(4*x + 1))', {'x': 1.5}),
+        ('atanh(2*x + 1) / (3*x + 4)', {'x': -0.3}),
+        ('polylog(2, x) / x', {'x': 0.4}),
+        ('polylog(2, x^2) / x', {'x': 0.4}),
+        ('polylog(2, 2*x) / x', {'x': 0.25}),
+        ('polylog(2, 2*x^2) / x', {'x': 0.3}),
+        ('exp(2*x + 1) / (3*x + 4)^7', {'x': 0.5}),
+        ('2 * cos(3*x + 1) / (x + 2)', {'x': 0.5}),
+        ('2 * sinh(3*x + 1) / (x + 2)', {'x': 0.5}),
+        ('2 * cosh(3*x + 1) / (x + 2)', {'x': 0.5}),
+        ('2 * sin(3*x + 1) * exp(2*x) / (x + 2)', {'x': 0.5}),
+        ('2 * a * cos(3*x + 1) * exp(2*x) / (x + 2)', {'x': 0.5, 'a': 1.5}),
+        ('3 / (x * sqrt(4*x^2 - 9))', {'x': 2.0}),
+        (
+          'cos(x) / sqrt(sin(x)^2 - 4)',
+          {'x': 0.4},
+        ), // checks derivative even on complex-valued branch
+        ('cos(x) / (a + sin(x)^2)', {'x': 0.4, 'a': 2.0}),
+        ('(cos(x) + 1) / (sin(x) + x)', {'x': 0.4}),
+        ('(-cos(x) - 1) / (sin(x) + x)', {'x': 0.4}),
+        ('(cos(x) + 1) / (sin(x) + x)^2', {'x': 0.4}),
+        ('(-3*x^2 - 2*x - 1) / ((x^2 + 1)^2 * (x + 1)^2)', {'x': 0.4}),
+        ('(x + 1) / (x^4 + 2*x^2 + 3)^2', {'x': 0.4}),
+        ('1 / (x^2 - a^2)', {'x': 2.0, 'a': 1.3}),
+        ('1 / (x^3 + 3*a*x^2 + 3*a^2*x + a^3)', {'x': 0.4, 'a': 1.3}),
+        ('(sin(x)^2 + cos(x)^2 + cos(x)) / (x + sin(x) + 1)', {'x': 0.4}),
+        ('(sin(x)^2 + cos(x)^2 + cos(x)) / (x + sin(x) + 1)^2', {'x': 0.4}),
+        ('(1 + 2*sinh(x)^2) / (sinh(x)*cosh(x))', {'x': 0.4}),
+        ('(1 + 2*sinh(x)^2) / (sinh(x)*cosh(x) + 1)^2', {'x': 0.4}),
+      ]) {
+        final integrand = Expr.parse(src);
+        final anti = integrand.integrate('x');
+        check(anti.anyNode((n) => n is Integral)).isFalse;
+        final cEnv = {for (final e in env.entries) e.key: Complex(e.value)};
+        check(
+          (anti.derivative('x').evaluateComplex(cEnv) -
+                  integrand.evaluateComplex(cEnv))
+              .abs(),
+        ).isCloseTo(0.0, 1e-7);
+      }
+
+      // Dense multivariate rational denominator guard stays unevaluated cleanly
+      check(
+        Expr.parse('1 / (a*x^6 + b*x^5 + c*x^4 + d*x^3 + e*x + f)')
+            .integrate('x'),
+      ).isA<Integral>();
+      // Expanded repeated irreducible cubic denominator with parametric numerator
+      check(
+        Expr.parse('(3*x^2 + a) / (x^6 + 2*x^4 + 2*x^3 + x^2 + 2*x + 1)')
+            .integrate('x'),
+      ).isA<Integral>();
+    });
   });
 }

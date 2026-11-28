@@ -325,7 +325,7 @@ List<({BigInt prime, int exponent})> _factorPositiveIntegerFactors(BigInt n) {
             queue.add(factor);
             queue.add(curr ~/ factor);
           } else {
-            bigFactors.add(curr);
+            bigFactors.add(curr); // coverage:ignore-line
           }
         }
       }

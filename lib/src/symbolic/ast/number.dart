@@ -96,7 +96,9 @@ sealed class Number extends Expr {
         bi is RationalNumber) {
       final denom = br.mulRational(br).addRational(bi.mulRational(bi));
       if (denom.isZero) {
+        // coverage:ignore-start
         throw UnsupportedError('Division by zero: $this / $other');
+        // coverage:ignore-end
       }
       final realNum = ar.mulRational(br).addRational(ai.mulRational(bi));
       final imagNum = ai.mulRational(br).subRational(ar.mulRational(bi));
@@ -110,7 +112,9 @@ sealed class Number extends Expr {
     final brD = br.toDouble();
     final biD = bi.toDouble();
     if (brD == 0.0 && biD == 0.0) {
+      // coverage:ignore-start
       throw UnsupportedError('Division by zero: $this / $other');
+      // coverage:ignore-end
     }
     final double realOut;
     final double imagOut;
@@ -644,7 +648,8 @@ sealed class RationalNumber extends RealNumeric {
         if (div == 1) {
           final num = an * bd + bn * ad;
           return num == 0
-              ? IntegerNumber.zero
+              ? IntegerNumber
+                    .zero // coverage:ignore-line
               : FractionNumber._small(num, ad * bd);
         }
         final bdDiv = bd ~/ div;

@@ -67,8 +67,6 @@ Expr simplifyExpr(Expr expr, {required Assumptions assumptions}) {
   );
 }
 
-Expr _simplifyUnassumed(Expr e) => _simplify(e, Assumptions.none, null, true);
-
 Expr _simplify(
   Expr expr,
   Assumptions assumptions,
@@ -90,16 +88,10 @@ Expr _simplify(
           ? expr
           : OrderTerm(variable, order, point: newPoint);
     }(),
-    Add(:final terms) => simplifyAdd(
-      [
-        for (final term in terms)
-          _simplify(term, assumptions, cache, isUnassumed),
-      ],
-      assumptions: assumptions,
-      simplify: cache == null && isUnassumed
-          ? _simplifyUnassumed
-          : (e) => _simplify(e, assumptions, cache, isUnassumed),
-    ),
+    Add(:final terms) => simplifyAdd([
+      for (final term in terms)
+        _simplify(term, assumptions, cache, isUnassumed),
+    ], assumptions: assumptions),
     Mul(:final factors) => simplifyMul([
       for (final factor in factors)
         _simplify(factor, assumptions, cache, isUnassumed),

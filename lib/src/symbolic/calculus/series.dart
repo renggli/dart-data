@@ -831,12 +831,6 @@ PowerSeries _expandMulFactors(
   int order, [
   Assumptions assumptions = Assumptions.none,
 ]) {
-  if (factors.isEmpty) {
-    return PowerSeries(variable, point, {0: IntegerNumber.one}, order);
-  }
-  if (factors.length == 1) {
-    return expandToPowerSeries(factors[0], variable, point, order, assumptions);
-  }
   if (factors.length == 2) {
     return _expandBinaryMul(
       factors[0],

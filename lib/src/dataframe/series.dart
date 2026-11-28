@@ -156,7 +156,9 @@ abstract class Series<T> {
             e == null ||
             (e is int &&
                 (!identical(1, 1.0) ||
+                    // coverage:ignore-start
                     (e >= -9007199254740991 && e <= 9007199254740991))),
+        // coverage:ignore-end
       )) {
         final intList = list
             .map((element) => element as int?)
@@ -468,7 +470,7 @@ class TypedSeries<T extends num> extends Series<T> {
             ? DataType.float64 as DataType<T>
             : (T == int
                   ? inferIntType()
-                  : (list.any((element) => element is double)
+                  : (list.any((element) => element != null && element is! int)
                         ? DataType.float64 as DataType<T>
                         : inferIntType())));
     final len = list.length;

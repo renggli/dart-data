@@ -67,9 +67,13 @@ void main() {
         check(isSqrt3(RealNumber(math.sqrt(3)))).isFalse;
         check(isNegativeSqrt3(RealNumber(-math.sqrt(3)))).isFalse;
 
-        // 3^(-1/2) representation of sqrt(3)/3
+        // 3^(-1/2) and (1/3)^(1/2) representations of sqrt(3)/3
         check(isSqrt3Over3(Pow.of(IntegerNumber.of(3), RationalNumber(-1, 2))))
             .isTrue;
+        check(isSqrt3Over3(Pow.of(FractionNumber.third, FractionNumber.half)))
+            .isTrue;
+        check(isSqrt3Over3(Pow.of(FractionNumber.half, FractionNumber.half)))
+            .isFalse;
         check(isSqrt3Over3(const RealNumber(0.5773502691896257))).isFalse;
         check(isSqrt3Over2(const RealNumber(0.8660254037844386))).isFalse;
 

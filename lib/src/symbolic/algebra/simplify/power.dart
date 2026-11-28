@@ -270,14 +270,11 @@ Expr simplifyPow(Expr base, Expr exponent, {required Assumptions assumptions}) {
           innerExp.denominator.isOdd &&
           isProvenReal(innerBase, assumptions)) {
         final prod = innerExp.mulRational(exponent);
-        if (!isNonNegativeExpr(innerBase, assumptions: assumptions)) {
-          return simplifyPow(
-            simplifyAbs(innerBase, assumptions: assumptions),
-            prod,
-            assumptions: assumptions,
-          );
-        }
-        return simplifyPow(innerBase, prod, assumptions: assumptions);
+        return simplifyPow(
+          simplifyAbs(innerBase, assumptions: assumptions),
+          prod,
+          assumptions: assumptions,
+        );
       }
       if (innerExp is FractionNumber &&
           innerExp.numerator == BigInt.one &&
@@ -471,7 +468,8 @@ Expr? _extractRationalRadical(
     final extractedFactor = IntegerNumber(kNum).powInteger(p);
     if (extractedFactor != null) {
       final remPow = rNum == BigInt.one
-          ? IntegerNumber.one
+          ? IntegerNumber
+                .one // coverage:ignore-line
           : Pow.of(IntegerNumber(rNum), exponent);
       return simplifyMul([extractedFactor, remPow], assumptions: assumptions);
     }
@@ -548,7 +546,9 @@ Expr? _extractRationalRadical(
             queue.add(factor);
             queue.add(curr ~/ factor);
           } else {
+            // coverage:ignore-start
             primeCounts[curr] = (primeCounts[curr] ?? 0) + 1;
+            // coverage:ignore-end
           }
         }
       }

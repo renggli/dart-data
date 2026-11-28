@@ -7,7 +7,6 @@ import '../../algebra/simplify.dart';
 import '../../assumptions.dart';
 import '../../ast.dart';
 import '../../functions/fn.dart';
-import '../../oracle/sign.dart';
 import '../linear_form.dart';
 import 'definite.dart';
 import 'integration.dart';
@@ -140,27 +139,10 @@ Expr? tryChebyshevBinomial(
       );
       if (!hasUnevaluatedIntegral(uAntideriv, uName)) {
         final xVar = Variable(variable);
-        final Expr backSub;
-        if (n % q == 0) {
-          backSub =
-              (Pow.of(binomPow.base, RationalNumber(1, q)) *
-                      Pow.of(xVar, IntegerNumber.of(-(n ~/ q))))
-                  .simplify(assumptions: assumptions);
-        } else {
-          final backRad = Pow.of(
-            (a * Pow.of(xVar, IntegerNumber.of(-n)) + b).simplify(
-              assumptions: assumptions,
-            ),
-            RationalNumber(1, q),
-          );
-          final absXSignPow =
-              (n.isEven &&
-                  p.isOdd &&
-                  !isNonNegativeExpr(xVar, assumptions: assumptions))
-              ? Fn.sign(xVar)
-              : IntegerNumber.one;
-          backSub = (absXSignPow * backRad).simplify(assumptions: assumptions);
-        }
+        final backSub =
+            (Pow.of(binomPow.base, RationalNumber(1, q)) *
+                    Pow.of(xVar, IntegerNumber.of(-(n ~/ q))))
+                .simplify(assumptions: assumptions);
         return uAntideriv
             .substitute(uName, backSub)
             .simplify(assumptions: assumptions);
@@ -319,7 +301,8 @@ Expr? tryPolynomialOverSqrtQuadratic(Expr left, Expr right, String variable) {
             }
             if (ok) {
               return sumTerms.isEmpty
-                  ? IntegerNumber.zero
+                  ? IntegerNumber
+                        .zero // coverage:ignore-line
                   : Add.of(sumTerms).simplify();
             }
           }
@@ -443,7 +426,8 @@ Expr? tryPolynomialOverSqrtQuadratic(Expr left, Expr right, String variable) {
             }
             if (ok) {
               return results.isEmpty
-                  ? IntegerNumber.zero
+                  ? IntegerNumber
+                        .zero // coverage:ignore-line
                   : Add.of(results).simplify();
             }
           }

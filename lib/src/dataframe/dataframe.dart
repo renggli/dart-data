@@ -593,7 +593,7 @@ class DataFrame {
         castValue = replacement;
       }
       if (castValue == null) {
-        newCols.add(col);
+        newCols.add(col); // coverage:ignore-line
         continue;
       }
       newCols.add(col.tryFillNull(castValue) ?? col);

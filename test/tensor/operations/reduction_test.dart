@@ -395,6 +395,27 @@ void main() {
 
       check(() => t2D.argmin(target: Tensor<int>.filled(0, shape: [2])))
           .throws<ArgumentError>();
+
+      // Shared-memory target in axis mean and non-contiguous global min (initialValue == null)
+      final fresh2D = Tensor<double>.fromIterable(
+        [1.0, 2.0, 3.0, 4.0],
+        shape: [2, 2],
+      );
+      final sharedMeanTarget = Tensor<double>.internal(
+        type: DataType.float64,
+        layout: Layout(shape: [2]),
+        data: fresh2D.data,
+      );
+      check(fresh2D.mean(axis: 0, target: sharedMeanTarget))
+          .equals(sharedMeanTarget);
+      check(sharedMeanTarget.toFlatList()).deepEquals([2.0, 3.0]);
+
+      final freshIntGrid = Tensor<int>.fromIterable(
+        [5, 2, 1, 9],
+        shape: [2, 2],
+      );
+      final intMin = freshIntGrid.transpose([1, 0]).min();
+      check(intMin.getValue([])).equals(1);
     });
   });
 }

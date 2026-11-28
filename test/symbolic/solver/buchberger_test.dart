@@ -13,6 +13,11 @@ void main() {
         check(BuchbergerEngine.compute([])).isEmpty;
         check(BuchbergerEngine.compute([MultivariatePolynomial.zero(vars)]))
             .isEmpty;
+        final unitIdeal = BuchbergerEngine.compute([
+          MultivariatePolynomial.fromExpr(IntegerNumber.of(5), vars),
+        ]);
+        check(unitIdeal.length).equals(1);
+        check(unitIdeal.first.leadingMonomial().isZero).isTrue;
         check(BuchbergerEngine.autoreduce([])).isEmpty;
 
         // Inconsistent ideal: {x + y, x + y + 1} -> {1}

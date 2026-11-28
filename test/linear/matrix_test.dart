@@ -1608,5 +1608,23 @@ void main() {
       check(converted.get(1, 1)).equals(4.0);
       check(converted.type).equals(DataType.float64);
     });
+
+    test('syrk fallback for non-float matrices', () {
+      final m = Matrix<int>.fromRows([
+        [1, 2],
+        [3, 4],
+      ]);
+      final s = m.syrk();
+      check(s[0][0]).equals(5);
+      check(s[0][1]).equals(11);
+      check(s[1][0]).equals(11);
+      check(s[1][1]).equals(25);
+
+      final sT = m.syrk(transpose: true);
+      check(sT[0][0]).equals(10);
+      check(sT[0][1]).equals(14);
+      check(sT[1][0]).equals(14);
+      check(sT[1][1]).equals(20);
+    });
   });
 }

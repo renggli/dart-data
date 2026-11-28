@@ -450,24 +450,6 @@ class BareissEngine {
     ).expand().simplify(assumptions: assumptions);
     if (!_hasDiv(cancelled)) return cancelled;
 
-    // Sequential factor division: if den factors into multiple factors, divide sequentially
-    final denFactors = <Expr>[];
-    collectFactors(den.factor(assumptions: assumptions), denFactors);
-    if (denFactors.length > 1) {
-      var current = num;
-      var allClean = true;
-      for (final f in denFactors) {
-        current = _exactDivide(current, f, assumptions);
-        if (_hasDiv(current)) {
-          allClean = false;
-          break;
-        }
-      }
-      if (allClean && !_hasDiv(current)) {
-        return current.expand().simplify(assumptions: assumptions);
-      }
-    }
-
     return (num / den).simplify(assumptions: assumptions);
   }
 

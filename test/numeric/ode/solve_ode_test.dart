@@ -450,7 +450,105 @@ void main() {
         );
         check(multiNaN.y[0][0].isNaN).isTrue;
         check(multiNaN.y[1][0]).isCloseTo(math.exp(0.05), 1e-5);
+
+        // Sub-1e-15 interval in Hermite interpolation uses endpoint fallback
+        final tinyEval = solveOde(
+          f: (t, y) => Vector<double>.fromList([y[0]], type: DataType.float64),
+          t0: 0.0,
+          tEnd: 1e-15,
+          y0: Vector<double>.fromList([1.0], type: DataType.float64),
+          stepSize: 0.5e-15,
+          minStep: 1e-16,
+          tEval: [0.2e-15],
+        );
+        check(tinyEval.y[0][0]).isCloseTo(1.0, 1e-12);
       },
     );
+
+    test('RK45 and BDF2 handle sub-1e-15 truncated rejection, singular Jacobian, and step-2 Newton retry', () {
+      // Truncated final step <= 1e-15 with failing error check in RK45
+      final rk45Trunc = solveOde(
+        f: (t, y) => Vector<double>.fromList([
+          if (t > 0.5e-15) 1e30 else 0.0,
+        ], type: DataType.float64),
+        t0: 0.0,
+        tEnd: 1e-15,
+        y0: Vector<double>.fromList([1.0], type: DataType.float64),
+        method: OdeMethod.dormandPrince45,
+        stepSize: 2e-15,
+        minStep: 1e-16,
+      );
+      check(rk45Trunc.converged).isFalse;
+
+      // Truncated final step <= 1e-15 with failing error check in BDF2
+      final bdf2Trunc = solveOde(
+        f: (t, y) => Vector<double>.fromList([
+          if (t > 1.5e-15) 1e30 else 0.0,
+        ], type: DataType.float64),
+        t0: 0.0,
+        tEnd: 2e-15,
+        y0: Vector<double>.fromList([1.0], type: DataType.float64),
+        method: OdeMethod.bdf2,
+        stepSize: 1e-15,
+        minStep: 1e-16,
+      );
+      check(bdf2Trunc.converged).isFalse;
+
+      // BDF2 startup step singular Jacobian (NaN Jacobian triggers StateError)
+      final bdf2SingStep1 = solveOde(
+        f: (t, y) => Vector<double>.fromList([
+          if (t == 0.0) 1.0 else if (y[0] > 1.0 + 5e-7) double.nan else 2.0,
+        ], type: DataType.float64),
+        t0: 0.0,
+        tEnd: 2.0,
+        y0: Vector<double>.fromList([0.0], type: DataType.float64),
+        method: OdeMethod.bdf2,
+        stepSize: 1.0,
+        minStep: 1.0,
+      );
+      check(bdf2SingStep1.converged).isFalse;
+
+      // BDF2 main loop (step >= 2): Jacobian refresh (iter >= 3), step halving, minStep abort, singular matrix
+      final bdf2MainNonlin = solveOde(
+        f: (t, y) => Vector<double>.fromList([
+          if (t <= 0.011) -y[0] else -100.0 * y[0] * y[0] * y[0],
+        ], type: DataType.float64),
+        t0: 0.0,
+        tEnd: 0.5,
+        y0: Vector<double>.fromList([1.0], type: DataType.float64),
+        method: OdeMethod.bdf2,
+        stepSize: 0.01,
+        relativeTolerance: 1e-10,
+        absoluteTolerance: 1e-12,
+      );
+      check(bdf2MainNonlin.converged).isTrue;
+
+      // BDF2 main loop singular Jacobian (StateError catch) with step halving and minStep abort
+      final bdf2MainSing = solveOde(
+        f: (t, y) => Vector<double>.fromList([
+          if (t <= 0.011) 0.0 else if (y[0] > 5e-7) double.nan else 1.0,
+        ], type: DataType.float64),
+        t0: 0.0,
+        tEnd: 0.1,
+        y0: Vector<double>.fromList([0.0], type: DataType.float64),
+        method: OdeMethod.bdf2,
+        stepSize: 0.01,
+        minStep: 0.01,
+      );
+      check(bdf2MainSing.converged).isFalse;
+
+      final bdf2MainHalf = solveOde(
+        f: (t, y) => Vector<double>.fromList([
+          if (t <= 0.011) 0.0 else if (y[0] > 5e-7) double.nan else 1.0,
+        ], type: DataType.float64),
+        t0: 0.0,
+        tEnd: 0.1,
+        y0: Vector<double>.fromList([0.0], type: DataType.float64),
+        method: OdeMethod.bdf2,
+        stepSize: 0.01,
+        minStep: 0.005,
+      );
+      check(bdf2MainHalf.converged).isFalse;
+    });
   });
 }

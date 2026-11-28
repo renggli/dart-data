@@ -447,6 +447,30 @@ void main() {
       ]);
       check(() => cubicComplex.roots).throws<UnsupportedError>();
     });
+
+    test(
+      'gcd throws ArgumentError when floating-point remainder overflows',
+      () {
+        final denseA = DensePolynomial<double>.fromCoefficients([
+          1.0,
+          1.0,
+          1.0,
+        ]);
+        final denseB = DensePolynomial<double>.fromCoefficients([1e300, 1e-20]);
+        check(() => denseA.gcd(denseB)).throws<ArgumentError>();
+
+        final compA = CompressedPolynomial<double>.fromMap({
+          0: 1.0,
+          1: 1.0,
+          2: 1.0,
+        });
+        final compB = CompressedPolynomial<double>.fromMap({
+          0: 1e300,
+          1: 1e-20,
+        });
+        check(() => compA.gcd(compB)).throws<ArgumentError>();
+      },
+    );
   });
 
   group('Polynomial equality, hashing, and formatting', () {

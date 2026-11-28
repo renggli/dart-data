@@ -456,5 +456,226 @@ void main() {
       check(repComplex.dependsOn('C1')).isTrue;
       check(repComplex.dependsOn('C4')).isTrue;
     });
+
+    test('solves coupled IVPs, multi-factor separable ODEs, and variable collisions', () {
+      const x = Variable('x');
+      const y = Variable('y');
+      final dy = Derivative(y, 'x');
+
+      // Coupled 2nd-order IVP (both ICs depend on C1 and C2)
+      final coupled = Expr.parse('diff(y, x, 2) - y').solveOde(
+        dependent: 'y',
+        independent: 'x',
+        at: 0,
+        initialValues: [2, 0],
+      );
+      check(coupled).equals(Expr.parse('exp(-x) + exp(x)').simplify());
+
+      // Coupled partial IC (1 IC for 2 constants)
+      final partialCoupled = Expr.parse(
+        'diff(y, x, 2) - y',
+      ).solveOde(dependent: 'y', independent: 'x', at: 0, initialValues: [2]);
+      check(partialCoupled.dependsOn('C2')).isTrue;
+
+      // Unsolvable ICs (both empty-deps undefined and coupled unsolvable system) throw StateError
+      check(
+        () => Expr.parse('diff(y, x, 2) - y').solveOde(
+          dependent: 'y',
+          independent: 'x',
+          at: 0,
+          initialValues: [Constant.undefined, 0],
+        ),
+      ).throws<StateError>();
+      check(
+        () => Expr.parse('diff(y, x, 2) - y').solveOde(
+          dependent: 'y',
+          independent: 'x',
+          at: 0,
+          initialValues: [
+            Pow.of(const Variable('C1'), IntegerNumber.two) + IntegerNumber.two,
+            0,
+          ],
+          assumptions: Assumptions.real,
+        ),
+      ).throws<StateError>();
+
+      // Separable ODE with multiple xFactors (nonlinear in y) and multiple yFactors
+      final multiSepX = (dy - x * (x + IntegerNumber.one) * y * y).solveOde(
+        dependent: 'y',
+        independent: 'x',
+      );
+      check(multiSepX.dependsOn('C1')).isTrue;
+      check(
+        (multiSepX.derivative('x') -
+                x * (x + IntegerNumber.one) * multiSepX * multiSepX)
+            .expand()
+            .simplify(),
+      ).equals(IntegerNumber.zero);
+
+      final multiSepY = (dy - x * (y * y + IntegerNumber.one) / y).solveOde(
+        dependent: 'y',
+        independent: 'x',
+      );
+      check(multiSepY.dependsOn('C1')).isTrue;
+
+      // Variable name collision with _yPrime
+      final collisionSol = (dy - const Variable('_yPrime') * y).solveOde(
+        dependent: 'y',
+        independent: 'x',
+      );
+      check(collisionSol.dependsOn('_yPrime')).isTrue;
+      check(collisionSol.dependsOn('C1')).isTrue;
+    });
+
+    test('solves higher-order real/complex repeated roots, RealNumber coeffs, and shifted forcing', () {
+      const x = Variable('x');
+      const y = Variable('y');
+
+      // Higher-order error contracts
+      check(
+        () =>
+            Expr.parse('diff(y, x, 2)^2 + y')
+                .solveOde(dependent: 'y', independent: 'x'),
+      ).throws<UnsupportedError>();
+      check(
+        () =>
+            Expr.parse('diff(y, x, 2) + y^2')
+                .solveOde(dependent: 'y', independent: 'x'),
+      ).throws<UnsupportedError>();
+      check(
+        () =>
+            Expr.parse('x * diff(y, x, 2) + y')
+                .solveOde(dependent: 'y', independent: 'x'),
+      ).throws<UnsupportedError>();
+      check(
+        () =>
+            Expr.parse('diff(y, x, 5) - diff(y, x) - y')
+                .solveOde(dependent: 'y', independent: 'x'),
+      ).throws<UnsupportedError>();
+      check(
+        () =>
+            Expr.parse('diff(y, x, 6) - diff(y, x, 2) - diff(y, x)')
+                .solveOde(dependent: 'y', independent: 'x'),
+      ).throws<UnsupportedError>();
+      check(
+        () =>
+            Expr.parse('diff(y, x, 2) + y - ln(x)')
+                .solveOde(dependent: 'y', independent: 'x'),
+      ).throws<UnsupportedError>();
+
+      // Multiplicity 3 real root: (D - 1)^3 y = 0 -> (C1 + C2*x + C3*x^2)*exp(x)
+      final mult3Real = Expr.parse(
+        'diff(y, x, 3) - 3*diff(y, x, 2) + 3*diff(y, x) - y',
+      ).solveOde(dependent: 'y', independent: 'x');
+      check(
+        (mult3Real.derivative('x', order: 3) -
+                IntegerNumber.of(3) * mult3Real.derivative('x', order: 2) +
+                IntegerNumber.of(3) * mult3Real.derivative('x') -
+                mult3Real)
+            .expand()
+            .simplify(),
+      ).equals(IntegerNumber.zero);
+
+      // Non-conjugate complex root of multiplicity 3: (D - i)^3 y = 0
+      final mult3Complex =
+          (Derivative(y, 'x', order: 3) -
+                  IntegerNumber.of(3) *
+                      ComplexNumber.i *
+                      Derivative(y, 'x', order: 2) -
+                  IntegerNumber.of(3) * Derivative(y, 'x') +
+                  ComplexNumber.i * y)
+              .solveOde(dependent: 'y', independent: 'x');
+      check(mult3Complex.dependsOn('C1')).isTrue;
+      check(mult3Complex.dependsOn('C3')).isTrue;
+
+      // RealNumber coefficients in _rootMultiplicity (repeated and distinct roots)
+      final realCoeffOde = Expr.parse('diff(y, x, 2) - 2.0*diff(y, x) + 1.0*y')
+          .solveOde(dependent: 'y', independent: 'x');
+      check(realCoeffOde.dependsOn('C1')).isTrue;
+      check(realCoeffOde.dependsOn('C2')).isTrue;
+
+      final distinctRealCoeffOde = Expr.parse(
+        'diff(y, x, 3) - 6.0*diff(y, x, 2) + 11.0*diff(y, x) - 6.0*y',
+      ).solveOde(dependent: 'y', independent: 'x');
+      check(distinctRealCoeffOde.dependsOn('C1')).isTrue;
+      check(distinctRealCoeffOde.dependsOn('C3')).isTrue;
+
+      // Non-evaluable special functions in order-3 coefficients triggering catch paths
+      final badLambertCoeff =
+          (Derivative(y, 'x', order: 3) -
+                  (const RealNumber(1.0) +
+                          Fn.lambertW(IntegerNumber.one, IntegerNumber.of(5))) *
+                      Derivative(y, 'x', order: 2))
+              .solveOde(dependent: 'y', independent: 'x');
+      check(badLambertCoeff.dependsOn('C1')).isTrue;
+
+      final symCoeff =
+          (Derivative(y, 'x', order: 3) -
+                  Call.symbolic('f', [const RealNumber(1.0)]) *
+                      Derivative(y, 'x', order: 2))
+              .solveOde(dependent: 'y', independent: 'x');
+      check(symCoeff.dependsOn('C1')).isTrue;
+
+      final badBetaLambert =
+          (Derivative(y, 'x', order: 2) +
+                  Pow.of(
+                        Fn.lambertW(IntegerNumber.one, IntegerNumber.of(5)),
+                        IntegerNumber.two,
+                      ) *
+                      y)
+              .solveOde(dependent: 'y', independent: 'x');
+      check(badBetaLambert.dependsOn('C1')).isTrue;
+
+      final badBetaSym =
+          (Derivative(y, 'x', order: 2) +
+                  Pow.of(
+                        Call.symbolic('f', [IntegerNumber.one]),
+                        IntegerNumber.two,
+                      ) *
+                      y)
+              .solveOde(dependent: 'y', independent: 'x');
+      check(badBetaSym.dependsOn('C1')).isTrue;
+
+      // Scaled and phase-shifted forcing terms: 2*sin(x), exp(2*x+1), cos(2*x+1), sin(2*x+1)
+      final scaledForcing = Expr.parse('diff(y, x, 2) + y - 2 * sin(x)')
+          .solveOde(dependent: 'y', independent: 'x');
+      check(
+        (scaledForcing.derivative('x', order: 2) +
+                scaledForcing -
+                IntegerNumber.two * Fn.sin(x))
+            .simplify(),
+      ).equals(IntegerNumber.zero);
+
+      final shiftedExp = Expr.parse('diff(y, x, 2) + y - exp(2*x + 1)')
+          .solveOde(dependent: 'y', independent: 'x');
+      check(
+        (shiftedExp.derivative('x', order: 2) +
+                shiftedExp -
+                Pow.of(Constant.e, IntegerNumber.two * x + IntegerNumber.one))
+            .simplify(),
+      ).equals(IntegerNumber.zero);
+
+      final shiftedCos = Expr.parse('diff(y, x, 2) + y - cos(2*x + 1)')
+          .solveOde(dependent: 'y', independent: 'x');
+      check(
+        (shiftedCos.derivative('x', order: 2) +
+                shiftedCos -
+                Fn.cos(IntegerNumber.two * x + IntegerNumber.one))
+            .expandTrig()
+            .expand()
+            .simplify(),
+      ).equals(IntegerNumber.zero);
+
+      final shiftedSin = Expr.parse('diff(y, x, 2) + y - sin(2*x + 1)')
+          .solveOde(dependent: 'y', independent: 'x');
+      check(
+        (shiftedSin.derivative('x', order: 2) +
+                shiftedSin -
+                Fn.sin(IntegerNumber.two * x + IntegerNumber.one))
+            .expandTrig()
+            .expand()
+            .simplify(),
+      ).equals(IntegerNumber.zero);
+    });
   });
 }

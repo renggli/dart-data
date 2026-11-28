@@ -36,6 +36,11 @@ void main() {
 
       final roots2 = findDenominatorRoots(Expr.parse('1 / (x^2 - 4)'), 'x');
       check(roots2).unorderedEquals([-2.0, 2.0]);
+
+      final roots3 = findDenominatorRoots(Expr.parse('1 / (x^2 - 2)'), 'x');
+      check(roots3.length).equals(2);
+      check(roots3.any((r) => (r - math.sqrt2).abs() < 1e-12)).isTrue;
+      check(roots3.any((r) => (r + math.sqrt2).abs() < 1e-12)).isTrue;
     });
 
     test('isOddIntegrandWithoutInteriorPoles checks symmetry and poles', () {
@@ -48,6 +53,36 @@ void main() {
           assumptions: Assumptions.none,
         ),
       ).isTrue;
+
+      check(
+        isOddIntegrandWithoutInteriorPoles(
+          Expr.parse('x^3 / (y^2 + 1)'),
+          'x',
+          -const Variable('a'),
+          const Variable('a'),
+          assumptions: Assumptions.none,
+        ),
+      ).isTrue;
+
+      check(
+        isOddIntegrandWithoutInteriorPoles(
+          Expr.parse('1 / sin(x)'),
+          'x',
+          IntegerNumber.of(-1),
+          IntegerNumber.one,
+          assumptions: Assumptions.none,
+        ),
+      ).isFalse;
+
+      check(
+        isOddIntegrandWithoutInteriorPoles(
+          Expr.parse('1 / sin(ln(x))'),
+          'x',
+          IntegerNumber.of(-1),
+          IntegerNumber.one,
+          assumptions: Assumptions.none,
+        ),
+      ).isFalse;
 
       // Even function is not odd
       check(
@@ -689,6 +724,157 @@ void main() {
       final absSinDiffVal = Expr.parse('abs(sin(x) - sin(2 * x))')
           .integrate('x', from: 0, to: Constant.pi);
       check(absSinDiffVal.evaluate()).isCloseTo(2.5, 1e-9);
+    });
+
+    test('covers negative poles, descending jumps, King trig canonicalization, and piecewise floor/abs variants', () {
+      // Negative infinity interior pole
+      check(Expr.parse('-1 / x^2').integrate('x', from: -1, to: 1))
+          .equals(-Constant.infinity);
+
+      // Antiderivative jump with descending bounds
+      check(
+        Expr.parse('1 / (2 + cos(x))')
+            .integrate('x', from: Expr.parse('2 * pi'), to: 0),
+      ).equals(Expr.parse('-2 * pi / sqrt(3)').simplify());
+
+      // Interior sin(x)^2 pole at pi in [1, 4]
+      check(Expr.parse('1 / sin(x)^2').integrate('x', from: 1, to: 4))
+          .equals(Constant.infinity);
+
+      // Antiderivative non-linear tan jump
+      final nonLinJump = Expr.parse('2 * x / (2 + cos(x^2))')
+          .integrate('x', from: 0, to: 3);
+      check(nonLinJump).isNotA<Integral>();
+      check(nonLinJump.evaluate()).isCloseTo(
+        2.0 * math.pi / math.sqrt(3.0) +
+            2.0 / math.sqrt(3.0) * math.atan(math.tan(4.5) / math.sqrt(3.0)),
+        1e-9,
+      );
+
+      // Antiderivative sign(x - 1) jump: sqrt(x^2 - 2*x + 1) with real domain on [0, 3]
+      final signJump = Expr.parse('sqrt(x^2 - 2 * x + 1)').integrate(
+        'x',
+        from: 0,
+        to: 3,
+        assumptions: const Assumptions(domains: {'x': VariableDomain.real}),
+      );
+      check(signJump).equals(RationalNumber(5, 2));
+
+      // Endpoint limit with ln(num / den) expansion
+      final lnQuotLim = Expr.parse('1 / (x * sqrt(x^2 + 1))')
+          .integrate('x', from: 1, to: Constant.infinity);
+      check(lnQuotLim.evaluate())
+          .isCloseTo(math.log(1.0 + math.sqrt(2.0)), 1e-10);
+
+      // Fallback even-power fractional singularity when raw antiderivative fails
+      final fallbackEven = Expr.parse(
+        '((x - 1)^2)^(-1/3) / (1 + ((x - 1)^2)^(1/3))',
+      ).integrate('x', from: 0, to: 2);
+      check(fallbackEven).isNotA<Integral>();
+      check(fallbackEven.evaluate()).isCloseTo(3.0 * math.pi / 2.0, 1e-8);
+
+      final fallbackEvenRev = Expr.parse(
+        '((x - 1)^2)^(-1/3) / (1 + ((x - 1)^2)^(1/3))',
+      ).integrate('x', from: 2, to: 0);
+      check(fallbackEvenRev.evaluate()).isCloseTo(-3.0 * math.pi / 2.0, 1e-8);
+
+      // King's property with Mul negative power and odd/even trig/hyp canonicalization
+      check(
+        Expr.parse('1 / (2 + 2 * tan(x)^2)')
+            .integrate('x', from: 0, to: Expr.parse('pi / 2')),
+      ).equals(Expr.parse('pi / 8').simplify());
+      check(
+        Expr.parse('tan(x - 1) * cosh(x - 1)').integrate('x', from: 0, to: 2),
+      ).equals(IntegerNumber.zero);
+      check(
+        Expr.parse('sinh(x - 1) * cos(x - 1)').integrate('x', from: 0, to: 2),
+      ).equals(IntegerNumber.zero);
+      check(
+        Expr.parse('tanh(x - 1) * cos(x - 1)').integrate('x', from: 0, to: 2),
+      ).equals(IntegerNumber.zero);
+      check(
+        Expr.parse('sin(x - 1) * cosh(x - 1)').integrate('x', from: 0, to: 2),
+      ).equals(IntegerNumber.zero);
+
+      // Half-period anti-symmetry with bounded tan(c * cos(x))
+      check(
+        Expr.parse('tan(1/2 * cos(x))')
+            .integrate('x', from: 0, to: Expr.parse('2 * pi')),
+      ).equals(IntegerNumber.zero);
+
+      // Reciprocal symmetry with non-polynomial / high-power denominators
+      final recSqrt = Expr.parse('1 / (x * (1 + sqrt(x)))')
+          .integrate('x', from: RationalNumber(1, 4), to: 4);
+      check(recSqrt.evaluate()).isCloseTo(math.log(4.0), 1e-10);
+      check(
+        Expr.parse('1 / (x + x^2021)')
+            .integrate('x', from: FractionNumber.half, to: 2),
+      ).equals(Fn.ln(IntegerNumber.two));
+      check(
+        Expr.parse('1 / (x * (1 + x^14))')
+            .integrate('x', from: FractionNumber.half, to: 2)
+            .evaluate(),
+      ).isCloseTo(math.log(2.0), 1e-10);
+
+      // Floor / ceil descending, small ceil, multiple floor+ceil, nested floor
+      check(Fn.floor(x).integrate('x', from: 3, to: 0))
+          .equals(IntegerNumber.of(-3));
+      check(Fn.ceil(x).integrate('x', from: 0, to: 4))
+          .equals(IntegerNumber.of(10));
+      check(
+        (Fn.floor(Expr.parse('2 * x')) + Fn.ceil(Expr.parse('3 * x')))
+            .integrate('x', from: 0, to: 2),
+      ).equals(IntegerNumber.of(10));
+      check(Fn.floor(x + Fn.floor(x)).integrate('x', from: 0, to: 2))
+          .equals(IntegerNumber.two);
+
+      // Descending abs, scaled |sin|, |cos|, odd-pi |sin|, unit-coeff |c0 + sin|
+      check(Fn.abs(x).integrate('x', from: 3, to: -2))
+          .equals(RationalNumber(-13, 2));
+      check(
+        (IntegerNumber.two * Fn.abs(Fn.sin(x))).integrate(
+          'x',
+          from: 0,
+          to: Expr.parse('2 * pi'),
+        ),
+      ).equals(IntegerNumber.of(8));
+      check(Fn.abs(Fn.cos(x)).integrate('x', from: 0, to: Expr.parse('2 * pi')))
+          .equals(IntegerNumber.of(4));
+      check(
+        Fn.abs(Fn.sin(x))
+            .integrate('x', from: Constant.pi, to: Expr.parse('2 * pi')),
+      ).equals(IntegerNumber.two);
+      final unitSinAbs = Expr.parse('abs(1/2 + sin(x))')
+          .integrate('x', from: 0, to: Expr.parse('2 * pi'));
+      check(unitSinAbs.evaluate())
+          .isCloseTo(4.0 * math.cos(math.pi / 6.0) + math.pi / 3.0, 1e-8);
+
+      // Interior sin(x) pole splitting, ln(|num/den|) endpoint expansion, and reciprocal common-factor cancel
+      check(Expr.parse('1 / sin(x)').integrate('x', from: 1, to: 4))
+          .isA<Integral>();
+      check(
+        Expr.parse('1 / cos(x)')
+            .integrate('x', from: 0, to: Expr.parse('pi / 2')),
+      ).equals(Constant.infinity);
+      check(
+        Expr.parse('1 / (x^2 - 3)')
+            .integrate('x', from: 2, to: Constant.infinity)
+            .evaluate(),
+      ).isCloseTo(
+        math.log((2.0 + math.sqrt(3.0)) / (2.0 - math.sqrt(3.0))) /
+            (2.0 * math.sqrt(3.0)),
+        1e-12,
+      );
+      check(
+        Expr.parse('(1 + x^14) / ((1 + x^14) * (x + x^16))')
+            .integrate('x', from: FractionNumber.half, to: 2)
+            .evaluate(),
+      ).isCloseTo(
+        Expr.parse('1 / (x + x^16)')
+            .integrate('x', from: FractionNumber.half, to: 2)
+            .evaluate(),
+        1e-10,
+      );
     });
   });
 }

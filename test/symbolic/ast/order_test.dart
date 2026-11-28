@@ -314,5 +314,28 @@ void main() {
       check(compareStructural(cRat, cReal)).equals(-1);
       check(compareStructural(cReal, cRat)).equals(1);
     });
+
+    test('breaks ties between distinct FunctionSpec instances with identical name and runtimeType', () {
+      const x = Variable('x');
+      final specA = UnaryFunctionSpec(
+        id: FunctionId.symbolic,
+        name: 'customOp',
+        doc: 'first',
+        category: FunctionCategory.symbolic,
+        evalReal: (v) => v,
+        evalComplex: (z) => z,
+      );
+      final specB = UnaryFunctionSpec(
+        id: FunctionId.symbolic,
+        name: 'customOp',
+        doc: 'second',
+        category: FunctionCategory.symbolic,
+        evalReal: (v) => v,
+        evalComplex: (z) => z,
+      );
+      final cmp = compareStructural(specA(x), specB(x));
+      check(cmp == 0).isFalse;
+      check(compareStructural(specB(x), specA(x))).equals(-cmp);
+    });
   });
 }

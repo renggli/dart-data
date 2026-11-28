@@ -360,6 +360,30 @@ void main() {
         tolerance: 1e-12,
       );
       check(largeVal).isCloseTo(1000.0 * math.sin(1.0), 1e-10);
+
+      // Endpoint-pole transform handles overflow in 2*t*f(x) cleanly
+      var overflowWarned = false;
+      final overflowPole = integrate(
+        (x) => x > 0.5 ? 1e308 : 1.0 / math.sqrt(x),
+        0.0,
+        2.0,
+        poles: [0.0],
+        onWarning: (_, _) => overflowWarned = true,
+      );
+      check(overflowPole.isNaN).isTrue;
+      check(overflowWarned).isTrue;
+
+      // Endpoint-pole transform handles ArgumentError thrown by integrand
+      var argErrWarned = false;
+      final argErrPole = integrate(
+        (x) => x > 0.5 ? (throw ArgumentError('bad')) : 1.0 / math.sqrt(x),
+        0.0,
+        2.0,
+        poles: [0.0],
+        onWarning: (_, _) => argErrWarned = true,
+      );
+      check(argErrPole.isNaN).isTrue;
+      check(argErrWarned).isTrue;
     });
   });
 }

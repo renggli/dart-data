@@ -278,6 +278,8 @@ void main() {
       check(upperGammaComplex(Complex.nan, zSmall).isNaN).isTrue;
       check(gammaPInv(0.02, 0.99)).isGreaterThan(0.0);
       check(gammaQInv(0.02, 0.01)).isGreaterThan(0.0);
+      check(gammaPInv(500.0, 1e-300)).isGreaterThan(0.0);
+      check(gammaQInv(500.0, 1e-300)).isGreaterThan(500.0);
     });
   });
 }

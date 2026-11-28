@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:checks/checks.dart';
+import 'package:data/src/symbolic/functions/elementary_specs.dart';
 import 'package:data/symbolic.dart';
 import 'package:data/type.dart';
+import 'package:more/number.dart' show Complex;
 import 'package:test/scaffolding.dart';
 
 void main() {
@@ -163,6 +165,27 @@ void main() {
       check(reFn(const Complex(3, 4))).equals(const Complex(3));
       check(imFn(const Complex(3, 4))).equals(const Complex(4));
       check(conjFn(const Complex(3, 4))).equals(const Complex(3, -4));
+
+      check(absSpec.evaluateReal([-2.5])).equals(2.5);
+      check(cosSpec.evaluateComplex([Complex.i]).a)
+          .isCloseTo((math.exp(1.0) + math.exp(-1.0)) / 2.0, 1e-12);
+      check(tanSpec.evaluateComplex([Complex.i]).b)
+          .isCloseTo((math.exp(2.0) - 1.0) / (math.exp(2.0) + 1.0), 1e-12);
+      check(absSpec.evaluateComplex([const Complex(3, 4)]).a)
+          .isCloseTo(5.0, 1e-12);
+      check(lnSpec.evaluateComplex([Complex.i]).b)
+          .isCloseTo(math.pi / 2.0, 1e-12);
+
+      check(Fn.re(x * IntegerNumber.two).derivative('x'))
+          .equals(IntegerNumber.two);
+      check(Fn.im(x * IntegerNumber.two).derivative('x'))
+          .equals(IntegerNumber.zero);
+      check(Fn.conj(x * IntegerNumber.two).derivative('x'))
+          .equals(IntegerNumber.two);
+      check(Fn.re(z).derivative('z', assumptions: complexZ)).isA<Derivative>();
+      check(Fn.im(z).derivative('z', assumptions: complexZ)).isA<Derivative>();
+      check(Fn.conj(z).derivative('z', assumptions: complexZ))
+          .isA<Derivative>();
     });
 
     test('toRectangular and toPolar normal forms', () {

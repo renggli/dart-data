@@ -1,4 +1,5 @@
 import 'package:checks/checks.dart';
+import 'package:data/src/symbolic/calculus/integration/trigonometric.dart';
 import 'package:data/symbolic.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
@@ -370,5 +371,117 @@ void main() {
         ).isCloseTo(0.0, 1e-8);
       }
     });
+
+    test(
+      'integrates trig sum-to-product, shift-angle, and hyperbolic products',
+      () {
+        for (final (source, pt) in const [
+          ('sin(x^2 + 1) + sin(x^2 - 1)', 0.5),
+          ('(cos(x) - sin(x)) / (1 + sin(2 * x))', 0.3),
+          ('2 * sin(x^2 + 1) - 2 * sin(x^2 - 1)', 0.5),
+          ('2 * cos(x^2 + 1) - 2 * cos(x^2 - 1)', 0.5),
+          ('2 * sin(x^2 + 1) + 2 * sin(x^2 - 1)', 0.5),
+          ('2 * cos(x^2 + 1) + 2 * cos(x^2 - 1)', 0.5),
+          ('(cos(x) + sin(x)) / (1 + sin(2 * x))', 0.3),
+          ('cos(5 * x / 2) * sqrt(sin(x))', 0.4),
+          ('cos(5 * x / 2) * sqrt(cos(x))', 0.4),
+          ('sin(5 * x / 2) * sqrt(cos(x))', 0.4),
+          ('x * sin(x)^2 * cos(2 * x)', 0.4),
+          ('x * sin(2 * x) * cos(3 * x)', 0.4),
+          ('x * exp(x) * sin(2 * x) * cos(3 * x)', 0.4),
+          ('x * sinh(x)^3', 0.4),
+          ('x * cosh(x)^2', 0.4),
+          ('x * cosh(x)^3', 0.4),
+          ('x * cosh(x)^4', 0.4),
+          ('sinh(x)^2 * cosh(x)^3', 0.4),
+          ('sinh(x) * cosh(x)^2', 0.4),
+          ('cosh(x) * sinh(x)^2', 0.4),
+          ('1 / (1 + sinh(x)^2)', 0.4),
+          ('1 / (1 + cosh(x)^2)', 0.4),
+          ('(sinh(x) * cosh(x)) / (1 + cosh(x)^2)', 0.4),
+          ('cosh(x) / (sinh(x) * (1 + sinh(x)^2))', 0.4),
+          ('exp(x + 1) / (exp(x) + sinh(x))', 0.4),
+          ('1 / (tan(x) + sin(x))', 0.3),
+          ('(sin(x) + cos(x))^2 * sin(x) * cos(x)', 0.4),
+        ]) {
+          final expr = Expr.parse(source);
+          final anti = expr.integrate('x');
+          check(anti.anyNode((n) => n is Integral)).isFalse;
+          check(
+            (anti.derivative('x').evaluate({'x': pt}) -
+                    expr.evaluate({'x': pt}))
+                .abs(),
+          ).isCloseTo(0.0, 1e-8);
+        }
+
+        final sumSym = Expr.parse('2 * a * sin(x^2 + 1) - 2 * a * sin(x^2 - 1)')
+            .integrate('x');
+        check(sumSym.anyNode((n) => n is Integral)).isFalse;
+
+        final symDirichlet = Expr.parse(
+          'sin(a + b * x)^(-1.0) * cos(a + b * x)^3',
+        ).integrate('x');
+        check(symDirichlet.anyNode((n) => n is Integral)).isFalse;
+        final dEnv = {'x': 0.4, 'a': 0.3, 'b': 0.8};
+        check(
+          (symDirichlet.derivative('x').evaluate(dEnv) -
+                  Expr.parse('sin(a + b * x)^(-1.0) * cos(a + b * x)^3')
+                      .evaluate(dEnv))
+              .abs(),
+        ).isCloseTo(0.0, 1e-8);
+
+        const x = Variable('x');
+        final tp1 = tryTrigPowerProduct(
+          Fn.sin(x),
+          Pow.of(Fn.cos(x), IntegerNumber.two),
+          'x',
+        );
+        check(tp1).isNotNull();
+        final tp2 = tryTrigPowerProduct(
+          Fn.cos(x),
+          Pow.of(Fn.sin(x), IntegerNumber.two),
+          'x',
+        );
+        check(tp2).isNotNull();
+        final tp3 = tryTrigPowerProduct(
+          Pow.of(Fn.sin(x), IntegerNumber.of(4)),
+          Pow.of(Fn.cos(x), IntegerNumber.of(9)),
+          'x',
+        );
+        check(tp3).isNotNull();
+        final tp4 = tryTrigPowerProduct(
+          Pow.of(Fn.cos(x), IntegerNumber.of(4)),
+          Pow.of(Fn.sin(x), IntegerNumber.of(9)),
+          'x',
+        );
+        check(tp4).isNotNull();
+        final hp1 = tryHypPowerProduct(
+          Fn.sinh(x),
+          Pow.of(Fn.cosh(x), IntegerNumber.two),
+          'x',
+          assumptions: Assumptions.none,
+        );
+        check(hp1).isNotNull();
+        final hp2 = tryHypPowerProduct(
+          Fn.cosh(x),
+          Pow.of(Fn.sinh(x), IntegerNumber.two),
+          'x',
+          assumptions: Assumptions.none,
+        );
+        check(hp2).isNotNull();
+        final polySinCos = tryPolyTrigPowerReduction([
+          x,
+          Fn.sin(IntegerNumber.two * x),
+          Fn.cos(IntegerNumber.of(3) * x),
+        ], 'x');
+        check(polySinCos).isNotNull();
+
+        check(
+          Expr.parse('sin(x^3) + cos(x^5)')
+              .integrate('x')
+              .anyNode((n) => n is Integral),
+        ).isTrue;
+      },
+    );
   });
 }

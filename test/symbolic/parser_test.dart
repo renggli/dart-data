@@ -508,6 +508,29 @@ void main() {
         check(() => Expr.parse('ellipticPi(1)')).throws<FormatException>();
         check(() => Expr.parse('hypergeometric(1, 2)'))
             .throws<FormatException>();
+
+        check(Expr.parse('O((x^2)^3)')).equals(OrderTerm('x', 6));
+        check(Expr.parse('O(x + y)'))
+            .equals(OrderTerm('x', 1, point: -const Variable('y')));
+        check(Expr.parse('O(-x + a^2)')).equals(
+          OrderTerm(
+            'x',
+            1,
+            point: Pow.of(const Variable('a'), IntegerNumber.two),
+          ),
+        );
+        check(() => Expr.parse('O(x + y + z)')).throws<FormatException>();
+        check(() => Expr.parse('O(sin(x) + 1)')).throws<FormatException>();
+        check(() => Expr.parse('integrate(x, 1, 0, 1)'))
+            .throws<FormatException>();
+        check(() => Expr.parse('diff(x, 1, 2)')).throws<FormatException>();
+        check(() => Expr.parse('diff(x, 1, 2, 0)')).throws<FormatException>();
+        check(() => Expr.parse('diff(x, x, 0, 1)')).throws<FormatException>();
+        check(() => Expr.parse('limit(x, 1, 0, both)'))
+            .throws<FormatException>();
+        check(() => Expr.parse('laguerreL(-1, x, 1)'))
+            .throws<FormatException>();
+        check(() => Expr.parse('laguerreL(1)')).throws<FormatException>();
       },
     );
 

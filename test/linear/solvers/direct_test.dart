@@ -34,6 +34,19 @@ void main() {
       final x = solveRref(a, b);
       check(x.get(0, 0)).equals(Fraction(1));
       check(x.get(1, 0)).equals(Fraction(2));
+
+      // Row swap during Gauss-Jordan elimination when leading pivot is zero
+      final swappedA = Matrix<Fraction>.fromRows([
+        [Fraction(0), Fraction(1)],
+        [Fraction(1), Fraction(0)],
+      ]);
+      final swappedB = Matrix<Fraction>.fromRows([
+        [Fraction(7)],
+        [Fraction(3)],
+      ]);
+      final swappedX = solveRref(swappedA, swappedB);
+      check(swappedX.get(0, 0)).equals(Fraction(3));
+      check(swappedX.get(1, 0)).equals(Fraction(7));
     });
 
     test('solveUnderdeterminedMatrix finds minimum norm solution', () {

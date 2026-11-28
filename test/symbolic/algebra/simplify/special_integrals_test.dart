@@ -178,6 +178,33 @@ void main() {
           const RealNumber(-0.1),
         ]).simplify(),
       ).isA<ComplexNumber>();
+      check(
+        Fn.appellF1([
+          IntegerNumber.one,
+          IntegerNumber.one,
+          IntegerNumber.one,
+          IntegerNumber.two,
+          FractionNumber.half,
+          const RealNumber(0.25),
+        ]).simplify(),
+      ).isA<RealNumber>();
+      check(
+        Fn.appellF1([
+          IntegerNumber.one,
+          IntegerNumber.one,
+          IntegerNumber.one,
+          IntegerNumber.two,
+          const RealNumber(2.0),
+          const RealNumber(0.5),
+        ]).simplify(),
+      ).isA<ComplexNumber>();
+      check(
+        Fn.ellipticPi(
+          const RealNumber(0.5),
+          const RealNumber(1.5),
+          const RealNumber(2.0),
+        ).simplify(),
+      ).isA<ComplexNumber>();
     });
   });
 }

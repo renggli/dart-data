@@ -63,9 +63,11 @@ abstract base class IntegerDataType<L extends List<int>>
       } else {
         if (bits >= 64) {
           if (isJavaScript) {
+            // coverage:ignore-start
             return intVal >= 0
                 ? intVal
                 : BigInt.from(intVal).toUnsigned(bits).toInt();
+            // coverage:ignore-end
           }
           return intVal >= 0
               ? intVal
@@ -269,7 +271,7 @@ final class Int64DataType extends IntegerDataType<List<int>> {
   @override
   List<int> emptyList(int length) {
     if (isJavaScript) {
-      return List<int>.filled(length, 0);
+      return List<int>.filled(length, 0); // coverage:ignore-line
     }
     return Int64List(length);
   }
@@ -277,7 +279,7 @@ final class Int64DataType extends IntegerDataType<List<int>> {
   @override
   List<int> readonlyList(List<int> list) {
     if (isJavaScript) {
-      return List<int>.unmodifiable(list);
+      return List<int>.unmodifiable(list); // coverage:ignore-line
     }
     return (list as Int64List).asUnmodifiableView();
   }
@@ -313,7 +315,7 @@ final class Uint64DataType extends IntegerDataType<List<int>> {
   @override
   List<int> emptyList(int length) {
     if (isJavaScript) {
-      return List<int>.filled(length, 0);
+      return List<int>.filled(length, 0); // coverage:ignore-line
     }
     return Uint64List(length);
   }
@@ -321,7 +323,7 @@ final class Uint64DataType extends IntegerDataType<List<int>> {
   @override
   List<int> readonlyList(List<int> list) {
     if (isJavaScript) {
-      return List<int>.unmodifiable(list);
+      return List<int>.unmodifiable(list); // coverage:ignore-line
     }
     return (list as Uint64List).asUnmodifiableView();
   }

@@ -636,5 +636,187 @@ void main() {
             .simplify(assumptions: rBound),
       ).equals(Expr.parse('-ln(1 - r)').simplify(assumptions: rBound));
     });
+
+    test('covers negative-exponent infinite sums, log sums, telescoping, and binomial edge cases', () {
+      const k = Variable('k');
+      const n = Variable('n');
+      const r = Variable('r');
+
+      final negExpPow = Sum(
+        Pow.of(r, -k),
+        'k',
+        IntegerNumber.one,
+        Constant.infinity,
+      ).simplify();
+      check(negExpPow).isA<Piecewise>();
+
+      final oscPlusPow = Sum(
+        (Pow.of(r, k + IntegerNumber.one) + IntegerNumber.one) *
+                Fn.sin(k + IntegerNumber.one) -
+            (Pow.of(r, k) + IntegerNumber.one) * Fn.sin(k),
+        'k',
+        IntegerNumber.zero,
+        Constant.infinity,
+      ).simplify();
+      check(oscPlusPow).isA<Sum>();
+
+      final oscInf = Sum(
+        Fn.cos(k + IntegerNumber.one) - Fn.cos(k),
+        'k',
+        IntegerNumber.zero,
+        Constant.infinity,
+      ).simplify();
+      check(oscInf).isA<Sum>();
+
+      check(
+        Sum(
+          Fn.ln((k + IntegerNumber.one) / k),
+          'k',
+          IntegerNumber.one,
+          n,
+        ).simplify(),
+      ).equals(Fn.ln(n + IntegerNumber.one).simplify());
+
+      final shiftedRat = Expr.parse(
+        'sum((2 * k + 1) / (k^2 * (k + 1)^2), k, 1, n)',
+      ).simplify();
+      check(shiftedRat.substitute('n', IntegerNumber.of(3)).simplify())
+          .equals(RationalNumber(15, 16));
+
+      check((Fn.sin(k + IntegerNumber.one) - Fn.sin(k)).sum('k', 1, n)).equals(
+        (Fn.sin(n + IntegerNumber.one) - Fn.sin(IntegerNumber.one)).simplify(),
+      );
+      check((Fn.cos(k + IntegerNumber.two) - Fn.cos(k)).sum('k', 1, n)).equals(
+        (Fn.cos(n + IntegerNumber.one) +
+                Fn.cos(n + IntegerNumber.two) -
+                Fn.cos(IntegerNumber.one) -
+                Fn.cos(IntegerNumber.two))
+            .simplify(),
+      );
+      check(
+        (Pow.of(k + IntegerNumber.one, FractionNumber.half) -
+                Pow.of(k, FractionNumber.half))
+            .sum('k', 1, n),
+      ).equals(
+        (Pow.of(n + IntegerNumber.one, FractionNumber.half) - IntegerNumber.one)
+            .simplify(),
+      );
+      check(
+        (Fn.sin(IntegerNumber.of(5) - k) - Fn.sin(IntegerNumber.of(6) - k)).sum(
+          'k',
+          1,
+          n,
+        ),
+      ).equals(
+        (Fn.sin(IntegerNumber.of(5) - n) - Fn.sin(IntegerNumber.of(5)))
+            .simplify(),
+      );
+
+      check(
+        Fn.binomial(n, k).sum('k', IntegerNumber.one, n),
+      ).equals((Pow.of(IntegerNumber.two, n) - IntegerNumber.one).simplify());
+
+      check(
+        (Fn.binomial(const Variable('a'), const Variable('r') - k) *
+                Fn.binomial(const Variable('z'), k))
+            .sum('k', IntegerNumber.zero, const Variable('r')),
+      ).equals(
+        Fn.binomial(
+          const Variable('a') + const Variable('z'),
+          const Variable('r'),
+        ).simplify(),
+      );
+
+      final multiPolyBinom =
+          ((k + IntegerNumber.one) *
+                  (k + IntegerNumber.two) *
+                  Fn.binomial(n, k))
+              .sum('k', IntegerNumber.zero, n);
+      check(multiPolyBinom.substitute('n', IntegerNumber.two).simplify())
+          .equals(IntegerNumber.of(26));
+
+      check(
+        Expr.parse('(-1)^k * k * binomial(n, k)').sum(
+          'k',
+          IntegerNumber.zero,
+          n,
+          assumptions: Assumptions.none.withBounds(
+            'n',
+            lower: IntegerNumber.two,
+          ),
+        ),
+      ).equals(IntegerNumber.zero);
+    });
+
+    test('covers Digamma constants, shifted factorials, even-root and unit-disk infinite series', () {
+      const x = Variable('x');
+
+      check(
+        Expr.parse('sum(1 / ((k + 1.0) * (k + 0.5)), k, 0, infinity)')
+            .simplify(),
+      ).isNotNull();
+      check(
+        Expr.parse('sum(1 / (2 * (k + 1) * (k + 1/2)), k, 0, infinity)')
+            .simplify(),
+      ).equals(Expr.parse('digamma(1) - digamma(1/2)').simplify());
+      check(
+        Expr.parse('sum(1 / (a * (k + 1) * (k + 1/2)), k, 0, infinity)')
+            .simplify(),
+      ).equals(Expr.parse('2 / a * (digamma(1) - digamma(1/2))').simplify());
+      check(
+        Expr.parse(
+          'sum(1 / (2 * (k + 1)) - 1 / (2 * (k + 3/2)), k, 0, infinity)',
+        ).simplify(),
+      ).equals(Expr.parse('1/2 * (digamma(3/2) - digamma(1))').simplify());
+
+      check(Expr.parse('sum(1 / (k + 2)!, k, 0, infinity)').simplify())
+          .equals((Constant.e - IntegerNumber.two).simplify());
+
+      check(Expr.parse('sum(0^k / (2*k + 1)!, k, 0, infinity)').simplify())
+          .equals(IntegerNumber.one);
+
+      check(Expr.parse('sum(x^(4*k) / (2*k)!, k, 0, infinity)').simplify())
+          .equals(Fn.cosh(x * x).simplify());
+      check(
+        Expr.parse('sum(4^k * x^(2*k) / (2*k)!, k, 0, infinity)').simplify(),
+      ).equals(Fn.cosh(IntegerNumber.two * x).simplify());
+      check(
+        Expr.parse('sum(2^k * x^(4*k) / (2*k)!, k, 0, infinity)').simplify(),
+      ).equals(
+        Fn.cosh(Pow.of(IntegerNumber.two, FractionNumber.half) * x * x)
+            .simplify(),
+      );
+      check(
+        Expr.parse('sum(a^k * x^(2*k) / (2*k)!, k, 0, infinity)').simplify(),
+      ).equals(
+        Fn.cosh(Pow.of(const Variable('a'), FractionNumber.half) * x)
+            .simplify(),
+      );
+      check(Expr.parse('sum(2^k / (2*k)!, k, 0, infinity)').simplify()).equals(
+        Fn.cosh(Pow.of(IntegerNumber.two, FractionNumber.half)).simplify(),
+      );
+
+      check(Expr.parse('sum((-1)^k / (-2*k - 1), k, 0, infinity)').simplify())
+          .equals((-Constant.pi / IntegerNumber.of(4)).simplify());
+
+      check(Expr.parse('sum((0.5)^n / n, n, 1, infinity)').simplify())
+          .equals((-Fn.ln(const RealNumber(0.5))).simplify());
+      check(Expr.parse('sum(sin(1)^n / n, n, 1, infinity)').simplify()).equals(
+        (-Fn.ln(IntegerNumber.one - Fn.sin(IntegerNumber.one))).simplify(),
+      );
+      check(
+        Expr.parse('sum(lambertW(1)^n / n, n, 1, infinity)').simplify(),
+      ).equals(
+        (-Fn.ln(IntegerNumber.one - Fn.lambertW(IntegerNumber.one))).simplify(),
+      );
+      final tinyW = Fn.lambertW(RationalNumber(1, 1000000000000000));
+      check(
+        (Pow.of(tinyW, const Variable('n')) / const Variable('n')).sum(
+          'n',
+          IntegerNumber.one,
+          Constant.infinity,
+        ),
+      ).equals((-Fn.ln(IntegerNumber.one - tinyW)).simplify());
+    });
   });
 }

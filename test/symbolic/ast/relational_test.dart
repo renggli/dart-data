@@ -42,6 +42,11 @@ void main() {
         check(node.anyNode((e) => e == x)).isTrue;
         check(node.hashCode).equals(build(x, IntegerNumber.zero).hashCode);
       }
+
+      final pw = Piecewise([(relation: lt, expr: x)], otherwise: y);
+      check(
+        () => pw.mapChildren((e) => e is Relational ? IntegerNumber.one : e),
+      ).throws<StateError>();
     });
   });
 }

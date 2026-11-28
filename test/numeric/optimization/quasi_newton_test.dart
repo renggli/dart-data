@@ -122,6 +122,17 @@ void main() {
         maxIterations: 1,
       );
       check(maxIterRes.converged).isFalse;
+
+      // Underflow in directional derivative (slope == -0.0 >= 0.0) resets Hessian
+      final underflowSlope = bfgs(
+        (v) => 1e-200 * v[0] * v[0],
+        Vector<double>.fromList([1.0], type: DataType.float64),
+        gradient: (v) =>
+            Vector<double>.fromList([2e-200 * v[0]], type: DataType.float64),
+        tolerance: 1e-250,
+        maxIterations: 2,
+      );
+      check(underflowSlope.value.isFinite).isTrue;
     });
 
     test('validates bfgs arguments', () {

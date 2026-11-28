@@ -83,6 +83,9 @@ void main() {
       check(needsNegOperandParens(comp)).isTrue;
       check(needsNegOperandParens(-x)).isTrue;
       check(needsNegOperandParens(x)).isFalse;
+
+      check(formatDouble(-0.0, 0)).equals('0');
+      check(formatDouble(2.5, 0)).equals('3');
     });
   });
 }

@@ -144,6 +144,81 @@ void main() {
         ).equals(IntegerNumber.two);
         check(PolyQ.one.hashCode).equals(PolyQ.one.hashCode);
         check(PolyQ.one.toString()).isNotEmpty;
+
+        check(
+          PolyZ([BigInt.one, BigInt.two, BigInt.from(3)]) +
+              PolyZ([BigInt.one, BigInt.two]),
+        ).equals(PolyZ([BigInt.two, BigInt.from(4), BigInt.from(3)]));
+        check(
+          PolyZ([BigInt.one, BigInt.two]) -
+              PolyZ([BigInt.one, BigInt.two, BigInt.from(3)]),
+        ).equals(PolyZ([BigInt.zero, BigInt.zero, BigInt.from(-3)]));
+        check(
+          PolyZ([BigInt.from(32749), BigInt.zero, BigInt.one])
+              .squareFreeDecomposition(),
+        ).deepEquals([
+          (
+            factor: PolyZ([BigInt.from(32749), BigInt.zero, BigInt.one]),
+            multiplicity: 1,
+          ),
+        ]);
+        check(
+          (PolyZ.monomial(32749) + PolyZ.one).squareFreeDecomposition().length,
+        ).equals(1);
+
+        check(PolyQ.monomial(3)).equals(
+          PolyQ([
+            IntegerNumber.zero,
+            IntegerNumber.zero,
+            IntegerNumber.zero,
+            IntegerNumber.one,
+          ]),
+        );
+        check(
+          PolyQ([IntegerNumber.one, IntegerNumber.two, IntegerNumber.of(3)]) +
+              PolyQ([IntegerNumber.one, IntegerNumber.two]),
+        ).equals(
+          PolyQ([IntegerNumber.two, IntegerNumber.of(4), IntegerNumber.of(3)]),
+        );
+        check(
+          PolyQ([IntegerNumber.one, IntegerNumber.two, IntegerNumber.of(3)]) -
+              PolyQ([IntegerNumber.one, IntegerNumber.two]),
+        ).equals(
+          PolyQ([IntegerNumber.zero, IntegerNumber.zero, IntegerNumber.of(3)]),
+        );
+        final odd1 = PolyQ([
+          IntegerNumber.one,
+          IntegerNumber.one,
+          IntegerNumber.zero,
+          IntegerNumber.one,
+        ]);
+        final odd2 = PolyQ([
+          IntegerNumber.one,
+          IntegerNumber.two,
+          IntegerNumber.zero,
+          IntegerNumber.one,
+        ]);
+        check(odd1.resultant(odd2)).equals(IntegerNumber.negativeOne);
+
+        final hugeCoeff = IntegerNumber(BigInt.one << 33000);
+        final rA = PolyQ([
+          IntegerNumber.one,
+          IntegerNumber.zero,
+          IntegerNumber.zero,
+          IntegerNumber.one,
+        ]);
+        final rB = PolyQ([IntegerNumber.one, IntegerNumber.zero, hugeCoeff]);
+        check(rA.resultant(rB)).equals(IntegerNumber.zero);
+
+        final rC =
+            PolyQ([IntegerNumber.zero, IntegerNumber.zero, IntegerNumber.one]) +
+            PolyQ.constant(hugeCoeff);
+        final rD = PolyQ([
+          IntegerNumber.one,
+          IntegerNumber.zero,
+          IntegerNumber.two,
+        ]);
+        check(rC.resultant(rD)).equals(IntegerNumber.zero);
       },
     );
   });

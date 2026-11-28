@@ -484,7 +484,9 @@ class Layout {
       final slice = i < slices.length ? slices[i] : Slice.all;
       final step = slice.step;
       if (step == 0) {
+        // coverage:ignore-start
         throw ArgumentError.value(step, 'step', 'Slice step cannot be zero');
+        // coverage:ignore-end
       }
 
       final dim = shape[i];

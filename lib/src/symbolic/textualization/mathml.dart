@@ -136,7 +136,7 @@ String _formatAddMathMl(List<Expr> terms, int decimalPlaces) {
     case []:
       return '<mn>0</mn>';
     case [final single]:
-      return _toMathMl(single, decimalPlaces);
+      return _toMathMl(single, decimalPlaces); // coverage:ignore-line
     default:
       final buffer = StringBuffer('<mrow>')
         ..write(_formatAddTermMathMl(terms.first, decimalPlaces));

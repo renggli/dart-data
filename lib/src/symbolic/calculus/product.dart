@@ -86,27 +86,24 @@ Expr computeProduct(
   }
 
   // Concrete integer bounds
-  if ((a, b) case (
-    IntegerNumber(asInt: final start?),
-    IntegerNumber(asInt: final end?),
-  )) {
-    if (end < start) {
-      return IntegerNumber.one;
+  if ((a, b)
+      case (
+        IntegerNumber(asInt: final start?),
+        IntegerNumber(asInt: final end?),
+      )
+      when end - start <= 128) {
+    final factors = <Expr>[];
+    for (var k = start; k <= end; k++) {
+      factors.add(
+        simplifiedFactor
+            .substitute(variable, IntegerNumber.of(k))
+            .simplify(assumptions: indexAssumptions),
+      );
     }
-    if (end - start <= 128) {
-      final factors = <Expr>[];
-      for (var k = start; k <= end; k++) {
-        factors.add(
-          simplifiedFactor
-              .substitute(variable, IntegerNumber.of(k))
-              .simplify(assumptions: indexAssumptions),
-        );
-      }
-      return simplifyMul(
-        factors,
-        assumptions: assumptions,
-      ).simplify(assumptions: assumptions);
-    }
+    return simplifyMul(
+      factors,
+      assumptions: assumptions,
+    ).simplify(assumptions: assumptions);
   }
 
   final closed = closedFormProduct(simplifiedFactor, variable, a, b);
@@ -216,8 +213,7 @@ Expr? closedFormProduct(Expr factor, String variable, Expr a, Expr b) {
     final negLowerShifted = (-lowerShifted).simplify();
     if (slope == IntegerNumber.negativeOne &&
         (a is IntegerNumber && a.isZero) &&
-        upperShifted is Number &&
-        upperShifted.isZero &&
+        upperShifted == IntegerNumber.negativeOne &&
         !(negLowerShifted is Number && negLowerShifted.isZero)) {
       // prod_{k=0}^{n-1} (n - k) = n!
       return Fn.factorial(negLowerShifted);
@@ -699,23 +695,15 @@ Expr? evalTermAtInt(
   int value, {
   required Assumptions assumptions,
 }) {
-  try {
-    final sub = expr.substitute(variable, IntegerNumber.of(value));
-    final v = sub.simplify(assumptions: assumptions);
-    if (v == Constant.undefined ||
-        v == Constant.infinity ||
-        v == -Constant.infinity ||
-        v.anyNode((n) => n == Constant.undefined || n == Constant.infinity)) {
-      return null;
-    }
-    return v;
-  } on UnsupportedError {
-    return null;
-  } on ArgumentError {
-    return null;
-  } on StateError {
+  final sub = expr.substitute(variable, IntegerNumber.of(value));
+  final v = sub.simplify(assumptions: assumptions);
+  if (v == Constant.undefined ||
+      v == Constant.infinity ||
+      v == -Constant.infinity ||
+      v.anyNode((n) => n == Constant.undefined || n == Constant.infinity)) {
     return null;
   }
+  return v;
 }
 
 /// Decomposes exponential factors `base^(a*k + b)` in [factors] into

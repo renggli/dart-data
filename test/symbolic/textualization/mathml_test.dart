@@ -445,6 +445,15 @@ void main() {
       check(ml).contains('<math>');
       check(ml).contains('<mi>O</mi>');
       check(s.toMathMl(includeOrder: false).contains('<mi>O</mi>')).isFalse;
+      check(Mul.raw([const Variable('x')]).toMathMl(root: false))
+          .equals('<mi>x</mi>');
+      check(
+        Derivative(
+          const Variable('x'),
+          'x',
+          point: IntegerNumber.one,
+        ).toMathMl(root: false),
+      ).contains('<msub>');
     });
   });
 }

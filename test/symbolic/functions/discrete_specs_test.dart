@@ -1,5 +1,7 @@
 import 'package:checks/checks.dart';
+import 'package:data/src/symbolic/functions/discrete_specs.dart';
 import 'package:data/symbolic.dart';
+import 'package:more/number.dart' show Complex;
 import 'package:test/scaffolding.dart';
 
 void main() {
@@ -202,6 +204,22 @@ void main() {
           .equals(double.infinity);
       check(Fn.binomial(x, y).derivative('y').anyNode((n) => n is Derivative))
           .isFalse;
+
+      check(logAbsGammaWithSign(double.infinity).logAbs)
+          .equals(double.infinity);
+      check(logAbsGammaWithSign(double.negativeInfinity).logAbs.isNaN).isTrue;
+      check(logAbsBinomialWithSign(5.5, 2.5).sign).equals(1);
+      check(logAbsBinomialWithSign(-3.0, 2.0).sign).equals(1);
+      check(logAbsBinomialWithSign(-3.0, 3.0).sign).equals(-1);
+      check(Fn.factorial(Fn.factorial(x)).toString()).equals('(x!)!');
+      check(
+        () =>
+            Fn.min([x, IntegerNumber.one])
+                .evaluateComplex({'x': const Complex(1, 1)}),
+      ).throws<UnsupportedError>();
+      check(() => tupleSpec.evaluateReal([1.0])).throws<UnsupportedError>();
+      check(() => tupleSpec.evaluateComplex([Complex.one]))
+          .throws<UnsupportedError>();
     });
   });
 }

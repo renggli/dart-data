@@ -260,6 +260,14 @@ void main() {
         ).throws<StateError>();
         check(
           () => solve(
+            (x) => -1e308,
+            1e308,
+            method: RootMethod.newtonRaphson,
+            derivative: (_) => 1.0,
+          ),
+        ).throws<StateError>();
+        check(
+          () => solve(
             (x) => x * x - 4.0,
             100.0,
             method: RootMethod.newtonRaphson,

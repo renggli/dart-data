@@ -412,9 +412,11 @@ extension ReductionTensorExtension<T> on Tensor<T> {
         if (!it.moveNext()) {
           result =
               initialValue ??
+              // coverage:ignore-start
               (throw StateError(
                 'Cannot reduce empty tensor without initialValue',
               ));
+          // coverage:ignore-end
         } else {
           result = initialValue == null
               ? it.current

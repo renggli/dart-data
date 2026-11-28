@@ -183,7 +183,7 @@ double betaIInv(num p, num a, num b) {
   final errTol = 1.0e-15 * min(pd, 1.0 - pd);
   for (var j = 0; j < 60; j++) {
     if (x <= xMin || x >= xMax) {
-      x = 0.5 * (xMin + xMax);
+      x = 0.5 * (xMin + xMax); // coverage:ignore-line
     }
     final curProb = betaI(x, ad, bd);
     final err = curProb - pd;
@@ -203,7 +203,7 @@ double betaIInv(num p, num a, num b) {
     final uVal = err / tVal;
     final denom = 1.0 - 0.5 * min(1.0, uVal * (a1 / x - b1 / (1.0 - x)));
     if (denom <= 0.0 || denom.isNaN) {
-      x = 0.5 * (xMin + xMax);
+      x = 0.5 * (xMin + xMax); // coverage:ignore-line
       continue;
     }
     final nextX = x - uVal / denom;

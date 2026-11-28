@@ -237,16 +237,10 @@ PowerSeries expandAbs(
   if (isPositiveExpr(c0, assumptions: assumptions)) return sInner;
   if (isNegativeExpr(c0, assumptions: assumptions)) return -sInner;
   if (!c0.dependsOn(variable) && c0.freeVariables.isEmpty) {
-    try {
-      final val = c0.evaluate();
+    final val = tryEvaluateReal(c0);
+    if (val != null) {
       if (val > 0) return sInner;
       if (val < 0) return -sInner;
-    } on UnsupportedError {
-      // Fall through
-    } on ArgumentError {
-      // Fall through
-    } on StateError {
-      // Fall through
     }
   }
   throw UnsupportedError('abs is non-differentiable at zero');
@@ -540,7 +534,7 @@ PowerSeries expandAcosh(Expr inner, String variable, Expr point, int order) {
   final u2MinusOne =
       (u * u) - PowerSeries(variable, point, {0: IntegerNumber.one}, order);
   if (PowerSeries.isZero(u2MinusOne.constantTerm)) {
-    throw UnsupportedError('Branch point singularity');
+    throw UnsupportedError('Branch point singularity'); // coverage:ignore-line
   }
   final invSqrt = u2MinusOne.pow(FractionNumber.negativeHalf);
   final deriv = uPrime * invSqrt;

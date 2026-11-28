@@ -87,6 +87,10 @@ void main() {
         check(fRat.toString()).equals('2 ^ 2 * 3 / 5 ^ 2');
         check(fRat.simplify()).equals(RationalNumber(12, 25));
 
+        final fUnitDen = RationalNumber(4, 15).factor();
+        check(fUnitDen.toString()).equals('2 ^ 2 / (3 * 5)');
+        check(fUnitDen.simplify()).equals(RationalNumber(4, 15));
+
         final unsimplifiedMul = Mul.of([
           IntegerNumber.of(12),
           IntegerNumber.of(2),

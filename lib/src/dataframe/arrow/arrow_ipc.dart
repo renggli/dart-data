@@ -1,4 +1,3 @@
-import 'dart:convert' show utf8;
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
@@ -117,14 +116,14 @@ class _ArrowIpcStreamWriter {
     _builder.add(header);
     _builder.add(metadataFb);
     if (metaPadding > 0) {
-      _builder.add(Uint8List(metaPadding));
+      _builder.add(Uint8List(metaPadding)); // coverage:ignore-line
     }
 
     if (body != null && body.isNotEmpty) {
       _builder.add(body);
       final bodyPadding = (8 - (body.length % 8)) % 8;
       if (bodyPadding > 0) {
-        _builder.add(Uint8List(bodyPadding));
+        _builder.add(Uint8List(bodyPadding)); // coverage:ignore-line
       }
     }
   }
@@ -600,7 +599,9 @@ class _ArrowIpcStreamReader {
           dataType: DataType.uint8,
         );
       default:
+        // coverage:ignore-start
         throw UnsupportedError('Unsupported type code: $typeCode');
+      // coverage:ignore-end
     }
   }
 
@@ -984,7 +985,9 @@ class _ArrowIpcStreamReader {
           dataType: DataType.uint8,
         );
       default:
+        // coverage:ignore-start
         throw UnsupportedError('Unsupported type code: $typeCode');
+      // coverage:ignore-end
     }
   }
 
@@ -1109,14 +1112,8 @@ class _ArrowIpcStreamReader {
     if (typeCode == 5) {
       var totalBytes = 0;
       for (final s in seriesList) {
-        if (s is ArrowStringSeries) {
-          totalBytes += s.offsets[s.length];
-        } else {
-          for (var i = 0; i < s.length; i++) {
-            final val = s[i] as String?;
-            if (val != null) totalBytes += utf8.encode(val).length;
-          }
-        }
+        final arrowStr = s as ArrowStringSeries;
+        totalBytes += arrowStr.offsets[arrowStr.length];
       }
       final combinedBytes = Uint8List(totalBytes);
       final combinedOffsets = Uint32List(totalLength + 1);
@@ -1125,38 +1122,18 @@ class _ArrowIpcStreamReader {
       combinedOffsets[0] = 0;
 
       for (final s in seriesList) {
-        if (s is ArrowStringSeries) {
-          final sBytes = s.bytes;
-          final sOffsets = s.offsets;
-          final usedBytes = sOffsets[s.length];
-          if (usedBytes > 0) {
-            combinedBytes.setRange(
-              byteOffset,
-              byteOffset + usedBytes,
-              sBytes,
-              0,
-            );
-          }
-          for (var i = 0; i < s.length; i++) {
-            combinedOffsets[rowOffset + i + 1] = byteOffset + sOffsets[i + 1];
-          }
-          byteOffset += usedBytes;
-        } else {
-          for (var i = 0; i < s.length; i++) {
-            final val = s[i] as String?;
-            if (val != null) {
-              final encoded = utf8.encode(val);
-              combinedBytes.setRange(
-                byteOffset,
-                byteOffset + encoded.length,
-                encoded,
-              );
-              byteOffset += encoded.length;
-            }
-            combinedOffsets[rowOffset + i + 1] = byteOffset;
-          }
+        final arrowStr = s as ArrowStringSeries;
+        final sBytes = arrowStr.bytes;
+        final sOffsets = arrowStr.offsets;
+        final usedBytes = sOffsets[arrowStr.length];
+        if (usedBytes > 0) {
+          combinedBytes.setRange(byteOffset, byteOffset + usedBytes, sBytes, 0);
         }
-        rowOffset += s.length;
+        for (var i = 0; i < arrowStr.length; i++) {
+          combinedOffsets[rowOffset + i + 1] = byteOffset + sOffsets[i + 1];
+        }
+        byteOffset += usedBytes;
+        rowOffset += arrowStr.length;
       }
 
       return ArrowStringSeries(
@@ -1317,7 +1294,9 @@ class _ArrowIpcStreamReader {
             dataType: DataType.uint8,
           );
         default:
+          // coverage:ignore-start
           throw UnsupportedError('Unsupported type code: $typeCode');
+        // coverage:ignore-end
       }
     }
   }

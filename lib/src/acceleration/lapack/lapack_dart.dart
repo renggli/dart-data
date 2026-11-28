@@ -781,7 +781,9 @@ abstract final class LapackDart {
     if (!converged) return false;
 
     for (var i = 0; i < minMN; i++) {
-      s[sOffset + i] = sVals[i] == 0.0 ? 0.0 : sVals[i] * maxAbs;
+      final si = sVals[i] == 0.0 ? 0.0 : sVals[i] * maxAbs;
+      if (!si.isFinite) return false;
+      s[sOffset + i] = si;
     }
     if (computeU) {
       for (var i = 0; i < m; i++) {

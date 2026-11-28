@@ -58,9 +58,19 @@ void main() {
         Expr.parse('asin(x)^2'),
         points: const [0.2, 0.5, 0.8],
       );
+      check(
+        Pow.of(
+          Fn.asin(const Variable('x')),
+          const RealNumber(2.0),
+        ).integrate('x'),
+      ).isA<Integral>();
       verifyAntiderivative(
         Expr.parse('asin(x) / x^2'),
         points: const [0.2, 0.5, 0.8],
+      );
+      verifyAntiderivative(
+        Expr.parse('(x^2 + 1) * ln(x)^2'),
+        points: const [0.5, 1.2, 2.0],
       );
     });
 
@@ -143,6 +153,10 @@ void main() {
         verifyAntiderivative(
           Expr.parse('x^3 * e^(2 * x) * cos(3 * x)'),
           points: const [0.1, 0.4, 0.8],
+        );
+        verifyAntiderivative(
+          Expr.parse('(x^2 + 1) * exp(-x^2)'),
+          points: const [0.2, 0.6, 1.0],
         );
       },
     );

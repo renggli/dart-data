@@ -1,4 +1,5 @@
 import 'package:checks/checks.dart';
+import 'package:data/src/symbolic/calculus/puiseux_series.dart';
 import 'package:data/symbolic.dart';
 import 'package:test/scaffolding.dart';
 
@@ -182,5 +183,140 @@ void main() {
         check(series.coefficients[FractionNumber.half]).equals(Fn.cos(p));
       },
     );
+
+    test('handles zero-series products, non-positive orders, shifts, and compatibility checks', () {
+      const x = Variable('x');
+      final s1 = Expr.parse('sqrt(x) + x').toPuiseuxSeries('x', order: 2);
+      final zeroSmall = PuiseuxSeries(
+        'x',
+        IntegerNumber.zero,
+        const {},
+        RationalNumber(1, 2),
+      );
+      final zeroOrder = PuiseuxSeries(
+        'x',
+        IntegerNumber.zero,
+        const {},
+        IntegerNumber.zero,
+      );
+
+      check((zeroSmall * s1).order).equals(RationalNumber(1, 2));
+      check((s1 * zeroSmall).order).equals(RationalNumber(1, 2));
+      check(() => zeroSmall.powRational(FractionNumber.negativeHalf))
+          .throws<UnsupportedError>();
+      check(zeroOrder.powRational(FractionNumber.half).order)
+          .equals(IntegerNumber.zero);
+      check(s1.pow(FractionNumber.half).valuation).equals(RationalNumber(1, 4));
+      check(zeroOrder.derivative().order).equals(IntegerNumber.zero);
+      check(s1.integrate(constant: IntegerNumber.of(5)).constantTerm)
+          .equals(IntegerNumber.of(5));
+
+      final shifted = (x - IntegerNumber.one)
+          .pow(FractionNumber.half)
+          .toPuiseuxSeries('x', point: IntegerNumber.one, order: 2);
+      check(shifted.toExpr(includeOrder: false))
+          .equals(Pow.of(x - IntegerNumber.one, FractionNumber.half));
+
+      check(
+        () =>
+            s1 +
+            PuiseuxSeries('y', IntegerNumber.zero, const {}, IntegerNumber.two),
+      ).throws<ArgumentError>();
+      check(
+        () =>
+            s1 +
+            PuiseuxSeries('x', IntegerNumber.one, const {}, IntegerNumber.two),
+      ).throws<ArgumentError>();
+    });
+
+    test('handles zero-base, non-rational, and composition edge cases', () {
+      const x = Variable('x');
+      check(
+        () => expandSeriesForLimit(
+          Pow.of(x, FractionNumber.half),
+          'x',
+          2,
+          Assumptions.none,
+          requireOddDenominators: true,
+        ),
+      ).throws<UnsupportedError>();
+
+      final zeroProd =
+          (Pow.of(x, IntegerNumber.of(5)) *
+                  Fn.sin(Pow.of(x, FractionNumber.half)))
+              .toPuiseuxSeries('x', order: 2);
+      check(zeroProd.isZero).isTrue;
+
+      final zeroDiffProd =
+          ((Fn.sin(Pow.of(x, FractionNumber.half)) -
+                      Pow.of(x, FractionNumber.half)) *
+                  Fn.cos(Pow.of(x, FractionNumber.half)))
+              .toPuiseuxSeries('x', order: 1);
+      check(zeroDiffProd.isZero).isTrue;
+
+      check(() => Pow.of(IntegerNumber.zero, x).toPuiseuxSeries('x', order: 2))
+          .throws<UnsupportedError>();
+
+      final highZeroPow = Pow.of(
+        Pow.of(x, IntegerNumber.of(30)) + Pow.of(x, IntegerNumber.of(31)),
+        FractionNumber.half,
+      ).toPuiseuxSeries('x', order: 2);
+      check(highZeroPow.isZero).isTrue;
+
+      final irrationalPow = Pow.of(
+        IntegerNumber.one + Pow.of(x, FractionNumber.half),
+        Constant.pi,
+      ).toPuiseuxSeries('x', order: 2);
+      check(
+        irrationalPow.coefficients[FractionNumber.half]!.expand().simplify(),
+      ).equals(Constant.pi);
+
+      final posVarPow = Expr.parse('(1 + sqrt(x))^sqrt(x)')
+          .toPuiseuxSeries('x', order: 2);
+      check(posVarPow.coefficients[IntegerNumber.zero])
+          .equals(IntegerNumber.one);
+      check(posVarPow.coefficients[IntegerNumber.one])
+          .equals(IntegerNumber.one);
+
+      final lnMulti = Fn.ln(
+        IntegerNumber.one + Pow.of(x, FractionNumber.half) + x,
+      ).toPuiseuxSeries('x', order: 2);
+      check(lnMulti.coefficients[IntegerNumber.one])
+          .equals(FractionNumber.half);
+
+      final nonIntOrdConst = expandToPuiseuxSeries(
+        Fn.sin(IntegerNumber.one + Pow.of(x, IntegerNumber.of(5))),
+        'x',
+        IntegerNumber.zero,
+        RationalNumber(3, 2),
+      );
+      check(nonIntOrdConst.coefficients[IntegerNumber.zero])
+          .equals(Fn.sin(IntegerNumber.one));
+
+      check(
+        () => Fn.tan(
+          Constant.pi / IntegerNumber.two + Pow.of(x, FractionNumber.half),
+        ).toPuiseuxSeries('x', order: 2),
+      ).throws<UnsupportedError>();
+
+      final zeroOuter = Fn.floor(
+        FractionNumber.half + Pow.of(x, FractionNumber.half),
+      ).toPuiseuxSeries('x', order: 2);
+      check(zeroOuter.isZero).isTrue;
+
+      final withConst = (IntegerNumber.one + Pow.of(x, FractionNumber.half))
+          .toPuiseuxSeries('x', order: 2);
+      check(withConst.toExpr()).equals(
+        (IntegerNumber.one + Pow.of(x, FractionNumber.half) + OrderTerm('x', 2))
+            .simplify(),
+      );
+
+      check(
+        () => Fn.besselJ(
+          IntegerNumber.two,
+          Pow.of(x, FractionNumber.half),
+        ).toPuiseuxSeries('x', order: 2),
+      ).throws<UnsupportedError>();
+    });
   });
 }

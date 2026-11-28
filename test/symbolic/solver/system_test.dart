@@ -131,6 +131,9 @@ void main() {
       check(() => [Expr.parse('x = 1')].solve(['x', 'x']))
           .throws<ArgumentError>();
       check(
+        () => <Expr>[].solve(['x'], method: PolynomialSystemMethod.resultant),
+      ).throws<ArgumentError>();
+      check(
         [Relational.equal(const Variable('x'), IntegerNumber.of(3))]
             .solve(['x']),
       ).deepEquals([

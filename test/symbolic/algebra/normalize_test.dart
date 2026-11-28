@@ -32,6 +32,27 @@ void main() {
       final normP10 = p10.normalize();
       check(expressionCost(normP10) <= expressionCost(p10.simplify())).isTrue;
       check(normP10).equals(p10.simplify());
+
+      // Trigonometric and hyperbolic normalization when algebraic step retains trig nodes
+      check(Expr.parse('2 * sin(x) * cos(x)').normalize().toString())
+          .equals('sin(2 * x)');
+      check(Expr.parse('sin(x) / cos(x)').normalize().toString())
+          .equals('tan(x)');
+      check(Expr.parse('cosh(x)^2 + sinh(x)^2').normalize().toString())
+          .equals('cosh(2 * x)');
+      check(
+        Expr.parse('sin(x) + cos(x) + tan(x) + sinh(x) + cosh(x) + tanh(x)')
+            .normalize(),
+      ).isA<Add>();
+      check(Expr.parse('cosh(x) + 1').normalize()).isA<Add>();
+      check(Expr.parse('tanh(x) + 1').normalize()).isA<Add>();
+
+      // Trig contraction exceeding node budget skips secondary algebraic normalization
+      final bigTrig = Expr.parse(
+        'sin(2*x) * cos(3*x) * sin(5*x) * cos(7*x) * sin(11*x) * cos(13*x) * sin(17*x)',
+      );
+      check(bigTrig.normalize().evaluate({'x': 0.3}))
+          .isCloseTo(bigTrig.evaluate({'x': 0.3}), 1e-12);
     });
 
     test('scores OrderTerm, Relational, Piecewise, and BinderExpr nodes', () {

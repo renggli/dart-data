@@ -745,11 +745,6 @@ Complex _hypergeometric2F1InvLogarithmicComplex(
     return _normalizeZero(Complex.one - z).pow(c - a - b) *
         hypergeometric2F1Complex(caArg, Complex(q.toDouble()), c, z);
   }
-  if (_isNearRealInt(ca) && ca.a.round() <= 0) {
-    final q = ca.a.round();
-    return _normalizeZero(Complex.one - z).pow(c - a - b) *
-        hypergeometric2F1Complex(Complex(q.toDouble()), cb, c, z);
-  }
 
   final invZ = _normalizeZero(z.reciprocal());
   final negZ = _normalizeZero(-z);

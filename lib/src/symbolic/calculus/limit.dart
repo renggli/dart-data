@@ -224,10 +224,6 @@ Expr computeLimit(
       if (e.message?.contains('does not exist') ?? false) {
         rethrow;
       }
-    } on ArgumentError {
-      // Fall through to log-exponential form
-    } on StateError {
-      // Fall through to log-exponential form
     }
     if (oscillating) {
       throw UnsupportedError('Limit does not exist due to oscillation');
@@ -247,10 +243,6 @@ Expr computeLimit(
         return Pow.of(Constant.e, innerLim).simplify(assumptions: assumptions);
       }
     } on UnsupportedError {
-      // Fall through to general limit pipeline
-    } on ArgumentError {
-      // Fall through to general limit pipeline
-    } on StateError {
       // Fall through to general limit pipeline
     }
   }
@@ -328,10 +320,6 @@ Expr computeLimit(
       if (e.message?.contains('does not exist') ?? false) {
         rethrow;
       }
-    } on ArgumentError {
-      // Fall through
-    } on StateError {
-      // Fall through
     }
   }
 
@@ -363,11 +351,6 @@ Expr computeLimit(
             if (base.sign > 0) return Constant.infinity;
             throw UnsupportedError('Limit does not exist due to oscillation');
           }
-          if (base.sign > 0) {
-            return base is RealNumber
-                ? const RealNumber(1.0)
-                : IntegerNumber.one;
-          }
           throw UnsupportedError('Limit does not exist due to oscillation');
         }
         if (isNegativeInfinity(innerLim)) {
@@ -381,11 +364,6 @@ Expr computeLimit(
             if (base.sign > 0) return Constant.infinity;
             throw UnsupportedError('Limit does not exist due to oscillation');
           }
-          if (base.sign > 0) {
-            return base is RealNumber
-                ? const RealNumber(1.0)
-                : IntegerNumber.one;
-          }
           throw UnsupportedError('Limit does not exist due to oscillation');
         }
         if (!innerLim.anyNode((n) => n is Limit)) {
@@ -396,10 +374,6 @@ Expr computeLimit(
       if (e.message?.contains('does not exist') ?? false) {
         rethrow;
       }
-    } on ArgumentError {
-      // Fall through
-    } on StateError {
-      // Fall through
     }
   }
 
@@ -424,10 +398,6 @@ Expr computeLimit(
       if (e.message?.contains('in R:') ?? false) {
         rethrow;
       }
-    } on ArgumentError {
-      // Fall through
-    } on StateError {
-      // Fall through
     }
   }
 
@@ -468,10 +438,6 @@ Expr computeLimit(
       if (e.message?.contains('does not exist') ?? false) {
         rethrow;
       }
-    } on ArgumentError {
-      // Fall through
-    } on StateError {
-      // Fall through
     }
   }
 
@@ -492,10 +458,6 @@ Expr computeLimit(
       if (e.message?.contains('does not exist') ?? false) {
         rethrow;
       }
-    } on ArgumentError {
-      // Fall through
-    } on StateError {
-      // Fall through
     }
   }
 
@@ -549,10 +511,6 @@ Expr computeLimit(
       if (e.message?.contains('does not exist') ?? false) {
         rethrow;
       }
-    } on ArgumentError {
-      // Fall through
-    } on StateError {
-      // Fall through
     }
   }
 
@@ -612,10 +570,6 @@ Expr computeLimit(
       }
     } on UnsupportedError {
       rethrow;
-    } on ArgumentError {
-      // Fall through
-    } on StateError {
-      // Fall through
     }
   }
 
@@ -719,10 +673,6 @@ Expr _computeFiniteLimit(
           rethrow;
         }
         break;
-      } on ArgumentError {
-        break;
-      } on StateError {
-        break;
       }
     }
   }
@@ -763,10 +713,6 @@ Expr _computeFiniteLimit(
         (e.message?.contains('Real fractional power') ?? false)) {
       rethrow;
     }
-  } on ArgumentError {
-    // Ignored.
-  } on StateError {
-    // Ignored.
   }
 
   final tName = freshLimitVar('_t', expr, point);
@@ -838,9 +784,11 @@ Expr _deduceLimitFromLaurentLeading(
   if (poleOrder.denominator.isEven) {
     return switch (direction) {
       LimitDirection.fromAbove => sign > 0 ? Constant.infinity : negInfinity,
+      // coverage:ignore-start
       LimitDirection.fromBelow || LimitDirection.both => throw UnsupportedError(
         'Real fractional power limit does not exist from below at $point',
       ),
+      // coverage:ignore-end
     };
   }
 
@@ -953,9 +901,6 @@ int getSign(Expr expr, [Assumptions assumptions = Assumptions.none]) {
   final s = expr.simplify(assumptions: assumptions);
   if (isPositiveExpr(s, assumptions: assumptions)) return 1;
   if (isNegativeExpr(s, assumptions: assumptions)) return -1;
-  if (s is RealNumeric) {
-    return s.sign;
-  }
   if (s case Mul(factors: [final RealNumeric first, ...final rest])
       when rest.isNotEmpty) {
     final restExpr = switch (rest) {

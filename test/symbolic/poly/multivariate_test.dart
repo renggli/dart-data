@@ -161,6 +161,30 @@ void main() {
       // Unknown variable throws ArgumentError
       check(() => MultivariatePolynomial.fromExpr(Expr.parse('x + z'), vars))
           .throws<ArgumentError>();
+
+      check(() => Monomial([-1, 0])).throws<ArgumentError>();
+      check(() => Monomial([1]) * Monomial([1, 2])).throws<ArgumentError>();
+      check(() => MultivariatePolynomial(['x', 'x'], const {}))
+          .throws<ArgumentError>();
+      check(
+        () => MultivariatePolynomial(
+          ['x'],
+          {
+            Monomial([1, 2]): IntegerNumber.one,
+          },
+        ),
+      ).throws<ArgumentError>();
+
+      final px = MultivariatePolynomial.fromExpr(const Variable('x'), ['x']);
+      final py = MultivariatePolynomial.fromExpr(const Variable('y'), ['y']);
+      check(() => MultivariatePolynomial.sPolynomial(px, py))
+          .throws<ArgumentError>();
+      check(
+        MultivariatePolynomial.sPolynomial(
+          MultivariatePolynomial.zero(['x']),
+          px,
+        ).isZero,
+      ).isTrue;
     });
   });
 }

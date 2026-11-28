@@ -314,7 +314,7 @@ Expr? tryFactorRadicandPower(
       if (!f.dependsOn(variable)) {
         consts.add(f);
       } else if (f is Variable && f.name == variable) {
-        deg += 1;
+        deg += 1; // coverage:ignore-line
       } else if (f
           case Pow(
             base: Variable(:final name),
@@ -367,9 +367,12 @@ Expr? tryHalfAngleTrigRadical(
       if (!t0.dependsOn(variable) && t1.dependsOn(variable)) {
         a = t0;
         trigTerm = t1;
-      } else if (!t1.dependsOn(variable) && t0.dependsOn(variable)) {
+      } else if (
+      // coverage:ignore-start
+      !t1.dependsOn(variable) && t0.dependsOn(variable)) {
         a = t1;
         trigTerm = t0;
+        // coverage:ignore-end
       } else {
         return null;
       }

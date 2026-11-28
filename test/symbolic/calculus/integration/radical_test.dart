@@ -1,4 +1,5 @@
 import 'package:checks/checks.dart';
+import 'package:data/src/symbolic/calculus/integration/radical.dart';
 import 'package:data/symbolic.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
@@ -619,6 +620,10 @@ void main() {
           'sqrt(a - a / cos(c + d * x)) / cos(c + d * x)^2',
           {'x': 0.3, 'a': -1.8, 'c': 0.2, 'd': 0.7},
         ),
+        ('sqrt(1 + cos(x)) * sin(x) * tan(x)', {'x': 0.4}),
+        ('2 * sqrt(1 + cos(x)) / sin(x)', {'x': 0.4}),
+        ('1 / (sqrt(1 + 1 / cos(x)) * cos(x)^2)', {'x': 0.4}),
+        ('1 / (sqrt(1 + 1 / sin(x)) * sin(x)^2)', {'x': 0.4}),
       ]) {
         final integrand = Expr.parse(source);
         final antideriv = integrand.integrate('x');
@@ -628,6 +633,120 @@ void main() {
               .abs(),
         ).isCloseTo(0.0, 1e-7);
       }
+    });
+
+    test('integrates real-domain trig, negative-quadratic, and decimal-half radicals', () {
+      const realAssumptions = Assumptions(domains: {'x': VariableDomain.real});
+      for (final (source, pt) in const [
+        ('sqrt(2 * tan(x)^2) / cos(x)^2', 0.4),
+        ('sqrt(2 * sinh(x)^2) * cosh(x)', 0.4),
+        ('x * sqrt(2 * cosh(x)^2)', 0.4),
+        ('sqrt(2 * tanh(x)^2) / cosh(x)^2', 0.4),
+        ('x * sqrt(x^2 - 2 * x + 1)', 1.5),
+      ]) {
+        final expr = Expr.parse(source);
+        final anti = expr.integrate(
+          'x',
+          assumptions: source.contains('sqrt(2 *')
+              ? Assumptions.positive
+              : realAssumptions,
+        );
+        check(anti.anyNode((n) => n is Integral)).isFalse;
+        check(
+          (anti.derivative('x').evaluate({'x': pt}) - expr.evaluate({'x': pt}))
+              .abs(),
+        ).isCloseTo(0.0, 1e-8);
+      }
+
+      for (final source in const [
+        'sqrt(-x^2 + 2 * x - 1)',
+        '(-4 * x^2 + 4 * x - 1)^(3/2)',
+      ]) {
+        final expr = Expr.parse(source);
+        final anti = expr.integrate('x');
+        check(anti.anyNode((n) => n is Integral)).isFalse;
+        final cEnv = {'x': const Complex(0.3, 0.4)};
+        check(
+          (anti.derivative('x').evaluateComplex(cEnv) -
+                  expr.evaluateComplex(cEnv))
+              .abs(),
+        ).isCloseTo(0.0, 1e-7);
+      }
+
+      final realHalf = Expr.parse('x * (x + 1)^0.5').integrate('x');
+      check(realHalf.anyNode((n) => n is Integral)).isFalse;
+      check(
+        (realHalf.derivative('x').evaluate(const {'x': 1.2}) -
+                Expr.parse('x * (x + 1)^0.5').evaluate(const {'x': 1.2}))
+            .abs(),
+      ).isCloseTo(0.0, 1e-8);
+
+      check(fractionalExponent(const RealNumber(0.5))).equals((p: 1, q: 2));
+      check(fractionalExponent(const RealNumber(-0.5))).equals((p: -1, q: 2));
+
+      for (final s in const [
+        'sqrt(2 * tan(x)^2) / cos(x)^2',
+        'sqrt(2 * sinh(x)^2) * cosh(x)',
+        'x * sqrt(2 * cosh(x)^2)',
+        'sqrt(2 * tanh(x)^2) / cosh(x)^2',
+        '(-4 * x^2 + 4 * x - 1)^(3/2)',
+        '(-4 * x^2 - 4 * x - 1)^(3/2)',
+        'sqrt(1 + 1 / x)',
+      ]) {
+        check(
+          tryFactorRadicandPower(
+            Expr.parse(s),
+            'x',
+            assumptions: Assumptions.positive,
+          ),
+        ).isNotNull();
+      }
+
+      check(
+        tryHalfAngleTrigRadical(
+          Expr.parse('2 * sqrt(1 + cos(x))'),
+          'x',
+          assumptions: Assumptions.none,
+        ),
+      ).isNotNull();
+      check(
+        tryHalfAngleTrigRadical(
+          Pow.of(
+            Add.of([Fn.cos(const Variable('x')), IntegerNumber.one]),
+            FractionNumber.half,
+          ),
+          'x',
+          assumptions: Assumptions.none,
+        ),
+      ).isNotNull();
+      check(
+        tryHalfAngleTrigRadical(
+          Expr.parse('sqrt(1 + 1 / cos(x)) * sin(x) * cos(x)'),
+          'x',
+          assumptions: Assumptions.none,
+        ),
+      ).isNull;
+      check(
+        tryHalfAngleTrigRadical(
+          Expr.parse('sqrt(1 + 1 / cos(x)) * tan(x)'),
+          'x',
+          assumptions: Assumptions.none,
+        ),
+      ).isNull;
+      check(
+        tryHalfAngleTrigRadical(
+          Expr.parse('sqrt(1 + 1 / sin(x))'),
+          'x',
+          assumptions: Assumptions.none,
+        ),
+      ).isNull;
+      check(
+        tryHalfAngleTrigRadical(
+          Expr.parse('sqrt(1 + 1 / cos(x))'),
+          'x',
+          assumptions: Assumptions.none,
+        ),
+      ).isNull;
     });
   });
 }

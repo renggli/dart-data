@@ -954,5 +954,51 @@ void main() {
       ).isTrue;
       check(b32).deepEquals([0.0, 0.0, 0.0, 0.0]);
     });
+
+    test('dsyrk lower k=0 beta!=0 and ssymm alpha=0 beta!=0,1', () {
+      final cLower = Float64List.fromList([2.0, 3.0, 4.0, 5.0]);
+      check(
+        BlasDart.dsyrk(
+          uplo: cblasLower,
+          trans: cblasNoTrans,
+          n: 2,
+          k: 0,
+          alpha: 1.0,
+          a: Float64List(0),
+          aOffset: 0,
+          lda: 2,
+          beta: 2.0,
+          c: cLower,
+          cOffset: 0,
+          ldc: 2,
+        ),
+      ).isTrue;
+      check(cLower[0]).equals(4.0);
+      check(cLower[2]).equals(8.0);
+      check(cLower[1]).equals(8.0);
+      check(cLower[3]).equals(10.0);
+
+      final cSymm = Float32List.fromList([1.0, 2.0, 3.0, 4.0]);
+      check(
+        BlasDart.ssymm(
+          side: cblasLeft,
+          uplo: cblasUpper,
+          m: 2,
+          n: 2,
+          alpha: 0.0,
+          a: Float32List(4),
+          aOffset: 0,
+          lda: 2,
+          b: Float32List(4),
+          bOffset: 0,
+          ldb: 2,
+          beta: 2.0,
+          c: cSymm,
+          cOffset: 0,
+          ldc: 2,
+        ),
+      ).isTrue;
+      check(cSymm).deepEquals([2.0, 4.0, 6.0, 8.0]);
+    });
   });
 }

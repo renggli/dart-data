@@ -577,5 +577,60 @@ void main() {
             .isCloseTo(0.0, 1e-12);
       },
     );
+
+    test('leaves Limit and indeterminate zero-base powers unevaluated', () {
+      final lim = Limit(Call.symbolic('f', [x, t]), 't', IntegerNumber.zero);
+      check(lim.derivative('x')).equals(Derivative(lim, 'x'));
+
+      final zeroPow = Pow.of(IntegerNumber.zero, x);
+      check(zeroPow.derivative('x')).equals(Derivative(zeroPow, 'x'));
+    });
+
+    test(
+      'differentiates RootSum, low-degree quotients, and symbolic powers',
+      () {
+        const r = Variable('r');
+        const a = Variable('a');
+
+        check(
+          RootSum(
+            Pow.of(r, IntegerNumber.two) - IntegerNumber.one,
+            'x',
+            r * x,
+          ).derivative('x'),
+        ).equals(IntegerNumber.zero);
+        check(
+          RootSum(
+            Pow.of(r, IntegerNumber.two) - IntegerNumber.one,
+            'r',
+            r * x,
+          ).derivative('x'),
+        ).equals(
+          RootSum(Pow.of(r, IntegerNumber.two) - IntegerNumber.one, 'r', r),
+        );
+        check(RootSum(Pow.of(r, IntegerNumber.two) - x, 'r', r).derivative('x'))
+            .equals(
+              RootSum(
+                Pow.of(r, IntegerNumber.two) - x,
+                'r',
+                (FractionNumber.half / r).simplify(),
+              ),
+            );
+
+        check(
+          ((x * x + IntegerNumber.one) /
+                  Pow.of(x + IntegerNumber.one, IntegerNumber.two))
+              .derivative('x')
+              .toString(),
+        ).contains('x');
+        check(
+          ((x * x + IntegerNumber.one) / (x + IntegerNumber.one))
+              .derivative('x')
+              .evaluate({'x': 1.0}),
+        ).isCloseTo(0.5, 1e-12);
+        check(Pow.of(x, a).derivative('x'))
+            .equals(a * Pow.of(x, a - IntegerNumber.one));
+      },
+    );
   });
 }

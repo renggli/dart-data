@@ -334,5 +334,84 @@ void main() {
       check(Expr.parse('cos(pi / 2 - x)').simplify()).equals(Fn.sin(x));
       check(Expr.parse('tan(pi + x)').simplify()).equals(Fn.tan(x));
     });
+
+    test('evaluates float complex arguments, atan2 quadrants, and asymptotic tanh/asinh', () {
+      final z = ComplexNumber.of(const RealNumber(0.5), const RealNumber(0.5));
+      final zLarge = ComplexNumber.of(
+        const RealNumber(1.5),
+        const RealNumber(0.5),
+      );
+      for (final fn in [
+        Fn.sin(z),
+        Fn.cos(z),
+        Fn.tan(z),
+        Fn.asin(z),
+        Fn.acos(z),
+        Fn.atan(z),
+        Fn.sinh(z),
+        Fn.tanh(z),
+        Fn.ln(z),
+        Fn.asinh(z),
+        Fn.acosh(zLarge),
+        Fn.atanh(z),
+      ]) {
+        final s = fn.simplify();
+        check(s is ComplexNumber || s is RealNumber).isTrue;
+      }
+
+      const x = Variable('x');
+      const y = Variable('y');
+      check(Fn.atan2(const RealNumber(1.0), IntegerNumber.one).simplify())
+          .isA<RealNumber>();
+      check(
+        Fn.atan2(y, IntegerNumber.zero)
+            .simplify(
+              assumptions: Assumptions(
+                bounds: {'y': VariableBounds(upper: IntegerNumber.zero)},
+              ),
+            )
+            .toString(),
+      ).equals('-1/2 * pi');
+      check(
+        Fn.atan2(y, x)
+            .simplify(
+              assumptions: Assumptions(
+                domains: {'y': VariableDomain.positive},
+                bounds: {'x': VariableBounds(upper: IntegerNumber.zero)},
+              ),
+            )
+            .toString(),
+      ).equals('pi + atan(y / x)');
+      check(
+        Fn.atan2(y, x)
+            .simplify(
+              assumptions: Assumptions(
+                bounds: {
+                  'x': VariableBounds(upper: IntegerNumber.zero),
+                  'y': VariableBounds(upper: IntegerNumber.zero),
+                },
+              ),
+            )
+            .toString(),
+      ).equals('-pi + atan(y / x)');
+
+      check(simplifyTanh(const RealNumber(25.0), assumptions: Assumptions.none))
+          .equals(const RealNumber(1.0));
+      check(
+        simplifyTanh(const RealNumber(-25.0), assumptions: Assumptions.none),
+      ).equals(const RealNumber(-1.0));
+      check(
+        simplifyAsinh(const RealNumber(-2.0), assumptions: Assumptions.none),
+      ).isA<RealNumber>();
+
+      check(
+        matchPiMultiple(
+          Mul.raw([
+            Constant.pi,
+            Pow.raw(IntegerNumber.of(4), IntegerNumber.negativeOne),
+          ]),
+        ),
+      ).equals(FractionNumber.quarter);
+    });
   });
 }

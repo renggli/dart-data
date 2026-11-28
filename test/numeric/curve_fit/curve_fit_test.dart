@@ -657,6 +657,31 @@ void main() {
         maxIterations: 15,
       );
       check(nanRecovered[0].isFinite).isTrue;
+
+      // Rank-deficient integer matrix falls back to SVD after converting to double
+      final rankDefInt = Matrix<int>.fromRows([
+        [1, 1],
+        [1, 1],
+        [1, 1],
+      ], type: DataType.int32);
+      final rhsInt = Vector<int>.fromList([2, 2, 2], type: DataType.int32);
+      final svdIntSol = leastSquares(rankDefInt, rhsInt);
+      check(svdIntSol[0] + svdIntSol[1]).isCloseTo(2.0, 1e-8);
+
+      check(
+        () => fitNonlinear(
+          residualFunction: (v) => Vector<double>.fromList([1.0]),
+          initialParams: Vector<double>.fromList([]),
+        ),
+      ).throws<ArgumentError>();
+      check(
+        () => curveFit(
+          xs: Vector<double>.fromList([1.0]),
+          ys: Vector<double>.fromList([1.0]),
+          model: (x, p) => 1.0,
+          initialParams: Vector<double>.fromList([]),
+        ),
+      ).throws<ArgumentError>();
     });
   });
 }

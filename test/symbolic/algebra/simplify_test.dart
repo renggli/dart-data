@@ -46,6 +46,23 @@ void main() {
           point: IntegerNumber.one + IntegerNumber.zero,
         ).simplify(),
       ).equals(OrderTerm('x', 2, point: IntegerNumber.one));
+      check(
+        OrderTerm(
+          'x',
+          2,
+          point: Add.of([IntegerNumber.one, IntegerNumber.one]),
+        ).simplify(),
+      ).equals(OrderTerm('x', 2, point: IntegerNumber.two));
+
+      check(
+        Call(Fn.hypergeometric, [
+          IntegerNumber.one,
+          IntegerNumber.two,
+          x,
+        ]).simplify(),
+      ).isA<Call>();
+      check(RootSum(const Variable('a'), 'x', x).simplify())
+          .equals(RootSum(const Variable('a'), 'x', x));
 
       check(Fn.sinh(IntegerNumber.zero).simplify()).equals(IntegerNumber.zero);
       check(Fn.cosh(IntegerNumber.zero).simplify()).equals(IntegerNumber.one);
@@ -252,6 +269,13 @@ void main() {
     test('reduces beta(x, n) for small positive integer n', () {
       check(Expr.parse('beta(x, 3)').simplify())
           .equals(Expr.parse('2 / (x * (x + 1) * (x + 2))').simplify());
+      check(
+        OrderTerm(
+          'x',
+          2,
+          point: Expr.parse('sqrt(a^2)'),
+        ).simplify(assumptions: Assumptions.positive),
+      ).equals(OrderTerm('x', 2, point: const Variable('a')));
     });
   });
 }

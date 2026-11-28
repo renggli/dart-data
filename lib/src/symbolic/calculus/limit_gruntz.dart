@@ -118,10 +118,6 @@ Expr gruntzLimit(Expr expr, String variable, Assumptions assumptions) {
           }
         } on UnsupportedError {
           break;
-        } on ArgumentError {
-          break;
-        } on StateError {
-          break;
         }
       }
     }
@@ -150,10 +146,6 @@ Expr gruntzLimit(Expr expr, String variable, Assumptions assumptions) {
           return sign > 0 ? Constant.infinity : negInfinity;
         }
       } on UnsupportedError {
-        break;
-      } on ArgumentError {
-        break;
-      } on StateError {
         break;
       }
     }
@@ -200,10 +192,6 @@ Expr gruntzLimit(Expr expr, String variable, Assumptions assumptions) {
         );
       }
     } on UnsupportedError {
-      break;
-    } on ArgumentError {
-      break;
-    } on StateError {
       break;
     }
   }

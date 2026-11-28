@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:checks/checks.dart';
 import 'package:data/src/symbolic/algebra/simplify/complex.dart';
 import 'package:data/src/symbolic/algebra/simplify/discrete.dart';
@@ -391,6 +393,106 @@ void main() {
       check(Fn.sign(const RealNumber(-3.0)).simplify())
           .equals(const RealNumber(-1.0));
       check(Fn.sign(IntegerNumber.zero).simplify()).equals(IntegerNumber.zero);
+
+      // Scalar constant relationals (Constant.pi vs IntegerNumber/Constant.pi)
+      check(Relational.lessThan(Constant.pi, IntegerNumber.of(4)).simplify())
+          .equals(IntegerNumber.one);
+      check(Relational.lessEqual(Constant.pi, Constant.pi).simplify())
+          .equals(IntegerNumber.one);
+      check(Relational.greaterThan(Constant.pi, IntegerNumber.of(3)).simplify())
+          .equals(IntegerNumber.one);
+      check(Relational.greaterEqual(Constant.pi, Constant.pi).simplify())
+          .equals(IntegerNumber.one);
+      check(Relational.equal(Constant.pi, Constant.pi).simplify())
+          .equals(IntegerNumber.one);
+      check(Relational.notEqual(Constant.pi, IntegerNumber.of(3)).simplify())
+          .equals(IntegerNumber.one);
+      check(
+        Relational.equal(
+          const Variable('x'),
+          IntegerNumber.zero,
+        ).simplify(assumptions: Assumptions.positive),
+      ).equals(IntegerNumber.zero);
+      check(
+        Relational.equal(const Variable('x'), IntegerNumber.zero).simplify(
+          assumptions: Assumptions(
+            bounds: {'x': VariableBounds(upper: IntegerNumber.zero)},
+          ),
+        ),
+      ).equals(IntegerNumber.zero);
+
+      check(
+        Relational.equal(
+          Pow.of(const Variable('x'), IntegerNumber.two) + IntegerNumber.one,
+          IntegerNumber.zero,
+        ).simplify(assumptions: Assumptions.real),
+      ).equals(IntegerNumber.zero);
+      check(
+        Relational.equal(
+          const Variable('x'),
+          IntegerNumber.zero,
+        ).simplify(assumptions: Assumptions.real.withNonZero('x')),
+      ).equals(IntegerNumber.zero);
+
+      // Numeric fallback in simplifySign and non-evaluatable real symbolic calls
+      check(
+        simplifySign(Fn.sin(RealNumber.zero), assumptions: Assumptions.none),
+      ).equals(const RealNumber(0.0));
+      check(
+        simplifySign(
+          Fn.sin(const RealNumber(math.pi - 1e-13)),
+          assumptions: Assumptions.none,
+        ),
+      ).equals(RealNumber.one);
+      check(
+        simplifySign(
+          Fn.sin(const RealNumber(math.pi + 1e-13)),
+          assumptions: Assumptions.none,
+        ),
+      ).equals(const RealNumber(-1.0));
+      check(
+        simplifySign(
+          Fn.sin(IntegerNumber.one) - FractionNumber.half,
+          assumptions: Assumptions.none,
+        ),
+      ).equals(IntegerNumber.one);
+      check(
+        simplifySign(
+          Fn.sin(IntegerNumber.one) - const RealNumber(0.5),
+          assumptions: Assumptions.none,
+        ),
+      ).equals(const RealNumber(1.0));
+      final nearZero =
+          Fn.sin(IntegerNumber.one) -
+          Fn.cos(IntegerNumber.one) * Fn.tan(IntegerNumber.one);
+      check(simplifySign(nearZero, assumptions: Assumptions.none))
+          .equals(Fn.sign(nearZero));
+
+      final symReal = Fn.re(Fn.symbolic('f', [IntegerNumber.one]));
+      check(simplifyFloor(symReal, assumptions: Assumptions.none))
+          .equals(Fn.floor(symReal));
+      check(simplifyCeil(symReal, assumptions: Assumptions.none))
+          .equals(Fn.ceil(symReal));
+      check(simplifyCeil(RationalNumber(5, 2), assumptions: Assumptions.none))
+          .equals(IntegerNumber.of(3));
+      check(simplifyRound(symReal, assumptions: Assumptions.none))
+          .equals(Fn.round(symReal));
+      check(simplifySign(symReal, assumptions: Assumptions.none))
+          .equals(Fn.sign(symReal));
+      check(
+        simplifyMod(
+          RationalNumber(7, 3),
+          RationalNumber(2, 3),
+          assumptions: Assumptions.none,
+        ),
+      ).equals(RationalNumber(1, 3));
+      check(
+        simplifyMod(
+          const Variable('x'),
+          const Variable('y'),
+          assumptions: Assumptions.none,
+        ),
+      ).equals(Fn.mod(const Variable('x'), const Variable('y')));
     });
   });
 }

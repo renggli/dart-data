@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:checks/checks.dart';
+import 'package:data/src/symbolic/functions/special_specs.dart';
 import 'package:data/symbolic.dart';
 import 'package:more/number.dart' show Complex;
 import 'package:test/scaffolding.dart';
@@ -453,6 +454,23 @@ void main() {
       ).throws<UnsupportedError>();
       check(Fn.polylog(IntegerNumber.one, x).derivative('x').simplify())
           .equals((IntegerNumber.one / (IntegerNumber.one - x)).simplify());
+      check(
+        polylogSpec.derivativeRule!(
+          [IntegerNumber.one, x],
+          'x',
+          (e) => e.derivative('x'),
+          isComplexVar: false,
+        ),
+      ).equals(IntegerNumber.one / (IntegerNumber.one - x));
+      check(() => hypergeometricSpec.evaluateReal([1.0, 2.0, 0.5]))
+          .throws<UnsupportedError>();
+      check(
+        () => hypergeometricSpec.evaluateComplex([
+          Complex.one,
+          const Complex(2.0),
+          const Complex(0.5),
+        ]),
+      ).throws<UnsupportedError>();
       final f1Both = Fn.appellF1([
         FractionNumber.half,
         IntegerNumber.one,

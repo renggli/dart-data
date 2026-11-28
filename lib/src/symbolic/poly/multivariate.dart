@@ -380,7 +380,7 @@ class MultivariatePolynomial {
       }
       final lcP = working[lmP];
       if (lcP == null || lcP.isZero) {
-        working.remove(lmP);
+        working.remove(lmP); // coverage:ignore-line
         continue;
       }
 

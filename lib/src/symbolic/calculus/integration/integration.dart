@@ -185,9 +185,11 @@ Expr symbolicIntegrate(
       return Integral(function.simplify(assumptions: assumptions), variable);
     } on ArgumentError {
       return Integral(function.simplify(assumptions: assumptions), variable);
+      // coverage:ignore-start
     } on StateError {
       return Integral(function.simplify(assumptions: assumptions), variable);
     }
+    // coverage:ignore-end
   } finally {
     _activeBudget = prevBudget;
   }

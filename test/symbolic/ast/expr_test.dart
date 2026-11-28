@@ -198,6 +198,11 @@ void main() {
       check(Fn.lambertW(IntegerNumber.of(-1)).isReal).isFalse;
       check(Fn.lambertW(IntegerNumber.one, IntegerNumber.negativeOne).isReal)
           .isFalse;
+      check(Fn.lambertW(Constant.e, IntegerNumber.negativeOne).isReal).isFalse;
+      check(Fn.acosh(Constant.pi).isReal).isTrue;
+      check(Fn.acosh(const Constant('half', Complex(0.5))).isReal).isFalse;
+      check(Expr.wrap(const Complex(2.5, double.infinity)))
+          .equals(const RealNumber(2.5) + Constant.infinity * ComplexNumber.i);
       check(Fn.lambertW(IntegerNumber.one).isReal).isTrue;
       check(Fn.ln(IntegerNumber.of(-2)).isReal).isFalse;
       check(
@@ -251,6 +256,13 @@ void main() {
       ).substitute('y', x);
       check(renamed).isA<Sum>();
       check((renamed as Sum).variable == 'x').isFalse;
+      final renamedCollision = Sum(
+        const Variable('y') + const Variable('x_1'),
+        'x',
+        IntegerNumber.zero,
+        IntegerNumber.one,
+      ).substitute('y', x) as Sum;
+      check(renamedCollision.variable).equals('x_2');
       check(Expr.wrap(BigInt.two * BigInt.from(10).pow(16)).toString())
           .equals('20000000000000000');
     });

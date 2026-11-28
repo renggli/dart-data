@@ -163,13 +163,32 @@ void main() {
         ]);
 
         // Degenerate a + d == 0 includes cos(x) == 0
-        check(Expr.parse('sin(x)^2 + sin(x)*cos(x) - 1').solve('x'))
-            .unorderedEquals([
-              _piFrac(1, 2),
-              _piFrac(3, 2),
-              _piFrac(1, 4),
-              _piFrac(5, 4),
-            ]);
+        final degTrig = solveQuadraticTrig(
+          Expr.parse('sin(x)^2 + sin(x)*cos(x) - 1'),
+          'x',
+          assumptions: Assumptions.none,
+        );
+        check(degTrig).isNotNull().unorderedEquals([
+          _piFrac(1, 2),
+          _piFrac(3, 2),
+          _piFrac(1, 4),
+          _piFrac(5, 4),
+        ]);
+
+        // Multiple constant factors and variable name collision with __tan_t
+        final multiCoeff = solveQuadraticTrig(
+          Expr.parse('2*a*sin(x)^2 - 2*a*cos(x)^2'),
+          'x',
+          assumptions: Assumptions.none,
+        );
+        check(multiCoeff).isNotNull().length.equals(4);
+
+        final collision = solveQuadraticTrig(
+          Expr.parse('sin(__tan_t)^2 - cos(__tan_t)^2'),
+          '__tan_t',
+          assumptions: Assumptions.none,
+        );
+        check(collision).isNotNull().length.equals(4);
 
         // General non-special roots verify numerically
         final gen = Expr.parse('2*sin(x)^2 - 3*sin(x)*cos(x) + cos(x)^2')

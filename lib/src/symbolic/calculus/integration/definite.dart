@@ -767,7 +767,7 @@ bool _hasAnyDenominatorPole(
         when (id == FunctionId.sin || id == FunctionId.cos) &&
             expr.dependsOn(variable)) {
       if (low.isFinite && high.isFinite) {
-        try {
+        final hitTrig = trySymbolicOp(() {
           final u1 = expr.evaluate({variable: low});
           final u2 = expr.evaluate({variable: high});
           if (u1.isFinite && u2.isFinite) {
@@ -783,13 +783,9 @@ bool _hasAnyDenominatorPole(
               if (kMin <= kMax) return true;
             }
           }
-        } on ArgumentError {
-          // Fall through
-        } on UnsupportedError {
-          // Fall through
-        } on StateError {
-          // Fall through
-        }
+          return false;
+        });
+        if (hitTrig == true) return true;
       }
     }
     final realAssumptions = assumptions.copyWith(
@@ -894,10 +890,10 @@ List<({double value, Expr expr})>? _collectSymbolicInteriorPoles(
           final kMax = ((uMax - 1e-9) / math.pi - (isSin ? 0.0 : 0.5)).floor();
           if (kMax - kMin <= 16 && kMin <= kMax) {
             for (var k = kMin; k <= kMax; k++) {
-              final target = isSin
-                  ? (IntegerNumber.of(k) * Constant.pi).simplify()
-                  : ((IntegerNumber.of(k) + FractionNumber.half) * Constant.pi)
-                        .simplify();
+              final targetCoeff = isSin
+                  ? IntegerNumber.of(k)
+                  : IntegerNumber.of(k) + FractionNumber.half;
+              final target = (targetCoeff * Constant.pi).simplify();
               for (final root in (arg - target).solve(
                 variable,
                 assumptions: Assumptions.real,
@@ -1020,7 +1016,7 @@ List<({double value, Expr expr})>? _antiderivativeJumps(
           }
         }
       } else {
-        try {
+        trySymbolicOp(() {
           final u1 = arg.evaluate({variable: low});
           final u2 = arg.evaluate({variable: high});
           if (u1.isFinite && u2.isFinite) {
@@ -1045,13 +1041,7 @@ List<({double value, Expr expr})>? _antiderivativeJumps(
               }
             }
           }
-        } on ArgumentError {
-          // Ignored.
-        } on UnsupportedError {
-          // Ignored.
-        } on StateError {
-          // Ignored.
-        }
+        });
       }
     } else if (node case Call(id: FunctionId.sign, args: [final arg])
         when arg.dependsOn(variable)) {
@@ -1229,7 +1219,7 @@ Expr? _tryKingsProperty(
     assumptions: assumptions,
   )) {
     final isAscending = numFrom <= numTo;
-    try {
+    final okLimits = trySymbolicOp(() {
       final fromLim = function.limit(
         variable,
         fromExpr,
@@ -1249,16 +1239,9 @@ Expr? _tryKingsProperty(
       bool isBadLimit(Expr e) => e.anyNode(
         (n) => n is Limit || n == Constant.infinity || n == Constant.undefined,
       );
-      if (isBadLimit(fromLim) || isBadLimit(toLim)) {
-        return null;
-      }
-    } on ArgumentError {
-      return null;
-    } on UnsupportedError {
-      return null;
-    } on StateError {
-      return null;
-    }
+      return !isBadLimit(fromLim) && !isBadLimit(toLim);
+    });
+    if (okLimits != true) return null;
   }
 
   return (sum * (toExpr - fromExpr) / IntegerNumber.two).simplify(
@@ -1467,27 +1450,19 @@ Expr? _tryReciprocalSymmetry(
           );
         }
       }
-      // Check if d0 / x^k == d1 / x^m or if (n0*d1 + n1*d0) has simple form.
+      // Check if d1 / d0 == x^k.
       final ratioD = avg == null
           ? (d1 / d0).simplify(assumptions: assumptions)
           : IntegerNumber.zero;
       if (avg == null &&
-          ratioD is Pow &&
-          ratioD.base == xVar &&
-          !ratioD.exponent.dependsOn(variable)) {
+          (ratioD == xVar ||
+              (ratioD is Pow &&
+                  ratioD.base == xVar &&
+                  !ratioD.exponent.dependsOn(variable)))) {
         final scaledN = (n0 * ratioD + n1).simplify(assumptions: assumptions);
         avg = (scaledN / (IntegerNumber.two * d1)).simplify(
           assumptions: assumptions,
         );
-      } else if (avg == null) {
-        final ratio0 = (d0 / d1).simplify(assumptions: assumptions);
-        if (ratio0 case Pow(base: final rb, exponent: final re)
-            when rb == xVar && !re.dependsOn(variable)) {
-          final scaledN = (n0 + n1 * ratio0).simplify(assumptions: assumptions);
-          avg = (scaledN / (IntegerNumber.two * d0)).simplify(
-            assumptions: assumptions,
-          );
-        }
       }
     }
   }
@@ -1523,11 +1498,6 @@ Expr? _tryReciprocalSymmetry(
     final keptDen = List<Expr>.from(denFacts);
     for (var i = keptNum.length - 1; i >= 0; i--) {
       for (var j = keptDen.length - 1; j >= 0; j--) {
-        if (keptNum[i] == keptDen[j]) {
-          keptNum.removeAt(i);
-          keptDen.removeAt(j);
-          break;
-        }
         // Check factor * x^k or common factor inside simple binomials:
         final ratio = (keptNum[i] / keptDen[j]).simplify(
           assumptions: assumptions,
@@ -1541,20 +1511,12 @@ Expr? _tryReciprocalSymmetry(
     }
     if (keptNum.length != numFacts.length ||
         keptDen.length != denFacts.length) {
-      final nNew = keptNum.isEmpty
-          ? IntegerNumber.one
-          : (keptNum.length == 1
-                ? keptNum.first
-                : Mul.of(keptNum).simplify(assumptions: assumptions));
-      final dNew = keptDen.isEmpty
-          ? IntegerNumber.one
-          : (keptDen.length == 1
-                ? keptDen.first
-                : Mul.of(keptDen).simplify(assumptions: assumptions));
+      final nNew = Mul.of(keptNum).simplify(assumptions: assumptions);
+      final dNew = Mul.of(keptDen).simplify(assumptions: assumptions);
       avg = (nNew / dNew).simplify(assumptions: assumptions);
     } else if (aNum.anyNode((n) => n is Pow && n.exponent is IntegerNumber)) {
       // Sparse polynomial divisibility check via explicit term division
-      try {
+      final divAvg = trySymbolicOp<Expr?>(() {
         final nc = extractPolynomialCoefficients(aNum, variable);
         final dc = extractPolynomialCoefficients(aDen, variable);
         if (nc != null && dc != null && maxPolynomialDegree(nc) >= 0) {
@@ -1573,21 +1535,20 @@ Expr? _tryReciprocalSymmetry(
               assumptions: assumptions,
             );
             if (div.remainder == IntegerNumber.zero) {
-              avg = (div.quotient / Pow.of(xVar, IntegerNumber.of(minD)))
+              return (div.quotient / Pow.of(xVar, IntegerNumber.of(minD)))
                   .simplify(assumptions: assumptions);
             }
           }
         }
-      } on ArgumentError {
-        // Ignored.
-      }
+        return null;
+      });
+      if (divAvg != null) avg = divAvg;
     }
   }
 
   // Only take the symmetric form if it avoids re-triggering or simplifies away the
   // high-degree denominator cleanly.
-  if (avg == null ||
-      avg == function ||
+  if (avg == function ||
       avg.anyNode(
         (n) =>
             n is Pow &&
@@ -1796,7 +1757,7 @@ Expr? _tryFloorCeilDefinite(
     return null;
   }
 
-  try {
+  return trySymbolicOp<Expr?>(() {
     final gPrime = innermostArg!.derivative(variable, assumptions: assumptions);
     var sign = 0;
     for (var s = 1; s <= 7; s++) {
@@ -1890,13 +1851,7 @@ Expr? _tryFloorCeilDefinite(
       parts.add(pieceVal);
     }
     return Add.of(parts).simplify(assumptions: assumptions);
-  } on ArgumentError {
-    return null;
-  } on UnsupportedError {
-    return null;
-  } on StateError {
-    return null;
-  }
+  });
 }
 
 Expr? _tryPiecewiseAbsMinMax(
@@ -2231,7 +2186,7 @@ Expr? _tryPiecewiseAbsMinMax(
       return mChild;
     }
 
-    try {
+    final pieceVal = trySymbolicOp(() {
       final pieceFn = resolvePiecewise(function)
           .simplify(assumptions: assumptions);
       if (pieceFn.anyNode(
@@ -2244,7 +2199,7 @@ Expr? _tryPiecewiseAbsMinMax(
       )) {
         return null;
       }
-      final pieceVal = evaluateDefiniteIntegral(
+      final val = evaluateDefiniteIntegral(
         pieceFn,
         variable,
         p0,
@@ -2252,15 +2207,10 @@ Expr? _tryPiecewiseAbsMinMax(
         assumptions: assumptions,
         antiDerivative: antiDerivative,
       );
-      if (hasUnevaluatedIntegral(pieceVal, variable)) return null;
-      parts.add(pieceVal);
-    } on ArgumentError {
-      return null;
-    } on UnsupportedError {
-      return null;
-    } on StateError {
-      return null;
-    }
+      return hasUnevaluatedIntegral(val, variable) ? null : val;
+    });
+    if (pieceVal == null) return null;
+    parts.add(pieceVal);
   }
   return Add.of(parts).simplify(assumptions: assumptions);
 }
@@ -2271,33 +2221,21 @@ Expr? _evalPieceLimitDiff(
   Expr pLow,
   Expr pHigh, {
   required Assumptions assumptions,
-}) {
-  try {
-    final upper = isInfiniteBound(pHigh)
-        ? anti.limit(variable, pHigh, assumptions: assumptions)
-        : anti.limit(
-            variable,
-            pHigh,
-            direction: LimitDirection.fromBelow,
-            assumptions: assumptions,
-          );
-    final lower = isInfiniteBound(pLow)
-        ? anti.limit(variable, pLow, assumptions: assumptions)
-        : anti.limit(
-            variable,
-            pLow,
-            direction: LimitDirection.fromAbove,
-            assumptions: assumptions,
-          );
-    final diff = (upper - lower).simplify(assumptions: assumptions);
-    return diff.anyNode((n) => n is Limit || n == Constant.undefined)
-        ? null
-        : diff;
-  } on ArgumentError {
-    return null;
-  } on UnsupportedError {
-    return null;
-  } on StateError {
-    return null;
-  }
-}
+}) => trySymbolicOp<Expr?>(() {
+  final upper = anti.limit(
+    variable,
+    pHigh,
+    direction: LimitDirection.fromBelow,
+    assumptions: assumptions,
+  );
+  final lower = anti.limit(
+    variable,
+    pLow,
+    direction: LimitDirection.fromAbove,
+    assumptions: assumptions,
+  );
+  final diff = (upper - lower).simplify(assumptions: assumptions);
+  return diff.anyNode((n) => n is Limit || n == Constant.undefined)
+      ? null
+      : diff;
+});

@@ -12,7 +12,7 @@ void main() {
       final res = SylvesterResultantSolver.resultant(p, q, 'x').simplify();
       check(res.toString()).equals('-1 + 2 * y ^ 2');
 
-      // degF == 0 && degG == 0
+      // degF == 0 && degG == 0 (non-zero and zero constant cases)
       final m00 = SylvesterResultantSolver.sylvesterMatrix(
         Expr.parse('y + 1'),
         Expr.parse('y - 1'),
@@ -20,6 +20,14 @@ void main() {
       );
       check(m00.rowCount).equals(1);
       check(m00.get(0, 0)).equals(IntegerNumber.one);
+
+      final m00Zero = SylvesterResultantSolver.sylvesterMatrix(
+        IntegerNumber.zero,
+        Expr.parse('y + 1'),
+        'x',
+      );
+      check(m00Zero.rowCount).equals(1);
+      check(m00Zero.get(0, 0)).equals(IntegerNumber.zero);
 
       // degF == 0 && degG > 0
       final m02 = SylvesterResultantSolver.sylvesterMatrix(

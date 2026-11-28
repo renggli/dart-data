@@ -66,9 +66,6 @@ double evalNodeReal(
     if (!d.anyNode((n) => n is Derivative)) {
       return compileInner(d).evaluateMap(evalContext);
     }
-    if (order <= 0) {
-      return compileInner(substituted).evaluateMap(evalContext);
-    }
     if (order <= 6) {
       final eval = compileInner(substituted);
       return numeric_derivative.derivative(

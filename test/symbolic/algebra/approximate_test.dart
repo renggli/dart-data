@@ -298,6 +298,44 @@ void main() {
       check(Fn.beta(z, w).approximate()).isA<ComplexNumber>();
       check(Fn.binomial(z, w).approximate()).isA<ComplexNumber>();
       check(Fn.upperGamma(w, z).approximate()).isA<ComplexNumber>();
+
+      // Multi-variable substitution on non-Add/Mul/Pow/Call nodes
+      const x = Variable('x');
+      const y = Variable('y');
+      check(
+        Relational.lessThan(
+          x,
+          y,
+        ).approximate(const {'x': RealNumber(1.0), 'y': RealNumber(2.0)}),
+      ).equals(IntegerNumber.one);
+
+      // Pow with rational base and fractional exponent
+      check(Pow.raw(IntegerNumber.of(4), FractionNumber.half).approximate())
+          .equals(const RealNumber(2.0));
+
+      // RootSum yielding complex value and RootSum with free variables
+      final complexRootSum = RootSum(
+        x * x + IntegerNumber.one,
+        'x',
+        x + ComplexNumber.i,
+      ).approximate();
+      check(complexRootSum).isA<ComplexNumber>();
+      final symRootSum = RootSum(
+        x * x - const Variable('a'),
+        'x',
+        x,
+      ).approximate();
+      check(symRootSum).isA<RootSum>();
+
+      // Log-space approximation of large factorial and binomial products
+      final factProd = (Fn.factorial(IntegerNumber.of(150)) * Constant.pi)
+          .approximate();
+      check(factProd).isA<RealNumber>();
+      final binomProd =
+          (Fn.binomial(IntegerNumber.of(2002), IntegerNumber.of(1001)) /
+                  Fn.gamma(IntegerNumber.of(300)))
+              .approximate();
+      check(binomProd).isA<RealNumber>();
       check(Fn.ellipticF(z, w).approximate()).isA<ComplexNumber>();
 
       // Domain-crossed real binary special function falls back to ComplexNumber

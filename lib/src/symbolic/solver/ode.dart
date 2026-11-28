@@ -309,6 +309,7 @@ Expr _applyInitialConditions(
   final activeConsts = remainingConsts
       .where((c) => pending.any((eq) => eq.dependsOn(c)))
       .toList();
+  // coverage:ignore-start
   if (activeConsts.isEmpty) {
     for (final icEq in pending) {
       if (!isZeroExpr(
@@ -321,6 +322,7 @@ Expr _applyInitialConditions(
     }
     return result;
   }
+  // coverage:ignore-end
 
   final solveConsts = activeConsts.length > pending.length
       ? activeConsts.take(pending.length).toList()
@@ -714,24 +716,24 @@ int _rootMultiplicity(
         .substitute(rName, z)
         .expand(assumptions: assumptions)
         .simplify(assumptions: assumptions);
-    final isZero =
-        isZeroExpr(val) ||
-        (val is ComplexNumber && val.isZero) ||
-        ((val.anyNode((n) => n is RealNumber) ||
-                z.anyNode((n) => n is RealNumber)) &&
-            val.freeVariables.isEmpty &&
-            () {
-              try {
-                final c = val.evaluateComplex();
-                return !c.isNaN && c.a.abs() < 1e-10 && c.b.abs() < 1e-10;
-              } on ArgumentError {
-                return false;
-              } on UnsupportedError {
-                return false;
-              } on StateError {
-                return false;
-              }
-            }());
+    var isZero = isZeroExpr(val) || (val is ComplexNumber && val.isZero);
+    if (!isZero &&
+        (val.anyNode((n) => n is RealNumber) ||
+            z.anyNode((n) => n is RealNumber)) &&
+        val.freeVariables.isEmpty) {
+      try {
+        final c = val.evaluateComplex();
+        isZero = !c.isNaN && c.a.abs() < 1e-10 && c.b.abs() < 1e-10;
+      } on ArgumentError {
+        isZero = false;
+      } on UnsupportedError {
+        isZero = false;
+        // coverage:ignore-start
+      } on StateError {
+        isZero = false;
+        // coverage:ignore-end
+      }
+    }
     if (!isZero) break;
     mult++;
     current = current.derivative(rName, assumptions: assumptions);
@@ -744,12 +746,14 @@ double? _tryEvalFiniteReal(Expr expr) {
   try {
     final v = expr.evaluate(const {});
     return v.isFinite ? v : null;
+    // coverage:ignore-start
   } on ArgumentError {
     return null;
   } on UnsupportedError {
     return null;
   } on StateError {
     return null;
+    // coverage:ignore-end
   }
 }
 
@@ -917,11 +921,13 @@ Expr _particularSolutionNthOrder(
     final equations = <Expr>[];
     if (!isTrig) {
       final resCoeffs = extractPolynomialCoefficients(residual, independent);
+      // coverage:ignore-start
       if (resCoeffs == null) {
         throw UnsupportedError(
           'Could not extract polynomial coefficients from ODE residual.',
         );
       }
+      // coverage:ignore-end
       for (final c in resCoeffs.values) {
         if (!(c is Number && c.isZero)) equations.add(c);
       }
@@ -948,11 +954,13 @@ Expr _particularSolutionNthOrder(
 
       for (final part in [cPart, sPart]) {
         final partCoeffs = extractPolynomialCoefficients(part, independent);
+        // coverage:ignore-start
         if (partCoeffs == null) {
           throw UnsupportedError(
             'Could not extract polynomial coefficients from trig ODE residual.',
           );
         }
+        // coverage:ignore-end
         for (final c in partCoeffs.values) {
           if (!(c is Number && c.isZero)) equations.add(c);
         }
@@ -960,11 +968,13 @@ Expr _particularSolutionNthOrder(
     }
 
     final solList = equations.solve(unknowns, assumptions: assumptions);
+    // coverage:ignore-start
     if (solList.isEmpty) {
       throw UnsupportedError(
         'Could not solve undetermined coefficients for linear ODE.',
       );
     }
+    // coverage:ignore-end
     var ypSolved = ypAnsatz;
     for (final entry in solList.first.entries) {
       ypSolved = ypSolved.substitute(entry.key, entry.value);

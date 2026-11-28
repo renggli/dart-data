@@ -1,4 +1,6 @@
 import 'package:checks/checks.dart';
+import 'package:data/src/symbolic/calculus/limit.dart';
+import 'package:data/src/symbolic/calculus/limit_asymptotic.dart';
 import 'package:data/symbolic.dart';
 import 'package:test/scaffolding.dart';
 
@@ -820,5 +822,420 @@ void main() {
         ], otherwise: IntegerNumber.of(9)).limit('x', Constant.infinity),
       ).equals(IntegerNumber.of(9));
     });
+
+    test(
+      'covers edge cases in finite, directional, asymptotic, and Gruntz limits',
+      () {
+        const a = Variable('a');
+
+        // Add with Constant.undefined term + resolved term
+        check(
+          (Fn.acosh(-x) + IntegerNumber.one / x).limit('x', Constant.infinity),
+        ).isA<Limit>();
+
+        // Pow with oscillating base
+        check(() => Pow.of(Fn.sin(x), x).limit('x', Constant.infinity))
+            .throws<UnsupportedError>();
+
+        // Pow logForm -oo (x^(1/x) at 0+) and negative finite base with real power
+        check(
+          Pow.of(
+            x,
+            IntegerNumber.one / x,
+          ).limit('x', IntegerNumber.zero, direction: LimitDirection.fromAbove),
+        ).equals(IntegerNumber.zero);
+        check(
+          Pow.of(
+            Fn.ln(x) - IntegerNumber.two,
+            IntegerNumber.two,
+          ).limit('x', IntegerNumber.one),
+        ).equals(IntegerNumber.of(4));
+
+        // Tiny positive constant (< 1e-12) resolved via tryEvaluateReal in exponent/getSign
+        final tinyW = Fn.lambertW(RationalNumber(1, 1000000000000000));
+        check(Pow.of(x, tinyW).limit('x', Constant.infinity))
+            .equals(Constant.infinity);
+        check((tinyW / (x * x)).limit('x', IntegerNumber.zero))
+            .equals(Constant.infinity);
+        check(
+          asymptoticSignAtInfinity(
+            IntegerNumber.two * Fn.ln(x) * (x + IntegerNumber.one),
+            'x',
+          ),
+        ).equals(1);
+        // Pow logForm throws UnsupportedError (0 from below inside ln, or oscillating ln arg)
+        check(
+          Pow.of(
+            Fn.sin(x) / x - IntegerNumber.one,
+            x,
+          ).limit('x', IntegerNumber.zero),
+        ).isA<Limit>();
+        check(
+          () => Pow.of(
+            x * Fn.sin(IntegerNumber.one / x),
+            x,
+          ).limit('x', IntegerNumber.zero),
+        ).throws<UnsupportedError>();
+
+        // Constant exponent sign via negative assumption and constant real evaluation
+        check(
+          Pow.of(x, a).limit(
+            'x',
+            Constant.infinity,
+            assumptions: Assumptions.none.withNegative('a'),
+          ),
+        ).equals(IntegerNumber.zero);
+        check(
+          Pow.of(
+            x,
+            Fn.sin(IntegerNumber.one) - IntegerNumber.two,
+          ).limit('x', Constant.infinity),
+        ).equals(IntegerNumber.zero);
+
+        // Negative base real numeric with -oo exponent
+        check(
+          () => Pow.of(RationalNumber(-1, 2), x).limit('x', -Constant.infinity),
+        ).throws<UnsupportedError>();
+        check(
+          () => Pow.of(
+            IntegerNumber.negativeOne,
+            x,
+          ).limit('x', -Constant.infinity),
+        ).throws<UnsupportedError>();
+
+        // Factorial of oscillating inner
+        check(() => Fn.factorial(Fn.sin(x)).limit('x', Constant.infinity))
+            .throws<UnsupportedError>();
+
+        // Laurent unknown-sign leading coeff
+        check(
+          (IntegerNumber.one / (a * x * x + x * x * x)).limit(
+            'x',
+            IntegerNumber.zero,
+          ),
+        ).isA<Limit>();
+
+        // _isSymbolicFinite across elementary functions (via unsplit Mul)
+        final symFiniteExpr =
+            a +
+            Fn.sin(a) +
+            Fn.cos(a) +
+            Fn.sinh(a) +
+            Fn.cosh(a) +
+            Fn.atan(a) +
+            Fn.tanh(a) +
+            Fn.asinh(a) +
+            Fn.erf(a) +
+            Fn.erfc(a) +
+            Fn.abs(a) +
+            const RealNumber(1.5) +
+            Constant.pi +
+            Pow.of(Constant.e, a) +
+            Pow.of(a, IntegerNumber.two);
+        check(
+          ((x + IntegerNumber.one) * (x + symFiniteExpr)).limit(
+            'x',
+            IntegerNumber.zero,
+          ),
+        ).equals(symFiniteExpr.simplify());
+
+        // getSign on Mul(2 * a * b), constant lambertW difference, -oo unknown sign, finiteSum + restLim
+        check(
+          ((IntegerNumber.two * a * const Variable('b')) / (x * x)).limit(
+            'x',
+            IntegerNumber.zero,
+          ),
+        ).isA<Limit>();
+        check(
+          ((Fn.lambertW(IntegerNumber.one) - FractionNumber.half) / (x * x))
+              .limit('x', IntegerNumber.zero),
+        ).equals(Constant.infinity);
+        check(
+          (a / x).limit(
+            'x',
+            IntegerNumber.zero,
+            direction: LimitDirection.fromBelow,
+          ),
+        ).isA<Limit>();
+        check(
+          (IntegerNumber.of(3) / (IntegerNumber.one + IntegerNumber.one / x) +
+                  Pow.of(x + IntegerNumber.one, FractionNumber.half) -
+                  Pow.of(x, FractionNumber.half))
+              .limit('x', Constant.infinity),
+        ).equals(IntegerNumber.of(3));
+        check(
+          Pow.of(
+            x + IntegerNumber.two,
+            FractionNumber.half,
+          ).limit('x', IntegerNumber.two),
+        ).equals(IntegerNumber.two);
+
+        // asymptoticSignAtInfinity for real-assumed e^x, 2 * ln(x), and finite non-zero limit
+        check(
+          asymptoticSignAtInfinity(
+            Pow.of(Constant.e, x),
+            'x',
+            null,
+            const Assumptions(domains: {'x': VariableDomain.real}),
+          ),
+        ).equals(1);
+        check(asymptoticSignAtInfinity(IntegerNumber.two * Fn.ln(x), 'x'))
+            .equals(1);
+        check(
+          asymptoticSignAtInfinity(
+            Fn.lambertW(IntegerNumber.one) + IntegerNumber.one / x,
+            'x',
+          ),
+        ).equals(1);
+
+        // freshLimitVar collision past _h_1 to _h_2
+        check(
+          ((x + const Variable('_h') + const Variable('_h_1')) * Fn.sin(x) / x)
+              .limit('x', IntegerNumber.zero),
+        ).equals((const Variable('_h') + const Variable('_h_1')).simplify());
+
+        // Asymptotic numeric power combine inside Pow
+        check(
+          Pow.of(
+            Constant.e,
+            Pow.of(IntegerNumber.two, x) * Pow.of(IntegerNumber.of(3), x) -
+                Pow.of(IntegerNumber.of(6), x),
+          ).limit('x', Constant.infinity),
+        ).equals(IntegerNumber.one);
+
+        // Piecewise relation sampling disagreement & NaN at infinity
+        check(
+          () => Piecewise([
+            (
+              relation: Relational.greaterThan(
+                Fn.sin(IntegerNumber.two * x),
+                IntegerNumber.zero,
+              ),
+              expr: IntegerNumber.one,
+            ),
+          ], otherwise: IntegerNumber.zero).limit('x', Constant.infinity),
+        ).throws<UnsupportedError>();
+        check(
+          Piecewise([
+            (
+              relation: Relational.greaterThan(
+                Pow.of(-x, FractionNumber.half),
+                IntegerNumber.zero,
+              ),
+              expr: IntegerNumber.one,
+            ),
+          ], otherwise: IntegerNumber.zero).limit('x', Constant.infinity),
+        ).isA<Limit>();
+
+        // Rational, exponential-polynomial, Stirling, negative Mul, abs, and poly degree edge cases
+        check(
+          ((IntegerNumber.one - x) * Fn.ln(x)).limit('x', Constant.infinity),
+        ).equals(-Constant.infinity);
+        check(
+          ((Fn.factorial(IntegerNumber.one + IntegerNumber.one / x) -
+                      IntegerNumber.one) *
+                  x)
+              .limit('x', Constant.infinity),
+        ).equals(Fn.digamma(IntegerNumber.two).simplify());
+        check(
+          ((Fn.gamma(IntegerNumber.two + IntegerNumber.one / x) -
+                      IntegerNumber.one) *
+                  x)
+              .limit('x', Constant.infinity),
+        ).equals(Fn.digamma(IntegerNumber.two).simplify());
+        check((Fn.abs(IntegerNumber.one - x) / x).limit('x', Constant.infinity))
+            .equals(IntegerNumber.one);
+        check(
+          ((a * x * x + x) / (x + IntegerNumber.one)).limit(
+            'x',
+            Constant.infinity,
+          ),
+        ).isA<Limit>();
+        check(
+          (x * Pow.of(IntegerNumber.two, FractionNumber.half * x)).limit(
+            'x',
+            Constant.infinity,
+          ),
+        ).equals(Constant.infinity);
+        check(
+          ((a * x + IntegerNumber.one) * Pow.of(IntegerNumber.two, x)).limit(
+            'x',
+            Constant.infinity,
+          ),
+        ).isA<Limit>();
+        check(
+          ((a * x + const Variable('b') * x) / (x + IntegerNumber.one)).limit(
+            'x',
+            Constant.infinity,
+          ),
+        ).equals((a + const Variable('b')).simplify());
+
+        // acosh at +infinity
+        check(
+          (Fn.acosh(x) - Fn.ln(IntegerNumber.two * x)).limit(
+            'x',
+            Constant.infinity,
+          ),
+        ).equals(IntegerNumber.zero);
+
+        // Bounded factors atan, sin(x)*atan(x), sin(x)^2, multi-nonOscNum squeezed at infinity
+        check(
+          ((Fn.sin(x) * Fn.atan(x) + IntegerNumber.one) / x).limit(
+            'x',
+            Constant.infinity,
+          ),
+        ).equals(IntegerNumber.zero);
+        check(
+          ((Pow.of(Fn.sin(x), IntegerNumber.two) + Fn.sin(x)) / x).limit(
+            'x',
+            Constant.infinity,
+          ),
+        ).equals(IntegerNumber.zero);
+        check(
+          ((x + IntegerNumber.one) *
+                  (x + IntegerNumber.two) *
+                  Fn.sin(x) /
+                  Pow.of(x, IntegerNumber.of(3)))
+              .limit('x', Constant.infinity),
+        ).equals(IntegerNumber.zero);
+
+        // Subdominant exponential with multi-const/multi-var delta, +inf delta (u before v), and log vs poly dominance
+        check(
+          ((Pow.of(
+                        Constant.e,
+                        x +
+                            a *
+                                const Variable('b') *
+                                x *
+                                Pow.of(Constant.e, -x),
+                      ) -
+                      Pow.of(Constant.e, x)) /
+                  Pow.of(Constant.e, x))
+              .limit('x', Constant.infinity),
+        ).equals(IntegerNumber.zero);
+        check(
+          (Pow.of(Constant.e, x * x) /
+                  (Pow.of(Constant.e, x * x) -
+                      Pow.of(Constant.e, x + Fn.atan(x))))
+              .limit('x', Constant.infinity),
+        ).equals(IntegerNumber.one);
+        check(
+          computeInfiniteLimit(
+            Fn.ln(x) - x - x * x + const Variable('c'),
+            'x',
+            isPositive: true,
+            assumptions: Assumptions.none,
+          ),
+        ).equals(-Constant.infinity);
+
+        // tryFiniteAddLimit with multi-const and multi-var Mul
+        check(
+          (a * const Variable('b') * x * Pow.of(Constant.e, -x) +
+                  IntegerNumber.one)
+              .limit('x', Constant.infinity),
+        ).equals(IntegerNumber.one);
+
+        // Log combining with coeff 1, outerCoeff 1, and multiple otherTerms -> -oo
+        check(
+          (Fn.ln(x + IntegerNumber.one) +
+                  Fn.ln(x + IntegerNumber.two) -
+                  IntegerNumber.two * Fn.ln(x))
+              .limit('x', Constant.infinity),
+        ).equals(IntegerNumber.zero);
+        check(
+          (Fn.ln(x + IntegerNumber.one) - Fn.ln(x) - x - x * x).limit(
+            'x',
+            Constant.infinity,
+          ),
+        ).equals(-Constant.infinity);
+
+        // Subdominant exponential expansion with multi-const coeff, +inf delta, finite delta
+        check(
+          (a * Constant.pi * Pow.of(Constant.e, x + IntegerNumber.one / x) -
+                  a * Constant.pi * Pow.of(Constant.e, x))
+              .limit('x', Constant.infinity),
+        ).isA<Limit>();
+        check(
+          (Pow.of(Constant.e, x + Pow.of(x, FractionNumber.half)) /
+                  (Pow.of(Constant.e, x + Pow.of(x, FractionNumber.half)) -
+                      Pow.of(Constant.e, x)))
+              .limit('x', Constant.infinity),
+        ).equals(IntegerNumber.one);
+        check(
+          ((Pow.of(Constant.e, x + Fn.atan(x)) - Pow.of(Constant.e, x)) /
+                  Pow.of(Constant.e, x))
+              .limit('x', Constant.infinity),
+        ).equals(
+          (Pow.of(Constant.e, Constant.pi / IntegerNumber.two) -
+                  IntegerNumber.one)
+              .simplify(),
+        );
+
+        // Gruntz RealNumber exp scale, unmatched exp fallback, poly remainder, mixed poly+nonpoly exp arg
+        check(
+          ((Pow.of(Constant.e, const RealNumber(1.0) * x) +
+                      Pow.of(Constant.e, const RealNumber(2.0) * x) +
+                      x) /
+                  (Pow.of(Constant.e, const RealNumber(2.0) * x) + x))
+              .limit('x', Constant.infinity),
+        ).equals(IntegerNumber.one);
+        check(
+          ((Pow.of(Constant.e, const RealNumber(2.0) * x) + x) /
+                  (Pow.of(Constant.e, const RealNumber(1.0) * x) +
+                      Pow.of(Constant.e, const RealNumber(2.0) * x)))
+              .limit('x', Constant.infinity),
+        ).equals(IntegerNumber.one);
+        check(
+          ((Pow.of(Constant.e, x * x + x) + x) /
+                  (Pow.of(Constant.e, x * x + x) + IntegerNumber.one))
+              .limit('x', Constant.infinity),
+        ).equals(IntegerNumber.one);
+        check(
+          (Fn.ln(Pow.of(Constant.e, x) + x + IntegerNumber.one) / x).limit(
+            'x',
+            Constant.infinity,
+          ),
+        ).equals(IntegerNumber.one);
+        check(
+          ((Pow.of(
+                        Constant.e,
+                        x + IntegerNumber.one + Fn.sin(IntegerNumber.one / x),
+                      ) +
+                      x) /
+                  (Pow.of(Constant.e, x) + x))
+              .limit('x', Constant.infinity),
+        ).equals(Constant.e);
+
+        // Node budget guards in gruntzLimit (direct, after log expand, after subdominant exp expand)
+        final huge =
+            Pow.of(Constant.e, x) /
+            (Add.of([
+                  for (var i = 1; i <= 1100; i++)
+                    Fn.atan(x + IntegerNumber.of(i)),
+                ]) +
+                Pow.of(Constant.e, x));
+        check(huge.limit('x', Constant.infinity)).isA<Limit>();
+
+        final nearBudgetForLog =
+            Pow.of(Constant.e, x) /
+            (Add.of([
+                  for (var i = 1; i <= 996; i++)
+                    Fn.atan(x + IntegerNumber.of(i)),
+                ]) +
+                Fn.ln(Pow.of(Constant.e, x) + IntegerNumber.one));
+        check(nearBudgetForLog.limit('x', Constant.infinity)).isA<Limit>();
+
+        final nearBudgetForExp =
+            (Pow.of(Constant.e, Fn.sin(IntegerNumber.one / x)) -
+                Pow.of(
+                  Constant.e,
+                  Fn.cos(IntegerNumber.one / x) - IntegerNumber.one,
+                )) /
+            Add.of([
+              for (var i = 1; i <= 994; i++) Fn.atan(x + IntegerNumber.of(i)),
+            ]);
+        check(nearBudgetForExp.limit('x', Constant.infinity)).isA<Limit>();
+      },
+    );
   });
 }

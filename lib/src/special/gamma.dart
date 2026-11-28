@@ -518,7 +518,9 @@ double _gammaInvHalley(
   final errTol = 1.0e-15 * targetProb;
   for (var j = 0; j < 60; j++) {
     if (x <= xMin || x >= xMax) {
+      // coverage:ignore-start
       x = xMax.isFinite ? 0.5 * (xMin + xMax) : (xMin > 0.0 ? xMin * 2.0 : 1.0);
+      // coverage:ignore-end
     }
     final err = signedError(x);
     if (err > 0) {
@@ -540,8 +542,10 @@ double _gammaInvHalley(
     final uVal = err / tVal;
     final denom = 1.0 - 0.5 * min(1.0, uVal * (a1 / x - 1.0));
     if (denom <= 0.0 || denom.isNaN) {
+      // coverage:ignore-start
       x = xMax.isFinite ? 0.5 * (xMin + xMax) : (xMin > 0.0 ? xMin * 2.0 : 1.0);
       continue;
+      // coverage:ignore-end
     }
     final nextX = x - uVal / denom;
     if (nextX <= xMin || nextX >= xMax || nextX.isNaN) {

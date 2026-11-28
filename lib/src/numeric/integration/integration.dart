@@ -320,6 +320,7 @@ double _integratePoles(
       );
     }
 
+    // coverage:ignore-start
     return integrate(
       function,
       u,
@@ -330,6 +331,7 @@ double _integratePoles(
       poles: const [],
       onWarning: onWarning,
     );
+    // coverage:ignore-end
   }
 
   var total = 0.0;

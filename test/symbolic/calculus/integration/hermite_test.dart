@@ -196,5 +196,73 @@ void main() {
       );
       check(logDer).isNotNull();
     });
+
+    test('handles mixed-multiplicity factors, post-reduction quotients, and Rothstein-Trager degree-4 splits', () {
+      // Two distinct factors with multiplicities 2 and 3 (triggers _polyQPow with exp=3).
+      final lin = PolyQ([IntegerNumber.negativeOne, IntegerNumber.one]);
+      final quad = PolyQ([
+        IntegerNumber.one,
+        IntegerNumber.zero,
+        IntegerNumber.one,
+      ]);
+      final denMixed = lin * lin * quad * quad * quad;
+      final mixedRes = hermiteReduce(
+        PolyQ([IntegerNumber.one, IntegerNumber.zero, IntegerNumber.one]),
+        denMixed,
+        'x',
+      );
+      final mixedDeriv =
+          (mixedRes.rationalPart.derivative('x') +
+                  polyQToExpr(mixedRes.num, 'x') /
+                      polyQToExpr(mixedRes.den, 'x'))
+              .cancel();
+      check(
+        (mixedDeriv - Expr.parse('(x^2 + 1) / ((x - 1)^2 * (x^2 + 1)^3)'))
+            .cancel(),
+      ).equals(IntegerNumber.zero);
+
+      // curNum degree >= squareFreeDen.degree after Hermite step: x^3 / (x^2 + 1)^2
+      final degStepRes = hermiteReduce(
+        PolyQ([
+          IntegerNumber.zero,
+          IntegerNumber.zero,
+          IntegerNumber.zero,
+          IntegerNumber.one,
+        ]),
+        quad * quad,
+        'x',
+      );
+      final degStepDeriv =
+          (degStepRes.rationalPart.derivative('x') +
+                  polyQToExpr(degStepRes.num, 'x') /
+                      polyQToExpr(degStepRes.den, 'x'))
+              .cancel();
+      check((degStepDeriv - Expr.parse('x^3 / (x^2 + 1)^2')).cancel())
+          .equals(IntegerNumber.zero);
+
+      // Degree-4 unsplit product (x^2 + x + 1)(x^2 + 2x + 2) resolved by Rothstein-Trager.
+      final rtNum = PolyQ([
+        IntegerNumber.of(6),
+        IntegerNumber.of(14),
+        IntegerNumber.of(13),
+        IntegerNumber.of(6),
+      ]);
+      final rtDen = PolyQ([
+        IntegerNumber.of(2),
+        IntegerNumber.of(4),
+        IntegerNumber.of(5),
+        IntegerNumber.of(3),
+        IntegerNumber.one,
+      ]);
+      final rtRes = integrateSquareFreeRational(rtNum, rtDen, 'x');
+      check(rtRes).isNotNull();
+      final rtDiff =
+          (rtRes!.derivative('x') -
+                  Expr.parse(
+                    '(6*x^3 + 13*x^2 + 14*x + 6) / (x^4 + 3*x^3 + 5*x^2 + 4*x + 2)',
+                  ))
+              .cancel();
+      check(rtDiff).equals(IntegerNumber.zero);
+    });
   });
 }

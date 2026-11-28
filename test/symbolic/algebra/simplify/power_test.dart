@@ -521,6 +521,94 @@ void main() {
           (IntegerNumber.one + Pow.of(IntegerNumber.two, FractionNumber.half))
               .simplify(),
         );
+        check(
+          Pow.of(
+            IntegerNumber.of(3) +
+                Pow.of(IntegerNumber.of(8), FractionNumber.half),
+            FractionNumber.negativeHalf,
+          ).simplify(),
+        ).equals(
+          Pow.of(
+            IntegerNumber.one + Pow.of(IntegerNumber.two, FractionNumber.half),
+            IntegerNumber.negativeOne,
+          ),
+        );
+
+        // Float complex exponential e^(1.0 + 2.0*i)
+        final expComplex = Pow.of(
+          Constant.e,
+          ComplexNumber.of(const RealNumber(1.0), const RealNumber(2.0)),
+        ).simplify();
+        check(expComplex).isA<ComplexNumber>();
+
+        // Non-negative assumed nested even-numerator fractional power: (x^(2/3))^(3/2) -> x
+        check(
+          Expr.parse('((x^(2/3))^(3/2))')
+              .simplify(assumptions: Assumptions.positive),
+        ).equals(x);
+
+        // Pollard's rho square-factor extraction for large composite > 997^2
+        check(
+          Pow.of(
+            IntegerNumber(
+              BigInt.from(1009) * BigInt.from(1009) * BigInt.from(1013),
+            ),
+            FractionNumber.half,
+          ).simplify(),
+        ).equals(Expr.parse('1009 * sqrt(1013)').simplify());
+
+        // Uncanonicalized operand orders in direct simplifyPow calls
+        check(
+          simplifyPow(
+            Constant.e,
+            Mul.raw([Fn.asinh(x), IntegerNumber.two]),
+            assumptions: Assumptions.none,
+          ).evaluate(const {'x': 1.2}),
+        ).isCloseTo(
+          Pow.of(
+            Pow.of(x * x + IntegerNumber.one, FractionNumber.half) + x,
+            IntegerNumber.two,
+          ).evaluate(const {'x': 1.2}),
+          1e-12,
+        );
+        check(
+          simplifyPow(
+            Constant.e,
+            Mul.raw([Fn.acosh(x), IntegerNumber.two]),
+            assumptions: Assumptions.positive,
+          ).evaluate(const {'x': 2.0}),
+        ).isCloseTo(
+          Pow.of(
+            x + Pow.of(x * x - IntegerNumber.one, FractionNumber.half),
+            IntegerNumber.two,
+          ).evaluate(const {'x': 2.0}),
+          1e-12,
+        );
+        check(
+          simplifyPow(
+            Constant.e,
+            Mul.raw([Fn.atanh(x), IntegerNumber.two]),
+            assumptions: Assumptions.none,
+          ),
+        ).equals(
+          ((IntegerNumber.one + x) / (IntegerNumber.one - x)).simplify(),
+        );
+        check(
+          simplifyPow(
+            Add.canonical([
+              Mul.raw([
+                Pow.of(IntegerNumber.two, FractionNumber.half),
+                IntegerNumber.two,
+              ]),
+              IntegerNumber.of(3),
+            ]),
+            FractionNumber.half,
+            assumptions: Assumptions.none,
+          ),
+        ).equals(
+          (IntegerNumber.one + Pow.of(IntegerNumber.two, FractionNumber.half))
+              .simplify(),
+        );
       },
     );
   });

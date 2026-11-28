@@ -397,6 +397,7 @@ bool _isValidRoot(
   final Expr sub;
   try {
     sub = original.substitute(variable, root);
+    // coverage:ignore-start
   } on ArgumentError {
     return false;
   } on UnsupportedError {
@@ -405,6 +406,7 @@ bool _isValidRoot(
     return false;
   } on FormatException {
     return false;
+    // coverage:ignore-end
   }
   final v = (exceedsNodeBudget(sub, 500)
       ? sub.simplify(assumptions: assumptions)

@@ -278,6 +278,27 @@ void main() {
         check(bounded == bounded).isTrue;
         check(bounded.hashCode).equals(bounded.hashCode);
         check(bounded.boundsOf('x') == bounded.boundsOf('x')).isTrue;
+        check(VariableBounds.unbounded.toString()).equals('(-oo, oo)');
+        check(
+          VariableBounds(
+            lower: IntegerNumber.zero,
+            lowerInclusive: true,
+            upper: IntegerNumber.one,
+            upperInclusive: false,
+          ).toString(),
+        ).equals('[0, 1)');
+        check(
+          VariableBounds(
+            lower: IntegerNumber.zero,
+            lowerInclusive: false,
+          ).toString(),
+        ).equals('(0, oo)');
+        check(
+          VariableBounds(
+            upper: IntegerNumber.one,
+            upperInclusive: true,
+          ).toString(),
+        ).equals('(-oo, 1]');
       },
     );
   });

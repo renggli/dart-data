@@ -473,9 +473,7 @@ Expr? _productToSumPair(Expr f1, Expr f2, Assumptions assumptions) {
       Call(id: FunctionId.cos, args: [final b]),
     ) =>
       () {
-        final diffArg = compareStructural(a, b) <= 0
-            ? (a - b).simplify(assumptions: assumptions)
-            : (b - a).simplify(assumptions: assumptions);
+        final diffArg = (a - b).simplify(assumptions: assumptions);
         return half *
             (Fn.cos(diffArg) +
                 Fn.cos((a + b).simplify(assumptions: assumptions)));
@@ -485,9 +483,7 @@ Expr? _productToSumPair(Expr f1, Expr f2, Assumptions assumptions) {
       Call(id: FunctionId.sin, args: [final b]),
     ) =>
       () {
-        final diffArg = compareStructural(a, b) <= 0
-            ? (a - b).simplify(assumptions: assumptions)
-            : (b - a).simplify(assumptions: assumptions);
+        final diffArg = (a - b).simplify(assumptions: assumptions);
         return half *
             (Fn.cos(diffArg) -
                 Fn.cos((a + b).simplify(assumptions: assumptions)));
@@ -518,9 +514,7 @@ Expr? _hyperbolicProductToSumPair(Expr f1, Expr f2, Assumptions assumptions) {
       Call(id: FunctionId.cosh, args: [final b]),
     ) =>
       () {
-        final diffArg = compareStructural(a, b) <= 0
-            ? (a - b).simplify(assumptions: assumptions)
-            : (b - a).simplify(assumptions: assumptions);
+        final diffArg = (a - b).simplify(assumptions: assumptions);
         return half *
             (Fn.cosh(diffArg) +
                 Fn.cosh((a + b).simplify(assumptions: assumptions)));
@@ -530,9 +524,7 @@ Expr? _hyperbolicProductToSumPair(Expr f1, Expr f2, Assumptions assumptions) {
       Call(id: FunctionId.sinh, args: [final b]),
     ) =>
       () {
-        final diffArg = compareStructural(a, b) <= 0
-            ? (a - b).simplify(assumptions: assumptions)
-            : (b - a).simplify(assumptions: assumptions);
+        final diffArg = (a - b).simplify(assumptions: assumptions);
         return half *
             (Fn.cosh((a + b).simplify(assumptions: assumptions)) -
                 Fn.cosh(diffArg));
@@ -543,10 +535,7 @@ Expr? _hyperbolicProductToSumPair(Expr f1, Expr f2, Assumptions assumptions) {
 
 Expr _contractTrigSum(List<Expr> terms, Assumptions assumptions) {
   // Check for cos^2(u) - sin^2(u) -> cos(2*u) and cosh^2(u) + sinh^2(u) -> cosh(2*u)
-  final acc = MonomialAccumulator(
-    simplify: (e) => simplifyExpr(e, assumptions: assumptions),
-    assumptions: assumptions,
-  );
+  final acc = MonomialAccumulator(combine: true, assumptions: assumptions);
   for (final t in terms) {
     acc.add(t);
   }

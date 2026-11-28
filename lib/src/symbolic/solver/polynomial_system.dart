@@ -65,10 +65,12 @@ List<Map<String, Expr>> solvePolynomialSystemEquations(
           if (res.isNotEmpty) resSolutions = res;
         } on ArgumentError {
           // Fall back to Gröbner basis
+          // coverage:ignore-start
         } on UnsupportedError {
           // Fall back to Gröbner basis
         } on StateError {
           // Fall back to Gröbner basis
+          // coverage:ignore-end
         }
       }
       rawSolutions =

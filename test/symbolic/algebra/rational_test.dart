@@ -226,6 +226,70 @@ void main() {
       // apart with non-polynomial factor in denominator after factoring
       check(Expr.parse('1 / (sin(x) * (x - 1))').apart('x').toString())
           .contains('sin(x)');
+
+      // High-degree univariate cancel (> 8) and already-cancelled multivariate numerator/denominator
+      check(Expr.parse('(x^10 - 1) / (x - 1)').cancel().toString())
+          .equals('(1 + x) * (1 + x ^ 2 + x ^ 4 + x ^ 6 + x ^ 8)');
+      check(
+        Expr.parse('(x^10 + 2*x + 1) / (x^9 + 2*x + 1)').cancel().toString(),
+      ).contains('x ^ 10');
+      const x = Variable('x');
+      const y = Variable('y');
+      check(
+        (Mul.of([
+                  Add.of([x, y]),
+                  Add.of([x, -y]),
+                ]) /
+                Add.of([x, -y]))
+            .cancel(),
+      ).equals(Add.of([x, y]));
+
+      // Fractional denominator scalar clearing in together()
+      final fracDen = Expr.parse('1 / (1/2 * x + 1/2 * y) + 1 / (x - y)')
+          .together();
+      check(fracDen.evaluate({'x': 3.0, 'y': 1.0}))
+          .isCloseTo(1.0 / (1.5 + 0.5) + 1.0 / 2.0, 1e-12);
+
+      // polynomialDivide edge cases: zero dividend (symbolic divisor) and zero divisor error
+      final zeroDiv = IntegerNumber.zero.polynomialDivide(
+        Expr.parse('a * x + b'),
+        'x',
+      );
+      check(zeroDiv.quotient).equals(IntegerNumber.zero);
+      check(zeroDiv.remainder).equals(IntegerNumber.zero);
+      check(
+        () => Expr.parse('x^2 + 1').polynomialDivide(IntegerNumber.zero, 'x'),
+      ).throws<ArgumentError>();
+
+      // Node-budget guards in cancel() and together()
+      Expr nestSin(Expr arg, int depth) {
+        var e = arg;
+        for (var i = 0; i < depth; i++) {
+          e = Fn.sin(e);
+        }
+        return e;
+      }
+
+      Expr sinSum(Expr v, int count, int depth) => Add.of([
+        for (var i = 1; i <= count; i++)
+          nestSin(v + IntegerNumber.of(i), depth),
+      ]);
+
+      final s1050 = sinSum(x, 25, 40);
+      final s550 = sinSum(x, 13, 40);
+      final s500 = sinSum(y, 12, 40);
+      check((s1050 / x).cancel()).isA<Mul>();
+      check((IntegerNumber.one / s1050 + IntegerNumber.one / y).together())
+          .isA<Mul>();
+      check(
+        (s550 / (x + IntegerNumber.one) + IntegerNumber.one / s500).together(),
+      ).isA<Mul>();
+      check(
+        (IntegerNumber.one / s550 +
+                IntegerNumber.one / (x + IntegerNumber.one) +
+                IntegerNumber.one / (y + IntegerNumber.one))
+            .cancel(),
+      ).isA<Mul>();
     });
   });
 }

@@ -1,4 +1,5 @@
 import 'package:checks/checks.dart';
+import 'package:data/src/symbolic/solver/polynomial_system.dart';
 import 'package:data/symbolic.dart';
 import 'package:test/scaffolding.dart';
 
@@ -88,6 +89,18 @@ void main() {
         () =>
             [Expr.parse('x - 1')]
                 .solve(['x'], method: PolynomialSystemMethod.resultant),
+      ).throws<ArgumentError>();
+      check(
+        () => solvePolynomialSystemEquations(
+          [Expr.parse('x - 1')],
+          ['x', 'x'],
+          assumptions: Assumptions.none,
+        ),
+      ).throws<ArgumentError>();
+
+      // Bivariate non-polynomial system falls back from resultant on ArgumentError
+      check(
+        () => [Expr.parse('sin(x) + y'), Expr.parse('x - y')].solve(['x', 'y']),
       ).throws<ArgumentError>();
 
       // Positive dimensional ideal returns empty via Groebner FGLM fallback

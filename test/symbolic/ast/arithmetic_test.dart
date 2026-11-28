@@ -32,6 +32,42 @@ void main() {
       check(prod.anyNode((e) => e == const Variable('w'))).isFalse;
       check(prod == Mul.of([x, y])).isFalse;
       check(prod == Mul.of([x, y, z])).isFalse;
+
+      final iInf = ComplexNumber.i * Constant.infinity;
+      check(Add.of([iInf, iInf])).equals(
+        Mul.raw([
+          ComplexNumber(IntegerNumber.zero, IntegerNumber.two),
+          Constant.infinity,
+        ]),
+      );
+      check(Add.of([iInf, -iInf])).equals(Constant.undefined);
+      check(
+        Add.of([
+          ComplexNumber(IntegerNumber.two, IntegerNumber.one) *
+              Constant.infinity,
+          ComplexNumber(IntegerNumber.negativeOne, IntegerNumber.negativeOne) *
+              Constant.infinity,
+        ]),
+      ).equals(Constant.infinity);
+      check(Add.of([const RealNumber(0.5) * x, const RealNumber(0.5) * x, y]))
+          .equals(Add.canonical([x, y]));
+      check(Mul.of([RealNumber.zero, x, y])).equals(RealNumber.zero);
+      check(Mul.of([const RealNumber(1e-200), const RealNumber(1e-200), x]))
+          .equals(RealNumber.zero);
+      check(
+        Mul.of([
+          Pow.of(x, const RealNumber(2.0)),
+          Pow.of(x, const RealNumber(-2.0)),
+          y,
+        ]),
+      ).equals(y);
+      check(
+        Mul.of([
+          const RealNumber(2.0),
+          Pow.of(IntegerNumber.zero, IntegerNumber.negativeOne),
+          Pow.raw(IntegerNumber.zero, IntegerNumber.two),
+        ]),
+      ).equals(RealNumber.zero);
     });
   });
 

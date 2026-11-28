@@ -322,6 +322,17 @@ void main() {
           .equals(Fn.polylog(IntegerNumber.two, x));
       check(aliasSyntax.parse('elliptic_e(x)')).equals(Fn.ellipticE(x));
       check(aliasSyntax.parse('elliptic_e(x, k)')).equals(Fn.ellipticE(x, k));
+
+      check(Mul.raw([x]).toString()).equals('x');
+      check(
+        Mul.raw([x, IntegerNumber.negativeOne, const Variable('y')]).toString(),
+      ).equals('x * -y');
+      check(
+        Mul.raw([
+          x,
+          Mul.raw([IntegerNumber.negativeOne, const Variable('y')]),
+        ]).toString(),
+      ).equals('x * -y');
     });
   });
 }

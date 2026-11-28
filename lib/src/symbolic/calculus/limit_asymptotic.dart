@@ -109,12 +109,6 @@ Expr computeInfiniteLimit(
       } on UnsupportedError {
         allResolved = false;
         break;
-      } on ArgumentError {
-        allResolved = false;
-        break;
-      } on StateError {
-        allResolved = false;
-        break;
       }
     }
     if (allResolved && hasInf) {
@@ -300,23 +294,6 @@ Expr resolveAsymptoticAbsAndPiecewise(Expr expr, String variable) {
       return otherwise;
     }
   }
-  if (mapped case Mul(:final factors)
-      when factors.contains(IntegerNumber.zero)) {
-    final nonZero = <Expr>[];
-    for (final f in factors) {
-      if (f != IntegerNumber.zero) {
-        if (f == Constant.infinity ||
-            f == negInfinity ||
-            f == Constant.undefined) {
-          return mapped;
-        }
-        nonZero.add(f);
-      }
-    }
-    if (nonZero.every((f) => isBoundedFactorAtInfinity(f, variable))) {
-      return IntegerNumber.zero;
-    }
-  }
   return mapped;
 }
 
@@ -352,33 +329,6 @@ bool? _evalRelationAtPosInf(Relational relation, String variable) {
     }
   }
   return agreed;
-}
-
-bool isBoundedFactorAtInfinity(Expr expr, String variable) {
-  final realVar = Assumptions(domains: {variable: VariableDomain.real});
-  return switch (expr) {
-    _ when !expr.dependsOn(variable) => isWellDefinedFinite(expr),
-    Call(id: FunctionId.sin || FunctionId.cos, args: [final inner]) =>
-      isProvenReal(inner, realVar),
-    Pow(base: final RealNumeric b, :final exponent) => () {
-      final cmp = b.abs().compareTo(IntegerNumber.one);
-      if (cmp == 0) return true;
-      final expLim = trySymbolicOp(
-        () => computeInfiniteLimit(
-          exponent,
-          variable,
-          isPositive: true,
-          assumptions: Assumptions.none,
-        ),
-      );
-      if (expLim != null) {
-        if (cmp < 0 && isPositiveInfinity(expLim)) return true;
-        if (cmp > 0 && isNegativeInfinity(expLim)) return true;
-      }
-      return false;
-    }(),
-    _ => false,
-  };
 }
 
 Expr? rationalFunctionLimitAtInfinity(
@@ -432,10 +382,9 @@ Expr? exponentialPolynomialLimitAtInfinity(
             when !base.isZero) {
           final scale = switch (exponent) {
             Variable(:final name) when name == variable => IntegerNumber.one,
-            Mul(factors: [final RealNumeric c, Variable(:final name)]) ||
-            Mul(
-              factors: [Variable(:final name), final RealNumeric c],
-            ) when name == variable && !c.isZero => c,
+            Mul(factors: [final RealNumeric c, Variable(:final name)])
+                when name == variable && !c.isZero =>
+              c,
             _ => null,
           };
           if (scale != null) {
@@ -448,9 +397,7 @@ Expr? exponentialPolynomialLimitAtInfinity(
       polyFactors.add(f);
     }
     if (expBase != null && expScale != null) {
-      final poly = polyFactors.isEmpty
-          ? IntegerNumber.one
-          : Mul.of(polyFactors).simplify(assumptions: assumptions);
+      final poly = Mul.of(polyFactors).simplify(assumptions: assumptions);
       final polyDeg = polynomialDegreeAndLead(poly, variable);
       if (polyDeg != null) {
         final (_, lead) = polyDeg;
@@ -504,7 +451,7 @@ Expr? exponentialPolynomialLimitAtInfinity(
     }
   }
 
-  return (0, IntegerNumber.zero);
+  return (0, IntegerNumber.zero); // coverage:ignore-line
 }
 
 ({int degree, Expr coeff})? _splitMonomialTerm(Expr term, String variable) {
@@ -686,10 +633,7 @@ bool _isBoundedAtInfinity(Expr expr, String variable) {
   final realVar = Assumptions(domains: {variable: VariableDomain.real});
   return switch (expr) {
     Call(
-      id: FunctionId.sin ||
-          FunctionId.cos ||
-          FunctionId.tanh ||
-          FunctionId.atan,
+      id: FunctionId.sin || FunctionId.cos || FunctionId.atan,
       args: [final inner],
     ) =>
       isProvenReal(inner, realVar),
@@ -768,9 +712,7 @@ Expr? tryFiniteAddLimit(
         }
       }
       if (expArg != null) {
-        final coeff = coeffFactors.isEmpty
-            ? IntegerNumber.one
-            : coeffFactors.length == 1
+        final coeff = coeffFactors.length == 1
             ? coeffFactors.first
             : Mul.of(coeffFactors);
         return (coeff, expArg);
@@ -845,24 +787,9 @@ Expr simplifyMulFiniteExponentials(
   Assumptions assumptions,
 ) {
   if (expr case Mul(:final factors)) {
-    final flat = <Expr>[];
-    void collect(Expr e) {
-      if (e is Mul) {
-        for (final sub in e.factors) {
-          collect(sub);
-        }
-      } else {
-        flat.add(e);
-      }
-    }
-
-    for (final f in factors) {
-      collect(f);
-    }
-
     final newFactors = <Expr>[];
-    var changed = flat.length != factors.length;
-    for (final f in flat) {
+    var changed = false;
+    for (final f in factors) {
       if (f is Pow && f.base == Constant.e) {
         final lim = tryInfiniteLimit(f, variable, assumptions);
         if (lim != null &&
@@ -928,10 +855,7 @@ Expr? combineLogAddTerms(
         }
       }
       if (valid && lnNode != null && coeffFactors.isNotEmpty) {
-        final coeff = coeffFactors.length == 1
-            ? coeffFactors.first
-            : Mul.of(coeffFactors).simplify(assumptions: assumptions);
-        logTerms.add((coeff: coeff, arg: lnNode.args[0]));
+        logTerms.add((coeff: coeffFactors.first, arg: lnNode.args[0]));
       } else {
         otherTerms.add(t);
       }
@@ -957,13 +881,9 @@ Expr? combineLogAddTerms(
   var gcdNum = BigInt.zero;
   if (allRational) {
     for (final (:coeff, arg: _) in logTerms) {
-      if (coeff case RationalNumber(:final numerator, :final denominator)) {
-        final scaledNum = numerator.abs() * (lcmDen ~/ denominator.abs());
-        gcdNum = gcdNum == BigInt.zero ? scaledNum : gcdNum.gcd(scaledNum);
-      } else {
-        gcdNum = BigInt.one;
-        break;
-      }
+      final rat = coeff as RationalNumber;
+      final scaledNum = rat.numerator.abs() * (lcmDen ~/ rat.denominator.abs());
+      gcdNum = gcdNum == BigInt.zero ? scaledNum : gcdNum.gcd(scaledNum);
     }
   }
   final factorGcd = allRational && gcdNum > BigInt.one

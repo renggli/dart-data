@@ -362,7 +362,11 @@ Expr? tryUSubstitution(
     if (triedCandidates >= 64) break;
     if (!candidate.dependsOn(variable)) continue;
     if (candidate is Variable && candidate.name == variable) continue;
-    if (isLargeExpr && exceedsNodeBudget(candidate, 300)) continue;
+    // coverage:ignore-start
+    if (isLargeExpr && exceedsNodeBudget(candidate, 300)) {
+      continue;
+    }
+    // coverage:ignore-end
     triedCandidates++;
     final gPrime = candidate
         .derivative(variable)

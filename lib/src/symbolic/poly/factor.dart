@@ -199,8 +199,10 @@ factorPolyZ(PolyZ poly) {
       for (final (:factor, :multiplicity) in sqFree) {
         final sub = factorPolyZ(factor);
         if (!sub.scalar.isOne) {
+          // coverage:ignore-start
           final powScalar = sub.scalar.powInteger(multiplicity)!;
           scalar = scalar.mulRational(powScalar);
+          // coverage:ignore-end
         }
         for (final (factor: sf, multiplicity: sm) in sub.factors) {
           addFactor(sf, sm * multiplicity);

@@ -168,7 +168,9 @@ class DirichletDistribution extends MultivariateDistribution<double> {
         return log(GammaDistribution.shape(a + 1.0).sample(random: rng)) +
             log(nextOpenUnit(rng)) / a;
       }
+      // coverage:ignore-start
       return log(GammaDistribution.shape(a).sample(random: rng));
+      // coverage:ignore-end
     }, growable: false);
     var maxLog = logGammas[0];
     for (var i = 1; i < dimensions; i++) {

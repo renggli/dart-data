@@ -367,8 +367,8 @@ List<Expr>? invertEquation(
           if (expConst.numerator.isOdd &&
               expConst.denominator.isOdd &&
               assumptions.domainOf(variable) != VariableDomain.complex &&
-              ((cVal != null && cVal < 0.0) ||
-                  (c is RationalNumber && c.isNegative))) {
+              cVal != null &&
+              cVal < 0.0) {
             final absRoot = c is RealNumber
                 ? RealNumber(math.pow(-c.value, invP.toDouble()).toDouble())
                 : Pow.of(

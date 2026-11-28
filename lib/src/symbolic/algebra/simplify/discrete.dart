@@ -25,19 +25,6 @@ Expr simplifyRelational(Relational expr, {required Assumptions assumptions}) {
     };
     return matched ? IntegerNumber.one : IntegerNumber.zero;
   }
-  final vL = realScalarValue(left);
-  final vR = realScalarValue(right);
-  if (vL != null && vR != null) {
-    final matched = switch (expr.op) {
-      RelOp.lessThan => vL < vR,
-      RelOp.lessEqual => vL <= vR,
-      RelOp.greaterThan => vL > vR,
-      RelOp.greaterEqual => vL >= vR,
-      RelOp.equal => vL == vR,
-      RelOp.notEqual => vL != vR,
-    };
-    return matched ? IntegerNumber.one : IntegerNumber.zero;
-  }
   if (left != Constant.undefined &&
       right != Constant.undefined &&
       isProvenReal(left, assumptions) &&
@@ -195,21 +182,15 @@ Expr simplifyFloor(Expr expr, {required Assumptions assumptions}) {
       return RealNumber.fromDouble(value.floorToDouble());
     default:
       if (expr.freeVariables.isEmpty && isProvenReal(expr, assumptions)) {
-        try {
-          final v = expr.evaluate();
-          if (v.isFinite) {
-            if (expr.anyNode((n) => n is RealNumber)) {
-              return RealNumber.fromDouble(v.floorToDouble());
-            }
-            if ((v - v.roundToDouble()).abs() > 1e-12 &&
-                v.abs() < 4503599627370496.0) {
-              return IntegerNumber.of(v.floor());
-            }
+        final v = tryEvaluateReal(expr);
+        if (v != null && v.isFinite) {
+          if (expr.anyNode((n) => n is RealNumber)) {
+            return RealNumber.fromDouble(v.floorToDouble());
           }
-        } on ArgumentError {
-          // Keep symbolic
-        } on UnsupportedError {
-          // Keep symbolic
+          if ((v - v.roundToDouble()).abs() > 1e-12 &&
+              v.abs() < 4503599627370496.0) {
+            return IntegerNumber.of(v.floor());
+          }
         }
       }
       return Fn.floor(expr);
@@ -232,21 +213,15 @@ Expr simplifyCeil(Expr expr, {required Assumptions assumptions}) {
       return RealNumber.fromDouble(value.ceilToDouble());
     default:
       if (expr.freeVariables.isEmpty && isProvenReal(expr, assumptions)) {
-        try {
-          final v = expr.evaluate();
-          if (v.isFinite) {
-            if (expr.anyNode((n) => n is RealNumber)) {
-              return RealNumber.fromDouble(v.ceilToDouble());
-            }
-            if ((v - v.roundToDouble()).abs() > 1e-12 &&
-                v.abs() < 4503599627370496.0) {
-              return IntegerNumber.of(v.ceil());
-            }
+        final v = tryEvaluateReal(expr);
+        if (v != null && v.isFinite) {
+          if (expr.anyNode((n) => n is RealNumber)) {
+            return RealNumber.fromDouble(v.ceilToDouble());
           }
-        } on ArgumentError {
-          // Keep symbolic
-        } on UnsupportedError {
-          // Keep symbolic
+          if ((v - v.roundToDouble()).abs() > 1e-12 &&
+              v.abs() < 4503599627370496.0) {
+            return IntegerNumber.of(v.ceil());
+          }
         }
       }
       return Fn.ceil(expr);
@@ -267,21 +242,15 @@ Expr simplifyRound(Expr expr, {required Assumptions assumptions}) {
       return RealNumber.fromDouble(value.roundToDouble());
     default:
       if (expr.freeVariables.isEmpty && isProvenReal(expr, assumptions)) {
-        try {
-          final v = expr.evaluate();
-          if (v.isFinite) {
-            if (expr.anyNode((n) => n is RealNumber)) {
-              return RealNumber.fromDouble(v.roundToDouble());
-            }
-            if (((v - v.floorToDouble()).abs() - 0.5).abs() > 1e-12 &&
-                v.abs() < 4503599627370496.0) {
-              return IntegerNumber.of(v.round());
-            }
+        final v = tryEvaluateReal(expr);
+        if (v != null && v.isFinite) {
+          if (expr.anyNode((n) => n is RealNumber)) {
+            return RealNumber.fromDouble(v.roundToDouble());
           }
-        } on ArgumentError {
-          // Keep symbolic
-        } on UnsupportedError {
-          // Keep symbolic
+          if (((v - v.floorToDouble()).abs() - 0.5).abs() > 1e-12 &&
+              v.abs() < 4503599627370496.0) {
+            return IntegerNumber.of(v.round());
+          }
         }
       }
       return Fn.round(expr);
@@ -312,22 +281,13 @@ Expr simplifySign(Expr expr, {required Assumptions assumptions}) {
     );
   }
   if (expr.freeVariables.isEmpty && isProvenReal(expr, assumptions)) {
-    try {
-      final v = expr.evaluate();
-      if (v.isFinite) {
-        final hasReal = expr.anyNode((n) => n is RealNumber);
-        if (!hasReal && v.abs() <= 1e-12) {
-          return Fn.sign(expr);
-        }
-        final s = v == 0.0 ? 0 : (v > 0.0 ? 1 : -1);
-        return hasReal
-            ? RealNumber.fromDouble(s.toDouble())
-            : IntegerNumber.of(s);
+    final v = tryEvaluateReal(expr);
+    if (v != null && v.isFinite) {
+      if (!expr.anyNode((n) => n is RealNumber)) {
+        return Fn.sign(expr);
       }
-    } on ArgumentError {
-      // Keep symbolic
-    } on UnsupportedError {
-      // Keep symbolic
+      final s = v == 0.0 ? 0 : (v > 0.0 ? 1 : -1);
+      return RealNumber.fromDouble(s.toDouble());
     }
   }
   return Fn.sign(expr);

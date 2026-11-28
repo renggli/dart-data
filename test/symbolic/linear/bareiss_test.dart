@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:checks/checks.dart';
 import 'package:data/linear.dart';
 import 'package:data/src/symbolic/linear/bareiss.dart';
@@ -263,6 +265,96 @@ void main() {
         assumptions: Assumptions.positive,
       );
       check(solPos).isNotNull();
+
+      check(
+        () => engine.solveBounded(a, Matrix.identity(3, type: exprDataType)),
+      ).throws<ArgumentError>();
+
+      const x = Variable('x');
+      const y = Variable('y');
+      const z = Variable('z');
+      for (final pivot in <Expr>[
+        -x + y + IntegerNumber.one,
+        IntegerNumber.two * x + IntegerNumber.of(3) * y + IntegerNumber.one,
+      ]) {
+        final mAssumed = Matrix<Expr>.fromRows([
+          [pivot, x + IntegerNumber.one, y + IntegerNumber.one],
+          [y, z + IntegerNumber.one, x],
+          [z, x, y + IntegerNumber.two],
+        ], type: exprDataType);
+        final detAssumed = mAssumed.determinant(
+          assumptions: Assumptions.positive,
+        );
+        check(detAssumed.freeVariables.isNotEmpty).isTrue;
+      }
+
+      // Constant quotient in polynomial long division (qCoeffs.length == 1 && key 0)
+      final mConstQuot = Matrix<Expr>.fromRows([
+        [x + IntegerNumber.one, x, IntegerNumber.one],
+        [IntegerNumber.one, IntegerNumber.one, IntegerNumber.zero],
+        [IntegerNumber.zero, IntegerNumber.one, y],
+      ], type: exprDataType);
+      check(mConstQuot.determinant())
+          .equals((y + IntegerNumber.one).simplify());
+
+      // Non-polynomial factored & non-factorable transcendental pivots
+      final mTrigSeq2 = Matrix<Expr>.fromRows([
+        [
+          Fn.sin(x) * (x + IntegerNumber.one),
+          IntegerNumber.of(3) * Fn.sin(x),
+          y + Fn.cos(z),
+        ],
+        [x + IntegerNumber.one, IntegerNumber.two, IntegerNumber.one],
+        [x + IntegerNumber.one, IntegerNumber.one, IntegerNumber.two],
+      ], type: exprDataType);
+      check(mTrigSeq2.determinant().freeVariables)
+          .unorderedEquals({'x', 'y', 'z'});
+
+      // Rational entries inducing _hasDiv inside _divideByVariable
+      final mDivCoeff = Matrix<Expr>.fromRows([
+        [x + IntegerNumber.one, IntegerNumber.one / y, IntegerNumber.one],
+        [IntegerNumber.one / y, x + IntegerNumber.two, IntegerNumber.one],
+        [IntegerNumber.one, IntegerNumber.one, x + IntegerNumber.of(3)],
+      ], type: exprDataType);
+      check(mDivCoeff.determinant().freeVariables).unorderedEquals({'x', 'y'});
+
+      // Non-polynomial factored & non-factorable transcendental pivots
+      final mTrigSeq = Matrix<Expr>.fromRows([
+        [
+          Fn.sin(x) * (x + IntegerNumber.one),
+          x + IntegerNumber.one,
+          IntegerNumber.one,
+        ],
+        [Fn.sin(x), Fn.cos(x), IntegerNumber.one],
+        [IntegerNumber.one, IntegerNumber.one, Fn.cos(x) + IntegerNumber.one],
+      ], type: exprDataType);
+      check(mTrigSeq.determinant().freeVariables).unorderedEquals({'x'});
+
+      final mTrigFallback = Matrix<Expr>.fromRows([
+        [Fn.sin(x) + IntegerNumber.one, IntegerNumber.one, IntegerNumber.zero],
+        [IntegerNumber.one, Fn.cos(x), IntegerNumber.one],
+        [IntegerNumber.zero, IntegerNumber.one, Fn.sin(x) + IntegerNumber.two],
+      ], type: exprDataType);
+      check(mTrigFallback.determinant().freeVariables).unorderedEquals({'x'});
+
+      // Sequential factor division fallback when num.factor() leaves bivariate poly+trig unfactored
+      final mSeqDiv = Matrix<Expr>.fromRows([
+        [
+          (y + IntegerNumber.one) * (Fn.sin(x) + IntegerNumber.one),
+          y + IntegerNumber.one,
+          Fn.sin(x) + IntegerNumber.one,
+        ],
+        [IntegerNumber.one, IntegerNumber.two, IntegerNumber.of(3)],
+        [IntegerNumber.one, IntegerNumber.of(3), IntegerNumber.of(5)],
+      ], type: exprDataType);
+      final detSeqDiv = mSeqDiv.determinant();
+      check(detSeqDiv.freeVariables).unorderedEquals({'x', 'y'});
+      check(detSeqDiv.evaluate({'x': 0.5, 'y': 2.0})).isCloseTo(
+        ((2.0 + 1.0) * (math.sin(0.5) + 1.0)) * (2 * 5 - 3 * 3) -
+            (2.0 + 1.0) * (1 * 5 - 3 * 1) +
+            (math.sin(0.5) + 1.0) * (1 * 3 - 2 * 1),
+        1e-12,
+      );
     });
   });
 }

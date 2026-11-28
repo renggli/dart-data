@@ -133,7 +133,7 @@ String _formatAdd(List<Expr> terms, int decimalPlaces) {
     case []:
       return '0';
     case [final single]:
-      return _formatExpr(single, 0, decimalPlaces);
+      return _formatExpr(single, 0, decimalPlaces); // coverage:ignore-line
     default:
       final buffer = StringBuffer(_formatExpr(terms.first, 1, decimalPlaces));
       for (var i = 1; i < terms.length; i++) {

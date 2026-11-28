@@ -1368,6 +1368,15 @@ line 2",10
             ObjectSeries<Object?>.fromList('o', [1, 'bad']),
           ]);
           check(nonNumericObjDf.toTensor).throws<UnsupportedError>();
+
+          final typedNumBadElemDf = DataFrame([
+            ObjectSeries<Object?>(
+              name: 'o',
+              data: [1, 'bad'],
+              dataType: DataType.numeric,
+            ),
+          ]);
+          check(typedNumBadElemDf.toTensor).throws<UnsupportedError>();
         },
       );
     });

@@ -218,10 +218,6 @@ Expr? tryAntiDerivDiv(
           return val > 0.0 ? atanBranch() : logAbsBranch();
         }
       }
-      if (delta case RealNumeric(:final sign)) {
-        if (sign > 0) return atanBranch();
-        if (sign < 0) return logAbsBranch();
-      }
       if (isSyntacticallyNegative(delta) && !containsComplexSubexpr(delta)) {
         final dPos = (-delta).simplify();
         if (isSymbolicPositive(dPos) || isPositiveCoeffMonomial(dPos)) {
@@ -396,9 +392,7 @@ Expr? tryAntiDerivDiv(
       }
     }
     if (vList.length == 1) {
-      leftScale = cList.isEmpty
-          ? IntegerNumber.one
-          : Mul.of(cList).simplify(assumptions: assumptions);
+      leftScale = Mul.of(cList).simplify(assumptions: assumptions);
       leftFn = vList.first;
     } else {
       leftScale = IntegerNumber.one;

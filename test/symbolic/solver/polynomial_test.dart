@@ -2,6 +2,7 @@ import 'package:checks/checks.dart';
 import 'package:data/src/symbolic/algebra/helpers.dart';
 import 'package:data/src/symbolic/solver/polynomial.dart';
 import 'package:data/symbolic.dart';
+import 'package:more/number.dart' show Complex;
 import 'package:test/scaffolding.dart';
 
 void main() {
@@ -142,6 +143,59 @@ void main() {
           final v = r.evaluateComplex();
           check(shifted.evaluateComplex({'x': v}).abs()).isLessThan(1e-10);
         }
+
+        // Triple root (p == 0, q == 0) and double root (delta == 0)
+        final triple = solveCubic(
+          IntegerNumber.one,
+          IntegerNumber.of(-3),
+          IntegerNumber.of(3),
+          IntegerNumber.negativeOne,
+        );
+        check(triple).deepEquals([IntegerNumber.one]);
+
+        final doubleRoot = solveCubic(
+          IntegerNumber.one,
+          IntegerNumber.zero,
+          IntegerNumber.of(-3),
+          IntegerNumber.two,
+        );
+        check(doubleRoot)
+            .unorderedEquals([IntegerNumber.one, IntegerNumber.of(-2)]);
+
+        // Rational sqrt(delta) and RealNumber coefficients in realCubeRoot
+        final rationalDelta = solveCubic(
+          IntegerNumber.one,
+          IntegerNumber.zero,
+          IntegerNumber.of(6),
+          IntegerNumber.two,
+        );
+        check(rationalDelta.length).equals(3);
+        for (final r in rationalDelta) {
+          final z = r.evaluateComplex();
+          check((z * z * z + z * const Complex(6.0) + const Complex(2.0)).abs())
+              .isLessThan(1e-10);
+        }
+
+        final realDelta = solveCubic(
+          IntegerNumber.one,
+          IntegerNumber.zero,
+          const RealNumber(1.0),
+          const RealNumber(1.0),
+        );
+        check(realDelta.length).equals(3);
+        for (final r in realDelta) {
+          final z = r.evaluateComplex();
+          check((z * z * z + z + Complex.one).abs()).isLessThan(1e-10);
+        }
+
+        // Symbolic delta in solveCubic
+        final symCubic = solveCubic(
+          IntegerNumber.one,
+          IntegerNumber.zero,
+          const Variable('p'),
+          const Variable('q'),
+        );
+        check(symCubic.length).equals(3);
       },
     );
   });

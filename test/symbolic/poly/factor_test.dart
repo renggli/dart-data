@@ -173,5 +173,49 @@ void main() {
       check(sw2.elapsedMilliseconds).isLessThan(5000);
       check(irredFactored.expand().simplify()).equals(irred.simplify());
     });
+
+    test(
+      'handles zero, constant, quadratic gcd, and divisor-limit edge cases',
+      () {
+        final zeroQ = factorPolyQ(PolyQ.zero);
+        check(zeroQ.scalar).equals(IntegerNumber.zero);
+        check(zeroQ.factors).isEmpty;
+
+        final constQ = factorPolyQ(PolyQ.constant(FractionNumber.half));
+        check(constQ.scalar).equals(FractionNumber.half);
+        check(constQ.factors).isEmpty;
+
+        final zeroZ = factorPolyZ(PolyZ.zero);
+        check(zeroZ.scalar).equals(IntegerNumber.zero);
+        check(zeroZ.factors).isEmpty;
+
+        final quadZeroA = factorQuadraticInX(BigInt.zero, BigInt.from(5), 'x');
+        check(quadZeroA[IntegerNumber.of(5)]).equals(1);
+
+        final quadSplitG = factorQuadraticInX(BigInt.two, BigInt.from(-8), 'x');
+        check(quadSplitG[IntegerNumber.two]).equals(1);
+        check(quadSplitG[Expr.parse('x - 2').simplify()]).equals(1);
+        check(quadSplitG[Expr.parse('x + 2').simplify()]).equals(1);
+
+        final quadIrredG = factorQuadraticInX(BigInt.two, BigInt.two, 'x');
+        check(quadIrredG.length).equals(1);
+
+        final manyDivs =
+            BigInt.from(2) *
+            BigInt.from(3) *
+            BigInt.from(5) *
+            BigInt.from(7) *
+            BigInt.from(11) *
+            BigInt.from(13) *
+            BigInt.from(17) *
+            BigInt.from(19) *
+            BigInt.from(23) *
+            BigInt.from(29) *
+            BigInt.from(31) *
+            BigInt.from(37) *
+            BigInt.from(41);
+        check(divisors(manyDivs)).deepEquals([BigInt.one, manyDivs]);
+      },
+    );
   });
 }
