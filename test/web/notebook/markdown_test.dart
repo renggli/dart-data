@@ -54,10 +54,29 @@ diff(sin(x), x)
 
     test('extracts result and symbol references', () {
       final refs = MarkdownParser.extractReferences(
-        'Value {{r[2]}} and {{alpha}} plus {{r[5]}}.',
+        'Value {{r[2]}} and {{alpha}} plus {{2 * beta + r[5]}}.',
       );
       check(refs.results).unorderedEquals({2, 5});
-      check(refs.symbols).unorderedEquals({'alpha'});
+      check(refs.symbols).unorderedEquals({'alpha', 'beta'});
+    });
+
+    test('evaluates arbitrary live expressions inside {{...}} without mutating env', () {
+      final doc = NotebookDocument();
+      final eval = NotebookEvaluator(env: doc.env);
+      final c1 = doc.insertMathCell('a := 3');
+      c1.value = eval.evaluate(c1.source, currentMathId: c1.id).value;
+      final c2 = doc.insertMathCell('f(x) := x^3');
+      c2.value = eval.evaluate(c2.source, currentMathId: c2.id).value;
+
+      final html = MarkdownRenderer.renderToHtml(
+        'Double: {{2 * a + 1}}, deriv: {{diff(f(x), x)}}, sum: {{r[1] + 4}}, missing: {{nope}}.',
+        doc,
+      );
+      check(html).contains('<mn>7</mn>');
+      check(html).contains('<msup><mi>x</mi><mn>2</mn></msup>');
+      check(html).contains('nb-interp-missing');
+      check(html).contains('{{nope}}');
+      check(doc.env.variables.containsKey('nope')).isFalse;
     });
 
     test(

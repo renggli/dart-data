@@ -356,13 +356,16 @@ void main() {
           because: 'Function ${fn.name} example "$ex" -> ${res.value}',
         ).isFalse;
       }
-      final guideEval = NotebookEvaluator();
-      for (final ex in guideStarterExamples) {
-        final res = guideEval.evaluate(ex);
-        check(
-          res.value is ErrorValue,
-          because: 'Guide starter "$ex" -> ${res.value}',
-        ).isFalse;
+      for (final cells in guideStarterExamples) {
+        final guideEval = NotebookEvaluator();
+        for (final cell in cells) {
+          if (cell.isMarkdown) continue;
+          final res = guideEval.evaluate(cell.source);
+          check(
+            res.value is ErrorValue,
+            because: 'Guide starter "${cell.source}" -> ${res.value}',
+          ).isFalse;
+        }
       }
     });
   });

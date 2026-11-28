@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:js_interop';
 
 import 'package:data/symbolic.dart';
@@ -32,8 +33,8 @@ final class RightSidebar {
 
   final CommandRegistry registry;
   final Environment env;
-  final void Function(String code) onInsertMathExample;
-  final void Function(String markdown) onInsertTextExample;
+  final FutureOr<void> Function(String code) onInsertMathExample;
+  final FutureOr<void> Function(String markdown) onInsertTextExample;
   final void Function() onMobileExampleInserted;
 
   late final web.HTMLDivElement root;
@@ -225,18 +226,35 @@ final class RightSidebar {
     );
     final exRow = (web.document.createElement('div') as web.HTMLDivElement)
       ..className = 'nb-help-examples';
-    for (final ex in guideStarterExamples) {
+    for (final cells in guideStarterExamples) {
+      final previewHtml = [
+        for (final cell in cells)
+          if (cell.isMarkdown)
+            SyntaxHighlighter.highlightMarkdownHtml(cell.source)
+          else
+            SyntaxHighlighter.highlightMathHtml(
+              cell.source,
+              registry: registry,
+              env: env,
+            ),
+      ].join('\n');
       final btn =
           (web.document.createElement('button') as web.HTMLButtonElement)
             ..type = 'button'
             ..className = 'nb-help-ex-btn'
             ..title = 'Insert and run example'
-            ..innerHTML =
-                '<code>${SyntaxHighlighter.highlightMathHtml(ex, registry: registry, env: env)}</code>'
-                    .toJS
+            ..innerHTML = '<code>$previewHtml</code>'.toJS
             ..onclick = ((web.MouseEvent _) {
-              onInsertMathExample(ex);
-              onMobileExampleInserted();
+              unawaited(() async {
+                for (final cell in cells) {
+                  if (cell.isMarkdown) {
+                    await onInsertTextExample(cell.source);
+                  } else {
+                    await onInsertMathExample(cell.source);
+                  }
+                }
+                onMobileExampleInserted();
+              }());
             }).toJS;
       exRow.append(btn);
     }
@@ -274,9 +292,11 @@ final class RightSidebar {
         desc: 'Inserts the evaluated output of cell r[n] and marks prose stale if updated.',
       ),
       (
-        title: 'Live Variable',
-        syntax: '{{alpha}}',
-        desc: 'Inserts the current MathML value bound to variable alpha.',
+        title: 'Live Expression Interpolation',
+        syntax: '{{2 * alpha + 1}} or {{diff(f(x), x)}}',
+        desc:
+            'Evaluates any live notebook expression, command, variable, or '
+            'cell reference ({{r[1]}}) inline and updates automatically.',
       ),
     ];
     for (final entry in interpolationEntries) {

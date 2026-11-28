@@ -111,9 +111,28 @@ String mathFunctionExample(ExprFunctionInfo fn) =>
     mathFunctionExamples[fn.name] ??
     '${fn.name}(${fn.params.where((p) => !p.startsWith('[') && p != '...').join(', ')})';
 
-/// Starter snippets shown in the Guide tab (runnable in order).
-const List<String> guideStarterExamples = [
-  "a := slider(1..5, default: 2, step: 1, label: 'frequency')",
-  'plot([sin(a * x) * exp(-x / 3), exp(-x / 3)], x: 0..4*pi)',
-  'integrate(sin(a * x) * exp(-x / 3), x)',
+/// Self-contained starter snippets shown in the Guide tab. Each entry is a
+/// list of one or more math/markdown cells inserted sequentially.
+const List<List<({bool isMarkdown, String source})>> guideStarterExamples = [
+  [(isMarkdown: false, source: 'integrate(exp(-x) * sin(2 * x), x)')],
+  [
+    (
+      isMarkdown: false,
+      source: 'plot3d(sin(sqrt(x^2 + y^2)), x: -6..6, y: -6..6)',
+    ),
+  ],
+  [
+    (
+      isMarkdown: false,
+      source: "a := slider(1..5, default: 2, step: 1, label: 'frequency')",
+    ),
+    (
+      isMarkdown: true,
+      source: 'At frequency {{a}}, the antiderivative is {{integrate(sin(a * x) * exp(-x / 3), x)}}.',
+    ),
+    (
+      isMarkdown: false,
+      source: 'plot([sin(a * x) * exp(-x / 3), exp(-x / 3)], x: 0..4*pi)',
+    ),
+  ],
 ];

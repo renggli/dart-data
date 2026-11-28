@@ -127,9 +127,11 @@ final class MarkdownParser {
   static final RegExp _olRe = RegExp(r'^(\d+)\.\s+(.*)$');
   static final RegExp _interpRe = RegExp(r'\{\{\s*([^}]+?)\s*\}\}');
   static final RegExp _resultRefRe = RegExp(r'^r\[(\d+)\]$');
+  static final RegExp _embeddedResultRefRe = RegExp(r'\br\[(\d+)\]');
+  static final RegExp _identRe = RegExp(r'\b[a-zA-Z_]\w*\b');
 
-  /// Extracts `{{r[n]}}` result IDs and `{{var}}` symbol names referenced in
-  /// a Markdown source string.
+  /// Extracts `r[n]` result IDs and identifier symbol names referenced inside
+  /// `{{...}}` interpolations in a Markdown source string.
   static ({Set<int> results, Set<String> symbols}) extractReferences(
     String source,
   ) {
@@ -140,8 +142,14 @@ final class MarkdownParser {
       final rMatch = _resultRefRe.firstMatch(raw);
       if (rMatch != null) {
         results.add(int.parse(rMatch.group(1)!));
-      } else if (raw.isNotEmpty) {
-        symbols.add(raw);
+        continue;
+      }
+      for (final rm in _embeddedResultRefRe.allMatches(raw)) {
+        results.add(int.parse(rm.group(1)!));
+      }
+      final withoutRefs = raw.replaceAll(_embeddedResultRefRe, '');
+      for (final im in _identRe.allMatches(withoutRefs)) {
+        symbols.add(im.group(0)!);
       }
     }
     return (results: results, symbols: symbols);
