@@ -79,14 +79,18 @@ void main() {
       check((pParam as PlotValue).isParametric).isTrue;
 
       final p3d = eval
-          .evaluate('plot3d(x^2 + y^2, x, y, x: -2..2, y: -2..2, grid: 16)')
+          .evaluate(
+            'plot3d(x^2 + y^2, x, y, x: -2..2, y: -2..2, grid: 16, height: 420)',
+          )
           .value;
       check((p3d as PlotValue).is3d).isTrue;
       check(p3d.plotKind).equals(PlotKind.surface3d);
+      check(p3d.height).equals(420.0);
       final roundTrip3d = valueFromJson(valueToJson(p3d)) as PlotValue;
       check(roundTrip3d.is3d).isTrue;
       check(roundTrip3d.plotKind).equals(PlotKind.surface3d);
       check(roundTrip3d.yVariable).equals('y');
+      check(roundTrip3d.height).equals(420.0);
 
       final pC = eval
           .evaluate(

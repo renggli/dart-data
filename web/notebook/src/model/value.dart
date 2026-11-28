@@ -406,6 +406,7 @@ final class PlotValue extends CalcValue {
     this.plotKind = PlotKind.function2d,
     this.yVariable,
     this.gridSize = 48,
+    this.height,
   });
 
   final List<Expr> expressions;
@@ -428,6 +429,7 @@ final class PlotValue extends CalcValue {
   final PlotKind plotKind;
   final String? yVariable;
   final int gridSize;
+  final double? height;
 
   bool get is3d =>
       plotKind == PlotKind.surface3d ||
@@ -500,6 +502,7 @@ final class PlotValue extends CalcValue {
           isComplex == other.isComplex &&
           is3d == other.is3d &&
           title == other.title &&
+          height == other.height &&
           const ListEquality<Expr>().equals(expressions, other.expressions));
 
   @override
@@ -521,6 +524,7 @@ final class PlotValue extends CalcValue {
     isComplex,
     is3d,
     title,
+    height,
     Object.hashAll(expressions),
   );
 }

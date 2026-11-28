@@ -912,24 +912,18 @@ void updateDomainSelectors(List<String> vars) {
 
 void updateAll() {
   Expr? expr;
+  var errorMsg = 'Invalid expression syntax';
+  int? errorPos;
   try {
-    expr = Expr.tryParse(currentFormula);
-  } catch (_) {
-    expr = null;
+    expr = Expr.parse(currentFormula);
+  } on FormatException catch (e) {
+    errorMsg = e.message;
+    errorPos = e.offset;
+  } on ArgumentError catch (e) {
+    errorMsg = e.message?.toString() ?? e.toString();
   }
 
   if (expr == null) {
-    var errorMsg = 'Invalid expression syntax';
-    int? errorPos;
-    try {
-      Expr.parse(currentFormula);
-    } on FormatException catch (e) {
-      errorMsg = e.message;
-      errorPos = e.offset;
-    } catch (e) {
-      errorMsg = e.toString();
-    }
-
     showParseError(errorMsg, errorPos);
 
     parsedExpr = null;
@@ -966,21 +960,9 @@ void updateAll() {
 
   // Card 1: Outputs
   setAttrExpr(valOutParsed, expr);
-  try {
-    setAttrValue(valOutText, expr.format());
-  } catch (_) {
-    setAttrValue(valOutText, '-');
-  }
-  try {
-    setAttrValue(valOutMathMl, expr.toMathMl());
-  } catch (_) {
-    setAttrValue(valOutMathMl, '-');
-  }
-  try {
-    setAttrValue(valOutLatex, expr.toLatex());
-  } catch (_) {
-    setAttrValue(valOutLatex, '-');
-  }
+  setAttrValue(valOutText, expr.format());
+  setAttrValue(valOutMathMl, expr.toMathMl());
+  setAttrValue(valOutLatex, expr.toLatex());
 
   // Card 2: Simplification & Normal Forms
   Expr simplified;
@@ -1135,47 +1117,15 @@ void updateAll() {
   final plotD2 = cachedD2 != null ? _sliceFor1DPlot(cachedD2!) : null;
   final plotD3 = cachedD3 != null ? _sliceFor1DPlot(cachedD3!) : null;
 
-  try {
-    fnCompiled = plotExpr.toFunction1D('x');
-  } catch (_) {
-    fnCompiled = null;
-  }
-  try {
-    dfCompiled = plotD1?.toFunction1D('x');
-  } catch (_) {
-    dfCompiled = null;
-  }
-  try {
-    d2fCompiled = plotD2?.toFunction1D('x');
-  } catch (_) {
-    d2fCompiled = null;
-  }
-  try {
-    d3fCompiled = plotD3?.toFunction1D('x');
-  } catch (_) {
-    d3fCompiled = null;
-  }
+  fnCompiled = _tryCompile1D(plotExpr);
+  dfCompiled = _tryCompile1D(plotD1);
+  d2fCompiled = _tryCompile1D(plotD2);
+  d3fCompiled = _tryCompile1D(plotD3);
 
-  try {
-    fnComplexCompiled = plotExpr.toComplexFunction1D('x');
-  } catch (_) {
-    fnComplexCompiled = null;
-  }
-  try {
-    dfComplexCompiled = plotD1?.toComplexFunction1D('x');
-  } catch (_) {
-    dfComplexCompiled = null;
-  }
-  try {
-    d2fComplexCompiled = plotD2?.toComplexFunction1D('x');
-  } catch (_) {
-    d2fComplexCompiled = null;
-  }
-  try {
-    d3fComplexCompiled = plotD3?.toComplexFunction1D('x');
-  } catch (_) {
-    d3fComplexCompiled = null;
-  }
+  fnComplexCompiled = _tryCompileComplex1D(plotExpr);
+  dfComplexCompiled = _tryCompileComplex1D(plotD1);
+  d2fComplexCompiled = _tryCompileComplex1D(plotD2);
+  d3fComplexCompiled = _tryCompileComplex1D(plotD3);
 
   updateImaginaryDetection();
   updatePointTelemetry();
@@ -1835,123 +1785,28 @@ void detectRootsAndExtrema() {
   }
 
   // Supplement plot markers for periodic/transcendental functions within [minX, maxX]
-  final realFn = (hasImaginary && fnComplexCompiled != null)
-      ? (double x) {
-          try {
-            return fnComplexCompiled!(Complex(x, 0)).a.toDouble();
-          } catch (_) {
-            return double.nan;
-          }
-        }
-      : fnCompiled ??
-            (fnComplexCompiled != null
-                ? (double x) {
-                    try {
-                      return fnComplexCompiled!(Complex(x, 0)).a.toDouble();
-                    } catch (_) {
-                      return double.nan;
-                    }
-                  }
-                : null);
-
-  final realDf =
-      dfCompiled ??
-      (dfComplexCompiled != null
-          ? (double x) {
-              try {
-                return dfComplexCompiled!(Complex(x, 0)).a.toDouble();
-              } catch (_) {
-                return double.nan;
-              }
-            }
-          : null);
-
-  final realD2f =
-      d2fCompiled ??
-      (d2fComplexCompiled != null
-          ? (double x) {
-              try {
-                return d2fComplexCompiled!(Complex(x, 0)).a.toDouble();
-              } catch (_) {
-                return double.nan;
-              }
-            }
-          : null);
+  final realFn = _makeRealEvaluator(
+    hasImaginary ? null : fnCompiled,
+    fnComplexCompiled,
+  );
+  final realDf = _makeRealEvaluator(dfCompiled, dfComplexCompiled);
+  final realD2f = _makeRealEvaluator(d2fCompiled, d2fComplexCompiled);
 
   if (realFn != null) {
-    const steps = 60;
-    final stepSize = (maxX - minX) / steps;
-    var prevX = minX;
-    var prevY = safeGet(() => realFn(prevX))?.toDouble();
-
-    for (var i = 1; i <= steps; i++) {
-      final curX = minX + i * stepSize;
-      final curY = safeGet(() => realFn(curX))?.toDouble();
-
-      if (prevY != null &&
-          curY != null &&
-          prevY.isFinite &&
-          curY.isFinite &&
-          prevY * curY <= 0) {
-        try {
-          final root = solve(realFn, prevX, b: curX, method: RootMethod.brent);
-          if (root.isFinite &&
-              realFn(root).abs() < 1e-3 &&
-              !plotRoots.any((r) => (r - root).abs() < 1e-4)) {
-            plotRoots.add(root);
-          }
-        } catch (_) {}
-      }
-      prevX = curX;
-      prevY = curY;
-    }
+    _collectNumericRoots(realFn, minX, maxX, plotRoots, steps: 60, tol: 1e-4);
   }
-
   if (realFn != null && realDf != null) {
-    const steps = 60;
-    final stepSize = (maxX - minX) / steps;
-    var prevSlopeX = minX;
-    var prevSlope = safeGet(() => realDf(prevSlopeX))?.toDouble();
-
-    for (var i = 1; i <= steps; i++) {
-      final curX = minX + i * stepSize;
-      final curSlope = safeGet(() => realDf(curX))?.toDouble();
-
-      if (prevSlope != null &&
-          curSlope != null &&
-          prevSlope.isFinite &&
-          curSlope.isFinite &&
-          prevSlope * curSlope <= 0) {
-        try {
-          final critX = solve(
-            realDf,
-            prevSlopeX,
-            b: curX,
-            method: RootMethod.brent,
-          );
-          if (critX.isFinite && realDf(critX).abs() < 1e-3) {
-            final yVal = safeGet(() => realFn(critX))?.toDouble();
-            final curvature = realD2f != null
-                ? safeGet(() => realD2f(critX))?.toDouble()
-                : null;
-
-            if (yVal != null && yVal.isFinite) {
-              if (curvature != null && curvature > 1e-6) {
-                if (!localMinima.any((m) => (m.x - critX).abs() < 1e-3)) {
-                  localMinima.add((x: critX, y: yVal));
-                }
-              } else if (curvature != null && curvature < -1e-6) {
-                if (!localMaxima.any((m) => (m.x - critX).abs() < 1e-3)) {
-                  localMaxima.add((x: critX, y: yVal));
-                }
-              }
-            }
-          }
-        } catch (_) {}
-      }
-      prevSlopeX = curX;
-      prevSlope = curSlope;
-    }
+    _collectNumericExtrema(
+      realFn,
+      realDf,
+      realD2f,
+      minX,
+      maxX,
+      localMinima,
+      localMaxima,
+      steps: 60,
+      tol: 1e-3,
+    );
   }
 
   // Present exact symbolic extrema when available, otherwise numeric values (never guess irrationals)
@@ -2050,65 +1905,20 @@ void drawCharts() {
     return;
   }
 
-  double? evalReal(
-    double Function(double)? realFn,
-    Complex Function(Complex)? complexFn,
-    double x,
-  ) {
-    if (realFn != null) {
-      try {
-        return realFn(x);
-      } catch (_) {
-        return double.nan;
-      }
-    }
-    if (complexFn != null) {
-      try {
-        return complexFn(Complex(x, 0)).a.toDouble();
-      } catch (_) {
-        return double.nan;
-      }
-    }
-    return null;
-  }
-
-  final realFn = (hasImaginary && fnComplexCompiled != null)
-      ? (double x) => evalReal(null, fnComplexCompiled, x) ?? double.nan
-      : (fnCompiled ??
-            (fnComplexCompiled != null
-                ? (double x) =>
-                      evalReal(null, fnComplexCompiled, x) ?? double.nan
-                : null));
+  final realFn = _makeRealEvaluator(
+    hasImaginary ? null : fnCompiled,
+    fnComplexCompiled,
+  );
   final imagFn = (hasImaginary && fnComplexCompiled != null)
-      ? (double x) {
-          try {
-            return fnComplexCompiled!(Complex(x, 0)).b.toDouble();
-          } catch (_) {
-            return double.nan;
-          }
-        }
+      ? (double x) =>
+            safeGet(() => fnComplexCompiled!(Complex(x, 0)).b)?.toDouble() ??
+            double.nan
       : null;
 
-  final realDf =
-      dfCompiled ??
-      (dfComplexCompiled != null
-          ? (double x) => evalReal(null, dfComplexCompiled, x) ?? double.nan
-          : null);
-  final realD2f =
-      d2fCompiled ??
-      (d2fComplexCompiled != null
-          ? (double x) => evalReal(null, d2fComplexCompiled, x) ?? double.nan
-          : null);
-  final realD3f =
-      d3fCompiled ??
-      (d3fComplexCompiled != null
-          ? (double x) => evalReal(null, d3fComplexCompiled, x) ?? double.nan
-          : null);
-  final realTaylor =
-      taylorCompiled ??
-      (taylorComplexCompiled != null
-          ? (double x) => evalReal(null, taylorComplexCompiled, x) ?? double.nan
-          : null);
+  final realDf = _makeRealEvaluator(dfCompiled, dfComplexCompiled);
+  final realD2f = _makeRealEvaluator(d2fCompiled, d2fComplexCompiled);
+  final realD3f = _makeRealEvaluator(d3fCompiled, d3fComplexCompiled);
+  final realTaylor = _makeRealEvaluator(taylorCompiled, taylorComplexCompiled);
 
   if (realFn == null) return;
 
@@ -2125,107 +1935,44 @@ void drawCharts() {
     final tol = math.max(1e-4, span * 1e-4);
 
     if (showRoots) {
-      final foundRoots = <double>[];
-      for (final rx in plotRoots) {
-        if (rx >= viewMinX &&
-            rx <= viewMaxX &&
-            !foundRoots.any((r) => (r - rx).abs() < tol)) {
-          foundRoots.add(rx);
-        }
-      }
-      const steps = 80;
-      final stepSize = span / steps;
-      var prevX = viewMinX;
-      var prevY = safeGet(() => realFn(prevX))?.toDouble();
-      for (var i = 1; i <= steps; i++) {
-        final curX = viewMinX + i * stepSize;
-        final curY = safeGet(() => realFn(curX))?.toDouble();
-        if (prevY != null &&
-            curY != null &&
-            prevY.isFinite &&
-            curY.isFinite &&
-            prevY * curY <= 0) {
-          try {
-            final root = solve(
-              realFn,
-              prevX,
-              b: curX,
-              method: RootMethod.brent,
-            );
-            if (root.isFinite &&
-                realFn(root).abs() < 1e-3 &&
-                !foundRoots.any((r) => (r - root).abs() < tol)) {
-              foundRoots.add(root);
-            }
-          } catch (_) {}
-        }
-        prevX = curX;
-        prevY = curY;
-      }
+      final foundRoots = <double>[
+        for (final rx in plotRoots)
+          if (rx >= viewMinX && rx <= viewMaxX) rx,
+      ];
+      _collectNumericRoots(
+        realFn,
+        viewMinX,
+        viewMaxX,
+        foundRoots,
+        steps: 80,
+        tol: tol,
+      );
       for (final rx in foundRoots) {
         result.add(PointMarker(x: rx, y: 0.0, color: '#ef4444', radius: 4.5));
       }
     }
 
     if ((showMin || showMax) && realDf != null) {
-      final foundMin = <ExtremumPoint>[];
-      final foundMax = <ExtremumPoint>[];
       final extTol = math.max(1e-3, span * 1e-3);
-      for (final pt in localMinima) {
-        if (pt.x >= viewMinX &&
-            pt.x <= viewMaxX &&
-            !foundMin.any((m) => (m.x - pt.x).abs() < extTol)) {
-          foundMin.add(pt);
-        }
-      }
-      for (final pt in localMaxima) {
-        if (pt.x >= viewMinX &&
-            pt.x <= viewMaxX &&
-            !foundMax.any((m) => (m.x - pt.x).abs() < extTol)) {
-          foundMax.add(pt);
-        }
-      }
-      const steps = 80;
-      final stepSize = span / steps;
-      var prevX = viewMinX;
-      var prevSlope = safeGet(() => realDf(prevX))?.toDouble();
-      for (var i = 1; i <= steps; i++) {
-        final curX = viewMinX + i * stepSize;
-        final curSlope = safeGet(() => realDf(curX))?.toDouble();
-        if (prevSlope != null &&
-            curSlope != null &&
-            prevSlope.isFinite &&
-            curSlope.isFinite &&
-            prevSlope * curSlope <= 0) {
-          try {
-            final critX = solve(
-              realDf,
-              prevX,
-              b: curX,
-              method: RootMethod.brent,
-            );
-            if (critX.isFinite && realDf(critX).abs() < 1e-3) {
-              final yVal = safeGet(() => realFn(critX))?.toDouble();
-              final curvature = realD2f != null
-                  ? safeGet(() => realD2f(critX))?.toDouble()
-                  : null;
-              if (yVal != null && yVal.isFinite) {
-                if (curvature != null && curvature > 1e-6) {
-                  if (!foundMin.any((m) => (m.x - critX).abs() < extTol)) {
-                    foundMin.add((x: critX, y: yVal));
-                  }
-                } else if (curvature != null && curvature < -1e-6) {
-                  if (!foundMax.any((m) => (m.x - critX).abs() < extTol)) {
-                    foundMax.add((x: critX, y: yVal));
-                  }
-                }
-              }
-            }
-          } catch (_) {}
-        }
-        prevX = curX;
-        prevSlope = curSlope;
-      }
+      final foundMin = <ExtremumPoint>[
+        for (final pt in localMinima)
+          if (pt.x >= viewMinX && pt.x <= viewMaxX) pt,
+      ];
+      final foundMax = <ExtremumPoint>[
+        for (final pt in localMaxima)
+          if (pt.x >= viewMinX && pt.x <= viewMaxX) pt,
+      ];
+      _collectNumericExtrema(
+        realFn,
+        realDf,
+        realD2f,
+        viewMinX,
+        viewMaxX,
+        foundMin,
+        foundMax,
+        steps: 80,
+        tol: extTol,
+      );
       if (showMin) {
         for (final pt in foundMin) {
           result.add(
@@ -2516,11 +2263,137 @@ Expr _sliceFor1DPlot(Expr expr) {
   return sub;
 }
 
+double Function(double)? _tryCompile1D(Expr? expr) {
+  if (expr == null) return null;
+  try {
+    return expr.toFunction1D('x');
+  } on UnsupportedError {
+    return null;
+  } on ArgumentError {
+    return null;
+  } on StateError {
+    return null;
+  }
+}
+
+Complex Function(Complex)? _tryCompileComplex1D(Expr? expr) {
+  if (expr == null) return null;
+  try {
+    return expr.toComplexFunction1D('x');
+  } on UnsupportedError {
+    return null;
+  } on ArgumentError {
+    return null;
+  } on StateError {
+    return null;
+  }
+}
+
+double Function(double)? _makeRealEvaluator(
+  double Function(double)? realFn,
+  Complex Function(Complex)? complexFn,
+) {
+  if (realFn != null) return realFn;
+  if (complexFn == null) return null;
+  return (double x) =>
+      safeGet(() => complexFn(Complex(x, 0)).a)?.toDouble() ?? double.nan;
+}
+
+void _collectNumericRoots(
+  double Function(double) fn,
+  double minX,
+  double maxX,
+  List<double> target, {
+  required int steps,
+  required double tol,
+}) {
+  final stepSize = (maxX - minX) / steps;
+  var prevX = minX;
+  var prevY = safeGet(() => fn(prevX))?.toDouble();
+  for (var i = 1; i <= steps; i++) {
+    final curX = minX + i * stepSize;
+    final curY = safeGet(() => fn(curX))?.toDouble();
+    if (prevY != null &&
+        curY != null &&
+        prevY.isFinite &&
+        curY.isFinite &&
+        prevY * curY <= 0) {
+      final root = safeGet(
+        () => solve(fn, prevX, b: curX, method: RootMethod.brent),
+      )?.toDouble();
+      if (root != null &&
+          root.isFinite &&
+          (safeGet(() => fn(root))?.abs() ?? double.infinity) < 1e-3 &&
+          !target.any((r) => (r - root).abs() < tol)) {
+        target.add(root);
+      }
+    }
+    prevX = curX;
+    prevY = curY;
+  }
+}
+
+void _collectNumericExtrema(
+  double Function(double) fn,
+  double Function(double) df,
+  double Function(double)? d2f,
+  double minX,
+  double maxX,
+  List<ExtremumPoint> minima,
+  List<ExtremumPoint> maxima, {
+  required int steps,
+  required double tol,
+}) {
+  final stepSize = (maxX - minX) / steps;
+  var prevX = minX;
+  var prevSlope = safeGet(() => df(prevX))?.toDouble();
+  for (var i = 1; i <= steps; i++) {
+    final curX = minX + i * stepSize;
+    final curSlope = safeGet(() => df(curX))?.toDouble();
+    if (prevSlope != null &&
+        curSlope != null &&
+        prevSlope.isFinite &&
+        curSlope.isFinite &&
+        prevSlope * curSlope <= 0) {
+      final critX = safeGet(
+        () => solve(df, prevX, b: curX, method: RootMethod.brent),
+      )?.toDouble();
+      if (critX != null &&
+          critX.isFinite &&
+          (safeGet(() => df(critX))?.abs() ?? double.infinity) < 1e-3) {
+        final yVal = safeGet(() => fn(critX))?.toDouble();
+        final curvature = d2f != null
+            ? safeGet(() => d2f(critX))?.toDouble()
+            : null;
+        if (yVal != null && yVal.isFinite && curvature != null) {
+          if (curvature > 1e-6 &&
+              !minima.any((m) => (m.x - critX).abs() < tol)) {
+            minima.add((x: critX, y: yVal));
+          } else if (curvature < -1e-6 &&
+              !maxima.any((m) => (m.x - critX).abs() < tol)) {
+            maxima.add((x: critX, y: yVal));
+          }
+        }
+      }
+    }
+    prevX = curX;
+    prevSlope = curSlope;
+  }
+}
+
 void _trySetExpr(web.HTMLElement element, Expr? Function() compute) {
   try {
     final result = compute();
     setAttrExpr(element, result);
-  } catch (_) {
+  } on UnsupportedError {
+    setAttrValue(element, 'Undefined');
+  } on ArgumentError {
+    setAttrValue(element, 'Undefined');
+  } on StateError {
+    setAttrValue(element, 'Undefined');
+  } on FormatException {
+    setAttrValue(element, 'Undefined');
+  } on Exception {
     setAttrValue(element, 'Undefined');
   }
 }

@@ -7,7 +7,6 @@ import '../commands.dart';
 final List<Command> numbersCommands = [
   Command(
     name: 'approx',
-    aliases: ['N'],
     category: CommandCategory.numbers,
     signature: const FunctionSignature(
       positional: [ParamSpec.positional('expr')],
@@ -129,7 +128,6 @@ final List<Command> numbersCommands = [
   ),
   Command(
     name: 'binomial',
-    aliases: ['nCr'],
     category: CommandCategory.numbers,
     signature: const FunctionSignature(
       positional: [ParamSpec.positional('n'), ParamSpec.positional('k')],
@@ -175,7 +173,6 @@ final List<Command> numbersCommands = [
   ),
   Command(
     name: 'sign',
-    aliases: ['sgn'],
     category: CommandCategory.numbers,
     signature: const FunctionSignature(positional: [ParamSpec.positional('x')]),
     doc: 'Computes the signum (-1, 0, or 1).',

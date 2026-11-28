@@ -59,6 +59,9 @@ void _validatePlot(
   return (xVar: xVar, yVar: yVar);
 }
 
+double? _parsePlotHeight(BoundArgs args) =>
+    args.doubleOrNull('height')?.clamp(160.0, 900.0);
+
 final List<Command> plotCommands = [
   Command(
     name: 'plot',
@@ -76,6 +79,7 @@ final List<Command> plotCommands = [
         ),
         ParamSpec.named('y', type: ParamType.range),
         ParamSpec.named('title', type: ParamType.string),
+        ParamSpec.named('height', type: ParamType.number),
         ParamSpec.named('markers', type: ParamType.boolean, defaultValue: true),
         ParamSpec.named('grid', type: ParamType.boolean, defaultValue: true),
       ],
@@ -108,6 +112,7 @@ final List<Command> plotCommands = [
         title: args.stringOrNull('title'),
         showMarkers: args.boolVal('markers', fallback: true),
         showGrid: args.boolVal('grid', fallback: true),
+        height: _parsePlotHeight(args),
       );
     },
   ),
@@ -127,6 +132,7 @@ final List<Command> plotCommands = [
           defaultValue: NumericRange(0.0, 6.283185307179586),
         ),
         ParamSpec.named('title', type: ParamType.string),
+        ParamSpec.named('height', type: ParamType.number),
         ParamSpec.named('grid', type: ParamType.boolean, defaultValue: true),
       ],
     ),
@@ -157,6 +163,7 @@ final List<Command> plotCommands = [
         title: args.stringOrNull('title'),
         showGrid: args.boolVal('grid', fallback: true),
         plotKind: PlotKind.parametric2d,
+        height: _parsePlotHeight(args),
       );
     },
   ),
@@ -182,6 +189,7 @@ final List<Command> plotCommands = [
         ),
         ParamSpec.named('grid', type: ParamType.integer, defaultValue: 48),
         ParamSpec.named('title', type: ParamType.string),
+        ParamSpec.named('height', type: ParamType.number),
       ],
     ),
     doc: 'Plots a 3D surface `z = f(x, y)`.',
@@ -220,6 +228,7 @@ final List<Command> plotCommands = [
         title: args.stringOrNull('title'),
         plotKind: PlotKind.surface3d,
         gridSize: grid,
+        height: _parsePlotHeight(args),
       );
     },
   ),
@@ -248,6 +257,7 @@ final List<Command> plotCommands = [
           defaultValue: true,
         ),
         ParamSpec.named('title', type: ParamType.string),
+        ParamSpec.named('height', type: ParamType.number),
       ],
     ),
     doc:
@@ -271,6 +281,7 @@ final List<Command> plotCommands = [
         showContours: args.boolVal('contours', fallback: true),
         title: args.stringOrNull('title'),
         plotKind: PlotKind.complex2d,
+        height: _parsePlotHeight(args),
       );
     },
   ),
@@ -295,6 +306,7 @@ final List<Command> plotCommands = [
         ),
         ParamSpec.named('grid', type: ParamType.integer, defaultValue: 64),
         ParamSpec.named('title', type: ParamType.string),
+        ParamSpec.named('height', type: ParamType.number),
       ],
     ),
     doc: 'Renders a 3D analytic landscape of `|f(z)|` colored by `arg(f(z))`.',
@@ -318,6 +330,7 @@ final List<Command> plotCommands = [
         title: args.stringOrNull('title'),
         plotKind: PlotKind.complex3d,
         gridSize: grid,
+        height: _parsePlotHeight(args),
       );
     },
   ),
@@ -344,6 +357,7 @@ final List<Command> plotCommands = [
           enumValues: ['dormandPrince45', 'rk4', 'bdf2'],
         ),
         ParamSpec.named('title', type: ParamType.string),
+        ParamSpec.named('height', type: ParamType.number),
         ParamSpec.named('grid', type: ParamType.boolean, defaultValue: true),
       ],
     ),
@@ -379,6 +393,7 @@ final List<Command> plotCommands = [
         showGrid: args.boolVal('grid', fallback: true),
         title: args.stringOrNull('title'),
         plotKind: PlotKind.ode2d,
+        height: _parsePlotHeight(args),
       );
     },
   ),
@@ -405,6 +420,7 @@ final List<Command> plotCommands = [
         ),
         ParamSpec.named('grid', type: ParamType.integer, defaultValue: 18),
         ParamSpec.named('title', type: ParamType.string),
+        ParamSpec.named('height', type: ParamType.number),
       ],
     ),
     doc: 'Plots a 2D vector field `(u(x, y), v(x, y))`.',
@@ -441,6 +457,7 @@ final List<Command> plotCommands = [
         title: args.stringOrNull('title'),
         plotKind: PlotKind.vectorField2d,
         gridSize: grid,
+        height: _parsePlotHeight(args),
       );
     },
   ),
@@ -466,6 +483,7 @@ final List<Command> plotCommands = [
         ),
         ParamSpec.named('grid', type: ParamType.integer, defaultValue: 64),
         ParamSpec.named('title', type: ParamType.string),
+        ParamSpec.named('height', type: ParamType.number),
       ],
     ),
     doc: 'Plots a 2D scalar heatmap `z = f(x, y)`.',
@@ -501,6 +519,7 @@ final List<Command> plotCommands = [
         title: args.stringOrNull('title'),
         plotKind: PlotKind.heatmap2d,
         gridSize: grid,
+        height: _parsePlotHeight(args),
       );
     },
   ),
@@ -529,6 +548,7 @@ final List<Command> plotCommands = [
         ),
         ParamSpec.named('grid', type: ParamType.integer, defaultValue: 6),
         ParamSpec.named('title', type: ParamType.string),
+        ParamSpec.named('height', type: ParamType.number),
       ],
     ),
     doc: 'Plots a 3D vector field `(vx, vy, vz)`.',
@@ -562,6 +582,7 @@ final List<Command> plotCommands = [
         title: args.stringOrNull('title'),
         plotKind: PlotKind.vectorField3d,
         gridSize: grid,
+        height: _parsePlotHeight(args),
       );
     },
   ),

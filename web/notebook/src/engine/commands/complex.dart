@@ -25,7 +25,6 @@ final List<Command> complexCommands = [
   ),
   Command(
     name: 'conj',
-    aliases: ['conjugate'],
     category: CommandCategory.complex,
     signature: const FunctionSignature(positional: [ParamSpec.positional('z')]),
     doc: 'Computes the complex conjugate.',

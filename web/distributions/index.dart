@@ -118,9 +118,6 @@ late web.HTMLElement valMvExtra;
 double mvEvalX1 = 0.0;
 double mvEvalX2 = 0.0;
 
-/// Prettily formats statistical results.
-String formatVal(num value) => formatNumber(value);
-
 /// Initialize application and attach listeners.
 void main() {
   continuousGroup =
@@ -817,7 +814,11 @@ void updateTelemetry() {
     buffer.write(formatNumber(dist.upperBound));
     buffer.write(dist.isUpperBoundOpen ? ')' : ']');
     setAttrValue(valBounds, buffer.toString());
-  } catch (_) {
+  } on UnsupportedError {
+    setAttrValue(valBounds, '[-]');
+  } on ArgumentError {
+    setAttrValue(valBounds, '[-]');
+  } on StateError {
     setAttrValue(valBounds, '[-]');
   }
 }
@@ -1001,15 +1002,27 @@ void updateQuantileCalculator() {
         ? double.infinity
         : currentEvalP / (1.0 - currentEvalP);
     setAttrValue(valOddsEval, formatNumber(odds));
-  } catch (_) {
-    setAttrValue(valQuantile, '-');
-    setAttrValue(valUpperQuantile, '-');
-    setAttrValue(valCdfEval, '-');
-    setAttrValue(valSurvivalEval, '-');
-    setAttrValue(valPdfEval, '-');
-    setAttrValue(valLogPdfEval, '-');
-    setAttrValue(valHazardEval, '-');
-    setAttrValue(valOddsEval, '-');
+  } on UnsupportedError {
+    _clearQuantileReadouts();
+  } on ArgumentError {
+    _clearQuantileReadouts();
+  } on StateError {
+    _clearQuantileReadouts();
+  }
+}
+
+void _clearQuantileReadouts() {
+  for (final el in [
+    valQuantile,
+    valUpperQuantile,
+    valCdfEval,
+    valSurvivalEval,
+    valPdfEval,
+    valLogPdfEval,
+    valHazardEval,
+    valOddsEval,
+  ]) {
+    setAttrValue(el, '-');
   }
 }
 
@@ -1217,7 +1230,17 @@ void updateMultivariatePointEvaluator() {
       setAttrValue(valMvLogPdf, formatNumber(logPmf));
       setAttrValue(valMvExtra, formatNumber(p3));
     }
-  } catch (_) {
+  } on UnsupportedError {
+    setAttrValue(valMvPoint, '-');
+    setAttrValue(valMvPdf, '-');
+    setAttrValue(valMvLogPdf, '-');
+    setAttrValue(valMvExtra, '-');
+  } on ArgumentError {
+    setAttrValue(valMvPoint, '-');
+    setAttrValue(valMvPdf, '-');
+    setAttrValue(valMvLogPdf, '-');
+    setAttrValue(valMvExtra, '-');
+  } on StateError {
     setAttrValue(valMvPoint, '-');
     setAttrValue(valMvPdf, '-');
     setAttrValue(valMvLogPdf, '-');
@@ -1931,7 +1954,7 @@ void updateEmpiricalStats() {
   final empiricalVar = n > 1 ? sumSquares / (n - 1) : 0.0;
   final empiricalStd = math.sqrt(empiricalVar);
 
-  setAttrValue(eMean, formatVal(empiricalMean));
-  setAttrValue(eVariance, formatVal(empiricalVar));
-  setAttrValue(eStdDev, formatVal(empiricalStd));
+  setAttrValue(eMean, formatNumber(empiricalMean));
+  setAttrValue(eVariance, formatNumber(empiricalVar));
+  setAttrValue(eStdDev, formatNumber(empiricalStd));
 }

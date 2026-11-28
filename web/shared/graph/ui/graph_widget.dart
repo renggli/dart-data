@@ -72,7 +72,14 @@ class GraphWidget {
     _viewport = web.document.createElement('div') as web.HTMLDivElement
       ..className = 'graph-viewport'
       ..style.height = '${height.round()}px';
+    _probeOverlay = web.document.createElement('div') as web.HTMLDivElement
+      ..className = 'graph-probe-overlay'
+      ..style.display = 'none';
+    _viewport.appendChild(_probeOverlay);
     element.appendChild(_viewport);
+
+    _onProbePointerMoveJs = _updateProbeOverlaySide.toJS;
+    _viewport.addEventListener('pointermove', _onProbePointerMoveJs);
 
     if (showToolbar) {
       _attachContextMenu();
@@ -107,6 +114,7 @@ class GraphWidget {
 
   late final web.HTMLDivElement _legendBar;
   late final web.HTMLDivElement _viewport;
+  late final web.HTMLDivElement _probeOverlay;
   late final web.ResizeObserver _resizeObserver;
   late final web.MutationObserver _themeObserver;
 
@@ -118,14 +126,18 @@ class GraphWidget {
   Scene3D? _scene3d;
 
   final Map<String, bool> _visibility = <String, bool>{};
-  final Map<String, web.HTMLSpanElement> _readoutEls =
-      <String, web.HTMLSpanElement>{};
-  web.HTMLSpanElement? _probePill;
+  final Map<String, ({web.HTMLDivElement row, web.HTMLSpanElement value})>
+  _probeRows =
+      <String, ({web.HTMLDivElement row, web.HTMLSpanElement value})>{};
+  web.HTMLDivElement? _probeCoordEl;
+  bool _probeOnLeft = false;
+  bool _probeOnBottom = false;
   web.HTMLDivElement? _contextMenu;
   bool _menuOpen = false;
   Timer? _longPressTimer;
   double _touchStartX = 0.0;
   double _touchStartY = 0.0;
+  JSFunction? _onProbePointerMoveJs;
   JSFunction? _onContextMenuJs;
   JSFunction? _onTouchDownJs;
   JSFunction? _onTouchMoveJs;
@@ -184,6 +196,9 @@ class GraphWidget {
   void dispose() {
     _longPressTimer?.cancel();
     _longPressTimer = null;
+    if (_onProbePointerMoveJs != null) {
+      _viewport.removeEventListener('pointermove', _onProbePointerMoveJs);
+    }
     if (_onContextMenuJs != null) {
       _viewport.removeEventListener('contextmenu', _onContextMenuJs);
     }
@@ -230,7 +245,61 @@ class GraphWidget {
     _rebuildLegend(scene.datasets);
   }
 
+  void _updateProbeOverlaySide(web.PointerEvent e) {
+    if (_probeOverlay.style.display == 'none') return;
+    final rect = _viewport.getBoundingClientRect();
+    final cx = e.clientXDouble - rect.left;
+    final cy = e.clientYDouble - rect.top;
+    final ow = _probeOverlay.offsetWidth.toDouble();
+    final oh = _probeOverlay.offsetHeight.toDouble();
+    const pad = 28.0;
+
+    final boxLeft = _probeOnLeft ? 56.0 : rect.width - 10.0 - ow;
+    final boxRight = boxLeft + ow;
+    final boxTop = _probeOnBottom ? rect.height - 32.0 - oh : 8.0;
+    final boxBottom = boxTop + oh;
+
+    final inProximity =
+        cx >= boxLeft - pad &&
+        cx <= boxRight + pad &&
+        cy >= boxTop - pad &&
+        cy <= boxBottom + pad;
+    if (!inProximity) return;
+
+    final isWide = ow > rect.width * 0.4;
+    if (isWide) {
+      _probeOnBottom = cy < rect.height * 0.5;
+      _probeOnLeft = cx > rect.width * 0.5;
+    } else {
+      final nextLeft = cx > rect.width * 0.5;
+      final nextBoxLeft = nextLeft ? 56.0 : rect.width - 10.0 - ow;
+      final stillCollidesX =
+          cx >= nextBoxLeft - pad && cx <= nextBoxLeft + ow + pad;
+      _probeOnLeft = nextLeft;
+      if (stillCollidesX) {
+        _probeOnBottom = cy < rect.height * 0.5;
+      }
+    }
+
+    _probeOverlay.classList
+      ..toggle('is-left', _probeOnLeft)
+      ..toggle('is-bottom', _probeOnBottom);
+  }
+
   void _onProbeChanged(GraphProbe? probe) {
+    if (probe == null) {
+      _probeOverlay.style.display = 'none';
+      if (_probeOnLeft) {
+        _probeOnLeft = false;
+        _probeOverlay.classList.remove('is-left');
+      }
+      if (_probeOnBottom) {
+        _probeOnBottom = false;
+        _probeOverlay.classList.remove('is-bottom');
+      }
+      return;
+    }
+
     final r = _renderer;
     final datasets =
         (r is Renderer2D ? r.scene.datasets : null) ??
@@ -241,50 +310,64 @@ class GraphWidget {
     var hasSurfaceReadout = false;
 
     for (final ds in datasets) {
-      final readoutEl = _readoutEls[ds.id];
-      if (readoutEl == null) continue;
-      final r = ds.readout(probe);
-      if (r == null || r.valueText == null) {
-        readoutEl.textContent = '';
+      final entry = _probeRows[ds.id];
+      if (entry == null) continue;
+      final isVisible = _visibility[ds.id] ?? ds.visible;
+      final readout = isVisible ? ds.readout(probe) : null;
+      if (readout == null || readout.valueText == null) {
+        entry.row.style.display = 'none';
       } else {
         if (ds is Function2DDataset || ds is Parametric2DDataset) {
           hasCurveReadout = true;
         } else if (ds is Surface3DDataset) {
           hasSurfaceReadout = true;
         }
-        if (r.detailText != null) {
-          readoutEl.textContent = '${r.valueText} (${r.detailText})';
-        } else {
-          readoutEl.textContent = r.valueText;
-        }
+        entry.row.style.display = 'flex';
+        entry.value.textContent = readout.detailText != null
+            ? '${readout.valueText} (${readout.detailText})'
+            : readout.valueText;
       }
     }
 
-    final pill = _probePill;
-    if (pill != null) {
-      if (probe == null) {
-        pill.textContent = '';
-        pill.style.visibility = 'hidden';
-      } else {
-        pill.style.visibility = 'visible';
-        pill.textContent = switch (probe) {
-          Probe2D() =>
-            hasCurveReadout
-                ? 'x = ${formatGraphNumber(probe.x)}'
-                : '(${formatGraphNumber(probe.x)}, ${formatGraphNumber(probe.y)})',
-          Probe3D() =>
-            hasSurfaceReadout
-                ? '(${formatGraphNumber(probe.x)}, ${formatGraphNumber(probe.y)})'
-                : '(${formatGraphNumber(probe.x)}, ${formatGraphNumber(probe.y)}, ${formatGraphNumber(probe.z)})',
-        };
-      }
+    final coordEl = _probeCoordEl;
+    if (coordEl != null) {
+      coordEl.textContent = switch (probe) {
+        Probe2D() =>
+          hasCurveReadout
+              ? 'x = ${formatGraphNumber(probe.x)}'
+              : '(${formatGraphNumber(probe.x)}, ${formatGraphNumber(probe.y)})',
+        Probe3D() =>
+          hasSurfaceReadout
+              ? '(${formatGraphNumber(probe.x)}, ${formatGraphNumber(probe.y)})'
+              : '(${formatGraphNumber(probe.x)}, ${formatGraphNumber(probe.y)}, ${formatGraphNumber(probe.z)})',
+      };
     }
+    _probeOverlay.style.display = 'flex';
   }
 
   void _rebuildLegend(List<GraphDataset> datasets) {
     _legendBar.replaceChildren(<JSAny>[].toJS);
-    _readoutEls.clear();
-    _probePill = null;
+    _probeOverlay
+      ..replaceChildren(<JSAny>[].toJS)
+      ..style.display = 'none';
+    _probeRows.clear();
+
+    final coordEl = web.document.createElement('div') as web.HTMLDivElement
+      ..className = 'graph-probe-coord';
+    _probeCoordEl = coordEl;
+    _probeOverlay.appendChild(coordEl);
+
+    for (final ds in datasets) {
+      final row = web.document.createElement('div') as web.HTMLDivElement
+        ..className = 'graph-probe-row'
+        ..style.display = 'none';
+      row.appendChild(_buildSwatch(ds.swatch));
+      final valEl = web.document.createElement('span') as web.HTMLSpanElement
+        ..className = 'graph-probe-value';
+      row.appendChild(valEl);
+      _probeRows[ds.id] = (row: row, value: valEl);
+      _probeOverlay.appendChild(row);
+    }
 
     if (!_showLegend || datasets.isEmpty) {
       _legendBar.style.display = 'none';
@@ -309,12 +392,6 @@ class GraphWidget {
         ..textContent = ds.label;
       item.appendChild(labelEl);
 
-      final readoutEl =
-          web.document.createElement('span') as web.HTMLSpanElement
-            ..className = 'graph-legend-readout';
-      _readoutEls[ds.id] = readoutEl;
-      item.appendChild(readoutEl);
-
       item.addEventListener(
         'click',
         ((web.Event _) {
@@ -327,12 +404,6 @@ class GraphWidget {
 
       _legendBar.appendChild(item);
     }
-
-    final pill = web.document.createElement('span') as web.HTMLSpanElement
-      ..className = 'graph-probe-pill'
-      ..style.visibility = 'hidden';
-    _probePill = pill;
-    _legendBar.appendChild(pill);
   }
 
   web.HTMLElement _buildSwatch(LegendSwatch swatch) {

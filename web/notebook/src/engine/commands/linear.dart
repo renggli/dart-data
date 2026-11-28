@@ -134,7 +134,6 @@ final List<Command> linearCommands = [
   ),
   Command(
     name: 'eigenvals',
-    aliases: ['eigenvalues'],
     category: CommandCategory.linear,
     signature: const FunctionSignature(
       positional: [ParamSpec.positional('matrix', type: ParamType.matrix)],
@@ -151,7 +150,6 @@ final List<Command> linearCommands = [
   ),
   Command(
     name: 'eigenvects',
-    aliases: ['eigenvectors'],
     category: CommandCategory.linear,
     signature: const FunctionSignature(
       positional: [ParamSpec.positional('matrix', type: ParamType.matrix)],

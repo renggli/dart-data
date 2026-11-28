@@ -18,22 +18,14 @@ final class NbIcons {
       '<svg viewBox="0 0 16 16"><path d="M8 2.5v8M4.5 7.5L8 11l3.5-3.5M3 13.5h10"/></svg>';
   static const String upload =
       '<svg viewBox="0 0 16 16"><path d="M8 10.5v-8M4.5 5.5L8 2l3.5 3.5M3 13.5h10"/></svg>';
-  static const String clearDoc =
-      '<svg viewBox="0 0 16 16"><path d="M4 2.5h5.5L13 6v7.5H4z"/><path d="M9.5 2.5V6H13M6.5 8.5l3 3M9.5 8.5l-3 3"/></svg>';
-  static const String settings =
-      '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 2v1.5M8 12.5V14M2 8h1.5M12.5 8H14M3.8 3.8l1 1M11.2 11.2l1 1M12.2 3.8l-1 1M4.8 11.2l-1 1"/></svg>';
   static const String help =
       '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.2 6.2a1.8 1.8 0 0 1 3.5.6c0 1.2-1.7 1.5-1.7 2.5"/><circle cx="8" cy="11.8" r="0.6"/></svg>';
-  static const String search =
-      '<svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>';
   static const String commandPalette =
       '<svg viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M5 6.5l2.2 1.75L5 10M8.5 10h2.5"/></svg>';
   static const String undo =
       '<svg viewBox="0 0 16 16"><path d="M4 6h5.5a3.5 3.5 0 1 1 0 7H7"/><path d="M6.5 3.5L4 6l2.5 2.5"/></svg>';
   static const String redo =
       '<svg viewBox="0 0 16 16"><path d="M12 6H6.5a3.5 3.5 0 1 0 0 7H9"/><path d="M9.5 3.5L12 6 9.5 8.5"/></svg>';
-  static const String matrix =
-      '<svg viewBox="0 0 16 16"><path d="M4.5 2.5H2.5v11h2M11.5 2.5h2v11h-2"/><circle cx="6" cy="6" r="0.9"/><circle cx="10" cy="6" r="0.9"/><circle cx="6" cy="10" r="0.9"/><circle cx="10" cy="10" r="0.9"/></svg>';
   static const String moreVertical =
       '<svg viewBox="0 0 16 16"><circle cx="8" cy="3.5" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="8" cy="12.5" r="1"/></svg>';
   static const String files =
@@ -52,8 +44,6 @@ final class NbIcons {
       '<svg viewBox="0 0 16 16"><path d="M11 2.5l2.5 2.5-8 8H3v-2.5z"/></svg>';
   static const String link =
       '<svg viewBox="0 0 16 16"><path d="M6.8 9.2l2.4-2.4M5.5 11.5l-1 1a2.5 2.5 0 0 1-3.5-3.5l2-2a2.5 2.5 0 0 1 3.5 0M10.5 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-2 2a2.5 2.5 0 0 1-3.5 0"/></svg>';
-  static const String close =
-      '<svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
   static const String chevronDown =
       '<svg viewBox="0 0 16 16"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg>';
   static const String copy =

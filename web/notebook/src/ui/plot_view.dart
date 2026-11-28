@@ -32,7 +32,10 @@ final class PlotView {
       root.append(titleEl);
     }
 
-    final defaultH = plot.is3d ? 340.0 : 300.0;
+    final defaultH = (plot.height ?? (plot.is3d ? 340.0 : 300.0)).clamp(
+      minHeight,
+      maxHeight,
+    );
     final startH = (initialHeight ?? defaultH).clamp(minHeight, maxHeight);
     final scene3d = _reconstructScene3D(plot);
     if (scene3d != null) {
@@ -69,7 +72,11 @@ final class PlotView {
       return false;
     }
     if (nextPlot == plot) return true;
+    final prevHeight = plot.height;
     plot = nextPlot;
+    if (nextPlot.height != prevHeight && nextPlot.height != null) {
+      _widget.setHeight(nextPlot.height!.clamp(minHeight, maxHeight));
+    }
     final scene3d = _reconstructScene3D(nextPlot);
     if (scene3d != null) {
       _widget.setScene3D(scene3d, preserveView: true);

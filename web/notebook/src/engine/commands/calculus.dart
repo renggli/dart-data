@@ -7,7 +7,6 @@ import '../commands.dart';
 final List<Command> calculusCommands = [
   Command(
     name: 'diff',
-    aliases: ['derivative'],
     category: CommandCategory.calculus,
     signature: const FunctionSignature(
       positional: [
@@ -42,7 +41,6 @@ final List<Command> calculusCommands = [
   ),
   Command(
     name: 'D',
-    aliases: ['deriv'],
     category: CommandCategory.calculus,
     signature: const FunctionSignature(
       positional: [
@@ -68,7 +66,6 @@ final List<Command> calculusCommands = [
   ),
   Command(
     name: 'integrate',
-    aliases: ['integral'],
     category: CommandCategory.calculus,
     signature: const FunctionSignature(
       positional: [
@@ -340,7 +337,6 @@ final List<Command> calculusCommands = [
   ),
   Command(
     name: 'gradient',
-    aliases: ['grad'],
     category: CommandCategory.calculus,
     signature: const FunctionSignature(
       positional: [
@@ -409,7 +405,6 @@ final List<Command> calculusCommands = [
   ),
   Command(
     name: 'divergence',
-    aliases: ['div'],
     category: CommandCategory.calculus,
     signature: const FunctionSignature(
       positional: [

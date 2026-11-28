@@ -1,5 +1,10 @@
 /* Document-First Symbolic Notebook Stylesheet */
 
+html:has(body.nb-body) {
+  overflow: hidden;
+  height: 100%;
+}
+
 body.nb-body {
   background-color: var(--bg-primary);
   color: var(--text-primary);
@@ -107,6 +112,11 @@ body.nb-body.nb-right-open .nb-right-sidebar {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  --scrollbar-thumb: var(--text-muted);
+  --scrollbar-track: transparent;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   padding: 12px;
   display: flex;
   flex-direction: column;
@@ -679,11 +689,40 @@ body.nb-body.nb-right-open .nb-right-sidebar {
   height: calc(100dvh - 52px);
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior: contain;
+  --scrollbar-thumb: var(--text-muted);
+  --scrollbar-track: transparent;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   padding-bottom: 96px;
   transition:
     margin-left 0.25s cubic-bezier(0.4, 0, 0.2, 1),
     margin-right 0.25s cubic-bezier(0.4, 0, 0.2, 1),
     max-width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@supports not (scrollbar-color: auto) {
+  .main-content.nb-main,
+  .nb-sidebar-pane {
+    scrollbar-width: auto;
+  }
+
+  .main-content.nb-main::-webkit-scrollbar,
+  .nb-sidebar-pane::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .main-content.nb-main::-webkit-scrollbar-thumb,
+  .nb-sidebar-pane::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 3px;
+  }
+
+  .main-content.nb-main::-webkit-scrollbar-track,
+  .nb-sidebar-pane::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
 }
 
 body.nb-body.sidebar-collapsed .main-content.nb-main {
@@ -1346,6 +1385,7 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
 
 /* Frameless Resizable Plot */
 .nb-plot {
+  position: relative;
   margin-top: 6px;
   border: 1px solid var(--border-color);
   border-radius: 6px;
@@ -1361,12 +1401,17 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
 }
 
 .nb-plot-resize-handle {
-  height: 14px;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 8px;
+  z-index: 12;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
-  border-top: 1px solid var(--border-color);
-  background: var(--bg-secondary);
+  padding-bottom: 2px;
+  background: transparent;
   cursor: ns-resize;
   touch-action: none;
   user-select: none;
@@ -1374,14 +1419,16 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
 
 .nb-plot-resize-pill {
   width: 36px;
-  height: 4px;
+  height: 3px;
   border-radius: 999px;
   background: var(--border-hover);
-  transition: background-color 0.14s ease, width 0.14s ease;
+  opacity: 0;
+  transition: opacity 0.14s ease, background-color 0.14s ease, width 0.14s ease;
 }
 
 .nb-plot-resize-handle:hover .nb-plot-resize-pill,
 .nb-plot-resize-handle.dragging .nb-plot-resize-pill {
+  opacity: 1;
   background: var(--accent-blue);
   width: 48px;
 }

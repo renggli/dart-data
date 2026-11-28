@@ -160,8 +160,9 @@ void main() {
         };
 
     test('formats signature and binds defaults', () {
-      check(sig.format('limit'))
-          .equals('limit(expr, [var], {range: -5..5, direction: both})');
+      check(sig.format('limit')).equals(
+        "limit(expr, [var], {range: -5..5, direction: 'both' | 'left' | 'right'})",
+      );
       final bound = ArgumentBinder.bind(
         'limit',
         sig,

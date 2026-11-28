@@ -217,7 +217,13 @@ final class Function2DDataset extends Dataset2D {
       try {
         final y = evaluator!(x);
         return y.isFinite ? y : null;
-      } catch (_) {
+      } on UnsupportedError {
+        return null;
+      } on ArgumentError {
+        return null;
+      } on StateError {
+        return null;
+      } on Exception {
         return null;
       }
     }

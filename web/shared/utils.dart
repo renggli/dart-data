@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:js_interop';
 
 import 'package:data/linear.dart';
@@ -40,7 +41,8 @@ void showCopyToast(String text) {
   toast.textContent = '✓ Copied: $preview';
   toast.classList.add('show');
 
-  Future.delayed(const Duration(milliseconds: 1600), () {
+  _copyToastTimer?.cancel();
+  _copyToastTimer = Timer(const Duration(milliseconds: 1600), () {
     toast?.classList.remove('show');
   });
 }
@@ -51,6 +53,17 @@ void setAttrValue(web.HTMLElement element, String text, {String? customCopy}) {
   element.textContent = text;
   element.title = text;
   element.setAttribute('data-copy', customCopy ?? text);
+}
+
+void _setAttrMathMl(
+  web.HTMLElement element, {
+  required String plainText,
+  required String mathMl,
+  String? customCopy,
+}) {
+  element.title = plainText;
+  element.setAttribute('data-copy', customCopy ?? plainText);
+  element.innerHTML = mathMl.toJS;
 }
 
 /// Renders [expr] using MathML inside [element], setting plain text for copying.
@@ -65,15 +78,12 @@ void setAttrExpr(
     setAttrValue(element, '-', customCopy: customCopy);
     return;
   }
-  final plainText = expr.format(decimalPlaces: decimalPlaces);
-  element.title = plainText;
-  element.setAttribute('data-copy', customCopy ?? plainText);
-  try {
-    final mathMl = expr.toMathMl(decimalPlaces: decimalPlaces);
-    element.innerHTML = mathMl.toJS;
-  } catch (_) {
-    element.textContent = plainText;
-  }
+  _setAttrMathMl(
+    element,
+    plainText: expr.format(decimalPlaces: decimalPlaces),
+    mathMl: expr.toMathMl(decimalPlaces: decimalPlaces),
+    customCopy: customCopy,
+  );
 }
 
 /// Renders a list of [Expr] separated by commas using MathML inside [element].
@@ -88,15 +98,12 @@ void setAttrExprList(
     setAttrValue(element, emptyText, customCopy: customCopy);
     return;
   }
-  final plainText = expressions.map((s) => s.format()).join(', ');
-  element.title = plainText;
-  element.setAttribute('data-copy', customCopy ?? plainText);
-  try {
-    final mathList = expressions.map((s) => s.toMathMl()).join(', ');
-    element.innerHTML = mathList.toJS;
-  } catch (_) {
-    element.textContent = plainText;
-  }
+  _setAttrMathMl(
+    element,
+    plainText: expressions.map((s) => s.format()).join(', '),
+    mathMl: expressions.map((s) => s.toMathMl()).join(', '),
+    customCopy: customCopy,
+  );
 }
 
 /// Renders a symbolic [Matrix] using MathML inside [element].
@@ -110,14 +117,12 @@ void setAttrMatrix(
     setAttrValue(element, '-', customCopy: customCopy);
     return;
   }
-  final plainText = matrix.format();
-  element.title = plainText;
-  element.setAttribute('data-copy', customCopy ?? plainText);
-  try {
-    element.innerHTML = matrix.toMathMl().toJS;
-  } catch (_) {
-    element.textContent = plainText;
-  }
+  _setAttrMathMl(
+    element,
+    plainText: matrix.format(),
+    mathMl: matrix.toMathMl(),
+    customCopy: customCopy,
+  );
 }
 
 /// Renders a symbolic [Vector] using MathML inside [element].
@@ -131,14 +136,12 @@ void setAttrVector(
     setAttrValue(element, '-', customCopy: customCopy);
     return;
   }
-  final plainText = vector.format();
-  element.title = plainText;
-  element.setAttribute('data-copy', customCopy ?? plainText);
-  try {
-    element.innerHTML = vector.toMathMl().toJS;
-  } catch (_) {
-    element.textContent = plainText;
-  }
+  _setAttrMathMl(
+    element,
+    plainText: vector.format(),
+    mathMl: vector.toMathMl(),
+    customCopy: customCopy,
+  );
 }
 
 /// SVG icon markup for the copy button.
@@ -160,9 +163,7 @@ web.HTMLButtonElement createCopyButton({String title = 'Copy to clipboard'}) {
   return btn;
 }
 
-/// Dynamically injects copy buttons next to all `.attr-value` elements
-/// across the document.
-void injectCopyButtons() {
+void _injectCopyButtons() {
   final attrValues = web.document.querySelectorAll('.attr-value');
   for (var i = 0; i < attrValues.length; i++) {
     final valEl = attrValues.item(i) as web.HTMLElement;
@@ -186,7 +187,7 @@ void injectCopyButtons() {
 /// Initializes global event delegation on document body for copy buttons and copyable values.
 /// Clicking the copy button or a copyable value triggers clipboard actions.
 void initGlobalCopyHandler() {
-  injectCopyButtons();
+  _injectCopyButtons();
 
   web.document.addEventListener(
     'click',
@@ -262,23 +263,28 @@ String formatNumber(num value, {int precision = 4}) {
   ).print(value);
 }
 
-/// Safe getter for dynamic computations that might throw exceptions or be undefined.
+/// Safe getter for numeric computations that may be undefined on a domain.
 num? safeGet(num Function() getter) {
   try {
     final val = getter();
     return val.isNaN ? null : val;
-  } catch (_) {
+  } on UnsupportedError {
+    return null;
+  } on ArgumentError {
+    return null;
+  } on StateError {
+    return null;
+  } on Exception {
     return null;
   }
 }
 
 /// Safely evaluates a numeric getter, returning a formatted string or 'Undefined'.
 String formatProperty(num Function() getter, {int precision = 4}) {
-  try {
-    return formatNumber(getter(), precision: precision);
-  } catch (_) {
-    return 'Undefined';
-  }
+  final value = safeGet(getter);
+  return value == null
+      ? 'Undefined'
+      : formatNumber(value, precision: precision);
 }
 
 /// Mobile viewport width threshold in CSS pixels aligned with `shared/style.css`.
@@ -336,6 +342,7 @@ void setupSidebarToggle({void Function(bool collapsed)? onToggled}) {
 
 /// Floating copy notification toast reference.
 web.HTMLDivElement? _copyToast;
+Timer? _copyToastTimer;
 
 /// Safe floating-point viewport coordinates for [web.MouseEvent] and
 /// [web.PointerEvent], avoiding `package:web`'s `int` getter cast failures

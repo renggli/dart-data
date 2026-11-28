@@ -82,7 +82,11 @@ final class FunctionSignature {
   String format(String name) {
     final parts = <String>[];
     for (final p in positional) {
-      parts.add(p.isRequired ? p.name : '[${p.name}]');
+      final enumVals = p.enumValues;
+      final label = (enumVals != null && enumVals.isNotEmpty)
+          ? '${p.name}: ${_formatEnum(enumVals)}'
+          : p.name;
+      parts.add(p.isRequired ? label : '[$label]');
     }
     if (variadic) {
       parts.add('...');
@@ -90,7 +94,9 @@ final class FunctionSignature {
     if (named.isNotEmpty) {
       final namedParts = [
         for (final n in named)
-          if (n.defaultValue != null)
+          if (n.enumValues != null && n.enumValues!.isNotEmpty)
+            '${n.name}: ${_formatEnum(n.enumValues!)}'
+          else if (n.defaultValue != null)
             '${n.name}: ${_formatDefault(n.defaultValue!)}'
           else
             n.name,
@@ -99,6 +105,9 @@ final class FunctionSignature {
     }
     return '$name(${parts.join(', ')})';
   }
+
+  static String _formatEnum(List<String> values) =>
+      values.map((v) => "'$v'").join(' | ');
 
   static String _formatDefault(Object value) {
     if (value is NumericRange) {

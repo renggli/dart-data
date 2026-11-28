@@ -45,7 +45,6 @@ final class Command {
     required this.signature,
     required this.doc,
     required this.run,
-    this.aliases = const [],
     this.examples = const [],
     this.preserveForm = false,
     this.chipLabel,
@@ -58,7 +57,6 @@ final class Command {
   final FunctionSignature signature;
   final String doc;
   final CalcValue Function(BoundArgs args, EvaluatorContext ctx) run;
-  final List<String> aliases;
   final List<String> examples;
   final bool preserveForm;
   final String? chipLabel;
@@ -82,9 +80,6 @@ final class CommandRegistry {
     ]) {
       _byName[cmd.name] = cmd;
       _canonical.add(cmd);
-      for (final alias in cmd.aliases) {
-        _byName[alias] = cmd;
-      }
     }
   }
 

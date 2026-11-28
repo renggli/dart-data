@@ -66,6 +66,7 @@ Map<String, Object?> valueToJson(CalcValue value) => switch (value) {
     :final plotKind,
     :final yVariable,
     :final gridSize,
+    :final height,
   ) =>
     {
       'type': 'plot',
@@ -89,6 +90,7 @@ Map<String, Object?> valueToJson(CalcValue value) => switch (value) {
       'plotKind': plotKind.name,
       'yVariable': ?yVariable,
       'gridSize': gridSize,
+      'height': ?height,
     },
   InfoValue(:final message, :final title) => {
     'type': 'info',
@@ -216,6 +218,7 @@ CalcValue valueFromJson(Map<String, Object?> json) {
         ),
         yVariable: json['yVariable'] as String?,
         gridSize: (json['gridSize'] as num?)?.toInt() ?? 48,
+        height: (json['height'] as num?)?.toDouble(),
       );
     case 'info':
       return InfoValue(
