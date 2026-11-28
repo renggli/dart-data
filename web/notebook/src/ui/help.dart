@@ -5,15 +5,17 @@ import 'package:web/web.dart' as web;
 
 import '../../../shared/html.dart';
 import '../engine/commands.dart';
+import '../engine/math_examples.dart';
 import '../model/environment.dart';
 import 'highlighter.dart';
 import 'icons.dart';
 
 /// Active tab of [RightSidebar].
-enum RightSidebarTab { text, math }
+enum RightSidebarTab { guide, text, math }
 
-/// Docked right reference sidebar with two tabs (`Text` Markdown/MathML guide
-/// and `Math` syntax & function reference).
+/// Docked right reference sidebar with three tabs (`Guide` overview & keyboard
+/// shortcuts, `Text` Markdown/MathML guide, and `Math` syntax & function
+/// reference).
 ///
 /// Stays open persistently on desktop and becomes a full-screen panel on
 /// mobile, closing on mobile when inserting examples.
@@ -35,13 +37,14 @@ final class RightSidebar {
   final void Function() onMobileExampleInserted;
 
   late final web.HTMLDivElement root;
+  late final web.HTMLDivElement _guidePane;
   late final web.HTMLDivElement _textPane;
   late final web.HTMLDivElement _mathPane;
   late final web.HTMLInputElement _mathSearch;
   late final web.HTMLDivElement _mathSections;
 
   final Map<RightSidebarTab, web.HTMLButtonElement> _tabButtons = {};
-  RightSidebarTab _activeTab = RightSidebarTab.math;
+  RightSidebarTab _activeTab = RightSidebarTab.guide;
 
   void setTab(RightSidebarTab tab) {
     _activeTab = tab;
@@ -51,6 +54,7 @@ final class RightSidebar {
         ..classList.toggle('active', isSel)
         ..setAttribute('aria-selected', isSel ? 'true' : 'false');
     }
+    _guidePane.style.display = tab == RightSidebarTab.guide ? 'flex' : 'none';
     _textPane.style.display = tab == RightSidebarTab.text ? 'flex' : 'none';
     _mathPane.style.display = tab == RightSidebarTab.math ? 'flex' : 'none';
   }
@@ -67,20 +71,23 @@ final class RightSidebar {
       ..setAttribute('role', 'tablist');
 
     tabs
+      ..append(_buildTabButton(RightSidebarTab.guide, 'Guide', NbIcons.help))
       ..append(_buildTabButton(RightSidebarTab.text, 'Text', NbIcons.fileText))
       ..append(_buildTabButton(RightSidebarTab.math, 'Math', NbIcons.bookOpen));
 
     header.append(tabs);
 
+    _guidePane = _buildGuidePane();
     _textPane = _buildTextPane();
     _mathPane = _buildMathPane();
 
     root
       ..append(header)
+      ..append(_guidePane)
       ..append(_textPane)
       ..append(_mathPane);
 
-    setTab(RightSidebarTab.math);
+    setTab(RightSidebarTab.guide);
   }
 
   web.HTMLButtonElement _buildTabButton(
@@ -99,6 +106,144 @@ final class RightSidebar {
     btn.onclick = ((web.MouseEvent _) => setTab(tab)).toJS;
     _tabButtons[tab] = btn;
     return btn;
+  }
+
+  web.HTMLDivElement _buildGuidePane() {
+    final pane = (web.document.createElement('div') as web.HTMLDivElement)
+      ..className = 'nb-sidebar-pane nb-ref-pane'
+      ..setAttribute('role', 'tabpanel');
+
+    final aboutSec = (web.document.createElement('section') as web.HTMLElement)
+      ..className = 'nb-help-section';
+    aboutSec.append(
+      (web.document.createElement('h4') as web.HTMLHeadingElement)
+        ..textContent = 'Symbolic Notebook',
+    );
+    aboutSec.append(
+      (web.document.createElement('div') as web.HTMLDivElement)
+        ..className = 'nb-help-item'
+        ..innerHTML =
+            '<div class="nb-help-doc">'
+                    'An interactive, reactive mathematics notebook powered by '
+                    '<code>package:data</code>. Everything runs locally in your '
+                    'browser — combine live symbolic computation, interactive '
+                    'plots, and Markdown prose in one document.'
+                    '</div>'
+                .toJS,
+    );
+    pane.append(aboutSec);
+
+    final capSec = (web.document.createElement('section') as web.HTMLElement)
+      ..className = 'nb-help-section';
+    capSec.append(
+      (web.document.createElement('h4') as web.HTMLHeadingElement)
+        ..textContent = 'What You Can Do',
+    );
+    const capabilities = [
+      (
+        title: 'Symbolic Algebra & Calculus',
+        desc:
+            'Simplify, factor, differentiate, integrate, expand Taylor series, '
+            'and solve algebraic or differential equations.',
+      ),
+      (
+        title: 'Reactive Cells & Controls',
+        desc:
+            'Bind variables with :=, reference outputs via r[1] or r[-1], and '
+            'add slider(...) or input(...) controls that update downstream '
+            'cells and plots live.',
+      ),
+      (
+        title: 'Interactive Plots',
+        desc:
+            'Plot 2D curves, parametric paths, 3D surfaces, heatmaps, vector '
+            'fields, ODE phase portraits, and complex domain colorings.',
+      ),
+      (
+        title: 'Markdown & Live Math',
+        desc:
+            'Mix formatted text with inline \$...\$ math, display \$\$...\$\$ '
+            'equations, and live {{r[1]}} or {{var}} interpolations.',
+      ),
+      (
+        title: 'Local Files & Sharing',
+        desc:
+            'Notebooks auto-save in your browser and can be imported/exported '
+            'as portable .md files or shared via URL.',
+      ),
+    ];
+    for (final cap in capabilities) {
+      capSec.append(
+        (web.document.createElement('div') as web.HTMLDivElement)
+          ..className = 'nb-help-item'
+          ..innerHTML =
+              '<div class="nb-help-item-title">${escapeHtml(cap.title)}</div>'
+                      '<div class="nb-help-doc">${escapeHtml(cap.desc)}</div>'
+                  .toJS,
+      );
+    }
+    pane.append(capSec);
+
+    final shortcutsSec =
+        (web.document.createElement('section') as web.HTMLElement)
+          ..className = 'nb-help-section';
+    shortcutsSec.append(
+      (web.document.createElement('h4') as web.HTMLHeadingElement)
+        ..textContent = 'Keyboard Shortcuts',
+    );
+    const shortcuts = [
+      (keys: ['Shift', 'Enter'], desc: 'Evaluate active cell'),
+      (keys: ['Alt', 'Enter'], desc: 'Evaluate numerically'),
+      (keys: ['Cmd/Ctrl', 'K'], desc: 'Open command palette'),
+      (keys: ['Cmd/Ctrl', 'Z'], desc: 'Undo last edit'),
+      (keys: ['Cmd/Ctrl', 'Shift', 'Z'], desc: 'Redo edit'),
+      (keys: ['Cmd/Ctrl', 'Shift', 'M'], desc: 'Insert new math cell'),
+    ];
+    final scList = (web.document.createElement('div') as web.HTMLDivElement)
+      ..className = 'nb-shortcut-list';
+    for (final sc in shortcuts) {
+      final keyHtml = [
+        for (final k in sc.keys) '<kbd class="nb-kbd">${escapeHtml(k)}</kbd>',
+      ].join('<span class="nb-shortcut-plus">+</span>');
+      scList.append(
+        (web.document.createElement('div') as web.HTMLDivElement)
+          ..className = 'nb-shortcut-row'
+          ..innerHTML =
+              '<span>${escapeHtml(sc.desc)}</span>'
+                      '<span class="nb-shortcut-keys">$keyHtml</span>'
+                  .toJS,
+      );
+    }
+    shortcutsSec.append(scList);
+    pane.append(shortcutsSec);
+
+    final startSec = (web.document.createElement('section') as web.HTMLElement)
+      ..className = 'nb-help-section';
+    startSec.append(
+      (web.document.createElement('h4') as web.HTMLHeadingElement)
+        ..textContent = 'Try It',
+    );
+    final exRow = (web.document.createElement('div') as web.HTMLDivElement)
+      ..className = 'nb-help-examples';
+    for (final ex in guideStarterExamples) {
+      final btn =
+          (web.document.createElement('button') as web.HTMLButtonElement)
+            ..type = 'button'
+            ..className = 'nb-help-ex-btn'
+            ..title = 'Insert and run example'
+            ..innerHTML =
+                '<code>${SyntaxHighlighter.highlightMathHtml(ex, registry: registry, env: env)}</code>'
+                    .toJS
+            ..onclick = ((web.MouseEvent _) {
+              onInsertMathExample(ex);
+              onMobileExampleInserted();
+            }).toJS;
+      exRow.append(btn);
+    }
+    startSec.append(exRow);
+    pane.append(startSec);
+
+    return pane;
   }
 
   web.HTMLDivElement _buildTextPane() {
@@ -334,39 +479,6 @@ $$integrate(x^2, x) = x^3 / 3$$''');
         );
       }
       _mathSections.append(syntaxSec);
-
-      final shortcutsSec =
-          (web.document.createElement('section') as web.HTMLElement)
-            ..className = 'nb-help-section';
-      shortcutsSec.append(
-        (web.document.createElement('h4') as web.HTMLHeadingElement)
-          ..textContent = 'Keyboard Shortcuts',
-      );
-      const shortcuts = [
-        (keys: ['Shift', 'Enter'], desc: 'Evaluate active cell'),
-        (keys: ['Alt', 'Enter'], desc: 'Evaluate numerically'),
-        (keys: ['Cmd/Ctrl', 'K'], desc: 'Open command palette'),
-        (keys: ['Cmd/Ctrl', 'Z'], desc: 'Undo last edit'),
-        (keys: ['Cmd/Ctrl', 'Shift', 'Z'], desc: 'Redo edit'),
-        (keys: ['Cmd/Ctrl', 'Shift', 'M'], desc: 'Insert new math cell'),
-      ];
-      final scList = (web.document.createElement('div') as web.HTMLDivElement)
-        ..className = 'nb-shortcut-list';
-      for (final sc in shortcuts) {
-        final keyHtml = [
-          for (final k in sc.keys) '<kbd class="nb-kbd">${escapeHtml(k)}</kbd>',
-        ].join('<span class="nb-shortcut-plus">+</span>');
-        scList.append(
-          (web.document.createElement('div') as web.HTMLDivElement)
-            ..className = 'nb-shortcut-row'
-            ..innerHTML =
-                '<span>${escapeHtml(sc.desc)}</span>'
-                        '<span class="nb-shortcut-keys">$keyHtml</span>'
-                    .toJS,
-        );
-      }
-      shortcutsSec.append(scList);
-      _mathSections.append(shortcutsSec);
     }
 
     final grouped = <CommandCategory, List<Command>>{};
@@ -381,6 +493,9 @@ $$integrate(x^2, x) = x^3 / 3$$''');
     }
 
     for (final entry in grouped.entries) {
+      entry.value.sort(
+        (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+      );
       final sec = (web.document.createElement('section') as web.HTMLElement)
         ..className = 'nb-help-section';
       sec.append(
@@ -435,31 +550,76 @@ $$integrate(x^2, x) = x^3 / 3$$''');
     }
 
     final cmdNames = registry.allNames;
-    final fnItems = <({String name, String params, String doc, String ex})>[];
+    const groupOrder = [
+      'Powers & Logarithms',
+      'Trigonometric Functions',
+      'Hyperbolic Functions',
+      'Orthogonal Polynomials',
+      'Error & Integral Functions',
+      'Special Functions',
+      'Symbolic Constructs',
+    ];
+    const integralSpecialNames = {
+      'erf',
+      'erfc',
+      'erfi',
+      'fresnelS',
+      'fresnelC',
+      'Ei',
+      'expIntegralE',
+      'li',
+      'Si',
+      'Ci',
+      'Shi',
+      'Chi',
+    };
+    String fnGroupFor(ExprFunctionInfo fn) {
+      if (integralSpecialNames.contains(fn.name)) {
+        return 'Error & Integral Functions';
+      }
+      return switch (fn.category) {
+        'elementary' => 'Powers & Logarithms',
+        'trig' => 'Trigonometric Functions',
+        'hyperbolic' => 'Hyperbolic Functions',
+        'orthogonal' => 'Orthogonal Polynomials',
+        'special' => 'Special Functions',
+        _ => 'Symbolic Constructs',
+      };
+    }
+
+    final fnGroups =
+        <String, List<({String name, String params, String doc, String ex})>>{};
     for (final fn in ExprSyntax.standardFunctions) {
       if (cmdNames.contains(fn.name)) continue;
+      final groupLabel = fnGroupFor(fn);
       if (q.isNotEmpty &&
           !fn.name.toLowerCase().contains(q) &&
-          !fn.doc.toLowerCase().contains(q)) {
+          !fn.doc.toLowerCase().contains(q) &&
+          !groupLabel.toLowerCase().contains(q)) {
         continue;
       }
       final params = '(${fn.params.join(', ')})';
-      fnItems.add((
+      fnGroups.putIfAbsent(groupLabel, () => []).add((
         name: fn.name,
         params: params,
         doc: fn.doc,
-        ex: '${fn.name}$params',
+        ex: mathFunctionExample(fn),
       ));
     }
 
-    if (fnItems.isNotEmpty) {
+    for (final groupLabel in groupOrder) {
+      final items = fnGroups[groupLabel];
+      if (items == null || items.isEmpty) continue;
+      items.sort(
+        (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+      );
       final sec = (web.document.createElement('section') as web.HTMLElement)
         ..className = 'nb-help-section';
       sec.append(
         (web.document.createElement('h4') as web.HTMLHeadingElement)
-          ..textContent = 'Mathematical Functions',
+          ..textContent = groupLabel,
       );
-      for (final fn in fnItems) {
+      for (final fn in items) {
         final item = (web.document.createElement('div') as web.HTMLDivElement)
           ..className = 'nb-help-item';
         item.innerHTML =
@@ -475,7 +635,7 @@ $$integrate(x^2, x) = x^3 / 3$$''');
             (web.document.createElement('button') as web.HTMLButtonElement)
               ..type = 'button'
               ..className = 'nb-help-ex-btn'
-              ..title = 'Insert example template'
+              ..title = 'Insert and run example'
               ..innerHTML =
                   '<code>${SyntaxHighlighter.highlightMathHtml(fn.ex, registry: registry, env: env)}</code>'
                       .toJS;

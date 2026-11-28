@@ -14,7 +14,15 @@
     savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'dark';
   root.setAttribute('data-theme', initialTheme);
 
+  function syncThemeColor(theme) {
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', theme === 'light' ? '#ffffff' : '#121316');
+    }
+  }
+
   function syncButtons(theme) {
+    syncThemeColor(theme);
     document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
       btn.innerHTML = theme === 'light' ? moonSvg : sunSvg;
       btn.title =

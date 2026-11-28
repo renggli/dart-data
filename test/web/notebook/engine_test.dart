@@ -2,7 +2,9 @@ import 'package:checks/checks.dart';
 import 'package:data/symbolic.dart';
 import 'package:test/scaffolding.dart';
 
+import '../../../web/notebook/src/engine/commands.dart';
 import '../../../web/notebook/src/engine/evaluator.dart';
+import '../../../web/notebook/src/engine/math_examples.dart';
 import '../../../web/notebook/src/model/serialization.dart';
 import '../../../web/notebook/src/model/value.dart';
 
@@ -315,5 +317,49 @@ void main() {
         check(eval.env.variables['a']!.toLatex()).equals(r'{2}^{2} \cdot 3');
       },
     );
+
+    test('eigenvects returns a flat list of eigenvector VectorValues', () {
+      final eval = NotebookEvaluator();
+      final res = eval.evaluate('eigenvects([[2, 1], [1, 2]])');
+      check(res.value).isA<ListValue>();
+      final elems = (res.value as ListValue).elements;
+      check(elems.length).equals(2);
+      for (final v in elems) {
+        check(v).isA<VectorValue>();
+      }
+    });
+
+    test('all help command and mathematical function examples evaluate without error', () {
+      final registry = CommandRegistry();
+      for (final cmd in registry.all) {
+        for (final ex in cmd.examples) {
+          final eval = NotebookEvaluator();
+          final res = eval.evaluate(ex);
+          check(
+            res.value is ErrorValue,
+            because: 'Command ${cmd.name} example "$ex" -> ${res.value}',
+          ).isFalse;
+        }
+      }
+      final cmdNames = registry.allNames;
+      for (final fn in ExprSyntax.standardFunctions) {
+        if (cmdNames.contains(fn.name)) continue;
+        final ex = mathFunctionExample(fn);
+        final eval = NotebookEvaluator();
+        final res = eval.evaluate(ex);
+        check(
+          res.value is ErrorValue,
+          because: 'Function ${fn.name} example "$ex" -> ${res.value}',
+        ).isFalse;
+      }
+      final guideEval = NotebookEvaluator();
+      for (final ex in guideStarterExamples) {
+        final res = guideEval.evaluate(ex);
+        check(
+          res.value is ErrorValue,
+          because: 'Guide starter "$ex" -> ${res.value}',
+        ).isFalse;
+      }
+    });
   });
 }

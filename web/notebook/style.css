@@ -3,6 +3,9 @@
 body.nb-body {
   background-color: var(--bg-primary);
   color: var(--text-primary);
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
 }
 
 body.nb-resizing-plot,
@@ -672,6 +675,10 @@ body.nb-body.nb-right-open .nb-right-sidebar {
    ========================================================================== */
 
 .main-content.nb-main {
+  height: calc(100vh - 52px);
+  height: calc(100dvh - 52px);
+  overflow-y: auto;
+  overflow-x: hidden;
   padding-bottom: 96px;
   transition:
     margin-left 0.25s cubic-bezier(0.4, 0, 0.2, 1),

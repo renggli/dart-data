@@ -12,6 +12,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dart Data — Scientific Computing, CAS &amp; Data Science</title>
   <meta name="description" content="High-performance scientific computing, symbolic computer algebra, linear algebra, N-dimensional tensors, probability distributions, and columnar DataFrames for Dart.">
+  <meta name="theme-color" content="#121316">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="shared/style.css">
   <script src="shared/theme.js"></script>
   <style>
@@ -23,15 +26,9 @@
       color: var(--text-primary);
     }
 
-    .home-brand-badge {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      font-weight: 600;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: var(--accent-blue-tint);
-      color: var(--accent-blue);
-      border: 1px solid rgba(59, 130, 246, 0.25);
+    .home-body .app-header-right {
+      flex-wrap: nowrap;
+      flex-shrink: 0;
     }
 
     .ext-link {
@@ -46,6 +43,7 @@
       text-decoration: none;
       background: var(--bg-secondary);
       border: 1px solid var(--border-color);
+      white-space: nowrap;
       transition: all 0.2s ease;
     }
 
@@ -70,20 +68,22 @@
 
     .hero h1 {
       font-family: var(--font-display);
-      font-size: 46px;
+      font-size: clamp(1.625rem, 1rem + 2.8vw, 2.875rem);
       font-weight: 700;
       letter-spacing: -0.02em;
-      line-height: 1.12;
+      line-height: 1.15;
+      text-wrap: balance;
       background: linear-gradient(135deg, var(--text-primary) 20%, var(--accent-blue) 65%, var(--accent-purple) 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
 
     .hero p {
-      font-size: 16px;
+      font-size: 1rem;
       color: var(--text-secondary);
       line-height: 1.5;
+      text-wrap: balance;
     }
 
     /* Interactive Apps Showcase */
@@ -345,9 +345,6 @@
       .capabilities-grid {
         grid-template-columns: 1fr;
       }
-      .hero h1 {
-        font-size: 34px;
-      }
       .home-container {
         padding: 32px 16px;
       }
@@ -355,6 +352,29 @@
         padding: 24px 16px 36px;
         flex-direction: column;
         align-items: flex-start;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .home-body .app-header {
+        padding: 0 10px;
+        gap: 6px;
+      }
+      .home-body .sidebar-toggle-btn {
+        display: none;
+      }
+      .home-body .app-switcher summary {
+        padding: 5px 8px;
+        font-size: 13px;
+        gap: 5px;
+      }
+      .home-body .app-header-right {
+        gap: 5px;
+      }
+      .home-body .ext-link {
+        padding: 5px 8px;
+        font-size: 11px;
+        gap: 3px;
       }
     }
   </style>
@@ -406,7 +426,6 @@
           </a>
         </nav>
       </details>
-      <span class="home-brand-badge">package:data</span>
     </div>
 
     <div class="app-header-right">

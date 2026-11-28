@@ -25,7 +25,7 @@ final class EngineClient {
 
   final String workerScriptUrl;
   final void Function(bool isBusy, int elapsedMs)? onBusyStateChanged;
-  final void Function()? onStateUpdated;
+  final void Function({bool liveControl})? onStateUpdated;
 
   final WorkerDispatcher _local = WorkerDispatcher();
   final CommandRegistry registry = CommandRegistry();
@@ -37,6 +37,16 @@ final class EngineClient {
   bool _workerAvailable = false;
   int _nextRequestId = 1;
   final Map<int, Completer<Map<String, Object?>>> _pending = {};
+
+  bool _controlInFlight = false;
+  ({
+    String uid,
+    String key,
+    Object? value,
+    bool recordUndo,
+    Completer<void> done,
+  })?
+  _pendingControl;
 
   Timer? _busyTicker;
   Timer? _timeoutTimer;
@@ -101,13 +111,18 @@ final class EngineClient {
     );
   }
 
-  void _startBusy(int timeoutMs) {
+  void _startBusy(int timeoutMs, {bool silent = false}) {
     _isBusy = true;
     _busyStopwatch = Stopwatch()..start();
-    onBusyStateChanged?.call(true, 0);
+    if (!silent) {
+      onBusyStateChanged?.call(true, 0);
+    }
     _busyTicker?.cancel();
     _busyTicker = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      onBusyStateChanged?.call(true, _busyStopwatch?.elapsedMilliseconds ?? 0);
+      final elapsed = _busyStopwatch?.elapsedMilliseconds ?? 0;
+      if (!silent || elapsed >= 250) {
+        onBusyStateChanged?.call(true, elapsed);
+      }
     });
     _timeoutTimer?.cancel();
     if (timeoutMs > 0) {
@@ -147,26 +162,27 @@ final class EngineClient {
   Future<Map<String, Object?>> _request(
     String type, [
     Map<String, Object?> params = const {},
+    bool liveControl = false,
   ]) async {
     final req = {'id': _nextRequestId++, 'type': type, ...params};
 
     if (!_workerAvailable || _worker == null) {
       final res = _local.handle(req);
-      _applyResponse(res);
+      _applyResponse(res, liveControl: liveControl);
       return res;
     }
 
     final completer = Completer<Map<String, Object?>>();
     _pending[req['id']! as int] = completer;
-    _startBusy(env.settings.timeoutMs);
+    _startBusy(env.settings.timeoutMs, silent: liveControl);
     _worker!.postMessage(jsonEncode(req).toJS);
 
     final res = await completer.future;
-    _applyResponse(res);
+    _applyResponse(res, liveControl: liveControl);
     return res;
   }
 
-  void _applyResponse(Map<String, Object?> res) {
+  void _applyResponse(Map<String, Object?> res, {bool liveControl = false}) {
     if (res['ok'] != true) return;
     final snapshot = res['snapshot'] as Map<String, Object?>?;
     if (snapshot != null) {
@@ -174,7 +190,7 @@ final class EngineClient {
     }
     _canUndo = res['canUndo'] as bool? ?? _canUndo;
     _canRedo = res['canRedo'] as bool? ?? _canRedo;
-    onStateUpdated?.call();
+    onStateUpdated?.call(liveControl: liveControl);
   }
 
   Future<String?> evalCell(
@@ -197,12 +213,58 @@ final class EngineClient {
     String key,
     Object? value, {
     bool recordUndo = false,
-  }) => _request('updateControl', {
-    'uid': uid,
-    'key': key,
-    'value': value,
-    'recordUndo': recordUndo,
-  });
+  }) {
+    if (_controlInFlight) {
+      final prev = _pendingControl;
+      final mergedUndo = recordUndo || (prev?.recordUndo ?? false);
+      if (prev != null && !prev.done.isCompleted) {
+        prev.done.complete();
+      }
+      final done = Completer<void>();
+      _pendingControl = (
+        uid: uid,
+        key: key,
+        value: value,
+        recordUndo: mergedUndo,
+        done: done,
+      );
+      return done.future;
+    }
+    return _dispatchControl(uid, key, value, recordUndo: recordUndo);
+  }
+
+  Future<void> _dispatchControl(
+    String uid,
+    String key,
+    Object? value, {
+    required bool recordUndo,
+  }) async {
+    _controlInFlight = true;
+    try {
+      await _request('updateControl', {
+        'uid': uid,
+        'key': key,
+        'value': value,
+        'recordUndo': recordUndo,
+      }, !recordUndo);
+    } finally {
+      _controlInFlight = false;
+      final next = _pendingControl;
+      if (next != null) {
+        _pendingControl = null;
+        unawaited(
+          _dispatchControl(
+            next.uid,
+            next.key,
+            next.value,
+            recordUndo: next.recordUndo,
+          ).whenComplete(() {
+            if (!next.done.isCompleted) next.done.complete();
+          }),
+        );
+      }
+    }
+  }
 
   Future<String?> insertMarkdown(String source, {int? index}) async {
     final res = await _request('insertMarkdown', {

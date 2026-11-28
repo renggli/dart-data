@@ -82,6 +82,9 @@ final class MathCellView {
   PlotView? _plotView;
   ControlView? _controlView;
   CalcValue? _renderedValue;
+  String? _renderedSource;
+  CalcValue? _renderedChipsValue;
+  bool _renderedChipsFocused = false;
 
   /// Latest edited source text (falling back to persisted `cell.source`).
   String get currentSource => _editor?.value ?? cell.source;
@@ -132,9 +135,12 @@ final class MathCellView {
       ..title = 'Reference this result as r[${cell.id}]';
 
     if (!isFocused) {
-      _rebuildInputSlot();
+      if (_renderedSource != cell.source) {
+        _rebuildInputSlot();
+      }
     } else if (_editor != null && prevSource != cell.source) {
       _editor!.value = cell.source;
+      _renderedSource = cell.source;
     }
 
     if (valueChanged) {
@@ -160,7 +166,10 @@ final class MathCellView {
         _plotView?.render();
       }
     }
-    _rebuildChipsSlot();
+    if (isFocused != _renderedChipsFocused ||
+        (isFocused && _renderedChipsValue != cell.value)) {
+      _rebuildChipsSlot();
+    }
   }
 
   void mountRenderables() {
@@ -227,6 +236,7 @@ final class MathCellView {
   void _rebuildInputSlot() {
     _inputSlot.innerHTML = ''.toJS;
     _editor = null;
+    _renderedSource = cell.source;
 
     if (isFocused) {
       final editor = CodeEditor(
@@ -356,6 +366,8 @@ final class MathCellView {
   }
 
   void _rebuildChipsSlot() {
+    _renderedChipsFocused = isFocused;
+    _renderedChipsValue = cell.value;
     _chipsSlot.innerHTML = ''.toJS;
     if (!isFocused) {
       _chipsSlot.style.display = 'none';

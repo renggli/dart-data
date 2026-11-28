@@ -156,18 +156,13 @@ final List<Command> linearCommands = [
     signature: const FunctionSignature(
       positional: [ParamSpec.positional('matrix', type: ParamType.matrix)],
     ),
-    doc: 'Computes symbolic eigenvalues and eigenvectors of a square matrix.',
+    doc: 'Computes the symbolic eigenvectors of a square matrix.',
     examples: ['eigenvects([[2, 1], [1, 2]])'],
     run: (args, _) {
       final pairs = args.matrix('matrix').eigenvectors();
       return ListValue([
         for (final pair in pairs)
-          ListValue([
-            ExprValue(pair.eigenvalue),
-            ListValue([
-              for (final vec in pair.eigenvectors) VectorValue(vec.simplify()),
-            ]),
-          ]),
+          for (final vec in pair.eigenvectors) VectorValue(vec.simplify()),
       ]);
     },
   ),

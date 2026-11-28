@@ -1,0 +1,18 @@
+{
+  "name": "Dart Data",
+  "short_name": "Dart Data",
+  "description": "Scientific computing, symbolic computer algebra, probability distributions, and interactive math notebook for Dart.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#121316",
+  "theme_color": "#121316",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

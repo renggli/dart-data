@@ -50,6 +50,8 @@ final class MarkdownCellView {
   late final CellActionMenu _menu;
   late final web.HTMLDivElement _contentSlot;
   CodeEditor? _editor;
+  String? _renderedSource;
+  String? _renderedHtml;
 
   /// Latest edited source text (falling back to persisted `cell.source`).
   String get currentSource => _editor?.value ?? cell.source;
@@ -77,14 +79,27 @@ final class MarkdownCellView {
     }
   }
 
-  /// Updates cell data and re-renders prose when not actively editing.
+  /// Updates cell data and re-renders prose when not actively editing and
+  /// the source or interpolated output actually changed.
   void update(MarkdownCell nextCell, NotebookDocument nextDoc) {
     cell = nextCell;
     document = nextDoc;
     root.classList.toggle('stale', cell.stale);
-    if (!isEditing) {
-      _rebuildContentSlot();
+    if (isEditing) return;
+    final hasInterpolations =
+        cell.referencedResults.isNotEmpty || cell.referencedSymbols.isNotEmpty;
+    if (!hasInterpolations && _renderedSource == cell.source) {
+      return;
     }
+    final nextHtml = MarkdownRenderer.renderToHtml(
+      cell.source,
+      document,
+      registry: registry,
+    );
+    if (_renderedSource == cell.source && _renderedHtml == nextHtml) {
+      return;
+    }
+    _mountProse(nextHtml);
   }
 
   void dispose() => _menu.dispose();
@@ -124,6 +139,7 @@ final class MarkdownCellView {
     _editor = null;
 
     if (isEditing) {
+      _renderedHtml = null;
       final editor = CodeEditor(
         mode: CodeEditorMode.markdown,
         registry: registry,
@@ -137,23 +153,31 @@ final class MarkdownCellView {
       _editor = editor;
       _contentSlot.append(editor.root);
     } else {
-      final prose = (web.document.createElement('div') as web.HTMLDivElement)
-        ..className = 'nb-md-prose'
-        ..innerHTML = MarkdownRenderer.renderToHtml(
-          cell.source,
-          document,
-          registry: registry,
-        ).toJS;
-      prose.onclick = ((web.MouseEvent e) {
-        final target = e.target;
-        if (target.isA<web.Element>() &&
-            (target as web.Element).closest('a') != null) {
-          return;
-        }
-        onStartEdit();
-      }).toJS;
-      _contentSlot.append(prose);
+      final html = MarkdownRenderer.renderToHtml(
+        cell.source,
+        document,
+        registry: registry,
+      );
+      _mountProse(html);
     }
+  }
+
+  void _mountProse(String html) {
+    _renderedSource = cell.source;
+    _renderedHtml = html;
+    _contentSlot.innerHTML = ''.toJS;
+    final prose = (web.document.createElement('div') as web.HTMLDivElement)
+      ..className = 'nb-md-prose'
+      ..innerHTML = html.toJS;
+    prose.onclick = ((web.MouseEvent e) {
+      final target = e.target;
+      if (target.isA<web.Element>() &&
+          (target as web.Element).closest('a') != null) {
+        return;
+      }
+      onStartEdit();
+    }).toJS;
+    _contentSlot.append(prose);
   }
 
   web.HTMLDivElement _buildControls() {

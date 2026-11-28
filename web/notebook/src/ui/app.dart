@@ -40,6 +40,7 @@ final class NotebookApp {
 
   String? _activeFileId;
   bool _suppressAutoSave = false;
+  Timer? _saveDebounceTimer;
 
   bool get _isRightOpen =>
       web.document.body?.classList.contains('nb-right-open') ?? false;
@@ -331,6 +332,16 @@ final class NotebookApp {
       },
     ),
     PaletteAction(
+      id: 'right-guide',
+      label: 'Open Notebook Guide',
+      description: 'Overview, capabilities, and keyboard shortcuts.',
+      category: 'Reference',
+      onRun: () {
+        _setRightOpen(true);
+        _rightSidebar.setTab(RightSidebarTab.guide);
+      },
+    ),
+    PaletteAction(
       id: 'right-math',
       label: 'Open Math Reference',
       description: 'Browse symbolic syntax, commands, and functions.',
@@ -460,13 +471,25 @@ final class NotebookApp {
         'Computing (${(elapsedMs / 1000).toStringAsFixed(1)}s)...';
   }
 
-  void _onStateUpdated() {
+  void _onStateUpdated({bool liveControl = false}) {
     _undoBtn.disabled = !_client.canUndo;
     _redoBtn.disabled = !_client.canRedo;
     if (!_suppressAutoSave && _activeFileId != null) {
-      NotebookPersistence.saveFile(_activeFileId!, _client.document);
+      final fileId = _activeFileId!;
+      _saveDebounceTimer?.cancel();
+      if (liveControl) {
+        _saveDebounceTimer = Timer(const Duration(milliseconds: 400), () {
+          if (_activeFileId == fileId) {
+            NotebookPersistence.saveFile(fileId, _client.document);
+          }
+        });
+      } else {
+        NotebookPersistence.saveFile(fileId, _client.document);
+      }
     }
-    _notebookView.render(focusEditorUid: _notebookView.focusedUid);
-    _leftSidebar.render();
+    _notebookView.render();
+    if (!liveControl) {
+      _leftSidebar.render();
+    }
   }
 }

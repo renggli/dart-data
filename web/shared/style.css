@@ -295,10 +295,6 @@ body {
   border-color: var(--border-hover);
 }
 
-.sidebar-expand-btn {
-  display: none;
-}
-
 .no-transition *,
 .no-transition *::before,
 .no-transition *::after {
@@ -313,10 +309,6 @@ body.sidebar-collapsed .sidebar {
 body.sidebar-collapsed .main-content {
   margin-left: 0;
   max-width: 100vw;
-}
-
-body.sidebar-collapsed .sidebar-expand-btn {
-  display: inline-flex;
 }
 
 .sidebar-list {
@@ -732,7 +724,6 @@ body.sidebar-collapsed .sidebar-expand-btn {
 
 /* Scrollable attribute variation for long content/bytecode */
 .attr-item.attr-scroll,
-.attr-item.attr-block,
 .attr-item.attr-wrap {
   flex-direction: column;
   align-items: stretch;

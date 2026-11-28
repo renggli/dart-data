@@ -134,9 +134,7 @@ final class NotebookView {
 
     // Update mounted views in-place when structure hasn't changed so live
     // slider drags, formula inputs, and WebGL plots never lose DOM state.
-    if (doc.cells.isNotEmpty &&
-        nextSignature == _mountedSignature &&
-        focusEditorUid == null) {
+    if (doc.cells.isNotEmpty && nextSignature == _mountedSignature) {
       if (staleCount > 0 && _staleBannerMsg != null) {
         _staleBannerMsg!.textContent =
             '$staleCount dependent cell${staleCount == 1 ? '' : 's'} out of date';
@@ -154,13 +152,23 @@ final class NotebookView {
               ..setFocused(isActive);
         }
       }
+      if (focusEditorUid != null) {
+        final active = web.document.activeElement;
+        final inControl =
+            active != null && active.closest('.nb-ctrl-group') != null;
+        if (!inControl) {
+          _mathViews[focusEditorUid]?.focusEditor(moveToEnd: moveToEnd);
+          _mdViews[focusEditorUid]?.focusEditor(moveToEnd: moveToEnd);
+        }
+      }
       return;
     }
 
     _mountedSignature = nextSignature;
     _staleBannerMsg = null;
 
-    final scrollY = web.window.scrollY;
+    final scroller = root.closest('.nb-main') as web.HTMLElement?;
+    final scrollTop = scroller?.scrollTop ?? web.window.scrollY;
     root.replaceChildren(<JSAny>[].toJS);
 
     if (staleCount > 0) {
@@ -368,8 +376,12 @@ final class NotebookView {
     if (focusEditorUid != null) {
       _mathViews[focusEditorUid]?.focusEditor(moveToEnd: moveToEnd);
       _mdViews[focusEditorUid]?.focusEditor(moveToEnd: moveToEnd);
-    } else if (scrollY > 0) {
-      web.window.scrollTo(0.toJS, scrollY);
+    } else if (scrollTop > 0) {
+      if (scroller != null) {
+        scroller.scrollTop = scrollTop;
+      } else {
+        web.window.scrollTo(0.toJS, scrollTop);
+      }
     }
   }
 
