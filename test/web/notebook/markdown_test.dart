@@ -86,6 +86,25 @@ diff(sin(x), x)
                   res.value is ErrorValue,
                   because: '${example.id}: ${cell.source} (${res.value})',
                 ).isFalse;
+                if (res.value case final ListValue list) {
+                  check(
+                    list.elements,
+                    because: '${example.id}: ${cell.source} returned []',
+                  ).isNotEmpty;
+                }
+                if (res.value case final ExprValue ev) {
+                  check(
+                    ev.expr.anyNode(
+                      (n) =>
+                          n is Integral ||
+                          n is Limit ||
+                          n is Sum ||
+                          n is Product,
+                    ),
+                    because:
+                        '${example.id}: ${cell.source} returned unevaluated ${ev.expr}',
+                  ).isFalse;
+                }
                 if (res.value case final PlotValue plot) {
                   for (final expr in plot.expressions) {
                     if (plot.isComplex) {

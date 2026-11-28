@@ -100,6 +100,52 @@ void main() {
     });
   });
 
+  group('Cubic matching and solving', () {
+    test('solves casus irreducibilis (three real roots) via Viète formula', () {
+      final poly = Expr.parse('4*x^3 - 8*x + 1');
+      final roots = poly.solve('x');
+      check(roots.length).equals(3);
+      for (final r in roots) {
+        final v = r.evaluateComplex();
+        check(v.b.abs()).isLessThan(1e-10);
+        check(poly.evaluateComplex({'x': v}).abs()).isLessThan(1e-10);
+      }
+      final realVals = roots.map((r) => r.evaluateComplex().a).toList()..sort();
+      check((realVals[0] - (-1.4729976)).abs()).isLessThan(1e-6);
+      check((realVals[1] - 0.1260002).abs()).isLessThan(1e-6);
+      check((realVals[2] - 1.3469974).abs()).isLessThan(1e-6);
+    });
+
+    test(
+      'solves Cardano (one real + two complex roots) and depressed cubics',
+      () {
+        final cardano = Expr.parse('x^3 + x + 1');
+        final roots = cardano.solve('x');
+        check(roots.length).equals(3);
+        for (final r in roots) {
+          final v = r.evaluateComplex();
+          check(cardano.evaluateComplex({'x': v}).abs()).isLessThan(1e-10);
+        }
+
+        final pure = Expr.parse('x^3 - 2');
+        final pureRoots = pure.solve('x');
+        check(pureRoots.length).equals(3);
+        for (final r in pureRoots) {
+          final v = r.evaluateComplex();
+          check(pure.evaluateComplex({'x': v}).abs()).isLessThan(1e-10);
+        }
+
+        final shifted = Expr.parse('x^3 + 3*x^2 - 1');
+        final shiftedRoots = shifted.solve('x');
+        check(shiftedRoots.length).equals(3);
+        for (final r in shiftedRoots) {
+          final v = r.evaluateComplex();
+          check(shifted.evaluateComplex({'x': v}).abs()).isLessThan(1e-10);
+        }
+      },
+    );
+  });
+
   group('Biquadratic matching, coefficient extraction, and root helpers', () {
     test(
       'matchBiquadratic and solveBiquadratic handle variable collisions',

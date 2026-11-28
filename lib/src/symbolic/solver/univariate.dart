@@ -294,6 +294,16 @@ List<Expr> _solveUnfiltered(
     }
   }
 
+  // Cubic form: a * x^3 + b * x^2 + c * x + d = 0 (irreducible after factoring)
+  if (matchCubic(expr, variable) case (
+    :final a,
+    :final b,
+    :final c,
+    :final d,
+  )) {
+    return solveCubic(a, b, c, d, assumptions: assumptions);
+  }
+
   // Biquadratic form: a * x^4 + b * x^2 + c = 0
   if (matchBiquadratic(expr, variable) case (:final a, :final b, :final c)) {
     return solveBiquadratic(a, b, c, variable, assumptions: assumptions);
