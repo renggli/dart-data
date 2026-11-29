@@ -54,6 +54,8 @@ export 'src/type/models/field.dart' hide unsupportedOperation;
 export 'src/type/types/bigint.dart';
 export 'src/type/types/boolean.dart';
 export 'src/type/types/complex.dart';
+export 'src/type/types/datetime.dart';
+export 'src/type/types/duration.dart';
 export 'src/type/types/dynamic.dart';
 export 'src/type/types/float.dart';
 export 'src/type/types/fraction.dart';

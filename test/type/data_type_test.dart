@@ -151,8 +151,10 @@ void main() {
       check(DataType.fromType<Complex>()).equals(DataType.complex);
       check(DataType.fromType<Fraction>()).equals(DataType.fraction);
       check(DataType.fromType<BigInt>()).equals(DataType.bigInt);
+      check(DataType.fromType<DateTime>()).equals(DataType.dateTime);
+      check(DataType.fromType<Duration>()).equals(DataType.duration);
       check(DataType.fromType<Object?>()).isA<ObjectDataType<Object?>>();
-      check(DataType.fromType<DateTime>()).isA<ObjectDataType<DateTime>>();
+      check(DataType.fromType<Uri>()).isA<ObjectDataType<Uri>>();
     });
 
     test('NullableDataType metadata delegation and equality', () {
@@ -497,13 +499,13 @@ void main() {
     });
 
     test('ObjectDataType copyList and castList without defaultValue', () {
-      final dtType = DataType.fromType<DateTime>();
-      final d1 = DateTime.utc(2026, 1, 1);
-      final d2 = DateTime.utc(2026, 1, 2);
-      final copied = dtType.copyList([d1, d2]);
-      check(copied).deepEquals([d1, d2]);
-      final casted = dtType.castList([d1, d2]);
-      check(casted).deepEquals([d1, d2]);
+      final uriType = DataType.fromType<Uri>();
+      final u1 = Uri.parse('https://dart.dev/a');
+      final u2 = Uri.parse('https://dart.dev/b');
+      final copied = uriType.copyList([u1, u2]);
+      check(copied).deepEquals([u1, u2]);
+      final casted = uriType.castList([u1, u2]);
+      check(casted).deepEquals([u1, u2]);
     });
 
     test('cast edge cases for integer, bigInt, numeric, and boolean', () {

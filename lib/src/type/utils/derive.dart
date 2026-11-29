@@ -67,6 +67,8 @@ typedef _NullableComplex = Complex?;
 typedef _NullableFraction = Fraction?;
 typedef _NullableBigInt = BigInt?;
 typedef _NullableQuaternion = Quaternion?;
+typedef _NullableDateTime = DateTime?;
+typedef _NullableDuration = Duration?;
 
 DataType<Object?>? _fromType(Type type) => switch (type) {
   const (int) => DataType.integer,
@@ -87,6 +89,10 @@ DataType<Object?>? _fromType(Type type) => switch (type) {
   const (_NullableBigInt) => DataType.bigInt.nullable,
   const (Quaternion) => DataType.quaternion,
   const (_NullableQuaternion) => DataType.quaternion.nullable,
+  const (DateTime) => DataType.dateTime,
+  const (_NullableDateTime) => DataType.dateTime.nullable,
+  const (Duration) => DataType.duration,
+  const (_NullableDuration) => DataType.duration.nullable,
   const (dynamic) => DataType.dynamicType,
   _ => null,
 };

@@ -162,14 +162,14 @@ void main() {
 
     test('ObjectSeries and Series.fromList factory', () {
       final objSeries = Series<DateTime?>.fromList('items', [
-        DateTime(2025, 1, 1),
+        DateTime.utc(2025, 1, 1),
         null,
-        DateTime(2025, 1, 3),
+        DateTime.utc(2025, 1, 3),
       ]);
       check(objSeries.length).equals(3);
       check(objSeries.nullCount).equals(1);
-      check(objSeries.min).equals(DateTime(2025, 1, 1));
-      check(objSeries.max).equals(DateTime(2025, 1, 3));
+      check(objSeries.min).equals(DateTime.utc(2025, 1, 1));
+      check(objSeries.max).equals(DateTime.utc(2025, 1, 3));
       check(objSeries.sum).isNull;
       check(objSeries.mean).isNull;
 

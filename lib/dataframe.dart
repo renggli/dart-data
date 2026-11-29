@@ -70,6 +70,7 @@ export 'src/dataframe/arrow/arrow_c_data.dart'
 export 'src/dataframe/arrow/arrow_ipc.dart';
 export 'src/dataframe/arrow_string_series.dart';
 export 'src/dataframe/bitmask.dart';
+export 'src/dataframe/categorical_series.dart';
 export 'src/dataframe/csv/csv_stream.dart';
 export 'src/dataframe/dataframe.dart';
 export 'src/dataframe/groupby.dart';
@@ -78,3 +79,4 @@ export 'src/dataframe/json/json_orient.dart';
 export 'src/dataframe/json/json_stream.dart';
 export 'src/dataframe/series.dart';
 export 'src/dataframe/series_operations.dart';
+export 'src/dataframe/temporal_series.dart';

@@ -3,12 +3,15 @@ import 'dart:typed_data';
 
 import '../acceleration/vforce/vforce.dart';
 import '../type/data_type.dart';
+import '../type/types/datetime.dart';
+import '../type/types/duration.dart';
 import '../type/types/nullable.dart';
 import 'arrow/arrow_c_data.dart';
 import 'arrow_string_series.dart';
 import 'bitmask.dart';
 import 'dataframe.dart';
 import 'numeric_stats.dart';
+import 'temporal_series.dart';
 import 'tuple_key.dart';
 
 /// 1-dimensional columnar series with optional Apache Arrow validity bitmask.
@@ -79,6 +82,20 @@ abstract class Series<T> {
             )
             .toList(growable: false);
         return BoolSeries.fromList(name, boolList) as Series<T>;
+      } else if (effectiveType is DateTimeDataType) {
+        final dtList = list
+            .map(
+              (element) => element == null ? null : effectiveType.cast(element),
+            )
+            .toList(growable: false);
+        return DateTimeSeries.fromList(name, dtList) as Series<T>;
+      } else if (effectiveType is DurationDataType) {
+        final durList = list
+            .map(
+              (element) => element == null ? null : effectiveType.cast(element),
+            )
+            .toList(growable: false);
+        return DurationSeries.fromList(name, durList) as Series<T>;
       } else {
         final objList = list
             .map(
@@ -151,6 +168,38 @@ abstract class Series<T> {
           )
           .toList(growable: false);
       return BoolSeries.fromList(name, boolList) as Series<T>;
+    } else if (T == DateTime ||
+        T == _typeOf<DateTime?>() ||
+        list is List<DateTime> ||
+        list is List<DateTime?> ||
+        (firstNonNull is DateTime &&
+            list.every((e) => e == null || e is DateTime))) {
+      final dtList = list
+          .map(
+            (element) => element == null
+                ? null
+                : (element is DateTime
+                      ? element
+                      : DataType.dateTime.cast(element)),
+          )
+          .toList(growable: false);
+      return DateTimeSeries.fromList(name, dtList) as Series<T>;
+    } else if (T == Duration ||
+        T == _typeOf<Duration?>() ||
+        list is List<Duration> ||
+        list is List<Duration?> ||
+        (firstNonNull is Duration &&
+            list.every((e) => e == null || e is Duration))) {
+      final durList = list
+          .map(
+            (element) => element == null
+                ? null
+                : (element is Duration
+                      ? element
+                      : DataType.duration.cast(element)),
+          )
+          .toList(growable: false);
+      return DurationSeries.fromList(name, durList) as Series<T>;
     } else if (firstNonNull is num &&
         list.every((e) => e == null || e is num)) {
       if (list.every(

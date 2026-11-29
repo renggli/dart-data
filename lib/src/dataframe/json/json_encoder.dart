@@ -27,7 +27,13 @@ abstract final class DataFrameJsonEncoder {
           [for (var c = 0; c < names.length; c++) cols[c][r]],
       ],
     };
-    return jsonEncode(jsonObject);
+    return jsonEncode(jsonObject, toEncodable: _jsonEncodable);
+  }
+
+  static Object? _jsonEncodable(Object? value) {
+    if (value is DateTime) return value.toIso8601String();
+    if (value is Duration) return value.inMicroseconds;
+    return value;
   }
 
   /// Converts [df] into a list of row maps.

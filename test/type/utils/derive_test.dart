@@ -15,6 +15,8 @@ void main() {
       check(fromType<Fraction>()).equals(DataType.fraction);
       check(fromType<BigInt>()).equals(DataType.bigInt);
       check(fromType<Quaternion>()).equals(DataType.quaternion);
+      check(fromType<DateTime>()).equals(DataType.dateTime);
+      check(fromType<Duration>()).equals(DataType.duration);
       check(fromType<dynamic>()).equals(DataType.dynamicType);
     });
 
@@ -28,6 +30,8 @@ void main() {
       check(fromType<Fraction?>()).equals(DataType.fraction.nullable);
       check(fromType<BigInt?>()).equals(DataType.bigInt.nullable);
       check(fromType<Quaternion?>()).equals(DataType.quaternion.nullable);
+      check(fromType<DateTime?>()).equals(DataType.dateTime.nullable);
+      check(fromType<Duration?>()).equals(DataType.duration.nullable);
     });
 
     test('custom object fallback', () {

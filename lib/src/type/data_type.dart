@@ -11,6 +11,8 @@ import 'models/field.dart';
 import 'types/bigint.dart';
 import 'types/boolean.dart';
 import 'types/complex.dart';
+import 'types/datetime.dart';
+import 'types/duration.dart';
 import 'types/dynamic.dart';
 import 'types/float.dart';
 import 'types/fraction.dart';
@@ -106,6 +108,12 @@ abstract base class DataType<T> {
 
   /// [Quaternion] object data type.
   static const QuaternionDataType quaternion = QuaternionDataType();
+
+  /// UTC [DateTime] temporal data type backed by microsecond integers.
+  static const DateTimeDataType dateTime = DateTimeDataType();
+
+  /// [Duration] temporal data type backed by microsecond integers.
+  static const DurationDataType duration = DurationDataType();
 
   /// Derives a fitting [DataType] from [T].
   static DataType<T> fromType<T>() => utils.fromType<T>();
