@@ -4,6 +4,7 @@ import '../type/data_type.dart';
 import 'arrow_string_series.dart';
 import 'bitmask.dart';
 import 'series.dart';
+import 'window.dart';
 
 /// Vectorized arithmetic, comparison, lag/lead, cumulative scan, and ranking
 /// operations on numeric [Series].
@@ -194,6 +195,14 @@ extension NumericSeriesExtension<T extends num> on Series<T> {
       mask: outMask,
     );
   }
+
+  /// Creates a fixed-size sliding [RollingSeries] window over this series.
+  RollingSeries<T> rolling(int window, {int minPeriods = 1}) =>
+      RollingSeries<T>(this, window: window, minPeriods: minPeriods);
+
+  /// Creates a cumulative [ExpandingSeries] window over this series.
+  ExpandingSeries<T> expanding({int minPeriods = 1}) =>
+      ExpandingSeries<T>(this, minPeriods: minPeriods);
 
   TypedSeries<double> _binaryArithmetic(
     Object other,

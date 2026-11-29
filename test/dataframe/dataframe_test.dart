@@ -1451,6 +1451,43 @@ line 2",10
         final filtered = df.filter(mask);
         check(filtered['id'].toList()).deepEquals([1, 3]);
       });
+
+      test('explode expands list elements and duplicates other columns', () {
+        final df = DataFrame.fromColumns({
+          'id': [1, 2],
+          'tags': [
+            ['a', 'b'],
+            ['c'],
+          ],
+        });
+        final exploded = df.explode('tags');
+        check(exploded.rowCount).equals(3);
+        check(exploded['id'].toList()).deepEquals([1, 1, 2]);
+        check(exploded['tags'].toList()).deepEquals(['a', 'b', 'c']);
+        check(exploded['tags']).isA<ArrowStringSeries>();
+      });
+
+      test('explode preserves null and empty lists as null rows', () {
+        final df = DataFrame.fromColumns({
+          'id': [1, 2, 3],
+          'nums': [
+            <int>[],
+            null,
+            [10, 20],
+          ],
+        });
+        final exploded = df.explode('nums');
+        check(exploded.rowCount).equals(4);
+        check(exploded['id'].toList()).deepEquals([1, 2, 3, 3]);
+        check(exploded['nums'].toList()).deepEquals([null, null, 10, 20]);
+      });
+
+      test('explode throws ArgumentError on missing column', () {
+        final df = DataFrame.fromColumns({
+          'id': [1, 2],
+        });
+        check(() => df.explode('missing')).throws<ArgumentError>();
+      });
     });
   });
 }

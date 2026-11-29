@@ -80,3 +80,4 @@ export 'src/dataframe/json/json_stream.dart';
 export 'src/dataframe/series.dart';
 export 'src/dataframe/series_operations.dart';
 export 'src/dataframe/temporal_series.dart';
+export 'src/dataframe/window.dart';

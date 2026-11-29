@@ -720,6 +720,52 @@ class DataFrame {
     return filter(BoolSeries(name: 'filter', data: mask));
   }
 
+  /// Expands each [Iterable] element in [column] into its own row, duplicating
+  /// values across all other columns.
+  ///
+  /// Empty iterables and `null` entries produce a single row with `null` in
+  /// [column]. Scalar non-iterable values are preserved as single rows. Throws
+  /// [ArgumentError] if [column] does not exist.
+  DataFrame explode(String column) {
+    final targetIdx = _columnIndex[column];
+    if (targetIdx == null) {
+      throw ArgumentError.value(
+        column,
+        'column',
+        'Column "$column" does not exist in DataFrame.',
+      );
+    }
+
+    final targetSeries = _columns[targetIdx];
+    final rowIndices = <int>[];
+    final explodedValues = <Object?>[];
+
+    for (var r = 0; r < rowCount; r++) {
+      final value = targetSeries[r];
+      if (value is Iterable<Object?>) {
+        var count = 0;
+        for (final element in value) {
+          rowIndices.add(r);
+          explodedValues.add(element);
+          count++;
+        }
+        if (count == 0) {
+          rowIndices.add(r);
+          explodedValues.add(null);
+        }
+      } else {
+        rowIndices.add(r);
+        explodedValues.add(value);
+      }
+    }
+
+    final explodedSeries = Series<Object?>.fromList(column, explodedValues);
+    return DataFrame([
+      for (var c = 0; c < _columns.length; c++)
+        if (c == targetIdx) explodedSeries else _columns[c].permute(rowIndices),
+    ]);
+  }
+
   /// Slices rows from [start] to [end].
   DataFrame slice(int start, int end) {
     final startIndex = math.max(0, start);
