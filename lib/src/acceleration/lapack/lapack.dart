@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../../type/types/complex.dart';
 import '../blas/blas_validation.dart';
 import '../blas/cblas_constants.dart';
 import '../utils/dispatcher.dart';
@@ -1040,6 +1041,174 @@ abstract final class Lapack {
         vt: vt,
         vtOffset: vtOffset,
         ldvt: effLdvt,
+      ),
+    );
+  }
+
+  /// Solves the complex general linear system `A * X = B` for a square
+  /// `n x n` matrix [a] and right-hand side matrix [b] in [Float64ComplexList]
+  /// buffers using LU decomposition with partial pivoting.
+  ///
+  /// Copies [a] internally so [a] is left unmodified, and overwrites [b] with
+  /// the solution `X`. When [ipiv] is provided, stores 0-based pivot indices
+  /// into [ipiv] starting at [ipivOffset]. Returns `false` if [a] is singular
+  /// or any input entry is non-finite.
+  static bool zgesv({
+    required int n,
+    required int nrhs,
+    required Float64ComplexList a,
+    int aOffset = 0,
+    required int lda,
+    Int32List? ipiv,
+    int ipivOffset = 0,
+    required Float64ComplexList b,
+    int bOffset = 0,
+    required int ldb,
+  }) {
+    if (n < 0) {
+      throw ArgumentError.value(n, 'n', 'Matrix size must be non-negative');
+    }
+    if (nrhs < 0) {
+      throw ArgumentError.value(
+        nrhs,
+        'nrhs',
+        'Number of right-hand sides must be non-negative',
+      );
+    }
+    checkBlasOffset(aOffset, a.length, 'aOffset');
+    checkBlasOffset(bOffset, b.length, 'bOffset');
+    checkBlasMatrixLeadingDim(lda, 'lda', n);
+    checkBlasMatrixBounds(a.length, n, n, aOffset, lda, 'a');
+    checkBlasMatrixLeadingDim(ldb, 'ldb', nrhs);
+    checkBlasMatrixBounds(b.length, n, nrhs, bOffset, ldb, 'b');
+    if (ipiv != null) {
+      checkBlasOffset(ipivOffset, ipiv.length, 'ipivOffset');
+      checkBlasVectorBounds(ipiv.length, n, ipivOffset, 1, 'ipiv');
+    }
+
+    return executeAccelerated<bool>(
+      feature: 'LAPACK',
+      operation: 'zgesv',
+      isAvailable: LapackNative.hasZgesv,
+      accelerate: () => LapackNative.zgesv(
+        n: n,
+        nrhs: nrhs,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        ipiv: ipiv,
+        ipivOffset: ipivOffset,
+        b: b,
+        bOffset: bOffset,
+        ldb: ldb,
+      ),
+      fallback: () => LapackDart.zgesv(
+        n: n,
+        nrhs: nrhs,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        ipiv: ipiv,
+        ipivOffset: ipivOffset,
+        b: b,
+        bOffset: bOffset,
+        ldb: ldb,
+      ),
+    );
+  }
+
+  /// Computes the eigenvalues and, optionally, the left and/or right
+  /// eigenvectors of a complex general `n x n` matrix `A`.
+  ///
+  /// Stores the eigenvalues in [w]. When [jobvr] is `'V'`, computes right
+  /// eigenvectors (`A * v = lambda * v`) in the columns of [vr]. When [jobvl]
+  /// is `'V'`, computes left eigenvectors (`u^H * A = lambda * u^H`) in the
+  /// columns of [vl]. Leaves [a] unmodified and returns `false` on non-finite
+  /// input or non-convergence.
+  static bool zgeev({
+    String jobvl = 'N',
+    String jobvr = 'N',
+    required int n,
+    required Float64ComplexList a,
+    int aOffset = 0,
+    required int lda,
+    required Float64ComplexList w,
+    int wOffset = 0,
+    Float64ComplexList? vl,
+    int vlOffset = 0,
+    int? ldvl,
+    Float64ComplexList? vr,
+    int vrOffset = 0,
+    int? ldvr,
+  }) {
+    final normJobvl = jobvl.toUpperCase();
+    if (normJobvl != 'V' && normJobvl != 'N') {
+      throw ArgumentError.value(jobvl, 'jobvl', "Must be 'V' or 'N'");
+    }
+    final normJobvr = jobvr.toUpperCase();
+    if (normJobvr != 'V' && normJobvr != 'N') {
+      throw ArgumentError.value(jobvr, 'jobvr', "Must be 'V' or 'N'");
+    }
+    if (n < 0) {
+      throw ArgumentError.value(n, 'n', 'Matrix size must be non-negative');
+    }
+    checkBlasOffset(aOffset, a.length, 'aOffset');
+    checkBlasMatrixLeadingDim(lda, 'lda', n);
+    checkBlasMatrixBounds(a.length, n, n, aOffset, lda, 'a');
+    checkBlasOffset(wOffset, w.length, 'wOffset');
+    checkBlasVectorBounds(w.length, n, wOffset, 1, 'w');
+
+    final effLdvl = ldvl ?? n;
+    if (normJobvl == 'V') {
+      if (vl == null) throw ArgumentError.notNull('vl');
+      checkBlasOffset(vlOffset, vl.length, 'vlOffset');
+      checkBlasMatrixLeadingDim(effLdvl, 'ldvl', n);
+      checkBlasMatrixBounds(vl.length, n, n, vlOffset, effLdvl, 'vl');
+    }
+
+    final effLdvr = ldvr ?? n;
+    if (normJobvr == 'V') {
+      if (vr == null) throw ArgumentError.notNull('vr');
+      checkBlasOffset(vrOffset, vr.length, 'vrOffset');
+      checkBlasMatrixLeadingDim(effLdvr, 'ldvr', n);
+      checkBlasMatrixBounds(vr.length, n, n, vrOffset, effLdvr, 'vr');
+    }
+
+    return executeAccelerated<bool>(
+      feature: 'LAPACK',
+      operation: 'zgeev',
+      isAvailable: LapackNative.hasZgeev,
+      accelerate: () => LapackNative.zgeev(
+        jobvl: normJobvl,
+        jobvr: normJobvr,
+        n: n,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        w: w,
+        wOffset: wOffset,
+        vl: vl,
+        vlOffset: vlOffset,
+        ldvl: effLdvl,
+        vr: vr,
+        vrOffset: vrOffset,
+        ldvr: effLdvr,
+      ),
+      fallback: () => LapackDart.zgeev(
+        jobvl: normJobvl,
+        jobvr: normJobvr,
+        n: n,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        w: w,
+        wOffset: wOffset,
+        vl: vl,
+        vlOffset: vlOffset,
+        ldvl: effLdvl,
+        vr: vr,
+        vrOffset: vrOffset,
+        ldvr: effLdvr,
       ),
     );
   }

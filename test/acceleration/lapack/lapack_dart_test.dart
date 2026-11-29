@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:checks/checks.dart';
 import 'package:data/src/acceleration/blas/cblas_constants.dart';
 import 'package:data/src/acceleration/lapack/lapack_dart.dart';
+import 'package:data/src/type/types/complex.dart';
+import 'package:more/number.dart' show Complex;
 import 'package:test/scaffolding.dart';
 
 void main() {
@@ -997,6 +999,102 @@ void main() {
           lda: 2,
           s: Float32List(2),
           sOffset: 0,
+        ),
+      ).isFalse;
+    });
+
+    test('zgesv returns true on empty matrix', () {
+      check(
+        LapackDart.zgesv(
+          n: 0,
+          nrhs: 0,
+          a: Float64ComplexList(0),
+          aOffset: 0,
+          lda: 1,
+          b: Float64ComplexList(0),
+          bOffset: 0,
+          ldb: 1,
+        ),
+      ).isTrue;
+    });
+
+    test('zgesv returns false on non-finite input', () {
+      check(
+        LapackDart.zgesv(
+          n: 2,
+          nrhs: 1,
+          a: Float64ComplexList.fromList([
+            Complex.one,
+            const Complex(double.nan, 0),
+            Complex.zero,
+            Complex.one,
+          ]),
+          aOffset: 0,
+          lda: 2,
+          b: Float64ComplexList.fromList([Complex.one, Complex.one]),
+          bOffset: 0,
+          ldb: 1,
+        ),
+      ).isFalse;
+    });
+
+    test('zgeev returns true on empty matrix', () {
+      check(
+        LapackDart.zgeev(
+          jobvl: 'N',
+          jobvr: 'N',
+          n: 0,
+          a: Float64ComplexList(0),
+          aOffset: 0,
+          lda: 1,
+          w: Float64ComplexList(0),
+          wOffset: 0,
+        ),
+      ).isTrue;
+    });
+
+    test('zgeev computes 1x1 eigenvalue and eigenvectors', () {
+      final a = Float64ComplexList.fromList([const Complex(3, -4)]);
+      final w = Float64ComplexList(1);
+      final vl = Float64ComplexList(1);
+      final vr = Float64ComplexList(1);
+      check(
+        LapackDart.zgeev(
+          jobvl: 'V',
+          jobvr: 'V',
+          n: 1,
+          a: a,
+          aOffset: 0,
+          lda: 1,
+          w: w,
+          wOffset: 0,
+          vl: vl,
+          ldvl: 1,
+          vr: vr,
+          ldvr: 1,
+        ),
+      ).isTrue;
+      check(w[0]).equals(const Complex(3, -4));
+      check(vl[0]).equals(Complex.one);
+      check(vr[0]).equals(Complex.one);
+    });
+
+    test('zgeev returns false on non-finite input', () {
+      check(
+        LapackDart.zgeev(
+          jobvl: 'N',
+          jobvr: 'N',
+          n: 2,
+          a: Float64ComplexList.fromList([
+            Complex.one,
+            const Complex(0, double.infinity),
+            Complex.zero,
+            Complex.one,
+          ]),
+          aOffset: 0,
+          lda: 2,
+          w: Float64ComplexList(2),
+          wOffset: 0,
         ),
       ).isFalse;
     });

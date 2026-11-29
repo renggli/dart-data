@@ -3,7 +3,9 @@ import 'dart:ffi' as ffi;
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
+import 'package:more/number.dart' show Complex;
 
+import '../../type/types/complex.dart';
 import '../utils/library_loader_ffi.dart';
 import 'blas_validation.dart';
 import 'cblas_constants.dart';
@@ -40,9 +42,13 @@ abstract final class BlasNative {
   static final bool _hasStrmm = hasSymbol('cblas_strmm', _libs);
   static final bool _hasDtrsm = hasSymbol('cblas_dtrsm', _libs);
   static final bool _hasStrsm = hasSymbol('cblas_strsm', _libs);
+  static final bool _hasZgemv = hasSymbol('cblas_zgemv', _libs);
+  static final bool _hasZgemm = hasSymbol('cblas_zgemm', _libs);
 
   /// Whether native BLAS is loaded and available.
   static bool get isAvailable => _libs.isNotEmpty && _hasDgemm;
+  static bool get hasZgemv => _hasZgemv;
+  static bool get hasZgemm => _hasZgemm;
 
   // --- BLAS Level 1 ---
 
@@ -1468,6 +1474,244 @@ abstract final class BlasNative {
     return true;
   }
 
+  static bool zgemv({
+    required int transA,
+    required int m,
+    required int n,
+    required Complex alpha,
+    required Float64ComplexList a,
+    required int aOffset,
+    required int lda,
+    required Float64ComplexList x,
+    required int xOffset,
+    required int incX,
+    required Complex beta,
+    required Float64ComplexList y,
+    required int yOffset,
+    required int incY,
+  }) {
+    final lenY = (transA == cblasTrans || transA == cblasConjTrans) ? n : m;
+    final yData = y.data;
+    final br = beta.a.toDouble();
+    final bi = beta.b.toDouble();
+    final betaIsZero = br == 0.0 && bi == 0.0;
+    final ar = alpha.a.toDouble();
+    final ai = alpha.b.toDouble();
+    if (m <= 0 || n <= 0 || (ar == 0.0 && ai == 0.0)) {
+      if (lenY > 0) {
+        final startY = yOffset + (incY < 0 ? (1 - lenY) * incY : 0);
+        if (betaIsZero) {
+          for (var i = 0; i < lenY; i++) {
+            final p = 2 * (startY + i * incY);
+            yData[p] = 0.0;
+            yData[p + 1] = 0.0;
+          }
+        } else if (br != 1.0 || bi != 0.0) {
+          for (var i = 0; i < lenY; i++) {
+            final p = 2 * (startY + i * incY);
+            final yr = yData[p];
+            final yi = yData[p + 1];
+            yData[p] = br * yr - bi * yi;
+            yData[p + 1] = br * yi + bi * yr;
+          }
+        }
+      }
+      return true;
+    }
+    if (!_hasZgemv) return false;
+    if (betaIsZero) {
+      final startY = yOffset + (incY < 0 ? (1 - lenY) * incY : 0);
+      for (var i = 0; i < lenY; i++) {
+        final p = 2 * (startY + i * incY);
+        yData[p] = 0.0;
+        yData[p + 1] = 0.0;
+      }
+    }
+    return using((arena) {
+      final alphaPtr = arena<ffi.Double>(2)
+        ..[0] = ar
+        ..[1] = ai;
+      final betaPtr = arena<ffi.Double>(2)
+        ..[0] = br
+        ..[1] = bi;
+      if (useDynamicLookup) {
+        final fn = _dynZgemv;
+        if (fn == null) return false;
+        final lenX = (transA == cblasTrans || transA == cblasConjTrans) ? m : n;
+        final aSpan = (m - 1) * lda + n;
+        final xSpan = 1 + (lenX - 1) * incX.abs();
+        final ySpan = 1 + (lenY - 1) * incY.abs();
+        final aPtr = copyFloat64ToArena(arena, a.data, 2 * aOffset, 2 * aSpan);
+        final xPtr = copyFloat64ToArena(arena, x.data, 2 * xOffset, 2 * xSpan);
+        final yPtr = copyFloat64ToArena(arena, yData, 2 * yOffset, 2 * ySpan);
+        fn(
+          cblasRowMajor,
+          transA,
+          m,
+          n,
+          alphaPtr,
+          aPtr,
+          lda,
+          xPtr,
+          incX,
+          betaPtr,
+          yPtr,
+          incY,
+        );
+        copyFloat64FromArena(yPtr, yData, 2 * yOffset, 2 * ySpan);
+        return true;
+      }
+      final aData = a.data;
+      final xData = x.data;
+      final aView = aOffset == 0
+          ? aData
+          : Float64List.sublistView(aData, 2 * aOffset);
+      final xView = xOffset == 0
+          ? xData
+          : Float64List.sublistView(xData, 2 * xOffset);
+      final yView = yOffset == 0
+          ? yData
+          : Float64List.sublistView(yData, 2 * yOffset);
+      _cblasZgemv(
+        cblasRowMajor,
+        transA,
+        m,
+        n,
+        alphaPtr,
+        aView.address,
+        lda,
+        xView.address,
+        incX,
+        betaPtr,
+        yView.address,
+        incY,
+      );
+      return true;
+    });
+  }
+
+  static bool zgemm({
+    required int transA,
+    required int transB,
+    required int m,
+    required int n,
+    required int k,
+    required Complex alpha,
+    required Float64ComplexList a,
+    required int aOffset,
+    required int lda,
+    required Float64ComplexList b,
+    required int bOffset,
+    required int ldb,
+    required Complex beta,
+    required Float64ComplexList c,
+    required int cOffset,
+    required int ldc,
+  }) {
+    if (m <= 0 || n <= 0) return true;
+    final cData = c.data;
+    final ar = alpha.a.toDouble();
+    final ai = alpha.b.toDouble();
+    final br = beta.a.toDouble();
+    final bi = beta.b.toDouble();
+    final betaIsZero = br == 0.0 && bi == 0.0;
+    if (k <= 0 || (ar == 0.0 && ai == 0.0)) {
+      if (betaIsZero) {
+        for (var i = 0; i < m; i++) {
+          final cRow = 2 * (cOffset + i * ldc);
+          cData.fillRange(cRow, cRow + 2 * n, 0.0);
+        }
+      } else if (br != 1.0 || bi != 0.0) {
+        for (var i = 0; i < m; i++) {
+          final cRow = cOffset + i * ldc;
+          for (var j = 0; j < n; j++) {
+            final p = 2 * (cRow + j);
+            final cr = cData[p];
+            final ci = cData[p + 1];
+            cData[p] = br * cr - bi * ci;
+            cData[p + 1] = br * ci + bi * cr;
+          }
+        }
+      }
+      return true;
+    }
+    if (!_hasZgemm) return false;
+    if (betaIsZero) {
+      for (var i = 0; i < m; i++) {
+        final cRow = 2 * (cOffset + i * ldc);
+        cData.fillRange(cRow, cRow + 2 * n, 0.0);
+      }
+    }
+    return using((arena) {
+      final alphaPtr = arena<ffi.Double>(2)
+        ..[0] = ar
+        ..[1] = ai;
+      final betaPtr = arena<ffi.Double>(2)
+        ..[0] = br
+        ..[1] = bi;
+      if (useDynamicLookup) {
+        final fn = _dynZgemm;
+        if (fn == null) return false;
+        final aRows = transA == cblasNoTrans ? m : k;
+        final aCols = transA == cblasNoTrans ? k : m;
+        final bRows = transB == cblasNoTrans ? k : n;
+        final bCols = transB == cblasNoTrans ? n : k;
+        final aSpan = (aRows - 1) * lda + aCols;
+        final bSpan = (bRows - 1) * ldb + bCols;
+        final cSpan = (m - 1) * ldc + n;
+        final aPtr = copyFloat64ToArena(arena, a.data, 2 * aOffset, 2 * aSpan);
+        final bPtr = copyFloat64ToArena(arena, b.data, 2 * bOffset, 2 * bSpan);
+        final cPtr = copyFloat64ToArena(arena, cData, 2 * cOffset, 2 * cSpan);
+        fn(
+          cblasRowMajor,
+          transA,
+          transB,
+          m,
+          n,
+          k,
+          alphaPtr,
+          aPtr,
+          lda,
+          bPtr,
+          ldb,
+          betaPtr,
+          cPtr,
+          ldc,
+        );
+        copyFloat64FromArena(cPtr, cData, 2 * cOffset, 2 * cSpan);
+        return true;
+      }
+      final aData = a.data;
+      final bData = b.data;
+      final aView = aOffset == 0
+          ? aData
+          : Float64List.sublistView(aData, 2 * aOffset);
+      final bView = bOffset == 0
+          ? bData
+          : Float64List.sublistView(bData, 2 * bOffset);
+      final cView = cOffset == 0
+          ? cData
+          : Float64List.sublistView(cData, 2 * cOffset);
+      _cblasZgemm(
+        cblasRowMajor,
+        transA,
+        transB,
+        m,
+        n,
+        k,
+        alphaPtr,
+        aView.address,
+        lda,
+        bView.address,
+        ldb,
+        betaPtr,
+        cView.address,
+        ldc,
+      );
+      return true;
+    });
+  }
+
   // --- Cached DynamicLibrary Lookup Closures (Windows) ---
 
   static final _dynDdot = lookupSymbol<ffi.NativeFunction<_CblasDdotNative>>(
@@ -1574,6 +1818,14 @@ abstract final class BlasNative {
     'cblas_strsm',
     _libs,
   )?.asFunction<_CblasStrsmDart>(isLeaf: true);
+  static final _dynZgemv = lookupSymbol<ffi.NativeFunction<_CblasZgemvNative>>(
+    'cblas_zgemv',
+    _libs,
+  )?.asFunction<_CblasZgemvDart>(isLeaf: true);
+  static final _dynZgemm = lookupSymbol<ffi.NativeFunction<_CblasZgemmNative>>(
+    'cblas_zgemm',
+    _libs,
+  )?.asFunction<_CblasZgemmDart>(isLeaf: true);
 }
 
 // --- CBLAS Typedefs for Dynamic Lookup ---
@@ -2086,6 +2338,68 @@ typedef _CblasDtrsmDart = _CblasDtrmmDart;
 typedef _CblasStrsmNative = _CblasStrmmNative;
 typedef _CblasStrsmDart = _CblasStrmmDart;
 
+typedef _CblasZgemvNative = ffi.Void Function(
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+);
+typedef _CblasZgemvDart = void Function(
+  int,
+  int,
+  int,
+  int,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Double>,
+  int,
+  ffi.Pointer<ffi.Double>,
+  int,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Double>,
+  int,
+);
+
+typedef _CblasZgemmNative = ffi.Void Function(
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+);
+typedef _CblasZgemmDart = void Function(
+  int,
+  int,
+  int,
+  int,
+  int,
+  int,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Double>,
+  int,
+  ffi.Pointer<ffi.Double>,
+  int,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Double>,
+  int,
+);
+
 // --- CBLAS Native FFI Declarations ---
 
 @ffi.Native<_CblasDdotNative>(symbol: 'cblas_ddot', isLeaf: true)
@@ -2422,4 +2736,38 @@ external void _cblasStrsm(
   int lda,
   ffi.Pointer<ffi.Float> b,
   int ldb,
+);
+
+@ffi.Native<_CblasZgemvNative>(symbol: 'cblas_zgemv', isLeaf: true)
+external void _cblasZgemv(
+  int layout,
+  int transA,
+  int m,
+  int n,
+  ffi.Pointer<ffi.Double> alpha,
+  ffi.Pointer<ffi.Double> a,
+  int lda,
+  ffi.Pointer<ffi.Double> x,
+  int incX,
+  ffi.Pointer<ffi.Double> beta,
+  ffi.Pointer<ffi.Double> y,
+  int incY,
+);
+
+@ffi.Native<_CblasZgemmNative>(symbol: 'cblas_zgemm', isLeaf: true)
+external void _cblasZgemm(
+  int layout,
+  int transA,
+  int transB,
+  int m,
+  int n,
+  int k,
+  ffi.Pointer<ffi.Double> alpha,
+  ffi.Pointer<ffi.Double> a,
+  int lda,
+  ffi.Pointer<ffi.Double> b,
+  int ldb,
+  ffi.Pointer<ffi.Double> beta,
+  ffi.Pointer<ffi.Double> c,
+  int ldc,
 );

@@ -1,6 +1,8 @@
 // coverage:ignore-file
 import 'dart:typed_data';
 
+import '../../type/types/complex.dart';
+
 /// Stub for native LAPACK when FFI is unavailable.
 abstract final class LapackNative {
   static bool get isAvailable => false;
@@ -20,6 +22,8 @@ abstract final class LapackNative {
   static bool get hasSgesv => false;
   static bool get hasSgels => false;
   static bool get hasSgesvd => false;
+  static bool get hasZgesv => false;
+  static bool get hasZgeev => false;
 
   static bool? dpotrf({
     required int uplo,
@@ -208,5 +212,35 @@ abstract final class LapackNative {
     Float32List? vt,
     int vtOffset = 0,
     int? ldvt,
+  }) => null;
+
+  static bool? zgesv({
+    required int n,
+    required int nrhs,
+    required Float64ComplexList a,
+    required int aOffset,
+    required int lda,
+    Int32List? ipiv,
+    int ipivOffset = 0,
+    required Float64ComplexList b,
+    required int bOffset,
+    required int ldb,
+  }) => null;
+
+  static bool? zgeev({
+    required String jobvl,
+    required String jobvr,
+    required int n,
+    required Float64ComplexList a,
+    required int aOffset,
+    required int lda,
+    required Float64ComplexList w,
+    required int wOffset,
+    Float64ComplexList? vl,
+    int vlOffset = 0,
+    int? ldvl,
+    Float64ComplexList? vr,
+    int vrOffset = 0,
+    int? ldvr,
   }) => null;
 }

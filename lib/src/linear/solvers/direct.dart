@@ -7,6 +7,7 @@ import '../../acceleration/lapack/lapack.dart';
 import '../../tensor/layout.dart';
 import '../../tensor/tensor.dart';
 import '../../type/data_type.dart';
+import '../../type/types/complex.dart';
 import '../decomposition/lu.dart';
 import '../decomposition/qr.dart';
 import '../matrix.dart';
@@ -68,6 +69,29 @@ Matrix<T> solveDirect<T>(Matrix<T> a, Matrix<T> b) {
       final aData = _copyTensorToFloat32List(a.tensor, rowCount * colCount);
       final bData = _copyTensorToFloat32List(b.tensor, rowCount * nrhs);
       final success = Lapack.sgesv(
+        n: rowCount,
+        nrhs: nrhs,
+        a: aData,
+        lda: math.max(1, colCount),
+        b: bData,
+        ldb: math.max(1, nrhs),
+      );
+      if (success) {
+        return Matrix<T>(
+          Tensor.internal(
+            type: type,
+            layout: Layout(shape: [colCount, nrhs]),
+            data: bData as List<T>,
+          ),
+        );
+      }
+    } else if (rawType == DataType.complex) {
+      final aData = _copyTensorToFloat64ComplexList(
+        a.tensor,
+        rowCount * colCount,
+      );
+      final bData = _copyTensorToFloat64ComplexList(b.tensor, rowCount * nrhs);
+      final success = Lapack.zgesv(
         n: rowCount,
         nrhs: nrhs,
         a: aData,
@@ -299,6 +323,27 @@ Float32List _copyTensorToFloat32List<E>(Tensor<E> t, int allocLength) {
     var i = 0;
     for (final v in t.values) {
       out[i++] = (v as num).toDouble();
+    }
+  }
+  return out;
+}
+
+Float64ComplexList _copyTensorToFloat64ComplexList<E>(
+  Tensor<E> t,
+  int allocLength,
+) {
+  final out = Float64ComplexList(allocLength);
+  if (t.layout.isContiguous && t.data is Float64ComplexList) {
+    out.data.setRange(
+      0,
+      2 * t.length,
+      (t.data as Float64ComplexList).data,
+      2 * t.layout.offset,
+    );
+  } else {
+    var i = 0;
+    for (final v in t.values) {
+      out[i++] = v as Complex;
     }
   }
   return out;

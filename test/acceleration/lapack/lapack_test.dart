@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:checks/checks.dart';
 import 'package:data/acceleration.dart';
+import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
 
 import '../test_utils.dart';
@@ -1040,6 +1041,169 @@ void main() {
           u: null,
         ),
       ).throws<ArgumentError>();
+    });
+  });
+
+  group('Lapack Complex (zgesv & zgeev)', () {
+    accelerationTest('zgesv solves square complex system with pivoting', () {
+      // [0, 1+i; 2-i, 1] * [[1; 2i], [i; 1]] = [[-2+2i; 2-i], [1+i; 1+2i]]?
+      // Compute directly:
+      // col 0: x0 = [1, 2i] -> b0 = [(1+i)*(2i) = -2+2i, (2-i)*1 + 1*(2i) = 2+i]
+      // col 1: x1 = [i, 1] -> b1 = [(1+i)*1 = 1+i, (2-i)*i + 1 = 2+2i]
+      final orig = Float64ComplexList.fromList([
+        Complex.zero,
+        const Complex(1, 1),
+        const Complex(2, -1),
+        Complex.one,
+      ]);
+      final a = Float64ComplexList.fromList(orig);
+      final ipiv = Int32List(2);
+      final b = Float64ComplexList.fromList([
+        const Complex(-2, 2),
+        const Complex(1, 1),
+        const Complex(2, 1),
+        const Complex(2, 2),
+      ]);
+      check(Lapack.zgesv(n: 2, nrhs: 2, a: a, lda: 2, ipiv: ipiv, b: b, ldb: 2))
+          .isTrue;
+      check(a).deepEquals(orig);
+      check(ipiv[0]).equals(1);
+      check(b[0].a).isCloseTo(1.0, 1e-10);
+      check(b[0].b).isCloseTo(0.0, 1e-10);
+      check(b[2].a).isCloseTo(0.0, 1e-10);
+      check(b[2].b).isCloseTo(2.0, 1e-10);
+      check(b[1].a).isCloseTo(0.0, 1e-10);
+      check(b[1].b).isCloseTo(1.0, 1e-10);
+      check(b[3].a).isCloseTo(1.0, 1e-10);
+      check(b[3].b).isCloseTo(0.0, 1e-10);
+    }, isSupported: Lapack.isAvailable);
+
+    accelerationTest('zgesv returns false on singular complex matrix', () {
+      final a = Float64ComplexList.fromList([
+        const Complex(1, 1),
+        const Complex(2, 2),
+        const Complex(2, 2),
+        const Complex(4, 4),
+      ]);
+      final b = Float64ComplexList.fromList([Complex.one, const Complex(2, 0)]);
+      check(Lapack.zgesv(n: 2, nrhs: 1, a: a, lda: 2, b: b, ldb: 1)).isFalse;
+    }, isSupported: Lapack.isAvailable);
+
+    test('zgesv validates dimensions and ipiv bounds', () {
+      final a = Float64ComplexList(4);
+      final b = Float64ComplexList(2);
+      check(() => Lapack.zgesv(n: -1, nrhs: 1, a: a, lda: 2, b: b, ldb: 1))
+          .throws<ArgumentError>();
+      check(
+        () => Lapack.zgesv(
+          n: 2,
+          nrhs: 1,
+          a: a,
+          lda: 2,
+          ipiv: Int32List(1),
+          b: b,
+          ldb: 1,
+        ),
+      ).throws<RangeError>();
+    });
+
+    accelerationTest('zgeev computes eigenvalues and left/right eigenvectors of general complex matrix', () {
+      final a = Float64ComplexList.fromList([
+        const Complex(2, 1),
+        const Complex(1, -1),
+        const Complex(0.5, 0.2),
+        const Complex(0, 2),
+        const Complex(3, -2),
+        const Complex(1, 0),
+        const Complex(1, 0.5),
+        const Complex(0, -1),
+        const Complex(-1, 4),
+      ]);
+      final w = Float64ComplexList(3);
+      final vl = Float64ComplexList(9);
+      final vr = Float64ComplexList(9);
+      check(
+        Lapack.zgeev(
+          jobvl: 'V',
+          jobvr: 'V',
+          n: 3,
+          a: a,
+          lda: 3,
+          w: w,
+          vl: vl,
+          vr: vr,
+        ),
+      ).isTrue;
+
+      for (var j = 0; j < 3; j++) {
+        final lam = w[j];
+        for (var i = 0; i < 3; i++) {
+          var av = Complex.zero;
+          var uA = Complex.zero;
+          for (var k = 0; k < 3; k++) {
+            av += a[i * 3 + k] * vr[k * 3 + j];
+            uA += vl[k * 3 + j].conjugate() * a[k * 3 + i];
+          }
+          final lamVr = lam * vr[i * 3 + j];
+          check(av.a).isCloseTo(lamVr.a, 1e-9);
+          check(av.b).isCloseTo(lamVr.b, 1e-9);
+          final lamVlH = lam * vl[i * 3 + j].conjugate();
+          check(uA.a).isCloseTo(lamVlH.a, 1e-9);
+          check(uA.b).isCloseTo(lamVlH.b, 1e-9);
+        }
+      }
+    }, isSupported: Lapack.isAvailable);
+
+    accelerationTest('zgeev computes real eigenvalues of Hermitian matrix', () {
+      final a = Float64ComplexList.fromList([
+        const Complex(2, 0),
+        const Complex(0, -1),
+        const Complex(0, 1),
+        const Complex(2, 0),
+      ]);
+      final w = Float64ComplexList(2);
+      final vr = Float64ComplexList(4);
+      check(Lapack.zgeev(jobvr: 'V', n: 2, a: a, lda: 2, w: w, vr: vr)).isTrue;
+      final reals = [w[0].a.toDouble(), w[1].a.toDouble()]..sort();
+      check(reals[0]).isCloseTo(1.0, 1e-10);
+      check(reals[1]).isCloseTo(3.0, 1e-10);
+      check(w[0].b.abs()).isCloseTo(0.0, 1e-10);
+      check(w[1].b.abs()).isCloseTo(0.0, 1e-10);
+    }, isSupported: Lapack.isAvailable);
+
+    accelerationTest(
+      'zgeev handles cyclic permutation matrix (exceptional shift)',
+      () {
+        final a = Float64ComplexList.fromList([
+          Complex.zero,
+          Complex.one,
+          Complex.zero,
+          Complex.zero,
+          Complex.zero,
+          Complex.one,
+          Complex.one,
+          Complex.zero,
+          Complex.zero,
+        ]);
+        final w = Float64ComplexList(3);
+        check(Lapack.zgeev(n: 3, a: a, lda: 3, w: w)).isTrue;
+        for (var j = 0; j < 3; j++) {
+          final lam = w[j];
+          final lam3 = lam * lam * lam;
+          check(lam3.a).isCloseTo(1.0, 1e-10);
+          check(lam3.b).isCloseTo(0.0, 1e-10);
+        }
+      },
+      isSupported: Lapack.isAvailable,
+    );
+
+    test('zgeev validates job flags, n, and buffers', () {
+      final a = Float64ComplexList(4);
+      final w = Float64ComplexList(2);
+      check(() => Lapack.zgeev(jobvl: 'X', n: 2, a: a, lda: 2, w: w))
+          .throws<ArgumentError>();
+      check(() => Lapack.zgeev(jobvr: 'V', n: 2, a: a, lda: 2, w: w, vr: null))
+          .throws<ArgumentError>();
     });
   });
 }

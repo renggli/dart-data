@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../../acceleration/blas/blas.dart';
 import '../../acceleration/blas/cblas_constants.dart';
 import '../../type/models/field.dart';
+import '../../type/types/complex.dart';
 import '../../type/utils/memory.dart';
 import '../layout.dart';
 import '../tensor.dart';
@@ -217,6 +218,26 @@ extension MatmulTensorExtension<T> on Tensor<T> {
           ldb: ldb,
           beta: 0.0,
           c: tensorC.data as Float32List,
+          cOffset: tensorC.offset,
+          ldc: ldc,
+        );
+        if (success) return;
+      } else if (tensorA.data is Float64ComplexList &&
+          tensorB.data is Float64ComplexList &&
+          tensorC.data is Float64ComplexList) {
+        final success = Blas.zgemm(
+          transA: transA,
+          transB: transB,
+          m: rowsA,
+          n: colsB,
+          k: innerDim,
+          a: tensorA.data as Float64ComplexList,
+          aOffset: tensorA.offset,
+          lda: lda,
+          b: tensorB.data as Float64ComplexList,
+          bOffset: tensorB.offset,
+          ldb: ldb,
+          c: tensorC.data as Float64ComplexList,
           cOffset: tensorC.offset,
           ldc: ldc,
         );

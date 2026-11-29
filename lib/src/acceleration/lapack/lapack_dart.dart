@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../../type/types/complex.dart';
 import '../blas/cblas_constants.dart';
 import '../utils/norm_accumulator.dart';
 
@@ -2293,6 +2294,685 @@ abstract final class LapackDart {
       }
     }
     return true;
+  }
+
+  /// Complex double-precision linear system solver `A * X = B` in pure Dart.
+  static bool zgesv({
+    required int n,
+    required int nrhs,
+    required Float64ComplexList a,
+    required int aOffset,
+    required int lda,
+    Int32List? ipiv,
+    int ipivOffset = 0,
+    required Float64ComplexList b,
+    required int bOffset,
+    required int ldb,
+  }) {
+    if (n == 0 || nrhs == 0) return true;
+    final aRaw = a.data;
+    final bRaw = b.data;
+    final aWork = Float64List(2 * n * n);
+    for (var i = 0; i < n; i++) {
+      for (var j = 0; j < n; j++) {
+        final src = 2 * (aOffset + i * lda + j);
+        final re = aRaw[src];
+        final im = aRaw[src + 1];
+        if (!re.isFinite || !im.isFinite) return false;
+        final dst = 2 * (i * n + j);
+        aWork[dst] = re;
+        aWork[dst + 1] = im;
+      }
+    }
+    final bWork = Float64List(2 * n * nrhs);
+    for (var i = 0; i < n; i++) {
+      for (var j = 0; j < nrhs; j++) {
+        final src = 2 * (bOffset + i * ldb + j);
+        final re = bRaw[src];
+        final im = bRaw[src + 1];
+        if (!re.isFinite || !im.isFinite) return false;
+        final dst = 2 * (i * nrhs + j);
+        bWork[dst] = re;
+        bWork[dst + 1] = im;
+      }
+    }
+
+    for (var k = 0; k < n; k++) {
+      var pivot = k;
+      var maxMag = _hypot(aWork[2 * (k * n + k)], aWork[2 * (k * n + k) + 1]);
+      for (var i = k + 1; i < n; i++) {
+        final mag = _hypot(aWork[2 * (i * n + k)], aWork[2 * (i * n + k) + 1]);
+        if (mag > maxMag) {
+          maxMag = mag;
+          pivot = i;
+        }
+      }
+      if (!maxMag.isFinite || maxMag == 0.0) return false;
+      if (ipiv != null) {
+        ipiv[ipivOffset + k] = pivot;
+      }
+      if (pivot != k) {
+        for (var j = 0; j < n; j++) {
+          final pIdx = 2 * (pivot * n + j);
+          final kIdx = 2 * (k * n + j);
+          final tRe = aWork[pIdx];
+          final tIm = aWork[pIdx + 1];
+          aWork[pIdx] = aWork[kIdx];
+          aWork[pIdx + 1] = aWork[kIdx + 1];
+          aWork[kIdx] = tRe;
+          aWork[kIdx + 1] = tIm;
+        }
+        for (var j = 0; j < nrhs; j++) {
+          final pIdx = 2 * (pivot * nrhs + j);
+          final kIdx = 2 * (k * nrhs + j);
+          final tRe = bWork[pIdx];
+          final tIm = bWork[pIdx + 1];
+          bWork[pIdx] = bWork[kIdx];
+          bWork[pIdx + 1] = bWork[kIdx + 1];
+          bWork[kIdx] = tRe;
+          bWork[kIdx + 1] = tIm;
+        }
+      }
+
+      final kk = 2 * (k * n + k);
+      final diagRe = aWork[kk];
+      final diagIm = aWork[kk + 1];
+      for (var i = k + 1; i < n; i++) {
+        final ik = 2 * (i * n + k);
+        final mult = _cdiv(aWork[ik], aWork[ik + 1], diagRe, diagIm);
+        final mr = mult.re;
+        final mi = mult.im;
+        for (var j = k + 1; j < n; j++) {
+          final kj = 2 * (k * n + j);
+          final ij = 2 * (i * n + j);
+          final kr = aWork[kj];
+          final ki = aWork[kj + 1];
+          aWork[ij] -= mr * kr - mi * ki;
+          aWork[ij + 1] -= mr * ki + mi * kr;
+        }
+        for (var j = 0; j < nrhs; j++) {
+          final kj = 2 * (k * nrhs + j);
+          final ij = 2 * (i * nrhs + j);
+          final kr = bWork[kj];
+          final ki = bWork[kj + 1];
+          bWork[ij] -= mr * kr - mi * ki;
+          bWork[ij + 1] -= mr * ki + mi * kr;
+        }
+      }
+    }
+
+    for (var k = n - 1; k >= 0; k--) {
+      final kk = 2 * (k * n + k);
+      final diagRe = aWork[kk];
+      final diagIm = aWork[kk + 1];
+      for (var j = 0; j < nrhs; j++) {
+        final kj = 2 * (k * nrhs + j);
+        var sRe = bWork[kj];
+        var sIm = bWork[kj + 1];
+        for (var l = k + 1; l < n; l++) {
+          final kl = 2 * (k * n + l);
+          final lj = 2 * (l * nrhs + j);
+          final ar = aWork[kl];
+          final ai = aWork[kl + 1];
+          final xr = bWork[lj];
+          final xi = bWork[lj + 1];
+          sRe -= ar * xr - ai * xi;
+          sIm -= ar * xi + ai * xr;
+        }
+        final sol = _cdiv(sRe, sIm, diagRe, diagIm);
+        if (!sol.re.isFinite || !sol.im.isFinite) return false;
+        bWork[kj] = sol.re;
+        bWork[kj + 1] = sol.im;
+      }
+    }
+
+    for (var i = 0; i < n; i++) {
+      for (var j = 0; j < nrhs; j++) {
+        final src = 2 * (i * nrhs + j);
+        final dst = 2 * (bOffset + i * ldb + j);
+        bRaw[dst] = bWork[src];
+        bRaw[dst + 1] = bWork[src + 1];
+      }
+    }
+    return true;
+  }
+
+  /// Complex double-precision general eigensolver in pure Dart.
+  static bool zgeev({
+    required String jobvl,
+    required String jobvr,
+    required int n,
+    required Float64ComplexList a,
+    required int aOffset,
+    required int lda,
+    required Float64ComplexList w,
+    required int wOffset,
+    Float64ComplexList? vl,
+    int vlOffset = 0,
+    int? ldvl,
+    Float64ComplexList? vr,
+    int vrOffset = 0,
+    int? ldvr,
+  }) {
+    final normJobvl = jobvl.toUpperCase();
+    final normJobvr = jobvr.toUpperCase();
+    final wantVl = normJobvl == 'V';
+    final wantVr = normJobvr == 'V';
+    final effLdvl = ldvl ?? n;
+    final effLdvr = ldvr ?? n;
+    if (n == 0) return true;
+
+    final aRaw = a.data;
+    final wRaw = w.data;
+    final h = Float64List(2 * n * n);
+    var normAcc = 0.0;
+    for (var i = 0; i < n; i++) {
+      for (var j = 0; j < n; j++) {
+        final src = 2 * (aOffset + i * lda + j);
+        final re = aRaw[src];
+        final im = aRaw[src + 1];
+        if (!re.isFinite || !im.isFinite) return false;
+        final dst = 2 * (i * n + j);
+        h[dst] = re;
+        h[dst + 1] = im;
+        normAcc += _hypot(re, im);
+      }
+    }
+
+    if (n == 1) {
+      wRaw[2 * wOffset] = h[0];
+      wRaw[2 * wOffset + 1] = h[1];
+      if (wantVl) {
+        final vlRaw = vl!.data;
+        vlRaw[2 * vlOffset] = 1.0;
+        vlRaw[2 * vlOffset + 1] = 0.0;
+      }
+      if (wantVr) {
+        final vrRaw = vr!.data;
+        vrRaw[2 * vrOffset] = 1.0;
+        vrRaw[2 * vrOffset + 1] = 0.0;
+      }
+      return true;
+    }
+
+    final wantVectors = wantVl || wantVr;
+    final q = wantVectors ? Float64List(2 * n * n) : Float64List(0);
+    if (wantVectors) {
+      for (var i = 0; i < n; i++) {
+        q[2 * (i * n + i)] = 1.0;
+      }
+    }
+
+    // 1. Reduce H to upper Hessenberg form via unitary Householder reflectors.
+    final vRe = Float64List(n);
+    final vIm = Float64List(n);
+    for (var k = 0; k < n - 2; k++) {
+      var scale = 0.0;
+      for (var i = k + 1; i < n; i++) {
+        final mag = _hypot(h[2 * (i * n + k)], h[2 * (i * n + k) + 1]);
+        if (mag > scale) scale = mag;
+      }
+      if (scale == 0.0) continue;
+
+      var sqSum = 0.0;
+      for (var i = k + 1; i < n; i++) {
+        final r = h[2 * (i * n + k)] / scale;
+        final im = h[2 * (i * n + k) + 1] / scale;
+        sqSum += r * r + im * im;
+      }
+      final normX = scale * math.sqrt(sqSum);
+      final x0Re = h[2 * ((k + 1) * n + k)];
+      final x0Im = h[2 * ((k + 1) * n + k) + 1];
+      final ax0 = _hypot(x0Re, x0Im);
+      final uRe = ax0 == 0.0 ? 1.0 : x0Re / ax0;
+      final uIm = ax0 == 0.0 ? 0.0 : x0Im / ax0;
+
+      // alpha = -u * normX; vOrig[0] = x0 - alpha = u * (ax0 + normX)
+      final v0Re = x0Re + uRe * normX;
+      final v0Im = x0Im + uIm * normX;
+      vRe[k + 1] = 1.0;
+      vIm[k + 1] = 0.0;
+      var vNormSq = 1.0;
+      for (var i = k + 2; i < n; i++) {
+        final div = _cdiv(
+          h[2 * (i * n + k)],
+          h[2 * (i * n + k) + 1],
+          v0Re,
+          v0Im,
+        );
+        vRe[i] = div.re;
+        vIm[i] = div.im;
+        vNormSq += div.re * div.re + div.im * div.im;
+      }
+      final tau = 2.0 / vNormSq;
+
+      // H := P * H (left multiply rows k+1..n-1 across columns k..n-1)
+      for (var j = k; j < n; j++) {
+        var dotRe = 0.0;
+        var dotIm = 0.0;
+        for (var i = k + 1; i < n; i++) {
+          final hIdx = 2 * (i * n + j);
+          final hr = h[hIdx];
+          final hi = h[hIdx + 1];
+          // conj(v[i]) * H[i, j]
+          dotRe += vRe[i] * hr + vIm[i] * hi;
+          dotIm += vRe[i] * hi - vIm[i] * hr;
+        }
+        dotRe *= tau;
+        dotIm *= tau;
+        for (var i = k + 1; i < n; i++) {
+          final hIdx = 2 * (i * n + j);
+          h[hIdx] -= vRe[i] * dotRe - vIm[i] * dotIm;
+          h[hIdx + 1] -= vRe[i] * dotIm + vIm[i] * dotRe;
+        }
+      }
+
+      // H := H * P (right multiply columns k+1..n-1 across rows 0..n-1)
+      for (var i = 0; i < n; i++) {
+        var dotRe = 0.0;
+        var dotIm = 0.0;
+        for (var j = k + 1; j < n; j++) {
+          final hIdx = 2 * (i * n + j);
+          final hr = h[hIdx];
+          final hi = h[hIdx + 1];
+          // H[i, j] * v[j]
+          dotRe += hr * vRe[j] - hi * vIm[j];
+          dotIm += hr * vIm[j] + hi * vRe[j];
+        }
+        dotRe *= tau;
+        dotIm *= tau;
+        for (var j = k + 1; j < n; j++) {
+          final hIdx = 2 * (i * n + j);
+          // dot * conj(v[j])
+          h[hIdx] -= dotRe * vRe[j] + dotIm * vIm[j];
+          h[hIdx + 1] -= dotIm * vRe[j] - dotRe * vIm[j];
+        }
+      }
+
+      // Clean subdiagonal entries below (k+1, k).
+      for (var i = k + 2; i < n; i++) {
+        final hIdx = 2 * (i * n + k);
+        h[hIdx] = 0.0;
+        h[hIdx + 1] = 0.0;
+      }
+
+      if (wantVectors) {
+        for (var i = 0; i < n; i++) {
+          var dotRe = 0.0;
+          var dotIm = 0.0;
+          for (var j = k + 1; j < n; j++) {
+            final qIdx = 2 * (i * n + j);
+            final qr = q[qIdx];
+            final qi = q[qIdx + 1];
+            dotRe += qr * vRe[j] - qi * vIm[j];
+            dotIm += qr * vIm[j] + qi * vRe[j];
+          }
+          dotRe *= tau;
+          dotIm *= tau;
+          for (var j = k + 1; j < n; j++) {
+            final qIdx = 2 * (i * n + j);
+            q[qIdx] -= dotRe * vRe[j] + dotIm * vIm[j];
+            q[qIdx + 1] -= dotIm * vRe[j] - dotRe * vIm[j];
+          }
+        }
+      }
+    }
+
+    // 2. Shifted complex Hessenberg QR iteration to upper triangular Schur form.
+    const eps = 2.220446049250313e-16;
+    final rotC = Float64List(n);
+    final rotSRe = Float64List(n);
+    final rotSIm = Float64List(n);
+    var m = n - 1;
+    var iter = 0;
+    final maxIter = math.max(60, 40 * n);
+    var totalIter = 0;
+
+    while (m > 0) {
+      var l = m;
+      while (l > 0) {
+        final sub = _hypot(h[2 * (l * n + l - 1)], h[2 * (l * n + l - 1) + 1]);
+        final diagSum =
+            _hypot(
+              h[2 * ((l - 1) * n + l - 1)],
+              h[2 * ((l - 1) * n + l - 1) + 1],
+            ) +
+            _hypot(h[2 * (l * n + l)], h[2 * (l * n + l) + 1]);
+        final tol = math.max(1e-300, eps * math.max(diagSum, normAcc));
+        if (sub <= tol) {
+          h[2 * (l * n + l - 1)] = 0.0;
+          h[2 * (l * n + l - 1) + 1] = 0.0;
+          break;
+        }
+        l--;
+      }
+
+      if (l == m) {
+        m--;
+        iter = 0;
+        continue;
+      }
+
+      iter++;
+      totalIter++;
+      if (totalIter > maxIter * n) return false;
+
+      // Compute Wilkinson shift (or ad-hoc exceptional shift every 10 iters).
+      double muRe;
+      double muIm;
+      if (iter % 10 == 0) {
+        final s1 = _hypot(h[2 * (m * n + m - 1)], h[2 * (m * n + m - 1) + 1]);
+        final s2 = m - 2 >= l
+            ? _hypot(
+                h[2 * ((m - 1) * n + m - 2)],
+                h[2 * ((m - 1) * n + m - 2) + 1],
+              )
+            : 0.0;
+        final mag = s1 + s2;
+        muRe = h[2 * (m * n + m)] + 0.75 * mag;
+        muIm = h[2 * (m * n + m) + 1] + 0.4330127018922193 * mag;
+      } else {
+        final aIdx = 2 * ((m - 1) * n + m - 1);
+        final bIdx = 2 * ((m - 1) * n + m);
+        final cIdx = 2 * (m * n + m - 1);
+        final dIdx = 2 * (m * n + m);
+        final aRe = h[aIdx];
+        final aIm = h[aIdx + 1];
+        final bRe = h[bIdx];
+        final bIm = h[bIdx + 1];
+        final cRe = h[cIdx];
+        final cIm = h[cIdx + 1];
+        final dRe = h[dIdx];
+        final dIm = h[dIdx + 1];
+
+        final deltaRe = 0.5 * (aRe - dRe);
+        final deltaIm = 0.5 * (aIm - dIm);
+        final bcRe = bRe * cRe - bIm * cIm;
+        final bcIm = bRe * cIm + bIm * cRe;
+        final disc = _csqrt(
+          deltaRe * deltaRe - deltaIm * deltaIm + bcRe,
+          2.0 * deltaRe * deltaIm + bcIm,
+        );
+        final midRe = 0.5 * (aRe + dRe);
+        final midIm = 0.5 * (aIm + dIm);
+        final r1Re = midRe + disc.re;
+        final r1Im = midIm + disc.im;
+        final r2Re = midRe - disc.re;
+        final r2Im = midIm - disc.im;
+        final d1 = _hypot(r1Re - dRe, r1Im - dIm);
+        final d2 = _hypot(r2Re - dRe, r2Im - dIm);
+        if (d1 <= d2) {
+          muRe = r1Re;
+          muIm = r1Im;
+        } else {
+          muRe = r2Re;
+          muIm = r2Im;
+        }
+      }
+
+      // Shift active diagonal entries by -mu.
+      for (var i = l; i <= m; i++) {
+        final dIdx = 2 * (i * n + i);
+        h[dIdx] -= muRe;
+        h[dIdx + 1] -= muIm;
+      }
+
+      // Givens QR factorization of shifted Hessenberg block l..m.
+      for (var i = l; i < m; i++) {
+        final xIdx = 2 * (i * n + i);
+        final yIdx = 2 * ((i + 1) * n + i);
+        final xr = h[xIdx];
+        final xi = h[xIdx + 1];
+        final yr = h[yIdx];
+        final yi = h[yIdx + 1];
+        final ax = _hypot(xr, xi);
+        final ay = _hypot(yr, yi);
+        if (ay == 0.0) {
+          rotC[i] = 1.0;
+          rotSRe[i] = 0.0;
+          rotSIm[i] = 0.0;
+          continue;
+        }
+        final r = _hypot(ax, ay);
+        final double c;
+        final double sr;
+        final double si;
+        if (ax == 0.0) {
+          c = 0.0;
+          sr = yr / ay;
+          si = -yi / ay;
+        } else {
+          c = ax / r;
+          final ux = xr / ax;
+          final uy = xi / ax;
+          final cyr = yr / r;
+          final cyi = -yi / r;
+          // s = u * conj(y) / r
+          sr = ux * cyr - uy * cyi;
+          si = ux * cyi + uy * cyr;
+        }
+        rotC[i] = c;
+        rotSRe[i] = sr;
+        rotSIm[i] = si;
+
+        // Apply G = [[c, s], [-conj(s), c]] from left to rows (i, i+1), cols i..n-1
+        for (var j = i; j < n; j++) {
+          final p1 = 2 * (i * n + j);
+          final p2 = 2 * ((i + 1) * n + j);
+          final a1r = h[p1];
+          final a1i = h[p1 + 1];
+          final a2r = h[p2];
+          final a2i = h[p2 + 1];
+          h[p1] = c * a1r + sr * a2r - si * a2i;
+          h[p1 + 1] = c * a1i + sr * a2i + si * a2r;
+          // -conj(s) * a1 + c * a2
+          h[p2] = -sr * a1r - si * a1i + c * a2r;
+          h[p2 + 1] = -sr * a1i + si * a1r + c * a2i;
+        }
+      }
+
+      // Apply G^H = [[c, -s], [conj(s), c]] from right to cols (i, i+1), rows 0..min(m, i+1)
+      for (var i = l; i < m; i++) {
+        final c = rotC[i];
+        final sr = rotSRe[i];
+        final si = rotSIm[i];
+        if (c == 1.0 && sr == 0.0 && si == 0.0) continue;
+        final maxRow = math.min(m, i + 1);
+        for (var row = 0; row <= maxRow; row++) {
+          final p1 = 2 * (row * n + i);
+          final p2 = 2 * (row * n + i + 1);
+          final a1r = h[p1];
+          final a1i = h[p1 + 1];
+          final a2r = h[p2];
+          final a2i = h[p2 + 1];
+          // col i = c * a1 + conj(s) * a2
+          h[p1] = c * a1r + sr * a2r + si * a2i;
+          h[p1 + 1] = c * a1i + sr * a2i - si * a2r;
+          // col i+1 = -s * a1 + c * a2
+          h[p2] = -(sr * a1r - si * a1i) + c * a2r;
+          h[p2 + 1] = -(sr * a1i + si * a1r) + c * a2i;
+        }
+        if (wantVectors) {
+          for (var row = 0; row < n; row++) {
+            final p1 = 2 * (row * n + i);
+            final p2 = 2 * (row * n + i + 1);
+            final q1r = q[p1];
+            final q1i = q[p1 + 1];
+            final q2r = q[p2];
+            final q2i = q[p2 + 1];
+            q[p1] = c * q1r + sr * q2r + si * q2i;
+            q[p1 + 1] = c * q1i + sr * q2i - si * q2r;
+            q[p2] = -(sr * q1r - si * q1i) + c * q2r;
+            q[p2 + 1] = -(sr * q1i + si * q1r) + c * q2i;
+          }
+        }
+      }
+
+      // Restore shift +mu on diagonal entries.
+      for (var i = l; i <= m; i++) {
+        final dIdx = 2 * (i * n + i);
+        h[dIdx] += muRe;
+        h[dIdx + 1] += muIm;
+      }
+    }
+
+    // 3. Extract eigenvalues from diagonal of Schur form T.
+    for (var i = 0; i < n; i++) {
+      final dIdx = 2 * (i * n + i);
+      final wr = h[dIdx];
+      final wi = h[dIdx + 1];
+      if (!wr.isFinite || !wi.isFinite) return false;
+      wRaw[2 * (wOffset + i)] = wr;
+      wRaw[2 * (wOffset + i) + 1] = wi;
+    }
+
+    final smax = math.max(1e-300, eps * normAcc);
+
+    // 4. Right eigenvectors: solve T * y = lambda * y, then vr[:, k] = Q * y.
+    if (wantVr) {
+      final vrRaw = vr!.data;
+      final yRe = Float64List(n);
+      final yIm = Float64List(n);
+      for (var k = 0; k < n; k++) {
+        final lamRe = h[2 * (k * n + k)];
+        final lamIm = h[2 * (k * n + k) + 1];
+        yRe[k] = 1.0;
+        yIm[k] = 0.0;
+        for (var i = k - 1; i >= 0; i--) {
+          var sumRe = 0.0;
+          var sumIm = 0.0;
+          for (var j = i + 1; j <= k; j++) {
+            final tIdx = 2 * (i * n + j);
+            final tr = h[tIdx];
+            final ti = h[tIdx + 1];
+            sumRe += tr * yRe[j] - ti * yIm[j];
+            sumIm += tr * yIm[j] + ti * yRe[j];
+          }
+          var dRe = lamRe - h[2 * (i * n + i)];
+          var dIm = lamIm - h[2 * (i * n + i) + 1];
+          if (_hypot(dRe, dIm) < smax) {
+            dRe = smax;
+            dIm = 0.0;
+          }
+          final div = _cdiv(sumRe, sumIm, dRe, dIm);
+          yRe[i] = div.re;
+          yIm[i] = div.im;
+          final mag = _hypot(div.re, div.im);
+          if (mag > 1e10) {
+            final invScale = 1.0 / mag;
+            for (var s = i; s <= k; s++) {
+              yRe[s] *= invScale;
+              yIm[s] *= invScale;
+            }
+          }
+        }
+        var normSq = 0.0;
+        for (var i = 0; i < n; i++) {
+          var xRe = 0.0;
+          var xIm = 0.0;
+          for (var j = 0; j <= k; j++) {
+            final qIdx = 2 * (i * n + j);
+            final qr = q[qIdx];
+            final qi = q[qIdx + 1];
+            xRe += qr * yRe[j] - qi * yIm[j];
+            xIm += qr * yIm[j] + qi * yRe[j];
+          }
+          final dst = 2 * (vrOffset + i * effLdvr + k);
+          vrRaw[dst] = xRe;
+          vrRaw[dst + 1] = xIm;
+          normSq += xRe * xRe + xIm * xIm;
+        }
+        if (normSq > 0.0) {
+          final invNorm = 1.0 / math.sqrt(normSq);
+          for (var i = 0; i < n; i++) {
+            final dst = 2 * (vrOffset + i * effLdvr + k);
+            vrRaw[dst] *= invNorm;
+            vrRaw[dst + 1] *= invNorm;
+          }
+        }
+      }
+    }
+
+    // 5. Left eigenvectors: solve T^H * y = conj(lambda) * y, vl[:, k] = Q * y.
+    if (wantVl) {
+      final vlRaw = vl!.data;
+      final yRe = Float64List(n);
+      final yIm = Float64List(n);
+      for (var k = 0; k < n; k++) {
+        final cLamRe = h[2 * (k * n + k)];
+        final cLamIm = -h[2 * (k * n + k) + 1];
+        yRe[k] = 1.0;
+        yIm[k] = 0.0;
+        for (var i = k + 1; i < n; i++) {
+          var sumRe = 0.0;
+          var sumIm = 0.0;
+          for (var j = k; j < i; j++) {
+            // (T^H)[i, j] = conj(T[j, i])
+            final tIdx = 2 * (j * n + i);
+            final tr = h[tIdx];
+            final ti = -h[tIdx + 1];
+            sumRe += tr * yRe[j] - ti * yIm[j];
+            sumIm += tr * yIm[j] + ti * yRe[j];
+          }
+          var dRe = cLamRe - h[2 * (i * n + i)];
+          var dIm = cLamIm + h[2 * (i * n + i) + 1];
+          if (_hypot(dRe, dIm) < smax) {
+            dRe = smax;
+            dIm = 0.0;
+          }
+          final div = _cdiv(sumRe, sumIm, dRe, dIm);
+          yRe[i] = div.re;
+          yIm[i] = div.im;
+          final mag = _hypot(div.re, div.im);
+          if (mag > 1e10) {
+            final invScale = 1.0 / mag;
+            for (var s = k; s <= i; s++) {
+              yRe[s] *= invScale;
+              yIm[s] *= invScale;
+            }
+          }
+        }
+        var normSq = 0.0;
+        for (var i = 0; i < n; i++) {
+          var xRe = 0.0;
+          var xIm = 0.0;
+          for (var j = k; j < n; j++) {
+            final qIdx = 2 * (i * n + j);
+            final qr = q[qIdx];
+            final qi = q[qIdx + 1];
+            xRe += qr * yRe[j] - qi * yIm[j];
+            xIm += qr * yIm[j] + qi * yRe[j];
+          }
+          final dst = 2 * (vlOffset + i * effLdvl + k);
+          vlRaw[dst] = xRe;
+          vlRaw[dst + 1] = xIm;
+          normSq += xRe * xRe + xIm * xIm;
+        }
+        if (normSq > 0.0) {
+          final invNorm = 1.0 / math.sqrt(normSq);
+          for (var i = 0; i < n; i++) {
+            final dst = 2 * (vlOffset + i * effLdvl + k);
+            vlRaw[dst] *= invNorm;
+            vlRaw[dst + 1] *= invNorm;
+          }
+        }
+      }
+    }
+
+    return true;
+  }
+
+  static ({double re, double im}) _csqrt(double re, double im) {
+    final mag = _hypot(re, im);
+    if (mag == 0.0) return (re: 0.0, im: 0.0);
+    if (re >= 0.0) {
+      final r = math.sqrt(0.5 * (mag + re));
+      return (re: r, im: im / (2.0 * r));
+    } else {
+      final iAbs = math.sqrt(0.5 * (mag - re));
+      final i = im >= 0.0 ? iAbs : -iAbs;
+      return (re: im / (2.0 * i), im: i);
+    }
   }
 
   static ({double re, double im}) _cdiv(

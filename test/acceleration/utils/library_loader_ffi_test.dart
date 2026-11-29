@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:checks/checks.dart';
 import 'package:data/acceleration.dart';
 import 'package:data/src/acceleration/utils/library_loader_ffi.dart';
+import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
 
 void _withDynamicLookup(void Function() body) {
@@ -485,6 +486,96 @@ void main() {
             .isTrue;
         check(s[0]).isCloseTo(4.0, 1e-4);
         check(s[1]).isCloseTo(3.0, 1e-4);
+      });
+    });
+
+    test('zgemv succeeds under dynamic lookup', () {
+      if (!Blas.isAvailable) return;
+      _withDynamicLookup(() {
+        final a = Float64ComplexList.fromList([
+          const Complex(1, 1),
+          const Complex(2, 0),
+          const Complex(0, -1),
+          const Complex(1, 2),
+        ]);
+        final x = Float64ComplexList.fromList([
+          Complex.one,
+          const Complex(0, 1),
+        ]);
+        final y = Float64ComplexList(2);
+        check(Blas.zgemv(m: 2, n: 2, a: a, lda: 2, x: x, y: y)).isTrue;
+        check(y[0].a).isCloseTo(1.0, 1e-12);
+        check(y[0].b).isCloseTo(3.0, 1e-12);
+      });
+    });
+
+    test('zgemm succeeds under dynamic lookup', () {
+      if (!Blas.isAvailable) return;
+      _withDynamicLookup(() {
+        final a = Float64ComplexList.fromList([
+          const Complex(1, 1),
+          Complex.zero,
+          Complex.zero,
+          const Complex(2, -1),
+        ]);
+        final b = Float64ComplexList.fromList([
+          const Complex(2, 0),
+          const Complex(0, 1),
+          const Complex(1, 1),
+          Complex.one,
+        ]);
+        final c = Float64ComplexList(4);
+        check(
+          Blas.zgemm(
+            m: 2,
+            n: 2,
+            k: 2,
+            a: a,
+            lda: 2,
+            b: b,
+            ldb: 2,
+            c: c,
+            ldc: 2,
+          ),
+        ).isTrue;
+        check(c[0].a).isCloseTo(2.0, 1e-12);
+        check(c[0].b).isCloseTo(2.0, 1e-12);
+      });
+    });
+
+    test('zgesv succeeds under dynamic lookup', () {
+      if (!Lapack.isAvailable) return;
+      _withDynamicLookup(() {
+        final a = Float64ComplexList.fromList([
+          const Complex(2, 1),
+          Complex.one,
+          Complex.one,
+          const Complex(3, -1),
+        ]);
+        final b = Float64ComplexList.fromList([
+          const Complex(3, 1),
+          const Complex(4, -1),
+        ]);
+        check(Lapack.zgesv(n: 2, nrhs: 1, a: a, lda: 2, b: b, ldb: 1)).isTrue;
+        check(b[0].a).isCloseTo(1.0, 1e-12);
+        check(b[1].a).isCloseTo(1.0, 1e-12);
+      });
+    });
+
+    test('zgeev succeeds under dynamic lookup', () {
+      if (!Lapack.isAvailable) return;
+      _withDynamicLookup(() {
+        final a = Float64ComplexList.fromList([
+          const Complex(2, 0),
+          const Complex(0, -1),
+          const Complex(0, 1),
+          const Complex(2, 0),
+        ]);
+        final w = Float64ComplexList(2);
+        final vr = Float64ComplexList(4);
+        check(Lapack.zgeev(jobvr: 'V', n: 2, a: a, lda: 2, w: w, vr: vr))
+            .isTrue;
+        check(w[0].b.abs()).isCloseTo(0.0, 1e-10);
       });
     });
   });

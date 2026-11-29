@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:checks/checks.dart';
 import 'package:data/acceleration.dart';
+import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
 
 import '../test_utils.dart';
@@ -1480,6 +1481,269 @@ void main() {
       ).throws<RangeError>();
       check(
         () => Blas.strsm(m: 2, n: 2, a: a32, lda: 2, b: Float32List(2), ldb: 2),
+      ).throws<RangeError>();
+    });
+  });
+
+  group('Blas Complex (zgemv & zgemm)', () {
+    accelerationTest('zgemv computes NoTrans with complex alpha and beta', () {
+      // A = [[1+i, 2], [0, 1-i]], x = [1, i], y = [2, 1-i]
+      final a = Float64ComplexList.fromList([
+        const Complex(1, 1),
+        const Complex(2, 0),
+        const Complex(0, 0),
+        const Complex(1, -1),
+      ]);
+      final x = Float64ComplexList.fromList([
+        const Complex(1, 0),
+        const Complex(0, 1),
+      ]);
+      final y = Float64ComplexList.fromList([
+        const Complex(2, 0),
+        const Complex(1, -1),
+      ]);
+      check(
+        Blas.zgemv(
+          m: 2,
+          n: 2,
+          alpha: const Complex(2, -1),
+          a: a,
+          lda: 2,
+          x: x,
+          beta: const Complex(1, 1),
+          y: y,
+        ),
+      ).isTrue;
+      // A*x = [1+3i, 1+i]; alpha*(A*x) = [5+5i, 3+i]; beta*y = [2+2i, 2+0i]
+      check(y[0].a).isCloseTo(7.0, 1e-12);
+      check(y[0].b).isCloseTo(7.0, 1e-12);
+      check(y[1].a).isCloseTo(5.0, 1e-12);
+      check(y[1].b).isCloseTo(1.0, 1e-12);
+    });
+
+    accelerationTest('zgemv supports cblasTrans without conjugation', () {
+      final a = Float64ComplexList.fromList([
+        const Complex(1, 2),
+        const Complex(3, 4),
+        const Complex(5, 6),
+        const Complex(7, 8),
+      ]);
+      final x = Float64ComplexList.fromList([
+        const Complex(1, 0),
+        const Complex(0, 1),
+      ]);
+      final y = Float64ComplexList(2);
+      check(
+        Blas.zgemv(transA: cblasTrans, m: 2, n: 2, a: a, lda: 2, x: x, y: y),
+      ).isTrue;
+      // row 0 of A^T * x = (1+2i)*1 + (5+6i)*i = -5 + 7i
+      check(y[0].a).isCloseTo(-5.0, 1e-12);
+      check(y[0].b).isCloseTo(7.0, 1e-12);
+      // row 1 of A^T * x = (3+4i)*1 + (7+8i)*i = -5 + 11i
+      check(y[1].a).isCloseTo(-5.0, 1e-12);
+      check(y[1].b).isCloseTo(11.0, 1e-12);
+    });
+
+    accelerationTest('zgemv supports cblasConjTrans with conjugation', () {
+      final a = Float64ComplexList.fromList([
+        const Complex(1, 2),
+        const Complex(3, 4),
+        const Complex(5, 6),
+        const Complex(7, 8),
+      ]);
+      final x = Float64ComplexList.fromList([
+        const Complex(1, 0),
+        const Complex(0, 1),
+      ]);
+      final y = Float64ComplexList(2);
+      check(
+        Blas.zgemv(
+          transA: cblasConjTrans,
+          m: 2,
+          n: 2,
+          a: a,
+          lda: 2,
+          x: x,
+          y: y,
+        ),
+      ).isTrue;
+      // row 0 of A^H * x = (1-2i)*1 + (5-6i)*i = 7 + 3i
+      check(y[0].a).isCloseTo(7.0, 1e-12);
+      check(y[0].b).isCloseTo(3.0, 1e-12);
+      // row 1 of A^H * x = (3-4i)*1 + (7-8i)*i = 11 + 3i
+      check(y[1].a).isCloseTo(11.0, 1e-12);
+      check(y[1].b).isCloseTo(3.0, 1e-12);
+    });
+
+    accelerationTest('zgemv handles negative strides and offsets', () {
+      final a = Float64ComplexList.fromList([
+        Complex.zero,
+        const Complex(1, 0),
+        const Complex(0, 1),
+        const Complex(2, 0),
+        const Complex(0, -1),
+      ]);
+      final x = Float64ComplexList.fromList([
+        const Complex(3, 1),
+        const Complex(1, 2),
+      ]);
+      final y = Float64ComplexList.fromList([
+        const Complex(double.nan, double.nan),
+        const Complex(double.nan, double.nan),
+      ]);
+      check(
+        Blas.zgemv(
+          m: 2,
+          n: 2,
+          a: a,
+          aOffset: 1,
+          lda: 2,
+          x: x,
+          incX: -1,
+          y: y,
+          incY: -1,
+        ),
+      ).isTrue;
+      // x in reverse = [1+2i, 3+i]; y stored reversed: y[1]=Ax[0], y[0]=Ax[1]
+      check(y[1].a).isCloseTo(0.0, 1e-12);
+      check(y[1].b).isCloseTo(5.0, 1e-12);
+      check(y[0].a).isCloseTo(3.0, 1e-12);
+      check(y[0].b).isCloseTo(1.0, 1e-12);
+    });
+
+    test('zgemv validates arguments and bounds', () {
+      final a = Float64ComplexList(4);
+      final x = Float64ComplexList(2);
+      final y = Float64ComplexList(2);
+      check(() => Blas.zgemv(transA: 999, m: 2, n: 2, a: a, lda: 2, x: x, y: y))
+          .throws<ArgumentError>();
+      check(() => Blas.zgemv(m: 2, n: 2, a: a, lda: 2, x: x, incX: 0, y: y))
+          .throws<ArgumentError>();
+      check(
+        () => Blas.zgemv(
+          m: 2,
+          n: 2,
+          a: Float64ComplexList(2),
+          lda: 2,
+          x: x,
+          y: y,
+        ),
+      ).throws<RangeError>();
+    });
+
+    accelerationTest('zgemm computes complex matrix product (NoTrans)', () {
+      final a = Float64ComplexList.fromList([
+        const Complex(1, 1),
+        const Complex(2, 0),
+        const Complex(0, -1),
+        const Complex(1, 2),
+      ]);
+      final b = Float64ComplexList.fromList([
+        const Complex(2, 1),
+        const Complex(0, 1),
+        const Complex(1, -1),
+        const Complex(3, 0),
+      ]);
+      final c = Float64ComplexList.fromList(
+        List.filled(4, const Complex(double.nan, double.nan)),
+      );
+      check(
+        Blas.zgemm(m: 2, n: 2, k: 2, a: a, lda: 2, b: b, ldb: 2, c: c, ldc: 2),
+      ).isTrue;
+      // C[0,0] = (1+i)(2+i) + 2(1-i) = (1+3i) + (2-2i) = 3+i
+      check(c[0].a).isCloseTo(3.0, 1e-12);
+      check(c[0].b).isCloseTo(1.0, 1e-12);
+      // C[0,1] = (1+i)i + 6 = 5+i
+      check(c[1].a).isCloseTo(5.0, 1e-12);
+      check(c[1].b).isCloseTo(1.0, 1e-12);
+      // C[1,0] = -i(2+i) + (1+2i)(1-i) = (1-2i) + (3+i) = 4-i
+      check(c[2].a).isCloseTo(4.0, 1e-12);
+      check(c[2].b).isCloseTo(-1.0, 1e-12);
+      // C[1,1] = -i*i + 3(1+2i) = 4+6i
+      check(c[3].a).isCloseTo(4.0, 1e-12);
+      check(c[3].b).isCloseTo(6.0, 1e-12);
+    });
+
+    accelerationTest(
+      'zgemm computes ConjTrans A times Trans B with offsets and ld',
+      () {
+        // A is 2x2 with lda=3, aOffset=1 -> A^H * B^T
+        final a = Float64ComplexList.fromList([
+          const Complex(99, 99),
+          const Complex(1, 2),
+          const Complex(0, 1),
+          const Complex(99, 99),
+          const Complex(2, -1),
+          const Complex(3, 0),
+        ]);
+        final b = Float64ComplexList.fromList([
+          const Complex(1, 0),
+          const Complex(0, 1),
+          const Complex(2, 1),
+          const Complex(1, -1),
+        ]);
+        final c = Float64ComplexList.fromList([
+          const Complex(1, 1),
+          Complex.zero,
+          Complex.zero,
+          Complex.zero,
+        ]);
+        check(
+          Blas.zgemm(
+            transA: cblasConjTrans,
+            transB: cblasTrans,
+            m: 2,
+            n: 2,
+            k: 2,
+            alpha: const Complex(0, 1),
+            a: a,
+            aOffset: 1,
+            lda: 3,
+            b: b,
+            ldb: 2,
+            beta: const Complex(2, 0),
+            c: c,
+            ldc: 2,
+          ),
+        ).isTrue;
+        // (A^H * B^T)[0,0] = (1-2i)*1 + (2+i)*i = 0 + 0i -> c[0] = 2*(1+i)
+        check(c[0].a).isCloseTo(2.0, 1e-12);
+        check(c[0].b).isCloseTo(2.0, 1e-12);
+        // (A^H * B^T)[0,1] = (1-2i)*(2+i) + (2+i)*(1-i) = (4-3i)+(3-i) = 7-4i
+        // i*(7-4i) = 4+7i
+        check(c[1].a).isCloseTo(4.0, 1e-12);
+        check(c[1].b).isCloseTo(7.0, 1e-12);
+      },
+    );
+
+    test('zgemm validates arguments and bounds', () {
+      final a = Float64ComplexList(4);
+      check(
+        () => Blas.zgemm(
+          transB: 999,
+          m: 2,
+          n: 2,
+          k: 2,
+          a: a,
+          lda: 2,
+          b: a,
+          ldb: 2,
+          c: a,
+          ldc: 2,
+        ),
+      ).throws<ArgumentError>();
+      check(
+        () => Blas.zgemm(
+          m: 2,
+          n: 2,
+          k: 2,
+          a: Float64ComplexList(2),
+          lda: 2,
+          b: a,
+          ldb: 2,
+          c: a,
+          ldc: 2,
+        ),
       ).throws<RangeError>();
     });
   });

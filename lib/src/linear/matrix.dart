@@ -7,6 +7,7 @@ import '../tensor/operations/matmul.dart';
 import '../tensor/operations/operation.dart';
 import '../tensor/tensor.dart';
 import '../type/data_type.dart';
+import '../type/types/complex.dart';
 import '../type/utils/memory.dart';
 import 'operator.dart';
 import 'solvers/direct.dart';
@@ -962,6 +963,23 @@ class Matrix<T> implements LinearOperator<T> {
         incX: x.tensor.strides[0],
         beta: 0.0,
         y: res.tensor.data as Float32List,
+        yOffset: res.tensor.offset,
+        incY: res.tensor.strides[0],
+      );
+    } else if (tensor.data is Float64ComplexList &&
+        x.tensor.data is Float64ComplexList &&
+        res.tensor.data is Float64ComplexList) {
+      return Blas.zgemv(
+        transA: transA,
+        m: m,
+        n: n,
+        a: tensor.data as Float64ComplexList,
+        aOffset: tensor.offset,
+        lda: lda,
+        x: x.tensor.data as Float64ComplexList,
+        xOffset: x.tensor.offset,
+        incX: x.tensor.strides[0],
+        y: res.tensor.data as Float64ComplexList,
         yOffset: res.tensor.offset,
         incY: res.tensor.strides[0],
       );

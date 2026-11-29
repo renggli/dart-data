@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import '../utils/norm_accumulator.dart';
+import 'package:more/number.dart' show Complex;
 
+import '../../type/types/complex.dart';
+import '../utils/norm_accumulator.dart';
 import 'blas_validation.dart';
 import 'cblas_constants.dart';
 
@@ -1876,6 +1878,192 @@ abstract final class BlasDart {
             b[bRow + j] = isUnit ? sum : sum / a[aOffset + j * lda + j];
           }
         }
+      }
+    }
+    return true;
+  }
+
+  /// Computes complex matrix-vector product `y = alpha * op(A) * x + beta * y`
+  /// for [Float64ComplexList] buffers.
+  static bool zgemv({
+    required int transA,
+    required int m,
+    required int n,
+    required Complex alpha,
+    required Float64ComplexList a,
+    required int aOffset,
+    required int lda,
+    required Float64ComplexList x,
+    required int xOffset,
+    required int incX,
+    required Complex beta,
+    required Float64ComplexList y,
+    required int yOffset,
+    required int incY,
+  }) {
+    final isTransA = transA == cblasTrans || transA == cblasConjTrans;
+    final conjA = transA == cblasConjTrans;
+    final lenY = isTransA ? n : m;
+    final lenX = isTransA ? m : n;
+    if (lenY <= 0) return true;
+
+    final yData = y.data;
+    final xData = x.data;
+    final aData = a.data;
+    final startY = yOffset + (incY < 0 ? (1 - lenY) * incY : 0);
+    final ar = alpha.a.toDouble();
+    final ai = alpha.b.toDouble();
+    final br = beta.a.toDouble();
+    final bi = beta.b.toDouble();
+    final betaIsZero = br == 0.0 && bi == 0.0;
+    final betaIsOne = br == 1.0 && bi == 0.0;
+
+    if (lenX <= 0 || (ar == 0.0 && ai == 0.0)) {
+      if (betaIsZero) {
+        for (var i = 0; i < lenY; i++) {
+          final p = 2 * (startY + i * incY);
+          yData[p] = 0.0;
+          yData[p + 1] = 0.0;
+        }
+      } else if (!betaIsOne) {
+        for (var i = 0; i < lenY; i++) {
+          final p = 2 * (startY + i * incY);
+          final yr = yData[p];
+          final yi = yData[p + 1];
+          yData[p] = br * yr - bi * yi;
+          yData[p + 1] = br * yi + bi * yr;
+        }
+      }
+      return true;
+    }
+
+    final startX = xOffset + (incX < 0 ? (1 - lenX) * incX : 0);
+    for (var i = 0; i < lenY; i++) {
+      var sumRe = 0.0;
+      var sumIm = 0.0;
+      for (var j = 0; j < lenX; j++) {
+        final aIdx =
+            2 * (isTransA ? aOffset + j * lda + i : aOffset + i * lda + j);
+        final aRe = aData[aIdx];
+        final aIm = conjA ? -aData[aIdx + 1] : aData[aIdx + 1];
+        final xIdx = 2 * (startX + j * incX);
+        final xRe = xData[xIdx];
+        final xIm = xData[xIdx + 1];
+        sumRe += aRe * xRe - aIm * xIm;
+        sumIm += aRe * xIm + aIm * xRe;
+      }
+      final pRe = ar * sumRe - ai * sumIm;
+      final pIm = ar * sumIm + ai * sumRe;
+      final yIdx = 2 * (startY + i * incY);
+      if (betaIsZero) {
+        yData[yIdx] = pRe;
+        yData[yIdx + 1] = pIm;
+      } else {
+        final yr = yData[yIdx];
+        final yi = yData[yIdx + 1];
+        yData[yIdx] = pRe + br * yr - bi * yi;
+        yData[yIdx + 1] = pIm + br * yi + bi * yr;
+      }
+    }
+    return true;
+  }
+
+  /// Computes complex general matrix multiplication
+  /// `C = alpha * op(A) * op(B) + beta * C` for [Float64ComplexList] buffers.
+  static bool zgemm({
+    required int transA,
+    required int transB,
+    required int m,
+    required int n,
+    required int k,
+    required Complex alpha,
+    required Float64ComplexList a,
+    required int aOffset,
+    required int lda,
+    required Float64ComplexList b,
+    required int bOffset,
+    required int ldb,
+    required Complex beta,
+    required Float64ComplexList c,
+    required int cOffset,
+    required int ldc,
+  }) {
+    if (m <= 0 || n <= 0) return true;
+
+    final cData = c.data;
+    final aData = a.data;
+    final bData = b.data;
+    final ar = alpha.a.toDouble();
+    final ai = alpha.b.toDouble();
+    final br = beta.a.toDouble();
+    final bi = beta.b.toDouble();
+    final betaIsZero = br == 0.0 && bi == 0.0;
+    final betaIsOne = br == 1.0 && bi == 0.0;
+
+    if (k <= 0 || (ar == 0.0 && ai == 0.0)) {
+      if (betaIsZero) {
+        for (var i = 0; i < m; i++) {
+          final cRow = 2 * (cOffset + i * ldc);
+          cData.fillRange(cRow, cRow + 2 * n, 0.0);
+        }
+      } else if (!betaIsOne) {
+        for (var i = 0; i < m; i++) {
+          final cRow = cOffset + i * ldc;
+          for (var j = 0; j < n; j++) {
+            final p = 2 * (cRow + j);
+            final cr = cData[p];
+            final ci = cData[p + 1];
+            cData[p] = br * cr - bi * ci;
+            cData[p + 1] = br * ci + bi * cr;
+          }
+        }
+      }
+      return true;
+    }
+
+    if (betaIsZero) {
+      for (var i = 0; i < m; i++) {
+        final cRow = 2 * (cOffset + i * ldc);
+        cData.fillRange(cRow, cRow + 2 * n, 0.0);
+      }
+    } else if (!betaIsOne) {
+      for (var i = 0; i < m; i++) {
+        final cRow = cOffset + i * ldc;
+        for (var j = 0; j < n; j++) {
+          final p = 2 * (cRow + j);
+          final cr = cData[p];
+          final ci = cData[p + 1];
+          cData[p] = br * cr - bi * ci;
+          cData[p + 1] = br * ci + bi * cr;
+        }
+      }
+    }
+
+    final noTransA = transA == cblasNoTrans;
+    final conjA = transA == cblasConjTrans;
+    final noTransB = transB == cblasNoTrans;
+    final conjB = transB == cblasConjTrans;
+
+    for (var i = 0; i < m; i++) {
+      final cRow = 2 * (cOffset + i * ldc);
+      for (var j = 0; j < n; j++) {
+        var sumRe = 0.0;
+        var sumIm = 0.0;
+        for (var l = 0; l < k; l++) {
+          final aIdx =
+              2 * (noTransA ? aOffset + i * lda + l : aOffset + l * lda + i);
+          final aRe = aData[aIdx];
+          final aIm = conjA ? -aData[aIdx + 1] : aData[aIdx + 1];
+          final bIdx =
+              2 * (noTransB ? bOffset + l * ldb + j : bOffset + j * ldb + l);
+          final bRe = bData[bIdx];
+          final bIm = conjB ? -bData[bIdx + 1] : bData[bIdx + 1];
+          sumRe += aRe * bRe - aIm * bIm;
+          sumIm += aRe * bIm + aIm * bRe;
+        }
+        final cIdx = cRow + 2 * j;
+        cData[cIdx] += ar * sumRe - ai * sumIm;
+        cData[cIdx + 1] += ar * sumIm + ai * sumRe;
       }
     }
     return true;

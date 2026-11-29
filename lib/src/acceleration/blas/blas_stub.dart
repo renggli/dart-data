@@ -1,9 +1,15 @@
 // coverage:ignore-file
 import 'dart:typed_data';
 
+import 'package:more/number.dart' show Complex;
+
+import '../../type/types/complex.dart';
+
 /// Stub for native BLAS when FFI is unavailable.
 abstract final class BlasNative {
   static bool get isAvailable => false;
+  static bool get hasZgemv => false;
+  static bool get hasZgemm => false;
 
   static double? ddot({
     required int n,
@@ -359,5 +365,41 @@ abstract final class BlasNative {
     required Float32List b,
     required int bOffset,
     required int ldb,
+  }) => false;
+
+  static bool zgemv({
+    required int transA,
+    required int m,
+    required int n,
+    required Complex alpha,
+    required Float64ComplexList a,
+    required int aOffset,
+    required int lda,
+    required Float64ComplexList x,
+    required int xOffset,
+    required int incX,
+    required Complex beta,
+    required Float64ComplexList y,
+    required int yOffset,
+    required int incY,
+  }) => false;
+
+  static bool zgemm({
+    required int transA,
+    required int transB,
+    required int m,
+    required int n,
+    required int k,
+    required Complex alpha,
+    required Float64ComplexList a,
+    required int aOffset,
+    required int lda,
+    required Float64ComplexList b,
+    required int bOffset,
+    required int ldb,
+    required Complex beta,
+    required Float64ComplexList c,
+    required int cOffset,
+    required int ldc,
   }) => false;
 }

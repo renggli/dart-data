@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:checks/checks.dart';
 import 'package:data/src/acceleration/blas/blas_dart.dart';
 import 'package:data/src/acceleration/blas/cblas_constants.dart';
+import 'package:data/src/type/types/complex.dart';
+import 'package:more/number.dart' show Complex;
 import 'package:test/scaffolding.dart';
 
 void main() {
@@ -999,6 +1001,89 @@ void main() {
         ),
       ).isTrue;
       check(cSymm).deepEquals([2.0, 4.0, 6.0, 8.0]);
+    });
+
+    test('zgemv scales by complex beta when alpha is zero', () {
+      final y = Float64ComplexList.fromList([
+        const Complex(1, 2),
+        const Complex(3, 4),
+      ]);
+      check(
+        BlasDart.zgemv(
+          transA: cblasNoTrans,
+          m: 2,
+          n: 2,
+          alpha: Complex.zero,
+          a: Float64ComplexList(4),
+          aOffset: 0,
+          lda: 2,
+          x: Float64ComplexList(2),
+          xOffset: 0,
+          incX: 1,
+          beta: const Complex(0, 2),
+          y: y,
+          yOffset: 0,
+          incY: 1,
+        ),
+      ).isTrue;
+      check(y[0].a).isCloseTo(-4.0, 1e-12);
+      check(y[0].b).isCloseTo(2.0, 1e-12);
+      check(y[1].a).isCloseTo(-8.0, 1e-12);
+      check(y[1].b).isCloseTo(6.0, 1e-12);
+    });
+
+    test('zgemv returns true on empty matrix', () {
+      check(
+        BlasDart.zgemv(
+          transA: cblasNoTrans,
+          m: 0,
+          n: 2,
+          alpha: Complex.one,
+          a: Float64ComplexList(0),
+          aOffset: 0,
+          lda: 2,
+          x: Float64ComplexList(2),
+          xOffset: 0,
+          incX: 1,
+          beta: Complex.zero,
+          y: Float64ComplexList(0),
+          yOffset: 0,
+          incY: 1,
+        ),
+      ).isTrue;
+    });
+
+    test('zgemm scales C when k is zero and beta is complex', () {
+      final c = Float64ComplexList.fromList([
+        const Complex(1, 1),
+        const Complex(2, 0),
+        const Complex(0, 2),
+        const Complex(3, -1),
+      ]);
+      check(
+        BlasDart.zgemm(
+          transA: cblasNoTrans,
+          transB: cblasNoTrans,
+          m: 2,
+          n: 2,
+          k: 0,
+          alpha: Complex.one,
+          a: Float64ComplexList(0),
+          aOffset: 0,
+          lda: 1,
+          b: Float64ComplexList(0),
+          bOffset: 0,
+          ldb: 2,
+          beta: const Complex(0, -1),
+          c: c,
+          cOffset: 0,
+          ldc: 2,
+        ),
+      ).isTrue;
+      check(c[0].a).isCloseTo(1.0, 1e-12);
+      check(c[0].b).isCloseTo(-1.0, 1e-12);
+      check(c[3].a).isCloseTo(-1.0, 1e-12);
+      check(c[3].b).isCloseTo(-3.0, 1e-12);
     });
   });
 }

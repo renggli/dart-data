@@ -117,5 +117,22 @@ void main() {
       check(x.get(0, 0)).isCloseTo(8.0, 1e-4);
       check(x.get(1, 0)).isCloseTo(-3.0, 1e-4);
     });
+
+    test('solveDirect complex square system preserves complex type', () {
+      final a = Matrix<Complex>.fromRows([
+        [const Complex(2, 1), Complex.one],
+        [Complex.one, const Complex(3, -1)],
+      ], type: DataType.complex);
+      final b = Matrix<Complex>.fromRows([
+        [const Complex(3, 1)],
+        [const Complex(4, -1)],
+      ], type: DataType.complex);
+      final x = solveDirect(a, b);
+      check(x.type).equals(DataType.complex);
+      check(x.get(0, 0).a).isCloseTo(1.0, 1e-10);
+      check(x.get(0, 0).b).isCloseTo(0.0, 1e-10);
+      check(x.get(1, 0).a).isCloseTo(1.0, 1e-10);
+      check(x.get(1, 0).b).isCloseTo(0.0, 1e-10);
+    });
   });
 }

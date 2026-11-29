@@ -1,5 +1,8 @@
 import 'dart:typed_data';
 
+import 'package:more/number.dart' show Complex;
+
+import '../../type/types/complex.dart';
 import '../utils/dispatcher.dart';
 import 'blas_dart.dart';
 import 'blas_stub.dart' if (dart.library.ffi) 'blas_native.dart';
@@ -1465,6 +1468,162 @@ abstract final class Blas {
         b: b,
         bOffset: bOffset,
         ldb: ldb,
+      ),
+    );
+  }
+
+  /// Computes complex matrix-vector product `y := alpha * op(A) * x + beta * y`
+  /// for [Float64ComplexList] buffers.
+  ///
+  /// [aOffset], [lda], [xOffset], [incX], [yOffset], and [incY] are measured in
+  /// complex elements. Supports [cblasNoTrans], [cblasTrans], and
+  /// [cblasConjTrans] for [transA].
+  static bool zgemv({
+    int transA = cblasNoTrans,
+    required int m,
+    required int n,
+    Complex alpha = Complex.one,
+    required Float64ComplexList a,
+    int aOffset = 0,
+    required int lda,
+    required Float64ComplexList x,
+    int xOffset = 0,
+    int incX = 1,
+    Complex beta = Complex.zero,
+    required Float64ComplexList y,
+    int yOffset = 0,
+    int incY = 1,
+  }) {
+    checkBlasTrans(transA, 'transA');
+    checkBlasInc(incX, 'incX');
+    checkBlasInc(incY, 'incY');
+    checkBlasOffset(aOffset, a.length, 'aOffset');
+    checkBlasOffset(xOffset, x.length, 'xOffset');
+    checkBlasOffset(yOffset, y.length, 'yOffset');
+    final isTransA = transA == cblasTrans || transA == cblasConjTrans;
+    final lenY = isTransA ? n : m;
+    final lenX = isTransA ? m : n;
+    checkBlasMatrixLeadingDim(lda, 'lda', n);
+    checkBlasMatrixBounds(a.length, m, n, aOffset, lda, 'a');
+    checkBlasVectorBounds(x.length, lenX, xOffset, incX, 'x');
+    checkBlasVectorBounds(y.length, lenY, yOffset, incY, 'y');
+    return executeAcceleratedOperation(
+      feature: 'BLAS',
+      operation: 'zgemv',
+      isAvailable: isAvailable && BlasNative.hasZgemv,
+      accelerate: () => BlasNative.zgemv(
+        transA: transA,
+        m: m,
+        n: n,
+        alpha: alpha,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        x: x,
+        xOffset: xOffset,
+        incX: incX,
+        beta: beta,
+        y: y,
+        yOffset: yOffset,
+        incY: incY,
+      ),
+      fallback: () => BlasDart.zgemv(
+        transA: transA,
+        m: m,
+        n: n,
+        alpha: alpha,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        x: x,
+        xOffset: xOffset,
+        incX: incX,
+        beta: beta,
+        y: y,
+        yOffset: yOffset,
+        incY: incY,
+      ),
+    );
+  }
+
+  /// Computes complex general matrix multiplication
+  /// `C := alpha * op(A) * op(B) + beta * C` for [Float64ComplexList] buffers.
+  ///
+  /// Offsets and leading dimensions are measured in complex elements. Supports
+  /// [cblasNoTrans], [cblasTrans], and [cblasConjTrans] for [transA] and
+  /// [transB].
+  static bool zgemm({
+    int transA = cblasNoTrans,
+    int transB = cblasNoTrans,
+    required int m,
+    required int n,
+    required int k,
+    Complex alpha = Complex.one,
+    required Float64ComplexList a,
+    int aOffset = 0,
+    required int lda,
+    required Float64ComplexList b,
+    int bOffset = 0,
+    required int ldb,
+    Complex beta = Complex.zero,
+    required Float64ComplexList c,
+    int cOffset = 0,
+    required int ldc,
+  }) {
+    checkBlasTrans(transA, 'transA');
+    checkBlasTrans(transB, 'transB');
+    checkBlasOffset(aOffset, a.length, 'aOffset');
+    checkBlasOffset(bOffset, b.length, 'bOffset');
+    checkBlasOffset(cOffset, c.length, 'cOffset');
+    final aCols = transA == cblasNoTrans ? k : m;
+    final aRows = transA == cblasNoTrans ? m : k;
+    final bCols = transB == cblasNoTrans ? n : k;
+    final bRows = transB == cblasNoTrans ? k : n;
+    checkBlasMatrixLeadingDim(lda, 'lda', aCols);
+    checkBlasMatrixLeadingDim(ldb, 'ldb', bCols);
+    checkBlasMatrixLeadingDim(ldc, 'ldc', n);
+    checkBlasMatrixBounds(a.length, aRows, aCols, aOffset, lda, 'a');
+    checkBlasMatrixBounds(b.length, bRows, bCols, bOffset, ldb, 'b');
+    checkBlasMatrixBounds(c.length, m, n, cOffset, ldc, 'c');
+    return executeAcceleratedOperation(
+      feature: 'BLAS',
+      operation: 'zgemm',
+      isAvailable: isAvailable && BlasNative.hasZgemm,
+      accelerate: () => BlasNative.zgemm(
+        transA: transA,
+        transB: transB,
+        m: m,
+        n: n,
+        k: k,
+        alpha: alpha,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        b: b,
+        bOffset: bOffset,
+        ldb: ldb,
+        beta: beta,
+        c: c,
+        cOffset: cOffset,
+        ldc: ldc,
+      ),
+      fallback: () => BlasDart.zgemm(
+        transA: transA,
+        transB: transB,
+        m: m,
+        n: n,
+        k: k,
+        alpha: alpha,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        b: b,
+        bOffset: bOffset,
+        ldb: ldb,
+        beta: beta,
+        c: c,
+        cOffset: cOffset,
+        ldc: ldc,
       ),
     );
   }

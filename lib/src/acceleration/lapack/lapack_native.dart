@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
+import '../../type/types/complex.dart';
 import '../blas/cblas_constants.dart';
 import '../utils/library_loader_ffi.dart';
 
@@ -46,6 +47,10 @@ abstract final class LapackNative {
   static final bool _hasSgels = hasSymbol('sgels_', _libs);
   static final bool _hasLapackeSgesvd = hasSymbol('LAPACKE_sgesvd', _libs);
   static final bool _hasSgesvd = hasSymbol('sgesvd_', _libs);
+  static final bool _hasLapackeZgesv = hasSymbol('LAPACKE_zgesv', _libs);
+  static final bool _hasZgesv = hasSymbol('zgesv_', _libs);
+  static final bool _hasLapackeZgeev = hasSymbol('LAPACKE_zgeev', _libs);
+  static final bool _hasZgeev = hasSymbol('zgeev_', _libs);
 
   /// Whether native LAPACK is available.
   static bool get isAvailable =>
@@ -73,7 +78,11 @@ abstract final class LapackNative {
           _hasLapackeSgels ||
           _hasSgels ||
           _hasLapackeSgesvd ||
-          _hasSgesvd);
+          _hasSgesvd ||
+          _hasLapackeZgesv ||
+          _hasZgesv ||
+          _hasLapackeZgeev ||
+          _hasZgeev);
 
   static bool get hasDpotrf => _hasLapackeDpotrf || _hasDpotrf;
   static bool get hasDgesv => _hasLapackeDgesv || _hasClapackDgesv || _hasDgesv;
@@ -91,6 +100,8 @@ abstract final class LapackNative {
   static bool get hasSgesv => _hasLapackeSgesv || _hasClapackSgesv || _hasSgesv;
   static bool get hasSgels => _hasLapackeSgels || _hasSgels;
   static bool get hasSgesvd => _hasLapackeSgesvd || _hasSgesvd;
+  static bool get hasZgesv => _hasLapackeZgesv || _hasZgesv;
+  static bool get hasZgeev => _hasLapackeZgeev || _hasZgeev;
 
   static bool? dpotrf({
     required int uplo,
@@ -2299,6 +2310,337 @@ abstract final class LapackNative {
     return false;
   }
 
+  static bool? zgesv({
+    required int n,
+    required int nrhs,
+    required Float64ComplexList a,
+    required int aOffset,
+    required int lda,
+    Int32List? ipiv,
+    int ipivOffset = 0,
+    required Float64ComplexList b,
+    required int bOffset,
+    required int ldb,
+  }) {
+    if (!hasZgesv) return null;
+    if (n < 0 || nrhs < 0 || lda < n || (nrhs > 0 && ldb < nrhs)) return false;
+    if (n == 0 || nrhs == 0) return true;
+    final aRaw = a.data;
+    final bRaw = b.data;
+    if (a.length < aOffset + (n - 1) * lda + n ||
+        b.length < bOffset + (n - 1) * ldb + nrhs) {
+      return false;
+    }
+    for (var i = 0; i < n; i++) {
+      for (var j = 0; j < n; j++) {
+        final p = 2 * (aOffset + i * lda + j);
+        if (!aRaw[p].isFinite || !aRaw[p + 1].isFinite) return false;
+      }
+    }
+    for (var i = 0; i < n; i++) {
+      for (var j = 0; j < nrhs; j++) {
+        final p = 2 * (bOffset + i * ldb + j);
+        if (!bRaw[p].isFinite || !bRaw[p + 1].isFinite) return false;
+      }
+    }
+
+    if (_hasLapackeZgesv) {
+      return using((arena) {
+        final aPtr = arena<ffi.Double>(2 * n * n);
+        for (var i = 0; i < n; i++) {
+          for (var j = 0; j < n; j++) {
+            final src = 2 * (aOffset + i * lda + j);
+            final dst = 2 * (i * n + j);
+            aPtr[dst] = aRaw[src];
+            aPtr[dst + 1] = aRaw[src + 1];
+          }
+        }
+        final ipivPtr = arena<ffi.Int32>(n);
+        final int info;
+        if (useDynamicLookup) {
+          final fn = _dynLapackeZgesv;
+          if (fn == null) return null;
+          final bSpan = (n - 1) * ldb + nrhs;
+          final bPtr = copyFloat64ToArena(arena, bRaw, 2 * bOffset, 2 * bSpan);
+          info = fn(cblasRowMajor, n, nrhs, aPtr, n, ipivPtr, bPtr, ldb);
+          if (info < 0) return false;
+          if (ipiv != null) {
+            for (var k = 0; k < n; k++) {
+              ipiv[ipivOffset + k] = ipivPtr[k] - 1;
+            }
+          }
+          if (info != 0) return false;
+          for (var i = 0; i < 2 * n * n; i++) {
+            if (!aPtr[i].isFinite) return false;
+          }
+          copyFloat64FromArena(bPtr, bRaw, 2 * bOffset, 2 * bSpan);
+          return true;
+        }
+        final bView = bOffset == 0
+            ? bRaw
+            : Float64List.sublistView(bRaw, 2 * bOffset);
+        info = _lapackeZgesv(
+          cblasRowMajor,
+          n,
+          nrhs,
+          aPtr,
+          n,
+          ipivPtr,
+          bView.address,
+          ldb,
+        );
+        if (info < 0) return false;
+        if (ipiv != null) {
+          for (var k = 0; k < n; k++) {
+            ipiv[ipivOffset + k] = ipivPtr[k] - 1;
+          }
+        }
+        if (info != 0) return false;
+        for (var i = 0; i < 2 * n * n; i++) {
+          if (!aPtr[i].isFinite) return false;
+        }
+        return true;
+      });
+    }
+
+    if (_hasZgesv) {
+      return using((arena) {
+        final fn = useDynamicLookup ? _dynFortranZgesv : _fortranZgesv;
+        if (fn == null) return null;
+        final fA = arena<ffi.Double>(2 * n * n);
+        for (var i = 0; i < n; i++) {
+          for (var j = 0; j < n; j++) {
+            final src = 2 * (aOffset + i * lda + j);
+            final dst = 2 * (j * n + i);
+            fA[dst] = aRaw[src];
+            fA[dst + 1] = aRaw[src + 1];
+          }
+        }
+        final fB = arena<ffi.Double>(2 * n * nrhs);
+        for (var i = 0; i < n; i++) {
+          for (var j = 0; j < nrhs; j++) {
+            final src = 2 * (bOffset + i * ldb + j);
+            final dst = 2 * (j * n + i);
+            fB[dst] = bRaw[src];
+            fB[dst + 1] = bRaw[src + 1];
+          }
+        }
+        final nPtr = arena<ffi.Int32>()..value = n;
+        final nrhsPtr = arena<ffi.Int32>()..value = nrhs;
+        final ldaPtr = arena<ffi.Int32>()..value = n;
+        final ldbPtr = arena<ffi.Int32>()..value = n;
+        final ipivPtr = arena<ffi.Int32>(n);
+        final info = arena<ffi.Int32>();
+        fn(nPtr, nrhsPtr, fA, ldaPtr, ipivPtr, fB, ldbPtr, info);
+        if (info.value < 0) return false;
+        if (ipiv != null) {
+          for (var k = 0; k < n; k++) {
+            ipiv[ipivOffset + k] = ipivPtr[k] - 1;
+          }
+        }
+        if (info.value != 0) return false;
+        for (var i = 0; i < n; i++) {
+          for (var j = 0; j < nrhs; j++) {
+            final src = 2 * (j * n + i);
+            final dst = 2 * (bOffset + i * ldb + j);
+            bRaw[dst] = fB[src];
+            bRaw[dst + 1] = fB[src + 1];
+          }
+        }
+        return true;
+      });
+    }
+
+    return false;
+  }
+
+  static bool? zgeev({
+    required String jobvl,
+    required String jobvr,
+    required int n,
+    required Float64ComplexList a,
+    required int aOffset,
+    required int lda,
+    required Float64ComplexList w,
+    required int wOffset,
+    Float64ComplexList? vl,
+    int vlOffset = 0,
+    int? ldvl,
+    Float64ComplexList? vr,
+    int vrOffset = 0,
+    int? ldvr,
+  }) {
+    if (!hasZgeev) return null;
+    final normJobvl = jobvl.toUpperCase();
+    final normJobvr = jobvr.toUpperCase();
+    final wantVl = normJobvl == 'V';
+    final wantVr = normJobvr == 'V';
+    final effLdvl = ldvl ?? n;
+    final effLdvr = ldvr ?? n;
+    if (n < 0 || lda < n) return false;
+    if (normJobvl != 'V' && normJobvl != 'N') return false;
+    if (normJobvr != 'V' && normJobvr != 'N') return false;
+    if (wantVl && (vl == null || effLdvl < n)) return false;
+    if (wantVr && (vr == null || effLdvr < n)) return false;
+    if (n == 0) return true;
+
+    final aRaw = a.data;
+    final wRaw = w.data;
+    for (var i = 0; i < n; i++) {
+      for (var j = 0; j < n; j++) {
+        final p = 2 * (aOffset + i * lda + j);
+        if (!aRaw[p].isFinite || !aRaw[p + 1].isFinite) return false;
+      }
+    }
+
+    if (_hasLapackeZgeev) {
+      return using((arena) {
+        final aCopy = arena<ffi.Double>(2 * n * n);
+        for (var i = 0; i < n; i++) {
+          for (var j = 0; j < n; j++) {
+            final src = 2 * (aOffset + i * lda + j);
+            final dst = 2 * (i * n + j);
+            aCopy[dst] = aRaw[src];
+            aCopy[dst + 1] = aRaw[src + 1];
+          }
+        }
+        final wPtr = arena<ffi.Double>(2 * n);
+        final vlSpan = wantVl ? (n - 1) * effLdvl + n : 1;
+        final vrSpan = wantVr ? (n - 1) * effLdvr + n : 1;
+        final vlPtr = arena<ffi.Double>(2 * vlSpan);
+        final vrPtr = arena<ffi.Double>(2 * vrSpan);
+        final fn = useDynamicLookup ? _dynLapackeZgeev : _lapackeZgeev;
+        if (fn == null) return null;
+        final info = fn(
+          cblasRowMajor,
+          normJobvl.codeUnitAt(0),
+          normJobvr.codeUnitAt(0),
+          n,
+          aCopy,
+          n,
+          wPtr,
+          vlPtr,
+          wantVl ? effLdvl : 1,
+          vrPtr,
+          wantVr ? effLdvr : 1,
+        );
+        if (info != 0) return false;
+        for (var i = 0; i < 2 * n; i++) {
+          if (!wPtr[i].isFinite) return false;
+        }
+        copyFloat64FromArena(wPtr, wRaw, 2 * wOffset, 2 * n);
+        if (wantVl) {
+          copyFloat64FromArena(vlPtr, vl!.data, 2 * vlOffset, 2 * vlSpan);
+        }
+        if (wantVr) {
+          copyFloat64FromArena(vrPtr, vr!.data, 2 * vrOffset, 2 * vrSpan);
+        }
+        return true;
+      });
+    }
+
+    if (_hasZgeev) {
+      return using((arena) {
+        final fn = useDynamicLookup ? _dynFortranZgeev : _fortranZgeev;
+        if (fn == null) return null;
+        final fA = arena<ffi.Double>(2 * n * n);
+        for (var i = 0; i < n; i++) {
+          for (var j = 0; j < n; j++) {
+            final src = 2 * (aOffset + i * lda + j);
+            final dst = 2 * (j * n + i);
+            fA[dst] = aRaw[src];
+            fA[dst + 1] = aRaw[src + 1];
+          }
+        }
+        final jobvlPtr = arena<ffi.Uint8>()..value = normJobvl.codeUnitAt(0);
+        final jobvrPtr = arena<ffi.Uint8>()..value = normJobvr.codeUnitAt(0);
+        final nPtr = arena<ffi.Int32>()..value = n;
+        final ldaPtr = arena<ffi.Int32>()..value = n;
+        final wPtr = arena<ffi.Double>(2 * n);
+        final fVl = wantVl
+            ? arena<ffi.Double>(2 * n * n)
+            : arena<ffi.Double>(2);
+        final ldvlPtr = arena<ffi.Int32>()..value = wantVl ? n : 1;
+        final fVr = wantVr
+            ? arena<ffi.Double>(2 * n * n)
+            : arena<ffi.Double>(2);
+        final ldvrPtr = arena<ffi.Int32>()..value = wantVr ? n : 1;
+        final rwork = arena<ffi.Double>(2 * n);
+        final info = arena<ffi.Int32>();
+
+        final lworkQuery = arena<ffi.Int32>()..value = -1;
+        final workQuery = arena<ffi.Double>(2);
+        fn(
+          jobvlPtr,
+          jobvrPtr,
+          nPtr,
+          fA,
+          ldaPtr,
+          wPtr,
+          fVl,
+          ldvlPtr,
+          fVr,
+          ldvrPtr,
+          workQuery,
+          lworkQuery,
+          rwork,
+          info,
+        );
+        if (info.value != 0) return false;
+
+        final optLwork = math.max(1, workQuery[0].toInt());
+        final work = arena<ffi.Double>(2 * optLwork);
+        final lworkPtr = arena<ffi.Int32>()..value = optLwork;
+        fn(
+          jobvlPtr,
+          jobvrPtr,
+          nPtr,
+          fA,
+          ldaPtr,
+          wPtr,
+          fVl,
+          ldvlPtr,
+          fVr,
+          ldvrPtr,
+          work,
+          lworkPtr,
+          rwork,
+          info,
+        );
+        if (info.value != 0) return false;
+        for (var i = 0; i < 2 * n; i++) {
+          if (!wPtr[i].isFinite) return false;
+        }
+        copyFloat64FromArena(wPtr, wRaw, 2 * wOffset, 2 * n);
+        if (wantVl) {
+          final vlRaw = vl!.data;
+          for (var i = 0; i < n; i++) {
+            for (var j = 0; j < n; j++) {
+              final src = 2 * (j * n + i);
+              final dst = 2 * (vlOffset + i * effLdvl + j);
+              vlRaw[dst] = fVl[src];
+              vlRaw[dst + 1] = fVl[src + 1];
+            }
+          }
+        }
+        if (wantVr) {
+          final vrRaw = vr!.data;
+          for (var i = 0; i < n; i++) {
+            for (var j = 0; j < n; j++) {
+              final src = 2 * (j * n + i);
+              final dst = 2 * (vrOffset + i * effLdvr + j);
+              vrRaw[dst] = fVr[src];
+              vrRaw[dst + 1] = fVr[src + 1];
+            }
+          }
+        }
+        return true;
+      });
+    }
+
+    return false;
+  }
+
   // --- Cached DynamicLibrary Lookup Closures (Windows) ---
 
   static final _dynLapackeDpotrf =
@@ -2471,6 +2813,26 @@ abstract final class LapackNative {
         'sgesvd_',
         _libs,
       )?.asFunction<_FortranSgesvdDart>(isLeaf: true);
+  static final _dynLapackeZgesv =
+      lookupSymbol<ffi.NativeFunction<_LapackeZgesvNative>>(
+        'LAPACKE_zgesv',
+        _libs,
+      )?.asFunction<_LapackeZgesvDart>(isLeaf: true);
+  static final _dynFortranZgesv =
+      lookupSymbol<ffi.NativeFunction<_FortranZgesvNative>>(
+        'zgesv_',
+        _libs,
+      )?.asFunction<_FortranZgesvDart>(isLeaf: true);
+  static final _dynLapackeZgeev =
+      lookupSymbol<ffi.NativeFunction<_LapackeZgeevNative>>(
+        'LAPACKE_zgeev',
+        _libs,
+      )?.asFunction<_LapackeZgeevDart>(isLeaf: true);
+  static final _dynFortranZgeev =
+      lookupSymbol<ffi.NativeFunction<_FortranZgeevNative>>(
+        'zgeev_',
+        _libs,
+      )?.asFunction<_FortranZgeevDart>(isLeaf: true);
 }
 
 // --- LAPACK Typedefs for Dynamic Lookup ---
@@ -3494,6 +3856,71 @@ typedef _FortranSgesvdDart = void Function(
   ffi.Pointer<ffi.Int32>,
 );
 
+typedef _LapackeZgesvNative = _LapackeDgesvNative;
+typedef _LapackeZgesvDart = _LapackeDgesvDart;
+typedef _FortranZgesvNative = _FortranDgesvNative;
+typedef _FortranZgesvDart = _FortranDgesvDart;
+
+typedef _LapackeZgeevNative = ffi.Int32 Function(
+  ffi.Int32,
+  ffi.Uint8,
+  ffi.Uint8,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+);
+typedef _LapackeZgeevDart = int Function(
+  int,
+  int,
+  int,
+  int,
+  ffi.Pointer<ffi.Double>,
+  int,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Double>,
+  int,
+  ffi.Pointer<ffi.Double>,
+  int,
+);
+
+typedef _FortranZgeevNative = ffi.Void Function(
+  ffi.Pointer<ffi.Uint8>,
+  ffi.Pointer<ffi.Uint8>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+);
+typedef _FortranZgeevDart = void Function(
+  ffi.Pointer<ffi.Uint8>,
+  ffi.Pointer<ffi.Uint8>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+);
+
 @ffi.Native<_LapackeDgetrfNative>(symbol: 'LAPACKE_dgetrf', isLeaf: true)
 external int _lapackeDgetrf(
   int matrixLayout,
@@ -3748,5 +4175,62 @@ external void _fortranSgesvd(
   ffi.Pointer<ffi.Int32> ldvt,
   ffi.Pointer<ffi.Float> work,
   ffi.Pointer<ffi.Int32> lwork,
+  ffi.Pointer<ffi.Int32> info,
+);
+
+@ffi.Native<_LapackeZgesvNative>(symbol: 'LAPACKE_zgesv', isLeaf: true)
+external int _lapackeZgesv(
+  int matrixLayout,
+  int n,
+  int nrhs,
+  ffi.Pointer<ffi.Double> a,
+  int lda,
+  ffi.Pointer<ffi.Int32> ipiv,
+  ffi.Pointer<ffi.Double> b,
+  int ldb,
+);
+
+@ffi.Native<_FortranZgesvNative>(symbol: 'zgesv_', isLeaf: true)
+external void _fortranZgesv(
+  ffi.Pointer<ffi.Int32> n,
+  ffi.Pointer<ffi.Int32> nrhs,
+  ffi.Pointer<ffi.Double> a,
+  ffi.Pointer<ffi.Int32> lda,
+  ffi.Pointer<ffi.Int32> ipiv,
+  ffi.Pointer<ffi.Double> b,
+  ffi.Pointer<ffi.Int32> ldb,
+  ffi.Pointer<ffi.Int32> info,
+);
+
+@ffi.Native<_LapackeZgeevNative>(symbol: 'LAPACKE_zgeev', isLeaf: true)
+external int _lapackeZgeev(
+  int matrixLayout,
+  int jobvl,
+  int jobvr,
+  int n,
+  ffi.Pointer<ffi.Double> a,
+  int lda,
+  ffi.Pointer<ffi.Double> w,
+  ffi.Pointer<ffi.Double> vl,
+  int ldvl,
+  ffi.Pointer<ffi.Double> vr,
+  int ldvr,
+);
+
+@ffi.Native<_FortranZgeevNative>(symbol: 'zgeev_', isLeaf: true)
+external void _fortranZgeev(
+  ffi.Pointer<ffi.Uint8> jobvl,
+  ffi.Pointer<ffi.Uint8> jobvr,
+  ffi.Pointer<ffi.Int32> n,
+  ffi.Pointer<ffi.Double> a,
+  ffi.Pointer<ffi.Int32> lda,
+  ffi.Pointer<ffi.Double> w,
+  ffi.Pointer<ffi.Double> vl,
+  ffi.Pointer<ffi.Int32> ldvl,
+  ffi.Pointer<ffi.Double> vr,
+  ffi.Pointer<ffi.Int32> ldvr,
+  ffi.Pointer<ffi.Double> work,
+  ffi.Pointer<ffi.Int32> lwork,
+  ffi.Pointer<ffi.Double> rwork,
   ffi.Pointer<ffi.Int32> info,
 );
