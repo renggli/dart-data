@@ -9,8 +9,11 @@ import 'package:ffi/ffi.dart';
 import '../../type/data_type.dart';
 import '../arrow_string_series.dart';
 import '../bitmask.dart';
+import '../categorical_series.dart';
 import '../dataframe.dart';
 import '../series.dart';
+import '../temporal_series.dart';
+import 'arrow_ipc.dart' show float16ToDouble;
 
 /// Flag indicating that dictionary values are ordered.
 const int arrowFlagDictionaryOrdered = 1;
@@ -346,7 +349,124 @@ void exportSeriesToArrowC({
       maskBuffer = maskPtr.cast();
     }
 
-    if (series is ArrowStringSeries) {
+    if (series is CategoricalSeries) {
+      outSchemaPtr.ref.flags =
+          (isNullable ? arrowFlagNullable : 0) |
+          (series.ordered ? arrowFlagDictionaryOrdered : 0);
+      final dictSchema = calloc<ArrowSchema>();
+      final dictArray = calloc<ArrowArray>();
+      _zeroArrowDescriptors(dictSchema, dictArray);
+      outSchemaPtr.ref.dictionary = dictSchema;
+      outArrayPtr.ref.dictionary = dictArray;
+      exportSeriesToArrowC(
+        series: ArrowStringSeries.fromList('', series.categories),
+        outSchema: dictSchema,
+        outArray: dictArray,
+        nullable: false,
+      );
+
+      outArrayPtr.ref.n_buffers = 2;
+      final buffers = calloc<ffi.Pointer<ffi.Void>>(2);
+      buffers[0] = maskBuffer;
+      final byteLength = series.codes.lengthInBytes;
+      final dataPtr = calloc<ffi.Uint8>(byteLength == 0 ? 1 : byteLength);
+      if (byteLength > 0) {
+        dataPtr
+            .asTypedList(byteLength)
+            .setAll(0, Uint8List.sublistView(series.codes));
+      }
+      buffers[1] = dataPtr.cast();
+      outArrayPtr.ref.buffers = buffers;
+    } else if (_isListCSeries(series)) {
+      final flat = <Object?>[];
+      final offsets = Int32List(series.length + 1);
+      for (var i = 0; i < series.length; i++) {
+        offsets[i] = flat.length;
+        final v = series[i];
+        if (v is Iterable<Object?>) {
+          flat.addAll(v);
+        }
+      }
+      offsets[series.length] = flat.length;
+
+      final DataType<Object?> childType;
+      if (flat.any((e) => e != null)) {
+        childType = DataType.fromIterable(flat);
+      } else if (series is ObjectSeries<List<double>>) {
+        childType = DataType.float64;
+      } else if (series is ObjectSeries<List<String>>) {
+        childType = DataType.string;
+      } else if (series is ObjectSeries<List<bool>>) {
+        childType = DataType.boolean;
+      } else {
+        childType = DataType.int32;
+      }
+      final childSeries = Series<Object?>.fromList(
+        'item',
+        flat,
+        type: childType,
+      );
+
+      outSchemaPtr.ref.n_children = 1;
+      outArrayPtr.ref.n_children = 1;
+      final childSchemas = calloc<ffi.Pointer<ArrowSchema>>(1);
+      final childArrays = calloc<ffi.Pointer<ArrowArray>>(1);
+      final childSchema = calloc<ArrowSchema>();
+      final childArray = calloc<ArrowArray>();
+      _zeroArrowDescriptors(childSchema, childArray);
+      childSchemas[0] = childSchema;
+      childArrays[0] = childArray;
+      outSchemaPtr.ref.children = childSchemas;
+      outArrayPtr.ref.children = childArrays;
+
+      exportSeriesToArrowC(
+        series: childSeries,
+        outSchema: childSchema,
+        outArray: childArray,
+        nullable: true,
+      );
+
+      outArrayPtr.ref.n_buffers = 2;
+      final buffers = calloc<ffi.Pointer<ffi.Void>>(2);
+      buffers[0] = maskBuffer;
+      final offByteLength = offsets.lengthInBytes;
+      final offPtr = calloc<ffi.Uint8>(offByteLength);
+      offPtr
+          .asTypedList(offByteLength)
+          .setAll(0, Uint8List.sublistView(offsets));
+      buffers[1] = offPtr.cast();
+      outArrayPtr.ref.buffers = buffers;
+    } else if (series is DateTimeSeries ||
+        series is DurationSeries ||
+        series.dataType == DataType.dateTime ||
+        series.dataType == DataType.duration) {
+      outArrayPtr.ref.n_buffers = 2;
+      final buffers = calloc<ffi.Pointer<ffi.Void>>(2);
+      buffers[0] = maskBuffer;
+      final byteLength = series.length * 8;
+      final dataPtr = calloc<ffi.Uint8>(byteLength == 0 ? 1 : byteLength);
+      if (series.length > 0) {
+        final i64 = Int64List(series.length);
+        if (series is DateTimeSeries) {
+          i64.setAll(0, series.microseconds);
+        } else if (series is DurationSeries) {
+          i64.setAll(0, series.microseconds);
+        } else if (series.dataType == DataType.dateTime) {
+          for (var i = 0; i < series.length; i++) {
+            final v = series[i] as DateTime?;
+            i64[i] = v?.toUtc().microsecondsSinceEpoch ?? 0;
+          }
+        } else {
+          for (var i = 0; i < series.length; i++) {
+            final v = series[i] as Duration?;
+            i64[i] = v?.inMicroseconds ?? 0;
+          }
+        }
+        dataPtr.asTypedList(byteLength).setAll(0, Uint8List.sublistView(i64));
+      }
+      buffers[1] = dataPtr.cast();
+      outArrayPtr.ref.buffers = buffers;
+    } else if (series is ArrowStringSeries) {
       outArrayPtr.ref.n_buffers = 3;
       final buffers = calloc<ffi.Pointer<ffi.Void>>(3);
       buffers[0] = maskBuffer;
@@ -442,10 +562,11 @@ Series<Object?> importSeriesFromArrowC({
     if (schemaPtr.ref.format == ffi.nullptr) {
       throw const FormatException('ArrowSchema format pointer is null.');
     }
-    if (schemaPtr.ref.dictionary != ffi.nullptr ||
-        arrayPtr.ref.dictionary != ffi.nullptr) {
-      throw UnsupportedError(
-        'Dictionary-encoded Arrow arrays are not supported.',
+    final hasDictSchema = schemaPtr.ref.dictionary != ffi.nullptr;
+    final hasDictArray = arrayPtr.ref.dictionary != ffi.nullptr;
+    if (hasDictSchema != hasDictArray) {
+      throw const FormatException(
+        'Mismatched Arrow dictionary schema and array pointers.',
       );
     }
     final name = schemaPtr.ref.name == ffi.nullptr
@@ -461,6 +582,59 @@ Series<Object?> importSeriesFromArrowC({
       );
     }
 
+    if (hasDictSchema && hasDictArray) {
+      final dictSeries = importSeriesFromArrowC(
+        schema: schemaPtr.ref.dictionary,
+        array: arrayPtr.ref.dictionary,
+        release: false,
+      );
+      if (dictSeries is! ArrowStringSeries) {
+        throw UnsupportedError(
+          'Only Utf8 dictionary-encoded Arrow arrays are supported.',
+        );
+      }
+      final ordered = (schemaPtr.ref.flags & arrowFlagDictionaryOrdered) != 0;
+      final cats = [
+        for (var i = 0; i < dictSeries.length; i++) dictSeries[i] ?? '',
+      ];
+      if (length == 0) {
+        return CategoricalSeries(
+          name: name,
+          categories: cats,
+          codes: Uint32List(0),
+          ordered: ordered,
+        );
+      }
+      final mask = _extractValidityMask(
+        buffers: arrayPtr.ref.buffers,
+        offset: offset,
+        length: length,
+        nullCount: nullCount,
+      );
+      if (arrayPtr.ref.n_buffers < 2 ||
+          arrayPtr.ref.buffers == ffi.nullptr ||
+          arrayPtr.ref.buffers[1] == ffi.nullptr) {
+        throw FormatException(
+          'Invalid dictionary ArrowArray buffers for format "$format".',
+        );
+      }
+      final codes = _readDictionaryIndexCodes(
+        buffers1: arrayPtr.ref.buffers[1],
+        format: format,
+        offset: offset,
+        length: length,
+        mask: mask,
+        categoryCount: cats.length,
+      );
+      return CategoricalSeries(
+        name: name,
+        categories: cats,
+        codes: codes,
+        mask: mask,
+        ordered: ordered,
+      );
+    }
+
     if (length == 0) {
       return _createEmptySeries(name: name, format: format);
     }
@@ -472,12 +646,101 @@ Series<Object?> importSeriesFromArrowC({
       nullCount: nullCount,
     );
 
+    if (format == '+l') {
+      if (schemaPtr.ref.n_children != 1 ||
+          arrayPtr.ref.n_children != 1 ||
+          schemaPtr.ref.children == ffi.nullptr ||
+          arrayPtr.ref.children == ffi.nullptr) {
+        throw FormatException(
+          'Arrow List array "$name" must have exactly 1 child schema and array.',
+        );
+      }
+      if (arrayPtr.ref.n_buffers < 2 ||
+          arrayPtr.ref.buffers == ffi.nullptr ||
+          arrayPtr.ref.buffers[1] == ffi.nullptr) {
+        throw const FormatException('Invalid buffers for Arrow List array.');
+      }
+      final rawOffsets = _readAlignedInt32(
+        arrayPtr.ref.buffers[1],
+        0,
+        offset + length + 1,
+      );
+      final childSeries = importSeriesFromArrowC(
+        schema: schemaPtr.ref.children[0],
+        array: arrayPtr.ref.children[0],
+        release: false,
+      );
+      final rows = <List<Object?>>[];
+      var prev = rawOffsets[offset];
+      if (prev < 0 || prev > childSeries.length) {
+        throw FormatException('Invalid Arrow List start offset: $prev.');
+      }
+      for (var i = 0; i < length; i++) {
+        final next = rawOffsets[offset + i + 1];
+        if (next < prev || next > childSeries.length) {
+          throw FormatException(
+            'Invalid Arrow List offsets in "$name" ($next vs prev $prev).',
+          );
+        }
+        if (mask != null && mask.isNull(i)) {
+          rows.add(const []);
+        } else {
+          rows.add([for (var j = prev; j < next; j++) childSeries[j]]);
+        }
+        prev = next;
+      }
+      return ObjectSeries<List<Object?>>(
+        name: name,
+        data: rows,
+        mask: mask,
+        dataType: DataType.fromType<List<Object?>>(),
+      );
+    }
+
     final minBuffers = format == 'u' ? 3 : 2;
     if (arrayPtr.ref.n_buffers < minBuffers ||
         arrayPtr.ref.buffers == ffi.nullptr ||
         arrayPtr.ref.buffers[1] == ffi.nullptr) {
       throw FormatException(
         'Invalid ArrowArray buffers for format "$format" (n_buffers: ${arrayPtr.ref.n_buffers}).',
+      );
+    }
+
+    if (format == 'tdD') {
+      final days = _readAlignedInt32(arrayPtr.ref.buffers[1], offset, length);
+      final micros = Int64List(length);
+      for (var i = 0; i < length; i++) {
+        micros[i] = days[i] * Duration.microsecondsPerDay;
+      }
+      return DateTimeSeries(name: name, microseconds: micros, mask: mask);
+    } else if (format == 'tdm') {
+      final ms = _readAlignedInt64(arrayPtr.ref.buffers[1], offset, length);
+      final micros = Int64List(length);
+      for (var i = 0; i < length; i++) {
+        micros[i] = ms[i] * 1000;
+      }
+      return DateTimeSeries(name: name, microseconds: micros, mask: mask);
+    } else if (format.startsWith('ts')) {
+      final scale = _parseTemporalUnit(format, 2);
+      final raw = _readAlignedInt64(arrayPtr.ref.buffers[1], offset, length);
+      final micros = _scaleToMicros(raw, scale);
+      return DateTimeSeries(name: name, microseconds: micros, mask: mask);
+    } else if (format.startsWith('tD')) {
+      final scale = _parseTemporalUnit(format, 2);
+      final raw = _readAlignedInt64(arrayPtr.ref.buffers[1], offset, length);
+      final micros = _scaleToMicros(raw, scale);
+      return DurationSeries(name: name, microseconds: micros, mask: mask);
+    } else if (format == 'e') {
+      final raw = _readAlignedUint16(arrayPtr.ref.buffers[1], offset, length);
+      final out = Float64List(length);
+      for (var i = 0; i < length; i++) {
+        out[i] = float16ToDouble(raw[i]);
+      }
+      return TypedSeries<double>(
+        name: name,
+        data: out,
+        mask: mask,
+        dataType: DataType.float64,
       );
     }
 
@@ -656,6 +919,26 @@ Series<Object?> _createEmptySeries({
   required String name,
   required String format,
 }) {
+  if (format == '+l') {
+    return ObjectSeries<List<Object?>>(
+      name: name,
+      data: const [],
+      dataType: DataType.fromType<List<Object?>>(),
+    );
+  }
+  if (format == 'tdD' || format == 'tdm' || format.startsWith('ts')) {
+    return DateTimeSeries(name: name, microseconds: Int64List(0));
+  }
+  if (format.startsWith('tD')) {
+    return DurationSeries(name: name, microseconds: Int64List(0));
+  }
+  if (format == 'e') {
+    return TypedSeries<double>(
+      name: name,
+      data: Float64List(0),
+      dataType: DataType.float64,
+    );
+  }
   switch (format) {
     case 'g':
       return TypedSeries<double>(
@@ -792,6 +1075,14 @@ void _invokeRelease({
 }
 
 String _getFormatCode(Series<Object?> series) {
+  if (series is CategoricalSeries) return 'I';
+  if (_isListCSeries(series)) return '+l';
+  if (series is DateTimeSeries || series.dataType == DataType.dateTime) {
+    return 'tsu:UTC';
+  }
+  if (series is DurationSeries || series.dataType == DataType.duration) {
+    return 'tDu';
+  }
   if (series is ArrowStringSeries) return 'u';
   if (series is BoolSeries) return 'b';
   if (series is TypedSeries) {
@@ -848,6 +1139,29 @@ Series<Object?> _applyParentMask(
     final BoolSeries s => BoolSeries(
       name: s.name,
       data: s.data,
+      mask: combinedMask,
+    ),
+    final DateTimeSeries s => DateTimeSeries(
+      name: s.name,
+      microseconds: s.microseconds,
+      mask: combinedMask,
+    ),
+    final DurationSeries s => DurationSeries(
+      name: s.name,
+      microseconds: s.microseconds,
+      mask: combinedMask,
+    ),
+    final CategoricalSeries s => CategoricalSeries(
+      name: s.name,
+      categories: s.categories,
+      codes: s.codes,
+      mask: combinedMask,
+      ordered: s.ordered,
+    ),
+    final ObjectSeries<List<Object?>> s => ObjectSeries<List<Object?>>(
+      name: s.name,
+      data: s.data,
+      dataType: s.dataType,
       mask: combinedMask,
     ),
     _ => series,
@@ -1091,4 +1405,99 @@ void _zeroArrowDescriptors(
   outArrayPtr.ref.dictionary = ffi.nullptr;
   outArrayPtr.ref.release = ffi.nullptr;
   outArrayPtr.ref.private_data = ffi.nullptr;
+}
+
+bool _isListCSeries(Series<Object?> series) {
+  if (series is ObjectSeries<List<Object?>> ||
+      series is ObjectSeries<List<int>> ||
+      series is ObjectSeries<List<double>> ||
+      series is ObjectSeries<List<String>> ||
+      series is ObjectSeries<List<bool>>) {
+    return true;
+  }
+  if (series is ObjectSeries) {
+    var hasList = false;
+    for (var i = 0; i < series.length; i++) {
+      final v = series[i];
+      if (v == null) continue;
+      if (v is! List) return false;
+      hasList = true;
+    }
+    return hasList;
+  }
+  return false;
+}
+
+String _parseTemporalUnit(String format, int unitIndex) {
+  if (format.length <= unitIndex) {
+    throw UnsupportedError('Invalid Arrow temporal format "$format".');
+  }
+  final unit = format[unitIndex];
+  if (unit != 's' && unit != 'm' && unit != 'u' && unit != 'n') {
+    throw UnsupportedError('Unsupported Arrow temporal unit in "$format".');
+  }
+  return unit;
+}
+
+Int64List _scaleToMicros(Int64List raw, String unit) {
+  if (unit == 'u') return raw;
+  final out = Int64List(raw.length);
+  for (var i = 0; i < raw.length; i++) {
+    out[i] = switch (unit) {
+      's' => raw[i] * Duration.microsecondsPerSecond,
+      'm' => raw[i] * 1000,
+      'n' => raw[i] ~/ 1000,
+      _ => raw[i],
+    };
+  }
+  return out;
+}
+
+Uint32List _readDictionaryIndexCodes({
+  required ffi.Pointer<ffi.Void> buffers1,
+  required String format,
+  required int offset,
+  required int length,
+  required ValidityMask? mask,
+  required int categoryCount,
+}) {
+  final List<int> rawCodes;
+  switch (format) {
+    case 'I':
+      rawCodes = _readAlignedUint32(buffers1, offset, length);
+    case 'i':
+      rawCodes = _readAlignedInt32(buffers1, offset, length);
+    case 'S':
+      rawCodes = _readAlignedUint16(buffers1, offset, length);
+    case 's':
+      rawCodes = _readAlignedInt16(buffers1, offset, length);
+    case 'C':
+      rawCodes = Uint8List.sublistView(
+        buffers1.cast<ffi.Uint8>().asTypedList(offset + length),
+        offset,
+        offset + length,
+      );
+    case 'c':
+      rawCodes = Int8List.sublistView(
+        buffers1.cast<ffi.Int8>().asTypedList(offset + length),
+        offset,
+        offset + length,
+      );
+    case 'L':
+      rawCodes = _readAlignedUint64(buffers1, offset, length);
+    case 'l':
+      rawCodes = _readAlignedInt64(buffers1, offset, length);
+    default:
+      throw UnsupportedError('Unsupported dictionary index format: $format');
+  }
+  final out = Uint32List(length);
+  for (var i = 0; i < length; i++) {
+    if (mask != null && mask.isNull(i)) continue;
+    final c = rawCodes[i];
+    if (c < 0 || c >= categoryCount) {
+      throw RangeError.index(c, out, 'codes[$i]', null, categoryCount);
+    }
+    out[i] = c;
+  }
+  return out;
 }

@@ -1030,8 +1030,12 @@ class DataFrame {
   List<Map<String, Object?>> toRecords() =>
       DataFrameJsonEncoder.toRecords(this);
 
-  /// Serializes this [DataFrame] to Apache Arrow IPC stream byte format.
-  Uint8List toArrowIpc() => ArrowIpc.encode(this);
+  /// Serializes this [DataFrame] to Apache Arrow IPC byte format using the
+  /// selected [format] and [compression].
+  Uint8List toArrowIpc({
+    ArrowFormat format = ArrowFormat.stream,
+    ArrowCompression compression = ArrowCompression.none,
+  }) => ArrowIpc.encode(this, format: format, compression: compression);
 
   /// Exports this [DataFrame] to Apache Arrow C Data structures.
   ///

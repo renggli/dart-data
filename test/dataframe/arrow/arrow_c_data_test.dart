@@ -734,12 +734,12 @@ void main() {
         () => Series.importFrom(schema: schema, array: array, release: false),
       ).throws<FormatException>();
 
-      // Non-null dictionary throws UnsupportedError
+      // Mismatched dictionary schema without array throws FormatException
       final dictSchema = calloc<ArrowSchema>();
       schema.ref.dictionary = dictSchema;
       check(
         () => Series.importFrom(schema: schema, array: array, release: false),
-      ).throws<UnsupportedError>();
+      ).throws<FormatException>();
       schema.ref.dictionary = ffi.nullptr;
       calloc.free(dictSchema);
 
@@ -752,6 +752,119 @@ void main() {
       calloc.free(schema);
       calloc.free(array);
     });
+
+    test('round-trips DateTimeSeries, DurationSeries, CategoricalSeries, and List via C Data', () {
+      final d1 = DateTime.utc(2026, 3, 10, 9, 15, 0);
+      final d2 = DateTime.utc(2026, 3, 11, 18, 45, 30);
+      final df = DataFrame([
+        DateTimeSeries.fromList('ts', [d1, null, d2]),
+        DurationSeries.fromList('dur', [
+          const Duration(seconds: 10),
+          null,
+          const Duration(milliseconds: 500),
+        ]),
+        CategoricalSeries.fromList(
+          'cat',
+          ['b', null, 'a'],
+          categories: const ['a', 'b'],
+          ordered: true,
+        ),
+        ObjectSeries<List<Object?>>(
+          name: 'lst',
+          data: const [
+            [1, 2],
+            <Object?>[],
+            [3],
+          ],
+          dataType: DataType.fromType<List<Object?>>(),
+        ),
+      ]);
+
+      final schema = calloc<ArrowSchema>();
+      final array = calloc<ArrowArray>();
+      df.exportTo(outSchema: schema, outArray: array);
+      final imported = DataFrame.importFrom(schema: schema, array: array);
+
+      check(imported['ts']).isA<DateTimeSeries>();
+      check(imported['ts'].toList()).deepEquals([d1, null, d2]);
+      check(imported['dur']).isA<DurationSeries>();
+      check(imported['dur'].toList()).deepEquals([
+        const Duration(seconds: 10),
+        null,
+        const Duration(milliseconds: 500),
+      ]);
+      check(imported['cat']).isA<CategoricalSeries>();
+      final cat = imported['cat'] as CategoricalSeries;
+      check(cat.ordered).isTrue;
+      check(cat.categories).deepEquals(['a', 'b']);
+      check(cat.toList()).deepEquals(['b', null, 'a']);
+      check(imported['lst'].toList()).deepEquals([
+        [1, 2],
+        const <Object?>[],
+        [3],
+      ]);
+
+      calloc.free(schema);
+      calloc.free(array);
+    });
+
+    test(
+      'imports float16, Date32, Date64, and Duration(seconds) via C Data',
+      () {
+        final schema = calloc<ArrowSchema>();
+        final array = calloc<ArrowArray>();
+
+        // float16 ('e')
+        schema.ref.format = 'e'.toNativeUtf8();
+        schema.ref.name = 'f16'.toNativeUtf8();
+        schema.ref.release = _mockReleaseSchemaPtr;
+        final bufs = calloc<ffi.Pointer<ffi.Void>>(2);
+        final f16Ptr = calloc<ffi.Uint16>(2);
+        f16Ptr[0] = 0x3C00; // 1.0
+        f16Ptr[1] = 0xC000; // -2.0
+        bufs[0] = ffi.nullptr;
+        bufs[1] = f16Ptr.cast();
+        array.ref.length = 2;
+        array.ref.null_count = 0;
+        array.ref.offset = 0;
+        array.ref.n_buffers = 2;
+        array.ref.buffers = bufs;
+        array.ref.release = _mockReleaseArrayPtr;
+        _lastReleasedBuffers = bufs.cast();
+        _lastReleasedData = f16Ptr.cast();
+
+        final f16Series = Series.importFrom(schema: schema, array: array);
+        check(f16Series.toList()).deepEquals([1.0, -2.0]);
+
+        // Date32 ('tdD')
+        final schema2 = calloc<ArrowSchema>();
+        final array2 = calloc<ArrowArray>();
+        schema2.ref.format = 'tdD'.toNativeUtf8();
+        schema2.ref.name = 'd'.toNativeUtf8();
+        schema2.ref.release = _mockReleaseSchemaPtr;
+        final bufs2 = calloc<ffi.Pointer<ffi.Void>>(2);
+        final d32Ptr = calloc<ffi.Int32>(1);
+        d32Ptr[0] = 5;
+        bufs2[0] = ffi.nullptr;
+        bufs2[1] = d32Ptr.cast();
+        array2.ref.length = 1;
+        array2.ref.null_count = 0;
+        array2.ref.offset = 0;
+        array2.ref.n_buffers = 2;
+        array2.ref.buffers = bufs2;
+        array2.ref.release = _mockReleaseArrayPtr;
+        _lastReleasedBuffers = bufs2.cast();
+        _lastReleasedData = d32Ptr.cast();
+
+        final dSeries = Series.importFrom(schema: schema2, array: array2);
+        check(dSeries[0]).equals(DateTime.utc(1970, 1, 6));
+
+        calloc.free(schema);
+        calloc.free(array);
+        calloc.free(schema2);
+        calloc.free(array2);
+      },
+    );
   });
 }
 

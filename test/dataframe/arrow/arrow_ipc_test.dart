@@ -352,7 +352,7 @@ void main() {
       check(() => ArrowIpc.decode(dictBytes)).throws<UnsupportedError>();
     });
 
-    test('throws UnsupportedError on compressed record batches', () {
+    test('throws UnsupportedError on ZSTD compressed record batches', () {
       final schemaFb = FlatBufferWriter();
       final emptyChildren = schemaFb.addOffsetVector(const <int>[]);
       final nameOff = schemaFb.addString('x');
@@ -405,8 +405,8 @@ void main() {
         16,
       );
       final compOff = batchFb.addTable(
-        [0, 0],
-        [FbFieldType.int16, FbFieldType.int16],
+        [1, 0], // codec: 1 (ZSTD, unsupported)
+        [FbFieldType.uint8, FbFieldType.uint8],
       );
       final batchOff = batchFb.addTable(
         [0, nodesVec, buffersVec, compOff],
@@ -418,7 +418,7 @@ void main() {
         ],
       );
       final batchMsg = batchFb.addTable(
-        [4, 2, batchOff, 0],
+        [4, 3, batchOff, 0],
         [
           FbFieldType.int16,
           FbFieldType.uint8,
@@ -515,62 +515,146 @@ void main() {
       }
     });
 
-    test('throws UnsupportedError on half-precision float at schema time', () {
-      final df = DataFrame.fromColumns({
-        'f': [1.0, 2.0],
-      });
-      final bytes = Uint8List.fromList(df.toArrowIpc());
-      final byteData = ByteData.sublistView(bytes);
+    test(
+      'decodes half-precision float16 and rejects unsupported precision',
+      () {
+        // Build synthetic IPC stream with FloatingPoint(precision = 0) and uint16 bit patterns:
+        // 0x0000 (0.0), 0x8000 (-0.0), 0x3E00 (1.5), 0xC000 (-2.0),
+        // 0x7C00 (+inf), 0xFC00 (-inf), 0x7E00 (NaN), 0x0400 (subnormal / smallest normal 2^-14)
+        final schemaFb = FlatBufferWriter();
+        final emptyChildren = schemaFb.addOffsetVector(const <int>[]);
+        final nameOff = schemaFb.addString('h');
+        final fpOff = schemaFb.addTable([0], [FbFieldType.int16]); // 0 = HALF
+        final fieldOff = schemaFb.addTable(
+          [nameOff, 1, 3, fpOff, null, emptyChildren],
+          [
+            FbFieldType.offset,
+            FbFieldType.boolean,
+            FbFieldType.uint8,
+            FbFieldType.offset,
+            FbFieldType.offset,
+            FbFieldType.offset,
+          ],
+        );
+        final fieldsVec = schemaFb.addOffsetVector([fieldOff]);
+        final schemaOff = schemaFb.addTable(
+          [0, fieldsVec],
+          [FbFieldType.int16, FbFieldType.offset],
+        );
+        final schemaMsg = schemaFb.addTable(
+          [4, 1, schemaOff, 0],
+          [
+            FbFieldType.int16,
+            FbFieldType.uint8,
+            FbFieldType.offset,
+            FbFieldType.int64,
+          ],
+        );
+        schemaFb.finish(schemaMsg);
+        final schemaBytes = schemaFb.toBytes();
 
-      // In the message FlatBuffer:
-      final rootTableOffset = byteData.getUint32(8, Endian.little);
-      final vtableOffset = byteData.getInt32(
-        8 + rootTableOffset,
-        Endian.little,
-      );
-      final vtablePos = 8 + rootTableOffset - vtableOffset;
-      final headerOffsetInTable = byteData.getUint16(
-        vtablePos + 8,
-        Endian.little,
-      );
-      final headerPos = 8 + rootTableOffset + headerOffsetInTable;
-      final schemaOffset =
-          headerPos + byteData.getUint32(headerPos, Endian.little);
+        final patterns = Uint16List.fromList([
+          0x0000,
+          0x8000,
+          0x3E00,
+          0xC000,
+          0x7C00,
+          0xFC00,
+          0x7E00,
+          0x0001,
+        ]);
+        final body = Uint8List.fromList(Uint8List.sublistView(patterns));
 
-      final schemaVtableOffset = byteData.getInt32(schemaOffset, Endian.little);
-      final schemaVtablePos = schemaOffset - schemaVtableOffset;
-      final fieldsVecOffsetInSchema = byteData.getUint16(
-        schemaVtablePos + 6,
-        Endian.little,
-      );
-      final fieldsVecPos = schemaOffset + fieldsVecOffsetInSchema;
-      final fieldsVecTablePos =
-          fieldsVecPos + byteData.getUint32(fieldsVecPos, Endian.little);
+        final batchFb = FlatBufferWriter();
+        final nodesVec = batchFb.addStructVector(
+          [(length: patterns.length, nullCount: 0)],
+          (n, w) {
+            w.putInt64(n.nullCount);
+            w.putInt64(n.length);
+          },
+          16,
+        );
+        final bufsVec = batchFb.addStructVector(
+          [(offset: 0, length: 0), (offset: 0, length: body.length)],
+          (b, w) {
+            w.putInt64(b.length);
+            w.putInt64(b.offset);
+          },
+          16,
+        );
+        final batchOff = batchFb.addTable(
+          [patterns.length, nodesVec, bufsVec],
+          [FbFieldType.int64, FbFieldType.offset, FbFieldType.offset],
+        );
+        final batchMsg = batchFb.addTable(
+          [4, 3, batchOff, body.length],
+          [
+            FbFieldType.int16,
+            FbFieldType.uint8,
+            FbFieldType.offset,
+            FbFieldType.int64,
+          ],
+        );
+        batchFb.finish(batchMsg);
+        final batchMeta = batchFb.toBytes();
 
-      final field0Pos =
-          fieldsVecTablePos +
-          4 +
-          byteData.getUint32(fieldsVecTablePos + 4, Endian.little);
-      final field0VtableOffset = byteData.getInt32(field0Pos, Endian.little);
-      final field0VtablePos = field0Pos - field0VtableOffset;
+        Uint8List wrapMsg(Uint8List meta, Uint8List? payload) {
+          final metaPad = (8 - (meta.length % 8)) % 8;
+          final hdr = Uint8List(8);
+          ByteData.sublistView(hdr)
+            ..setUint32(0, 0xFFFFFFFF, Endian.little)
+            ..setUint32(4, meta.length + metaPad, Endian.little);
+          final out = BytesBuilder()
+            ..add(hdr)
+            ..add(meta)
+            ..add(Uint8List(metaPad));
+          if (payload != null && payload.isNotEmpty) {
+            final bodyPad = (8 - (payload.length % 8)) % 8;
+            out.add(payload);
+            out.add(Uint8List(bodyPad));
+          }
+          return out.toBytes();
+        }
 
-      // slot 3 in field0 is type table (FloatingPoint)
-      final typeOffsetInField = byteData.getUint16(
-        field0VtablePos + 10,
-        Endian.little,
-      );
-      final typePos = field0Pos + typeOffsetInField;
-      final fpTablePos = typePos + byteData.getUint32(typePos, Endian.little);
-      final fpVtableOffset = byteData.getInt32(fpTablePos, Endian.little);
-      final fpVtablePos = fpTablePos - fpVtableOffset;
-      final precOffset = byteData.getUint16(fpVtablePos + 4, Endian.little);
-      final precPos = fpTablePos + precOffset;
+        final eos = Uint8List(8);
+        ByteData.sublistView(eos).setUint32(0, 0xFFFFFFFF, Endian.little);
+        final full = Uint8List.fromList([
+          ...wrapMsg(schemaBytes, null),
+          ...wrapMsg(batchMeta, body),
+          ...eos,
+        ]);
+        final decoded = ArrowIpc.decode(full);
+        final col = decoded['h'];
+        check(col[0]).equals(0.0);
+        check((col[1] as double).isNegative).isTrue;
+        check(col[2]).equals(1.5);
+        check(col[3]).equals(-2.0);
+        check(col[4]).equals(double.infinity);
+        check(col[5]).equals(double.negativeInfinity);
+        check((col[6] as double).isNaN).isTrue;
+        check(col[7] as double).isCloseTo(5.960464477539063e-8, 1e-16);
 
-      // Mutate precision from 2 (Double) to 0 (Half)
-      byteData.setInt16(precPos, 0, Endian.little);
-
-      check(() => ArrowIpc.decode(bytes)).throws<UnsupportedError>();
-    });
+        // Mutate precision to unsupported value 3 -> throws UnsupportedError
+        final badBytes = Uint8List.fromList(full);
+        final bd = ByteData.sublistView(badBytes);
+        final rootOff = bd.getUint32(8, Endian.little);
+        final vtOff = bd.getInt32(8 + rootOff, Endian.little);
+        final vtPos = 8 + rootOff - vtOff;
+        final hdrPos = 8 + rootOff + bd.getUint16(vtPos + 8, Endian.little);
+        final sOff = hdrPos + bd.getUint32(hdrPos, Endian.little);
+        final sVtPos = sOff - bd.getInt32(sOff, Endian.little);
+        final fvPos = sOff + bd.getUint16(sVtPos + 6, Endian.little);
+        final fvTable = fvPos + bd.getUint32(fvPos, Endian.little);
+        final f0Pos = fvTable + 4 + bd.getUint32(fvTable + 4, Endian.little);
+        final f0VtPos = f0Pos - bd.getInt32(f0Pos, Endian.little);
+        final tpPos = f0Pos + bd.getUint16(f0VtPos + 10, Endian.little);
+        final fpTable = tpPos + bd.getUint32(tpPos, Endian.little);
+        final fpVtPos = fpTable - bd.getInt32(fpTable, Endian.little);
+        final precPos = fpTable + bd.getUint16(fpVtPos + 4, Endian.little);
+        bd.setInt16(precPos, 3, Endian.little);
+        check(() => ArrowIpc.decode(badBytes)).throws<UnsupportedError>();
+      },
+    );
 
     test('throws UnsupportedError on unsupported typeType at schema time', () {
       final df = DataFrame.fromColumns({
@@ -1111,7 +1195,7 @@ void main() {
       final emptyBatchFb = FlatBufferWriter();
       final emptyBatchTable = emptyBatchFb.addTable([0], [FbFieldType.int64]);
       final emptyBatchMsg = emptyBatchFb.addTable(
-        [4, 2, emptyBatchTable, 0],
+        [4, 3, emptyBatchTable, 0],
         [
           FbFieldType.int16,
           FbFieldType.uint8,
@@ -1148,7 +1232,7 @@ void main() {
         [FbFieldType.int64, FbFieldType.offset, FbFieldType.offset],
       );
       final shortBatchMsg = shortBatchFb.addTable(
-        [4, 2, shortBatchTable, 0],
+        [4, 3, shortBatchTable, 0],
         [
           FbFieldType.int16,
           FbFieldType.uint8,
@@ -1178,6 +1262,286 @@ void main() {
           .throws<ArgumentError>();
       check(() => ArrowIpc.encodeBatches([colB1, colB3]))
           .throws<ArgumentError>();
+    });
+
+    test(
+      'round-trips Arrow IPC File Format (.arrow) single and multi-batch',
+      () {
+        final df = DataFrame([
+          Series<int>.fromList('id', [1, 2, null, 4]),
+          Series<String>.fromList('name', ['alice', null, 'carol', 'dave']),
+          Series<bool>.fromList('ok', [true, false, null, true]),
+        ]);
+        final fileBytes = df.toArrowIpc(format: ArrowFormat.file);
+        check(fileBytes.length).isGreaterThan(18);
+        check(String.fromCharCodes(fileBytes.sublist(0, 6))).equals('ARROW1');
+        check(String.fromCharCodes(fileBytes.sublist(fileBytes.length - 6)))
+            .equals('ARROW1');
+
+        final decoded = DataFrame.fromArrowIpc(fileBytes);
+        check(decoded['id'].toList()).deepEquals([1, 2, null, 4]);
+        check(decoded['name'].toList())
+            .deepEquals(['alice', null, 'carol', 'dave']);
+        check(decoded['ok'].toList()).deepEquals([true, false, null, true]);
+
+        final b1 = DataFrame.fromColumns({
+          'x': [1, 2],
+        });
+        final b2 = DataFrame.fromColumns({
+          'x': [3],
+        });
+        final multiFile = ArrowIpc.encodeBatches([
+          b1,
+          b2,
+        ], format: ArrowFormat.file);
+        check(ArrowIpc.decode(multiFile)['x'].toList()).deepEquals([1, 2, 3]);
+
+        // Corrupt trailing magic
+        final badMagic = Uint8List.fromList(fileBytes);
+        badMagic[badMagic.length - 1] = 0x58;
+        check(() => ArrowIpc.decode(badMagic)).throws<FormatException>();
+
+        // Corrupt footer length
+        final badLen = Uint8List.fromList(fileBytes);
+        ByteData.sublistView(
+          badLen,
+          badLen.length - 10,
+          badLen.length - 6,
+        ).setInt32(0, 999999, Endian.little);
+        check(() => ArrowIpc.decode(badLen)).throws<FormatException>();
+      },
+    );
+
+    test(
+      'round-trips LZ4 Frame compression in both stream and file formats',
+      () {
+        final df = DataFrame([
+          Series<double>.fromList('vals', [
+            for (var i = 0; i < 64; i++)
+              if (i % 3 == 0) null else (i % 4).toDouble(),
+          ]),
+          Series<String>.fromList('tags', [
+            for (var i = 0; i < 64; i++)
+              if (i % 5 == 0) null else 'category_${i % 3}',
+          ]),
+          Series<int>.fromList('tiny', [
+            for (var i = 0; i < 64; i++) i,
+          ]), // Small / incompressible or compressible mix
+        ]);
+
+        final streamCompressed = df.toArrowIpc(
+          format: ArrowFormat.stream,
+          compression: ArrowCompression.lz4Frame,
+        );
+        final fileCompressed = df.toArrowIpc(
+          format: ArrowFormat.file,
+          compression: ArrowCompression.lz4Frame,
+        );
+
+        for (final bytes in [streamCompressed, fileCompressed]) {
+          final decoded = DataFrame.fromArrowIpc(bytes);
+          check(decoded.rowCount).equals(64);
+          check(decoded['vals'].toList()).deepEquals(df['vals'].toList());
+          check(decoded['tags'].toList()).deepEquals(df['tags'].toList());
+          check(decoded['tiny'].toList()).deepEquals(df['tiny'].toList());
+        }
+      },
+    );
+
+    test('round-trips DateTimeSeries, DurationSeries, CategoricalSeries, and List columns', () {
+      final d1 = DateTime.utc(2026, 1, 15, 8, 30, 0);
+      final d2 = DateTime.utc(2026, 6, 1, 12, 0, 1);
+      final df = DataFrame([
+        DateTimeSeries.fromList('ts', [d1, null, d2]),
+        DurationSeries.fromList('dur', [
+          const Duration(seconds: 5),
+          const Duration(milliseconds: 250),
+          null,
+        ]),
+        CategoricalSeries.fromList(
+          'cat',
+          ['low', null, 'high'],
+          categories: const ['low', 'medium', 'high'],
+          ordered: true,
+        ),
+        ObjectSeries<List<Object?>>(
+          name: 'items',
+          data: const [
+            [1, 2],
+            <Object?>[],
+            [3],
+          ],
+          dataType: DataType.fromType<List<Object?>>(),
+        ),
+      ]);
+
+      for (final fmt in ArrowFormat.values) {
+        for (final comp in ArrowCompression.values) {
+          final encoded = df.toArrowIpc(format: fmt, compression: comp);
+          final decoded = DataFrame.fromArrowIpc(encoded);
+          check(decoded['ts']).isA<DateTimeSeries>();
+          check(decoded['ts'].toList()).deepEquals([d1, null, d2]);
+          check(decoded['dur']).isA<DurationSeries>();
+          check(decoded['dur'].toList()).deepEquals([
+            const Duration(seconds: 5),
+            const Duration(milliseconds: 250),
+            null,
+          ]);
+          check(decoded['cat']).isA<CategoricalSeries>();
+          final decCat = decoded['cat'] as CategoricalSeries;
+          check(decCat.ordered).isTrue;
+          check(decCat.toList()).deepEquals(['low', null, 'high']);
+          check(decoded['items'].toList()).deepEquals([
+            [1, 2],
+            const <Object?>[],
+            [3],
+          ]);
+        }
+      }
+    });
+
+    test('supports multi-batch CategoricalSeries with delta dictionaries and Date32/Date64/units', () {
+      final b1 = DataFrame([
+        CategoricalSeries.fromList('dept', ['Eng', 'Sales']),
+        DateTimeSeries.fromList('ts', [DateTime.utc(2026, 1, 1), null]),
+        DurationSeries.fromList('dur', [const Duration(seconds: 1), null]),
+        ObjectSeries<List<Object?>>(
+          name: 'tags',
+          data: const [
+            ['a'],
+            ['b', 'c'],
+          ],
+          dataType: DataType.fromType<List<Object?>>(),
+        ),
+      ]);
+      final b2 = DataFrame([
+        CategoricalSeries.fromList(
+          'dept',
+          ['HR', null],
+          categories: const ['Eng', 'Sales', 'HR'],
+        ),
+        DateTimeSeries.fromList('ts', [null, DateTime.utc(2026, 2, 1)]),
+        DurationSeries.fromList('dur', [
+          const Duration(seconds: 2),
+          Duration.zero,
+        ]),
+        ObjectSeries<List<Object?>>(
+          name: 'tags',
+          data: const [
+            ['d'],
+            <Object?>[],
+          ],
+          dataType: DataType.fromType<List<Object?>>(),
+        ),
+      ]);
+
+      for (final fmt in ArrowFormat.values) {
+        final bytes = ArrowIpc.encodeBatches([b1, b2], format: fmt);
+        final decoded = ArrowIpc.decode(bytes);
+        check(decoded['dept'].toList())
+            .deepEquals(['Eng', 'Sales', 'HR', null]);
+        check(decoded['ts'].toList()).deepEquals([
+          DateTime.utc(2026, 1, 1),
+          null,
+          null,
+          DateTime.utc(2026, 2, 1),
+        ]);
+        check(decoded['dur'].toList()).deepEquals([
+          const Duration(seconds: 1),
+          null,
+          const Duration(seconds: 2),
+          Duration.zero,
+        ]);
+        check(decoded['tags'].toList()).deepEquals([
+          ['a'],
+          ['b', 'c'],
+          ['d'],
+          const <Object?>[],
+        ]);
+      }
+
+      // Synthetic Date32 (typeType 8 unit 0) decode check
+      final fb = FlatBufferWriter();
+      final emptyChildren = fb.addOffsetVector(const <int>[]);
+      final dName = fb.addString('d');
+      final dateType = fb.addTable([0], [FbFieldType.int16]);
+      final dField = fb.addTable(
+        [dName, 1, 8, dateType, null, emptyChildren],
+        [
+          FbFieldType.offset,
+          FbFieldType.boolean,
+          FbFieldType.uint8,
+          FbFieldType.offset,
+          FbFieldType.offset,
+          FbFieldType.offset,
+        ],
+      );
+      final fv = fb.addOffsetVector([dField]);
+      final schemaOff = fb.addTable(
+        [0, fv],
+        [FbFieldType.int16, FbFieldType.offset],
+      );
+      final sMsg = fb.addTable(
+        [4, 1, schemaOff, 0],
+        [
+          FbFieldType.int16,
+          FbFieldType.uint8,
+          FbFieldType.offset,
+          FbFieldType.int64,
+        ],
+      );
+      fb.finish(sMsg);
+      final sMeta = fb.toBytes();
+
+      final bFb = FlatBufferWriter();
+      final nVec = bFb.addStructVector([(length: 1, nullCount: 0)], (n, w) {
+        w.putInt64(n.nullCount);
+        w.putInt64(n.length);
+      }, 16);
+      final bufVec = bFb.addStructVector(
+        [(offset: 0, length: 0), (offset: 0, length: 4)],
+        (b, w) {
+          w.putInt64(b.length);
+          w.putInt64(b.offset);
+        },
+        16,
+      );
+      final bOff = bFb.addTable(
+        [1, nVec, bufVec],
+        [FbFieldType.int64, FbFieldType.offset, FbFieldType.offset],
+      );
+      final bMsg = bFb.addTable(
+        [4, 3, bOff, 8],
+        [
+          FbFieldType.int16,
+          FbFieldType.uint8,
+          FbFieldType.offset,
+          FbFieldType.int64,
+        ],
+      );
+      bFb.finish(bMsg);
+      final bMeta = bFb.toBytes();
+      final dBody = Uint8List(8);
+      ByteData.sublistView(dBody).setInt32(0, 10, Endian.little); // 1970-01-11
+
+      Uint8List msgBytes(Uint8List m, [Uint8List? body]) {
+        final pad = (8 - (m.length % 8)) % 8;
+        final h = Uint8List(8);
+        ByteData.sublistView(h)
+          ..setUint32(0, 0xFFFFFFFF, Endian.little)
+          ..setUint32(4, m.length + pad, Endian.little);
+        return Uint8List.fromList([...h, ...m, ...Uint8List(pad), ...?body]);
+      }
+
+      final eos = Uint8List(8);
+      ByteData.sublistView(eos).setUint32(0, 0xFFFFFFFF, Endian.little);
+      final stream = Uint8List.fromList([
+        ...msgBytes(sMeta),
+        ...msgBytes(bMeta, dBody),
+        ...eos,
+      ]);
+      final dateDecoded = ArrowIpc.decode(stream);
+      check(dateDecoded['d'][0]).equals(DateTime.utc(1970, 1, 11));
     });
   });
 }
