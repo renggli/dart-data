@@ -8,6 +8,7 @@ TASKS.md
 # Non-package directories
 bin/
 doc/
+test/web/
 web/
 
 # Build artifacts, dependencies, and IDE files

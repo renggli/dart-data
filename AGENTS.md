@@ -97,6 +97,7 @@
 - All tests must pass on both Dart VM (`dart test --platform vm`) and Chrome (`dart test --platform chrome` / the bundled Chrome CI suite) at all times. Keep non-`@TestOn('vm')` tests free of VM-only assumptions (e.g., JS `int`/`double` runtime equivalence for whole numbers, 53-bit JS integer precision, native-vs-pure-Dart fallback parity, and avoiding slow expansions that starve browser event loops).
 - All code must be accompanied by unit tests in the `test/` folder, aiming for meaningful unit test coverage near 100%.
 - Structure tests to strictly mirror `lib/src/` 1:1 (e.g., `lib/src/foo/bar.dart` -> `test/foo/bar_test.dart`).
+- All tests importing or targeting `web/` must live under `test/web/` (enforced by `test/deps_test.dart` and excluded from pub archives via `.pubignore`).
 - Never create or commit test files with cryptic, chat-specific, milestone, or temporary names (e.g., `complex_challenge_*_test.dart`, `m2_*_test.dart`, `*_stress_test.dart`, `*_challenge_test.dart`). All committed tests, stress cases, and challenge suites must be cleanly integrated into their canonical test files.
 - Use the Dart `checks` framework (`package:checks` and `package:test/scaffolding.dart`; avoid `package:test/expect.dart`) to assert expected behavior (e.g., `check(result).equals('expected')`, `check(list).isEmpty()`).
 - Create reusable domain-specific checks where it makes sense.

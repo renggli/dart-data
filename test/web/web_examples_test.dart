@@ -4,9 +4,9 @@ import 'package:data/symbolic.dart';
 import 'package:more/number.dart' show Complex;
 import 'package:test/test.dart';
 
-import '../web/distributions/config.dart';
-import '../web/expressions/algebra.dart';
-import '../web/expressions/presets.dart';
+import '../../web/distributions/config.dart';
+import '../../web/expressions/algebra.dart';
+import '../../web/expressions/presets.dart';
 
 Expr _parsePresetBound(String raw) => Expr.parse(raw.trim());
 

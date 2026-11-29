@@ -227,6 +227,60 @@ void main() {
       }
     });
   });
+
+  group('web tests', () {
+    test('all tests referencing web/ live under test/web/', () {
+      final directivePattern = RegExp(
+        r'''^\s*(?:import|export|part)\b[^;]+;''',
+        multiLine: true,
+      );
+      final stringPattern = RegExp(r'''['"]([^'"]+)['"]''');
+      final ioPattern = RegExp(
+        r'''\b(?:File|Directory)\(\s*['"]web(?:/[^'"]*)?['"]''',
+      );
+      final violations = <String>[];
+      for (final file in Directory(
+        'test',
+      ).listSync(recursive: true).whereType<File>()) {
+        if (!file.path.endsWith('.dart')) continue;
+        final relPath = file.path.replaceAll(r'\', '/');
+        if (relPath.startsWith('test/web/')) continue;
+        final content = file.readAsStringSync();
+        for (final match in directivePattern.allMatches(content)) {
+          final directive = match.group(0)!;
+          if (directive.trimLeft().startsWith('part of')) continue;
+          for (final stringMatch in stringPattern.allMatches(directive)) {
+            final uri = stringMatch.group(1)!;
+            if (uri.startsWith('dart:') || uri.startsWith('package:')) {
+              continue;
+            }
+            final target = Uri.file(relPath)
+                .resolve(uri)
+                .toFilePath()
+                .replaceAll(r'\', '/');
+            if (target == 'web' ||
+                target.startsWith('web/') ||
+                target.contains('/web/')) {
+              violations.add('$relPath -> $target');
+            }
+          }
+        }
+        for (final match in ioPattern.allMatches(content)) {
+          violations.add('$relPath: ${match.group(0)!}');
+        }
+      }
+      check(violations).isEmpty;
+    });
+
+    test('.pubignore excludes web/ and test/web/', () {
+      final lines = File('.pubignore')
+          .readAsLinesSync()
+          .map((line) => line.trim())
+          .toSet();
+      check(lines).contains('web/');
+      check(lines).contains('test/web/');
+    });
+  });
 }
 
 /// Creates a dependency graph of all Dart files in the `lib` directory.
