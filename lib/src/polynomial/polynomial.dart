@@ -110,6 +110,78 @@ abstract class Polynomial<T> {
     return DensePolynomial<T>.fromCoefficients(coeffs, type: effectiveType);
   }
 
+  /// Constructs the unique polynomial of degree at most `xs.length - 1`
+  /// passing through all `(xs[i], ys[i])` data points using Newton divided
+  /// differences.
+  ///
+  /// Throws an [ArgumentError] if [xs] and [ys] have different lengths, if [xs]
+  /// is empty, if [xs] contains duplicate nodes, or if floating-point
+  /// inputs are non-finite.
+  ///
+  /// ```dart
+  /// final p = Polynomial<double>.interpolate([0.0, 1.0, 2.0], [1.0, 3.0, 7.0]);
+  /// // p(x) = 1 + x + x^2
+  /// ```
+  factory interpolate(List<T> xs, List<T> ys, {DataType<T>? type}) {
+    if (xs.length != ys.length) {
+      throw ArgumentError(
+        'Interpolation nodes xs and values ys must have the same length: '
+        '${xs.length} != ${ys.length}.',
+      );
+    }
+    if (xs.isEmpty) {
+      throw ArgumentError('Interpolation requires at least one point.');
+    }
+
+    final n = xs.length;
+    final effectiveType = type ?? DataType.fromIterable(xs);
+    final field = effectiveType.field;
+    final zero = field.additiveIdentity;
+    final nodes = List<T>.generate(
+      n,
+      (i) => effectiveType.cast(xs[i]),
+      growable: false,
+    );
+    final dd = List<T>.generate(
+      n,
+      (i) => effectiveType.cast(ys[i]),
+      growable: false,
+    );
+
+    if (isFloatPolynomialType(effectiveType)) {
+      for (var i = 0; i < n; i++) {
+        if (!(nodes[i] as num).toDouble().isFinite ||
+            !(dd[i] as num).toDouble().isFinite) {
+          throw ArgumentError('Interpolation coordinates must be finite.');
+        }
+      }
+    }
+
+    for (var j = 1; j < n; j++) {
+      for (var i = n - 1; i >= j; i--) {
+        final denom = field.sub(nodes[i], nodes[i - j]);
+        if (denom == zero) {
+          throw ArgumentError('Interpolation nodes xs must be distinct.');
+        }
+        dd[i] = field.div(field.sub(dd[i], dd[i - 1]), denom);
+      }
+    }
+
+    final coeffs = List<T>.filled(n, zero, growable: false);
+    coeffs[0] = dd[n - 1];
+    for (var k = n - 2; k >= 0; k--) {
+      final curDeg = n - 2 - k;
+      final negXk = field.neg(nodes[k]);
+      coeffs[curDeg + 1] = coeffs[curDeg];
+      for (var m = curDeg; m >= 1; m--) {
+        coeffs[m] = field.add(coeffs[m - 1], field.mul(coeffs[m], negXk));
+      }
+      coeffs[0] = field.add(dd[k], field.mul(coeffs[0], negXk));
+    }
+
+    return DensePolynomial<T>.fromCoefficients(coeffs, type: effectiveType);
+  }
+
   /// The data type of the coefficients.
   DataType<T> get type;
 

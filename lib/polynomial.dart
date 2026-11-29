@@ -22,8 +22,8 @@
 /// ## Core Features
 ///
 /// - **Polynomial Ring Operations**: Exact addition, subtraction,
-///   multiplication, Euclidean polynomial long division (`/`, `%`), and
-///   greatest common divisor (GCD).
+///   multiplication, Euclidean polynomial long division (`/`, `%`),
+///   greatest common divisor (GCD), and Newton [Polynomial.interpolate].
 /// - **Fast Evaluation**: Efficient O(n) Horner's rule via
 ///   [Polynomial.evaluate].
 /// - **Calculus**: Analytical derivatives ([Polynomial.derivative]) and

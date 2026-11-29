@@ -77,6 +77,109 @@ void main() {
       check(allZeros.isZero).isTrue;
       check(allZeros.coefficients.isEmpty).isTrue;
     });
+
+    test('interpolate reconstructs polynomials over double, Fraction, Complex, and Expr', () {
+      // Single point, zero polynomial, and collinear trailing-zero trimming
+      final pSingle = Polynomial<double>.interpolate([3.0], [5.0]);
+      check(pSingle.coefficients).deepEquals([5.0]);
+
+      final pZero = Polynomial<double>.interpolate([0.0, 1.0], [0.0, 0.0]);
+      check(pZero.isZero).isTrue;
+
+      final pLinear = Polynomial<double>.interpolate(
+        [-1.0, 0.0, 2.0, 5.0],
+        [-1.0, 1.0, 5.0, 11.0], // 1 + 2x on 4 points -> degree 1
+      );
+      check(pLinear.degree).equals(1);
+      check(pLinear[0]).isCloseTo(1.0, 1e-12);
+      check(pLinear[1]).isCloseTo(2.0, 1e-12);
+
+      // Degree 4 polynomial over double
+      final expectedDouble = Polynomial<double>.fromCoefficients([
+        1.0,
+        -2.0,
+        0.5,
+        3.0,
+        -1.0,
+      ]);
+      final xsD = [-2.0, -0.5, 0.0, 1.0, 2.5];
+      final ysD = xsD.map(expectedDouble.evaluate).toList();
+      final interpD = Polynomial<double>.interpolate(xsD, ysD);
+      check(interpD.degree).equals(4);
+      for (var i = 0; i <= 4; i++) {
+        check(interpD[i]).isCloseTo(expectedDouble[i], 1e-11);
+      }
+
+      // Exact Fraction interpolation
+      final expectedFrac = Polynomial<Fraction>.fromCoefficients([
+        Fraction(1, 2),
+        Fraction(-3, 4),
+        Fraction(5, 6),
+      ], type: DataType.fraction);
+      final xsF = [Fraction(0), Fraction(1, 2), Fraction(2)];
+      final ysF = xsF.map(expectedFrac.evaluate).toList();
+      final interpF = Polynomial<Fraction>.interpolate(
+        xsF,
+        ysF,
+        type: DataType.fraction,
+      );
+      check(interpF).equals(expectedFrac);
+
+      // Exact Complex interpolation
+      final expectedComplex = Polynomial<Complex>.fromCoefficients([
+        const Complex(1.0, -1.0),
+        const Complex(0.0, 2.0),
+        const Complex(3.0, 1.0),
+      ], type: DataType.complex);
+      final xsC = [Complex.zero, Complex.one, const Complex(0.0, 1.0)];
+      final ysC = xsC.map(expectedComplex.evaluate).toList();
+      final interpC = Polynomial<Complex>.interpolate(
+        xsC,
+        ysC,
+        type: DataType.complex,
+      );
+      check(interpC.degree).equals(2);
+      for (var i = 0; i <= 2; i++) {
+        check((interpC[i] - expectedComplex[i]).abs()).isCloseTo(0.0, 1e-12);
+      }
+
+      // Symbolic Expr interpolation
+      final xsE = [IntegerNumber.zero, IntegerNumber.one, IntegerNumber.two];
+      final ysE = [
+        IntegerNumber.one,
+        IntegerNumber.two,
+        IntegerNumber.of(5),
+      ]; // 1 + x^2
+      final interpE = Polynomial<Expr>.interpolate(
+        xsE,
+        ysE,
+        type: exprDataType,
+      );
+      check(
+        interpE.coefficients.map((e) => e.simplify()).toList(),
+      ).deepEquals([IntegerNumber.one, IntegerNumber.zero, IntegerNumber.one]);
+    });
+
+    test('interpolate validates lengths, distinctness, and finiteness', () {
+      check(() => Polynomial<double>.interpolate([1.0, 2.0], [1.0]))
+          .throws<ArgumentError>();
+      check(
+        () => Polynomial<double>.interpolate(
+          const [],
+          const [],
+          type: DataType.float64,
+        ),
+      ).throws<ArgumentError>();
+      check(
+        () => Polynomial<double>.interpolate([1.0, 2.0, 1.0], [1.0, 2.0, 3.0]),
+      ).throws<ArgumentError>();
+      check(() => Polynomial<double>.interpolate([1.0, double.nan], [0.0, 1.0]))
+          .throws<ArgumentError>();
+      check(
+        () =>
+            Polynomial<double>.interpolate([0.0, 1.0], [0.0, double.infinity]),
+      ).throws<ArgumentError>();
+    });
   });
 
   group('Polynomial evaluation', () {
