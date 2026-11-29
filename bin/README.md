@@ -64,9 +64,9 @@ Evaluates every workload under two execution modes:
 | `vForce sin 10,000` | Vector Transcendentals (vForce) | 26.6 | [26.3, 27.1] | 9.70 | [9.60, 10.7] | **2.7×** |
 | `vForce exp 10,000` | Vector Transcendentals (vForce) | 20.6 | [20.4, 21.4] | 11.4 | [11.4, 11.6] | **1.8×** |
 | `vForce log 10,000` | Vector Transcendentals (vForce) | 23.7 | [23.3, 24.1] | 11.8 | [11.7, 12.3] | **2.0×** |
-| `vForce sqrt 10,000` | Vector Transcendentals (vForce) | 6.10 | [6.05, 6.35] | 3.75 | [3.75, 3.80] | **1.6×** |
-| `vectorSum 100,000` | Vector Reductions (vDSP) | 58.4 | [58.3, 58.9] | 7.90 | [7.85, 8.10] | **7.4×** |
-| `vectorMean 100,000` | Vector Reductions (vDSP) | 58.5 | [58.1, 60.2] | 7.85 | [7.85, 7.90] | **7.5×** |
+| `vForce sqrt 10,000` | Vector Transcendentals (vForce) | 4.40 | [4.35, 4.65] | 3.90 | [3.65, 4.15] | **1.1×** |
+| `vectorSum 100,000` | Vector Reductions (vDSP) | 18.8 | [18.6, 19.8] | 9.05 | [8.75, 9.75] | **2.1×** |
+| `vectorMean 100,000` | Vector Reductions (vDSP) | 18.6 | [18.3, 19.6] | 9.20 | [8.85, 9.80] | **2.0×** |
 
 ### 2. Symbolic Subsystem (`symbolic`)
 

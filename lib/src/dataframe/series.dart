@@ -1,5 +1,7 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
+import '../acceleration/vforce/vforce.dart';
 import '../type/data_type.dart';
 import '../type/types/nullable.dart';
 import 'arrow/arrow_c_data.dart';
@@ -725,6 +727,12 @@ class TypedSeries<T extends num> extends Series<T> {
   @override
   num? get sum {
     if (dataType is DataType<double>) {
+      if (length == 0) return null;
+      final m = mask;
+      final raw = data;
+      if (m == null && raw is Float64List) {
+        return Vforce.sum(x: raw as Float64List);
+      }
       var total = 0.0;
       var count = 0;
       for (var i = 0; i < length; i++) {
@@ -747,15 +755,33 @@ class TypedSeries<T extends num> extends Series<T> {
   }
 
   @override
-  double? get mean =>
-      computeNumericMean(length, (i) => isNull(i) ? null : data[i].toDouble());
+  double? get mean {
+    if (length == 0) return null;
+    final raw = data;
+    if (mask == null && raw is Float64List) {
+      final res = Vforce.mean(x: raw as Float64List);
+      if (res.isFinite) return res;
+    }
+    return computeNumericMean(
+      length,
+      (i) => isNull(i) ? null : data[i].toDouble(),
+    );
+  }
 
   @override
-  double? variance({bool population = false}) => computeNumericVariance(
-    length,
-    (i) => isNull(i) ? null : data[i].toDouble(),
-    population: population,
-  );
+  double? variance({bool population = false}) {
+    final raw = data;
+    if (mask == null && raw is Float64List) {
+      if (length == 0 || (length == 1 && !population)) return null;
+      final res = Vforce.variance(x: raw as Float64List, sample: !population);
+      if (res.isFinite) return res;
+    }
+    return computeNumericVariance(
+      length,
+      (i) => isNull(i) ? null : data[i].toDouble(),
+      population: population,
+    );
+  }
 
   @override
   double? std({bool population = false}) {

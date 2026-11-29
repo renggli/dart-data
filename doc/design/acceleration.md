@@ -40,30 +40,30 @@ Accelerate `vforce_dart.dart` using `Float64x2List` / `Float32x4List` views for 
 
 Add to `lib/src/acceleration/lapack/lapack.dart` (with `*_dart.dart`, `*_native.dart`, `*_stub.dart` parity):
 
-- `dgetrf` / `sgetrf` (LU factorization with pivots) and `dgetri`
-- `dgeqrf` / `dorgqr` (Householder QR factorization)
-- `dgeev` (general non-symmetric eigenvalues/eigenvectors)
-- `spotrf`, `sgesv`, `sgels`, `sgesvd` (single-precision parity)
-- `Blas.zgemm`, `Blas.zgemv`, `Lapack.zgesv` (complex double precision on `Float64ComplexList`)
+- `dgetrf` / `sgetrf` (LU factorization with pivots) and `dgetri` *(implemented)*
+- `dgeqrf` / `dorgqr` (Householder QR factorization) *(implemented)*
+- `dgeev` / `zgeev` (general non-symmetric & complex eigenvalues/eigenvectors) *(implemented)*
+- `spotrf`, `sgesv`, `sgels`, `sgesvd` (single-precision parity) *(implemented)*
+- `Blas.zgemm`, `Blas.zgemv`, `Lapack.zgesv`, `Lapack.zgeev` (complex double precision on `Float64ComplexList`) *(implemented)*
 
 ### 3.4 CI Matrix (`.github/workflows/dart.yml`)
 
-- `ubuntu-latest`: run default suite + a dedicated accelerated job installing `libopenblas-dev liblapacke-dev libfftw3-dev` and testing `AccelerationMode.accelerated`.
-- `macos-latest`: verify Apple Accelerate (`Blas`, `Lapack`, `Fft`, `Vforce`) under `AccelerationMode.accelerated`.
-- `windows-latest`: verify pure-Dart suite + OpenBLAS/FFTW DLL symbol resolution.
-- Web CI: add `dart test --platform chrome -c dart2wasm` alongside JS Chrome tests.
+- `ubuntu-latest`: runs default suite + dedicated `linux-accelerated` job installing `libopenblas-dev liblapacke-dev libfftw3-dev`. *(implemented)*
+- `macos-latest`: verifies Apple Accelerate (`Blas`, `Lapack`, `Fft`, `Vforce`) under `AccelerationMode.accelerated`. *(implemented)*
+- `windows-latest`: verifies VM suite + Windows DLL dynamic symbol resolution. *(implemented)*
+- Web CI: runs `dart test --platform chrome -c dart2wasm` alongside JS Chrome tests. *(implemented)*
 
-## 4. Implementation Plan / Phases
+## 4. Implementation Status
 
-- **Phase 1 (1.0 Must-Have)**:
-  1. Fix Windows FFI symbol binding via cached `lookup<NativeFunction<...>>().asFunction(..., isLeaf: true)` in `blas_native.dart`, `lapack_native.dart`, `fft_native.dart`, and `vforce_native.dart` (remove `_posixDlopen` `RTLD_GLOBAL` hack).
-  2. Add `macos-latest`, `windows-latest`, Linux OpenBLAS/FFTW, and Chrome `dart2wasm` jobs to `.github/workflows/dart.yml`.
-- **Phase 2 (Performance & Precision Parity)**:
-  1. Add `dgetrf`, `dgeqrf`, `dgeev`, and float32 `s*` LAPACK routines.
-  2. Vectorize `vforce_dart.dart` reductions and `vsqrt`/`convolve` with `Float64x2List`.
-- **Phase 3 (Native Assets & Complex BLAS/LAPACK)**:
-  1. Prototype `hook/build.dart` (`package:hooks`) for optional OpenBLAS/FFTW bundling without adding mandatory build-time C toolchain requirements for pure-Dart users.
-  2. Add complex `z*` BLAS/LAPACK bindings operating on `Float64ComplexList`.
+- **Phase 1 (Complete)**:
+  1. Fixed Windows FFI symbol binding via cached `lookupSymbol<NativeFunction<...>>().asFunction(..., isLeaf: true)` in `blas_native.dart`, `lapack_native.dart`, `fft_native.dart`, and `vforce_native.dart` (preserving `@ffi.Native(..., isLeaf: true)` + `.address` on POSIX; `_posixDlopen` removed).
+  2. Added `linux-accelerated` (OpenBLAS/LAPACKE/FFTW3), `macos-latest`, `windows-latest`, and Chrome `dart2wasm` jobs to `.github/workflows/dart.yml`.
+- **Phase 2 (Complete)**:
+  1. Added `dgetrf`, `dgetri`, `dgeqrf`, `dorgqr`, `dgeev`, plus single-precision `spotrf`, `sgetrf`, `sgesv`, `sgels`, `sgesvd`, and wired them into `LUDecomposition`, `QRDecomposition`, `CholeskyDecomposition`, `EigenvalueDecomposition`, and `solveDirect`.
+  2. Vectorized `vforce_dart.dart` reductions (`sum`, `mean`, `variance`), `vsqrt`, `convolve`, and `correlate` with `Float64x2` / `Float64x2List.view`, and wired `TypedSeries` and `stats` `Float64List` paths to `Vforce`.
+- **Phase 3 (Complex Complete; Native Assets Deferred)**:
+  1. Complex BLAS/LAPACK (`Blas.zgemm`, `Blas.zgemv`, `Lapack.zgesv`, `Lapack.zgeev`) implemented on `Float64ComplexList` and wired into `tensor` `matmul`, `Matrix` GEMV, and `solveDirect`.
+  2. Native Assets (`hook/build.dart` with `package:hooks` / `code_assets` / `native_toolchain_c`) remains deferred until new `pubspec.yaml` dependencies and prebuilt binary hosting are explicitly approved.
 
 ## 5. Verification & Benchmarks
 

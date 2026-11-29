@@ -418,7 +418,8 @@ extension DescriptiveVectorNumExtension on Vector<num> {
   /// Returns the sum of vector elements.
   double sum() {
     final tData = tensor.data;
-    if (tData is Float64List && tensor.layout.isContiguous && length >= 64) {
+    if (tData is Float64List && tensor.layout.isContiguous) {
+      if (length == 0) return 0.0;
       final offset = tensor.layout.offset;
       final view = offset == 0 && tData.length == length
           ? tData
@@ -435,7 +436,8 @@ extension DescriptiveVectorNumExtension on Vector<num> {
   /// Returns the arithmetic mean of vector elements.
   double mean() {
     final tData = tensor.data;
-    if (tData is Float64List && tensor.layout.isContiguous && length >= 64) {
+    if (tData is Float64List && tensor.layout.isContiguous) {
+      if (length == 0) return double.nan;
       final offset = tensor.layout.offset;
       final view = offset == 0 && tData.length == length
           ? tData
@@ -454,7 +456,9 @@ extension DescriptiveVectorNumExtension on Vector<num> {
   /// Returns the variance of vector elements.
   double variance({bool population = false}) {
     final tData = tensor.data;
-    if (tData is Float64List && tensor.layout.isContiguous && length >= 64) {
+    if (tData is Float64List && tensor.layout.isContiguous) {
+      final divisor = population ? length : length - 1;
+      if (divisor < 1) return double.nan;
       final offset = tensor.layout.offset;
       final view = offset == 0 && tData.length == length
           ? tData
@@ -682,6 +686,10 @@ extension DescriptiveMatrixNumExtension on Matrix<num> {
 }
 
 double _mean(Iterable<num> values) {
+  if (values is Float64List) {
+    if (values.isEmpty) return double.nan;
+    return Vforce.mean(x: values);
+  }
   var count = 0;
   var sum = 0.0;
   for (final val in values) {
@@ -734,6 +742,11 @@ double _harmonicMean(Iterable<num> values) {
 }
 
 double _variance(Iterable<num> values, {bool population = false}) {
+  if (values is Float64List) {
+    final divisor = population ? values.length : values.length - 1;
+    if (divisor < 1) return double.nan;
+    return Vforce.variance(x: values, sample: !population);
+  }
   var count = 0;
   var mean = 0.0;
   var m2 = 0.0;

@@ -49,8 +49,9 @@ void main() {
         IntegerNumber.one,
         type: exprDataType,
       );
-      check(engine.compute.bind(rect)).throws<ArgumentError>();
-      check(rect.characteristicPolynomial).throws<ArgumentError>();
+      check(() => engine.compute(rect)).throws<ArgumentError>();
+      check(() => rect.characteristicPolynomial(lambda: 't'))
+          .throws<ArgumentError>();
       check(() => engine.characteristicPolynomial(rect))
           .throws<ArgumentError>();
     });
@@ -113,9 +114,4 @@ void main() {
       check(rect.inverse).throws<ArgumentError>();
     });
   });
-}
-
-extension on FaddeevLeVerrierResult Function(Matrix<Expr>) {
-  FaddeevLeVerrierResult Function() bind(Matrix<Expr> arg) =>
-      () => this(arg);
 }

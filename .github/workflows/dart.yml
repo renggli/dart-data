@@ -52,6 +52,7 @@ jobs:
           pathlib.Path("test/.chrome_bundle_test.dart").write_text("\n".join(lines) + "\n")
           '
           dart test --platform chrome test/.chrome_bundle_test.dart
+          dart test --platform chrome -c dart2wasm test/.chrome_bundle_test.dart
       - name: "Collect coverage"
         run: |
           dart pub global activate coverage
@@ -60,6 +61,38 @@ jobs:
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
+  linux-accelerated:
+    name: "Linux Accelerated"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dart-lang/setup-dart@v1
+      - name: "Install OpenBLAS, LAPACKE, and FFTW3"
+        run: sudo apt-get update && sudo apt-get install -y libopenblas-dev liblapacke-dev libfftw3-dev
+      - name: "Dependencies"
+        run: dart pub upgrade --no-precompile
+      - name: "Acceleration & Linear Tests"
+        run: dart test --platform vm test/acceleration/ test/linear/
+  macos:
+    name: "macOS Accelerate"
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dart-lang/setup-dart@v1
+      - name: "Dependencies"
+        run: dart pub upgrade --no-precompile
+      - name: "Acceleration & Linear Tests"
+        run: dart test --platform vm test/acceleration/ test/linear/
+  windows:
+    name: "Windows VM"
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dart-lang/setup-dart@v1
+      - name: "Dependencies"
+        run: dart pub upgrade --no-precompile
+      - name: "Acceleration & Linear Tests"
+        run: dart test --platform vm test/acceleration/ test/linear/
   check:
     name: "Flutter CI"
     runs-on: ubuntu-latest

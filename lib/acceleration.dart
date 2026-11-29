@@ -17,11 +17,13 @@
 /// ## Core Components
 ///
 /// - [Blas]: Basic Linear Algebra Subprograms covering vector-vector (Level 1),
-///   matrix-vector (Level 2: GEMV, SYR2, TRMV, TRSV), and matrix-matrix
-///   (Level 3: GEMM, SYRK, SYMM, TRMM, TRSM) routines.
-/// - [Lapack]: Linear system solvers (`dgesv`, `dgels`), Cholesky
-///   factorization (`dpotrf`), symmetric eigensolvers (`dsyev`, `ssyev`), and
-///   singular value decomposition (`dgesvd`).
+///   matrix-vector (Level 2: GEMV, ZGEMV, SYR2, TRMV, TRSV), and matrix-matrix
+///   (Level 3: GEMM, ZGEMM, SYRK, SYMM, TRMM, TRSM) routines.
+/// - [Lapack]: Linear system solvers (`dgesv`, `sgesv`, `zgesv`, `dgels`,
+///   `sgels`), Cholesky (`dpotrf`, `spotrf`), LU (`dgetrf`, `sgetrf`, `dgetri`),
+///   QR (`dgeqrf`, `dorgqr`), general and symmetric eigensolvers (`dgeev`,
+///   `zgeev`, `dsyev`, `ssyev`), and singular value decomposition (`dgesvd`,
+///   `sgesvd`).
 /// - [Fft]: In-place 1D and 2D complex Fourier transforms on [Float64ComplexList].
 /// - [Vforce]: Elementwise transcendental functions (`vsin`, `vcos`, `vexp`,
 ///   `vlog`, `vsqrt`, `vpow`), vector reductions (`sum`, `mean`, `variance`),
