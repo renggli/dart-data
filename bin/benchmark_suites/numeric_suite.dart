@@ -141,6 +141,39 @@ List<BenchmarkSpec> _buildSpecs() {
     List<double>.generate(100000, (i) => rng.nextDouble()),
   );
 
+  // Signal processing & filtering arrays
+  final sig4096 = Float64List.fromList([
+    for (var i = 0; i < 4096; i++)
+      math.sin(0.05 * i) + 0.5 * math.cos(0.37 * i),
+  ]);
+  final sig2048 = Float64List.fromList([
+    for (var i = 0; i < 2048; i++) math.sin(0.05 * i),
+  ]);
+  final iirB = Float64List.fromList([
+    0.067455273889,
+    0.134910547778,
+    0.067455273889,
+  ]);
+  final iirA = Float64List.fromList([1.0, -1.14298050254, 0.412801598096]);
+
+  // L-BFGS-B & Linear Programming fixtures
+  final lbfgsStart20 = Vector<double>.generate(
+    20,
+    (i) => i.isEven ? -0.5 : 0.5,
+  );
+  final lbfgsBounds20 = List<BoxBound>.filled(
+    20,
+    const BoxBound(lower: -2.0, upper: 0.8),
+  );
+  final kmC4 = Vector<double>.fromList([-8.0, -4.0, -2.0, -1.0]);
+  final kmA4 = Matrix<double>.fromRows([
+    [1.0, 0.0, 0.0, 0.0],
+    [4.0, 1.0, 0.0, 0.0],
+    [8.0, 4.0, 1.0, 0.0],
+    [16.0, 8.0, 4.0, 1.0],
+  ]);
+  final kmB4 = Vector<double>.fromList([5.0, 25.0, 125.0, 625.0]);
+
   return [
     // BLAS Level 3: Matrix Multiplication
     BenchmarkSpec(
@@ -362,6 +395,115 @@ List<BenchmarkSpec> _buildSpecs() {
       action: () => Vforce.mean(x: redInput),
       runs: 15,
       inner: 20,
+    ),
+
+    // Signal Processing & Transforms
+    BenchmarkSpec(
+      name: 'rfft 4,096',
+      category: 'Signal Processing & Filtering',
+      isNativeSupported: () => Fft.isAvailable,
+      action: () => irfft(rfft(sig4096)),
+      runs: 15,
+      inner: 5,
+    ),
+    BenchmarkSpec(
+      name: 'dct type 2 (2,048)',
+      category: 'Signal Processing & Filtering',
+      isNativeSupported: () => Fft.isAvailable,
+      action: () => dct(sig2048),
+      runs: 15,
+      inner: 5,
+    ),
+    BenchmarkSpec(
+      name: 'stft + istft (4,096)',
+      category: 'Signal Processing & Filtering',
+      isNativeSupported: () => Fft.isAvailable,
+      action: () => istft(stft(sig4096), length: 4096),
+      runs: 11,
+      inner: 2,
+    ),
+    BenchmarkSpec(
+      name: 'filtfilt IIR order 2 (4,096)',
+      category: 'Signal Processing & Filtering',
+      action: () => filtfilt(iirB, iirA, sig4096),
+      runs: 15,
+      inner: 5,
+    ),
+
+    // Quadrature, Stiff ODEs & Optimization
+    BenchmarkSpec(
+      name: 'integrate2D curved',
+      category: 'Quadrature, ODEs & Optimization',
+      action: () => integrate2D(
+        (x, y) => x * y,
+        0.0,
+        1.0,
+        (x) => 0.0,
+        (x) => 1.0 - x * x,
+      ),
+      runs: 15,
+      inner: 2,
+    ),
+    BenchmarkSpec(
+      name: 'integrateN 3D Genz-Malik',
+      category: 'Quadrature, ODEs & Optimization',
+      action: () => integrateN(
+        (v) => math.exp(v[0] + v[1] + v[2]),
+        Vector<double>.fromList([0.0, 0.0, 0.0]),
+        Vector<double>.fromList([1.0, 1.0, 1.0]),
+      ),
+      runs: 15,
+      inner: 5,
+    ),
+    BenchmarkSpec(
+      name: 'solveOde Radau5 Robertson',
+      category: 'Quadrature, ODEs & Optimization',
+      isNativeSupported: () => Lapack.isAvailable,
+      action: () => solveOde(
+        f: (t, y) => Vector<double>.fromList([
+          -0.04 * y[0] + 1e4 * y[1] * y[2],
+          0.04 * y[0] - 1e4 * y[1] * y[2] - 3e7 * y[1] * y[1],
+          3e7 * y[1] * y[1],
+        ]),
+        t0: 0.0,
+        tEnd: 4.0,
+        y0: Vector<double>.fromList([1.0, 0.0, 0.0]),
+        method: OdeMethod.radau5,
+        stepSize: 1e-3,
+        maxStep: 1.0,
+      ),
+      runs: 11,
+      inner: 1,
+    ),
+    BenchmarkSpec(
+      name: 'minimize L-BFGS-B 20D',
+      category: 'Quadrature, ODEs & Optimization',
+      isNativeSupported: () => Lapack.isAvailable,
+      action: () => minimize(
+        (x) {
+          var sum = 0.0;
+          for (var i = 0; i < 19; i++) {
+            final a = 1.0 - x[i];
+            final b = x[i + 1] - x[i] * x[i];
+            sum += a * a + 100.0 * b * b;
+          }
+          return sum;
+        },
+        initialPoint: lbfgsStart20,
+        bounds: lbfgsBounds20,
+        method: OptimizationMethod.lbfgs,
+        tolerance: 1e-6,
+      ),
+      runs: 11,
+      inner: 1,
+    ),
+    BenchmarkSpec(
+      name: 'solveLinearProgram Klee-Minty 4D',
+      category: 'Quadrature, ODEs & Optimization',
+      isNativeSupported: () => Lapack.isAvailable,
+      action: () => solveLinearProgram(c: kmC4, aUb: kmA4, bUb: kmB4),
+      runs: 15,
+      inner: 5,
     ),
   ];
 }

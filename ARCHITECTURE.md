@@ -418,9 +418,9 @@ This document describes the achieved architecture across all subsystems of `pack
 
 ## 6. Numerical Analysis, ODEs & Optimization (`package:data/numeric.dart`)
 
-### 6.1 Nonlinear Optimization Routines
+### 6.1 Nonlinear & Linear Optimization Routines
 
-- **Reasoning**: Finding minima of complex objective functions is ubiquitous in machine learning, engineering design, and parameter fitting.
+- **Reasoning**: Finding minima of constrained nonlinear and linear objective functions is ubiquitous in machine learning, engineering design, operations research, and parameter fitting.
 - **Implementation & Constraints**:
   - `minimize`: Unified entry point for univariate and multivariate optimization selecting algorithms via `OptimizationMethod` and returning an `OptimizationResult` (with value equality and `hashCode`):
     - `OptimizationMethod.brent`: Univariate golden-section search combined with parabolic interpolation, achieving superlinear convergence without derivative requirements.
@@ -428,38 +428,47 @@ This document describes the achieved architecture across all subsystems of `pack
     - `OptimizationMethod.bfgs`: Quasi-Newton Broyden-Fletcher-Goldfarb-Shanno method utilizing numerical gradients and Armijo line search with `O(N²)` rank-2 updates to maintain a positive-definite Hessian approximation.
     - `OptimizationMethod.lbfgs`: Limited-memory BFGS storing a rolling history of `m` displacement vectors, enabling multivariate optimization over thousands of parameters with `O(m N)` memory.
   - Constrained optimization handling box bounds (`BoxBound`), general inequality constraints (`g_i(x) <= 0`), and equality constraints (`h_j(x) = 0`):
-    - Box bounds `[l_i, u_i]` utilize coordinate-wise smooth sigmoid variable transformations (`x_i = l_i + (u_i - l_i) / (1 + e^(-y_i))`) with chain-rule gradient scaling (`∇_y F = ∇_x L_A ⊙ Φ'(y)`), strictly preventing out-of-bounds evaluations and domain violations.
-    - General inequality and equality constraints are resolved via the Powell-Hestenes-Rockafellar Augmented Lagrangian Method (ALM) with adaptive penalty parameter scaling (`μ`) and multiplier updates (`λ_j <- max(0, λ_j + μ g_j(x))`, `ν_k <- ν_k + μ h_k(x)`).
+    - `OptimizationMethod.lbfgs` with `BoxBound` constraints routes directly to native active-set `lbfgsB` (`lib/src/numeric/optimization/lbfgs_b.dart`), utilizing Byrd-Lu-Nocedal-Zhu compact limited-memory matrices, piecewise generalized Cauchy-point search, Sherman-Morrison-Woodbury free-subspace minimization, and projected Armijo line search so boundary solutions are attained directly without asymptotic barrier distortion.
+    - Non-L-BFGS box-bounded solvers (`bfgs`, `nelderMead`) utilize coordinate-wise smooth sigmoid variable transformations with chain-rule gradient scaling, strictly preventing out-of-bounds evaluations and domain violations.
+    - General inequality and equality constraints are resolved via the Powell-Hestenes-Rockafellar Augmented Lagrangian Method (ALM) with adaptive penalty parameter scaling (`μ`) and multiplier updates (`λ_j <- max(0, λ_j + μ g_j(x))`, `ν_k <- ν_k + μ h_k(x)`), delegating inner box-bounded subproblems natively to `lbfgsB` when `OptimizationMethod.lbfgs` is selected.
     - Accepts objective closures `double Function(Vector<double>)` and constraint functions `List<double Function(Vector<double>)>` (which may be compiled from symbolic expressions via `expr.toVectorFunction()`), supporting both equality (`h(x) = 0`) and inequality (`g(x) <= 0`) constraints with automatic Lagrange multiplier updates.
+  - `solveLinearProgram` (`lib/src/numeric/optimization/linear_program.dart`): Two-phase revised simplex linear programming solver with Bland's anti-cycling rule and `LUDecomposition` basis solves (`optimal`, `unbounded`, `infeasible`, `iterationLimit` via `LinearProgramResult`), supporting inequality (`A_ub x <= b_ub`), equality (`A_eq x = b_eq`), and general `BoxBound` constraints (fixed, lower-only, upper-only, two-sided, and free variables).
 
 ### 6.2 Adaptive & Stiff Ordinary Differential Equation (ODE) Solvers
 
-- **Reasoning**: Physical dynamics, chemical kinetics, and orbital mechanics require stable, error-controlled numerical integration across non-stiff and stiff systems.
+- **Reasoning**: Physical dynamics, chemical kinetics, and orbital mechanics require stable, error-controlled numerical integration across non-stiff and stiff systems, continuous trajectory inspection, and exact boundary/switching detection.
 - **Implementation & Constraints**:
   - `solveOde`: Unified ODE solver interface selecting methods via `OdeMethod`:
     - `OdeMethod.rk4`: Classical 4th order Runge-Kutta solver with fixed step size.
     - `OdeMethod.dormandPrince45`: Dormand-Prince 5(4) embedded adaptive Runge-Kutta solver. Computes 4th and 5th order step estimates with First-Same-As-Last (FSAL) efficiency, dynamically adjusting step size `h` to maintain local truncation error within user tolerances (`atol`, `rtol`).
-    - `OdeMethod.bdf2`: Two-step Backward Differentiation Formula implicit solver for stiff systems using Newton-Raphson iterations and finite-difference Jacobian estimation.
-  - Supports dense continuous evaluation over optional `tEval` coordinate grids via `C¹`-continuous cubic Hermite interpolation.
+    - `OdeMethod.bdf2`: Two-step Backward Differentiation Formula implicit solver for stiff systems using Newton-Raphson iterations and analytical or finite-difference Jacobians.
+    - `OdeMethod.radau5` (`lib/src/numeric/ode/radau5.dart`): 3-stage 5th-order L-stable implicit Radau IIA Runge-Kutta solver with collocation predictor, cached Newton/LU stage solves (`LUDecomposition`), and Hairer-Wanner embedded error estimation for severely stiff systems (Robertson kinetics, Van der Pol).
+  - Continuous Dense Output (`denseOutput: true` -> `OdeSolution.at(double t)` and `OdeSolution.hasDenseOutput`) backed by `lib/src/numeric/ode/dense_output.dart`: Shampine 4th-order DP5 continuous quartic polynomial for `dormandPrince45`, cubic collocation Lagrange interpolation for `radau5`, and `C¹` cubic Hermite interpolation for `rk4`/`bdf2`, plus optional `tEval` evaluation grids.
+  - Root-Finding Event Detection (`events: List<OdeEvent>` -> `OdeSolution.events` of `OdeEventOccurrence`): Locates zero crossings `condition(t, y) == 0` along accepted solver steps to Brent root tolerance (`direction` filtering `-1`/`0`/`+1`, `terminal` stopping, chronological ordering).
 
-### 6.3 Numerical Calculus
+### 6.3 Numerical Calculus & Multi-Dimensional Quadrature
 
-- **Reasoning**: Many optimization, physics, and sensitivity problems require derivatives of black-box functions.
+- **Reasoning**: Optimization, physics, and sensitivity workflows require both finite-difference operators and adaptive univariate/multivariate numerical integration.
 - **Implementation & Constraints**:
   - `derivative`: Univariate differentiation supporting central and high-order finite-difference stencils (orders 1–6, up to 8 points) with adaptive step size selection.
   - `gradient`: Computes `∇f(x) ∈ ℝⁿ` for scalar multivariate functions via central differences.
   - `jacobian`: Computes `J ∈ ℝ^(M × N)` for vector-valued multivariate functions `F: ℝⁿ -> ℝᵐ`.
   - `hessian`: Computes symmetric second-order partial derivative matrix `H ∈ ℝ^(N × N)`.
+  - `integrate`: Adaptive 1D Gauss-Kronrod 15-point (GK15) and Simpson quadrature with infinite domain substitutions and pole partitioning.
+  - `integrate2D` & `integrateN` (`lib/src/numeric/integration/multi_integration.dart`): Iterated 2D quadrature over curved/variable `y` limits (`ay(x)..by(x)`) and adaptive N-D cubature using Genz-Malik (1980) degree-7/degree-5 rules (`2 <= n <= 10`) and degree-5/degree-3 Stroud rules (`n > 10`) prioritized via a subregion max-heap.
 
 ### 6.4 Fast Fourier Transform Suite & Signal Processing
 
-- **Reasoning**: Spectral analysis and signal filtering require fast Fourier transformations and convolutions that efficiently scale to arbitrary signal sizes.
+- **Reasoning**: Spectral analysis, time-frequency decomposition, and digital filtering require fast Fourier, real-to-complex, cosine, and time-domain difference transforms that scale cleanly across arbitrary signal sizes.
 - **Implementation & Constraints**:
-  - Operations in `lib/src/numeric/fft.dart`:
+  - Complex transforms & convolution in `lib/src/numeric/fft/fft.dart`:
     - `fft`: 1D complex-to-complex in-place transform on `List<Complex> buffer` with optional `inverse: true`. Leverages radix-2 Cooley-Tukey for power-of-2 lengths and Bluestein's Chirp-Z transform algorithm for arbitrary non-power-of-2 lengths in `O(N log N)` time.
     - `fft2`: 2D transforms executing row-column separable passes over 2D complex matrices with optional `inverse: true`.
     - `convolve`: 1D discrete signal convolution supporting `ConvolutionMode.full`, `ConvolutionMode.same`, and `ConvolutionMode.valid`.
     - `correlate`: 1D discrete cross-correlation supporting `ConvolutionMode.valid` (default), `ConvolutionMode.full`, and `ConvolutionMode.same`.
+  - Real spectral transforms, windows, STFT & filters in `lib/src/numeric/signal/`:
+    - `spectral.dart`: `rfft` / `irfft` (Hermitian half-spectrum packing built over `Fft.fft`), `window` (`WindowType.{rectangular, hann, hamming, blackman, kaiser}` with periodic/symmetric modes and `besselI` from `package:data/special.dart`), `dct` / `idct` (`type: 1..4`, orthonormal & unnormalized `O(n log n)` via `Fft.fft`), and `stft` / `istft` overlap-add synthesis.
+    - `filter.dart`: `filterSignal` (causal Direct Form II Transposed FIR/IIR recurrence) and `filtfilt` (zero-phase forward-backward IIR/FIR filtering with odd-reflected boundary padding and steady-state initial state solved via `LUDecomposition`).
 
 ### 6.5 Stable Interpolation & Curve Fitting
 

@@ -271,46 +271,14 @@ LinearProgramResult solveLinearProgram({
 
   // Degenerate case: only bounds (and/or fixed variables), no row constraints.
   if (rows.isEmpty) {
-    final xOpt = List<double>.filled(n, 0.0);
-    for (final map in varMaps) {
-      switch (map.kind) {
-        case _VarKind.fixed:
-          xOpt[map.origIndex] = map.shift;
-        case _VarKind.shiftedLower:
-          final cj = stdCosts[map.colA];
-          if (cj < -tolerance) {
-            return const LinearProgramResult(
-              status: LinearProgramStatus.unbounded,
-              iterations: 0,
-            );
-          }
-          xOpt[map.origIndex] = map.shift;
-        case _VarKind.shiftedUpper:
-          final cj = stdCosts[map.colA];
-          if (cj < -tolerance) {
-            return const LinearProgramResult(
-              status: LinearProgramStatus.unbounded,
-              iterations: 0,
-            );
-          }
-          xOpt[map.origIndex] = map.shift;
-        case _VarKind.free:
-          final cj = stdCosts[map.colA];
-          if (cj.abs() > tolerance) {
-            return const LinearProgramResult(
-              status: LinearProgramStatus.unbounded,
-              iterations: 0,
-            );
-          }
-          xOpt[map.origIndex] = 0.0;
-      }
-    }
-    final xVec = Vector<double>.fromList(xOpt, type: DataType.float64);
-    return LinearProgramResult(
-      status: LinearProgramStatus.optimal,
-      x: xVec,
-      objectiveValue: c.dot(xVec),
-      iterations: 0,
+    return _finalizeZeroBasic(
+      n: n,
+      nShifted: nShifted,
+      stdCosts: stdCosts,
+      varMaps: varMaps,
+      c: c,
+      tolerance: tolerance,
+      totalIters: 0,
     );
   }
 

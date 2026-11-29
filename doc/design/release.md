@@ -27,7 +27,6 @@
 
 ## 3. Subsystem Design Docs
 
-- [numeric.md](numeric.md): Signal processing, multi-dimensional quadrature, and ODE/optimization extensions.
 - [polynomial.md](polynomial.md): Polynomial / symbolic boundary alignment and multivariate factorization.
 - [skills.md](skills.md): Agent skills packaging under `skills/`.
 - [stats.md](stats.md): Applied regression models, KDE, multiple-testing corrections, and extra distributions.

@@ -12,12 +12,15 @@
 /// - **Root Finding**: [solve] with [RootMethod] ([RootMethod.brent],
 ///   [RootMethod.newtonRaphson], [RootMethod.bisection]), and [solveSystem] for
 ///   multivariable systems.
-/// - **Numerical Integration**: [integrate] with [IntegrationMethod]
-///   ([IntegrationMethod.gaussKronrod], [IntegrationMethod.simpson]).
-/// - **Numerical Optimization**: [minimize] with [OptimizationMethod]
-///   ([OptimizationMethod.nelderMead], [OptimizationMethod.bfgs],
-///   [OptimizationMethod.lbfgs], [OptimizationMethod.brent]) and [BoxBound]
-///   constraints.
+/// - **Numerical Integration & Cubature**: [integrate] with [IntegrationMethod]
+///   ([IntegrationMethod.gaussKronrod], [IntegrationMethod.simpson]),
+///   2-dimensional [integrate2D], and adaptive N-dimensional [integrateN].
+/// - **Optimization & Linear Programming**: [minimize] with
+///   [OptimizationMethod] ([OptimizationMethod.nelderMead],
+///   [OptimizationMethod.bfgs], [OptimizationMethod.lbfgs] with native active-set
+///   L-BFGS-B for [BoxBound]s, [OptimizationMethod.brent]), general inequality/
+///   equality constraints, and [solveLinearProgram] (revised simplex returning
+///   [LinearProgramResult] and [LinearProgramStatus]).
 /// - **Curve Fitting & Regression**: [curveFit] and [CurveModels] for
 ///   non-linear models, [leastSquares], [linearRegression],
 ///   [polynomialRegression], [multipleLinearRegression], and [fitNonlinear].
@@ -25,13 +28,18 @@
 ///   [logarithmicSpaced], [geometricSpaced], and [sampleCurve] for generating
 ///   coordinate grids and discontinuity-aware adaptive curve samples.
 /// - **Differential Equations**: [solveOde] with [OdeMethod]
-///   ([OdeMethod.dormandPrince45], [OdeMethod.rk4], [OdeMethod.bdf2]).
+///   ([OdeMethod.dormandPrince45], [OdeMethod.rk4], [OdeMethod.bdf2],
+///   [OdeMethod.radau5]), root-finding [OdeEvent]s ([OdeEventOccurrence]), and
+///   continuous dense evaluation (`OdeSolution.at`).
 /// - **Interpolation**: 1D linear ([LinearInterpolation]), cubic spline
 ///   ([CubicSpline]), monotonic cubic ([PchipInterpolation]), and 2D bilinear
 ///   ([BilinearInterpolation]) / bicubic ([BicubicInterpolation]).
-/// - **Fast Fourier Transform & Signal Processing**: [fft] and [fft2] for
-///   1D and 2D complex frequency-domain signal processing, and [convolve] with
-///   [ConvolutionMode].
+/// - **FFT & Signal Processing**: Complex 1D/2D transforms ([fft], [fft2]),
+///   real-to-complex half-spectrum ([rfft], [irfft]), spectral windows ([window],
+///   [WindowType]), discrete cosine transforms ([dct], [idct]), short-time
+///   Fourier transforms ([stft], [istft]), convolution/correlation ([convolve],
+///   [correlate], [ConvolutionMode]), and FIR/IIR filtering ([filterSignal],
+///   [filtfilt]).
 ///
 /// ## Example
 ///
@@ -58,19 +66,24 @@ import 'src/numeric/calculus/jacobian.dart';
 import 'src/numeric/curve_fit/curve_fit.dart';
 import 'src/numeric/fft/fft.dart';
 import 'src/numeric/integration/integration.dart';
+import 'src/numeric/integration/multi_integration.dart';
 import 'src/numeric/interpolation/bicubic.dart';
 import 'src/numeric/interpolation/bilinear.dart';
 import 'src/numeric/interpolation/cubic_spline.dart';
 import 'src/numeric/interpolation/linear.dart';
 import 'src/numeric/interpolation/pchip.dart';
+import 'src/numeric/ode/ode_event.dart';
 import 'src/numeric/ode/ode_method.dart';
 import 'src/numeric/ode/solve_ode.dart';
+import 'src/numeric/optimization/linear_program.dart';
 import 'src/numeric/optimization/minimize.dart';
 import 'src/numeric/optimization/optimization_types.dart';
 import 'src/numeric/root_finding/root_method.dart';
 import 'src/numeric/root_finding/solve.dart';
 import 'src/numeric/root_finding/solve_system.dart';
 import 'src/numeric/sampling/sampling.dart';
+import 'src/numeric/signal/filter.dart';
+import 'src/numeric/signal/spectral.dart';
 
 export 'src/numeric/calculus/derivative.dart';
 export 'src/numeric/calculus/gradient.dart';

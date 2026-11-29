@@ -141,6 +141,30 @@ void main() {
         maxSteps: 100,
       );
       check(blowup.converged).isFalse;
+
+      // Terminal event with denseOutput: true and degenerate t0 == tEnd on Radau5.
+      final radTerm = solveOde(
+        f: (t, y) => Vector<double>.fromList([-y[0]]),
+        t0: 0.0,
+        tEnd: 3.0,
+        y0: Vector<double>.fromList([1.0]),
+        method: OdeMethod.radau5,
+        denseOutput: true,
+        events: [OdeEvent(condition: (t, y) => y[0] - 0.5, terminal: true)],
+      );
+      check(radTerm.events.length).equals(1);
+      check(radTerm.hasDenseOutput).isTrue;
+      check(radTerm.at(0.3)[0]).isCloseTo(math.exp(-0.3), 1e-4);
+
+      final radEmpty = solveOde(
+        f: (t, y) => Vector<double>.fromList([-y[0]]),
+        t0: 1.0,
+        tEnd: 1.0,
+        y0: Vector<double>.fromList([2.0]),
+        method: OdeMethod.radau5,
+        denseOutput: true,
+      );
+      check(radEmpty.at(1.0)[0]).equals(2.0);
     });
   });
 }

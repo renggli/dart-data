@@ -190,6 +190,48 @@ void main() {
       check(lim.status).equals(LinearProgramStatus.iterationLimit);
       check(lim.isOptimal).isFalse;
 
+      // Phase I iteration limit hit before Phase I finishes:
+      final limPhase1 = solveLinearProgram(
+        c: Vector<double>.fromList([1.0, 1.0]),
+        aEq: Matrix<double>.fromRows([
+          [1.0, 2.0],
+          [3.0, 1.0],
+        ]),
+        bEq: Vector<double>.fromList([4.0, 5.0]),
+        maxIterations: 1,
+      );
+      check(limPhase1.status).equals(LinearProgramStatus.iterationLimit);
+
+      // All-zero equality row drops all constraint rows cleanly -> zero-basic optimal:
+      final zeroRow = solveLinearProgram(
+        c: Vector<double>.fromList([0.0, 2.0, -3.0, 4.0]),
+        aEq: Matrix<double>.fromRows([
+          [0.0, 0.0, 0.0, 0.0],
+        ]),
+        bEq: Vector<double>.fromList([0.0]),
+        bounds: const [
+          BoxBound(),
+          BoxBound(lower: 1.0),
+          BoxBound(upper: 5.0),
+          BoxBound(lower: 2.0, upper: 2.0),
+        ],
+      );
+      check(zeroRow.isOptimal).isTrue;
+      check(zeroRow.x!.toList()).deepEquals([0.0, 1.0, 5.0, 2.0]);
+
+      // Box-only optimal with fixed / upper-only / zero-cost free variable:
+      final boxOnlyOpt = solveLinearProgram(
+        c: Vector<double>.fromList([0.0, 2.0, -3.0, 4.0]),
+        bounds: const [
+          BoxBound(),
+          BoxBound(lower: 1.0),
+          BoxBound(upper: 5.0),
+          BoxBound(lower: 2.0, upper: 2.0),
+        ],
+      );
+      check(boxOnlyOpt.isOptimal).isTrue;
+      check(boxOnlyOpt.x!.toList()).deepEquals([0.0, 1.0, 5.0, 2.0]);
+
       final same = LinearProgramResult(
         status: boxOpt.status,
         iterations: boxOpt.iterations,
@@ -261,6 +303,24 @@ void main() {
             BoxBound(upper: double.negativeInfinity),
             BoxBound(),
           ],
+        ),
+      ).throws<ArgumentError>();
+      check(
+        () => solveLinearProgram(
+          c: c,
+          aUb: Matrix<double>.fromRows([
+            [double.nan, 1.0],
+          ]),
+          bUb: Vector<double>.fromList([1.0]),
+        ),
+      ).throws<ArgumentError>();
+      check(
+        () => solveLinearProgram(
+          c: c,
+          aUb: Matrix<double>.fromRows([
+            [1.0, 1.0],
+          ]),
+          bUb: Vector<double>.fromList([double.infinity]),
         ),
       ).throws<ArgumentError>();
     });
