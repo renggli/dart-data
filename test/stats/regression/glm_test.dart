@@ -1,0 +1,158 @@
+import 'dart:math' as math;
+
+import 'package:checks/checks.dart';
+import 'package:data/linear.dart';
+import 'package:data/stats.dart';
+import 'package:test/scaffolding.dart';
+
+void main() {
+  group('fitGlm Gaussian family', () {
+    test(
+      'Gaussian GLM matches OrdinaryLeastSquares estimates and deviance',
+      () {
+        final x = Matrix<double>.fromRows([
+          [1.0, 2.0],
+          [2.0, 1.0],
+          [3.0, 4.0],
+          [4.0, 3.0],
+          [5.0, 6.0],
+        ]);
+        final y = Vector<double>.fromList([5.1, 4.9, 10.2, 9.8, 15.1]);
+
+        final ols = OrdinaryLeastSquares.fit(x, y);
+        final glm = fitGlm(x, y, family: GlmFamily.gaussian);
+
+        check(glm.family).equals(GlmFamily.gaussian);
+        check(glm.converged).isTrue;
+        check(glm.iterations).equals(1);
+        check(glm.hasIntercept).isTrue;
+        for (var j = 0; j < 3; j++) {
+          check(glm.coefficients[j]).isCloseTo(ols.coefficients[j], 1e-12);
+          check(glm.standardErrors[j]).isCloseTo(ols.standardErrors[j], 1e-12);
+        }
+        var sse = 0.0;
+        for (var i = 0; i < 5; i++) {
+          sse += ols.residuals[i] * ols.residuals[i];
+          check(glm.fittedValues[i]).isCloseTo(ols.fittedValues[i], 1e-12);
+          check(glm.residuals[i]).isCloseTo(ols.residuals[i], 1e-12);
+        }
+        check(glm.deviance).isCloseTo(sse, 1e-12);
+        check(glm.aic.isFinite).isTrue;
+      },
+    );
+  });
+
+  group('fitGlm Binomial and Poisson families', () {
+    test('Binomial logistic GLM solves MLE score equations and predicts', () {
+      final x = Matrix<double>.fromRows([
+        [-3.0],
+        [-2.0],
+        [-1.0],
+        [0.0],
+        [1.0],
+        [2.0],
+        [3.0],
+        [4.0],
+      ]);
+      // Non-separable binary dataset so finite unique MLE exists.
+      final y = Vector<double>.fromList([0, 0, 0, 1, 0, 1, 1, 1]);
+
+      final glm = fitGlm(x, y, family: GlmFamily.binomial, maxIterations: 200);
+      check(glm.converged).isTrue;
+      check(glm.deviance).isLessThan(glm.nullDeviance);
+      check(glm.coefficients[1]).isGreaterThan(1.0);
+
+      // Verify exact score equation X^T (y - mu) == 0 at MLE
+      var grad0 = 0.0;
+      var grad1 = 0.0;
+      for (var i = 0; i < 8; i++) {
+        final resid = y[i] - glm.fittedValues[i];
+        grad0 += resid;
+        grad1 += x.getUnchecked(i, 0) * resid;
+      }
+      check(grad0).isCloseTo(0.0, 1e-9);
+      check(grad1).isCloseTo(0.0, 1e-9);
+
+      final testX = Matrix<double>.fromRows([
+        [-5.0],
+        [5.0],
+      ]);
+      final preds = glm.predict(testX);
+      final lin = glm.predictLinear(testX);
+      check(preds[0]).isLessThan(0.05);
+      check(preds[1]).isGreaterThan(0.95);
+      check(preds[0]).isCloseTo(1.0 / (1.0 + math.exp(-lin[0])), 1e-12);
+
+      // Log-likelihood consistency with AIC
+      check(glm.aic).isCloseTo(-2.0 * glm.logLikelihood + 4.0, 1e-12);
+    });
+
+    test(
+      'Poisson log-linear GLM solves score equations and without intercept',
+      () {
+        final x = Matrix<double>.fromRows([
+          [0.0],
+          [1.0],
+          [2.0],
+          [3.0],
+          [4.0],
+          [5.0],
+        ]);
+        final y = Vector<double>.fromList([1, 2, 4, 8, 16, 32]);
+
+        final glm = fitGlm(x, y, family: GlmFamily.poisson);
+        check(glm.converged).isTrue;
+        // Exponential curve exp(x * ln 2) => intercept ~ 0, slope ~ ln 2
+        check(glm.coefficients[0]).isCloseTo(0.0, 1e-10);
+        check(glm.coefficients[1]).isCloseTo(math.ln2, 1e-10);
+        check(glm.deviance).isCloseTo(0.0, 1e-10);
+        check(glm.nullDeviance).isGreaterThan(40.0);
+        check(glm.aic).isCloseTo(-2.0 * glm.logLikelihood + 4.0, 1e-12);
+
+        // Without intercept
+        final noInt = fitGlm(x, y, family: GlmFamily.poisson, intercept: false);
+        check(noInt.converged).isTrue;
+        check(noInt.coefficients.length).equals(1);
+        check(noInt.coefficients[0]).isCloseTo(math.ln2, 1e-10);
+      },
+    );
+  });
+
+  group('fitGlm edge cases and validation', () {
+    test('equality, toString, and validation errors', () {
+      final x = Matrix<double>.fromRows([
+        [1.0],
+        [2.0],
+        [3.0],
+        [4.0],
+      ]);
+      final y = Vector<double>.fromList([2.0, 4.0, 6.0, 8.0]);
+      final g1 = fitGlm(x, y, family: GlmFamily.gaussian);
+      final g2 = fitGlm(x, y, family: GlmFamily.gaussian);
+      check(g1 == g2).isTrue;
+      check(g1.hashCode).equals(g2.hashCode);
+      check(g1.toString()).contains('gaussian');
+      check(g1.deviance).isCloseTo(0.0, 1e-12);
+      check(g1.logLikelihood).isGreaterThan(50.0);
+
+      check(() => fitGlm(x, y, family: GlmFamily.gaussian, maxIterations: 0))
+          .throws<ArgumentError>();
+      check(() => fitGlm(x, y, family: GlmFamily.gaussian, tolerance: 0.0))
+          .throws<ArgumentError>();
+      check(
+        () => fitGlm(
+          x,
+          Vector<double>.fromList([0.0, 0.5, 1.5, 1.0]),
+          family: GlmFamily.binomial,
+        ),
+      ).throws<ArgumentError>();
+      check(
+        () => fitGlm(
+          x,
+          Vector<double>.fromList([1.0, -1.0, 2.0, 3.0]),
+          family: GlmFamily.poisson,
+        ),
+      ).throws<ArgumentError>();
+    });
+  });
+}

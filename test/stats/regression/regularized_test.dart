@@ -1,0 +1,163 @@
+import 'package:checks/checks.dart';
+import 'package:data/linear.dart';
+import 'package:data/stats.dart';
+import 'package:test/scaffolding.dart';
+
+void main() {
+  group('fitRidge L2 regression', () {
+    test(
+      'alpha == 0 recovers OLS and larger alpha monotonically shrinks norm',
+      () {
+        final x = Matrix<double>.fromRows([
+          [1.0, 0.5],
+          [2.0, 1.2],
+          [3.0, 2.1],
+          [4.0, 2.9],
+          [5.0, 4.2],
+          [6.0, 4.8],
+        ]);
+        final y = Vector<double>.fromList([3.2, 5.1, 7.9, 9.8, 13.1, 14.9]);
+
+        final ols = OrdinaryLeastSquares.fit(x, y);
+        final ridge0 = fitRidge(x, y, alpha: 0.0);
+        check(ridge0.intercept).isCloseTo(ols.coefficients[0], 1e-11);
+        check(ridge0.coefficients[0]).isCloseTo(ols.coefficients[1], 1e-11);
+        check(ridge0.coefficients[1]).isCloseTo(ols.coefficients[2], 1e-11);
+        check(ridge0.rSquared).isCloseTo(ols.rSquared, 1e-12);
+        check(ridge0.converged).isTrue;
+
+        final ridge1 = fitRidge(x, y, alpha: 5.0);
+        final ridge10 = fitRidge(x, y, alpha: 50.0);
+        double normSq(Vector<double> v) => v[0] * v[0] + v[1] * v[1];
+        check(normSq(ridge1.coefficients))
+            .isLessThan(normSq(ridge0.coefficients));
+        check(normSq(ridge10.coefficients))
+            .isLessThan(normSq(ridge1.coefficients));
+
+        final preds = ridge1.predict(x);
+        for (var i = 0; i < 6; i++) {
+          check(preds[i]).isCloseTo(ridge1.fittedValues[i], 1e-12);
+        }
+      },
+    );
+
+    test('standardize and k-fold cross-validation select optimal penalty', () {
+      // Exact linear relationship y = 1 + 2*x1 (zero noise) prefers small alpha
+      final x = Matrix<double>.fromRows([
+        [1.0, 100.0],
+        [2.0, 200.0],
+        [3.0, 150.0],
+        [4.0, 250.0],
+        [5.0, 300.0],
+        [6.0, 350.0],
+      ]);
+      final y = Vector<double>.fromList([3.0, 5.0, 7.0, 9.0, 11.0, 13.0]);
+
+      final cvModel = fitRidge(
+        x,
+        y,
+        alphas: [100.0, 10.0, 1e-6],
+        cvFolds: 3,
+        standardize: true,
+      );
+      check(cvModel.alpha).equals(1e-6);
+      check(cvModel.cvScores).isNotNull().length.equals(3);
+      check(cvModel.cvMse).isNotNull().isLessThan(1e-8);
+      check(cvModel.intercept).isCloseTo(1.0, 1e-4);
+      check(cvModel.coefficients[0]).isCloseTo(2.0, 1e-4);
+      check(cvModel.coefficients[1]).isCloseTo(0.0, 1e-4);
+
+      // Without intercept
+      final noInt = fitRidge(
+        Matrix<double>.fromRows([
+          [1.0],
+          [2.0],
+          [3.0],
+        ]),
+        Vector<double>.fromList([2.0, 4.0, 6.0]),
+        alpha: 0.0,
+        intercept: false,
+      );
+      check(noInt.intercept).equals(0.0);
+      check(noInt.coefficients[0]).isCloseTo(2.0, 1e-12);
+      check(noInt.rSquared).isCloseTo(1.0, 1e-12);
+    });
+  });
+
+  group('fitLasso L1 regression', () {
+    test('coordinate descent achieves exact sparsity and satisfies KKT conditions', () {
+      // Orthogonal columns centered around 0: col0 has signal, col1 is pure noise/zero corr
+      final x = Matrix<double>.fromRows([
+        [-1.0, -1.0],
+        [-1.0, 1.0],
+        [1.0, -1.0],
+        [1.0, 1.0],
+      ]);
+      // Soft threshold on orthogonal columns: col0 corr = 3.0, col1 corr = -0.4
+      final yWithNoise = Vector<double>.fromList([2.4, 1.6, 8.4, 7.6]);
+
+      final lasso = fitLasso(x, yWithNoise, alpha: 0.5);
+      check(lasso.converged).isTrue;
+      check(lasso.intercept).isCloseTo(5.0, 1e-12);
+      // Soft threshold S(3.0, 0.5) = 2.5; S(-0.4, 0.5) = 0.0
+      check(lasso.coefficients[0]).isCloseTo(2.5, 1e-10);
+      check(lasso.coefficients[1]).equals(0.0);
+
+      // Verify KKT optimality |(1/n) X_j^T r| <= alpha + tol
+      for (var j = 0; j < 2; j++) {
+        var dot = 0.0;
+        for (var i = 0; i < 4; i++) {
+          dot += x.getUnchecked(i, j) * lasso.residuals[i];
+        }
+        check((dot / 4.0).abs()).isLessOrEqual(0.5 + 1e-7);
+      }
+    });
+
+    test(
+      'standardize, cross-validation warm starts, and validation errors',
+      () {
+        final x = Matrix<double>.fromRows([
+          [1.0, 0.0],
+          [2.0, 0.0],
+          [3.0, 0.0],
+          [4.0, 0.0],
+          [5.0, 0.0],
+          [6.0, 0.0],
+        ]);
+        final y = Vector<double>.fromList([3.0, 5.0, 7.0, 9.0, 11.0, 13.0]);
+
+        final cv = fitLasso(
+          x,
+          y,
+          alphas: [1e-4, 5.0, 0.5],
+          cvFolds: 3,
+          standardize: true,
+        );
+        check(cv.alpha).equals(1e-4);
+        check(cv.coefficients[1]).equals(0.0); // Zero-variance column
+        check(cv.cvScores!.length).equals(3);
+
+        // Equality & toString
+        final same = fitLasso(
+          x,
+          y,
+          alphas: [1e-4, 5.0, 0.5],
+          cvFolds: 3,
+          standardize: true,
+        );
+        check(cv == same).isTrue;
+        check(cv.hashCode).equals(same.hashCode);
+        check(cv.toString()).contains('alpha');
+
+        // Validation errors
+        check(() => fitRidge(x, y, alpha: -1.0)).throws<ArgumentError>();
+        check(() => fitRidge(x, y, alphas: const [])).throws<ArgumentError>();
+        check(() => fitRidge(x, y, alphas: [0.1], cvFolds: 1))
+            .throws<ArgumentError>();
+        check(() => fitLasso(x, y, alpha: double.nan)).throws<ArgumentError>();
+        check(() => fitLasso(x, y, maxIterations: 0)).throws<ArgumentError>();
+        check(() => fitLasso(x, y, tolerance: -1.0)).throws<ArgumentError>();
+      },
+    );
+  });
+}
