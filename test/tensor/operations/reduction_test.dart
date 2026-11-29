@@ -1,11 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:checks/checks.dart';
+import 'package:data/acceleration.dart';
 import 'package:data/tensor.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
 
-import '../../acceleration/test_utils.dart';
+import '../../test_utils.dart';
 
 void main() {
   group('reduction', () {
@@ -49,7 +50,7 @@ void main() {
       check(sliced.variance(ddof: 1, target: varTarget).getValue([]))
           .isCloseTo(1.0, 1e-10);
       check(sliced.std(ddof: 1).getValue([])).isCloseTo(1.0, 1e-10);
-    });
+    }, isSupported: Vforce.isAvailable);
 
     test('prod, all, and any reductions', () {
       final t = Tensor<int>.fromIterable([1, 2, 3, 4], shape: [2, 2]);
@@ -103,7 +104,7 @@ void main() {
       final tTrans = t.transpose([1, 0]);
       final mTrans = tTrans.mean();
       check(mTrans.getValue([])).isCloseTo(3.5, 1e-10);
-    });
+    }, isSupported: Vforce.isAvailable);
 
     accelerationTest('variance and std', () {
       final t = Tensor<double>.fromIterable([
@@ -178,7 +179,7 @@ void main() {
       ], type: DataType.int32);
       check(intTensor.variance(ddof: 0).getValue([])).isCloseTo(4.0, 1e-10);
       check(intTensor.std(ddof: 0).getValue([])).isCloseTo(2.0, 1e-10);
-    });
+    }, isSupported: Vforce.isAvailable);
 
     test('min, max, argmin, argmax', () {
       final t = Tensor<double>.fromIterable(
@@ -224,7 +225,7 @@ void main() {
         -4.0,
       ], type: DataType.float32);
       check(t32.norm(2)).isCloseTo(5.0, 1e-5);
-    });
+    }, isSupported: Blas.isAvailable);
 
     test('edge cases on empty tensors and target validation', () {
       final empty = Tensor<double>.filled(0.0, shape: [0]);
