@@ -148,5 +148,28 @@ void main() {
       check(m.tensor.isContiguous).isFalse;
       check(m.normFrobenius).isCloseTo(13.0, 1e-10);
     });
+
+    test('nullSpace returns orthonormal basis on rank-deficient matrix', () {
+      final a = Matrix<double>.fromRows([
+        [1.0, 2.0, -1.0],
+        [2.0, 4.0, -2.0],
+      ]);
+      final ns = a.nullSpace();
+      check(ns.rowCount).equals(3);
+      check(ns.colCount).equals(2);
+      check((a * ns).normFrobenius).isLessThan(1e-12);
+      check(
+        (ns.transposed * ns).isClose(
+          Matrix<double>.identity(2),
+          epsilon: 1e-12,
+        ),
+      ).isTrue;
+
+      final strictNs = Matrix<double>.fromRows([
+        [1.0, 0.0],
+        [0.0, 1e-4],
+      ]).nullSpace(tolerance: 1e-2);
+      check(strictNs.colCount).equals(1);
+    });
   });
 }

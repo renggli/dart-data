@@ -90,6 +90,7 @@ export 'src/linear/decomposition/eigenvalue.dart'
         EigenvalueDecomposition,
         EigenvalueMatrixExtension;
 export 'src/linear/decomposition/lu.dart';
+export 'src/linear/decomposition/matrix_functions.dart';
 export 'src/linear/decomposition/norm.dart';
 export 'src/linear/decomposition/qr.dart';
 export 'src/linear/decomposition/svd.dart';

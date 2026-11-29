@@ -302,4 +302,101 @@ void main() {
       check(overflowSvd.vt.get(0, 0).isNaN).isTrue;
     });
   });
+
+  group('nullSpace', () {
+    test('computes orthonormal kernel basis for rank-deficient square and wide matrices', () {
+      // Rank-1 3x3 matrix: rows are multiples of [1, 2, 3].
+      final a = Matrix<double>.fromRows([
+        [1.0, 2.0, 3.0],
+        [2.0, 4.0, 6.0],
+        [-1.0, -2.0, -3.0],
+      ]);
+      final ns = a.svd.nullSpace();
+      check(ns.rowCount).equals(3);
+      check(ns.colCount).equals(2);
+      check((a * ns).normFrobenius).isLessThan(1e-12);
+      check(
+        (ns.transposed * ns).isClose(
+          Matrix<double>.identity(2),
+          epsilon: 1e-12,
+        ),
+      ).isTrue;
+
+      // Wide 2x4 matrix of full row rank -> nullity 2.
+      final wide = Matrix<double>.fromRows([
+        [1.0, 1.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0, -1.0],
+      ]);
+      final wideNs = wide.svd.nullSpace();
+      check(wideNs.rowCount).equals(4);
+      check(wideNs.colCount).equals(2);
+      check((wide * wideNs).normFrobenius).isLessThan(1e-12);
+      check(
+        (wideNs.transposed * wideNs).isClose(
+          Matrix<double>.identity(2),
+          epsilon: 1e-12,
+        ),
+      ).isTrue;
+    });
+
+    test('handles full-rank, zero, empty, and custom-tolerance matrices', () {
+      // Full-rank square/tall -> n x 0 null space.
+      final tall = Matrix<double>.fromRows([
+        [1.0, 0.0],
+        [0.0, 1.0],
+        [1.0, 1.0],
+      ]);
+      final tallNs = tall.svd.nullSpace();
+      check(tallNs.rowCount).equals(2);
+      check(tallNs.colCount).equals(0);
+
+      // Zero 2x3 matrix -> 3D orthonormal kernel basis.
+      final z = Matrix<double>.filled(2, 3, 0.0);
+      final zNs = z.svd.nullSpace();
+      check(zNs.rowCount).equals(3);
+      check(zNs.colCount).equals(3);
+      check(
+        (zNs.transposed * zNs).isClose(
+          Matrix<double>.identity(3),
+          epsilon: 1e-12,
+        ),
+      ).isTrue;
+
+      // Custom tolerance treats tiny singular values as zero.
+      final nearSingular = Matrix<double>.fromRows([
+        [1.0, 0.0],
+        [0.0, 1e-5],
+      ]);
+      check(nearSingular.svd.nullSpace(tolerance: 1e-8).colCount).equals(0);
+      final customNs = nearSingular.svd.nullSpace(tolerance: 1e-3);
+      check(customNs.colCount).equals(1);
+      check(customNs.get(0, 0).abs()).isLessThan(1e-12);
+      check(customNs.get(1, 0).abs()).isCloseTo(1.0, 1e-12);
+
+      // Empty matrices.
+      final m03 = Matrix<double>.filled(0, 3, 0.0);
+      final ns03 = m03.svd.nullSpace();
+      check(ns03.rowCount).equals(3);
+      check(ns03.colCount).equals(3);
+      final m30 = Matrix<double>.filled(3, 0, 0.0);
+      final ns30 = m30.svd.nullSpace();
+      check(ns30.rowCount).equals(0);
+      check(ns30.colCount).equals(0);
+    });
+
+    test('validates computeVectors, tolerance, and propagates NaN', () {
+      final a = Matrix<double>.identity(2);
+      final noVec = SingularValueDecomposition(a, computeVectors: false);
+      check(noVec.nullSpace).throws<StateError>();
+      check(() => a.svd.nullSpace(tolerance: -1.0)).throws<ArgumentError>();
+      check(() => a.svd.nullSpace(tolerance: double.nan))
+          .throws<ArgumentError>();
+
+      final nanSvd = Matrix<double>.fromRows([
+        [1.0, double.nan],
+        [0.0, 1.0],
+      ]).svd;
+      check(nanSvd.nullSpace().get(0, 0).isNaN).isTrue;
+    });
+  });
 }

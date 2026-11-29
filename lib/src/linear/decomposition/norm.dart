@@ -128,4 +128,12 @@ extension MatrixNormExtension<T extends num> on Matrix<T> {
   int get rank => rowCount == 0 || colCount == 0
       ? 0
       : SingularValueDecomposition(this, computeVectors: false).rank;
+
+  /// Returns an orthonormal basis for the null space (kernel) of this matrix.
+  ///
+  /// Each column of the returned `n x k` matrix satisfies `A * x = 0`, where
+  /// `k = n - rank(A)`. Optional [tolerance] overrides the singular-value
+  /// threshold.
+  Matrix<double> nullSpace({double? tolerance}) =>
+      SingularValueDecomposition(this).nullSpace(tolerance: tolerance);
 }

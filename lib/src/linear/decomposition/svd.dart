@@ -370,4 +370,48 @@ class SingularValueDecomposition {
     }
     return result;
   }
+
+  /// Computes an orthonormal basis for the null space (kernel) of `A`.
+  ///
+  /// Returns an `n x k` matrix whose columns span `{x in R^n : A * x = 0}`,
+  /// where `k = n - rank(A)` is the nullity determined using singular values
+  /// with magnitude `<= tolerance` (defaulting to
+  /// `max(m, n) * max(s) * eps`). Throws [StateError] if singular vectors were
+  /// not computed, or [ArgumentError] if [tolerance] is negative or `NaN`.
+  Matrix<double> nullSpace({double? tolerance}) {
+    final vtMat = _vt;
+    if (!vectorsComputed || vtMat == null) {
+      throw StateError('Singular vectors were not computed.');
+    }
+    if (tolerance != null && (tolerance.isNaN || tolerance < 0.0)) {
+      throw ArgumentError.value(
+        tolerance,
+        'tolerance',
+        'Tolerance must be non-negative and non-NaN.',
+      );
+    }
+    if (s.length > 0 && !s[0].isFinite) {
+      return Matrix<double>.filled(
+        _colCount,
+        _colCount,
+        double.nan,
+        type: DataType.float64,
+      );
+    }
+    final maxDim = math.max(_rowCount, _colCount);
+    final maxS = s.length > 0 ? s[0].abs() : 0.0;
+    final tol = tolerance ?? maxDim * maxS * 2.220446049250313e-16;
+
+    var rankCount = 0;
+    for (var i = 0; i < s.length; i++) {
+      if (s[i].abs() > tol) rankCount++;
+    }
+    final nullity = _colCount - rankCount;
+    return Matrix<double>.generate(
+      _colCount,
+      nullity,
+      (row, col) => vtMat.getUnchecked(rankCount + col, row),
+      type: DataType.float64,
+    );
+  }
 }
