@@ -91,4 +91,55 @@ void main() {
   stdout.writeln('   Bootstrap standard error: ${boot.standardError}');
   stdout.writeln('   95% Percentile CI: ${boot.percentileInterval}');
   stdout.writeln('   95% BCa CI: ${boot.bcaInterval}');
+  stdout.writeln();
+
+  // 6. Multiple-Testing Correction & Regression
+  stdout.writeln('6. Multiple-Testing Correction, Regression & Diagnostics');
+  final adjustedP = adjustPValues(const [0.004, 0.025, 0.04, 0.25]);
+  stdout.writeln('   BH adjusted p-values: $adjustedP');
+  final designX = Matrix<double>.fromRows([
+    [1.0],
+    [2.0],
+    [3.0],
+    [4.0],
+    [5.0],
+    [6.0],
+  ], type: DataType.float64);
+  final responseY = Vector<double>.fromList([
+    2.9,
+    5.1,
+    6.8,
+    9.2,
+    11.0,
+    13.1,
+  ], type: DataType.float64);
+  final ols = OrdinaryLeastSquares.fit(designX, responseY);
+  stdout.writeln(
+    '   OLS coefficients: ${ols.coefficients}, R^2=${ols.rSquared.toStringAsFixed(4)}',
+  );
+  final logistic = fitGlm(
+    designX,
+    Vector<double>.fromList([0, 0, 1, 0, 1, 1], type: DataType.float64),
+    family: GlmFamily.binomial,
+  );
+  stdout.writeln(
+    '   Binomial GLM converged: ${logistic.converged}, logLik=${logistic.logLikelihood.toStringAsFixed(3)}',
+  );
+  final kde = KernelDensity.fit(const [1.2, 1.5, 1.8, 2.0, 2.3, 2.7]);
+  stdout.writeln('   KDE density(2.0): ${kde.density(2.0).toStringAsFixed(4)}');
+  final series = [0.1, 0.4, 0.2, 0.5, 0.3, 0.6, 0.4, 0.7, 0.5, 0.8];
+  final acfVals = acf(series, maxLag: 3);
+  final lb = ljungBoxTest(series, lags: 3);
+  stdout.writeln(
+    '   ACF(0..3): $acfVals, Ljung-Box p=${lb.pValue.toStringAsFixed(4)}',
+  );
+  final mvt = MultivariateStudentDistribution.standard(2, 5.0);
+  final wishart = WishartDistribution(
+    Matrix<double>.identity(2, type: DataType.float64),
+    5.0,
+  );
+  stdout.writeln(
+    '   MVT logPDF([0,0])=${mvt.logProbability(Vector<double>.fromList([0.0, 0.0], type: DataType.float64)).toStringAsFixed(4)}, '
+    'Wishart logPDF(I2)=${wishart.logProbability(Matrix<double>.identity(2, type: DataType.float64)).toStringAsFixed(4)}',
+  );
 }

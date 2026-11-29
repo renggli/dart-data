@@ -28,5 +28,4 @@
 ## 3. Subsystem Design Docs
 
 - [skills.md](skills.md): Agent skills packaging under `skills/`.
-- [stats.md](stats.md): Applied regression models, KDE, multiple-testing corrections, and extra distributions.
 - [tensor.md](tensor.md): Tensor reductions along axes, element-wise `Vforce` ops, and `Float64Tensor` fast paths.

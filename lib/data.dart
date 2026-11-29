@@ -37,10 +37,13 @@
 ///   `Γ(z)` ([gamma]), `B(a, b)` ([beta]), Bessel `J_ν, Y_ν, I_ν, K_ν`
 ///   ([besselJ], [besselY], [besselI], [besselK]), error function `erf(z)`
 ///   ([erf]), and Lambert `W` ([lambertW]).
-/// - **Statistics** (`stats.dart`): Parametric probability distributions
-///   ([NormalDistribution], [StudentDistribution]), hypothesis testing
-///   ([tTestOneSample], [tTestTwoSample], [oneWayAnova], [chiSquaredTest]), and
-///   bootstrap resampling ([Bootstrap]).
+/// - **Statistics** (`stats.dart`): Parametric univariate and multivariate
+///   probability distributions ([NormalDistribution], [StudentDistribution],
+///   [WishartDistribution]), hypothesis testing ([tTestOneSample],
+///   [tTestTwoSample], [oneWayAnova], [chiSquaredTest], [adjustPValues]),
+///   regression ([OrdinaryLeastSquares], [fitGlm], [fitRidge], [fitLasso]),
+///   nonparametric density estimation ([KernelDensity]), time-series diagnostics
+///   ([acf], [pacf], [ljungBoxTest]), and bootstrap resampling ([Bootstrap]).
 /// - **Type System** (`type.dart`): Algebraic fields ([Field]), data type
 ///   descriptors ([DataType]), and equality models ([Equality]).
 ///

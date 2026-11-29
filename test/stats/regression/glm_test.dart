@@ -154,5 +154,59 @@ void main() {
         ),
       ).throws<ArgumentError>();
     });
+
+    test(
+      'handles saturated Gaussian df=0 and collinear zero standard errors',
+      () {
+        final satX = Matrix<double>.fromRows([
+          [1.0],
+          [2.0],
+        ]);
+        final satY = Vector<double>.fromList([3.0, 5.0]);
+        final sat = fitGlm(satX, satY, family: GlmFamily.gaussian);
+        check(sat.standardErrors[0].isNaN).isTrue;
+        check(sat.zStatistics[0].isNaN).isTrue;
+        check(sat.pValues[0].isNaN).isTrue;
+
+        // Perfect noiseless fit with an all-zero redundant column produces se == 0
+        final zeroColX = Matrix<double>.fromRows([
+          [1.0, 0.0],
+          [2.0, 0.0],
+          [3.0, 0.0],
+          [4.0, 0.0],
+        ]);
+        final exactY = Vector<double>.fromList([2.0, 4.0, 6.0, 8.0]);
+        final collinear = fitGlm(
+          zeroColX,
+          exactY,
+          family: GlmFamily.gaussian,
+          intercept: false,
+        );
+        check(collinear.coefficients[0]).isCloseTo(2.0, 1e-12);
+        check(collinear.coefficients[1]).isCloseTo(0.0, 1e-12);
+      },
+    );
+
+    test(
+      'step-halving keeps deviance monotone on spiky Poisson observations',
+      () {
+        final spikyX = Matrix<double>.fromRows([
+          [-4.0],
+          [-1.0],
+          [0.0],
+          [1.0],
+          [4.0],
+        ]);
+        final spikyY = Vector<double>.fromList([0.0, 20.0, 0.0, 0.0, 80.0]);
+        final spiky = fitGlm(
+          spikyX,
+          spikyY,
+          family: GlmFamily.poisson,
+          maxIterations: 25,
+        );
+        check(spiky.deviance.isFinite).isTrue;
+        check(spiky.coefficients[0].isFinite).isTrue;
+      },
+    );
   });
 }

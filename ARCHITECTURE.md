@@ -514,18 +514,20 @@ This document describes the achieved architecture across all subsystems of `pack
 
 - **Reasoning**: Closed-form probability modeling and parameter inference from data across univariate and multivariate domains.
 - **Implementation & Constraints**:
-  - 24 univariate distributions (16 continuous, 8 discrete) with `probability`, `logProbability`, `cumulativeProbability`, `survival`, `inverseCumulativeProbability`, `inverseSurvival`, and random sampling (`sample`, `samples`):
+  - 25 univariate distributions (16 continuous, 9 discrete) with `probability`, `logProbability`, `cumulativeProbability`, `survival`, `inverseCumulativeProbability`, `inverseSurvival`, and random sampling (`sample`, `samples`):
     - Continuous: `NormalDistribution`, `StudentDistribution`, `FDistribution`, `BetaDistribution`, `GammaDistribution`, `InverseGammaDistribution`, `ExponentialDistribution`, `ChiSquaredDistribution`, `UniformDistribution`, `CauchyDistribution`, `LaplaceDistribution`, `LogisticDistribution`, `LogNormalDistribution`, `ParetoDistribution`, `WeibullDistribution`, `DegenerateDistribution`.
-    - Discrete: `BernoulliDistribution`, `BinomialDistribution` (exact Bernoulli, geometric gap, and Hörmann BTRS sampling), `GeometricDistribution`, `HypergeometricDistribution`, `NegativeBinomialDistribution`, `PoissonDistribution` (exact Knuth and Hörmann PTRD sampling), `RademacherDistribution`, `UniformDiscreteDistribution`.
-  - Multivariate distributions (`MultivariateDistribution<T extends num>`):
-    - `MultivariateNormalDistribution`: Correlated Gaussian density over `ℝ^k` parameterized by mean `μ ∈ ℝ^k` and covariance matrix `Σ ∈ ℝ^(k × k)`. Defensively copies parameter containers for strict immutability, computes Cholesky factor `Σ = L Lᵀ`, evaluates `ln PDF` via forward triangular solve (`L y = x - μ => (x - μ)ᵀ Σ⁻¹ (x - μ) = ||y||_2²`), and generates correlated random samples `x = μ + L z` with paired standard normal draws.
-    - `DirichletDistribution`: Continuous probability distribution over the open `(k - 1)`-simplex parameterized by defensively copied concentration vector `α ∈ ℝ^k` (`α_i > 0`). Evaluates log multivariate beta function via `gammaLn`, provides exact covariance matrix, and generates samples via normalized Gamma draws (with log-space fallback for small `α`).
+    - Discrete: `BernoulliDistribution`, `BinomialDistribution` (exact Bernoulli, geometric gap, and Hörmann BTRS sampling), `CategoricalDistribution`, `GeometricDistribution`, `HypergeometricDistribution`, `NegativeBinomialDistribution`, `PoissonDistribution` (exact Knuth and Hörmann PTRD sampling), `RademacherDistribution`, `UniformDiscreteDistribution`.
+  - 5 multivariate distributions (`MultivariateDistribution<T extends num>`):
+    - `MultivariateNormalDistribution`: Correlated Gaussian density over `ℝ^k` parameterized by mean `μ ∈ ℝ^k` and covariance matrix `Σ ∈ ℝ^(k × k)`. Defensively copies parameter containers for strict immutability, computes Cholesky factor `Σ = L Lᵀ`, evaluates `ln PDF` via forward triangular solve (`L y = x - μ => (x - μ)ᵀ Σ⁻¹ (x - μ) = ||y||_2²`), fits MLE via `MultivariateNormalDistribution.fit`, and generates correlated random samples `x = μ + L z` with paired standard normal draws.
+    - `DirichletDistribution`: Continuous probability distribution over the open `(k - 1)`-simplex parameterized by defensively copied concentration vector `α ∈ ℝ^k` (`α_i > 0`). Evaluates log multivariate beta function via `gammaLn`, provides exact covariance matrix, fits MLE via Minka's `O(d)` Newton-Raphson `DirichletDistribution.fit`, and generates samples via normalized Gamma draws (with log-space fallback for small `α`).
     - `MultinomialDistribution`: Discrete distribution over `k` categories across `n` trials parameterized by defensively copied probability vector `p ∈ [0, 1]^k` (`∑ p_i = 1`). Evaluates log PMF via `factorialLn`, provides exact covariance matrix, and draws samples in `O(k)` via sequential conditional `BinomialDistribution` sampling.
-  - All 24 univariate distributions support analytical or numerical fitting via single-pass `factory .fit(data)` constructors (`BernoulliDistribution`, `BetaDistribution`, `BinomialDistribution`, `CauchyDistribution`, `ChiSquaredDistribution`, `DegenerateDistribution`, `ExponentialDistribution`, `FDistribution`, `GammaDistribution`, `GeometricDistribution`, `HypergeometricDistribution`, `InverseGammaDistribution`, `LaplaceDistribution`, `LogisticDistribution`, `LogNormalDistribution`, `NegativeBinomialDistribution`, `NormalDistribution`, `ParetoDistribution`, `PoissonDistribution`, `RademacherDistribution`, `StudentDistribution`, `UniformDistribution`, `UniformDiscreteDistribution`, `WeibullDistribution`).
+    - `MultivariateStudentDistribution`: Heavy-tailed elliptical distribution over `ℝ^k` parameterized by location `μ ∈ ℝ^k`, positive-definite shape `Σ ∈ ℝ^(k × k)`, and degrees of freedom `ν > 0` (`MultivariateStudentDistribution.standard(d, ν)`), sampling via scaled Chi-squared normal mixtures.
+    - `WishartDistribution`: Matrix-variate conjugate prior over `p × p` symmetric positive-definite matrices (`Matrix<double>`) parameterized by SPD scale `V` and degrees of freedom `ν > p - 1`, using Bartlett's Cholesky decomposition for exact `O(p³)` sampling and multivariate gamma `logProbability`.
+  - All 25 univariate distributions plus `MultivariateNormalDistribution` and `DirichletDistribution` support analytical or numerical MLE fitting via `.fit(...)` constructors (`BernoulliDistribution`, `BetaDistribution`, `BinomialDistribution`, `CategoricalDistribution`, `CauchyDistribution`, `ChiSquaredDistribution`, `DegenerateDistribution`, `DirichletDistribution`, `ExponentialDistribution`, `FDistribution`, `GammaDistribution`, `GeometricDistribution`, `HypergeometricDistribution`, `InverseGammaDistribution`, `LaplaceDistribution`, `LogisticDistribution`, `LogNormalDistribution`, `MultivariateNormalDistribution`, `NegativeBinomialDistribution`, `NormalDistribution`, `ParetoDistribution`, `PoissonDistribution`, `RademacherDistribution`, `StudentDistribution`, `UniformDistribution`, `UniformDiscreteDistribution`, `WeibullDistribution`).
 
-### 7.3 Hypothesis Testing Suite
+### 7.3 Hypothesis Testing & Multiple-Testing Suite
 
-- **Reasoning**: Rigorous statistical inference for experimental hypothesis testing, goodness-of-fit validation, and non-parametric paired testing.
+- **Reasoning**: Rigorous statistical inference for experimental hypothesis testing, goodness-of-fit validation, non-parametric paired testing, and family-wise / false-discovery-rate p-value multiplicity adjustment.
 - **Implementation & Constraints**:
   - `tTestOneSample`: Single-pass Welford Student's t-test comparing sample mean against hypothesized value.
   - `tTestTwoSample`: Two-sample t-test supporting Student's pooled variance and Welch's t-test for unequal variances with overflow-safe Satterthwaite degrees of freedom.
@@ -540,6 +542,7 @@ This document describes the achieved architecture across all subsystems of `pack
   - `kolmogorovSmirnovTwoSample`: Two-sample Kolmogorov-Smirnov test supporting `twoSided`, `greater`, and `less` alternatives with exact untied lattice-path DP (`n_1 * n_2 <= 10000`) and asymptotic probabilities.
   - `jarqueBeraTest`: Normality test matching scaled central-moment skewness `S` and excess kurtosis `K - 3`, testing `JB = (n / 6) * (S² + (K - 3)² / 4) ~ χ²(2)`.
   - `wilcoxonSignedRankTest`: Non-parametric paired signed-rank test (or one-sample median against 0) with exact subset-sum DP for small untied samples (`n <= 25`) and tie-corrected normal approximation.
+  - `adjustPValues` (`MultipleTestingMethod`): Family-wise error rate (`bonferroni`, `holm`) and false-discovery-rate (`benjaminiHochberg`, `benjaminiYekutieli`) adjustments with step-up/step-down monotonicity enforcement and `[0, 1]` clamping.
 
 ### 7.4 Non-Parametric & Parametric Bootstrap Resampling
 
@@ -548,6 +551,21 @@ This document describes the achieved architecture across all subsystems of `pack
   - `@immutable` `Bootstrap`: Defensively copies input samples, generates `B` non-parametric, custom-sampler (`Bootstrap.parametric`), or distribution-sampled (`Bootstrap.distribution<T>`) resamples.
   - `@immutable` `Jackknife`: Leave-one-out resampling computing unmodifiable `resamples`, `resampleEstimates`, `pseudoValues`, `influenceValues`, bias, standard error, and scale-normalized BCa `acceleration`.
   - Confidence interval algorithms on `Bootstrap`: `normalInterval`, `basicInterval`, `percentileInterval`, and `bcaInterval` (reusing `Jackknife.acceleration` and `NormalDistribution.standard()`).
+
+### 7.5 Applied Regression Modeling (`lib/src/stats/regression/`)
+
+- **Reasoning**: Linear, generalized linear, and penalized regression models built cleanly atop `package:data/linear.dart` decompositions without sacrificing numerical conditioning or out-of-sample hyperparameter tuning.
+- **Implementation & Constraints**:
+  - `OrdinaryLeastSquares.fit`: SVD-based OLS estimator (`Rank`-aware pseudoinverse via `svd`) providing `coefficients`, `standardErrors`, `tStatistics`, `pValues`, `rSquared`, `adjustedRSquared`, `fStatistic`, `fPValue`, `leverage`, `varianceInflationFactors`, `confidenceIntervals`, and `predict`.
+  - `fitGlm` (`GlmFamily`, `GlmResult`): Iteratively reweighted least squares (IRLS) with step-halving line search for `GlmFamily.gaussian` (identity link), `GlmFamily.binomial` (logit link), and `GlmFamily.poisson` (log link).
+  - `fitRidge` and `fitLasso` (`RegularizedRegressionResult`): L2 shrinkage via single-SVD spectral filtering (`σ_j / (σ_j² + λ)`) and L1 coordinate descent with warm-started regularization paths and deterministic k-fold cross-validation (`alphas`, `cvFolds`, `standardize`).
+
+### 7.6 Kernel Density Estimation & Time-Series Diagnostics
+
+- **Reasoning**: Non-parametric density modeling and stationary autocorrelation diagnostics for residual and time-series validation.
+- **Implementation & Constraints**:
+  - `KernelDensity.fit` (`KernelType`): One-dimensional KDE supporting `KernelType.gaussian` (log-sum-exp `logDensity` for underflow safety) and `KernelType.epanechnikov`, defaulting to Silverman's robust rule-of-thumb bandwidth (`0.9 * min(σ, IQR / 1.34) * n^(-1/5)`).
+  - `acf`, `pacf`, and `ljungBoxTest`: Sample autocorrelation using biased `n` normalization with automatic `Fft` Wiener-Khinchin acceleration (`n > 256 && maxLag > 32`), partial autocorrelation via Durbin-Levinson recursion, and the portmanteau Ljung-Box `Q` test evaluated against `χ²(h)`.
 
 ---
 
