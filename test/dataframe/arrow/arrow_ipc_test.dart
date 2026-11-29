@@ -306,21 +306,142 @@ void main() {
     });
 
     test('throws UnsupportedError on dictionary-encoded fields', () {
-      final df = DataFrame.fromColumns({
-        'x': [1, 2, 3],
-      });
-      final dictBytes = ArrowIpc.encodeForTesting(df, dictionaryEncoding: true);
+      final fb = FlatBufferWriter();
+      final emptyChildren = fb.addOffsetVector(const <int>[]);
+      final nameOff = fb.addString('x');
+      final typeOff = fb.addTable(
+        [32, 1],
+        [FbFieldType.int32, FbFieldType.boolean],
+      );
+      final dictOff = fb.addTable(
+        [0, 0],
+        [FbFieldType.int64, FbFieldType.offset],
+      );
+      final fieldOff = fb.addTable(
+        [nameOff, 1, 2, typeOff, dictOff, emptyChildren],
+        [
+          FbFieldType.offset,
+          FbFieldType.boolean,
+          FbFieldType.uint8,
+          FbFieldType.offset,
+          FbFieldType.offset,
+          FbFieldType.offset,
+        ],
+      );
+      final fieldsVec = fb.addOffsetVector([fieldOff]);
+      final schemaOff = fb.addTable(
+        [0, fieldsVec],
+        [FbFieldType.int16, FbFieldType.offset],
+      );
+      final msgOff = fb.addTable(
+        [4, 1, schemaOff, 0],
+        [
+          FbFieldType.int16,
+          FbFieldType.uint8,
+          FbFieldType.offset,
+          FbFieldType.int64,
+        ],
+      );
+      fb.finish(msgOff);
+      final schemaFb = fb.toBytes();
+      final header = Uint8List(8);
+      ByteData.sublistView(header)
+        ..setUint32(0, 0xFFFFFFFF, Endian.little)
+        ..setUint32(4, schemaFb.length, Endian.little);
+      final dictBytes = Uint8List.fromList([...header, ...schemaFb]);
       check(() => ArrowIpc.decode(dictBytes)).throws<UnsupportedError>();
     });
 
     test('throws UnsupportedError on compressed record batches', () {
-      final df = DataFrame.fromColumns({
-        'x': [1, 2, 3],
-      });
-      final compBytes = ArrowIpc.encodeForTesting(
-        df,
-        recordBatchCompression: true,
+      final schemaFb = FlatBufferWriter();
+      final emptyChildren = schemaFb.addOffsetVector(const <int>[]);
+      final nameOff = schemaFb.addString('x');
+      final typeOff = schemaFb.addTable(
+        [32, 1],
+        [FbFieldType.int32, FbFieldType.boolean],
       );
+      final fieldOff = schemaFb.addTable(
+        [nameOff, 1, 2, typeOff, null, emptyChildren],
+        [
+          FbFieldType.offset,
+          FbFieldType.boolean,
+          FbFieldType.uint8,
+          FbFieldType.offset,
+          FbFieldType.offset,
+          FbFieldType.offset,
+        ],
+      );
+      final fieldsVec = schemaFb.addOffsetVector([fieldOff]);
+      final schemaOff = schemaFb.addTable(
+        [0, fieldsVec],
+        [FbFieldType.int16, FbFieldType.offset],
+      );
+      final schemaMsg = schemaFb.addTable(
+        [4, 1, schemaOff, 0],
+        [
+          FbFieldType.int16,
+          FbFieldType.uint8,
+          FbFieldType.offset,
+          FbFieldType.int64,
+        ],
+      );
+      schemaFb.finish(schemaMsg);
+      final schemaBytes = schemaFb.toBytes();
+
+      final batchFb = FlatBufferWriter();
+      final nodesVec = batchFb.addStructVector([(length: 0, nullCount: 0)], (
+        node,
+        writer,
+      ) {
+        writer.putInt64(node.nullCount);
+        writer.putInt64(node.length);
+      }, 16);
+      final buffersVec = batchFb.addStructVector(
+        [(offset: 0, length: 0), (offset: 0, length: 0)],
+        (b, writer) {
+          writer.putInt64(b.length);
+          writer.putInt64(b.offset);
+        },
+        16,
+      );
+      final compOff = batchFb.addTable(
+        [0, 0],
+        [FbFieldType.int16, FbFieldType.int16],
+      );
+      final batchOff = batchFb.addTable(
+        [0, nodesVec, buffersVec, compOff],
+        [
+          FbFieldType.int64,
+          FbFieldType.offset,
+          FbFieldType.offset,
+          FbFieldType.offset,
+        ],
+      );
+      final batchMsg = batchFb.addTable(
+        [4, 2, batchOff, 0],
+        [
+          FbFieldType.int16,
+          FbFieldType.uint8,
+          FbFieldType.offset,
+          FbFieldType.int64,
+        ],
+      );
+      batchFb.finish(batchMsg);
+      final batchBytes = batchFb.toBytes();
+
+      Uint8List frame(Uint8List fbBytes) {
+        final pad = (8 - (fbBytes.length % 8)) % 8;
+        final header = Uint8List(8);
+        ByteData.sublistView(header)
+          ..setUint32(0, 0xFFFFFFFF, Endian.little)
+          ..setUint32(4, fbBytes.length + pad, Endian.little);
+        return Uint8List.fromList([...header, ...fbBytes, ...Uint8List(pad)]);
+      }
+
+      final compBytes = Uint8List.fromList([
+        ...frame(schemaBytes),
+        ...frame(batchBytes),
+      ]);
       check(() => ArrowIpc.decode(compBytes)).throws<UnsupportedError>();
     });
 

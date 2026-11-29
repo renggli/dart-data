@@ -24,9 +24,12 @@
 /// - **Data Ingestion & Export**: Robust RFC 4180 CSV/TSV parsing
 ///   ([DataFrame.fromCsv], [DataFrame.fromTsv]), CSV formatting
 ///   ([DataFrame.toCsv]), direct record construction ([DataFrame.fromRecords]),
-///   and JSON serialization ([DataFrame.fromJson], [DataFrame.toJson]) supporting
+///   JSON serialization ([DataFrame.fromJson], [DataFrame.toJson]) supporting
 ///   [JsonOrient.records], [JsonOrient.split], [JsonOrient.columns], and
-///   [JsonOrient.array] orientations.
+///   [JsonOrient.array] orientations, Apache Arrow IPC serialization ([ArrowIpc],
+///   [DataFrame.toArrowIpc], [DataFrame.fromArrowIpc]), and zero-copy Apache
+///   Arrow C Data interoperability ([DataFrame.exportTo],
+///   [DataFrame.importFrom], [Series.exportTo], [Series.importFrom]).
 ///
 /// ## Example
 ///
@@ -48,6 +51,7 @@
 /// ```
 library;
 
+import 'src/dataframe/arrow/arrow_ipc.dart';
 import 'src/dataframe/arrow_string_series.dart';
 import 'src/dataframe/bitmask.dart';
 import 'src/dataframe/dataframe.dart';

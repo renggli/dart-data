@@ -1,7 +1,5 @@
 import 'dart:typed_data';
 
-import 'package:meta/meta.dart';
-
 import '../../type/data_type.dart';
 import '../arrow_string_series.dart';
 import '../bitmask.dart';
@@ -33,34 +31,12 @@ abstract final class ArrowIpc {
     final reader = _ArrowIpcStreamReader(bytes);
     return reader.read();
   }
-
-  /// For testing: encodes an Apache Arrow IPC stream with mock dictionary
-  /// encoding or batch compression.
-  @visibleForTesting
-  static Uint8List encodeForTesting(
-    DataFrame df, {
-    bool dictionaryEncoding = false,
-    bool recordBatchCompression = false,
-  }) {
-    final builder = _ArrowIpcStreamWriter(
-      [df],
-      dictionaryEncoding: dictionaryEncoding,
-      recordBatchCompression: recordBatchCompression,
-    );
-    return builder.build();
-  }
 }
 
 class _ArrowIpcStreamWriter {
-  new(
-    this.batches, {
-    this.dictionaryEncoding = false,
-    this.recordBatchCompression = false,
-  });
+  new(this.batches);
 
   final List<DataFrame> batches;
-  final bool dictionaryEncoding;
-  final bool recordBatchCompression;
   final BytesBuilder _builder = BytesBuilder(copy: false);
 
   Uint8List build() {
@@ -140,10 +116,6 @@ class _ArrowIpcStreamWriter {
       final (typeType, typeOffset) = _serializeType(fb, col);
 
       // Field table: name, nullable, type_type, type, dictionary, children
-      // vtable: [name: 0, nullable: 1, type_type: 2, type: 3, dictionary: 4, children: 5]
-      final dummyDictOffset = dictionaryEncoding
-          ? fb.addTable([0, 0], [FbFieldType.int64, FbFieldType.offset])
-          : null;
       fieldOffsets.add(
         fb.addTable(
           [
@@ -151,7 +123,7 @@ class _ArrowIpcStreamWriter {
             1, // nullable: true
             typeType,
             typeOffset,
-            dummyDictOffset,
+            null,
             emptyChildrenOffset,
           ],
           [
@@ -378,18 +350,10 @@ class _ArrowIpcStreamWriter {
       writer.putInt64(offset);
     }, 16);
 
-    // RecordBatch table: length (int64), nodes (vector), buffers (vector), compression (table)
-    final dummyCompOffset = recordBatchCompression
-        ? fb.addTable([0, 0], [FbFieldType.int16, FbFieldType.int16])
-        : null;
+    // RecordBatch table: length (int64), nodes (vector), buffers (vector)
     final batchOffset = fb.addTable(
-      [batchDf.rowCount, nodesVecOffset, buffersVecOffset, ?dummyCompOffset],
-      [
-        FbFieldType.int64,
-        FbFieldType.offset,
-        FbFieldType.offset,
-        if (dummyCompOffset != null) FbFieldType.offset,
-      ],
+      [batchDf.rowCount, nodesVecOffset, buffersVecOffset],
+      [FbFieldType.int64, FbFieldType.offset, FbFieldType.offset],
     );
 
     // Message table: version = 4, header_type = 2 (RecordBatch), header =
