@@ -89,7 +89,7 @@ Interactive web applications located in `web/` can be launched with `build_runne
 dart run build_runner serve web
 ```
 
-- **[Catalog & Showcase](web/index.html)**: Interactive documentation portal, feature overview, and package highlights.
-- **[Symbolic Calculator](web/calculator/)**: Progressive Web App (PWA) supporting Notebook and RPN calculation modes, live MathML rendering, 2D function plotting, and multivariate system solving.
-- **[Symbolic Expressions Explorer](web/expressions/)**: Interactive algebra, calculus, Taylor series, limits, and equation solving playground.
-- **[Distributions Dashboard](web/distributions/)**: Probability density, cumulative distribution, quantile visualizations, and real-time sampling histograms for 27 continuous, discrete, and multivariate distributions.
+- **[Catalog & Showcase](../web/index.html)**: Interactive documentation portal, feature overview, and package highlights.
+- **[Symbolic Mathematics Notebook](../web/notebook/)**: Executable Markdown and symbolic mathematics notebook with live MathML rendering, 2D/3D/complex plotting, matrix algebra, symbolic ODEs, and system solving.
+- **[Symbolic Expressions Explorer](../web/expressions/)**: Interactive algebra, calculus, Taylor series, limits, and equation solving playground.
+- **[Distributions Dashboard](../web/distributions/)**: Probability density, cumulative distribution, quantile visualizations, and real-time sampling histograms for 27 continuous, discrete, and multivariate distributions.

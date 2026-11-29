@@ -25,7 +25,7 @@
 Explore the interactive web applications hosted on [GitHub Pages](https://renggli.github.io/dart-data/):
 
 - **[Library Catalog & Showcase](https://renggli.github.io/dart-data/)**: Interactive feature catalog, component overview, and documentation portal.
-- **[Symbolic Calculator](https://renggli.github.io/dart-data/calculator/)**: Notebook & RPN symbolic calculator PWA with live MathML preview, 2D function plotting, and Gröbner basis system solving.
+- **[Symbolic Mathematics Notebook](https://renggli.github.io/dart-data/notebook/)**: Executable Markdown and symbolic mathematics notebook with live MathML rendering, 2D/3D/complex plotting, matrix algebra, symbolic ODEs, and system solving.
 - **[Symbolic Expressions Explorer](https://renggli.github.io/dart-data/expressions/)**: Interactive symbolic algebra, rational & trigonometric rewriting, exact calculus, Taylor series, summations, and equation solving.
 - **[Distributions Dashboard](https://renggli.github.io/dart-data/distributions/)**: Interactive probability density, cumulative distribution, quantile plots, and random sampling across 27 continuous, discrete, and multivariate distributions.
 
@@ -36,23 +36,26 @@ Explore the interactive web applications hosted on [GitHub Pages](https://renggl
 Work with multi-dimensional arrays, zero-copy views, broadcasting, and matrix multiplication:
 
 ```dart
-// Create a 2x3 tensor from nested collections
-final a = Tensor<double>.fromObject([
-  [1.0, 2.0, 3.0],
-  [4.0, 5.0, 6.0],
-]);
+import 'package:data/tensor.dart';
 
-// Transpose (swaps strides without copying data)
-final aT = a.transpose(); // shape [3, 2]
+void main() {
+  // Create a 2x3 tensor from nested collections
+  final a = Tensor<double>.fromObject([
+    [1.0, 2.0, 3.0],
+    [4.0, 5.0, 6.0],
+  ]);
 
-// Matrix multiplication: [2, 3] x [3, 2] -> [2, 2]
-final product = a.matmul(aT);
-print(product.toNestedList());
-// [[14.0, 32.0], [32.0, 77.0]]
+  // Transpose (swaps strides without copying data)
+  final aT = a.transpose(); // shape [3, 2]
 
-// Slicing and broadcasting
-final slice = a.slice(const [Slice(0, 1), Slice.all]); // row 0
-print(slice.shape); // [1, 3]
+  // Matrix multiplication: [2, 3] x [3, 2] -> [2, 2]
+  final product = a.matmul(aT);
+  print(product.toNestedList()); // [[14.0, 32.0], [32.0, 77.0]]
+
+  // Slicing along axes
+  final slice = a.slice(const [Slice(0, 1), Slice.all]); // row 0
+  print(slice.shape); // [1, 3]
+}
 ```
 
 ### 2. Linear Algebra & Decompositions
@@ -60,26 +63,32 @@ print(slice.shape); // [1, 3]
 Solve linear systems and factorize matrices with numerical stability:
 
 ```dart
-final matrix = Matrix<double>.fromRows([
-  [4.0, 2.0],
-  [2.0, 5.0],
-]);
-final b = Vector<double>.fromList([10.0, 11.0]);
+import 'package:data/linear.dart';
 
-// Solve Ax = b
-final x = matrix.solveVector(b);
-print(x); // Vector([1.75, 1.5])
+void main() {
+  final matrix = Matrix<double>.fromRows([
+    [4.0, 2.0],
+    [2.0, 5.0],
+  ]);
+  final b = Vector<double>.fromList([10.0, 11.0]);
 
-// Cholesky decomposition (for symmetric positive-definite matrices)
-final cholesky = matrix.cholesky;
-print(cholesky.l); // Lower triangular factor L
+  // Solve Ax = b
+  final x = matrix.solveVector(b);
+  print(x); // Vector([1.75, 1.5])
 
-// LU, QR, and SVD factorizations
-final lu = matrix.lu;
-final qr = matrix.qr;
-final svd = matrix.svd;
-print('Determinant: ${matrix.det}');
-print('Condition number: ${matrix.cond}');
+  // Cholesky decomposition (for symmetric positive-definite matrices)
+  final cholesky = matrix.cholesky;
+  print(cholesky.l); // Lower triangular factor L
+
+  // LU, QR, and SVD factorizations
+  final lu = matrix.lu;
+  final qr = matrix.qr;
+  final svd = matrix.svd;
+  print('Determinant (LU): ${lu.det}'); // 16.0
+  print('Upper triangular R: ${qr.r}');
+  print('Singular values: ${svd.s}'); // Vector([~6.5616, ~2.4384])
+  print('Condition number: ${matrix.cond}'); // ~2.6909
+}
 ```
 
 ### 3. Columnar DataFrames
@@ -87,8 +96,11 @@ print('Condition number: ${matrix.cond}');
 Process, transform, and aggregate structured data:
 
 ```dart
-// Parse CSV into columnar memory
-final df = DataFrame.fromCsv('''
+import 'package:data/dataframe.dart';
+
+void main() {
+  // Parse CSV into columnar memory
+  final df = DataFrame.fromCsv('''
 name,age,salary,department
 Alice,30,75000.0,Engineering
 Bob,24,52000.0,Design
@@ -96,13 +108,14 @@ Charlie,38,98000.0,Engineering
 Diana,29,61000.0,Design
 ''');
 
-// Filtering and querying
-final engineers = df.filterBy((row) => row['department'] == 'Engineering');
+  // Filtering and querying
+  final engineers = df.filterBy((row) => row['department'] == 'Engineering');
 
-// Column operations & aggregations
-final salaries = df['salary'] as Series<double>;
-print('Average salary: ${salaries.mean}');
-print('Max salary: ${salaries.max}');
+  // Column operations & aggregations
+  final salaries = engineers['salary'] as Series<double>;
+  print('Average salary: ${salaries.mean}'); // 86500.0
+  print('Max salary: ${salaries.max}'); // 98000.0
+}
 ```
 
 ### 4. Symbolic Calculus & Compilation
@@ -110,17 +123,21 @@ print('Max salary: ${salaries.max}');
 Differentiate and simplify mathematical expressions symbolically, or compile them directly into high-speed evaluation functions:
 
 ```dart
-final x = Variable('x');
-// Build f(x) = x^3 + sin(x)
-final f = x.pow(3) + Fn.sin(x);
+import 'package:data/symbolic.dart';
 
-// Analytical derivative: df/dx = 3 * x^2 + cos(x)
-final df = f.derivative('x').simplify();
-print(df.toLatex()); // \cos(x) + 3 {x}^{2}
+void main() {
+  const x = Variable('x');
+  // Build f(x) = x^3 + sin(x)
+  final f = x.pow(3) + Fn.sin(x);
 
-// Compile to bytecode and wrap as a fast Dart closure
-final fastDf = df.toFunction1D('x');
-print(fastDf(0.0)); // 1.0 (since 3*(0)^2 + cos(0) = 1)
+  // Analytical derivative: df/dx = 3 * x^2 + cos(x)
+  final df = f.derivative('x').simplify();
+  print(df.toLatex()); // \cos(x) + 3 {x}^{2}
+
+  // Compile to bytecode and wrap as a fast Dart closure
+  final fastDf = df.toFunction1D('x');
+  print(fastDf(0.0)); // 1.0 (since 3*(0)^2 + cos(0) = 1)
+}
 ```
 
 ### 5. Probability Distributions
@@ -128,16 +145,22 @@ print(fastDf(0.0)); // 1.0 (since 3*(0)^2 + cos(0) = 1)
 27 discrete, continuous, and multivariate probability distributions with statistics, probability density, cumulative probability, and quantiles:
 
 ```dart
-// Standard Normal distribution N(0, 1)
-final normal = NormalDistribution(0.0, 1.0);
-print('Probability at 0: ${normal.probability(0.0)}'); // ~0.3989
-print('Cumulative probability at 1.96: ${normal.cumulativeProbability(1.96)}'); // ~0.975
-print('95% quantile: ${normal.inverseCumulativeProbability(0.95)}'); // ~1.6448
+import 'package:data/stats.dart';
 
-// Poisson distribution
-final poisson = PoissonDistribution(4.0);
-print('P(X = 3): ${poisson.probability(3)}');
-print('Samples: ${poisson.samples().take(5).toList()}');
+void main() {
+  // Standard Normal distribution N(0, 1)
+  final normal = NormalDistribution(0.0, 1.0);
+  print('Probability at 0: ${normal.probability(0.0)}'); // ~0.3989
+  print(
+    'Cumulative probability at 1.96: ${normal.cumulativeProbability(1.96)}',
+  ); // ~0.9750
+  print('95% quantile: ${normal.inverseCumulativeProbability(0.95)}'); // ~1.6449
+
+  // Poisson distribution
+  final poisson = PoissonDistribution(4.0);
+  print('P(X = 3): ${poisson.probability(3)}'); // ~0.1954
+  print('Samples: ${poisson.samples().take(5).toList()}');
+}
 ```
 
 ### 6. Curve Fitting & Numeric Solvers
@@ -145,26 +168,35 @@ print('Samples: ${poisson.samples().take(5).toList()}');
 Fit non-linear curves using Levenberg-Marquardt or solve ordinary differential equations:
 
 ```dart
-// Non-linear curve fitting: y = a * exp(b * x)
-final xs = Vector<double>.fromList([0.0, 1.0, 2.0, 3.0]);
-final ys = Vector<double>.fromList([2.5, 4.12, 6.80, 11.20]);
+import 'dart:math' show exp;
 
-final result = curveFit(
-  xs: xs,
-  ys: ys,
-  model: (x, p) => p[0] * exp(p[1] * x),
-  initialParams: Vector<double>.fromList([1.0, 1.0]),
-);
-print('Fitted a: ${result.parameters[0]}, b: ${result.parameters[1]}');
+import 'package:data/linear.dart';
+import 'package:data/numeric.dart';
 
-// Numerical ODE integration: dy/dt = -2 * y
-final solution = solveOde(
-  f: (t, y) => Vector<double>.fromList([-2.0 * y[0]]),
-  t0: 0.0,
-  tEnd: 2.0,
-  y0: Vector<double>.fromList([1.0]),
-);
-print('y(2.0) = ${solution.last[0]}');
+void main() {
+  // Non-linear curve fitting: y = a * exp(b * x)
+  final xs = Vector<double>.fromList([0.0, 1.0, 2.0, 3.0]);
+  final ys = Vector<double>.fromList([2.5, 4.12, 6.80, 11.20]);
+
+  final result = curveFit(
+    xs: xs,
+    ys: ys,
+    model: (x, p) => p[0] * exp(p[1] * x),
+    initialParams: Vector<double>.fromList([1.0, 1.0]),
+  );
+  print(
+    'Fitted a: ${result.parameters[0]}, b: ${result.parameters[1]}',
+  ); // ~2.5011, ~0.4998
+
+  // Numerical ODE integration: dy/dt = -2 * y
+  final solution = solveOde(
+    f: (t, y) => Vector<double>.fromList([-2.0 * y[0]]),
+    t0: 0.0,
+    tEnd: 2.0,
+    y0: Vector<double>.fromList([1.0]),
+  );
+  print('y(2.0) = ${solution.last[0]}'); // ~0.0183
+}
 ```
 
 ## Interactive Web Demo
@@ -178,7 +210,7 @@ dart run build_runner serve web
 Then navigate to:
 
 - `http://localhost:8080/` for the interactive library catalog and showcase
-- `http://localhost:8080/calculator/` for the Symbolic Calculator PWA
+- `http://localhost:8080/notebook/` for the Symbolic Mathematics Notebook
 - `http://localhost:8080/expressions/` for the Symbolic Expressions Explorer
 - `http://localhost:8080/distributions/` for the Probability Distributions Dashboard
 
@@ -191,27 +223,37 @@ Then navigate to:
 - **macOS & iOS**: Accelerated out of the box via the system `Accelerate.framework` (BLAS, LAPACK, vDSP FFT, and vForce). No installation required.
 - **Linux**: Install OpenBLAS, LAPACKE, and FFTW3 development/runtime libraries via your package manager:
   - Debian / Ubuntu:
+
     ```bash
     sudo apt-get install libopenblas-dev liblapacke-dev libfftw3-dev
     ```
+
   - Fedora / RHEL:
+
     ```bash
     sudo dnf install openblas-devel lapack-devel fftw-devel
     ```
+
   - Arch Linux:
+
     ```bash
     sudo pacman -S openblas lapacke fftw
     ```
+
 - **Windows**: Place `libopenblas.dll` (which includes LAPACK/LAPACKE) and `libfftw3-3.dll` (and any compiler runtime DLLs) on `PATH`:
   - MSYS2 UCRT64:
+
     ```bash
     pacman -S mingw-w64-ucrt-x86_64-openblas mingw-w64-ucrt-x86_64-fftw
     ```
+
     Add `<msys2>\ucrt64\bin` (e.g. `C:\msys64\ucrt64\bin`) to `PATH`.
   - vcpkg:
+
     ```bash
     vcpkg install openblas fftw3
     ```
+
     Add `<vcpkg>\installed\x64-windows\bin` to `PATH`.
 - **Web (JS & WebAssembly)**: Automatically uses pure-Dart SIMD-aware fallbacks; no native libraries are needed or supported.
 
@@ -232,14 +274,18 @@ void main() {
 
   // Optionally enforce native acceleration (throws AccelerationUnavailableError
   // if a required library is missing):
-  AccelerationManager.runWithMode(AccelerationMode.accelerated, () {
+  final previousMode = AccelerationManager.mode;
+  try {
+    AccelerationManager.mode = AccelerationMode.accelerated;
     final c = Blas.ddot(
       n: 3,
       x: Float64List.fromList([1, 2, 3]),
       y: Float64List.fromList([4, 5, 6]),
     );
-    print('Accelerated ddot = $c');
-  });
+    print('Accelerated ddot = $c'); // 32.0
+  } finally {
+    AccelerationManager.mode = previousMode;
+  }
 }
 ```
 
