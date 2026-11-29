@@ -1,9 +1,13 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:checks/checks.dart';
+import 'package:data/acceleration.dart';
 import 'package:data/tensor.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
+
+import '../../test_utils.dart';
 
 void main() {
   group('Tensor.unaryOperation target validation', () {
@@ -780,6 +784,76 @@ void main() {
       final p = Tensor<bool>.fromIterable([true, true, false, false]);
       final q = Tensor<bool>.fromIterable([true, false, true, false]);
       check((p ^ q).toFlatList()).deepEquals([false, true, true, false]);
+    });
+  });
+
+  group('Tensor accelerated transcendentals', () {
+    accelerationTest(
+      'sqrt on contiguous float64 tensor and offset slice via Vforce.vsqrt',
+      () {
+        final t = Tensor<double>.fromIterable([
+          1.0,
+          4.0,
+          9.0,
+          16.0,
+        ], type: DataType.float64);
+        final res = t.sqrt();
+        check(res.toFlatList()).deepEquals([1.0, 2.0, 3.0, 4.0]);
+
+        final slice = t.getRange(axis: 0, start: 1, end: 3);
+        check(slice.sqrt().toFlatList()).deepEquals([2.0, 3.0]);
+      },
+      isSupported: Vforce.isAvailable,
+    );
+
+    accelerationTest(
+      'exp on contiguous float64 tensor and offset slice via Vforce.vexp',
+      () {
+        final t = Tensor<double>.fromIterable([
+          0.0,
+          1.0,
+          2.0,
+        ], type: DataType.float64);
+        final res = t.exp().toFlatList();
+        check(res[0]).isCloseTo(1.0, 1e-12);
+        check(res[1]).isCloseTo(math.e, 1e-12);
+        check(res[2]).isCloseTo(math.exp(2.0), 1e-12);
+
+        final slice = t.getRange(axis: 0, start: 1, end: 3);
+        check(slice.exp().toFlatList()[0]).isCloseTo(math.e, 1e-12);
+      },
+      isSupported: Vforce.isAvailable,
+    );
+
+    accelerationTest(
+      'log on contiguous float64 tensor and offset slice via Vforce.vlog',
+      () {
+        final t = Tensor<double>.fromIterable([
+          1.0,
+          math.e,
+          math.e * math.e,
+        ], type: DataType.float64);
+        final res = t.log().toFlatList();
+        check(res[0]).isCloseTo(0.0, 1e-12);
+        check(res[1]).isCloseTo(1.0, 1e-12);
+        check(res[2]).isCloseTo(2.0, 1e-12);
+
+        final slice = t.getRange(axis: 0, start: 1, end: 3);
+        check(slice.log().toFlatList()[0]).isCloseTo(1.0, 1e-12);
+      },
+      isSupported: Vforce.isAvailable,
+    );
+
+    test('sqrt, exp, log fall back cleanly on strided non-contiguous view', () {
+      final t = Tensor<double>.fromIterable(
+        [1.0, 4.0, 9.0, 16.0],
+        shape: [2, 2],
+        type: DataType.float64,
+      ).transpose();
+      check(t.isContiguous).isFalse;
+      check(t.sqrt().toFlatList()).deepEquals([1.0, 3.0, 2.0, 4.0]);
+      check(t.exp().toFlatList()[1]).isCloseTo(math.exp(9.0), 1e-10);
+      check(t.log().toFlatList()[2]).isCloseTo(math.log(4.0), 1e-12);
     });
   });
 }

@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../../acceleration/blas/blas.dart';
+import '../../acceleration/blas/cblas_constants.dart';
 import '../../acceleration/lapack/lapack.dart';
 import '../../acceleration/utils/norm_accumulator.dart';
 import '../../type/data_type.dart';
@@ -328,7 +330,6 @@ class QRDecomposition<T> {
   Matrix<double> _solveFloat64(Matrix<double> b) {
     final qrData = _qr.tensor.data as Float64List;
     final tau = _tau as Float64List;
-    final rdiag = _rdiag;
     final nx = b.colCount;
     final x = Matrix<double>.generate(
       _m,
@@ -356,19 +357,19 @@ class QRDecomposition<T> {
     }
 
     // Solve R * X = Y
-    for (var k = _n - 1; k >= 0; k--) {
-      final rk = (rdiag[k] as num).toDouble();
-      final kOffset = k * nx;
-      for (var j = 0; j < nx; j++) {
-        xData[kOffset + j] /= rk;
-      }
-      for (var i = 0; i < k; i++) {
-        final qik = qrData[i * _n + k];
-        final iOffset = i * nx;
-        for (var j = 0; j < nx; j++) {
-          xData[iOffset + j] -= xData[kOffset + j] * qik;
-        }
-      }
+    if (_n > 0 && nx > 0) {
+      Blas.dtrsm(
+        side: cblasLeft,
+        uplo: cblasUpper,
+        transA: cblasNoTrans,
+        diag: cblasNonUnit,
+        m: _n,
+        n: nx,
+        a: qrData,
+        lda: _n,
+        b: xData,
+        ldb: nx,
+      );
     }
 
     return x.subMatrix(rowStart: 0, rowEnd: _n, colStart: 0, colEnd: nx).copy();

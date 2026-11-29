@@ -1,5 +1,7 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
+import '../../acceleration/blas/blas.dart';
 import '../../acceleration/utils/norm_accumulator.dart';
 import '../matrix.dart';
 import 'svd.dart';
@@ -9,7 +11,8 @@ import 'svd.dart';
 extension MatrixNormExtension<T extends num> on Matrix<T> {
   /// Returns the Frobenius norm: `sqrt(sum(|a_ij|^2))`.
   ///
-  /// Uses scaled summation to prevent intermediate underflow and overflow.
+  /// Delegates contiguous float buffers to BLAS (`dnrm2` / `snrm2`) and uses
+  /// scaled summation otherwise to prevent intermediate underflow and overflow.
   ///
   /// ```dart
   /// final m = Matrix<double>.fromRows([
@@ -19,6 +22,23 @@ extension MatrixNormExtension<T extends num> on Matrix<T> {
   /// print(m.normFrobenius); // 5.0
   /// ```
   double get normFrobenius {
+    if (rowCount == 0 || colCount == 0) return 0.0;
+    if (tensor.isContiguous && tensor.data is Float64List) {
+      return Blas.dnrm2(
+        n: tensor.length,
+        x: tensor.data as Float64List,
+        xOffset: tensor.offset,
+        incX: 1,
+      );
+    }
+    if (tensor.isContiguous && tensor.data is Float32List) {
+      return Blas.snrm2(
+        n: tensor.length,
+        x: tensor.data as Float32List,
+        xOffset: tensor.offset,
+        incX: 1,
+      );
+    }
     final acc = ScaledNormAccumulator();
     for (var row = 0; row < rowCount; row++) {
       for (var col = 0; col < colCount; col++) {

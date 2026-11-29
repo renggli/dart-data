@@ -1,7 +1,10 @@
 import 'package:checks/checks.dart';
+import 'package:data/acceleration.dart';
 import 'package:data/linear.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
+
+import '../../test_utils.dart';
 
 void main() {
   group('MatrixNormExtension', () {
@@ -110,6 +113,40 @@ void main() {
       ]);
       check(infMat.norm1).equals(double.infinity);
       check(infMat.normInfinity).equals(double.infinity);
+    });
+
+    accelerationTest(
+      'normFrobenius on contiguous float64 matrix via dnrm2',
+      () {
+        final m = Matrix<double>.fromRows([
+          [3.0, 0.0, 12.0],
+          [0.0, 4.0, 0.0],
+        ], type: DataType.float64);
+        check(m.normFrobenius).isCloseTo(13.0, 1e-10);
+      },
+      isSupported: Blas.isAvailable,
+    );
+
+    accelerationTest(
+      'normFrobenius on contiguous float32 matrix via snrm2',
+      () {
+        final m = Matrix<double>.fromRows([
+          [3.0, 0.0, 12.0],
+          [0.0, 4.0, 0.0],
+        ], type: DataType.float32);
+        check(m.normFrobenius).isCloseTo(13.0, 1e-5);
+      },
+      isSupported: Blas.isAvailable,
+    );
+
+    test('normFrobenius on transposed non-contiguous view', () {
+      final m = Matrix<double>.fromRows([
+        [3.0, 0.0],
+        [0.0, 4.0],
+        [12.0, 0.0],
+      ], type: DataType.float64).transposed;
+      check(m.tensor.isContiguous).isFalse;
+      check(m.normFrobenius).isCloseTo(13.0, 1e-10);
     });
   });
 }

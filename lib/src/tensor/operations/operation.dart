@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import '../../acceleration/vforce/vforce.dart';
 import '../../type/data_type.dart';
 import '../../type/utils/memory.dart';
 import '../layout.dart';
@@ -236,13 +239,16 @@ extension OperationTensorExtension<T> on Tensor<T> {
   Tensor<T> abs() => unaryOperation<T>(type.field.abs, type: type);
 
   /// Computes the element-wise square root.
-  Tensor<T> sqrt() => unaryOperation<T>(type.field.sqrt, type: type);
+  Tensor<T> sqrt() =>
+      _unaryFloat64((input) => Vforce.vsqrt(input: input), type.field.sqrt);
 
   /// Computes the element-wise exponential.
-  Tensor<T> exp() => unaryOperation<T>(type.field.exp, type: type);
+  Tensor<T> exp() =>
+      _unaryFloat64((input) => Vforce.vexp(input: input), type.field.exp);
 
   /// Computes the element-wise natural logarithm.
-  Tensor<T> log() => unaryOperation<T>(type.field.log, type: type);
+  Tensor<T> log() =>
+      _unaryFloat64((input) => Vforce.vlog(input: input), type.field.log);
 
   /// Computes element-wise strictly less-than `(A < B)` producing a boolean
   /// tensor.
@@ -279,6 +285,30 @@ extension OperationTensorExtension<T> on Tensor<T> {
   /// Computes element-wise inequality `(A != B)` producing a boolean tensor.
   Tensor<bool> notEqualTo(Tensor<T> other) =>
       binaryOperation<T, bool>(other, (a, b) => !type.equality.isEqual(a, b));
+
+  Tensor<T> _unaryFloat64(
+    Float64List Function(Float64List input) accelerated,
+    T Function(T value) fallback,
+  ) {
+    if (layout.isContiguous && data is Float64List) {
+      final f64Data = data as Float64List;
+      final len = layout.length;
+      final view = (layout.offset == 0 && len == f64Data.length)
+          ? f64Data
+          : Float64List.sublistView(
+              f64Data,
+              layout.offset,
+              layout.offset + len,
+            );
+      final out = accelerated(view);
+      return Tensor<T>.internal(
+        type: type,
+        layout: Layout(shape: layout.shape),
+        data: out as List<T>,
+      );
+    }
+    return unaryOperation<T>(fallback, type: type);
+  }
 }
 
 /// Logical bitwise operations on boolean tensors.

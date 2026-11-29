@@ -1,7 +1,10 @@
 import 'package:checks/checks.dart';
+import 'package:data/acceleration.dart';
 import 'package:data/linear.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
+
+import '../../test_utils.dart';
 
 extension on Subject<Complex> {
   void isCloseTo(Complex other, double delta) {
@@ -414,5 +417,36 @@ void main() {
       check((spd * matInv).isClose(Matrix<double>.identity(2), epsilon: 1e-10))
           .isTrue;
     });
+
+    accelerationTest('float64 multi-RHS solve via BLAS dtrsm', () {
+      final a = Matrix<double>.fromRows([
+        [2.0, 1.0, 1.0],
+        [4.0, -6.0, 0.0],
+        [-2.0, 7.0, 2.0],
+      ], type: DataType.float64);
+      final b = Matrix<double>.fromRows([
+        [5.0, 1.0],
+        [-2.0, 8.0],
+        [9.0, 3.0],
+      ], type: DataType.float64);
+      final x = a.lu.solve(b);
+      check((a * x).isClose(b, epsilon: 1e-10)).isTrue;
+    }, isSupported: Blas.isAvailable && Lapack.isAvailable);
+
+    accelerationTest('float32 multi-RHS solve via BLAS strsm', () {
+      final a = Matrix<double>.fromRows([
+        [2.0, 1.0, 1.0],
+        [4.0, -6.0, 0.0],
+        [-2.0, 7.0, 2.0],
+      ], type: DataType.float32);
+      final b = Matrix<double>.fromRows([
+        [5.0, 1.0],
+        [-2.0, 8.0],
+        [9.0, 3.0],
+      ], type: DataType.float32);
+      final x = a.lu.solve(b);
+      check(x.type).equals(DataType.float32);
+      check((a * x).isClose(b, epsilon: 1e-5)).isTrue;
+    }, isSupported: Blas.isAvailable && Lapack.isAvailable);
   });
 }

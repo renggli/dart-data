@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:more/number.dart' show Complex;
 
+import '../../acceleration/blas/blas.dart';
+import '../../acceleration/blas/cblas_constants.dart';
 import '../../acceleration/lapack/lapack.dart';
 import '../../type/data_type.dart';
 import '../../type/models/field.dart';
@@ -191,6 +193,8 @@ class LUDecomposition<T> {
     }
     if (b is Matrix<double> && _lu.tensor.data is Float64List) {
       return _solveFloat64(b as Matrix<double>) as Matrix<T>;
+    } else if (b is Matrix<double> && _lu.tensor.data is Float32List) {
+      return _solveFloat32(b as Matrix<double>) as Matrix<T>;
     } else {
       return _solveGeneric(b);
     }
@@ -313,35 +317,78 @@ class LUDecomposition<T> {
       (row, col) => b.getUnchecked(_piv[row], col),
       type: DataType.float64,
     );
+    if (_n == 0 || nx == 0) return x;
     final xData = x.tensor.data as Float64List;
 
     // Solve L * Y = B(piv,:)
-    for (var k = 0; k < _n; k++) {
-      final kOffset = k * nx;
-      for (var i = k + 1; i < _n; i++) {
-        final lik = luData[i * _n + k];
-        final iOffset = i * nx;
-        for (var j = 0; j < nx; j++) {
-          xData[iOffset + j] -= xData[kOffset + j] * lik;
-        }
-      }
-    }
+    Blas.dtrsm(
+      side: cblasLeft,
+      uplo: cblasLower,
+      transA: cblasNoTrans,
+      diag: cblasUnit,
+      m: _n,
+      n: nx,
+      a: luData,
+      lda: _n,
+      b: xData,
+      ldb: nx,
+    );
 
     // Solve U * X = Y
-    for (var k = _n - 1; k >= 0; k--) {
-      final ukk = luData[k * _n + k];
-      final kOffset = k * nx;
-      for (var j = 0; j < nx; j++) {
-        xData[kOffset + j] /= ukk;
-      }
-      for (var i = 0; i < k; i++) {
-        final uik = luData[i * _n + k];
-        final iOffset = i * nx;
-        for (var j = 0; j < nx; j++) {
-          xData[iOffset + j] -= xData[kOffset + j] * uik;
-        }
-      }
-    }
+    Blas.dtrsm(
+      side: cblasLeft,
+      uplo: cblasUpper,
+      transA: cblasNoTrans,
+      diag: cblasNonUnit,
+      m: _n,
+      n: nx,
+      a: luData,
+      lda: _n,
+      b: xData,
+      ldb: nx,
+    );
+    return x;
+  }
+
+  Matrix<double> _solveFloat32(Matrix<double> b) {
+    final luData = _lu.tensor.data as Float32List;
+    final nx = b.colCount;
+    final x = Matrix<double>.generate(
+      _m,
+      nx,
+      (row, col) => b.getUnchecked(_piv[row], col),
+      type: DataType.float32,
+    );
+    if (_n == 0 || nx == 0) return x;
+    final xData = x.tensor.data as Float32List;
+
+    // Solve L * Y = B(piv,:)
+    Blas.strsm(
+      side: cblasLeft,
+      uplo: cblasLower,
+      transA: cblasNoTrans,
+      diag: cblasUnit,
+      m: _n,
+      n: nx,
+      a: luData,
+      lda: _n,
+      b: xData,
+      ldb: nx,
+    );
+
+    // Solve U * X = Y
+    Blas.strsm(
+      side: cblasLeft,
+      uplo: cblasUpper,
+      transA: cblasNoTrans,
+      diag: cblasNonUnit,
+      m: _n,
+      n: nx,
+      a: luData,
+      lda: _n,
+      b: xData,
+      ldb: nx,
+    );
     return x;
   }
 

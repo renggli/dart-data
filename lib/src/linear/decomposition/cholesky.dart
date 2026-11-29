@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:more/number.dart' show Complex;
 
+import '../../acceleration/blas/blas.dart';
 import '../../acceleration/blas/cblas_constants.dart';
 import '../../acceleration/lapack/lapack.dart';
 import '../../type/data_type.dart';
@@ -97,8 +98,10 @@ class CholeskyDecomposition<T> {
     if (!_isSymmetricPositiveDefinite) {
       throw StateError('Matrix is not symmetric positive definite.');
     }
-    if (b is Matrix<double> && _l is Matrix<double>) {
+    if (b is Matrix<double> && _l.tensor.data is Float64List) {
       return _solveFloat64(b as Matrix<double>) as Matrix<T>;
+    } else if (b is Matrix<double> && _l.tensor.data is Float32List) {
+      return _solveFloat32(b as Matrix<double>) as Matrix<T>;
     } else {
       return _solveGeneric(b);
     }
@@ -274,42 +277,86 @@ class CholeskyDecomposition<T> {
   }
 
   Matrix<double> _solveFloat64(Matrix<double> b) {
-    final lData = (_l as Matrix<double>).tensor.data;
+    final lData = _l.tensor.data as Float64List;
     final nx = b.colCount;
     final result = Matrix<double>.generate(
       _n,
       nx,
       (row, col) => b.getUnchecked(row, col),
-      type: _type as DataType<double>,
+      type: DataType.float64,
     );
-    final resData = result.tensor.data;
+    if (_n == 0 || nx == 0) return result;
+    final resData = result.tensor.data as Float64List;
 
     // Solve L * Y = B
-    for (var k = 0; k < _n; k++) {
-      final kOff = k * nx;
-      final lkOff = k * _n;
-      final lkk = lData[lkOff + k];
-      for (var j = 0; j < nx; j++) {
-        var sum = resData[kOff + j];
-        for (var i = 0; i < k; i++) {
-          sum -= resData[i * nx + j] * lData[lkOff + i];
-        }
-        resData[kOff + j] = sum / lkk;
-      }
-    }
+    Blas.dtrsm(
+      side: cblasLeft,
+      uplo: cblasLower,
+      transA: cblasNoTrans,
+      diag: cblasNonUnit,
+      m: _n,
+      n: nx,
+      a: lData,
+      lda: _n,
+      b: resData,
+      ldb: nx,
+    );
 
     // Solve L^T * X = Y
-    for (var k = _n - 1; k >= 0; k--) {
-      final kOff = k * nx;
-      final lkk = lData[k * _n + k];
-      for (var j = 0; j < nx; j++) {
-        var sum = resData[kOff + j];
-        for (var i = k + 1; i < _n; i++) {
-          sum -= resData[i * nx + j] * lData[i * _n + k];
-        }
-        resData[kOff + j] = sum / lkk;
-      }
-    }
+    Blas.dtrsm(
+      side: cblasLeft,
+      uplo: cblasLower,
+      transA: cblasTrans,
+      diag: cblasNonUnit,
+      m: _n,
+      n: nx,
+      a: lData,
+      lda: _n,
+      b: resData,
+      ldb: nx,
+    );
+    return result;
+  }
+
+  Matrix<double> _solveFloat32(Matrix<double> b) {
+    final lData = _l.tensor.data as Float32List;
+    final nx = b.colCount;
+    final result = Matrix<double>.generate(
+      _n,
+      nx,
+      (row, col) => b.getUnchecked(row, col),
+      type: DataType.float32,
+    );
+    if (_n == 0 || nx == 0) return result;
+    final resData = result.tensor.data as Float32List;
+
+    // Solve L * Y = B
+    Blas.strsm(
+      side: cblasLeft,
+      uplo: cblasLower,
+      transA: cblasNoTrans,
+      diag: cblasNonUnit,
+      m: _n,
+      n: nx,
+      a: lData,
+      lda: _n,
+      b: resData,
+      ldb: nx,
+    );
+
+    // Solve L^T * X = Y
+    Blas.strsm(
+      side: cblasLeft,
+      uplo: cblasLower,
+      transA: cblasTrans,
+      diag: cblasNonUnit,
+      m: _n,
+      n: nx,
+      a: lData,
+      lda: _n,
+      b: resData,
+      ldb: nx,
+    );
     return result;
   }
 
