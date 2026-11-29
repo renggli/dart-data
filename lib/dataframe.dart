@@ -77,3 +77,4 @@ export 'src/dataframe/join.dart';
 export 'src/dataframe/json/json_orient.dart';
 export 'src/dataframe/json/json_stream.dart';
 export 'src/dataframe/series.dart';
+export 'src/dataframe/series_operations.dart';

@@ -60,7 +60,13 @@ void main() {
       check(series.hasNulls).isFalse;
       check(series.nullCount).equals(0);
 
-      final filterMask = [true, false, true, false, true];
+      final filterMask = BoolSeries.fromList('m', [
+        true,
+        false,
+        true,
+        false,
+        true,
+      ]);
       final filtered = series.filter(filterMask);
 
       check(filtered).isA<TypedSeries<double>>();
@@ -81,7 +87,14 @@ void main() {
       check(series.nullCount).equals(2);
 
       // Filter keeping indices 0, 1, 2, 4 (three non-nulls, one null)
-      final filterMask = [true, true, true, false, true, false];
+      final filterMask = BoolSeries.fromList('m', [
+        true,
+        true,
+        true,
+        false,
+        true,
+        false,
+      ]);
       final filtered = series.filter(filterMask) as TypedSeries<int>;
 
       check(filtered.data).isA<Int32List>();
@@ -96,21 +109,27 @@ void main() {
     test('filters when all rows match or no rows match', () {
       final series = TypedSeries<double>.fromList('values', [1.0, 2.0, 3.0]);
 
-      final allTrue = series.filter([true, true, true]) as TypedSeries<double>;
+      final allTrue = series.filter(
+        BoolSeries.fromList('m', [true, true, true]),
+      ) as TypedSeries<double>;
       check(allTrue.length).equals(3);
       check(allTrue.toList()).deepEquals([1.0, 2.0, 3.0]);
 
-      final allFalse =
-          series.filter([false, false, false]) as TypedSeries<double>;
+      final allFalse = series.filter(
+        BoolSeries.fromList('m', [false, false, false]),
+      ) as TypedSeries<double>;
       check(allFalse.length).equals(0);
       check(allFalse.toList()).deepEquals([]);
     });
 
     test('throws ArgumentError on filter mask length mismatch', () {
       final series = TypedSeries<int>.fromList('col', [1, 2, 3]);
-      check(() => series.filter([true, false])).throws<ArgumentError>();
-      check(() => series.filter([true, false, true, false]))
+      check(() => series.filter(BoolSeries.fromList('m', [true, false])))
           .throws<ArgumentError>();
+      check(
+        () =>
+            series.filter(BoolSeries.fromList('m', [true, false, true, false])),
+      ).throws<ArgumentError>();
     });
   });
 
@@ -335,14 +354,16 @@ void main() {
       ).throws<ArgumentError>();
 
       final bSeries = BoolSeries.fromList('b', [true, null, false]);
-      check(() => bSeries.filter([true])).throws<ArgumentError>();
+      check(() => bSeries.filter(BoolSeries.fromList('m', [true])))
+          .throws<ArgumentError>();
       check(bSeries.slice(0, 2).toList()).deepEquals(<bool?>[true, null]);
       check(bSeries.rename('b2').name).equals('b2');
       check(bSeries.sort(nullsLast: false).toList())
           .deepEquals(<bool?>[null, false, true]);
 
       final oSeries = ObjectSeries<String>.fromList('o', ['b', null, 'a']);
-      check(() => oSeries.filter([true])).throws<ArgumentError>();
+      check(() => oSeries.filter(BoolSeries.fromList('m', [true])))
+          .throws<ArgumentError>();
 
       // map without explicit name, TypedSeries.sort with two nulls, ObjectSeries.sort with non-Comparable objects
       final mapped = s1.map((v) => v * 10);
@@ -911,14 +932,14 @@ void main() {
         true,
         null,
         false,
-      ]).filter([false, true, true]);
+      ]).filter(BoolSeries.fromList('m', [false, true, true]));
       check(boolFiltered.toList()).deepEquals([null, false]);
 
       final objFiltered = ObjectSeries<String>.fromList('of', [
         'a',
         null,
         'b',
-      ]).filter([false, true, true]);
+      ]).filter(BoolSeries.fromList('m', [false, true, true]));
       check(objFiltered.toList()).deepEquals([null, 'b']);
 
       final unmaskedMultiNull = ObjectSeries<Object?>(

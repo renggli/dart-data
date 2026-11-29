@@ -61,10 +61,13 @@ void main() {
       check(series.min).equals(10.0);
       check(series.max).equals(40.0);
 
-      final filtered = series.filter([true, true, false, true]);
+      final filtered = series.filter(
+        BoolSeries.fromList('m', [true, true, false, true]),
+      );
       check(filtered.length).equals(3);
       check(filtered.toList()).deepEquals([10.0, null, 40.0]);
-      check(() => series.filter([true])).throws<ArgumentError>();
+      check(() => series.filter(BoolSeries.fromList('m', [true])))
+          .throws<ArgumentError>();
 
       final sliced = series.slice(-1, 3);
       check(sliced.length).equals(3);
@@ -108,7 +111,9 @@ void main() {
       check(strCol.sum).isNull;
       check(strCol.mean).isNull;
 
-      final strFiltered = strCol.filter([true, false, true, false]);
+      final strFiltered = strCol.filter(
+        BoolSeries.fromList('m', [true, false, true, false]),
+      );
       check(strFiltered.length).equals(2);
       final strSliced = strCol.slice(1, 3);
       check(strSliced.length).equals(2);
@@ -137,7 +142,9 @@ void main() {
       check(allNullBool.sum).isNull;
       check(allNullBool.mean).isNull;
 
-      final boolFiltered = boolCol.filter([true, false, true, false]);
+      final boolFiltered = boolCol.filter(
+        BoolSeries.fromList('m', [true, false, true, false]),
+      );
       check(boolFiltered.length).equals(2);
       final boolSliced = boolCol.slice(0, 2);
       check(boolSliced.length).equals(2);
@@ -166,7 +173,9 @@ void main() {
       check(objSeries.sum).isNull;
       check(objSeries.mean).isNull;
 
-      final objFiltered = objSeries.filter([true, false, true]);
+      final objFiltered = objSeries.filter(
+        BoolSeries.fromList('m', [true, false, true]),
+      );
       check(objFiltered.length).equals(2);
       final objSliced = objSeries.slice(0, 2);
       check(objSliced.length).equals(2);
@@ -279,7 +288,10 @@ void main() {
       final filtered = df.filterBy((row) => (row['val'] as int) > 25);
       check(filtered.rowCount).equals(4);
       check(filtered['val'].toList()).deepEquals([50, 40, 30, 60]);
-      check(() => df.filter([true])).throws<ArgumentError>();
+      final vecFiltered = df.filter((df['val'] as Series<int>) > 25);
+      check(vecFiltered['val'].toList()).deepEquals([50, 40, 30, 60]);
+      check(() => df.filter(BoolSeries.fromList('m', [true])))
+          .throws<ArgumentError>();
 
       final sorted = df.sortBy('val', ascending: true);
       check(sorted['val'].toList()).deepEquals([10, 20, 30, 40, 50, 60]);
@@ -1379,6 +1391,66 @@ line 2",10
           check(typedNumBadElemDf.toTensor).throws<UnsupportedError>();
         },
       );
+    });
+
+    group('withColumns and BoolSeries filter', () {
+      test(
+        'withColumns replaces existing columns in-place and appends new ones',
+        () {
+          final df = DataFrame.fromColumns({
+            'a': [1, 2, 3],
+            'b': [10, 20, 30],
+          });
+          final updated = df.withColumns([
+            Series<int>.fromList('b', [100, 200, 300]),
+            Series<String>.fromList('c', ['x', 'y', 'z']),
+          ]);
+          check(updated.columnNames).deepEquals(['a', 'b', 'c']);
+          check(updated['b'].toList()).deepEquals([100, 200, 300]);
+          check(updated['c'].toList()).deepEquals(['x', 'y', 'z']);
+        },
+      );
+
+      test('withColumns returns same DataFrame when empty and works on empty DataFrame', () {
+        final df = DataFrame.fromColumns({
+          'a': [1, 2],
+        });
+        check(df.withColumns(const [])).identicalTo(df);
+        final built = DataFrame([]).withColumns([
+          Series<int>.fromList('x', [1, 2]),
+          Series<int>.fromList('y', [3, 4]),
+        ]);
+        check(built.columnNames).deepEquals(['x', 'y']);
+        check(built.rowCount).equals(2);
+      });
+
+      test('withColumns throws ArgumentError on mismatched series lengths', () {
+        final df = DataFrame.fromColumns({
+          'a': [1, 2, 3],
+        });
+        check(
+          () => df.withColumns([
+            Series<int>.fromList('b', [10, 20]),
+          ]),
+        ).throws<ArgumentError>();
+        check(
+          () => DataFrame([]).withColumns([
+            Series<int>.fromList('x', [1, 2]),
+            Series<int>.fromList('y', [3]),
+          ]),
+        ).throws<ArgumentError>();
+      });
+
+      test('filter treats null entries in BoolSeries as false', () {
+        final df = DataFrame.fromColumns({
+          'id': [1, 2, 3, 4],
+          'score': [10.0, null, 30.0, 5.0],
+        });
+        final mask = (df['score'] as Series<num>) >= 10.0;
+        check(mask.toList()).deepEquals([true, null, true, false]);
+        final filtered = df.filter(mask);
+        check(filtered['id'].toList()).deepEquals([1, 3]);
+      });
     });
   });
 }

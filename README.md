@@ -109,7 +109,9 @@ Diana,29,61000.0,Design
 ''');
 
   // Filtering and querying
-  final engineers = df.filterBy((row) => row['department'] == 'Engineering');
+  final engineers = df.filter(
+    (df['department'] as ArrowStringSeries).equalTo('Engineering'),
+  );
 
   // Column operations & aggregations
   final salaries = engineers['salary'] as Series<double>;

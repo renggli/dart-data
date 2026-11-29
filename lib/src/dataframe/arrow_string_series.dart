@@ -144,16 +144,16 @@ class ArrowStringSeries extends Series<String> {
   }
 
   @override
-  Series<String> filter(List<bool> filterMask) {
-    if (filterMask.length != length) {
+  Series<String> filter(BoolSeries condition) {
+    if (condition.length != length) {
       throw ArgumentError(
-        'Filter mask length (${filterMask.length}) does not match series length ($length).',
+        'Condition length (${condition.length}) must match series length ($length).',
       );
     }
     var matchCount = 0;
     var filteredBytesTotal = 0;
     for (var i = 0; i < length; i++) {
-      if (filterMask[i]) {
+      if (condition.isTrue(i)) {
         matchCount++;
         if (!isNull(i)) {
           filteredBytesTotal += offsets[i + 1] - offsets[i];
@@ -169,7 +169,7 @@ class ArrowStringSeries extends Series<String> {
     newOffsets[0] = 0;
 
     for (var i = 0; i < length; i++) {
-      if (filterMask[i]) {
+      if (condition.isTrue(i)) {
         if (isNull(i)) {
           newMask ??= ValidityMask(matchCount);
           newMask.setNull(currentIdx);

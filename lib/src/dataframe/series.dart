@@ -292,8 +292,10 @@ abstract class Series<T> {
   @override
   String toString() => 'Series<$T>($name, length: $length, nulls: $nullCount)';
 
-  /// Filters this series using a boolean [mask].
-  Series<T> filter(List<bool> mask);
+  /// Filters this series using a boolean [condition].
+  ///
+  /// Null entries in [condition] are treated as `false`.
+  Series<T> filter(BoolSeries condition);
 
   /// Slices rows in range [[start], [end]).
   Series<T> slice(int start, int end);
@@ -322,8 +324,8 @@ abstract class Series<T> {
   /// Returns a copy of this series with null values removed.
   Series<T> dropNulls() {
     if (!hasNulls) return this;
-    final mask = [for (var i = 0; i < length; i++) !isNull(i)];
-    return filter(mask);
+    final data = [for (var i = 0; i < length; i++) !isNull(i)];
+    return filter(BoolSeries(name: name, data: data));
   }
 
   /// Returns a copy of this series with null values replaced by [value].
@@ -350,11 +352,10 @@ abstract class Series<T> {
   /// Returns a series containing only unique values in order of appearance.
   Series<T> unique() {
     final seen = <Object?>{};
-    final mask = <bool>[];
-    for (var i = 0; i < length; i++) {
-      mask.add(seen.add(canonicalizeKey(this[i])));
-    }
-    return filter(mask);
+    final maskData = [
+      for (var i = 0; i < length; i++) seen.add(canonicalizeKey(this[i])),
+    ];
+    return filter(BoolSeries(name: name, data: maskData));
   }
 
   /// Returns a [DataFrame] containing unique values and their occurrence counts.
@@ -542,21 +543,21 @@ class TypedSeries<T extends num> extends Series<T> {
   T getUnchecked(int index) => data[index];
 
   @override
-  Series<T> filter(List<bool> filterMask) {
-    if (filterMask.length != length) {
+  Series<T> filter(BoolSeries condition) {
+    if (condition.length != length) {
       throw ArgumentError(
-        'Filter mask length (${filterMask.length}) must match series length ($length)',
+        'Condition length (${condition.length}) must match series length ($length)',
       );
     }
     var count = 0;
     for (var i = 0; i < length; i++) {
-      if (filterMask[i]) count++;
+      if (condition.isTrue(i)) count++;
     }
     final targetData = dataType.newList(count);
     ValidityMask? targetMask;
     var targetIndex = 0;
     for (var i = 0; i < length; i++) {
-      if (filterMask[i]) {
+      if (condition.isTrue(i)) {
         targetData[targetIndex] = data[i];
         if (isNull(i)) {
           targetMask ??= ValidityMask(count);
@@ -863,25 +864,32 @@ class BoolSeries extends Series<bool> {
     return mask?.isNull(index) ?? false;
   }
 
+  /// Returns whether entry [index] is non-null and `true`.
+  @pragma('vm:prefer-inline')
+  bool isTrue(int index) {
+    RangeError.checkValidIndex(index, this, 'index', length);
+    return !(mask?.isNull(index) ?? false) && data[index];
+  }
+
   @override
   bool? operator [](int index) => isNull(index) ? null : data[index];
 
   @override
-  Series<bool> filter(List<bool> filterMask) {
-    if (filterMask.length != length) {
+  Series<bool> filter(BoolSeries condition) {
+    if (condition.length != length) {
       throw ArgumentError(
-        'Filter mask length (${filterMask.length}) must match series length ($length)',
+        'Condition length (${condition.length}) must match series length ($length)',
       );
     }
     var count = 0;
     for (var i = 0; i < length; i++) {
-      if (filterMask[i]) count++;
+      if (condition.isTrue(i)) count++;
     }
     final targetData = List<bool>.filled(count, false);
     ValidityMask? targetMask;
     var targetIndex = 0;
     for (var i = 0; i < length; i++) {
-      if (filterMask[i]) {
+      if (condition.isTrue(i)) {
         targetData[targetIndex] = data[i];
         if (isNull(i)) {
           targetMask ??= ValidityMask(count);
@@ -1114,21 +1122,21 @@ class ObjectSeries<T> extends Series<T> {
   T? operator [](int index) => isNull(index) ? null : data[index];
 
   @override
-  Series<T> filter(List<bool> filterMask) {
-    if (filterMask.length != length) {
+  Series<T> filter(BoolSeries condition) {
+    if (condition.length != length) {
       throw ArgumentError(
-        'Filter mask length (${filterMask.length}) must match series length ($length)',
+        'Condition length (${condition.length}) must match series length ($length)',
       );
     }
     var count = 0;
     for (var i = 0; i < length; i++) {
-      if (filterMask[i]) count++;
+      if (condition.isTrue(i)) count++;
     }
     final targetData = List<T>.filled(count, dataType.defaultValue);
     ValidityMask? targetMask;
     var targetIndex = 0;
     for (var i = 0; i < length; i++) {
-      if (filterMask[i]) {
+      if (condition.isTrue(i)) {
         targetData[targetIndex] = data[i];
         if (isNull(i)) {
           targetMask ??= ValidityMask(count);

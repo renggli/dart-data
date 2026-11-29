@@ -267,6 +267,46 @@ class DataFrame {
     return DataFrame(newCols);
   }
 
+  /// Adds or replaces multiple [seriesList] in this [DataFrame].
+  ///
+  /// Existing columns whose names match entries in [seriesList] are replaced
+  /// in-place; new columns are appended in iteration order. Throws an
+  /// [ArgumentError] if any series length does not match [rowCount] (or if
+  /// added series have differing lengths on an empty [DataFrame]).
+  DataFrame withColumns(Iterable<Series<Object?>> seriesList) {
+    final updates = <String, Series<Object?>>{};
+    var expectedLength = _columns.isNotEmpty ? rowCount : null;
+    for (final series in seriesList) {
+      expectedLength ??= series.length;
+      if (series.length != expectedLength) {
+        throw ArgumentError.value(
+          series.length,
+          'series.length',
+          'Series "${series.name}" length (${series.length}) must match DataFrame row count ($expectedLength).',
+        );
+      }
+      updates[series.name] = series;
+    }
+    if (updates.isEmpty) return this;
+    final consumed = <String>{};
+    final newCols = <Series<Object?>>[];
+    for (final col in _columns) {
+      final replacement = updates[col.name];
+      if (replacement != null) {
+        newCols.add(replacement);
+        consumed.add(col.name);
+      } else {
+        newCols.add(col);
+      }
+    }
+    for (final entry in updates.entries) {
+      if (!consumed.contains(entry.key)) {
+        newCols.add(entry.value);
+      }
+    }
+    return DataFrame(newCols);
+  }
+
   /// Renames columns according to [mapping].
   DataFrame rename(Map<String, String> mapping) {
     for (final oldName in mapping.keys) {
@@ -307,18 +347,11 @@ class DataFrame {
   /// Drops rows containing null values in any column (or any column in [subset]).
   DataFrame dropNulls({List<String>? subset}) {
     final targetCols = subset != null ? subset.map(column).toList() : _columns;
-    final mask = <bool>[];
-    for (var r = 0; r < rowCount; r++) {
-      var keep = true;
-      for (var c = 0; c < targetCols.length; c++) {
-        if (targetCols[c].isNull(r)) {
-          keep = false;
-          break;
-        }
-      }
-      mask.add(keep);
-    }
-    return filter(mask);
+    final mask = [
+      for (var r = 0; r < rowCount; r++)
+        targetCols.every((col) => !col.isNull(r)),
+    ];
+    return filter(BoolSeries(name: 'keep', data: mask));
   }
 
   /// Returns a new [DataFrame] with duplicate rows removed.
@@ -349,7 +382,7 @@ class DataFrame {
         }
       }
     }
-    return filter(mask);
+    return filter(BoolSeries(name: 'keep', data: mask));
   }
 
   /// Unpivots this [DataFrame] from wide to long format.
@@ -669,8 +702,10 @@ class DataFrame {
     return DataFrame.fromColumns(stats);
   }
 
-  /// Filters rows using a boolean mask.
-  DataFrame filter(List<bool> condition) {
+  /// Filters rows using a boolean [condition].
+  ///
+  /// Null entries in [condition] are treated as `false`.
+  DataFrame filter(BoolSeries condition) {
     if (condition.length != rowCount) {
       throw ArgumentError(
         'Condition length (${condition.length}) must match rowCount ($rowCount)',
@@ -681,11 +716,8 @@ class DataFrame {
 
   /// Filters rows using a row predicate.
   DataFrame filterBy(bool Function(Map<String, Object?> row) predicate) {
-    final mask = <bool>[];
-    for (var i = 0; i < rowCount; i++) {
-      mask.add(predicate(getRow(i)));
-    }
-    return filter(mask);
+    final mask = [for (var i = 0; i < rowCount; i++) predicate(getRow(i))];
+    return filter(BoolSeries(name: 'filter', data: mask));
   }
 
   /// Slices rows from [start] to [end].

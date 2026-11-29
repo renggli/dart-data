@@ -61,8 +61,9 @@ void main() {
       ]);
 
       // Keep Banana, null, Elderberry
-      final filtered =
-          series.filter([false, true, true, false, true]) as ArrowStringSeries;
+      final filtered = series.filter(
+        BoolSeries.fromList('m', [false, true, true, false, true]),
+      ) as ArrowStringSeries;
 
       check(filtered.length).equals(3);
       check(filtered[0]).equals('Banana');
@@ -264,7 +265,8 @@ void main() {
 
       // Filter mask length mismatch
       final validSeries = ArrowStringSeries.fromList('s', ['a', 'b']);
-      check(() => validSeries.filter([true])).throws<ArgumentError>();
+      check(() => validSeries.filter(BoolSeries.fromList('m', [true])))
+          .throws<ArgumentError>();
     });
 
     test('concat slices active bytes ignoring slack bytes', () {
