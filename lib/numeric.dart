@@ -79,6 +79,7 @@ export 'src/numeric/calculus/jacobian.dart';
 export 'src/numeric/curve_fit/curve_fit.dart';
 export 'src/numeric/fft/fft.dart';
 export 'src/numeric/integration/integration.dart';
+export 'src/numeric/integration/multi_integration.dart';
 export 'src/numeric/interpolation/bicubic.dart';
 export 'src/numeric/interpolation/bilinear.dart';
 export 'src/numeric/interpolation/cubic_spline.dart';
