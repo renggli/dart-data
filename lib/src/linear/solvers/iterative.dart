@@ -4,26 +4,38 @@ import '../../acceleration/utils/norm_accumulator.dart';
 import '../../type/data_type.dart';
 import '../operator.dart';
 import '../vector.dart';
+import 'preconditioner.dart';
 
-/// Iterative solver method for linear systems `A * x = b`.
+/// Iterative Krylov solver method for linear systems `A * x = b` or
+/// least-squares problems `min ||A * x - b||_2^2 + damping^2 ||x||_2^2`.
 enum IterativeMethod {
-  /// Conjugate Gradient algorithm for symmetric positive-definite systems.
+  /// Preconditioned Conjugate Gradient for symmetric positive-definite systems.
   conjugateGradient,
 
-  /// Generalized Minimal Residual (GMRES) algorithm for general square systems.
+  /// Right-preconditioned Generalized Minimal Residual (GMRES) for general
+  /// square systems.
   gmres,
+
+  /// Right-preconditioned Biconjugate Gradient Stabilized (BiCGSTAB) for
+  /// nonsymmetric square systems using constant memory.
+  biCgStab,
+
+  /// Preconditioned Minimal Residual (MINRES) for symmetric (possibly
+  /// indefinite) square systems.
+  minres,
+
+  /// Golub-Kahan bidiagonalization LSQR for rectangular linear least squares.
+  lsqr,
 }
 
-/// Solves a square linear system `A * x = b` using the specified iterative
-/// [method].
+/// Solves a linear system `A * x = b` (or least-squares problem for
+/// [IterativeMethod.lsqr]) using the specified iterative [method].
 ///
-/// Conceptually, when an equation system has thousands of variables, direct
-/// factorization is computationally expensive. Iterative solvers refine
-/// successive approximations, converging rapidly toward the exact solution.
-///
-/// For symmetric positive-definite systems, select
-/// [IterativeMethod.conjugateGradient]. For general nonsymmetric square
-/// systems, select [IterativeMethod.gmres] (the default).
+/// An optional [preconditioner] (`M^-1`) accelerates convergence for
+/// ill-conditioned systems. For [IterativeMethod.conjugateGradient] and
+/// [IterativeMethod.minres], [preconditioner] must be symmetric
+/// positive-definite. [IterativeMethod.lsqr] supports rectangular `m x n`
+/// operators and optional L2 Tikhonov regularization via [damping].
 ///
 /// ```dart
 /// final a = Matrix<double>.fromRows([
@@ -31,23 +43,30 @@ enum IterativeMethod {
 ///   [1.0, 3.0],
 /// ]);
 /// final b = Vector<double>.fromList([1.0, 2.0]);
-/// final x = solveIterative(a, b, method: IterativeMethod.conjugateGradient);
+/// final x = solveIterative(
+///   a,
+///   b,
+///   method: IterativeMethod.conjugateGradient,
+///   preconditioner: JacobiPreconditioner(a),
+/// );
 /// ```
 Vector<T> solveIterative<T>(
   LinearOperator<T> a,
   Vector<T> b, {
   IterativeMethod method = IterativeMethod.gmres,
+  Preconditioner<T>? preconditioner,
   Vector<T>? x0,
   int restart = 30,
   double tolerance = 1e-10,
   int maxIterations = 1000,
+  double damping = 0.0,
 }) {
   if (a.type is! DataType<num>) {
     throw ArgumentError(
       'Iterative solvers only support real numeric types, got ${a.type}',
     );
   }
-  if (a.rowCount != a.colCount) {
+  if (method != IterativeMethod.lsqr && a.rowCount != a.colCount) {
     throw ArgumentError(
       'Matrix A must be square, got ${a.rowCount} x ${a.colCount}',
     );
@@ -57,9 +76,9 @@ Vector<T> solveIterative<T>(
       'Matrix rowCount (${a.rowCount}) must match vector b length (${b.length})',
     );
   }
-  if (x0 != null && x0.length != b.length) {
+  if (x0 != null && x0.length != a.colCount) {
     throw ArgumentError(
-      'Initial guess x0 length (${x0.length}) must match vector b length (${b.length})',
+      'Initial guess x0 length (${x0.length}) must match colCount (${a.colCount})',
     );
   }
   if (tolerance.isNaN || tolerance < 0.0) {
@@ -79,11 +98,20 @@ Vector<T> solveIterative<T>(
   if (restart <= 0) {
     throw ArgumentError.value(restart, 'restart', 'restart must be positive');
   }
+  if (damping.isNaN || damping < 0.0) {
+    throw ArgumentError.value(
+      damping,
+      'damping',
+      'damping must be non-negative and non-NaN',
+    );
+  }
+
   switch (method) {
     case IterativeMethod.conjugateGradient:
       return _conjugateGradient(
         a,
         b,
+        preconditioner: preconditioner,
         x0: x0,
         tolerance: tolerance,
         maxIterations: maxIterations,
@@ -92,10 +120,39 @@ Vector<T> solveIterative<T>(
       return _gmres(
         a,
         b,
+        preconditioner: preconditioner,
         x0: x0,
         restart: restart,
         tolerance: tolerance,
         maxIterations: maxIterations,
+      );
+    case IterativeMethod.biCgStab:
+      return _biCgStab(
+        a,
+        b,
+        preconditioner: preconditioner,
+        x0: x0,
+        tolerance: tolerance,
+        maxIterations: maxIterations,
+      );
+    case IterativeMethod.minres:
+      return _minres(
+        a,
+        b,
+        preconditioner: preconditioner,
+        x0: x0,
+        tolerance: tolerance,
+        maxIterations: maxIterations,
+      );
+    case IterativeMethod.lsqr:
+      return _lsqr(
+        a,
+        b,
+        preconditioner: preconditioner,
+        x0: x0,
+        tolerance: tolerance,
+        maxIterations: maxIterations,
+        damping: damping,
       );
   }
 }
@@ -103,6 +160,7 @@ Vector<T> solveIterative<T>(
 Vector<T> _conjugateGradient<T>(
   LinearOperator<T> a,
   Vector<T> b, {
+  Preconditioner<T>? preconditioner,
   Vector<T>? x0,
   double tolerance = 1e-10,
   int maxIterations = 1000,
@@ -110,11 +168,10 @@ Vector<T> _conjugateGradient<T>(
   final field = a.type.field;
   final x =
       x0?.copy() ??
-      Vector<T>.filled(b.length, field.additiveIdentity, type: a.type);
-  final residual = b - a.apply(x);
-  final direction = residual.copy();
-  var rsOld = residual.dot(residual);
+      Vector<T>.filled(a.colCount, field.additiveIdentity, type: a.type);
+  if (b.length == 0) return x;
 
+  final residual = b - a.apply(x);
   final bNorm = b.norm();
   final tolNorm = bNorm == 0.0 ? tolerance : tolerance * bNorm;
   final initialRNorm = residual.norm();
@@ -127,13 +184,19 @@ Vector<T> _conjugateGradient<T>(
     return x;
   }
 
+  var z = preconditioner != null
+      ? preconditioner.apply(residual)
+      : residual.copy();
+  final direction = z.copy();
+  var rzOld = residual.dot(z);
+
   var converged = false;
   for (var i = 0; i < maxIterations; i++) {
     final ap = a.apply(direction);
     final pap = direction.dot(ap);
     final papNorm = field.norm(pap);
     if (!papNorm.isFinite || papNorm == 0.0) break;
-    final alpha = field.div(rsOld, pap);
+    final alpha = field.div(rzOld, pap);
     x.addScaled(direction, alpha);
     residual.addScaled(ap, field.neg(alpha));
     final rNorm = residual.norm();
@@ -146,11 +209,12 @@ Vector<T> _conjugateGradient<T>(
       converged = true;
       break;
     }
-    final rsNew = residual.dot(residual);
-    final beta = field.div(rsNew, rsOld);
+    z = preconditioner != null ? preconditioner.apply(residual) : residual;
+    final rzNew = residual.dot(z);
+    final beta = field.div(rzNew, rzOld);
     direction.scaleInPlace(beta);
-    direction.addScaled(residual, field.multiplicativeIdentity);
-    rsOld = rsNew;
+    direction.addScaled(z, field.multiplicativeIdentity);
+    rzOld = rzNew;
   }
 
   if (!converged) {
@@ -168,6 +232,7 @@ Vector<T> _conjugateGradient<T>(
 Vector<T> _gmres<T>(
   LinearOperator<T> a,
   Vector<T> b, {
+  Preconditioner<T>? preconditioner,
   Vector<T>? x0,
   int restart = 30,
   double tolerance = 1e-10,
@@ -176,8 +241,10 @@ Vector<T> _gmres<T>(
   final field = a.type.field;
   final x =
       x0?.copy() ??
-      Vector<T>.filled(b.length, field.additiveIdentity, type: a.type);
+      Vector<T>.filled(a.colCount, field.additiveIdentity, type: a.type);
   final dim = b.length;
+  if (dim == 0) return x;
+
   final maxBasis = math.min(restart, dim);
   var totalIter = 0;
 
@@ -202,7 +269,6 @@ Vector<T> _gmres<T>(
         ),
       ),
     ];
-    // Upper Hessenberg matrix H of size (maxBasis+1) x maxBasis
     final hessenberg = List.generate(
       maxBasis + 1,
       (_) => List<double>.filled(maxBasis, 0.0),
@@ -214,7 +280,10 @@ Vector<T> _gmres<T>(
 
     var k = 0;
     for (; k < maxBasis && totalIter < maxIterations; k++, totalIter++) {
-      final basisVec = a.apply(krylovBasis[k]);
+      final z = preconditioner != null
+          ? preconditioner.apply(krylovBasis[k])
+          : krylovBasis[k];
+      final basisVec = a.apply(z);
       final hColAcc = ScaledNormAccumulator();
       for (var i = 0; i <= k; i++) {
         final dotVal = basisVec.dot(krylovBasis[i]);
@@ -231,7 +300,6 @@ Vector<T> _gmres<T>(
       final hColNorm = hColAcc.norm;
 
       if (wNorm == 0.0 || (hColNorm > 0.0 && wNorm <= 1e-15 * hColNorm)) {
-        // Krylov breakdown: invariant subspace reached.
         for (var i = 0; i < k; i++) {
           final temp = cs[i] * hessenberg[i][k] + sn[i] * hessenberg[i + 1][k];
           hessenberg[i + 1][k] =
@@ -251,7 +319,6 @@ Vector<T> _gmres<T>(
         ),
       );
 
-      // Apply previous Givens rotations to column k of H
       for (var i = 0; i < k; i++) {
         final temp = cs[i] * hessenberg[i][k] + sn[i] * hessenberg[i + 1][k];
         hessenberg[i + 1][k] =
@@ -259,7 +326,6 @@ Vector<T> _gmres<T>(
         hessenberg[i][k] = temp;
       }
 
-      // Compute new Givens rotation to eliminate H[k+1][k]
       final hkk = hessenberg[k][k];
       final hk1k = hessenberg[k + 1][k];
       final denom = _hypot(hkk, hk1k);
@@ -274,7 +340,6 @@ Vector<T> _gmres<T>(
       hessenberg[k][k] = cs[k] * hkk + sn[k] * hk1k;
       hessenberg[k + 1][k] = 0.0;
 
-      // Update right-hand side vector rhs
       rhs[k + 1] = -sn[k] * rhs[k];
       rhs[k] = cs[k] * rhs[k];
 
@@ -284,7 +349,6 @@ Vector<T> _gmres<T>(
       }
     }
 
-    // Solve upper triangular system H[0..k-1, 0..k-1] * y = rhs[0..k-1]
     final y = List<double>.filled(k, 0.0);
     for (var i = k - 1; i >= 0; i--) {
       var sum = rhs[i];
@@ -294,13 +358,17 @@ Vector<T> _gmres<T>(
       y[i] = hessenberg[i][i] != 0.0 ? sum / hessenberg[i][i] : 0.0;
     }
 
-    // Update solution: x = x + sum(y[i] * krylovBasis[i])
+    final deltaV = Vector<T>.filled(dim, field.additiveIdentity, type: a.type);
     for (var i = 0; i < k; i++) {
-      x.addScaled(
+      deltaV.addScaled(
         krylovBasis[i],
         field.scale(field.multiplicativeIdentity, y[i]),
       );
     }
+    final stepUpdate = preconditioner != null
+        ? preconditioner.apply(deltaV)
+        : deltaV;
+    x.addScaled(stepUpdate, field.multiplicativeIdentity);
 
     if (rhs[k].abs() <= tolNorm) {
       break;
@@ -312,6 +380,369 @@ Vector<T> _gmres<T>(
     throw StateError(
       'GMRES failed to converge after $maxIterations iterations.',
     );
+  }
+
+  return x;
+}
+
+Vector<T> _biCgStab<T>(
+  LinearOperator<T> a,
+  Vector<T> b, {
+  Preconditioner<T>? preconditioner,
+  Vector<T>? x0,
+  double tolerance = 1e-10,
+  int maxIterations = 1000,
+}) {
+  final field = a.type.field;
+  final zero = field.additiveIdentity;
+  final x = x0?.copy() ?? Vector<T>.filled(a.colCount, zero, type: a.type);
+  if (b.length == 0) return x;
+
+  var residual = b - a.apply(x);
+  final bNorm = b.norm();
+  final tolNorm = bNorm == 0.0 ? tolerance : tolerance * bNorm;
+  final initNorm = residual.norm();
+  if (!initNorm.isFinite) {
+    throw StateError(
+      'BiCGSTAB encountered non-finite residual norm: $initNorm.',
+    );
+  }
+  if (initNorm <= tolNorm) {
+    return x;
+  }
+
+  final rHat = residual.copy();
+  var rhoOld = 1.0;
+  var alpha = 1.0;
+  var omega = 1.0;
+  var v = Vector<T>.filled(b.length, zero, type: a.type);
+  var p = Vector<T>.filled(b.length, zero, type: a.type);
+
+  var converged = false;
+  for (var iter = 0; iter < maxIterations; iter++) {
+    final rhoNew = (rHat.dot(residual) as num).toDouble();
+    if (!rhoNew.isFinite || rhoNew == 0.0) break;
+
+    if (iter == 0) {
+      p = residual.copy();
+    } else {
+      final beta = (rhoNew / rhoOld) * (alpha / omega);
+      if (!beta.isFinite) break;
+      p.addScaled(v, field.scale(field.multiplicativeIdentity, -omega));
+      p.scaleInPlace(field.scale(field.multiplicativeIdentity, beta));
+      p.addScaled(residual, field.multiplicativeIdentity);
+    }
+
+    final y = preconditioner != null ? preconditioner.apply(p) : p;
+    v = a.apply(y);
+    final denom = (rHat.dot(v) as num).toDouble();
+    if (!denom.isFinite || denom == 0.0) break;
+
+    alpha = rhoNew / denom;
+    if (!alpha.isFinite) break;
+
+    final s = residual.copy()
+      ..addScaled(v, field.scale(field.multiplicativeIdentity, -alpha));
+    final sNorm = s.norm();
+    if (!sNorm.isFinite) {
+      throw StateError(
+        'BiCGSTAB encountered non-finite residual norm: $sNorm.',
+      );
+    }
+    if (sNorm <= tolNorm) {
+      x.addScaled(y, field.scale(field.multiplicativeIdentity, alpha));
+      converged = true;
+      break;
+    }
+
+    final z = preconditioner != null ? preconditioner.apply(s) : s;
+    final t = a.apply(z);
+    final tt = (t.dot(t) as num).toDouble();
+    if (!tt.isFinite || tt == 0.0) {
+      omega = 0.0;
+    } else {
+      omega = (t.dot(s) as num).toDouble() / tt;
+    }
+    if (!omega.isFinite) break;
+
+    x.addScaled(y, field.scale(field.multiplicativeIdentity, alpha));
+    x.addScaled(z, field.scale(field.multiplicativeIdentity, omega));
+
+    residual = s
+      ..addScaled(t, field.scale(field.multiplicativeIdentity, -omega));
+    final rNorm = residual.norm();
+    if (!rNorm.isFinite) {
+      throw StateError(
+        'BiCGSTAB encountered non-finite residual norm: $rNorm.',
+      );
+    }
+    if (rNorm <= tolNorm) {
+      converged = true;
+      break;
+    }
+    if (omega == 0.0) break;
+    rhoOld = rhoNew;
+  }
+
+  if (!converged) {
+    final finalRes = (b - a.apply(x)).norm();
+    if (!finalRes.isFinite || finalRes > tolNorm) {
+      throw StateError(
+        'BiCGSTAB failed to converge after $maxIterations iterations.',
+      );
+    }
+  }
+
+  return x;
+}
+
+Vector<T> _minres<T>(
+  LinearOperator<T> a,
+  Vector<T> b, {
+  Preconditioner<T>? preconditioner,
+  Vector<T>? x0,
+  double tolerance = 1e-10,
+  int maxIterations = 1000,
+}) {
+  final field = a.type.field;
+  final zero = field.additiveIdentity;
+  final x = x0?.copy() ?? Vector<T>.filled(a.colCount, zero, type: a.type);
+  final n = b.length;
+  if (n == 0) return x;
+
+  var r1 = b - a.apply(x);
+  final bNorm = b.norm();
+  final tolNorm = bNorm == 0.0 ? tolerance : tolerance * bNorm;
+  final initNorm = r1.norm();
+  if (!initNorm.isFinite) {
+    throw StateError('MINRES encountered non-finite residual norm: $initNorm.');
+  }
+  if (initNorm <= tolNorm) {
+    return x;
+  }
+
+  var y = preconditioner != null ? preconditioner.apply(r1) : r1.copy();
+  var beta1 = (r1.dot(y) as num).toDouble();
+  if (beta1 < 0.0 || !beta1.isFinite) {
+    throw StateError(
+      'MINRES requires a symmetric positive-definite preconditioner.',
+    );
+  }
+  beta1 = math.sqrt(beta1);
+  if (beta1 == 0.0) return x;
+
+  var beta = beta1;
+  var oldb = 0.0;
+  var dbar = 0.0;
+  var epsln = 0.0;
+  var phibar = beta1;
+  var cs = -1.0;
+  var sn = 0.0;
+
+  var r2 = r1.copy();
+  var w = Vector<T>.filled(n, zero, type: a.type);
+  var w2 = Vector<T>.filled(n, zero, type: a.type);
+
+  var converged = false;
+  for (var iter = 0; iter < maxIterations; iter++) {
+    final invBeta = field.scale(field.multiplicativeIdentity, 1.0 / beta);
+    final v = y.scale(invBeta);
+    y = a.apply(v);
+    if (iter > 0) {
+      y.addScaled(r1, field.scale(field.multiplicativeIdentity, -beta / oldb));
+    }
+    final alfa = (v.dot(y) as num).toDouble();
+    y.addScaled(r2, field.scale(field.multiplicativeIdentity, -alfa / beta));
+    r1 = r2;
+    r2 = y;
+
+    y = preconditioner != null ? preconditioner.apply(r2) : r2.copy();
+    oldb = beta;
+    final rawBeta = (r2.dot(y) as num).toDouble();
+    if (rawBeta < 0.0 || !rawBeta.isFinite) {
+      throw StateError(
+        'MINRES requires a symmetric positive-definite preconditioner.',
+      );
+    }
+    beta = math.sqrt(rawBeta);
+
+    final oldeps = epsln;
+    final delta = cs * dbar + sn * alfa;
+    final gbar = sn * dbar - cs * alfa;
+    epsln = sn * beta;
+    dbar = -cs * beta;
+
+    final gamma = _hypot(gbar, beta);
+    if (gamma == 0.0) {
+      converged = true;
+      break;
+    }
+    cs = gbar / gamma;
+    sn = beta / gamma;
+    final phi = cs * phibar;
+    phibar = sn * phibar;
+
+    final w1 = w2;
+    w2 = w;
+    final nextW = v.copy()
+      ..addScaled(w2, field.scale(field.multiplicativeIdentity, -delta))
+      ..addScaled(w1, field.scale(field.multiplicativeIdentity, -oldeps))
+      ..scaleInPlace(field.scale(field.multiplicativeIdentity, 1.0 / gamma));
+    w = nextW;
+
+    x.addScaled(w, field.scale(field.multiplicativeIdentity, phi));
+
+    if (phibar.abs() <= tolNorm) {
+      final resNorm = (b - a.apply(x)).norm();
+      if (resNorm <= tolNorm) {
+        converged = true;
+        break;
+      }
+    }
+    if (beta == 0.0) {
+      final resNorm = (b - a.apply(x)).norm();
+      converged = resNorm <= tolNorm;
+      break;
+    }
+  }
+
+  if (!converged) {
+    final finalRes = (b - a.apply(x)).norm();
+    if (!finalRes.isFinite || finalRes > tolNorm) {
+      throw StateError(
+        'MINRES failed to converge after $maxIterations iterations.',
+      );
+    }
+  }
+
+  return x;
+}
+
+Vector<T> _lsqr<T>(
+  LinearOperator<T> a,
+  Vector<T> b, {
+  Preconditioner<T>? preconditioner,
+  Vector<T>? x0,
+  double tolerance = 1e-10,
+  int maxIterations = 1000,
+  double damping = 0.0,
+}) {
+  final field = a.type.field;
+  final zero = field.additiveIdentity;
+  final x = x0?.copy() ?? Vector<T>.filled(a.colCount, zero, type: a.type);
+  if (a.rowCount == 0 || a.colCount == 0) return x;
+
+  var u = b - a.apply(x);
+  var beta = u.norm();
+  if (!beta.isFinite) {
+    throw StateError('LSQR encountered non-finite residual norm: $beta.');
+  }
+  final bNorm = b.norm();
+  final normalRef = math.max(bNorm, 1.0);
+  if (beta == 0.0 && damping == 0.0) {
+    return x;
+  }
+  if (beta > 0.0) {
+    u.scaleInPlace(field.scale(field.multiplicativeIdentity, 1.0 / beta));
+  }
+
+  final atU = a.applyTranspose(u);
+  var v = preconditioner != null ? preconditioner.apply(atU) : atU;
+  var alpha = v.norm();
+  if (!alpha.isFinite) {
+    throw StateError('LSQR encountered non-finite gradient norm: $alpha.');
+  }
+  if (alpha == 0.0) {
+    return x;
+  }
+  v.scaleInPlace(field.scale(field.multiplicativeIdentity, 1.0 / alpha));
+
+  var w = v.copy();
+  var phibar = beta;
+  var rhobar = alpha;
+
+  // Track solution delta in preconditioned space and lift at exit (or accumulate directly).
+  final ySol = Vector<T>.filled(a.colCount, zero, type: a.type);
+  final normalTol = tolerance * normalRef;
+
+  var converged = false;
+  for (var iter = 0; iter < maxIterations; iter++) {
+    final zv = preconditioner != null ? preconditioner.apply(v) : v;
+    u = a.apply(zv) - u.scale(field.scale(field.multiplicativeIdentity, alpha));
+    beta = u.norm();
+    if (!beta.isFinite) {
+      throw StateError('LSQR encountered non-finite norm: $beta.');
+    }
+    if (beta > 0.0) {
+      u.scaleInPlace(field.scale(field.multiplicativeIdentity, 1.0 / beta));
+      final atUNext = a.applyTranspose(u);
+      final pAtU = preconditioner != null
+          ? preconditioner.apply(atUNext)
+          : atUNext;
+      v = pAtU - v.scale(field.scale(field.multiplicativeIdentity, beta));
+      alpha = v.norm();
+      if (!alpha.isFinite) {
+        throw StateError('LSQR encountered non-finite norm: $alpha.');
+      }
+      if (alpha > 0.0) {
+        v.scaleInPlace(field.scale(field.multiplicativeIdentity, 1.0 / alpha));
+      }
+    } else {
+      alpha = 0.0;
+    }
+
+    final rhobar1 = damping > 0.0 ? _hypot(rhobar, damping) : rhobar;
+    final cs1 = rhobar1 == 0.0 ? 1.0 : rhobar / rhobar1;
+    final sn1 = rhobar1 == 0.0 ? 0.0 : damping / rhobar1;
+    final psi = sn1 * phibar;
+    phibar = cs1 * phibar;
+
+    final rho = _hypot(rhobar1, beta);
+    final cs = rho == 0.0 ? 1.0 : rhobar1 / rho;
+    final sn = rho == 0.0 ? 0.0 : beta / rho;
+    final theta = sn * alpha;
+    rhobar = -cs * alpha;
+    final phi = cs * phibar;
+    phibar = sn * phibar;
+
+    if (rho > 0.0) {
+      ySol.addScaled(w, field.scale(field.multiplicativeIdentity, phi / rho));
+      w = v.copy()
+        ..addScaled(w, field.scale(field.multiplicativeIdentity, -theta / rho));
+    }
+
+    // Check normal-equation residual estimate |A^T r - damping^2 x| ~ phibar * alpha * |cs|.
+    final test2 = (phibar * alpha * cs).abs();
+    final dampedNorm = psi.abs();
+    if (test2 <= normalTol || (beta == 0.0 && alpha == 0.0)) {
+      if (damping == 0.0 && test2 <= normalTol) {
+        converged = true;
+        break;
+      }
+      if (dampedNorm + test2 <= normalTol * math.max(1.0, dampedNorm + 1.0)) {
+        converged = true;
+        break;
+      }
+    }
+  }
+
+  final xStep = preconditioner != null ? preconditioner.apply(ySol) : ySol;
+  x.addScaled(xStep, field.multiplicativeIdentity);
+
+  if (!converged) {
+    final res = b - a.apply(x);
+    final grad = a.applyTranspose(res);
+    if (damping > 0.0) {
+      grad.addScaled(
+        x,
+        field.scale(field.multiplicativeIdentity, -damping * damping),
+      );
+    }
+    if (grad.norm() > tolerance * math.max(1.0, a.applyTranspose(b).norm())) {
+      throw StateError(
+        'LSQR failed to converge after $maxIterations iterations.',
+      );
+    }
   }
 
   return x;

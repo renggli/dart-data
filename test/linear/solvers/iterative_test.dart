@@ -374,4 +374,279 @@ void main() {
       },
     );
   });
+
+  group('Preconditioned CG & GMRES', () {
+    CsrMatrix<double> poisson2d(int grid) {
+      final n = grid * grid;
+      final entries = <(int, int, double)>[];
+      for (var r = 0; r < grid; r++) {
+        for (var c = 0; c < grid; c++) {
+          final id = r * grid + c;
+          entries.add((id, id, 4.0));
+          if (r > 0) entries.add((id, (r - 1) * grid + c, -1.0));
+          if (r + 1 < grid) entries.add((id, (r + 1) * grid + c, -1.0));
+          if (c > 0) entries.add((id, r * grid + (c - 1), -1.0));
+          if (c + 1 < grid) entries.add((id, r * grid + (c + 1), -1.0));
+        }
+      }
+      return CsrMatrix<double>.fromEntries(n, n, entries);
+    }
+
+    test(
+      'IC(0) and SSOR preconditioners accelerate CG on 2D Poisson system',
+      () {
+        final a = poisson2d(16); // n = 256
+        final b = Vector<double>.filled(256, 1.0);
+        final ic = IncompleteCholeskyPreconditioner(a);
+
+        // Unpreconditioned CG cannot reach 1e-10 in 25 steps on 16x16 grid;
+        // IC(0)-preconditioned CG converges cleanly.
+        check(
+          () => solveIterative(
+            a,
+            b,
+            method: IterativeMethod.conjugateGradient,
+            maxIterations: 25,
+            tolerance: 1e-10,
+          ),
+        ).throws<StateError>();
+
+        final xIc = solveIterative(
+          a,
+          b,
+          method: IterativeMethod.conjugateGradient,
+          preconditioner: ic,
+          maxIterations: 25,
+          tolerance: 1e-10,
+        );
+        check((b - a.apply(xIc)).norm() / b.norm()).isLessThan(1e-9);
+
+        final ssor = SsorPreconditioner(a, omega: 1.4);
+        final xSsor = solveIterative(
+          a,
+          b,
+          method: IterativeMethod.conjugateGradient,
+          preconditioner: ssor,
+          maxIterations: 60,
+          tolerance: 1e-10,
+        );
+        check((b - a.apply(xSsor)).norm() / b.norm()).isLessThan(1e-9);
+      },
+    );
+
+    test(
+      'ILU(0) preconditioner accelerates GMRES on nonsymmetric operator',
+      () {
+        const n = 64;
+        final a = CsrMatrix<double>.fromEntries(n, n, [
+          for (var i = 0; i < n; i++) ...[
+            (i, i, 5.0),
+            if (i + 1 < n) (i, i + 1, -2.5),
+            if (i > 0) (i, i - 1, 0.5),
+            if (i + 8 < n) (i, i + 8, -1.0),
+          ],
+        ]);
+        final b = Vector<double>.generate(n, (i) => (i % 5 + 1).toDouble());
+        final ilu = IncompleteLuPreconditioner(a);
+        final x = solveIterative(
+          a,
+          b,
+          method: IterativeMethod.gmres,
+          preconditioner: ilu,
+          restart: 15,
+          maxIterations: 30,
+          tolerance: 1e-10,
+        );
+        check((b - a.apply(x)).norm() / b.norm()).isLessThan(1e-9);
+      },
+    );
+  });
+
+  group('BiCGSTAB', () {
+    test(
+      'solves nonsymmetric systems with ILU(0) and Jacobi preconditioning',
+      () {
+        const n = 64;
+        final a = CsrMatrix<double>.fromEntries(n, n, [
+          for (var i = 0; i < n; i++) ...[
+            (i, i, 5.0),
+            if (i + 1 < n) (i, i + 1, -2.0),
+            if (i > 0) (i, i - 1, 1.0),
+            if (i + 8 < n) (i, i + 8, -0.5),
+          ],
+        ]);
+        final xTrue = Vector<double>.generate(n, (i) => 1.0 + i * 0.1);
+        final b = a.apply(xTrue);
+
+        final xPlain = solveIterative(
+          a,
+          b,
+          method: IterativeMethod.biCgStab,
+          tolerance: 1e-10,
+        );
+        check((xPlain - xTrue).norm()).isLessThan(1e-8);
+
+        final xIlu = solveIterative(
+          a,
+          b,
+          method: IterativeMethod.biCgStab,
+          preconditioner: IncompleteLuPreconditioner(a),
+          maxIterations: 30,
+          tolerance: 1e-10,
+        );
+        check((xIlu - xTrue).norm()).isLessThan(1e-8);
+      },
+    );
+
+    test('fast returns when residual is already zero and throws on non-convergence', () {
+      final id = Matrix<double>.identity(3);
+      final xExact = Vector<double>.fromList([1.0, 2.0, 3.0]);
+      check(
+        solveIterative(
+          id,
+          xExact,
+          method: IterativeMethod.biCgStab,
+          x0: xExact,
+        ).toList(),
+      ).deepEquals(xExact.toList());
+
+      final singular = Matrix<double>.fromRows([
+        [1.0, 1.0],
+        [1.0, 1.0],
+      ]);
+      check(
+        () => solveIterative(
+          singular,
+          Vector<double>.fromList([1.0, 2.0]),
+          method: IterativeMethod.biCgStab,
+          maxIterations: 5,
+        ),
+      ).throws<StateError>();
+    });
+  });
+
+  group('MINRES', () {
+    test('solves symmetric indefinite systems without and with Jacobi preconditioner', () {
+      final a = Matrix<double>.fromRows([
+        [2.0, 1.0, 0.0, 0.5],
+        [1.0, -3.0, 1.0, 0.0],
+        [0.0, 1.0, 4.0, -1.0],
+        [0.5, 0.0, -1.0, -2.0],
+      ]);
+      final xTrue = Vector<double>.fromList([1.0, -2.0, 3.0, 0.5]);
+      final b = a.apply(xTrue);
+
+      final xPlain = solveIterative(
+        a,
+        b,
+        method: IterativeMethod.minres,
+        tolerance: 1e-10,
+      );
+      check((xPlain - xTrue).norm()).isLessThan(1e-8);
+
+      // SPD Jacobi preconditioner (abs diagonal):
+      final absJacobi = JacobiPreconditioner<double>.fromDiagonal(
+        Vector<double>.fromList([2.0, 3.0, 4.0, 2.0]),
+      );
+      final xPre = solveIterative(
+        a,
+        b,
+        method: IterativeMethod.minres,
+        preconditioner: absJacobi,
+        tolerance: 1e-10,
+      );
+      check((xPre - xTrue).norm()).isLessThan(1e-8);
+    });
+
+    test('rejects non-SPD preconditioner and throws on non-convergence', () {
+      final a = Matrix<double>.fromRows([
+        [2.0, 1.0],
+        [1.0, -3.0],
+      ]);
+      final badPre = JacobiPreconditioner<double>.fromDiagonal(
+        Vector<double>.fromList([2.0, -3.0]),
+      );
+      check(
+        () => solveIterative(
+          a,
+          Vector<double>.fromList([1.0, 2.0]),
+          method: IterativeMethod.minres,
+          preconditioner: badPre,
+        ),
+      ).throws<StateError>();
+    });
+  });
+
+  group('LSQR', () {
+    test(
+      'solves overdetermined and underdetermined rectangular least squares',
+      () {
+        // Overdetermined 4 x 2 system matching dense least-squares solveVector.
+        final aOver = Matrix<double>.fromRows([
+          [1.0, 1.0],
+          [1.0, 2.0],
+          [1.0, 3.0],
+          [1.0, 4.0],
+        ]);
+        final bOver = Vector<double>.fromList([6.0, 5.0, 7.0, 10.0]);
+        final expected = aOver.solveVector(bOver);
+        final xLsqr = solveIterative(
+          aOver,
+          bOver,
+          method: IterativeMethod.lsqr,
+          tolerance: 1e-12,
+        );
+        for (var i = 0; i < 2; i++) {
+          check(xLsqr[i]).isCloseTo(expected[i], 1e-8);
+        }
+
+        // Underdetermined 1 x 3 system: minimum-norm solution to [1, 2, 2] . x = 9 is [1, 2, 2].
+        final aUnder = Matrix<double>.fromRows([
+          [1.0, 2.0, 2.0],
+        ]);
+        final bUnder = Vector<double>.fromList([9.0]);
+        final xMinNorm = solveIterative(
+          aUnder,
+          bUnder,
+          method: IterativeMethod.lsqr,
+          tolerance: 1e-12,
+        );
+        check(xMinNorm[0]).isCloseTo(1.0, 1e-9);
+        check(xMinNorm[1]).isCloseTo(2.0, 1e-9);
+        check(xMinNorm[2]).isCloseTo(2.0, 1e-9);
+      },
+    );
+
+    test('supports Tikhonov damping and validates parameters', () {
+      // Collinear matrix: regularized via damping.
+      final a = Matrix<double>.fromRows([
+        [1.0, 1.0],
+        [2.0, 2.0],
+        [3.0, 3.0],
+      ]);
+      final b = Vector<double>.fromList([2.0, 4.0, 6.0]);
+      final xDamped = solveIterative(
+        a,
+        b,
+        method: IterativeMethod.lsqr,
+        damping: 0.5,
+        tolerance: 1e-12,
+      );
+      // Normal equations: (A^T A + d^2 I) x = A^T b
+      final grad = a.applyTranspose(b - a.apply(xDamped)) - xDamped.scale(0.25);
+      check(grad.norm()).isLessThan(1e-8);
+
+      check(
+        () => solveIterative(a, b, method: IterativeMethod.lsqr, damping: -1.0),
+      ).throws<ArgumentError>();
+      check(
+        () => solveIterative(
+          a,
+          b,
+          method: IterativeMethod.lsqr,
+          damping: double.nan,
+        ),
+      ).throws<ArgumentError>();
+    });
+  });
 }
