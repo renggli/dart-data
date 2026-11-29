@@ -71,8 +71,20 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libopenblas-dev liblapacke-dev libfftw3-dev
       - name: "Dependencies"
         run: dart pub upgrade --no-precompile
-      - name: "Acceleration & Linear Tests"
-        run: dart test --platform vm test/acceleration/ test/linear/
+      - name: "Verify Native Acceleration"
+        run: |
+          trap 'rm -f .dart_tool/verify_accel.dart' EXIT
+          cat << 'EOF' > .dart_tool/verify_accel.dart
+          import 'dart:io';
+          import 'package:data/acceleration.dart';
+          void main() {
+            stdout.writeln('BLAS=${Blas.isAvailable} LAPACK=${Lapack.isAvailable} FFT=${Fft.isAvailable}');
+            if (!Blas.isAvailable || !Lapack.isAvailable || !Fft.isAvailable) exitCode = 1;
+          }
+          EOF
+          dart run .dart_tool/verify_accel.dart
+      - name: "Acceleration, Linear, and Tensor Tests"
+        run: dart test --platform vm test/acceleration/ test/linear/ test/tensor/
   macos:
     name: "macOS Accelerate"
     runs-on: macos-latest
@@ -81,18 +93,56 @@ jobs:
       - uses: dart-lang/setup-dart@v1
       - name: "Dependencies"
         run: dart pub upgrade --no-precompile
-      - name: "Acceleration & Linear Tests"
-        run: dart test --platform vm test/acceleration/ test/linear/
+      - name: "Verify Native Acceleration"
+        run: |
+          trap 'rm -f .dart_tool/verify_accel.dart' EXIT
+          cat << 'EOF' > .dart_tool/verify_accel.dart
+          import 'dart:io';
+          import 'package:data/acceleration.dart';
+          void main() {
+            stdout.writeln('BLAS=${Blas.isAvailable} LAPACK=${Lapack.isAvailable} FFT=${Fft.isAvailable} VFORCE=${Vforce.isAvailable}');
+            if (!Blas.isAvailable || !Lapack.isAvailable || !Fft.isAvailable || !Vforce.isAvailable) exitCode = 1;
+          }
+          EOF
+          dart run .dart_tool/verify_accel.dart
+      - name: "Acceleration, Linear, and Tensor Tests"
+        run: dart test --platform vm test/acceleration/ test/linear/ test/tensor/
   windows:
-    name: "Windows VM"
+    name: "Windows Accelerated"
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          path-type: inherit
+          install: >-
+            mingw-w64-ucrt-x86_64-openblas
+            mingw-w64-ucrt-x86_64-fftw
+      - name: "Expose UCRT64 DLLs"
+        shell: msys2 {0}
+        run: |
+          test -f /ucrt64/bin/libopenblas.dll
+          test -f /ucrt64/bin/libfftw3-3.dll
+          cygpath -w /ucrt64/bin >> "$GITHUB_PATH"
       - uses: dart-lang/setup-dart@v1
       - name: "Dependencies"
         run: dart pub upgrade --no-precompile
-      - name: "Acceleration & Linear Tests"
-        run: dart test --platform vm test/acceleration/ test/linear/
+      - name: "Verify Native Acceleration"
+        run: |
+          trap 'rm -f .dart_tool/verify_accel.dart' EXIT
+          cat << 'EOF' > .dart_tool/verify_accel.dart
+          import 'dart:io';
+          import 'package:data/acceleration.dart';
+          void main() {
+            stdout.writeln('BLAS=${Blas.isAvailable} LAPACK=${Lapack.isAvailable} FFT=${Fft.isAvailable}');
+            if (!Blas.isAvailable || !Lapack.isAvailable || !Fft.isAvailable) exitCode = 1;
+          }
+          EOF
+          dart run .dart_tool/verify_accel.dart
+      - name: "Acceleration, Linear, and Tensor Tests"
+        run: dart test --platform vm test/acceleration/ test/linear/ test/tensor/
   check:
     name: "Flutter CI"
     runs-on: ubuntu-latest
