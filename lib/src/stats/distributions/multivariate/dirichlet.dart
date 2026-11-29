@@ -1,9 +1,11 @@
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:more/printer.dart';
 
 import '../../../linear/matrix.dart';
 import '../../../linear/vector.dart';
+import '../../../special/digamma.dart';
 import '../../../special/gamma.dart';
 import '../../../type/data_type.dart';
 import '../continuous/gamma.dart';
@@ -60,6 +62,188 @@ class DirichletDistribution extends MultivariateDistribution<double> {
     }
     return DirichletDistribution(
       Vector<double>.filled(dimensions, alpha, type: DataType.float64),
+    );
+  }
+
+  /// Fits a Dirichlet distribution to simplex [samples] via maximum likelihood
+  /// estimation using Minka's O(d) Newton-Raphson algorithm.
+  ///
+  /// Throws an [ArgumentError] if fewer than 2 samples are provided, dimensions
+  /// are `< 2` or inconsistent, entries are non-finite or non-positive, or row
+  /// sums deviate significantly from `1.0`.
+  factory fit(
+    Iterable<Vector<num>> samples, {
+    int maxIterations = 200,
+    double tolerance = 1e-8,
+  }) {
+    if (maxIterations <= 0) {
+      throw ArgumentError.value(
+        maxIterations,
+        'maxIterations',
+        'maxIterations must be positive.',
+      );
+    }
+    if (!tolerance.isFinite || tolerance <= 0.0) {
+      throw ArgumentError.value(
+        tolerance,
+        'tolerance',
+        'tolerance must be finite and positive.',
+      );
+    }
+    final sampleList = samples.toList(growable: false);
+    final n = sampleList.length;
+    if (n < 2) {
+      throw ArgumentError(
+        'At least 2 samples are required to fit DirichletDistribution.',
+      );
+    }
+    final d = sampleList[0].length;
+    if (d < 2) {
+      throw ArgumentError(
+        'DirichletDistribution requires at least 2 dimensions.',
+      );
+    }
+
+    final meanP = Float64List(d);
+    final meanP2 = Float64List(d);
+    final logMean = Float64List(d);
+    for (var sIdx = 0; sIdx < n; sIdx++) {
+      final vec = sampleList[sIdx];
+      if (vec.length != d) {
+        throw ArgumentError(
+          'Sample vector length (${vec.length}) at index $sIdx must match $d.',
+        );
+      }
+      var rowSum = 0.0;
+      for (var j = 0; j < d; j++) {
+        final v = vec.getUnchecked(j).toDouble();
+        if (!v.isFinite || v <= 0.0) {
+          throw ArgumentError(
+            'Dirichlet MLE samples must be finite and strictly positive.',
+          );
+        }
+        rowSum += v;
+      }
+      if ((rowSum - 1.0).abs() > 1e-5) {
+        throw ArgumentError(
+          'Dirichlet sample at index $sIdx must sum to 1.0 (got $rowSum).',
+        );
+      }
+      for (var j = 0; j < d; j++) {
+        final p = vec.getUnchecked(j).toDouble() / rowSum;
+        meanP[j] += p;
+        meanP2[j] += p * p;
+        logMean[j] += log(p);
+      }
+    }
+
+    for (var j = 0; j < d; j++) {
+      meanP[j] /= n;
+      meanP2[j] /= n;
+      logMean[j] /= n;
+    }
+
+    // Method-of-moments initialization.
+    var precisionSum = 0.0;
+    var precisionCount = 0;
+    for (var j = 0; j < d; j++) {
+      final varJ = meanP2[j] - meanP[j] * meanP[j];
+      if (varJ > 1e-15) {
+        final s0 = (meanP[j] * (1.0 - meanP[j])) / varJ - 1.0;
+        if (s0 > 0.0 && s0.isFinite) {
+          precisionSum += s0;
+          precisionCount++;
+        }
+      }
+    }
+    final initSum = precisionCount > 0
+        ? max(0.5, precisionSum / precisionCount)
+        : 1.0;
+    var alpha = Float64List(d);
+    for (var j = 0; j < d; j++) {
+      alpha[j] = max(0.05, meanP[j] * initSum);
+    }
+
+    double logLik(Float64List a) {
+      var aSum = 0.0;
+      var gammaSum = 0.0;
+      var dotLog = 0.0;
+      for (var j = 0; j < d; j++) {
+        aSum += a[j];
+        gammaSum += gammaLn(a[j]);
+        dotLog += (a[j] - 1.0) * logMean[j];
+      }
+      return gammaLn(aSum) - gammaSum + dotLog;
+    }
+
+    var curLl = logLik(alpha);
+    final q = Float64List(d);
+    final g = Float64List(d);
+    for (var iter = 0; iter < maxIterations; iter++) {
+      var aSum = 0.0;
+      for (var j = 0; j < d; j++) {
+        aSum += alpha[j];
+      }
+      final psiSum = digamma(aSum);
+      final z = polygamma(1, aSum);
+
+      var invSumQ = 0.0;
+      var invQdotG = 0.0;
+      var maxGrad = 0.0;
+      for (var j = 0; j < d; j++) {
+        final gi = psiSum - digamma(alpha[j]) + logMean[j];
+        final qi = -polygamma(1, alpha[j]);
+        g[j] = gi;
+        q[j] = qi;
+        invSumQ += 1.0 / qi;
+        invQdotG += gi / qi;
+        if (gi.abs() > maxGrad) maxGrad = gi.abs();
+      }
+      if (maxGrad <= tolerance) break;
+
+      final b = invQdotG / (1.0 / z + invSumQ);
+      final stepDir = Float64List(d);
+      for (var j = 0; j < d; j++) {
+        stepDir[j] = (g[j] - b) / q[j];
+      }
+
+      // Backtracking line search keeping alpha strictly positive and ascending log-likelihood.
+      var step = 1.0;
+      final candidate = Float64List(d);
+      var accepted = false;
+      for (var ls = 0; ls < 40; ls++) {
+        var positive = true;
+        for (var j = 0; j < d; j++) {
+          final v = alpha[j] - step * stepDir[j];
+          if (!v.isFinite || v <= 1e-12) {
+            positive = false;
+            break;
+          }
+          candidate[j] = v;
+        }
+        if (positive) {
+          final candLl = logLik(candidate);
+          if (candLl.isFinite && candLl >= curLl - 1e-12) {
+            accepted = true;
+            curLl = candLl;
+            break;
+          }
+        }
+        step *= 0.5;
+      }
+      if (!accepted) break;
+
+      var maxDelta = 0.0;
+      for (var j = 0; j < d; j++) {
+        final delta = (candidate[j] - alpha[j]).abs() / max(1.0, alpha[j]);
+        if (delta > maxDelta) maxDelta = delta;
+      }
+      alpha = candidate;
+      if (maxDelta <= tolerance) break;
+    }
+
+    return DirichletDistribution(
+      Vector<double>.fromList(alpha, type: DataType.float64),
     );
   }
 

@@ -25,13 +25,14 @@
 ///   [LogisticDistribution], [ParetoDistribution], [DegenerateDistribution],
 ///   and [UniformDistribution].
 /// - **Univariate Discrete Distributions**: [DiscreteDistribution] base class,
-///   [BinomialDistribution], [PoissonDistribution], [BernoulliDistribution],
-///   [GeometricDistribution], [HypergeometricDistribution],
-///   [NegativeBinomialDistribution], [RademacherDistribution], and
-///   [UniformDiscreteDistribution].
+///   [BinomialDistribution], [CategoricalDistribution], [PoissonDistribution],
+///   [BernoulliDistribution], [GeometricDistribution],
+///   [HypergeometricDistribution], [NegativeBinomialDistribution],
+///   [RademacherDistribution], and [UniformDiscreteDistribution].
 /// - **Multivariate Distributions**: [MultivariateDistribution] base class,
-///   [MultivariateNormalDistribution], [DirichletDistribution], and
-///   [MultinomialDistribution].
+///   [MultivariateNormalDistribution], [MultivariateStudentDistribution],
+///   [DirichletDistribution], [MultinomialDistribution], and
+///   [WishartDistribution].
 /// - **Hypothesis Testing**: [tTestOneSample], [tTestTwoSample] (Student's and
 ///   Welch's t-tests), [tTestPaired], [oneWayAnova] (F-test),
 ///   [kruskalWallisTest], [chiSquaredTest], [chiSquaredContingency],
@@ -95,6 +96,7 @@ import 'src/stats/distributions/continuous/weibull.dart';
 import 'src/stats/distributions/discrete.dart';
 import 'src/stats/distributions/discrete/bernoulli.dart';
 import 'src/stats/distributions/discrete/binomial.dart';
+import 'src/stats/distributions/discrete/categorical.dart';
 import 'src/stats/distributions/discrete/geometric.dart';
 import 'src/stats/distributions/discrete/hypergeometric.dart';
 import 'src/stats/distributions/discrete/negative_binomial.dart';
@@ -106,6 +108,8 @@ import 'src/stats/distributions/multivariate.dart';
 import 'src/stats/distributions/multivariate/dirichlet.dart';
 import 'src/stats/distributions/multivariate/multinomial.dart';
 import 'src/stats/distributions/multivariate/multivariate_normal.dart';
+import 'src/stats/distributions/multivariate/multivariate_student.dart';
+import 'src/stats/distributions/multivariate/wishart.dart';
 import 'src/stats/hypothesis/anova.dart';
 import 'src/stats/hypothesis/chi_squared.dart';
 import 'src/stats/hypothesis/fisher_exact.dart';
@@ -148,6 +152,7 @@ export 'src/stats/distributions/continuous/weibull.dart';
 export 'src/stats/distributions/discrete.dart';
 export 'src/stats/distributions/discrete/bernoulli.dart';
 export 'src/stats/distributions/discrete/binomial.dart';
+export 'src/stats/distributions/discrete/categorical.dart';
 export 'src/stats/distributions/discrete/geometric.dart';
 export 'src/stats/distributions/discrete/hypergeometric.dart';
 export 'src/stats/distributions/discrete/negative_binomial.dart';
@@ -159,6 +164,8 @@ export 'src/stats/distributions/multivariate.dart';
 export 'src/stats/distributions/multivariate/dirichlet.dart';
 export 'src/stats/distributions/multivariate/multinomial.dart';
 export 'src/stats/distributions/multivariate/multivariate_normal.dart';
+export 'src/stats/distributions/multivariate/multivariate_student.dart';
+export 'src/stats/distributions/multivariate/wishart.dart';
 export 'src/stats/hypothesis/anova.dart';
 export 'src/stats/hypothesis/chi_squared.dart';
 export 'src/stats/hypothesis/fisher_exact.dart';

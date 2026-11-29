@@ -218,6 +218,49 @@ void main() {
           .throws<ArgumentError>();
     });
 
+    test('fit recovers Dirichlet concentration parameters via MLE and validates inputs', () {
+      final draws = dirichlet
+          .samples(random: math.Random(77))
+          .take(800)
+          .toList();
+      final fitted = DirichletDistribution.fit(draws);
+      check(fitted.dimensions).equals(3);
+      check(fitted.alpha[0]).isCloseTo(2.0, 0.35);
+      check(fitted.alpha[1]).isCloseTo(3.0, 0.45);
+      check(fitted.alpha[2]).isCloseTo(5.0, 0.75);
+
+      check(() => DirichletDistribution.fit(draws.take(2), maxIterations: 0))
+          .throws<ArgumentError>();
+      check(() => DirichletDistribution.fit(draws.take(2), tolerance: 0.0))
+          .throws<ArgumentError>();
+      check(() => DirichletDistribution.fit(draws.take(1)))
+          .throws<ArgumentError>();
+      check(
+        () => DirichletDistribution.fit([
+          Vector<double>.fromList([1.0]),
+          Vector<double>.fromList([1.0]),
+        ]),
+      ).throws<ArgumentError>();
+      check(
+        () => DirichletDistribution.fit([
+          Vector<double>.fromList([0.5, 0.5]),
+          Vector<double>.fromList([0.5, 0.25, 0.25]),
+        ]),
+      ).throws<ArgumentError>();
+      check(
+        () => DirichletDistribution.fit([
+          Vector<double>.fromList([0.0, 1.0]),
+          Vector<double>.fromList([0.5, 0.5]),
+        ]),
+      ).throws<ArgumentError>();
+      check(
+        () => DirichletDistribution.fit([
+          Vector<double>.fromList([0.4, 0.4]),
+          Vector<double>.fromList([0.5, 0.5]),
+        ]),
+      ).throws<ArgumentError>();
+    });
+
     test('equality, hashCode, and string representation', () {
       final same = DirichletDistribution(
         Vector<double>.fromList(type: DataType.float, const [2.0, 3.0, 5.0]),

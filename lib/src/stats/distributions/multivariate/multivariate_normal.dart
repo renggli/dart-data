@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:more/printer.dart';
 
@@ -81,6 +82,71 @@ class MultivariateNormalDistribution extends MultivariateDistribution<double> {
       type: DataType.float64,
     );
     return MultivariateNormalDistribution(mean, covariance);
+  }
+
+  /// Fits a multivariate normal distribution to [samples] via sample mean and
+  /// sample covariance (Bessel-corrected by default when [unbiased] is true).
+  ///
+  /// Throws an [ArgumentError] if fewer than 2 samples are provided, dimensions
+  /// are zero or inconsistent across samples, entries are non-finite, or the
+  /// resulting sample covariance matrix is not symmetric positive definite.
+  factory fit(Iterable<Vector<num>> samples, {bool unbiased = true}) {
+    final sampleList = samples.toList(growable: false);
+    final n = sampleList.length;
+    if (n < 2) {
+      throw ArgumentError(
+        'At least 2 samples are required to fit MultivariateNormalDistribution.',
+      );
+    }
+    final d = sampleList[0].length;
+    if (d <= 0) {
+      throw ArgumentError('Sample vectors must have positive dimension.');
+    }
+    final meanArr = Float64List(d);
+    for (var sIdx = 0; sIdx < n; sIdx++) {
+      final vec = sampleList[sIdx];
+      if (vec.length != d) {
+        throw ArgumentError(
+          'Sample vector length (${vec.length}) at index $sIdx must match $d.',
+        );
+      }
+      for (var j = 0; j < d; j++) {
+        final v = vec.getUnchecked(j).toDouble();
+        if (!v.isFinite) {
+          throw ArgumentError('Sample entries must be finite.');
+        }
+        meanArr[j] += v;
+      }
+    }
+    for (var j = 0; j < d; j++) {
+      meanArr[j] /= n;
+    }
+
+    final denom = unbiased ? (n - 1).toDouble() : n.toDouble();
+    final covMat = Matrix<double>.filled(d, d, 0.0, type: DataType.float64);
+    for (var sIdx = 0; sIdx < n; sIdx++) {
+      final vec = sampleList[sIdx];
+      for (var r = 0; r < d; r++) {
+        final dr = vec.getUnchecked(r).toDouble() - meanArr[r];
+        covMat.setUnchecked(r, r, covMat.getUnchecked(r, r) + dr * dr);
+        for (var c = r + 1; c < d; c++) {
+          final dc = vec.getUnchecked(c).toDouble() - meanArr[c];
+          final updated = covMat.getUnchecked(r, c) + dr * dc;
+          covMat.setUnchecked(r, c, updated);
+          covMat.setUnchecked(c, r, updated);
+        }
+      }
+    }
+    for (var r = 0; r < d; r++) {
+      for (var c = 0; c < d; c++) {
+        covMat.setUnchecked(r, c, covMat.getUnchecked(r, c) / denom);
+      }
+    }
+
+    return MultivariateNormalDistribution(
+      Vector<double>.fromList(meanArr, type: DataType.float64),
+      covMat,
+    );
   }
 
   @override

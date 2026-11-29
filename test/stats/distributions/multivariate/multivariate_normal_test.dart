@@ -195,6 +195,50 @@ void main() {
         ).throws<ArgumentError>();
       });
 
+      test(
+        'fit recovers distribution mean and covariance and validates inputs',
+        () {
+          final draws = mvn
+              .samples(random: math.Random(101))
+              .take(3000)
+              .toList();
+          final fitted = MultivariateNormalDistribution.fit(draws);
+          check(fitted.mean[0]).isCloseTo(1.0, 0.15);
+          check(fitted.mean[1]).isCloseTo(2.0, 0.15);
+          check(fitted.covariance[0][0]).isCloseTo(2.0, 0.25);
+          check(fitted.covariance[0][1]).isCloseTo(0.5, 0.15);
+          check(fitted.covariance[1][1]).isCloseTo(1.0, 0.15);
+
+          final mleFitted = MultivariateNormalDistribution.fit(
+            draws,
+            unbiased: false,
+          );
+          check(mleFitted.covariance[0][0])
+              .isCloseTo(fitted.covariance[0][0] * 2999.0 / 3000.0, 1e-12);
+
+          check(() => MultivariateNormalDistribution.fit([mean]))
+              .throws<ArgumentError>();
+          check(
+            () => MultivariateNormalDistribution.fit([
+              Vector<double>.filled(0, 0.0),
+              Vector<double>.filled(0, 0.0),
+            ]),
+          ).throws<ArgumentError>();
+          check(
+            () => MultivariateNormalDistribution.fit([
+              Vector<double>.fromList([1.0, 2.0]),
+              Vector<double>.fromList([1.0]),
+            ]),
+          ).throws<ArgumentError>();
+          check(
+            () => MultivariateNormalDistribution.fit([
+              Vector<double>.fromList([double.nan, 1.0]),
+              Vector<double>.fromList([1.0, 2.0]),
+            ]),
+          ).throws<ArgumentError>();
+        },
+      );
+
       test('equality, hashCode, and string representation', () {
         final same = MultivariateNormalDistribution(mean, covariance);
         check(mvn == same).isTrue;
