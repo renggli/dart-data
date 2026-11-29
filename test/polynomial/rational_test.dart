@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:checks/checks.dart';
 import 'package:data/polynomial.dart';
 import 'package:data/src/polynomial/impl/compressed_polynomial.dart';
@@ -211,6 +213,107 @@ void main() {
           Polynomial<double>.fromCoefficients([3.0]),
         ).derivative(order: 2).isZero,
       ).isTrue;
+    });
+  });
+
+  group('RationalFunction Padé approximation', () {
+    test('exp(x) and ln(1 + x) Padé approximants', () {
+      // [2/2] for exp(x): (1 + x/2 + x^2/12) / (1 - x/2 + x^2/12)
+      final expTaylor = [1.0, 1.0, 0.5, 1.0 / 6.0, 1.0 / 24.0];
+      final padeExp22 = RationalFunction.pade(expTaylor, 2, 2);
+      check(padeExp22.numerator[0]).isCloseTo(1.0, 1e-12);
+      check(padeExp22.numerator[1]).isCloseTo(0.5, 1e-12);
+      check(padeExp22.numerator[2]).isCloseTo(1.0 / 12.0, 1e-12);
+      check(padeExp22.denominator[0]).isCloseTo(1.0, 1e-12);
+      check(padeExp22.denominator[1]).isCloseTo(-0.5, 1e-12);
+      check(padeExp22.denominator[2]).isCloseTo(1.0 / 12.0, 1e-12);
+      check(padeExp22.evaluate(0.5)).isCloseTo(math.exp(0.5), 1e-4);
+      check(padeExp22.evaluate(-0.5)).isCloseTo(math.exp(-0.5), 1e-4);
+      check(padeExp22.evaluate(0.25)).isCloseTo(math.exp(0.25), 1e-5);
+
+      // [3/3] for exp(x)
+      final expTaylor6 = [
+        1.0,
+        1.0,
+        0.5,
+        1.0 / 6.0,
+        1.0 / 24.0,
+        1.0 / 120.0,
+        1.0 / 720.0,
+      ];
+      final padeExp33 = RationalFunction.pade(expTaylor6, 3, 3);
+      check(padeExp33.evaluate(1.0)).isCloseTo(math.e, 1e-4);
+      check(padeExp33.evaluate(0.5)).isCloseTo(math.exp(0.5), 1e-6);
+
+      // [2/2] for ln(1 + x) = x - x^2/2 + x^3/3 - x^4/4
+      final logTaylor = [0.0, 1.0, -0.5, 1.0 / 3.0, -0.25];
+      final padeLog22 = RationalFunction.pade(logTaylor, 2, 2);
+      check(padeLog22.evaluate(0.5)).isCloseTo(math.log(1.5), 1e-4);
+    });
+
+    test('tan(x) Padé approximant handles zero even coefficients', () {
+      // tan(x) = x + x^3/3 + 2x^5/15 + ...
+      final tanTaylor = [0.0, 1.0, 0.0, 1.0 / 3.0, 0.0, 2.0 / 15.0];
+      // [3/2]: (x - x^3/15) / (1 - 2x^2/5)
+      final padeTan32 = RationalFunction.pade(tanTaylor, 3, 2);
+      check(padeTan32.numerator.degree).equals(3);
+      check(padeTan32.numerator[0]).equals(0.0);
+      check(padeTan32.numerator[1]).isCloseTo(1.0, 1e-12);
+      check(padeTan32.numerator[2]).equals(0.0);
+      check(padeTan32.numerator[3]).isCloseTo(-1.0 / 15.0, 1e-12);
+      check(padeTan32.denominator.degree).equals(2);
+      check(padeTan32.denominator[1]).equals(0.0);
+      check(padeTan32.denominator[2]).isCloseTo(-0.4, 1e-12);
+      check(padeTan32.evaluate(0.5)).isCloseTo(math.tan(0.5), 1e-4);
+    });
+
+    test(
+      'special cases, exact rational recovery, and Froissart doublet reduction',
+      () {
+        // denominatorDegree == 0 reduces to Taylor polynomial
+        final polyOnly = RationalFunction.pade([1.0, 2.0, 3.0], 1, 0);
+        check(polyOnly.isPolynomial).isTrue;
+        check(polyOnly.numerator.coefficients).deepEquals([1.0, 2.0]);
+
+        // Zero Taylor series
+        final zeroPade = RationalFunction.pade([0.0, 0.0, 0.0, 0.0], 1, 2);
+        check(zeroPade.isZero).isTrue;
+
+        // Exact recovery of 1 / (1 - x) with [0/1] and over-specified [3/3]
+        final geomSeries = List<double>.filled(7, 1.0);
+        final pade01 = RationalFunction.pade(geomSeries, 0, 1);
+        check(pade01.numerator.coefficients).deepEquals([1.0]);
+        check(pade01.denominator.coefficients).deepEquals([1.0, -1.0]);
+
+        final pade33 = RationalFunction.pade(geomSeries, 3, 3);
+        check(pade33.denominator.degree).equals(1);
+        check(pade33.evaluate(0.25)).isCloseTo(1.0 / 0.75, 1e-12);
+
+        // Over-specified rational (1 + 2x) / (1 - x) = 1 + 3x + 3x^2 + ... at [2/3]
+        final geomShifted = [1.0, 3.0, 3.0, 3.0, 3.0, 3.0];
+        final pade23 = RationalFunction.pade(geomShifted, 2, 3);
+        check(pade23.denominator.degree).equals(1);
+        check(pade23.evaluate(0.5)).isCloseTo(2.0 / 0.5, 1e-12);
+
+        // Exact constant 1.0 with rank-deficient Toeplitz system [0/2]
+        final constSeries = [1.0, 0.0, 0.0];
+        final padeConst02 = RationalFunction.pade(constSeries, 0, 2);
+        check(padeConst02.isPolynomial).isTrue;
+        check(padeConst02.evaluate(5.0)).equals(1.0);
+      },
+    );
+
+    test('validates arguments and detects degenerate inconsistent systems', () {
+      check(() => RationalFunction.pade([1.0], -1, 0)).throws<RangeError>();
+      check(() => RationalFunction.pade([1.0], 0, -1)).throws<RangeError>();
+      check(() => RationalFunction.pade([1.0, 2.0], 1, 1))
+          .throws<ArgumentError>();
+      check(() => RationalFunction.pade([1.0, double.nan, 1.0], 1, 1))
+          .throws<ArgumentError>();
+
+      // Inconsistent Toeplitz system: 1 + x^3 at [1/2] has no Padé approximant
+      check(() => RationalFunction.pade([1.0, 0.0, 0.0, 1.0], 1, 2))
+          .throws<StateError>();
     });
   });
 }

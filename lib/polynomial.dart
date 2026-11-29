@@ -32,8 +32,8 @@
 ///   polynomials via geometrically scaled, balanced companion matrix
 ///   eigenvalues ([Polynomial.roots]).
 /// - **Rational Functions**: [RationalFunction] represents quotients
-///   `P(x) / Q(x)` with exact simplification, arithmetic, powers, and
-///   evaluation.
+///   `P(x) / Q(x)` with exact simplification, arithmetic, powers,
+///   evaluation, and [RationalFunction.pade] approximation.
 /// - **Orthogonal Polynomials**: [Polynomial.chebyshevT],
 ///   [Polynomial.chebyshevU], [Polynomial.legendreP], [Polynomial.hermiteH],
 ///   [Polynomial.hermiteHe], and [Polynomial.laguerreL] with stable O(n)

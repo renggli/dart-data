@@ -1,5 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:more/number.dart' show Complex;
 
+import '../linear/decomposition/svd.dart';
+import '../linear/matrix.dart';
+import '../linear/vector.dart';
 import '../type/data_type.dart';
 import 'impl/compressed_polynomial.dart';
 import 'impl/dense_polynomial.dart';
@@ -45,6 +50,175 @@ class RationalFunction<T> {
   /// `1`, preserving sparse compressed representation when applicable.
   factory fromPolynomial(Polynomial<T> polynomial) =>
       RationalFunction(polynomial, _oneLike(polynomial));
+
+  /// Computes the `[numeratorDegree / denominatorDegree]` Padé approximant
+  /// `P(x) / Q(x)` from [taylorCoefficients] expanded around `x = 0`.
+  ///
+  /// Given Taylor series coefficients `[c_0, c_1, ..., c_{m+n}]`, determines
+  /// polynomials `P` of degree at most [numeratorDegree] and `Q` (with
+  /// `Q(0) = 1`) of degree at most [denominatorDegree] matching the power series
+  /// through degree `numeratorDegree + denominatorDegree`.
+  ///
+  /// Uses SVD on the Toeplitz denominator system to detect degenerate or
+  /// over-specified rational functions and reduce [denominatorDegree] when
+  /// consistent, eliminating spurious Froissart doublets. Throws a
+  /// [RangeError] if either degree is negative, an [ArgumentError] if too few
+  /// or non-finite coefficients are provided, or a [StateError] if no Padé
+  /// approximant exists with non-zero `Q(0)` (degenerate Baker condition).
+  ///
+  /// ```dart
+  /// // [1/1] Pade approximant to exp(x) from 1 + x + x^2 / 2
+  /// final padeExp = RationalFunction.pade([1.0, 1.0, 0.5], 1, 1);
+  /// // (1 + 0.5x) / (1 - 0.5x)
+  /// ```
+  static RationalFunction<double> pade(
+    List<double> taylorCoefficients,
+    int numeratorDegree,
+    int denominatorDegree,
+  ) {
+    RangeError.checkNotNegative(numeratorDegree, 'numeratorDegree');
+    RangeError.checkNotNegative(denominatorDegree, 'denominatorDegree');
+    final needed = numeratorDegree + denominatorDegree + 1;
+    if (taylorCoefficients.length < needed) {
+      throw ArgumentError(
+        'Padé approximant [$numeratorDegree/$denominatorDegree] requires at least '
+        '$needed Taylor coefficients, got ${taylorCoefficients.length}.',
+      );
+    }
+    var scale = 0.0;
+    for (var i = 0; i < needed; i++) {
+      final c = taylorCoefficients[i];
+      if (!c.isFinite) {
+        throw ArgumentError('Taylor coefficients must be finite.');
+      }
+      final a = c.abs();
+      if (a > scale) scale = a;
+    }
+
+    if (denominatorDegree == 0) {
+      return RationalFunction<double>.fromPolynomial(
+        Polynomial<double>.fromCoefficients(
+          taylorCoefficients.sublist(0, numeratorDegree + 1),
+          type: DataType.float64,
+        ),
+      );
+    }
+    if (scale == 0.0) {
+      return RationalFunction<double>.fromPolynomial(
+        Polynomial<double>.zero(type: DataType.float64),
+      );
+    }
+
+    final bVec = Vector<double>.generate(
+      denominatorDegree,
+      (i) => -taylorCoefficients[numeratorDegree + 1 + i],
+      type: DataType.float64,
+    );
+    var bNormSq = 0.0;
+    for (var i = 0; i < denominatorDegree; i++) {
+      final bi = bVec[i];
+      bNormSq += bi * bi;
+    }
+    final bNorm = math.sqrt(bNormSq);
+
+    final fullMat = _padeToeplitz(
+      taylorCoefficients,
+      numeratorDegree,
+      denominatorDegree,
+      denominatorDegree,
+    );
+    final fullSvd = fullMat.svd;
+    final fullS0 = fullSvd.s[0];
+    final fullRankTol = 1e-12 * math.max(fullS0, scale);
+
+    late final List<double> qTail;
+    if (fullSvd.s[denominatorDegree - 1] > fullRankTol) {
+      final sol = fullSvd.solveVector(bVec);
+      qTail = List<double>.generate(
+        denominatorDegree,
+        (i) => sol[i],
+        growable: false,
+      );
+    } else {
+      final solLs = fullSvd.solveVector(bVec, tolerance: fullRankTol);
+      if (!_isPadeConsistent(fullMat, solLs, bVec, bNorm, scale)) {
+        throw StateError(
+          'Degenerate Padé system [$numeratorDegree/$denominatorDegree]: '
+          'Toeplitz system is singular and inconsistent with Q(0) = 1.',
+        );
+      }
+
+      List<double>? reduced;
+      if (bNorm <= 1e-10 * scale) {
+        reduced = const <double>[];
+      } else {
+        for (var effN = 1; effN < denominatorDegree; effN++) {
+          final subMat = _padeToeplitz(
+            taylorCoefficients,
+            numeratorDegree,
+            denominatorDegree,
+            effN,
+          );
+          final subSvd = subMat.svd;
+          final subTol = 1e-12 * math.max(subSvd.s[0], scale);
+          if (subSvd.s[effN - 1] <= subTol) continue;
+          final subSol = subSvd.solveVector(bVec, tolerance: subTol);
+          if (_isPadeConsistent(subMat, subSol, bVec, bNorm, scale)) {
+            reduced = List<double>.generate(
+              effN,
+              (i) => subSol[i],
+              growable: false,
+            );
+            break;
+          }
+        }
+      }
+      qTail =
+          reduced ?? List<double>.generate(denominatorDegree, (i) => solLs[i]);
+    }
+
+    final effDen = qTail.length;
+    final qCoeffs = List<double>.filled(effDen + 1, 0.0, growable: false);
+    qCoeffs[0] = 1.0;
+    var qScale = 1.0;
+    for (var j = 0; j < effDen; j++) {
+      qCoeffs[j + 1] = qTail[j];
+      final absQ = qTail[j].abs();
+      if (absQ > qScale) qScale = absQ;
+    }
+    for (var j = 1; j <= effDen; j++) {
+      if (qCoeffs[j].abs() <= 1e-14 * qScale) {
+        qCoeffs[j] = 0.0;
+      }
+    }
+
+    final pCoeffs = List<double>.filled(
+      numeratorDegree + 1,
+      0.0,
+      growable: false,
+    );
+    var pScale = 0.0;
+    for (var k = 0; k <= numeratorDegree; k++) {
+      var sum = 0.0;
+      final limit = math.min(k, effDen);
+      for (var j = 0; j <= limit; j++) {
+        sum += taylorCoefficients[k - j] * qCoeffs[j];
+      }
+      pCoeffs[k] = sum;
+      if (sum.abs() > pScale) pScale = sum.abs();
+    }
+    final pTol = 1e-14 * math.max(pScale, scale * qScale);
+    for (var k = 0; k <= numeratorDegree; k++) {
+      if (pCoeffs[k].abs() <= pTol) {
+        pCoeffs[k] = 0.0;
+      }
+    }
+
+    return RationalFunction<double>(
+      Polynomial<double>.fromCoefficients(pCoeffs, type: DataType.float64),
+      Polynomial<double>.fromCoefficients(qCoeffs, type: DataType.float64),
+    );
+  }
 
   /// The numerator polynomial `P(x)`.
   final Polynomial<T> numerator;
@@ -326,5 +500,39 @@ class RationalFunction<T> {
       ),
       type: poly.type,
     );
+  }
+
+  static Matrix<double> _padeToeplitz(
+    List<double> c,
+    int m,
+    int rows,
+    int cols,
+  ) => Matrix<double>.generate(rows, cols, (i, j) {
+    final idx = m + i - j;
+    return idx >= 0 ? c[idx] : 0.0;
+  }, type: DataType.float64);
+
+  static bool _isPadeConsistent(
+    Matrix<double> a,
+    Vector<double> x,
+    Vector<double> b,
+    double bNorm,
+    double scale,
+  ) {
+    var xNormSq = 0.0;
+    for (var j = 0; j < x.length; j++) {
+      final xj = x[j];
+      xNormSq += xj * xj;
+    }
+    var resSq = 0.0;
+    for (var i = 0; i < a.rowCount; i++) {
+      var dot = 0.0;
+      for (var j = 0; j < a.colCount; j++) {
+        dot += a.getUnchecked(i, j) * x[j];
+      }
+      final diff = dot - b[i];
+      resSq += diff * diff;
+    }
+    return math.sqrt(resSq) <= 1e-10 * (bNorm + scale * math.sqrt(xNormSq));
   }
 }
