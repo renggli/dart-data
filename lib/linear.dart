@@ -12,35 +12,40 @@
 ///   ([VectorProjectionExtension]).
 /// - [Matrix]: 2-dimensional matrix supporting matrix multiplication,
 ///   transposition, inversion, determinant, trace, and block slicing.
-/// - [Float64Matrix] and [Float64Vector]: Zero-cost extension types providing
-///   direct unboxed buffer access and optimized operations for double-precision
-///   floats.
+/// - [Float64Matrix], [Float64Vector], [Float32Matrix], and [Float32Vector]:
+///   Zero-cost extension types providing direct unboxed buffer access and
+///   optimized operations for double- and single-precision floats.
 /// - Sparse matrices: [CsrMatrix] (Compressed Sparse Row), [CscMatrix]
-///   (Compressed Sparse Column), and [CooMatrix] (Coordinate list) for large,
-///   sparse linear systems.
+///   (Compressed Sparse Column), and [CooMatrix] (Coordinate list) with sparse
+///   matrix multiplication, triangular solves, and bandwidth/fill-reducing
+///   orderings ([SparseOrdering]).
 /// - [LinearOperator]: Abstract linear map between vector spaces.
 ///
-/// ## Matrix Factorizations & Decompositions
+/// ## Matrix Factorizations, Functions & Sparse Direct Solvers
 ///
-/// - [LUDecomposition] (`P * A = L * U`): Invert matrices, compute determinants,
-///   and solve square systems.
-/// - [QRDecomposition] (`A = Q * R`): Orthogonal factorization for linear least
-///   squares and orthonormalization.
-/// - [CholeskyDecomposition] (`A = L * L^*`): Efficient factorization for
-///   symmetric positive-definite systems.
+/// - [LUDecomposition] (`P * A = L * U`), [QRDecomposition] (`A = Q * R`), and
+///   [CholeskyDecomposition] (`A = L * L^*`): Dense direct factorizations.
 /// - [SingularValueDecomposition] (`A = U * Sigma * V^T`): Low-rank
-///   approximations, pseudo-inverses, and PCA.
+///   approximations, pseudo-inverses, and orthonormal
+///   [SingularValueDecomposition.nullSpace].
 /// - [EigenvalueDecomposition] and [ComplexEigenvalueDecomposition]
 ///   (`A * V = V * Lambda`): Eigenvalues and eigenvectors of real and complex
 ///   square matrices.
-/// - Matrix norms: [MatrixNormExtension] computes induced L1, L2,
-///   L-infinity, and Frobenius norms.
+/// - Matrix functions ([MatrixFunctionsExtension]): Computes matrix exponential
+///   `expm`, principal square root `sqrtm`, and principal logarithm `logm`.
+/// - Matrix norms ([MatrixNormExtension]): Induced L1, L2, L-infinity,
+///   Frobenius norms, condition numbers, rank, and `nullSpace`.
+/// - Sparse direct solvers: [SparseCholesky] (for SPD systems) and [SparseLU]
+///   (for general square sparse systems) with RCM and AMD orderings.
 ///
-/// ## Solvers
+/// ## Solvers & Preconditioners
 ///
-/// - [solveIterative]: Iterative Krylov solver
-///   ([IterativeMethod.conjugateGradient] for symmetric positive-definite,
-///   [IterativeMethod.gmres] for general square systems).
+/// - [Preconditioner]: [JacobiPreconditioner], [SsorPreconditioner],
+///   [IncompleteLuPreconditioner], and [IncompleteCholeskyPreconditioner].
+/// - [solveIterative]: Iterative Krylov solvers
+///   ([IterativeMethod.conjugateGradient], [IterativeMethod.gmres],
+///   [IterativeMethod.biCgStab], [IterativeMethod.minres], and
+///   [IterativeMethod.lsqr]) with optional preconditioning and damping.
 /// - [solveTridiagonal]: Fast `O(n)` Thomas algorithm for tridiagonal
 ///   systems.
 ///
@@ -67,19 +72,26 @@ library;
 import 'src/linear/decomposition/cholesky.dart';
 import 'src/linear/decomposition/eigenvalue.dart';
 import 'src/linear/decomposition/lu.dart';
+import 'src/linear/decomposition/matrix_functions.dart';
 import 'src/linear/decomposition/norm.dart';
 import 'src/linear/decomposition/qr.dart';
 import 'src/linear/decomposition/svd.dart';
+import 'src/linear/float32_matrix.dart';
+import 'src/linear/float32_vector.dart';
 import 'src/linear/float64_matrix.dart';
 import 'src/linear/float64_vector.dart';
 import 'src/linear/matrix.dart';
 import 'src/linear/operator.dart';
 import 'src/linear/projection.dart';
 import 'src/linear/solvers/iterative.dart';
+import 'src/linear/solvers/preconditioner.dart';
 import 'src/linear/solvers/tridiagonal.dart';
 import 'src/linear/sparse/coo_matrix.dart';
 import 'src/linear/sparse/csc_matrix.dart';
 import 'src/linear/sparse/csr_matrix.dart';
+import 'src/linear/sparse/ordering.dart';
+import 'src/linear/sparse/sparse_cholesky.dart';
+import 'src/linear/sparse/sparse_lu.dart';
 import 'src/linear/vector.dart';
 
 export 'src/linear/decomposition/cholesky.dart';

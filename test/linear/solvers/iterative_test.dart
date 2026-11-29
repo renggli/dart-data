@@ -647,6 +647,97 @@ void main() {
           damping: double.nan,
         ),
       ).throws<ArgumentError>();
+
+      // Right-preconditioned LSQR on full-rank overdetermined system.
+      final aOver = Matrix<double>.fromRows([
+        [4.0, 1.0],
+        [1.0, 9.0],
+        [0.0, 2.0],
+      ]);
+      final bOver = Vector<double>.fromList([6.0, 20.0, 4.0]);
+      final preLsqr = JacobiPreconditioner<double>.fromDiagonal(
+        Vector<double>.fromList([4.0, 9.0]),
+      );
+      final xPre = solveIterative(
+        aOver,
+        bOver,
+        method: IterativeMethod.lsqr,
+        preconditioner: preLsqr,
+        tolerance: 1e-12,
+      );
+      final expectedPre = aOver.solveVector(bOver);
+      check(xPre[0]).isCloseTo(expectedPre[0], 1e-8);
+      check(xPre[1]).isCloseTo(expectedPre[1], 1e-8);
+
+      // Edge cases: empty rows, orthogonal b (alpha == 0), zero residual, and non-convergence.
+      final emptyMat = Matrix<double>.filled(0, 2, 0.0);
+      check(
+        solveIterative(
+          emptyMat,
+          Vector<double>.filled(0, 0.0),
+          method: IterativeMethod.lsqr,
+        ).toList(),
+      ).deepEquals([0.0, 0.0]);
+      final rank1 = Matrix<double>.fromRows([
+        [1.0, 0.0],
+        [0.0, 0.0],
+      ]);
+      check(
+        solveIterative(
+          rank1,
+          Vector<double>.fromList([0.0, 1.0]),
+          method: IterativeMethod.lsqr,
+        ).toList(),
+      ).deepEquals([0.0, 0.0]);
+      check(
+        solveIterative(
+          Matrix<double>.identity(2),
+          Vector<double>.fromList([0.0, 0.0]),
+          method: IterativeMethod.minres,
+        ).toList(),
+      ).deepEquals([0.0, 0.0]);
+
+      final illRect = Matrix<double>.fromRows([
+        [100.0, 1.0, 0.5],
+        [0.0, 10.0, 2.0],
+        [1.0, 0.0, 0.01],
+        [0.5, 2.0, 3.0],
+      ]);
+      check(
+        () => solveIterative(
+          illRect,
+          Vector<double>.fromList([1.0, 2.0, 3.0, 4.0]),
+          method: IterativeMethod.lsqr,
+          maxIterations: 1,
+          tolerance: 1e-14,
+        ),
+      ).throws<StateError>();
+      check(
+        () => solveIterative(
+          illRect,
+          Vector<double>.fromList([1.0, 2.0, 3.0, 4.0]),
+          method: IterativeMethod.lsqr,
+          damping: 0.1,
+          maxIterations: 1,
+          tolerance: 1e-14,
+        ),
+      ).throws<StateError>();
+    });
+
+    test('throws StateError on non-finite residual norms across solvers', () {
+      final nanOp = Matrix<double>.fromRows([
+        [1.0, double.nan],
+        [0.0, 1.0],
+      ]);
+      final rhs = Vector<double>.fromList([1.0, 1.0]);
+      for (final method in [
+        IterativeMethod.biCgStab,
+        IterativeMethod.minres,
+        IterativeMethod.lsqr,
+      ]) {
+        check(() => solveIterative(nanOp, rhs, method: method))
+            .throws<StateError>();
+      }
     });
   });
 }

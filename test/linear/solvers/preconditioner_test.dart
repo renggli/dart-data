@@ -1,6 +1,35 @@
 import 'package:checks/checks.dart';
 import 'package:data/linear.dart';
+import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
+
+class _DiagOperator implements LinearOperator<double> {
+  const new(this.diag);
+
+  final List<double> diag;
+
+  @override
+  int get rowCount => diag.length;
+
+  @override
+  int get colCount => diag.length;
+
+  @override
+  DataType<double> get type => DataType.float64;
+
+  @override
+  Vector<double> apply(Vector<double> x) =>
+      Vector<double>.generate(diag.length, (i) => diag[i] * x[i]);
+
+  @override
+  Vector<double> applyTranspose(Vector<double> x) => apply(x);
+
+  @override
+  Vector<double> applyConjugateTranspose(Vector<double> x) => apply(x);
+
+  @override
+  LinearOperator<double> matmul(LinearOperator<double> other) => other;
+}
 
 void main() {
   group('JacobiPreconditioner', () {
@@ -17,6 +46,7 @@ void main() {
         CsrMatrix<double>.fromDense(dense),
         CscMatrix<double>.fromDense(dense),
         CooMatrix<double>.fromDense(dense),
+        const _DiagOperator([4.0, 5.0]),
       ]) {
         final pre = JacobiPreconditioner(op);
         check(pre.apply(x).toList()).deepEquals(expected);
@@ -172,6 +202,27 @@ void main() {
         );
         check(() => IncompleteCholeskyPreconditioner(notSpd))
             .throws<StateError>();
+
+        // 4x4 overlapping lower pattern exercises IC(0) common-column dot loop
+        // as well as CooMatrix / Matrix / unsupported LinearOperator paths.
+        final spdDense = Matrix<double>.fromRows([
+          [6.0, 1.0, 1.0, 0.0],
+          [1.0, 6.0, 1.0, 1.0],
+          [1.0, 1.0, 6.0, 1.0],
+          [0.0, 1.0, 1.0, 6.0],
+        ]);
+        final icDense = IncompleteCholeskyPreconditioner.fromOperator(spdDense);
+        final icCoo = IncompleteCholeskyPreconditioner.fromOperator(
+          CooMatrix<double>.fromDense(spdDense),
+        );
+        final rhs = Vector<double>.fromList([1.0, 2.0, 3.0, 4.0]);
+        check(icDense.apply(rhs).toList())
+            .deepEquals(icCoo.apply(rhs).toList());
+        check(
+          () => IncompleteCholeskyPreconditioner.fromOperator(
+            const _DiagOperator([1.0, 2.0]),
+          ),
+        ).throws<UnsupportedError>();
       },
     );
   });

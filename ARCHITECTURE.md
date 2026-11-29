@@ -44,18 +44,18 @@ This document describes the achieved architecture across all subsystems of `pack
     - `Field<T>` and `ExtendedField<T>` are declared `abstract class`, providing default implementations for optional and discrete operations to eliminate boilerplate. Concrete field classes (`FloatField`, `IntegerField`, `BigIntField`, `ComplexField`, `FractionField`, `NumericField`, `ExprField`) extend `ExtendedField<T>` as `final class`, while `QuaternionField` extends `Field<Quaternion>` as `final class`.
     - `Equality<T>` is `abstract interface class Equality<T>`, with canonical `base class NaturalEquality<T> implements Equality<T>`, and all specialized equality classes declared `final class`.
 
-### 1.4 Zero-Cost Extension Types (`Float64Tensor`, `Float64Matrix`, `Float64Vector`)
+### 1.4 Zero-Cost Extension Types (`Float64Tensor`, `Float64Matrix`, `Float64Vector`, `Float32Matrix`, `Float32Vector`)
 
 - **Reasoning**: Generic `Tensor<double>`, `Matrix<double>`, and `Vector<double>` incur polymorphic method dispatch and generic type parameter overhead, preventing direct non-virtual access to typed array buffers without downcasting.
 - **Implementation & Constraints**:
-  - `Float64Tensor` in `lib/src/tensor/float64_tensor.dart` (exported in `lib/tensor.dart`), and `Float64Matrix` & `Float64Vector` in `lib/src/linear/float64_matrix.dart` & `lib/src/linear/float64_vector.dart` (exported in `lib/linear.dart`):
+  - `Float64Tensor` in `lib/src/tensor/float64_tensor.dart` (exported in `lib/tensor.dart`), `Float64Matrix` & `Float64Vector` (`lib/src/linear/float64_matrix.dart`, `float64_vector.dart`), and `Float32Matrix` & `Float32Vector` (`lib/src/linear/float32_matrix.dart`, `float32_vector.dart`) exported in `lib/linear.dart`:
     - Defined as Dart 3.3+ extension types wrapping `Tensor<double>`, `Matrix<double>`, and `Vector<double>` with zero runtime heap allocation overhead.
-    - Expose `asTypedList` property providing direct, unboxed access to the underlying `Float64List` storage buffer.
+    - Expose `asTypedList` property providing direct, unboxed access to the underlying `Float64List` or `Float32List` storage buffer.
     - Fast contiguous element access: inlined indexers bypass generic checks and bounds-checking cascades.
-    - Implement inlined arithmetic operators (`+`, `-`, `*`, `/`, `-()`, `scale`) that bypass generic field abstraction and execute contiguous vector loops directly on `Float64List` buffers.
-    - On `Float64Matrix`: matrix multiplication (`*`) routes directly to native BLAS `dgemm` when operands are contiguous, while vector multiplication (`apply`) routes directly to BLAS `dgemv`.
-    - On `Float64Vector`: algebraic inner product (`dot`) routes directly to BLAS `ddot`, and Euclidean norm (`norm([pNorm = 2])`) routes directly to BLAS `dnrm2` when `p = 2`.
-    - Seamless subtyping: `Float64Tensor implements Tensor<double>`, `Float64Matrix implements Matrix<double>`, and `Float64Vector implements Vector<double>`, enabling them to pass transparently into any existing API accepting generic floating-point containers.
+    - Implement inlined arithmetic operators (`+`, `-`, `*`, `/`, `-()`, `scale`) that bypass generic field abstraction and execute contiguous vector loops directly on `Float64List`/`Float32List` buffers.
+    - On `Float64Matrix`/`Float32Matrix`: matrix multiplication (`*`) routes directly to native BLAS `dgemm`/`sgemm`, `apply` to `dgemv`/`sgemv`, `syrk` to `dsyrk`/`ssyrk`, and `solve` to LAPACK `dgesv`/`sgesv`.
+    - On `Float64Vector`/`Float32Vector`: algebraic inner product (`dot`) routes directly to BLAS `ddot`/`sdot`, and Euclidean norm (`norm([pNorm = 2])`) routes directly to BLAS `dnrm2`/`snrm2` when `p = 2`.
+    - Seamless subtyping: `Float64Tensor implements Tensor<double>`, `Float64Matrix`/`Float32Matrix implement Matrix<double>`, and `Float64Vector`/`Float32Vector implement Vector<double>`, enabling them to pass transparently into any existing API accepting generic floating-point containers.
 
 ---
 
@@ -167,45 +167,62 @@ This document describes the achieved architecture across all subsystems of `pack
 
   - Implemented by `Matrix<T>`, `CsrMatrix<T>`, `CscMatrix<T>`, and `CooMatrix<T>`.
 
-### 3.3 Canonical Sparse Storage Formats
+### 3.3 Canonical Sparse Storage, Algebra & Direct Solvers
 
 - **Reasoning**: Large-scale scientific and graph problems contain `>99%` zero entries. Dense storage wastes memory and induces `O(N²)` operation costs.
 - **Implementation & Constraints**:
   - **Compressed Sparse Row (`CsrMatrix`)**:
     - Stores non-zero elements in `values`, corresponding column indices in `colIndices`, and row start pointers in `rowPointers` of size `M + 1`.
-    - Optimal for row slicing, `O(log k)` binary-search element lookup (`get`), matrix-vector multiplication `y = A * x`, `O(nnz + m + n)` `transposed`, `conjugateTranspose`, and `toCsc()` conversion, and standard linear system solves.
+    - Optimal for row slicing, `O(log k)` binary-search element lookup (`get`), matrix-vector multiplication `y = A * x`, Gustavson row-wise sparse-sparse matrix multiplication (`CsrMatrix * CsrMatrix` with sorted unique column indices and explicit-zero filtering), forward/backward triangular solves (`solveLowerTriangular`, `solveUpperTriangular`), `O(nnz + m + n)` `transposed`, `conjugateTranspose`, and `toCsc()` conversion.
   - **Compressed Sparse Column (`CscMatrix`)**:
     - Stores column start pointers in `colPointers` of size `N + 1`.
-    - Optimal for column slicing, `O(log k)` binary-search element lookup (`get`), transposed products `y = A^T * x`, and `O(nnz + m + n)` `transposed`, `conjugateTranspose`, and `toCsr()` conversion.
+    - Optimal for column slicing, `O(log k)` binary-search element lookup (`get`), native column-wise Gustavson `CscMatrix * CscMatrix` (`operator *`, `matmul`), transposed products `y = A^T * x`, forward/backward triangular solves (`solveLowerTriangular`, `solveUpperTriangular`), symmetric row/column permutations (`permute`), and `O(nnz + m + n)` `transposed`, `conjugateTranspose`, and `toCsr()` conversion.
   - **Coordinate List (`CooMatrix`)**:
-    - Flat triplets `(row, col, value)` with `transposed` and `conjugateTranspose`. Ideal for dynamic assembly and incremental sparse matrix construction before converting to CSR/CSC via `toCsr()` or `toCsc()`.
+    - Flat triplets `(row, col, value)` with `transposed`, `conjugateTranspose`, and `operator *`. Ideal for dynamic assembly and incremental sparse matrix construction before converting to CSR/CSC via `toCsr()` or `toCsc()`.
+  - **Fill-Reducing Orderings & Sparse Direct Factorizations**:
+    - `SparseOrdering` (`natural`, `rcm`, `amd` via `rcmOrder` and `amdOrder` in `lib/src/linear/sparse/ordering.dart`) reduces bandwidth (Reverse Cuthill-McKee on symmetrized adjacency graphs) or symbolic fill-in (Approximate Minimum Degree via quotient-graph degree updates).
+    - `SparseCholesky` (`lib/src/linear/sparse/sparse_cholesky.dart`): Up-looking sparse `L * D * L^T` / `P * A * P^T = L * L^T` Cholesky factorization with elimination tree and topological reach symbolic analysis on `CscMatrix`/`CsrMatrix`, supporting square single/multi-RHS `solveVector` and `solve`.
+    - `SparseLU` (`lib/src/linear/sparse/sparse_lu.dart`): Gilbert-Peierls left-looking sparse `P_r * A * P_c = L * U` factorization with DFS reachability, partial row pivoting with threshold, and optional column fill-reducing ordering (`SparseOrdering.amd`/`rcm`).
 
-### 3.4 Tridiagonal & Matrix-Free Iterative Solvers
+### 3.4 Tridiagonal, Preconditioner & Matrix-Free Krylov Solvers
 
-- **Reasoning**: Solving `A x = b` for large sparse or structured banded systems (`N > 100,000`) via dense LU factorization is computationally infeasible (`O(N³)` time, `O(N²)` space).
+- **Reasoning**: Solving `A x = b` for large sparse or structured banded systems (`N > 100,000`) via dense LU factorization is computationally infeasible (`O(N³)` time, `O(N²)` space), while unpreconditioned Krylov methods stagnate on ill-conditioned grids.
 - **Implementation & Constraints**:
   - `solveTridiagonal`: Solves tridiagonal systems `A x = d` in `O(N)` time and `O(1)` auxiliary space beyond a single modified superdiagonal array using the Thomas algorithm. Contains contiguous buffer fast paths and handles singular zero-pivot validation.
-  - `conjugateGradient`: Solves symmetric positive-definite systems using Krylov subspace projection with convergence tolerance and maximum iteration limits.
-  - `gmres`: Generalized Minimal Residual method with restart parameter `m` (`GMRES(m)`) and Arnoldi modified Gram-Schmidt orthogonalization for general non-symmetric square systems.
+  - **Preconditioners (`lib/src/linear/solvers/preconditioner.dart`)**:
+    - `Preconditioner<T>` interface (`apply(Vector<T> x)`): right/split preconditioner `M^-1` usable with `solveIterative`.
+    - Implementations: `JacobiPreconditioner<T>` (diagonal reciprocal for `Matrix`, `CsrMatrix`, `CscMatrix`, `CooMatrix`, and custom `LinearOperator`), `SsorPreconditioner` (Symmetric Successive Over-Relaxation), `IncompleteLuPreconditioner` (`ILU(0)` via `CsrMatrix.solveLowerTriangular`/`solveUpperTriangular`), and `IncompleteCholeskyPreconditioner` (`IC(0)` preserving exact sparsity pattern for SPD systems).
+  - **Iterative Krylov Solvers (`solveIterative` with `IterativeMethod`)**:
+    - `conjugateGradient`: Preconditioned Conjugate Gradient (PCG) for symmetric positive-definite systems (`M^-1` optional).
+    - `gmres`: Right-preconditioned restarted `GMRES(m)` with Arnoldi modified Gram-Schmidt orthogonalization for general square systems.
+    - `biCgStab`: Preconditioned Bi-Conjugate Gradient Stabilized solver for nonsymmetric square systems without transpose products.
+    - `minres`: Preconditioned Minimal Residual Lanczos solver with Givens QR updates for symmetric indefinite square systems (enforces SPD preconditioner).
+    - `lsqr`: Matrix-free Golub-Kahan bidiagonalization least-squares solver for rectangular `min ||A * x - b||_2^2 + lambda^2 ||x||_2^2` with `damping` parameter `lambda` and right preconditioning.
   - Iterative solvers consume any `LinearOperator<T>`, executing without forming or modifying matrix entries.
 
-### 3.5 Dense Matrix Decompositions (Modular Decomposition Extensions)
+### 3.5 Dense Matrix Decompositions & Matrix Functions (Modular Extensions)
 
-- **Reasoning**: Direct matrix factorizations provide exact solutions, determinants, inverses, and condition numbers for dense linear systems. Defining decompositions via modular typed extensions at the top of each algorithm file guarantees compile-time type safety while eliminating unsafe runtime downcasts and keeping `matrix.dart` decoupled from specific decomposition algorithms.
+- **Reasoning**: Direct matrix factorizations provide exact solutions, determinants, inverses, kernels, condition numbers, and transcendental matrix maps (`expm`, `sqrtm`, `logm`) for dense linear systems. Defining decompositions via modular typed extensions at the top of each algorithm file guarantees compile-time type safety while eliminating unsafe runtime downcasts and keeping `matrix.dart` decoupled from specific decomposition algorithms.
 - **Implementation & Constraints**:
-  - **Modular Type-Safe Extensions**: Factorization entry points are declared at the top of their dedicated decomposition files in `lib/src/linear/decomposition/` and exported via `package:data/linear.dart`:
+  - **Modular Type-Safe Extensions**: Factorization and matrix-function entry points are declared at the top of their dedicated files in `lib/src/linear/decomposition/` and exported via `package:data/linear.dart`:
     - `CholeskyMatrixExtension<T>` in `cholesky.dart` (`.cholesky`)
     - `LuMatrixExtension<T>` in `lu.dart` (`.lu`, `.det`, `.inverse`; `Matrix.inverse` delegates directly to `solve(identity)` for LAPACK `dgesv` acceleration)
     - `QrMatrixExtension<T>` in `qr.dart` (`.qr`)
-    - `SvdMatrixExtension<T extends num>` in `svd.dart` (`.svd`)
+    - `SvdMatrixExtension<T extends num>` in `svd.dart` (`.svd`, `.pseudoinverse`)
     - `EigenvalueMatrixExtension<T extends num>` and `ComplexEigenvalueMatrixExtension` in `eigenvalue.dart` (`.eigenvalue`)
+    - `MatrixNormExtension<T extends num>` in `norm.dart` (`normFrobenius`, `norm1`, `norm2`, `normInfinity`, `cond`, `rank`, `nullSpace`)
+    - `MatrixFunctionsExtension<T extends num>` in `matrix_functions.dart` (`expm`, `sqrtm`, `logm`)
   - **Generic Decomposition Classes**: `LUDecomposition<T>`, `QRDecomposition<T>`, and `CholeskyDecomposition<T>` execute specialized `Float64List`/`Float32List` fast-paths backed by LAPACK and BLAS (`dtrsm`/`strsm` triangular solves) and generic algebraic field operations via `type.field` for general scalar fields (including `Complex`).
   - **LU Decomposition (`LUDecomposition<T>`)**: Doolittle algorithm / LAPACK `dgetrf` & `sgetrf` with partial row pivoting (`P * A = L * U`) based on modulus norm (`field.norm`). Provides determinant computation, `inverse` (`dgetri`), and `dtrsm`/`strsm` triangular solves for real and complex fields.
   - **QR Decomposition (`QRDecomposition<T>`)**: Complex Householder reflector transformations / LAPACK `dgeqrf` & `dorgqr` yielding unitary/orthogonal `Q` (`Q^* * Q = I`) and upper-triangular `R`. Uses phase factor `mu = x_k / |x_k|` to guarantee numerical stability and provides full-rank least-squares solves (`dtrsm` on `float64`) via canonical `solve(Matrix<T> b)` and `solveVector(Vector<T> b)`.
   - **Cholesky Factorization (`CholeskyDecomposition<T>`)**: `A = L * L^*` via LAPACK `dpotrf`/`spotrf` for symmetric/Hermitian positive-definite matrices, executing in roughly one-third `N^3` operations (twice as fast as LU). Enforces strictly positive real diagonal entries `L_ii > 0`, verifies Hermitian symmetry `A_kj = conj(A_jk)`, and provides `inverse` and `solve`/`solveVector` (`dtrsm`/`strsm` on `float64`/`float32`).
-  - **Singular Value Decomposition (`SingularValueDecomposition`)**: Golub-Reinsch / LAPACK `dgesvd` computing `A = U * Sigma * V^T` (returning defensive copies from `u`, `vt`, `v` and identity factors on `m == 0` or `n == 0`). Provides pseudo-inverses, rank estimation, condition numbers, and singular value inspection.
+  - **Singular Value Decomposition (`SingularValueDecomposition`)**: Golub-Reinsch / LAPACK `dgesvd` computing `A = U * Sigma * V^T` (returning defensive copies from `u`, `vt`, `v` and identity factors on `m == 0` or `n == 0`). Provides `pseudoinverse`, `rank`, `cond`, `norm2`, `solve`/`solveVector`, and orthonormal `nullSpace({double? tolerance})` extracted from trailing rows of `V^T`.
   - **Eigenvalue Decomposition (`EigenvalueDecomposition`, `ComplexEigenvalueDecomposition`)**: Real symmetric inputs route through `dsyev` (avoiding dense Hessenberg scratch allocations); real general inputs route through `dgeev` (or Hessenberg + Francis double-shift QR fallback); complex matrices (`Matrix<Complex>.eigenvalue`) route through `Lapack.zgeev`. Exposes `isSymmetric`/`isHermitian`, defensive `v`, `d`, and real/imaginary/complex eigenvalues.
-  - **Matrix Norms (`MatrixNormExtension`)**: Computes `normFrobenius` (`Blas.dnrm2`/`snrm2` on contiguous float buffers with `ScaledNormAccumulator` fallback), `norm1`, `normInfinity`, and delegates `norm2`, `cond`, and `rank` to `SingularValueDecomposition`.
+  - **Matrix Norms (`MatrixNormExtension`)**: Computes `normFrobenius` (`Blas.dnrm2`/`snrm2` on contiguous float buffers with `ScaledNormAccumulator` fallback), `norm1`, `normInfinity`, and delegates `norm2`, `cond`, `rank`, and `nullSpace` to `SingularValueDecomposition`.
+  - **Transcendental Matrix Functions (`MatrixFunctionsExtension`)**:
+    - `expm()`: Higham scaling-and-squaring with Padé approximants of degrees `3, 5, 7, 9, 13` routed through `Blas.dgemm` (`Matrix *`) and `Lapack.dgesv` (`Matrix.solve`).
+    - `sqrtm()`: Spectral eigendecomposition (`V * diag(sqrt(lambda)) * V^T`) for symmetric PSD matrices, and log-determinant product-scaled Denman-Beavers iteration for general invertible real matrices.
+    - `logm()`: Spectral eigendecomposition for SPD matrices and inverse scaling-and-squaring (`sqrtm` until `||B - I||_1 < 0.25`) with 8-point Gauss-Legendre quadrature on `[0, 1]` for general real matrices without non-positive eigenvalues.
 
 ### 3.6 Vector Operations, Cumulative Scans & Geometric Decompositions
 
