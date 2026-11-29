@@ -655,7 +655,7 @@ abstract class Polynomial<T> {
         candidateExp2: rawExp2,
       );
       final companion = exp2.companion;
-      _balanceMatrix(
+      balanceMatrix(
         companion.rowCount,
         (i, j) {
           final v = companion.getUnchecked(i, j);
@@ -698,7 +698,7 @@ abstract class Polynomial<T> {
       candidateExp2: rawExp2,
     );
     final companion = exp2.companion;
-    _balanceMatrix(
+    balanceMatrix(
       companion.rowCount,
       (i, j) => companion.getUnchecked(i, j).abs(),
       (i, invF, f) {
@@ -806,50 +806,6 @@ abstract class Polynomial<T> {
       return (companion: fallback, exp2: 0);
     }
     throw ArgumentError('Polynomial coefficients exceed finite root scaling.');
-  }
-
-  static void _balanceMatrix(
-    int n,
-    double Function(int i, int j) entryNorm,
-    void Function(int i, double invF, double f) scaleRowCol,
-  ) {
-    const radix = 2.0;
-    const sqRadix = radix * radix;
-    for (var sweep = 0; sweep < 50; sweep++) {
-      var converged = true;
-      for (var i = 0; i < n; i++) {
-        var rowNorm = 0.0;
-        var colNorm = 0.0;
-        for (var j = 0; j < n; j++) {
-          if (j == i) continue;
-          colNorm += entryNorm(j, i);
-          rowNorm += entryNorm(i, j);
-        }
-        if (colNorm == 0.0 ||
-            rowNorm == 0.0 ||
-            !colNorm.isFinite ||
-            !rowNorm.isFinite) {
-          continue;
-        }
-        var g = rowNorm / radix;
-        var f = 1.0;
-        final s = colNorm + rowNorm;
-        while (colNorm < g) {
-          f *= radix;
-          colNorm *= sqRadix;
-        }
-        g = rowNorm * radix;
-        while (colNorm >= g) {
-          f /= radix;
-          colNorm /= sqRadix;
-        }
-        if ((colNorm + rowNorm) / f < 0.95 * s) {
-          converged = false;
-          scaleRowCol(i, 1.0 / f, f);
-        }
-      }
-      if (converged) break;
-    }
   }
 
   static int _maxBinaryExponent(Complex z) {

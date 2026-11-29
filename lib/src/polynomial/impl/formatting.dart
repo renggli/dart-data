@@ -107,6 +107,53 @@ Complex coeffToComplex(Object? val) {
   throw UnsupportedError('Cannot convert coefficient $val to Complex.');
 }
 
+/// Balances an `n x n` square matrix in-place via Parlett-Reinsch power-of-2
+/// diagonal similarity transformations to equalize row and column norms
+/// without introducing rounding error.
+void balanceMatrix(
+  int n,
+  double Function(int i, int j) entryNorm,
+  void Function(int i, double invF, double f) scaleRowCol,
+) {
+  const radix = 2.0;
+  const sqRadix = radix * radix;
+  for (var sweep = 0; sweep < 50; sweep++) {
+    var converged = true;
+    for (var i = 0; i < n; i++) {
+      var rowNorm = 0.0;
+      var colNorm = 0.0;
+      for (var j = 0; j < n; j++) {
+        if (j == i) continue;
+        colNorm += entryNorm(j, i);
+        rowNorm += entryNorm(i, j);
+      }
+      if (colNorm == 0.0 ||
+          rowNorm == 0.0 ||
+          !colNorm.isFinite ||
+          !rowNorm.isFinite) {
+        continue;
+      }
+      var g = rowNorm / radix;
+      var f = 1.0;
+      final s = colNorm + rowNorm;
+      while (colNorm < g) {
+        f *= radix;
+        colNorm *= sqRadix;
+      }
+      g = rowNorm * radix;
+      while (colNorm >= g) {
+        f /= radix;
+        colNorm /= sqRadix;
+      }
+      if ((colNorm + rowNorm) / f < 0.95 * s) {
+        converged = false;
+        scaleRowCol(i, 1.0 / f, f);
+      }
+    }
+    if (converged) break;
+  }
+}
+
 String _formatCoefficient(Object? coeff) {
   if (coeff is Complex) {
     final a = coeff.a == 0.0 ? 0.0 : coeff.a;
