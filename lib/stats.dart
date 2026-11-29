@@ -33,8 +33,9 @@
 ///   Welch's t-tests), [tTestPaired], [oneWayAnova] (F-test),
 ///   [kruskalWallisTest], [chiSquaredTest], [chiSquaredContingency],
 ///   [mannWhitneyUTest], [wilcoxonSignedRankTest], [kolmogorovSmirnovTest],
-///   [kolmogorovSmirnovTwoSample], [jarqueBeraTest], [shapiroWilkTest], and
-///   [fisherExactTest].
+///   [kolmogorovSmirnovTwoSample], [jarqueBeraTest], [shapiroWilkTest],
+///   [fisherExactTest], and multiple-testing correction ([adjustPValues],
+///   [MultipleTestingMethod]).
 /// - **Resampling & Inference**: [Bootstrap] (normal, basic, percentile, and
 ///   BCa confidence intervals) and [Jackknife].
 /// - **Distribution Infrastructure**: [Distribution] abstract contract and
@@ -104,6 +105,7 @@ import 'src/stats/hypothesis/jarque_bera.dart';
 import 'src/stats/hypothesis/kolmogorov_smirnov.dart';
 import 'src/stats/hypothesis/kruskal_wallis.dart';
 import 'src/stats/hypothesis/mann_whitney.dart';
+import 'src/stats/hypothesis/multiple_testing.dart';
 import 'src/stats/hypothesis/shapiro_wilk.dart';
 import 'src/stats/hypothesis/t_test.dart';
 import 'src/stats/hypothesis/wilcoxon.dart';
@@ -152,6 +154,7 @@ export 'src/stats/hypothesis/jarque_bera.dart';
 export 'src/stats/hypothesis/kolmogorov_smirnov.dart';
 export 'src/stats/hypothesis/kruskal_wallis.dart';
 export 'src/stats/hypothesis/mann_whitney.dart';
+export 'src/stats/hypothesis/multiple_testing.dart';
 export 'src/stats/hypothesis/shapiro_wilk.dart';
 export 'src/stats/hypothesis/t_test.dart';
 export 'src/stats/hypothesis/wilcoxon.dart';
