@@ -94,6 +94,8 @@ export 'src/linear/decomposition/matrix_functions.dart';
 export 'src/linear/decomposition/norm.dart';
 export 'src/linear/decomposition/qr.dart';
 export 'src/linear/decomposition/svd.dart';
+export 'src/linear/float32_matrix.dart';
+export 'src/linear/float32_vector.dart';
 export 'src/linear/float64_matrix.dart';
 export 'src/linear/float64_vector.dart';
 export 'src/linear/matrix.dart';
