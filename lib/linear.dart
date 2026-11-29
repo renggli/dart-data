@@ -104,4 +104,7 @@ export 'src/linear/solvers/tridiagonal.dart';
 export 'src/linear/sparse/coo_matrix.dart';
 export 'src/linear/sparse/csc_matrix.dart';
 export 'src/linear/sparse/csr_matrix.dart';
+export 'src/linear/sparse/ordering.dart';
+export 'src/linear/sparse/sparse_cholesky.dart';
+export 'src/linear/sparse/sparse_lu.dart';
 export 'src/linear/vector.dart';
