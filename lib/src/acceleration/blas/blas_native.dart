@@ -2,6 +2,8 @@
 import 'dart:ffi' as ffi;
 import 'dart:typed_data';
 
+import 'package:ffi/ffi.dart';
+
 import '../utils/library_loader_ffi.dart';
 import 'blas_validation.dart';
 import 'cblas_constants.dart';
@@ -55,6 +57,17 @@ abstract final class BlasNative {
   }) {
     if (n <= 0) return 0.0;
     if (!_hasDdot) return null;
+    if (useDynamicLookup) {
+      final fn = _dynDdot;
+      if (fn == null) return null;
+      final xSpan = 1 + (n - 1) * incX.abs();
+      final ySpan = 1 + (n - 1) * incY.abs();
+      return using((arena) {
+        final xPtr = copyFloat64ToArena(arena, x, xOffset, xSpan);
+        final yPtr = copyFloat64ToArena(arena, y, yOffset, ySpan);
+        return fn(n, xPtr, incX, yPtr, incY);
+      });
+    }
     final xView = xOffset == 0 ? x : Float64List.sublistView(x, xOffset);
     final yView = yOffset == 0 ? y : Float64List.sublistView(y, yOffset);
     return _cblasDdot(n, xView.address, incX, yView.address, incY);
@@ -71,6 +84,17 @@ abstract final class BlasNative {
   }) {
     if (n <= 0) return 0.0;
     if (!_hasSdot) return null;
+    if (useDynamicLookup) {
+      final fn = _dynSdot;
+      if (fn == null) return null;
+      final xSpan = 1 + (n - 1) * incX.abs();
+      final ySpan = 1 + (n - 1) * incY.abs();
+      return using((arena) {
+        final xPtr = copyFloat32ToArena(arena, x, xOffset, xSpan);
+        final yPtr = copyFloat32ToArena(arena, y, yOffset, ySpan);
+        return fn(n, xPtr, incX, yPtr, incY);
+      });
+    }
     final xView = xOffset == 0 ? x : Float32List.sublistView(x, xOffset);
     final yView = yOffset == 0 ? y : Float32List.sublistView(y, yOffset);
     return _cblasSdot(n, xView.address, incX, yView.address, incY);
@@ -84,6 +108,15 @@ abstract final class BlasNative {
   }) {
     if (n <= 0 || incX <= 0) return 0.0;
     if (!_hasDnrm2) return null;
+    if (useDynamicLookup) {
+      final fn = _dynDnrm2;
+      if (fn == null) return null;
+      final xSpan = 1 + (n - 1) * incX.abs();
+      return using((arena) {
+        final xPtr = copyFloat64ToArena(arena, x, xOffset, xSpan);
+        return fn(n, xPtr, incX);
+      });
+    }
     final xView = xOffset == 0 ? x : Float64List.sublistView(x, xOffset);
     return _cblasDnrm2(n, xView.address, incX);
   }
@@ -96,6 +129,15 @@ abstract final class BlasNative {
   }) {
     if (n <= 0 || incX <= 0) return 0.0;
     if (!_hasSnrm2) return null;
+    if (useDynamicLookup) {
+      final fn = _dynSnrm2;
+      if (fn == null) return null;
+      final xSpan = 1 + (n - 1) * incX.abs();
+      return using((arena) {
+        final xPtr = copyFloat32ToArena(arena, x, xOffset, xSpan);
+        return fn(n, xPtr, incX);
+      });
+    }
     final xView = xOffset == 0 ? x : Float32List.sublistView(x, xOffset);
     return _cblasSnrm2(n, xView.address, incX);
   }
@@ -112,6 +154,19 @@ abstract final class BlasNative {
   }) {
     if (n <= 0 || alpha == 0.0) return true;
     if (!_hasDaxpy) return false;
+    if (useDynamicLookup) {
+      final fn = _dynDaxpy;
+      if (fn == null) return false;
+      final xSpan = 1 + (n - 1) * incX.abs();
+      final ySpan = 1 + (n - 1) * incY.abs();
+      using((arena) {
+        final xPtr = copyFloat64ToArena(arena, x, xOffset, xSpan);
+        final yPtr = copyFloat64ToArena(arena, y, yOffset, ySpan);
+        fn(n, alpha, xPtr, incX, yPtr, incY);
+        copyFloat64FromArena(yPtr, y, yOffset, ySpan);
+      });
+      return true;
+    }
     final xView = xOffset == 0 ? x : Float64List.sublistView(x, xOffset);
     final yView = yOffset == 0 ? y : Float64List.sublistView(y, yOffset);
     _cblasDaxpy(n, alpha, xView.address, incX, yView.address, incY);
@@ -130,6 +185,19 @@ abstract final class BlasNative {
   }) {
     if (n <= 0 || alpha == 0.0) return true;
     if (!_hasSaxpy) return false;
+    if (useDynamicLookup) {
+      final fn = _dynSaxpy;
+      if (fn == null) return false;
+      final xSpan = 1 + (n - 1) * incX.abs();
+      final ySpan = 1 + (n - 1) * incY.abs();
+      using((arena) {
+        final xPtr = copyFloat32ToArena(arena, x, xOffset, xSpan);
+        final yPtr = copyFloat32ToArena(arena, y, yOffset, ySpan);
+        fn(n, alpha, xPtr, incX, yPtr, incY);
+        copyFloat32FromArena(yPtr, y, yOffset, ySpan);
+      });
+      return true;
+    }
     final xView = xOffset == 0 ? x : Float32List.sublistView(x, xOffset);
     final yView = yOffset == 0 ? y : Float32List.sublistView(y, yOffset);
     _cblasSaxpy(n, alpha, xView.address, incX, yView.address, incY);
@@ -145,6 +213,17 @@ abstract final class BlasNative {
   }) {
     if (n <= 0 || incX <= 0) return true;
     if (!_hasDscal) return false;
+    if (useDynamicLookup) {
+      final fn = _dynDscal;
+      if (fn == null) return false;
+      final xSpan = 1 + (n - 1) * incX.abs();
+      using((arena) {
+        final xPtr = copyFloat64ToArena(arena, x, xOffset, xSpan);
+        fn(n, alpha, xPtr, incX);
+        copyFloat64FromArena(xPtr, x, xOffset, xSpan);
+      });
+      return true;
+    }
     final xView = xOffset == 0 ? x : Float64List.sublistView(x, xOffset);
     _cblasDscal(n, alpha, xView.address, incX);
     return true;
@@ -159,6 +238,17 @@ abstract final class BlasNative {
   }) {
     if (n <= 0 || incX <= 0) return true;
     if (!_hasSscal) return false;
+    if (useDynamicLookup) {
+      final fn = _dynSscal;
+      if (fn == null) return false;
+      final xSpan = 1 + (n - 1) * incX.abs();
+      using((arena) {
+        final xPtr = copyFloat32ToArena(arena, x, xOffset, xSpan);
+        fn(n, alpha, xPtr, incX);
+        copyFloat32FromArena(xPtr, x, xOffset, xSpan);
+      });
+      return true;
+    }
     final xView = xOffset == 0 ? x : Float32List.sublistView(x, xOffset);
     _cblasSscal(n, alpha, xView.address, incX);
     return true;
@@ -199,6 +289,35 @@ abstract final class BlasNative {
       return true;
     }
     if (!_hasDgemv) return false;
+    if (useDynamicLookup) {
+      final fn = _dynDgemv;
+      if (fn == null) return false;
+      final lenX = (transA == cblasTrans || transA == cblasConjTrans) ? m : n;
+      final aSpan = (m - 1) * lda + n;
+      final xSpan = 1 + (lenX - 1) * incX.abs();
+      final ySpan = 1 + (lenY - 1) * incY.abs();
+      using((arena) {
+        final aPtr = copyFloat64ToArena(arena, a, aOffset, aSpan);
+        final xPtr = copyFloat64ToArena(arena, x, xOffset, xSpan);
+        final yPtr = copyFloat64ToArena(arena, y, yOffset, ySpan);
+        fn(
+          cblasRowMajor,
+          transA,
+          m,
+          n,
+          alpha,
+          aPtr,
+          lda,
+          xPtr,
+          incX,
+          beta,
+          yPtr,
+          incY,
+        );
+        copyFloat64FromArena(yPtr, y, yOffset, ySpan);
+      });
+      return true;
+    }
     final aView = aOffset == 0 ? a : Float64List.sublistView(a, aOffset);
     final xView = xOffset == 0 ? x : Float64List.sublistView(x, xOffset);
     final yView = yOffset == 0 ? y : Float64List.sublistView(y, yOffset);
@@ -252,6 +371,35 @@ abstract final class BlasNative {
       return true;
     }
     if (!_hasSgemv) return false;
+    if (useDynamicLookup) {
+      final fn = _dynSgemv;
+      if (fn == null) return false;
+      final lenX = (transA == cblasTrans || transA == cblasConjTrans) ? m : n;
+      final aSpan = (m - 1) * lda + n;
+      final xSpan = 1 + (lenX - 1) * incX.abs();
+      final ySpan = 1 + (lenY - 1) * incY.abs();
+      using((arena) {
+        final aPtr = copyFloat32ToArena(arena, a, aOffset, aSpan);
+        final xPtr = copyFloat32ToArena(arena, x, xOffset, xSpan);
+        final yPtr = copyFloat32ToArena(arena, y, yOffset, ySpan);
+        fn(
+          cblasRowMajor,
+          transA,
+          m,
+          n,
+          alpha,
+          aPtr,
+          lda,
+          xPtr,
+          incX,
+          beta,
+          yPtr,
+          incY,
+        );
+        copyFloat32FromArena(yPtr, y, yOffset, ySpan);
+      });
+      return true;
+    }
     final aView = aOffset == 0 ? a : Float32List.sublistView(a, aOffset);
     final xView = xOffset == 0 ? x : Float32List.sublistView(x, xOffset);
     final yView = yOffset == 0 ? y : Float32List.sublistView(y, yOffset);
@@ -292,6 +440,22 @@ abstract final class BlasNative {
       return true;
     }
     if (!_hasDsyr2) return false;
+    if (useDynamicLookup) {
+      final fn = _dynDsyr2;
+      if (fn == null) return false;
+      final xSpan = 1 + (n - 1) * incX.abs();
+      final ySpan = 1 + (n - 1) * incY.abs();
+      final aSpan = (n - 1) * lda + n;
+      using((arena) {
+        final xPtr = copyFloat64ToArena(arena, x, xOffset, xSpan);
+        final yPtr = copyFloat64ToArena(arena, y, yOffset, ySpan);
+        final aPtr = copyFloat64ToArena(arena, a, aOffset, aSpan);
+        fn(cblasRowMajor, uplo, n, alpha, xPtr, incX, yPtr, incY, aPtr, lda);
+        copyFloat64FromArena(aPtr, a, aOffset, aSpan);
+      });
+      mirrorSymmetricDouble(a, aOffset, n, lda, uplo);
+      return true;
+    }
     final xView = xOffset == 0 ? x : Float64List.sublistView(x, xOffset);
     final yView = yOffset == 0 ? y : Float64List.sublistView(y, yOffset);
     final aView = aOffset == 0 ? a : Float64List.sublistView(a, aOffset);
@@ -331,6 +495,22 @@ abstract final class BlasNative {
       return true;
     }
     if (!_hasSsyr2) return false;
+    if (useDynamicLookup) {
+      final fn = _dynSsyr2;
+      if (fn == null) return false;
+      final xSpan = 1 + (n - 1) * incX.abs();
+      final ySpan = 1 + (n - 1) * incY.abs();
+      final aSpan = (n - 1) * lda + n;
+      using((arena) {
+        final xPtr = copyFloat32ToArena(arena, x, xOffset, xSpan);
+        final yPtr = copyFloat32ToArena(arena, y, yOffset, ySpan);
+        final aPtr = copyFloat32ToArena(arena, a, aOffset, aSpan);
+        fn(cblasRowMajor, uplo, n, alpha, xPtr, incX, yPtr, incY, aPtr, lda);
+        copyFloat32FromArena(aPtr, a, aOffset, aSpan);
+      });
+      mirrorSymmetricFloat(a, aOffset, n, lda, uplo);
+      return true;
+    }
     final xView = xOffset == 0 ? x : Float32List.sublistView(x, xOffset);
     final yView = yOffset == 0 ? y : Float32List.sublistView(y, yOffset);
     final aView = aOffset == 0 ? a : Float32List.sublistView(a, aOffset);
@@ -364,6 +544,19 @@ abstract final class BlasNative {
   }) {
     if (n <= 0) return true;
     if (!_hasDtrmv) return false;
+    if (useDynamicLookup) {
+      final fn = _dynDtrmv;
+      if (fn == null) return false;
+      final aSpan = (n - 1) * lda + n;
+      final xSpan = 1 + (n - 1) * incX.abs();
+      using((arena) {
+        final aPtr = copyFloat64ToArena(arena, a, aOffset, aSpan);
+        final xPtr = copyFloat64ToArena(arena, x, xOffset, xSpan);
+        fn(cblasRowMajor, uplo, trans, diag, n, aPtr, lda, xPtr, incX);
+        copyFloat64FromArena(xPtr, x, xOffset, xSpan);
+      });
+      return true;
+    }
     final aView = aOffset == 0 ? a : Float64List.sublistView(a, aOffset);
     final xView = xOffset == 0 ? x : Float64List.sublistView(x, xOffset);
     _cblasDtrmv(
@@ -394,6 +587,19 @@ abstract final class BlasNative {
   }) {
     if (n <= 0) return true;
     if (!_hasStrmv) return false;
+    if (useDynamicLookup) {
+      final fn = _dynStrmv;
+      if (fn == null) return false;
+      final aSpan = (n - 1) * lda + n;
+      final xSpan = 1 + (n - 1) * incX.abs();
+      using((arena) {
+        final aPtr = copyFloat32ToArena(arena, a, aOffset, aSpan);
+        final xPtr = copyFloat32ToArena(arena, x, xOffset, xSpan);
+        fn(cblasRowMajor, uplo, trans, diag, n, aPtr, lda, xPtr, incX);
+        copyFloat32FromArena(xPtr, x, xOffset, xSpan);
+      });
+      return true;
+    }
     final aView = aOffset == 0 ? a : Float32List.sublistView(a, aOffset);
     final xView = xOffset == 0 ? x : Float32List.sublistView(x, xOffset);
     _cblasStrmv(
@@ -424,6 +630,19 @@ abstract final class BlasNative {
   }) {
     if (n <= 0) return true;
     if (!_hasDtrsv) return false;
+    if (useDynamicLookup) {
+      final fn = _dynDtrsv;
+      if (fn == null) return false;
+      final aSpan = (n - 1) * lda + n;
+      final xSpan = 1 + (n - 1) * incX.abs();
+      using((arena) {
+        final aPtr = copyFloat64ToArena(arena, a, aOffset, aSpan);
+        final xPtr = copyFloat64ToArena(arena, x, xOffset, xSpan);
+        fn(cblasRowMajor, uplo, trans, diag, n, aPtr, lda, xPtr, incX);
+        copyFloat64FromArena(xPtr, x, xOffset, xSpan);
+      });
+      return true;
+    }
     final aView = aOffset == 0 ? a : Float64List.sublistView(a, aOffset);
     final xView = xOffset == 0 ? x : Float64List.sublistView(x, xOffset);
     _cblasDtrsv(
@@ -454,6 +673,19 @@ abstract final class BlasNative {
   }) {
     if (n <= 0) return true;
     if (!_hasStrsv) return false;
+    if (useDynamicLookup) {
+      final fn = _dynStrsv;
+      if (fn == null) return false;
+      final aSpan = (n - 1) * lda + n;
+      final xSpan = 1 + (n - 1) * incX.abs();
+      using((arena) {
+        final aPtr = copyFloat32ToArena(arena, a, aOffset, aSpan);
+        final xPtr = copyFloat32ToArena(arena, x, xOffset, xSpan);
+        fn(cblasRowMajor, uplo, trans, diag, n, aPtr, lda, xPtr, incX);
+        copyFloat32FromArena(xPtr, x, xOffset, xSpan);
+      });
+      return true;
+    }
     final aView = aOffset == 0 ? a : Float32List.sublistView(a, aOffset);
     final xView = xOffset == 0 ? x : Float32List.sublistView(x, xOffset);
     _cblasStrsv(
@@ -508,6 +740,40 @@ abstract final class BlasNative {
       return true;
     }
     if (!_hasDgemm) return false;
+    if (useDynamicLookup) {
+      final fn = _dynDgemm;
+      if (fn == null) return false;
+      final aRows = transA == cblasNoTrans ? m : k;
+      final aCols = transA == cblasNoTrans ? k : m;
+      final bRows = transB == cblasNoTrans ? k : n;
+      final bCols = transB == cblasNoTrans ? n : k;
+      final aSpan = (aRows - 1) * lda + aCols;
+      final bSpan = (bRows - 1) * ldb + bCols;
+      final cSpan = (m - 1) * ldc + n;
+      using((arena) {
+        final aPtr = copyFloat64ToArena(arena, a, aOffset, aSpan);
+        final bPtr = copyFloat64ToArena(arena, b, bOffset, bSpan);
+        final cPtr = copyFloat64ToArena(arena, c, cOffset, cSpan);
+        fn(
+          cblasRowMajor,
+          transA,
+          transB,
+          m,
+          n,
+          k,
+          alpha,
+          aPtr,
+          lda,
+          bPtr,
+          ldb,
+          beta,
+          cPtr,
+          ldc,
+        );
+        copyFloat64FromArena(cPtr, c, cOffset, cSpan);
+      });
+      return true;
+    }
     final aView = aOffset == 0 ? a : Float64List.sublistView(a, aOffset);
     final bView = bOffset == 0 ? b : Float64List.sublistView(b, bOffset);
     final cView = cOffset == 0 ? c : Float64List.sublistView(c, cOffset);
@@ -566,6 +832,40 @@ abstract final class BlasNative {
       return true;
     }
     if (!_hasSgemm) return false;
+    if (useDynamicLookup) {
+      final fn = _dynSgemm;
+      if (fn == null) return false;
+      final aRows = transA == cblasNoTrans ? m : k;
+      final aCols = transA == cblasNoTrans ? k : m;
+      final bRows = transB == cblasNoTrans ? k : n;
+      final bCols = transB == cblasNoTrans ? n : k;
+      final aSpan = (aRows - 1) * lda + aCols;
+      final bSpan = (bRows - 1) * ldb + bCols;
+      final cSpan = (m - 1) * ldc + n;
+      using((arena) {
+        final aPtr = copyFloat32ToArena(arena, a, aOffset, aSpan);
+        final bPtr = copyFloat32ToArena(arena, b, bOffset, bSpan);
+        final cPtr = copyFloat32ToArena(arena, c, cOffset, cSpan);
+        fn(
+          cblasRowMajor,
+          transA,
+          transB,
+          m,
+          n,
+          k,
+          alpha,
+          aPtr,
+          lda,
+          bPtr,
+          ldb,
+          beta,
+          cPtr,
+          ldc,
+        );
+        copyFloat32FromArena(cPtr, c, cOffset, cSpan);
+      });
+      return true;
+    }
     final aView = aOffset == 0 ? a : Float32List.sublistView(a, aOffset);
     final bView = bOffset == 0 ? b : Float32List.sublistView(b, bOffset);
     final cView = cOffset == 0 ? c : Float32List.sublistView(c, cOffset);
@@ -617,6 +917,22 @@ abstract final class BlasNative {
       return true;
     }
     if (!_hasDsyrk) return false;
+    if (useDynamicLookup) {
+      final fn = _dynDsyrk;
+      if (fn == null) return false;
+      final aRows = trans == cblasNoTrans ? n : k;
+      final aCols = trans == cblasNoTrans ? k : n;
+      final aSpan = (aRows - 1) * lda + aCols;
+      final cSpan = (n - 1) * ldc + n;
+      using((arena) {
+        final aPtr = copyFloat64ToArena(arena, a, aOffset, aSpan);
+        final cPtr = copyFloat64ToArena(arena, c, cOffset, cSpan);
+        fn(cblasRowMajor, uplo, trans, n, k, alpha, aPtr, lda, beta, cPtr, ldc);
+        copyFloat64FromArena(cPtr, c, cOffset, cSpan);
+      });
+      mirrorSymmetricDouble(c, cOffset, n, ldc, uplo);
+      return true;
+    }
     final aView = aOffset == 0 ? a : Float64List.sublistView(a, aOffset);
     final cView = cOffset == 0 ? c : Float64List.sublistView(c, cOffset);
     _cblasDsyrk(
@@ -665,6 +981,22 @@ abstract final class BlasNative {
       return true;
     }
     if (!_hasSsyrk) return false;
+    if (useDynamicLookup) {
+      final fn = _dynSsyrk;
+      if (fn == null) return false;
+      final aRows = trans == cblasNoTrans ? n : k;
+      final aCols = trans == cblasNoTrans ? k : n;
+      final aSpan = (aRows - 1) * lda + aCols;
+      final cSpan = (n - 1) * ldc + n;
+      using((arena) {
+        final aPtr = copyFloat32ToArena(arena, a, aOffset, aSpan);
+        final cPtr = copyFloat32ToArena(arena, c, cOffset, cSpan);
+        fn(cblasRowMajor, uplo, trans, n, k, alpha, aPtr, lda, beta, cPtr, ldc);
+        copyFloat32FromArena(cPtr, c, cOffset, cSpan);
+      });
+      mirrorSymmetricFloat(c, cOffset, n, ldc, uplo);
+      return true;
+    }
     final aView = aOffset == 0 ? a : Float32List.sublistView(a, aOffset);
     final cView = cOffset == 0 ? c : Float32List.sublistView(c, cOffset);
     _cblasSsyrk(
@@ -719,6 +1051,36 @@ abstract final class BlasNative {
       return true;
     }
     if (!_hasDsymm) return false;
+    if (useDynamicLookup) {
+      final fn = _dynDsymm;
+      if (fn == null) return false;
+      final aDim = side == cblasLeft ? m : n;
+      final aSpan = (aDim - 1) * lda + aDim;
+      final bSpan = (m - 1) * ldb + n;
+      final cSpan = (m - 1) * ldc + n;
+      using((arena) {
+        final aPtr = copyFloat64ToArena(arena, a, aOffset, aSpan);
+        final bPtr = copyFloat64ToArena(arena, b, bOffset, bSpan);
+        final cPtr = copyFloat64ToArena(arena, c, cOffset, cSpan);
+        fn(
+          cblasRowMajor,
+          side,
+          uplo,
+          m,
+          n,
+          alpha,
+          aPtr,
+          lda,
+          bPtr,
+          ldb,
+          beta,
+          cPtr,
+          ldc,
+        );
+        copyFloat64FromArena(cPtr, c, cOffset, cSpan);
+      });
+      return true;
+    }
     final aView = aOffset == 0 ? a : Float64List.sublistView(a, aOffset);
     final bView = bOffset == 0 ? b : Float64List.sublistView(b, bOffset);
     final cView = cOffset == 0 ? c : Float64List.sublistView(c, cOffset);
@@ -775,6 +1137,36 @@ abstract final class BlasNative {
       return true;
     }
     if (!_hasSsymm) return false;
+    if (useDynamicLookup) {
+      final fn = _dynSsymm;
+      if (fn == null) return false;
+      final aDim = side == cblasLeft ? m : n;
+      final aSpan = (aDim - 1) * lda + aDim;
+      final bSpan = (m - 1) * ldb + n;
+      final cSpan = (m - 1) * ldc + n;
+      using((arena) {
+        final aPtr = copyFloat32ToArena(arena, a, aOffset, aSpan);
+        final bPtr = copyFloat32ToArena(arena, b, bOffset, bSpan);
+        final cPtr = copyFloat32ToArena(arena, c, cOffset, cSpan);
+        fn(
+          cblasRowMajor,
+          side,
+          uplo,
+          m,
+          n,
+          alpha,
+          aPtr,
+          lda,
+          bPtr,
+          ldb,
+          beta,
+          cPtr,
+          ldc,
+        );
+        copyFloat32FromArena(cPtr, c, cOffset, cSpan);
+      });
+      return true;
+    }
     final aView = aOffset == 0 ? a : Float32List.sublistView(a, aOffset);
     final bView = bOffset == 0 ? b : Float32List.sublistView(b, bOffset);
     final cView = cOffset == 0 ? c : Float32List.sublistView(c, cOffset);
@@ -820,6 +1212,33 @@ abstract final class BlasNative {
       return true;
     }
     if (!_hasDtrmm) return false;
+    if (useDynamicLookup) {
+      final fn = _dynDtrmm;
+      if (fn == null) return false;
+      final aDim = side == cblasLeft ? m : n;
+      final aSpan = (aDim - 1) * lda + aDim;
+      final bSpan = (m - 1) * ldb + n;
+      using((arena) {
+        final aPtr = copyFloat64ToArena(arena, a, aOffset, aSpan);
+        final bPtr = copyFloat64ToArena(arena, b, bOffset, bSpan);
+        fn(
+          cblasRowMajor,
+          side,
+          uplo,
+          transA,
+          diag,
+          m,
+          n,
+          alpha,
+          aPtr,
+          lda,
+          bPtr,
+          ldb,
+        );
+        copyFloat64FromArena(bPtr, b, bOffset, bSpan);
+      });
+      return true;
+    }
     final aView = aOffset == 0 ? a : Float64List.sublistView(a, aOffset);
     final bView = bOffset == 0 ? b : Float64List.sublistView(b, bOffset);
     _cblasDtrmm(
@@ -863,6 +1282,33 @@ abstract final class BlasNative {
       return true;
     }
     if (!_hasStrmm) return false;
+    if (useDynamicLookup) {
+      final fn = _dynStrmm;
+      if (fn == null) return false;
+      final aDim = side == cblasLeft ? m : n;
+      final aSpan = (aDim - 1) * lda + aDim;
+      final bSpan = (m - 1) * ldb + n;
+      using((arena) {
+        final aPtr = copyFloat32ToArena(arena, a, aOffset, aSpan);
+        final bPtr = copyFloat32ToArena(arena, b, bOffset, bSpan);
+        fn(
+          cblasRowMajor,
+          side,
+          uplo,
+          transA,
+          diag,
+          m,
+          n,
+          alpha,
+          aPtr,
+          lda,
+          bPtr,
+          ldb,
+        );
+        copyFloat32FromArena(bPtr, b, bOffset, bSpan);
+      });
+      return true;
+    }
     final aView = aOffset == 0 ? a : Float32List.sublistView(a, aOffset);
     final bView = bOffset == 0 ? b : Float32List.sublistView(b, bOffset);
     _cblasStrmm(
@@ -906,6 +1352,33 @@ abstract final class BlasNative {
       return true;
     }
     if (!_hasDtrsm) return false;
+    if (useDynamicLookup) {
+      final fn = _dynDtrsm;
+      if (fn == null) return false;
+      final aDim = side == cblasLeft ? m : n;
+      final aSpan = (aDim - 1) * lda + aDim;
+      final bSpan = (m - 1) * ldb + n;
+      using((arena) {
+        final aPtr = copyFloat64ToArena(arena, a, aOffset, aSpan);
+        final bPtr = copyFloat64ToArena(arena, b, bOffset, bSpan);
+        fn(
+          cblasRowMajor,
+          side,
+          uplo,
+          transA,
+          diag,
+          m,
+          n,
+          alpha,
+          aPtr,
+          lda,
+          bPtr,
+          ldb,
+        );
+        copyFloat64FromArena(bPtr, b, bOffset, bSpan);
+      });
+      return true;
+    }
     final aView = aOffset == 0 ? a : Float64List.sublistView(a, aOffset);
     final bView = bOffset == 0 ? b : Float64List.sublistView(b, bOffset);
     _cblasDtrsm(
@@ -949,6 +1422,33 @@ abstract final class BlasNative {
       return true;
     }
     if (!_hasStrsm) return false;
+    if (useDynamicLookup) {
+      final fn = _dynStrsm;
+      if (fn == null) return false;
+      final aDim = side == cblasLeft ? m : n;
+      final aSpan = (aDim - 1) * lda + aDim;
+      final bSpan = (m - 1) * ldb + n;
+      using((arena) {
+        final aPtr = copyFloat32ToArena(arena, a, aOffset, aSpan);
+        final bPtr = copyFloat32ToArena(arena, b, bOffset, bSpan);
+        fn(
+          cblasRowMajor,
+          side,
+          uplo,
+          transA,
+          diag,
+          m,
+          n,
+          alpha,
+          aPtr,
+          lda,
+          bPtr,
+          ldb,
+        );
+        copyFloat32FromArena(bPtr, b, bOffset, bSpan);
+      });
+      return true;
+    }
     final aView = aOffset == 0 ? a : Float32List.sublistView(a, aOffset);
     final bView = bOffset == 0 ? b : Float32List.sublistView(b, bOffset);
     _cblasStrsm(
@@ -967,19 +1467,628 @@ abstract final class BlasNative {
     );
     return true;
   }
+
+  // --- Cached DynamicLibrary Lookup Closures (Windows) ---
+
+  static final _dynDdot = lookupSymbol<ffi.NativeFunction<_CblasDdotNative>>(
+    'cblas_ddot',
+    _libs,
+  )?.asFunction<_CblasDdotDart>(isLeaf: true);
+  static final _dynSdot = lookupSymbol<ffi.NativeFunction<_CblasSdotNative>>(
+    'cblas_sdot',
+    _libs,
+  )?.asFunction<_CblasSdotDart>(isLeaf: true);
+  static final _dynDnrm2 = lookupSymbol<ffi.NativeFunction<_CblasDnrm2Native>>(
+    'cblas_dnrm2',
+    _libs,
+  )?.asFunction<_CblasDnrm2Dart>(isLeaf: true);
+  static final _dynSnrm2 = lookupSymbol<ffi.NativeFunction<_CblasSnrm2Native>>(
+    'cblas_snrm2',
+    _libs,
+  )?.asFunction<_CblasSnrm2Dart>(isLeaf: true);
+  static final _dynDaxpy = lookupSymbol<ffi.NativeFunction<_CblasDaxpyNative>>(
+    'cblas_daxpy',
+    _libs,
+  )?.asFunction<_CblasDaxpyDart>(isLeaf: true);
+  static final _dynSaxpy = lookupSymbol<ffi.NativeFunction<_CblasSaxpyNative>>(
+    'cblas_saxpy',
+    _libs,
+  )?.asFunction<_CblasSaxpyDart>(isLeaf: true);
+  static final _dynDscal = lookupSymbol<ffi.NativeFunction<_CblasDscalNative>>(
+    'cblas_dscal',
+    _libs,
+  )?.asFunction<_CblasDscalDart>(isLeaf: true);
+  static final _dynSscal = lookupSymbol<ffi.NativeFunction<_CblasSscalNative>>(
+    'cblas_sscal',
+    _libs,
+  )?.asFunction<_CblasSscalDart>(isLeaf: true);
+  static final _dynDgemv = lookupSymbol<ffi.NativeFunction<_CblasDgemvNative>>(
+    'cblas_dgemv',
+    _libs,
+  )?.asFunction<_CblasDgemvDart>(isLeaf: true);
+  static final _dynSgemv = lookupSymbol<ffi.NativeFunction<_CblasSgemvNative>>(
+    'cblas_sgemv',
+    _libs,
+  )?.asFunction<_CblasSgemvDart>(isLeaf: true);
+  static final _dynDsyr2 = lookupSymbol<ffi.NativeFunction<_CblasDsyr2Native>>(
+    'cblas_dsyr2',
+    _libs,
+  )?.asFunction<_CblasDsyr2Dart>(isLeaf: true);
+  static final _dynSsyr2 = lookupSymbol<ffi.NativeFunction<_CblasSsyr2Native>>(
+    'cblas_ssyr2',
+    _libs,
+  )?.asFunction<_CblasSsyr2Dart>(isLeaf: true);
+  static final _dynDtrmv = lookupSymbol<ffi.NativeFunction<_CblasDtrmvNative>>(
+    'cblas_dtrmv',
+    _libs,
+  )?.asFunction<_CblasDtrmvDart>(isLeaf: true);
+  static final _dynStrmv = lookupSymbol<ffi.NativeFunction<_CblasStrmvNative>>(
+    'cblas_strmv',
+    _libs,
+  )?.asFunction<_CblasStrmvDart>(isLeaf: true);
+  static final _dynDtrsv = lookupSymbol<ffi.NativeFunction<_CblasDtrsvNative>>(
+    'cblas_dtrsv',
+    _libs,
+  )?.asFunction<_CblasDtrsvDart>(isLeaf: true);
+  static final _dynStrsv = lookupSymbol<ffi.NativeFunction<_CblasStrsvNative>>(
+    'cblas_strsv',
+    _libs,
+  )?.asFunction<_CblasStrsvDart>(isLeaf: true);
+  static final _dynDgemm = lookupSymbol<ffi.NativeFunction<_CblasDgemmNative>>(
+    'cblas_dgemm',
+    _libs,
+  )?.asFunction<_CblasDgemmDart>(isLeaf: true);
+  static final _dynSgemm = lookupSymbol<ffi.NativeFunction<_CblasSgemmNative>>(
+    'cblas_sgemm',
+    _libs,
+  )?.asFunction<_CblasSgemmDart>(isLeaf: true);
+  static final _dynDsyrk = lookupSymbol<ffi.NativeFunction<_CblasDsyrkNative>>(
+    'cblas_dsyrk',
+    _libs,
+  )?.asFunction<_CblasDsyrkDart>(isLeaf: true);
+  static final _dynSsyrk = lookupSymbol<ffi.NativeFunction<_CblasSsyrkNative>>(
+    'cblas_ssyrk',
+    _libs,
+  )?.asFunction<_CblasSsyrkDart>(isLeaf: true);
+  static final _dynDsymm = lookupSymbol<ffi.NativeFunction<_CblasDsymmNative>>(
+    'cblas_dsymm',
+    _libs,
+  )?.asFunction<_CblasDsymmDart>(isLeaf: true);
+  static final _dynSsymm = lookupSymbol<ffi.NativeFunction<_CblasSsymmNative>>(
+    'cblas_ssymm',
+    _libs,
+  )?.asFunction<_CblasSsymmDart>(isLeaf: true);
+  static final _dynDtrmm = lookupSymbol<ffi.NativeFunction<_CblasDtrmmNative>>(
+    'cblas_dtrmm',
+    _libs,
+  )?.asFunction<_CblasDtrmmDart>(isLeaf: true);
+  static final _dynStrmm = lookupSymbol<ffi.NativeFunction<_CblasStrmmNative>>(
+    'cblas_strmm',
+    _libs,
+  )?.asFunction<_CblasStrmmDart>(isLeaf: true);
+  static final _dynDtrsm = lookupSymbol<ffi.NativeFunction<_CblasDtrsmNative>>(
+    'cblas_dtrsm',
+    _libs,
+  )?.asFunction<_CblasDtrsmDart>(isLeaf: true);
+  static final _dynStrsm = lookupSymbol<ffi.NativeFunction<_CblasStrsmNative>>(
+    'cblas_strsm',
+    _libs,
+  )?.asFunction<_CblasStrsmDart>(isLeaf: true);
 }
+
+// --- CBLAS Typedefs for Dynamic Lookup ---
+
+typedef _CblasDdotNative = ffi.Double Function(
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+);
+typedef _CblasDdotDart = double Function(
+  int,
+  ffi.Pointer<ffi.Double>,
+  int,
+  ffi.Pointer<ffi.Double>,
+  int,
+);
+
+typedef _CblasSdotNative = ffi.Float Function(
+  ffi.Int32,
+  ffi.Pointer<ffi.Float>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Float>,
+  ffi.Int32,
+);
+typedef _CblasSdotDart = double Function(
+  int,
+  ffi.Pointer<ffi.Float>,
+  int,
+  ffi.Pointer<ffi.Float>,
+  int,
+);
+
+typedef _CblasDnrm2Native = ffi.Double Function(
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+);
+typedef _CblasDnrm2Dart = double Function(int, ffi.Pointer<ffi.Double>, int);
+
+typedef _CblasSnrm2Native = ffi.Float Function(
+  ffi.Int32,
+  ffi.Pointer<ffi.Float>,
+  ffi.Int32,
+);
+typedef _CblasSnrm2Dart = double Function(int, ffi.Pointer<ffi.Float>, int);
+
+typedef _CblasDaxpyNative = ffi.Void Function(
+  ffi.Int32,
+  ffi.Double,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+);
+typedef _CblasDaxpyDart = void Function(
+  int,
+  double,
+  ffi.Pointer<ffi.Double>,
+  int,
+  ffi.Pointer<ffi.Double>,
+  int,
+);
+
+typedef _CblasSaxpyNative = ffi.Void Function(
+  ffi.Int32,
+  ffi.Float,
+  ffi.Pointer<ffi.Float>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Float>,
+  ffi.Int32,
+);
+typedef _CblasSaxpyDart = void Function(
+  int,
+  double,
+  ffi.Pointer<ffi.Float>,
+  int,
+  ffi.Pointer<ffi.Float>,
+  int,
+);
+
+typedef _CblasDscalNative = ffi.Void Function(
+  ffi.Int32,
+  ffi.Double,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+);
+typedef _CblasDscalDart = void Function(
+  int,
+  double,
+  ffi.Pointer<ffi.Double>,
+  int,
+);
+
+typedef _CblasSscalNative = ffi.Void Function(
+  ffi.Int32,
+  ffi.Float,
+  ffi.Pointer<ffi.Float>,
+  ffi.Int32,
+);
+typedef _CblasSscalDart = void Function(
+  int,
+  double,
+  ffi.Pointer<ffi.Float>,
+  int,
+);
+
+typedef _CblasDgemvNative = ffi.Void Function(
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Double,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Double,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+);
+typedef _CblasDgemvDart = void Function(
+  int,
+  int,
+  int,
+  int,
+  double,
+  ffi.Pointer<ffi.Double>,
+  int,
+  ffi.Pointer<ffi.Double>,
+  int,
+  double,
+  ffi.Pointer<ffi.Double>,
+  int,
+);
+
+typedef _CblasSgemvNative = ffi.Void Function(
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Float,
+  ffi.Pointer<ffi.Float>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Float>,
+  ffi.Int32,
+  ffi.Float,
+  ffi.Pointer<ffi.Float>,
+  ffi.Int32,
+);
+typedef _CblasSgemvDart = void Function(
+  int,
+  int,
+  int,
+  int,
+  double,
+  ffi.Pointer<ffi.Float>,
+  int,
+  ffi.Pointer<ffi.Float>,
+  int,
+  double,
+  ffi.Pointer<ffi.Float>,
+  int,
+);
+
+typedef _CblasDsyr2Native = ffi.Void Function(
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Double,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+);
+typedef _CblasDsyr2Dart = void Function(
+  int,
+  int,
+  int,
+  double,
+  ffi.Pointer<ffi.Double>,
+  int,
+  ffi.Pointer<ffi.Double>,
+  int,
+  ffi.Pointer<ffi.Double>,
+  int,
+);
+
+typedef _CblasSsyr2Native = ffi.Void Function(
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Float,
+  ffi.Pointer<ffi.Float>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Float>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Float>,
+  ffi.Int32,
+);
+typedef _CblasSsyr2Dart = void Function(
+  int,
+  int,
+  int,
+  double,
+  ffi.Pointer<ffi.Float>,
+  int,
+  ffi.Pointer<ffi.Float>,
+  int,
+  ffi.Pointer<ffi.Float>,
+  int,
+);
+
+typedef _CblasDtrmvNative = ffi.Void Function(
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+);
+typedef _CblasDtrmvDart = void Function(
+  int,
+  int,
+  int,
+  int,
+  int,
+  ffi.Pointer<ffi.Double>,
+  int,
+  ffi.Pointer<ffi.Double>,
+  int,
+);
+
+typedef _CblasStrmvNative = ffi.Void Function(
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Pointer<ffi.Float>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Float>,
+  ffi.Int32,
+);
+typedef _CblasStrmvDart = void Function(
+  int,
+  int,
+  int,
+  int,
+  int,
+  ffi.Pointer<ffi.Float>,
+  int,
+  ffi.Pointer<ffi.Float>,
+  int,
+);
+
+typedef _CblasDtrsvNative = _CblasDtrmvNative;
+typedef _CblasDtrsvDart = _CblasDtrmvDart;
+typedef _CblasStrsvNative = _CblasStrmvNative;
+typedef _CblasStrsvDart = _CblasStrmvDart;
+
+typedef _CblasDgemmNative = ffi.Void Function(
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Double,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Double,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+);
+typedef _CblasDgemmDart = void Function(
+  int,
+  int,
+  int,
+  int,
+  int,
+  int,
+  double,
+  ffi.Pointer<ffi.Double>,
+  int,
+  ffi.Pointer<ffi.Double>,
+  int,
+  double,
+  ffi.Pointer<ffi.Double>,
+  int,
+);
+
+typedef _CblasSgemmNative = ffi.Void Function(
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Float,
+  ffi.Pointer<ffi.Float>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Float>,
+  ffi.Int32,
+  ffi.Float,
+  ffi.Pointer<ffi.Float>,
+  ffi.Int32,
+);
+typedef _CblasSgemmDart = void Function(
+  int,
+  int,
+  int,
+  int,
+  int,
+  int,
+  double,
+  ffi.Pointer<ffi.Float>,
+  int,
+  ffi.Pointer<ffi.Float>,
+  int,
+  double,
+  ffi.Pointer<ffi.Float>,
+  int,
+);
+
+typedef _CblasDsyrkNative = ffi.Void Function(
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Double,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Double,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+);
+typedef _CblasDsyrkDart = void Function(
+  int,
+  int,
+  int,
+  int,
+  int,
+  double,
+  ffi.Pointer<ffi.Double>,
+  int,
+  double,
+  ffi.Pointer<ffi.Double>,
+  int,
+);
+
+typedef _CblasSsyrkNative = ffi.Void Function(
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Float,
+  ffi.Pointer<ffi.Float>,
+  ffi.Int32,
+  ffi.Float,
+  ffi.Pointer<ffi.Float>,
+  ffi.Int32,
+);
+typedef _CblasSsyrkDart = void Function(
+  int,
+  int,
+  int,
+  int,
+  int,
+  double,
+  ffi.Pointer<ffi.Float>,
+  int,
+  double,
+  ffi.Pointer<ffi.Float>,
+  int,
+);
+
+typedef _CblasDsymmNative = ffi.Void Function(
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Double,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Double,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+);
+typedef _CblasDsymmDart = void Function(
+  int,
+  int,
+  int,
+  int,
+  int,
+  double,
+  ffi.Pointer<ffi.Double>,
+  int,
+  ffi.Pointer<ffi.Double>,
+  int,
+  double,
+  ffi.Pointer<ffi.Double>,
+  int,
+);
+
+typedef _CblasSsymmNative = ffi.Void Function(
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Float,
+  ffi.Pointer<ffi.Float>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Float>,
+  ffi.Int32,
+  ffi.Float,
+  ffi.Pointer<ffi.Float>,
+  ffi.Int32,
+);
+typedef _CblasSsymmDart = void Function(
+  int,
+  int,
+  int,
+  int,
+  int,
+  double,
+  ffi.Pointer<ffi.Float>,
+  int,
+  ffi.Pointer<ffi.Float>,
+  int,
+  double,
+  ffi.Pointer<ffi.Float>,
+  int,
+);
+
+typedef _CblasDtrmmNative = ffi.Void Function(
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Double,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+);
+typedef _CblasDtrmmDart = void Function(
+  int,
+  int,
+  int,
+  int,
+  int,
+  int,
+  int,
+  double,
+  ffi.Pointer<ffi.Double>,
+  int,
+  ffi.Pointer<ffi.Double>,
+  int,
+);
+
+typedef _CblasStrmmNative = ffi.Void Function(
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Float,
+  ffi.Pointer<ffi.Float>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Float>,
+  ffi.Int32,
+);
+typedef _CblasStrmmDart = void Function(
+  int,
+  int,
+  int,
+  int,
+  int,
+  int,
+  int,
+  double,
+  ffi.Pointer<ffi.Float>,
+  int,
+  ffi.Pointer<ffi.Float>,
+  int,
+);
+
+typedef _CblasDtrsmNative = _CblasDtrmmNative;
+typedef _CblasDtrsmDart = _CblasDtrmmDart;
+typedef _CblasStrsmNative = _CblasStrmmNative;
+typedef _CblasStrsmDart = _CblasStrmmDart;
 
 // --- CBLAS Native FFI Declarations ---
 
-@ffi.Native<
-  ffi.Double Function(
-    ffi.Int32,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-  )
->(symbol: 'cblas_ddot', isLeaf: true)
+@ffi.Native<_CblasDdotNative>(symbol: 'cblas_ddot', isLeaf: true)
 external double _cblasDdot(
   int n,
   ffi.Pointer<ffi.Double> x,
@@ -988,15 +2097,7 @@ external double _cblasDdot(
   int incY,
 );
 
-@ffi.Native<
-  ffi.Float Function(
-    ffi.Int32,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-  )
->(symbol: 'cblas_sdot', isLeaf: true)
+@ffi.Native<_CblasSdotNative>(symbol: 'cblas_sdot', isLeaf: true)
 external double _cblasSdot(
   int n,
   ffi.Pointer<ffi.Float> x,
@@ -1005,28 +2106,13 @@ external double _cblasSdot(
   int incY,
 );
 
-@ffi.Native<ffi.Double Function(ffi.Int32, ffi.Pointer<ffi.Double>, ffi.Int32)>(
-  symbol: 'cblas_dnrm2',
-  isLeaf: true,
-)
+@ffi.Native<_CblasDnrm2Native>(symbol: 'cblas_dnrm2', isLeaf: true)
 external double _cblasDnrm2(int n, ffi.Pointer<ffi.Double> x, int incX);
 
-@ffi.Native<ffi.Float Function(ffi.Int32, ffi.Pointer<ffi.Float>, ffi.Int32)>(
-  symbol: 'cblas_snrm2',
-  isLeaf: true,
-)
+@ffi.Native<_CblasSnrm2Native>(symbol: 'cblas_snrm2', isLeaf: true)
 external double _cblasSnrm2(int n, ffi.Pointer<ffi.Float> x, int incX);
 
-@ffi.Native<
-  ffi.Void Function(
-    ffi.Int32,
-    ffi.Double,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-  )
->(symbol: 'cblas_daxpy', isLeaf: true)
+@ffi.Native<_CblasDaxpyNative>(symbol: 'cblas_daxpy', isLeaf: true)
 external void _cblasDaxpy(
   int n,
   double alpha,
@@ -1036,16 +2122,7 @@ external void _cblasDaxpy(
   int incY,
 );
 
-@ffi.Native<
-  ffi.Void Function(
-    ffi.Int32,
-    ffi.Float,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-  )
->(symbol: 'cblas_saxpy', isLeaf: true)
+@ffi.Native<_CblasSaxpyNative>(symbol: 'cblas_saxpy', isLeaf: true)
 external void _cblasSaxpy(
   int n,
   double alpha,
@@ -1055,9 +2132,7 @@ external void _cblasSaxpy(
   int incY,
 );
 
-@ffi.Native<
-  ffi.Void Function(ffi.Int32, ffi.Double, ffi.Pointer<ffi.Double>, ffi.Int32)
->(symbol: 'cblas_dscal', isLeaf: true)
+@ffi.Native<_CblasDscalNative>(symbol: 'cblas_dscal', isLeaf: true)
 external void _cblasDscal(
   int n,
   double alpha,
@@ -1065,9 +2140,7 @@ external void _cblasDscal(
   int incX,
 );
 
-@ffi.Native<
-  ffi.Void Function(ffi.Int32, ffi.Float, ffi.Pointer<ffi.Float>, ffi.Int32)
->(symbol: 'cblas_sscal', isLeaf: true)
+@ffi.Native<_CblasSscalNative>(symbol: 'cblas_sscal', isLeaf: true)
 external void _cblasSscal(
   int n,
   double alpha,
@@ -1075,22 +2148,7 @@ external void _cblasSscal(
   int incX,
 );
 
-@ffi.Native<
-  ffi.Void Function(
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Double,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-    ffi.Double,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-  )
->(symbol: 'cblas_dgemv', isLeaf: true)
+@ffi.Native<_CblasDgemvNative>(symbol: 'cblas_dgemv', isLeaf: true)
 external void _cblasDgemv(
   int layout,
   int transA,
@@ -1106,22 +2164,7 @@ external void _cblasDgemv(
   int incY,
 );
 
-@ffi.Native<
-  ffi.Void Function(
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Float,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-    ffi.Float,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-  )
->(symbol: 'cblas_sgemv', isLeaf: true)
+@ffi.Native<_CblasSgemvNative>(symbol: 'cblas_sgemv', isLeaf: true)
 external void _cblasSgemv(
   int layout,
   int transA,
@@ -1137,20 +2180,7 @@ external void _cblasSgemv(
   int incY,
 );
 
-@ffi.Native<
-  ffi.Void Function(
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Double,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-  )
->(symbol: 'cblas_dsyr2', isLeaf: true)
+@ffi.Native<_CblasDsyr2Native>(symbol: 'cblas_dsyr2', isLeaf: true)
 external void _cblasDsyr2(
   int layout,
   int uplo,
@@ -1164,20 +2194,7 @@ external void _cblasDsyr2(
   int lda,
 );
 
-@ffi.Native<
-  ffi.Void Function(
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Float,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-  )
->(symbol: 'cblas_ssyr2', isLeaf: true)
+@ffi.Native<_CblasSsyr2Native>(symbol: 'cblas_ssyr2', isLeaf: true)
 external void _cblasSsyr2(
   int layout,
   int uplo,
@@ -1191,19 +2208,7 @@ external void _cblasSsyr2(
   int lda,
 );
 
-@ffi.Native<
-  ffi.Void Function(
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-  )
->(symbol: 'cblas_dtrmv', isLeaf: true)
+@ffi.Native<_CblasDtrmvNative>(symbol: 'cblas_dtrmv', isLeaf: true)
 external void _cblasDtrmv(
   int layout,
   int uplo,
@@ -1216,19 +2221,7 @@ external void _cblasDtrmv(
   int incX,
 );
 
-@ffi.Native<
-  ffi.Void Function(
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-  )
->(symbol: 'cblas_strmv', isLeaf: true)
+@ffi.Native<_CblasStrmvNative>(symbol: 'cblas_strmv', isLeaf: true)
 external void _cblasStrmv(
   int layout,
   int uplo,
@@ -1241,24 +2234,7 @@ external void _cblasStrmv(
   int incX,
 );
 
-@ffi.Native<
-  ffi.Void Function(
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Double,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-    ffi.Double,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-  )
->(symbol: 'cblas_dgemm', isLeaf: true)
+@ffi.Native<_CblasDgemmNative>(symbol: 'cblas_dgemm', isLeaf: true)
 external void _cblasDgemm(
   int layout,
   int transA,
@@ -1276,24 +2252,7 @@ external void _cblasDgemm(
   int ldc,
 );
 
-@ffi.Native<
-  ffi.Void Function(
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Float,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-    ffi.Float,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-  )
->(symbol: 'cblas_sgemm', isLeaf: true)
+@ffi.Native<_CblasSgemmNative>(symbol: 'cblas_sgemm', isLeaf: true)
 external void _cblasSgemm(
   int layout,
   int transA,
@@ -1311,21 +2270,7 @@ external void _cblasSgemm(
   int ldc,
 );
 
-@ffi.Native<
-  ffi.Void Function(
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Double,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-    ffi.Double,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-  )
->(symbol: 'cblas_dsyrk', isLeaf: true)
+@ffi.Native<_CblasDsyrkNative>(symbol: 'cblas_dsyrk', isLeaf: true)
 external void _cblasDsyrk(
   int layout,
   int uplo,
@@ -1340,21 +2285,7 @@ external void _cblasDsyrk(
   int ldc,
 );
 
-@ffi.Native<
-  ffi.Void Function(
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Float,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-    ffi.Float,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-  )
->(symbol: 'cblas_ssyrk', isLeaf: true)
+@ffi.Native<_CblasSsyrkNative>(symbol: 'cblas_ssyrk', isLeaf: true)
 external void _cblasSsyrk(
   int layout,
   int uplo,
@@ -1369,23 +2300,7 @@ external void _cblasSsyrk(
   int ldc,
 );
 
-@ffi.Native<
-  ffi.Void Function(
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Double,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-    ffi.Double,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-  )
->(symbol: 'cblas_dsymm', isLeaf: true)
+@ffi.Native<_CblasDsymmNative>(symbol: 'cblas_dsymm', isLeaf: true)
 external void _cblasDsymm(
   int layout,
   int side,
@@ -1402,23 +2317,7 @@ external void _cblasDsymm(
   int ldc,
 );
 
-@ffi.Native<
-  ffi.Void Function(
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Float,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-    ffi.Float,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-  )
->(symbol: 'cblas_ssymm', isLeaf: true)
+@ffi.Native<_CblasSsymmNative>(symbol: 'cblas_ssymm', isLeaf: true)
 external void _cblasSsymm(
   int layout,
   int side,
@@ -1435,22 +2334,7 @@ external void _cblasSsymm(
   int ldc,
 );
 
-@ffi.Native<
-  ffi.Void Function(
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Double,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-  )
->(symbol: 'cblas_dtrmm', isLeaf: true)
+@ffi.Native<_CblasDtrmmNative>(symbol: 'cblas_dtrmm', isLeaf: true)
 external void _cblasDtrmm(
   int layout,
   int side,
@@ -1466,22 +2350,7 @@ external void _cblasDtrmm(
   int ldb,
 );
 
-@ffi.Native<
-  ffi.Void Function(
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Float,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-  )
->(symbol: 'cblas_strmm', isLeaf: true)
+@ffi.Native<_CblasStrmmNative>(symbol: 'cblas_strmm', isLeaf: true)
 external void _cblasStrmm(
   int layout,
   int side,
@@ -1497,19 +2366,7 @@ external void _cblasStrmm(
   int ldb,
 );
 
-@ffi.Native<
-  ffi.Void Function(
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-  )
->(symbol: 'cblas_dtrsv', isLeaf: true)
+@ffi.Native<_CblasDtrsvNative>(symbol: 'cblas_dtrsv', isLeaf: true)
 external void _cblasDtrsv(
   int layout,
   int uplo,
@@ -1522,19 +2379,7 @@ external void _cblasDtrsv(
   int incX,
 );
 
-@ffi.Native<
-  ffi.Void Function(
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-  )
->(symbol: 'cblas_strsv', isLeaf: true)
+@ffi.Native<_CblasStrsvNative>(symbol: 'cblas_strsv', isLeaf: true)
 external void _cblasStrsv(
   int layout,
   int uplo,
@@ -1547,22 +2392,7 @@ external void _cblasStrsv(
   int incX,
 );
 
-@ffi.Native<
-  ffi.Void Function(
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Double,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-    ffi.Pointer<ffi.Double>,
-    ffi.Int32,
-  )
->(symbol: 'cblas_dtrsm', isLeaf: true)
+@ffi.Native<_CblasDtrsmNative>(symbol: 'cblas_dtrsm', isLeaf: true)
 external void _cblasDtrsm(
   int layout,
   int side,
@@ -1578,22 +2408,7 @@ external void _cblasDtrsm(
   int ldb,
 );
 
-@ffi.Native<
-  ffi.Void Function(
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Int32,
-    ffi.Float,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-    ffi.Pointer<ffi.Float>,
-    ffi.Int32,
-  )
->(symbol: 'cblas_strsm', isLeaf: true)
+@ffi.Native<_CblasStrsmNative>(symbol: 'cblas_strsm', isLeaf: true)
 external void _cblasStrsm(
   int layout,
   int side,

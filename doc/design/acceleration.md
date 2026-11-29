@@ -27,8 +27,8 @@
 
 Two compatible mechanisms, preserving leaf-call performance:
 
-- **Immediate 1.0 fix (DynamicLibrary `lookup` caching with leaf `asFunction(isLeaf: true)`)**:
-  Replace bare `@ffi.Native` globals (which require `RTLD_GLOBAL`) on non-Apple or Windows platforms—or unify native function pointers across all platforms via `DynamicLibrary.lookup<ffi.NativeFunction<...>>(symbol).asFunction<...>(isLeaf: true)` cached in `late final` static fields inside `BlasNative`, `LapackNative`, `FftNative`, and `VforceNative`. `asFunction(..., isLeaf: true)` works identically on macOS, Linux, Android, and Windows without relying on `RTLD_GLOBAL` process-global pollution, and eliminates symbol collisions if another package loads a different BLAS/FFTW.
+- **Hybrid POSIX `@ffi.Native` + Windows `DynamicLibrary.lookup` fix (Implemented)**:
+  Because Dart restricts `TypedData.address` exclusively to `@ffi.Native(..., isLeaf: true)` external declarations (passing `.address` to `asFunction` closures is a compile-time error), POSIX platforms (`!useDynamicLookup`) preserve zero-copy `@ffi.Native` + `.address` fast paths via `RTLD_GLOBAL`, while Windows (`useDynamicLookup == true`) resolves symbols directly from opened DLLs via `lookupSymbol<ffi.NativeFunction<...>>(...).asFunction(..., isLeaf: true)` cached closures and `Arena` buffer marshaling (`copyFloat64ToArena` / `copyFloat32ToArena`).
 - **Longer-term Native Assets (`hook/build.dart`)**:
   Optionally bundle/link via `package:hooks` when `@ffi.Native(assetId: ...)` targets a build-hook-resolved asset, keeping pure-Dart fallback when no native library is present or on Web/Wasm.
 

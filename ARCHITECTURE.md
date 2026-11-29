@@ -337,7 +337,8 @@ This document describes the achieved architecture across all subsystems of `pack
     - macOS/iOS: Apple Accelerate framework (`Accelerate.framework/Accelerate`), `libBLAS.dylib`, `liblapack.dylib`, `libfftw3.dylib`.
     - Linux/Android: `libopenblas.so.0`, `libopenblas.so`, `liblapacke.so.3`, `liblapacke.so`, `libblas.so.3`, `liblapack.so.3`, `libfftw3.so.3`, `libfftw3.so`.
     - Windows: `openblas.dll`, `libopenblas.dll`, `liblapacke.dll`, `lapack.dll`, `libfftw3-3.dll`, `fftw3.dll`.
-  - `hasSymbol(symbol, libraries)` tests symbol export availability across loaded handles via `providesSymbol(symbol)`.
+  - `hasSymbol(symbol, libraries)` tests symbol export availability across loaded handles via `providesSymbol(symbol)`, and `lookupSymbol(symbol, libraries)` resolves `Pointer<NativeFunction<T>>` handles directly from opened libraries.
+  - Because `TypedData.address` is restricted to `@ffi.Native(..., isLeaf: true)` external calls in Dart, POSIX platforms (`!useDynamicLookup`) retain `@ffi.Native` zero-copy `.address` calls via `RTLD_GLOBAL`, whereas Windows (`useDynamicLookup == true`, since `DynamicLibrary.open` does not export DLL symbols globally) routes through cached `lookupSymbol(...).asFunction(isLeaf: true)` closures backed by `Arena` buffer copies (`copyFloat64ToArena`/`copyFloat32ToArena`).
   - Platforms without FFI support conditionally compile against stubs (`*_stub.dart`) with zero runtime overhead or code bloat.
 
 ### 5.3 Unified BLAS Subsystem (`lib/src/acceleration/blas/`)
@@ -380,7 +381,7 @@ This document describes the achieved architecture across all subsystems of `pack
 
 - **Reasoning**: Passing memory directly between Dart and native code avoids expensive off-heap memory management and copies.
 - **Implementation & Constraints**:
-  - Direct Typed Data Addresses: Hardware acceleration routines bind to native symbols via `@ffi.Native(isLeaf: true)` external declarations.
+  - Direct Typed Data Addresses: Hardware acceleration routines bind to native symbols via `@ffi.Native(isLeaf: true)` external declarations on POSIX and cached `DynamicLibrary.lookup` leaf functions (`useDynamicLookup`) on Windows.
   - Zero-Copy Addresses: Standard `Float64List` and `Float32List` buffers pass directly to native routines via `.address` (or `Float64List.sublistView(list, offset).address` for offset slices), with static per-isolate 1-element typed-data scratch buffers avoiding per-call FFI heap allocations in `VforceNative`.
   - Leaf Calls: Native functions are marked `isLeaf: true`, allowing the Dart runtime to pin typed data memory during the call without garbage collector interference.
   - Strict Parameter Contracts: Internal native and fallback methods enforce strictly named, non-null, `required` parameters with zero optionals, guaranteeing unambiguous call signatures.

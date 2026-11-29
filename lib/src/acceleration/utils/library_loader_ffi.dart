@@ -2,12 +2,26 @@
 
 import 'dart:ffi' as ffi;
 import 'dart:io' show Platform;
+import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
+import 'package:meta/meta.dart';
 
 List<ffi.DynamicLibrary>? _cachedBlasLibs;
 List<ffi.DynamicLibrary>? _cachedVdspLibs;
 List<ffi.DynamicLibrary>? _cachedFftLibs;
+bool? _useDynamicLookupOverride;
+
+/// Whether native calls must resolve via [ffi.DynamicLibrary.lookup] and
+/// [Arena] buffer copies rather than process-global `@ffi.Native` symbols.
+///
+/// Defaults to `true` on Windows, where `DynamicLibrary.open` does not export
+/// DLL symbols into a global `RTLD_GLOBAL` namespace.
+bool get useDynamicLookup => _useDynamicLookupOverride ?? Platform.isWindows;
+
+/// Overrides [useDynamicLookup] for testing dynamic lookup paths on POSIX.
+@visibleForTesting
+set useDynamicLookupOverride(bool? value) => _useDynamicLookupOverride = value;
 
 /// Loads and caches platform BLAS/LAPACK dynamic libraries.
 List<ffi.DynamicLibrary> get platformBlasLibraries =>
@@ -27,6 +41,73 @@ bool hasSymbol(String symbolName, List<ffi.DynamicLibrary> libraries) {
     if (lib.providesSymbol(symbolName)) return true;
   }
   return false;
+}
+
+/// Looks up [symbolName] across [libraries], returning `null` if absent.
+ffi.Pointer<T>? lookupSymbol<T extends ffi.NativeType>(
+  String symbolName,
+  List<ffi.DynamicLibrary> libraries,
+) {
+  for (final lib in libraries) {
+    if (lib.providesSymbol(symbolName)) {
+      return lib.lookup<T>(symbolName);
+    }
+  }
+  return null;
+}
+
+/// Allocates a native [ffi.Double] buffer in [arena] and copies [length]
+/// elements from [list] starting at [offset].
+ffi.Pointer<ffi.Double> copyFloat64ToArena(
+  Arena arena,
+  Float64List list,
+  int offset,
+  int length,
+) {
+  final ptr = arena<ffi.Double>(length);
+  if (length > 0) {
+    ptr.asTypedList(length).setRange(0, length, list, offset);
+  }
+  return ptr;
+}
+
+/// Copies [length] elements from native [ptr] into [list] starting at [offset].
+void copyFloat64FromArena(
+  ffi.Pointer<ffi.Double> ptr,
+  Float64List list,
+  int offset,
+  int length,
+) {
+  if (length > 0) {
+    list.setRange(offset, offset + length, ptr.asTypedList(length));
+  }
+}
+
+/// Allocates a native [ffi.Float] buffer in [arena] and copies [length]
+/// elements from [list] starting at [offset].
+ffi.Pointer<ffi.Float> copyFloat32ToArena(
+  Arena arena,
+  Float32List list,
+  int offset,
+  int length,
+) {
+  final ptr = arena<ffi.Float>(length);
+  if (length > 0) {
+    ptr.asTypedList(length).setRange(0, length, list, offset);
+  }
+  return ptr;
+}
+
+/// Copies [length] elements from native [ptr] into [list] starting at [offset].
+void copyFloat32FromArena(
+  ffi.Pointer<ffi.Float> ptr,
+  Float32List list,
+  int offset,
+  int length,
+) {
+  if (length > 0) {
+    list.setRange(offset, offset + length, ptr.asTypedList(length));
+  }
 }
 
 List<ffi.DynamicLibrary> _openLibraries(List<String> names) {

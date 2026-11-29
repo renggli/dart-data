@@ -3,6 +3,8 @@ import 'dart:ffi' as ffi;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:ffi/ffi.dart';
+
 import '../../type/types/complex.dart';
 import '../utils/library_loader_ffi.dart';
 
@@ -371,16 +373,33 @@ abstract final class FftNative {
       final oldestKey = cache.keys.first;
       final evicted = cache.remove(oldestKey);
       if (evicted != null && evicted != ffi.nullptr) {
-        _fftwDestroyPlan(evicted);
+        if (useDynamicLookup) {
+          _dynFftwDestroyPlan?.call(evicted);
+        } else {
+          _fftwDestroyPlan(evicted);
+        }
       }
     }
-    final created = _fftwPlanDft1d(
-      n,
-      ffi.nullptr,
-      ffi.nullptr,
-      inverse ? _fftwBackward : _fftwForward,
-      _fftwEstimate | _fftwUnaligned,
-    );
+    final ffi.Pointer<ffi.Void> created;
+    if (useDynamicLookup) {
+      final fn = _dynFftwPlanDft1d;
+      if (fn == null) return null;
+      created = fn(
+        n,
+        ffi.nullptr,
+        ffi.nullptr,
+        inverse ? _fftwBackward : _fftwForward,
+        _fftwEstimate | _fftwUnaligned,
+      );
+    } else {
+      created = _fftwPlanDft1d(
+        n,
+        ffi.nullptr,
+        ffi.nullptr,
+        inverse ? _fftwBackward : _fftwForward,
+        _fftwEstimate | _fftwUnaligned,
+      );
+    }
     if (created != ffi.nullptr) {
       cache[n] = created;
     }
@@ -401,17 +420,35 @@ abstract final class FftNative {
       final oldestKey = cache.keys.first;
       final evicted = cache.remove(oldestKey);
       if (evicted != null && evicted != ffi.nullptr) {
-        _fftwDestroyPlan(evicted);
+        if (useDynamicLookup) {
+          _dynFftwDestroyPlan?.call(evicted);
+        } else {
+          _fftwDestroyPlan(evicted);
+        }
       }
     }
-    final created = _fftwPlanDft2d(
-      rows,
-      cols,
-      ffi.nullptr,
-      ffi.nullptr,
-      inverse ? _fftwBackward : _fftwForward,
-      _fftwEstimate | _fftwUnaligned,
-    );
+    final ffi.Pointer<ffi.Void> created;
+    if (useDynamicLookup) {
+      final fn = _dynFftwPlanDft2d;
+      if (fn == null) return null;
+      created = fn(
+        rows,
+        cols,
+        ffi.nullptr,
+        ffi.nullptr,
+        inverse ? _fftwBackward : _fftwForward,
+        _fftwEstimate | _fftwUnaligned,
+      );
+    } else {
+      created = _fftwPlanDft2d(
+        rows,
+        cols,
+        ffi.nullptr,
+        ffi.nullptr,
+        inverse ? _fftwBackward : _fftwForward,
+        _fftwEstimate | _fftwUnaligned,
+      );
+    }
     if (created != ffi.nullptr) {
       cache[key] = created;
     }
@@ -433,11 +470,21 @@ abstract final class FftNative {
     }
 
     final data = buffer.data;
-    _fftwExecuteDft(plan, data.address, data.address);
+    final totalFloats = 2 * length;
+    if (useDynamicLookup) {
+      final fn = _dynFftwExecuteDft;
+      if (fn == null) return false;
+      using((arena) {
+        final bufPtr = copyFloat64ToArena(arena, data, 0, totalFloats);
+        fn(plan, bufPtr, bufPtr);
+        copyFloat64FromArena(bufPtr, data, 0, totalFloats);
+      });
+    } else {
+      _fftwExecuteDft(plan, data.address, data.address);
+    }
 
     if (inverse) {
       final factor = 1.0 / length;
-      final totalFloats = 2 * length;
       for (var i = 0; i < totalFloats; i++) {
         data[i] *= factor;
       }
@@ -463,11 +510,21 @@ abstract final class FftNative {
     }
 
     final data = buffer.data;
-    _fftwExecuteDft(plan, data.address, data.address);
+    final totalFloats = 2 * total;
+    if (useDynamicLookup) {
+      final fn = _dynFftwExecuteDft;
+      if (fn == null) return false;
+      using((arena) {
+        final bufPtr = copyFloat64ToArena(arena, data, 0, totalFloats);
+        fn(plan, bufPtr, bufPtr);
+        copyFloat64FromArena(bufPtr, data, 0, totalFloats);
+      });
+    } else {
+      _fftwExecuteDft(plan, data.address, data.address);
+    }
 
     if (inverse) {
       final factor = 1.0 / total;
-      final totalFloats = 2 * total;
       for (var i = 0; i < totalFloats; i++) {
         data[i] *= factor;
       }
@@ -511,7 +568,74 @@ abstract final class FftNative {
   static final Map<int, ffi.Pointer<ffi.Void>> _fftw1dInvPlans = {};
   static final Map<int, ffi.Pointer<ffi.Void>> _fftw2dFwdPlans = {};
   static final Map<int, ffi.Pointer<ffi.Void>> _fftw2dInvPlans = {};
+
+  static final _dynFftwPlanDft1d =
+      lookupSymbol<ffi.NativeFunction<_FftwPlanDft1dNative>>(
+        'fftw_plan_dft_1d',
+        _libs,
+      )?.asFunction<_FftwPlanDft1dDart>(isLeaf: true);
+  static final _dynFftwPlanDft2d =
+      lookupSymbol<ffi.NativeFunction<_FftwPlanDft2dNative>>(
+        'fftw_plan_dft_2d',
+        _libs,
+      )?.asFunction<_FftwPlanDft2dDart>(isLeaf: true);
+  static final _dynFftwDestroyPlan =
+      lookupSymbol<ffi.NativeFunction<_FftwDestroyPlanNative>>(
+        'fftw_destroy_plan',
+        _libs,
+      )?.asFunction<_FftwDestroyPlanDart>(isLeaf: true);
+  static final _dynFftwExecuteDft =
+      lookupSymbol<ffi.NativeFunction<_FftwExecuteDftNative>>(
+        'fftw_execute_dft',
+        _libs,
+      )?.asFunction<_FftwExecuteDftDart>(isLeaf: true);
 }
+
+typedef _FftwPlanDft1dNative = ffi.Pointer<ffi.Void> Function(
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Uint32,
+);
+typedef _FftwPlanDft1dDart = ffi.Pointer<ffi.Void> Function(
+  int,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Double>,
+  int,
+  int,
+);
+
+typedef _FftwPlanDft2dNative = ffi.Pointer<ffi.Void> Function(
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Uint32,
+);
+typedef _FftwPlanDft2dDart = ffi.Pointer<ffi.Void> Function(
+  int,
+  int,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Double>,
+  int,
+  int,
+);
+
+typedef _FftwDestroyPlanNative = ffi.Void Function(ffi.Pointer<ffi.Void>);
+typedef _FftwDestroyPlanDart = void Function(ffi.Pointer<ffi.Void>);
+
+typedef _FftwExecuteDftNative = ffi.Void Function(
+  ffi.Pointer<ffi.Void>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Double>,
+);
+typedef _FftwExecuteDftDart = void Function(
+  ffi.Pointer<ffi.Void>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Double>,
+);
 
 // --- FFI Function Bindings ---
 

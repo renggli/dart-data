@@ -66,9 +66,24 @@ abstract final class LapackNative {
     final aRequired = aOffset + (n - 1) * lda + n;
     if (a.length < aRequired) return false;
 
-    final aView = aOffset == 0 ? a : Float64List.sublistView(a, aOffset);
-
     if (_hasLapackeDpotrf) {
+      if (useDynamicLookup) {
+        final fn = _dynLapackeDpotrf;
+        if (fn == null) return null;
+        final aSpan = (n - 1) * lda + n;
+        return using((arena) {
+          final aPtr = copyFloat64ToArena(arena, a, aOffset, aSpan);
+          final info = fn(cblasRowMajor, isUpper ? 85 : 76, n, aPtr, lda);
+          if (info != 0) return false;
+          for (var i = 0; i < n; i++) {
+            final d = aPtr[i * lda + i];
+            if (!d.isFinite || !(d > 0.0)) return false;
+          }
+          copyFloat64FromArena(aPtr, a, aOffset, aSpan);
+          return true;
+        });
+      }
+      final aView = aOffset == 0 ? a : Float64List.sublistView(a, aOffset);
       final info = _lapackeDpotrf(
         cblasRowMajor,
         isUpper ? 85 : 76,
@@ -92,6 +107,22 @@ abstract final class LapackNative {
         final ldaPtr = arena<ffi.Int32>()..value = lda;
         final info = arena<ffi.Int32>();
 
+        if (useDynamicLookup) {
+          final fn = _dynFortranDpotrf;
+          if (fn == null) return null;
+          final aSpan = (n - 1) * lda + n;
+          final aPtr = copyFloat64ToArena(arena, a, aOffset, aSpan);
+          fn(uploPtr, nPtr, aPtr, ldaPtr, info);
+          if (info.value != 0) return false;
+          for (var i = 0; i < n; i++) {
+            final d = aPtr[i * lda + i];
+            if (!d.isFinite || !(d > 0.0)) return false;
+          }
+          copyFloat64FromArena(aPtr, a, aOffset, aSpan);
+          return true;
+        }
+
+        final aView = aOffset == 0 ? a : Float64List.sublistView(a, aOffset);
         _fortranDpotrf(uploPtr, nPtr, aView.address, ldaPtr, info);
         if (info.value != 0) return false;
         for (var i = 0; i < n; i++) {
@@ -147,7 +178,7 @@ abstract final class LapackNative {
           }
         }
 
-        final isContiguous1D = nrhs == 1 && ldb == 1;
+        final isContiguous1D = nrhs == 1 && ldb == 1 && !useDynamicLookup;
         final ipiv = arena<ffi.Int32>(n);
 
         if (isContiguous1D) {
@@ -186,27 +217,11 @@ abstract final class LapackNative {
               bPtr[i * ldb + j] = b[bOffset + i * ldb + j];
             }
           }
-          final info = _hasLapackeDgesv
-              ? _lapackeDgesv(
-                  cblasRowMajor,
-                  n,
-                  nrhs,
-                  aPtr,
-                  lda,
-                  ipiv,
-                  bPtr,
-                  ldb,
-                )
-              : _clapackDgesv(
-                  cblasRowMajor,
-                  n,
-                  nrhs,
-                  aPtr,
-                  lda,
-                  ipiv,
-                  bPtr,
-                  ldb,
-                );
+          final lapackeFn = useDynamicLookup ? _dynLapackeDgesv : _lapackeDgesv;
+          final clapackFn = useDynamicLookup ? _dynClapackDgesv : _clapackDgesv;
+          final fn = _hasLapackeDgesv ? lapackeFn : clapackFn;
+          if (fn == null) return null;
+          final info = fn(cblasRowMajor, n, nrhs, aPtr, lda, ipiv, bPtr, ldb);
           if (info == 0) {
             for (var i = 0; i < n; i++) {
               if (aPtr[i * lda + i].isNaN) return false;
@@ -246,16 +261,9 @@ abstract final class LapackNative {
         final ipiv = arena<ffi.Int32>(n);
         final info = arena<ffi.Int32>();
 
-        _fortranDgesv(
-          nPtr,
-          nrhsPtr,
-          aFortran,
-          ldaPtr,
-          ipiv,
-          bFortran,
-          ldbPtr,
-          info,
-        );
+        final fn = useDynamicLookup ? _dynFortranDgesv : _fortranDgesv;
+        if (fn == null) return null;
+        fn(nPtr, nrhsPtr, aFortran, ldaPtr, ipiv, bFortran, ldbPtr, info);
 
         if (info.value == 0) {
           for (var i = 0; i < n; i++) {
@@ -300,9 +308,40 @@ abstract final class LapackNative {
       }
     }
 
-    final bView = bOffset == 0 ? b : Float64List.sublistView(b, bOffset);
-
     if (_hasLapackeDgels) {
+      if (useDynamicLookup) {
+        final fn = _dynLapackeDgels;
+        if (fn == null) return null;
+        final maxMN = m > n ? m : n;
+        final bSpan = (maxMN - 1) * ldb + nrhs;
+        return using((arena) {
+          final aCopy = arena<ffi.Double>(m * n);
+          for (var i = 0; i < m; i++) {
+            for (var j = 0; j < n; j++) {
+              aCopy[i * n + j] = a[aOffset + i * lda + j];
+            }
+          }
+          final bPtr = copyFloat64ToArena(arena, b, bOffset, bSpan);
+          final info = fn(cblasRowMajor, 78, m, n, nrhs, aCopy, n, bPtr, ldb);
+          if (info == 0) {
+            final minMN = m < n ? m : n;
+            var maxDiag = 0.0;
+            for (var k = 0; k < minMN; k++) {
+              final d = aCopy[k * n + k].abs();
+              if (d > maxDiag) maxDiag = d;
+            }
+            if (!(maxDiag > 0.0)) return false;
+            final tol = 10.0 * maxMN * 2.220446049250313e-16 * maxDiag;
+            for (var k = 0; k < minMN; k++) {
+              if (!(aCopy[k * n + k].abs() >= tol)) return false;
+            }
+            copyFloat64FromArena(bPtr, b, bOffset, bSpan);
+            return true;
+          }
+          return false;
+        });
+      }
+      final bView = bOffset == 0 ? b : Float64List.sublistView(b, bOffset);
       final aCopy = Float64List(m * n);
       for (var i = 0; i < m; i++) {
         for (var j = 0; j < n; j++) {
@@ -340,6 +379,8 @@ abstract final class LapackNative {
 
     if (_hasDgels) {
       return using((arena) {
+        final fn = useDynamicLookup ? _dynFortranDgels : _fortranDgels;
+        if (fn == null) return null;
         final maxMN = m > n ? m : n;
         final fA = arena<ffi.Double>(m * n);
         for (var i = 0; i < m; i++) {
@@ -365,7 +406,7 @@ abstract final class LapackNative {
 
         final lworkQuery = arena<ffi.Int32>()..value = -1;
         final workQuery = arena<ffi.Double>(1);
-        _fortranDgels(
+        fn(
           trans,
           mPtr,
           nPtr,
@@ -385,7 +426,7 @@ abstract final class LapackNative {
         final work = arena<ffi.Double>(lworkVal);
         final lwork = arena<ffi.Int32>()..value = lworkVal;
 
-        _fortranDgels(
+        fn(
           trans,
           mPtr,
           nPtr,
@@ -459,10 +500,39 @@ abstract final class LapackNative {
       }
     }
 
-    final aView = aOffset == 0 ? a : Float64List.sublistView(a, aOffset);
-    final wView = wOffset == 0 ? w : Float64List.sublistView(w, wOffset);
-
     if (_hasLapackeDsyev) {
+      if (useDynamicLookup) {
+        final fn = _dynLapackeDsyev;
+        if (fn == null) return null;
+        final aSpan = (n - 1) * lda + n;
+        return using((arena) {
+          final aPtr = copyFloat64ToArena(arena, a, aOffset, aSpan);
+          final wPtr = arena<ffi.Double>(n);
+          final info = fn(
+            cblasRowMajor,
+            normJobz.codeUnitAt(0),
+            uplo == cblasUpper ? 85 : 76,
+            n,
+            aPtr,
+            lda,
+            wPtr,
+          );
+          if (info == 0) {
+            for (var i = 0; i < n; i++) {
+              final wi = wPtr[i];
+              if (wi.isNaN || wi.isInfinite) return false;
+            }
+            copyFloat64FromArena(wPtr, w, wOffset, n);
+            if (normJobz == 'V') {
+              copyFloat64FromArena(aPtr, a, aOffset, aSpan);
+            }
+            return true;
+          }
+          return false;
+        });
+      }
+      final aView = aOffset == 0 ? a : Float64List.sublistView(a, aOffset);
+      final wView = wOffset == 0 ? w : Float64List.sublistView(w, wOffset);
       final info = _lapackeDsyev(
         cblasRowMajor,
         normJobz.codeUnitAt(0),
@@ -484,6 +554,8 @@ abstract final class LapackNative {
 
     if (_hasDsyev) {
       return using((arena) {
+        final fn = useDynamicLookup ? _dynFortranDsyev : _fortranDsyev;
+        if (fn == null) return null;
         final fA = arena<ffi.Double>(n * n);
         for (var i = 0; i < n; i++) {
           for (var j = 0; j < n; j++) {
@@ -504,20 +576,11 @@ abstract final class LapackNative {
         final nPtr = arena<ffi.Int32>()..value = n;
         final ldaPtr = arena<ffi.Int32>()..value = n;
         final info = arena<ffi.Int32>();
+        final fW = arena<ffi.Double>(n);
 
         final lworkQuery = arena<ffi.Int32>()..value = -1;
         final workQuery = arena<ffi.Double>(1);
-        _fortranDsyev(
-          jobzPtr,
-          uploPtr,
-          nPtr,
-          fA,
-          ldaPtr,
-          wView.address,
-          workQuery,
-          lworkQuery,
-          info,
-        );
+        fn(jobzPtr, uploPtr, nPtr, fA, ldaPtr, fW, workQuery, lworkQuery, info);
         if (info.value != 0) return false;
 
         final optLwork = workQuery[0].toInt();
@@ -527,22 +590,13 @@ abstract final class LapackNative {
         final work = arena<ffi.Double>(lworkVal);
         final lwork = arena<ffi.Int32>()..value = lworkVal;
 
-        _fortranDsyev(
-          jobzPtr,
-          uploPtr,
-          nPtr,
-          fA,
-          ldaPtr,
-          wView.address,
-          work,
-          lwork,
-          info,
-        );
+        fn(jobzPtr, uploPtr, nPtr, fA, ldaPtr, fW, work, lwork, info);
         if (info.value == 0) {
           for (var i = 0; i < n; i++) {
-            final wi = w[wOffset + i];
+            final wi = fW[i];
             if (wi.isNaN || wi.isInfinite) return false;
           }
+          copyFloat64FromArena(fW, w, wOffset, n);
           if (normJobz == 'V') {
             for (var i = 0; i < n; i++) {
               for (var j = 0; j < n; j++) {
@@ -593,10 +647,39 @@ abstract final class LapackNative {
       }
     }
 
-    final aView = aOffset == 0 ? a : Float32List.sublistView(a, aOffset);
-    final wView = wOffset == 0 ? w : Float32List.sublistView(w, wOffset);
-
     if (_hasLapackeSsyev) {
+      if (useDynamicLookup) {
+        final fn = _dynLapackeSsyev;
+        if (fn == null) return null;
+        final aSpan = (n - 1) * lda + n;
+        return using((arena) {
+          final aPtr = copyFloat32ToArena(arena, a, aOffset, aSpan);
+          final wPtr = arena<ffi.Float>(n);
+          final info = fn(
+            cblasRowMajor,
+            normJobz.codeUnitAt(0),
+            uplo == cblasUpper ? 85 : 76,
+            n,
+            aPtr,
+            lda,
+            wPtr,
+          );
+          if (info == 0) {
+            for (var i = 0; i < n; i++) {
+              final wi = wPtr[i];
+              if (wi.isNaN || wi.isInfinite) return false;
+            }
+            copyFloat32FromArena(wPtr, w, wOffset, n);
+            if (normJobz == 'V') {
+              copyFloat32FromArena(aPtr, a, aOffset, aSpan);
+            }
+            return true;
+          }
+          return false;
+        });
+      }
+      final aView = aOffset == 0 ? a : Float32List.sublistView(a, aOffset);
+      final wView = wOffset == 0 ? w : Float32List.sublistView(w, wOffset);
       final info = _lapackeSsyev(
         cblasRowMajor,
         normJobz.codeUnitAt(0),
@@ -618,6 +701,8 @@ abstract final class LapackNative {
 
     if (_hasSsyev) {
       return using((arena) {
+        final fn = useDynamicLookup ? _dynFortranSsyev : _fortranSsyev;
+        if (fn == null) return null;
         final fA = arena<ffi.Float>(n * n);
         for (var i = 0; i < n; i++) {
           for (var j = 0; j < n; j++) {
@@ -638,20 +723,11 @@ abstract final class LapackNative {
         final nPtr = arena<ffi.Int32>()..value = n;
         final ldaPtr = arena<ffi.Int32>()..value = n;
         final info = arena<ffi.Int32>();
+        final fW = arena<ffi.Float>(n);
 
         final lworkQuery = arena<ffi.Int32>()..value = -1;
         final workQuery = arena<ffi.Float>(1);
-        _fortranSsyev(
-          jobzPtr,
-          uploPtr,
-          nPtr,
-          fA,
-          ldaPtr,
-          wView.address,
-          workQuery,
-          lworkQuery,
-          info,
-        );
+        fn(jobzPtr, uploPtr, nPtr, fA, ldaPtr, fW, workQuery, lworkQuery, info);
         if (info.value != 0) return false;
 
         final optLwork = workQuery[0].toInt();
@@ -661,22 +737,13 @@ abstract final class LapackNative {
         final work = arena<ffi.Float>(lworkVal);
         final lwork = arena<ffi.Int32>()..value = lworkVal;
 
-        _fortranSsyev(
-          jobzPtr,
-          uploPtr,
-          nPtr,
-          fA,
-          ldaPtr,
-          wView.address,
-          work,
-          lwork,
-          info,
-        );
+        fn(jobzPtr, uploPtr, nPtr, fA, ldaPtr, fW, work, lwork, info);
         if (info.value == 0) {
           for (var i = 0; i < n; i++) {
-            final wi = w[wOffset + i];
+            final wi = fW[i];
             if (wi.isNaN || wi.isInfinite) return false;
           }
+          copyFloat32FromArena(fW, w, wOffset, n);
           if (normJobz == 'V') {
             for (var i = 0; i < n; i++) {
               for (var j = 0; j < n; j++) {
@@ -748,6 +815,48 @@ abstract final class LapackNative {
             aCopy[i * n + j] = a[aOffset + i * lda + j];
           }
         }
+        final superb = arena<ffi.Double>(math.max(1, minMN));
+
+        if (useDynamicLookup) {
+          final fn = _dynLapackeDgesvd;
+          if (fn == null) return null;
+          final sPtr = arena<ffi.Double>(minMN);
+          final uSpan = normJobu == 'A' ? (m - 1) * effLdu + m : 1;
+          final vtSpan = normJobvt == 'A' ? (n - 1) * effLdvt + n : 1;
+          final uPtr = arena<ffi.Double>(uSpan);
+          final vtPtr = arena<ffi.Double>(vtSpan);
+          final info = fn(
+            cblasRowMajor,
+            normJobu.codeUnitAt(0),
+            normJobvt.codeUnitAt(0),
+            m,
+            n,
+            aCopy,
+            n,
+            sPtr,
+            uPtr,
+            normJobu == 'A' ? effLdu : 1,
+            vtPtr,
+            normJobvt == 'A' ? effLdvt : 1,
+            superb,
+          );
+          if (info == 0) {
+            for (var i = 0; i < minMN; i++) {
+              final si = sPtr[i];
+              if (si.isNaN || si.isInfinite) return false;
+            }
+            copyFloat64FromArena(sPtr, s, sOffset, minMN);
+            if (normJobu == 'A') {
+              copyFloat64FromArena(uPtr, u!, uOffset, uSpan);
+            }
+            if (normJobvt == 'A') {
+              copyFloat64FromArena(vtPtr, vt!, vtOffset, vtSpan);
+            }
+            return true;
+          }
+          return false;
+        }
+
         final sView = sOffset == 0 ? s : Float64List.sublistView(s, sOffset);
         final dummy = Float64List(1);
         final uView = normJobu == 'A'
@@ -756,7 +865,6 @@ abstract final class LapackNative {
         final vtView = normJobvt == 'A'
             ? (vtOffset == 0 ? vt! : Float64List.sublistView(vt!, vtOffset))
             : dummy;
-        final superb = arena<ffi.Double>(math.max(1, minMN));
 
         final info = _lapackeDgesvd(
           cblasRowMajor,
@@ -787,6 +895,8 @@ abstract final class LapackNative {
 
     if (_hasDgesvd) {
       return using((arena) {
+        final fn = useDynamicLookup ? _dynFortranDgesvd : _fortranDgesvd;
+        if (fn == null) return null;
         final fA = arena<ffi.Double>(m * n);
         for (var i = 0; i < m; i++) {
           for (var j = 0; j < n; j++) {
@@ -811,7 +921,7 @@ abstract final class LapackNative {
 
         final lworkQuery = arena<ffi.Int32>()..value = -1;
         final workQuery = arena<ffi.Double>(1);
-        _fortranDgesvd(
+        fn(
           jobuPtr,
           jobvtPtr,
           mPtr,
@@ -831,7 +941,7 @@ abstract final class LapackNative {
         final work = arena<ffi.Double>(optLwork);
         final lworkPtr = arena<ffi.Int32>()..value = optLwork;
 
-        _fortranDgesvd(
+        fn(
           jobuPtr,
           jobvtPtr,
           mPtr,
@@ -876,7 +986,347 @@ abstract final class LapackNative {
 
     return false;
   }
+
+  // --- Cached DynamicLibrary Lookup Closures (Windows) ---
+
+  static final _dynLapackeDpotrf =
+      lookupSymbol<ffi.NativeFunction<_LapackeDpotrfNative>>(
+        'LAPACKE_dpotrf',
+        _libs,
+      )?.asFunction<_LapackeDpotrfDart>(isLeaf: true);
+  static final _dynFortranDpotrf =
+      lookupSymbol<ffi.NativeFunction<_FortranDpotrfNative>>(
+        'dpotrf_',
+        _libs,
+      )?.asFunction<_FortranDpotrfDart>(isLeaf: true);
+  static final _dynLapackeDgesv =
+      lookupSymbol<ffi.NativeFunction<_LapackeDgesvNative>>(
+        'LAPACKE_dgesv',
+        _libs,
+      )?.asFunction<_LapackeDgesvDart>(isLeaf: true);
+  static final _dynClapackDgesv =
+      lookupSymbol<ffi.NativeFunction<_LapackeDgesvNative>>(
+        'clapack_dgesv',
+        _libs,
+      )?.asFunction<_LapackeDgesvDart>(isLeaf: true);
+  static final _dynFortranDgesv =
+      lookupSymbol<ffi.NativeFunction<_FortranDgesvNative>>(
+        'dgesv_',
+        _libs,
+      )?.asFunction<_FortranDgesvDart>(isLeaf: true);
+  static final _dynLapackeDgels =
+      lookupSymbol<ffi.NativeFunction<_LapackeDgelsNative>>(
+        'LAPACKE_dgels',
+        _libs,
+      )?.asFunction<_LapackeDgelsDart>(isLeaf: true);
+  static final _dynFortranDgels =
+      lookupSymbol<ffi.NativeFunction<_FortranDgelsNative>>(
+        'dgels_',
+        _libs,
+      )?.asFunction<_FortranDgelsDart>(isLeaf: true);
+  static final _dynLapackeDsyev =
+      lookupSymbol<ffi.NativeFunction<_LapackeDsyevNative>>(
+        'LAPACKE_dsyev',
+        _libs,
+      )?.asFunction<_LapackeDsyevDart>(isLeaf: true);
+  static final _dynFortranDsyev =
+      lookupSymbol<ffi.NativeFunction<_FortranDsyevNative>>(
+        'dsyev_',
+        _libs,
+      )?.asFunction<_FortranDsyevDart>(isLeaf: true);
+  static final _dynLapackeSsyev =
+      lookupSymbol<ffi.NativeFunction<_LapackeSsyevNative>>(
+        'LAPACKE_ssyev',
+        _libs,
+      )?.asFunction<_LapackeSsyevDart>(isLeaf: true);
+  static final _dynFortranSsyev =
+      lookupSymbol<ffi.NativeFunction<_FortranSsyevNative>>(
+        'ssyev_',
+        _libs,
+      )?.asFunction<_FortranSsyevDart>(isLeaf: true);
+  static final _dynLapackeDgesvd =
+      lookupSymbol<ffi.NativeFunction<_LapackeDgesvdNative>>(
+        'LAPACKE_dgesvd',
+        _libs,
+      )?.asFunction<_LapackeDgesvdDart>(isLeaf: true);
+  static final _dynFortranDgesvd =
+      lookupSymbol<ffi.NativeFunction<_FortranDgesvdNative>>(
+        'dgesvd_',
+        _libs,
+      )?.asFunction<_FortranDgesvdDart>(isLeaf: true);
 }
+
+// --- LAPACK Typedefs for Dynamic Lookup ---
+
+typedef _LapackeDpotrfNative = ffi.Int32 Function(
+  ffi.Int32,
+  ffi.Uint8,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+);
+typedef _LapackeDpotrfDart = int Function(
+  int,
+  int,
+  int,
+  ffi.Pointer<ffi.Double>,
+  int,
+);
+
+typedef _FortranDpotrfNative = ffi.Void Function(
+  ffi.Pointer<ffi.Uint8>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Int32>,
+);
+typedef _FortranDpotrfDart = void Function(
+  ffi.Pointer<ffi.Uint8>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Int32>,
+);
+
+typedef _LapackeDgesvNative = ffi.Int32 Function(
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+);
+typedef _LapackeDgesvDart = int Function(
+  int,
+  int,
+  int,
+  ffi.Pointer<ffi.Double>,
+  int,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  int,
+);
+
+typedef _FortranDgesvNative = ffi.Void Function(
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Int32>,
+);
+typedef _FortranDgesvDart = void Function(
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Int32>,
+);
+
+typedef _LapackeDgelsNative = ffi.Int32 Function(
+  ffi.Int32,
+  ffi.Uint8,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+);
+typedef _LapackeDgelsDart = int Function(
+  int,
+  int,
+  int,
+  int,
+  int,
+  ffi.Pointer<ffi.Double>,
+  int,
+  ffi.Pointer<ffi.Double>,
+  int,
+);
+
+typedef _FortranDgelsNative = ffi.Void Function(
+  ffi.Pointer<ffi.Uint8>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Int32>,
+);
+typedef _FortranDgelsDart = void Function(
+  ffi.Pointer<ffi.Uint8>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Int32>,
+);
+
+typedef _LapackeDsyevNative = ffi.Int32 Function(
+  ffi.Int32,
+  ffi.Uint8,
+  ffi.Uint8,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+);
+typedef _LapackeDsyevDart = int Function(
+  int,
+  int,
+  int,
+  int,
+  ffi.Pointer<ffi.Double>,
+  int,
+  ffi.Pointer<ffi.Double>,
+);
+
+typedef _FortranDsyevNative = ffi.Void Function(
+  ffi.Pointer<ffi.Uint8>,
+  ffi.Pointer<ffi.Uint8>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Int32>,
+);
+typedef _FortranDsyevDart = void Function(
+  ffi.Pointer<ffi.Uint8>,
+  ffi.Pointer<ffi.Uint8>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Int32>,
+);
+
+typedef _LapackeSsyevNative = ffi.Int32 Function(
+  ffi.Int32,
+  ffi.Uint8,
+  ffi.Uint8,
+  ffi.Int32,
+  ffi.Pointer<ffi.Float>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Float>,
+);
+typedef _LapackeSsyevDart = int Function(
+  int,
+  int,
+  int,
+  int,
+  ffi.Pointer<ffi.Float>,
+  int,
+  ffi.Pointer<ffi.Float>,
+);
+
+typedef _FortranSsyevNative = ffi.Void Function(
+  ffi.Pointer<ffi.Uint8>,
+  ffi.Pointer<ffi.Uint8>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Float>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Float>,
+  ffi.Pointer<ffi.Float>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Int32>,
+);
+typedef _FortranSsyevDart = void Function(
+  ffi.Pointer<ffi.Uint8>,
+  ffi.Pointer<ffi.Uint8>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Float>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Float>,
+  ffi.Pointer<ffi.Float>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Int32>,
+);
+
+typedef _LapackeDgesvdNative = ffi.Int32 Function(
+  ffi.Int32,
+  ffi.Uint8,
+  ffi.Uint8,
+  ffi.Int32,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+  ffi.Int32,
+  ffi.Pointer<ffi.Double>,
+);
+typedef _LapackeDgesvdDart = int Function(
+  int,
+  int,
+  int,
+  int,
+  int,
+  ffi.Pointer<ffi.Double>,
+  int,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Double>,
+  int,
+  ffi.Pointer<ffi.Double>,
+  int,
+  ffi.Pointer<ffi.Double>,
+);
+
+typedef _FortranDgesvdNative = ffi.Void Function(
+  ffi.Pointer<ffi.Uint8>,
+  ffi.Pointer<ffi.Uint8>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Int32>,
+);
+typedef _FortranDgesvdDart = void Function(
+  ffi.Pointer<ffi.Uint8>,
+  ffi.Pointer<ffi.Uint8>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Double>,
+  ffi.Pointer<ffi.Int32>,
+  ffi.Pointer<ffi.Int32>,
+);
 
 // --- LAPACK Native FFI Declarations ---
 
