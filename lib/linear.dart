@@ -30,8 +30,9 @@
 ///   symmetric positive-definite systems.
 /// - [SingularValueDecomposition] (`A = U * Sigma * V^T`): Low-rank
 ///   approximations, pseudo-inverses, and PCA.
-/// - [EigenvalueDecomposition] (`A * V = V * Lambda`): Eigenvalues and
-///   eigenvectors of square matrices.
+/// - [EigenvalueDecomposition] and [ComplexEigenvalueDecomposition]
+///   (`A * V = V * Lambda`): Eigenvalues and eigenvectors of real and complex
+///   square matrices.
 /// - Matrix norms: [MatrixNormExtension] computes induced L1, L2,
 ///   L-infinity, and Frobenius norms.
 ///
@@ -82,7 +83,12 @@ import 'src/linear/sparse/csr_matrix.dart';
 import 'src/linear/vector.dart';
 
 export 'src/linear/decomposition/cholesky.dart';
-export 'src/linear/decomposition/eigenvalue.dart';
+export 'src/linear/decomposition/eigenvalue.dart'
+    show
+        ComplexEigenvalueDecomposition,
+        ComplexEigenvalueMatrixExtension,
+        EigenvalueDecomposition,
+        EigenvalueMatrixExtension;
 export 'src/linear/decomposition/lu.dart';
 export 'src/linear/decomposition/norm.dart';
 export 'src/linear/decomposition/qr.dart';

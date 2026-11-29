@@ -4,14 +4,25 @@ import 'package:more/number.dart' show Complex;
 
 import '../../acceleration/blas/cblas_constants.dart';
 import '../../acceleration/lapack/lapack.dart';
+import '../../tensor/layout.dart';
+import '../../tensor/tensor.dart';
 import '../../type/data_type.dart';
+import '../../type/types/complex.dart';
 import '../matrix.dart';
+import '../vector.dart';
 
 /// Extension methods providing Eigenvalue decomposition on numeric matrices.
 extension EigenvalueMatrixExtension<T extends num> on Matrix<T> {
   /// Computes the Eigenvalue decomposition of this square matrix.
   EigenvalueDecomposition get eigenvalue =>
       EigenvalueDecomposition(toDoubleMatrix());
+}
+
+/// Extension methods providing Eigenvalue decomposition on complex matrices.
+extension ComplexEigenvalueMatrixExtension on Matrix<Complex> {
+  /// Computes the Eigenvalue decomposition of this square complex matrix.
+  ComplexEigenvalueDecomposition get eigenvalue =>
+      ComplexEigenvalueDecomposition(this);
 }
 
 /// Eigenvalues and eigenvectors of a real square matrix.
@@ -181,6 +192,170 @@ class EigenvalueDecomposition {
         final aij = a.getUnchecked(i, j).toDouble();
         final aji = a.getUnchecked(j, i).toDouble();
         if ((aij - aji).abs() > tol) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+}
+
+/// Eigenvalues and right eigenvectors of a square [Complex] matrix.
+///
+/// Computes the spectral eigendecomposition `A * V = V * D` where [v] contains
+/// the right eigenvectors as columns and [d] is the diagonal matrix of
+/// eigenvalues ([eigenvalues]). Delegates to LAPACK `zgeev` via [Lapack.zgeev]
+/// (or its pure-Dart Hessenberg QR fallback).
+///
+/// ```dart
+/// final a = Matrix<Complex>.fromRows([
+///   [Complex(2, 0), Complex(0, -1)],
+///   [Complex(0, 1), Complex(2, 0)],
+/// ]);
+/// final eig = a.eigenvalue;
+/// print(eig.realEigenvalues); // [3.0, 1.0]
+/// ```
+class ComplexEigenvalueDecomposition {
+  /// Computes the eigenvalue decomposition of a square complex [matrix].
+  factory(Matrix<Complex> matrix) {
+    if (matrix.rowCount != matrix.colCount) {
+      throw ArgumentError(
+        'Matrix must be square, got ${matrix.rowCount} x ${matrix.colCount}.',
+      );
+    }
+    final n = matrix.colCount;
+    final w = Float64ComplexList(n);
+    final vData = Float64ComplexList(n * n);
+    final v = Matrix<Complex>(
+      Tensor<Complex>.internal(
+        type: DataType.complex,
+        layout: Layout(shape: [n, n]),
+        data: vData,
+      ),
+    );
+    if (n == 0) {
+      return ComplexEigenvalueDecomposition._(n, true, w, v);
+    }
+
+    final isHermitian = _checkHermitian(matrix);
+    final aBuf = Float64ComplexList(n * n);
+    var allFinite = true;
+    for (var i = 0; i < n; i++) {
+      for (var j = 0; j < n; j++) {
+        final c = matrix.getUnchecked(i, j);
+        if (!c.real.isFinite || !c.imaginary.isFinite) {
+          allFinite = false;
+        }
+        aBuf[i * n + j] = c;
+      }
+    }
+
+    if (!allFinite) {
+      _fillNaN(w, vData);
+      return ComplexEigenvalueDecomposition._(n, isHermitian, w, v);
+    }
+
+    final ok = Lapack.zgeev(
+      jobvl: 'N',
+      jobvr: 'V',
+      n: n,
+      a: aBuf,
+      lda: n,
+      w: w,
+      vr: vData,
+      ldvr: n,
+    );
+    if (!ok) {
+      _fillNaN(w, vData);
+    }
+    return ComplexEigenvalueDecomposition._(n, isHermitian, w, v);
+  }
+
+  const new _(this._n, this._isHermitian, this._w, this._v);
+
+  final int _n;
+  final bool _isHermitian;
+  final Float64ComplexList _w;
+  final Matrix<Complex> _v;
+
+  /// Whether the input matrix was detected as Hermitian (`A = A^*`).
+  bool get isHermitian => _isHermitian;
+
+  /// The right eigenvector matrix `V` with eigenvectors in columns.
+  Matrix<Complex> get v => _v.copy();
+
+  /// The diagonal eigenvalue matrix `D`.
+  Matrix<Complex> get d {
+    final result = Matrix<Complex>.filled(
+      _n,
+      _n,
+      Complex.zero,
+      type: DataType.complex,
+    );
+    for (var i = 0; i < _n; i++) {
+      result.setUnchecked(i, i, _w[i]);
+    }
+    return result;
+  }
+
+  /// The complex eigenvalues.
+  List<Complex> get eigenvalues => List<Complex>.generate(_n, (i) => _w[i]);
+
+  /// The real parts of the eigenvalues.
+  Vector<double> get realEigenvalues {
+    final reals = Float64List(_n);
+    for (var i = 0; i < _n; i++) {
+      reals[i] = _w[i].real.toDouble();
+    }
+    return Vector<double>(
+      Tensor<double>.internal(
+        type: DataType.float64,
+        layout: Layout(shape: [_n]),
+        data: reals,
+      ),
+    );
+  }
+
+  /// The imaginary parts of the eigenvalues.
+  Vector<double> get imagEigenvalues {
+    final imags = Float64List(_n);
+    for (var i = 0; i < _n; i++) {
+      imags[i] = _w[i].imaginary.toDouble();
+    }
+    return Vector<double>(
+      Tensor<double>.internal(
+        type: DataType.float64,
+        layout: Layout(shape: [_n]),
+        data: imags,
+      ),
+    );
+  }
+
+  static void _fillNaN(Float64ComplexList w, Float64ComplexList vData) {
+    const nanComplex = Complex(double.nan, double.nan);
+    w.fillRange(0, w.length, nanComplex);
+    vData.fillRange(0, vData.length, nanComplex);
+  }
+
+  static bool _checkHermitian(Matrix<Complex> matrix) {
+    if (matrix.rowCount != matrix.colCount) return false;
+    final n = matrix.rowCount;
+    for (var i = 0; i < n; i++) {
+      final diag = matrix.getUnchecked(i, i);
+      if (!diag.real.isFinite ||
+          !diag.imaginary.isFinite ||
+          diag.imaginary != 0.0) {
+        return false;
+      }
+      for (var j = i + 1; j < n; j++) {
+        final aij = matrix.getUnchecked(i, j);
+        final aji = matrix.getUnchecked(j, i);
+        if (!aij.real.isFinite ||
+            !aij.imaginary.isFinite ||
+            !aji.real.isFinite ||
+            !aji.imaginary.isFinite ||
+            aij.real != aji.real ||
+            aij.imaginary != -aji.imaginary) {
           return false;
         }
       }

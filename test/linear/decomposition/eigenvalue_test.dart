@@ -393,4 +393,136 @@ void main() {
       check(iter30Mat.eigenvalue.eigenvalues.length).equals(4);
     });
   });
+
+  group('Complex Eigenvalue Decomposition', () {
+    accelerationTest(
+      'non-Hermitian complex matrix satisfies A * V = V * D',
+      () {
+        final a = Matrix<Complex>.fromRows([
+          [const Complex(2, 1), const Complex(1, -1), const Complex(0.5, 0.2)],
+          [const Complex(0, 2), const Complex(3, -2), const Complex(1, 0)],
+          [const Complex(1, 0.5), const Complex(0, -1), const Complex(-1, 4)],
+        ], type: DataType.complex);
+
+        final eig = a.eigenvalue;
+        check(eig.isHermitian).isFalse;
+        check(eig.eigenvalues.length).equals(3);
+        check(eig.realEigenvalues.length).equals(3);
+        check(eig.imagEigenvalues.length).equals(3);
+
+        final av = a * eig.v;
+        final vd = eig.v * eig.d;
+        for (var i = 0; i < 3; i++) {
+          check(eig.realEigenvalues[i]).isCloseTo(eig.eigenvalues[i].a, 1e-12);
+          check(eig.imagEigenvalues[i]).isCloseTo(eig.eigenvalues[i].b, 1e-12);
+          for (var j = 0; j < 3; j++) {
+            final diff = av.get(i, j) - vd.get(i, j);
+            check(diff.a.abs()).isLessThan(1e-9);
+            check(diff.b.abs()).isLessThan(1e-9);
+          }
+        }
+      },
+      isSupported: Lapack.isAvailable,
+    );
+
+    accelerationTest('Hermitian complex matrix detects Hermitian symmetry and real eigenvalues', () {
+      final a = Matrix<Complex>.fromRows([
+        [const Complex(2, 0), const Complex(0, -1)],
+        [const Complex(0, 1), const Complex(2, 0)],
+      ], type: DataType.complex);
+
+      final eig = a.eigenvalue;
+      check(eig.isHermitian).isTrue;
+
+      final reals = eig.realEigenvalues.toList()..sort();
+      check(reals[0]).isCloseTo(1.0, 1e-9);
+      check(reals[1]).isCloseTo(3.0, 1e-9);
+      for (final im in eig.imagEigenvalues.values) {
+        check(im.abs()).isLessThan(1e-9);
+      }
+
+      final av = a * eig.v;
+      final vd = eig.v * eig.d;
+      for (var i = 0; i < 2; i++) {
+        for (var j = 0; j < 2; j++) {
+          final diff = av.get(i, j) - vd.get(i, j);
+          check(diff.a.abs()).isLessThan(1e-9);
+          check(diff.b.abs()).isLessThan(1e-9);
+        }
+      }
+    }, isSupported: Lapack.isAvailable);
+
+    test('diagonal and 1x1 complex matrices return exact eigenvalues', () {
+      final single = Matrix<Complex>.fromRows([
+        [const Complex(3.5, -2.25)],
+      ], type: DataType.complex);
+      final singleEig = single.eigenvalue;
+      check(singleEig.isHermitian).isFalse;
+      check(singleEig.eigenvalues.single.a).isCloseTo(3.5, 1e-12);
+      check(singleEig.eigenvalues.single.b).isCloseTo(-2.25, 1e-12);
+      check(singleEig.v.get(0, 0).a).isCloseTo(1.0, 1e-12);
+      check(singleEig.v.get(0, 0).b).isCloseTo(0.0, 1e-12);
+
+      final diag = Matrix<Complex>.fromRows([
+        [const Complex(4, 0), Complex.zero],
+        [Complex.zero, const Complex(-1, 0)],
+      ], type: DataType.complex);
+      final diagEig = diag.eigenvalue;
+      check(diagEig.isHermitian).isTrue;
+      final diagReals = diagEig.realEigenvalues.values.toList()..sort();
+      check(diagReals[0]).isCloseTo(-1.0, 1e-12);
+      check(diagReals[1]).isCloseTo(4.0, 1e-12);
+    });
+
+    test('empty 0x0 complex matrix returns empty factors', () {
+      final empty = Matrix<Complex>.filled(
+        0,
+        0,
+        Complex.zero,
+        type: DataType.complex,
+      );
+      final eig = empty.eigenvalue;
+      check(eig.isHermitian).isTrue;
+      check(eig.eigenvalues).isEmpty;
+      check(eig.realEigenvalues.length).equals(0);
+      check(eig.imagEigenvalues.length).equals(0);
+      check(eig.v.rowCount).equals(0);
+      check(eig.v.colCount).equals(0);
+      check(eig.d.rowCount).equals(0);
+      check(eig.d.colCount).equals(0);
+    });
+
+    test('non-square complex matrix throws ArgumentError', () {
+      final rect = Matrix<Complex>.fromRows([
+        [const Complex(1, 0), const Complex(2, 1), const Complex(3, -1)],
+        [const Complex(4, 0), const Complex(5, 2), const Complex(6, 0)],
+      ], type: DataType.complex);
+      check(() => rect.eigenvalue).throws<ArgumentError>();
+    });
+
+    test('non-finite complex matrix entries yield NaN eigenvalues', () {
+      for (final bad in [double.nan, double.infinity]) {
+        final nonFinite = Matrix<Complex>.fromRows([
+          [const Complex(1, 0), Complex(bad, 0)],
+          [Complex.zero, const Complex(2, 1)],
+        ], type: DataType.complex);
+        final eig = nonFinite.eigenvalue;
+        check(eig.isHermitian).isFalse;
+        check(eig.realEigenvalues[0].isNaN).isTrue;
+        check(eig.imagEigenvalues[0].isNaN).isTrue;
+        check(eig.v.get(0, 0).a.isNaN).isTrue;
+      }
+    });
+
+    test('returned eigenvector matrix V is a defensive copy', () {
+      final a = Matrix<Complex>.fromRows([
+        [const Complex(1, 0), const Complex(0, 1)],
+        [const Complex(0, -1), const Complex(2, 0)],
+      ], type: DataType.complex);
+      final eig = a.eigenvalue;
+      final vCopy = eig.v;
+      vCopy.set(0, 0, const Complex(999, 999));
+      check(eig.v.get(0, 0).a == 999.0).isFalse;
+    });
+  });
 }
