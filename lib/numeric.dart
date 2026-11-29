@@ -96,3 +96,5 @@ export 'src/numeric/root_finding/root_method.dart';
 export 'src/numeric/root_finding/solve.dart';
 export 'src/numeric/root_finding/solve_system.dart';
 export 'src/numeric/sampling/sampling.dart';
+export 'src/numeric/signal/filter.dart';
+export 'src/numeric/signal/spectral.dart';
