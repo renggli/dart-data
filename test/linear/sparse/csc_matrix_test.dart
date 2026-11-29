@@ -428,5 +428,86 @@ void main() {
       check(subbed.get(2, 0)).equals(-3.0);
       check(subbed.get(3, 0)).equals(4.0);
     });
+
+    test('operator * computes native CSC sparse product with zero pruning', () {
+      final left = CscMatrix<double>.fromEntries(2, 3, const [
+        (0, 0, 1.0),
+        (0, 1, 2.0),
+        (1, 2, -1.0),
+      ]);
+      final right = CscMatrix<double>.fromEntries(3, 2, const [
+        (0, 0, 2.0),
+        (1, 0, -1.0),
+        (1, 1, 3.0),
+        (2, 1, 4.0),
+      ]);
+      final prod = left * right;
+      check(prod).isA<CscMatrix<double>>();
+      check(prod.nnz).equals(2);
+      check(prod.get(0, 0)).equals(0.0);
+      check(prod.get(0, 1)).equals(6.0);
+      check(prod.get(1, 1)).equals(-4.0);
+      check(left.matmul(right.toCoo())).isA<CscMatrix<double>>();
+      check(() => left * CscMatrix<double>.fromEntries(2, 2, const []))
+          .throws<ArgumentError>();
+    });
+
+    test('solveLowerTriangular, solveUpperTriangular, and complex path', () {
+      final lu = CscMatrix<double>.fromDense(
+        Matrix<double>.fromRows([
+          [2.0, 1.0, 0.0],
+          [3.0, 4.0, -1.0],
+          [1.0, 2.0, 5.0],
+        ]),
+      );
+      final b = Vector<double>.fromList([4.0, 10.0, 14.0]);
+      final xLower = lu.solveLowerTriangular(b, unitDiagonal: true);
+      check(xLower.toList()).deepEquals([4.0, -2.0, 14.0]);
+      final xUpper = lu.solveUpperTriangular(xLower);
+      check(xUpper[2]).isCloseTo(14.0 / 5.0, 1e-12);
+
+      final cUpper = CscMatrix<Complex>.fromEntries(2, 2, const [
+        (0, 0, Complex(2.0, 0.0)),
+        (0, 1, Complex(0.0, 1.0)),
+        (1, 1, Complex(3.0, 0.0)),
+      ], type: DataType.complex);
+      final cb = Vector<Complex>.fromList(const [
+        Complex(2.0, 2.0),
+        Complex(6.0, 0.0),
+      ], type: DataType.complex);
+      check(cUpper.solveUpperTriangular(cb).toList())
+          .deepEquals(const [Complex(1.0, 0.0), Complex(2.0, 0.0)]);
+
+      final zeroDiag = CscMatrix<double>.fromEntries(2, 2, const [(0, 0, 1.0)]);
+      check(
+        () =>
+            zeroDiag.solveLowerTriangular(Vector<double>.fromList([1.0, 1.0])),
+      ).throws<StateError>();
+      check(() => zeroDiag.solveUpperTriangular(Vector<double>.fromList([1.0])))
+          .throws<ArgumentError>();
+    });
+
+    test(
+      'permute reorders rows and columns cleanly and validates permutations',
+      () {
+        final m = CscMatrix<double>.fromDense(
+          Matrix<double>.fromRows([
+            [1.0, 2.0, 0.0],
+            [0.0, 3.0, 4.0],
+            [5.0, 0.0, 6.0],
+          ]),
+        );
+        final p = [2, 0, 1];
+        final sym = m.permute(p);
+        check(sym.get(0, 0)).equals(6.0);
+        check(sym.get(0, 1)).equals(5.0);
+        check(sym.get(2, 2)).equals(3.0);
+
+        check(() => m.permute([0, 1])).throws<ArgumentError>();
+        check(() => m.permute([0, 0, 1])).throws<ArgumentError>();
+        check(() => m.permute([0, 5, 1])).throws<RangeError>();
+        check(() => m.permute(p, [0, 0, 1])).throws<ArgumentError>();
+      },
+    );
   });
 }

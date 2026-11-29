@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../type/data_type.dart';
 import '../matrix.dart';
 import '../operator.dart';
@@ -247,7 +249,107 @@ class CscMatrix<T> implements LinearOperator<T> {
   }
 
   @override
-  LinearOperator<T> matmul(LinearOperator<T> other) => toCsr().matmul(other);
+  LinearOperator<T> matmul(LinearOperator<T> other) {
+    if (colCount != other.rowCount) {
+      throw ArgumentError(
+        'Dimension mismatch: CscMatrix ($rowCount x $colCount) * Operator (${other.rowCount} x ${other.colCount})',
+      );
+    }
+    if (other is CscMatrix<T>) {
+      return _matmulSparse(other);
+    } else if (other is CooMatrix<T>) {
+      return _matmulSparse(other.toCsc());
+    }
+    return toCsr().matmul(other);
+  }
+
+  /// Multiplies this CSC matrix with [other] CSC matrix (`A * other`).
+  ///
+  /// Uses column-by-column Gustavson's algorithm with zero-entry pruning.
+  /// Throws [ArgumentError] if `colCount != other.rowCount`.
+  CscMatrix<T> operator *(CscMatrix<T> other) {
+    if (colCount != other.rowCount) {
+      throw ArgumentError(
+        'Dimension mismatch: CscMatrix ($rowCount x $colCount) * CscMatrix (${other.rowCount} x ${other.colCount})',
+      );
+    }
+    return _matmulSparse(other);
+  }
+
+  /// Solves the lower-triangular linear system `L * x = b` via column-oriented
+  /// forward substitution.
+  ///
+  /// Entries strictly above the main diagonal (`row < col`) are ignored. When
+  /// [unitDiagonal] is `true`, diagonal entries are treated as `1`. Throws
+  /// [ArgumentError] on dimension mismatch or [StateError] if a zero/missing
+  /// diagonal is encountered when [unitDiagonal] is `false`.
+  Vector<T> solveLowerTriangular(Vector<T> b, {bool unitDiagonal = false}) =>
+      _solveTriangular(b, upper: false, unitDiagonal: unitDiagonal);
+
+  /// Solves the upper-triangular linear system `U * x = b` via column-oriented
+  /// backward substitution.
+  ///
+  /// Entries strictly below the main diagonal (`row > col`) are ignored. When
+  /// [unitDiagonal] is `true`, diagonal entries are treated as `1`. Throws
+  /// [ArgumentError] on dimension mismatch or [StateError] if a zero/missing
+  /// diagonal is encountered when [unitDiagonal] is `false`.
+  Vector<T> solveUpperTriangular(Vector<T> b, {bool unitDiagonal = false}) =>
+      _solveTriangular(b, upper: true, unitDiagonal: unitDiagonal);
+
+  /// Returns the permuted matrix `B = P * A * Q` where
+  /// `B[i, j] = A[rowPerm[i], colPerm[j]]`.
+  ///
+  /// Defaults [colPerm] to [rowPerm], producing symmetric permutation
+  /// `P * A * P^T`. Throws [ArgumentError] if either permutation is invalid or
+  /// does not match matrix dimensions.
+  CscMatrix<T> permute(List<int> rowPerm, [List<int>? colPerm]) {
+    final effectiveColPerm = colPerm ?? rowPerm;
+    if (rowPerm.length != rowCount) {
+      throw ArgumentError(
+        'rowPerm length (${rowPerm.length}) must match rowCount ($rowCount).',
+      );
+    }
+    if (effectiveColPerm.length != colCount) {
+      throw ArgumentError(
+        'colPerm length (${effectiveColPerm.length}) must match colCount ($colCount).',
+      );
+    }
+    final rowInv = _invertPermutation(rowPerm, 'rowPerm');
+    _validatePermutation(effectiveColPerm, 'colPerm');
+
+    final outColPointers = List<int>.filled(colCount + 1, 0);
+    final outRowIndices = List<int>.filled(nnz, 0);
+    final outValues = type.newList(nnz);
+    final work = <({int row, T value})>[];
+    var writePos = 0;
+
+    for (var newCol = 0; newCol < colCount; newCol++) {
+      final oldCol = effectiveColPerm[newCol];
+      final start = colPointers[oldCol];
+      final end = colPointers[oldCol + 1];
+      outColPointers[newCol] = writePos;
+      work.clear();
+      for (var p = start; p < end; p++) {
+        work.add((row: rowInv[rowIndices[p]], value: values[p]));
+      }
+      work.sort((a, b) => a.row.compareTo(b.row));
+      for (final item in work) {
+        outRowIndices[writePos] = item.row;
+        outValues[writePos] = item.value;
+        writePos++;
+      }
+    }
+    outColPointers[colCount] = writePos;
+
+    return CscMatrix(
+      rowCount: rowCount,
+      colCount: colCount,
+      colPointers: outColPointers,
+      rowIndices: outRowIndices,
+      values: outValues,
+      type: type,
+    );
+  }
 
   /// Returns the transposed sparse matrix.
   CscMatrix<T> get transposed {
@@ -589,5 +691,204 @@ class CscMatrix<T> implements LinearOperator<T> {
       values: valList,
       type: type,
     );
+  }
+
+  CscMatrix<T> _matmulSparse(CscMatrix<T> other) {
+    final field = type.field;
+    final equality = type.equality;
+    final zero = field.additiveIdentity;
+    final m = rowCount;
+    final n = other.colCount;
+
+    final cColPointers = List<int>.filled(n + 1, 0);
+    final cRowIndices = <int>[];
+    final cValuesList = <T>[];
+
+    final marker = List<int>.filled(m, -1);
+    final x = type.newList(m, fillValue: zero);
+    final colRows = <int>[];
+
+    for (var j = 0; j < n; j++) {
+      final bStart = other.colPointers[j];
+      final bEnd = other.colPointers[j + 1];
+
+      for (var bPtr = bStart; bPtr < bEnd; bPtr++) {
+        final k = other.rowIndices[bPtr];
+        final bVal = other.values[bPtr];
+
+        final aStart = colPointers[k];
+        final aEnd = colPointers[k + 1];
+        for (var aPtr = aStart; aPtr < aEnd; aPtr++) {
+          final row = rowIndices[aPtr];
+          final prod = field.mul(values[aPtr], bVal);
+          if (marker[row] != j) {
+            marker[row] = j;
+            x[row] = prod;
+            colRows.add(row);
+          } else {
+            x[row] = field.add(x[row], prod);
+          }
+        }
+      }
+
+      if (colRows.isNotEmpty) {
+        colRows.sort();
+        for (var rIdx = 0; rIdx < colRows.length; rIdx++) {
+          final r = colRows[rIdx];
+          final val = x[r];
+          if (!equality.isEqual(val, zero)) {
+            cRowIndices.add(r);
+            cValuesList.add(val);
+          }
+        }
+        colRows.clear();
+      }
+      cColPointers[j + 1] = cRowIndices.length;
+    }
+
+    final cValues = type.newList(cValuesList.length);
+    for (var i = 0; i < cValuesList.length; i++) {
+      cValues[i] = cValuesList[i];
+    }
+
+    return CscMatrix(
+      rowCount: m,
+      colCount: n,
+      colPointers: cColPointers,
+      rowIndices: cRowIndices,
+      values: cValues,
+      type: type,
+    );
+  }
+
+  Vector<T> _solveTriangular(
+    Vector<T> b, {
+    required bool upper,
+    required bool unitDiagonal,
+  }) {
+    if (rowCount != colCount) {
+      throw ArgumentError(
+        'Triangular solve requires a square matrix, got ($rowCount x $colCount).',
+      );
+    }
+    if (b.length != rowCount) {
+      throw ArgumentError(
+        'Vector length (${b.length}) must match matrix dimension ($rowCount).',
+      );
+    }
+    final n = rowCount;
+    if (identical(type, DataType.float64) && values is List<double>) {
+      final res = Vector<double>.filled(n, 0.0, type: DataType.float64);
+      final x = res.tensor.data as Float64List;
+      final dVals = values as List<double>;
+      for (var i = 0; i < n; i++) {
+        x[i] = (b.getUnchecked(i) as num).toDouble();
+      }
+      for (var step = 0; step < n; step++) {
+        final j = upper ? n - 1 - step : step;
+        final start = colPointers[j];
+        final end = colPointers[j + 1];
+        if (!unitDiagonal) {
+          var diag = 0.0;
+          var hasDiag = false;
+          for (var p = start; p < end; p++) {
+            if (rowIndices[p] == j) {
+              diag = dVals[p];
+              hasDiag = true;
+              break;
+            }
+          }
+          if (!hasDiag || diag == 0.0) {
+            throw StateError(
+              'Zero or missing diagonal entry at column $j in sparse triangular solve.',
+            );
+          }
+          x[j] /= diag;
+        }
+        final xj = x[j];
+        for (var p = start; p < end; p++) {
+          final row = rowIndices[p];
+          if (upper ? row < j : row > j) {
+            x[row] -= dVals[p] * xj;
+          }
+        }
+      }
+      return res as Vector<T>;
+    }
+
+    final field = type.field;
+    final zero = field.additiveIdentity;
+    final eq = type.equality;
+    final res = Vector<T>.generate(n, (i) => b.getUnchecked(i), type: type);
+    for (var step = 0; step < n; step++) {
+      final j = upper ? n - 1 - step : step;
+      final start = colPointers[j];
+      final end = colPointers[j + 1];
+      if (!unitDiagonal) {
+        T? diag;
+        for (var p = start; p < end; p++) {
+          if (rowIndices[p] == j) {
+            diag = values[p];
+            break;
+          }
+        }
+        if (diag == null || eq.isEqual(diag, zero)) {
+          throw StateError(
+            'Zero or missing diagonal entry at column $j in sparse triangular solve.',
+          );
+        }
+        res.setUnchecked(j, field.div(res.getUnchecked(j), diag));
+      }
+      final xj = res.getUnchecked(j);
+      for (var p = start; p < end; p++) {
+        final row = rowIndices[p];
+        if (upper ? row < j : row > j) {
+          res.setUnchecked(
+            row,
+            field.sub(res.getUnchecked(row), field.mul(values[p], xj)),
+          );
+        }
+      }
+    }
+    return res;
+  }
+
+  static List<int> _invertPermutation(List<int> perm, String name) {
+    final n = perm.length;
+    final inv = List<int>.filled(n, -1);
+    for (var i = 0; i < n; i++) {
+      final p = perm[i];
+      if (p < 0 || p >= n) {
+        throw RangeError.range(p, 0, n - 1, '$name[$i]');
+      }
+      if (inv[p] != -1) {
+        throw ArgumentError.value(
+          p,
+          '$name[$i]',
+          'Duplicate permutation index.',
+        );
+      }
+      inv[p] = i;
+    }
+    return inv;
+  }
+
+  static void _validatePermutation(List<int> perm, String name) {
+    final n = perm.length;
+    final seen = List<bool>.filled(n, false);
+    for (var i = 0; i < n; i++) {
+      final p = perm[i];
+      if (p < 0 || p >= n) {
+        throw RangeError.range(p, 0, n - 1, '$name[$i]');
+      }
+      if (seen[p]) {
+        throw ArgumentError.value(
+          p,
+          '$name[$i]',
+          'Duplicate permutation index.',
+        );
+      }
+      seen[p] = true;
+    }
   }
 }

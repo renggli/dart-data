@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../type/data_type.dart';
 import '../matrix.dart';
 import '../operator.dart';
@@ -319,6 +321,41 @@ class CsrMatrix<T> implements LinearOperator<T> {
   /// Subtracts [other] sparse matrix from this matrix.
   CsrMatrix<T> operator -(CsrMatrix<T> other) =>
       _combine(other, subtract: true);
+
+  /// Multiplies this CSR matrix with [other] CSR matrix (`A * other`).
+  ///
+  /// Uses Gustavson's row-by-row algorithm with zero-entry pruning. Throws
+  /// [ArgumentError] if `colCount != other.rowCount`.
+  CsrMatrix<T> operator *(CsrMatrix<T> other) {
+    if (colCount != other.rowCount) {
+      throw ArgumentError(
+        'Dimension mismatch: CsrMatrix ($rowCount x $colCount) * CsrMatrix (${other.rowCount} x ${other.colCount})',
+      );
+    }
+    return _matmulSparse(other);
+  }
+
+  /// Solves the lower-triangular linear system `L * x = b` via forward
+  /// substitution.
+  ///
+  /// Entries strictly above the main diagonal (`col > row`) are ignored, so
+  /// combined `L + U` factors can be passed directly. When [unitDiagonal] is
+  /// `true`, diagonal entries are treated as `1`. Throws [ArgumentError] on
+  /// non-square or length-mismatched inputs, and [StateError] if a zero or
+  /// missing diagonal entry is encountered when [unitDiagonal] is `false`.
+  Vector<T> solveLowerTriangular(Vector<T> b, {bool unitDiagonal = false}) =>
+      _solveTriangular(b, upper: false, unitDiagonal: unitDiagonal);
+
+  /// Solves the upper-triangular linear system `U * x = b` via backward
+  /// substitution.
+  ///
+  /// Entries strictly below the main diagonal (`col < row`) are ignored, so
+  /// combined `L + U` factors can be passed directly. When [unitDiagonal] is
+  /// `true`, diagonal entries are treated as `1`. Throws [ArgumentError] on
+  /// non-square or length-mismatched inputs, and [StateError] if a zero or
+  /// missing diagonal entry is encountered when [unitDiagonal] is `false`.
+  Vector<T> solveUpperTriangular(Vector<T> b, {bool unitDiagonal = false}) =>
+      _solveTriangular(b, upper: true, unitDiagonal: unitDiagonal);
 
   /// Unary matrix negation.
   CsrMatrix<T> operator -() {
@@ -699,6 +736,87 @@ class CsrMatrix<T> implements LinearOperator<T> {
       final thisCol = apply(otherCol);
       for (var i = 0; i < m; i++) {
         res.setUnchecked(i, j, thisCol.getUnchecked(i));
+      }
+    }
+    return res;
+  }
+
+  Vector<T> _solveTriangular(
+    Vector<T> b, {
+    required bool upper,
+    required bool unitDiagonal,
+  }) {
+    if (rowCount != colCount) {
+      throw ArgumentError(
+        'Triangular solve requires a square matrix, got ($rowCount x $colCount).',
+      );
+    }
+    if (b.length != rowCount) {
+      throw ArgumentError(
+        'Vector length (${b.length}) must match matrix dimension ($rowCount).',
+      );
+    }
+    final n = rowCount;
+    if (identical(type, DataType.float64) && values is List<double>) {
+      final res = Vector<double>.filled(n, 0.0, type: DataType.float64);
+      final x = res.tensor.data as Float64List;
+      final dVals = values as List<double>;
+      for (var i = 0; i < n; i++) {
+        x[i] = (b.getUnchecked(i) as num).toDouble();
+      }
+      for (var step = 0; step < n; step++) {
+        final i = upper ? n - 1 - step : step;
+        final start = rowPointers[i];
+        final end = rowPointers[i + 1];
+        var sum = x[i];
+        var diag = unitDiagonal ? 1.0 : 0.0;
+        var hasDiag = unitDiagonal;
+        for (var p = start; p < end; p++) {
+          final col = colIndices[p];
+          if (upper ? col > i : col < i) {
+            sum -= dVals[p] * x[col];
+          } else if (!unitDiagonal && col == i) {
+            diag = dVals[p];
+            hasDiag = true;
+          }
+        }
+        if (!hasDiag || diag == 0.0) {
+          throw StateError(
+            'Zero or missing diagonal entry at row $i in sparse triangular solve.',
+          );
+        }
+        x[i] = unitDiagonal ? sum : sum / diag;
+      }
+      return res as Vector<T>;
+    }
+
+    final field = type.field;
+    final zero = field.additiveIdentity;
+    final eq = type.equality;
+    final res = Vector<T>.generate(n, (i) => b.getUnchecked(i), type: type);
+    for (var step = 0; step < n; step++) {
+      final i = upper ? n - 1 - step : step;
+      final start = rowPointers[i];
+      final end = rowPointers[i + 1];
+      var sum = res.getUnchecked(i);
+      T? diag;
+      for (var p = start; p < end; p++) {
+        final col = colIndices[p];
+        if (upper ? col > i : col < i) {
+          sum = field.sub(sum, field.mul(values[p], res.getUnchecked(col)));
+        } else if (!unitDiagonal && col == i) {
+          diag = values[p];
+        }
+      }
+      if (unitDiagonal) {
+        res.setUnchecked(i, sum);
+      } else {
+        if (diag == null || eq.isEqual(diag, zero)) {
+          throw StateError(
+            'Zero or missing diagonal entry at row $i in sparse triangular solve.',
+          );
+        }
+        res.setUnchecked(i, field.div(sum, diag));
       }
     }
     return res;

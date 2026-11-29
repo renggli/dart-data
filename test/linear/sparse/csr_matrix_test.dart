@@ -549,6 +549,99 @@ void main() {
       check(subbed.get(0, 2)).equals(-3.0);
       check(subbed.get(0, 3)).equals(4.0);
     });
+
+    test('operator * computes sparse-sparse product with zero pruning', () {
+      final left = CsrMatrix<double>.fromEntries(2, 3, const [
+        (0, 0, 1.0),
+        (0, 1, 2.0),
+        (1, 2, -1.0),
+      ]);
+      final right = CsrMatrix<double>.fromEntries(3, 2, const [
+        (0, 0, 2.0),
+        (1, 0, -1.0), // cancels row 0 col 0: 1*2 + 2*(-1) = 0
+        (1, 1, 3.0),
+        (2, 1, 4.0),
+      ]);
+      final prod = left * right;
+      check(prod).isA<CsrMatrix<double>>();
+      check(prod.nnz).equals(2);
+      check(prod.get(0, 0)).equals(0.0);
+      check(prod.get(0, 1)).equals(6.0);
+      check(prod.get(1, 1)).equals(-4.0);
+
+      check(() => left * CsrMatrix<double>.fromEntries(2, 2, const []))
+          .throws<ArgumentError>();
+    });
+
+    test('solveLowerTriangular and solveUpperTriangular handle unitDiagonal and combined L+U', () {
+      // Store combined L+U in a single CSR matrix (as produced by ILU)
+      final lu = CsrMatrix<double>.fromDense(
+        Matrix<double>.fromRows([
+          [2.0, 1.0, 0.0],
+          [3.0, 4.0, -1.0],
+          [1.0, 2.0, 5.0],
+        ]),
+      );
+      final b = Vector<double>.fromList([4.0, 10.0, 14.0]);
+
+      final xLowerUnit = lu.solveLowerTriangular(b, unitDiagonal: true);
+      check(xLowerUnit.toList()).deepEquals([4.0, -2.0, 14.0]);
+
+      final xUpper = lu.solveUpperTriangular(xLowerUnit);
+      check(xUpper[2]).isCloseTo(14.0 / 5.0, 1e-12);
+      check(xUpper[1]).isCloseTo((-2.0 + 14.0 / 5.0) / 4.0, 1e-12);
+      check(xUpper[0]).isCloseTo((4.0 - xUpper[1]) / 2.0, 1e-12);
+
+      // Complex generic path
+      final cLower = CsrMatrix<Complex>.fromEntries(2, 2, const [
+        (0, 0, Complex(2.0, 0.0)),
+        (1, 0, Complex(0.0, 1.0)),
+        (1, 1, Complex(3.0, 0.0)),
+      ], type: DataType.complex);
+      final cb = Vector<Complex>.fromList(const [
+        Complex(4.0, 0.0),
+        Complex(3.0, 2.0),
+      ], type: DataType.complex);
+      final cx = cLower.solveLowerTriangular(cb);
+      check(cx.toList())
+          .deepEquals(const [Complex(2.0, 0.0), Complex(1.0, 0.0)]);
+    });
+
+    test(
+      'triangular solves validate squareness, length, and non-zero diagonal',
+      () {
+        final rect = CsrMatrix<double>.fromEntries(2, 3, const []);
+        check(
+          () => rect.solveLowerTriangular(Vector<double>.fromList([1.0, 2.0])),
+        ).throws<ArgumentError>();
+
+        final zeroDiag = CsrMatrix<double>.fromEntries(2, 2, const [
+          (0, 0, 1.0),
+          (1, 0, 2.0),
+        ]);
+        check(
+          () => zeroDiag.solveLowerTriangular(
+            Vector<double>.fromList([1.0, 2.0]),
+          ),
+        ).throws<StateError>();
+        check(
+          () => zeroDiag.solveUpperTriangular(Vector<double>.fromList([1.0])),
+        ).throws<ArgumentError>();
+        final missingUpperDiag = CsrMatrix<Complex>.fromEntries(
+          1,
+          1,
+          const [],
+          type: DataType.complex,
+        );
+        check(
+          () => missingUpperDiag.solveUpperTriangular(
+            Vector<Complex>.fromList(const [
+              Complex(1.0, 0.0),
+            ], type: DataType.complex),
+          ),
+        ).throws<StateError>();
+      },
+    );
   });
 }
 

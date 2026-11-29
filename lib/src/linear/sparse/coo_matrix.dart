@@ -296,6 +296,18 @@ class CooMatrix<T> implements LinearOperator<T> {
   CooMatrix<T> operator -(CooMatrix<T> other) =>
       _combine(other, subtract: true);
 
+  /// Multiplies this COO matrix with [other] COO matrix (`A * other`).
+  ///
+  /// Throws [ArgumentError] if `colCount != other.rowCount`.
+  CooMatrix<T> operator *(CooMatrix<T> other) {
+    if (colCount != other.rowCount) {
+      throw ArgumentError(
+        'Dimension mismatch: CooMatrix ($rowCount x $colCount) * CooMatrix (${other.rowCount} x ${other.colCount})',
+      );
+    }
+    return (toCsr() * other.toCsr()).toCoo();
+  }
+
   /// Unary matrix negation.
   CooMatrix<T> operator -() {
     final field = type.field;

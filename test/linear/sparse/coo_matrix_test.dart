@@ -288,5 +288,26 @@ void main() {
       check(zeroScaled.get(0, 1).isNaN).isTrue;
       check(zeroScaled.get(1, 0).isNaN).isTrue;
     });
+
+    test('operator * computes sparse product and validates dimensions', () {
+      final a = CooMatrix<double>.fromEntries(2, 2, const [
+        (0, 0, 2.0),
+        (0, 1, 1.0),
+        (1, 1, 3.0),
+      ]);
+      final b = CooMatrix<double>.fromEntries(2, 2, const [
+        (0, 0, 4.0),
+        (1, 0, -2.0),
+        (1, 1, 5.0),
+      ]);
+      final prod = a * b;
+      check(prod).isA<CooMatrix<double>>();
+      check(prod.get(0, 0)).equals(6.0);
+      check(prod.get(0, 1)).equals(5.0);
+      check(prod.get(1, 0)).equals(-6.0);
+      check(prod.get(1, 1)).equals(15.0);
+      check(() => a * CooMatrix<double>.fromEntries(3, 2, const []))
+          .throws<ArgumentError>();
+    });
   });
 }
