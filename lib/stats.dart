@@ -38,6 +38,8 @@
 ///   [MultipleTestingMethod]).
 /// - **Resampling & Inference**: [Bootstrap] (normal, basic, percentile, and
 ///   BCa confidence intervals) and [Jackknife].
+/// - **Regression & Statistical Modeling**: [OrdinaryLeastSquares] with full
+///   parameter inference, leverage, confidence intervals, and VIF diagnostics.
 /// - **Distribution Infrastructure**: [Distribution] abstract contract and
 ///   [InvalidProbability] validation error.
 ///
@@ -110,6 +112,7 @@ import 'src/stats/hypothesis/shapiro_wilk.dart';
 import 'src/stats/hypothesis/t_test.dart';
 import 'src/stats/hypothesis/wilcoxon.dart';
 import 'src/stats/pca.dart';
+import 'src/stats/regression/ordinary_least_squares.dart';
 import 'src/stats/resampling/bootstrap.dart';
 import 'src/stats/resampling/jackknife.dart';
 
@@ -159,5 +162,6 @@ export 'src/stats/hypothesis/shapiro_wilk.dart';
 export 'src/stats/hypothesis/t_test.dart';
 export 'src/stats/hypothesis/wilcoxon.dart';
 export 'src/stats/pca.dart';
+export 'src/stats/regression/ordinary_least_squares.dart';
 export 'src/stats/resampling/bootstrap.dart';
 export 'src/stats/resampling/jackknife.dart';
