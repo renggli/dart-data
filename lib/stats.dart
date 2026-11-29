@@ -14,6 +14,9 @@
 ///   [spearmanCorrelationMatrix], [kendallCorrelationMatrix], [weightedMean],
 ///   [weightedVariance], [weightedStandardDeviation], [pca], [movingAverage],
 ///   and [exponentialMovingAverage].
+/// - **Density Estimation & Time-Series Diagnostics**: [KernelDensity]
+///   ([KernelType.gaussian], [KernelType.epanechnikov]), [acf], [pacf], and
+///   [ljungBoxTest].
 /// - **Univariate Continuous Distributions**: [ContinuousDistribution] base
 ///   class, [NormalDistribution], [StudentDistribution], [FDistribution],
 ///   [ChiSquaredDistribution], [ExponentialDistribution], [GammaDistribution],
@@ -114,12 +117,14 @@ import 'src/stats/hypothesis/multiple_testing.dart';
 import 'src/stats/hypothesis/shapiro_wilk.dart';
 import 'src/stats/hypothesis/t_test.dart';
 import 'src/stats/hypothesis/wilcoxon.dart';
+import 'src/stats/kde.dart';
 import 'src/stats/pca.dart';
 import 'src/stats/regression/glm.dart';
 import 'src/stats/regression/ordinary_least_squares.dart';
 import 'src/stats/regression/regularized.dart';
 import 'src/stats/resampling/bootstrap.dart';
 import 'src/stats/resampling/jackknife.dart';
+import 'src/stats/time_series.dart';
 
 export 'src/stats/descriptive.dart';
 export 'src/stats/distribution.dart';
@@ -166,9 +171,11 @@ export 'src/stats/hypothesis/multiple_testing.dart';
 export 'src/stats/hypothesis/shapiro_wilk.dart';
 export 'src/stats/hypothesis/t_test.dart';
 export 'src/stats/hypothesis/wilcoxon.dart';
+export 'src/stats/kde.dart';
 export 'src/stats/pca.dart';
 export 'src/stats/regression/glm.dart';
 export 'src/stats/regression/ordinary_least_squares.dart';
 export 'src/stats/regression/regularized.dart';
 export 'src/stats/resampling/bootstrap.dart';
 export 'src/stats/resampling/jackknife.dart';
+export 'src/stats/time_series.dart';
