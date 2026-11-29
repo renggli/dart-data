@@ -383,13 +383,13 @@ abstract class Polynomial<T> {
   ///
   /// Conceptually, this finds all values `x` where `P(x) = 0` (the zeros of the
   /// polynomial). Formally, it deflates zero roots (`x^k`), uses overflow-safe
-  /// closed-form formulas for effective degrees `1` and `2`, and constructs
-  /// the Frobenius companion matrix of the deflated polynomial computing its
-  /// eigenvalues via Schur/QR iteration for higher degrees.
+  /// closed-form formulas for effective degrees `1` and `2`, and for higher
+  /// degrees constructs a geometrically rescaled, Parlett-Reinsch balanced
+  /// Frobenius companion matrix of the deflated polynomial and computes its
+  /// eigenvalues via real or complex eigendecomposition.
   ///
   /// Throws an [ArgumentError] if coefficients are non-numeric or non-finite,
-  /// or an [UnsupportedError] if the effective degree exceeds `1000` or
-  /// coefficients are complex for effective degree greater than `2`.
+  /// or an [UnsupportedError] if the effective degree exceeds `1000`.
   ///
   /// ```dart
   /// final p = Polynomial<double>.fromCoefficients(
@@ -399,11 +399,11 @@ abstract class Polynomial<T> {
   /// ```
   List<Complex> get roots => _computeRoots(this);
 
-  /// Converts this polynomial to a sparse [CompressedPolynomial].
-  CompressedPolynomial<T> toCompressed();
+  /// Converts this polynomial to a sparse compressed representation.
+  Polynomial<T> toCompressed();
 
-  /// Converts this polynomial to a [DensePolynomial].
-  DensePolynomial<T> toDense();
+  /// Converts this polynomial to a dense contiguous representation.
+  Polynomial<T> toDense();
 
   /// Generates the Chebyshev polynomial of the first kind `T_n(x)`.
   static Polynomial<double> chebyshevT(int degree) =>
@@ -563,25 +563,268 @@ abstract class Polynomial<T> {
         'for high-degree polynomials (effective degree $effDeg > $maxCompanionDegree).',
       );
     }
+
+    final c0 = toFiniteComplex(poly[minExp]);
+    final cn = toFiniteComplex(poly[deg]);
+    final logMag0 = _complexLogAbs(c0);
+    final logMagN = _complexLogAbs(cn);
+    final rawExp2 = ((logMag0 - logMagN) / (effDeg * math.ln2)).round();
+    final en = _maxBinaryExponent(cn);
+    final cnNorm = _scaleComplexPow2(cn, -en);
+
     if (hasComplex) {
-      throw UnsupportedError(
-        'Roots of polynomials with complex coefficients are only supported for degrees <= 2.',
+      final exp2 = _buildScaledCompanionComplex(
+        poly: poly,
+        minExp: minExp,
+        effDeg: effDeg,
+        toFiniteComplex: toFiniteComplex,
+        cnNorm: cnNorm,
+        en: en,
+        candidateExp2: rawExp2,
       );
+      final companion = exp2.companion;
+      _balanceMatrix(
+        companion.rowCount,
+        (i, j) {
+          final v = companion.getUnchecked(i, j);
+          return (v.a.abs() + v.b.abs()).toDouble();
+        },
+        (i, invF, f) {
+          for (var j = 0; j < effDeg; j++) {
+            if (j != i) {
+              final rVal = companion.getUnchecked(i, j);
+              companion.setUnchecked(
+                i,
+                j,
+                Complex(rVal.a.toDouble() * invF, rVal.b.toDouble() * invF),
+              );
+              final cVal = companion.getUnchecked(j, i);
+              companion.setUnchecked(
+                j,
+                i,
+                Complex(cVal.a.toDouble() * f, cVal.b.toDouble() * f),
+              );
+            }
+          }
+        },
+      );
+      final rawRoots = companion.eigenvalue.eigenvalues;
+      return [
+        ...zeroRoots,
+        for (final z in rawRoots)
+          _normalizeComplexZero(_scaleComplexPow2(z, exp2.exp2)),
+      ];
     }
 
-    final lead = toFiniteComplex(poly[deg]).a;
-    final companion = Matrix<double>.generate(effDeg, effDeg, (row, col) {
-      if (row == effDeg - 1) {
-        return -toFiniteComplex(poly[minExp + col]).a / lead;
-      } else if (row + 1 == col) {
-        return 1.0;
-      } else {
-        return 0.0;
-      }
-    }, type: DataType.float64);
-
-    return [...zeroRoots, ...companion.eigenvalue.eigenvalues];
+    final exp2 = _buildScaledCompanionReal(
+      poly: poly,
+      minExp: minExp,
+      effDeg: effDeg,
+      toFiniteComplex: toFiniteComplex,
+      cnNorm: cnNorm.a.toDouble(),
+      en: en,
+      candidateExp2: rawExp2,
+    );
+    final companion = exp2.companion;
+    _balanceMatrix(
+      companion.rowCount,
+      (i, j) => companion.getUnchecked(i, j).abs(),
+      (i, invF, f) {
+        for (var j = 0; j < effDeg; j++) {
+          if (j != i) {
+            companion.setUnchecked(i, j, companion.getUnchecked(i, j) * invF);
+            companion.setUnchecked(j, i, companion.getUnchecked(j, i) * f);
+          }
+        }
+      },
+    );
+    final rawRoots = companion.eigenvalue.eigenvalues;
+    return [
+      ...zeroRoots,
+      for (final z in rawRoots)
+        _normalizeComplexZero(_scaleComplexPow2(z, exp2.exp2)),
+    ];
   }
+
+  static ({Matrix<double> companion, int exp2}) _buildScaledCompanionReal<T>({
+    required Polynomial<T> poly,
+    required int minExp,
+    required int effDeg,
+    required Complex Function(T) toFiniteComplex,
+    required double cnNorm,
+    required int en,
+    required int candidateExp2,
+  }) {
+    Matrix<double>? buildWithExp(int exp2) {
+      final companion = Matrix<double>.filled(
+        effDeg,
+        effDeg,
+        0.0,
+        type: DataType.float64,
+      );
+      for (var row = 0; row < effDeg - 1; row++) {
+        companion.setUnchecked(row, row + 1, 1.0);
+      }
+      for (var col = 0; col < effDeg; col++) {
+        final ck = toFiniteComplex(poly[minExp + col]).a;
+        if (ck == 0.0) continue;
+        final ek = (math.log(ck.abs()) / math.ln2).floor();
+        final ckNorm = _scaleDoublePow2(ck.toDouble(), -ek);
+        final ratio = -ckNorm / cnNorm;
+        final scaled = _scaleDoublePow2(ratio, ek - en + (col - effDeg) * exp2);
+        if (!scaled.isFinite) return null;
+        companion.setUnchecked(effDeg - 1, col, scaled);
+      }
+      return companion;
+    }
+
+    final scaled = buildWithExp(candidateExp2);
+    if (scaled != null) {
+      return (companion: scaled, exp2: candidateExp2);
+    }
+    final fallback = buildWithExp(0);
+    if (fallback != null) {
+      return (companion: fallback, exp2: 0);
+    }
+    throw ArgumentError('Polynomial coefficients exceed finite root scaling.');
+  }
+
+  static ({Matrix<Complex> companion, int exp2})
+  _buildScaledCompanionComplex<T>({
+    required Polynomial<T> poly,
+    required int minExp,
+    required int effDeg,
+    required Complex Function(T) toFiniteComplex,
+    required Complex cnNorm,
+    required int en,
+    required int candidateExp2,
+  }) {
+    Matrix<Complex>? buildWithExp(int exp2) {
+      final companion = Matrix<Complex>.filled(
+        effDeg,
+        effDeg,
+        Complex.zero,
+        type: DataType.complex,
+      );
+      for (var row = 0; row < effDeg - 1; row++) {
+        companion.setUnchecked(row, row + 1, Complex.one);
+      }
+      for (var col = 0; col < effDeg; col++) {
+        final ck = toFiniteComplex(poly[minExp + col]);
+        if (ck.a == 0.0 && ck.b == 0.0) continue;
+        final ek = _maxBinaryExponent(ck);
+        final ckNorm = _scaleComplexPow2(ck, -ek);
+        final ratio = _complexDiv(-ckNorm, cnNorm);
+        final scaled = _scaleComplexPow2(
+          ratio,
+          ek - en + (col - effDeg) * exp2,
+        );
+        if (!scaled.a.isFinite || !scaled.b.isFinite) return null;
+        companion.setUnchecked(effDeg - 1, col, scaled);
+      }
+      return companion;
+    }
+
+    final scaled = buildWithExp(candidateExp2);
+    if (scaled != null) {
+      return (companion: scaled, exp2: candidateExp2);
+    }
+    final fallback = buildWithExp(0);
+    if (fallback != null) {
+      return (companion: fallback, exp2: 0);
+    }
+    throw ArgumentError('Polynomial coefficients exceed finite root scaling.');
+  }
+
+  static void _balanceMatrix(
+    int n,
+    double Function(int i, int j) entryNorm,
+    void Function(int i, double invF, double f) scaleRowCol,
+  ) {
+    const radix = 2.0;
+    const sqRadix = radix * radix;
+    for (var sweep = 0; sweep < 50; sweep++) {
+      var converged = true;
+      for (var i = 0; i < n; i++) {
+        var rowNorm = 0.0;
+        var colNorm = 0.0;
+        for (var j = 0; j < n; j++) {
+          if (j == i) continue;
+          colNorm += entryNorm(j, i);
+          rowNorm += entryNorm(i, j);
+        }
+        if (colNorm == 0.0 ||
+            rowNorm == 0.0 ||
+            !colNorm.isFinite ||
+            !rowNorm.isFinite) {
+          continue;
+        }
+        var g = rowNorm / radix;
+        var f = 1.0;
+        final s = colNorm + rowNorm;
+        while (colNorm < g) {
+          f *= radix;
+          colNorm *= sqRadix;
+        }
+        g = rowNorm * radix;
+        while (colNorm >= g) {
+          f /= radix;
+          colNorm /= sqRadix;
+        }
+        if ((colNorm + rowNorm) / f < 0.95 * s) {
+          converged = false;
+          scaleRowCol(i, 1.0 / f, f);
+        }
+      }
+      if (converged) break;
+    }
+  }
+
+  static int _maxBinaryExponent(Complex z) {
+    final m = _complexMaxComponent(z);
+    return (math.log(m) / math.ln2).floor();
+  }
+
+  static double _complexLogAbs(Complex z) {
+    final u = z.a.toDouble().abs();
+    final v = z.b.toDouble().abs();
+    final m = math.max(u, v);
+    if (m == 0.0) return double.negativeInfinity;
+    final su = u / m;
+    final sv = v / m;
+    return math.log(m) + 0.5 * math.log(su * su + sv * sv);
+  }
+
+  static double _scaleDoublePow2(double value, int exp2) {
+    if (value == 0.0 || !value.isFinite || exp2 == 0) return value;
+    var v = value;
+    var e = exp2;
+    while (e > 512) {
+      v *= _pow2Pos512;
+      e -= 512;
+    }
+    while (e < -512) {
+      v *= _pow2Neg512;
+      e += 512;
+    }
+    return v * math.pow(2.0, e);
+  }
+
+  static Complex _scaleComplexPow2(Complex z, int exp2) {
+    if (exp2 == 0) return z;
+    return Complex(
+      _scaleDoublePow2(z.a.toDouble(), exp2),
+      _scaleDoublePow2(z.b.toDouble(), exp2),
+    );
+  }
+
+  static Complex _normalizeComplexZero(Complex z) => Complex(
+    _normalizeZeroDouble(z.a.toDouble()),
+    _normalizeZeroDouble(z.b.toDouble()),
+  );
+
+  static const double _pow2Pos512 = 1.3407807929942597e154;
+  static const double _pow2Neg512 = 7.458340731200207e-155;
 
   static double _normalizeZeroDouble(double v) => v == 0.0 ? 0.0 : v;
 

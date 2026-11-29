@@ -1,5 +1,6 @@
 import 'package:checks/checks.dart';
 import 'package:data/polynomial.dart';
+import 'package:data/src/polynomial/impl/compressed_polynomial.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
 

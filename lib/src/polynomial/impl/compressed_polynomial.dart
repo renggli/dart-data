@@ -157,7 +157,7 @@ class CompressedPolynomial<T> extends Polynomial<T> {
     if (deg > 100000) {
       throw StateError(
         'Polynomial degree ($deg) is too large to represent as a contiguous dense list. '
-        'Use [nonZeroTerms], [toMap], or operator `[]` for sparse inspection.',
+        'Use [nonZeroTerms] or `operator []` for sparse inspection.',
       );
     }
     final list = List<T>.filled(deg + 1, type.field.additiveIdentity);
@@ -280,7 +280,7 @@ class CompressedPolynomial<T> extends Polynomial<T> {
     checkSamePolynomialType(type, other.type);
     final comp = other is CompressedPolynomial<T>
         ? other
-        : other.toCompressed();
+        : other.toCompressed() as CompressedPolynomial<T>;
     if (_exponents.isEmpty || comp._exponents.isEmpty) {
       return CompressedPolynomial<T>.zero(type: type);
     }
@@ -327,7 +327,7 @@ class CompressedPolynomial<T> extends Polynomial<T> {
     if (_exponents.isEmpty) return this;
     final compOther = other is CompressedPolynomial<T>
         ? other
-        : other.toCompressed();
+        : other.toCompressed() as CompressedPolynomial<T>;
     var result = CompressedPolynomial<T>.zero(type: type);
     var currentPower = CompressedPolynomial<T>._(
       const [0],
@@ -364,7 +364,7 @@ class CompressedPolynomial<T> extends Polynomial<T> {
     }
     final compDivisor = divisor is CompressedPolynomial<T>
         ? divisor
-        : divisor.toCompressed();
+        : divisor.toCompressed() as CompressedPolynomial<T>;
     final degA = degree;
     if (degA < degB) {
       return (
@@ -576,7 +576,7 @@ class CompressedPolynomial<T> extends Polynomial<T> {
     checkSamePolynomialType(type, other.type);
     final comp = other is CompressedPolynomial<T>
         ? other
-        : other.toCompressed();
+        : other.toCompressed() as CompressedPolynomial<T>;
     final field = type.field;
     final zero = field.additiveIdentity;
     final resExps = <int>[];

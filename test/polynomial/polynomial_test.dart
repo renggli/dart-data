@@ -1,8 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:checks/checks.dart';
 import 'package:data/polynomial.dart';
+import 'package:data/src/polynomial/impl/compressed_polynomial.dart';
 import 'package:data/symbolic.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
+
+import '../test_utils.dart';
 
 void main() {
   group('Polynomial construction and properties', () {
@@ -439,35 +444,89 @@ void main() {
       final pInf = Polynomial<double>.fromCoefficients([1.0, double.infinity]);
       check(() => pInf.roots).throws<ArgumentError>();
 
-      final cubicComplex = Polynomial<Complex>.fromCoefficients([
-        Complex.one,
-        Complex.zero,
-        const Complex(0.0, 1.0),
-        Complex.one,
-      ]);
-      check(() => cubicComplex.roots).throws<UnsupportedError>();
+      final tooHigh = Polynomial<double>.sparse({0: -1.0, 1001: 1.0});
+      check(() => tooHigh.roots).throws<UnsupportedError>();
     });
+
+    accelerationTest(
+      'complex-coefficient roots for degree >= 3 and badly-scaled polynomials',
+      () {
+        final cubicComplex = Polynomial<Complex>.fromRoots([
+          const Complex(1.0, 1.0),
+          const Complex(-2.0, 0.5),
+          const Complex(0.0, -3.0),
+        ], type: DataType.complex);
+        final cubicRoots = cubicComplex.roots;
+        check(cubicRoots.length).equals(3);
+        for (final r in cubicRoots) {
+          check(cubicComplex.evaluateComplex(r).abs()).isCloseTo(0.0, 1e-11);
+        }
+
+        final quarticComplex = Polynomial<Complex>.fromRoots([
+          Complex.zero,
+          const Complex(2.0, -1.0),
+          const Complex(-1.0, 3.0),
+          const Complex(4.0, 2.0),
+        ], type: DataType.complex);
+        final quarticRoots = quarticComplex.roots;
+        check(quarticRoots.length).equals(4);
+        for (final r in quarticRoots) {
+          check(quarticComplex.evaluateComplex(r).abs()).isCloseTo(0.0, 1e-10);
+        }
+
+        final hugeReal = Polynomial<double>.fromRoots([1.0, 2.0, 3.0])
+            .scale(1e200);
+        final hugeRealRoots = hugeReal.roots.map((r) => r.a).toList()..sort();
+        check(hugeRealRoots.length).equals(3);
+        check(hugeRealRoots[0]).isCloseTo(1.0, 1e-10);
+        check(hugeRealRoots[1]).isCloseTo(2.0, 1e-10);
+        check(hugeRealRoots[2]).isCloseTo(3.0, 1e-10);
+
+        final tinyReal = Polynomial<double>.fromRoots([
+          1e-6,
+          2e-6,
+          3e-6,
+        ], type: DataType.float64);
+        final tinyRealRoots = tinyReal.roots.map((r) => r.a).toList()..sort();
+        check(tinyRealRoots.length).equals(3);
+        check(tinyRealRoots[0] / 1e-6).isCloseTo(1.0, 1e-9);
+        check(tinyRealRoots[1] / 1e-6).isCloseTo(2.0, 1e-9);
+        check(tinyRealRoots[2] / 1e-6).isCloseTo(3.0, 1e-9);
+
+        final mixedScale = Polynomial<double>.fromRoots([
+          1e-4,
+          1.0,
+          1e4,
+        ], type: DataType.float64);
+        final mixedRoots = mixedScale.roots.map((r) => r.a).toList()..sort();
+        check(mixedRoots.length).equals(3);
+        check(mixedRoots[0] / 1e-4).isCloseTo(1.0, 1e-6);
+        check(mixedRoots[1]).isCloseTo(1.0, 1e-8);
+        check(mixedRoots[2] / 1e4).isCloseTo(1.0, 1e-10);
+
+        final scaledComplex = Polynomial<Complex>.fromRoots([
+          const Complex(1e-3, 1e-3),
+          const Complex(-1.0, 2.0),
+          const Complex(1e3, -1e3),
+        ], type: DataType.complex).scale(const Complex(1e50, -1e50));
+        final scRoots = scaledComplex.roots;
+        check(scRoots.length).equals(3);
+        final mags = scRoots.map((r) => r.abs()).toList()..sort();
+        check(mags[0] / math.sqrt(2e-6)).isCloseTo(1.0, 1e-6);
+        check(mags[1] / math.sqrt(5.0)).isCloseTo(1.0, 1e-8);
+        check(mags[2] / math.sqrt(2e6)).isCloseTo(1.0, 1e-10);
+      },
+    );
 
     test(
       'gcd throws ArgumentError when floating-point remainder overflows',
       () {
-        final denseA = DensePolynomial<double>.fromCoefficients([
-          1.0,
-          1.0,
-          1.0,
-        ]);
-        final denseB = DensePolynomial<double>.fromCoefficients([1e300, 1e-20]);
+        final denseA = Polynomial<double>.fromCoefficients([1.0, 1.0, 1.0]);
+        final denseB = Polynomial<double>.fromCoefficients([1e300, 1e-20]);
         check(() => denseA.gcd(denseB)).throws<ArgumentError>();
 
-        final compA = CompressedPolynomial<double>.fromMap({
-          0: 1.0,
-          1: 1.0,
-          2: 1.0,
-        });
-        final compB = CompressedPolynomial<double>.fromMap({
-          0: 1e300,
-          1: 1e-20,
-        });
+        final compA = Polynomial<double>.sparse({0: 1.0, 1: 1.0, 2: 1.0});
+        final compB = Polynomial<double>.sparse({0: 1e300, 1: 1e-20});
         check(() => compA.gcd(compB)).throws<ArgumentError>();
       },
     );

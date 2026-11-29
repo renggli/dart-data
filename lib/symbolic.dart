@@ -1,4 +1,9 @@
 /// Symbolic mathematics, computer algebra, exact calculus, and equation solving.
+///
+/// Operates on immutable multivariate `Expr` AST trees, distinct from the
+/// typed univariate polynomial ring `K[x]` in `package:data/polynomial.dart`
+/// (for example, top-level `chebyshevT` returns an exact symbolic `Expr`,
+/// whereas `Polynomial.chebyshevT` returns a typed numeric `Polynomial<double>`).
 library;
 
 export 'src/symbolic/algebra/approximate.dart' show ApproximationExtension;
