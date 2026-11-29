@@ -92,6 +92,7 @@ export 'src/numeric/ode/ode_event.dart';
 export 'src/numeric/ode/ode_method.dart';
 export 'src/numeric/ode/ode_solution.dart';
 export 'src/numeric/ode/solve_ode.dart';
+export 'src/numeric/optimization/linear_program.dart';
 export 'src/numeric/optimization/minimize.dart';
 export 'src/numeric/optimization/optimization_types.dart';
 export 'src/numeric/root_finding/root_method.dart';
