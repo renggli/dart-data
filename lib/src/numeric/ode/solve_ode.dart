@@ -4,30 +4,30 @@ import '../../linear/matrix.dart';
 import '../../linear/vector.dart';
 import '../../type/data_type.dart';
 import '../calculus/jacobian.dart' as calculus;
-import '../interpolation/search.dart';
+import 'dense_output.dart';
+import 'ode_event.dart';
 import 'ode_method.dart';
 import 'ode_solution.dart';
+import 'radau5.dart';
 
 /// Solves an initial value problem `dy/dt = f(t, y)` from [t0] to [tEnd]
 /// starting at state [y0] using the specified [method].
 ///
 /// Conceptually, this simulates how a dynamic system evolves over time (such as
 /// an orbital trajectory or harmonic oscillator). Formally, it executes the
-/// chosen [method] ([OdeMethod.dormandPrince45] by default for adaptive
-/// step-size error control, [OdeMethod.rk4] for fixed step size, or
-/// [OdeMethod.bdf2] for stiff systems).
+/// chosen [method]: [OdeMethod.dormandPrince45] (default) for adaptive
+/// non-stiff systems, [OdeMethod.rk4] for fixed-step integration,
+/// [OdeMethod.bdf2] for stiff systems, or [OdeMethod.radau5] for high-order
+/// L-stable stiff integration.
 ///
-/// If [tEval] is provided, dense cubic Hermite interpolation evaluates the
-/// solution at the requested time coordinates.
-///
-/// ```dart
-/// final sol = solveOde(
-///   f: (t, y) => Vector<double>.fromList([-y[0]]),
-///   t0: 0.0,
-///   tEnd: 1.0,
-///   y0: Vector<double>.fromList([1.0]),
-/// );
-/// ```
+/// Options:
+/// - Pass `denseOutput: true` to enable continuous O(h^4) / O(h^3) evaluation
+///   via `OdeSolution.at(t)`.
+/// - Pass [events] (`List<OdeEvent>`) to locate exact root crossings and
+///   optionally halt integration at terminal events.
+/// - Pass [jacobian] to supply analytical Jacobians for implicit solvers
+///   ([OdeMethod.bdf2], [OdeMethod.radau5]).
+/// - Pass [tEval] to sample the solution at requested time coordinates.
 OdeSolution solveOde({
   required Vector<double> Function(double t, Vector<double> y) f,
   required double t0,
@@ -41,6 +41,9 @@ OdeSolution solveOde({
   double maxStep = 1.0,
   int maxSteps = 100000,
   Iterable<double>? tEval,
+  bool denseOutput = false,
+  List<OdeEvent> events = const [],
+  Matrix<double> Function(double t, Vector<double> y)? jacobian,
 }) {
   if (!t0.isFinite) {
     throw ArgumentError.value(t0, 't0', 'Must be finite');
@@ -105,8 +108,9 @@ OdeSolution solveOde({
           1e-12 * timeSpan,
           4.0 * 2.220446049250313e-16 * math.max(t0.abs(), tEnd.abs()),
         );
+  final needSegments = denseOutput || tEval != null;
 
-  final rawSol = switch (method) {
+  final raw = switch (method) {
     OdeMethod.rk4 => _rk4(
       f: f,
       t0: t0,
@@ -115,6 +119,8 @@ OdeSolution solveOde({
       stepSize: stepSize,
       maxSteps: maxSteps,
       timeTol: timeTol,
+      recordDense: needSegments,
+      events: events,
     ),
     OdeMethod.dormandPrince45 => _rk45(
       f: f,
@@ -128,6 +134,8 @@ OdeSolution solveOde({
       maxStep: maxStep,
       maxSteps: maxSteps,
       timeTol: timeTol,
+      recordDense: needSegments,
+      events: events,
     ),
     OdeMethod.bdf2 => _bdf2(
       f: f,
@@ -141,16 +149,71 @@ OdeSolution solveOde({
       maxStep: maxStep,
       maxSteps: maxSteps,
       timeTol: timeTol,
+      recordDense: needSegments,
+      jacobian: jacobian,
+      events: events,
+    ),
+    OdeMethod.radau5 => solveRadau5(
+      f: f,
+      t0: t0,
+      tEnd: tEnd,
+      y0: y0,
+      initialStep: stepSize,
+      relativeTolerance: relativeTolerance,
+      absoluteTolerance: absoluteTolerance,
+      minStep: minStep,
+      maxStep: maxStep,
+      maxSteps: maxSteps,
+      timeTol: timeTol,
+      recordDense: needSegments,
+      jacobian: jacobian,
+      events: events,
     ),
   };
 
   if (tEval != null) {
-    return _interpolateHermite(raw: rawSol, f: f, tEval: tEval);
+    final dim = y0.length;
+    final evalT = <double>[];
+    final evalY = <Vector<double>>[];
+    final dense = raw.denseOutput;
+    final singleY = raw.solution.y.first;
+
+    for (final t in tEval) {
+      evalT.add(t);
+      if (t.isNaN) {
+        evalY.add(
+          Vector<double>.filled(dim, double.nan, type: DataType.float64),
+        );
+      } else if (dense == null) {
+        evalY.add(singleY.copy());
+      } else {
+        final lo = math.min(raw.solution.t.first, raw.solution.t.last);
+        final hi = math.max(raw.solution.t.first, raw.solution.t.last);
+        if (t <= lo) {
+          evalY.add(dense.evaluate(lo));
+        } else if (t >= hi) {
+          evalY.add(dense.evaluate(hi));
+        } else {
+          evalY.add(dense.evaluate(t));
+        }
+      }
+    }
+
+    return OdeSolution.dense(
+      evalT,
+      evalY,
+      denseOutput ? dense?.evaluate : null,
+      events: raw.solution.events,
+      converged: raw.solution.converged,
+    );
   }
-  return rawSol;
+
+  return raw.solution;
 }
 
-OdeSolution _rk4({
+typedef _SolverResult = ({OdeSolution solution, OdeDenseOutput? denseOutput});
+
+_SolverResult _rk4({
   required Vector<double> Function(double t, Vector<double> y) f,
   required double t0,
   required double tEnd,
@@ -158,17 +221,25 @@ OdeSolution _rk4({
   required double stepSize,
   required int maxSteps,
   required double timeTol,
+  required bool recordDense,
+  required List<OdeEvent> events,
 }) {
   final tList = <double>[t0];
   final yList = <Vector<double>>[y0.copy()];
+  final segments = recordDense ? <DenseSegment>[] : null;
+  final occurrences = <OdeEventOccurrence>[];
 
   var currentTime = t0;
-  final y = y0.copy();
+  var y = y0.copy();
   final direction = tEnd >= t0 ? 1.0 : -1.0;
   var step = direction * stepSize.abs();
+  var eventValues = [for (final ev in events) ev.condition(currentTime, y)];
 
   var stepCount = 0;
-  while ((tEnd - currentTime) * direction > timeTol && stepCount < maxSteps) {
+  var terminated = false;
+  while ((tEnd - currentTime) * direction > timeTol &&
+      stepCount < maxSteps &&
+      !terminated) {
     stepCount++;
     var truncated = false;
     if ((currentTime + step - tEnd) * direction > 0.0) {
@@ -192,21 +263,107 @@ OdeSolution _rk4({
       ..addScaled(k3, 2.0)
       ..addScaled(k4, 1.0)
       ..scaleInPlace(step / 6.0);
-    y.addScaled(dy, 1.0);
-    if (!_isFiniteVector(y)) {
-      return OdeSolution(t: tList, y: yList, converged: false);
+    final yNext = y + dy;
+    if (!_isFiniteVector(yNext)) {
+      final dense = recordDense && segments != null && segments.isNotEmpty
+          ? OdeDenseOutput(segments)
+          : null;
+      return (
+        solution: OdeSolution.dense(
+          tList,
+          yList,
+          dense?.evaluate,
+          events: occurrences,
+          converged: false,
+        ),
+        denseOutput: dense,
+      );
     }
-    currentTime = truncated ? tEnd : currentTime + step;
 
+    final nextTime = truncated ? tEnd : currentTime + step;
+    if (events.isNotEmpty || recordDense) {
+      final f1 = f(nextTime, yNext);
+      final seg = CubicHermiteSegment(
+        currentTime,
+        nextTime,
+        y.copy(),
+        yNext.copy(),
+        k1,
+        f1,
+      );
+      if (events.isNotEmpty) {
+        final scan = detectStepEvents(
+          segment: seg,
+          events: events,
+          prevValues: eventValues,
+          direction: direction,
+          occurrences: occurrences,
+        );
+        eventValues = scan.nextValues;
+        if (scan.terminated) {
+          final tTerm = scan.terminalTime!;
+          final yTerm = scan.terminalState!;
+          if (recordDense) {
+            segments!.add(
+              CubicHermiteSegment(
+                currentTime,
+                tTerm,
+                y.copy(),
+                yTerm.copy(),
+                k1,
+                f(tTerm, yTerm),
+              ),
+            );
+          }
+          currentTime = tTerm;
+          y = yTerm;
+          tList.add(currentTime);
+          yList.add(y.copy());
+          terminated = true;
+          break;
+        }
+      }
+      if (recordDense) {
+        segments!.add(seg);
+      }
+    }
+
+    currentTime = nextTime;
+    y = yNext;
     tList.add(currentTime);
     yList.add(y.copy());
   }
 
-  final converged = (tEnd - currentTime).abs() <= timeTol;
-  return OdeSolution(t: tList, y: yList, converged: converged);
+  final dense = recordDense
+      ? OdeDenseOutput(
+          segments!.isNotEmpty
+              ? segments
+              : [
+                  CubicHermiteSegment(
+                    t0,
+                    t0,
+                    y0.copy(),
+                    y0.copy(),
+                    y0.scale(0.0),
+                    y0.scale(0.0),
+                  ),
+                ],
+        )
+      : null;
+  final converged = terminated || (tEnd - currentTime).abs() <= timeTol;
+  return (
+    solution: OdeSolution.dense(
+      tList,
+      yList,
+      dense?.evaluate,
+      events: occurrences,
+      converged: converged,
+    ),
+    denseOutput: dense,
+  );
 }
 
-OdeSolution _rk45({
+_SolverResult _rk45({
   required Vector<double> Function(double t, Vector<double> y) f,
   required double t0,
   required double tEnd,
@@ -218,9 +375,13 @@ OdeSolution _rk45({
   required double maxStep,
   required int maxSteps,
   required double timeTol,
+  required bool recordDense,
+  required List<OdeEvent> events,
 }) {
   final tList = <double>[t0];
   final yList = <Vector<double>>[y0.copy()];
+  final segments = recordDense ? <DenseSegment>[] : null;
+  final occurrences = <OdeEventOccurrence>[];
 
   var currentTime = t0;
   var y = y0.copy();
@@ -229,9 +390,13 @@ OdeSolution _rk45({
       direction * math.min(maxStep, math.max(minStep, initialStep.abs()));
 
   var k1 = f(currentTime, y);
+  var eventValues = [for (final ev in events) ev.condition(currentTime, y)];
 
   var stepCount = 0;
-  while ((tEnd - currentTime) * direction > timeTol && stepCount < maxSteps) {
+  var terminated = false;
+  while ((tEnd - currentTime) * direction > timeTol &&
+      stepCount < maxSteps &&
+      !terminated) {
     stepCount++;
     var truncated = false;
     if ((currentTime + step - tEnd) * direction > 0.0) {
@@ -310,13 +475,65 @@ OdeSolution _rk45({
     }
 
     if (maxErrorRatio <= 1.0) {
-      currentTime = truncated ? tEnd : currentTime + step;
+      final nextTime = truncated ? tEnd : currentTime + step;
+      DormandPrinceSegment? seg;
+      if (events.isNotEmpty || recordDense) {
+        seg = DormandPrinceSegment(
+          currentTime,
+          nextTime,
+          y.copy(),
+          y5.copy(),
+          k1,
+          k3,
+          k4,
+          k5,
+          k6,
+          k7,
+        );
+      }
+
+      if (events.isNotEmpty) {
+        final scan = detectStepEvents(
+          segment: seg!,
+          events: events,
+          prevValues: eventValues,
+          direction: direction,
+          occurrences: occurrences,
+        );
+        eventValues = scan.nextValues;
+        if (scan.terminated) {
+          final tTerm = scan.terminalTime!;
+          final yTerm = scan.terminalState!;
+          if (recordDense) {
+            segments!.add(
+              CubicHermiteSegment(
+                currentTime,
+                tTerm,
+                y.copy(),
+                yTerm.copy(),
+                k1,
+                f(tTerm, yTerm),
+              ),
+            );
+          }
+          currentTime = tTerm;
+          y = yTerm;
+          tList.add(currentTime);
+          yList.add(y.copy());
+          terminated = true;
+          break;
+        }
+      }
+
+      if (recordDense) {
+        segments!.add(seg!);
+      }
+      currentTime = nextTime;
       y = y5;
       k1 = k7;
       tList.add(currentTime);
       yList.add(y.copy());
     } else if (!truncated && step.abs() <= minStep * (1.0 + 1e-12)) {
-      // Step size cannot be reduced below minStep; abort with converged = false.
       break;
     } else if (truncated && step.abs() <= 1e-15) {
       break;
@@ -331,11 +548,36 @@ OdeSolution _rk45({
         math.min(maxStep, math.max(lowerStepBound, (step * factor).abs()));
   }
 
-  final converged = (tEnd - currentTime).abs() <= timeTol;
-  return OdeSolution(t: tList, y: yList, converged: converged);
+  final dense = recordDense
+      ? OdeDenseOutput(
+          segments!.isNotEmpty
+              ? segments
+              : [
+                  CubicHermiteSegment(
+                    t0,
+                    t0,
+                    y0.copy(),
+                    y0.copy(),
+                    y0.scale(0.0),
+                    y0.scale(0.0),
+                  ),
+                ],
+        )
+      : null;
+  final converged = terminated || (tEnd - currentTime).abs() <= timeTol;
+  return (
+    solution: OdeSolution.dense(
+      tList,
+      yList,
+      dense?.evaluate,
+      events: occurrences,
+      converged: converged,
+    ),
+    denseOutput: dense,
+  );
 }
 
-OdeSolution _bdf2({
+_SolverResult _bdf2({
   required Vector<double> Function(double t, Vector<double> y) f,
   required double t0,
   required double tEnd,
@@ -347,10 +589,15 @@ OdeSolution _bdf2({
   required double maxStep,
   required int maxSteps,
   required double timeTol,
+  required bool recordDense,
+  required List<OdeEvent> events,
+  Matrix<double> Function(double t, Vector<double> y)? jacobian,
   int maxNewtonIters = 20,
 }) {
   final tList = <double>[t0];
   final yList = <Vector<double>>[y0.copy()];
+  final segments = recordDense ? <DenseSegment>[] : null;
+  final occurrences = <OdeEventOccurrence>[];
 
   final direction = tEnd >= t0 ? 1.0 : -1.0;
   var step =
@@ -360,6 +607,8 @@ OdeSolution _bdf2({
   var currentTime = t0;
   var stepCount = 0;
   var allStepsConverged = true;
+  var terminated = false;
+  var eventValues = [for (final ev in events) ev.condition(currentTime, y0)];
 
   Vector<double>? cachedFN;
   Vector<double>? cachedFPrev;
@@ -367,7 +616,8 @@ OdeSolution _bdf2({
   // Step 1: implicit trapezoidal rule
   while ((tEnd - currentTime) * direction > timeTol &&
       stepCount < maxSteps &&
-      tList.length < 2) {
+      tList.length < 2 &&
+      !terminated) {
     stepCount++;
     var truncated = false;
     if ((currentTime + step - tEnd) * direction > 0.0) {
@@ -394,7 +644,9 @@ OdeSolution _bdf2({
       }
 
       if (mat == null || iter >= 5) {
-        final jac = calculus.jacobian((v) => f(t1, v), y1, step: 1e-6);
+        final jac =
+            jacobian?.call(t1, y1) ??
+            calculus.jacobian((v) => f(t1, v), y1, step: 1e-6);
         mat = Matrix<double>.generate(dim, dim, (r, c) {
           final id = r == c ? 1.0 : 0.0;
           return id - gamma * jac.getUnchecked(r, c);
@@ -424,7 +676,6 @@ OdeSolution _bdf2({
       continue;
     }
 
-    // Local truncation error estimate for trapezoidal rule vs explicit Euler:
     final f1Final = f(t1, y1);
     final errorVec = (f1Final - f0)..scaleInPlace(0.5 * step.abs());
     var maxErrorRatio = 0.0;
@@ -446,6 +697,50 @@ OdeSolution _bdf2({
     }
 
     if (maxErrorRatio <= 1.0) {
+      if (events.isNotEmpty || recordDense) {
+        final seg = CubicHermiteSegment(
+          currentTime,
+          t1,
+          y0.copy(),
+          y1.copy(),
+          f0,
+          f1Final,
+        );
+        if (events.isNotEmpty) {
+          final scan = detectStepEvents(
+            segment: seg,
+            events: events,
+            prevValues: eventValues,
+            direction: direction,
+            occurrences: occurrences,
+          );
+          eventValues = scan.nextValues;
+          if (scan.terminated) {
+            final tTerm = scan.terminalTime!;
+            final yTerm = scan.terminalState!;
+            if (recordDense) {
+              segments!.add(
+                CubicHermiteSegment(
+                  currentTime,
+                  tTerm,
+                  y0.copy(),
+                  yTerm.copy(),
+                  f0,
+                  f(tTerm, yTerm),
+                ),
+              );
+            }
+            currentTime = tTerm;
+            tList.add(currentTime);
+            yList.add(yTerm.copy());
+            terminated = true;
+            break;
+          }
+        }
+        if (recordDense) {
+          segments!.add(seg);
+        }
+      }
       currentTime = t1;
       tList.add(currentTime);
       yList.add(y1.copy());
@@ -466,22 +761,32 @@ OdeSolution _bdf2({
     }
   }
 
-  if (tList.length < 2) {
-    final reachedEnd = (tEnd - currentTime).abs() <= timeTol;
-    return OdeSolution(
-      t: tList,
-      y: yList,
-      converged: reachedEnd && allStepsConverged,
+  if (tList.length < 2 || terminated) {
+    final dense = recordDense && segments != null && segments.isNotEmpty
+        ? OdeDenseOutput(segments)
+        : null;
+    final reachedEnd = terminated || (tEnd - currentTime).abs() <= timeTol;
+    return (
+      solution: OdeSolution.dense(
+        tList,
+        yList,
+        dense?.evaluate,
+        events: occurrences,
+        converged: reachedEnd && allStepsConverged,
+      ),
+      denseOutput: dense,
     );
   }
 
-  // Subsequent steps: adaptive BDF2 (Modified Newton with local truncation error control)
+  // Subsequent steps: adaptive BDF2
   double? cachedGamma;
   Matrix<double>? cachedMat;
   var fPrev = cachedFPrev!;
   var fN = cachedFN!;
 
-  while ((tEnd - currentTime) * direction > timeTol && stepCount < maxSteps) {
+  while ((tEnd - currentTime) * direction > timeTol &&
+      stepCount < maxSteps &&
+      !terminated) {
     stepCount++;
     var truncated = false;
     if ((currentTime + step - tEnd) * direction > 0.0) {
@@ -498,7 +803,6 @@ OdeSolution _bdf2({
     final beta = (omega * omega) / (1.0 + 2.0 * omega);
     final gamma = ((1.0 + omega) / (1.0 + 2.0 * omega)) * step;
 
-    // Linear predictor
     final yPredictor = yN.scale(1.0 + omega) - yPrev.scale(omega);
     var yNext = yPredictor.copy();
 
@@ -507,7 +811,9 @@ OdeSolution _bdf2({
         cachedGamma == null ||
         (cachedGamma - gamma).abs() > 0.2 * gamma.abs();
     if (needJacobian) {
-      final jac = calculus.jacobian((v) => f(tNext, v), yPredictor, step: 1e-6);
+      final jac =
+          jacobian?.call(tNext, yPredictor) ??
+          calculus.jacobian((v) => f(tNext, v), yPredictor, step: 1e-6);
       cachedGamma = gamma;
       cachedMat = Matrix<double>.generate(dim, dim, (r, c) {
         final id = r == c ? 1.0 : 0.0;
@@ -530,7 +836,9 @@ OdeSolution _bdf2({
       }
 
       if (iter >= 3) {
-        final jac = calculus.jacobian((v) => f(tNext, v), yNext, step: 1e-6);
+        final jac =
+            jacobian?.call(tNext, yNext) ??
+            calculus.jacobian((v) => f(tNext, v), yNext, step: 1e-6);
         cachedMat = Matrix<double>.generate(dim, dim, (r, c) {
           final id = r == c ? 1.0 : 0.0;
           return id - gamma * jac.getUnchecked(r, c);
@@ -561,8 +869,6 @@ OdeSolution _bdf2({
       continue;
     }
 
-    // Local truncation error estimate for BDF2 via second backward difference of f:
-    // LTE ~= (2/9) * step * (f(t_next) - (1 + omega)*f(t_n) + omega*f(t_{n-1}))
     final fNextFinal = f(tNext, yNext);
     final d2f = fNextFinal - fN.scale(1.0 + omega) + fPrev.scale(omega);
     final errorVec = d2f..scaleInPlace((2.0 / 9.0) * step.abs());
@@ -586,6 +892,50 @@ OdeSolution _bdf2({
     }
 
     if (maxErrorRatio <= 1.0) {
+      if (events.isNotEmpty || recordDense) {
+        final seg = CubicHermiteSegment(
+          currentTime,
+          tNext,
+          yN.copy(),
+          yNext.copy(),
+          fN,
+          fNextFinal,
+        );
+        if (events.isNotEmpty) {
+          final scan = detectStepEvents(
+            segment: seg,
+            events: events,
+            prevValues: eventValues,
+            direction: direction,
+            occurrences: occurrences,
+          );
+          eventValues = scan.nextValues;
+          if (scan.terminated) {
+            final tTerm = scan.terminalTime!;
+            final yTerm = scan.terminalState!;
+            if (recordDense) {
+              segments!.add(
+                CubicHermiteSegment(
+                  currentTime,
+                  tTerm,
+                  yN.copy(),
+                  yTerm.copy(),
+                  fN,
+                  f(tTerm, yTerm),
+                ),
+              );
+            }
+            currentTime = tTerm;
+            tList.add(currentTime);
+            yList.add(yTerm.copy());
+            terminated = true;
+            break;
+          }
+        }
+        if (recordDense) {
+          segments!.add(seg);
+        }
+      }
       currentTime = tNext;
       tList.add(currentTime);
       yList.add(yNext.copy());
@@ -608,120 +958,33 @@ OdeSolution _bdf2({
         math.min(maxStep, math.max(lowerStepBound, step.abs() * factor));
   }
 
-  final reachedEnd = (tEnd - currentTime).abs() <= timeTol;
-  return OdeSolution(
-    t: tList,
-    y: yList,
-    converged: reachedEnd && allStepsConverged,
+  final dense = recordDense
+      ? OdeDenseOutput(
+          segments!.isNotEmpty
+              ? segments
+              : [
+                  CubicHermiteSegment(
+                    t0,
+                    t0,
+                    y0.copy(),
+                    y0.copy(),
+                    y0.scale(0.0),
+                    y0.scale(0.0),
+                  ),
+                ],
+        )
+      : null;
+  final reachedEnd = terminated || (tEnd - currentTime).abs() <= timeTol;
+  return (
+    solution: OdeSolution.dense(
+      tList,
+      yList,
+      dense?.evaluate,
+      events: occurrences,
+      converged: reachedEnd && allStepsConverged,
+    ),
+    denseOutput: dense,
   );
-}
-
-OdeSolution _interpolateHermite({
-  required OdeSolution raw,
-  required Vector<double> Function(double t, Vector<double> y) f,
-  required Iterable<double> tEval,
-}) {
-  final tRaw = raw.t;
-  final yRaw = raw.y;
-  final n = tRaw.length;
-  final dim = yRaw[0].length;
-  if (n == 1) {
-    return OdeSolution(
-      t: [for (final t in tEval) t],
-      y: [
-        for (final t in tEval)
-          if (t.isNaN)
-            Vector<double>.filled(dim, double.nan, type: DataType.float64)
-          else
-            yRaw[0].copy(),
-      ],
-      converged: raw.converged,
-    );
-  }
-
-  final fRaw = <Vector<double>>[
-    for (var i = 0; i < n; i++) f(tRaw[i], yRaw[i]),
-  ];
-
-  final evalT = <double>[];
-  final evalY = <Vector<double>>[];
-
-  for (final t in tEval) {
-    evalT.add(t);
-    if (t.isNaN) {
-      evalY.add(Vector<double>.filled(dim, double.nan, type: DataType.float64));
-      continue;
-    }
-    var k = 0;
-    final isAscending = tRaw.last >= tRaw.first;
-    if (isAscending) {
-      if (t <= tRaw.first) {
-        evalY.add(yRaw.first.copy());
-        continue;
-      }
-      if (t >= tRaw.last) {
-        evalY.add(yRaw.last.copy());
-        continue;
-      }
-      k = binarySearchInterval(tRaw, t);
-    } else {
-      if (t >= tRaw.first) {
-        evalY.add(yRaw.first.copy());
-        continue;
-      }
-      if (t <= tRaw.last) {
-        evalY.add(yRaw.last.copy());
-        continue;
-      }
-      var low = 0;
-      var high = n - 2;
-      while (low <= high) {
-        final mid = (low + high) >>> 1;
-        if (tRaw[mid] >= t && t >= tRaw[mid + 1]) {
-          k = mid;
-          break;
-        } else if (t > tRaw[mid]) {
-          high = mid - 1;
-        } else {
-          low = mid + 1;
-        }
-      }
-    }
-
-    final t0 = tRaw[k];
-    final t1 = tRaw[k + 1];
-    final h = t1 - t0;
-    if (h.abs() < 1e-15) {
-      evalY.add(yRaw[k].copy());
-      continue;
-    }
-    final theta = (t - t0) / h;
-    final theta2 = theta * theta;
-    final theta3 = theta2 * theta;
-
-    final h00 = 2 * theta3 - 3 * theta2 + 1;
-    final h10 = (theta3 - 2 * theta2 + theta) * h;
-    final h01 = -2 * theta3 + 3 * theta2;
-    final h11 = (theta3 - theta2) * h;
-
-    final y0 = yRaw[k];
-    final y1 = yRaw[k + 1];
-    final f0 = fRaw[k];
-    final f1 = fRaw[k + 1];
-
-    final interp = Vector<double>.generate(
-      dim,
-      (i) =>
-          h00 * y0.getUnchecked(i) +
-          h10 * f0.getUnchecked(i) +
-          h01 * y1.getUnchecked(i) +
-          h11 * f1.getUnchecked(i),
-      type: DataType.float64,
-    );
-    evalY.add(interp);
-  }
-
-  return OdeSolution(t: evalT, y: evalY, converged: raw.converged);
 }
 
 bool _isFiniteVector(Vector<double> v) {

@@ -88,6 +88,7 @@ export 'src/numeric/interpolation/lagrange.dart';
 export 'src/numeric/interpolation/linear.dart';
 export 'src/numeric/interpolation/pchip.dart';
 export 'src/numeric/interpolation/step.dart';
+export 'src/numeric/ode/ode_event.dart';
 export 'src/numeric/ode/ode_method.dart';
 export 'src/numeric/ode/ode_solution.dart';
 export 'src/numeric/ode/solve_ode.dart';

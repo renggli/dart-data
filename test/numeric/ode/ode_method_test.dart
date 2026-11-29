@@ -5,10 +5,13 @@ import 'package:test/scaffolding.dart';
 
 void main() {
   group('OdeMethod', () {
-    test('values include rk4, dormandPrince45, and bdf2', () {
-      check(
-        OdeMethod.values,
-      ).deepEquals([OdeMethod.rk4, OdeMethod.dormandPrince45, OdeMethod.bdf2]);
+    test('values include rk4, dormandPrince45, bdf2, and radau5', () {
+      check(OdeMethod.values).deepEquals([
+        OdeMethod.rk4,
+        OdeMethod.dormandPrince45,
+        OdeMethod.bdf2,
+        OdeMethod.radau5,
+      ]);
     });
 
     test('solveOde validation errors and degenerate t0 == tEnd with tEval', () {

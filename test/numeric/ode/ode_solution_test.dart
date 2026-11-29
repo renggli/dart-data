@@ -15,6 +15,17 @@ void main() {
       check(sol.t).deepEquals([0.0, 1.0]);
       check(sol.y).deepEquals([y0, y1]);
       check(sol.last).equals(y1);
+      check(sol.events).isEmpty;
+      check(sol.hasDenseOutput).isFalse;
+      check(() => sol.at(0.5)).throws<StateError>();
+
+      final denseSol = OdeSolution.dense(
+        [0.0, 1.0],
+        [y0, y1],
+        (t) => Vector<double>.fromList([1.0 + 2.0 * t, 2.0 + 2.0 * t]),
+      );
+      check(denseSol.hasDenseOutput).isTrue;
+      check(denseSol.at(0.5).toList()).deepEquals([2.0, 3.0]);
     });
   });
 }

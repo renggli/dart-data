@@ -8,4 +8,8 @@ enum OdeMethod {
 
   /// Implicit 2nd-order Backward Differentiation Formula for stiff problems.
   bdf2,
+
+  /// Implicit 3-stage 5th-order Radau IIA solver for stiff differential
+  /// equations.
+  radau5,
 }
