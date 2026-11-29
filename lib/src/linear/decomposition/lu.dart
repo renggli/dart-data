@@ -60,6 +60,8 @@ class LUDecomposition<T> {
       _piv = List<int>.generate(matrix.rowCount, (i) => i) {
     if (_lu.tensor.data is Float64List) {
       _decomposeFloat64();
+    } else if (_lu.tensor.data is Float32List) {
+      _decomposeFloat32();
     } else {
       _decomposeGeneric();
     }
@@ -212,6 +214,25 @@ class LUDecomposition<T> {
       lda: _n,
       ipiv: ipiv,
     );
+    _applyIpiv(ipiv, minMN);
+  }
+
+  void _decomposeFloat32() {
+    final luData = _lu.tensor.data as Float32List;
+    final minMN = math.min(_m, _n);
+    final ipiv = Int32List(minMN);
+    _ipiv = ipiv;
+    _dgetrfNonsingular = Lapack.sgetrf(
+      m: _m,
+      n: _n,
+      a: luData,
+      lda: _n,
+      ipiv: ipiv,
+    );
+    _applyIpiv(ipiv, minMN);
+  }
+
+  void _applyIpiv(Int32List ipiv, int minMN) {
     _pivSign = 1;
     for (var k = 0; k < minMN; k++) {
       final p = ipiv[k];

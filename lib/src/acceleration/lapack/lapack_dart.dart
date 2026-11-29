@@ -2055,6 +2055,246 @@ abstract final class LapackDart {
     return true;
   }
 
+  /// Single-precision Cholesky factorization in pure Dart.
+  static bool spotrf({
+    required int uplo,
+    required int n,
+    required Float32List a,
+    required int aOffset,
+    required int lda,
+  }) {
+    if (n == 0) return true;
+    final isUpper = uplo == cblasUpper;
+    final a64 = Float64List(n * n);
+    for (var i = 0; i < n; i++) {
+      final start = isUpper ? i : 0;
+      final end = isUpper ? n : i + 1;
+      for (var j = start; j < end; j++) {
+        final v = a[aOffset + i * lda + j];
+        if (!v.isFinite) return false;
+        a64[i * n + j] = v;
+      }
+    }
+    final ok = dpotrf(uplo: uplo, n: n, a: a64, aOffset: 0, lda: n);
+    if (!ok) return false;
+    for (var i = 0; i < n; i++) {
+      final start = isUpper ? i : 0;
+      final end = isUpper ? n : i + 1;
+      for (var j = start; j < end; j++) {
+        a[aOffset + i * lda + j] = a64[i * n + j];
+      }
+    }
+    return true;
+  }
+
+  /// Single-precision LU factorization with partial pivoting in pure Dart.
+  static bool sgetrf({
+    required int m,
+    required int n,
+    required Float32List a,
+    required int aOffset,
+    required int lda,
+    required Int32List ipiv,
+    required int ipivOffset,
+  }) {
+    if (m == 0 || n == 0) return true;
+    final a64 = Float64List(m * n);
+    for (var i = 0; i < m; i++) {
+      for (var j = 0; j < n; j++) {
+        final v = a[aOffset + i * lda + j];
+        if (!v.isFinite) return false;
+        a64[i * n + j] = v;
+      }
+    }
+    final ok = dgetrf(
+      m: m,
+      n: n,
+      a: a64,
+      aOffset: 0,
+      lda: n,
+      ipiv: ipiv,
+      ipivOffset: ipivOffset,
+    );
+    for (var i = 0; i < m; i++) {
+      for (var j = 0; j < n; j++) {
+        a[aOffset + i * lda + j] = a64[i * n + j];
+      }
+    }
+    return ok;
+  }
+
+  /// Single-precision linear system solver `A * X = B` in pure Dart.
+  static bool sgesv({
+    required int n,
+    required int nrhs,
+    required Float32List a,
+    required int aOffset,
+    required int lda,
+    required Float32List b,
+    required int bOffset,
+    required int ldb,
+  }) {
+    if (n == 0 || nrhs == 0) return true;
+    final a64 = Float64List(n * n);
+    for (var i = 0; i < n; i++) {
+      for (var j = 0; j < n; j++) {
+        final v = a[aOffset + i * lda + j];
+        if (!v.isFinite) return false;
+        a64[i * n + j] = v;
+      }
+    }
+    final b64 = Float64List(n * nrhs);
+    for (var i = 0; i < n; i++) {
+      for (var j = 0; j < nrhs; j++) {
+        final v = b[bOffset + i * ldb + j];
+        if (!v.isFinite) return false;
+        b64[i * nrhs + j] = v;
+      }
+    }
+    final ok = dgesv(
+      n: n,
+      nrhs: nrhs,
+      a: a64,
+      aOffset: 0,
+      lda: n,
+      b: b64,
+      bOffset: 0,
+      ldb: nrhs,
+    );
+    if (!ok) return false;
+    for (var i = 0; i < n; i++) {
+      for (var j = 0; j < nrhs; j++) {
+        b[bOffset + i * ldb + j] = b64[i * nrhs + j];
+      }
+    }
+    return true;
+  }
+
+  /// Single-precision linear least-squares solver in pure Dart.
+  static bool sgels({
+    required int m,
+    required int n,
+    required int nrhs,
+    required Float32List a,
+    required int aOffset,
+    required int lda,
+    required Float32List b,
+    required int bOffset,
+    required int ldb,
+  }) {
+    if (m == 0 || n == 0 || nrhs == 0) return true;
+    final maxMN = math.max(m, n);
+    final a64 = Float64List(m * n);
+    for (var i = 0; i < m; i++) {
+      for (var j = 0; j < n; j++) {
+        final v = a[aOffset + i * lda + j];
+        if (!v.isFinite) return false;
+        a64[i * n + j] = v;
+      }
+    }
+    final b64 = Float64List(maxMN * nrhs);
+    for (var i = 0; i < m; i++) {
+      for (var j = 0; j < nrhs; j++) {
+        final v = b[bOffset + i * ldb + j];
+        if (!v.isFinite) return false;
+        b64[i * nrhs + j] = v;
+      }
+    }
+    final ok = dgels(
+      m: m,
+      n: n,
+      nrhs: nrhs,
+      a: a64,
+      aOffset: 0,
+      lda: n,
+      b: b64,
+      bOffset: 0,
+      ldb: nrhs,
+    );
+    if (!ok) return false;
+    for (var i = 0; i < maxMN; i++) {
+      for (var j = 0; j < nrhs; j++) {
+        b[bOffset + i * ldb + j] = b64[i * nrhs + j];
+      }
+    }
+    return true;
+  }
+
+  /// Single-precision Singular Value Decomposition (SVD) in pure Dart.
+  static bool sgesvd({
+    required String jobu,
+    required String jobvt,
+    required int m,
+    required int n,
+    required Float32List a,
+    required int aOffset,
+    required int lda,
+    required Float32List s,
+    required int sOffset,
+    Float32List? u,
+    int uOffset = 0,
+    int? ldu,
+    Float32List? vt,
+    int vtOffset = 0,
+    int? ldvt,
+  }) {
+    if (m == 0 || n == 0) return true;
+    final normJobu = jobu.toUpperCase();
+    final normJobvt = jobvt.toUpperCase();
+    final effLdu = ldu ?? m;
+    final effLdvt = ldvt ?? n;
+    final minMN = math.min(m, n);
+
+    final a64 = Float64List(m * n);
+    for (var i = 0; i < m; i++) {
+      for (var j = 0; j < n; j++) {
+        final v = a[aOffset + i * lda + j];
+        if (!v.isFinite) return false;
+        a64[i * n + j] = v;
+      }
+    }
+    final s64 = Float64List(minMN);
+    final u64 = normJobu == 'A' ? Float64List(m * m) : null;
+    final vt64 = normJobvt == 'A' ? Float64List(n * n) : null;
+
+    final ok = dgesvd(
+      jobu: normJobu,
+      jobvt: normJobvt,
+      m: m,
+      n: n,
+      a: a64,
+      aOffset: 0,
+      lda: n,
+      s: s64,
+      sOffset: 0,
+      u: u64,
+      uOffset: 0,
+      ldu: m,
+      vt: vt64,
+      vtOffset: 0,
+      ldvt: n,
+    );
+    if (!ok) return false;
+    for (var i = 0; i < minMN; i++) {
+      s[sOffset + i] = s64[i];
+    }
+    if (u64 != null) {
+      for (var i = 0; i < m; i++) {
+        for (var j = 0; j < m; j++) {
+          u![uOffset + i * effLdu + j] = u64[i * m + j];
+        }
+      }
+    }
+    if (vt64 != null) {
+      for (var i = 0; i < n; i++) {
+        for (var j = 0; j < n; j++) {
+          vt![vtOffset + i * effLdvt + j] = vt64[i * n + j];
+        }
+      }
+    }
+    return true;
+  }
+
   static ({double re, double im}) _cdiv(
     double xr,
     double xi,

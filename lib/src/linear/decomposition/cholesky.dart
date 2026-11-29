@@ -49,7 +49,9 @@ class CholeskyDecomposition<T> {
     if (matrix.rowCount != matrix.colCount) {
       return;
     }
-    if (matrix is Matrix<double> && _l is Matrix<double>) {
+    if (matrix.tensor.data is Float32List && _l.tensor.data is Float32List) {
+      _decomposeFloat32(matrix as Matrix<double>, _l as Matrix<double>);
+    } else if (matrix is Matrix<double> && _l is Matrix<double>) {
       _decomposeFloat64(matrix as Matrix<double>, _l as Matrix<double>);
     } else {
       _decomposeGeneric(matrix);
@@ -108,34 +110,32 @@ class CholeskyDecomposition<T> {
     return mat.col(0);
   }
 
-  void _decomposeFloat64(Matrix<double> matrix, Matrix<double> l) {
+  void _decomposeFloat32(Matrix<double> matrix, Matrix<double> l) {
     if (_n == 0) return;
-    // Check symmetry
-    var maxVal = 0.0;
-    for (var i = 0; i < _n; i++) {
-      for (var j = 0; j < _n; j++) {
-        final val = matrix.getUnchecked(i, j).abs();
-        if (!val.isFinite) {
-          _isSymmetricPositiveDefinite = false;
-          return;
-        }
-        if (val > maxVal) maxVal = val;
-      }
-    }
-    if (maxVal == 0.0) {
+    if (!_isSymmetricAndFinite(matrix)) {
       _isSymmetricPositiveDefinite = false;
       return;
     }
-    final tol = 1e-12 * maxVal;
+    final aList = Float32List(_n * _n);
     for (var i = 0; i < _n; i++) {
-      for (var j = i + 1; j < _n; j++) {
-        final aij = matrix.getUnchecked(i, j);
-        final aji = matrix.getUnchecked(j, i);
-        if ((aij - aji).abs() > tol) {
-          _isSymmetricPositiveDefinite = false;
-          return;
-        }
+      for (var j = 0; j < _n; j++) {
+        aList[i * _n + j] = matrix.getUnchecked(i, j);
       }
+    }
+    final success = Lapack.spotrf(
+      uplo: cblasLower,
+      n: _n,
+      a: aList,
+      lda: math.max(1, _n),
+    );
+    _copyLowerFactor(success, aList, l);
+  }
+
+  void _decomposeFloat64(Matrix<double> matrix, Matrix<double> l) {
+    if (_n == 0) return;
+    if (!_isSymmetricAndFinite(matrix)) {
+      _isSymmetricPositiveDefinite = false;
+      return;
     }
 
     final aList = Float64List(_n * _n);
@@ -151,7 +151,37 @@ class CholeskyDecomposition<T> {
       a: aList,
       lda: math.max(1, _n),
     );
+    _copyLowerFactor(success, aList, l);
+  }
 
+  bool _isSymmetricAndFinite(Matrix<double> matrix) {
+    var maxVal = 0.0;
+    for (var i = 0; i < _n; i++) {
+      for (var j = 0; j < _n; j++) {
+        final val = matrix.getUnchecked(i, j).abs();
+        if (!val.isFinite) {
+          return false;
+        }
+        if (val > maxVal) maxVal = val;
+      }
+    }
+    if (maxVal == 0.0) {
+      return false;
+    }
+    final tol = 1e-12 * maxVal;
+    for (var i = 0; i < _n; i++) {
+      for (var j = i + 1; j < _n; j++) {
+        final aij = matrix.getUnchecked(i, j);
+        final aji = matrix.getUnchecked(j, i);
+        if ((aij - aji).abs() > tol) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  void _copyLowerFactor(bool success, List<double> aList, Matrix<double> l) {
     if (success) {
       _isSymmetricPositiveDefinite = true;
       for (var i = 0; i < _n; i++) {

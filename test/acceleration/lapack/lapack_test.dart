@@ -820,4 +820,226 @@ void main() {
       isSupported: Lapack.isAvailable,
     );
   });
+
+  group('Lapack Single-Precision', () {
+    accelerationTest(
+      'spotrf factors symmetric positive definite matrix (upper)',
+      () {
+        final a = Float32List.fromList([
+          4.0,
+          12.0,
+          -16.0,
+          99.0,
+          37.0,
+          -43.0,
+          99.0,
+          99.0,
+          98.0,
+        ]);
+        check(Lapack.spotrf(uplo: cblasUpper, n: 3, a: a, lda: 3)).isTrue;
+        check(a[0]).isCloseTo(2.0, 1e-4);
+        check(a[1]).isCloseTo(6.0, 1e-4);
+        check(a[2]).isCloseTo(-8.0, 1e-4);
+        check(a[4]).isCloseTo(1.0, 1e-4);
+        check(a[5]).isCloseTo(5.0, 1e-4);
+        check(a[8]).isCloseTo(3.0, 1e-4);
+        check(a[3]).equals(99.0);
+        check(a[6]).equals(99.0);
+        check(a[7]).equals(99.0);
+      },
+      isSupported: Lapack.isAvailable,
+    );
+
+    accelerationTest(
+      'spotrf factors symmetric positive definite matrix (lower)',
+      () {
+        final a = Float32List.fromList([
+          4.0,
+          99.0,
+          99.0,
+          12.0,
+          37.0,
+          99.0,
+          -16.0,
+          -43.0,
+          98.0,
+        ]);
+        check(Lapack.spotrf(uplo: cblasLower, n: 3, a: a, lda: 3)).isTrue;
+        check(a[0]).isCloseTo(2.0, 1e-4);
+        check(a[3]).isCloseTo(6.0, 1e-4);
+        check(a[4]).isCloseTo(1.0, 1e-4);
+        check(a[6]).isCloseTo(-8.0, 1e-4);
+        check(a[7]).isCloseTo(5.0, 1e-4);
+        check(a[8]).isCloseTo(3.0, 1e-4);
+        check(a[1]).equals(99.0);
+      },
+      isSupported: Lapack.isAvailable,
+    );
+
+    accelerationTest(
+      'spotrf returns false on non-positive-definite matrix',
+      () {
+        final a = Float32List.fromList([1.0, 2.0, 2.0, 1.0]);
+        check(Lapack.spotrf(uplo: cblasUpper, n: 2, a: a, lda: 2)).isFalse;
+      },
+      isSupported: Lapack.isAvailable,
+    );
+
+    test('spotrf validates uplo, n, and bounds', () {
+      final a = Float32List(4);
+      check(() => Lapack.spotrf(uplo: 999, n: 2, a: a, lda: 2))
+          .throws<ArgumentError>();
+      check(() => Lapack.spotrf(uplo: cblasUpper, n: -1, a: a, lda: 2))
+          .throws<ArgumentError>();
+      check(() => Lapack.spotrf(uplo: cblasUpper, n: 2, a: a, lda: 1))
+          .throws<ArgumentError>();
+    });
+
+    accelerationTest('sgetrf factorizes matrix with partial pivoting', () {
+      final a = Float32List.fromList([0.0, 2.0, 1.0, 3.0]);
+      final ipiv = Int32List(2);
+      check(Lapack.sgetrf(m: 2, n: 2, a: a, lda: 2, ipiv: ipiv)).isTrue;
+      check(ipiv[0]).equals(1);
+      check(a[0]).isCloseTo(1.0, 1e-5);
+      check(a[1]).isCloseTo(3.0, 1e-5);
+      check(a[2]).isCloseTo(0.0, 1e-5);
+      check(a[3]).isCloseTo(2.0, 1e-5);
+    }, isSupported: Lapack.isAvailable);
+
+    accelerationTest('sgetrf returns false on singular matrix', () {
+      final a = Float32List.fromList([1.0, 2.0, 2.0, 4.0]);
+      final ipiv = Int32List(2);
+      check(Lapack.sgetrf(m: 2, n: 2, a: a, lda: 2, ipiv: ipiv)).isFalse;
+    }, isSupported: Lapack.isAvailable);
+
+    test('sgetrf validates dimensions and ipiv length', () {
+      final a = Float32List(4);
+      check(() => Lapack.sgetrf(m: -1, n: 2, a: a, lda: 2, ipiv: Int32List(2)))
+          .throws<ArgumentError>();
+      check(() => Lapack.sgetrf(m: 2, n: 2, a: a, lda: 2, ipiv: Int32List(1)))
+          .throws<RangeError>();
+    });
+
+    accelerationTest(
+      'sgesv solves general square system with multiple RHS',
+      () {
+        final a = Float32List.fromList([2.0, 1.0, 1.0, 3.0]);
+        final aCopy = Float32List.fromList(a);
+        final b = Float32List.fromList([4.0, 5.0, 7.0, 10.0]);
+        check(Lapack.sgesv(n: 2, nrhs: 2, a: a, lda: 2, b: b, ldb: 2)).isTrue;
+        check(a).deepEquals(aCopy);
+        check(b[0]).isCloseTo(1.0, 1e-4);
+        check(b[1]).isCloseTo(1.0, 1e-4);
+        check(b[2]).isCloseTo(2.0, 1e-4);
+        check(b[3]).isCloseTo(3.0, 1e-4);
+      },
+      isSupported: Lapack.isAvailable,
+    );
+
+    accelerationTest('sgesv returns false on singular matrix', () {
+      final a = Float32List.fromList([1.0, 2.0, 2.0, 4.0]);
+      final b = Float32List.fromList([3.0, 6.0]);
+      check(Lapack.sgesv(n: 2, nrhs: 1, a: a, lda: 2, b: b, ldb: 1)).isFalse;
+    }, isSupported: Lapack.isAvailable);
+
+    test('sgesv validates dimensions and bounds', () {
+      final a = Float32List(4);
+      final b = Float32List(2);
+      check(() => Lapack.sgesv(n: -1, nrhs: 1, a: a, lda: 2, b: b, ldb: 1))
+          .throws<ArgumentError>();
+      check(() => Lapack.sgesv(n: 2, nrhs: -1, a: a, lda: 2, b: b, ldb: 1))
+          .throws<ArgumentError>();
+    });
+
+    accelerationTest('sgels solves overdetermined least-squares system', () {
+      final a = Float32List.fromList([1.0, 1.0, 1.0, 2.0, 1.0, 3.0]);
+      final b = Float32List.fromList([6.0, 0.0, 0.0]);
+      check(Lapack.sgels(m: 3, n: 2, nrhs: 1, a: a, lda: 2, b: b, ldb: 1))
+          .isTrue;
+      check(b[0]).isCloseTo(8.0, 1e-4);
+      check(b[1]).isCloseTo(-3.0, 1e-4);
+    }, isSupported: Lapack.isAvailable);
+
+    accelerationTest('sgels solves underdetermined minimum-norm system', () {
+      final a = Float32List.fromList([1.0, 1.0, 1.0]);
+      final b = Float32List.fromList([3.0, 0.0, 0.0]);
+      check(Lapack.sgels(m: 1, n: 3, nrhs: 1, a: a, lda: 3, b: b, ldb: 1))
+          .isTrue;
+      check(b[0]).isCloseTo(1.0, 1e-4);
+      check(b[1]).isCloseTo(1.0, 1e-4);
+      check(b[2]).isCloseTo(1.0, 1e-4);
+    }, isSupported: Lapack.isAvailable);
+
+    test('sgels validates dimensions', () {
+      final a = Float32List(4);
+      final b = Float32List(2);
+      check(
+        () => Lapack.sgels(m: -1, n: 2, nrhs: 1, a: a, lda: 2, b: b, ldb: 1),
+      ).throws<ArgumentError>();
+      check(
+        () => Lapack.sgels(m: 2, n: 2, nrhs: -1, a: a, lda: 2, b: b, ldb: 1),
+      ).throws<ArgumentError>();
+    });
+
+    accelerationTest(
+      'sgesvd computes full SVD and reconstructs input matrix',
+      () {
+        final orig = Float32List.fromList([3.0, 2.0, 2.0, 2.0, 3.0, -2.0]);
+        final a = Float32List.fromList(orig);
+        final s = Float32List(2);
+        final u = Float32List(4);
+        final vt = Float32List(9);
+        check(Lapack.sgesvd(m: 2, n: 3, a: a, lda: 3, s: s, u: u, vt: vt))
+            .isTrue;
+        check(s[0]).isCloseTo(5.0, 1e-4);
+        check(s[1]).isCloseTo(3.0, 1e-4);
+
+        for (var i = 0; i < 2; i++) {
+          for (var j = 0; j < 3; j++) {
+            var sum = 0.0;
+            for (var k = 0; k < 2; k++) {
+              sum += u[i * 2 + k] * s[k] * vt[k * 3 + j];
+            }
+            check(sum).isCloseTo(orig[i * 3 + j], 1e-4);
+          }
+        }
+      },
+      isSupported: Lapack.isAvailable,
+    );
+
+    accelerationTest(
+      'sgesvd computes singular values only when jobu and jobvt are N',
+      () {
+        final a = Float32List.fromList([3.0, 0.0, 0.0, 4.0]);
+        final s = Float32List(2);
+        check(
+          Lapack.sgesvd(jobu: 'N', jobvt: 'N', m: 2, n: 2, a: a, lda: 2, s: s),
+        ).isTrue;
+        check(s[0]).isCloseTo(4.0, 1e-4);
+        check(s[1]).isCloseTo(3.0, 1e-4);
+      },
+      isSupported: Lapack.isAvailable,
+    );
+
+    test('sgesvd validates job flags and required buffers', () {
+      final a = Float32List(4);
+      final s = Float32List(2);
+      check(() => Lapack.sgesvd(jobu: 'X', m: 2, n: 2, a: a, lda: 2, s: s))
+          .throws<ArgumentError>();
+      check(() => Lapack.sgesvd(jobvt: 'X', m: 2, n: 2, a: a, lda: 2, s: s))
+          .throws<ArgumentError>();
+      check(
+        () => Lapack.sgesvd(
+          jobu: 'A',
+          jobvt: 'N',
+          m: 2,
+          n: 2,
+          a: a,
+          lda: 2,
+          s: s,
+          u: null,
+        ),
+      ).throws<ArgumentError>();
+    });
+  });
 }

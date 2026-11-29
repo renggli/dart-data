@@ -64,6 +64,26 @@ Matrix<T> solveDirect<T>(Matrix<T> a, Matrix<T> b) {
           ),
         );
       }
+    } else if (rawType == DataType.float32) {
+      final aData = _copyTensorToFloat32List(a.tensor, rowCount * colCount);
+      final bData = _copyTensorToFloat32List(b.tensor, rowCount * nrhs);
+      final success = Lapack.sgesv(
+        n: rowCount,
+        nrhs: nrhs,
+        a: aData,
+        lda: math.max(1, colCount),
+        b: bData,
+        ldb: math.max(1, nrhs),
+      );
+      if (success) {
+        return Matrix<T>(
+          Tensor.internal(
+            type: type,
+            layout: Layout(shape: [colCount, nrhs]),
+            data: bData as List<T>,
+          ),
+        );
+      }
     }
     return LUDecomposition<T>(a).solve(b);
   } else if (rawType == DataType.float64) {
@@ -71,6 +91,35 @@ Matrix<T> solveDirect<T>(Matrix<T> a, Matrix<T> b) {
     final maxMN = math.max(rowCount, colCount);
     final bData = _copyTensorToFloat64List(b.tensor, maxMN * nrhs);
     final success = Lapack.dgels(
+      m: rowCount,
+      n: colCount,
+      nrhs: nrhs,
+      a: aData,
+      lda: math.max(1, colCount),
+      b: bData,
+      ldb: math.max(1, nrhs),
+    );
+    if (success) {
+      final resultData = maxMN == colCount
+          ? bData
+          : bData.sublist(0, colCount * nrhs);
+      return Matrix<T>(
+        Tensor.internal(
+          type: type,
+          layout: Layout(shape: [colCount, nrhs]),
+          data: resultData as List<T>,
+        ),
+      );
+    }
+    if (rowCount > colCount) {
+      return QRDecomposition<T>(a).solve(b);
+    }
+    return solveUnderdeterminedMatrix(a, b);
+  } else if (rawType == DataType.float32) {
+    final aData = _copyTensorToFloat32List(a.tensor, rowCount * colCount);
+    final maxMN = math.max(rowCount, colCount);
+    final bData = _copyTensorToFloat32List(b.tensor, maxMN * nrhs);
+    final success = Lapack.sgels(
       m: rowCount,
       n: colCount,
       nrhs: nrhs,
@@ -233,6 +282,19 @@ Float64List _copyTensorToFloat64List<E>(Tensor<E> t, int allocLength) {
   final out = Float64List(allocLength);
   if (t.layout.isContiguous && t.data is Float64List) {
     out.setRange(0, t.length, t.data as Float64List, t.layout.offset);
+  } else {
+    var i = 0;
+    for (final v in t.values) {
+      out[i++] = (v as num).toDouble();
+    }
+  }
+  return out;
+}
+
+Float32List _copyTensorToFloat32List<E>(Tensor<E> t, int allocLength) {
+  final out = Float32List(allocLength);
+  if (t.layout.isContiguous && t.data is Float32List) {
+    out.setRange(0, t.length, t.data as Float32List, t.layout.offset);
   } else {
     var i = 0;
     for (final v in t.values) {

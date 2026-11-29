@@ -15,6 +15,11 @@ abstract final class LapackNative {
   static bool get hasDgeqrf => false;
   static bool get hasDorgqr => false;
   static bool get hasDgeev => false;
+  static bool get hasSpotrf => false;
+  static bool get hasSgetrf => false;
+  static bool get hasSgesv => false;
+  static bool get hasSgels => false;
+  static bool get hasSgesvd => false;
 
   static bool? dpotrf({
     required int uplo,
@@ -144,5 +149,64 @@ abstract final class LapackNative {
     Float64List? vr,
     int vrOffset = 0,
     int? ldvr,
+  }) => null;
+
+  static bool? spotrf({
+    required int uplo,
+    required int n,
+    required Float32List a,
+    required int aOffset,
+    required int lda,
+  }) => null;
+
+  static bool? sgetrf({
+    required int m,
+    required int n,
+    required Float32List a,
+    required int aOffset,
+    required int lda,
+    required Int32List ipiv,
+    required int ipivOffset,
+  }) => null;
+
+  static bool? sgesv({
+    required int n,
+    required int nrhs,
+    required Float32List a,
+    required int aOffset,
+    required int lda,
+    required Float32List b,
+    required int bOffset,
+    required int ldb,
+  }) => null;
+
+  static bool? sgels({
+    required int m,
+    required int n,
+    required int nrhs,
+    required Float32List a,
+    required int aOffset,
+    required int lda,
+    required Float32List b,
+    required int bOffset,
+    required int ldb,
+  }) => null;
+
+  static bool? sgesvd({
+    required String jobu,
+    required String jobvt,
+    required int m,
+    required int n,
+    required Float32List a,
+    required int aOffset,
+    required int lda,
+    required Float32List s,
+    required int sOffset,
+    Float32List? u,
+    int uOffset = 0,
+    int? ldu,
+    Float32List? vt,
+    int vtOffset = 0,
+    int? ldvt,
   }) => null;
 }

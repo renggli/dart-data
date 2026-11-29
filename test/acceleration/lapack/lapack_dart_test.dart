@@ -854,5 +854,151 @@ void main() {
       check(wrZ).deepEquals([0.0, 0.0]);
       check(wiZ).deepEquals([0.0, 0.0]);
     });
+
+    test('spotrf returns true on empty matrix', () {
+      check(
+        LapackDart.spotrf(
+          uplo: cblasUpper,
+          n: 0,
+          a: Float32List(0),
+          aOffset: 0,
+          lda: 1,
+        ),
+      ).isTrue;
+    });
+
+    test('spotrf returns false on non-finite input', () {
+      check(
+        LapackDart.spotrf(
+          uplo: cblasUpper,
+          n: 2,
+          a: Float32List.fromList([4.0, double.nan, 0.0, 4.0]),
+          aOffset: 0,
+          lda: 2,
+        ),
+      ).isFalse;
+    });
+
+    test('sgetrf returns true on empty matrix', () {
+      check(
+        LapackDart.sgetrf(
+          m: 0,
+          n: 0,
+          a: Float32List(0),
+          aOffset: 0,
+          lda: 1,
+          ipiv: Int32List(0),
+          ipivOffset: 0,
+        ),
+      ).isTrue;
+    });
+
+    test('sgetrf returns false on non-finite input', () {
+      check(
+        LapackDart.sgetrf(
+          m: 2,
+          n: 2,
+          a: Float32List.fromList([1.0, double.infinity, 0.0, 1.0]),
+          aOffset: 0,
+          lda: 2,
+          ipiv: Int32List(2),
+          ipivOffset: 0,
+        ),
+      ).isFalse;
+    });
+
+    test('sgesv returns true on empty matrix', () {
+      check(
+        LapackDart.sgesv(
+          n: 0,
+          nrhs: 0,
+          a: Float32List(0),
+          aOffset: 0,
+          lda: 1,
+          b: Float32List(0),
+          bOffset: 0,
+          ldb: 1,
+        ),
+      ).isTrue;
+    });
+
+    test('sgesv returns false on non-finite RHS', () {
+      check(
+        LapackDart.sgesv(
+          n: 2,
+          nrhs: 1,
+          a: Float32List.fromList([1.0, 0.0, 0.0, 1.0]),
+          aOffset: 0,
+          lda: 2,
+          b: Float32List.fromList([1.0, double.nan]),
+          bOffset: 0,
+          ldb: 1,
+        ),
+      ).isFalse;
+    });
+
+    test('sgels returns true on empty matrix', () {
+      check(
+        LapackDart.sgels(
+          m: 0,
+          n: 0,
+          nrhs: 0,
+          a: Float32List(0),
+          aOffset: 0,
+          lda: 1,
+          b: Float32List(0),
+          bOffset: 0,
+          ldb: 1,
+        ),
+      ).isTrue;
+    });
+
+    test('sgels returns false on rank-deficient matrix', () {
+      check(
+        LapackDart.sgels(
+          m: 2,
+          n: 2,
+          nrhs: 1,
+          a: Float32List.fromList([1.0, 2.0, 2.0, 4.0]),
+          aOffset: 0,
+          lda: 2,
+          b: Float32List.fromList([3.0, 6.0]),
+          bOffset: 0,
+          ldb: 1,
+        ),
+      ).isFalse;
+    });
+
+    test('sgesvd returns true on empty matrix', () {
+      check(
+        LapackDart.sgesvd(
+          jobu: 'N',
+          jobvt: 'N',
+          m: 0,
+          n: 0,
+          a: Float32List(0),
+          aOffset: 0,
+          lda: 1,
+          s: Float32List(0),
+          sOffset: 0,
+        ),
+      ).isTrue;
+    });
+
+    test('sgesvd returns false on non-finite input', () {
+      check(
+        LapackDart.sgesvd(
+          jobu: 'N',
+          jobvt: 'N',
+          m: 2,
+          n: 2,
+          a: Float32List.fromList([1.0, double.nan, 0.0, 1.0]),
+          aOffset: 0,
+          lda: 2,
+          s: Float32List(2),
+          sOffset: 0,
+        ),
+      ).isFalse;
+    });
   });
 }

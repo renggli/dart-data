@@ -430,5 +430,62 @@ void main() {
         check(wi[0].abs()).isCloseTo(1.0, 1e-12);
       });
     });
+
+    test('spotrf succeeds under dynamic lookup', () {
+      if (!Lapack.isAvailable) return;
+      _withDynamicLookup(() {
+        final spd = Float32List.fromList([4.0, 2.0, 2.0, 5.0]);
+        check(Lapack.spotrf(n: 2, a: spd, lda: 2)).isTrue;
+        check(spd[0]).isCloseTo(2.0, 1e-5);
+        check(spd[3]).isCloseTo(2.0, 1e-5);
+      });
+    });
+
+    test('sgetrf succeeds under dynamic lookup', () {
+      if (!Lapack.isAvailable) return;
+      _withDynamicLookup(() {
+        final luA = Float32List.fromList([4.0, 7.0, 2.0, 6.0]);
+        final ipiv = Int32List(2);
+        check(Lapack.sgetrf(m: 2, n: 2, a: luA, lda: 2, ipiv: ipiv)).isTrue;
+        check(ipiv[0]).equals(0);
+      });
+    });
+
+    test('sgesv succeeds under dynamic lookup', () {
+      if (!Lapack.isAvailable) return;
+      _withDynamicLookup(() {
+        final a = Float32List.fromList([2.0, 1.0, 1.0, 3.0]);
+        final b = Float32List.fromList([4.0, 5.0, 7.0, 10.0]);
+        check(Lapack.sgesv(n: 2, nrhs: 2, a: a, lda: 2, b: b, ldb: 2)).isTrue;
+        check(b[0]).isCloseTo(1.0, 1e-4);
+        check(b[3]).isCloseTo(3.0, 1e-4);
+      });
+    });
+
+    test('sgels succeeds under dynamic lookup', () {
+      if (!Lapack.isAvailable) return;
+      _withDynamicLookup(() {
+        final a = Float32List.fromList([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
+        final b = Float32List.fromList([3.0, 4.0, 0.0]);
+        check(Lapack.sgels(m: 3, n: 2, nrhs: 1, a: a, lda: 2, b: b, ldb: 1))
+            .isTrue;
+        check(b[0]).isCloseTo(3.0, 1e-4);
+        check(b[1]).isCloseTo(4.0, 1e-4);
+      });
+    });
+
+    test('sgesvd succeeds under dynamic lookup', () {
+      if (!Lapack.isAvailable) return;
+      _withDynamicLookup(() {
+        final a = Float32List.fromList([3.0, 0.0, 0.0, 4.0]);
+        final s = Float32List(2);
+        final u = Float32List(4);
+        final vt = Float32List(4);
+        check(Lapack.sgesvd(m: 2, n: 2, a: a, lda: 2, s: s, u: u, vt: vt))
+            .isTrue;
+        check(s[0]).isCloseTo(4.0, 1e-4);
+        check(s[1]).isCloseTo(3.0, 1e-4);
+      });
+    });
   });
 }

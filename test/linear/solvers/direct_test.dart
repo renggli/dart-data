@@ -1,7 +1,6 @@
 import 'package:checks/checks.dart';
 import 'package:data/linear.dart';
 import 'package:data/type.dart';
-import 'package:more/number.dart' show Fraction;
 import 'package:test/scaffolding.dart';
 
 void main() {
@@ -85,6 +84,38 @@ void main() {
       final emptyColSol = solveDirect(sq2, emptyColRhs);
       check(emptyColSol.rowCount).equals(2);
       check(emptyColSol.colCount).equals(0);
+    });
+
+    test('solveDirect float32 square system preserves float32 type', () {
+      final a = Matrix<double>.fromRows([
+        [2.0, 1.0],
+        [1.0, 3.0],
+      ], type: DataType.float32);
+      final b = Matrix<double>.fromRows([
+        [4.0],
+        [7.0],
+      ], type: DataType.float32);
+      final x = solveDirect(a, b);
+      check(x.type).equals(DataType.float32);
+      check(x.get(0, 0)).isCloseTo(1.0, 1e-4);
+      check(x.get(1, 0)).isCloseTo(2.0, 1e-4);
+    });
+
+    test('solveDirect float32 least-squares system preserves float32 type', () {
+      final a = Matrix<double>.fromRows([
+        [1.0, 1.0],
+        [1.0, 2.0],
+        [1.0, 3.0],
+      ], type: DataType.float32);
+      final b = Matrix<double>.fromRows([
+        [6.0],
+        [0.0],
+        [0.0],
+      ], type: DataType.float32);
+      final x = solveDirect(a, b);
+      check(x.type).equals(DataType.float32);
+      check(x.get(0, 0)).isCloseTo(8.0, 1e-4);
+      check(x.get(1, 0)).isCloseTo(-3.0, 1e-4);
     });
   });
 }

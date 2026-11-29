@@ -722,4 +722,325 @@ abstract final class Lapack {
       ),
     );
   }
+
+  /// Computes the Cholesky factorization of a symmetric positive-definite
+  /// matrix A in-place for [Float32List]: `A = U^T * U` (upper) or
+  /// `A = L * L^T` (lower).
+  ///
+  /// Only the triangle selected by [uplo] is read and overwritten; returns
+  /// `false` if any referenced entry is non-finite or the matrix is not
+  /// strictly positive definite.
+  static bool spotrf({
+    int uplo = cblasUpper,
+    required int n,
+    required Float32List a,
+    int aOffset = 0,
+    required int lda,
+  }) {
+    checkBlasUplo(uplo);
+    if (n < 0) {
+      throw ArgumentError.value(n, 'n', 'Matrix size must be non-negative');
+    }
+    checkBlasOffset(aOffset, a.length, 'aOffset');
+    checkBlasMatrixLeadingDim(lda, 'lda', n);
+    checkBlasMatrixBounds(a.length, n, n, aOffset, lda, 'a');
+
+    return executeAccelerated<bool>(
+      feature: 'LAPACK',
+      operation: 'spotrf',
+      isAvailable: LapackNative.hasSpotrf,
+      accelerate: () => LapackNative.spotrf(
+        uplo: uplo,
+        n: n,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+      ),
+      fallback: () =>
+          LapackDart.spotrf(uplo: uplo, n: n, a: a, aOffset: aOffset, lda: lda),
+    );
+  }
+
+  /// Computes the LU factorization of a general `m x n` matrix `A` in-place
+  /// for [Float32List] using partial pivoting with row interchanges:
+  /// `P * A = L * U`.
+  ///
+  /// Stores 0-based pivot indices in [ipiv] (row `k` was interchanged with
+  /// row `ipiv[ipivOffset + k]`). Returns `false` if the matrix is singular or
+  /// contains non-finite entries.
+  static bool sgetrf({
+    required int m,
+    required int n,
+    required Float32List a,
+    int aOffset = 0,
+    required int lda,
+    required Int32List ipiv,
+    int ipivOffset = 0,
+  }) {
+    if (m < 0) {
+      throw ArgumentError.value(m, 'm', 'Matrix rows must be non-negative');
+    }
+    if (n < 0) {
+      throw ArgumentError.value(n, 'n', 'Matrix cols must be non-negative');
+    }
+    checkBlasOffset(aOffset, a.length, 'aOffset');
+    checkBlasMatrixLeadingDim(lda, 'lda', n);
+    checkBlasMatrixBounds(a.length, m, n, aOffset, lda, 'a');
+    final minMN = math.min(m, n);
+    checkBlasOffset(ipivOffset, ipiv.length, 'ipivOffset');
+    checkBlasVectorBounds(ipiv.length, minMN, ipivOffset, 1, 'ipiv');
+
+    return executeAccelerated<bool>(
+      feature: 'LAPACK',
+      operation: 'sgetrf',
+      isAvailable: LapackNative.hasSgetrf,
+      accelerate: () => LapackNative.sgetrf(
+        m: m,
+        n: n,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        ipiv: ipiv,
+        ipivOffset: ipivOffset,
+      ),
+      fallback: () => LapackDart.sgetrf(
+        m: m,
+        n: n,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        ipiv: ipiv,
+        ipivOffset: ipivOffset,
+      ),
+    );
+  }
+
+  /// Solves the general linear system `A * X = B` for a square `n x n` matrix
+  /// [a] and right-hand side matrix [b] in [Float32List] using LU
+  /// decomposition with partial pivoting.
+  ///
+  /// Leaves [a] unmodified and overwrites [b] with the solution `X`. Returns
+  /// `false` if [a] is singular or any input entry is non-finite.
+  static bool sgesv({
+    required int n,
+    required int nrhs,
+    required Float32List a,
+    int aOffset = 0,
+    required int lda,
+    required Float32List b,
+    int bOffset = 0,
+    required int ldb,
+  }) {
+    if (n < 0) {
+      throw ArgumentError.value(n, 'n', 'Matrix size must be non-negative');
+    }
+    if (nrhs < 0) {
+      throw ArgumentError.value(
+        nrhs,
+        'nrhs',
+        'Number of right-hand sides must be non-negative',
+      );
+    }
+    checkBlasOffset(aOffset, a.length, 'aOffset');
+    checkBlasOffset(bOffset, b.length, 'bOffset');
+    checkBlasMatrixLeadingDim(lda, 'lda', n);
+    checkBlasMatrixBounds(a.length, n, n, aOffset, lda, 'a');
+    checkBlasMatrixLeadingDim(ldb, 'ldb', nrhs);
+    checkBlasMatrixBounds(b.length, n, nrhs, bOffset, ldb, 'b');
+
+    return executeAccelerated<bool>(
+      feature: 'LAPACK',
+      operation: 'sgesv',
+      isAvailable: LapackNative.hasSgesv,
+      accelerate: () => LapackNative.sgesv(
+        n: n,
+        nrhs: nrhs,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        b: b,
+        bOffset: bOffset,
+        ldb: ldb,
+      ),
+      fallback: () => LapackDart.sgesv(
+        n: n,
+        nrhs: nrhs,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        b: b,
+        bOffset: bOffset,
+        ldb: ldb,
+      ),
+    );
+  }
+
+  /// Solves full-rank overdetermined (`m >= n`) or minimum-norm underdetermined
+  /// (`m < n`) linear least-squares problems `min ||A * X - B||_2` in
+  /// [Float32List] via QR or LQ factorization.
+  ///
+  /// Leaves [a] unmodified and overwrites the leading `n x nrhs` rows of [b]
+  /// with `X`. Returns `false` if [a] is rank-deficient or any input is
+  /// non-finite.
+  static bool sgels({
+    required int m,
+    required int n,
+    required int nrhs,
+    required Float32List a,
+    int aOffset = 0,
+    required int lda,
+    required Float32List b,
+    int bOffset = 0,
+    required int ldb,
+  }) {
+    if (m < 0) {
+      throw ArgumentError.value(m, 'm', 'Matrix rows must be non-negative');
+    }
+    if (n < 0) {
+      throw ArgumentError.value(n, 'n', 'Matrix cols must be non-negative');
+    }
+    if (nrhs < 0) {
+      throw ArgumentError.value(
+        nrhs,
+        'nrhs',
+        'Number of right-hand sides must be non-negative',
+      );
+    }
+    checkBlasOffset(aOffset, a.length, 'aOffset');
+    checkBlasOffset(bOffset, b.length, 'bOffset');
+    checkBlasMatrixLeadingDim(lda, 'lda', n);
+    checkBlasMatrixBounds(a.length, m, n, aOffset, lda, 'a');
+    final maxMN = m > n ? m : n;
+    checkBlasMatrixLeadingDim(ldb, 'ldb', nrhs);
+    checkBlasMatrixBounds(b.length, maxMN, nrhs, bOffset, ldb, 'b');
+
+    return executeAccelerated<bool>(
+      feature: 'LAPACK',
+      operation: 'sgels',
+      isAvailable: LapackNative.hasSgels,
+      accelerate: () => LapackNative.sgels(
+        m: m,
+        n: n,
+        nrhs: nrhs,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        b: b,
+        bOffset: bOffset,
+        ldb: ldb,
+      ),
+      fallback: () => LapackDart.sgels(
+        m: m,
+        n: n,
+        nrhs: nrhs,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        b: b,
+        bOffset: bOffset,
+        ldb: ldb,
+      ),
+    );
+  }
+
+  /// Computes the Singular Value Decomposition (SVD) `A = U * Sigma * V^T`
+  /// for a single-precision matrix [a].
+  ///
+  /// Follows the same buffer layout and option contract as [dgesvd], using
+  /// [Float32List] buffers for `A`, singular values `s`, left singular vectors
+  /// `u`, and right singular vectors `vt`.
+  static bool sgesvd({
+    String jobu = 'A',
+    String jobvt = 'A',
+    required int m,
+    required int n,
+    required Float32List a,
+    int aOffset = 0,
+    required int lda,
+    required Float32List s,
+    int sOffset = 0,
+    Float32List? u,
+    int uOffset = 0,
+    int? ldu,
+    Float32List? vt,
+    int vtOffset = 0,
+    int? ldvt,
+  }) {
+    final normJobu = jobu.toUpperCase();
+    if (normJobu != 'A' && normJobu != 'N') {
+      throw ArgumentError.value(jobu, 'jobu', "Must be 'A' or 'N'");
+    }
+    final normJobvt = jobvt.toUpperCase();
+    if (normJobvt != 'A' && normJobvt != 'N') {
+      throw ArgumentError.value(jobvt, 'jobvt', "Must be 'A' or 'N'");
+    }
+    if (m < 0) {
+      throw ArgumentError.value(m, 'm', 'Matrix rows must be non-negative');
+    }
+    if (n < 0) {
+      throw ArgumentError.value(n, 'n', 'Matrix cols must be non-negative');
+    }
+    checkBlasOffset(aOffset, a.length, 'aOffset');
+    checkBlasMatrixLeadingDim(lda, 'lda', n);
+    checkBlasMatrixBounds(a.length, m, n, aOffset, lda, 'a');
+    final minMN = math.min(m, n);
+    checkBlasOffset(sOffset, s.length, 'sOffset');
+    checkBlasVectorBounds(s.length, minMN, sOffset, 1, 's');
+
+    final effLdu = ldu ?? m;
+    if (normJobu == 'A') {
+      if (u == null) throw ArgumentError.notNull('u');
+      checkBlasOffset(uOffset, u.length, 'uOffset');
+      checkBlasMatrixLeadingDim(effLdu, 'ldu', m);
+      checkBlasMatrixBounds(u.length, m, m, uOffset, effLdu, 'u');
+    }
+
+    final effLdvt = ldvt ?? n;
+    if (normJobvt == 'A') {
+      if (vt == null) throw ArgumentError.notNull('vt');
+      checkBlasOffset(vtOffset, vt.length, 'vtOffset');
+      checkBlasMatrixLeadingDim(effLdvt, 'ldvt', n);
+      checkBlasMatrixBounds(vt.length, n, n, vtOffset, effLdvt, 'vt');
+    }
+
+    return executeAccelerated<bool>(
+      feature: 'LAPACK',
+      operation: 'sgesvd',
+      isAvailable: LapackNative.hasSgesvd,
+      accelerate: () => LapackNative.sgesvd(
+        jobu: normJobu,
+        jobvt: normJobvt,
+        m: m,
+        n: n,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        s: s,
+        sOffset: sOffset,
+        u: u,
+        uOffset: uOffset,
+        ldu: effLdu,
+        vt: vt,
+        vtOffset: vtOffset,
+        ldvt: effLdvt,
+      ),
+      fallback: () => LapackDart.sgesvd(
+        jobu: normJobu,
+        jobvt: normJobvt,
+        m: m,
+        n: n,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        s: s,
+        sOffset: sOffset,
+        u: u,
+        uOffset: uOffset,
+        ldu: effLdu,
+        vt: vt,
+        vtOffset: vtOffset,
+        ldvt: effLdvt,
+      ),
+    );
+  }
 }
