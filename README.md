@@ -14,7 +14,7 @@
 
 - **Tensors & Multi-dimensional Arrays**: Zero-copy strided layouts, multidimensional slicing, broadcasting, einsum, contraction, and tensor transformations.
 - **Hardware Acceleration**: Dynamic native FFI discovery for real and complex BLAS (GEMM, GEMV, ZGEMM, ZGEMV, SYRK, SYMM, SYR2, TRMM, TRSM, TRMV, TRSV, AXPY, SCAL, DOT, NRM2), double/single/complex LAPACK (GESV, ZGESV, GELS, POTRF, GETRF, GETRI, GEQRF, ORGQR, SYEV, GEEV, ZGEEV, GESVD), cross-platform FFT (Apple Accelerate vDSP and FFTW3), and Apple vForce/vDSP vector math via direct leaf `@ffi.Native` bindings (and cached `DynamicLibrary.lookup` leaf bindings on Windows), with SIMD-accelerated pure Dart fallbacks.
-- **Linear Algebra**: Vectors and Matrices, zero-cost `Float64Matrix` and `Float64Vector` extension types, full decompositions (Cholesky, LU, QR, SVD, Eigenvalue), matrix norms and condition numbers, plus iterative Krylov subspace solvers (GMRES, Conjugate Gradient).
+- **Linear Algebra**: Vectors and Matrices, zero-cost `Float64Matrix` and `Float64Vector` extension types, full decompositions (Cholesky, LU, QR, SVD, real and complex Eigenvalue), matrix norms and condition numbers, plus iterative Krylov subspace solvers (GMRES, Conjugate Gradient).
 - **Columnar DataFrames & Arrow**: Apache Arrow-aligned columnar tables with zero-copy chunking, schema inference, streaming CSV parser, relational joins, grouping, aggregations, Arrow IPC streaming/file format, and the Arrow C Data interface for zero-copy memory sharing with Python, C++, DuckDB, and Polars.
 - **Exact Symbolic Mathematics**: Symbolic expression ASTs, exact numeric tower (`IntegerNumber`, `FractionNumber`, `RealNumber`, `ComplexNumber`), canonical simplification under domain assumptions, closed-form summation and products, exact calculus (derivatives, integration, limits, power series), polynomial/transcendental equation and ODE solving (`solveOde`), Gröbner bases, multivariable calculus (`gradient`, `hessian`, `jacobian`, `laplacian`, `divergence`, `curl`), exact symbolic matrix algebra, LaTeX/MathML generation, and fast bytecode VM compilation to Dart closures (`toFunction1D`, `toComplexFunction1D`).
 - **Probability & Statistics**: 27 continuous, discrete, and multivariate probability distributions with exact probability density, cumulative probability, and quantile calculations, random sampling, descriptive statistics, Pearson/Spearman/Kendall correlation, PCA, hypothesis testing (t-tests, ANOVA, Kruskal-Wallis, Chi-squared, Fisher's exact, Kolmogorov-Smirnov, Mann-Whitney U, Wilcoxon, Jarque-Bera, Shapiro-Wilk), and Bootstrap & Jackknife resampling.
@@ -181,6 +181,67 @@ Then navigate to:
 - `http://localhost:8080/calculator/` for the Symbolic Calculator PWA
 - `http://localhost:8080/expressions/` for the Symbolic Expressions Explorer
 - `http://localhost:8080/distributions/` for the Probability Distributions Dashboard
+
+## Hardware Acceleration
+
+`package:data` runs out of the box with no C compiler or Native Assets build step required. At runtime, `Blas`, `Lapack`, `Fft`, and `Vforce` automatically use installed native libraries (`AccelerationMode.auto`) and fall back transparently to SIMD-accelerated pure Dart implementations when a native library is absent or when running on the web.
+
+### Platform Setup
+
+- **macOS & iOS**: Accelerated out of the box via the system `Accelerate.framework` (BLAS, LAPACK, vDSP FFT, and vForce). No installation required.
+- **Linux**: Install OpenBLAS, LAPACKE, and FFTW3 development/runtime libraries via your package manager:
+  - Debian / Ubuntu:
+    ```bash
+    sudo apt-get install libopenblas-dev liblapacke-dev libfftw3-dev
+    ```
+  - Fedora / RHEL:
+    ```bash
+    sudo dnf install openblas-devel lapack-devel fftw-devel
+    ```
+  - Arch Linux:
+    ```bash
+    sudo pacman -S openblas lapacke fftw
+    ```
+- **Windows**: Place `libopenblas.dll` (which includes LAPACK/LAPACKE) and `libfftw3-3.dll` (and any compiler runtime DLLs) on `PATH`:
+  - MSYS2 UCRT64:
+    ```bash
+    pacman -S mingw-w64-ucrt-x86_64-openblas mingw-w64-ucrt-x86_64-fftw
+    ```
+    Add `<msys2>\ucrt64\bin` (e.g. `C:\msys64\ucrt64\bin`) to `PATH`.
+  - vcpkg:
+    ```bash
+    vcpkg install openblas fftw3
+    ```
+    Add `<vcpkg>\installed\x64-windows\bin` to `PATH`.
+- **Web (JS & WebAssembly)**: Automatically uses pure-Dart SIMD-aware fallbacks; no native libraries are needed or supported.
+
+### Verifying Acceleration
+
+Inspect runtime backend discovery and strictly verify native acceleration in your environment using `package:data/acceleration.dart`:
+
+```dart
+import 'dart:typed_data';
+
+import 'package:data/acceleration.dart';
+
+void main() {
+  print('BLAS:   ${Blas.isAvailable}');
+  print('LAPACK: ${Lapack.isAvailable}');
+  print('FFT:    ${Fft.isAvailable}');
+  print('vForce: ${Vforce.isAvailable}'); // true on macOS/iOS only
+
+  // Optionally enforce native acceleration (throws AccelerationUnavailableError
+  // if a required library is missing):
+  AccelerationManager.runWithMode(AccelerationMode.accelerated, () {
+    final c = Blas.ddot(
+      n: 3,
+      x: Float64List.fromList([1, 2, 3]),
+      y: Float64List.fromList([4, 5, 6]),
+    );
+    print('Accelerated ddot = $c');
+  });
+}
+```
 
 ## Benchmarks
 

@@ -48,30 +48,31 @@ Add to `lib/src/acceleration/lapack/lapack.dart` (with `*_dart.dart`, `*_native.
 
 ### 3.4 CI Matrix (`.github/workflows/dart.yml`)
 
-- `ubuntu-latest`: runs default suite + dedicated `linux-accelerated` job installing `libopenblas-dev liblapacke-dev libfftw3-dev`. *(implemented)*
-- `macos-latest`: verifies Apple Accelerate (`Blas`, `Lapack`, `Fft`, `Vforce`) under `AccelerationMode.accelerated`. *(implemented)*
-- `windows-latest`: verifies VM suite + Windows DLL dynamic symbol resolution. *(implemented)*
+- `ubuntu-latest`: runs default suite + dedicated `linux-accelerated` job installing `libopenblas-dev liblapacke-dev libfftw3-dev` and asserting native backends load. *(implemented)*
+- `macos-latest`: verifies Apple Accelerate (`Blas`, `Lapack`, `Fft`, `Vforce`) loads and passes `AccelerationMode.accelerated` tests. *(implemented)*
+- `windows-latest`: installs MSYS2 UCRT64 OpenBLAS (`libopenblas.dll`) + FFTW3 (`libfftw3-3.dll`), adds `/ucrt64/bin` to `PATH`, asserts `Blas.isAvailable && Lapack.isAvailable && Fft.isAvailable`, and runs full accelerated test suite. *(implemented)*
 - Web CI: runs `dart test --platform chrome -c dart2wasm` alongside JS Chrome tests. *(implemented)*
 
 ## 4. Implementation Status
 
 - **Phase 1 (Complete)**:
-  1. Fixed Windows FFI symbol binding via cached `lookupSymbol<NativeFunction<...>>().asFunction(..., isLeaf: true)` in `blas_native.dart`, `lapack_native.dart`, `fft_native.dart`, and `vforce_native.dart` (preserving `@ffi.Native(..., isLeaf: true)` + `.address` on POSIX; `_posixDlopen` removed).
-  2. Added `linux-accelerated` (OpenBLAS/LAPACKE/FFTW3), `macos-latest`, `windows-latest`, and Chrome `dart2wasm` jobs to `.github/workflows/dart.yml`.
+  1. Fixed Windows FFI symbol binding via cached `lookupSymbol<NativeFunction<...>>().asFunction(..., isLeaf: true)` in `blas_native.dart`, `lapack_native.dart`, `fft_native.dart`, and `vforce_native.dart` (preserving `_posixDlopen` `RTLD_GLOBAL` + `@ffi.Native(..., isLeaf: true)` `.address` zero-copy fast paths on POSIX).
+  2. Added `linux-accelerated` (OpenBLAS/LAPACKE/FFTW3), `macos-latest`, `windows-latest` (MSYS2 UCRT64 OpenBLAS + FFTW3), and Chrome `dart2wasm` jobs with explicit native-backend availability checks in `.github/workflows/dart.yml`.
 - **Phase 2 (Complete)**:
-  1. Added `dgetrf`, `dgetri`, `dgeqrf`, `dorgqr`, `dgeev`, plus single-precision `spotrf`, `sgetrf`, `sgesv`, `sgels`, `sgesvd`, and wired them into `LUDecomposition`, `QRDecomposition`, `CholeskyDecomposition`, `EigenvalueDecomposition`, and `solveDirect`.
-  2. Vectorized `vforce_dart.dart` reductions (`sum`, `mean`, `variance`), `vsqrt`, `convolve`, and `correlate` with `Float64x2` / `Float64x2List.view`, and wired `TypedSeries` and `stats` `Float64List` paths to `Vforce`.
-- **Phase 3 (Complex Complete; Native Assets Deferred)**:
-  1. Complex BLAS/LAPACK (`Blas.zgemm`, `Blas.zgemv`, `Lapack.zgesv`, `Lapack.zgeev`) implemented on `Float64ComplexList` and wired into `tensor` `matmul`, `Matrix` GEMV, and `solveDirect`.
-  2. Native Assets (`hook/build.dart` with `package:hooks` / `code_assets` / `native_toolchain_c`) remains deferred until new `pubspec.yaml` dependencies and prebuilt binary hosting are explicitly approved.
+  1. Added `dgetrf`, `dgetri`, `dgeqrf`, `dorgqr`, `dgeev`, plus single-precision `spotrf`, `sgetrf`, `sgesv`, `sgels`, `sgesvd`, and wired them into `LUDecomposition`, `QRDecomposition`, `CholeskyDecomposition`, `EigenvalueDecomposition`, and `solveDirect`, plus `Blas.dtrsm`/`strsm`/`dnrm2`/`snrm2` wiring across LU/Cholesky/QR triangular solves and `MatrixNormExtension.normFrobenius`.
+  2. Vectorized `vforce_dart.dart` reductions (`sum`, `mean`, `variance`), `vsqrt`, `convolve`, and `correlate` with `Float64x2` / `Float64x2List.view`, and wired `TypedSeries`, `stats`, and contiguous `Tensor` (`sqrt`, `exp`, `log`) `Float64List` paths to `Vforce`.
+- **Phase 3 (Complete)**:
+  1. Complex BLAS/LAPACK (`Blas.zgemm`, `Blas.zgemv`, `Lapack.zgesv`, `Lapack.zgeev`) implemented on `Float64ComplexList` and wired into `tensor` `matmul`, `Matrix` GEMV, `solveDirect`, and `ComplexEigenvalueDecomposition` (`Matrix<Complex>.eigenvalue`).
 
 ## 5. Verification & Benchmarks
 
-- Every routine in `Blas`, `Lapack`, `Fft`, and `Vforce` verified across `AccelerationMode.auto`, `AccelerationMode.dart`, and `AccelerationMode.accelerated` using `accelerationTest` on macOS, Linux (with OpenBLAS + FFTW3), and Windows.
+- Every routine in `Blas`, `Lapack`, `Fft`, and `Vforce` verified across `AccelerationMode.auto`, `AccelerationMode.dart`, and `AccelerationMode.accelerated` using `accelerationTest` on macOS, Linux (with OpenBLAS + FFTW3), and Windows (with MSYS2 UCRT64 OpenBLAS + FFTW3).
 - Measure `asFunction(isLeaf: true)` vs `@ffi.Native(isLeaf: true)` overhead with `dart run bin/benchmark_runner.dart -s numeric` (ensuring `ddot 10,000` and `dgemm 64x64` do not regress).
 - Verify `dart test --platform chrome -c dart2wasm` passes cleanly.
 
-## 6. Open Decisions / Risks
+## 6. Recorded Architecture Decisions
 
-- **Native Assets vs Zero-Toolchain UX**: Requiring a C compiler or large prebuilt binaries in `hook/build.dart` can break Flutter/Dart builds in constrained environments. Any `hook/build.dart` must degrade gracefully to pure Dart when native toolchains/artifacts are unavailable.
+- **No Native Assets (`hook/build.dart`)**: Avoid bundling native binaries or introducing `hooks` / `code_assets` / `native_toolchain_c` dependencies so pure-Dart/Flutter/Web builds never break in constrained environments. Users install system OpenBLAS/LAPACKE/FFTW3 packages on Linux/Windows as documented in `README.md`, while macOS/iOS use built-in `Accelerate.framework`.
+- **Scalar `dart:math` for Non-Apple `Vforce` Transcendentals**: `vsqrt` and all reductions/convolutions in `VforceDart` use `Float64x2` SIMD, while non-Apple `vsin`, `vcos`, `vexp`, `vlog`, and `vpow` retain scalar `dart:math` calls for accuracy and simplicity.
+- **Windows CI OpenBLAS & FFTW3 Provisioning**: CI provisions `mingw-w64-ucrt-x86_64-openblas` and `mingw-w64-ucrt-x86_64-fftw` via `msys2/setup-msys2@v2` and verifies `Blas.isAvailable && Lapack.isAvailable && Fft.isAvailable` so Windows FFI dynamic symbol resolution is exercised against real DLLs on every push.
 - **OpenBLAS vs Reference BLAS/LAPACKE on Windows/Linux**: Some Linux distros package `cblas_` symbols in `libblas.so` vs `libopenblas.so`, and LAPACKE vs Fortran `dgesv_` symbol naming (`dgesv_` vs `LAPACKE_dgesv`). Maintain `hasSymbol` fallback probing for both Fortran `_` and C symbols.
