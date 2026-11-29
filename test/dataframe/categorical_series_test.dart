@@ -97,6 +97,8 @@ void main() {
           .deepEquals(['low', 'medium', 'high', null]);
       check(ordered.sort(ascending: false, nullsLast: false).toList())
           .deepEquals([null, 'high', 'medium', 'low']);
+      check(ordered.sort(ascending: true, nullsLast: false).toList())
+          .deepEquals([null, 'low', 'medium', 'high']);
     });
 
     test('filter, slice, permute, fillNull, concat, and toStringSeries', () {
@@ -143,6 +145,13 @@ void main() {
       check(a.equalTo(null).toList()).deepEquals([false, true, false]);
       check(a.notEqualTo(null).toList()).deepEquals([true, false, true]);
       check(() => a.equalTo(42)).throws<ArgumentError>();
+      check(() => a.equalTo(CategoricalSeries.fromList('short', ['eng'])))
+          .throws<ArgumentError>();
+      check(() => a.filter(BoolSeries.fromList('short', [true])))
+          .throws<ArgumentError>();
+      check(a.rename('team').name).equals('team');
+      final objJoined = a.concat(Series<int>.fromList('i', [1]));
+      check(objJoined).isA<ObjectSeries<Object?>>();
     });
   });
 }

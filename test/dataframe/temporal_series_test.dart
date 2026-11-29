@@ -216,6 +216,73 @@ void main() {
       check(s1.tryFillNull('bad')).isNull;
       check(() => s1 + 123).throws<ArgumentError>();
       check(() => s1 < 123).throws<ArgumentError>();
+
+      final lazyDt = DateTimeSeries.fromList(
+        'l',
+        [DateTime.utc(2026)].where((_) => true),
+      );
+      final lazyDur = DurationSeries.fromList(
+        'l',
+        [Duration.zero].where((_) => true),
+      );
+      check(lazyDt.filter(BoolSeries.fromList('m', [true])).length).equals(1);
+      check(lazyDt.concat(Series<int>.fromList('i', [1])).length).equals(2);
+      check(lazyDur.concat(Series<int>.fromList('i', [1])).length).equals(2);
+
+      final sLong = DurationSeries.fromList('d', [
+        const Duration(seconds: 1),
+        null,
+        const Duration(seconds: 3),
+      ]);
+      final sOther = DurationSeries.fromList('o', [
+        const Duration(seconds: 2),
+        const Duration(seconds: 1),
+        const Duration(seconds: 1),
+      ]);
+      check((sLong + sOther).toList()).deepEquals([
+        const Duration(seconds: 3),
+        null,
+        const Duration(seconds: 4),
+      ]);
+      check((sLong - sOther).toList()).deepEquals([
+        const Duration(seconds: -1),
+        null,
+        const Duration(seconds: 2),
+      ]);
+      check((sLong >= sOther).toList()).deepEquals([false, null, true]);
+      check(sLong.notEqualTo(const Duration(seconds: 1)).toList())
+          .deepEquals([false, null, true]);
+      check(sLong.notEqualTo(null).toList()).deepEquals([true, false, true]);
+      check(() => sLong + s2).throws<ArgumentError>();
+      check(() => sLong < s2).throws<ArgumentError>();
+      check(
+        DateTimeSeries.fromList('dts', [
+          DateTime.utc(2026, 2),
+          null,
+          DateTime.utc(2026, 1),
+        ]).filter(BoolSeries.fromList('m', [true, true, false])).toList(),
+      ).deepEquals([DateTime.utc(2026, 2), null]);
+      check(
+        () =>
+            DateTimeSeries.fromList('dts', [DateTime.utc(2026, 1)]) <
+            DateTimeSeries.fromList('b', [
+              DateTime.utc(2026),
+              DateTime.utc(2026),
+            ]),
+      ).throws<ArgumentError>();
+      check(
+        () =>
+            DateTimeSeries.fromList('dts', [DateTime.utc(2026, 1)]) +
+            DurationSeries.fromList('b', [Duration.zero, Duration.zero]),
+      ).throws<ArgumentError>();
+      check(
+        () =>
+            DateTimeSeries.fromList('dts', [DateTime.utc(2026, 1)]) -
+            DateTimeSeries.fromList('b', [
+              DateTime.utc(2026),
+              DateTime.utc(2026),
+            ]),
+      ).throws<ArgumentError>();
     });
   });
 }

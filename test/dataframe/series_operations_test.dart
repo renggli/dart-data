@@ -131,10 +131,17 @@ void main() {
         null,
         false,
         true,
-        null,
+        false,
       ]);
-      final b = BoolSeries.fromList('b', [false, null, true, null, true, null]);
-      check((a | b).toList()).deepEquals([true, null, true, null, true, null]);
+      final b = BoolSeries.fromList('b', [
+        false,
+        null,
+        true,
+        false,
+        true,
+        true,
+      ]);
+      check((a | b).toList()).deepEquals([true, null, true, false, true, true]);
     });
 
     test('bitwise NOT and equality preserve nulls', () {

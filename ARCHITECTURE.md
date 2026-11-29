@@ -35,7 +35,7 @@ This document describes the achieved architecture across all subsystems of `pack
   - `Field<T>` and `ExtendedField<T>` in `lib/src/type/models/field.dart` define algebraic contracts:
     - `Field<T>` defines core algebraic and analytic operations: identities (`additiveIdentity`, `multiplicativeIdentity`), arithmetic (`add`, `sub`, `mul`, `div`, `neg`, `inv`, `scale`), discrete algebra (`mod`, `division`, `remainder`, `pow`, `modPow`, `modInverse`, `gcd`), analytic functions (`abs`, `norm`, `sqrt`, `exp`, `log`, `conjugate`), and limits (`nan`, `infinity`, `negativeInfinity`). Non-core/discrete operations provide default throwing implementations via `unsupportedOperation(...)`, while `conjugate` defaults to identity.
     - `ExtendedField<T>` extends `Field<T>` as the base class for fields with extended analytical domains.
-  - Implemented across all built-in data types: floating-point (`Float32DataType`, `Float64DataType`), integers (`Int8DataType` through `Int64DataType`, unsigned variants), `BigIntDataType`, `ComplexDataType`, `FractionDataType`, `QuaternionDataType`, `NumericDataType`, `StringDataType`, `BooleanDataType`, `ObjectDataType`, `DynamicDataType`, and `NullableDataType`.
+  - Implemented across all built-in data types: floating-point (`Float32DataType`, `Float64DataType`), integers (`Int8DataType` through `Int64DataType`, unsigned variants), `BigIntDataType`, `ComplexDataType`, `FractionDataType`, `QuaternionDataType`, `DateTimeDataType` (`DataType.dateTime`, UTC epoch microseconds), `DurationDataType` (`DataType.duration`, integer microseconds), `NumericDataType`, `StringDataType`, `BooleanDataType`, `ObjectDataType`, `DynamicDataType`, and `NullableDataType`.
   - Exact fractional scaling: `IntegerField.scale` uses `(a * f).round()`, and `BigIntField.scale` uses exact `Fraction.fromDouble` multiplication before truncation, eliminating rounding drift.
   - Robustness & edge-case invariants: `Equality.isClose` rejects `NaN` or negative `epsilon`; `NullableEquality` propagates non-null `isEqual`/`isClose` (preserving IEEE-754 `NaN` inequality); `ComplexField` and `QuaternionField` use overflow- and underflow-safe scaling for `norm`, `inv`, and `div`; `Float64ComplexList.fromData` validates even buffer lengths at runtime; `ObjectDataType.cast` throws `ArgumentError` on invalid inputs.
   - **Dart 3 Class Modifiers & Subsystem Encapsulation**:
@@ -251,7 +251,12 @@ This document describes the achieved architecture across all subsystems of `pack
     - Shared overflow-safe reductions and `O(N)` expected-time selection (`lib/src/dataframe/numeric_stats.dart`) compute `mean`, `variance`, `std`, `median`, `quantile`, `GroupBy` statistics, and `DataFrame.describe()` without intermediate full sorting or finite-input overflow.
   - `ArrowStringSeries`: Backed by Arrow-compatible UTF-8 byte and offset buffers for textual data (with UTF-8 byte-order comparisons for `sort`, `min`, and `max`).
   - `BoolSeries`: Boolean series backed by a `List<bool>` data buffer with an optional `ValidityMask` for null tracking.
-  - `ObjectSeries`: General object reference series for complex domain models.
+  - `DateTimeSeries` & `DurationSeries` (`lib/src/dataframe/temporal_series.dart`): Columnar temporal storage backed by 64-bit integer microsecond buffers (`DataType.int64.emptyList` for Dart VM/Wasm/JS portability) and UTC normalization, paired with `DateTimeSeriesExtension` (`year`, `month`, `day`, `hour`, `minute`, `second`, `weekday`, comparisons, `+`/`-` with `Duration`) and `DurationSeriesExtension` (`inMicroseconds`, `inMilliseconds`, `inSeconds`, comparisons, arithmetic, `totalDuration`).
+  - `CategoricalSeries` (`lib/src/dataframe/categorical_series.dart`): Dictionary-encoded string series backed by `Uint32List` index codes, an unmodifiable `categories` vocabulary, an optional `ValidityMask`, and an `ordered` flag controlling category ordering semantics.
+  - `ObjectSeries`: General object reference series for complex domain models and nested collections (such as `List` columns).
+  - Vectorized operations & filtering (`lib/src/dataframe/series_operations.dart`, `lib/src/dataframe/window.dart`):
+    - Eager element-wise `NumericSeriesExtension` (`+`, `-`, `*`, `/`, `<`, `<=`, `>`, `>=`, `equalTo`, `notEqualTo`, `shift`, `diff`, `cumsum`, `cumprod`, `rank`), `BoolSeriesExtension` with Kleene 3-valued `&`, `|`, `~` logic, and `StringSeriesExtension` (`toLowerCase`, `toUpperCase`, `trim`, `contains`, `startsWith`, `endsWith`, `equalTo`, `notEqualTo`).
+    - Canonical `DataFrame.filter(BoolSeries)` (treating `null` entries as `false`), multi-column `DataFrame.withColumns`, list-column `DataFrame.explode`, and window aggregations (`RollingSeries` with `O(N)` sliding sum/mean, `O(N)` monotonic-deque `min`/`max`, and Welford `variance`/`std`; `ExpandingSeries` cumulative windowing).
 
 ### 4.4 Relational Hash Joins & GroupBy Aggregations
 
@@ -312,7 +317,10 @@ This document describes the achieved architecture across all subsystems of `pack
     - Pointers are typed as `Object` in cross-platform declarations and checked-cast to `ffi.Pointer<ArrowSchema>` / `ffi.Pointer<ArrowArray>` on Dart VM native platforms.
     - Low-level export/import functions are internal; `DataFrame` and `Series` methods form the single canonical entry point.
     - On Web/Wasm targets, invoking FFI Arrow C Data operations throws `UnsupportedError`.
-  - Apache Arrow IPC: Binary streaming and file format serialization via `DataFrame.toArrowIpc()` and `DataFrame.fromArrowIpc()` with full validity bitmask alignment, null tracking, and multi-chunk concatenation.
+  - Apache Arrow IPC (`lib/src/dataframe/arrow/arrow_ipc.dart`):
+    - Supports both encapsulated IPC Streaming (`ArrowFormat.stream`) and random-access IPC File (`ArrowFormat.file`, `ARROW1` magic headers and FlatBuffer `Footer` + `Block` index) formats with auto-detection on `ArrowIpc.decode`, `DataFrame.toArrowIpc()`, and `DataFrame.fromArrowIpc()`.
+    - Pure-Dart LZ4 Frame codec with xxHash32 frame/block checksums (`lib/src/dataframe/arrow/lz4.dart`) enabling `ArrowCompression.lz4Frame` (`BodyCompression` codec) alongside uncompressed IPC payloads across VM, JS, and Wasm.
+    - Full type mapping across Arrow IPC and Arrow C Data (`DataType` numeric primitives including `float16` decode, UTF-8 strings, booleans, `Date32`/`Date64`, `Timestamp` s/ms/µs/ns, `Duration` s/ms/µs/ns, dictionary-encoded `CategoricalSeries` via `DictionaryBatch` / C Data `dictionary`, and nested `List` columns).
 
 ---
 
@@ -337,8 +345,9 @@ This document describes the achieved architecture across all subsystems of `pack
     - macOS/iOS: Apple Accelerate framework (`Accelerate.framework/Accelerate`), `libBLAS.dylib`, `liblapack.dylib`, `libfftw3.dylib`.
     - Linux/Android: `libopenblas.so.0`, `libopenblas.so`, `liblapacke.so.3`, `liblapacke.so`, `libblas.so.3`, `liblapack.so.3`, `libfftw3.so.3`, `libfftw3.so`.
     - Windows: `openblas.dll`, `libopenblas.dll`, `liblapacke.dll`, `lapack.dll`, `libfftw3-3.dll`, `fftw3.dll`.
-  - `hasSymbol(symbol, libraries)` tests symbol export availability across loaded handles via `providesSymbol(symbol)`, and `lookupSymbol(symbol, libraries)` resolves `Pointer<NativeFunction<T>>` handles directly from opened libraries.
+  - `hasSymbol(symbol, libraries)` tests symbol export availability across loaded handles via `providesSymbol(symbol)` with fallback probing across both C (`cblas_*`, `LAPACKE_*`) and Fortran (`*_`) symbol conventions on Linux and Windows, and `lookupSymbol(symbol, libraries)` resolves `Pointer<NativeFunction<T>>` handles directly from opened libraries.
   - Because `TypedData.address` is restricted to `@ffi.Native(..., isLeaf: true)` external calls in Dart, POSIX platforms (`!useDynamicLookup`) retain `@ffi.Native` zero-copy `.address` calls via `RTLD_GLOBAL`, whereas Windows (`useDynamicLookup == true`, since `DynamicLibrary.open` does not export DLL symbols globally) routes through cached `lookupSymbol(...).asFunction(isLeaf: true)` closures backed by `Arena` buffer copies (`copyFloat64ToArena`/`copyFloat32ToArena`).
+  - CI enforces native backend loading (`Blas.isAvailable`, `Lapack.isAvailable`, `Fft.isAvailable`, plus `Vforce.isAvailable` on macOS) across macOS (`Accelerate.framework`), Linux (OpenBLAS/LAPACKE/FFTW3), and Windows (MSYS2 UCRT64 OpenBLAS/FFTW3) alongside pure-Dart JS and Wasm verification.
   - Platforms without FFI support conditionally compile against stubs (`*_stub.dart`) with zero runtime overhead or code bloat.
 
 ### 5.3 Unified BLAS Subsystem (`lib/src/acceleration/blas/`)
@@ -381,7 +390,7 @@ This document describes the achieved architecture across all subsystems of `pack
 
 ### 5.7 Zero-Copy Direct Memory Address & Leaf Calls
 
-- **Reasoning**: Passing memory directly between Dart and native code avoids expensive off-heap memory management and copies, while dynamic discovery of system-installed libraries avoids Native Assets (`hook/build.dart`) build dependencies.
+- **Reasoning**: Passing memory directly between Dart and native code avoids expensive off-heap memory management and copies, while dynamic discovery of system-installed libraries avoids `hook/build.dart` (`hooks` / `code_assets` / `native_toolchain_c`) build dependencies so pure-Dart, Flutter, and Web builds never break in constrained environments.
 - **Implementation & Constraints**:
   - Direct Typed Data Addresses: Hardware acceleration routines bind to system-installed libraries dynamically at runtime (`Accelerate.framework` on macOS/iOS, OpenBLAS/LAPACKE/FFTW3 on Linux and Windows) via `@ffi.Native(isLeaf: true)` external declarations on POSIX and cached `DynamicLibrary.lookup` leaf functions (`useDynamicLookup`) on Windows, with zero `hook/build.dart` native-asset build hooks.
   - Zero-Copy Addresses: Standard `Float64List` and `Float32List` buffers pass directly to native routines via `.address` (or `Float64List.sublistView(list, offset).address` for offset slices), with static per-isolate 1-element typed-data scratch buffers avoiding per-call FFI heap allocations in `VforceNative`.

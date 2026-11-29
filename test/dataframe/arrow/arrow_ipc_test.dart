@@ -562,6 +562,7 @@ void main() {
           0xFC00,
           0x7E00,
           0x0001,
+          0x3800,
         ]);
         final body = Uint8List.fromList(Uint8List.sublistView(patterns));
 
@@ -633,6 +634,7 @@ void main() {
         check(col[5]).equals(double.negativeInfinity);
         check((col[6] as double).isNaN).isTrue;
         check(col[7] as double).isCloseTo(5.960464477539063e-8, 1e-16);
+        check(col[8]).equals(0.5);
 
         // Mutate precision to unsupported value 3 -> throws UnsupportedError
         final badBytes = Uint8List.fromList(full);
@@ -1542,6 +1544,65 @@ void main() {
       ]);
       final dateDecoded = ArrowIpc.decode(stream);
       check(dateDecoded['d'][0]).equals(DateTime.utc(1970, 1, 11));
+    });
+
+    test('handles empty encodeBatches, empty typed Lists, ObjectSeries temporals, and float16 < 1.0', () {
+      check(ArrowIpc.decode(ArrowIpc.encodeBatches(const [])).columnCount)
+          .equals(0);
+
+      final typedListsAndObjs = DataFrame([
+        ObjectSeries<List<int>>(
+          name: 'li',
+          data: const [],
+          dataType: DataType.fromType<List<int>>(),
+        ),
+        ObjectSeries<List<double>>(
+          name: 'ld',
+          data: const [],
+          dataType: DataType.fromType<List<double>>(),
+        ),
+        ObjectSeries<List<String>>(
+          name: 'ls',
+          data: const [],
+          dataType: DataType.fromType<List<String>>(),
+        ),
+        ObjectSeries<List<bool>>(
+          name: 'lb',
+          data: const [],
+          dataType: DataType.fromType<List<bool>>(),
+        ),
+        DateTimeSeries(name: 'dt', microseconds: DataType.int64.emptyList(0)),
+        DurationSeries(name: 'du', microseconds: DataType.int64.emptyList(0)),
+        CategoricalSeries(
+          name: 'ca',
+          categories: const [],
+          codes: Uint32List(0),
+        ),
+      ]);
+      final emptyDecoded = ArrowIpc.decode(
+        typedListsAndObjs.toArrowIpc(format: ArrowFormat.file),
+      );
+      check(emptyDecoded.rowCount).equals(0);
+      check(emptyDecoded['dt']).isA<DateTimeSeries>();
+      check(emptyDecoded['du']).isA<DurationSeries>();
+      check(emptyDecoded['ca']).isA<CategoricalSeries>();
+      check(emptyDecoded['li']).isA<ObjectSeries<List<Object?>>>();
+
+      final objTempos = DataFrame([
+        ObjectSeries<DateTime>(
+          name: 'dt',
+          data: [DateTime.utc(2026, 5, 1)],
+          dataType: DataType.dateTime,
+        ),
+        ObjectSeries<Duration>(
+          name: 'du',
+          data: const [Duration(seconds: 7)],
+          dataType: DataType.duration,
+        ),
+      ]);
+      final objDecoded = ArrowIpc.decode(objTempos.toArrowIpc());
+      check(objDecoded['dt'][0]).equals(DateTime.utc(2026, 5, 1));
+      check(objDecoded['du'][0]).equals(const Duration(seconds: 7));
     });
   });
 }

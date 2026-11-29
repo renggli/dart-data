@@ -1,5 +1,6 @@
 import 'package:checks/checks.dart';
 import 'package:data/dataframe.dart';
+import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
 
 void main() {
@@ -82,6 +83,50 @@ void main() {
 
       final huge = Series<double>.fromList('h', [1e308, 1e308]);
       check(huge.rolling(2).mean()[1]).isNotNull().isCloseTo(1e308, 1e295);
+
+      final hugeVar = Series<double>.fromList('hv', [
+        1e154,
+        -1e154,
+        1e154,
+        -1e154,
+      ]);
+      final hv = hugeVar.rolling(4).variance();
+      check(hv[3]!).isCloseTo(4.0 / 3.0 * 1e308, 1e295);
+      check(hugeVar.expanding().variance()[3]!)
+          .isCloseTo(4.0 / 3.0 * 1e308, 1e295);
+
+      final infSeries = Series<double>.fromList('inf', [
+        double.infinity,
+        double.negativeInfinity,
+        1.0,
+        2.0,
+      ]);
+      check(infSeries.rolling(2).sum().toList().sublist(1, 2).first!.isNaN)
+          .isTrue;
+      check(infSeries.rolling(1).min().toList())
+          .deepEquals([double.infinity, double.negativeInfinity, 1.0, 2.0]);
+      check(infSeries.rolling(2, minPeriods: 2).min()[0]).isNull;
+      check(infSeries.expanding().sum()[1]!.isNaN).isTrue;
+      check(
+        Series<double>.fromList('ninf', [
+          double.negativeInfinity,
+        ]).expanding().sum()[0],
+      ).equals(double.negativeInfinity);
+      check(
+        Series<double>.fromList('pinf', [double.infinity]).expanding().sum()[0],
+      ).equals(double.infinity);
+      check(
+        Series<double>.fromList('pinf', [
+          1.0,
+        ]).expanding(minPeriods: 2).min()[0],
+      ).isNull;
+
+      final objNum = ObjectSeries<double>(
+        name: 'o',
+        data: const [1.0, 2.0, 3.0],
+        dataType: DataType.float64,
+      );
+      check(objNum.rolling(2).mean().toList()).deepEquals([1.0, 1.5, 2.5]);
     });
 
     test('rolling on empty series returns empty Float64 series', () {

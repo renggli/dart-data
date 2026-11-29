@@ -75,5 +75,103 @@ void main() {
       final truncated = Uint8List.sublistView(frame, 0, frame.length - 2);
       check(() => lz4FrameDecompress(truncated)).throws<FormatException>();
     });
+
+    test('validates header flags, content size, block checksums, linked blocks, and long runs', () {
+      // Compress input with long non-matching gap (>= 15 literal bytes) and long match (>= 270 bytes)
+      final longLiteralsAndMatch = Uint8List.fromList([
+        for (var i = 0; i < 40; i++) (i * 17 + 3) & 0xFF,
+        ...List<int>.filled(320, 7),
+        for (var i = 0; i < 30; i++) (i * 31 + 11) & 0xFF,
+      ]);
+      final compressedLong = lz4FrameCompress(longLiteralsAndMatch);
+      check(lz4FrameDecompress(compressedLong))
+          .deepEquals(longLiteralsAndMatch);
+
+      // Build linked-block frame with DictID (0x01), C.Size (0x08), B.Checksum (0x10), version=01 (0x40), B.Indep=0 => FLG = 0x59
+      // Use BD = 0x50 (256 KB) and include an uncompressed block + a linked match referencing previous block
+      final block0 = Uint8List.fromList(
+        List<int>.filled(20, 65),
+      ); // 20 bytes of 'A'
+      // Block 1 compressed referencing 10 bytes back across block boundary: token=(0<<4)|1 => 5 bytes match from offset=10
+      final block1Comp = Uint8List.fromList([0x01, 10, 0]);
+
+      int xx32(Uint8List data) {
+        // Compute xxHash32 cleanly by compressing an empty-header wrapper or re-using known helper behavior;
+        // easier: extract CRC from compressing `data` with lz4FrameCompress(data, contentChecksum: true) -> last 4 bytes!
+        final f = lz4FrameCompress(data, contentChecksum: true);
+        return ByteData.sublistView(
+          f,
+          f.length - 4,
+        ).getUint32(0, Endian.little);
+      }
+
+      final desc = Uint8List(14);
+      desc[0] = 0x59; // version 01, linked, blockCsum, contentSize, dictId
+      desc[1] = 0x50; // BD: 256 KB
+      ByteData.sublistView(
+        desc,
+        2,
+        10,
+      ).setUint32(0, 25, Endian.little); // contentSize = 25
+      ByteData.sublistView(
+        desc,
+        10,
+        14,
+      ).setUint32(0, 0x12345678, Endian.little); // dictId
+      final hc = (xx32(desc) >> 8) & 0xFF;
+
+      final b0Crc = xx32(block0);
+      final b1Crc = xx32(block1Comp);
+      final linkedFrame = BytesBuilder()
+        ..add(const [0x04, 0x22, 0x4D, 0x18])
+        ..add(desc)
+        ..addByte(hc)
+        // Block 0: uncompressed (20 | 0x80000000)
+        ..add(const [20, 0, 0, 0x80])
+        ..add(block0)
+        ..add([
+          b0Crc & 0xFF,
+          (b0Crc >> 8) & 0xFF,
+          (b0Crc >> 16) & 0xFF,
+          (b0Crc >> 24) & 0xFF,
+        ])
+        // Block 1: compressed 3 bytes
+        ..add(const [3, 0, 0, 0])
+        ..add(block1Comp)
+        ..add([
+          b1Crc & 0xFF,
+          (b1Crc >> 8) & 0xFF,
+          (b1Crc >> 16) & 0xFF,
+          (b1Crc >> 24) & 0xFF,
+        ])
+        // EndMark
+        ..add(const [0, 0, 0, 0]);
+
+      final linkedBytes = linkedFrame.toBytes();
+      final decodedLinked = lz4FrameDecompress(linkedBytes);
+      check(decodedLinked)
+          .deepEquals(Uint8List.fromList(List<int>.filled(25, 65)));
+
+      // Wrong content size throws FormatException
+      final badSize = Uint8List.fromList(linkedBytes);
+      badSize[6] = 24;
+      // recompute header checksum for badSize
+      final badHc = (xx32(Uint8List.sublistView(badSize, 4, 18)) >> 8) & 0xFF;
+      badSize[18] = badHc;
+      check(() => lz4FrameDecompress(badSize)).throws<FormatException>();
+
+      // Corrupt block checksum throws FormatException
+      final badBlockCrc = Uint8List.fromList(linkedBytes);
+      badBlockCrc[23 + 20] ^= 0xFF;
+      check(() => lz4FrameDecompress(badBlockCrc)).throws<FormatException>();
+
+      // Invalid version / BD
+      final badVer = Uint8List.fromList(compressedLong);
+      badVer[4] = 0x20;
+      check(() => lz4FrameDecompress(badVer)).throws<FormatException>();
+      final badBd = Uint8List.fromList(compressedLong);
+      badBd[5] = 0x10;
+      check(() => lz4FrameDecompress(badBd)).throws<FormatException>();
+    });
   });
 }

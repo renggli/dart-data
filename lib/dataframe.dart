@@ -11,9 +11,13 @@
 ///
 /// - **Columnar Series Hierarchy**: Specialized unboxed typed series
 ///   ([TypedSeries]), Arrow UTF-8 strings ([ArrowStringSeries]), packed booleans
-///   ([BoolSeries]), and general objects ([ObjectSeries]).
-/// - **Zero-Allocation Slicing & Filtering**: Subsetting and filtering numeric
-///   columns copies contiguous typed buffers directly without boxing overhead.
+///   ([BoolSeries]), temporal series ([DateTimeSeries], [DurationSeries]),
+///   dictionary-encoded categoricals ([CategoricalSeries]), and general objects
+///   ([ObjectSeries]).
+/// - **Vectorized Operations, Filtering & Windowing**: Eager arithmetic,
+///   comparisons, shifts, ranks, Kleene 3-valued boolean logic, zero-allocation
+///   [DataFrame.filter], multi-column [DataFrame.withColumns],
+///   [DataFrame.explode], and [RollingSeries]/[ExpandingSeries] aggregations.
 /// - **Relational Joins**: Inner, left, right, and full outer joins
 ///   ([JoinType]) using hash or sort-merge execution ([JoinMethod]) powered by
 ///   collision-free composite keys.
@@ -26,10 +30,12 @@
 ///   ([DataFrame.toCsv]), direct record construction ([DataFrame.fromRecords]),
 ///   JSON serialization ([DataFrame.fromJson], [DataFrame.toJson]) supporting
 ///   [JsonOrient.records], [JsonOrient.split], [JsonOrient.columns], and
-///   [JsonOrient.array] orientations, Apache Arrow IPC serialization ([ArrowIpc],
-///   [DataFrame.toArrowIpc], [DataFrame.fromArrowIpc]), and zero-copy Apache
-///   Arrow C Data interoperability ([DataFrame.exportTo],
-///   [DataFrame.importFrom], [Series.exportTo], [Series.importFrom]).
+///   [JsonOrient.array] orientations, Apache Arrow IPC stream and file format
+///   serialization with optional LZ4 Frame compression ([ArrowIpc],
+///   [ArrowFormat], [ArrowCompression], [DataFrame.toArrowIpc],
+///   [DataFrame.fromArrowIpc]), and zero-copy Apache Arrow C Data interoperability
+///   ([DataFrame.exportTo], [DataFrame.importFrom], [Series.exportTo],
+///   [Series.importFrom]).
 ///
 /// ## Example
 ///
@@ -54,11 +60,14 @@ library;
 import 'src/dataframe/arrow/arrow_ipc.dart';
 import 'src/dataframe/arrow_string_series.dart';
 import 'src/dataframe/bitmask.dart';
+import 'src/dataframe/categorical_series.dart';
 import 'src/dataframe/dataframe.dart';
 import 'src/dataframe/groupby.dart';
 import 'src/dataframe/join.dart';
 import 'src/dataframe/json/json_orient.dart';
 import 'src/dataframe/series.dart';
+import 'src/dataframe/temporal_series.dart';
+import 'src/dataframe/window.dart';
 
 export 'src/dataframe/arrow/arrow_c_data.dart'
     show
@@ -67,7 +76,8 @@ export 'src/dataframe/arrow/arrow_c_data.dart'
         arrowFlagDictionaryOrdered,
         arrowFlagMapKeysSorted,
         arrowFlagNullable;
-export 'src/dataframe/arrow/arrow_ipc.dart';
+export 'src/dataframe/arrow/arrow_ipc.dart'
+    show ArrowCompression, ArrowFormat, ArrowIpc;
 export 'src/dataframe/arrow_string_series.dart';
 export 'src/dataframe/bitmask.dart';
 export 'src/dataframe/categorical_series.dart';
