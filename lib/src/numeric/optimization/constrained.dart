@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../../linear/vector.dart';
 import '../../type/data_type.dart';
 import '../calculus/gradient.dart' as calculus;
+import 'lbfgs_b.dart';
 import 'nelder_mead.dart';
 import 'optimization_types.dart';
 import 'quasi_newton.dart';
@@ -85,6 +86,18 @@ minimizeConstrained(
 
   final hasGeneralConstraints = parsedIneqs.isNotEmpty || parsedEqs.isNotEmpty;
 
+  if (!hasGeneralConstraints && method == OptimizationMethod.lbfgs) {
+    return lbfgsB(
+      fn,
+      initialPoint,
+      gradient: baseGradFn,
+      bounds: bounds,
+      memorySize: memorySize,
+      tolerance: tolerance,
+      maxIterations: maxIterations,
+    );
+  }
+
   if (!hasGeneralConstraints) {
     final y0 = boxTransform.toY(initialPoint);
     double transformedFn(Vector<double> y) => fn(boxTransform.toX(y));
@@ -112,19 +125,6 @@ minimizeConstrained(
       iters = nmRes.iterations;
       gNorm = transformedGrad(nmRes.point).norm();
       conv = nmRes.converged;
-    } else if (method == OptimizationMethod.lbfgs) {
-      final lbfgsRes = lbfgs(
-        transformedFn,
-        y0,
-        gradient: transformedGrad,
-        memorySize: memorySize,
-        tolerance: tolerance,
-        maxIterations: maxIterations,
-      );
-      endY = lbfgsRes.point;
-      iters = lbfgsRes.iterations;
-      gNorm = lbfgsRes.gradientNorm;
-      conv = lbfgsRes.gradientNorm <= tolerance;
     } else {
       final bfgsResult = bfgs(
         transformedFn,
@@ -157,8 +157,21 @@ minimizeConstrained(
   }
 
   var currentPoint = initialPoint.copy();
-  var currentY = boxTransform.toY(currentPoint);
-  currentPoint = boxTransform.toX(currentY);
+  if (method == OptimizationMethod.lbfgs) {
+    currentPoint = Vector<double>.generate(dim, (i) {
+      var v = currentPoint.getUnchecked(i);
+      if (bounds != null && bounds.isNotEmpty) {
+        final lo = bounds[i].lower;
+        final hi = bounds[i].upper;
+        if (lo != null && v < lo) v = lo;
+        if (hi != null && v > hi) v = hi;
+      }
+      return v;
+    }, type: DataType.float64);
+  } else {
+    final currentY = boxTransform.toY(currentPoint);
+    currentPoint = boxTransform.toX(currentY);
+  }
 
   final numIneq = parsedIneqs.length;
   final numEq = parsedEqs.length;
@@ -207,68 +220,68 @@ minimizeConstrained(
       return gradX;
     }
 
-    double transformedAugmentedLagrangian(Vector<double> y) =>
-        augmentedLagrangian(boxTransform.toX(y));
-
-    Vector<double> transformedAugmentedLagrangianGrad(Vector<double> y) {
-      final x = boxTransform.toX(y);
-      final gradX = augmentedLagrangianGrad(x);
-      return boxTransform.chainRuleGradient(gradX, y);
-    }
-
     final innerMax = math.min(
       remainingIterations,
       math.max(20, maxIterations ~/ 2),
     );
     final ({Vector<double> point, int iterations, double gradientNorm})
     subResult;
-    if (method == OptimizationMethod.nelderMead) {
-      final nmRes = nelderMead(
-        transformedAugmentedLagrangian,
-        currentY,
-        step: step,
-        tolerance: math.max(tolerance * 0.1, 1e-8),
-        maxIterations: innerMax,
-      );
-      final gNorm = transformedAugmentedLagrangianGrad(nmRes.point).norm();
-      subResult = (
-        point: nmRes.point,
-        iterations: nmRes.iterations,
-        gradientNorm: gNorm,
-      );
-    } else if (method == OptimizationMethod.lbfgs) {
-      final lbfgsRes = lbfgs(
-        transformedAugmentedLagrangian,
-        currentY,
-        gradient: transformedAugmentedLagrangianGrad,
+    if (method == OptimizationMethod.lbfgs) {
+      final lbfgsRes = lbfgsB(
+        augmentedLagrangian,
+        currentPoint,
+        gradient: augmentedLagrangianGrad,
+        bounds: bounds,
         memorySize: memorySize,
         tolerance: math.max(tolerance * 0.1, 1e-8),
         maxIterations: innerMax,
       );
-      subResult = (
-        point: lbfgsRes.point,
-        iterations: lbfgsRes.iterations,
-        gradientNorm: lbfgsRes.gradientNorm,
-      );
+      totalIterations += lbfgsRes.iterations;
+      currentPoint = lbfgsRes.point;
+      lastGradNorm = lbfgsRes.gradientNorm;
     } else {
-      final bfgsRes = bfgs(
-        transformedAugmentedLagrangian,
-        currentY,
-        gradient: transformedAugmentedLagrangianGrad,
-        tolerance: math.max(tolerance * 0.1, 1e-8),
-        maxIterations: innerMax,
-      );
-      subResult = (
-        point: bfgsRes.point,
-        iterations: bfgsRes.iterations,
-        gradientNorm: bfgsRes.gradientNorm,
-      );
-    }
+      double transformedAugmentedLagrangian(Vector<double> y) =>
+          augmentedLagrangian(boxTransform.toX(y));
 
-    totalIterations += subResult.iterations;
-    currentY = subResult.point;
-    currentPoint = boxTransform.toX(currentY);
-    lastGradNorm = subResult.gradientNorm;
+      Vector<double> transformedAugmentedLagrangianGrad(Vector<double> y) {
+        final x = boxTransform.toX(y);
+        final gradX = augmentedLagrangianGrad(x);
+        return boxTransform.chainRuleGradient(gradX, y);
+      }
+
+      final currentY = boxTransform.toY(currentPoint);
+      if (method == OptimizationMethod.nelderMead) {
+        final nmRes = nelderMead(
+          transformedAugmentedLagrangian,
+          currentY,
+          step: step,
+          tolerance: math.max(tolerance * 0.1, 1e-8),
+          maxIterations: innerMax,
+        );
+        final gNorm = transformedAugmentedLagrangianGrad(nmRes.point).norm();
+        subResult = (
+          point: nmRes.point,
+          iterations: nmRes.iterations,
+          gradientNorm: gNorm,
+        );
+      } else {
+        final bfgsRes = bfgs(
+          transformedAugmentedLagrangian,
+          currentY,
+          gradient: transformedAugmentedLagrangianGrad,
+          tolerance: math.max(tolerance * 0.1, 1e-8),
+          maxIterations: innerMax,
+        );
+        subResult = (
+          point: bfgsRes.point,
+          iterations: bfgsRes.iterations,
+          gradientNorm: bfgsRes.gradientNorm,
+        );
+      }
+      totalIterations += subResult.iterations;
+      currentPoint = boxTransform.toX(subResult.point);
+      lastGradNorm = subResult.gradientNorm;
+    }
 
     var maxViolation = 0.0;
     for (var j = 0; j < numIneq; j++) {
@@ -291,7 +304,7 @@ minimizeConstrained(
       }
     }
 
-    if (maxViolation <= tolerance && subResult.gradientNorm <= tolerance * 10) {
+    if (maxViolation <= tolerance && lastGradNorm <= tolerance * 10) {
       isConverged = true;
       break;
     }

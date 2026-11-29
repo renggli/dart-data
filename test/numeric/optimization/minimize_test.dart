@@ -595,6 +595,20 @@ void main() {
           method: OptimizationMethod.lbfgs,
         );
         check(eqLbfgs.point[0]).isCloseTo(1.0, 1e-2);
+
+        final boxLbfgs = minimize(
+          (v) => (v[0] - 4.0) * (v[0] - 4.0) + (v[1] + 2.0) * (v[1] + 2.0),
+          initialPoint: Vector<double>.fromList([0.0, 0.0]),
+          bounds: const [
+            BoxBound(lower: 0.0, upper: 2.0),
+            BoxBound(lower: 0.0, upper: 2.0),
+          ],
+          method: OptimizationMethod.lbfgs,
+          tolerance: 1e-9,
+        );
+        check(boxLbfgs.point[0]).equals(2.0);
+        check(boxLbfgs.point[1]).equals(0.0);
+        check(boxLbfgs.converged).isTrue;
       },
     );
 
