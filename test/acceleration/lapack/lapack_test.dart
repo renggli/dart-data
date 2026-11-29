@@ -556,5 +556,268 @@ void main() {
         ),
       ).throws<ArgumentError>();
     });
+
+    test('dgetrf validates dimensions and ipiv length', () {
+      final a = Float64List(4);
+      final ipiv = Int32List(2);
+      check(() => Lapack.dgetrf(m: -1, n: 2, a: a, lda: 2, ipiv: ipiv))
+          .throws<ArgumentError>();
+      check(() => Lapack.dgetrf(m: 2, n: -1, a: a, lda: 2, ipiv: ipiv))
+          .throws<ArgumentError>();
+      check(() => Lapack.dgetrf(m: 2, n: 2, a: a, lda: 2, ipiv: Int32List(1)))
+          .throws<RangeError>();
+    });
+
+    test('dgetri validates dimension and pivot indices', () {
+      final a = Float64List(4);
+      final ipiv = Int32List(2);
+      check(() => Lapack.dgetri(n: -1, a: a, lda: 2, ipiv: ipiv))
+          .throws<ArgumentError>();
+      check(
+        () =>
+            Lapack.dgetri(n: 2, a: a, lda: 2, ipiv: Int32List.fromList([0, 5])),
+      ).throws<RangeError>();
+    });
+
+    test('dgeqrf validates dimensions and tau length', () {
+      final a = Float64List(4);
+      final w = Float64List(2);
+      check(() => Lapack.dgeqrf(m: -1, n: 2, a: a, lda: 2, tau: w))
+          .throws<ArgumentError>();
+      check(() => Lapack.dgeqrf(m: 2, n: -1, a: a, lda: 2, tau: w))
+          .throws<ArgumentError>();
+      check(() => Lapack.dgeqrf(m: 2, n: 2, a: a, lda: 2, tau: Float64List(1)))
+          .throws<RangeError>();
+    });
+
+    test('dorgqr validates dimensions and k <= n <= m', () {
+      final a = Float64List(4);
+      final w = Float64List(2);
+      check(() => Lapack.dorgqr(m: 2, n: 3, k: 2, a: a, lda: 3, tau: w))
+          .throws<ArgumentError>();
+      check(() => Lapack.dorgqr(m: 2, n: 2, k: 3, a: a, lda: 2, tau: w))
+          .throws<ArgumentError>();
+    });
+
+    test('dgeev validates job flags, dimension, and eigenvector buffers', () {
+      final a = Float64List(4);
+      final w = Float64List(2);
+      check(() => Lapack.dgeev(jobvl: 'X', n: 2, a: a, lda: 2, wr: w, wi: w))
+          .throws<ArgumentError>();
+      check(() => Lapack.dgeev(jobvr: 'X', n: 2, a: a, lda: 2, wr: w, wi: w))
+          .throws<ArgumentError>();
+      check(() => Lapack.dgeev(n: -1, a: a, lda: 2, wr: w, wi: w))
+          .throws<ArgumentError>();
+      check(() => Lapack.dgeev(jobvl: 'V', n: 2, a: a, lda: 2, wr: w, wi: w))
+          .throws<ArgumentError>();
+      check(() => Lapack.dgeev(jobvr: 'V', n: 2, a: a, lda: 2, wr: w, wi: w))
+          .throws<ArgumentError>();
+    });
+  });
+
+  group('Lapack Double LU, QR & General Eigenvalue', () {
+    accelerationTest(
+      'dgetrf and dgetri invert square matrix with pivoting',
+      () {
+        final orig = Float64List.fromList([
+          0.0,
+          2.0,
+          1.0,
+          1.0,
+          1.0,
+          0.0,
+          2.0,
+          1.0,
+          3.0,
+        ]);
+        final lu = Float64List.fromList(orig);
+        final ipiv = Int32List(3);
+        check(Lapack.dgetrf(m: 3, n: 3, a: lu, lda: 3, ipiv: ipiv)).isTrue;
+        check(Lapack.dgetri(n: 3, a: lu, lda: 3, ipiv: ipiv)).isTrue;
+
+        for (var i = 0; i < 3; i++) {
+          for (var j = 0; j < 3; j++) {
+            var sum = 0.0;
+            for (var k = 0; k < 3; k++) {
+              sum += orig[i * 3 + k] * lu[k * 3 + j];
+            }
+            check(sum).isCloseTo(i == j ? 1.0 : 0.0, 1e-10);
+          }
+        }
+      },
+      isSupported: Lapack.isAvailable,
+    );
+
+    accelerationTest('dgetrf and dgetri return false on singular matrix', () {
+      final sing = Float64List.fromList([1.0, 2.0, 2.0, 4.0]);
+      final singIpiv = Int32List(2);
+      check(Lapack.dgetrf(m: 2, n: 2, a: sing, lda: 2, ipiv: singIpiv)).isFalse;
+      check(Lapack.dgetri(n: 2, a: sing, lda: 2, ipiv: singIpiv)).isFalse;
+    }, isSupported: Lapack.isAvailable);
+
+    accelerationTest(
+      'dgetrf handles rectangular matrices, offsets, and lda',
+      () {
+        final a = Float64List.fromList([
+          99.0,
+          1.0,
+          2.0,
+          9.0,
+          3.0,
+          8.0,
+          9.0,
+          2.0,
+          6.0,
+          9.0,
+        ]);
+        final ipiv = Int32List(3);
+        check(
+          Lapack.dgetrf(
+            m: 3,
+            n: 2,
+            a: a,
+            aOffset: 1,
+            lda: 3,
+            ipiv: ipiv,
+            ipivOffset: 1,
+          ),
+        ).isTrue;
+        check(a[0]).equals(99.0);
+        check(a[3]).equals(9.0);
+      },
+      isSupported: Lapack.isAvailable,
+    );
+
+    accelerationTest('dgeqrf and dorgqr compute orthonormal Q and upper R', () {
+      final orig = Float64List.fromList([
+        12.0,
+        -51.0,
+        4.0,
+        6.0,
+        167.0,
+        -68.0,
+        -4.0,
+        24.0,
+        -41.0,
+        1.0,
+        2.0,
+        3.0,
+      ]);
+      final a = Float64List.fromList(orig);
+      final tau = Float64List(3);
+      check(Lapack.dgeqrf(m: 4, n: 3, a: a, lda: 3, tau: tau)).isTrue;
+
+      final r = Float64List(9);
+      for (var i = 0; i < 3; i++) {
+        for (var j = i; j < 3; j++) {
+          r[i * 3 + j] = a[i * 3 + j];
+        }
+      }
+
+      check(Lapack.dorgqr(m: 4, n: 3, k: 3, a: a, lda: 3, tau: tau)).isTrue;
+
+      // Q^T * Q == I
+      for (var i = 0; i < 3; i++) {
+        for (var j = 0; j < 3; j++) {
+          var dot = 0.0;
+          for (var row = 0; row < 4; row++) {
+            dot += a[row * 3 + i] * a[row * 3 + j];
+          }
+          check(dot).isCloseTo(i == j ? 1.0 : 0.0, 1e-10);
+        }
+      }
+
+      // Q * R == orig
+      for (var i = 0; i < 4; i++) {
+        for (var j = 0; j < 3; j++) {
+          var sum = 0.0;
+          for (var k = 0; k < 3; k++) {
+            sum += a[i * 3 + k] * r[k * 3 + j];
+          }
+          check(sum).isCloseTo(orig[i * 3 + j], 1e-9);
+        }
+      }
+    }, isSupported: Lapack.isAvailable);
+
+    accelerationTest(
+      'dgeev computes real and complex eigenvalues and left/right eigenvectors',
+      () {
+        // Mix of real (3) and complex conjugate (1 +/- 2i) eigenvalues
+        final a = Float64List.fromList([
+          1.0,
+          -2.0,
+          0.5,
+          2.0,
+          1.0,
+          -0.3,
+          0.0,
+          0.0,
+          3.0,
+        ]);
+        final wr = Float64List(3);
+        final wi = Float64List(3);
+        final vl = Float64List(9);
+        final vr = Float64List(9);
+        check(
+          Lapack.dgeev(
+            jobvl: 'V',
+            jobvr: 'V',
+            n: 3,
+            a: a,
+            lda: 3,
+            wr: wr,
+            wi: wi,
+            vl: vl,
+            vr: vr,
+          ),
+        ).isTrue;
+
+        // Verify right and left eigenvector equations column-by-column
+        var j = 0;
+        while (j < 3) {
+          if (wi[j] == 0.0) {
+            for (var i = 0; i < 3; i++) {
+              var av = 0.0;
+              var uA = 0.0;
+              for (var k = 0; k < 3; k++) {
+                av += a[i * 3 + k] * vr[k * 3 + j];
+                uA += vl[k * 3 + j] * a[k * 3 + i];
+              }
+              check(av).isCloseTo(wr[j] * vr[i * 3 + j], 1e-9);
+              check(uA).isCloseTo(wr[j] * vl[i * 3 + j], 1e-9);
+            }
+            j++;
+          } else {
+            check(wi[j] > 0.0).isTrue;
+            check(wi[j + 1]).isCloseTo(-wi[j], 1e-12);
+            for (var i = 0; i < 3; i++) {
+              var avRe = 0.0;
+              var avIm = 0.0;
+              var uARe = 0.0;
+              var uAIm = 0.0;
+              for (var k = 0; k < 3; k++) {
+                avRe += a[i * 3 + k] * vr[k * 3 + j];
+                avIm += a[i * 3 + k] * vr[k * 3 + j + 1];
+                // u^H * A = (vl[:,j]^T - i*vl[:,j+1]^T) * A
+                uARe += vl[k * 3 + j] * a[k * 3 + i];
+                uAIm -= vl[k * 3 + j + 1] * a[k * 3 + i];
+              }
+              final rhsRRe = wr[j] * vr[i * 3 + j] - wi[j] * vr[i * 3 + j + 1];
+              final rhsRIm = wr[j] * vr[i * 3 + j + 1] + wi[j] * vr[i * 3 + j];
+              check(avRe).isCloseTo(rhsRRe, 1e-9);
+              check(avIm).isCloseTo(rhsRIm, 1e-9);
+
+              // lambda * u^H = (wr + i*wi) * (vl[:,j] - i*vl[:,j+1])
+              final rhsLRe = wr[j] * vl[i * 3 + j] + wi[j] * vl[i * 3 + j + 1];
+              final rhsLIm = wi[j] * vl[i * 3 + j] - wr[j] * vl[i * 3 + j + 1];
+              check(uARe).isCloseTo(rhsLRe, 1e-9);
+              check(uAIm).isCloseTo(rhsLIm, 1e-9);
+            }
+            j += 2;
+          }
+        }
+      },
+      isSupported: Lapack.isAvailable,
+    );
   });
 }

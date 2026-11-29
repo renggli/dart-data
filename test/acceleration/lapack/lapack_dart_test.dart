@@ -698,5 +698,161 @@ void main() {
       check(sZeroCol[0]).isCloseTo(5.0, 1e-10);
       check(sZeroCol[1]).isCloseTo(0.0, 1e-10);
     });
+
+    test('dgetrf returns true on empty matrix', () {
+      check(
+        LapackDart.dgetrf(
+          m: 0,
+          n: 0,
+          a: Float64List(0),
+          aOffset: 0,
+          lda: 1,
+          ipiv: Int32List(0),
+          ipivOffset: 0,
+        ),
+      ).isTrue;
+    });
+
+    test('dgetrf returns false on non-finite input', () {
+      check(
+        LapackDart.dgetrf(
+          m: 2,
+          n: 2,
+          a: Float64List.fromList([1.0, double.nan, 0.0, 1.0]),
+          aOffset: 0,
+          lda: 2,
+          ipiv: Int32List(2),
+          ipivOffset: 0,
+        ),
+      ).isFalse;
+    });
+
+    test('dgetri returns true on empty matrix', () {
+      check(
+        LapackDart.dgetri(
+          n: 0,
+          a: Float64List(0),
+          aOffset: 0,
+          lda: 1,
+          ipiv: Int32List(0),
+          ipivOffset: 0,
+        ),
+      ).isTrue;
+    });
+
+    test('dgetri returns false on non-finite input', () {
+      check(
+        LapackDart.dgetri(
+          n: 2,
+          a: Float64List.fromList([1.0, double.infinity, 0.0, 1.0]),
+          aOffset: 0,
+          lda: 2,
+          ipiv: Int32List(2),
+          ipivOffset: 0,
+        ),
+      ).isFalse;
+    });
+
+    test('dgeqrf and dorgqr handle rank-deficient matrix with n > k', () {
+      final qr = Float64List.fromList([
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+      ]);
+      final tau = Float64List(3);
+      check(
+        LapackDart.dgeqrf(
+          m: 3,
+          n: 3,
+          a: qr,
+          aOffset: 0,
+          lda: 3,
+          tau: tau,
+          tauOffset: 0,
+        ),
+      ).isTrue;
+      check(
+        LapackDart.dorgqr(
+          m: 3,
+          n: 3,
+          k: 1,
+          a: qr,
+          aOffset: 0,
+          lda: 3,
+          tau: tau,
+          tauOffset: 0,
+        ),
+      ).isTrue;
+      check(qr[0]).isCloseTo(1.0, 1e-12);
+      check(qr[4]).isCloseTo(1.0, 1e-12);
+      check(qr[8]).isCloseTo(1.0, 1e-12);
+    });
+
+    test('dgeev returns true on empty matrix', () {
+      check(
+        LapackDart.dgeev(
+          jobvl: 'N',
+          jobvr: 'N',
+          n: 0,
+          a: Float64List(0),
+          aOffset: 0,
+          lda: 1,
+          wr: Float64List(0),
+          wrOffset: 0,
+          wi: Float64List(0),
+          wiOffset: 0,
+        ),
+      ).isTrue;
+    });
+
+    test('dgeev returns false on non-finite input', () {
+      check(
+        LapackDart.dgeev(
+          jobvl: 'N',
+          jobvr: 'V',
+          n: 2,
+          a: Float64List.fromList([1.0, double.nan, 0.0, 1.0]),
+          aOffset: 0,
+          lda: 2,
+          wr: Float64List(2),
+          wrOffset: 0,
+          wi: Float64List(2),
+          wiOffset: 0,
+          vr: Float64List(4),
+          ldvr: 2,
+        ),
+      ).isFalse;
+    });
+
+    test('dgeev computes zero eigenvalues with left eigenvectors only', () {
+      final zeroM = Float64List(4);
+      final wrZ = Float64List(2);
+      final wiZ = Float64List(2);
+      final vlZ = Float64List(4);
+      check(
+        LapackDart.dgeev(
+          jobvl: 'V',
+          jobvr: 'N',
+          n: 2,
+          a: zeroM,
+          aOffset: 0,
+          lda: 2,
+          wr: wrZ,
+          wrOffset: 0,
+          wi: wiZ,
+          wiOffset: 0,
+          vl: vlZ,
+          ldvl: 2,
+        ),
+      ).isTrue;
+      check(wrZ).deepEquals([0.0, 0.0]);
+      check(wiZ).deepEquals([0.0, 0.0]);
+    });
   });
 }

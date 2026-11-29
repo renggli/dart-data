@@ -1,4 +1,5 @@
 import 'package:checks/checks.dart';
+import 'package:data/acceleration.dart';
 import 'package:data/linear.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
@@ -349,15 +350,21 @@ void main() {
       );
       check(comp6.eigenvalue.eigenvalues.length).equals(6);
 
-      // Overflowing / non-convergent scale triggers _hqr2 !converged -> NaN
+      // Overflowing / non-convergent scale triggers pure-Dart !converged -> NaN
       final overflowNonSym = Matrix<double>.fromRows([
         [1e300, 1.0, 0.0, 0.0],
         [1e300, 0.0, 1.0, 0.0],
         [1e300, 0.0, 0.0, 1.0],
         [-1e300, 0.0, 0.0, 0.0],
       ]);
-      check(overflowNonSym.eigenvalue.realEigenvalues.every((x) => x.isNaN))
-          .isTrue;
+      final prevMode = AccelerationManager.mode;
+      try {
+        AccelerationManager.mode = AccelerationMode.dart;
+        check(overflowNonSym.eigenvalue.realEigenvalues.every((x) => x.isNaN))
+            .isTrue;
+      } finally {
+        AccelerationManager.mode = prevMode;
+      }
 
       // Larger cyclic / perturbed Toeplitz matrices for multi-shift QR convergence
       for (final n in [16, 24, 32]) {

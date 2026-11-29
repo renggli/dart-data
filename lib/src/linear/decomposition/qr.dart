@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import '../../acceleration/blas/blas.dart';
+import '../../acceleration/lapack/lapack.dart';
 import '../../acceleration/utils/norm_accumulator.dart';
 import '../../type/data_type.dart';
 import '../matrix.dart';
@@ -44,7 +44,7 @@ class QRDecomposition<T> {
         matrix.type.field.additiveIdentity,
       ),
       _tau = matrix.tensor.data is Float64List
-          ? null
+          ? Float64List(matrix.colCount)
           : List<double>.filled(matrix.colCount, 0.0) {
     if (_m < _n) {
       throw ArgumentError(
@@ -243,32 +243,16 @@ class QRDecomposition<T> {
 
   void _decomposeFloat64() {
     final qrData = _qr.tensor.data as Float64List;
-
-    for (var k = 0; k < _n; k++) {
-      var nrm = Blas.dnrm2(n: _m - k, x: qrData, xOffset: k * _n + k, incX: _n);
-
-      if (nrm != 0.0) {
-        if (qrData[k * _n + k] < 0) {
-          nrm = -nrm;
-        }
-        for (var i = k; i < _m; i++) {
-          qrData[i * _n + k] /= nrm;
-        }
-        qrData[k * _n + k] += 1.0;
-
-        final qkk = qrData[k * _n + k];
-        for (var j = k + 1; j < _n; j++) {
-          var sum = 0.0;
-          for (var i = k; i < _m; i++) {
-            sum += qrData[i * _n + k] * qrData[i * _n + j];
-          }
-          sum = -sum / qkk;
-          for (var i = k; i < _m; i++) {
-            qrData[i * _n + j] += sum * qrData[i * _n + k];
-          }
-        }
+    final tau = _tau as Float64List;
+    final ok = Lapack.dgeqrf(m: _m, n: _n, a: qrData, lda: _n, tau: tau);
+    if (!ok) {
+      for (var k = 0; k < _n; k++) {
+        _rdiag[k] = double.nan as T;
       }
-      _rdiag[k] = (-nrm) as T;
+      return;
+    }
+    for (var k = 0; k < _n; k++) {
+      _rdiag[k] = qrData[k * _n + k] as T;
     }
   }
 
@@ -334,33 +318,16 @@ class QRDecomposition<T> {
   }
 
   Matrix<double> _qFloat64() {
-    final qrData = _qr.tensor.data as Float64List;
-    final result = Matrix<double>.filled(_m, _n, 0.0, type: DataType.float64);
-    final resData = result.tensor.data as Float64List;
-    for (var k = _n - 1; k >= 0; k--) {
-      for (var i = 0; i < _m; i++) {
-        resData[i * _n + k] = 0.0;
-      }
-      resData[k * _n + k] = 1.0;
-      final qkk = qrData[k * _n + k];
-      if (qkk != 0.0) {
-        for (var j = k; j < _n; j++) {
-          var sum = 0.0;
-          for (var i = k; i < _m; i++) {
-            sum += qrData[i * _n + k] * resData[i * _n + j];
-          }
-          sum = -sum / qkk;
-          for (var i = k; i < _m; i++) {
-            resData[i * _n + j] += sum * qrData[i * _n + k];
-          }
-        }
-      }
-    }
-    return result;
+    final qMat = _qr.copy();
+    final qData = qMat.tensor.data as Float64List;
+    final tau = _tau as Float64List;
+    Lapack.dorgqr(m: _m, n: _n, k: _n, a: qData, lda: _n, tau: tau);
+    return qMat as Matrix<double>;
   }
 
   Matrix<double> _solveFloat64(Matrix<double> b) {
     final qrData = _qr.tensor.data as Float64List;
+    final tau = _tau as Float64List;
     final rdiag = _rdiag;
     final nx = b.colCount;
     final x = Matrix<double>.generate(
@@ -371,17 +338,19 @@ class QRDecomposition<T> {
     );
     final xData = x.tensor.data as Float64List;
 
-    // Compute Y = Q^T * B
+    // Compute Y = Q^T * B using LAPACK Householder reflectors.
     for (var k = 0; k < _n; k++) {
-      final qkk = qrData[k * _n + k];
+      final tauK = tau[k];
+      if (tauK == 0.0) continue;
       for (var j = 0; j < nx; j++) {
-        var sum = 0.0;
-        for (var i = k; i < _m; i++) {
-          sum += qrData[i * _n + k] * xData[i * nx + j];
+        var dot = xData[k * nx + j];
+        for (var i = k + 1; i < _m; i++) {
+          dot += qrData[i * _n + k] * xData[i * nx + j];
         }
-        sum = -sum / qkk;
-        for (var i = k; i < _m; i++) {
-          xData[i * nx + j] += sum * qrData[i * _n + k];
+        final s = tauK * dot;
+        xData[k * nx + j] -= s;
+        for (var i = k + 1; i < _m; i++) {
+          xData[i * nx + j] -= s * qrData[i * _n + k];
         }
       }
     }

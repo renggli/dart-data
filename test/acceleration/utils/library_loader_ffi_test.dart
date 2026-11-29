@@ -380,5 +380,55 @@ void main() {
         check(s[1]).isCloseTo(3.0, 1e-12);
       });
     });
+
+    test('dgetrf and dgetri succeed under dynamic lookup', () {
+      if (!Lapack.isAvailable) return;
+      _withDynamicLookup(() {
+        final luA = Float64List.fromList([4.0, 7.0, 2.0, 6.0]);
+        final ipiv = Int32List(2);
+        check(Lapack.dgetrf(m: 2, n: 2, a: luA, lda: 2, ipiv: ipiv)).isTrue;
+        check(Lapack.dgetri(n: 2, a: luA, lda: 2, ipiv: ipiv)).isTrue;
+        check(luA[0]).isCloseTo(0.6, 1e-12);
+        check(luA[1]).isCloseTo(-0.7, 1e-12);
+      });
+    });
+
+    test('dgeqrf and dorgqr succeed under dynamic lookup', () {
+      if (!Lapack.isAvailable) return;
+      _withDynamicLookup(() {
+        final qrA = Float64List.fromList([1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+        final tau = Float64List(2);
+        check(Lapack.dgeqrf(m: 3, n: 2, a: qrA, lda: 2, tau: tau)).isTrue;
+        check(Lapack.dorgqr(m: 3, n: 2, k: 2, a: qrA, lda: 2, tau: tau)).isTrue;
+        check(qrA[0] * qrA[0] + qrA[2] * qrA[2] + qrA[4] * qrA[4])
+            .isCloseTo(1.0, 1e-12);
+      });
+    });
+
+    test('dgeev succeeds under dynamic lookup', () {
+      if (!Lapack.isAvailable) return;
+      _withDynamicLookup(() {
+        final evA = Float64List.fromList([0.0, -1.0, 1.0, 0.0]);
+        final wr = Float64List(2);
+        final wi = Float64List(2);
+        final vl = Float64List(4);
+        final vr = Float64List(4);
+        check(
+          Lapack.dgeev(
+            jobvl: 'V',
+            jobvr: 'V',
+            n: 2,
+            a: evA,
+            lda: 2,
+            wr: wr,
+            wi: wi,
+            vl: vl,
+            vr: vr,
+          ),
+        ).isTrue;
+        check(wr[0]).isCloseTo(0.0, 1e-12);
+        check(wi[0].abs()).isCloseTo(1.0, 1e-12);
+      });
+    });
   });
 }

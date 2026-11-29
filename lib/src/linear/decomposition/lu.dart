@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:more/number.dart' show Complex;
 
+import '../../acceleration/lapack/lapack.dart';
 import '../../type/data_type.dart';
 import '../../type/models/field.dart';
 import '../matrix.dart';
@@ -69,6 +70,8 @@ class LUDecomposition<T> {
   final DataType<T> _type;
   final Matrix<T> _lu;
   final List<int> _piv;
+  Int32List? _ipiv;
+  bool _dgetrfNonsingular = true;
   int _pivSign = 1;
 
   /// Number of rows.
@@ -79,7 +82,7 @@ class LUDecomposition<T> {
 
   /// Whether the matrix is square and non-singular (`det != 0`).
   bool get isNonsingular {
-    if (_m != _n) return false;
+    if (_m != _n || !_dgetrfNonsingular) return false;
     final field = _type.field;
     final zero = field.additiveIdentity;
     for (var j = 0; j < _n; j++) {
@@ -155,6 +158,22 @@ class LUDecomposition<T> {
         'Matrix must be square to be inverted, got $_m x $_n.',
       );
     }
+    if (_lu.tensor.data is Float64List && _ipiv != null) {
+      if (!isNonsingular) {
+        throw StateError('Matrix is singular.');
+      }
+      final inv = _lu.copy();
+      final ok = Lapack.dgetri(
+        n: _n,
+        a: inv.tensor.data as Float64List,
+        lda: _n,
+        ipiv: _ipiv!,
+      );
+      if (!ok) {
+        throw StateError('Matrix is singular.');
+      }
+      return inv;
+    }
     return solve(Matrix<T>.identity(_n, type: _type));
   }
 
@@ -183,49 +202,24 @@ class LUDecomposition<T> {
 
   void _decomposeFloat64() {
     final luData = _lu.tensor.data as Float64List;
+    final minMN = math.min(_m, _n);
+    final ipiv = Int32List(minMN);
+    _ipiv = ipiv;
+    _dgetrfNonsingular = Lapack.dgetrf(
+      m: _m,
+      n: _n,
+      a: luData,
+      lda: _n,
+      ipiv: ipiv,
+    );
     _pivSign = 1;
-
-    for (var j = 0; j < _n; j++) {
-      for (var i = 0; i < _m; i++) {
-        final kmax = math.min(i, j);
-        var sum = 0.0;
-        final iOffset = i * _n;
-        for (var k = 0; k < kmax; k++) {
-          sum += luData[iOffset + k] * luData[k * _n + j];
-        }
-        luData[iOffset + j] -= sum;
-      }
-
-      if (j < _m) {
-        var pivot = j;
-        var maxVal = luData[j * _n + j].abs();
-        for (var i = j + 1; i < _m; i++) {
-          final val = luData[i * _n + j].abs();
-          if (val > maxVal) {
-            maxVal = val;
-            pivot = i;
-          }
-        }
-        if (pivot != j) {
-          final pivotOffset = pivot * _n;
-          final jOffset = j * _n;
-          for (var k = 0; k < _n; k++) {
-            final temp = luData[pivotOffset + k];
-            luData[pivotOffset + k] = luData[jOffset + k];
-            luData[jOffset + k] = temp;
-          }
-          final k = _piv[pivot];
-          _piv[pivot] = _piv[j];
-          _piv[j] = k;
-          _pivSign = -_pivSign;
-        }
-
-        final diag = luData[j * _n + j];
-        if (diag != 0.0) {
-          for (var i = j + 1; i < _m; i++) {
-            luData[i * _n + j] /= diag;
-          }
-        }
+    for (var k = 0; k < minMN; k++) {
+      final p = ipiv[k];
+      if (p != k) {
+        final tmp = _piv[k];
+        _piv[k] = _piv[p];
+        _piv[p] = tmp;
+        _pivSign = -_pivSign;
       }
     }
   }

@@ -1215,6 +1215,863 @@ abstract final class LapackDart {
     return true;
   }
 
+  /// Computes the LU factorization of an `m x n` matrix `A` in-place with
+  /// partial pivoting: `P * A = L * U`, storing 0-based pivot indices in [ipiv].
+  static bool dgetrf({
+    required int m,
+    required int n,
+    required Float64List a,
+    required int aOffset,
+    required int lda,
+    required Int32List ipiv,
+    required int ipivOffset,
+  }) {
+    if (m == 0 || n == 0) return true;
+    for (var i = 0; i < m; i++) {
+      final rowOff = aOffset + i * lda;
+      for (var j = 0; j < n; j++) {
+        if (!a[rowOff + j].isFinite) return false;
+      }
+    }
+
+    final minMN = math.min(m, n);
+    var nonsingular = true;
+    for (var k = 0; k < minMN; k++) {
+      var pivot = k;
+      var maxVal = a[aOffset + k * lda + k].abs();
+      for (var i = k + 1; i < m; i++) {
+        final val = a[aOffset + i * lda + k].abs();
+        if (val > maxVal) {
+          maxVal = val;
+          pivot = i;
+        }
+      }
+      ipiv[ipivOffset + k] = pivot;
+
+      if (pivot != k) {
+        final kOff = aOffset + k * lda;
+        final pOff = aOffset + pivot * lda;
+        for (var j = 0; j < n; j++) {
+          final tmp = a[kOff + j];
+          a[kOff + j] = a[pOff + j];
+          a[pOff + j] = tmp;
+        }
+      }
+
+      final diag = a[aOffset + k * lda + k];
+      if (!diag.isFinite || diag == 0.0) {
+        nonsingular = false;
+        continue;
+      }
+
+      final kOff = aOffset + k * lda;
+      for (var i = k + 1; i < m; i++) {
+        final iOff = aOffset + i * lda;
+        final factor = a[iOff + k] / diag;
+        a[iOff + k] = factor;
+        for (var j = k + 1; j < n; j++) {
+          a[iOff + j] -= factor * a[kOff + j];
+        }
+      }
+    }
+    return nonsingular;
+  }
+
+  /// Computes the inverse of an `n x n` matrix `A` in-place from its LU
+  /// factorization `(a, ipiv)` with 0-based [ipiv].
+  static bool dgetri({
+    required int n,
+    required Float64List a,
+    required int aOffset,
+    required int lda,
+    required Int32List ipiv,
+    required int ipivOffset,
+  }) {
+    if (n == 0) return true;
+    for (var i = 0; i < n; i++) {
+      final rowOff = aOffset + i * lda;
+      for (var j = 0; j < n; j++) {
+        if (!a[rowOff + j].isFinite) return false;
+      }
+    }
+    for (var i = 0; i < n; i++) {
+      if (a[aOffset + i * lda + i] == 0.0) return false;
+    }
+
+    // 1. Compute inv(U) in the upper triangle of A using right-looking
+    // updates: X[0:j, j] = -X[j, j] * (X[0:j, 0:j] * U[0:j, j]).
+    for (var j = 0; j < n; j++) {
+      final invDiag = 1.0 / a[aOffset + j * lda + j];
+      a[aOffset + j * lda + j] = invDiag;
+      for (var i = 0; i < j; i++) {
+        final iOff = aOffset + i * lda;
+        var sum = 0.0;
+        for (var k = i; k < j; k++) {
+          sum += a[iOff + k] * a[aOffset + k * lda + j];
+        }
+        a[iOff + j] = -invDiag * sum;
+      }
+    }
+
+    // 2. Solve X * L = inv(U) right-to-left using O(n) column workspace.
+    final work = Float64List(n);
+    for (var j = n - 1; j >= 0; j--) {
+      for (var i = j + 1; i < n; i++) {
+        work[i] = a[aOffset + i * lda + j];
+        a[aOffset + i * lda + j] = 0.0;
+      }
+      if (j < n - 1) {
+        for (var i = 0; i < n; i++) {
+          final iOff = aOffset + i * lda;
+          var sum = a[iOff + j];
+          for (var k = j + 1; k < n; k++) {
+            sum -= a[iOff + k] * work[k];
+          }
+          a[iOff + j] = sum;
+        }
+      }
+    }
+
+    // 3. Apply reverse column permutations from ipiv.
+    for (var j = n - 2; j >= 0; j--) {
+      final jp = ipiv[ipivOffset + j];
+      if (jp != j) {
+        for (var i = 0; i < n; i++) {
+          final iOff = aOffset + i * lda;
+          final tmp = a[iOff + j];
+          a[iOff + j] = a[iOff + jp];
+          a[iOff + jp] = tmp;
+        }
+      }
+    }
+
+    for (var i = 0; i < n; i++) {
+      final rowOff = aOffset + i * lda;
+      for (var j = 0; j < n; j++) {
+        if (!a[rowOff + j].isFinite) return false;
+      }
+    }
+    return true;
+  }
+
+  /// Computes the Householder QR factorization of an `m x n` matrix `A`
+  /// in-place using LAPACK `dlarfg` reflector convention.
+  static bool dgeqrf({
+    required int m,
+    required int n,
+    required Float64List a,
+    required int aOffset,
+    required int lda,
+    required Float64List tau,
+    required int tauOffset,
+  }) {
+    if (m == 0 || n == 0) return true;
+    for (var i = 0; i < m; i++) {
+      final rowOff = aOffset + i * lda;
+      for (var j = 0; j < n; j++) {
+        if (!a[rowOff + j].isFinite) return false;
+      }
+    }
+
+    final minMN = math.min(m, n);
+    for (var k = 0; k < minMN; k++) {
+      final normAcc = ScaledNormAccumulator();
+      for (var i = k + 1; i < m; i++) {
+        normAcc.add(a[aOffset + i * lda + k]);
+      }
+      final xNorm = normAcc.norm;
+      final alpha = a[aOffset + k * lda + k];
+      var tauK = 0.0;
+      if (xNorm != 0.0) {
+        final norm = _hypot(alpha, xNorm);
+        final beta = alpha >= 0.0 ? -norm : norm;
+        tauK = (beta - alpha) / beta;
+        final scale = 1.0 / (alpha - beta);
+        for (var i = k + 1; i < m; i++) {
+          a[aOffset + i * lda + k] *= scale;
+        }
+        a[aOffset + k * lda + k] = beta;
+      }
+      tau[tauOffset + k] = tauK;
+
+      if (tauK != 0.0 && k + 1 < n) {
+        for (var j = k + 1; j < n; j++) {
+          var dot = a[aOffset + k * lda + j];
+          for (var i = k + 1; i < m; i++) {
+            dot += a[aOffset + i * lda + k] * a[aOffset + i * lda + j];
+          }
+          final s = tauK * dot;
+          a[aOffset + k * lda + j] -= s;
+          for (var i = k + 1; i < m; i++) {
+            a[aOffset + i * lda + j] -= s * a[aOffset + i * lda + k];
+          }
+        }
+      }
+    }
+    return true;
+  }
+
+  /// Generates an `m x n` matrix `Q` with orthonormal columns in-place from the
+  /// [k] elementary Householder reflectors `(a, tau)` computed by [dgeqrf].
+  static bool dorgqr({
+    required int m,
+    required int n,
+    required int k,
+    required Float64List a,
+    required int aOffset,
+    required int lda,
+    required Float64List tau,
+    required int tauOffset,
+  }) {
+    if (m == 0 || n == 0) return true;
+    for (var i = 0; i < m; i++) {
+      final rowOff = aOffset + i * lda;
+      for (var j = 0; j < n; j++) {
+        if (!a[rowOff + j].isFinite) return false;
+      }
+    }
+    for (var j = 0; j < k; j++) {
+      if (!tau[tauOffset + j].isFinite) return false;
+    }
+
+    for (var j = k; j < n; j++) {
+      for (var i = 0; i < m; i++) {
+        a[aOffset + i * lda + j] = i == j ? 1.0 : 0.0;
+      }
+    }
+
+    for (var j = k - 1; j >= 0; j--) {
+      final tauJ = tau[tauOffset + j];
+      if (tauJ != 0.0) {
+        for (var col = j + 1; col < n; col++) {
+          var dot = a[aOffset + j * lda + col];
+          for (var i = j + 1; i < m; i++) {
+            dot += a[aOffset + i * lda + j] * a[aOffset + i * lda + col];
+          }
+          final s = tauJ * dot;
+          a[aOffset + j * lda + col] -= s;
+          for (var i = j + 1; i < m; i++) {
+            a[aOffset + i * lda + col] -= s * a[aOffset + i * lda + j];
+          }
+        }
+        a[aOffset + j * lda + j] = 1.0 - tauJ;
+        for (var i = j + 1; i < m; i++) {
+          a[aOffset + i * lda + j] *= -tauJ;
+        }
+      } else {
+        a[aOffset + j * lda + j] = 1.0;
+        for (var i = j + 1; i < m; i++) {
+          a[aOffset + i * lda + j] = 0.0;
+        }
+      }
+      for (var i = 0; i < j; i++) {
+        a[aOffset + i * lda + j] = 0.0;
+      }
+    }
+    return true;
+  }
+
+  /// Computes eigenvalues and optional left/right eigenvectors of a real
+  /// nonsymmetric `n x n` matrix `A`.
+  static bool dgeev({
+    required String jobvl,
+    required String jobvr,
+    required int n,
+    required Float64List a,
+    required int aOffset,
+    required int lda,
+    required Float64List wr,
+    required int wrOffset,
+    required Float64List wi,
+    required int wiOffset,
+    Float64List? vl,
+    int vlOffset = 0,
+    int? ldvl,
+    Float64List? vr,
+    int vrOffset = 0,
+    int? ldvr,
+  }) {
+    if (n == 0) return true;
+    final normJobvl = jobvl.toUpperCase();
+    final normJobvr = jobvr.toUpperCase();
+    final wantVl = normJobvl == 'V';
+    final wantVr = normJobvr == 'V';
+    final effLdvl = ldvl ?? n;
+    final effLdvr = ldvr ?? n;
+
+    final h = Float64List(n * n);
+    for (var i = 0; i < n; i++) {
+      final rowOff = aOffset + i * lda;
+      for (var j = 0; j < n; j++) {
+        final v = a[rowOff + j];
+        if (!v.isFinite) return false;
+        h[i * n + j] = v;
+      }
+    }
+
+    final wrBuf = Float64List(n);
+    final wiBuf = Float64List(n);
+
+    if (wantVr || !wantVl) {
+      final vrBuf = wantVr ? Float64List(n * n) : Float64List(0);
+      if (!_solveRealEigen(
+        n: n,
+        h: h,
+        v: vrBuf,
+        wr: wrBuf,
+        wi: wiBuf,
+        computeVectors: wantVr,
+      )) {
+        return false;
+      }
+      for (var i = 0; i < n; i++) {
+        if (!wrBuf[i].isFinite || !wiBuf[i].isFinite) return false;
+        wr[wrOffset + i] = wrBuf[i];
+        wi[wiOffset + i] = wiBuf[i];
+      }
+      if (wantVr) {
+        for (var i = 0; i < n; i++) {
+          final dstOff = vrOffset + i * effLdvr;
+          final srcOff = i * n;
+          for (var j = 0; j < n; j++) {
+            final val = vrBuf[srcOff + j];
+            if (!val.isFinite) return false;
+            vr![dstOff + j] = val;
+          }
+        }
+      }
+    }
+
+    if (wantVl) {
+      final hT = Float64List(n * n);
+      for (var i = 0; i < n; i++) {
+        for (var j = 0; j < n; j++) {
+          hT[i * n + j] = a[aOffset + j * lda + i];
+        }
+      }
+      final wrL = Float64List(n);
+      final wiL = Float64List(n);
+      final vlBuf = Float64List(n * n);
+      if (!_solveRealEigen(
+        n: n,
+        h: hT,
+        v: vlBuf,
+        wr: wrL,
+        wi: wiL,
+        computeVectors: true,
+      )) {
+        return false;
+      }
+      if (!wantVr) {
+        for (var i = 0; i < n; i++) {
+          if (!wrL[i].isFinite || !wiL[i].isFinite) return false;
+          wr[wrOffset + i] = wrL[i];
+          wi[wiOffset + i] = wiL[i];
+        }
+        var j = 0;
+        while (j < n) {
+          if (wiL[j] > 0.0 && j + 1 < n) {
+            for (var i = 0; i < n; i++) {
+              vl![vlOffset + i * effLdvl + j] = vlBuf[i * n + j];
+              vl[vlOffset + i * effLdvl + j + 1] = -vlBuf[i * n + j + 1];
+            }
+            j += 2;
+          } else {
+            for (var i = 0; i < n; i++) {
+              vl![vlOffset + i * effLdvl + j] = vlBuf[i * n + j];
+            }
+            j++;
+          }
+        }
+      } else {
+        final used = List<bool>.filled(n, false);
+        var j = 0;
+        while (j < n) {
+          final targetRe = wrBuf[j];
+          final targetIm = wiBuf[j];
+          var bestIdx = -1;
+          var bestDist = double.infinity;
+          for (var k = 0; k < n; k++) {
+            if (used[k]) continue;
+            if (targetIm > 0.0 && wiL[k] <= 0.0) continue;
+            if (targetIm == 0.0 && wiL[k] != 0.0) continue;
+            final dist = (wrL[k] - targetRe).abs() + (wiL[k] - targetIm).abs();
+            if (dist < bestDist) {
+              bestDist = dist;
+              bestIdx = k;
+            }
+          }
+          if (bestIdx < 0) return false;
+          if (targetIm > 0.0 && j + 1 < n && bestIdx + 1 < n) {
+            used[bestIdx] = true;
+            used[bestIdx + 1] = true;
+            for (var i = 0; i < n; i++) {
+              vl![vlOffset + i * effLdvl + j] = vlBuf[i * n + bestIdx];
+              vl[vlOffset + i * effLdvl + j + 1] = -vlBuf[i * n + bestIdx + 1];
+            }
+            j += 2;
+          } else {
+            used[bestIdx] = true;
+            for (var i = 0; i < n; i++) {
+              vl![vlOffset + i * effLdvl + j] = vlBuf[i * n + bestIdx];
+            }
+            j++;
+          }
+        }
+      }
+    }
+
+    return true;
+  }
+
+  static bool _solveRealEigen({
+    required int n,
+    required Float64List h,
+    required Float64List v,
+    required Float64List wr,
+    required Float64List wi,
+    required bool computeVectors,
+  }) {
+    final high = n - 1;
+    final ort = Float64List(n);
+
+    for (var mIdx = 1; mIdx <= high - 1; mIdx++) {
+      var scale = 0.0;
+      for (var i = mIdx; i <= high; i++) {
+        scale += h[i * n + mIdx - 1].abs();
+      }
+      if (scale != 0.0) {
+        var hVal = 0.0;
+        for (var i = high; i >= mIdx; i--) {
+          ort[i] = h[i * n + mIdx - 1] / scale;
+          hVal += ort[i] * ort[i];
+        }
+        var gVal = math.sqrt(hVal);
+        if (ort[mIdx] > 0) gVal = -gVal;
+        hVal -= ort[mIdx] * gVal;
+        ort[mIdx] -= gVal;
+
+        for (var j = mIdx; j < n; j++) {
+          var fVal = 0.0;
+          for (var i = high; i >= mIdx; i--) {
+            fVal += ort[i] * h[i * n + j];
+          }
+          fVal /= hVal;
+          for (var i = mIdx; i <= high; i++) {
+            h[i * n + j] -= fVal * ort[i];
+          }
+        }
+        for (var i = 0; i <= high; i++) {
+          var fVal = 0.0;
+          for (var j = high; j >= mIdx; j--) {
+            fVal += ort[j] * h[i * n + j];
+          }
+          fVal /= hVal;
+          for (var j = mIdx; j <= high; j++) {
+            h[i * n + j] -= fVal * ort[j];
+          }
+        }
+        ort[mIdx] = scale * ort[mIdx];
+        h[mIdx * n + mIdx - 1] = scale * gVal;
+      }
+    }
+
+    if (computeVectors) {
+      for (var i = 0; i < n; i++) {
+        v[i * n + i] = 1.0;
+      }
+      for (var mIdx = high - 1; mIdx >= 1; mIdx--) {
+        if (h[mIdx * n + mIdx - 1] != 0.0) {
+          for (var i = mIdx + 1; i <= high; i++) {
+            ort[i] = h[i * n + mIdx - 1];
+          }
+          for (var j = mIdx; j <= high; j++) {
+            var gVal = 0.0;
+            for (var i = mIdx; i <= high; i++) {
+              gVal += ort[i] * v[i * n + j];
+            }
+            gVal = (gVal / ort[mIdx]) / h[mIdx * n + mIdx - 1];
+            for (var i = mIdx; i <= high; i++) {
+              v[i * n + j] += gVal * ort[i];
+            }
+          }
+        }
+      }
+    }
+
+    var nIdx = n - 1;
+    const low = 0;
+    const eps = 2.220446049250313e-16;
+    var exshift = 0.0;
+    var pVal = 0.0,
+        qVal = 0.0,
+        rVal = 0.0,
+        sVal = 0.0,
+        z = 0.0,
+        tVal = 0.0,
+        wVal = 0.0,
+        x = 0.0,
+        y = 0.0;
+
+    var norm = 0.0;
+    for (var i = 0; i < n; i++) {
+      for (var j = math.max(i - 1, 0); j < n; j++) {
+        norm += h[i * n + j].abs();
+      }
+    }
+
+    var iter = 0;
+    var totalIter = 0;
+    final maxIter = 30 * n;
+    while (nIdx >= low) {
+      if (++totalIter > maxIter) return false;
+      var lIdx = nIdx;
+      while (lIdx > low) {
+        sVal = h[(lIdx - 1) * n + lIdx - 1].abs() + h[lIdx * n + lIdx].abs();
+        if (sVal == 0.0) sVal = norm;
+        if (h[lIdx * n + lIdx - 1].abs() <= eps * sVal) break;
+        lIdx--;
+      }
+
+      if (lIdx == nIdx) {
+        h[nIdx * n + nIdx] += exshift;
+        wr[nIdx] = h[nIdx * n + nIdx];
+        wi[nIdx] = 0.0;
+        nIdx--;
+        iter = 0;
+      } else if (lIdx == nIdx - 1) {
+        wVal = h[nIdx * n + nIdx - 1] * h[(nIdx - 1) * n + nIdx];
+        pVal = (h[(nIdx - 1) * n + nIdx - 1] - h[nIdx * n + nIdx]) / 2.0;
+        qVal = pVal * pVal + wVal;
+        z = math.sqrt(qVal.abs());
+        h[nIdx * n + nIdx] += exshift;
+        h[(nIdx - 1) * n + nIdx - 1] += exshift;
+        x = h[nIdx * n + nIdx];
+
+        if (qVal >= 0) {
+          z = pVal >= 0 ? pVal + z : pVal - z;
+          wr[nIdx - 1] = x + z;
+          wr[nIdx] = wr[nIdx - 1];
+          if (z != 0.0) wr[nIdx] = x - wVal / z;
+          wi[nIdx - 1] = 0.0;
+          wi[nIdx] = 0.0;
+          if (computeVectors) {
+            x = h[nIdx * n + nIdx - 1];
+            sVal = x.abs() + z.abs();
+            pVal = x / sVal;
+            qVal = z / sVal;
+            rVal = math.sqrt(pVal * pVal + qVal * qVal);
+            pVal /= rVal;
+            qVal /= rVal;
+
+            for (var j = nIdx - 1; j < n; j++) {
+              z = h[(nIdx - 1) * n + j];
+              h[(nIdx - 1) * n + j] = qVal * z + pVal * h[nIdx * n + j];
+              h[nIdx * n + j] = qVal * h[nIdx * n + j] - pVal * z;
+            }
+            for (var i = 0; i <= nIdx; i++) {
+              z = h[i * n + nIdx - 1];
+              h[i * n + nIdx - 1] = qVal * z + pVal * h[i * n + nIdx];
+              h[i * n + nIdx] = qVal * h[i * n + nIdx] - pVal * z;
+            }
+            for (var i = low; i <= high; i++) {
+              z = v[i * n + nIdx - 1];
+              v[i * n + nIdx - 1] = qVal * z + pVal * v[i * n + nIdx];
+              v[i * n + nIdx] = qVal * v[i * n + nIdx] - pVal * z;
+            }
+          }
+        } else {
+          wr[nIdx - 1] = x + pVal;
+          wr[nIdx] = x + pVal;
+          wi[nIdx - 1] = z;
+          wi[nIdx] = -z;
+        }
+        nIdx -= 2;
+        iter = 0;
+      } else {
+        x = h[nIdx * n + nIdx];
+        y = 0.0;
+        wVal = 0.0;
+        if (lIdx < nIdx) {
+          y = h[(nIdx - 1) * n + nIdx - 1];
+          wVal = h[nIdx * n + nIdx - 1] * h[(nIdx - 1) * n + nIdx];
+        }
+        if (iter == 10) {
+          exshift += x;
+          for (var i = low; i <= nIdx; i++) {
+            h[i * n + i] -= x;
+          }
+          sVal =
+              h[nIdx * n + nIdx - 1].abs() + h[(nIdx - 1) * n + nIdx - 2].abs();
+          x = y = 0.75 * sVal;
+          wVal = -0.4375 * sVal * sVal;
+        }
+        if (iter == 30) {
+          sVal = (y - x) / 2.0;
+          sVal = sVal * sVal + wVal;
+          if (sVal > 0) {
+            sVal = math.sqrt(sVal);
+            if (y < x) sVal = -sVal;
+            sVal = x - wVal / ((y - x) / 2.0 + sVal);
+            for (var i = low; i <= nIdx; i++) {
+              h[i * n + i] -= sVal;
+            }
+            exshift += sVal;
+            x = y = wVal = 0.964;
+          }
+        }
+        iter++;
+        var mIdx = nIdx - 2;
+        while (mIdx >= lIdx) {
+          z = h[mIdx * n + mIdx];
+          rVal = x - z;
+          sVal = y - z;
+          pVal =
+              (rVal * sVal - wVal) / h[(mIdx + 1) * n + mIdx] +
+              h[mIdx * n + mIdx + 1];
+          qVal = h[(mIdx + 1) * n + mIdx + 1] - z - rVal - sVal;
+          rVal = h[(mIdx + 2) * n + mIdx + 1];
+          sVal = pVal.abs() + qVal.abs() + rVal.abs();
+          if (sVal == 0.0) break;
+          pVal /= sVal;
+          qVal /= sVal;
+          rVal /= sVal;
+          if (mIdx == lIdx) break;
+          if (h[mIdx * n + mIdx - 1].abs() * (qVal.abs() + rVal.abs()) <
+              eps *
+                  (pVal.abs() *
+                      (h[(mIdx - 1) * n + mIdx - 1].abs() +
+                          z.abs() +
+                          h[(mIdx + 1) * n + mIdx + 1].abs()))) {
+            break;
+          }
+          mIdx--;
+        }
+        for (var i = mIdx + 2; i <= nIdx; i++) {
+          h[i * n + i - 2] = 0.0;
+          if (i > mIdx + 2) h[i * n + i - 3] = 0.0;
+        }
+        for (var k = mIdx; k <= nIdx - 1; k++) {
+          final notlast = k != nIdx - 1;
+          if (k != mIdx) {
+            pVal = h[k * n + k - 1];
+            qVal = h[(k + 1) * n + k - 1];
+            rVal = notlast ? h[(k + 2) * n + k - 1] : 0.0;
+            x = pVal.abs() + qVal.abs() + rVal.abs();
+            if (x == 0.0) continue;
+            pVal /= x;
+            qVal /= x;
+            rVal /= x;
+          }
+          sVal = math.sqrt(pVal * pVal + qVal * qVal + rVal * rVal);
+          if (pVal < 0) sVal = -sVal;
+          if (sVal != 0) {
+            if (k != mIdx) {
+              h[k * n + k - 1] = -sVal * x;
+            } else if (lIdx != mIdx) {
+              h[k * n + k - 1] = -h[k * n + k - 1];
+            }
+            pVal += sVal;
+            x = pVal / sVal;
+            y = qVal / sVal;
+            z = rVal / sVal;
+            qVal /= pVal;
+            rVal /= pVal;
+            for (var j = k; j < n; j++) {
+              pVal = h[k * n + j] + qVal * h[(k + 1) * n + j];
+              if (notlast) {
+                pVal += rVal * h[(k + 2) * n + j];
+                h[(k + 2) * n + j] -= pVal * z;
+              }
+              h[k * n + j] -= pVal * x;
+              h[(k + 1) * n + j] -= pVal * y;
+            }
+            for (var i = 0; i <= math.min(nIdx, k + 3); i++) {
+              pVal = x * h[i * n + k] + y * h[i * n + k + 1];
+              if (notlast) {
+                pVal += z * h[i * n + k + 2];
+                h[i * n + k + 2] -= pVal * rVal;
+              }
+              h[i * n + k] -= pVal;
+              h[i * n + k + 1] -= pVal * qVal;
+            }
+            if (computeVectors) {
+              for (var i = low; i <= high; i++) {
+                pVal = x * v[i * n + k] + y * v[i * n + k + 1];
+                if (notlast) {
+                  pVal += z * v[i * n + k + 2];
+                  v[i * n + k + 2] -= pVal * rVal;
+                }
+                v[i * n + k] -= pVal;
+                v[i * n + k + 1] -= pVal * qVal;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    if (!computeVectors || norm == 0.0) return true;
+
+    for (nIdx = n - 1; nIdx >= 0; nIdx--) {
+      pVal = wr[nIdx];
+      qVal = wi[nIdx];
+      if (qVal == 0.0) {
+        var lIdx = nIdx;
+        h[nIdx * n + nIdx] = 1.0;
+        for (var i = nIdx - 1; i >= 0; i--) {
+          wVal = h[i * n + i] - pVal;
+          rVal = 0.0;
+          for (var j = lIdx; j <= nIdx; j++) {
+            rVal += h[i * n + j] * h[j * n + nIdx];
+          }
+          if (wi[i] < 0.0) {
+            z = wVal;
+            sVal = rVal;
+          } else {
+            lIdx = i;
+            if (wi[i] == 0.0) {
+              h[i * n + nIdx] = wVal != 0.0
+                  ? -rVal / wVal
+                  : -rVal / math.max(eps * norm, double.minPositive);
+            } else {
+              x = h[i * n + i + 1];
+              y = h[(i + 1) * n + i];
+              qVal = (wr[i] - pVal) * (wr[i] - pVal) + wi[i] * wi[i];
+              tVal = (x * sVal - z * rVal) / qVal;
+              h[i * n + nIdx] = tVal;
+              if (x.abs() > z.abs()) {
+                h[(i + 1) * n + nIdx] = (-rVal - wVal * tVal) / x;
+              } else {
+                h[(i + 1) * n + nIdx] = (-sVal - y * tVal) / z;
+              }
+            }
+            tVal = h[i * n + nIdx].abs();
+            if ((eps * tVal) * tVal > 1) {
+              for (var j = i; j <= nIdx; j++) {
+                h[j * n + nIdx] /= tVal;
+              }
+            }
+          }
+        }
+      } else if (qVal < 0.0) {
+        var lIdx = nIdx - 1;
+        if (h[nIdx * n + nIdx - 1].abs() > h[(nIdx - 1) * n + nIdx].abs()) {
+          h[(nIdx - 1) * n + nIdx - 1] = qVal / h[nIdx * n + nIdx - 1];
+          h[(nIdx - 1) * n + nIdx] =
+              -(h[nIdx * n + nIdx] - pVal) / h[nIdx * n + nIdx - 1];
+        } else {
+          final div = _cdiv(
+            0.0,
+            -h[(nIdx - 1) * n + nIdx],
+            h[(nIdx - 1) * n + nIdx - 1] - pVal,
+            qVal,
+          );
+          h[(nIdx - 1) * n + nIdx - 1] = div.re;
+          h[(nIdx - 1) * n + nIdx] = div.im;
+        }
+        h[nIdx * n + nIdx - 1] = 0.0;
+        h[nIdx * n + nIdx] = 1.0;
+        for (var i = nIdx - 2; i >= 0; i--) {
+          var ra = 0.0, sa = 0.0;
+          for (var j = lIdx; j <= nIdx; j++) {
+            ra += h[i * n + j] * h[j * n + nIdx - 1];
+            sa += h[i * n + j] * h[j * n + nIdx];
+          }
+          wVal = h[i * n + i] - pVal;
+          if (wi[i] < 0.0) {
+            z = wVal;
+            rVal = ra;
+            sVal = sa;
+          } else {
+            lIdx = i;
+            if (wi[i] == 0.0) {
+              final div = _cdiv(-ra, -sa, wVal, qVal);
+              h[i * n + nIdx - 1] = div.re;
+              h[i * n + nIdx] = div.im;
+            } else {
+              x = h[i * n + i + 1];
+              y = h[(i + 1) * n + i];
+              var vr =
+                  (wr[i] - pVal) * (wr[i] - pVal) + wi[i] * wi[i] - qVal * qVal;
+              final vi = (wr[i] - pVal) * 2.0 * qVal;
+              if (vr == 0.0 && vi == 0.0) {
+                vr =
+                    eps *
+                    norm *
+                    (wVal.abs() + qVal.abs() + x.abs() + y.abs() + z.abs());
+              }
+              final div = _cdiv(
+                x * rVal - z * ra + qVal * sa,
+                x * sVal - z * sa - qVal * ra,
+                vr,
+                vi,
+              );
+              h[i * n + nIdx - 1] = div.re;
+              h[i * n + nIdx] = div.im;
+              if (x.abs() > (z.abs() + qVal.abs())) {
+                h[(i + 1) * n + nIdx - 1] =
+                    (-ra -
+                        wVal * h[i * n + nIdx - 1] +
+                        qVal * h[i * n + nIdx]) /
+                    x;
+                h[(i + 1) * n + nIdx] =
+                    (-sa -
+                        wVal * h[i * n + nIdx] -
+                        qVal * h[i * n + nIdx - 1]) /
+                    x;
+              } else {
+                final div2 = _cdiv(
+                  -rVal - y * h[i * n + nIdx - 1],
+                  -sVal - y * h[i * n + nIdx],
+                  z,
+                  qVal,
+                );
+                h[(i + 1) * n + nIdx - 1] = div2.re;
+                h[(i + 1) * n + nIdx] = div2.im;
+              }
+            }
+            tVal = math.max(h[i * n + nIdx - 1].abs(), h[i * n + nIdx].abs());
+            if ((eps * tVal) * tVal > 1) {
+              for (var j = i; j <= nIdx; j++) {
+                h[j * n + nIdx - 1] /= tVal;
+                h[j * n + nIdx] /= tVal;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    for (var j = n - 1; j >= low; j--) {
+      for (var i = low; i <= high; i++) {
+        var acc = 0.0;
+        for (var k = low; k <= math.min(j, high); k++) {
+          acc += v[i * n + k] * h[k * n + j];
+        }
+        v[i * n + j] = acc;
+      }
+    }
+    return true;
+  }
+
+  static ({double re, double im}) _cdiv(
+    double xr,
+    double xi,
+    double yr,
+    double yi,
+  ) {
+    if (yr.abs() > yi.abs()) {
+      final ratio = yi / yr;
+      final denom = yr + ratio * yi;
+      return (re: (xr + ratio * xi) / denom, im: (xi - ratio * xr) / denom);
+    } else {
+      final ratio = yr / yi;
+      final denom = yi + ratio * yr;
+      return (re: (ratio * xr + xi) / denom, im: (ratio * xi - xr) / denom);
+    }
+  }
+
   static double _hypot(double a, double b) {
     if (a.abs() > b.abs()) {
       final ratio = b / a;

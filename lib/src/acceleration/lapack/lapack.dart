@@ -400,4 +400,326 @@ abstract final class Lapack {
       ),
     );
   }
+
+  /// Computes the LU factorization of a general `m x n` matrix `A` in-place
+  /// using partial pivoting with row interchanges: `P * A = L * U`.
+  ///
+  /// Stores 0-based pivot indices in [ipiv] (row `k` was interchanged with
+  /// row `ipiv[ipivOffset + k]`). Returns `false` if the matrix is singular or
+  /// contains non-finite entries.
+  static bool dgetrf({
+    required int m,
+    required int n,
+    required Float64List a,
+    int aOffset = 0,
+    required int lda,
+    required Int32List ipiv,
+    int ipivOffset = 0,
+  }) {
+    if (m < 0) {
+      throw ArgumentError.value(m, 'm', 'Matrix rows must be non-negative');
+    }
+    if (n < 0) {
+      throw ArgumentError.value(n, 'n', 'Matrix cols must be non-negative');
+    }
+    checkBlasOffset(aOffset, a.length, 'aOffset');
+    checkBlasMatrixLeadingDim(lda, 'lda', n);
+    checkBlasMatrixBounds(a.length, m, n, aOffset, lda, 'a');
+    final minMN = math.min(m, n);
+    checkBlasOffset(ipivOffset, ipiv.length, 'ipivOffset');
+    checkBlasVectorBounds(ipiv.length, minMN, ipivOffset, 1, 'ipiv');
+
+    return executeAccelerated<bool>(
+      feature: 'LAPACK',
+      operation: 'dgetrf',
+      isAvailable: LapackNative.hasDgetrf,
+      accelerate: () => LapackNative.dgetrf(
+        m: m,
+        n: n,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        ipiv: ipiv,
+        ipivOffset: ipivOffset,
+      ),
+      fallback: () => LapackDart.dgetrf(
+        m: m,
+        n: n,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        ipiv: ipiv,
+        ipivOffset: ipivOffset,
+      ),
+    );
+  }
+
+  /// Computes the inverse of an `n x n` matrix `A` in-place using the LU
+  /// factorization `(a, ipiv)` computed by [dgetrf].
+  ///
+  /// Expects 0-based pivot indices in [ipiv]. Returns `false` if the matrix is
+  /// singular or contains non-finite entries.
+  static bool dgetri({
+    required int n,
+    required Float64List a,
+    int aOffset = 0,
+    required int lda,
+    required Int32List ipiv,
+    int ipivOffset = 0,
+  }) {
+    if (n < 0) {
+      throw ArgumentError.value(n, 'n', 'Matrix size must be non-negative');
+    }
+    checkBlasOffset(aOffset, a.length, 'aOffset');
+    checkBlasMatrixLeadingDim(lda, 'lda', n);
+    checkBlasMatrixBounds(a.length, n, n, aOffset, lda, 'a');
+    checkBlasOffset(ipivOffset, ipiv.length, 'ipivOffset');
+    checkBlasVectorBounds(ipiv.length, n, ipivOffset, 1, 'ipiv');
+    for (var k = 0; k < n; k++) {
+      final p = ipiv[ipivOffset + k];
+      if (p < 0 || p >= n) {
+        throw RangeError.range(p, 0, n - 1, 'ipiv[${ipivOffset + k}]');
+      }
+    }
+
+    return executeAccelerated<bool>(
+      feature: 'LAPACK',
+      operation: 'dgetri',
+      isAvailable: LapackNative.hasDgetri,
+      accelerate: () => LapackNative.dgetri(
+        n: n,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        ipiv: ipiv,
+        ipivOffset: ipivOffset,
+      ),
+      fallback: () => LapackDart.dgetri(
+        n: n,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        ipiv: ipiv,
+        ipivOffset: ipivOffset,
+      ),
+    );
+  }
+
+  /// Computes the QR factorization of a real `m x n` matrix `A = Q * R`
+  /// in-place.
+  ///
+  /// Stores the upper triangular factor `R` on and above the diagonal of [a],
+  /// essential Householder reflector vectors below the diagonal, and reflector
+  /// scalar factors in [tau] (length at least `min(m, n)`). Returns `false` if
+  /// any input entry is non-finite.
+  static bool dgeqrf({
+    required int m,
+    required int n,
+    required Float64List a,
+    int aOffset = 0,
+    required int lda,
+    required Float64List tau,
+    int tauOffset = 0,
+  }) {
+    if (m < 0) {
+      throw ArgumentError.value(m, 'm', 'Matrix rows must be non-negative');
+    }
+    if (n < 0) {
+      throw ArgumentError.value(n, 'n', 'Matrix cols must be non-negative');
+    }
+    checkBlasOffset(aOffset, a.length, 'aOffset');
+    checkBlasMatrixLeadingDim(lda, 'lda', n);
+    checkBlasMatrixBounds(a.length, m, n, aOffset, lda, 'a');
+    final minMN = math.min(m, n);
+    checkBlasOffset(tauOffset, tau.length, 'tauOffset');
+    checkBlasVectorBounds(tau.length, minMN, tauOffset, 1, 'tau');
+
+    return executeAccelerated<bool>(
+      feature: 'LAPACK',
+      operation: 'dgeqrf',
+      isAvailable: LapackNative.hasDgeqrf,
+      accelerate: () => LapackNative.dgeqrf(
+        m: m,
+        n: n,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        tau: tau,
+        tauOffset: tauOffset,
+      ),
+      fallback: () => LapackDart.dgeqrf(
+        m: m,
+        n: n,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        tau: tau,
+        tauOffset: tauOffset,
+      ),
+    );
+  }
+
+  /// Generates an `m x n` real matrix `Q` with orthonormal columns in-place
+  /// from the [k] elementary Householder reflectors `(a, tau)` returned by
+  /// [dgeqrf] (`m >= n >= k >= 0`).
+  ///
+  /// Returns `false` if any input entry is non-finite.
+  static bool dorgqr({
+    required int m,
+    required int n,
+    required int k,
+    required Float64List a,
+    int aOffset = 0,
+    required int lda,
+    required Float64List tau,
+    int tauOffset = 0,
+  }) {
+    if (m < 0) {
+      throw ArgumentError.value(m, 'm', 'Matrix rows must be non-negative');
+    }
+    if (n < 0 || n > m) {
+      throw ArgumentError.value(n, 'n', 'Must satisfy 0 <= n <= m ($m)');
+    }
+    if (k < 0 || k > n) {
+      throw ArgumentError.value(k, 'k', 'Must satisfy 0 <= k <= n ($n)');
+    }
+    checkBlasOffset(aOffset, a.length, 'aOffset');
+    checkBlasMatrixLeadingDim(lda, 'lda', n);
+    checkBlasMatrixBounds(a.length, m, n, aOffset, lda, 'a');
+    checkBlasOffset(tauOffset, tau.length, 'tauOffset');
+    checkBlasVectorBounds(tau.length, k, tauOffset, 1, 'tau');
+
+    return executeAccelerated<bool>(
+      feature: 'LAPACK',
+      operation: 'dorgqr',
+      isAvailable: LapackNative.hasDorgqr,
+      accelerate: () => LapackNative.dorgqr(
+        m: m,
+        n: n,
+        k: k,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        tau: tau,
+        tauOffset: tauOffset,
+      ),
+      fallback: () => LapackDart.dorgqr(
+        m: m,
+        n: n,
+        k: k,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        tau: tau,
+        tauOffset: tauOffset,
+      ),
+    );
+  }
+
+  /// Computes the eigenvalues and, optionally, the left and/or right
+  /// eigenvectors of a real nonsymmetric `n x n` matrix [a].
+  ///
+  /// Leaves [a] unmodified. Stores the real and imaginary parts of the
+  /// eigenvalues in [wr] and [wi]. When [jobvl] or [jobvr] is `'V'`, the
+  /// corresponding eigenvectors are stored as columns of [vl] or [vr] in
+  /// row-major layout using LAPACK complex-conjugate pair packing (`wi[j] > 0`
+  /// stores `Re(v_j)` in column `j` and `Im(v_j)` in column `j + 1`).
+  ///
+  /// Returns `false` if any input entry is non-finite or QR iteration fails to
+  /// converge.
+  static bool dgeev({
+    String jobvl = 'N',
+    String jobvr = 'V',
+    required int n,
+    required Float64List a,
+    int aOffset = 0,
+    required int lda,
+    required Float64List wr,
+    int wrOffset = 0,
+    required Float64List wi,
+    int wiOffset = 0,
+    Float64List? vl,
+    int vlOffset = 0,
+    int? ldvl,
+    Float64List? vr,
+    int vrOffset = 0,
+    int? ldvr,
+  }) {
+    final normJobvl = jobvl.toUpperCase();
+    if (normJobvl != 'V' && normJobvl != 'N') {
+      throw ArgumentError.value(jobvl, 'jobvl', "Must be 'V' or 'N'");
+    }
+    final normJobvr = jobvr.toUpperCase();
+    if (normJobvr != 'V' && normJobvr != 'N') {
+      throw ArgumentError.value(jobvr, 'jobvr', "Must be 'V' or 'N'");
+    }
+    if (n < 0) {
+      throw ArgumentError.value(n, 'n', 'Matrix size must be non-negative');
+    }
+    checkBlasOffset(aOffset, a.length, 'aOffset');
+    checkBlasMatrixLeadingDim(lda, 'lda', n);
+    checkBlasMatrixBounds(a.length, n, n, aOffset, lda, 'a');
+    checkBlasOffset(wrOffset, wr.length, 'wrOffset');
+    checkBlasVectorBounds(wr.length, n, wrOffset, 1, 'wr');
+    checkBlasOffset(wiOffset, wi.length, 'wiOffset');
+    checkBlasVectorBounds(wi.length, n, wiOffset, 1, 'wi');
+
+    final effLdvl = ldvl ?? n;
+    if (normJobvl == 'V') {
+      if (vl == null) throw ArgumentError.notNull('vl');
+      checkBlasOffset(vlOffset, vl.length, 'vlOffset');
+      checkBlasMatrixLeadingDim(effLdvl, 'ldvl', n);
+      checkBlasMatrixBounds(vl.length, n, n, vlOffset, effLdvl, 'vl');
+    }
+
+    final effLdvr = ldvr ?? n;
+    if (normJobvr == 'V') {
+      if (vr == null) throw ArgumentError.notNull('vr');
+      checkBlasOffset(vrOffset, vr.length, 'vrOffset');
+      checkBlasMatrixLeadingDim(effLdvr, 'ldvr', n);
+      checkBlasMatrixBounds(vr.length, n, n, vrOffset, effLdvr, 'vr');
+    }
+
+    return executeAccelerated<bool>(
+      feature: 'LAPACK',
+      operation: 'dgeev',
+      isAvailable: LapackNative.hasDgeev,
+      accelerate: () => LapackNative.dgeev(
+        jobvl: normJobvl,
+        jobvr: normJobvr,
+        n: n,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        wr: wr,
+        wrOffset: wrOffset,
+        wi: wi,
+        wiOffset: wiOffset,
+        vl: vl,
+        vlOffset: vlOffset,
+        ldvl: effLdvl,
+        vr: vr,
+        vrOffset: vrOffset,
+        ldvr: effLdvr,
+      ),
+      fallback: () => LapackDart.dgeev(
+        jobvl: normJobvl,
+        jobvr: normJobvr,
+        n: n,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+        wr: wr,
+        wrOffset: wrOffset,
+        wi: wi,
+        wiOffset: wiOffset,
+        vl: vl,
+        vlOffset: vlOffset,
+        ldvl: effLdvl,
+        vr: vr,
+        vrOffset: vrOffset,
+        ldvr: effLdvr,
+      ),
+    );
+  }
 }
