@@ -373,9 +373,9 @@ This document describes the achieved architecture across all subsystems of `pack
 
 - **Reasoning**: Bulk element-wise math and reductions benefit dramatically from vectorized hardware pipelines.
 - **Routines**:
-  - Element-wise Transcendental Math: `vsin`, `vcos`, `vexp`, `vlog`, `vsqrt`, `vpow` operating directly across input/output `Float64List` buffers, supporting zero-copy same-address in-place execution while automatically guarding shifted overlapping views via `hasOverlap` and `sameStartAddress`.
-  - Vector Reductions: `sum`, `mean`, `variance` (sample and population) operating with native Apple vDSP vector reductions (`vDSP_sveD`, `vDSP_meanvD`, `vDSP_vsaddD`, `vDSP_svesqD`) and overflow-safe Welford/scaled fallbacks when all-finite sums overflow IEEE-754 bounds.
-  - 1D Signal Processing: `convolve` (linear convolution) and `correlate` (cross-correlation) with exact range-based overlap guards.
+  - Element-wise Transcendental Math: `vsin`, `vcos`, `vexp`, `vlog`, `vsqrt`, `vpow` operating directly across input/output `Float64List` buffers, supporting zero-copy same-address in-place execution while automatically guarding shifted overlapping views via `hasOverlap` and `sameStartAddress`, with `Float64x2` SIMD `vsqrt` in `VforceDart`.
+  - Vector Reductions: `sum`, `mean`, `variance` (sample and population) operating with native Apple vDSP vector reductions (`vDSP_sveD`, `vDSP_meanvD`, `vDSP_vsaddD`, `vDSP_svesqD`) and `Float64x2` SIMD-accelerated pure-Dart reductions (`VforceDart`) with overflow-safe Welford/scaled fallbacks when all-finite sums overflow IEEE-754 bounds.
+  - 1D Signal Processing: `convolve` (linear convolution) and `correlate` (cross-correlation) with `Float64x2` SIMD dot-product kernels in `VforceDart` and exact range-based overlap guards.
 
 ### 5.7 Zero-Copy Direct Memory Address & Leaf Calls
 

@@ -105,4 +105,148 @@ void main() {
       check(sampleVar).equals(double.infinity);
     });
   });
+
+  group('VforceDart SIMD Paths & Alignment', () {
+    test('vsqrt handles varied lengths and unaligned views', () {
+      for (final len in [0, 1, 2, 3, 4, 5, 7, 8, 15, 16, 17, 1001]) {
+        final rawIn = Float64List.fromList(
+          List<double>.generate(len + 1, (i) => (i + 1) * (i + 1).toDouble()),
+        );
+        final rawOut = Float64List(len + 1);
+        final alignedIn = Float64List.sublistView(rawIn, 0, len);
+        final alignedOut = Float64List.sublistView(rawOut, 0, len);
+        VforceDart.vsqrt(input: alignedIn, output: alignedOut, n: len);
+        for (var i = 0; i < len; i++) {
+          check(alignedOut[i]).isCloseTo(i + 1.0, 1e-12);
+        }
+
+        final unalignedIn = Float64List.sublistView(rawIn, 1);
+        final unalignedOut = Float64List.sublistView(rawOut, 1);
+        VforceDart.vsqrt(input: unalignedIn, output: unalignedOut, n: len);
+        for (var i = 0; i < len; i++) {
+          check(unalignedOut[i]).isCloseTo(i + 2.0, 1e-12);
+        }
+      }
+      final nonFinite = Float64List.fromList([
+        double.nan,
+        double.infinity,
+        4.0,
+      ]);
+      final nonFiniteOut = Float64List(3);
+      VforceDart.vsqrt(input: nonFinite, output: nonFiniteOut, n: 3);
+      check(nonFiniteOut[0]).isNaN;
+      check(nonFiniteOut[1]).equals(double.infinity);
+      check(nonFiniteOut[2]).equals(2.0);
+    });
+
+    test(
+      'sum, mean, and variance handle varied lengths and unaligned views',
+      () {
+        for (final len in [0, 1, 2, 3, 4, 5, 7, 8, 15, 16, 17, 1001]) {
+          final raw = Float64List.fromList(
+            List<double>.generate(len + 1, (i) => i + 1.0),
+          );
+          final aligned = Float64List.sublistView(raw, 0, len);
+          final expectedSum = len * (len + 1) / 2.0;
+          check(VforceDart.sum(x: aligned, n: len))
+              .isCloseTo(expectedSum, 1e-9);
+          if (len > 0) {
+            check(VforceDart.mean(x: aligned, n: len))
+                .isCloseTo((len + 1) / 2.0, 1e-9);
+            final popVar = VforceDart.variance(
+              x: aligned,
+              n: len,
+              sample: false,
+            );
+            final expectedPopVar = (len * len - 1) / 12.0;
+            check(popVar).isCloseTo(expectedPopVar, 1e-9);
+          }
+
+          final unaligned = Float64List.sublistView(raw, 1);
+          final expectedUnalignedSum = len * (len + 3) / 2.0;
+          check(VforceDart.sum(x: unaligned, n: len))
+              .isCloseTo(expectedUnalignedSum, 1e-9);
+          if (len >= 2) {
+            check(VforceDart.variance(x: unaligned, n: len, sample: true))
+                .isCloseTo(len * (len + 1) / 12.0, 1e-9);
+          }
+        }
+
+        check(
+          VforceDart.sum(
+            x: Float64List.fromList([1.0, 2.0, double.nan, 4.0, 5.0]),
+            n: 5,
+          ),
+        ).isNaN;
+        check(
+          VforceDart.mean(
+            x: Float64List.fromList([1.0, double.infinity, 3.0, 4.0]),
+            n: 4,
+          ),
+        ).equals(double.infinity);
+        check(
+          VforceDart.variance(
+            x: Float64List.fromList([1.0, double.nan, 3.0, 4.0]),
+            n: 4,
+            sample: true,
+          ),
+        ).isNaN;
+      },
+    );
+
+    test(
+      'convolve and correlate SIMD paths with >= 4 filter taps and offsets',
+      () {
+        for (final fLen in [4, 5, 7, 8, 17]) {
+          final signal = Float64List.fromList(
+            List<double>.generate(fLen + 10, (i) => (i + 1).toDouble()),
+          );
+          final filter = Float64List.fromList(
+            List<double>.generate(fLen, (i) => (i + 1) * 0.5),
+          );
+          final resultLength = signal.length - fLen + 1;
+          final convOut = Float64List(resultLength);
+          final corrOut = Float64List(resultLength);
+          VforceDart.convolve(
+            signal: signal,
+            filter: filter,
+            output: convOut,
+            resultLength: resultLength,
+          );
+          VforceDart.correlate(
+            signal: signal,
+            filter: filter,
+            output: corrOut,
+            resultLength: resultLength,
+          );
+          for (var n = 0; n < resultLength; n++) {
+            var expectedConv = 0.0;
+            var expectedCorr = 0.0;
+            for (var p = 0; p < fLen; p++) {
+              expectedConv += signal[n + p] * filter[fLen - 1 - p];
+              expectedCorr += signal[n + p] * filter[p];
+            }
+            check(convOut[n]).isCloseTo(expectedConv, 1e-10);
+            check(corrOut[n]).isCloseTo(expectedCorr, 1e-10);
+          }
+
+          // Unaligned signal and filter views
+          final sigBuf = Float64List.fromList([99.0, ...signal]);
+          final filtBuf = Float64List.fromList([99.0, ...filter]);
+          final sigUnaligned = Float64List.sublistView(sigBuf, 1);
+          final filtUnaligned = Float64List.sublistView(filtBuf, 1);
+          final unalignedOut = Float64List(resultLength);
+          VforceDart.convolve(
+            signal: sigUnaligned,
+            filter: filtUnaligned,
+            output: unalignedOut,
+            resultLength: resultLength,
+          );
+          for (var n = 0; n < resultLength; n++) {
+            check(unalignedOut[n]).isCloseTo(convOut[n], 1e-10);
+          }
+        }
+      },
+    );
+  });
 }
