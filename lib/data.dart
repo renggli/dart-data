@@ -27,10 +27,12 @@
 /// - **Numerical Analysis** (`numeric.dart`): Numerical root-finding ([solve]),
 ///   numerical integration ([integrate]), ODE solvers ([solveOde]), and
 ///   linear/polynomial regression ([leastSquares], [linearRegression]).
-/// - **Polynomials** (`polynomial.dart`): Polynomial algebra ([Polynomial]),
-///   root isolation, rational functions ([RationalFunction]), and orthogonal
+/// - **Polynomials** (`polynomial.dart`): Polynomial algebra ([Polynomial],
+///   [Polynomial.interpolate], balanced companion-matrix roots), rational
+///   functions ([RationalFunction], [RationalFunction.pade]), orthogonal
 ///   polynomials ([Polynomial.chebyshevT], [Polynomial.legendreP],
-///   [Polynomial.hermiteH], [Polynomial.laguerreL]).
+///   [Polynomial.hermiteH], [Polynomial.laguerreL]), and spectral
+///   [ChebyshevSeries] approximation.
 /// - **Special Functions** (`special.dart`): Accurate implementations of
 ///   `Γ(z)` ([gamma]), `B(a, b)` ([beta]), Bessel `J_ν, Y_ν, I_ν, K_ν`
 ///   ([besselJ], [besselY], [besselI], [besselK]), error function `erf(z)`

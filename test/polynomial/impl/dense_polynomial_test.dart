@@ -207,6 +207,8 @@ void main() {
 
       final integ = poly.integrate(5.0);
       check(integ.coefficients).deepEquals([5.0, 1.0, 1.5, 4.0 / 3.0]);
+      check(poly.integrate().coefficients)
+          .deepEquals([0.0, 1.0, 1.5, 4.0 / 3.0]);
       check(
         DensePolynomial<double>.fromCoefficients(const [])
             .integrate(5.0)

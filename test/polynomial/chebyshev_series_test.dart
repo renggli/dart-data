@@ -348,6 +348,13 @@ void main() {
           b: 2.0,
         );
         check(positive.realRoots()).isEmpty;
+
+        // Effective degree > 1000 throws UnsupportedError
+        final tooHigh = ChebyshevSeries.fromCoefficients([
+          ...List<double>.filled(1001, 0.0),
+          1.0,
+        ]);
+        check(tooHigh.realRoots).throws<UnsupportedError>();
       },
     );
 

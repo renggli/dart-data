@@ -246,9 +246,6 @@ class ChebyshevSeries {
     final scaleFactor = 2.0 / (b - a);
     for (var step = 0; step < order; step++) {
       current = _derivativeCoeffs(current, scaleFactor);
-      if (current.isEmpty) {
-        return ChebyshevSeries.fromCoefficients(const <double>[], a: a, b: b);
-      }
     }
     return ChebyshevSeries.fromCoefficients(current, a: a, b: b);
   }

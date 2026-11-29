@@ -553,11 +553,11 @@ This document describes the achieved architecture across all subsystems of `pack
 
 ## 8. Polynomial Subsystem (`package:data/polynomial.dart`)
 
-### 8.1 Immutable Value-Backed Representation
+### 8.1 Scope Separation & Encapsulated Representation
 
-- **Reasoning**: Mutable shared coefficient buffers invite aliasing bugs and unexpected state mutation across algebraic pipelines. Keeping polynomial storage strictly immutable guarantees referential transparency without defensive copies on every read.
+- **Reasoning**: Mutable shared coefficient buffers invite aliasing bugs and unexpected state mutation across algebraic pipelines, while exposing internal concrete subclasses locks down storage layout across SemVer boundaries. Keeping storage immutable and encapsulated behind `Polynomial<T>` guarantees referential transparency without defensive copies on every read, and separates typed univariate rings `K[x]`/`K(x)` cleanly from `package:data/symbolic.dart`'s exact multivariate `Expr` trees.
 - **Implementation & Constraints**:
-  - `Polynomial<T>` is strictly immutable, backed either by an unmodifiable contiguous dense list (`DensePolynomial<T>`, degree `0..N`) or sorted sparse `(exponent, coefficient)` arrays (`CompressedPolynomial<T>`).
+  - `Polynomial<T>` is strictly immutable, backed internally by either an unmodifiable contiguous dense list (`DensePolynomial<T>`, degree `0..N`, hidden from `lib/polynomial.dart`) or sorted sparse `(exponent, coefficient)` arrays (`CompressedPolynomial<T>`, hidden from `lib/polynomial.dart`), constructed canonically via `Polynomial.fromCoefficients`, `Polynomial.sparse`, `Polynomial.compressed`, `Polynomial.generate`, `Polynomial.zero`, `Polynomial.fromRoots`, and `Polynomial.interpolate`.
   - All operations return newly allocated, canonicalized `Polynomial<T>` instances with trailing zero coefficients stripped and IEEE-754 negative zeros (`-0.0`) normalized.
   - Binary algebraic operations (`+`, `-`, `*`, `compose`, `divide`, `gcd`) enforce identical coefficient `DataType<T>` instances.
 
@@ -565,15 +565,16 @@ This document describes the achieved architecture across all subsystems of `pack
 
 - **Reasoning**: Orthogonal polynomials are essential for spectral methods, approximation theory, and numerical quadrature.
 - **Implementation & Constraints**:
-  - Static factory generators (`Polynomial.chebyshevT`, `Polynomial.chebyshevU`, `Polynomial.legendreP`, `Polynomial.hermiteH`, `Polynomial.hermiteHe`, `Polynomial.laguerreL`) compute recurrence coefficients directly in reusable `Float64List` buffers in `O(n^2)` time without intermediate polynomial allocations or FFT rounding noise.
+  - Static factory generators (`Polynomial.chebyshevT`, `Polynomial.chebyshevU`, `Polynomial.legendreP`, `Polynomial.hermiteH`, `Polynomial.hermiteHe`, `Polynomial.laguerreL`) compute recurrence coefficients directly in reusable `Float64List` buffers in `O(n^2)` time without intermediate polynomial allocations or FFT rounding noise (distinct from top-level symbolic `chebyshevT`, `legendreP`, etc. in `package:data/symbolic.dart` which return `Expr`).
   - Single-point `O(n)` recurrence evaluation across all six families is provided via `evaluateOrthogonal(degree, x, family: ..., alpha: ...)` (`lib/src/polynomial/orthogonal.dart`).
   - Linear combinations are evaluated in `O(n)` time and `O(1)` auxiliary space via Clenshaw recurrence (`evaluateOrthogonalSeries`). Generalized Laguerre functions validate finite `alpha`.
 
-### 8.3 Formal Polynomial Arithmetic, Composition & Root Isolation
+### 8.3 Formal Polynomial Arithmetic, Interpolation, Composition & Root Isolation
 
-- **Reasoning**: Exact algebraic manipulation, composition, and root finding for arbitrary degrees.
+- **Reasoning**: Exact algebraic manipulation, field-generic interpolation, composition, and numerically conditioned root finding across real and complex polynomials.
 - **Implementation & Constraints**:
   - `Polynomial.fromRoots` expands linear root factors in a single in-place `O(n^2)` pass.
+  - `Polynomial.interpolate(xs, ys, {type})` computes unique interpolating polynomials over any field `DataType<T>` via in-place Newton divided differences followed by `O(n^2)` Horner monomial expansion.
   - Queries and algebraic utilities include `isZero`, `isConstant`, `monic()`, and binary exponentiation `pow(exponent)`.
   - Formal division with remainder (`divide`, `/`, `%`) tracks per-coefficient cancellation magnitudes for floating-point operands so untouched small terms survive while leading-term residuals and genuine cancellation noise are eliminated cleanly across both dense and `SplayTreeMap`-backed sparse implementations.
   - Euclidean `gcd` validates finite floating-point coefficients and normalizes monic results while preserving sparse representation.
@@ -583,17 +584,26 @@ This document describes the achieved architecture across all subsystems of `pack
     - Rejects non-finite and non-numeric coefficients with `ArgumentError`.
     - Deflates zero roots (`x^k` factors) analytically prior to solving the reduced polynomial.
     - Effective degrees `1` and `2` use overflow-safe component-rescaled real and complex closed-form formulas.
-    - Effective degree >= 3 constructs the Frobenius companion matrix of the deflated monic polynomial and solves for complex roots via `EigenvalueDecomposition`.
+    - Effective degree `>= 3` supports both real and complex coefficients up to degree `1000` by applying geometric power-of-2 root-radius rescaling and Parlett-Reinsch diagonal similarity balancing (`balanceMatrix`) before solving companion matrix eigenvalues via `EigenvalueDecomposition` (`dgeev`) or `ComplexEigenvalueDecomposition` (`zgeev`).
 
-### 8.4 Rational Functions (`RationalFunction<T>`)
+### 8.4 Rational Functions & Padé Approximation (`RationalFunction<T>`)
 
-- **Reasoning**: Many scientific modeling and transfer function problems involve ratios of polynomials `R(x) = P(x) / Q(x)`.
+- **Reasoning**: Many scientific modeling and transfer function problems involve ratios of polynomials `R(x) = P(x) / Q(x)` or Padé rational approximants derived from power series.
 - **Implementation & Constraints**:
   - `RationalFunction<T>` in `lib/src/polynomial/rational.dart` encapsulates numerator and denominator polynomials.
-  - Automatic and explicit GCD simplification via `simplify()` canonicalizes zero numerators (`0 / 1`), divides out `gcd(P, Q)`, and normalizes invertible denominators to monic form using direct scalar division while preserving `CompressedPolynomial` representations.
+  - Automatic and explicit GCD simplification via `simplify()` canonicalizes zero numerators (`0 / 1`), divides out `gcd(P, Q)`, and normalizes invertible denominators to monic form using direct scalar division while preserving sparse representations.
+  - `RationalFunction.pade(taylorCoefficients, numeratorDegree, denominatorDegree)` solves the Toeplitz Padé denominator equations via SVD (`SingularValueDecomposition`), automatically checking consistency and reducing over-specified denominator degrees to eliminate spurious Froissart doublets.
   - Properties and arithmetic include `isZero`, `isPolynomial`, `reciprocal()`, `pow(exponent)`, `+`, `-`, `*`, `/`, and unary negation `-`.
   - Evaluation (`evaluate`, `evaluateDouble`, `evaluateComplex`) handles pole zero-division with `UnsupportedError`.
   - Formal derivative (`derivative({int order = 1})`) computed iteratively using the quotient rule `(P' Q - P Q') / Q^2`.
+
+### 8.5 Chebyshev Spectral Approximation (`ChebyshevSeries`)
+
+- **Reasoning**: Approximating smooth functions on compact intervals `[a, b]` using Chebyshev polynomials avoids Runge instability and ill-conditioned high-degree monomial expansions.
+- **Implementation & Constraints**:
+  - `ChebyshevSeries` (`lib/src/polynomial/chebyshev_series.dart`) represents `∑ c_k T_k(u)` over finite `[a, b]` under affine coordinate transform `u = (2x - (a + b)) / (b - a)` using only `acceleration`, `linear`, and `type` dependencies.
+  - `ChebyshevSeries.fromFunction` computes degree-`n` Chebyshev-Lobatto interpolants in `O(n log n)` time using even-extended `2n`-point Type-I DCT via `Fft.fft`.
+  - Supports `O(n)` Clenshaw evaluation (`evaluate`), domain-checked addition/subtraction/scaling, linearization (`n < 64`) or `O(n log n)` even-extended FFT convolution multiplication (`*`), `O(n)` spectral `derivative({int order = 1})` and `integrate([double constant = 0.0])` (anchored at `x = a`), power-basis conversion (`toPolynomial()`), and `realRoots({double tolerance = 1e-12})` via Parlett-Reinsch balanced colleague matrices with guarded Newton refinement.
 
 ---
 

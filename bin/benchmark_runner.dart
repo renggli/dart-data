@@ -14,12 +14,14 @@ import 'benchmark_suites/benchmark_suite.dart';
 import 'benchmark_suites/dataframe_suite.dart';
 import 'benchmark_suites/linear_suite.dart';
 import 'benchmark_suites/numeric_suite.dart';
+import 'benchmark_suites/polynomial_suite.dart';
 import 'benchmark_suites/symbolic_suite.dart';
 
 /// All registered performance benchmark suites.
 final List<BenchmarkSuite> allBenchmarkSuites = [
   numericSuite,
   linearSuite,
+  polynomialSuite,
   symbolicSuite,
   dataframeSuite,
 ];

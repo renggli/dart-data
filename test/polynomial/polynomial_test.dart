@@ -549,6 +549,53 @@ void main() {
 
       final tooHigh = Polynomial<double>.sparse({0: -1.0, 1001: 1.0});
       check(() => tooHigh.roots).throws<UnsupportedError>();
+
+      // Geometric root-radius > 2^512 shift chunking
+      final chunkedShift = Polynomial<double>.fromCoefficients([
+        -1e-200,
+        0.0,
+        0.0,
+        1e200,
+      ]);
+      final chunkedRoots = chunkedShift.roots;
+      check(chunkedRoots.length).equals(3);
+      for (final r in chunkedRoots) {
+        check(r.a.isFinite && r.b.isFinite).isTrue;
+      }
+
+      // Intermediate overflow triggers fallback to exp2 = 0
+      final realFallback = Polynomial<double>.fromCoefficients([
+        1e-200,
+        1e250,
+        0.0,
+        1.0,
+      ]);
+      check(realFallback.roots.length).equals(3);
+
+      final complexFallback = Polynomial<Complex>.fromCoefficients([
+        const Complex(1e-200, 1e-200),
+        const Complex(1e250, 0.0),
+        Complex.zero,
+        Complex.one,
+      ], type: DataType.complex);
+      check(complexFallback.roots.length).equals(3);
+
+      // Even exp2 = 0 overflows when c_k / c_n exceeds finite double range
+      final realOverflow = Polynomial<double>.fromCoefficients([
+        1.0,
+        1e250,
+        0.0,
+        1e-250,
+      ]);
+      check(() => realOverflow.roots).throws<ArgumentError>();
+
+      final complexOverflow = Polynomial<Complex>.fromCoefficients([
+        Complex.one,
+        const Complex(1e250, 1e250),
+        Complex.zero,
+        const Complex(1e-250, 0.0),
+      ], type: DataType.complex);
+      check(() => complexOverflow.roots).throws<ArgumentError>();
     });
 
     accelerationTest(

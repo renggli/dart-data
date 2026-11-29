@@ -14,8 +14,8 @@
 ## 2. Other Items to Iterate On Before 1.0
 
 - **API Freeze & SemVer Surface Audit**:
-  - Audit every `export` in `lib/*.dart` across all 10 public libraries to ensure internal helpers (unstable `Op`/`BytecodeEvaluator` internals, `CompressedPolynomial`/`DensePolynomial` implementations) are not exposed unintentionally.
-  - Verify naming symmetry across subsystems (for example `Matrix.pseudoinverse` vs `pinv`, `Polynomial.chebyshevT` vs symbolic `chebyshevT`).
+  - Audit remaining `export` directives in `lib/*.dart` to ensure internal helpers (such as unstable `Op`/`BytecodeEvaluator` internals) are not exposed unintentionally.
+  - Verify naming symmetry across subsystems (for example `Matrix.pseudoinverse` vs `pinv`).
 - **Package Boundary / Targeted Imports Guidance**:
   - Document prominently in `README.md` that production, web, and Flutter apps should import targeted sub-libraries (`package:data/linear.dart`, `package:data/stats.dart`, etc.) instead of the umbrella `package:data/data.dart` to minimize compile time and JS/Wasm bundle size, and benchmark tree-shaken bundle sizes per library.
 - **External CAS Corpus Transparency (`bin/cas_runner.dart`)**:
@@ -27,7 +27,6 @@
 
 ## 3. Subsystem Design Docs
 
-- [polynomial.md](polynomial.md): Polynomial / symbolic boundary alignment and multivariate factorization.
 - [skills.md](skills.md): Agent skills packaging under `skills/`.
 - [stats.md](stats.md): Applied regression models, KDE, multiple-testing corrections, and extra distributions.
 - [tensor.md](tensor.md): Tensor reductions along axes, element-wise `Vforce` ops, and `Float64Tensor` fast paths.
