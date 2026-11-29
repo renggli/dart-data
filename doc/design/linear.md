@@ -5,7 +5,7 @@
 `package:data/linear.dart` (`lib/src/linear/`) provides dense and sparse linear algebra:
 
 - Dense containers: `Vector<T>`, `Matrix<T>` (implementing `LinearOperator<T>`), plus unboxed extension types `Float64Vector` and `Float64Matrix`.
-- Decompositions (`lib/src/linear/decomposition/`): `CholeskyDecomposition`, `LUDecomposition`, `QRDecomposition`, `SingularValueDecomposition`, `EigenvalueDecomposition`, and `MatrixNormExtension` (`cond`, `norm`, `rank`, `pseudoInverse`, `rref`, `trace`, `det`).
+- Decompositions (`lib/src/linear/decomposition/`): `CholeskyDecomposition`, `LUDecomposition`, `QRDecomposition`, `SingularValueDecomposition`, `EigenvalueDecomposition`, `ComplexEigenvalueDecomposition`, and `MatrixNormExtension` (`cond`, `norm`, `rank`, `pseudoInverse`, `rref`, `trace`, `det`).
 - Direct & iterative solvers (`lib/src/linear/solvers/`): `direct.dart` (LAPACK `dgesv`/`dgels`), `tridiagonal.dart`, and `iterative.dart` (`solveIterative` with `IterativeMethod.conjugateGradient` and `IterativeMethod.gmres` over `LinearOperator<T>`).
 - Sparse matrices (`lib/src/linear/sparse/`): `CooMatrix<T>`, `CsrMatrix<T>`, `CscMatrix<T>` implementing `LinearOperator<T>` with conversions (`toCsr`, `toCsc`, `toCoo`, `toDense`), transpose, addition/subtraction/scaling, and `apply(Vector<T>)`.
 
@@ -17,8 +17,7 @@
 2. **Unpreconditioned Krylov solvers**:
    - `solveIterative` (`lib/src/linear/solvers/iterative.dart`) lacks a `Preconditioner<T>` abstraction (Jacobi, SSOR, ILU(0), IC(0)), causing poor convergence on ill-conditioned sparse PDE/graph systems.
    - Only `conjugateGradient` (SPD) and `gmres` (general) are supported—missing `biCgStab` (low-memory nonsymmetric), `minres` (symmetric indefinite), and `lsqr` (sparse rectangular least squares).
-3. **Dense LAPACK & precision gaps**:
-   - `LUDecomposition` (`lib/src/linear/decomposition/lu.dart`) and `QRDecomposition` (`lib/src/linear/decomposition/qr.dart`) do not delegate `Float64List` factorizations to LAPACK (`dgetrf`/`dgeqrf`); `EigenvalueDecomposition` only accelerates symmetric matrices (`dsyev`), not general matrices (`dgeev`).
+3. **Dense precision & matrix function gaps**:
    - No `Float32Matrix` / `Float32Vector` extension types despite `Blas.sgemm`/`sgemv`/`sdot` existing in `acceleration`.
    - Missing `nullSpace` (from SVD) and matrix functions (`expm`, `sqrtm`, `logm`).
 
