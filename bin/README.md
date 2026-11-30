@@ -2,7 +2,7 @@
 
 This directory contains command-line benchmark and diagnostic runners for evaluating the performance and mathematical completeness of `package:data`:
 
-- **`bin/benchmark_runner.dart`** (suites in `bin/benchmark_suites/`): Measures execution speed and hardware acceleration speedups across numeric linear algebra, Fast Fourier Transforms, vector transcendentals, and symbolic computer algebra workloads, reporting median times and non-parametric 95% bootstrap confidence intervals.
+- **`bin/benchmark_runner.dart`** (suites in `bin/benchmark_suites/`): Measures execution speed and hardware acceleration speedups across all 7 registered suites (`tensor`, `numeric`, `linear`, `polynomial`, `stats`, `dataframe`, and `symbolic`), reporting median times and non-parametric 95% bootstrap confidence intervals.
 - **`bin/cas_runner.dart`** (suites in `bin/cas_suites/`): Evaluates symbolic correctness across external Computer Algebra System corpora (Wester's 1999 CAS benchmark, Gruntz's 1996 limit thesis suite, SymPy algebra/series/summation/product/solver suites, and the external `sympy/integration-test-suites` integration and differentiation corpora).
 
 ---
@@ -117,3 +117,10 @@ dart run bin/cas_runner.dart -q -t "gruntz_8"
 | `series_sums_products` | SymPy Power Series, Summations & Products Suite | 54 | 54 | **100.0%** |
 | `solvers_linear` | SymPy Solvers, ODEs, Multivariable Calculus & Matrices Suite | 26 | 26 | **100.0%** |
 | **Total** | **All Built-in CAS Suites** | **299** | **299** | **100.0%** |
+
+### External Integration & Differentiation Corpora & Symbolic Guarantees
+
+The `_integrate` and `_differentiate` suites mirror external `sympy/integration-test-suites` corpora (cloned lazily into `.dart_tool/` when passed `--update`). Because full Risch-Norman integration over arbitrary algebraic/special-function towers exceeds closed-form elementary antiderivatives, treat those external corpora as diagnostic coverage gauges rather than pass-rate gates:
+
+- **`integrate`**: Guarantees rational Hermite reduction, Risch-style exponential/logarithmic/trigonometric rules, substitution, integration by parts, and common special-function antiderivatives; returns an unevaluated `Integral` (or `RootSum`) AST node cleanly instead of throwing when no elementary closed form is found.
+- **`solve` / `solveSystem` / `solveOde`**: Guarantees exact roots up to quartic/cyclotomic/biquadratic polynomials, invertible transcendental/Lambert `W` forms, Buchberger/FGLM Gröbner bases for polynomial systems, and first-order / constant-coefficient linear ODEs up to order 6; leaves unsolvable high-degree or mixed transcendental equations as explicit `RootSum` / unevaluated forms.

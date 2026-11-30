@@ -37,6 +37,10 @@ jobs:
         run: dart analyze --fatal-infos .
       - name: "Dart Formatter"
         run: dart format --output=none --set-exit-if-changed .
+      - name: "pub.dev Score (pana)"
+        run: |
+          dart pub global activate pana
+          dart pub global run pana --no-warning .
       - name: "VM Tests"
         run: dart test --platform vm
       - name: "Collect coverage"

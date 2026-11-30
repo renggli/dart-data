@@ -81,7 +81,9 @@
 
 ## Architecture
 
-- Keep the root `lib/` directory clean. Root files (`lib/*.dart`) are pure public API export facades and the umbrella `lib/data.dart`. Do not put implementation logic in root `lib/*.dart`.
+- Keep the root `lib/` directory clean. Root files (`lib/*.dart`) are pure public API export facades and the umbrella `lib/data.dart`. Do not put implementation logic in root `lib/*.dart`. Internal VM instructions such as `Op` remain package-internal rather than part of the public `lib/symbolic.dart` surface.
+- Bundle consumer-facing AI agent skills under top-level `skills/` (`data-overview`, `data-linear-tensor`, `data-dataframe`, `data-numeric-stats`, `data-symbolic`), validate frontmatter and `.pubignore` inclusion in `test/deps_test.dart`, and test skill snippets in `test/doc_examples_test.dart`.
+- Keep `example/example.dart` as the canonical pub.dev entrypoint alongside standalone subsystem demos under `example/`.
 - Place implementation details in `lib/src/<library>/`. Users of the package should not import files from `lib/src/` directly.
 - Exports are only allowed in `lib/*.dart`—intermediate internal barrel files inside `lib/src/` are prohibited, and root `lib/<subsystem>.dart` files must export public declarations directly (conditional platform export selectors such as `library_loader.dart` and `arrow_c_data.dart` are allowed exceptions).
 - Nothing must depend on the umbrella library `lib/data.dart`.

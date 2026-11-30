@@ -693,7 +693,7 @@ This document describes the achieved architecture across all subsystems of `pack
 - **Reasoning**: Inner simulation loops, numerical optimizers, ODE integrators, and direct evaluation require high-throughput zero-allocation execution without stack-frame indirection.
 - **Implementation & Constraints**:
   - `compileToBytecode` (`lib/src/symbolic/compiler/bytecode.dart`) and `BytecodeEvaluator` (`lib/src/symbolic/compiler/evaluator.dart`, `evaluator_helpers.dart`):
-    - Compiles an `Expr` (via postorder DAG CSE) into a compact 30-opcode flat `Int32List` 3-address register program (`Op` instructions encoding opcode, destination register, and source registers/pool indices) alongside typed constant, variable, jump, and auxiliary node pools.
+    - Compiles an `Expr` (via postorder DAG CSE) into a compact 30-opcode flat `Int32List` 3-address register program (package-internal `Op` instructions encoding opcode, destination register, and source registers/pool indices) alongside typed constant, variable, jump, and auxiliary node pools.
     - `BytecodeEvaluator` executes directly over preallocated `Float64List` real/imaginary register banks (unboxed complex execution without allocating per-op `Complex` objects) across `evaluate1D`, `evaluateList`, `evaluateVector`, `evaluateMap`, `evaluateTensor`, `evaluateComplex1D`, `evaluateComplexList`, and `evaluateComplexMap`.
   - `CompilerExtension on Expr` (`lib/src/symbolic/compiler.dart`) exposes direct evaluation (`evaluate`, `evaluateComplex`, `toBytecode`, `toFunction1D`, `toComplexFunction1D`, `toVectorFunction`, `compile`, `compileComplex`, and `compileTensorKernel`) backed by `BytecodeEvaluator`.
 

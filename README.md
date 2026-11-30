@@ -20,6 +20,24 @@
 - **Probability & Statistics**: 30 continuous, discrete, and multivariate probability distributions with exact probability density, cumulative probability, and quantile calculations, random sampling, descriptive statistics, Pearson/Spearman/Kendall correlation, PCA, hypothesis testing (t-tests, ANOVA, Kruskal-Wallis, Chi-squared, Fisher's exact, Kolmogorov-Smirnov, Mann-Whitney U, Wilcoxon, Jarque-Bera, Shapiro-Wilk, multiple-testing p-value corrections via `adjustPValues`), applied regression (`OrdinaryLeastSquares`, `fitGlm`, `fitRidge`, `fitLasso`), `KernelDensity` estimation, time-series diagnostics (`acf`, `pacf`, `ljungBoxTest`), and Bootstrap & Jackknife resampling.
 - **Numeric Algorithms, Polynomials & Special Functions**: Differential equations (`solveOde` with Dormand-Prince 45, RK4, BDF2, and L-stable 5th-order `radau5`, continuous dense output `OdeSolution.at`, and root-finding `OdeEvent`s), nonlinear optimization (`minimize` with Nelder-Mead, BFGS, L-BFGS, native active-set L-BFGS-B, Brent, and augmented Lagrangian constraints) and linear programming (`solveLinearProgram`), numerical integration (`integrate` with adaptive Simpson and Gauss-Kronrod, `integrate2D`, and N-D cubature `integrateN`), root finding (`solve` with Brent-Dekker, Newton-Raphson, Bisection, and `solveSystem`), 1D/2D interpolation (Linear, Cubic Spline, PCHIP, Lagrange, Nearest/Step, Bilinear, Bicubic), curve fitting (`curveFit`, `leastSquares`, `linearRegression`, `polynomialRegression`, `fitNonlinear`), coordinate sampling & adaptive curve sampling (`linearSpaced`, `sampleCurve`), cross-platform 1D/2D FFT & signal processing (`rfft`/`irfft`, `dct`/`idct`, `window`, `stft`/`istft`, `convolve`, `correlate`, `filterSignal`, `filtfilt`), typed univariate polynomials (`Polynomial` with Newton `interpolate`, FFT multiplication, and balanced real/complex companion roots), Padé approximation (`RationalFunction.pade`), spectral `ChebyshevSeries` approximation on `[a, b]`, and real/complex special functions (Γ, B, ψ, ζ, Li_s, erf/erfc/erfi, Fresnel S/C, exponential/trig/hyperbolic integrals, Bessel J_ν/Y_ν/I_ν/K_ν, elliptic K/E/F/Π, hypergeometric 1F1/2F1/pFq, and Lambert W).
 
+## Targeted Imports & Bundle Size
+
+For production, Web, and Flutter apps, import only the subsystem library you need (for example `package:data/linear.dart` or `package:data/stats.dart`) instead of the umbrella `package:data/data.dart` to minimize compile time and JavaScript/WebAssembly bundle size. Measured with `dart compile js -O2`:
+
+| Entrypoint | Raw JS Size | Gzip JS Size |
+| --- | ---: | ---: |
+| `package:data/type.dart` | 5.0 KB | 1.8 KB |
+| `package:data/stats.dart` | 34.2 KB | 11.7 KB |
+| `package:data/special.dart` | 40.5 KB | 14.0 KB |
+| `package:data/acceleration.dart` | 44.6 KB | 14.0 KB |
+| `package:data/numeric.dart` | 50.3 KB | 16.8 KB |
+| `package:data/tensor.dart` | 98.0 KB | 31.1 KB |
+| `package:data/dataframe.dart` | 110.4 KB | 34.7 KB |
+| `package:data/polynomial.dart` | 136.9 KB | 43.3 KB |
+| `package:data/linear.dart` | 153.2 KB | 45.8 KB |
+| `package:data/symbolic.dart` | 815.7 KB | 238.1 KB |
+| `package:data/data.dart` *(umbrella)* | 859.1 KB | 251.3 KB |
+
 ## Interactive Web Examples
 
 Explore the interactive web applications hosted on [GitHub Pages](https://renggli.github.io/dart-data/):
@@ -27,7 +45,7 @@ Explore the interactive web applications hosted on [GitHub Pages](https://renggl
 - **[Library Catalog & Showcase](https://renggli.github.io/dart-data/)**: Interactive feature catalog, component overview, and documentation portal.
 - **[Symbolic Mathematics Notebook](https://renggli.github.io/dart-data/notebook/)**: Executable Markdown and symbolic mathematics notebook with live MathML rendering, 2D/3D/complex plotting, matrix algebra, symbolic ODEs, and system solving.
 - **[Symbolic Expressions Explorer](https://renggli.github.io/dart-data/expressions/)**: Interactive symbolic algebra, rational & trigonometric rewriting, exact calculus, Taylor series, summations, and equation solving.
-- **[Distributions Dashboard](https://renggli.github.io/dart-data/distributions/)**: Interactive probability density, cumulative distribution, quantile plots, and random sampling across 27 continuous, discrete, and multivariate distributions.
+- **[Distributions Dashboard](https://renggli.github.io/dart-data/distributions/)**: Interactive probability density, cumulative distribution, quantile plots, and random sampling across 30 continuous, discrete, and multivariate distributions.
 
 ## Tutorial & Examples
 
@@ -144,7 +162,7 @@ void main() {
 
 ### 5. Probability Distributions
 
-27 discrete, continuous, and multivariate probability distributions with statistics, probability density, cumulative probability, and quantiles:
+30 discrete, continuous, and multivariate probability distributions with statistics, probability density, cumulative probability, and quantiles:
 
 ```dart
 import 'package:data/stats.dart';
@@ -289,6 +307,14 @@ void main() {
     AccelerationManager.mode = previousMode;
   }
 }
+```
+
+## Agent Skills
+
+`package:data` bundles five first-party AI coding agent skills (`data-overview`, `data-linear-tensor`, `data-dataframe`, `data-numeric-stats`, `data-symbolic`) in `skills/`. Downstream consumers can install them into their agent environment with `package:skills`:
+
+```bash
+dart run skills@ get
 ```
 
 ## Benchmarks
