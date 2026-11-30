@@ -6,6 +6,38 @@ This directory contains executable command-line examples and sample datasets ill
 
 Run any example directly from the project root using `dart run`:
 
+### Quick Tour (`example/example.dart`)
+
+Canonical pub.dev entrypoint demonstrating linear algebra, N-dimensional tensors, DataFrames, numerical integration, probability distributions, and symbolic calculus in one concise script:
+
+```bash
+dart run example/example.dart
+```
+
+### Columnar DataFrame & Arrow Demo (`example/dataframe_demo.dart`)
+
+Loads `example/data/iris.csv` and `example/data/tips.csv`, applies vectorized `Series` arithmetic and boolean filtering, runs `groupBy` aggregations and relational hash joins, and round-trips through Apache Arrow IPC with pure-Dart LZ4 Frame compression:
+
+```bash
+dart run example/dataframe_demo.dart
+```
+
+### Multi-Dimensional Tensor Demo (`example/tensor_demo.dart`)
+
+Demonstrates standard creation factories (`zeros`, `ones`, `identity`, `range`, `linearSpaced`, `select`), vectorized math and clamping, filtering, sorting and cumulative scans, unboxed `Float64Tensor` operations, zero-copy `asMatrixView`, and `einsum`:
+
+```bash
+dart run example/tensor_demo.dart
+```
+
+### Hardware Acceleration Demo (`example/acceleration_demo.dart`)
+
+Reports runtime native backend availability (`Blas`, `Lapack`, `Fft`, `Vforce`) and exercises `AccelerationMode.dart` vs `AccelerationMode.auto` across `dgemm`, `dgesv`, `fft`, and `vForce`/`vDSP`:
+
+```bash
+dart run example/acceleration_demo.dart
+```
+
 ### Magic Square (`example/magic_square.dart`)
 
 Generates magic squares of various sizes (odd, doubly-even, and singly-even) and computes their structural properties, condition numbers, matrix norms, eigenvalue spectra, and matrix decompositions (LU, QR, SVD).
@@ -92,4 +124,4 @@ dart run build_runner serve web
 - **[Catalog & Showcase](../web/index.html)**: Interactive documentation portal, feature overview, and package highlights.
 - **[Symbolic Mathematics Notebook](../web/notebook/)**: Executable Markdown and symbolic mathematics notebook with live MathML rendering, 2D/3D/complex plotting, matrix algebra, symbolic ODEs, and system solving.
 - **[Symbolic Expressions Explorer](../web/expressions/)**: Interactive algebra, calculus, Taylor series, limits, and equation solving playground.
-- **[Distributions Dashboard](../web/distributions/)**: Probability density, cumulative distribution, quantile visualizations, and real-time sampling histograms for 27 continuous, discrete, and multivariate distributions.
+- **[Distributions Dashboard](../web/distributions/)**: Probability density, cumulative distribution, quantile visualizations, and real-time sampling histograms for 30 continuous, discrete, and multivariate distributions.

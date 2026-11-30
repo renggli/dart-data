@@ -1,0 +1,59 @@
+import 'dart:io';
+
+import 'package:data/dataframe.dart';
+
+void main() {
+  stdout.writeln('=== Package:Data Columnar DataFrame & Arrow Demo ===\n');
+
+  // 1. Load CSV datasets into columnar DataFrames
+  final iris = DataFrame.fromCsv(
+    File('example/data/iris.csv').readAsStringSync(),
+  );
+  final tips = DataFrame.fromCsv(
+    File('example/data/tips.csv').readAsStringSync(),
+  );
+  stdout.writeln(
+    '1. Loaded iris (${iris.rowCount}x${iris.columnCount}) and tips (${tips.rowCount}x${tips.columnCount})',
+  );
+
+  // 2. Vectorized Series arithmetic and boolean filtering
+  final bill = tips.typedColumn<num>('total_bill');
+  final tip = tips.typedColumn<num>('tip');
+  final tipPct = (tip / bill * 100.0).rename('tip_pct');
+  final enrichedTips = tips.withColumns([tipPct]);
+  final generous = enrichedTips.filter(tipPct > 20.0);
+  stdout.writeln(
+    '2. Bills with >20% tip: ${generous.rowCount}/${tips.rowCount} '
+    '(mean tip=${tip.mean?.toStringAsFixed(2)})',
+  );
+
+  // 3. GroupBy aggregations across categories
+  final irisSummary = iris.groupBy(['species']).aggregate({
+    'sepal_length': [Agg.mean, Agg.std],
+    'petal_length': [Agg.mean, Agg.max],
+  });
+  stdout.writeln('\n3. Iris species summary:\n$irisSummary');
+
+  // 4. Relational hash join between grouped summaries and lookup metadata
+  final metadata = DataFrame.fromColumns({
+    'species': ['setosa', 'versicolor', 'virginica'],
+    'native_region': [
+      'Arctic / North America',
+      'Eastern North America',
+      'Eastern US',
+    ],
+  });
+  final joined = irisSummary.join(metadata, on: ['species']);
+  stdout.writeln('\n4. Joined species summary with metadata:\n$joined');
+
+  // 5. Apache Arrow IPC stream round-trip with pure-Dart LZ4 Frame compression
+  final ipcBytes = joined.toArrowIpc(
+    format: ArrowFormat.stream,
+    compression: ArrowCompression.lz4Frame,
+  );
+  final restored = DataFrame.fromArrowIpc(ipcBytes);
+  stdout.writeln(
+    '\n5. Arrow IPC LZ4 round-trip: ${ipcBytes.length} bytes -> '
+    '${restored.rowCount}x${restored.columnCount} table (equal=${joined == restored})',
+  );
+}
