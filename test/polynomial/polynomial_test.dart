@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:checks/checks.dart';
+import 'package:data/acceleration.dart';
 import 'package:data/polynomial.dart';
 import 'package:data/src/polynomial/impl/compressed_polynomial.dart';
 import 'package:data/symbolic.dart';
@@ -666,6 +667,7 @@ void main() {
         check(mags[1] / math.sqrt(5.0)).isCloseTo(1.0, 1e-8);
         check(mags[2] / math.sqrt(2e6)).isCloseTo(1.0, 1e-10);
       },
+      isSupported: Lapack.isAvailable,
     );
 
     test(

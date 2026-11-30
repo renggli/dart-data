@@ -155,7 +155,7 @@ void main() {
           check(av.get(i, j)).isCloseTo(vd.get(i, j), 1e-7);
         }
       }
-    });
+    }, isSupported: Lapack.isAvailable && Blas.isAvailable);
 
     test('non-float64 symmetric matrices use pure Dart fallback', () {
       final aInt = Matrix<int>.fromRows([
@@ -224,7 +224,7 @@ void main() {
       final eig = diag.eigenvalue;
       check(eig.realEigenvalues.length).equals(3);
       check(eig.v.rowCount).equals(3);
-    });
+    }, isSupported: Lapack.isAvailable);
 
     test('non-symmetric block matrix with complex conjugate pairs and backsubstitution', () {
       final mBlock = Matrix<double>.fromRows([

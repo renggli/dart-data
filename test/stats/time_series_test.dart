@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:checks/checks.dart';
+import 'package:data/acceleration.dart';
 import 'package:data/stats.dart';
 import 'package:test/scaffolding.dart';
 
@@ -74,6 +75,7 @@ void main() {
         }
         check(fast[5]).isCloseTo(c5 / c0, 1e-11);
       },
+      isSupported: Fft.isAvailable,
     );
   });
 

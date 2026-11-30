@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:checks/checks.dart';
+import 'package:data/acceleration.dart';
 import 'package:data/polynomial.dart';
 import 'package:test/scaffolding.dart';
 
@@ -102,6 +103,7 @@ void main() {
           }
         }
       },
+      isSupported: Fft.isAvailable,
     );
   });
 
@@ -171,6 +173,7 @@ void main() {
               .isCloseTo(math.sin(x) * math.cos(x), 1e-13);
         }
       },
+      isSupported: Fft.isAvailable,
     );
   });
 

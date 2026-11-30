@@ -1,4 +1,5 @@
 import 'package:checks/checks.dart';
+import 'package:data/acceleration.dart';
 import 'package:data/tensor.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
@@ -27,7 +28,7 @@ void main() {
       check(c.getValue([0, 1])).isCloseTo(64.0, 1e-10);
       check(c.getValue([1, 0])).isCloseTo(139.0, 1e-10);
       check(c.getValue([1, 1])).isCloseTo(154.0, 1e-10);
-    });
+    }, isSupported: Blas.isAvailable);
 
     accelerationTest('2D Float32 matrix multiplication', () {
       final a = Tensor<double>.fromIterable(
@@ -47,7 +48,7 @@ void main() {
       check(c.getValue([0, 1])).isCloseTo(4.0, 1e-5);
       check(c.getValue([1, 0])).isCloseTo(10.0, 1e-5);
       check(c.getValue([1, 1])).isCloseTo(8.0, 1e-5);
-    });
+    }, isSupported: Blas.isAvailable);
 
     test('generic int matrix multiplication', () {
       final a = Tensor<int>.fromIterable(
@@ -98,7 +99,7 @@ void main() {
       check(c2.shape).deepEquals([3, 3]);
       check(c2.getValue([0, 0])).isCloseTo(23.0, 1e-10);
       check(c2.getValue([2, 2])).isCloseTo(127.0, 1e-10);
-    });
+    }, isSupported: Blas.isAvailable);
 
     accelerationTest('batched matrix multiplication with broadcasting', () {
       final a = Tensor<double>.generate(
@@ -121,7 +122,7 @@ void main() {
           check(c.getValue([b0, b1, 1, 1])).isCloseTo(expected, 1e-10);
         }
       }
-    });
+    }, isSupported: Blas.isAvailable);
 
     test('zero dimensions and inner dimension 0', () {
       final aZeroK = Tensor<double>.filled(
