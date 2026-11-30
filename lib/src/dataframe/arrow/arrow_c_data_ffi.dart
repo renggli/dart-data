@@ -7,11 +7,11 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 
 import '../../type/data_type.dart';
-import '../arrow_string_series.dart';
 import '../bitmask.dart';
 import '../categorical_series.dart';
 import '../dataframe.dart';
 import '../series.dart';
+import '../string_series.dart';
 import '../temporal_series.dart';
 import 'arrow_ipc.dart' show float16ToDouble;
 
@@ -359,7 +359,7 @@ void exportSeriesToArrowC({
       outSchemaPtr.ref.dictionary = dictSchema;
       outArrayPtr.ref.dictionary = dictArray;
       exportSeriesToArrowC(
-        series: ArrowStringSeries.fromList('', series.categories),
+        series: StringSeries.fromList('', series.categories),
         outSchema: dictSchema,
         outArray: dictArray,
         nullable: false,
@@ -466,7 +466,7 @@ void exportSeriesToArrowC({
       }
       buffers[1] = dataPtr.cast();
       outArrayPtr.ref.buffers = buffers;
-    } else if (series is ArrowStringSeries) {
+    } else if (series is StringSeries) {
       outArrayPtr.ref.n_buffers = 3;
       final buffers = calloc<ffi.Pointer<ffi.Void>>(3);
       buffers[0] = maskBuffer;
@@ -588,7 +588,7 @@ Series<Object?> importSeriesFromArrowC({
         array: arrayPtr.ref.dictionary,
         release: false,
       );
-      if (dictSeries is! ArrowStringSeries) {
+      if (dictSeries is! StringSeries) {
         throw UnsupportedError(
           'Only Utf8 dictionary-encoded Arrow arrays are supported.',
         );
@@ -890,7 +890,7 @@ Series<Object?> importSeriesFromArrowC({
             Uint8List.sublistView(rawBytes, baseByte, baseByte + totalBytes),
           );
         }
-        return ArrowStringSeries(
+        return StringSeries(
           name: name,
           bytes: bytes,
           offsets: sliceOffsets,
@@ -1001,7 +1001,7 @@ Series<Object?> _createEmptySeries({
         dataType: DataType.uint8,
       );
     case 'u':
-      return ArrowStringSeries(
+      return StringSeries(
         name: name,
         bytes: Uint8List(0),
         offsets: Uint32List.fromList([0]),
@@ -1083,7 +1083,7 @@ String _getFormatCode(Series<Object?> series) {
   if (series is DurationSeries || series.dataType == DataType.duration) {
     return 'tDu';
   }
-  if (series is ArrowStringSeries) return 'u';
+  if (series is StringSeries) return 'u';
   if (series is BoolSeries) return 'b';
   if (series is TypedSeries) {
     final type = series.dataType;
@@ -1130,7 +1130,7 @@ Series<Object?> _applyParentMask(
       dataType: s.dataType,
       mask: combinedMask,
     ),
-    final ArrowStringSeries s => ArrowStringSeries(
+    final StringSeries s => StringSeries(
       name: s.name,
       bytes: s.bytes,
       offsets: s.offsets,

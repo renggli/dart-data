@@ -7,7 +7,6 @@ import '../tensor/tensor.dart';
 import '../type/data_type.dart';
 import 'arrow/arrow_c_data.dart';
 import 'arrow/arrow_ipc.dart';
-import 'arrow_string_series.dart';
 import 'csv/csv_reader.dart';
 import 'csv/csv_writer.dart';
 import 'groupby.dart';
@@ -16,6 +15,7 @@ import 'json/json_encoder.dart';
 import 'json/json_orient.dart';
 import 'numeric_stats.dart';
 import 'series.dart';
+import 'string_series.dart';
 import 'tuple_key.dart';
 
 /// 2-dimensional heterogeneous tabular data structure.
@@ -1116,7 +1116,7 @@ class DataFrame {
       return BoolSeries(name: name, data: data);
     } else if (type is DataType<String>) {
       final data = List<String>.generate(rows, (r) => getAt(r) as String);
-      return ArrowStringSeries.fromList(name, data);
+      return StringSeries.fromList(name, data);
     } else {
       final values = List<Object?>.generate(rows, getAt);
       return Series.fromList(name, values, type: type);

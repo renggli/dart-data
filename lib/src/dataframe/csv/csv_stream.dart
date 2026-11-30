@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:convert' show utf8;
 
 import '../../type/data_type.dart';
-import '../arrow_string_series.dart';
 import '../dataframe.dart';
 import '../series.dart';
+import '../string_series.dart';
 
 /// RFC 4180-compliant streaming CSV tokenizer and chunked DataFrame reader.
 ///
@@ -247,7 +247,7 @@ abstract final class CsvStream {
         if (prevType != null) {
           columns.add(Series.fromList(name, rawVals, type: prevType));
         } else {
-          columns.add(ArrowStringSeries.fromList(name, rawVals));
+          columns.add(StringSeries.fromList(name, rawVals));
         }
         continue;
       }
@@ -303,7 +303,7 @@ abstract final class CsvStream {
             .toList(growable: false);
         columns.add(BoolSeries.fromList(name, boolVals));
       } else {
-        columns.add(ArrowStringSeries.fromList(name, rawVals));
+        columns.add(StringSeries.fromList(name, rawVals));
       }
     }
 

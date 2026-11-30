@@ -1,9 +1,9 @@
 import 'dart:convert' show utf8;
 
 import '../type/data_type.dart';
-import 'arrow_string_series.dart';
 import 'bitmask.dart';
 import 'series.dart';
+import 'string_series.dart';
 import 'window.dart';
 
 /// Vectorized arithmetic, comparison, lag/lead, cumulative scan, and ranking
@@ -454,17 +454,17 @@ extension BoolSeriesExtension on BoolSeries {
   }
 }
 
-/// Vectorized text transformations and predicates on [ArrowStringSeries].
-extension StringSeriesExtension on ArrowStringSeries {
+/// Vectorized text transformations and predicates on [StringSeries].
+extension StringSeriesExtension on StringSeries {
   /// Converts all non-null strings to lowercase, preserving nulls.
-  ArrowStringSeries toLowerCase() => _transformStrings((s) => s.toLowerCase());
+  StringSeries toLowerCase() => _transformStrings((s) => s.toLowerCase());
 
   /// Converts all non-null strings to uppercase, preserving nulls.
-  ArrowStringSeries toUpperCase() => _transformStrings((s) => s.toUpperCase());
+  StringSeries toUpperCase() => _transformStrings((s) => s.toUpperCase());
 
   /// Trims leading and trailing whitespace on non-null strings, preserving
   /// nulls.
-  ArrowStringSeries trim() => _transformStrings((s) => s.trim());
+  StringSeries trim() => _transformStrings((s) => s.trim());
 
   /// Tests whether each non-null string matches [pattern].
   BoolSeries contains(Pattern pattern) =>
@@ -496,8 +496,8 @@ extension StringSeriesExtension on ArrowStringSeries {
     return _compareStrings(other, expectEqual: false);
   }
 
-  ArrowStringSeries _transformStrings(String Function(String s) transform) =>
-      ArrowStringSeries.fromList(name, [
+  StringSeries _transformStrings(String Function(String s) transform) =>
+      StringSeries.fromList(name, [
         for (var i = 0; i < length; i++)
           if (isNull(i)) null else transform(this[i]!),
       ]);
@@ -530,7 +530,7 @@ extension StringSeriesExtension on ArrowStringSeries {
           outData[i] = expectEqual ? eq : !eq;
         }
       }
-    } else if (other is ArrowStringSeries) {
+    } else if (other is StringSeries) {
       if (other.length != length) {
         throw ArgumentError(
           'Series lengths must match: $length vs ${other.length}',

@@ -96,8 +96,8 @@ void main() {
       check(allNull.mean).isNull;
     });
 
-    test('ArrowStringSeries and BoolSeries', () {
-      final strCol = ArrowStringSeries.fromList('names', [
+    test('StringSeries and BoolSeries', () {
+      final strCol = StringSeries.fromList('names', [
         'Alice',
         'Bob',
         null,
@@ -200,7 +200,7 @@ void main() {
         'a',
         'b',
       ], type: DataType.string);
-      check(sSeries).isA<ArrowStringSeries>();
+      check(sSeries).isA<StringSeries>();
       final bSeries = Series.fromList('b_col', [
         true,
         false,
@@ -1065,7 +1065,7 @@ line 2",10
         check(() => DataFrame.fromTensor(rank1Tensor)).throws<ArgumentError>();
       });
 
-      test('fromMatrix and fromTensor construct unboxed TypedSeries, BoolSeries, and ArrowStringSeries', () {
+      test('fromMatrix and fromTensor construct unboxed TypedSeries, BoolSeries, and StringSeries', () {
         final f64Mat = Matrix<double>.fromRows([
           [1.5, 2.5],
           [3.5, 4.5],
@@ -1087,7 +1087,7 @@ line 2",10
           ['baz', 'qux'],
         ]);
         final dfStr = DataFrame.fromMatrix(strMat);
-        check(dfStr['col_0']).isA<ArrowStringSeries>();
+        check(dfStr['col_0']).isA<StringSeries>();
         check(dfStr['col_0'].toList()).deepEquals(['foo', 'baz']);
       });
     });
@@ -1464,7 +1464,7 @@ line 2",10
         check(exploded.rowCount).equals(3);
         check(exploded['id'].toList()).deepEquals([1, 1, 2]);
         check(exploded['tags'].toList()).deepEquals(['a', 'b', 'c']);
-        check(exploded['tags']).isA<ArrowStringSeries>();
+        check(exploded['tags']).isA<StringSeries>();
       });
 
       test('explode preserves null and empty lists as null rows', () {

@@ -128,7 +128,7 @@ Diana,29,61000.0,Design
 
   // Filtering and querying
   final engineers = df.filter(
-    (df['department'] as ArrowStringSeries).equalTo('Engineering'),
+    (df['department'] as StringSeries).equalTo('Engineering'),
   );
 
   // Column operations & aggregations

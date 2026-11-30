@@ -169,14 +169,14 @@ void main() {
 
   group('StringSeriesExtension operations', () {
     test('case transformations and trim preserve nulls', () {
-      final s = ArrowStringSeries.fromList('txt', [' Hello ', null, 'Dart']);
+      final s = StringSeries.fromList('txt', [' Hello ', null, 'Dart']);
       check(s.toLowerCase().toList()).deepEquals([' hello ', null, 'dart']);
       check(s.toUpperCase().toList()).deepEquals([' HELLO ', null, 'DART']);
       check(s.trim().toList()).deepEquals(['Hello', null, 'Dart']);
     });
 
     test('contains, startsWith, and endsWith propagate nulls', () {
-      final s = ArrowStringSeries.fromList('txt', ['alpha', null, 'beta']);
+      final s = StringSeries.fromList('txt', ['alpha', null, 'beta']);
       check(s.contains('ph').toList()).deepEquals([true, null, false]);
       check(s.contains(RegExp(r'^b')).toList()).deepEquals([false, null, true]);
       check(s.startsWith('al').toList()).deepEquals([true, null, false]);
@@ -184,8 +184,8 @@ void main() {
     });
 
     test('equalTo and notEqualTo handle scalar, Series, and null', () {
-      final a = ArrowStringSeries.fromList('a', ['eng', null, 'sales']);
-      final b = ArrowStringSeries.fromList('b', ['eng', 'eng', 'design']);
+      final a = StringSeries.fromList('a', ['eng', null, 'sales']);
+      final b = StringSeries.fromList('b', ['eng', 'eng', 'design']);
       final objB = ObjectSeries<String>.fromList('ob', [
         'eng',
         'eng',
@@ -204,8 +204,8 @@ void main() {
     test(
       'string comparisons throw ArgumentError on mismatch or invalid type',
       () {
-        final a = ArrowStringSeries.fromList('a', ['x', 'y']);
-        final short = ArrowStringSeries.fromList('b', ['x']);
+        final a = StringSeries.fromList('a', ['x', 'y']);
+        final short = StringSeries.fromList('b', ['x']);
         final shortObj = ObjectSeries<String>.fromList('ob', ['x']);
         check(() => a.equalTo(short)).throws<ArgumentError>();
         check(() => a.equalTo(shortObj)).throws<ArgumentError>();

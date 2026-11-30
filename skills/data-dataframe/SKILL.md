@@ -10,7 +10,7 @@ Import `package:data/dataframe.dart` for typed columnar tabular workflows.
 ## Construction & Series Hierarchy
 
 - **Tabular Constructors**: `DataFrame(columns)`, `DataFrame.fromColumns(map)`, `DataFrame.fromRecords(rows)`, `DataFrame.fromCsv(csv)`, `DataFrame.fromTsv(tsv)`, `DataFrame.fromJson(json)`, and `DataFrame.fromArrowIpc(bytes)`.
-- **Typed Columns**: `TypedSeries<T>` (primitive numeric `TypedData` + `ValidityMask`), `ArrowStringSeries` (UTF-8 byte/offset buffers), `BoolSeries`, `DateTimeSeries` / `DurationSeries` (64-bit microsecond storage + UTC accessors), `CategoricalSeries` (dictionary-encoded `Uint32List` codes), and `ObjectSeries`.
+- **Typed Columns**: `TypedSeries<T>` (primitive numeric `TypedData` + `ValidityMask`), `StringSeries` (UTF-8 byte/offset buffers), `BoolSeries`, `DateTimeSeries` / `DurationSeries` (64-bit microsecond storage + UTC accessors), `CategoricalSeries` (dictionary-encoded `Uint32List` codes), and `ObjectSeries`.
 - **Column Access**: Use `df.typedColumn<double>('col')` or `df.typedColumn<num>('col')` to retain compile-time typing; query shape with `df.rowCount` and `df.columnCount`.
 
 ## Vectorized Operations, Grouping & Joins

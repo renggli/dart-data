@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 
 import '../type/data_type.dart';
-import 'arrow_string_series.dart';
 import 'bitmask.dart';
 import 'series.dart';
+import 'string_series.dart';
 
 /// Dictionary-encoded string [Series] mapping repeated category labels into
 /// integer [codes] and unique [categories].
@@ -137,10 +137,9 @@ class CategoricalSeries extends Series<String> {
   String? operator [](int index) =>
       isNull(index) ? null : categories[codes[index]];
 
-  /// Expands this dictionary-encoded series into an [ArrowStringSeries].
-  ArrowStringSeries toStringSeries() => ArrowStringSeries.fromList(name, [
-    for (var i = 0; i < length; i++) this[i],
-  ]);
+  /// Expands this dictionary-encoded series into a [StringSeries].
+  StringSeries toStringSeries() =>
+      StringSeries.fromList(name, [for (var i = 0; i < length; i++) this[i]]);
 
   /// Element-wise equality against a scalar [String], [Series<String>], or
   /// `null`.
@@ -305,7 +304,7 @@ class CategoricalSeries extends Series<String> {
         ordered: ordered && other.ordered && categories == other.categories,
       );
     }
-    if (other is ArrowStringSeries) {
+    if (other is StringSeries) {
       return toStringSeries().concat(other);
     }
     return super.concat(other);

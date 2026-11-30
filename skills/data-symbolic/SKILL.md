@@ -9,11 +9,8 @@ Import `package:data/symbolic.dart` for exact multivariate symbolic `Expr` trees
 
 ## Canonical AST Construction & Numeric Tower
 
-- **Atomic Nodes**: `Variable('x')`, `Constant.pi`, `Constant.e`, `Constant.infinity`, `Constant.undefined`, and unified `Number` hierarchy (`IntegerNumber.of`, `FractionNumber.of`, `ComplexNumber(real, imag)`, `ComplexNumber.i`, `RealNumber`).
-- **Operators & Functions**: There are **no** `Sub`, `Div`, `Neg`, or `Exp` AST classes:
-  - Build sums/products/powers with `Add.of([...])`, `Mul.of([...])`, `Pow.of(base, exp)` or Dart operators (`+`, `-`, `*`, `/`, `.pow(...)`).
-  - Construct math/special calls via canonical factories on `Fn.*` (`Fn.sin(x)`, `Fn.ln(x)`, `Fn.sqrt(x)`, `Fn.gamma(x)`, `Fn.lambertW(x)`), never untyped string calls.
-  - Parse text with `Expr.parse('sin(x)^2 + cos(x)^2')` (`ExprSyntax.standard`).
+- **Parsing (Primary)**: Construct symbolic expressions from text with `Expr.parse('x^3 + sin(x)')` (`ExprSyntax.standard`, zero built-in aliases unless `aliases` are passed). Parsing is the preferred and cleanest way to build non-trivial formulas.
+- **Programmatic AST Nodes**: For dynamic AST assembly, use atomic nodes (`Variable('x')`, `Constant.pi`, `Constant.e`, `Constant.infinity`, `Constant.undefined`), the unified `Number` tower (`IntegerNumber.of`, `FractionNumber.of`, `ComplexNumber(real, imag)`, `ComplexNumber.i`, `RealNumber`), n-ary operators (`Add.of([...])`, `Mul.of([...])`, `Pow.of(base, exp)` or Dart `+`, `-`, `*`, `/`, `.pow(...)` — there are **no** `Sub`, `Div`, `Neg`, or `Exp` AST classes), and canonical `Fn.*` factories (`Fn.sin(x)`, `Fn.ln(x)`, `Fn.sqrt(x)`, `Fn.gamma(x)`, `Fn.lambertW(x)`), never untyped string calls.
 - **Exact vs Floating-Point Semantics**: Keep coefficients exact (`IntegerNumber`, `FractionNumber`) for algebraic simplification, factoring, and integration. `RealNumber` inputs always stay numeric and never auto-infer into rationals or radicals (use explicit `.rationalize()` when conversion is desired).
 
 ## Simplification, Calculus & Solvers
@@ -29,10 +26,9 @@ Import `package:data/symbolic.dart` for exact multivariate symbolic `Expr` trees
 import 'package:data/symbolic.dart';
 
 void main() {
-  const x = Variable('x');
-  final df = (x.pow(3) + Fn.sin(x)).derivative('x').simplify();
+  final df = Expr.parse('x^3 + sin(x)').derivative('x').simplify();
   final fn = df.toFunction1D('x');
-  final roots = (x.pow(2) - IntegerNumber.of(4)).solve('x');
+  final roots = Expr.parse('x^2 - 4').solve('x');
   assert(fn(0.0) == 1.0 && roots.length == 2);
 }
 ```

@@ -20,13 +20,13 @@ import 'series.dart';
 /// - An optional [ValidityMask] bitmask for tracking null values.
 ///
 /// ```dart
-/// final series = ArrowStringSeries.fromList('names', ['Alice', null, 'Bob']);
+/// final series = StringSeries.fromList('names', ['Alice', null, 'Bob']);
 /// print(series[0]); // 'Alice'
 /// print(series.isNull(1)); // true
 /// final bytes = series.getBytes(2); // UTF-8 view of 'Bob'
 /// ```
-class ArrowStringSeries extends Series<String> {
-  /// Constructs an [ArrowStringSeries] from raw buffers.
+class StringSeries extends Series<String> {
+  /// Constructs a [StringSeries] from raw buffers.
   new({
     required this.name,
     required this.bytes,
@@ -59,7 +59,7 @@ class ArrowStringSeries extends Series<String> {
     }
   }
 
-  /// Constructs an [ArrowStringSeries] from an iterable of nullable strings.
+  /// Constructs a [StringSeries] from an iterable of nullable strings.
   factory fromList(String name, Iterable<String?> list) {
     final strList = list is List<String?> ? list : list.toList(growable: false);
     final count = strList.length;
@@ -82,7 +82,7 @@ class ArrowStringSeries extends Series<String> {
       outOffsets[i + 1] = currentOffset;
     }
 
-    return ArrowStringSeries(
+    return StringSeries(
       name: name,
       bytes: builder.takeBytes(),
       offsets: outOffsets,
@@ -191,7 +191,7 @@ class ArrowStringSeries extends Series<String> {
       }
     }
 
-    return ArrowStringSeries(
+    return StringSeries(
       name: name,
       bytes: newBytes,
       offsets: newOffsets,
@@ -204,7 +204,7 @@ class ArrowStringSeries extends Series<String> {
     final s = math.max(0, start);
     final e = math.min(length, end);
     if (s >= e) {
-      return ArrowStringSeries(
+      return StringSeries(
         name: name,
         bytes: Uint8List(0),
         offsets: Uint32List.fromList([0]),
@@ -219,7 +219,7 @@ class ArrowStringSeries extends Series<String> {
       newOffsets[i] = offsets[s + i] - byteStart;
     }
     final newMask = mask?.slice(s, e);
-    return ArrowStringSeries(
+    return StringSeries(
       name: name,
       bytes: newBytes,
       offsets: newOffsets,
@@ -258,7 +258,7 @@ class ArrowStringSeries extends Series<String> {
     }
     newOffsets[count] = curOffset;
 
-    return ArrowStringSeries(
+    return StringSeries(
       name: name,
       bytes: newBytes,
       offsets: newOffsets,
@@ -268,7 +268,7 @@ class ArrowStringSeries extends Series<String> {
 
   @override
   Series<Object?> concat(Series<Object?> other) {
-    if (other is ArrowStringSeries) {
+    if (other is StringSeries) {
       final newLen = length + other.length;
       final usedBytesA = offsets[length];
       final usedBytesB = other.offsets[other.length];
@@ -293,7 +293,7 @@ class ArrowStringSeries extends Series<String> {
         other.mask,
         other.length,
       );
-      return ArrowStringSeries(
+      return StringSeries(
         name: name,
         bytes: newBytes,
         offsets: newOffsets,
@@ -304,11 +304,11 @@ class ArrowStringSeries extends Series<String> {
   }
 
   @override
-  ArrowStringSeries? tryFillNull(Object value) =>
+  StringSeries? tryFillNull(Object value) =>
       value is String ? fillNull(value) : null;
 
   @override
-  ArrowStringSeries fillNull(String value) {
+  StringSeries fillNull(String value) {
     if (!hasNulls) return this;
     final builder = BytesBuilder(copy: false);
     final outOffsets = Uint32List(length + 1);
@@ -326,7 +326,7 @@ class ArrowStringSeries extends Series<String> {
       }
       outOffsets[i + 1] = currentOffset;
     }
-    return ArrowStringSeries(
+    return StringSeries(
       name: name,
       bytes: builder.takeBytes(),
       offsets: outOffsets,
@@ -359,12 +359,8 @@ class ArrowStringSeries extends Series<String> {
   }
 
   @override
-  Series<String> rename(String newName) => ArrowStringSeries(
-    name: newName,
-    bytes: bytes,
-    offsets: offsets,
-    mask: mask,
-  );
+  Series<String> rename(String newName) =>
+      StringSeries(name: newName, bytes: bytes, offsets: offsets, mask: mask);
 
   /// Minimum string value using unsigned UTF-8 byte-order comparison, ignoring nulls.
   @override

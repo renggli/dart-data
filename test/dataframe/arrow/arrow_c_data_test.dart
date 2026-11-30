@@ -96,7 +96,7 @@ void main() {
     });
 
     test('Series export and import round-trip', () {
-      final series = ArrowStringSeries.fromList('languages', [
+      final series = StringSeries.fromList('languages', [
         'Dart',
         'Rust',
         null,
@@ -333,7 +333,7 @@ void main() {
       calloc.free(array);
     });
 
-    test('Imports sliced ArrowStringSeries with non-zero offset', () {
+    test('Imports sliced StringSeries with non-zero offset', () {
       // 4 strings: ["hello", "world", "dart", "arrow"]
       // Offsets: [0, 5, 10, 14, 19]
       // Slice offset = 1, length = 2 -> ["world", "dart"]

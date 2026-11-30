@@ -10,7 +10,7 @@
 /// ## Key Capabilities
 ///
 /// - **Columnar Series Hierarchy**: Specialized unboxed typed series
-///   ([TypedSeries]), Arrow UTF-8 strings ([ArrowStringSeries]), packed booleans
+///   ([TypedSeries]), Arrow UTF-8 strings ([StringSeries]), packed booleans
 ///   ([BoolSeries]), temporal series ([DateTimeSeries], [DurationSeries]),
 ///   dictionary-encoded categoricals ([CategoricalSeries]), and general objects
 ///   ([ObjectSeries]).
@@ -58,7 +58,6 @@
 library;
 
 import 'src/dataframe/arrow/arrow_ipc.dart';
-import 'src/dataframe/arrow_string_series.dart';
 import 'src/dataframe/bitmask.dart';
 import 'src/dataframe/categorical_series.dart';
 import 'src/dataframe/dataframe.dart';
@@ -66,6 +65,7 @@ import 'src/dataframe/groupby.dart';
 import 'src/dataframe/join.dart';
 import 'src/dataframe/json/json_orient.dart';
 import 'src/dataframe/series.dart';
+import 'src/dataframe/string_series.dart';
 import 'src/dataframe/temporal_series.dart';
 import 'src/dataframe/window.dart';
 
@@ -78,7 +78,6 @@ export 'src/dataframe/arrow/arrow_c_data.dart'
         arrowFlagNullable;
 export 'src/dataframe/arrow/arrow_ipc.dart'
     show ArrowCompression, ArrowFormat, ArrowIpc;
-export 'src/dataframe/arrow_string_series.dart';
 export 'src/dataframe/bitmask.dart';
 export 'src/dataframe/categorical_series.dart';
 export 'src/dataframe/csv/csv_stream.dart';
@@ -89,5 +88,6 @@ export 'src/dataframe/json/json_orient.dart';
 export 'src/dataframe/json/json_stream.dart';
 export 'src/dataframe/series.dart';
 export 'src/dataframe/series_operations.dart';
+export 'src/dataframe/string_series.dart';
 export 'src/dataframe/temporal_series.dart';
 export 'src/dataframe/window.dart';

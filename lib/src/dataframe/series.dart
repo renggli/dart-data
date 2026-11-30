@@ -7,10 +7,10 @@ import '../type/types/datetime.dart';
 import '../type/types/duration.dart';
 import '../type/types/nullable.dart';
 import 'arrow/arrow_c_data.dart';
-import 'arrow_string_series.dart';
 import 'bitmask.dart';
 import 'dataframe.dart';
 import 'numeric_stats.dart';
+import 'string_series.dart';
 import 'temporal_series.dart';
 import 'tuple_key.dart';
 
@@ -74,7 +74,7 @@ abstract class Series<T> {
               (element) => element == null ? null : effectiveType.cast(element),
             )
             .toList(growable: false);
-        return ArrowStringSeries.fromList(name, strList) as Series<T>;
+        return StringSeries.fromList(name, strList) as Series<T>;
       } else if (effectiveType is DataType<bool>) {
         final boolList = list
             .map(
@@ -154,7 +154,7 @@ abstract class Series<T> {
                 : (element is String ? element : DataType.string.cast(element)),
           )
           .toList(growable: false);
-      return ArrowStringSeries.fromList(name, strList) as Series<T>;
+      return StringSeries.fromList(name, strList) as Series<T>;
     } else if (T == bool ||
         T == _typeOf<bool?>() ||
         list is List<bool> ||

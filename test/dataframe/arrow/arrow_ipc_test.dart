@@ -832,11 +832,8 @@ void main() {
           true,
           if (withNulls) null else false,
         ], type: DataType.boolean),
-        ArrowStringSeries.fromList('astr_no_null', [
-          's${offset}_a',
-          's${offset}_b',
-        ]),
-        ArrowStringSeries.fromList('astr_null', [
+        StringSeries.fromList('astr_no_null', ['s${offset}_a', 's${offset}_b']),
+        StringSeries.fromList('astr_null', [
           's${offset}_a',
           if (withNulls) null else 's${offset}_b',
         ]),
@@ -1007,25 +1004,28 @@ void main() {
       check(() => DataFrame.fromArrowIpc(truncated)).throws<FormatException>();
     });
 
-    test('encodes and concatenates ArrowStringSeries with trailing slack bytes cleanly', () {
-      final paddedBatch = DataFrame([
-        ArrowStringSeries(
-          name: 's',
-          bytes: Uint8List.fromList([65, 66, 99, 99, 99]),
-          offsets: Uint32List.fromList([0, 1, 2]),
-        ),
-      ]);
-      final secondBatch = DataFrame([
-        ArrowStringSeries(
-          name: 's',
-          bytes: Uint8List.fromList([67, 88, 88]),
-          offsets: Uint32List.fromList([0, 1]),
-        ),
-      ]);
-      final ipcBytes = ArrowIpc.encodeBatches([paddedBatch, secondBatch]);
-      final decoded = DataFrame.fromArrowIpc(ipcBytes);
-      check(decoded['s'].toList()).deepEquals(['A', 'B', 'C']);
-    });
+    test(
+      'encodes and concatenates StringSeries with trailing slack bytes cleanly',
+      () {
+        final paddedBatch = DataFrame([
+          StringSeries(
+            name: 's',
+            bytes: Uint8List.fromList([65, 66, 99, 99, 99]),
+            offsets: Uint32List.fromList([0, 1, 2]),
+          ),
+        ]);
+        final secondBatch = DataFrame([
+          StringSeries(
+            name: 's',
+            bytes: Uint8List.fromList([67, 88, 88]),
+            offsets: Uint32List.fromList([0, 1]),
+          ),
+        ]);
+        final ipcBytes = ArrowIpc.encodeBatches([paddedBatch, secondBatch]);
+        final decoded = DataFrame.fromArrowIpc(ipcBytes);
+        check(decoded['s'].toList()).deepEquals(['A', 'B', 'C']);
+      },
+    );
 
     test('normalizes non-zero initial string offsets in Arrow IPC stream', () {
       final df = DataFrame.fromColumns({

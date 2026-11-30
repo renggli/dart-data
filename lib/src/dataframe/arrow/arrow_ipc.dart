@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 
 import '../../type/data_type.dart';
-import '../arrow_string_series.dart';
 import '../bitmask.dart';
 import '../categorical_series.dart';
 import '../dataframe.dart';
 import '../series.dart';
+import '../string_series.dart';
 import '../temporal_series.dart';
 import 'flatbuffer.dart';
 import 'lz4.dart';
@@ -174,7 +174,7 @@ class _ArrowIpcWriter {
           final catsToEmit = isDelta
               ? col.categories.sublist(prevCats.length)
               : col.categories;
-          final dictSeries = ArrowStringSeries.fromList(col.name, catsToEmit);
+          final dictSeries = StringSeries.fromList(col.name, catsToEmit);
           final (dictFb, dictBody) = _buildDictionaryBatchFlatBufferAndBody(
             dictId,
             dictSeries,
@@ -399,7 +399,7 @@ class _ArrowIpcWriter {
 
   (int, int) _serializeType(FlatBufferWriter fb, Series<Object?> col) {
     final dt = col.dataType;
-    if (col is ArrowStringSeries || dt == DataType.string) {
+    if (col is StringSeries || dt == DataType.string) {
       final typeOffset = fb.addTable([], []);
       return (5, typeOffset); // 5 = Utf8
     } else if (col is BoolSeries || dt == DataType.boolean) {
@@ -503,7 +503,7 @@ class _ArrowIpcWriter {
 
   (Uint8List, Uint8List) _buildDictionaryBatchFlatBufferAndBody(
     int dictId,
-    ArrowStringSeries dictSeries, {
+    StringSeries dictSeries, {
     required bool isDelta,
   }) {
     final fb = FlatBufferWriter();
@@ -613,13 +613,13 @@ class _ArrowIpcWriter {
           type: listItemType,
         );
         appendColumn(childSeries);
-      } else if (col is ArrowStringSeries) {
+      } else if (col is StringSeries) {
         final offsetsBytes = Uint8List.sublistView(col.offsets);
         addBuffer(offsetsBytes);
         final usedBytes = col.offsets[col.length];
         addBuffer(Uint8List.sublistView(col.bytes, 0, usedBytes));
       } else if (col.dataType == DataType.string) {
-        final strSeries = ArrowStringSeries.fromList(col.name, [
+        final strSeries = StringSeries.fromList(col.name, [
           for (var i = 0; i < col.length; i++) col[i] as String?,
         ]);
         addBuffer(Uint8List.sublistView(strSeries.offsets));
@@ -874,7 +874,7 @@ class _ArrowIpcReader {
       }
     }
 
-    final dictionaries = <int, ArrowStringSeries>{};
+    final dictionaries = <int, StringSeries>{};
     final dictBlocks = _readBlockVector(
       footerReader,
       footerTable,
@@ -1009,7 +1009,7 @@ class _ArrowIpcReader {
   DataFrame _readStream() {
     List<_ArrowFieldDesc>? schemaFields;
     final dictFieldsById = <int, _ArrowFieldDesc>{};
-    final dictionaries = <int, ArrowStringSeries>{};
+    final dictionaries = <int, StringSeries>{};
     final batches = <DataFrame>[];
     var sawEos = false;
 
@@ -1146,7 +1146,7 @@ class _ArrowIpcReader {
     int dictBatchPos,
     Uint8List bodyBytes,
     Map<int, _ArrowFieldDesc> dictFieldsById,
-    Map<int, ArrowStringSeries> dictionaries,
+    Map<int, StringSeries> dictionaries,
   ) {
     final reader = FlatBufferReader(fbBytes);
     final dictId = reader.readInt64(dictBatchPos, 0) ?? 0;
@@ -1167,14 +1167,14 @@ class _ArrowIpcReader {
       dictionaries,
     );
     final series = df.columns.first;
-    if (series is! ArrowStringSeries) {
+    if (series is! StringSeries) {
       throw UnsupportedError(
         'DictionaryBatch for id=$dictId expected Utf8 values.',
       );
     }
     if (isDelta && dictionaries.containsKey(dictId)) {
       dictionaries[dictId] =
-          dictionaries[dictId]!.concat(series) as ArrowStringSeries;
+          dictionaries[dictId]!.concat(series) as StringSeries;
     } else {
       dictionaries[dictId] = series;
     }
@@ -1192,7 +1192,7 @@ class _ArrowIpcReader {
     final name = field.name;
     switch (field.typeCode) {
       case 5:
-        return ArrowStringSeries(
+        return StringSeries(
           name: name,
           bytes: Uint8List(0),
           offsets: Uint32List(1),
@@ -1434,7 +1434,7 @@ class _ArrowIpcReader {
     int batchPos,
     List<_ArrowFieldDesc> fields,
     Uint8List body,
-    Map<int, ArrowStringSeries> dictionaries,
+    Map<int, StringSeries> dictionaries,
   ) {
     final reader = FlatBufferReader(fbBytes);
     final compressionPos = reader.readTableOffset(batchPos, 3);
@@ -1679,7 +1679,7 @@ class _ArrowIpcReader {
                 ),
               );
 
-        return ArrowStringSeries(
+        return StringSeries(
           name: field.name,
           bytes: strBytes,
           offsets: offsets,
@@ -2054,7 +2054,7 @@ class _ArrowIpcReader {
     if (typeCode == 5) {
       var totalBytes = 0;
       for (final s in seriesList) {
-        final arrowStr = s as ArrowStringSeries;
+        final arrowStr = s as StringSeries;
         totalBytes += arrowStr.offsets[arrowStr.length];
       }
       final combinedBytes = Uint8List(totalBytes);
@@ -2064,7 +2064,7 @@ class _ArrowIpcReader {
       combinedOffsets[0] = 0;
 
       for (final s in seriesList) {
-        final arrowStr = s as ArrowStringSeries;
+        final arrowStr = s as StringSeries;
         final sBytes = arrowStr.bytes;
         final sOffsets = arrowStr.offsets;
         final usedBytes = sOffsets[arrowStr.length];
@@ -2078,7 +2078,7 @@ class _ArrowIpcReader {
         rowOffset += arrowStr.length;
       }
 
-      return ArrowStringSeries(
+      return StringSeries(
         name: name,
         bytes: combinedBytes,
         offsets: combinedOffsets,

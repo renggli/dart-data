@@ -820,10 +820,9 @@ void main() {
     });
 
     test('data-symbolic differentiation, compilation, and solving', () {
-      const x = Variable('x');
-      final df = (x.pow(3) + Fn.sin(x)).derivative('x').simplify();
+      final df = Expr.parse('x^3 + sin(x)').derivative('x').simplify();
       final fn = df.toFunction1D('x');
-      final roots = (x.pow(2) - IntegerNumber.of(4)).solve('x');
+      final roots = Expr.parse('x^2 - 4').solve('x');
       check(fn(0.0)).isCloseTo(1.0, 1e-12);
       check(roots.length).equals(2);
     });

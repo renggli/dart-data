@@ -512,7 +512,7 @@ void main() {
 
     test('coerces values for string and boolean series', () {
       final sStr = Series.fromList('s', [123, 'abc'], type: DataType.string);
-      check(sStr).isA<ArrowStringSeries>();
+      check(sStr).isA<StringSeries>();
       check(sStr.toList()).deepEquals(['123', 'abc']);
 
       final sBool = Series.fromList('b', [true, false], type: DataType.boolean);
@@ -559,17 +559,14 @@ void main() {
       check(identical(filled.fillNull(fallback), filled)).isTrue;
     });
 
-    test(
-      'ArrowStringSeries.fillNull replaces nulls without decoding strings',
-      () {
-        final s = ArrowStringSeries.fromList('str', ['hello', null, 'world']);
-        check(s.hasNulls).isTrue;
-        final filled = s.fillNull('N/A');
-        check(filled.hasNulls).isFalse;
-        check(filled.toList()).deepEquals(['hello', 'N/A', 'world']);
-        check(identical(filled.fillNull('xyz'), filled)).isTrue;
-      },
-    );
+    test('StringSeries.fillNull replaces nulls without decoding strings', () {
+      final s = StringSeries.fromList('str', ['hello', null, 'world']);
+      check(s.hasNulls).isTrue;
+      final filled = s.fillNull('N/A');
+      check(filled.hasNulls).isFalse;
+      check(filled.toList()).deepEquals(['hello', 'N/A', 'world']);
+      check(identical(filled.fillNull('xyz'), filled)).isTrue;
+    });
   });
 
   group('Series.toString implementation', () {
@@ -586,7 +583,7 @@ void main() {
       check(oSeries.toString())
           .equals('Series<Object?>(pats, length: 1, nulls: 0)');
 
-      final sSeries = ArrowStringSeries.fromList('words', ['hi', null]);
+      final sSeries = StringSeries.fromList('words', ['hi', null]);
       check(sSeries.toString())
           .equals('Series<String>(words, length: 2, nulls: 1)');
     });
@@ -601,16 +598,13 @@ void main() {
       check(concat.toList()).deepEquals(<Object?>[true, false, 10, 20]);
     });
 
-    test(
-      'ArrowStringSeries concats with BoolSeries using promoted fallback',
-      () {
-        final sSeries = ArrowStringSeries.fromList('s', ['abc']);
-        final bSeries = BoolSeries.fromList('b', [true]);
-        final concat = sSeries.concat(bSeries);
-        check(concat.length).equals(2);
-        check(concat.toList()).deepEquals(<Object?>['abc', true]);
-      },
-    );
+    test('StringSeries concats with BoolSeries using promoted fallback', () {
+      final sSeries = StringSeries.fromList('s', ['abc']);
+      final bSeries = BoolSeries.fromList('b', [true]);
+      final concat = sSeries.concat(bSeries);
+      check(concat.length).equals(2);
+      check(concat.toList()).deepEquals(<Object?>['abc', true]);
+    });
   });
 
   group('Series statistical methods', () {
@@ -722,7 +716,7 @@ void main() {
       check(sNum.median()).equals(20.0);
       check(sNum.quantile(0.5)).equals(20.0);
 
-      final sArrow = ArrowStringSeries.fromList('a', ['x', 'y']);
+      final sArrow = StringSeries.fromList('a', ['x', 'y']);
       check(sArrow.variance()).isNull;
       check(sArrow.std()).isNull;
       check(sArrow.median()).isNull;
@@ -795,13 +789,13 @@ void main() {
       check((sortedFirst[3] as double).isNaN).isTrue;
     });
 
-    test('fromList preserves typed ArrowStringSeries and BoolSeries when empty or all-null', () {
+    test('fromList preserves typed StringSeries and BoolSeries when empty or all-null', () {
       final emptyStr = Series<String>.fromList('s', []);
-      check(emptyStr).isA<ArrowStringSeries>();
+      check(emptyStr).isA<StringSeries>();
       check(emptyStr.length).equals(0);
 
       final allNullStr = Series<String?>.fromList('s', [null, null]);
-      check(allNullStr).isA<ArrowStringSeries>();
+      check(allNullStr).isA<StringSeries>();
       check(allNullStr.nullCount).equals(2);
 
       final emptyBool = Series<bool>.fromList('b', []);
@@ -881,7 +875,7 @@ void main() {
         mask: ValidityMask(3)..setNull(1),
       );
       check(nullableObj.tryFillNull(2.0)!.toList()).deepEquals([1, 2.0, 3]);
-      check(nullableObj.concat(ArrowStringSeries.fromList('s', ['x'])).toList())
+      check(nullableObj.concat(StringSeries.fromList('s', ['x'])).toList())
           .deepEquals([1, null, 3, 'x']);
 
       final unmaskedNullObj = ObjectSeries<Object?>(

@@ -30,7 +30,7 @@ List<BenchmarkSpec> _buildSpecs() {
     Series<double>.fromList('value', [
       for (var i = 0; i < filterRows; i++) rng.nextDouble() * 100.0,
     ]),
-    ArrowStringSeries.fromList('dept', [
+    StringSeries.fromList('dept', [
       for (var i = 0; i < filterRows; i++)
         if (i.isEven) 'Engineering' else 'Research',
     ]),

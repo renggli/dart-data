@@ -124,12 +124,12 @@ void main() {
           .deepEquals(['A', 'B', 'D']);
       check(concated.toList()).deepEquals(['A', null, 'B', 'A', 'B', 'D']);
 
-      final strConcat = s.concat(ArrowStringSeries.fromList('s', ['X']));
-      check(strConcat).isA<ArrowStringSeries>();
+      final strConcat = s.concat(StringSeries.fromList('s', ['X']));
+      check(strConcat).isA<StringSeries>();
       check(strConcat.toList()).deepEquals(['A', null, 'B', 'A', 'X']);
 
       final asStrings = s.toStringSeries();
-      check(asStrings).isA<ArrowStringSeries>();
+      check(asStrings).isA<StringSeries>();
       check(asStrings.toList()).deepEquals(['A', null, 'B', 'A']);
     });
 
