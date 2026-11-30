@@ -1,0 +1,37 @@
+---
+name: data-linear-tensor
+description: N-dimensional strided Tensor, unboxed Float64Tensor, Matrix, Vector, sparse direct/Krylov solvers, and dense matrix decompositions in package:data/tensor.dart and package:data/linear.dart.
+---
+
+# Linear Algebra & N-Dimensional Tensors
+
+Import `package:data/tensor.dart` for strided N-D arrays and `package:data/linear.dart` for matrices, vectors, decompositions, and solvers.
+
+## Multi-Dimensional Tensors (`package:data/tensor.dart`)
+
+- **Factories**: `Tensor.filled`, `Tensor.generate`, `Tensor.fromIterable`, `Tensor.fromObject`, `Tensor.zeros`, `Tensor.ones`, `Tensor.identity(rows, cols: ..., offset: ...)`, `Tensor.range(start, stop, step: ...)`, `Tensor.linearSpaced(start, stop, count: ..., endpoint: ...)`, and broadcasted `Tensor.select(condition, onTrue, onFalse)`.
+- **Zero-Copy Views**: `reshape`, `transpose`, `swapAxes`, `squeeze`, `unsqueeze`, `flip`, `getRange`, and `slice(const [Slice(...), Slice.all])` share memory (`sharesMemoryWith`).
+- **Elementwise & Math (`Vforce` on contiguous `Float64List`)**: `+`, `-`, `*`, `/`, unary `-`, `<`, `<=`, `>`, `>=`, `equalTo`, `notEqualTo`, `abs`, `sqrt`, `exp`, `log`, `sin`, `cos`, `tan`, `pow`, `powTensor`, `clamp`, `floor`, `ceil`, `round`.
+- **Indexing, Sorting & Reductions**: `filter(mask)`, `gather(axis, indices)`, `scatter(axis, indices, values)`, `take(indices, axis: ...)`, `repeat`, `sort(axis: ..., ascending: true)`, `sortIndices`, `cumsum`, `cumprod`, `sum`, `prod`, `mean`, `min`, `max`, `variance`, `std`, `norm`, `argmin`, `argmax`, `all`, `any`.
+- **Contractions**: `matmul` (2D & batched), `tensordot`, `innerProduct`, `outerProduct`, and `einsum('ij,jk->ik', [a, b])`.
+- **Unboxed `Float64Tensor`**: Mirrored extension type exposing `.asTypedList` and unboxed fast paths (`sumAll`, `meanAll`, `minAll`, `maxAll`, `varianceAll`, `stdAll`, `norm`, `matmul`, `sin`, `cos`, `exp`, `log`, `sqrt`, `pow`, `clamp`, axis scans/reductions).
+
+## Linear Algebra (`package:data/linear.dart`)
+
+- **Zero-Copy Tensor Bridge**: Convert rank-2 and rank-1 tensors to matrices and vectors without copying via `tensor.asMatrixView()` and `tensor.asVectorView()`.
+- **Containers**: `Matrix<T>`, `Vector<T>`, and zero-cost `Float64Matrix`, `Float64Vector`, `Float32Matrix`, `Float32Vector` extension types. Use `matrix.getUnchecked(r, c)` / `matrix[r][c]` and `matrix.scale(alpha)` (not `matrix * scalar`).
+- **Decompositions & Functions**: `.lu`, `.qr`, `.cholesky`, `.svd` (with `.pseudoinverse()`, `.nullSpace()`, `.rank`, `.cond`), `.eigenvalue` (real and `Complex`), `.expm()`, `.sqrtm()`, `.logm()`, `.det`, `.inverse()`, `.trace`.
+- **Sparse & Iterative Solvers**: `CooMatrix`, `CsrMatrix`, `CscMatrix`, `SparseOrdering` (`rcm`, `amd`), `SparseCholesky`, `SparseLU`, `solveTridiagonal`, `solveIterative` (`conjugateGradient`, `gmres`, `biCgStab`, `minres`, `lsqr`), and preconditioners (`JacobiPreconditioner`, `SsorPreconditioner`, `IncompleteLuPreconditioner`, `IncompleteCholeskyPreconditioner`).
+
+```dart
+import 'package:data/linear.dart';
+import 'package:data/tensor.dart';
+
+void main() {
+  final t = Float64Tensor.fromIterable([4.0, 1.0, 1.0, 3.0], shape: [2, 2]);
+  final mat = t.asMatrixView();
+  final b = Float64Vector.fromList([1.0, 2.0]);
+  final x = mat.cholesky.solveVector(b);
+  assert(mat.det == 11.0 && x.length == 2);
+}
+```

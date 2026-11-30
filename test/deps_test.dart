@@ -279,6 +279,46 @@ void main() {
           .toSet();
       check(lines).contains('web/');
       check(lines).contains('test/web/');
+      check(lines).contains('.agents/');
+      check(lines).not(.it()..contains('skills/'));
+    });
+  });
+
+  group('consumer skills', () {
+    const expectedSkills = [
+      'data-overview',
+      'data-linear-tensor',
+      'data-dataframe',
+      'data-numeric-stats',
+      'data-symbolic',
+    ];
+
+    test('all consumer SKILL.md files exist with valid frontmatter', () {
+      final frontmatterPattern = RegExp(
+        r'^---\r?\n([\s\S]*?)\r?\n---',
+        multiLine: false,
+      );
+      for (final skillName in expectedSkills) {
+        final file = File('skills/$skillName/SKILL.md');
+        check(file.existsSync(), because: 'Missing ${file.path}').isTrue;
+        final content = file.readAsStringSync();
+        final match = frontmatterPattern.firstMatch(content);
+        check(
+          match,
+          because: 'Missing YAML frontmatter in ${file.path}',
+        ).isNotNull();
+        final header = match!.group(1)!;
+        check(header).contains('name: $skillName');
+        final descMatch = RegExp(
+          r'^description:\s*(.+)$',
+          multiLine: true,
+        ).firstMatch(header);
+        check(
+          descMatch,
+          because: 'Missing description in ${file.path}',
+        ).isNotNull();
+        check(descMatch!.group(1)!.trim().isNotEmpty).isTrue;
+      }
     });
   });
 }

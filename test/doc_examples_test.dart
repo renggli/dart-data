@@ -770,4 +770,62 @@ void main() {
       check(spline(1.0)).isCloseTo(1.0, 1e-6);
     });
   });
+
+  group('Bundled Skills Examples', () {
+    test('data-overview acceleration guard', () {
+      final previousMode = AccelerationManager.mode;
+      try {
+        AccelerationManager.mode = AccelerationMode.dart;
+        final list = DataType.float64.newList(4, fillValue: 2.0);
+        check(Vforce.sum(x: list)).equals(8.0);
+      } finally {
+        AccelerationManager.mode = previousMode;
+      }
+    });
+
+    test('data-linear-tensor zero-copy bridge', () {
+      final t = Float64Tensor.fromIterable(
+        const [4.0, 1.0, 1.0, 3.0],
+        shape: const [2, 2],
+      );
+      final mat = t.asMatrixView();
+      final b = Float64Vector.fromList(const [1.0, 2.0]);
+      final x = mat.cholesky.solveVector(b);
+      check(mat.det).isCloseTo(11.0, 1e-10);
+      check(x.length).equals(2);
+    });
+
+    test('data-dataframe vectorized ops and Arrow IPC round-trip', () {
+      final df = DataFrame.fromColumns({
+        'group': ['A', 'A', 'B'],
+        'value': [10.0, 20.0, 30.0],
+      });
+      final values = df.typedColumn<num>('value');
+      final high = df.filter(values > 15.0);
+      final summary = df.groupBy(['group']).aggregate({
+        'value': [Agg.mean],
+      });
+      final roundTrip = DataFrame.fromArrowIpc(summary.toArrowIpc());
+      check(high.rowCount).equals(2);
+      check(roundTrip).equals(summary);
+    });
+
+    test('data-numeric-stats integration, multiple testing, and KDE', () {
+      final integral = integrate(math.sin, 0.0, math.pi);
+      final adj = adjustPValues(const [0.005, 0.03, 0.2]);
+      final kde = KernelDensity.fit(const [1.0, 1.5, 2.0, 2.2, 2.8]);
+      check(integral).isCloseTo(2.0, 1e-9);
+      check(adj.length).equals(3);
+      check(kde.density(2.0)).isGreaterThan(0.0);
+    });
+
+    test('data-symbolic differentiation, compilation, and solving', () {
+      const x = Variable('x');
+      final df = (x.pow(3) + Fn.sin(x)).derivative('x').simplify();
+      final fn = df.toFunction1D('x');
+      final roots = (x.pow(2) - IntegerNumber.of(4)).solve('x');
+      check(fn(0.0)).isCloseTo(1.0, 1e-12);
+      check(roots.length).equals(2);
+    });
+  });
 }
