@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:meta/meta.dart';
 
 import '../type/data_type.dart';
@@ -206,6 +208,258 @@ class Tensor<T> {
 
     visit(object, 0);
     return Tensor.fromIterable(flatList, shape: shape, type: type);
+  }
+
+  /// Constructs a [Tensor] of the given [shape] filled with additive zeros.
+  ///
+  /// ```dart
+  /// final t = Tensor<double>.zeros([2, 3]);
+  /// // [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
+  /// ```
+  factory zeros(List<int> shape, {DataType<T>? type}) {
+    final effectiveType = type ?? DataType.fromType<T>();
+    return Tensor<T>.filled(
+      effectiveType.field.additiveIdentity,
+      shape: shape,
+      type: effectiveType,
+    );
+  }
+
+  /// Constructs a [Tensor] of the given [shape] filled with multiplicative ones.
+  ///
+  /// ```dart
+  /// final t = Tensor<double>.ones([2, 2]);
+  /// // [[1.0, 1.0], [1.0, 1.0]]
+  /// ```
+  factory ones(List<int> shape, {DataType<T>? type}) {
+    final effectiveType = type ?? DataType.fromType<T>();
+    return Tensor<T>.filled(
+      effectiveType.field.multiplicativeIdentity,
+      shape: shape,
+      type: effectiveType,
+    );
+  }
+
+  /// Constructs a 2D [Tensor] of shape `[rows, cols ?? rows]` with ones on the
+  /// diagonal at [offset] and zeros elsewhere.
+  ///
+  /// Positive [offset] shifts above the main diagonal; negative [offset]
+  /// shifts below it. Throws an [ArgumentError] if [rows] or [cols] is
+  /// negative.
+  ///
+  /// ```dart
+  /// final eye = Tensor<double>.identity(2, cols: 3, offset: 1);
+  /// // [[0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+  /// ```
+  factory identity(int rows, {int? cols, int offset = 0, DataType<T>? type}) {
+    final colCount = cols ?? rows;
+    if (rows < 0) {
+      throw ArgumentError.value(rows, 'rows', 'Rows must be non-negative');
+    }
+    if (colCount < 0) {
+      throw ArgumentError.value(
+        colCount,
+        'cols',
+        'Columns must be non-negative',
+      );
+    }
+    final effectiveType = type ?? DataType.fromType<T>();
+    final field = effectiveType.field;
+    final tensor = Tensor<T>.filled(
+      field.additiveIdentity,
+      shape: [rows, colCount],
+      type: effectiveType,
+    );
+    final one = field.multiplicativeIdentity;
+    final startRow = math.max(0, -offset);
+    final endRow = math.min(rows, colCount - offset);
+    for (var r = startRow; r < endRow; r++) {
+      tensor.set2D(r, r + offset, one);
+    }
+    return tensor;
+  }
+
+  /// Constructs a 1D [Tensor] of evenly spaced values within the half-open
+  /// interval `[start, stop)` stepping by [step].
+  ///
+  /// Throws an [ArgumentError] if [start], [stop], or [step] is non-finite, or
+  /// if [step] is `0`.
+  ///
+  /// ```dart
+  /// final t = Tensor.range(0.0, 3.0, step: 0.5);
+  /// // [0.0, 0.5, 1.0, 1.5, 2.0, 2.5]
+  /// ```
+  static Tensor<double> range(
+    double start,
+    double stop, {
+    double step = 1.0,
+    DataType<double>? type,
+  }) {
+    if (!start.isFinite) {
+      throw ArgumentError.value(start, 'start', 'Start must be finite');
+    }
+    if (!stop.isFinite) {
+      throw ArgumentError.value(stop, 'stop', 'Stop must be finite');
+    }
+    if (!step.isFinite || step == 0.0) {
+      throw ArgumentError.value(step, 'step', 'Step must be finite and != 0');
+    }
+    final effectiveType = type ?? DataType.float64;
+    if ((step > 0 && start >= stop) || (step < 0 && start <= stop)) {
+      return Tensor<double>.internal(
+        type: effectiveType,
+        layout: Layout.empty,
+        data: effectiveType.newList(0),
+      );
+    }
+    var count = ((stop - start) / step).ceil();
+    while (count > 0) {
+      final last = start + (count - 1) * step;
+      if (step > 0 ? last < stop : last > stop) {
+        break;
+      }
+      count--;
+    }
+    final data = effectiveType.newList(count);
+    for (var i = 0; i < count; i++) {
+      data[i] = start + i * step;
+    }
+    return Tensor<double>.internal(
+      type: effectiveType,
+      layout: Layout(shape: [count]),
+      data: data,
+    );
+  }
+
+  /// Constructs a 1D [Tensor] of [count] linearly spaced values across
+  /// `[start, stop]`.
+  ///
+  /// When [endpoint] is `true` (the default), [stop] is included as the final
+  /// value; when `false`, step spacing is `(stop - start) / count`.
+  ///
+  /// ```dart
+  /// final t = Tensor.linearSpaced(0.0, 1.0, count: 5);
+  /// // [0.0, 0.25, 0.5, 0.75, 1.0]
+  /// ```
+  static Tensor<double> linearSpaced(
+    double start,
+    double stop, {
+    int count = 50,
+    bool endpoint = true,
+    DataType<double>? type,
+  }) {
+    if (!start.isFinite) {
+      throw ArgumentError.value(start, 'start', 'Start must be finite');
+    }
+    if (!stop.isFinite) {
+      throw ArgumentError.value(stop, 'stop', 'Stop must be finite');
+    }
+    if (count < 0) {
+      throw ArgumentError.value(count, 'count', 'Count must be non-negative');
+    }
+    final effectiveType = type ?? DataType.float64;
+    final data = effectiveType.newList(count);
+    if (count == 1) {
+      data[0] = start;
+    } else if (count > 1) {
+      if (start == stop) {
+        for (var i = 0; i < count; i++) {
+          data[i] = start;
+        }
+      } else {
+        final divisor = endpoint ? count - 1 : count;
+        for (var i = 0; i < count; i++) {
+          if (i == 0) {
+            data[i] = start;
+          } else if (endpoint && i == count - 1) {
+            data[i] = stop;
+          } else {
+            data[i] = start + (stop - start) * i / divisor;
+          }
+        }
+      }
+    }
+    return Tensor<double>.internal(
+      type: effectiveType,
+      layout: Layout(shape: [count]),
+      data: data,
+    );
+  }
+
+  /// Selects elements from [onTrue] where [condition] is `true`, and from
+  /// [onFalse] otherwise, broadcasting all three operands.
+  ///
+  /// ```dart
+  /// final cond = Tensor<bool>.fromIterable([true, false, true]);
+  /// final a = Tensor<int>.fromIterable([1, 2, 3]);
+  /// final b = Tensor<int>.fromIterable([10, 20, 30]);
+  /// final c = Tensor.select(cond, a, b); // [1, 20, 3]
+  /// ```
+  static Tensor<T> select<T>(
+    Tensor<bool> condition,
+    Tensor<T> onTrue,
+    Tensor<T> onFalse,
+  ) {
+    final resultType = onTrue.type;
+    if (condition.layout.isContiguous &&
+        onTrue.layout.isContiguous &&
+        onFalse.layout.isContiguous &&
+        areShapesEqual(condition.layout.shape, onTrue.layout.shape) &&
+        areShapesEqual(condition.layout.shape, onFalse.layout.shape)) {
+      final len = condition.length;
+      final outData = resultType.newList(len);
+      final condData = condition.data;
+      final trueData = onTrue.data;
+      final falseData = onFalse.data;
+      final condOff = condition.offset;
+      final trueOff = onTrue.offset;
+      final falseOff = onFalse.offset;
+      for (var i = 0; i < len; i++) {
+        outData[i] = condData[condOff + i]
+            ? trueData[trueOff + i]
+            : falseData[falseOff + i];
+      }
+      return Tensor<T>.internal(
+        type: resultType,
+        layout: Layout(shape: condition.layout.shape),
+        data: outData,
+      );
+    }
+
+    final (self: condAB, other: _) = condition.layout.broadcast(onTrue.layout);
+    final (self: condLayout, other: falseLayout) = condAB.broadcast(
+      onFalse.layout,
+    );
+    final (self: trueLayout, other: _) = onTrue.layout.broadcast(falseLayout);
+
+    final outShape = condLayout.shape;
+    final len = condLayout.length;
+    final outData = resultType.newList(len);
+    if (len > 0) {
+      final condData = condition.data;
+      final trueData = onTrue.data;
+      final falseData = onFalse.data;
+      final condIter = condLayout.indices.iterator;
+      final trueIter = trueLayout.indices.iterator;
+      final falseIter = falseLayout.indices.iterator;
+      for (
+        var i = 0;
+        i < len &&
+            condIter.moveNext() &&
+            trueIter.moveNext() &&
+            falseIter.moveNext();
+        i++
+      ) {
+        outData[i] = condData[condIter.current]
+            ? trueData[trueIter.current]
+            : falseData[falseIter.current];
+      }
+    }
+    return Tensor<T>.internal(
+      type: resultType,
+      layout: Layout(shape: outShape),
+      data: outData,
+    );
   }
 
   /// The [DataType] defining element storage, operations, and zero-values.

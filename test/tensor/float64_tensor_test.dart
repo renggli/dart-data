@@ -260,4 +260,31 @@ void main() {
       check(unsqueezed.asTypedList).identicalTo(t.asTypedList);
     });
   });
+
+  group('Float64Tensor factories and select', () {
+    test(
+      'zeros, ones, identity, range, linearSpaced, and select work unboxed',
+      () {
+        final z = Float64Tensor.zeros([2, 3]);
+        check(z.shape).deepEquals([2, 3]);
+        check(z.asTypedList).deepEquals([0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+
+        final o = Float64Tensor.ones([2, 2]);
+        check(o.asTypedList).deepEquals([1.0, 1.0, 1.0, 1.0]);
+
+        final eye = Float64Tensor.identity(2, cols: 3, offset: 1);
+        check(eye.asTypedList).deepEquals([0.0, 1.0, 0.0, 0.0, 0.0, 1.0]);
+
+        final r = Float64Tensor.range(0.0, 1.5, step: 0.5);
+        check(r.asTypedList).deepEquals([0.0, 0.5, 1.0]);
+
+        final ls = Float64Tensor.linearSpaced(0.0, 1.0, count: 3);
+        check(ls.asTypedList).deepEquals([0.0, 0.5, 1.0]);
+
+        final cond = Tensor<bool>.fromIterable([true, false, true]);
+        final sel = Float64Tensor.select(cond, ls, r);
+        check(sel.asTypedList).deepEquals([0.0, 0.5, 1.0]);
+      },
+    );
+  });
 }

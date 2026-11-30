@@ -103,6 +103,57 @@ extension type Float64Tensor._(Tensor<double> _tensor)
     Tensor<double>.fromObject(object, type: DataType.float64),
   );
 
+  /// Constructs a [Float64Tensor] of [shape] filled with zeros (`0.0`).
+  factory zeros(List<int> shape) =>
+      Float64Tensor._(Tensor<double>.zeros(shape, type: DataType.float64));
+
+  /// Constructs a [Float64Tensor] of [shape] filled with ones (`1.0`).
+  factory ones(List<int> shape) =>
+      Float64Tensor._(Tensor<double>.ones(shape, type: DataType.float64));
+
+  /// Constructs a 2D identity [Float64Tensor] of shape `[rows, cols ?? rows]`
+  /// with ones on diagonal [offset] and zeros elsewhere.
+  factory identity(int rows, {int? cols, int offset = 0}) => Float64Tensor._(
+    Tensor<double>.identity(
+      rows,
+      cols: cols,
+      offset: offset,
+      type: DataType.float64,
+    ),
+  );
+
+  /// Constructs a 1D [Float64Tensor] over `[start, stop)` stepping by [step].
+  static Float64Tensor range(double start, double stop, {double step = 1.0}) =>
+      Float64Tensor._(
+        Tensor.range(start, stop, step: step, type: DataType.float64),
+      );
+
+  /// Constructs a 1D [Float64Tensor] of [count] linearly spaced values across
+  /// `[start, stop]`.
+  static Float64Tensor linearSpaced(
+    double start,
+    double stop, {
+    int count = 50,
+    bool endpoint = true,
+  }) => Float64Tensor._(
+    Tensor.linearSpaced(
+      start,
+      stop,
+      count: count,
+      endpoint: endpoint,
+      type: DataType.float64,
+    ),
+  );
+
+  /// Selects elements from [onTrue] where [condition] is `true`, and from
+  /// [onFalse] otherwise, broadcasting all three operands.
+  static Float64Tensor select(
+    Tensor<bool> condition,
+    Tensor<double> onTrue,
+    Tensor<double> onFalse,
+  ) =>
+      Float64Tensor.fromDoubleTensor(Tensor.select(condition, onTrue, onFalse));
+
   /// Direct zero-copy access to the underlying [Float64List] buffer.
   Float64List get asTypedList => _tensor.data as Float64List;
 

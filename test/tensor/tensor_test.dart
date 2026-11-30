@@ -1071,6 +1071,130 @@ void main() {
       check(() => Tensor<int>.fromObject([1, 'bad'])).throws<ArgumentError>();
     });
   });
+
+  group('Creation factories and select', () {
+    test('zeros and ones construct matching shape and identity values', () {
+      final z = Tensor<int>.zeros([2, 3]);
+      check(z.shape).deepEquals([2, 3]);
+      check(z.toFlatList()).deepEquals([0, 0, 0, 0, 0, 0]);
+
+      final o = Tensor<double>.ones([2, 2], type: DataType.float32);
+      check(o.shape).deepEquals([2, 2]);
+      check(o.type).equals(DataType.float32);
+      check(o.toFlatList()).deepEquals([1.0, 1.0, 1.0, 1.0]);
+
+      final empty = Tensor<double>.zeros([0, 3]);
+      check(empty.shape).deepEquals([0, 3]);
+      check(empty.length).equals(0);
+    });
+
+    test('identity creates square, rectangular, shifted, and empty grids', () {
+      final sq = Tensor<int>.identity(3);
+      check(sq.shape).deepEquals([3, 3]);
+      check(sq.toFlatList()).deepEquals([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+
+      final upper = Tensor<double>.identity(2, cols: 4, offset: 1);
+      check(upper.shape).deepEquals([2, 4]);
+      check(upper.toFlatList())
+          .deepEquals([0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0]);
+
+      final lower = Tensor<int>.identity(3, cols: 2, offset: -1);
+      check(lower.shape).deepEquals([3, 2]);
+      check(lower.toFlatList()).deepEquals([0, 0, 1, 0, 0, 1]);
+
+      final outOfRange = Tensor<int>.identity(2, cols: 2, offset: 5);
+      check(outOfRange.toFlatList()).deepEquals([0, 0, 0, 0]);
+
+      check(Tensor<int>.identity(0).shape).deepEquals([0, 0]);
+      check(() => Tensor<int>.identity(-1)).throws<ArgumentError>();
+      check(() => Tensor<int>.identity(2, cols: -1)).throws<ArgumentError>();
+    });
+
+    test(
+      'range and linearSpaced generate numeric sequences and validate args',
+      () {
+        final r1 = Tensor.range(0.0, 5.0);
+        check(r1.shape).deepEquals([5]);
+        check(r1.toFlatList()).deepEquals([0.0, 1.0, 2.0, 3.0, 4.0]);
+
+        final r2 = Tensor.range(1.0, -0.5, step: -0.5);
+        check(r2.toFlatList()).deepEquals([1.0, 0.5, 0.0]);
+
+        final rEmpty = Tensor.range(5.0, 2.0, step: 1.0);
+        check(rEmpty.shape).deepEquals([0]);
+
+        final rTrim = Tensor.range(0.0, 0.3, step: 0.1);
+        check(rTrim.length).equals(3);
+
+        check(() => Tensor.range(double.nan, 1.0)).throws<ArgumentError>();
+        check(() => Tensor.range(0.0, double.infinity)).throws<ArgumentError>();
+        check(() => Tensor.range(0.0, 1.0, step: 0.0)).throws<ArgumentError>();
+
+        final ls1 = Tensor.linearSpaced(0.0, 1.0, count: 5);
+        check(ls1.shape).deepEquals([5]);
+        check(ls1.toFlatList()).deepEquals([0.0, 0.25, 0.5, 0.75, 1.0]);
+
+        final lsNoEnd = Tensor.linearSpaced(
+          0.0,
+          1.0,
+          count: 4,
+          endpoint: false,
+        );
+        check(lsNoEnd.toFlatList()).deepEquals([0.0, 0.25, 0.5, 0.75]);
+
+        final lsConst = Tensor.linearSpaced(3.0, 3.0, count: 3);
+        check(lsConst.toFlatList()).deepEquals([3.0, 3.0, 3.0]);
+
+        check(Tensor.linearSpaced(2.0, 5.0, count: 1).toFlatList())
+            .deepEquals([2.0]);
+        check(Tensor.linearSpaced(0.0, 1.0, count: 0).shape).deepEquals([0]);
+
+        check(() => Tensor.linearSpaced(double.nan, 1.0))
+            .throws<ArgumentError>();
+        check(() => Tensor.linearSpaced(0.0, double.infinity))
+            .throws<ArgumentError>();
+        check(() => Tensor.linearSpaced(0.0, 1.0, count: -1))
+            .throws<ArgumentError>();
+      },
+    );
+
+    test('select chooses element-wise across contiguous, strided, and broadcasted operands', () {
+      final cond = Tensor<bool>.fromIterable(
+        [true, false, true, false],
+        shape: [2, 2],
+      );
+      final x = Tensor<int>.fromIterable([1, 2, 3, 4], shape: [2, 2]);
+      final y = Tensor<int>.fromIterable([10, 20, 30, 40], shape: [2, 2]);
+      final res = Tensor.select(cond, x, y);
+      check(res.shape).deepEquals([2, 2]);
+      check(res.toFlatList()).deepEquals([1, 20, 3, 40]);
+
+      // Broadcasted condition [2, 1] with non-contiguous transposed onTrue & scalar onFalse
+      final condCol = Tensor<bool>.fromIterable([true, false], shape: [2, 1]);
+      final xT = x.transpose(); // [[1, 3], [2, 4]]
+      final yScalar = Tensor<int>.filled(-1, shape: const []);
+      final bRes = Tensor.select(condCol, xT, yScalar);
+      check(bRes.shape).deepEquals([2, 2]);
+      check(bRes.toFlatList()).deepEquals([1, 3, -1, -1]);
+
+      // Empty broadcasted select
+      final emptyCond = Tensor<bool>.filled(true, shape: [0, 2]);
+      final emptySel = Tensor.select(
+        emptyCond,
+        Tensor<int>.zeros([1, 2]),
+        Tensor<int>.ones([1, 1]),
+      );
+      check(emptySel.shape).deepEquals([0, 2]);
+
+      check(
+        () => Tensor.select(
+          Tensor<bool>.filled(true, shape: [2]),
+          Tensor<int>.zeros([3]),
+          Tensor<int>.ones([3]),
+        ),
+      ).throws<ArgumentError>();
+    });
+  });
 }
 
 final class _CaseInsensitiveStringDataType extends DataType<String> {
