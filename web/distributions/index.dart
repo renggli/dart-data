@@ -459,6 +459,7 @@ void selectMultivariateDistribution(
 }) {
   activeDef = null;
   activeDist = null;
+  activeMvDist = null;
   activeMvDef = def;
 
   _highlightSidebarItem(def.id);
@@ -477,10 +478,9 @@ void selectMultivariateDistribution(
   );
   syncMultivariateParameters(def, currentParamValues);
 
-  _configureMvPointControls(def, resetPoint: true);
   clearSamples(redraw: false);
   rebuildConfigInputs(def.parameters);
-  recreateDistribution();
+  recreateDistribution(resetPoint: true);
   isAppInitialized = true;
 }
 
@@ -768,14 +768,15 @@ void _syncCrossParameters({int? changedParamIndex}) {
 }
 
 /// Recreate the stats distribution using configured inputs.
-void recreateDistribution({int? changedParamIndex}) {
+void recreateDistribution({int? changedParamIndex, bool resetPoint = false}) {
   _syncCrossParameters(changedParamIndex: changedParamIndex);
   for (final cb in _paramSyncCallbacks) {
     cb();
   }
   if (isMultivariateActive) {
-    activeMvDist = activeMvDef!.creator(currentParamValues);
-    _configureMvPointControls(activeMvDef!, resetPoint: false);
+    final dist = activeMvDef!.creator(currentParamValues);
+    activeMvDist = dist;
+    _configureMvPointControls(activeMvDef!, dist, resetPoint: resetPoint);
     clearSamples(redraw: false);
     updateMultivariateTelemetry();
     updateMultivariatePointEvaluator();
@@ -1035,7 +1036,8 @@ void _clearQuantileReadouts() {
 }
 
 void _configureMvPointControls(
-  MultivariateDistributionConfig def, {
+  MultivariateDistributionConfig def,
+  MultivariateDistribution<num> dist, {
   required bool resetPoint,
 }) {
   if (def.id == 'multivariate_normal' || def.id == 'multivariate_student') {
@@ -1070,7 +1072,7 @@ void _configureMvPointControls(
     lblMvLogPdf.textContent = 'Log-Density ln f(x)';
     lblMvExtra.textContent = 'Mahalanobis d';
   } else if (def.id == 'wishart') {
-    final w = activeMvDist! as Wishart2DAdapter;
+    final w = dist as Wishart2DAdapter;
     final m = w.mean;
     final c = w.covariance;
     final x1Max = math.max(
