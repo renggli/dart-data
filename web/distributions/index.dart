@@ -841,14 +841,22 @@ void updateMultivariateTelemetry() {
   final var0 = cov.getUnchecked(0, 0);
   final var1 = cov.getUnchecked(1, 1);
   final cov01 = cov.getUnchecked(0, 1);
-  final denom = math.sqrt(math.max(0.0, var0 * var1));
-  final corr = denom > 0 ? cov01 / denom : 0.0;
-  setAttrValue(valMvCorr, formatNumber(corr));
+  if (!var0.isFinite || !var1.isFinite || !cov01.isFinite) {
+    setAttrValue(valMvCorr, 'Undefined');
+  } else {
+    final denom = math.sqrt(math.max(0.0, var0 * var1));
+    final corr = denom > 0 ? cov01 / denom : 0.0;
+    setAttrValue(valMvCorr, formatNumber(corr));
+  }
 
-  if (def.id == 'multivariate_normal') {
+  if (def.id == 'multivariate_normal' ||
+      def.id == 'multivariate_student' ||
+      def.id == 'wishart') {
     lblMvSummary.textContent = 'Determinant |Σ|';
-    final det = var0 * var1 - cov01 * cov01;
-    setAttrValue(valMvSummary, formatNumber(det));
+    final det = (var0.isFinite && var1.isFinite && cov01.isFinite)
+        ? var0 * var1 - cov01 * cov01
+        : double.nan;
+    setAttrValue(valMvSummary, det.isFinite ? formatNumber(det) : 'Undefined');
   } else {
     lblMvSummary.textContent = 'Trace tr(Σ)';
     var trace = 0.0;
@@ -1030,7 +1038,7 @@ void _configureMvPointControls(
   MultivariateDistributionConfig def, {
   required bool resetPoint,
 }) {
-  if (def.id == 'multivariate_normal') {
+  if (def.id == 'multivariate_normal' || def.id == 'multivariate_student') {
     final mu1 = currentParamValues[0];
     final mu2 = currentParamValues[1];
     final s1 = math.max(0.2, currentParamValues[2]);
@@ -1061,6 +1069,32 @@ void _configureMvPointControls(
     lblMvPdf.textContent = 'Density f(x)';
     lblMvLogPdf.textContent = 'Log-Density ln f(x)';
     lblMvExtra.textContent = 'Mahalanobis d';
+  } else if (def.id == 'wishart') {
+    final w = activeMvDist! as Wishart2DAdapter;
+    final m = w.mean;
+    final c = w.covariance;
+    final x1Max = math.max(
+      2.0,
+      m.getUnchecked(0) + 3.2 * math.sqrt(c.getUnchecked(0, 0)),
+    );
+    final x2Max = math.max(
+      2.0,
+      m.getUnchecked(1) + 3.2 * math.sqrt(c.getUnchecked(1, 1)),
+    );
+    lblMvX1.textContent = 'Diagonal x₁₁ > 0';
+    lblMvX2.textContent = 'Diagonal x₂₂ > 0';
+    _setRangeConfig(mvEvalX1Slider, mvEvalX1Input, 0.1, x1Max, 0.1);
+    _setRangeConfig(mvEvalX2Slider, mvEvalX2Input, 0.1, x2Max, 0.1);
+    if (resetPoint) {
+      mvEvalX1 = m.getUnchecked(0).clamp(0.1, x1Max);
+      mvEvalX2 = m.getUnchecked(1).clamp(0.1, x2Max);
+    } else {
+      mvEvalX1 = mvEvalX1.clamp(0.1, x1Max);
+      mvEvalX2 = mvEvalX2.clamp(0.1, x2Max);
+    }
+    lblMvPdf.textContent = 'Density f(X)';
+    lblMvLogPdf.textContent = 'Log-Density ln f(X)';
+    lblMvExtra.textContent = 'Trace tr(X)';
   } else if (def.id == 'dirichlet') {
     lblMvX1.textContent = 'Proportion x₁ ∈ (0, 1)';
     lblMvX2.textContent = 'Proportion x₂ ∈ (0, 1 − x₁)';
@@ -1131,6 +1165,13 @@ void _syncMvPointInputs({int? changedAxis}) {
     mvEvalX1Input.value = mvEvalX1.toStringAsFixed(2);
     mvEvalX2Slider.value = mvEvalX2.toStringAsFixed(2);
     mvEvalX2Input.value = mvEvalX2.toStringAsFixed(2);
+  } else if (def.id == 'wishart') {
+    mvEvalX1 = math.max(0.05, mvEvalX1);
+    mvEvalX2 = math.max(0.05, mvEvalX2);
+    mvEvalX1Slider.value = mvEvalX1.toStringAsFixed(2);
+    mvEvalX1Input.value = mvEvalX1.toStringAsFixed(2);
+    mvEvalX2Slider.value = mvEvalX2.toStringAsFixed(2);
+    mvEvalX2Input.value = mvEvalX2.toStringAsFixed(2);
   } else if (def.id == 'multinomial') {
     final n = math.max(1, currentParamValues[0].round());
     var k1 = mvEvalX1.round().clamp(0, n);
@@ -1162,23 +1203,30 @@ void updateMultivariatePointEvaluator() {
   if (def == null || dist == null) return;
 
   try {
-    if (def.id == 'multivariate_normal') {
-      final mvn = dist as MultivariateNormalDistribution;
+    if (def.id == 'multivariate_normal' || def.id == 'multivariate_student') {
       final pt = Vector<double>.fromList([
         mvEvalX1,
         mvEvalX2,
       ], type: DataType.float64);
-      final pdf = mvn.probability(pt);
-      final logPdf = mvn.logProbability(pt);
+      final pdf = dist.probability(pt);
+      final logPdf = dist.logProbability(pt);
 
-      // Mahalanobis distance sqrt((x - mu)^T Sigma^-1 (x - mu))
-      final mean = mvn.mean;
-      final cov = mvn.covariance;
-      final d1 = mvEvalX1 - mean.getUnchecked(0);
-      final d2 = mvEvalX2 - mean.getUnchecked(1);
-      final a = cov.getUnchecked(0, 0);
-      final b = cov.getUnchecked(0, 1);
-      final d = cov.getUnchecked(1, 1);
+      // Mahalanobis distance sqrt((x - mu)^T Sigma^-1 (x - mu)) using location/shape
+      final Vector<double> center;
+      final Matrix<double> scatter;
+      if (dist is MultivariateStudentDistribution) {
+        center = dist.location;
+        scatter = dist.shape;
+      } else {
+        final mvn = dist as MultivariateNormalDistribution;
+        center = mvn.mean;
+        scatter = mvn.covariance;
+      }
+      final d1 = mvEvalX1 - center.getUnchecked(0);
+      final d2 = mvEvalX2 - center.getUnchecked(1);
+      final a = scatter.getUnchecked(0, 0);
+      final b = scatter.getUnchecked(0, 1);
+      final d = scatter.getUnchecked(1, 1);
       final det = a * d - b * b;
       final mahaSq = det > 0
           ? (d * d1 * d1 - 2 * b * d1 * d2 + a * d2 * d2) / det
@@ -1191,6 +1239,21 @@ void updateMultivariatePointEvaluator() {
       setAttrValue(valMvPdf, formatNumber(pdf));
       setAttrValue(valMvLogPdf, formatNumber(logPdf));
       setAttrValue(valMvExtra, formatNumber(math.sqrt(math.max(0.0, mahaSq))));
+    } else if (def.id == 'wishart') {
+      final w = dist as Wishart2DAdapter;
+      final pt = Vector<double>.fromList([
+        mvEvalX1,
+        mvEvalX2,
+      ], type: DataType.float64);
+      final pdf = w.probability(pt);
+      final logPdf = w.logProbability(pt);
+      setAttrValue(
+        valMvPoint,
+        '(${formatNumber(mvEvalX1, precision: 2)}, ${formatNumber(mvEvalX2, precision: 2)})',
+      );
+      setAttrValue(valMvPdf, formatNumber(pdf));
+      setAttrValue(valMvLogPdf, formatNumber(logPdf));
+      setAttrValue(valMvExtra, formatNumber(mvEvalX1 + mvEvalX2));
     } else if (def.id == 'dirichlet') {
       final dir = dist as DirichletDistribution;
       final x3 = math.max(0.0, 1.0 - mvEvalX1 - mvEvalX2);
@@ -1577,8 +1640,7 @@ void drawMultivariateChart() {
   var surfNx = 52;
   var surfNy = 52;
 
-  if (def.id == 'multivariate_normal') {
-    final mvn = dist as MultivariateNormalDistribution;
+  if (def.id == 'multivariate_normal' || def.id == 'multivariate_student') {
     final mu1 = currentParamValues[0];
     final mu2 = currentParamValues[1];
     final s1 = math.max(0.2, currentParamValues[2]);
@@ -1589,10 +1651,33 @@ void drawMultivariateChart() {
       yMin: mu2 - 3.5 * s2,
       yMax: mu2 + 3.5 * s2,
     );
-    evalFn = (x, y) => mvn.probability(
+    evalFn = (x, y) => (dist as MultivariateDistribution<double>).probability(
       Vector<double>.fromList([x, y], type: DataType.float64),
     );
     zLabel = 'f(x₁, x₂)';
+  } else if (def.id == 'wishart') {
+    final w = dist as Wishart2DAdapter;
+    final m = w.mean;
+    final c = w.covariance;
+    final x1Max = math.max(
+      2.0,
+      m.getUnchecked(0) + 3.2 * math.sqrt(c.getUnchecked(0, 0)),
+    );
+    final x2Max = math.max(
+      2.0,
+      m.getUnchecked(1) + 3.2 * math.sqrt(c.getUnchecked(1, 1)),
+    );
+    xLabel = 'x₁₁';
+    yLabel = 'x₂₂';
+    domain = Bounds2D(xMin: 0.05, xMax: x1Max, yMin: 0.05, yMax: x2Max);
+    evalFn = (x, y) {
+      final val = w.probability(
+        Vector<double>.fromList([x, y], type: DataType.float64),
+      );
+      if (!val.isFinite) return double.nan;
+      return val;
+    };
+    zLabel = 'f(X)';
   } else if (def.id == 'dirichlet') {
     final dir = dist as DirichletDistribution;
     domain = const Bounds2D(xMin: 0.0, xMax: 1.0, yMin: 0.0, yMax: 1.0);
@@ -1715,11 +1800,13 @@ void drawMultivariateChart() {
     );
   }
 
-  final meanVec = dist.mean;
+  final meanVec = dist is MultivariateStudentDistribution
+      ? dist.location
+      : dist.mean;
   datasets.addAll([
     Function2DDataset(
       id: 'mv-mean',
-      label: 'Mean μ',
+      label: 'Center μ',
       xs: const <double>[],
       ys: const <double>[],
       color: '#ef4444',

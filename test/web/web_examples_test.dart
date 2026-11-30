@@ -1,7 +1,9 @@
 import 'package:checks/checks.dart';
+import 'package:data/linear.dart';
 import 'package:data/numeric.dart';
+import 'package:data/stats.dart';
 import 'package:data/symbolic.dart';
-import 'package:more/number.dart' show Complex;
+import 'package:data/type.dart';
 import 'package:test/test.dart';
 
 import '../../web/distributions/config.dart';
@@ -12,13 +14,13 @@ Expr _parsePresetBound(String raw) => Expr.parse(raw.trim());
 
 void main() {
   group('Distributions Web Example Config', () {
-    test('contains all 24 univariate and 3 multivariate distributions', () {
-      check(distributions.length).equals(24);
+    test('contains all 25 univariate and 5 multivariate distributions', () {
+      check(distributions.length).equals(25);
       final continuousCount = distributions.where((d) => d.isContinuous).length;
       final discreteCount = distributions.where((d) => !d.isContinuous).length;
       check(continuousCount).equals(16);
-      check(discreteCount).equals(8);
-      check(multivariateDistributions.length).equals(3);
+      check(discreteCount).equals(9);
+      check(multivariateDistributions.length).equals(5);
     });
 
     test('all distributions can be instantiated with default parameters', () {
@@ -43,6 +45,21 @@ void main() {
             .toList();
         final dist = def.creator(defaultParams);
         check(dist.dimensions).equals(def.dimensions);
+        final num prob = switch (def.id) {
+          'dirichlet' => (dist as MultivariateDistribution<double>).probability(
+            Vector<double>.fromList([0.3, 0.3, 0.4], type: DataType.float64),
+          ),
+          'multinomial' => (dist as MultivariateDistribution<int>).probability(
+            Vector<int>.fromList([3, 4, 3], type: DataType.integer),
+          ),
+          'wishart' => (dist as MultivariateDistribution<double>).probability(
+            Vector<double>.fromList([1.0, 1.0], type: DataType.float64),
+          ),
+          _ => (dist as MultivariateDistribution<double>).probability(
+            Vector<double>.fromList([0.0, 0.0], type: DataType.float64),
+          ),
+        };
+        check(prob.isFinite && prob >= 0.0).isTrue;
         final samples = dist.samples().take(5).toList();
         check(samples.length).equals(5);
         for (final s in samples) {

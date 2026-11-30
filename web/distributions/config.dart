@@ -44,7 +44,7 @@ class DistributionConfig {
   });
 }
 
-/// Registry containing all 24 supported distributions sorted alphabetically
+/// Registry containing all 25 supported distributions sorted alphabetically
 final List<DistributionConfig> distributions = [
   DistributionConfig(
     id: 'bernoulli',
@@ -122,6 +122,57 @@ final List<DistributionConfig> distributions = [
       ),
     ],
     creator: (p) => BinomialDistribution(p[0].toInt(), p[1]),
+  ),
+  DistributionConfig(
+    id: 'categorical',
+    name: 'Categorical',
+    description:
+        'A discrete distribution over 4 categories {0, 1, 2, 3} with relative '
+        'weights normalized to probabilities p₀ + p₁ + p₂ + p₃ = 1.',
+    isContinuous: false,
+    parameters: [
+      const ParameterConfig(
+        name: 'w0',
+        label: 'Weight k = 0',
+        min: 0.1,
+        max: 5.0,
+        defaultValue: 1.0,
+        step: 0.1,
+      ),
+      const ParameterConfig(
+        name: 'w1',
+        label: 'Weight k = 1',
+        min: 0.1,
+        max: 5.0,
+        defaultValue: 2.0,
+        step: 0.1,
+      ),
+      const ParameterConfig(
+        name: 'w2',
+        label: 'Weight k = 2',
+        min: 0.1,
+        max: 5.0,
+        defaultValue: 3.0,
+        step: 0.1,
+      ),
+      const ParameterConfig(
+        name: 'w3',
+        label: 'Weight k = 3',
+        min: 0.1,
+        max: 5.0,
+        defaultValue: 1.5,
+        step: 0.1,
+      ),
+    ],
+    creator: (p) {
+      final sum = p[0] + p[1] + p[2] + p[3];
+      return CategoricalDistribution([
+        p[0] / sum,
+        p[1] / sum,
+        p[2] / sum,
+        p[3] / sum,
+      ]);
+    },
   ),
   DistributionConfig(
     id: 'cauchy',
@@ -900,4 +951,230 @@ final List<MultivariateDistributionConfig> multivariateDistributions = [
     },
     supportLabel: (_) => 'ℝ²',
   ),
+  MultivariateDistributionConfig(
+    id: 'multivariate_student',
+    name: 'Multivariate Student-t (2D)',
+    description:
+        'A heavy-tailed bivariate elliptical distribution over ℝ² with location '
+        'μ, scatter matrix Σ (scales σ₁, σ₂ and correlation ρ), and ν degrees '
+        'of freedom.',
+    isContinuous: true,
+    dimensions: 2,
+    isSimplex: false,
+    parameters: [
+      const ParameterConfig(
+        name: 'mu1',
+        label: 'Location (μ₁)',
+        min: -5.0,
+        max: 5.0,
+        defaultValue: 0.0,
+        step: 0.1,
+      ),
+      const ParameterConfig(
+        name: 'mu2',
+        label: 'Location (μ₂)',
+        min: -5.0,
+        max: 5.0,
+        defaultValue: 0.0,
+        step: 0.1,
+      ),
+      const ParameterConfig(
+        name: 'sigma1',
+        label: 'Scale (σ₁)',
+        min: 0.2,
+        max: 4.0,
+        defaultValue: 1.0,
+        step: 0.1,
+      ),
+      const ParameterConfig(
+        name: 'sigma2',
+        label: 'Scale (σ₂)',
+        min: 0.2,
+        max: 4.0,
+        defaultValue: 1.0,
+        step: 0.1,
+      ),
+      const ParameterConfig(
+        name: 'rho',
+        label: 'Correlation (ρ)',
+        min: -0.95,
+        max: 0.95,
+        defaultValue: 0.5,
+        step: 0.05,
+      ),
+      const ParameterConfig(
+        name: 'dof',
+        label: 'Deg. of Freedom (ν)',
+        min: 1.0,
+        max: 30.0,
+        defaultValue: 5.0,
+        step: 0.5,
+      ),
+    ],
+    creator: (p) {
+      final s1 = math.max(0.2, p[2]);
+      final s2 = math.max(0.2, p[3]);
+      final rho = p[4].clamp(-0.95, 0.95);
+      final shape12 = rho * s1 * s2;
+      final loc = Vector<double>.fromList([p[0], p[1]], type: DataType.float64);
+      final shape = Matrix<double>.fromRows([
+        [s1 * s1, shape12],
+        [shape12, s2 * s2],
+      ], type: DataType.float64);
+      return MultivariateStudentDistribution(loc, shape, p[5]);
+    },
+    supportLabel: (_) => 'ℝ²',
+  ),
+  MultivariateDistributionConfig(
+    id: 'wishart',
+    name: 'Wishart (2×2 SPD)',
+    description:
+        'Matrix-variate conjugate prior over 2×2 symmetric positive-definite '
+        'matrices parameterized by scale V and ν degrees of freedom, sliced '
+        'across positive diagonal entries (x₁₁, x₂₂) with off-diagonal ρ√(x₁₁x₂₂).',
+    isContinuous: true,
+    dimensions: 2,
+    isSimplex: false,
+    parameters: [
+      const ParameterConfig(
+        name: 'v1',
+        label: 'Scale V₁₁',
+        min: 0.2,
+        max: 4.0,
+        defaultValue: 1.0,
+        step: 0.1,
+      ),
+      const ParameterConfig(
+        name: 'v2',
+        label: 'Scale V₂₂',
+        min: 0.2,
+        max: 4.0,
+        defaultValue: 1.0,
+        step: 0.1,
+      ),
+      const ParameterConfig(
+        name: 'rho',
+        label: 'Correlation (ρ)',
+        min: -0.9,
+        max: 0.9,
+        defaultValue: 0.3,
+        step: 0.05,
+      ),
+      const ParameterConfig(
+        name: 'dof',
+        label: 'Deg. of Freedom (ν)',
+        min: 2.5,
+        max: 20.0,
+        defaultValue: 6.0,
+        step: 0.5,
+      ),
+    ],
+    creator: (p) => Wishart2DAdapter.fromParameters(
+      v1: p[0],
+      v2: p[1],
+      correlation: p[2],
+      dof: p[3],
+    ),
+    supportLabel: (_) => 'SPD₂ = {X ∈ ℝ²ˣ² : X = Xᵀ ≻ 0}',
+  ),
 ];
+
+/// 2D diagonal-slice adapter exposing a 2×2 [WishartDistribution] as a
+/// [MultivariateDistribution<double>] over `(x₁₁, x₂₂)`.
+class Wishart2DAdapter extends MultivariateDistribution<double> {
+  /// Builds a [Wishart2DAdapter] from 2×2 scale entries [v1], [v2], scale
+  /// [correlation], and degrees of freedom [dof].
+  factory fromParameters({
+    required double v1,
+    required double v2,
+    required double correlation,
+    required double dof,
+  }) {
+    final safeV1 = math.max(0.2, v1);
+    final safeV2 = math.max(0.2, v2);
+    final rho = correlation.clamp(-0.9, 0.9);
+    final v12 = rho * math.sqrt(safeV1 * safeV2);
+    final scale = Matrix<double>.fromRows([
+      [safeV1, v12],
+      [v12, safeV2],
+    ], type: DataType.float64);
+    return Wishart2DAdapter._(
+      wishart: WishartDistribution(scale, dof),
+      v1: safeV1,
+      v2: safeV2,
+      v12: v12,
+      correlation: rho,
+    );
+  }
+
+  const new _({
+    required this.wishart,
+    required this.v1,
+    required this.v2,
+    required this.v12,
+    required this.correlation,
+  });
+
+  /// Underlying 2×2 Wishart distribution.
+  final WishartDistribution wishart;
+
+  /// First diagonal entry of scale matrix `V`.
+  final double v1;
+
+  /// Second diagonal entry of scale matrix `V`.
+  final double v2;
+
+  /// Off-diagonal entry `V₁₂`.
+  final double v12;
+
+  /// Off-diagonal correlation `ρ` used when evaluating 2D diagonal slices.
+  final double correlation;
+
+  @override
+  int get dimensions => 2;
+
+  @override
+  Vector<double> get mean => Vector<double>.fromList([
+    wishart.dof * v1,
+    wishart.dof * v2,
+  ], type: DataType.float64);
+
+  @override
+  Matrix<double> get covariance {
+    final nu = wishart.dof;
+    final off = 2.0 * nu * v12 * v12;
+    return Matrix<double>.fromRows([
+      [2.0 * nu * v1 * v1, off],
+      [off, 2.0 * nu * v2 * v2],
+    ], type: DataType.float64);
+  }
+
+  @override
+  double logProbability(Vector<double> x) {
+    final x1 = x.getUnchecked(0);
+    final x2 = x.getUnchecked(1);
+    if (x1.isNaN || x2.isNaN) return double.nan;
+    if (x1 <= 0.0 || x2 <= 0.0 || !x1.isFinite || !x2.isFinite) {
+      return double.negativeInfinity;
+    }
+    final x12 = correlation * math.sqrt(x1 * x2);
+    return wishart.logProbability(
+      Matrix<double>.fromRows([
+        [x1, x12],
+        [x12, x2],
+      ], type: DataType.float64),
+    );
+  }
+
+  @override
+  double probability(Vector<double> x) => math.exp(logProbability(x));
+
+  @override
+  Vector<double> sample({math.Random? random}) {
+    final m = wishart.sample(random: random);
+    return Vector<double>.fromList([
+      m.getUnchecked(0, 0),
+      m.getUnchecked(1, 1),
+    ], type: DataType.float64);
+  }
+}
