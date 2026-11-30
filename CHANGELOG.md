@@ -17,7 +17,7 @@
 - **Unified Linear Algebra Entrypoint**: `package:data/matrix.dart` and `package:data/vector.dart` barrels have been removed. Import `package:data/linear.dart` directly instead.
 - **Removed Constructors & Methods**:
   - `Vector.fromString` and `Matrix.fromString`: Parse data through `DataType` parsers or CSV/table readers in `package:data/dataframe.dart`.
-  - `Vector.fromTensor` and `Matrix.fromTensor`: Use zero-copy extension types (`Float64Matrix`, `Float64Vector`) or matrix/vector views directly.
+  - `Vector.fromTensor` and `Matrix.fromTensor`: Use zero-copy views (`tensor.asVectorView()`, `tensor.asMatrixView()`) via `TensorLinearViewExtension` / `Float64TensorLinearViewExtension`, or zero-cost extension types (`Float64Matrix`, `Float64Vector`) directly.
   - `Vector.distance` and `Vector.distanceSquared`: Use `(a - b).norm()` or `(a - b).norm() * (a - b).norm()` via vector norm operations in `package:data/linear.dart`.
 
 ## 0.15.2

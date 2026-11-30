@@ -14,7 +14,9 @@
 ///   transposition, inversion, determinant, trace, and block slicing.
 /// - [Float64Matrix], [Float64Vector], [Float32Matrix], and [Float32Vector]:
 ///   Zero-cost extension types providing direct unboxed buffer access and
-///   optimized operations for double- and single-precision floats.
+///   optimized operations for double- and single-precision floats, alongside
+///   zero-copy [TensorLinearViewExtension] (`asMatrixView`, `asVectorView`)
+///   bridges from tensors.
 /// - Sparse matrices: [CsrMatrix] (Compressed Sparse Row), [CscMatrix]
 ///   (Compressed Sparse Column), and [CooMatrix] (Coordinate list) with sparse
 ///   matrix multiplication, triangular solves, and bandwidth/fill-reducing
@@ -92,6 +94,7 @@ import 'src/linear/sparse/csr_matrix.dart';
 import 'src/linear/sparse/ordering.dart';
 import 'src/linear/sparse/sparse_cholesky.dart';
 import 'src/linear/sparse/sparse_lu.dart';
+import 'src/linear/tensor_view.dart';
 import 'src/linear/vector.dart';
 
 export 'src/linear/decomposition/cholesky.dart';
@@ -123,4 +126,5 @@ export 'src/linear/sparse/csr_matrix.dart';
 export 'src/linear/sparse/ordering.dart';
 export 'src/linear/sparse/sparse_cholesky.dart';
 export 'src/linear/sparse/sparse_lu.dart';
+export 'src/linear/tensor_view.dart';
 export 'src/linear/vector.dart';
