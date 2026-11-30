@@ -695,4 +695,209 @@ void main() {
       check(scalar.getValue([])).equals(42);
     });
   });
+
+  group('Tensor filtering, indexing, and repeat', () {
+    test(
+      'filter selects masked elements across contiguous and strided tensors',
+      () {
+        final a = Tensor<int>.fromIterable(
+          [10, 20, 30, 40, 50, 60],
+          shape: [2, 3],
+        );
+        final mask = Tensor<bool>.fromIterable(
+          [true, false, true, false, true, false],
+          shape: [2, 3],
+        );
+        final kept = a.filter(mask);
+        check(kept.shape).deepEquals([3]);
+        check(kept.toFlatList()).deepEquals([10, 30, 50]);
+
+        // Non-contiguous transposed tensor and transposed mask
+        final stridedA = a.transpose(); // shape [3, 2]
+        final stridedMask = Tensor<bool>.fromIterable(
+          [false, true, true, false, false, true],
+          shape: [2, 3],
+        ).transpose();
+        check(stridedA.filter(stridedMask).toFlatList())
+            .deepEquals([20, 30, 60]);
+
+        // Empty filter and shape mismatch
+        final empty = Tensor<int>.zeros([0, 2]);
+        check(empty.filter(Tensor<bool>.filled(false, shape: [0, 2])).shape)
+            .deepEquals([0]);
+        check(() => a.filter(Tensor<bool>.filled(true, shape: [3, 2])))
+            .throws<ArgumentError>();
+      },
+    );
+
+    test(
+      'gather indexes along axes with negative indices and strided inputs',
+      () {
+        final x = Tensor<int>.fromIterable([1, 2, 3, 4, 5, 6], shape: [2, 3]);
+        final idx1 = Tensor<int>.fromObject([
+          [2, 0],
+          [-1, 1],
+        ]);
+        final g1 = x.gather(1, idx1);
+        check(g1.shape).deepEquals([2, 2]);
+        check(g1.toNestedList() as List).deepEquals([
+          [3, 1],
+          [6, 5],
+        ]);
+
+        // Non-contiguous transposed source & negative axis
+        final xT = x.transpose(); // [3, 2]: [[1, 4], [2, 5], [3, 6]]
+        final idx0 = Tensor<int>.fromObject([
+          [2, 0],
+          [1, 1],
+        ]);
+        final g0 = xT.gather(-2, idx0);
+        check(g0.toNestedList() as List).deepEquals([
+          [3, 4],
+          [2, 5],
+        ]);
+
+        // Empty gather
+        final emptyIdx = Tensor<int>.zeros([2, 0]);
+        check(x.gather(1, emptyIdx).shape).deepEquals([2, 0]);
+
+        // Validation errors
+        check(() => Tensor<int>.filled(1, shape: const []).gather(0, idx0))
+            .throws<ArgumentError>();
+        check(() => x.gather(0, Tensor<int>.zeros([2])))
+            .throws<ArgumentError>();
+        check(() => x.gather(0, Tensor<int>.zeros([2, 2])))
+            .throws<ArgumentError>();
+        check(() => x.gather(1, Tensor<int>.filled(5, shape: [2, 1])))
+            .throws<RangeError>();
+      },
+    );
+
+    test('scatter writes values at index positions along axis', () {
+      final base = Tensor<int>.zeros([2, 3]);
+      final indices = Tensor<int>.fromObject([
+        [2, 0],
+        [1, -1],
+      ]);
+      final values = Tensor<int>.fromObject([
+        [9, 7],
+        [5, 8],
+      ]);
+      final out = base.scatter(1, indices, values);
+      check(out.toNestedList() as List).deepEquals([
+        [7, 0, 9],
+        [0, 5, 8],
+      ]);
+      // Original unchanged
+      check(base.toFlatList()).deepEquals([0, 0, 0, 0, 0, 0]);
+
+      // Empty scatter returns copy
+      check(
+        base
+            .scatter(1, Tensor<int>.zeros([2, 0]), Tensor<int>.zeros([2, 0]))
+            .shape,
+      ).deepEquals([2, 3]);
+
+      // Validation errors
+      check(() => base.scatter(0, indices, Tensor<int>.zeros([2, 1])))
+          .throws<ArgumentError>();
+      check(
+        () => base.scatter(0, Tensor<int>.zeros([2]), Tensor<int>.zeros([2])),
+      ).throws<ArgumentError>();
+      check(
+        () => base.scatter(
+          0,
+          Tensor<int>.zeros([2, 2]),
+          Tensor<int>.zeros([2, 2]),
+        ),
+      ).throws<ArgumentError>();
+      check(
+        () => base.scatter(
+          1,
+          Tensor<int>.filled(4, shape: [2, 1]),
+          Tensor<int>.filled(1, shape: [2, 1]),
+        ),
+      ).throws<RangeError>();
+    });
+
+    test('take selects flattened or axis-aligned slices', () {
+      final x = Tensor<int>.fromObject([
+        [10, 20, 30],
+        [40, 50, 60],
+      ]);
+
+      // Flattened take with multi-dim indices and negative index
+      final flatTake = x.take(
+        Tensor<int>.fromObject([
+          [0, -1],
+          [2, 3],
+        ]),
+      );
+      check(flatTake.shape).deepEquals([2, 2]);
+      check(flatTake.toNestedList() as List).deepEquals([
+        [10, 60],
+        [30, 40],
+      ]);
+
+      // Axis take on strided transposed input
+      final xT = x.transpose(); // [[10, 40], [20, 50], [30, 60]]
+      final axisTake = xT.take(Tensor<int>.fromIterable([-1, 0]), axis: 0);
+      check(axisTake.shape).deepEquals([2, 2]);
+      check(axisTake.toNestedList() as List).deepEquals([
+        [30, 60],
+        [10, 40],
+      ]);
+
+      // Empty take and validation
+      check(x.take(Tensor<int>.zeros([0])).shape).deepEquals([0]);
+      check(() => Tensor<int>.zeros([0]).take(Tensor<int>.fromIterable([0])))
+          .throws<RangeError>();
+      check(() => x.take(Tensor<int>.fromIterable([6]))).throws<RangeError>();
+      check(() => x.take(Tensor<int>.fromIterable([3]), axis: 1))
+          .throws<RangeError>();
+      check(
+        () =>
+            Tensor<int>.zeros([2, 0])
+                .take(Tensor<int>.fromIterable([0]), axis: 1),
+      ).throws<RangeError>();
+      check(() => x.take(Tensor<int>.fromIterable([5]), axis: 1))
+          .throws<RangeError>();
+      // Non-empty indices on non-empty axis with another 0-dim still validates indices
+      check(
+        () =>
+            Tensor<int>.zeros([0, 2])
+                .take(Tensor<int>.fromIterable([5]), axis: 1),
+      ).throws<RangeError>();
+    });
+
+    test('repeat duplicates elements flatly or along axis', () {
+      final x = Tensor<int>.fromObject([
+        [1, 2],
+        [3, 4],
+      ]);
+      check(x.repeat(2).toFlatList()).deepEquals([1, 1, 2, 2, 3, 3, 4, 4]);
+      check(x.repeat(0).shape).deepEquals([0]);
+
+      final r0 = x.repeat(2, axis: 0);
+      check(r0.shape).deepEquals([4, 2]);
+      check(r0.toNestedList() as List).deepEquals([
+        [1, 2],
+        [1, 2],
+        [3, 4],
+        [3, 4],
+      ]);
+
+      final r1 = x.transpose().repeat(3, axis: -1);
+      check(r1.shape).deepEquals([2, 6]);
+      check(r1.toNestedList() as List).deepEquals([
+        [1, 1, 1, 3, 3, 3],
+        [2, 2, 2, 4, 4, 4],
+      ]);
+
+      check(x.repeat(0, axis: 1).shape).deepEquals([2, 0]);
+      check(() => x.repeat(-1)).throws<ArgumentError>();
+      check(() => Tensor<int>.filled(1, shape: const []).repeat(2, axis: 0))
+          .throws<ArgumentError>();
+    });
+  });
 }

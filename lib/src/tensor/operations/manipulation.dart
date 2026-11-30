@@ -401,6 +401,394 @@ extension ManipulationTensorExtension<T> on Tensor<T> {
     return result;
   }
 
+  /// Selects elements where [mask] is `true`, returning a flat 1D [Tensor].
+  ///
+  /// Throws an [ArgumentError] if [mask] does not have the same [shape] as
+  /// this tensor.
+  Tensor<T> filter(Tensor<bool> mask) {
+    if (!areShapesEqual(shape, mask.shape)) {
+      throw ArgumentError(
+        'Mask shape ${mask.shape} must match tensor shape $shape',
+      );
+    }
+    if (length == 0) {
+      return Tensor<T>.internal(
+        type: type,
+        layout: Layout.empty,
+        data: type.newList(0),
+      );
+    }
+    if (layout.isContiguous && mask.layout.isContiguous) {
+      final len = length;
+      final srcData = data;
+      final maskData = mask.data;
+      final srcOff = offset;
+      final maskOff = mask.offset;
+      var count = 0;
+      for (var i = 0; i < len; i++) {
+        if (maskData[maskOff + i]) count++;
+      }
+      final outData = type.newList(count);
+      var outIdx = 0;
+      for (var i = 0; i < len; i++) {
+        if (maskData[maskOff + i]) {
+          outData[outIdx++] = srcData[srcOff + i];
+        }
+      }
+      return Tensor<T>.internal(
+        type: type,
+        layout: Layout(shape: [count]),
+        data: outData,
+      );
+    }
+    final kept = <T>[];
+    final valIt = layout.indices.iterator;
+    final maskIt = mask.layout.indices.iterator;
+    while (valIt.moveNext() && maskIt.moveNext()) {
+      if (mask.data[maskIt.current]) {
+        kept.add(data[valIt.current]);
+      }
+    }
+    final outData = type.newList(kept.length);
+    for (var i = 0; i < kept.length; i++) {
+      outData[i] = kept[i];
+    }
+    return Tensor<T>.internal(
+      type: type,
+      layout: Layout(shape: [kept.length]),
+      data: outData,
+    );
+  }
+
+  /// Gathers elements along [axis] at positions given by [indices].
+  ///
+  /// The [indices] tensor must have the same [rank] as this tensor and match
+  /// every dimension size except along [axis]. Negative indices wrap relative
+  /// to `shape[axis]`.
+  Tensor<T> gather(int axis, Tensor<int> indices) {
+    final normAxis = _normalizeManipulationAxis(axis, rank);
+    if (indices.rank != rank) {
+      throw ArgumentError(
+        'indices rank (${indices.rank}) must match tensor rank ($rank)',
+      );
+    }
+    for (var d = 0; d < rank; d++) {
+      if (d != normAxis && indices.shape[d] != shape[d]) {
+        throw ArgumentError(
+          'indices shape ${indices.shape} must match tensor shape $shape on non-gather axis $d',
+        );
+      }
+    }
+
+    final outShape = List<int>.from(indices.shape);
+    final outLen = indices.length;
+    final outData = type.newList(outLen);
+    if (outLen == 0) {
+      return Tensor<T>.internal(
+        type: type,
+        layout: Layout(shape: outShape),
+        data: outData,
+      );
+    }
+
+    final axisDim = shape[normAxis];
+    final axisStride = strides[normAxis];
+    final srcNoAxisStrides = List<int>.from(strides)..[normAxis] = 0;
+    final srcReset = [
+      for (var d = 0; d < rank; d++) -(outShape[d] - 1) * srcNoAxisStrides[d],
+    ];
+    final idxStrides = indices.strides;
+    final idxReset = [
+      for (var d = 0; d < rank; d++) -(outShape[d] - 1) * idxStrides[d],
+    ];
+
+    final coords = List<int>.filled(rank, 0);
+    var srcBaseOffset = offset;
+    var idxOffset = indices.offset;
+    final srcData = data;
+    final idxData = indices.data;
+
+    for (var outOffset = 0; outOffset < outLen; outOffset++) {
+      final rawIdx = idxData[idxOffset];
+      final resolved = rawIdx < 0 ? rawIdx + axisDim : rawIdx;
+      if (resolved < 0 || resolved >= axisDim) {
+        throw RangeError.range(rawIdx, -axisDim, axisDim - 1, 'indices');
+      }
+      outData[outOffset] = srcData[srcBaseOffset + resolved * axisStride];
+      for (var d = rank - 1; d >= 0; d--) {
+        if (++coords[d] < outShape[d]) {
+          srcBaseOffset += srcNoAxisStrides[d];
+          idxOffset += idxStrides[d];
+          break;
+        }
+        coords[d] = 0;
+        srcBaseOffset += srcReset[d];
+        idxOffset += idxReset[d];
+      }
+    }
+
+    return Tensor<T>.internal(
+      type: type,
+      layout: Layout(shape: outShape),
+      data: outData,
+    );
+  }
+
+  /// Returns a copy of this tensor with [values] scattered along [axis] at
+  /// positions given by [indices].
+  ///
+  /// Throws an [ArgumentError] if [indices] and [values] shapes differ, if
+  /// `indices.rank != rank`, or if non-[axis] dimensions differ from [shape].
+  Tensor<T> scatter(int axis, Tensor<int> indices, Tensor<T> values) {
+    final normAxis = _normalizeManipulationAxis(axis, rank);
+    if (indices.rank != rank) {
+      throw ArgumentError(
+        'indices rank (${indices.rank}) must match tensor rank ($rank)',
+      );
+    }
+    if (!areShapesEqual(indices.shape, values.shape)) {
+      throw ArgumentError(
+        'indices shape ${indices.shape} must match values shape ${values.shape}',
+      );
+    }
+    for (var d = 0; d < rank; d++) {
+      if (d != normAxis && indices.shape[d] != shape[d]) {
+        throw ArgumentError(
+          'indices shape ${indices.shape} must match tensor shape $shape on non-scatter axis $d',
+        );
+      }
+    }
+
+    final result = copy();
+    final total = indices.length;
+    if (total == 0) return result;
+
+    final iterShape = indices.shape;
+    final axisDim = shape[normAxis];
+    final outAxisStride = result.strides[normAxis];
+    final outNoAxisStrides = List<int>.from(result.strides)..[normAxis] = 0;
+    final outReset = [
+      for (var d = 0; d < rank; d++) -(iterShape[d] - 1) * outNoAxisStrides[d],
+    ];
+    final idxStrides = indices.strides;
+    final idxReset = [
+      for (var d = 0; d < rank; d++) -(iterShape[d] - 1) * idxStrides[d],
+    ];
+    final valStrides = values.strides;
+    final valReset = [
+      for (var d = 0; d < rank; d++) -(iterShape[d] - 1) * valStrides[d],
+    ];
+
+    final coords = List<int>.filled(rank, 0);
+    var outBaseOffset = result.offset;
+    var idxOffset = indices.offset;
+    var valOffset = values.offset;
+    final outData = result.data;
+    final idxData = indices.data;
+    final valData = values.data;
+
+    for (var step = 0; step < total; step++) {
+      final rawIdx = idxData[idxOffset];
+      final resolved = rawIdx < 0 ? rawIdx + axisDim : rawIdx;
+      if (resolved < 0 || resolved >= axisDim) {
+        throw RangeError.range(rawIdx, -axisDim, axisDim - 1, 'indices');
+      }
+      outData[outBaseOffset + resolved * outAxisStride] = valData[valOffset];
+      for (var d = rank - 1; d >= 0; d--) {
+        if (++coords[d] < iterShape[d]) {
+          outBaseOffset += outNoAxisStrides[d];
+          idxOffset += idxStrides[d];
+          valOffset += valStrides[d];
+          break;
+        }
+        coords[d] = 0;
+        outBaseOffset += outReset[d];
+        idxOffset += idxReset[d];
+        valOffset += valReset[d];
+      }
+    }
+
+    return result;
+  }
+
+  /// Selects elements by [indices] along [axis], or from the flattened tensor
+  /// when [axis] is `null`.
+  ///
+  /// The output shape replaces dimension [axis] with `indices.shape` (or equals
+  /// `indices.shape` when [axis] is `null`). Negative indices wrap relative to
+  /// the indexed dimension.
+  Tensor<T> take(Tensor<int> indices, {int? axis}) {
+    if (axis == null) {
+      final flatLen = length;
+      final outShape = List<int>.from(indices.shape);
+      final outLen = indices.length;
+      final outData = type.newList(outLen);
+      if (outLen == 0) {
+        return Tensor<T>.internal(
+          type: type,
+          layout: Layout(shape: outShape),
+          data: outData,
+        );
+      }
+      if (flatLen == 0) {
+        throw RangeError('Cannot take non-empty indices from an empty tensor');
+      }
+      final srcContiguous = layout.isContiguous ? data : toFlatList();
+      final baseOff = layout.isContiguous ? offset : 0;
+      var outPos = 0;
+      for (final rawIdx in indices.values) {
+        final resolved = rawIdx < 0 ? rawIdx + flatLen : rawIdx;
+        if (resolved < 0 || resolved >= flatLen) {
+          throw RangeError.range(rawIdx, -flatLen, flatLen - 1, 'indices');
+        }
+        outData[outPos++] = srcContiguous[baseOff + resolved];
+      }
+      return Tensor<T>.internal(
+        type: type,
+        layout: Layout(shape: outShape),
+        data: outData,
+      );
+    }
+
+    final normAxis = _normalizeManipulationAxis(axis, rank);
+    final axisDim = shape[normAxis];
+    final outShape = [
+      ...shape.sublist(0, normAxis),
+      ...indices.shape,
+      ...shape.sublist(normAxis + 1),
+    ];
+    final outLayout = Layout(shape: outShape);
+    final outLen = outLayout.length;
+    final outData = type.newList(outLen);
+    if (outLen == 0) {
+      // Still validate indices when indices is non-empty but another axis is 0
+      if (indices.isNotEmpty) {
+        if (axisDim == 0) {
+          throw RangeError('Cannot take non-empty indices from an empty axis');
+        }
+        for (final rawIdx in indices.values) {
+          final resolved = rawIdx < 0 ? rawIdx + axisDim : rawIdx;
+          if (resolved < 0 || resolved >= axisDim) {
+            throw RangeError.range(rawIdx, -axisDim, axisDim - 1, 'indices');
+          }
+        }
+      }
+      return Tensor<T>.internal(type: type, layout: outLayout, data: outData);
+    }
+    if (axisDim == 0) {
+      throw RangeError('Cannot take non-empty indices from an empty axis');
+    }
+
+    final resolvedIndices = List<int>.filled(indices.length, 0);
+    var k = 0;
+    for (final rawIdx in indices.values) {
+      final resolved = rawIdx < 0 ? rawIdx + axisDim : rawIdx;
+      if (resolved < 0 || resolved >= axisDim) {
+        throw RangeError.range(rawIdx, -axisDim, axisDim - 1, 'indices');
+      }
+      resolvedIndices[k++] = resolved;
+    }
+
+    final outerDim = shape.sublist(0, normAxis).fold(1, (p, d) => p * d);
+    final innerDim = shape.sublist(normAxis + 1).fold(1, (p, d) => p * d);
+    final idxCount = resolvedIndices.length;
+
+    if (layout.isContiguous) {
+      final srcData = data;
+      final srcOff = offset;
+      final srcOuterStride = axisDim * innerDim;
+      var dstPos = 0;
+      for (var o = 0; o < outerDim; o++) {
+        final oBase = srcOff + o * srcOuterStride;
+        for (var m = 0; m < idxCount; m++) {
+          final sBase = oBase + resolvedIndices[m] * innerDim;
+          outData.setRange(dstPos, dstPos + innerDim, srcData, sBase);
+          dstPos += innerDim;
+        }
+      }
+    } else {
+      final srcKey = List<int>.filled(rank, 0);
+      final outCoords = List<int>.filled(rank + indices.rank - 1, 0);
+      final outRank = outCoords.length;
+      final idxRank = indices.rank;
+      for (var pos = 0; pos < outLen; pos++) {
+        for (var d = 0; d < normAxis; d++) {
+          srcKey[d] = outCoords[d];
+        }
+        var flatM = 0;
+        for (var d = 0; d < idxRank; d++) {
+          flatM = flatM * indices.shape[d] + outCoords[normAxis + d];
+        }
+        srcKey[normAxis] = resolvedIndices[flatM];
+        for (var d = normAxis + 1; d < rank; d++) {
+          srcKey[d] = outCoords[d + idxRank - 1];
+        }
+        outData[pos] = data[layout.toIndex(srcKey)];
+        for (var d = outRank - 1; d >= 0; d--) {
+          if (++outCoords[d] < outShape[d]) break;
+          outCoords[d] = 0;
+        }
+      }
+    }
+
+    return Tensor<T>.internal(type: type, layout: outLayout, data: outData);
+  }
+
+  /// Repeats each element [repeats] times along [axis], or flattened when
+  /// [axis] is `null`.
+  ///
+  /// Throws an [ArgumentError] if [repeats] is negative.
+  Tensor<T> repeat(int repeats, {int? axis}) {
+    if (repeats < 0) {
+      throw ArgumentError.value(repeats, 'repeats', 'Repeats must be >= 0');
+    }
+    if (axis == null) {
+      final outLen = length * repeats;
+      final outData = type.newList(outLen);
+      if (outLen > 0) {
+        var pos = 0;
+        for (final value in values) {
+          for (var r = 0; r < repeats; r++) {
+            outData[pos++] = value;
+          }
+        }
+      }
+      return Tensor<T>.internal(
+        type: type,
+        layout: Layout(shape: [outLen]),
+        data: outData,
+      );
+    }
+
+    final normAxis = _normalizeManipulationAxis(axis, rank);
+    final outShape = List<int>.from(shape);
+    outShape[normAxis] = shape[normAxis] * repeats;
+    final outLayout = Layout(shape: outShape);
+    final outData = type.newList(outLayout.length);
+    if (outLayout.length == 0) {
+      return Tensor<T>.internal(type: type, layout: outLayout, data: outData);
+    }
+
+    final contiguous = layout.isContiguous ? this : copy();
+    final outerDim = shape.sublist(0, normAxis).fold(1, (p, d) => p * d);
+    final axisDim = shape[normAxis];
+    final innerDim = shape.sublist(normAxis + 1).fold(1, (p, d) => p * d);
+    final srcData = contiguous.data;
+    final srcOff = contiguous.offset;
+    var dstPos = 0;
+    for (var o = 0; o < outerDim; o++) {
+      for (var a = 0; a < axisDim; a++) {
+        final sBase = srcOff + (o * axisDim + a) * innerDim;
+        for (var r = 0; r < repeats; r++) {
+          outData.setRange(dstPos, dstPos + innerDim, srcData, sBase);
+          dstPos += innerDim;
+        }
+      }
+    }
+
+    return Tensor<T>.internal(type: type, layout: outLayout, data: outData);
+  }
+
   static void _copyStrided<E>({
     required List<E> srcData,
     required Layout srcLayout,
@@ -439,5 +827,16 @@ extension ManipulationTensorExtension<T> on Tensor<T> {
         dstOffset += dstReset[d];
       }
     }
+  }
+
+  static int _normalizeManipulationAxis(int axis, int rank) {
+    if (rank == 0) {
+      throw ArgumentError('Operation requires tensor rank >= 1');
+    }
+    final normalized = axis < 0 ? axis + rank : axis;
+    if (normalized < 0 || normalized >= rank) {
+      throw RangeError.range(axis, -rank, rank - 1, 'axis');
+    }
+    return normalized;
   }
 }

@@ -388,6 +388,31 @@ extension ReductionTensorExtension<T> on Tensor<T> {
         target: target,
       );
 
+  /// Computes the cumulative sum of elements along [axis], or over flattened
+  /// row-major order when [axis] is `null`.
+  Tensor<T> cumsum({int? axis, Tensor<T>? target}) =>
+      _cumulativeScan(isProduct: false, axis: axis, target: target);
+
+  /// Computes the cumulative product of elements along [axis], or over flattened
+  /// row-major order when [axis] is `null`.
+  Tensor<T> cumprod({int? axis, Tensor<T>? target}) =>
+      _cumulativeScan(isProduct: true, axis: axis, target: target);
+
+  /// Returns a sorted copy of this tensor along [axis], ordering values in
+  /// ascending order by default and placing `NaN` values last.
+  ///
+  /// Uses a deterministic stable sort. Throws an [ArgumentError] if [rank]
+  /// is `0`.
+  Tensor<T> sort({int axis = -1, bool ascending = true}) =>
+      _sortAxis<T>(axis: axis, ascending: ascending, returnIndices: false);
+
+  /// Returns the integer indices that would stably sort this tensor along
+  /// [axis], placing `NaN` values last.
+  ///
+  /// Throws an [ArgumentError] if [rank] is `0`.
+  Tensor<int> sortIndices({int axis = -1, bool ascending = true}) =>
+      _sortAxis<int>(axis: axis, ascending: ascending, returnIndices: true);
+
   Tensor<T> _reduceAxis({
     int? axis,
     required bool keepDims,
@@ -593,6 +618,176 @@ extension ReductionTensorExtension<T> on Tensor<T> {
       count: count,
       axisStride: layout.strides[normalizedAxis],
     );
+  }
+
+  Tensor<T> _cumulativeScan({
+    required bool isProduct,
+    int? axis,
+    Tensor<T>? target,
+  }) {
+    final field = type.field;
+    if (axis == null) {
+      final outShape = [length];
+      _validateTargetShape(target, outShape);
+      final hasHazard = target != null && sharesMemory(target.data, data);
+      final outTensor = (target != null && !hasHazard)
+          ? target
+          : Tensor<T>.filled(type.defaultValue, shape: outShape, type: type);
+      if (length == 0) {
+        return target ?? outTensor;
+      }
+
+      if (layout.isContiguous &&
+          outTensor.layout.isContiguous &&
+          data is Float64List &&
+          outTensor.data is Float64List) {
+        final src = data as Float64List;
+        final dst = outTensor.data as Float64List;
+        final sOff = offset;
+        final dOff = outTensor.offset;
+        var acc = src[sOff];
+        dst[dOff] = acc;
+        if (isProduct) {
+          for (var i = 1; i < length; i++) {
+            acc *= src[sOff + i];
+            dst[dOff + i] = acc;
+          }
+        } else {
+          for (var i = 1; i < length; i++) {
+            acc += src[sOff + i];
+            dst[dOff + i] = acc;
+          }
+        }
+      } else {
+        final dstData = outTensor.data;
+        final dstIt = outTensor.layout.indices.iterator;
+        var isFirst = true;
+        var acc = type.defaultValue;
+        for (final val in values) {
+          acc = isFirst
+              ? val
+              : (isProduct ? field.mul(acc, val) : field.add(acc, val));
+          isFirst = false;
+          dstIt.moveNext();
+          dstData[dstIt.current] = acc;
+        }
+      }
+
+      if (hasHazard) {
+        outTensor.copy(target: target);
+        return target;
+      }
+      return outTensor;
+    }
+
+    if (rank == 0) {
+      throw ArgumentError('Cumulative scan along axis requires rank >= 1');
+    }
+    final normAxis = _normalizeReductionAxis(axis, rank);
+    final outShape = layout.shape;
+    _validateTargetShape(target, outShape);
+    final hasHazard = target != null && sharesMemory(target.data, data);
+    final outTensor = (target != null && !hasHazard)
+        ? target
+        : Tensor<T>.filled(type.defaultValue, shape: outShape, type: type);
+
+    final axisLen = outShape[normAxis];
+    if (length == 0 || axisLen == 0) {
+      return target ?? outTensor;
+    }
+
+    final srcData = data;
+    final dstData = outTensor.data;
+    final srcAxisStride = strides[normAxis];
+    final dstAxisStride = outTensor.strides[normAxis];
+    final fiberShape = _reducedShape(outShape, normAxis, false);
+    final fiberLayout = Layout(shape: fiberShape);
+
+    for (final key in fiberLayout.keys) {
+      var sOff = _fiberBaseOffset(key, normAxis, false);
+      final inKey = List<int>.from(key)..insert(normAxis, 0);
+      var dOff = outTensor.layout.toIndex(inKey);
+      var acc = srcData[sOff];
+      dstData[dOff] = acc;
+      for (var k = 1; k < axisLen; k++) {
+        sOff += srcAxisStride;
+        dOff += dstAxisStride;
+        final val = srcData[sOff];
+        acc = isProduct ? field.mul(acc, val) : field.add(acc, val);
+        dstData[dOff] = acc;
+      }
+    }
+
+    if (hasHazard) {
+      outTensor.copy(target: target);
+      return target;
+    }
+    return outTensor;
+  }
+
+  Tensor<R> _sortAxis<R>({
+    required int axis,
+    required bool ascending,
+    required bool returnIndices,
+  }) {
+    if (rank == 0) {
+      throw ArgumentError('Cannot sort a rank-0 scalar tensor');
+    }
+    final normAxis = _normalizeReductionAxis(axis, rank);
+    final outShape = layout.shape;
+    final outType = returnIndices
+        ? DataType.int32 as DataType<R>
+        : type as DataType<R>;
+    final outTensor = Tensor<R>.filled(
+      outType.defaultValue,
+      shape: outShape,
+      type: outType,
+    );
+    if (length == 0) return outTensor;
+
+    final axisLen = outShape[normAxis];
+    final srcAxisStride = strides[normAxis];
+    final outAxisStride = outTensor.strides[normAxis];
+    final cmp = type.comparator;
+    final srcData = data;
+    final outData = outTensor.data;
+    final fiberLayout = Layout(shape: _reducedShape(outShape, normAxis, false));
+    final order = List<int>.filled(axisLen, 0);
+
+    for (final key in fiberLayout.keys) {
+      final sBase = _fiberBaseOffset(key, normAxis, false);
+      final inKey = List<int>.from(key)..insert(normAxis, 0);
+      final dBase = outTensor.layout.toIndex(inKey);
+      for (var k = 0; k < axisLen; k++) {
+        order[k] = k;
+      }
+      order.sort((i, j) {
+        final a = srcData[sBase + i * srcAxisStride];
+        final b = srcData[sBase + j * srcAxisStride];
+        final aNan = a is num && a.isNaN;
+        final bNan = b is num && b.isNaN;
+        if (aNan && bNan) return i.compareTo(j);
+        if (aNan) return 1;
+        if (bNan) return -1;
+        final c = cmp(a, b);
+        if (c != 0) return ascending ? c : -c;
+        return i.compareTo(j);
+      });
+      var dOff = dBase;
+      if (returnIndices) {
+        for (var k = 0; k < axisLen; k++) {
+          outData[dOff] = order[k] as R;
+          dOff += outAxisStride;
+        }
+      } else {
+        for (var k = 0; k < axisLen; k++) {
+          outData[dOff] = srcData[sBase + order[k] * srcAxisStride] as R;
+          dOff += outAxisStride;
+        }
+      }
+    }
+
+    return outTensor;
   }
 }
 

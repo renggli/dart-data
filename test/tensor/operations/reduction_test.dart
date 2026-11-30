@@ -419,4 +419,115 @@ void main() {
       check(intMin.getValue([])).equals(1);
     });
   });
+
+  group('Tensor cumulative scans and sorting', () {
+    test(
+      'cumsum and cumprod operate flatly, along axis, strided, and hazard-safe',
+      () {
+        final a = Tensor<double>.fromIterable(
+          [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+          shape: [2, 3],
+        );
+
+        check(a.cumsum().toFlatList())
+            .deepEquals([1.0, 3.0, 6.0, 10.0, 15.0, 21.0]);
+        check(a.cumprod().toFlatList())
+            .deepEquals([1.0, 2.0, 6.0, 24.0, 120.0, 720.0]);
+
+        check(a.cumsum(axis: 0).toNestedList() as List).deepEquals([
+          [1.0, 2.0, 3.0],
+          [5.0, 7.0, 9.0],
+        ]);
+        check(a.cumprod(axis: -1).toNestedList() as List).deepEquals([
+          [1.0, 2.0, 6.0],
+          [4.0, 20.0, 120.0],
+        ]);
+
+        // Strided transposed input and hazard-safe target
+        final aT = a.transpose(); // [[1, 4], [2, 5], [3, 6]]
+        check(aT.cumsum().toFlatList())
+            .deepEquals([1.0, 5.0, 7.0, 12.0, 15.0, 21.0]);
+        check(aT.cumsum(axis: 1).toNestedList() as List).deepEquals([
+          [1.0, 5.0],
+          [2.0, 7.0],
+          [3.0, 9.0],
+        ]);
+
+        final sharedFlat = Tensor<double>.internal(
+          type: DataType.float64,
+          layout: Layout(shape: [6]),
+          data: a.data,
+        );
+        check(a.cumsum(target: sharedFlat)).equals(sharedFlat);
+        check(sharedFlat.toFlatList())
+            .deepEquals([1.0, 3.0, 6.0, 10.0, 15.0, 21.0]);
+
+        final b = Tensor<int>.fromIterable([1, 2, 3, 4], shape: [2, 2]);
+        final sharedAxis = Tensor<int>.internal(
+          type: DataType.int32,
+          layout: Layout(shape: [2, 2]),
+          data: b.data,
+        );
+        check(b.cumprod(axis: 0, target: sharedAxis)).equals(sharedAxis);
+        check(sharedAxis.toFlatList()).deepEquals([1, 2, 3, 8]);
+
+        // Empty and scalar edge cases
+        check(Tensor<double>.zeros([0]).cumsum().shape).deepEquals([0]);
+        check(Tensor<double>.zeros([0, 2]).cumsum(axis: 1).shape)
+            .deepEquals([0, 2]);
+        check(() => Tensor<double>.filled(1.0, shape: const []).cumsum(axis: 0))
+            .throws<ArgumentError>();
+      },
+    );
+
+    test(
+      'sort and sortIndices sort fibers deterministically with NaN last',
+      () {
+        final t = Tensor<double>.fromIterable(
+          [3.0, double.nan, 1.0, 2.0, 2.0, -5.0],
+          shape: [2, 3],
+        );
+
+        final asc = t.sort(axis: 1);
+        check(asc.getValue([0, 0])).equals(1.0);
+        check(asc.getValue([0, 1])).equals(3.0);
+        check(asc.getValue([0, 2]).isNaN).isTrue;
+        check(asc.getValue([1, 0])).equals(-5.0);
+        check(asc.getValue([1, 1])).equals(2.0);
+        check(asc.getValue([1, 2])).equals(2.0);
+
+        final idxAsc = t.sortIndices(axis: 1);
+        check(idxAsc.toNestedList() as List).deepEquals([
+          [2, 0, 1],
+          [2, 0, 1], // tie preserves original index order 0 before 1
+        ]);
+
+        final desc = t.sort(axis: -1, ascending: false);
+        check(desc.getValue([0, 0])).equals(3.0);
+        check(desc.getValue([0, 1])).equals(1.0);
+        check(desc.getValue([0, 2]).isNaN).isTrue; // NaN always last
+
+        final idxDesc = t.sortIndices(axis: 1, ascending: false);
+        check(idxDesc.toNestedList() as List).deepEquals([
+          [0, 2, 1],
+          [0, 1, 2], // stable tie preserves 0 before 1
+        ]);
+
+        // Transposed non-contiguous sort and empty sort
+        final ints = Tensor<int>.fromIterable(
+          [4, 1, 3, 2],
+          shape: [2, 2],
+        ).transpose();
+        check(ints.sort(axis: 0).toNestedList() as List).deepEquals([
+          [1, 2],
+          [4, 3],
+        ]);
+        check(Tensor<int>.zeros([2, 0]).sort().shape).deepEquals([2, 0]);
+        check(() => Tensor<int>.filled(1, shape: const []).sort())
+            .throws<ArgumentError>();
+        check(() => Tensor<int>.filled(1, shape: const []).sortIndices())
+            .throws<ArgumentError>();
+      },
+    );
+  });
 }
