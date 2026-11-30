@@ -8,6 +8,7 @@ library;
 
 import 'dart:io';
 
+// ignore: depend_on_referenced_packages
 import 'package:args/args.dart';
 
 import 'benchmark_suites/benchmark_suite.dart';

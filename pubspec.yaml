@@ -1,7 +1,9 @@
 name: data
-version: 0.16.0
+version: 1.0.0
 
 homepage: https://github.com/renggli/dart-data
+repository: https://github.com/renggli/dart-data
+issue_tracker: https://github.com/renggli/dart-data/issues
 description: Scientific computing for Dart — vectors, matrices, tensors, 
   linear algebra (BLAS/LAPACK), Arrow DataFrames, statistics, probability,
   symbolic calculus, FFT, and numeric solvers.
@@ -15,13 +17,13 @@ topics:
 environment:
   sdk: ^3.14.0
 dependencies:
-  args: ^2.7.0
   collection: ^1.19.1
   ffi: ^2.2.0
   meta: ^1.19.0
   more: ^4.9.0
   petitparser: ^7.1.0
 dev_dependencies:
+  args: ^2.7.0
   build_runner: ^2.16.2
   build_web_compilers: ^4.8.12
   checks: ^0.4.0

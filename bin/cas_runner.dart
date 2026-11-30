@@ -10,6 +10,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
+// ignore: depend_on_referenced_packages
 import 'package:args/args.dart';
 import 'package:more/printer.dart';
 

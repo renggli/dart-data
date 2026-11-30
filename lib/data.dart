@@ -27,7 +27,7 @@
 ///   instructions.
 /// - **Symbolic Computation** (`symbolic.dart`): Exact algebraic expressions
 ///   ([Expr]), analytical differentiation, Taylor expansions, LaTeX formatting,
-///   and JIT compilation.
+///   and bytecode VM compilation.
 /// - **Numerical Analysis** (`numeric.dart`): Numerical root-finding ([solve]),
 ///   numerical integration ([integrate]), ODE solvers ([solveOde]), and
 ///   linear/polynomial regression ([leastSquares], [linearRegression]).

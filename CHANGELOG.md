@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.0.0
+
+- **Packaging & API Stabilization**:
+  - Moved `args` from `dependencies` to `dev_dependencies`.
+  - Hid internal bytecode VM `Op` enum from `package:data/symbolic.dart`.
+  - Added canonical `example/example.dart` and subsystem demos (`dataframe_demo.dart`, `tensor_demo.dart`, `acceleration_demo.dart`).
+  - Added bundled first-party AI agent skills under `skills/`.
+- **Tensors (`package:data/tensor.dart`, `package:data/linear.dart`)**:
+  - Standard factories `Tensor.zeros`, `Tensor.ones`, `Tensor.identity`, `Tensor.range`, `Tensor.linearSpaced`, and `Tensor.select`.
+  - Elementwise `sin`, `cos`, `tan`, `pow`, `powTensor`, `clamp`, `floor`, `ceil`, `round` with `Vforce` dispatch.
+  - Indexing and scans `filter`, `gather`, `scatter`, `take`, `repeat`, `sort`, `sortIndices`, `cumsum`, `cumprod`.
+  - Completed unboxed `Float64Tensor` `matmul`, scalar/axis reductions, and `Vforce` math fast paths.
+  - Added zero-copy `asMatrixView()` / `asVectorView()` extensions in `package:data/linear.dart`.
+- **Linear Algebra (`package:data/linear.dart`)**:
+  - Sparse direct solvers `SparseCholesky` and `SparseLU`, fill-reducing orderings (`SparseOrdering.rcm`, `amd`), preconditioners (`JacobiPreconditioner`, `SsorPreconditioner`, `IncompleteLuPreconditioner`, `IncompleteCholeskyPreconditioner`), and iterative Krylov solvers (`solveIterative`).
+  - Matrix functions `expm`, `sqrtm`, `logm`, matrix norms (`norm1`, `norm2`, `normFrobenius`, `normInfinity`, `cond`, `rank`, `nullSpace`), complex `EigenvalueDecomposition`, and `Float32Matrix` / `Float32Vector` extension types.
+- **DataFrames (`package:data/dataframe.dart`)**:
+  - Added `DateTimeSeries`, `DurationSeries`, `CategoricalSeries`, eager vectorized `Series` operators, `RollingSeries`/`ExpandingSeries` windows, `DataFrame.filter(BoolSeries)`, `explode`, Apache Arrow IPC with pure-Dart `ArrowCompression.lz4Frame`, and Arrow C Data interface (`exportTo` / `importFrom`).
+- **Numeric & Polynomials (`package:data/numeric.dart`, `package:data/polynomial.dart`)**:
+  - Added `OdeMethod.radau5`, `OdeEvent`, `OdeSolution.at`, native active-set L-BFGS-B, simplex `solveLinearProgram`, N-D cubature `integrateN`, `linearSpaced`/`sampleCurve`, `rfft`/`dct`/`stft`/`filterSignal`/`filtfilt`, `Polynomial.interpolate`, `RationalFunction.pade`, and spectral `ChebyshevSeries`.
+- **Statistics (`package:data/stats.dart`)**:
+  - Expanded to 30 probability distributions (adding `CategoricalDistribution`, `MultivariateStudentDistribution`, `WishartDistribution`, and `.fit` factories for `MultivariateNormalDistribution` / `DirichletDistribution`), `adjustPValues` (`MultipleTestingMethod`), `OrdinaryLeastSquares`, `fitGlm`, `fitRidge`, `fitLasso`, `KernelDensity`, and FFT-accelerated `acf`/`pacf`/`ljungBoxTest`.
+
 ## 0.16.0
 
 - Multi-dimensional `Tensor` subsystem with strided layouts, broadcasting, slicing, contractions, and Einstein summation.
