@@ -53,6 +53,7 @@ This document describes the achieved architecture across all subsystems of `pack
     - Expose `asTypedList` property providing direct, unboxed access to the underlying `Float64List` or `Float32List` storage buffer.
     - Fast contiguous element access: inlined indexers bypass generic checks and bounds-checking cascades.
     - Implement inlined arithmetic operators (`+`, `-`, `*`, `/`, `-()`, `scale`) that bypass generic field abstraction and execute contiguous vector loops directly on `Float64List`/`Float32List` buffers.
+    - On `Float64Tensor`: mirror `Tensor` creation factories and conditional selection (`zeros`, `ones`, `identity`, `range`, `linearSpaced`, `select`), dispatch unboxed `matmul` (`Blas.dgemm`), `norm` (`Blas.dnrm2`), scalar reductions (`sumAll`, `meanAll`, `minAll`, `maxAll`, `varianceAll`, `stdAll`), axis reductions and cumulative scans (`sum`, `prod`, `mean`, `min`, `max`, `variance`, `std`, `cumsum`, `cumprod`), and vectorized elementwise ops (`abs`, `sqrt`, `exp`, `log`, `sin`, `cos`, `tan`, `pow`, `powTensor`, `clamp`, `floor`, `ceil`, `round`) via `Vforce` on contiguous views with clean strided fallbacks.
     - On `Float64Matrix`/`Float32Matrix`: matrix multiplication (`*`) routes directly to native BLAS `dgemm`/`sgemm`, `apply` to `dgemv`/`sgemv`, `syrk` to `dsyrk`/`ssyrk`, and `solve` to LAPACK `dgesv`/`sgesv`.
     - On `Float64Vector`/`Float32Vector`: algebraic inner product (`dot`) routes directly to BLAS `ddot`/`sdot`, and Euclidean norm (`norm([pNorm = 2])`) routes directly to BLAS `dnrm2`/`snrm2` when `p = 2`.
     - Seamless subtyping: `Float64Tensor implements Tensor<double>`, `Float64Matrix`/`Float32Matrix implement Matrix<double>`, and `Float64Vector`/`Float32Vector implement Vector<double>`, enabling them to pass transparently into any existing API accepting generic floating-point containers.
@@ -96,16 +97,20 @@ This document describes the achieved architecture across all subsystems of `pack
 
 - **Reasoning**: Data science workflows require flexible axis aggregations and structural reshaping.
 - **Implementation & Constraints**:
-  - Reductions in `lib/src/tensor/operations/reduction.dart` (`sum`, `prod`, `mean`, `min`, `max`, `std`, `variance`, `argmin`, `argmax`, and boolean quantifiers `all`, `any`) support arbitrary `axis`, `keepDims`, and `target` options, with overflow-safe Welford mean and `ScaledNormAccumulator` standard deviation / `L_p` norm fallbacks.
+  - Standard creation & selection constructors on `Tensor<T>` (`zeros`, `ones`, `identity`, `range`, `linearSpaced`, `select`) construct numeric grids and perform 3-way broadcasted conditional selection.
+  - Elementwise arithmetic, `Vforce`-accelerated transcendentals (`sqrt`, `exp`, `log`, `sin`, `cos`, `tan`, `pow`, `powTensor`), clamping (`clamp`), and rounding (`floor`, `ceil`, `round`) in `lib/src/tensor/operations/operation.dart` dispatch on `type` rather than runtime element values to guarantee identical VM and `dart2js`/`dart2wasm` semantics.
+  - Reductions in `lib/src/tensor/operations/reduction.dart` (`sum`, `prod`, `mean`, `min`, `max`, `std`, `variance`, `argmin`, `argmax`, `cumsum`, `cumprod`, `sort`, `sortIndices`, and boolean quantifiers `all`, `any`) support arbitrary `axis`, `keepDims`, and `target` options, with overflow-safe Welford mean, `ScaledNormAccumulator` standard deviation / `L_p` norm fallbacks, and deterministic stable sorting with `NaN` placed last.
   - Axis reductions maintain accumulator buffers and stride directly along fibers without per-element coordinate allocation.
   - Element-wise comparisons include `equalTo` and `notEqualTo`; boolean operations include `~`, `&`, `|`, and `^`.
-  - Structural operations in `lib/src/tensor/operations/manipulation.dart`:
+  - Structural & indexing operations in `lib/src/tensor/operations/manipulation.dart`:
     - `concatenate` / `concatenateAll`: Joins tensors along an existing axis using contiguous block copies or zero-allocation strided odometers.
     - `stack` / `stackAll`: Inserts a new dimension and concatenates along it.
     - `tile`: Replicates tensor dimensions periodically.
     - `pad`: Pads boundaries with specified constant fill values.
     - `split`: Divides a tensor along a specified axis into equal chunks as zero-copy views; validates positive chunk count and exact divisibility.
     - `splitWithSizes`: Partitions a tensor along a specified axis into chunks matching given partition sizes as zero-copy views; validates non-negative sizes and exact size sum matching.
+    - `filter`: Selects elements where a matching-shape boolean mask is `true` into a flat 1D tensor.
+    - `gather` / `scatter` / `take` / `repeat`: Axis-aware indexing, scattering, slice selection, and element repetition supporting negative indices wrapped modulo axis length.
   - Multi-axis strided slicing in `lib/src/tensor/layout.dart` and `lib/src/tensor/tensor.dart`:
     - `Slice(start, end, step)`: Specifies range and stride per axis, with `Slice.all` selecting all elements.
     - `Layout.slice(slices)` and `Tensor.slice(slices)`: Constructs zero-copy strided views recalculating `offset`, `shape`, `strides`, `length`, and `isContiguous`.
@@ -136,6 +141,7 @@ This document describes the achieved architecture across all subsystems of `pack
 - **Implementation & Constraints**:
   - `Matrix<T>` wraps a `Tensor<T>` where `rank == 2`. Dimensions are `rowCount = shape[0]` and `colCount = shape[1]`.
   - `Vector<T>` wraps a `Tensor<T>` where `rank == 1`. Dimension is `length = shape[0]`.
+  - `TensorLinearViewExtension` (`asMatrixView()`, `asVectorView()`) and `Float64TensorLinearViewExtension` in `lib/src/linear/tensor_view.dart` construct zero-copy rank-validated `Matrix<T>`/`Vector<T>` (and `Float64Matrix`/`Float64Vector`) views directly over strided tensors without copying.
   - Operations like `matrix.transposed`, `matrix.conjugateTranspose`, `matrix.row(i)`, `matrix.col(j)`, and `matrix.diagonal()` return views or conjugated adjoints backed by the underlying tensor elements (`Float64Matrix.conjugateTranspose` redeclares to `transposed`). Matrices expose `isEmpty`, `isNotEmpty`, `isSquare`, `isSymmetric`, `isHermitian`, `isDiagonal`, `isLowerTriangular`, and `isUpperTriangular`; vectors expose `isEmpty` and `isNotEmpty`.
   - **Trace & Diagonal Extraction**:
     - `matrix.diagonal()` returns a zero-copy 1D view of the main diagonal; `Matrix.identity` and `Matrix.diagonal` initialize diagonals in `O(N)` writes without per-element closures.

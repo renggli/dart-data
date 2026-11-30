@@ -28,4 +28,3 @@
 ## 3. Subsystem Design Docs
 
 - [skills.md](skills.md): Agent skills packaging under `skills/`.
-- [tensor.md](tensor.md): Tensor reductions along axes, element-wise `Vforce` ops, and `Float64Tensor` fast paths.

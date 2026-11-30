@@ -13,25 +13,34 @@
 /// - **Generalized Stride Layouts ([Layout])**: Strided indexing mapping
 ///   N-dimensional coordinates `(k_0, ..., k_{r-1})` to flat buffer offsets in
 ///   `O(1)` time.
+/// - **Creation Factories & Selection**: [Tensor.zeros], [Tensor.ones],
+///   [Tensor.identity], [Tensor.range], [Tensor.linearSpaced], and
+///   [Tensor.select].
 /// - **Zero-Copy Views**: [Tensor.reshape], [Tensor.transpose],
-///   [Tensor.swapAxes], [Tensor.squeeze], [Tensor.unsqueeze], and
+///   [Tensor.swapAxes], [Tensor.squeeze], [Tensor.unsqueeze], [Tensor.flip], and
 ///   [Tensor.slice] manipulate stride metadata without copying data.
 /// - **Broadcasting & Operations**: [OperationTensorExtension] handles
-///   element-wise operations and automatic broadcasting following NumPy
-///   semantics across matching or singleton axes.
-/// - **Manipulations**: [ManipulationTensorExtension] provides concatenation,
-///   stacking, tiling, padding, and splitting.
+///   element-wise arithmetic (`+`, `-`, `*`, `/`), transcendentals (`sqrt`,
+///   `exp`, `log`, `sin`, `cos`, `tan`, `pow`, `powTensor`), clamping and
+///   rounding (`clamp`, `floor`, `ceil`, `round`), comparisons, and automatic
+///   broadcasting following NumPy semantics across matching or singleton axes.
+/// - **Manipulations & Indexing**: [ManipulationTensorExtension] provides
+///   concatenation, stacking, tiling, padding, splitting, boolean filtering
+///   (`filter`), `gather`, `scatter`, `take`, and `repeat`.
 /// - **Contractions & Einstein Summation**: [einsum],
 ///   [ContractionTensorExtension.tensordot],
 ///   [ContractionTensorExtension.innerProduct], and
 ///   [ContractionTensorExtension.outerProduct] perform multi-tensor
 ///   contractions specified by index strings or axis indices.
-/// - **Hardware-Accelerated Math**: Fast batch matrix multiplication
-///   ([MatmulTensorExtension.matmul]), [Float64Tensor] unboxed buffers, and
-///   reductions ([ReductionTensorExtension.sum], [ReductionTensorExtension.prod],
-///   [ReductionTensorExtension.mean], [ReductionTensorExtension.min],
-///   [ReductionTensorExtension.max], [LogicalReductionTensorExtension.all],
-///   [LogicalReductionTensorExtension.any]) across specified axes.
+/// - **Hardware-Accelerated Math, Scans & Sorting**: Fast batch matrix
+///   multiplication ([MatmulTensorExtension.matmul]), unboxed [Float64Tensor]
+///   math and reductions (`sumAll`, `meanAll`, `minAll`, `maxAll`, `varianceAll`,
+///   `stdAll`, `norm`), axis reductions ([ReductionTensorExtension.sum],
+///   [ReductionTensorExtension.prod], [ReductionTensorExtension.mean],
+///   [ReductionTensorExtension.min], [ReductionTensorExtension.max],
+///   [LogicalReductionTensorExtension.all],
+///   [LogicalReductionTensorExtension.any]), cumulative scans (`cumsum`,
+///   `cumprod`), and stable sorting (`sort`, `sortIndices`).
 ///
 /// ## Example
 ///

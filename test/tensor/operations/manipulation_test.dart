@@ -839,7 +839,14 @@ void main() {
         [30, 40],
       ]);
 
-      // Axis take on strided transposed input
+      // Axis take on contiguous and strided transposed inputs
+      final contigTake = x.take(Tensor<int>.fromIterable([-1, 0]), axis: 1);
+      check(contigTake.shape).deepEquals([2, 2]);
+      check(contigTake.toNestedList() as List).deepEquals([
+        [30, 10],
+        [60, 40],
+      ]);
+
       final xT = x.transpose(); // [[10, 40], [20, 50], [30, 60]]
       final axisTake = xT.take(Tensor<int>.fromIterable([-1, 0]), axis: 0);
       check(axisTake.shape).deepEquals([2, 2]);
@@ -847,14 +854,28 @@ void main() {
         [30, 60],
         [10, 40],
       ]);
+      final stridedTake1 = xT.take(Tensor<int>.fromIterable([1, 0]), axis: 1);
+      check(stridedTake1.toNestedList() as List).deepEquals([
+        [40, 10],
+        [50, 20],
+        [60, 30],
+      ]);
 
       // Empty take and validation
       check(x.take(Tensor<int>.zeros([0])).shape).deepEquals([0]);
+      check(x.take(Tensor<int>.zeros([0]), axis: 1).shape).deepEquals([2, 0]);
       check(() => Tensor<int>.zeros([0]).take(Tensor<int>.fromIterable([0])))
           .throws<RangeError>();
       check(() => x.take(Tensor<int>.fromIterable([6]))).throws<RangeError>();
       check(() => x.take(Tensor<int>.fromIterable([3]), axis: 1))
           .throws<RangeError>();
+      check(() => x.take(Tensor<int>.fromIterable([0]), axis: 5))
+          .throws<RangeError>();
+      check(
+        () =>
+            Tensor<int>.zeros([0, 0])
+                .take(Tensor<int>.fromIterable([0]), axis: 1),
+      ).throws<RangeError>();
       check(
         () =>
             Tensor<int>.zeros([2, 0])

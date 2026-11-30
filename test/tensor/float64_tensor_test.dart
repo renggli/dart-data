@@ -320,8 +320,8 @@ void main() {
       check(slice.minAll()).equals(2.0);
       check(slice.maxAll()).equals(5.0);
       check(slice.varianceAll()).isCloseTo(1.1875, 1e-12);
-      check(slice.varianceAll(ddof: 1))
-          .isCloseTo(15.0 / 12.0 + 1e-9 - 1e-9, 1.584);
+      check(slice.varianceAll(ddof: 1)).isCloseTo(4.75 / 3.0, 1e-12);
+      check(slice.varianceAll(ddof: 2)).isCloseTo(2.375, 1e-12);
       check(slice.stdAll()).isCloseTo(math.sqrt(1.1875), 1e-12);
       check(slice.norm()).isCloseTo(math.sqrt(4.0 + 16.0 + 16.0 + 25.0), 1e-12);
 
@@ -411,11 +411,20 @@ void main() {
       check(pt[1]).isCloseTo(2.0, 1e-12);
       check(pt[2]).isCloseTo(3.0, 1e-12);
 
+      final expOffset = pos.getRange(axis: 0, start: 1, end: 4);
+      final ptOff = sq.powTensor(expOffset).asTypedList;
+      check(ptOff[0]).isCloseTo(1.0, 1e-12);
+
       // Non-contiguous strided fallbacks
       final strided = pos.reshape([2, 2]).transpose(); // [0.5, 4.0, 1.0, 9.0]
       check(strided.sqrt().asTypedList[1]).equals(2.0);
       check(strided.sin().asTypedList[2]).isCloseTo(math.sin(1.0), 1e-12);
       check(strided.pow(2.0).asTypedList[1]).equals(16.0);
+      check(
+        strided
+            .powTensor(Float64Tensor.fromIterable([2.0, 0.5], shape: [1, 2]))
+            .asTypedList[1],
+      ).equals(2.0);
       check(strided.clamp(1.0, 5.0).asTypedList)
           .deepEquals([1.0, 4.0, 1.0, 5.0]);
       check(strided.floor().asTypedList).deepEquals([0.0, 4.0, 1.0, 9.0]);

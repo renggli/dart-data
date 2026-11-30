@@ -8,12 +8,16 @@
 /// ## Subsystems
 ///
 /// - **Tensors** (`tensor.dart`): Multi-dimensional arrays with generalized
-///   stride layouts ([Layout]), broadcasting, contraction, and Einstein
-///   summation ([einsum]).
+///   stride layouts ([Layout]), creation factories ([Tensor.zeros],
+///   [Tensor.ones], [Tensor.identity], [Tensor.range], [Tensor.linearSpaced],
+///   [Tensor.select]), element-wise math & clamping, indexing & sorting
+///   (`filter`, `gather`, `scatter`, `take`, `repeat`, `sort`, `cumsum`),
+///   unboxed [Float64Tensor] fast paths, contraction, and Einstein summation
+///   ([einsum]).
 /// - **Linear Algebra** (`linear.dart`): Vectors ([Vector]), matrices
-///   ([Matrix]), iterative solvers ([solveIterative]), and matrix
-///   factorizations ([LUDecomposition], [QRDecomposition],
-///   [CholeskyDecomposition], [SingularValueDecomposition],
+///   ([Matrix]), zero-copy tensor views ([TensorLinearViewExtension]), iterative
+///   solvers ([solveIterative]), and matrix factorizations ([LUDecomposition],
+///   [QRDecomposition], [CholeskyDecomposition], [SingularValueDecomposition],
 ///   [EigenvalueDecomposition]).
 /// - **DataFrames** (`dataframe.dart`): Apache Arrow-aligned columnar tabular
 ///   data engine with zero-allocation slicing, relational hash joins, and
