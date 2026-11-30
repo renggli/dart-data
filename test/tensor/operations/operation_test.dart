@@ -856,4 +856,175 @@ void main() {
       check(t.log().toFlatList()[2]).isCloseTo(math.log(4.0), 1e-12);
     });
   });
+
+  group('Trigonometric, power, clamp, and rounding operations', () {
+    accelerationTest('sin, cos, tan match dart:math across full, offset-sliced, and strided views', () {
+      final angles = Tensor<double>.fromIterable([
+        0.0,
+        math.pi / 6,
+        math.pi / 4,
+        math.pi / 3,
+      ], type: DataType.float64);
+      final s = angles.sin().toFlatList();
+      final c = angles.cos().toFlatList();
+      final tn = angles.tan().toFlatList();
+      for (var i = 0; i < angles.length; i++) {
+        final x = angles.get1D(i);
+        check(s[i]).isCloseTo(math.sin(x), 1e-12);
+        check(c[i]).isCloseTo(math.cos(x), 1e-12);
+        check(tn[i]).isCloseTo(math.tan(x), 1e-12);
+      }
+
+      // Non-zero offset slice
+      final slice = angles.getRange(axis: 0, start: 1, end: 3);
+      check(slice.sin().toFlatList()[0]).isCloseTo(0.5, 1e-12);
+      check(slice.cos().toFlatList()[1]).isCloseTo(math.sqrt1_2, 1e-12);
+      check(slice.tan().toFlatList()[1]).isCloseTo(1.0, 1e-12);
+
+      // Non-contiguous transposed 2x2
+      final t2 = angles.reshape([2, 2]).transpose();
+      check(t2.sin().toFlatList()[1]).isCloseTo(math.sin(math.pi / 4), 1e-12);
+      check(t2.cos().toFlatList()[2]).isCloseTo(math.cos(math.pi / 6), 1e-12);
+      check(t2.tan().toFlatList()[1]).isCloseTo(1.0, 1e-12);
+    }, isSupported: Vforce.isAvailable);
+
+    test('sin, cos, tan support Complex and numeric types and reject int', () {
+      final cz = Tensor<Complex>.fromIterable([
+        const Complex(0.0, 0.0),
+        const Complex(1.0, 0.5),
+      ], type: DataType.complex);
+      check(cz.sin().get1D(1)).equals(const Complex(1.0, 0.5).sin());
+      check(cz.cos().get1D(1)).equals(const Complex(1.0, 0.5).cos());
+      check(cz.tan().get1D(1)).equals(const Complex(1.0, 0.5).tan());
+
+      final numT = Tensor<num>.fromIterable([
+        0,
+        math.pi / 2,
+      ], type: DataType.numeric);
+      check(numT.sin().get1D(1)).isCloseTo(1.0, 1e-12);
+
+      final ints = Tensor<int>.fromIterable([1, 2]);
+      check(ints.sin).throws<UnsupportedError>();
+      check(ints.cos).throws<UnsupportedError>();
+      check(ints.tan).throws<UnsupportedError>();
+      check(Tensor<int>.zeros([0]).sin).throws<UnsupportedError>();
+    });
+
+    accelerationTest('pow and powTensor dispatch Vforce on Float64List and support broadcasting', () {
+      final base = Tensor<double>.fromIterable([
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+      ], type: DataType.float64);
+      check(base.pow(2.0).toFlatList()).deepEquals([1.0, 4.0, 9.0, 16.0]);
+
+      final cubed = base.pow(3.0).toFlatList();
+      check(cubed[0]).isCloseTo(1.0, 1e-12);
+      check(cubed[1]).isCloseTo(8.0, 1e-12);
+      check(cubed[2]).isCloseTo(27.0, 1e-12);
+      check(cubed[3]).isCloseTo(64.0, 1e-12);
+
+      final slice = base.getRange(axis: 0, start: 1, end: 3);
+      final exp = Tensor<double>.fromIterable([
+        2.0,
+        3.0,
+      ], type: DataType.float64);
+      final pt = slice.powTensor(exp).toFlatList();
+      check(pt[0]).isCloseTo(4.0, 1e-12);
+      check(pt[1]).isCloseTo(27.0, 1e-12);
+
+      // Broadcasted and non-contiguous powTensor
+      final mat = base.reshape([2, 2]).transpose(); // [[1, 3], [2, 4]]
+      final rowExp = Tensor<double>.fromIterable([2.0, 3.0], shape: [1, 2]);
+      final bPow = mat.powTensor(rowExp).toFlatList();
+      check(bPow[0]).isCloseTo(1.0, 1e-12);
+      check(bPow[1]).isCloseTo(27.0, 1e-12);
+      check(bPow[2]).isCloseTo(4.0, 1e-12);
+      check(bPow[3]).isCloseTo(64.0, 1e-12);
+
+      // Integer pow fallback
+      final intBase = Tensor<int>.fromIterable([2, 3, 4]);
+      check(intBase.pow(3).toFlatList()).deepEquals([8, 27, 64]);
+    }, isSupported: Vforce.isAvailable);
+
+    test(
+      'clamp bounds float and int tensors, preserves NaN, and validates bounds',
+      () {
+        final f = Tensor<double>.fromIterable([
+          -5.0,
+          0.5,
+          3.0,
+          double.nan,
+        ], type: DataType.float64);
+        final clamped = f.clamp(0.0, 2.0).toFlatList();
+        check(clamped[0]).equals(0.0);
+        check(clamped[1]).equals(0.5);
+        check(clamped[2]).equals(2.0);
+        check(clamped[3].isNaN).isTrue;
+
+        // Non-contiguous float clamp
+        final strided = f
+            .reshape([2, 2])
+            .transpose()
+            .clamp(0.0, 2.0)
+            .toFlatList();
+        check(strided[0]).equals(0.0);
+        check(strided[1]).equals(2.0);
+        check(strided[2]).equals(0.5);
+        check(strided[3].isNaN).isTrue;
+
+        // Integer clamp
+        final ints = Tensor<int>.fromIterable([-10, 0, 5, 20]);
+        check(ints.clamp(0, 10).toFlatList()).deepEquals([0, 0, 5, 10]);
+
+        check(() => f.clamp(2.0, 1.0)).throws<ArgumentError>();
+        check(() => f.clamp(double.nan, 1.0)).throws<ArgumentError>();
+        check(() => f.clamp(0.0, double.nan)).throws<ArgumentError>();
+        check(() => ints.clamp(5, 1)).throws<ArgumentError>();
+      },
+    );
+
+    test('floor, ceil, and round handle floats, non-contiguous views, ints, and errors', () {
+      final f = Tensor<double>.fromIterable([
+        -2.7,
+        -2.5,
+        0.0,
+        2.3,
+        2.5,
+      ], type: DataType.float64);
+      check(f.floor().toFlatList()).deepEquals([-3.0, -3.0, 0.0, 2.0, 2.0]);
+      check(f.ceil().toFlatList()).deepEquals([-2.0, -2.0, 0.0, 3.0, 3.0]);
+      check(f.round().toFlatList()).deepEquals([-3.0, -3.0, 0.0, 2.0, 3.0]);
+
+      // Strided float view
+      final strided = Tensor<double>.fromIterable(
+        [-1.2, 1.2, -1.8, 1.8],
+        shape: [2, 2],
+      ).transpose();
+      check(strided.floor().toFlatList()).deepEquals([-2.0, -2.0, 1.0, 1.0]);
+      check(strided.ceil().toFlatList()).deepEquals([-1.0, -1.0, 2.0, 2.0]);
+      check(strided.round().toFlatList()).deepEquals([-1.0, -2.0, 1.0, 2.0]);
+
+      // Integers copy unchanged
+      final ints = Tensor<int>.fromIterable([1, -2, 3]);
+      final flooredInts = ints.floor();
+      check(flooredInts.toFlatList()).deepEquals([1, -2, 3]);
+      check(flooredInts.sharesMemoryWith(ints)).isFalse;
+
+      // Numeric mixed tensor
+      final nums = Tensor<num>.fromIterable([
+        1,
+        2.7,
+        -1.3,
+      ], type: DataType.numeric);
+      check(nums.floor().toFlatList()).deepEquals([1, 2.0, -2.0]);
+
+      // Complex rejects rounding
+      final cz = Tensor<Complex>.fromIterable([const Complex(1.0, 2.0)]);
+      check(cz.floor).throws<UnsupportedError>();
+      check(cz.ceil).throws<UnsupportedError>();
+      check(cz.round).throws<UnsupportedError>();
+    });
+  });
 }
