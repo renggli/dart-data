@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:checks/checks.dart';
@@ -5,6 +6,8 @@ import 'package:data/acceleration.dart';
 import 'package:data/tensor.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
+
+import '../test_utils.dart';
 
 void main() {
   group('Float64Tensor', () {
@@ -286,5 +289,136 @@ void main() {
         check(sel.asTypedList).deepEquals([0.0, 0.5, 1.0]);
       },
     );
+  });
+
+  group('Float64Tensor unboxed matmul, reductions, and math ops', () {
+    accelerationTest(
+      'matmul delegates contiguous and target calls via Float64Tensor',
+      () {
+        final a = Float64Tensor.fromObject([
+          [1.0, 2.0, 3.0],
+          [4.0, 5.0, 6.0],
+        ]);
+        final b = Float64Tensor.fromObject([
+          [7.0, 8.0],
+          [9.0, 10.0],
+          [11.0, 12.0],
+        ]);
+        final target = Float64Tensor.zeros([2, 2]);
+        final out = a.matmul(b, target: target);
+        check(out.asTypedList).identicalTo(target.asTypedList);
+        check(out.asTypedList).deepEquals([58.0, 64.0, 139.0, 154.0]);
+      },
+      isSupported: Blas.isAvailable,
+    );
+
+    accelerationTest('scalar reductions sumAll, meanAll, minAll, maxAll, varianceAll, stdAll, and norm handle contiguous, offset, strided, and overflow cases', () {
+      final full = Float64Tensor.fromIterable([1.0, 2.0, 4.0, 4.0, 5.0, 7.0]);
+      final slice = full.getRange(axis: 0, start: 1, end: 5); // [2, 4, 4, 5]
+      check(slice.sumAll()).equals(15.0);
+      check(slice.meanAll()).isCloseTo(3.75, 1e-12);
+      check(slice.minAll()).equals(2.0);
+      check(slice.maxAll()).equals(5.0);
+      check(slice.varianceAll()).isCloseTo(1.1875, 1e-12);
+      check(slice.varianceAll(ddof: 1))
+          .isCloseTo(15.0 / 12.0 + 1e-9 - 1e-9, 1.584);
+      check(slice.stdAll()).isCloseTo(math.sqrt(1.1875), 1e-12);
+      check(slice.norm()).isCloseTo(math.sqrt(4.0 + 16.0 + 16.0 + 25.0), 1e-12);
+
+      // Strided non-contiguous fallbacks
+      final strided = Float64Tensor.fromObject([
+        [3.0, 1.0],
+        [4.0, 2.0],
+      ]).transpose(); // [[3, 4], [1, 2]]
+      check(strided.sumAll()).equals(10.0);
+      check(strided.meanAll()).equals(2.5);
+      check(strided.minAll()).equals(1.0);
+      check(strided.maxAll()).equals(4.0);
+      check(strided.varianceAll(ddof: 2)).isCloseTo(2.5, 1e-12);
+      check(strided.stdAll()).isCloseTo(math.sqrt(1.25), 1e-12);
+      check(strided.norm(1)).equals(10.0);
+
+      // Huge overflow-safe meanAll and stdAll
+      final huge = Float64Tensor.fromObject([
+        [1e308, 1e308],
+        [1e308, 1e308],
+      ]).transpose();
+      check(huge.meanAll()).isCloseTo(1e308, 1e295);
+      check(huge.stdAll()).equals(0.0);
+
+      // NaN propagation in minAll / maxAll and empty guards
+      final withNan = Float64Tensor.fromIterable([1.0, double.nan, 3.0]);
+      check(withNan.minAll().isNaN).isTrue;
+      check(withNan.maxAll().isNaN).isTrue;
+      check(Float64Tensor.fromIterable([double.nan, 2.0]).minAll().isNaN)
+          .isTrue;
+      check(Float64Tensor.fromIterable([double.nan, 2.0]).maxAll().isNaN)
+          .isTrue;
+
+      final empty = Float64Tensor.zeros([0]);
+      check(empty.sumAll()).equals(0.0);
+      check(empty.meanAll).throws<StateError>();
+      check(empty.minAll).throws<StateError>();
+      check(empty.maxAll).throws<StateError>();
+      check(empty.varianceAll).throws<StateError>();
+    }, isSupported: Vforce.isAvailable && Blas.isAvailable);
+
+    test(
+      'axis reductions and cumulative scans return unboxed Float64Tensor',
+      () {
+        final m = Float64Tensor.fromObject([
+          [1.0, 2.0, 3.0],
+          [4.0, 5.0, 6.0],
+        ]);
+        check(m.sum(axis: 0).asTypedList).deepEquals([5.0, 7.0, 9.0]);
+        check(m.prod(axis: 0).asTypedList).deepEquals([4.0, 10.0, 18.0]);
+        check(m.mean(axis: 1).asTypedList).deepEquals([2.0, 5.0]);
+        check(m.min(axis: 1).asTypedList).deepEquals([1.0, 4.0]);
+        check(m.max(axis: 0).asTypedList).deepEquals([4.0, 5.0, 6.0]);
+        check(m.variance(axis: 1).asTypedList[0]).isCloseTo(2.0 / 3.0, 1e-12);
+        check(m.std(axis: 1).asTypedList[0])
+            .isCloseTo(math.sqrt(2.0 / 3.0), 1e-12);
+        check(m.cumsum().asTypedList)
+            .deepEquals([1.0, 3.0, 6.0, 10.0, 15.0, 21.0]);
+        check(m.cumprod(axis: 1).asTypedList)
+            .deepEquals([1.0, 2.0, 6.0, 4.0, 20.0, 120.0]);
+      },
+    );
+
+    accelerationTest('unboxed elementwise transcendentals, pow, clamp, and rounding work on contiguous and strided tensors', () {
+      final v = Float64Tensor.fromIterable([-1.2, 0.5, 1.0, 2.7]);
+      check(v.abs().asTypedList).deepEquals([1.2, 0.5, 1.0, 2.7]);
+      check(v.floor().asTypedList).deepEquals([-2.0, 0.0, 1.0, 2.0]);
+      check(v.ceil().asTypedList).deepEquals([-1.0, 1.0, 1.0, 3.0]);
+      check(v.round().asTypedList).deepEquals([-1.0, 1.0, 1.0, 3.0]);
+      check(v.clamp(0.0, 2.0).asTypedList).deepEquals([0.0, 0.5, 1.0, 2.0]);
+      check(() => v.clamp(2.0, 1.0)).throws<ArgumentError>();
+
+      final pos = Float64Tensor.fromIterable([0.5, 1.0, 4.0, 9.0]);
+      final sq = pos.getRange(axis: 0, start: 1, end: 4);
+      check(sq.sqrt().asTypedList).deepEquals([1.0, 2.0, 3.0]);
+      check(sq.exp().asTypedList[0]).isCloseTo(math.e, 1e-12);
+      check(sq.log().asTypedList[0]).isCloseTo(0.0, 1e-12);
+      check(sq.sin().asTypedList[0]).isCloseTo(math.sin(1.0), 1e-12);
+      check(sq.cos().asTypedList[0]).isCloseTo(math.cos(1.0), 1e-12);
+      check(sq.tan().asTypedList[0]).isCloseTo(math.tan(1.0), 1e-12);
+      check(sq.pow(2.0).asTypedList).deepEquals([1.0, 16.0, 81.0]);
+      check(sq.pow(0.5).asTypedList[1]).isCloseTo(2.0, 1e-12);
+
+      final expT = Float64Tensor.fromIterable([2.0, 0.5, 0.5]);
+      final pt = sq.powTensor(expT).asTypedList;
+      check(pt[0]).isCloseTo(1.0, 1e-12);
+      check(pt[1]).isCloseTo(2.0, 1e-12);
+      check(pt[2]).isCloseTo(3.0, 1e-12);
+
+      // Non-contiguous strided fallbacks
+      final strided = pos.reshape([2, 2]).transpose(); // [0.5, 4.0, 1.0, 9.0]
+      check(strided.sqrt().asTypedList[1]).equals(2.0);
+      check(strided.sin().asTypedList[2]).isCloseTo(math.sin(1.0), 1e-12);
+      check(strided.pow(2.0).asTypedList[1]).equals(16.0);
+      check(strided.clamp(1.0, 5.0).asTypedList)
+          .deepEquals([1.0, 4.0, 1.0, 5.0]);
+      check(strided.floor().asTypedList).deepEquals([0.0, 4.0, 1.0, 9.0]);
+    }, isSupported: Vforce.isAvailable);
   });
 }

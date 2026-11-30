@@ -14,8 +14,8 @@ digraph {
   0 -> 2 [arrowsize="0.8"];
   0 -> 3 [arrowsize="0.8"];
   1 -> 2 [arrowsize="0.8"];
-  3 -> 2 [arrowsize="0.8"];
   3 -> 1 [arrowsize="0.8"];
+  3 -> 2 [arrowsize="0.8"];
   4 -> 1 [arrowsize="0.8"];
   4 -> 0 [arrowsize="0.8"];
   4 -> 3 [arrowsize="0.8"];
