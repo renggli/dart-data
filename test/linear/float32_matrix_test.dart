@@ -85,6 +85,10 @@ void main() {
       m[1][0] = 8.5;
       m[0][0] = 1.5;
       check(m.asTypedList).deepEquals([1.5, 4.5, 8.5, 0.0]);
+      check(m.isWithinBounds(0, 0)).isTrue;
+      check(m.isWithinBounds(1, 1)).isTrue;
+      check(m.isWithinBounds(-1, 0)).isFalse;
+      check(m.isWithinBounds(2, 0)).isFalse;
 
       final rect = Float32Matrix.fromPackedRows(2, 3, [1, 2, 3, 4, 5, 6]);
       check(rect.row(0).toList()).deepEquals([1.0, 2.0, 3.0]);

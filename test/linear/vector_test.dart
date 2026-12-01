@@ -44,6 +44,29 @@ void main() {
       check(() => vector[100] = 0).throws<RangeError>();
     });
 
+    test(
+      'isWithinBounds validates vector indices across views and empty vectors',
+      () {
+        final vector = Vector<int>.fromList([10, 20, 30], type: DataType.int32);
+        check(vector.isWithinBounds(0)).isTrue;
+        check(vector.isWithinBounds(1)).isTrue;
+        check(vector.isWithinBounds(2)).isTrue;
+        check(vector.isWithinBounds(-1)).isFalse;
+        check(vector.isWithinBounds(3)).isFalse;
+        check(vector.isWithinBounds(100)).isFalse;
+
+        final sub = vector.subVector(1, 3);
+        check(sub.isWithinBounds(0)).isTrue;
+        check(sub.isWithinBounds(1)).isTrue;
+        check(sub.isWithinBounds(2)).isFalse;
+        check(sub.isWithinBounds(-1)).isFalse;
+
+        final empty = Vector<int>.filled(0, 0);
+        check(empty.isWithinBounds(0)).isFalse;
+        check(empty.isWithinBounds(-1)).isFalse;
+      },
+    );
+
     test('subVector indexing and updates', () {
       final vector = Vector<int>.fromList([
         0,

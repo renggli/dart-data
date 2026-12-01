@@ -95,6 +95,37 @@ void main() {
       check(() => matrix[0] = invalidRow).throws<ArgumentError>();
     });
 
+    test(
+      'isWithinBounds validates coordinates across views and empty matrices',
+      () {
+        final matrix = Matrix<int>.generate(2, 3, (r, c) => r + c);
+        check(matrix.isWithinBounds(0, 0)).isTrue;
+        check(matrix.isWithinBounds(1, 2)).isTrue;
+        check(matrix.isWithinBounds(-1, 0)).isFalse;
+        check(matrix.isWithinBounds(0, -1)).isFalse;
+        check(matrix.isWithinBounds(2, 0)).isFalse;
+        check(matrix.isWithinBounds(0, 3)).isFalse;
+        check(matrix.isWithinBounds(2, 3)).isFalse;
+
+        final trans = matrix.transposed;
+        check(trans.isWithinBounds(2, 1)).isTrue;
+        check(trans.isWithinBounds(1, 2)).isFalse;
+
+        final sub = matrix.subMatrix(
+          rowStart: 0,
+          rowEnd: 2,
+          colStart: 1,
+          colEnd: 3,
+        );
+        check(sub.isWithinBounds(1, 1)).isTrue;
+        check(sub.isWithinBounds(1, 2)).isFalse;
+
+        check(Matrix<int>.filled(0, 0, 0).isWithinBounds(0, 0)).isFalse;
+        check(Matrix<int>.filled(0, 3, 0).isWithinBounds(0, 0)).isFalse;
+        check(Matrix<int>.filled(3, 0, 0).isWithinBounds(0, 0)).isFalse;
+      },
+    );
+
     test('transposed view indexing preserves correctness', () {
       final matrix = Matrix<int>.generate(
         2,

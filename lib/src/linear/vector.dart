@@ -138,6 +138,11 @@ class Vector<T> {
   @pragma('vm:prefer-inline')
   void setUnchecked(int index, T value) => tensor.set1D(index, value);
 
+  /// Tests if [index] is within the bounds of this vector
+  /// (`0 <= index < length`).
+  @pragma('vm:prefer-inline')
+  bool isWithinBounds(int index) => 0 <= index && index < length;
+
   /// Gets the element at [index].
   T operator [](int index) {
     RangeError.checkValidIndex(index, this, 'index', length);

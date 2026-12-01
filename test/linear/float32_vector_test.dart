@@ -53,6 +53,10 @@ void main() {
       check(v[0]).equals(10.0);
       check(v[1]).equals(20.0);
       check(v[2]).equals(30.0);
+      check(v.isWithinBounds(0)).isTrue;
+      check(v.isWithinBounds(2)).isTrue;
+      check(v.isWithinBounds(-1)).isFalse;
+      check(v.isWithinBounds(3)).isFalse;
       check(v.asTypedList).deepEquals([10.0, 20.0, 30.0]);
     });
 

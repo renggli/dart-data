@@ -300,6 +300,12 @@ class Matrix<T> implements LinearOperator<T> {
   @pragma('vm:prefer-inline')
   void setUnchecked(int row, int col, T value) => tensor.set2D(row, col, value);
 
+  /// Tests if [row] and [col] are within the bounds of this matrix
+  /// (`0 <= row < rowCount` and `0 <= col < colCount`).
+  @pragma('vm:prefer-inline')
+  bool isWithinBounds(int row, int col) =>
+      0 <= row && row < rowCount && 0 <= col && col < colCount;
+
   /// Gets the element at [row] and [col].
   T get(int row, int col) {
     RangeError.checkValidIndex(row, this, 'row', rowCount);

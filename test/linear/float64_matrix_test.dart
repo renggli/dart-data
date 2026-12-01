@@ -107,6 +107,10 @@ void main() {
       check(m[1][0]).equals(8.5);
       m[0][0] = 1.5;
       check(m[0][0]).equals(1.5);
+      check(m.isWithinBounds(0, 0)).isTrue;
+      check(m.isWithinBounds(1, 1)).isTrue;
+      check(m.isWithinBounds(-1, 0)).isFalse;
+      check(m.isWithinBounds(0, 2)).isFalse;
       check(m.asTypedList).deepEquals([1.5, 4.5, 8.5, 0.0]);
     });
 
