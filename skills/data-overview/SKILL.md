@@ -1,9 +1,9 @@
 ---
 name: data-overview
-description: Architectural guide and import rules for package:data 1.0, covering targeted subsystem imports, DataType descriptors, AccelerationManager configuration, and migration from 0.15.x APIs.
+description: Architectural guide and import rules for package:data, covering targeted subsystem imports, DataType descriptors, and AccelerationManager configuration.
 ---
 
-# Dart Data Overview (`package:data` 1.0)
+# Dart Data Overview (`package:data`)
 
 Use targeted subsystem imports in production, Web, and Flutter code to minimize compile time and tree-shaken JS/Wasm bundle size instead of importing the umbrella `package:data/data.dart`:
 
@@ -23,6 +23,7 @@ Use targeted subsystem imports in production, Web, and Flutter code to minimize 
 ## Core Patterns & Idioms
 
 - **Canonical `DataType` Allocation**: Pass explicit `DataType` descriptors (`DataType.float64`, `DataType.float32`, `DataType.int32`, `DataType.complex`, `DataType.fraction`) when creating homogeneous buffers or empty containers.
+- Arithmetic operators on `Matrix`, `Vector`, `Tensor`, and `Polynomial` are **eager** (use `slice`/`transpose`/`subMatrix` for zero-copy views).
 - **Hardware Acceleration Control**: Native BLAS/LAPACK/FFT/vForce kernels activate automatically in `AccelerationMode.auto`. Enforce native execution or pure-Dart fallback cleanly with a `try`/`finally` restore:
 
 ```dart
@@ -41,10 +42,3 @@ void main() {
   }
 }
 ```
-
-## Removed 0.15.x Patterns (Do Not Use)
-
-- Do **not** import removed `package:data/matrix.dart` or `package:data/vector.dart`; import `package:data/linear.dart`.
-- Do **not** call removed `Vector.fromTensor` or `Matrix.fromTensor`; use `tensor.asVectorView()` and `tensor.asMatrixView()` from `package:data/linear.dart`.
-- Do **not** call removed `Vector.distance` / `distanceSquared`; use `a.distanceTo(b)`.
-- Arithmetic operators on `Matrix`, `Vector`, `Tensor`, and `Polynomial` are **eager** (use `slice`/`transpose`/`subMatrix` for zero-copy views).
