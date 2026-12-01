@@ -575,4 +575,105 @@ void main() {
           .throws<ArgumentError>();
     });
   });
+
+  group('Vector.distanceTo', () {
+    test('Euclidean, Manhattan, Chebyshev, and Minkowski on doubles', () {
+      final a = Vector<double>.fromList([1.0, 2.0, -3.0]);
+      final b = Vector<double>.fromList([4.0, -2.0, 9.0]);
+      // Diff = [-3.0, 4.0, -12.0], Euclidean = 13.0, L1 = 19.0, Linf = 12.0
+      check(a.distanceTo(b)).isCloseTo(13.0, 1e-12);
+      check(b.distanceTo(a)).isCloseTo(13.0, 1e-12);
+      check(a.distanceTo(a)).equals(0.0);
+      check(a.distanceTo(b, pNorm: 1)).isCloseTo(19.0, 1e-12);
+      check(a.distanceTo(b, pNorm: double.infinity)).equals(12.0);
+      check(a.distanceTo(b, pNorm: 3)).isCloseTo((a - b).norm(3), 1e-12);
+    });
+
+    test('computes metrics on integer and complex vectors', () {
+      final vi1 = Vector<int>.fromList([1, 2], type: DataType.int32);
+      final vi2 = Vector<int>.fromList([4, 6], type: DataType.int32);
+      check(vi1.distanceTo(vi2)).isCloseTo(5.0, 1e-12);
+      check(vi1.distanceTo(vi2, pNorm: 1)).equals(7.0);
+      check(vi1.distanceTo(vi2, pNorm: double.infinity)).equals(4.0);
+
+      final vc1 = Vector<Complex>.fromList([
+        const Complex(1, 2),
+        const Complex(3, -1),
+      ]);
+      final vc2 = Vector<Complex>.fromList([
+        const Complex(4, -2),
+        const Complex(3, -1),
+      ]);
+      check(vc1.distanceTo(vc2)).isCloseTo(5.0, 1e-12);
+      check(vc1.distanceTo(vc2, pNorm: 1)).isCloseTo(5.0, 1e-12);
+      check(vc1.distanceTo(vc2, pNorm: double.infinity)).isCloseTo(5.0, 1e-12);
+      check(vc1.distanceTo(vc2, pNorm: 3)).isCloseTo(5.0, 1e-12);
+    });
+
+    test('handles non-contiguous views and mixed Float64/Float32 buffers', () {
+      final f64 = Vector<double>.fromList([
+        0.0,
+        1.0,
+        9.0,
+        2.0,
+        10.0,
+      ], type: DataType.float64);
+      final f32 = Vector<double>.fromList([4.0, 6.0], type: DataType.float32);
+      final strided = Vector<double>(f64.tensor.slice([const Slice(1, 5, 2)]));
+      check(strided.distanceTo(f32)).isCloseTo(5.0, 1e-6);
+      check(strided.distanceTo(f32, pNorm: 1)).isCloseTo(7.0, 1e-6);
+      check(strided.distanceTo(f32, pNorm: double.infinity))
+          .isCloseTo(4.0, 1e-6);
+      check(strided.distanceTo(f32, pNorm: 3))
+          .isCloseTo((strided - f32).norm(3), 1e-6);
+
+      final flipped = Vector<double>(f32.tensor.flip());
+      final flat = Vector<double>.fromList([3.0, 0.0], type: DataType.float64);
+      check(flipped.distanceTo(flat)).isCloseTo(5.0, 1e-6);
+
+      final c64 = Vector<double>.fromList([1.0, 2.0], type: DataType.float64);
+      check(c64.distanceTo(f32)).isCloseTo(5.0, 1e-6);
+    });
+
+    test(
+      'overflow/underflow resilience, empty, NaN, and Infinity edge cases',
+      () {
+        final emptyA = Vector<double>.filled(0, 0.0);
+        final emptyB = Vector<double>.filled(0, 0.0);
+        check(emptyA.distanceTo(emptyB)).equals(0.0);
+
+        final hugeA = Vector<double>.fromList([1e200, -1e200]);
+        final hugeB = Vector<double>.fromList([0.0, 0.0]);
+        check(hugeA.distanceTo(hugeB)).isCloseTo(math.sqrt(2) * 1e200, 1e190);
+        check(hugeA.distanceTo(hugeB, pNorm: 3))
+            .isCloseTo(math.pow(2.0, 1.0 / 3.0) * 1e200, 1e190);
+
+        final tinyA = Vector<double>.fromList([3e-200, 4e-200]);
+        final tinyB = Vector<double>.fromList([0.0, 0.0]);
+        check(tinyA.distanceTo(tinyB)).isCloseTo(5e-200, 1e-210);
+
+        final nanVec = Vector<double>.fromList([1.0, double.nan]);
+        final okVec = Vector<double>.fromList([1.0, 2.0]);
+        check(nanVec.distanceTo(okVec).isNaN).isTrue;
+        check(nanVec.distanceTo(okVec, pNorm: 1).isNaN).isTrue;
+        check(nanVec.distanceTo(okVec, pNorm: double.infinity).isNaN).isTrue;
+        check(nanVec.distanceTo(okVec, pNorm: 3).isNaN).isTrue;
+
+        final infVec = Vector<double>.fromList([1.0, double.infinity]);
+        check(infVec.distanceTo(okVec)).equals(double.infinity);
+        check(infVec.distanceTo(okVec, pNorm: double.infinity))
+            .equals(double.infinity);
+        check(infVec.distanceTo(okVec, pNorm: 3)).equals(double.infinity);
+      },
+    );
+
+    test('throws ArgumentError on length mismatch or invalid pNorm', () {
+      final a = Vector<double>.fromList([1.0, 2.0]);
+      final b = Vector<double>.fromList([1.0, 2.0, 3.0]);
+      check(() => a.distanceTo(b)).throws<ArgumentError>();
+      check(() => a.distanceTo(a, pNorm: 0)).throws<ArgumentError>();
+      check(() => a.distanceTo(a, pNorm: -2)).throws<ArgumentError>();
+      check(() => a.distanceTo(a, pNorm: double.nan)).throws<ArgumentError>();
+    });
+  });
 }

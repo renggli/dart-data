@@ -288,5 +288,14 @@ void main() {
       check(viaFromDouble.type).equals(DataType.float64);
       check(viaFromDouble.tensor.type).equals(DataType.float64);
     });
+
+    test('distanceTo metrics', () {
+      final a = Float64Vector.fromList([1.0, 2.0, -3.0]);
+      final b = Float64Vector.fromList([4.0, -2.0, 9.0]);
+      check(a.distanceTo(b)).isCloseTo(13.0, 1e-12);
+      check(a.distanceTo(b, pNorm: 1)).isCloseTo(19.0, 1e-12);
+      check(a.distanceTo(b, pNorm: double.infinity)).equals(12.0);
+      check(a.distanceTo(b, pNorm: 3)).isCloseTo((a - b).norm(3), 1e-12);
+    });
   });
 }

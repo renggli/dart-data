@@ -382,6 +382,92 @@ class Vector<T> {
     return maxAbs * math.pow(sumP, 1.0 / pNorm).toDouble();
   }
 
+  /// Computes the `L_p` distance `||this - other||_p` between this vector and
+  /// [other].
+  ///
+  /// Conceptually, the default metric (`pNorm = 2`) is the straight-line
+  /// Euclidean distance between two points. Formally, this computes
+  /// `||u - v||_p = (sum(|u_i - v_i|^p))^(1/p)` without allocating an
+  /// intermediate difference vector, supporting `pNorm = 1` (Manhattan),
+  /// `pNorm = 2` (Euclidean), and `pNorm = double.infinity` (Chebyshev).
+  ///
+  /// Throws an [ArgumentError] if vector lengths differ or `pNorm < 1` / `NaN`.
+  ///
+  /// ```dart
+  /// final a = Vector<double>.fromList([1.0, 2.0]);
+  /// final b = Vector<double>.fromList([4.0, 6.0]);
+  /// final d = a.distanceTo(b); // 5.0
+  /// ```
+  double distanceTo(Vector<T> other, {num pNorm = 2}) {
+    if (length != other.length) {
+      throw ArgumentError(
+        'Vector lengths must match: $length vs ${other.length}',
+      );
+    }
+    if (pNorm.isNaN || pNorm < 1) {
+      throw ArgumentError.value(pNorm, 'pNorm', 'pNorm must be >= 1');
+    }
+    if (length == 0) return 0.0;
+    final t1 = tensor;
+    final t2 = other.tensor;
+    final isContiguousFloat =
+        T == double &&
+        t1.isContiguous &&
+        t2.isContiguous &&
+        (t1.data is Float64List || t1.data is Float32List) &&
+        (t2.data is Float64List || t2.data is Float32List);
+    if (isContiguousFloat) {
+      return _distanceToFloat(
+        t1.data as List<double>,
+        t1.offset,
+        t2.data as List<double>,
+        t2.offset,
+        pNorm,
+      );
+    }
+    final field = type.field;
+    if (pNorm == double.infinity) {
+      var maxVal = 0.0;
+      for (var i = 0; i < length; i++) {
+        final val = field.norm(
+          field.sub(getUnchecked(i), other.getUnchecked(i)),
+        );
+        if (val.isNaN) return double.nan;
+        if (val > maxVal) maxVal = val;
+      }
+      return maxVal;
+    }
+    if (pNorm == 1) {
+      var sum = 0.0;
+      for (var i = 0; i < length; i++) {
+        sum += field.norm(field.sub(getUnchecked(i), other.getUnchecked(i)));
+      }
+      return sum;
+    }
+    if (pNorm == 2) {
+      final acc = ScaledNormAccumulator();
+      for (var i = 0; i < length; i++) {
+        acc.addAbs(
+          field.norm(field.sub(getUnchecked(i), other.getUnchecked(i))),
+        );
+      }
+      return acc.norm;
+    }
+    var maxAbs = 0.0;
+    for (var i = 0; i < length; i++) {
+      final val = field.norm(field.sub(getUnchecked(i), other.getUnchecked(i)));
+      if (val.isNaN) return double.nan;
+      if (val > maxAbs) maxAbs = val;
+    }
+    if (maxAbs == 0.0 || maxAbs.isInfinite) return maxAbs;
+    var sumP = 0.0;
+    for (var i = 0; i < length; i++) {
+      final val = field.norm(field.sub(getUnchecked(i), other.getUnchecked(i)));
+      sumP += math.pow(val / maxAbs, pNorm);
+    }
+    return maxAbs * math.pow(sumP, 1.0 / pNorm).toDouble();
+  }
+
   /// Adds scaled [other] vector in-place: `y <- y + alpha * x`.
   void addScaled(Vector<T> other, T alpha) {
     if (length != other.length) {
@@ -633,6 +719,50 @@ class Vector<T> {
       result.setUnchecked(i, acc);
     }
     return result;
+  }
+
+  double _distanceToFloat(
+    List<double> d1,
+    int o1,
+    List<double> d2,
+    int o2,
+    num pNorm,
+  ) {
+    if (pNorm == double.infinity) {
+      var maxVal = 0.0;
+      for (var i = 0; i < length; i++) {
+        final val = (d1[o1 + i] - d2[o2 + i]).abs();
+        if (val.isNaN) return double.nan;
+        if (val > maxVal) maxVal = val;
+      }
+      return maxVal;
+    }
+    if (pNorm == 1) {
+      var sum = 0.0;
+      for (var i = 0; i < length; i++) {
+        sum += (d1[o1 + i] - d2[o2 + i]).abs();
+      }
+      return sum;
+    }
+    if (pNorm == 2) {
+      final acc = ScaledNormAccumulator();
+      for (var i = 0; i < length; i++) {
+        acc.add(d1[o1 + i] - d2[o2 + i]);
+      }
+      return acc.norm;
+    }
+    var maxAbs = 0.0;
+    for (var i = 0; i < length; i++) {
+      final val = (d1[o1 + i] - d2[o2 + i]).abs();
+      if (val.isNaN) return double.nan;
+      if (val > maxAbs) maxAbs = val;
+    }
+    if (maxAbs == 0.0 || maxAbs.isInfinite) return maxAbs;
+    var sumP = 0.0;
+    for (var i = 0; i < length; i++) {
+      sumP += math.pow((d1[o1 + i] - d2[o2 + i]).abs() / maxAbs, pNorm);
+    }
+    return maxAbs * math.pow(sumP, 1.0 / pNorm).toDouble();
   }
 }
 

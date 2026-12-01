@@ -212,5 +212,14 @@ void main() {
       check(f32.type).equals(DataType.float32);
       check(f32.tensor.type).equals(DataType.float32);
     });
+
+    test('distanceTo metrics', () {
+      final a = Float32Vector.fromList([1.0, 2.0, -3.0]);
+      final b = Float32Vector.fromList([4.0, -2.0, 9.0]);
+      check(a.distanceTo(b)).isCloseTo(13.0, 1e-5);
+      check(a.distanceTo(b, pNorm: 1)).isCloseTo(19.0, 1e-5);
+      check(a.distanceTo(b, pNorm: double.infinity)).isCloseTo(12.0, 1e-5);
+      check(a.distanceTo(b, pNorm: 3)).isCloseTo((a - b).norm(3), 1e-5);
+    });
   });
 }
