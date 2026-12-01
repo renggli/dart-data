@@ -43,7 +43,7 @@ abstract class DiscreteDistribution extends Distribution<int> {
 
   @override
   int inverseCumulativeProbability(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     if (probability == 0) {
       return lowerBound;
     } else if (probability == 1 && isUpperBoundOpen) {
@@ -111,7 +111,7 @@ abstract class DiscreteDistribution extends Distribution<int> {
 
   @override
   int inverseSurvival(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     if (probability >= 0.5) {
       return inverseCumulativeProbability(1.0 - probability);
     }

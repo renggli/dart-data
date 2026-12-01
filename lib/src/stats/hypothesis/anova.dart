@@ -15,7 +15,7 @@ import 'utils.dart';
 /// empty, total observations equal the number of groups (`N <= k`), or [alpha]
 /// is outside `(0, 1)`. Returns `NaN` statistic and p-value if any observation
 /// is non-finite.
-HypothesisTestResult oneWayAnova(
+HypothesisTestResult oneWayAnovaTest(
   List<Iterable<num>> groups, {
   double alpha = 0.05,
 }) {

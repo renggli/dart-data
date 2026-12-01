@@ -569,12 +569,14 @@ PowerSeries expandPiecewise(
     if (ptVal != null) {
       final eps = math.max(1e-7, ptVal.abs() * 1e-7);
       for (final (:relation, :expr) in branches) {
-        final atPt = trySymbolicOp(() => relation.evaluate({variable: ptVal}));
+        final atPt = trySymbolicOp(
+          () => relation.evaluate(context: {variable: ptVal}),
+        );
         final leftVal = trySymbolicOp(
-          () => relation.evaluate({variable: ptVal - eps}),
+          () => relation.evaluate(context: {variable: ptVal - eps}),
         );
         final rightVal = trySymbolicOp(
-          () => relation.evaluate({variable: ptVal + eps}),
+          () => relation.evaluate(context: {variable: ptVal + eps}),
         );
         if (atPt == null || leftVal == null || rightVal == null) {
           throw UnsupportedError(

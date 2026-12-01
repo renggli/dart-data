@@ -168,7 +168,7 @@ void main() {
 
     test('fromBytes preserves explicit nullCount if provided', () {
       final raw = Uint8List.fromList([0xFF, 0xFF]);
-      final mask = ValidityMask.fromBytes(16, raw, 0);
+      final mask = ValidityMask.fromBytes(16, raw, nullCount: 0);
       check(mask.nullCount).equals(0);
     });
 
@@ -333,9 +333,9 @@ void main() {
     });
 
     test('invalid nullCount in fromBytes throws RangeError', () {
-      check(() => ValidityMask.fromBytes(10, Uint8List(2), -1))
+      check(() => ValidityMask.fromBytes(10, Uint8List(2), nullCount: -1))
           .throws<RangeError>();
-      check(() => ValidityMask.fromBytes(10, Uint8List(2), 11))
+      check(() => ValidityMask.fromBytes(10, Uint8List(2), nullCount: 11))
           .throws<RangeError>();
     });
 

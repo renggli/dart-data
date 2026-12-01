@@ -13,7 +13,8 @@ void main() {
     check(antideriv).isNotA<Integral>();
     final diff = antideriv.derivative('x');
     for (final pt in points) {
-      check(diff.evaluate({'x': pt})).isCloseTo(f.evaluate({'x': pt}), 1e-8);
+      check(diff.evaluate(context: {'x': pt}))
+          .isCloseTo(f.evaluate(context: {'x': pt}), 1e-8);
     }
   }
 
@@ -67,8 +68,8 @@ void main() {
         final paramTrigDiff = paramTrigInt.derivative('x');
         for (final pt in const [0.2, 0.6, 1.0]) {
           final env = {'a': 3.0, 'b': 1.5, 'x': pt};
-          check(paramTrigDiff.evaluate(env))
-              .isCloseTo(paramTrig.evaluate(env), 1e-8);
+          check(paramTrigDiff.evaluate(context: env))
+              .isCloseTo(paramTrig.evaluate(context: env), 1e-8);
         }
       },
     );
@@ -286,7 +287,8 @@ void main() {
         final antideriv = integrand.integrate('x');
         check(antideriv.anyNode((n) => n is Integral)).isFalse;
         check(
-          (antideriv.derivative('x').evaluate(env) - integrand.evaluate(env))
+          (antideriv.derivative('x').evaluate(context: env) -
+                  integrand.evaluate(context: env))
               .abs(),
         ).isCloseTo(0.0, 1e-7);
       }
@@ -308,8 +310,8 @@ void main() {
           'B': const Complex(0.8, 0.2),
         };
         check(
-          (antideriv.derivative('x').evaluateComplex(cEnv) -
-                  integrand.evaluateComplex(cEnv))
+          (antideriv.derivative('x').evaluateComplex(context: cEnv) -
+                  integrand.evaluateComplex(context: cEnv))
               .abs(),
         ).isCloseTo(0.0, 1e-7);
       }
@@ -346,7 +348,8 @@ void main() {
         final antideriv = integrand.integrate('x');
         check(antideriv.anyNode((n) => n is Integral)).isFalse;
         check(
-          (antideriv.derivative('x').evaluate(env) - integrand.evaluate(env))
+          (antideriv.derivative('x').evaluate(context: env) -
+                  integrand.evaluate(context: env))
               .abs(),
         ).isCloseTo(0.0, 1e-7);
       }
@@ -366,7 +369,8 @@ void main() {
         final anti = expr.integrate('x');
         check(anti.anyNode((n) => n is Integral)).isFalse;
         check(
-          (anti.derivative('x').evaluate({'x': pt}) - expr.evaluate({'x': pt}))
+          (anti.derivative('x').evaluate(context: {'x': pt}) -
+                  expr.evaluate(context: {'x': pt}))
               .abs(),
         ).isCloseTo(0.0, 1e-8);
       }
@@ -408,8 +412,8 @@ void main() {
           final anti = expr.integrate('x');
           check(anti.anyNode((n) => n is Integral)).isFalse;
           check(
-            (anti.derivative('x').evaluate({'x': pt}) -
-                    expr.evaluate({'x': pt}))
+            (anti.derivative('x').evaluate(context: {'x': pt}) -
+                    expr.evaluate(context: {'x': pt}))
                 .abs(),
           ).isCloseTo(0.0, 1e-8);
         }
@@ -424,9 +428,9 @@ void main() {
         check(symDirichlet.anyNode((n) => n is Integral)).isFalse;
         final dEnv = {'x': 0.4, 'a': 0.3, 'b': 0.8};
         check(
-          (symDirichlet.derivative('x').evaluate(dEnv) -
+          (symDirichlet.derivative('x').evaluate(context: dEnv) -
                   Expr.parse('sin(a + b * x)^(-1.0) * cos(a + b * x)^3')
-                      .evaluate(dEnv))
+                      .evaluate(context: dEnv))
               .abs(),
         ).isCloseTo(0.0, 1e-8);
 

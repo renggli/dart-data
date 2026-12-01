@@ -423,9 +423,9 @@ List<BenchmarkSpec> _buildSpecs() {
       inner: 2,
     ),
     BenchmarkSpec(
-      name: 'filtfilt IIR order 2 (4,096)',
+      name: 'filterZeroPhase IIR order 2 (4,096)',
       category: 'Signal Processing & Filtering',
-      action: () => filtfilt(iirB, iirA, sig4096),
+      action: () => filterZeroPhase(iirB, iirA, sig4096),
       runs: 15,
       inner: 5,
     ),

@@ -138,7 +138,7 @@ class ParetoDistribution extends ContinuousDistribution {
 
   @override
   double inverseCumulativeProbability(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     if (probability == 0.0) return scale;
     if (probability == 1.0) return double.infinity;
     return scale * exp(-log1p(-probability.toDouble()) / shape);
@@ -146,7 +146,7 @@ class ParetoDistribution extends ContinuousDistribution {
 
   @override
   double inverseSurvival(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     if (probability == 0.0) return double.infinity;
     if (probability == 1.0) return scale;
     return scale * exp(-log(probability.toDouble()) / shape);

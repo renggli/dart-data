@@ -68,7 +68,7 @@ void main() {
         assumptions: Assumptions.positive,
       );
       check(symBeta2).isNotA<Integral>();
-      check(symBeta2.evaluate({'b': 2.0, 'c': 3.0}))
+      check(symBeta2.evaluate(context: {'b': 2.0, 'c': 3.0}))
           .isCloseTo(1.0 / (2.0 * 2.0 * 3.0 * 3.0 * 6.0), 1e-12);
     });
 

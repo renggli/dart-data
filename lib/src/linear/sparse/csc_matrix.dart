@@ -11,14 +11,14 @@ import 'csr_matrix.dart';
 ///
 /// Conceptually, CSC organizes non-zero sparse matrix entries column by column.
 /// Mathematically, this represents a sparse matrix with compressed column
-/// intervals `[colPointers[j], colPointers[j + 1])` indexing row numbers and
-/// values, providing `O(nnz)` column slicing and transposed SpMV performance.
+/// intervals `[columnPointers[j], columnPointers[j + 1])` indexing row numbers and
+/// values, providing `O(nonZeroCount)` column slicing and transposed SpMV performance.
 ///
 /// ```dart
 /// final csc = CscMatrix<double>(
 ///   rowCount: 2,
-///   colCount: 2,
-///   colPointers: [0, 1, 2],
+///   columnCount: 2,
+///   columnPointers: [0, 1, 2],
 ///   rowIndices: [0, 1],
 ///   values: [1.0, 2.0],
 ///   type: DataType.float64,
@@ -29,20 +29,20 @@ class CscMatrix<T> implements LinearOperator<T> {
   /// indices, and values.
   new({
     required this.rowCount,
-    required this.colCount,
-    required this.colPointers,
+    required this.columnCount,
+    required this.columnPointers,
     required this.rowIndices,
     required this.values,
     required this.type,
   }) {
-    if (rowCount < 0 || colCount < 0) {
+    if (rowCount < 0 || columnCount < 0) {
       throw ArgumentError(
-        'Dimensions must be non-negative: ($rowCount x $colCount)',
+        'Dimensions must be non-negative: ($rowCount x $columnCount)',
       );
     }
-    if (colPointers.length != colCount + 1) {
+    if (columnPointers.length != columnCount + 1) {
       throw ArgumentError(
-        'colPointers length (${colPointers.length}) must be colCount + 1 (${colCount + 1}).',
+        'columnPointers length (${columnPointers.length}) must be columnCount + 1 (${columnCount + 1}).',
       );
     }
     if (rowIndices.length != values.length) {
@@ -50,26 +50,26 @@ class CscMatrix<T> implements LinearOperator<T> {
         'rowIndices (${rowIndices.length}) and values (${values.length}) must have the same length.',
       );
     }
-    if (colPointers.first != 0) {
+    if (columnPointers.first != 0) {
       throw ArgumentError.value(
-        colPointers.first,
-        'colPointers[0]',
+        columnPointers.first,
+        'columnPointers[0]',
         'First col pointer must be 0.',
       );
     }
-    if (colPointers.last != values.length) {
+    if (columnPointers.last != values.length) {
       throw ArgumentError.value(
-        colPointers.last,
-        'colPointers.last',
+        columnPointers.last,
+        'columnPointers.last',
         'Last col pointer must equal values length (${values.length}).',
       );
     }
-    for (var j = 0; j < colCount; j++) {
-      final start = colPointers[j];
-      final end = colPointers[j + 1];
+    for (var j = 0; j < columnCount; j++) {
+      final start = columnPointers[j];
+      final end = columnPointers[j + 1];
       if (start > end) {
         throw ArgumentError(
-          'colPointers must be non-decreasing: colPointers[$j] ($start) > colPointers[${j + 1}] ($end).',
+          'columnPointers must be non-decreasing: columnPointers[$j] ($start) > columnPointers[${j + 1}] ($end).',
         );
       }
       for (var p = start; p < end - 1; p++) {
@@ -92,10 +92,11 @@ class CscMatrix<T> implements LinearOperator<T> {
   /// Constructs a CSC matrix from coordinate triplets.
   factory fromEntries(
     int rowCount,
-    int colCount,
+    int columnCount,
     Iterable<(int, int, T)> entries, {
     DataType<T>? type,
-  }) => CooMatrix.fromEntries(rowCount, colCount, entries, type: type).toCsc();
+  }) =>
+      CooMatrix.fromEntries(rowCount, columnCount, entries, type: type).toCsc();
 
   /// Constructs a CSC matrix from a dense [matrix].
   factory fromDense(Matrix<T> matrix) => CooMatrix.fromDense(matrix).toCsc();
@@ -104,13 +105,13 @@ class CscMatrix<T> implements LinearOperator<T> {
   final int rowCount;
 
   @override
-  final int colCount;
+  final int columnCount;
 
   @override
   final DataType<T> type;
 
   /// Index pointers into [rowIndices] and [values] for each column.
-  final List<int> colPointers;
+  final List<int> columnPointers;
 
   /// Row index for each non-zero element.
   final List<int> rowIndices;
@@ -119,17 +120,17 @@ class CscMatrix<T> implements LinearOperator<T> {
   final List<T> values;
 
   /// Number of stored non-zero elements.
-  int get nnz => values.length;
+  int get nonZeroCount => values.length;
 
   /// Gets the element at ([row], [col]), returning additive identity if zero.
   T get(int row, int col) {
-    if (row < 0 || row >= rowCount || col < 0 || col >= colCount) {
+    if (row < 0 || row >= rowCount || col < 0 || col >= columnCount) {
       throw RangeError(
-        'Coordinates ($row, $col) out of bounds for matrix ($rowCount x $colCount)',
+        'Coordinates ($row, $col) out of bounds for matrix ($rowCount x $columnCount)',
       );
     }
-    var lo = colPointers[col];
-    var hi = colPointers[col + 1] - 1;
+    var lo = columnPointers[col];
+    var hi = columnPointers[col + 1] - 1;
     while (lo <= hi) {
       final mid = (lo + hi) >>> 1;
       final midRow = rowIndices[mid];
@@ -146,17 +147,17 @@ class CscMatrix<T> implements LinearOperator<T> {
 
   @override
   Vector<T> apply(Vector<T> x) {
-    if (colCount != x.length) {
+    if (columnCount != x.length) {
       throw ArgumentError(
-        'Vector length (${x.length}) must match colCount ($colCount)',
+        'Vector length (${x.length}) must match columnCount ($columnCount)',
       );
     }
     final field = type.field;
     final res = Vector<T>.filled(rowCount, field.additiveIdentity, type: type);
-    for (var j = 0; j < colCount; j++) {
+    for (var j = 0; j < columnCount; j++) {
       final xj = x.getUnchecked(j);
-      final start = colPointers[j];
-      final end = colPointers[j + 1];
+      final start = columnPointers[j];
+      final end = columnPointers[j + 1];
       for (var ptr = start; ptr < end; ptr++) {
         final row = rowIndices[ptr];
         res.setUnchecked(
@@ -176,14 +177,18 @@ class CscMatrix<T> implements LinearOperator<T> {
       );
     }
     final field = type.field;
-    final res = Vector<T>.filled(colCount, field.additiveIdentity, type: type);
+    final res = Vector<T>.filled(
+      columnCount,
+      field.additiveIdentity,
+      type: type,
+    );
     final xContig = x.tensor.isContiguous;
     final xData = x.tensor.data;
     final xOffset = x.tensor.offset;
 
-    for (var j = 0; j < colCount; j++) {
-      final start = colPointers[j];
-      final end = colPointers[j + 1];
+    for (var j = 0; j < columnCount; j++) {
+      final start = columnPointers[j];
+      final end = columnPointers[j + 1];
       var sum = field.additiveIdentity;
       if (xContig) {
         for (var ptr = start; ptr < end; ptr++) {
@@ -213,14 +218,18 @@ class CscMatrix<T> implements LinearOperator<T> {
       );
     }
     final field = type.field;
-    final res = Vector<T>.filled(colCount, field.additiveIdentity, type: type);
+    final res = Vector<T>.filled(
+      columnCount,
+      field.additiveIdentity,
+      type: type,
+    );
     final xContig = x.tensor.isContiguous;
     final xData = x.tensor.data;
     final xOffset = x.tensor.offset;
 
-    for (var j = 0; j < colCount; j++) {
-      final start = colPointers[j];
-      final end = colPointers[j + 1];
+    for (var j = 0; j < columnCount; j++) {
+      final start = columnPointers[j];
+      final end = columnPointers[j + 1];
       var sum = field.additiveIdentity;
       if (xContig) {
         for (var ptr = start; ptr < end; ptr++) {
@@ -249,10 +258,10 @@ class CscMatrix<T> implements LinearOperator<T> {
   }
 
   @override
-  LinearOperator<T> matmul(LinearOperator<T> other) {
-    if (colCount != other.rowCount) {
+  LinearOperator<T> matrixMultiply(LinearOperator<T> other) {
+    if (columnCount != other.rowCount) {
       throw ArgumentError(
-        'Dimension mismatch: CscMatrix ($rowCount x $colCount) * Operator (${other.rowCount} x ${other.colCount})',
+        'Dimension mismatch: CscMatrix ($rowCount x $columnCount) * Operator (${other.rowCount} x ${other.columnCount})',
       );
     }
     if (other is CscMatrix<T>) {
@@ -260,17 +269,17 @@ class CscMatrix<T> implements LinearOperator<T> {
     } else if (other is CooMatrix<T>) {
       return _matmulSparse(other.toCsc());
     }
-    return toCsr().matmul(other);
+    return toCsr().matrixMultiply(other);
   }
 
   /// Multiplies this CSC matrix with [other] CSC matrix (`A * other`).
   ///
   /// Uses column-by-column Gustavson's algorithm with zero-entry pruning.
-  /// Throws [ArgumentError] if `colCount != other.rowCount`.
+  /// Throws [ArgumentError] if `columnCount != other.rowCount`.
   CscMatrix<T> operator *(CscMatrix<T> other) {
-    if (colCount != other.rowCount) {
+    if (columnCount != other.rowCount) {
       throw ArgumentError(
-        'Dimension mismatch: CscMatrix ($rowCount x $colCount) * CscMatrix (${other.rowCount} x ${other.colCount})',
+        'Dimension mismatch: CscMatrix ($rowCount x $columnCount) * CscMatrix (${other.rowCount} x ${other.columnCount})',
       );
     }
     return _matmulSparse(other);
@@ -299,34 +308,41 @@ class CscMatrix<T> implements LinearOperator<T> {
   /// Returns the permuted matrix `B = P * A * Q` where
   /// `B[i, j] = A[rowPerm[i], colPerm[j]]`.
   ///
-  /// Defaults [colPerm] to [rowPerm], producing symmetric permutation
-  /// `P * A * P^T`. Throws [ArgumentError] if either permutation is invalid or
-  /// does not match matrix dimensions.
-  CscMatrix<T> permute(List<int> rowPerm, [List<int>? colPerm]) {
-    final effectiveColPerm = colPerm ?? rowPerm;
-    if (rowPerm.length != rowCount) {
+  /// Omitting [rowPerm] leaves rows in identity order (`[0, ..., rowCount - 1]`);
+  /// omitting [colPerm] leaves columns in identity order
+  /// (`[0, ..., columnCount - 1]`). Throws [ArgumentError] or [RangeError] if
+  /// either permutation is invalid or does not match matrix dimensions.
+  CscMatrix<T> permute({List<int>? rowPerm, List<int>? colPerm}) {
+    if (rowPerm != null && rowPerm.length != rowCount) {
       throw ArgumentError(
         'rowPerm length (${rowPerm.length}) must match rowCount ($rowCount).',
       );
     }
-    if (effectiveColPerm.length != colCount) {
+    if (colPerm != null && colPerm.length != columnCount) {
       throw ArgumentError(
-        'colPerm length (${effectiveColPerm.length}) must match colCount ($colCount).',
+        'colPerm length (${colPerm.length}) must match columnCount ($columnCount).',
       );
     }
-    final rowInv = _invertPermutation(rowPerm, 'rowPerm');
-    _validatePermutation(effectiveColPerm, 'colPerm');
+    final List<int> rowInv;
+    if (rowPerm != null) {
+      rowInv = _invertPermutation(rowPerm, 'rowPerm');
+    } else {
+      rowInv = List<int>.generate(rowCount, (i) => i, growable: false);
+    }
+    if (colPerm != null) {
+      _validatePermutation(colPerm, 'colPerm');
+    }
 
-    final outColPointers = List<int>.filled(colCount + 1, 0);
-    final outRowIndices = List<int>.filled(nnz, 0);
-    final outValues = type.newList(nnz);
+    final outColPointers = List<int>.filled(columnCount + 1, 0);
+    final outRowIndices = List<int>.filled(nonZeroCount, 0);
+    final outValues = type.newList(nonZeroCount);
     final work = <({int row, T value})>[];
     var writePos = 0;
 
-    for (var newCol = 0; newCol < colCount; newCol++) {
-      final oldCol = effectiveColPerm[newCol];
-      final start = colPointers[oldCol];
-      final end = colPointers[oldCol + 1];
+    for (var newCol = 0; newCol < columnCount; newCol++) {
+      final oldCol = colPerm != null ? colPerm[newCol] : newCol;
+      final start = columnPointers[oldCol];
+      final end = columnPointers[oldCol + 1];
       outColPointers[newCol] = writePos;
       work.clear();
       for (var p = start; p < end; p++) {
@@ -339,12 +355,12 @@ class CscMatrix<T> implements LinearOperator<T> {
         writePos++;
       }
     }
-    outColPointers[colCount] = writePos;
+    outColPointers[columnCount] = writePos;
 
     return CscMatrix(
       rowCount: rowCount,
-      colCount: colCount,
-      colPointers: outColPointers,
+      columnCount: columnCount,
+      columnPointers: outColPointers,
       rowIndices: outRowIndices,
       values: outValues,
       type: type,
@@ -355,10 +371,10 @@ class CscMatrix<T> implements LinearOperator<T> {
   CscMatrix<T> get transposed {
     final transposed = _transposeArrays(conjugate: false);
     return CscMatrix(
-      rowCount: colCount,
-      colCount: rowCount,
-      colPointers: transposed.rowPointers,
-      rowIndices: transposed.colIndices,
+      rowCount: columnCount,
+      columnCount: rowCount,
+      columnPointers: transposed.rowPointers,
+      rowIndices: transposed.columnIndices,
       values: transposed.values,
       type: type,
     );
@@ -368,10 +384,10 @@ class CscMatrix<T> implements LinearOperator<T> {
   CscMatrix<T> get conjugateTranspose {
     final transposed = _transposeArrays(conjugate: true);
     return CscMatrix(
-      rowCount: colCount,
-      colCount: rowCount,
-      colPointers: transposed.rowPointers,
-      rowIndices: transposed.colIndices,
+      rowCount: columnCount,
+      columnCount: rowCount,
+      columnPointers: transposed.rowPointers,
+      rowIndices: transposed.columnIndices,
       values: transposed.values,
       type: type,
     );
@@ -382,13 +398,13 @@ class CscMatrix<T> implements LinearOperator<T> {
     final field = type.field;
     final equality = type.equality;
     final zero = field.additiveIdentity;
-    final newColPointers = List<int>.filled(colCount + 1, 0);
+    final newColPointers = List<int>.filled(columnCount + 1, 0);
     final newRowIndices = <int>[];
     final newValuesList = <T>[];
-    for (var c = 0; c < colCount; c++) {
+    for (var c = 0; c < columnCount; c++) {
       newColPointers[c] = newValuesList.length;
-      final start = colPointers[c];
-      final end = colPointers[c + 1];
+      final start = columnPointers[c];
+      final end = columnPointers[c + 1];
       for (var i = start; i < end; i++) {
         final scaled = field.mul(values[i], scalar);
         if (!equality.isEqual(scaled, zero)) {
@@ -397,15 +413,15 @@ class CscMatrix<T> implements LinearOperator<T> {
         }
       }
     }
-    newColPointers[colCount] = newValuesList.length;
+    newColPointers[columnCount] = newValuesList.length;
     final newValues = type.newList(newValuesList.length);
     for (var i = 0; i < newValuesList.length; i++) {
       newValues[i] = newValuesList[i];
     }
     return CscMatrix(
       rowCount: rowCount,
-      colCount: colCount,
-      colPointers: newColPointers,
+      columnCount: columnCount,
+      columnPointers: newColPointers,
       rowIndices: List<int>.of(newRowIndices, growable: false),
       values: newValues,
       type: type,
@@ -429,8 +445,8 @@ class CscMatrix<T> implements LinearOperator<T> {
     }
     return CscMatrix(
       rowCount: rowCount,
-      colCount: colCount,
-      colPointers: List<int>.of(colPointers, growable: false),
+      columnCount: columnCount,
+      columnPointers: List<int>.of(columnPointers, growable: false),
       rowIndices: List<int>.of(rowIndices, growable: false),
       values: negatedValues,
       type: type,
@@ -442,19 +458,19 @@ class CscMatrix<T> implements LinearOperator<T> {
     if (identical(this, other)) return true;
     if (other is! CscMatrix ||
         rowCount != other.rowCount ||
-        colCount != other.colCount) {
+        columnCount != other.columnCount) {
       return false;
     }
-    if (nnz == other.nnz) {
+    if (nonZeroCount == other.nonZeroCount) {
       var exactMatch = true;
-      for (var j = 0; j <= colCount; j++) {
-        if (colPointers[j] != other.colPointers[j]) {
+      for (var j = 0; j <= columnCount; j++) {
+        if (columnPointers[j] != other.columnPointers[j]) {
           exactMatch = false;
           break;
         }
       }
       if (exactMatch) {
-        for (var i = 0; i < nnz; i++) {
+        for (var i = 0; i < nonZeroCount; i++) {
           final otherVal = other.values[i];
           if (rowIndices[i] != other.rowIndices[i] ||
               otherVal is! T ||
@@ -470,11 +486,11 @@ class CscMatrix<T> implements LinearOperator<T> {
     final zero = type.field.additiveIdentity;
     final otherEq = other.type.equality;
     final otherZero = other.type.field.additiveIdentity;
-    for (var c = 0; c < colCount; c++) {
-      var pA = colPointers[c];
-      final endA = colPointers[c + 1];
-      var pB = other.colPointers[c];
-      final endB = other.colPointers[c + 1];
+    for (var c = 0; c < columnCount; c++) {
+      var pA = columnPointers[c];
+      final endA = columnPointers[c + 1];
+      var pB = other.columnPointers[c];
+      final endB = other.columnPointers[c + 1];
 
       while (pA < endA || pB < endB) {
         while (pA < endA && type.equality.isEqual(values[pA], zero)) {
@@ -504,10 +520,10 @@ class CscMatrix<T> implements LinearOperator<T> {
   @override
   int get hashCode {
     final zero = type.field.additiveIdentity;
-    var hash = Object.hash(rowCount, colCount);
-    for (var c = 0; c < colCount; c++) {
-      final start = colPointers[c];
-      final end = colPointers[c + 1];
+    var hash = Object.hash(rowCount, columnCount);
+    for (var c = 0; c < columnCount; c++) {
+      final start = columnPointers[c];
+      final end = columnPointers[c + 1];
       for (var p = start; p < end; p++) {
         final val = values[p];
         if (!type.equality.isEqual(val, zero)) {
@@ -519,18 +535,19 @@ class CscMatrix<T> implements LinearOperator<T> {
   }
 
   @override
-  String toString() => 'CscMatrix<$T>($rowCount x $colCount, nnz: $nnz)';
+  String toString() =>
+      'CscMatrix<$T>($rowCount x $columnCount, nonZeroCount: $nonZeroCount)';
 
   /// Converts this CSC matrix to Coordinate (COO) format.
   CooMatrix<T> toCoo() {
-    final rIdx = List<int>.filled(nnz, 0);
-    final cIdx = List<int>.filled(nnz, 0);
-    final vals = type.newList(nnz);
+    final rIdx = List<int>.filled(nonZeroCount, 0);
+    final cIdx = List<int>.filled(nonZeroCount, 0);
+    final vals = type.newList(nonZeroCount);
 
     var k = 0;
-    for (var j = 0; j < colCount; j++) {
-      final start = colPointers[j];
-      final end = colPointers[j + 1];
+    for (var j = 0; j < columnCount; j++) {
+      final start = columnPointers[j];
+      final end = columnPointers[j + 1];
       for (var ptr = start; ptr < end; ptr++) {
         rIdx[k] = rowIndices[ptr];
         cIdx[k] = j;
@@ -541,23 +558,23 @@ class CscMatrix<T> implements LinearOperator<T> {
 
     return CooMatrix(
       rowCount: rowCount,
-      colCount: colCount,
+      columnCount: columnCount,
       rowIndices: rIdx,
-      colIndices: cIdx,
+      columnIndices: cIdx,
       values: vals,
       type: type,
     );
   }
 
   /// Converts this CSC matrix to Compressed Sparse Row (CSR) format in
-  /// `O(nnz + m + n)` time.
+  /// `O(nonZeroCount + m + n)` time.
   CsrMatrix<T> toCsr() {
     final csr = _transposeArrays(conjugate: false);
     return CsrMatrix(
       rowCount: rowCount,
-      colCount: colCount,
+      columnCount: columnCount,
       rowPointers: csr.rowPointers,
-      colIndices: csr.colIndices,
+      columnIndices: csr.columnIndices,
       values: csr.values,
       type: type,
     );
@@ -568,13 +585,13 @@ class CscMatrix<T> implements LinearOperator<T> {
     final field = type.field;
     final res = Matrix<T>.filled(
       rowCount,
-      colCount,
+      columnCount,
       field.additiveIdentity,
       type: type,
     );
-    for (var j = 0; j < colCount; j++) {
-      final start = colPointers[j];
-      final end = colPointers[j + 1];
+    for (var j = 0; j < columnCount; j++) {
+      final start = columnPointers[j];
+      final end = columnPointers[j + 1];
       for (var ptr = start; ptr < end; ptr++) {
         final r = rowIndices[ptr];
         res.setUnchecked(r, j, field.add(res.getUnchecked(r, j), values[ptr]));
@@ -583,15 +600,15 @@ class CscMatrix<T> implements LinearOperator<T> {
     return res;
   }
 
-  ({List<int> rowPointers, List<int> colIndices, List<T> values})
+  ({List<int> rowPointers, List<int> columnIndices, List<T> values})
   _transposeArrays({required bool conjugate}) {
     final field = type.field;
     final equality = type.equality;
     final zero = field.additiveIdentity;
     final rowPointers = List<int>.filled(rowCount + 1, 0);
-    for (var c = 0; c < colCount; c++) {
-      final start = colPointers[c];
-      final end = colPointers[c + 1];
+    for (var c = 0; c < columnCount; c++) {
+      final start = columnPointers[c];
+      final end = columnPointers[c + 1];
       for (var p = start; p < end; p++) {
         if (!equality.isEqual(values[p], zero)) {
           rowPointers[rowIndices[p] + 1]++;
@@ -605,9 +622,9 @@ class CscMatrix<T> implements LinearOperator<T> {
     final nextPos = List<int>.of(rowPointers);
     final outCols = List<int>.filled(totalNnz, 0);
     final outVals = type.newList(totalNnz);
-    for (var c = 0; c < colCount; c++) {
-      final start = colPointers[c];
-      final end = colPointers[c + 1];
+    for (var c = 0; c < columnCount; c++) {
+      final start = columnPointers[c];
+      final end = columnPointers[c + 1];
       for (var p = start; p < end; p++) {
         final val = values[p];
         if (!equality.isEqual(val, zero)) {
@@ -618,27 +635,27 @@ class CscMatrix<T> implements LinearOperator<T> {
         }
       }
     }
-    return (rowPointers: rowPointers, colIndices: outCols, values: outVals);
+    return (rowPointers: rowPointers, columnIndices: outCols, values: outVals);
   }
 
   CscMatrix<T> _combine(CscMatrix<T> other, {required bool subtract}) {
-    if (rowCount != other.rowCount || colCount != other.colCount) {
+    if (rowCount != other.rowCount || columnCount != other.columnCount) {
       throw ArgumentError(
-        'Matrix dimensions must agree: ($rowCount x $colCount) vs (${other.rowCount} x ${other.colCount})',
+        'Matrix dimensions must agree: ($rowCount x $columnCount) vs (${other.rowCount} x ${other.columnCount})',
       );
     }
     final field = type.field;
     final equality = type.equality;
     final zero = field.additiveIdentity;
-    final newColPointers = List<int>.filled(colCount + 1, 0);
+    final newColPointers = List<int>.filled(columnCount + 1, 0);
     final newRows = <int>[];
     final newVals = <T>[];
 
-    for (var c = 0; c < colCount; c++) {
-      var p1 = colPointers[c];
-      final end1 = colPointers[c + 1];
-      var p2 = other.colPointers[c];
-      final end2 = other.colPointers[c + 1];
+    for (var c = 0; c < columnCount; c++) {
+      var p1 = columnPointers[c];
+      final end1 = columnPointers[c + 1];
+      var p2 = other.columnPointers[c];
+      final end2 = other.columnPointers[c + 1];
 
       while (p1 < end1 && p2 < end2) {
         final r1 = rowIndices[p1];
@@ -685,8 +702,8 @@ class CscMatrix<T> implements LinearOperator<T> {
 
     return CscMatrix(
       rowCount: rowCount,
-      colCount: colCount,
-      colPointers: newColPointers,
+      columnCount: columnCount,
+      columnPointers: newColPointers,
       rowIndices: List<int>.of(newRows, growable: false),
       values: valList,
       type: type,
@@ -698,7 +715,7 @@ class CscMatrix<T> implements LinearOperator<T> {
     final equality = type.equality;
     final zero = field.additiveIdentity;
     final m = rowCount;
-    final n = other.colCount;
+    final n = other.columnCount;
 
     final cColPointers = List<int>.filled(n + 1, 0);
     final cRowIndices = <int>[];
@@ -709,15 +726,15 @@ class CscMatrix<T> implements LinearOperator<T> {
     final colRows = <int>[];
 
     for (var j = 0; j < n; j++) {
-      final bStart = other.colPointers[j];
-      final bEnd = other.colPointers[j + 1];
+      final bStart = other.columnPointers[j];
+      final bEnd = other.columnPointers[j + 1];
 
       for (var bPtr = bStart; bPtr < bEnd; bPtr++) {
         final k = other.rowIndices[bPtr];
         final bVal = other.values[bPtr];
 
-        final aStart = colPointers[k];
-        final aEnd = colPointers[k + 1];
+        final aStart = columnPointers[k];
+        final aEnd = columnPointers[k + 1];
         for (var aPtr = aStart; aPtr < aEnd; aPtr++) {
           final row = rowIndices[aPtr];
           final prod = field.mul(values[aPtr], bVal);
@@ -753,8 +770,8 @@ class CscMatrix<T> implements LinearOperator<T> {
 
     return CscMatrix(
       rowCount: m,
-      colCount: n,
-      colPointers: cColPointers,
+      columnCount: n,
+      columnPointers: cColPointers,
       rowIndices: cRowIndices,
       values: cValues,
       type: type,
@@ -766,9 +783,9 @@ class CscMatrix<T> implements LinearOperator<T> {
     required bool upper,
     required bool unitDiagonal,
   }) {
-    if (rowCount != colCount) {
+    if (rowCount != columnCount) {
       throw ArgumentError(
-        'Triangular solve requires a square matrix, got ($rowCount x $colCount).',
+        'Triangular solve requires a square matrix, got ($rowCount x $columnCount).',
       );
     }
     if (b.length != rowCount) {
@@ -786,8 +803,8 @@ class CscMatrix<T> implements LinearOperator<T> {
       }
       for (var step = 0; step < n; step++) {
         final j = upper ? n - 1 - step : step;
-        final start = colPointers[j];
-        final end = colPointers[j + 1];
+        final start = columnPointers[j];
+        final end = columnPointers[j + 1];
         if (!unitDiagonal) {
           var diag = 0.0;
           var hasDiag = false;
@@ -822,8 +839,8 @@ class CscMatrix<T> implements LinearOperator<T> {
     final res = Vector<T>.generate(n, (i) => b.getUnchecked(i), type: type);
     for (var step = 0; step < n; step++) {
       final j = upper ? n - 1 - step : step;
-      final start = colPointers[j];
-      final end = colPointers[j + 1];
+      final start = columnPointers[j];
+      final end = columnPointers[j + 1];
       if (!unitDiagonal) {
         T? diag;
         for (var p = start; p < end; p++) {

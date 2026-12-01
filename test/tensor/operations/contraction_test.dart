@@ -19,10 +19,10 @@ void main() {
         type: DataType.float64,
       );
 
-      final c = a.tensordot(b, axes: 1);
+      final c = a.tensorDot(b, axes: 1);
       check(c.shape).deepEquals([2, 4]);
 
-      final expectedMatmul = a.matmul(b);
+      final expectedMatmul = a.matrixMultiply(b);
       for (var i = 0; i < 2; i++) {
         for (var j = 0; j < 4; j++) {
           check(c.getValue([i, j])).equals(expectedMatmul.getValue([i, j]));
@@ -45,7 +45,7 @@ void main() {
         type: DataType.float64,
       );
 
-      final res = a.tensordot(b, contractAxes: (self: [1, 2], other: [0, 1]));
+      final res = a.tensorDot(b, contractAxes: (self: [1, 2], other: [0, 1]));
       check(res.shape).deepEquals([2, 5]);
 
       // Verify analytical element [0, 0]
@@ -81,7 +81,7 @@ void main() {
         type: DataType.float64,
       );
 
-      final res = a.tensordot(b, axes: 2);
+      final res = a.tensorDot(b, axes: 2);
       check(res.shape).deepEquals([2, 5]);
       // Each cell sums 3 * 4 = 12 terms of 1.0 * 2.0 = 24.0
       check(res.getValue([0, 0])).equals(24.0);
@@ -95,7 +95,7 @@ void main() {
         [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
         shape: [4, 3],
       );
-      final res = a.tensordot(b, contractAxes: (self: [0], other: [1]));
+      final res = a.tensorDot(b, contractAxes: (self: [0], other: [1]));
       check(res.shape).deepEquals([2, 4]);
       // col 0 of a is [1, 3, 5]; row 0 of b is [1, 2, 3] => 1 + 6 + 15 = 22
       check(res.getValue([0, 0])).equals(22);
@@ -159,7 +159,7 @@ void main() {
       // Contract specific axes with contractAxes
       final a2D = a.reshape([2, 1]);
       final b2D = b.reshape([1, 3]);
-      check(a2D.tensordot(b2D, contractAxes: (self: [1], other: [0])).shape)
+      check(a2D.tensorDot(b2D, contractAxes: (self: [1], other: [0])).shape)
           .deepEquals([2, 3]);
     });
   });
@@ -178,23 +178,23 @@ void main() {
       );
 
       // Dimension mismatch along contracted axis
-      check(() => a.tensordot(b, axes: 1)).throws<ArgumentError>();
+      check(() => a.tensorDot(b, axes: 1)).throws<ArgumentError>();
 
       // Axis count exceeds rank
-      check(() => a.tensordot(b, axes: 3)).throws<ArgumentError>();
+      check(() => a.tensorDot(b, axes: 3)).throws<ArgumentError>();
 
       // Out of bounds axis
-      check(() => a.tensordot(b, contractAxes: (self: [5], other: [0])))
+      check(() => a.tensorDot(b, contractAxes: (self: [5], other: [0])))
           .throws<RangeError>();
 
       // Unequal axes lists length
-      check(() => a.tensordot(b, contractAxes: (self: [0, 1], other: [0])))
+      check(() => a.tensorDot(b, contractAxes: (self: [0, 1], other: [0])))
           .throws<ArgumentError>();
 
       // Duplicate axis in contraction list
-      check(() => a.tensordot(b, contractAxes: (self: [1, 1], other: [0, 1])))
+      check(() => a.tensorDot(b, contractAxes: (self: [1, 1], other: [0, 1])))
           .throws<ArgumentError>();
-      check(() => a.tensordot(b, axes: -1)).throws<ArgumentError>();
+      check(() => a.tensorDot(b, axes: -1)).throws<ArgumentError>();
     });
   });
 }

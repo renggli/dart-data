@@ -8,7 +8,7 @@ import 'json_decoder.dart';
 ///
 /// Ingests records line-by-line from [Stream<String>] or [Stream<List<int>>] in
 /// constant memory without loading the complete JSON document into RAM.
-abstract final class DataFrameJsonStream {
+abstract final class JsonStream {
   /// Reads a text [stream] of newline-delimited JSON (NDJSON/JSONL) records
   /// into chunked [DataFrame] instances.
   static Stream<DataFrame> readNdjsonChunks(

@@ -117,10 +117,10 @@ void main() {
 
       check(imported.rowCount).equals(0);
       check(imported.columnCount).equals(12);
-      check(imported['str'].dataType).equals(DataType.string);
-      check(imported['bool'].dataType).equals(DataType.boolean);
-      check(imported['i8'].dataType).equals(DataType.int8);
-      check(imported['u64'].dataType).equals(DataType.uint64);
+      check(imported['str'].type).equals(DataType.string);
+      check(imported['bool'].type).equals(DataType.boolean);
+      check(imported['i8'].type).equals(DataType.int8);
+      check(imported['u64'].type).equals(DataType.uint64);
     });
 
     test('round-trips completely empty DataFrame without columns', () {
@@ -155,28 +155,24 @@ void main() {
         ObjectSeries<String>(
           name: 'str',
           data: ['hello', 'world'],
-          dataType: DataType.string,
+          type: DataType.string,
         ),
         ObjectSeries<bool>(
           name: 'bool',
           data: [true, false],
-          dataType: DataType.boolean,
+          type: DataType.boolean,
         ),
         ObjectSeries<int>(
           name: 'i64',
           data: [-10000000000, 20000000000],
-          dataType: DataType.int64,
+          type: DataType.int64,
         ),
         ObjectSeries<int>(
           name: 'u64',
           data: [1000, 5000],
-          dataType: DataType.uint64,
+          type: DataType.uint64,
         ),
-        ObjectSeries<int>(
-          name: 'i32',
-          data: [42, 84],
-          dataType: DataType.int32,
-        ),
+        ObjectSeries<int>(name: 'i32', data: [42, 84], type: DataType.int32),
       ]);
       final bytes = df.toArrowIpc();
       final imported = DataFrame.fromArrowIpc(bytes);
@@ -222,18 +218,18 @@ void main() {
       final imported = DataFrame.fromArrowIpc(schemaOnlyBytes);
       check(imported.rowCount).equals(0);
       check(imported.columnCount).equals(12);
-      check(imported['str'].dataType).equals(DataType.string);
-      check(imported['bool'].dataType).equals(DataType.boolean);
-      check(imported['f64'].dataType).equals(DataType.float64);
-      check(imported['f32'].dataType).equals(DataType.float32);
-      check(imported['i64'].dataType).equals(DataType.int64);
-      check(imported['i32'].dataType).equals(DataType.int32);
-      check(imported['i16'].dataType).equals(DataType.int16);
-      check(imported['i8'].dataType).equals(DataType.int8);
-      check(imported['u64'].dataType).equals(DataType.uint64);
-      check(imported['u32'].dataType).equals(DataType.uint32);
-      check(imported['u16'].dataType).equals(DataType.uint16);
-      check(imported['u8'].dataType).equals(DataType.uint8);
+      check(imported['str'].type).equals(DataType.string);
+      check(imported['bool'].type).equals(DataType.boolean);
+      check(imported['f64'].type).equals(DataType.float64);
+      check(imported['f32'].type).equals(DataType.float32);
+      check(imported['i64'].type).equals(DataType.int64);
+      check(imported['i32'].type).equals(DataType.int32);
+      check(imported['i16'].type).equals(DataType.int16);
+      check(imported['i8'].type).equals(DataType.int8);
+      check(imported['u64'].type).equals(DataType.uint64);
+      check(imported['u32'].type).equals(DataType.uint32);
+      check(imported['u16'].type).equals(DataType.uint16);
+      check(imported['u8'].type).equals(DataType.uint8);
     });
 
     test('unsupported column type throws on export', () {
@@ -1373,7 +1369,7 @@ void main() {
             <Object?>[],
             [3],
           ],
-          dataType: DataType.fromType<List<Object?>>(),
+          type: DataType.fromType<List<Object?>>(),
         ),
       ]);
 
@@ -1413,7 +1409,7 @@ void main() {
             ['a'],
             ['b', 'c'],
           ],
-          dataType: DataType.fromType<List<Object?>>(),
+          type: DataType.fromType<List<Object?>>(),
         ),
       ]);
       final b2 = DataFrame([
@@ -1433,7 +1429,7 @@ void main() {
             ['d'],
             <Object?>[],
           ],
-          dataType: DataType.fromType<List<Object?>>(),
+          type: DataType.fromType<List<Object?>>(),
         ),
       ]);
 
@@ -1554,22 +1550,22 @@ void main() {
         ObjectSeries<List<int>>(
           name: 'li',
           data: const [],
-          dataType: DataType.fromType<List<int>>(),
+          type: DataType.fromType<List<int>>(),
         ),
         ObjectSeries<List<double>>(
           name: 'ld',
           data: const [],
-          dataType: DataType.fromType<List<double>>(),
+          type: DataType.fromType<List<double>>(),
         ),
         ObjectSeries<List<String>>(
           name: 'ls',
           data: const [],
-          dataType: DataType.fromType<List<String>>(),
+          type: DataType.fromType<List<String>>(),
         ),
         ObjectSeries<List<bool>>(
           name: 'lb',
           data: const [],
-          dataType: DataType.fromType<List<bool>>(),
+          type: DataType.fromType<List<bool>>(),
         ),
         DateTimeSeries(name: 'dt', microseconds: DataType.int64.emptyList(0)),
         DurationSeries(name: 'du', microseconds: DataType.int64.emptyList(0)),
@@ -1592,12 +1588,12 @@ void main() {
         ObjectSeries<DateTime>(
           name: 'dt',
           data: [DateTime.utc(2026, 5, 1)],
-          dataType: DataType.dateTime,
+          type: DataType.dateTime,
         ),
         ObjectSeries<Duration>(
           name: 'du',
           data: const [Duration(seconds: 7)],
-          dataType: DataType.duration,
+          type: DataType.duration,
         ),
       ]);
       final objDecoded = ArrowIpc.decode(objTempos.toArrowIpc());

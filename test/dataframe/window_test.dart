@@ -69,7 +69,9 @@ void main() {
       check(sampleVar[1]).isNotNull().isCloseTo(2.0, 1e-12);
       check(sampleVar[2]).isNotNull().isCloseTo(4.0 / 3.0, 1e-12);
 
-      final popStd = s.rolling(3, minPeriods: 1).std(population: true);
+      final popStd = s
+          .rolling(3, minPeriods: 1)
+          .standardDeviation(population: true);
       check(popStd[0]).equals(0.0);
       check(popStd[1]).equals(1.0);
       check(popStd[3]).equals(0.0);
@@ -124,7 +126,7 @@ void main() {
       final objNum = ObjectSeries<double>(
         name: 'o',
         data: const [1.0, 2.0, 3.0],
-        dataType: DataType.float64,
+        type: DataType.float64,
       );
       check(objNum.rolling(2).mean().toList()).deepEquals([1.0, 1.5, 2.5]);
     });
@@ -162,7 +164,7 @@ void main() {
       check(sampleVar[1]).isNotNull().isCloseTo(2.0, 1e-12);
       check(sampleVar[2]).isNotNull().isCloseTo(4.0, 1e-12);
 
-      final popStd = s.expanding().std(population: true);
+      final popStd = s.expanding().standardDeviation(population: true);
       check(popStd[0]).equals(0.0);
       check(popStd[1]).equals(1.0);
       check(popStd[2]).isNotNull().isCloseTo(1.632993161855452, 1e-12);

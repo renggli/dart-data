@@ -22,7 +22,7 @@ HypothesisTestResult fisherExactTest(
   double alpha = 0.05,
 }) {
   validateAlpha(alpha);
-  if (table.rowCount != 2 || table.colCount != 2) {
+  if (table.rowCount != 2 || table.columnCount != 2) {
     throw ArgumentError.value(
       table,
       'table',

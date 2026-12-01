@@ -154,9 +154,9 @@ extension JoinDataFrameExtension on DataFrame {
       for (final keyCol in effectiveOn) {
         final leftCol = column(keyCol);
         final rightCol = other.column(keyCol);
-        final combinedType = leftCol.dataType == rightCol.dataType
-            ? leftCol.dataType
-            : leftCol.dataType.promoteWith(rightCol.dataType);
+        final combinedType = leftCol.type == rightCol.type
+            ? leftCol.type
+            : leftCol.type.promoteWith(rightCol.type);
         final vals = <Object?>[];
         for (final (leftIdx, rightIdx) in matchedPairs) {
           if (leftIdx != null) {
@@ -183,7 +183,7 @@ extension JoinDataFrameExtension on DataFrame {
       ];
       final outName = disambiguate(col);
       usedNames.add(outName);
-      outputColumns.add(Series.fromList(outName, vals, type: leftCol.dataType));
+      outputColumns.add(Series.fromList(outName, vals, type: leftCol.type));
     }
 
     // Non-key columns from right (or all right columns if on == null)
@@ -196,9 +196,7 @@ extension JoinDataFrameExtension on DataFrame {
           if (rightIdx != null) rightCol[rightIdx] else null,
       ];
       usedNames.add(outName);
-      outputColumns.add(
-        Series.fromList(outName, vals, type: rightCol.dataType),
-      );
+      outputColumns.add(Series.fromList(outName, vals, type: rightCol.type));
     }
 
     return DataFrame(outputColumns);

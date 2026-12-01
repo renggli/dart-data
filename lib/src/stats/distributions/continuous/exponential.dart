@@ -88,13 +88,13 @@ class ExponentialDistribution extends ContinuousDistribution {
 
   @override
   double inverseCumulativeProbability(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     return -log1p(-probability.toDouble()) / rate;
   }
 
   @override
   double inverseSurvival(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     return -log(probability.toDouble()) / rate;
   }
 

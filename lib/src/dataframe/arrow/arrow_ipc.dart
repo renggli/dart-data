@@ -117,9 +117,9 @@ class _ArrowIpcWriter {
       for (var c = 0; c < schemaDf.columnCount; c++) {
         final col0 = schemaDf.columns[c];
         final colB = df.columns[c];
-        if (colB.name != col0.name || colB.dataType != col0.dataType) {
+        if (colB.name != col0.name || colB.type != col0.type) {
           throw ArgumentError(
-            'Batch $b column $c ("${colB.name}", ${colB.dataType}) does not match schema ("${col0.name}", ${col0.dataType}).',
+            'Batch $b column $c ("${colB.name}", ${colB.type}) does not match schema ("${col0.name}", ${col0.type}).',
           );
         }
       }
@@ -398,7 +398,7 @@ class _ArrowIpcWriter {
   }
 
   (int, int) _serializeType(FlatBufferWriter fb, Series<Object?> col) {
-    final dt = col.dataType;
+    final dt = col.type;
     if (col is StringSeries || dt == DataType.string) {
       final typeOffset = fb.addTable([], []);
       return (5, typeOffset); // 5 = Utf8
@@ -618,7 +618,7 @@ class _ArrowIpcWriter {
         addBuffer(offsetsBytes);
         final usedBytes = col.offsets[col.length];
         addBuffer(Uint8List.sublistView(col.bytes, 0, usedBytes));
-      } else if (col.dataType == DataType.string) {
+      } else if (col.type == DataType.string) {
         final strSeries = StringSeries.fromList(col.name, [
           for (var i = 0; i < col.length; i++) col[i] as String?,
         ]);
@@ -633,7 +633,7 @@ class _ArrowIpcWriter {
           }
         }
         addBuffer(boolBuf);
-      } else if (col.dataType == DataType.boolean) {
+      } else if (col.type == DataType.boolean) {
         final byteCount = (col.length + 7) ~/ 8;
         final boolBuf = Uint8List(byteCount);
         for (var i = 0; i < col.length; i++) {
@@ -649,7 +649,7 @@ class _ArrowIpcWriter {
           writeInt64LE(bd, i * 8, col.microseconds[i]);
         }
         addBuffer(buf);
-      } else if (col.dataType == DataType.dateTime) {
+      } else if (col.type == DataType.dateTime) {
         final buf = Uint8List(col.length * 8);
         final bd = ByteData.sublistView(buf);
         for (var i = 0; i < col.length; i++) {
@@ -664,7 +664,7 @@ class _ArrowIpcWriter {
           writeInt64LE(bd, i * 8, col.microseconds[i]);
         }
         addBuffer(buf);
-      } else if (col.dataType == DataType.duration) {
+      } else if (col.type == DataType.duration) {
         final buf = Uint8List(col.length * 8);
         final bd = ByteData.sublistView(buf);
         for (var i = 0; i < col.length; i++) {
@@ -672,7 +672,7 @@ class _ArrowIpcWriter {
           writeInt64LE(bd, i * 8, v?.inMicroseconds ?? 0);
         }
         addBuffer(buf);
-      } else if (col.dataType == DataType.numeric) {
+      } else if (col.type == DataType.numeric) {
         final f64 = Float64List(col.length);
         for (var i = 0; i < col.length; i++) {
           final v = col[i];
@@ -682,7 +682,7 @@ class _ArrowIpcWriter {
       } else if (col is TypedSeries && col.data is TypedData) {
         final td = col.data as TypedData;
         addBuffer(Uint8List.sublistView(td));
-      } else if (col.dataType == DataType.int64) {
+      } else if (col.type == DataType.int64) {
         final buf = Uint8List(col.length * 8);
         final bd = ByteData.sublistView(buf);
         for (var i = 0; i < col.length; i++) {
@@ -690,7 +690,7 @@ class _ArrowIpcWriter {
           writeInt64LE(bd, i * 8, v);
         }
         addBuffer(buf);
-      } else if (col.dataType == DataType.uint64) {
+      } else if (col.type == DataType.uint64) {
         final buf = Uint8List(col.length * 8);
         final bd = ByteData.sublistView(buf);
         for (var i = 0; i < col.length; i++) {
@@ -699,7 +699,7 @@ class _ArrowIpcWriter {
         }
         addBuffer(buf);
       } else {
-        final td = col.dataType.newList(col.length);
+        final td = col.type.newList(col.length);
         for (var i = 0; i < col.length; i++) {
           final v = col[i];
           if (v != null) td[i] = v;
@@ -1203,7 +1203,7 @@ class _ArrowIpcReader {
         return ObjectSeries<List<Object?>>(
           name: name,
           data: const [],
-          dataType: DataType.fromType<List<Object?>>(),
+          type: DataType.fromType<List<Object?>>(),
         );
       case 800:
       case 801:
@@ -1228,61 +1228,61 @@ class _ArrowIpcReader {
         return TypedSeries<double>(
           name: name,
           data: Float64List(0),
-          dataType: DataType.float64,
+          type: DataType.float64,
         );
       case 301:
         return TypedSeries<double>(
           name: name,
           data: Float32List(0),
-          dataType: DataType.float32,
+          type: DataType.float32,
         );
       case 264:
         return TypedSeries<int>(
           name: name,
           data: DataType.int64.emptyList(0),
-          dataType: DataType.int64,
+          type: DataType.int64,
         );
       case 232:
         return TypedSeries<int>(
           name: name,
           data: Int32List(0),
-          dataType: DataType.int32,
+          type: DataType.int32,
         );
       case 216:
         return TypedSeries<int>(
           name: name,
           data: Int16List(0),
-          dataType: DataType.int16,
+          type: DataType.int16,
         );
       case 208:
         return TypedSeries<int>(
           name: name,
           data: Int8List(0),
-          dataType: DataType.int8,
+          type: DataType.int8,
         );
       case 164:
         return TypedSeries<int>(
           name: name,
           data: DataType.uint64.emptyList(0),
-          dataType: DataType.uint64,
+          type: DataType.uint64,
         );
       case 132:
         return TypedSeries<int>(
           name: name,
           data: Uint32List(0),
-          dataType: DataType.uint32,
+          type: DataType.uint32,
         );
       case 116:
         return TypedSeries<int>(
           name: name,
           data: Uint16List(0),
-          dataType: DataType.uint16,
+          type: DataType.uint16,
         );
       case 108:
         return TypedSeries<int>(
           name: name,
           data: Uint8List(0),
-          dataType: DataType.uint8,
+          type: DataType.uint8,
         );
       default:
         // coverage:ignore-start
@@ -1544,7 +1544,7 @@ class _ArrowIpcReader {
         mask = ValidityMask.fromBytes(
           colLength,
           vBuf,
-          nullCount > 0 ? nullCount : null,
+          nullCount: nullCount > 0 ? nullCount : null,
         );
         if (!mask.hasNulls) mask = null;
       }
@@ -1632,7 +1632,7 @@ class _ArrowIpcReader {
           name: field.name,
           data: [for (final r in listRows) r ?? const []],
           mask: mask,
-          dataType: DataType.fromType<List<Object?>>(),
+          type: DataType.fromType<List<Object?>>(),
         );
       }
 
@@ -1746,21 +1746,21 @@ class _ArrowIpcReader {
           name: name,
           data: out,
           mask: mask,
-          dataType: DataType.float64,
+          type: DataType.float64,
         );
       case 302:
         return TypedSeries<double>(
           name: name,
           data: _readFloat64Buffer(body, offset, length),
           mask: mask,
-          dataType: DataType.float64,
+          type: DataType.float64,
         );
       case 301:
         return TypedSeries<double>(
           name: name,
           data: _readFloat32Buffer(body, offset, length),
           mask: mask,
-          dataType: DataType.float32,
+          type: DataType.float32,
         );
       case 800:
         final days = _readInt32Buffer(body, offset, length);
@@ -1808,21 +1808,21 @@ class _ArrowIpcReader {
           name: name,
           data: list,
           mask: mask,
-          dataType: DataType.int64,
+          type: DataType.int64,
         );
       case 232:
         return TypedSeries<int>(
           name: name,
           data: _readInt32Buffer(body, offset, length),
           mask: mask,
-          dataType: DataType.int32,
+          type: DataType.int32,
         );
       case 216:
         return TypedSeries<int>(
           name: name,
           data: _readInt16Buffer(body, offset, length),
           mask: mask,
-          dataType: DataType.int16,
+          type: DataType.int16,
         );
       case 208:
         final data = Int8List.fromList(
@@ -1832,7 +1832,7 @@ class _ArrowIpcReader {
           name: name,
           data: data,
           mask: mask,
-          dataType: DataType.int8,
+          type: DataType.int8,
         );
       case 164:
         final list = DataType.uint64.emptyList(length);
@@ -1844,21 +1844,21 @@ class _ArrowIpcReader {
           name: name,
           data: list,
           mask: mask,
-          dataType: DataType.uint64,
+          type: DataType.uint64,
         );
       case 132:
         return TypedSeries<int>(
           name: name,
           data: _readUint32Buffer(body, offset, length),
           mask: mask,
-          dataType: DataType.uint32,
+          type: DataType.uint32,
         );
       case 116:
         return TypedSeries<int>(
           name: name,
           data: _readUint16Buffer(body, offset, length),
           mask: mask,
-          dataType: DataType.uint16,
+          type: DataType.uint16,
         );
       case 108:
         final data = Uint8List.fromList(
@@ -1868,7 +1868,7 @@ class _ArrowIpcReader {
           name: name,
           data: data,
           mask: mask,
-          dataType: DataType.uint8,
+          type: DataType.uint8,
         );
       default:
         // coverage:ignore-start
@@ -2047,7 +2047,7 @@ class _ArrowIpcReader {
         name: name,
         data: rows,
         mask: combinedMask,
-        dataType: DataType.fromType<List<Object?>>(),
+        type: DataType.fromType<List<Object?>>(),
       );
     }
 
@@ -2134,7 +2134,7 @@ class _ArrowIpcReader {
             name: name,
             data: combinedData,
             mask: combinedMask,
-            dataType: DataType.float64,
+            type: DataType.float64,
           );
         case 301:
           final combinedData = Float32List(totalLength);
@@ -2148,7 +2148,7 @@ class _ArrowIpcReader {
             name: name,
             data: combinedData,
             mask: combinedMask,
-            dataType: DataType.float32,
+            type: DataType.float32,
           );
         case 264:
           final combinedData = DataType.int64.emptyList(totalLength);
@@ -2162,7 +2162,7 @@ class _ArrowIpcReader {
             name: name,
             data: combinedData,
             mask: combinedMask,
-            dataType: DataType.int64,
+            type: DataType.int64,
           );
         case 232:
           final combinedData = Int32List(totalLength);
@@ -2176,7 +2176,7 @@ class _ArrowIpcReader {
             name: name,
             data: combinedData,
             mask: combinedMask,
-            dataType: DataType.int32,
+            type: DataType.int32,
           );
         case 216:
           final combinedData = Int16List(totalLength);
@@ -2190,7 +2190,7 @@ class _ArrowIpcReader {
             name: name,
             data: combinedData,
             mask: combinedMask,
-            dataType: DataType.int16,
+            type: DataType.int16,
           );
         case 208:
           final combinedData = Int8List(totalLength);
@@ -2204,7 +2204,7 @@ class _ArrowIpcReader {
             name: name,
             data: combinedData,
             mask: combinedMask,
-            dataType: DataType.int8,
+            type: DataType.int8,
           );
         case 164:
           final combinedData = DataType.uint64.emptyList(totalLength);
@@ -2218,7 +2218,7 @@ class _ArrowIpcReader {
             name: name,
             data: combinedData,
             mask: combinedMask,
-            dataType: DataType.uint64,
+            type: DataType.uint64,
           );
         case 132:
           final combinedData = Uint32List(totalLength);
@@ -2232,7 +2232,7 @@ class _ArrowIpcReader {
             name: name,
             data: combinedData,
             mask: combinedMask,
-            dataType: DataType.uint32,
+            type: DataType.uint32,
           );
         case 116:
           final combinedData = Uint16List(totalLength);
@@ -2246,7 +2246,7 @@ class _ArrowIpcReader {
             name: name,
             data: combinedData,
             mask: combinedMask,
-            dataType: DataType.uint16,
+            type: DataType.uint16,
           );
         case 108:
           final combinedData = Uint8List(totalLength);
@@ -2260,7 +2260,7 @@ class _ArrowIpcReader {
             name: name,
             data: combinedData,
             mask: combinedMask,
-            dataType: DataType.uint8,
+            type: DataType.uint8,
           );
         default:
           // coverage:ignore-start

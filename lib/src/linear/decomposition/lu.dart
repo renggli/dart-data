@@ -14,19 +14,19 @@ import '../vector.dart';
 /// Extension methods providing LU decomposition on matrices.
 extension LuMatrixExtension<T> on Matrix<T> {
   /// Computes the LU decomposition of this matrix.
-  LUDecomposition<T> get lu => LUDecomposition<T>(this);
+  LuDecomposition<T> get lu => LuDecomposition<T>(this);
 
   /// Returns the determinant of this matrix.
-  T get det => lu.det;
+  T get determinant => lu.determinant;
 
   /// Returns the multiplicative inverse of this square, non-singular matrix.
   ///
   /// Throws an [ArgumentError] if the matrix is not square, or a [StateError]
   /// if singular (`det == 0`).
   Matrix<T> get inverse {
-    if (rowCount != colCount) {
+    if (rowCount != columnCount) {
       throw ArgumentError(
-        'Matrix must be square to be inverted, got $rowCount x $colCount.',
+        'Matrix must be square to be inverted, got $rowCount x $columnCount.',
       );
     }
     return solve(Matrix<T>.identity(rowCount, type: type));
@@ -52,11 +52,11 @@ extension LuMatrixExtension<T> on Matrix<T> {
 /// final b = Vector<double>.fromList([4.0, 7.0]);
 /// final x = lu.solve(b.toMatrix());
 /// ```
-class LUDecomposition<T> {
+class LuDecomposition<T> {
   /// Computes the LU decomposition of [matrix].
   new(Matrix<T> matrix)
     : _m = matrix.rowCount,
-      _n = matrix.colCount,
+      _n = matrix.columnCount,
       _type = matrix.type,
       _lu = matrix.copy(),
       _piv = List<int>.generate(matrix.rowCount, (i) => i) {
@@ -140,7 +140,7 @@ class LUDecomposition<T> {
   List<int> get pivot => List<int>.from(_piv);
 
   /// Returns the determinant of this matrix.
-  T get det {
+  T get determinant {
     if (_m != _n) {
       throw ArgumentError('Matrix must be square to compute determinant.');
     }
@@ -203,7 +203,7 @@ class LUDecomposition<T> {
   /// Solves `A * x = b` for vector `x`.
   Vector<T> solveVector(Vector<T> b) {
     final mat = solve(b.toMatrix());
-    return mat.col(0);
+    return mat.column(0);
   }
 
   void _decomposeFloat64() {
@@ -310,7 +310,7 @@ class LUDecomposition<T> {
 
   Matrix<double> _solveFloat64(Matrix<double> b) {
     final luData = _lu.tensor.data as Float64List;
-    final nx = b.colCount;
+    final nx = b.columnCount;
     final x = Matrix<double>.generate(
       _m,
       nx,
@@ -352,7 +352,7 @@ class LUDecomposition<T> {
 
   Matrix<double> _solveFloat32(Matrix<double> b) {
     final luData = _lu.tensor.data as Float32List;
-    final nx = b.colCount;
+    final nx = b.columnCount;
     final x = Matrix<double>.generate(
       _m,
       nx,
@@ -394,7 +394,7 @@ class LUDecomposition<T> {
 
   Matrix<T> _solveGeneric(Matrix<T> b) {
     final field = _type.field;
-    final nx = b.colCount;
+    final nx = b.columnCount;
     final x = Matrix<T>.generate(
       _m,
       nx,

@@ -251,16 +251,16 @@ Expr simplifyDigamma(Expr expr) {
 Expr simplifyLogGamma(Expr expr) {
   if (expr == Constant.undefined) return Constant.undefined;
   if (isFloatComplex(expr)) {
-    return complexToExpr(special_gamma.gammaLnComplex(toComplex(expr)));
+    return complexToExpr(special_gamma.logGammaComplex(toComplex(expr)));
   }
   if (expr is RealNumber) {
     final v = expr.value;
     if (v.isNaN) return Constant.undefined;
     if (v <= 0.0) {
       if (v == v.roundToDouble()) return Constant.undefined;
-      return complexToExpr(special_gamma.gammaLnComplex(Complex(v)));
+      return complexToExpr(special_gamma.logGammaComplex(Complex(v)));
     }
-    return RealNumber.fromDouble(special_gamma.gammaLn(v));
+    return RealNumber.fromDouble(special_gamma.logGamma(v));
   }
   if (expr is IntegerNumber) {
     if (expr.isZero || expr.isNegative) return Constant.undefined;

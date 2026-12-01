@@ -53,10 +53,10 @@ void main() {
 
       for (final (node, realIn, complexIn) in unaryCases) {
         final eval = compileToBytecode(node, ['x'], optimize: false);
-        final realExpected = node.evaluate({'x': realIn});
+        final realExpected = node.evaluate(context: {'x': realIn});
         check(eval.evaluate1D(realIn)).isCloseTo(realExpected, 1e-12);
 
-        final complexExpected = node.evaluateComplex({'x': complexIn});
+        final complexExpected = node.evaluateComplex(context: {'x': complexIn});
         final complexActual = eval.evaluateComplex1D(complexIn);
         check(complexActual.a).isCloseTo(complexExpected.a, 1e-12);
         check(complexActual.b).isCloseTo(complexExpected.b, 1e-12);
@@ -231,16 +231,17 @@ void main() {
 
       final factEval = compileToBytecode(Fn.factorial(x), ['x']);
       check(factEval.evaluate1D(3.5))
-          .isCloseTo(Fn.factorial(x).evaluate({'x': 3.5}), 1e-12);
+          .isCloseTo(Fn.factorial(x).evaluate(context: {'x': 3.5}), 1e-12);
       check(factEval.evaluateComplex1D(const Complex(3.5)).a)
-          .isCloseTo(Fn.factorial(x).evaluate({'x': 3.5}), 1e-12);
+          .isCloseTo(Fn.factorial(x).evaluate(context: {'x': 3.5}), 1e-12);
       check(factEval.evaluateComplex1D(const Complex(1, 1)).isFinite).isTrue;
 
       for (final node in <Expr>[Fn.floor(x), Fn.ceil(x), Fn.round(x)]) {
         final eval = compileToBytecode(node, ['x']);
-        check(eval.evaluate1D(3.5)).isCloseTo(node.evaluate({'x': 3.5}), 1e-12);
+        check(eval.evaluate1D(3.5))
+            .isCloseTo(node.evaluate(context: {'x': 3.5}), 1e-12);
         check(eval.evaluateComplex1D(const Complex(3.5)).a)
-            .isCloseTo(node.evaluate({'x': 3.5}), 1e-12);
+            .isCloseTo(node.evaluate(context: {'x': 3.5}), 1e-12);
         check(() => eval.evaluateComplex1D(const Complex(1, 1)))
             .throws<UnsupportedError>();
       }
@@ -286,9 +287,9 @@ void main() {
       for (final rel in relations) {
         final eval = compileToBytecode(rel, ['x']);
         for (final v in [-1.0, 0.0, 1.0]) {
-          check(eval.evaluate1D(v)).equals(rel.evaluate({'x': v}));
+          check(eval.evaluate1D(v)).equals(rel.evaluate(context: {'x': v}));
           check(eval.evaluateComplex1D(Complex(v)))
-              .equals(rel.evaluateComplex({'x': Complex(v)}));
+              .equals(rel.evaluateComplex(context: {'x': Complex(v)}));
         }
       }
 
@@ -338,10 +339,15 @@ void main() {
       () {
         const x = Variable('x');
         final ltExpr = Relational.lessThan(x, IntegerNumber.one);
-        check(ltExpr.evaluateComplex({'x': const Complex(0, 1)}).isNaN).isTrue;
-        check(ltExpr.evaluateComplex({'x': const Complex(double.nan, 0)}).isNaN)
+        check(ltExpr.evaluateComplex(context: {'x': const Complex(0, 1)}).isNaN)
             .isTrue;
-        check(ltExpr.evaluateComplex({'x': Complex.zero})).equals(Complex.one);
+        check(
+          ltExpr
+              .evaluateComplex(context: {'x': const Complex(double.nan, 0)})
+              .isNaN,
+        ).isTrue;
+        check(ltExpr.evaluateComplex(context: {'x': Complex.zero}))
+            .equals(Complex.one);
       },
     );
   });
@@ -349,19 +355,21 @@ void main() {
   group('Direct evaluateComplex extension', () {
     test('evaluates arithmetic, powers, and elementary functions in C', () {
       const x = Variable('x');
-      check(() => x.evaluateComplex({})).throws<ArgumentError>();
+      check(() => x.evaluateComplex()).throws<ArgumentError>();
 
       check(Constant.pi.evaluateComplex())
           .equals(const Complex(3.141592653589793));
       check(
-        (x + ComplexNumber.i * 2).evaluateComplex({'x': const Complex(3, 1)}),
+        (x + ComplexNumber.i * 2).evaluateComplex(
+          context: {'x': const Complex(3, 1)},
+        ),
       ).equals(const Complex(3, 3));
 
       check(
         Pow.of(
           x,
           IntegerNumber.zero,
-        ).evaluateComplex({'x': const Complex(2, 3)}),
+        ).evaluateComplex(context: {'x': const Complex(2, 3)}),
       ).equals(Complex.one);
       check(Pow.of(IntegerNumber.zero, IntegerNumber.two).evaluateComplex())
           .equals(Complex.zero);
@@ -377,61 +385,68 @@ void main() {
         Pow.of(
           x,
           IntegerNumber.one,
-        ).evaluateComplex({'x': const Complex(2, 3)}),
+        ).evaluateComplex(context: {'x': const Complex(2, 3)}),
       ).equals(const Complex(2, 3));
       check(
         Pow.of(
           x,
           IntegerNumber.two,
-        ).evaluateComplex({'x': const Complex(1, 1)}),
+        ).evaluateComplex(context: {'x': const Complex(1, 1)}),
       ).equals(const Complex(0, 2));
       check(
         Pow.of(
           x,
           IntegerNumber.negativeOne,
-        ).evaluateComplex({'x': const Complex(0, 1)}),
+        ).evaluateComplex(context: {'x': const Complex(0, 1)}),
       ).equals(const Complex(0, -1));
       check(
         Pow.of(
           x,
           IntegerNumber.of(3),
-        ).evaluateComplex({'x': const Complex(0, 1)}),
+        ).evaluateComplex(context: {'x': const Complex(0, 1)}),
       ).equals(const Complex(0, -1));
       check(
         Pow.of(
           x,
           IntegerNumber.of(-3),
-        ).evaluateComplex({'x': const Complex(0, 1)}),
+        ).evaluateComplex(context: {'x': const Complex(0, 1)}),
       ).equals(const Complex(0, 1));
-      check(Pow.of(x, ComplexNumber.i).evaluateComplex({'x': Complex.one}))
-          .equals(Complex.one);
+      check(
+        Pow.of(x, ComplexNumber.i).evaluateComplex(context: {'x': Complex.one}),
+      ).equals(Complex.one);
 
       const z = Complex(0.4, 0.3);
-      check(Fn.sin(x).evaluateComplex({'x': z})).equals(z.sin());
-      check(Fn.cos(x).evaluateComplex({'x': z})).equals(z.cos());
-      check(Fn.tan(x).evaluateComplex({'x': z})).equals(z.tan());
-      check(Fn.asin(x).evaluateComplex({'x': z})).equals(z.asin());
-      check(Fn.acos(x).evaluateComplex({'x': z})).equals(z.acos());
-      check(Fn.atan(x).evaluateComplex({'x': z})).equals(z.atan());
-      check(Fn.sinh(x).evaluateComplex({'x': z})).equals(z.sinh());
-      check(Fn.cosh(x).evaluateComplex({'x': z})).equals(z.cosh());
-      check(Fn.tanh(x).evaluateComplex({'x': z})).equals(z.tanh());
-      check(Fn.ln(x).evaluateComplex({'x': z})).equals(z.log());
-      check(Fn.abs(x).evaluateComplex({'x': const Complex(3, 4)}))
+      check(Fn.sin(x).evaluateComplex(context: {'x': z})).equals(z.sin());
+      check(Fn.cos(x).evaluateComplex(context: {'x': z})).equals(z.cos());
+      check(Fn.tan(x).evaluateComplex(context: {'x': z})).equals(z.tan());
+      check(Fn.asin(x).evaluateComplex(context: {'x': z})).equals(z.asin());
+      check(Fn.acos(x).evaluateComplex(context: {'x': z})).equals(z.acos());
+      check(Fn.atan(x).evaluateComplex(context: {'x': z})).equals(z.atan());
+      check(Fn.sinh(x).evaluateComplex(context: {'x': z})).equals(z.sinh());
+      check(Fn.cosh(x).evaluateComplex(context: {'x': z})).equals(z.cosh());
+      check(Fn.tanh(x).evaluateComplex(context: {'x': z})).equals(z.tanh());
+      check(Fn.ln(x).evaluateComplex(context: {'x': z})).equals(z.log());
+      check(Fn.abs(x).evaluateComplex(context: {'x': const Complex(3, 4)}))
           .equals(const Complex(5));
 
-      final asinhZ = Fn.asinh(x).evaluateComplex({'x': z});
-      check(Fn.sinh(x).evaluateComplex({'x': asinhZ}).a).isCloseTo(z.a, 1e-12);
-      check(Fn.sinh(x).evaluateComplex({'x': asinhZ}).b).isCloseTo(z.b, 1e-12);
+      final asinhZ = Fn.asinh(x).evaluateComplex(context: {'x': z});
+      check(Fn.sinh(x).evaluateComplex(context: {'x': asinhZ}).a)
+          .isCloseTo(z.a, 1e-12);
+      check(Fn.sinh(x).evaluateComplex(context: {'x': asinhZ}).b)
+          .isCloseTo(z.b, 1e-12);
 
       const z2 = Complex(1.5, 0.5);
-      final acoshZ = Fn.acosh(x).evaluateComplex({'x': z2});
-      check(Fn.cosh(x).evaluateComplex({'x': acoshZ}).a).isCloseTo(z2.a, 1e-12);
-      check(Fn.cosh(x).evaluateComplex({'x': acoshZ}).b).isCloseTo(z2.b, 1e-12);
+      final acoshZ = Fn.acosh(x).evaluateComplex(context: {'x': z2});
+      check(Fn.cosh(x).evaluateComplex(context: {'x': acoshZ}).a)
+          .isCloseTo(z2.a, 1e-12);
+      check(Fn.cosh(x).evaluateComplex(context: {'x': acoshZ}).b)
+          .isCloseTo(z2.b, 1e-12);
 
-      final atanhZ = Fn.atanh(x).evaluateComplex({'x': z});
-      check(Fn.tanh(x).evaluateComplex({'x': atanhZ}).a).isCloseTo(z.a, 1e-12);
-      check(Fn.tanh(x).evaluateComplex({'x': atanhZ}).b).isCloseTo(z.b, 1e-12);
+      final atanhZ = Fn.atanh(x).evaluateComplex(context: {'x': z});
+      check(Fn.tanh(x).evaluateComplex(context: {'x': atanhZ}).a)
+          .isCloseTo(z.a, 1e-12);
+      check(Fn.tanh(x).evaluateComplex(context: {'x': atanhZ}).b)
+          .isCloseTo(z.b, 1e-12);
     });
 
     test(
@@ -442,36 +457,44 @@ void main() {
         const realZ = Complex(0.5);
         const nonRealZ = Complex(0.5, 1.0);
 
-        check(Fn.erf(x).evaluateComplex({'x': realZ}).a)
-            .isCloseTo(Fn.erf(x).evaluate({'x': 0.5}), 1e-14);
-        check(Fn.erf(x).evaluateComplex({'x': nonRealZ}).isFinite).isTrue;
+        check(Fn.erf(x).evaluateComplex(context: {'x': realZ}).a)
+            .isCloseTo(Fn.erf(x).evaluate(context: {'x': 0.5}), 1e-14);
+        check(Fn.erf(x).evaluateComplex(context: {'x': nonRealZ}).isFinite)
+            .isTrue;
 
-        check(Fn.erfc(x).evaluateComplex({'x': realZ}).a)
-            .isCloseTo(Fn.erfc(x).evaluate({'x': 0.5}), 1e-14);
-        check(Fn.erfc(x).evaluateComplex({'x': nonRealZ}).isFinite).isTrue;
+        check(Fn.erfc(x).evaluateComplex(context: {'x': realZ}).a)
+            .isCloseTo(Fn.erfc(x).evaluate(context: {'x': 0.5}), 1e-14);
+        check(Fn.erfc(x).evaluateComplex(context: {'x': nonRealZ}).isFinite)
+            .isTrue;
 
-        check(Fn.gamma(x).evaluateComplex({'x': const Complex(4.0)}).a)
+        check(Fn.gamma(x).evaluateComplex(context: {'x': const Complex(4.0)}).a)
             .isCloseTo(6.0, 1e-12);
-        check(Fn.gamma(x).evaluateComplex({'x': nonRealZ}).isFinite).isTrue;
+        check(Fn.gamma(x).evaluateComplex(context: {'x': nonRealZ}).isFinite)
+            .isTrue;
 
         check(
-          Fn.beta(x, y).evaluateComplex({
-            'x': const Complex(2.0),
-            'y': const Complex(3.0),
-          }).a,
+          Fn.beta(x, y)
+              .evaluateComplex(
+                context: {'x': const Complex(2.0), 'y': const Complex(3.0)},
+              )
+              .a,
         ).isCloseTo(1.0 / 12.0, 1e-12);
         check(
-          Fn.beta(x, y).evaluateComplex({'x': nonRealZ, 'y': realZ}).isFinite,
+          Fn.beta(
+            x,
+            y,
+          ).evaluateComplex(context: {'x': nonRealZ, 'y': realZ}).isFinite,
         ).isTrue;
 
-        check(Fn.lambertW(x).evaluateComplex({'x': nonRealZ}).isFinite).isTrue;
+        check(Fn.lambertW(x).evaluateComplex(context: {'x': nonRealZ}).isFinite)
+            .isTrue;
 
         final pw = Piecewise([
           (relation: Relational.lessThan(x, IntegerNumber.zero), expr: -x),
         ], otherwise: x);
-        check(pw.evaluateComplex({'x': const Complex(-2)}))
+        check(pw.evaluateComplex(context: {'x': const Complex(-2)}))
             .equals(const Complex(2));
-        check(pw.evaluateComplex({'x': const Complex(3)}))
+        check(pw.evaluateComplex(context: {'x': const Complex(3)}))
             .equals(const Complex(3));
 
         final defInt = Integral(
@@ -513,9 +536,10 @@ void main() {
         // Real evaluation with complex literals evaluating to real values:
         final complexMul = ComplexNumber.i * ComplexNumber.i;
         check(complexMul.evaluate()).equals(-1.0);
-        check((x * ComplexNumber.i * ComplexNumber.i).evaluate({'x': 5.0}))
-            .equals(-5.0);
-        check(() => (x + ComplexNumber.i).evaluate({'x': 1.0}))
+        check(
+          (x * ComplexNumber.i * ComplexNumber.i).evaluate(context: {'x': 5.0}),
+        ).equals(-5.0);
+        check(() => (x + ComplexNumber.i).evaluate(context: {'x': 1.0}))
             .throws<UnsupportedError>();
 
         check(OrderTerm('x', 3).evaluateComplex()).equals(Complex.zero);
@@ -563,13 +587,17 @@ void main() {
       ).isFinite;
 
       final a2 = Fn.atan2(const Variable('y'), const Variable('x'));
-      check(a2.evaluate({'y': 1.0, 'x': -1.0}))
+      check(a2.evaluate(context: {'y': 1.0, 'x': -1.0}))
           .isCloseTo(3.0 * 3.141592653589793 / 4.0, 1e-12);
       check(
-        a2.evaluateComplex({
-          'y': const Complex(0.5, 0.2),
-          'x': const Complex(1.0, -0.3),
-        }).isFinite,
+        a2
+            .evaluateComplex(
+              context: {
+                'y': const Complex(0.5, 0.2),
+                'x': const Complex(1.0, -0.3),
+              },
+            )
+            .isFinite,
       ).isTrue;
     });
 
@@ -622,7 +650,9 @@ void main() {
         Fn.lambertW(z),
       ]) {
         final bc = expr.toBytecode(variables: const ['z']);
-        final direct = expr.evaluateComplex({'z': const Complex(0.4, 0.2)});
+        final direct = expr.evaluateComplex(
+          context: {'z': const Complex(0.4, 0.2)},
+        );
         final compiled = bc.evaluateComplex1D(const Complex(0.4, 0.2));
         check(compiled.a).isCloseTo(direct.a, 1e-10);
         check(compiled.b).isCloseTo(direct.b, 1e-10);
@@ -671,7 +701,7 @@ void main() {
       ];
       const env = {'x': 0.8, 'y': 0.4};
       for (final expr in realExprs) {
-        final expected = expr.evaluate(env);
+        final expected = expr.evaluate(context: env);
         final bc = expr.toBytecode(variables: const ['x', 'y']);
         check(bc.evaluateList(const [0.8, 0.4])).isCloseTo(expected, 1e-10);
       }
@@ -681,14 +711,14 @@ void main() {
       const x = Variable('x');
       final recipSqrt = Pow.of(IntegerNumber.one / x, FractionNumber.half);
       final sqrtRecip = Pow.of(x, FractionNumber.negativeHalf);
-      final v1 = recipSqrt.evaluateComplex(const {'x': Complex(-1.0)});
-      final v2 = sqrtRecip.evaluateComplex(const {'x': Complex(-1.0)});
+      final v1 = recipSqrt.evaluateComplex(context: const {'x': Complex(-1.0)});
+      final v2 = sqrtRecip.evaluateComplex(context: const {'x': Complex(-1.0)});
       check(v1.a).isCloseTo(0.0, 1e-12);
       check(v1.b).isCloseTo(1.0, 1e-12);
       check((v1 + v2).abs()).isCloseTo(0.0, 1e-12);
 
       final lnNeg = Fn.ln(IntegerNumber.one / x);
-      final vLn = lnNeg.evaluateComplex(const {'x': Complex(-1.0)});
+      final vLn = lnNeg.evaluateComplex(context: const {'x': Complex(-1.0)});
       check(vLn.a).isCloseTo(0.0, 1e-12);
       check(vLn.b).isCloseTo(math.pi, 1e-12);
 
@@ -773,8 +803,9 @@ void main() {
       check(absOut[2]).isCloseTo(math.sqrt(17.0), 1e-12);
 
       // Complex VM abs branch (|re| >= |im|)
-      check(Fn.abs(x).evaluateComplex(const {'x': Complex(4.0, 3.0)}).a)
-          .isCloseTo(5.0, 1e-12);
+      check(
+        Fn.abs(x).evaluateComplex(context: const {'x': Complex(4.0, 3.0)}).a,
+      ).isCloseTo(5.0, 1e-12);
 
       // Complex VM evalNode for Sum, Product, and non-real context
       const k = Variable('k');
@@ -840,10 +871,12 @@ void main() {
       check(() => absKernel(const [], absOut)).throws<ArgumentError>();
       check(() => absKernel([Float64List(1)], absOut)).throws<ArgumentError>();
 
-      check(Pow.of(x, RationalNumber(1, 3)).evaluate(const {'x': -8.0}))
-          .isCloseTo(-2.0, 1e-12);
-      check(Pow.of(x, RationalNumber(2, 3)).evaluate(const {'x': -8.0}))
-          .isCloseTo(4.0, 1e-12);
+      check(
+        Pow.of(x, RationalNumber(1, 3)).evaluate(context: const {'x': -8.0}),
+      ).isCloseTo(-2.0, 1e-12);
+      check(
+        Pow.of(x, RationalNumber(2, 3)).evaluate(context: const {'x': -8.0}),
+      ).isCloseTo(4.0, 1e-12);
 
       final cubicRootSum = RootSum(
         Pow.of(x, IntegerNumber.of(3)) - IntegerNumber.two,
@@ -858,8 +891,11 @@ void main() {
         'x',
         x * x,
       );
-      check(paramRootSum.evaluateComplex(const {'y': Complex(2.0, 1.0)}).abs())
-          .isCloseTo(0.0, 1e-12);
+      check(
+        paramRootSum
+            .evaluateComplex(context: const {'y': Complex(2.0, 1.0)})
+            .abs(),
+      ).isCloseTo(0.0, 1e-12);
     });
   });
 }

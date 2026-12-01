@@ -99,7 +99,7 @@ class MultinomialDistribution extends MultivariateDistribution<int> {
       final xi = x.getUnchecked(i);
       if (xi < 0) return double.negativeInfinity;
       sumX += xi;
-      sumLogFact += factorialLn(xi);
+      sumLogFact += logFactorial(xi);
       final p = _probabilities.getUnchecked(i);
       if (xi > 0) {
         if (p <= 0.0) return double.negativeInfinity;
@@ -109,7 +109,7 @@ class MultinomialDistribution extends MultivariateDistribution<int> {
     if (sumX != trials) {
       return double.negativeInfinity;
     }
-    return factorialLn(trials) - sumLogFact + sumWeightedLogP;
+    return logFactorial(trials) - sumLogFact + sumWeightedLogP;
   }
 
   @override

@@ -92,7 +92,7 @@ class GeometricDistribution extends DiscreteDistribution {
 
   @override
   int inverseCumulativeProbability(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     if (p == 1.0 || probability == 0) return 0;
     if (probability == 1) return upperBound;
     final ratio = log1p(-probability.toDouble()) / log1p(-p);
@@ -105,7 +105,7 @@ class GeometricDistribution extends DiscreteDistribution {
 
   @override
   int inverseSurvival(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     if (p == 1.0 || probability == 1) return 0;
     if (probability == 0) return upperBound;
     final ratio = log(probability.toDouble()) / log1p(-p);

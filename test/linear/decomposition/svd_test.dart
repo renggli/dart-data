@@ -30,7 +30,7 @@ void main() {
 
       final reconstructed = uMat * sigma * vtMat;
       for (var i = 0; i < a.rowCount; i++) {
-        for (var j = 0; j < a.colCount; j++) {
+        for (var j = 0; j < a.columnCount; j++) {
           check(reconstructed.get(i, j)).isCloseTo(a.get(i, j), 1e-6);
         }
       }
@@ -47,16 +47,16 @@ void main() {
         final svd = a.svd;
         check(svd.s.length).equals(2);
         check(svd.u.rowCount).equals(2);
-        check(svd.u.colCount).equals(2);
+        check(svd.u.columnCount).equals(2);
         check(svd.v.rowCount).equals(4);
-        check(svd.v.colCount).equals(4);
+        check(svd.v.columnCount).equals(4);
 
         final uMat = svd.u;
         final sigma = svd.sigma;
         final vtMat = svd.vt;
         final reconstructed = uMat * sigma * vtMat;
         for (var i = 0; i < a.rowCount; i++) {
-          for (var j = 0; j < a.colCount; j++) {
+          for (var j = 0; j < a.columnCount; j++) {
             check(reconstructed.get(i, j)).isCloseTo(a.get(i, j), 1e-6);
           }
         }
@@ -98,7 +98,7 @@ void main() {
 
       final svd = a.svd;
       check(svd.norm2).isCloseTo(svd.s[0], 1e-6);
-      check(svd.cond).isGreaterThan(1.0);
+      check(svd.conditionNumber).isGreaterThan(1.0);
       check(svd.v.rowCount).equals(2);
 
       final x = svd.solveVector(b);
@@ -113,7 +113,7 @@ void main() {
       ], type: DataType.float64);
       final xMat = svd.solve(bMat);
       check(xMat.rowCount).equals(2);
-      check(xMat.colCount).equals(2);
+      check(xMat.columnCount).equals(2);
       check(xMat.get(0, 0)).isCloseTo(0.0, 1e-6);
       check(xMat.get(1, 0)).isCloseTo(2.0, 1e-6);
       check(xMat.get(0, 1)).isCloseTo(1.0, 1e-6);
@@ -133,13 +133,13 @@ void main() {
       check(noVectors.s[0]).isCloseTo(svd.s[0], 1e-6);
       check(noVectors.s[1]).isCloseTo(svd.s[1], 1e-6);
       check(noVectors.norm2).isCloseTo(svd.norm2, 1e-6);
-      check(noVectors.cond).isCloseTo(svd.cond, 1e-6);
+      check(noVectors.conditionNumber).isCloseTo(svd.conditionNumber, 1e-6);
       check(noVectors.rank).equals(svd.rank);
       check(() => noVectors.solveVector(b)).throws<StateError>();
       check(() => noVectors.solve(bMat)).throws<StateError>();
     });
 
-    test('wide matrix SVD (rowCount < colCount)', () {
+    test('wide matrix SVD (rowCount < columnCount)', () {
       final a = Matrix<double>.fromRows([
         [1.0, 2.0, 3.0],
         [4.0, 5.0, 6.0],
@@ -147,7 +147,7 @@ void main() {
       final svd = a.svd;
       check(svd.s.length).equals(2);
       check(svd.u.rowCount).equals(2);
-      check(svd.vt.colCount).equals(3);
+      check(svd.vt.columnCount).equals(3);
 
       final reconstructed = svd.u * svd.sigma * svd.vt;
       for (var i = 0; i < 2; i++) {
@@ -165,7 +165,7 @@ void main() {
       ], type: DataType.float64);
       final svd = a.svd;
       check(svd.rank).equals(2);
-      check(svd.cond).equals(double.infinity);
+      check(svd.conditionNumber).equals(double.infinity);
 
       // Bidiagonal matrix with zero interior diagonal entry (triggers kase = 2 QR step)
       final bidiagZero = Matrix<double>.fromRows([
@@ -235,7 +235,7 @@ void main() {
       final svd = a.svd;
       final pinv = svd.pseudoinverse();
       check(pinv.rowCount).equals(2);
-      check(pinv.colCount).equals(3);
+      check(pinv.columnCount).equals(3);
       check(pinv.get(0, 0)).isCloseTo(1.0, 1e-10);
       check(pinv.get(1, 1)).isCloseTo(0.5, 1e-10);
       check(pinv.get(0, 2)).isCloseTo(0.0, 1e-10);
@@ -273,7 +273,7 @@ void main() {
       check(origVt00 == 999.0).isFalse;
       check(svd.vt.get(0, 0)).equals(origVt00);
 
-      // Invalid tolerance / rcond throw ArgumentError
+      // Invalid tolerance throws ArgumentError
       final bVec = Vector<double>.fromList([1.0, 1.0]);
       final bMat = Matrix<double>.filled(2, 1, 1.0);
       check(() => svd.solveVector(bVec, tolerance: -1.0))
@@ -283,8 +283,9 @@ void main() {
       check(() => svd.solve(bMat, tolerance: -1.0)).throws<ArgumentError>();
       check(() => svd.solve(bMat, tolerance: double.nan))
           .throws<ArgumentError>();
-      check(() => svd.pseudoinverse(rcond: -1.0)).throws<ArgumentError>();
-      check(() => svd.pseudoinverse(rcond: double.nan)).throws<ArgumentError>();
+      check(() => svd.pseudoinverse(tolerance: -1.0)).throws<ArgumentError>();
+      check(() => svd.pseudoinverse(tolerance: double.nan))
+          .throws<ArgumentError>();
 
       // NaN / Infinity inputs propagate NaN to solve, solveVector, and pseudoinverse
       final nanSvd = Matrix<double>.fromRows([
@@ -313,7 +314,7 @@ void main() {
       ]);
       final ns = a.svd.nullSpace();
       check(ns.rowCount).equals(3);
-      check(ns.colCount).equals(2);
+      check(ns.columnCount).equals(2);
       check((a * ns).normFrobenius).isLessThan(1e-12);
       check(
         (ns.transposed * ns).isClose(
@@ -329,7 +330,7 @@ void main() {
       ]);
       final wideNs = wide.svd.nullSpace();
       check(wideNs.rowCount).equals(4);
-      check(wideNs.colCount).equals(2);
+      check(wideNs.columnCount).equals(2);
       check((wide * wideNs).normFrobenius).isLessThan(1e-12);
       check(
         (wideNs.transposed * wideNs).isClose(
@@ -348,13 +349,13 @@ void main() {
       ]);
       final tallNs = tall.svd.nullSpace();
       check(tallNs.rowCount).equals(2);
-      check(tallNs.colCount).equals(0);
+      check(tallNs.columnCount).equals(0);
 
       // Zero 2x3 matrix -> 3D orthonormal kernel basis.
       final z = Matrix<double>.filled(2, 3, 0.0);
       final zNs = z.svd.nullSpace();
       check(zNs.rowCount).equals(3);
-      check(zNs.colCount).equals(3);
+      check(zNs.columnCount).equals(3);
       check(
         (zNs.transposed * zNs).isClose(
           Matrix<double>.identity(3),
@@ -367,9 +368,9 @@ void main() {
         [1.0, 0.0],
         [0.0, 1e-5],
       ]);
-      check(nearSingular.svd.nullSpace(tolerance: 1e-8).colCount).equals(0);
+      check(nearSingular.svd.nullSpace(tolerance: 1e-8).columnCount).equals(0);
       final customNs = nearSingular.svd.nullSpace(tolerance: 1e-3);
-      check(customNs.colCount).equals(1);
+      check(customNs.columnCount).equals(1);
       check(customNs.get(0, 0).abs()).isLessThan(1e-12);
       check(customNs.get(1, 0).abs()).isCloseTo(1.0, 1e-12);
 
@@ -377,11 +378,11 @@ void main() {
       final m03 = Matrix<double>.filled(0, 3, 0.0);
       final ns03 = m03.svd.nullSpace();
       check(ns03.rowCount).equals(3);
-      check(ns03.colCount).equals(3);
+      check(ns03.columnCount).equals(3);
       final m30 = Matrix<double>.filled(3, 0, 0.0);
       final ns30 = m30.svd.nullSpace();
       check(ns30.rowCount).equals(0);
-      check(ns30.colCount).equals(0);
+      check(ns30.columnCount).equals(0);
     });
 
     test('validates computeVectors, tolerance, and propagates NaN', () {

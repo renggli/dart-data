@@ -13,13 +13,13 @@ import '../multivariate.dart';
 import '../utils.dart';
 
 /// Multivariate Student's t-distribution parameterized by [location] vector μ,
-/// positive-definite [shape] matrix Σ, and degrees of freedom [dof] ν > 0.
+/// positive-definite [shape] matrix Σ, and degrees of freedom [degreesOfFreedom] ν > 0.
 ///
 /// See https://en.wikipedia.org/wiki/Multivariate_t-distribution.
 class MultivariateStudentDistribution extends MultivariateDistribution<double> {
   /// Constructs a multivariate Student's t-distribution with [location] μ,
-  /// symmetric positive definite [shape] Σ, and [dof] ν > 0.
-  new(Vector<double> location, Matrix<double> shape, this.dof)
+  /// symmetric positive definite [shape] Σ, and [degreesOfFreedom] ν > 0.
+  new(Vector<double> location, Matrix<double> shape, this.degreesOfFreedom)
     : _location = location.copy(),
       _shape = shape.copy(),
       dimensions = location.length {
@@ -30,16 +30,17 @@ class MultivariateStudentDistribution extends MultivariateDistribution<double> {
         'Dimensions must be positive.',
       );
     }
-    if (!dof.isFinite || dof <= 0.0) {
+    if (!degreesOfFreedom.isFinite || degreesOfFreedom <= 0.0) {
       throw ArgumentError.value(
-        dof,
+        degreesOfFreedom,
         'dof',
         'Degrees of freedom must be finite and strictly positive.',
       );
     }
-    if (dimensions != _shape.rowCount || _shape.rowCount != _shape.colCount) {
+    if (dimensions != _shape.rowCount ||
+        _shape.rowCount != _shape.columnCount) {
       throw ArgumentError(
-        'Location length ($dimensions) must match square shape dimension (${_shape.rowCount}x${_shape.colCount}).',
+        'Location length ($dimensions) must match square shape dimension (${_shape.rowCount}x${_shape.columnCount}).',
       );
     }
     for (var i = 0; i < dimensions; i++) {
@@ -72,15 +73,15 @@ class MultivariateStudentDistribution extends MultivariateDistribution<double> {
       logDetHalf += log(_l.getUnchecked(j, j));
     }
     _logConst =
-        gammaLn(0.5 * (dof + dimensions)) -
-        gammaLn(0.5 * dof) -
-        0.5 * dimensions * log(dof * pi) -
+        logGamma(0.5 * (degreesOfFreedom + dimensions)) -
+        logGamma(0.5 * degreesOfFreedom) -
+        0.5 * dimensions * log(degreesOfFreedom * pi) -
         logDetHalf;
   }
 
   /// Constructs a standard multivariate Student's t-distribution centered at
-  /// zero with identity shape matrix and [dof] degrees of freedom.
-  factory standard(int dimensions, double dof) {
+  /// zero with identity shape matrix and [degreesOfFreedom] degrees of freedom.
+  factory standard(int dimensions, double degreesOfFreedom) {
     if (dimensions <= 0) {
       throw ArgumentError.value(
         dimensions,
@@ -91,12 +92,12 @@ class MultivariateStudentDistribution extends MultivariateDistribution<double> {
     return MultivariateStudentDistribution(
       Vector<double>.filled(dimensions, 0.0, type: DataType.float64),
       Matrix<double>.identity(dimensions, type: DataType.float64),
-      dof,
+      degreesOfFreedom,
     );
   }
 
   /// Degrees of freedom ν > 0.
-  final double dof;
+  final double degreesOfFreedom;
 
   @override
   final int dimensions;
@@ -113,13 +114,13 @@ class MultivariateStudentDistribution extends MultivariateDistribution<double> {
   Matrix<double> get shape => _shape.copy();
 
   @override
-  Vector<double> get mean => dof > 1.0
+  Vector<double> get mean => degreesOfFreedom > 1.0
       ? _location.copy()
       : Vector<double>.filled(dimensions, double.nan, type: DataType.float64);
 
   @override
-  Matrix<double> get covariance => dof > 2.0
-      ? _shape.scale(dof / (dof - 2.0))
+  Matrix<double> get covariance => degreesOfFreedom > 2.0
+      ? _shape.scale(degreesOfFreedom / (degreesOfFreedom - 2.0))
       : Matrix<double>.filled(
           dimensions,
           dimensions,
@@ -154,7 +155,8 @@ class MultivariateStudentDistribution extends MultivariateDistribution<double> {
       y[i] = yVal;
       quadForm += yVal * yVal;
     }
-    return _logConst - 0.5 * (dof + n) * log1p(quadForm / dof);
+    return _logConst -
+        0.5 * (degreesOfFreedom + n) * log1p(quadForm / degreesOfFreedom);
   }
 
   @override
@@ -183,8 +185,11 @@ class MultivariateStudentDistribution extends MultivariateDistribution<double> {
       }
     }
 
-    final chi2 = GammaDistribution(0.5 * dof, 2.0).sample(random: rng);
-    final tScale = sqrt(dof / chi2);
+    final chi2 = GammaDistribution(
+      0.5 * degreesOfFreedom,
+      2.0,
+    ).sample(random: rng);
+    final tScale = sqrt(degreesOfFreedom / chi2);
     return Vector<double>.generate(n, (i) {
       var acc = 0.0;
       for (var j = 0; j <= i; j++) {
@@ -197,19 +202,23 @@ class MultivariateStudentDistribution extends MultivariateDistribution<double> {
   @override
   bool operator ==(Object other) =>
       other is MultivariateStudentDistribution &&
-      dof == other.dof &&
+      degreesOfFreedom == other.degreesOfFreedom &&
       dimensions == other.dimensions &&
       _location == other._location &&
       _shape == other._shape;
 
   @override
-  int get hashCode =>
-      Object.hash(MultivariateStudentDistribution, _location, _shape, dof);
+  int get hashCode => Object.hash(
+    MultivariateStudentDistribution,
+    _location,
+    _shape,
+    degreesOfFreedom,
+  );
 
   @override
   ObjectPrinter get toStringPrinter => super.toStringPrinter
     ..addValue(dimensions, name: 'dimensions')
     ..addValue(_location, name: 'μ')
     ..addValue(_shape, name: 'Σ')
-    ..addValue(dof, name: 'ν');
+    ..addValue(degreesOfFreedom, name: 'ν');
 }

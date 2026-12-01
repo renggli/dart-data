@@ -11,9 +11,9 @@ void main() {
       const samples = [-2.1, -0.8, -0.3, 0.2, 0.7, 1.4, 2.5];
       final kde = KernelDensity.fit(samples);
 
-      // Verify Silverman bandwidth: 0.9 * min(std, iqr / 1.3489795) * n^(-0.2)
+      // Verify Silverman bandwidth: 0.9 * min(std, interquartileRange / 1.3489795) * n^(-0.2)
       final std = samples.standardDeviation();
-      final iqrScaled = samples.iqr() / 1.3489795003921634;
+      final iqrScaled = samples.interquartileRange() / 1.3489795003921634;
       final expectedH = 0.9 * math.min(std, iqrScaled) * math.pow(7, -0.2);
       check(kde.kernel).equals(KernelType.gaussian);
       check(kde.sampleCount).equals(7);

@@ -16,8 +16,8 @@ void main() {
       final csc = coo.toCsc();
 
       check(csc.rowCount).equals(3);
-      check(csc.colCount).equals(3);
-      check(csc.nnz).equals(6);
+      check(csc.columnCount).equals(3);
+      check(csc.nonZeroCount).equals(6);
       check(csc.get(0, 0)).equals(1.0);
       check(csc.get(0, 1)).equals(0.0);
       check(csc.get(0, 2)).equals(2.0);
@@ -30,7 +30,7 @@ void main() {
           .deepEquals(dense.toNestedList() as List);
 
       final cooFromCsc = csc.toCoo();
-      check(cooFromCsc.nnz).equals(6);
+      check(cooFromCsc.nonZeroCount).equals(6);
       check(cooFromCsc.toDense().toNestedList() as List)
           .deepEquals(dense.toNestedList() as List);
     });
@@ -75,15 +75,15 @@ void main() {
       check(res[1]).equals(10.0);
     });
 
-    test('matmul with dense matrix', () {
+    test('matrixMultiply with dense matrix', () {
       final dense = Matrix<double>.fromRows([
         [1.0, 2.0],
         [0.0, 3.0],
       ]);
       final csc = CooMatrix.fromDense(dense).toCsc();
-      final matmulRes = csc.matmul(dense);
+      final matmulRes = csc.matrixMultiply(dense);
       check(matmulRes.rowCount).equals(2);
-      check(matmulRes.colCount).equals(2);
+      check(matmulRes.columnCount).equals(2);
       final x = Vector<double>.fromList([1.0, 0.0]);
       check(matmulRes.apply(x).toList()).deepEquals([1.0, 0.0]);
     });
@@ -124,8 +124,8 @@ void main() {
       check(
         () => CscMatrix<double>(
           rowCount: 2,
-          colCount: 2,
-          colPointers: [0, 1],
+          columnCount: 2,
+          columnPointers: [0, 1],
           rowIndices: [0],
           values: [1.0],
           type: DataType.float64,
@@ -134,8 +134,8 @@ void main() {
       check(
         () => CscMatrix<double>(
           rowCount: 2,
-          colCount: 2,
-          colPointers: [0, 1, 1],
+          columnCount: 2,
+          columnPointers: [0, 1, 1],
           rowIndices: [0, 1],
           values: [1.0],
           type: DataType.float64,
@@ -144,8 +144,8 @@ void main() {
       check(
         () => CscMatrix<double>(
           rowCount: 2,
-          colCount: 2,
-          colPointers: [1, 1, 1],
+          columnCount: 2,
+          columnPointers: [1, 1, 1],
           rowIndices: [],
           values: [],
           type: DataType.float64,
@@ -154,8 +154,8 @@ void main() {
       check(
         () => CscMatrix<double>(
           rowCount: 2,
-          colCount: 2,
-          colPointers: [0, 2, 1],
+          columnCount: 2,
+          columnPointers: [0, 2, 1],
           rowIndices: [0],
           values: [1.0],
           type: DataType.float64,
@@ -164,8 +164,8 @@ void main() {
       check(
         () => CscMatrix<double>(
           rowCount: 2,
-          colCount: 2,
-          colPointers: [0, 1, 2],
+          columnCount: 2,
+          columnPointers: [0, 1, 2],
           rowIndices: [0, 2],
           values: [1.0, 2.0],
           type: DataType.float64,
@@ -174,8 +174,8 @@ void main() {
       check(
         () => CscMatrix<double>(
           rowCount: -1,
-          colCount: 2,
-          colPointers: const [0, 0, 0],
+          columnCount: 2,
+          columnPointers: const [0, 0, 0],
           rowIndices: const [],
           values: const [],
           type: DataType.float64,
@@ -187,8 +187,8 @@ void main() {
       check(
         () => CscMatrix<double>(
           rowCount: 3,
-          colCount: 1,
-          colPointers: [0, 2],
+          columnCount: 1,
+          columnPointers: [0, 2],
           rowIndices: [2, 0],
           values: [5.0, 3.0],
           type: DataType.float64,
@@ -198,7 +198,7 @@ void main() {
 
     test('conversions and vector operations', () {
       final fromDense = CscMatrix<double>.fromDense(Matrix<double>.identity(2));
-      check(fromDense.toCsr().nnz).equals(2);
+      check(fromDense.toCsr().nonZeroCount).equals(2);
       final vFlipped = Vector<double>(
         Vector<double>.fromList([1.0, 2.0]).tensor.flip(),
       );
@@ -226,7 +226,7 @@ void main() {
     test('transposed', () {
       final at = a.transposed;
       check(at.rowCount).equals(3);
-      check(at.colCount).equals(2);
+      check(at.columnCount).equals(2);
       check(at.get(0, 0)).equals(1.0);
       check(at.get(2, 0)).equals(2.0);
       check(at.get(1, 1)).equals(3.0);
@@ -240,7 +240,7 @@ void main() {
       check(scaled.get(1, 1)).equals(6.0);
 
       final zeroScaled = a.scale(0.0);
-      check(zeroScaled.nnz).equals(0);
+      check(zeroScaled.nonZeroCount).equals(0);
       check(zeroScaled.get(0, 0)).equals(0.0);
     });
 
@@ -255,7 +255,7 @@ void main() {
     test('addition and subtraction', () {
       final sum = a + b;
       check(sum.rowCount).equals(2);
-      check(sum.colCount).equals(3);
+      check(sum.columnCount).equals(3);
       check(sum.get(0, 0)).equals(11.0);
       check(sum.get(1, 1)).equals(0.0);
       check(sum.get(1, 2)).equals(5.0);
@@ -284,8 +284,8 @@ void main() {
       // Explicit zero element does not violate hashCode contract
       final withExplicitZero = CscMatrix<double>(
         rowCount: 2,
-        colCount: 3,
-        colPointers: [0, 1, 3, 4],
+        columnCount: 3,
+        columnPointers: [0, 1, 3, 4],
         rowIndices: [0, 0, 1, 0],
         values: [1.0, 0.0, 3.0, 2.0],
         type: DataType.float64,
@@ -296,16 +296,16 @@ void main() {
       // Different column for same non-zero value produces different hashCode
       final mCol0 = CscMatrix<double>(
         rowCount: 2,
-        colCount: 2,
-        colPointers: [0, 1, 1],
+        columnCount: 2,
+        columnPointers: [0, 1, 1],
         rowIndices: [0],
         values: [5.0],
         type: DataType.float64,
       );
       final mCol1 = CscMatrix<double>(
         rowCount: 2,
-        colCount: 2,
-        colPointers: [0, 0, 1],
+        columnCount: 2,
+        columnPointers: [0, 0, 1],
         rowIndices: [0],
         values: [5.0],
         type: DataType.float64,
@@ -318,8 +318,8 @@ void main() {
       check(
         () => CscMatrix<double>(
           rowCount: 3,
-          colCount: 1,
-          colPointers: [0, 2],
+          columnCount: 1,
+          columnPointers: [0, 2],
           rowIndices: [1, 1],
           values: [1.0, 2.0],
           type: DataType.float64,
@@ -328,14 +328,14 @@ void main() {
     });
 
     test('string conversion', () {
-      check(a.toString()).contains('CscMatrix<double>(2 x 3, nnz: 3)');
+      check(a.toString()).contains('CscMatrix<double>(2 x 3, nonZeroCount: 3)');
     });
 
-    test('binary-search get, O(nnz) toCsr/transposed/conjugateTranspose, scale(0), and cross-type ==', () {
+    test('binary-search get, O(nonZeroCount) toCsr/transposed/conjugateTranspose, scale(0), and cross-type ==', () {
       final denseLike = CscMatrix<double>(
         rowCount: 5,
-        colCount: 2,
-        colPointers: [0, 4, 5],
+        columnCount: 2,
+        columnPointers: [0, 4, 5],
         rowIndices: [0, 1, 3, 4, 2],
         values: [10.0, 20.0, 30.0, 40.0, 50.0],
         type: DataType.float64,
@@ -354,22 +354,22 @@ void main() {
 
       final dZero = CscMatrix<double>(
         rowCount: 1,
-        colCount: 1,
-        colPointers: [0, 1],
+        columnCount: 1,
+        columnPointers: [0, 1],
         rowIndices: [0],
         values: [0.0],
         type: DataType.float64,
       );
       final iNonZero = CscMatrix<int>(
         rowCount: 1,
-        colCount: 1,
-        colPointers: [0, 1],
+        columnCount: 1,
+        columnPointers: [0, 1],
         rowIndices: [0],
         values: [5],
         type: DataType.int32,
       );
       check(dZero == iNonZero).isFalse;
-      check(dZero.toCsr().nnz).equals(0);
+      check(dZero.toCsr().nonZeroCount).equals(0);
 
       final cCsc = CscMatrix<Complex>.fromEntries(2, 2, const [
         (0, 1, Complex(1.0, 2.0)),
@@ -390,8 +390,8 @@ void main() {
       check(
         () => CscMatrix<double>(
           rowCount: 2,
-          colCount: 1,
-          colPointers: [0, 0],
+          columnCount: 1,
+          columnPointers: [0, 0],
           rowIndices: [0],
           values: [1.0],
           type: DataType.float64,
@@ -400,8 +400,8 @@ void main() {
       check(
         () => CscMatrix<double>(
           rowCount: 2,
-          colCount: 2,
-          colPointers: [0, 1, 0],
+          columnCount: 2,
+          columnPointers: [0, 1, 0],
           rowIndices: const [],
           values: const [],
           type: DataType.float64,
@@ -443,11 +443,11 @@ void main() {
       ]);
       final prod = left * right;
       check(prod).isA<CscMatrix<double>>();
-      check(prod.nnz).equals(2);
+      check(prod.nonZeroCount).equals(2);
       check(prod.get(0, 0)).equals(0.0);
       check(prod.get(0, 1)).equals(6.0);
       check(prod.get(1, 1)).equals(-4.0);
-      check(left.matmul(right.toCoo())).isA<CscMatrix<double>>();
+      check(left.matrixMultiply(right.toCoo())).isA<CscMatrix<double>>();
       check(() => left * CscMatrix<double>.fromEntries(2, 2, const []))
           .throws<ArgumentError>();
     });
@@ -498,15 +498,40 @@ void main() {
           ]),
         );
         final p = [2, 0, 1];
-        final sym = m.permute(p);
+        final sym = m.permute(rowPerm: p, colPerm: p);
         check(sym.get(0, 0)).equals(6.0);
         check(sym.get(0, 1)).equals(5.0);
         check(sym.get(2, 2)).equals(3.0);
 
-        check(() => m.permute([0, 1])).throws<ArgumentError>();
-        check(() => m.permute([0, 0, 1])).throws<ArgumentError>();
-        check(() => m.permute([0, 5, 1])).throws<RangeError>();
-        check(() => m.permute(p, [0, 0, 1])).throws<ArgumentError>();
+        // Omitted rowPerm / colPerm default to identity permutations.
+        final unchanged = m.permute();
+        check(unchanged).equals(m);
+
+        final rowOnly = m.permute(rowPerm: p);
+        check(rowOnly.get(0, 0)).equals(m.get(2, 0));
+        check(rowOnly.get(1, 1)).equals(m.get(0, 1));
+
+        final colOnly = m.permute(colPerm: p);
+        check(colOnly.get(0, 0)).equals(m.get(0, 2));
+        check(colOnly.get(1, 1)).equals(m.get(1, 0));
+
+        // Rectangular matrix with independent row/column permutations.
+        final rect = CscMatrix<double>.fromDense(
+          Matrix<double>.fromRows([
+            [1.0, 2.0, 3.0],
+            [4.0, 5.0, 6.0],
+          ]),
+        );
+        final rectRow = rect.permute(rowPerm: [1, 0]);
+        check(rectRow.get(0, 2)).equals(6.0);
+        final rectCol = rect.permute(colPerm: [2, 0, 1]);
+        check(rectCol.get(1, 0)).equals(6.0);
+
+        check(() => m.permute(rowPerm: [0, 1])).throws<ArgumentError>();
+        check(() => m.permute(rowPerm: [0, 0, 1])).throws<ArgumentError>();
+        check(() => m.permute(rowPerm: [0, 5, 1])).throws<RangeError>();
+        check(() => m.permute(rowPerm: p, colPerm: [0, 0, 1]))
+            .throws<ArgumentError>();
       },
     );
   });

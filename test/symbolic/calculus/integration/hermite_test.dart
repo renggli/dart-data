@@ -62,9 +62,9 @@ void main() {
         final expr = Expr.parse('sin(101*x) * sin(x)^99');
         final antideriv = expr.integrate('x');
         check(antideriv.anyNode((n) => n is Integral)).isFalse;
-        final numericCheck = (antideriv.derivative('x') - expr).evaluate({
-          'x': 0.37,
-        });
+        final numericCheck = (antideriv.derivative('x') - expr).evaluate(
+          context: {'x': 0.37},
+        );
         check(numericCheck.abs()).isLessThan(1e-10);
       },
     );
@@ -84,14 +84,19 @@ void main() {
         final sumDiffInt = sumDiff.integrate('x');
         check(sumDiffInt.anyNode((n) => n is Integral)).isFalse;
         check(
-          (sumDiffInt.derivative('x') - sumDiff).evaluate({'x': 0.45}).abs(),
+          (sumDiffInt.derivative('x') - sumDiff)
+              .evaluate(context: {'x': 0.45})
+              .abs(),
         ).isLessThan(1e-10);
 
         final sin2x = Expr.parse('(cos(x) - sin(x)) / (2 + sin(2*x))');
         final sin2xInt = sin2x.integrate('x');
         check(sin2xInt.anyNode((n) => n is Integral)).isFalse;
-        check((sin2xInt.derivative('x') - sin2x).evaluate({'x': 0.45}).abs())
-            .isLessThan(1e-10);
+        check(
+          (sin2xInt.derivative('x') - sin2x)
+              .evaluate(context: {'x': 0.45})
+              .abs(),
+        ).isLessThan(1e-10);
       },
     );
 
@@ -99,10 +104,12 @@ void main() {
       final expr = Expr.parse('sin(3*x) * exp(-2*x) / x');
       final antideriv = expr.integrate('x');
       check(antideriv.anyNode((n) => n is Integral)).isFalse;
-      final dv = antideriv.derivative('x').evaluateComplex({
-        'x': const Complex(0.7, 0),
-      });
-      final target = expr.evaluateComplex({'x': const Complex(0.7, 0)});
+      final dv = antideriv
+          .derivative('x')
+          .evaluateComplex(context: {'x': const Complex(0.7, 0)});
+      final target = expr.evaluateComplex(
+        context: {'x': const Complex(0.7, 0)},
+      );
       check((dv.a - target.a).abs()).isLessThan(1e-10);
       check((dv.b - target.b).abs()).isLessThan(1e-10);
     });
@@ -173,7 +180,8 @@ void main() {
           .integrate('x');
       check(multiFactor.anyNode((n) => n is Integral)).isFalse;
       check(
-        (multiFactor.derivative('x').evaluate(const {'x': 2.0}) - 33.0 / 27.0)
+        (multiFactor.derivative('x').evaluate(context: const {'x': 2.0}) -
+                33.0 / 27.0)
             .abs(),
       ).isLessThan(1e-10);
 

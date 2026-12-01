@@ -77,8 +77,9 @@ void main() {
           .isCloseTo(1.0 / math.tan(math.pi * 0.1), 1e-12);
 
       check(() => standard.inverseCumulativeProbability(-0.1))
-          .throws<InvalidProbability>();
-      check(() => standard.inverseSurvival(1.1)).throws<InvalidProbability>();
+          .throws<InvalidProbabilityError>();
+      check(() => standard.inverseSurvival(1.1))
+          .throws<InvalidProbabilityError>();
     });
   });
 

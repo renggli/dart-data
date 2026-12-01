@@ -16,8 +16,8 @@ extension SvdMatrixExtension<T extends num> on Matrix<T> {
       SingularValueDecomposition(toDoubleMatrix());
 
   /// Computes the Moore-Penrose pseudoinverse `A^+` of this matrix using SVD.
-  Matrix<double> pseudoinverse({double rcond = 1e-15}) =>
-      svd.pseudoinverse(rcond: rcond);
+  Matrix<double> pseudoinverse({double tolerance = 1e-15}) =>
+      svd.pseudoinverse(tolerance: tolerance);
 }
 
 /// Singular Value Decomposition (SVD) of an `m x n` matrix `A`.
@@ -40,7 +40,7 @@ class SingularValueDecomposition {
   /// Computes the SVD of [matrix].
   factory(Matrix<num> matrix, {bool computeVectors = true}) {
     final rowsA = matrix.rowCount;
-    final colsA = matrix.colCount;
+    final colsA = matrix.columnCount;
     final nm = math.min(rowsA, colsA);
 
     if (rowsA == 0 || colsA == 0) {
@@ -200,7 +200,7 @@ class SingularValueDecomposition {
   double get norm2 => s.length > 0 ? s[0].abs() : 0.0;
 
   /// Condition number `sigma_max / sigma_min`.
-  double get cond {
+  double get conditionNumber {
     if (s.length == 0) return 0.0;
     final maxDim = math.max(_rowCount, _colCount);
     final tol = maxDim * s[0].abs() * 2.220446049250313e-16;
@@ -227,7 +227,7 @@ class SingularValueDecomposition {
         'Tolerance must be non-negative and non-NaN.',
       );
     }
-    final cols = vtMat.colCount;
+    final cols = vtMat.columnCount;
     if (s.length > 0 && !s[0].isFinite) {
       return Vector<double>.filled(cols, double.nan, type: DataType.float64);
     }
@@ -282,8 +282,8 @@ class SingularValueDecomposition {
         'Tolerance must be non-negative and non-NaN.',
       );
     }
-    final cols = vtMat.colCount;
-    final nrhs = b.colCount;
+    final cols = vtMat.columnCount;
+    final nrhs = b.columnCount;
     if (s.length > 0 && !s[0].isFinite) {
       return Matrix<double>.filled(
         cols,
@@ -327,17 +327,17 @@ class SingularValueDecomposition {
   }
 
   /// Computes the Moore-Penrose pseudoinverse `A^+` of size `n x m`.
-  Matrix<double> pseudoinverse({double rcond = 1e-15}) {
+  Matrix<double> pseudoinverse({double tolerance = 1e-15}) {
     final uMat = _u;
     final vtMat = _vt;
     if (!vectorsComputed || uMat == null || vtMat == null) {
       throw StateError('Singular vectors were not computed.');
     }
-    if (rcond.isNaN || rcond < 0.0) {
+    if (tolerance.isNaN || tolerance < 0.0) {
       throw ArgumentError.value(
-        rcond,
-        'rcond',
-        'rcond must be non-negative and non-NaN.',
+        tolerance,
+        'tolerance',
+        'tolerance must be non-negative and non-NaN.',
       );
     }
     final m = _rowCount;
@@ -350,7 +350,7 @@ class SingularValueDecomposition {
     if (k == 0) return result;
     final maxS = s[0].abs();
     if (maxS == 0.0) return result;
-    final tol = rcond * maxS;
+    final tol = tolerance * maxS;
 
     for (var i = 0; i < k; i++) {
       final sVal = s[i];

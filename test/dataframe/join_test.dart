@@ -615,16 +615,16 @@ void main() {
           Series<int>.fromList('v2', [10, 20], type: DataType.uint16),
         ]);
         final j = l.join(r, on: ['k'], type: JoinType.left);
-        check(j['k'].dataType).equals(DataType.int8);
-        check(j['v1'].dataType).equals(DataType.float32);
-        check(j['v2'].dataType).equals(DataType.uint16);
+        check(j['k'].type).equals(DataType.int8);
+        check(j['v1'].type).equals(DataType.float32);
+        check(j['v2'].type).equals(DataType.uint16);
 
         final rWide = DataFrame([
           Series<int>.fromList('k', [2, 300], type: DataType.int32),
           Series<int>.fromList('v2', [10, 20], type: DataType.int32),
         ]);
         final rightJoined = l.join(rWide, on: ['k'], type: JoinType.right);
-        check(rightJoined['k'].dataType).equals(DataType.int32);
+        check(rightJoined['k'].type).equals(DataType.int32);
         check(rightJoined['k'].toList()).deepEquals([2, 300]);
       },
     );

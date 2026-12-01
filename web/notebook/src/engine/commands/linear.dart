@@ -55,7 +55,7 @@ final List<Command> linearCommands = [
       final m = args.matrix('matrix');
       return MatrixValue(
         Matrix<Expr>.generate(
-          m.colCount,
+          m.columnCount,
           m.rowCount,
           (r, c) => m.getUnchecked(c, r),
           type: exprDataType,

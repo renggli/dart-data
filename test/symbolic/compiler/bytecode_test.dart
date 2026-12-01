@@ -34,7 +34,7 @@ void main() {
       check(optEval.disassemble().length).equals(optEval.instructionCount);
 
       for (final xVal in [-1.5, 0.0, 0.75, 2.5]) {
-        final expected = expr.evaluate({'x': xVal});
+        final expected = expr.evaluate(context: {'x': xVal});
         check(optEval.evaluate1D(xVal)).isCloseTo(expected, 1e-12);
         check(unoptEval.evaluate1D(xVal)).isCloseTo(expected, 1e-12);
         check(optEval.evaluateMap({'x': xVal})).isCloseTo(expected, 1e-12);
@@ -169,7 +169,8 @@ void main() {
       final output = Float64List(4);
       kernel([input], output);
       for (var i = 0; i < input.length; i++) {
-        check(output[i]).isCloseTo(expr.evaluate({'x': input[i]}), 1e-12);
+        check(output[i])
+            .isCloseTo(expr.evaluate(context: {'x': input[i]}), 1e-12);
       }
 
       const k = Variable('k');

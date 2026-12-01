@@ -8,37 +8,40 @@ void main() {
   final dist = StudentDistribution(10.0);
 
   group('StudentDistribution moments and bounds', () {
-    test('parameters, bounds, and moments across dof thresholds', () {
-      check(dist.dof).equals(10.0);
-      check(dist.lowerBound).equals(double.negativeInfinity);
-      check(dist.upperBound).equals(double.infinity);
-      check(dist.isLowerBoundOpen).isTrue;
-      check(dist.isUpperBoundOpen).isTrue;
-      check(dist.mean).equals(0.0);
-      check(dist.median).equals(0.0);
-      check(dist.mode).equals(0.0);
-      check(dist.variance).isCloseTo(10.0 / 8.0, 1e-12);
-      check(dist.standardDeviation).isCloseTo(math.sqrt(1.25), 1e-12);
-      check(dist.skewness).equals(0.0);
-      check(dist.excessKurtosis).equals(1.0);
+    test(
+      'parameters, bounds, and moments across degreesOfFreedom thresholds',
+      () {
+        check(dist.degreesOfFreedom).equals(10.0);
+        check(dist.lowerBound).equals(double.negativeInfinity);
+        check(dist.upperBound).equals(double.infinity);
+        check(dist.isLowerBoundOpen).isTrue;
+        check(dist.isUpperBoundOpen).isTrue;
+        check(dist.mean).equals(0.0);
+        check(dist.median).equals(0.0);
+        check(dist.mode).equals(0.0);
+        check(dist.variance).isCloseTo(10.0 / 8.0, 1e-12);
+        check(dist.standardDeviation).isCloseTo(math.sqrt(1.25), 1e-12);
+        check(dist.skewness).equals(0.0);
+        check(dist.excessKurtosis).equals(1.0);
 
-      final dof1 = StudentDistribution(1.0);
-      check(dof1.mean.isNaN).isTrue;
-      check(dof1.variance.isNaN).isTrue;
-      check(dof1.skewness.isNaN).isTrue;
-      check(dof1.excessKurtosis.isNaN).isTrue;
+        final dof1 = StudentDistribution(1.0);
+        check(dof1.mean.isNaN).isTrue;
+        check(dof1.variance.isNaN).isTrue;
+        check(dof1.skewness.isNaN).isTrue;
+        check(dof1.excessKurtosis.isNaN).isTrue;
 
-      final dof2 = StudentDistribution(2.0);
-      check(dof2.mean).equals(0.0);
-      check(dof2.variance).equals(double.infinity);
+        final dof2 = StudentDistribution(2.0);
+        check(dof2.mean).equals(0.0);
+        check(dof2.variance).equals(double.infinity);
 
-      final dof3 = StudentDistribution(3.0);
-      check(dof3.skewness.isNaN).isTrue;
-      check(dof3.excessKurtosis).equals(double.infinity);
+        final dof3 = StudentDistribution(3.0);
+        check(dof3.skewness.isNaN).isTrue;
+        check(dof3.excessKurtosis).equals(double.infinity);
 
-      final dof4 = StudentDistribution(4.0);
-      check(dof4.excessKurtosis).equals(double.infinity);
-    });
+        final dof4 = StudentDistribution(4.0);
+        check(dof4.excessKurtosis).equals(double.infinity);
+      },
+    );
   });
 
   group('StudentDistribution probabilities', () {
@@ -91,8 +94,8 @@ void main() {
       check(dist.survival(dist.inverseSurvival(1e-10))).isCloseTo(1e-10, 1e-18);
 
       check(() => dist.inverseCumulativeProbability(-0.1))
-          .throws<InvalidProbability>();
-      check(() => dist.inverseSurvival(1.1)).throws<InvalidProbability>();
+          .throws<InvalidProbabilityError>();
+      check(() => dist.inverseSurvival(1.1)).throws<InvalidProbabilityError>();
     });
   });
 
@@ -101,12 +104,12 @@ void main() {
       check(dist.sample().isFinite).isTrue;
       final samples = dist.samples(random: math.Random(42)).take(2500).toList();
       final fitted = StudentDistribution.fit(samples);
-      check(fitted.dof).isCloseTo(10.0, 4.0);
+      check(fitted.degreesOfFreedom).isCloseTo(10.0, 4.0);
     });
 
     test('fit handles low-variance samples and rejects invalid inputs', () {
       final lowVarFit = StudentDistribution.fit(const [0.0, 0.5, 1.0]);
-      check(lowVarFit.dof).isGreaterThan(10.0);
+      check(lowVarFit.degreesOfFreedom).isGreaterThan(10.0);
 
       check(() => StudentDistribution.fit(const [])).throws<ArgumentError>();
       check(() => StudentDistribution.fit(const [1.0, 2.0]))

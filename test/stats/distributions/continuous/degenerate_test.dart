@@ -54,8 +54,8 @@ void main() {
         check(dist.inverseSurvival(p)).equals(5.0);
       }
       check(() => dist.inverseCumulativeProbability(-0.1))
-          .throws<InvalidProbability>();
-      check(() => dist.inverseSurvival(1.1)).throws<InvalidProbability>();
+          .throws<InvalidProbabilityError>();
+      check(() => dist.inverseSurvival(1.1)).throws<InvalidProbabilityError>();
     });
   });
 

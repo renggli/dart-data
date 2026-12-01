@@ -379,7 +379,7 @@ void main() {
             check(grad.length).equals(vars.length);
             final hessian = expr.hessian(vars, assumptions: assumptions);
             check(hessian.rowCount).equals(vars.length);
-            check(hessian.colCount).equals(vars.length);
+            check(hessian.columnCount).equals(vars.length);
             check(hessian.determinant().toString().isNotEmpty).isTrue;
             check(hessian.trace.toString().isNotEmpty).isTrue;
             try {

@@ -18,7 +18,7 @@ void main() {
 
       final model = pca(data, nComponents: 1);
       check(model.components.rowCount).equals(1);
-      check(model.components.colCount).equals(2);
+      check(model.components.columnCount).equals(2);
       check(model.singularValues.length).equals(1);
       check(model.explainedVarianceRatio[0]).isGreaterThan(0.999);
       check(model.cumulativeExplainedVarianceRatio[0])
@@ -26,11 +26,11 @@ void main() {
 
       final transformed = model.transform(data);
       check(transformed.rowCount).equals(6);
-      check(transformed.colCount).equals(1);
+      check(transformed.columnCount).equals(1);
 
       final reconstructed = model.inverseTransform(transformed);
       check(reconstructed.rowCount).equals(6);
-      check(reconstructed.colCount).equals(2);
+      check(reconstructed.columnCount).equals(2);
       for (var i = 0; i < 6; i++) {
         check(reconstructed.get(i, 0)).isCloseTo(data.get(i, 0), 0.1);
         check(reconstructed.get(i, 1)).isCloseTo(data.get(i, 1), 0.1);
@@ -85,7 +85,7 @@ void main() {
 
       final model = pca(data, nComponents: 2, standardize: true);
       check(model.standardize).isTrue;
-      check(model.std).isNotNull();
+      check(model.standardDeviation).isNotNull();
       check(model.explainedVarianceRatio[0]).isCloseTo(1.0, 1e-10);
 
       final recon = model.inverseTransform(model.transform(data));

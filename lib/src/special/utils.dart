@@ -49,13 +49,13 @@ double lentzCF(
   double b0,
   double Function(int k) aFn,
   double Function(int k) bFn, {
-  int maxIter = 200,
+  int maxIterations = 200,
   double tol = 1e-15,
 }) {
   var c = 1.0 / tinyDouble;
   var d = b0.abs() < tinyDouble ? 1.0 / tinyDouble : 1.0 / b0;
   var h = d;
-  for (var k = 1; k <= maxIter; k++) {
+  for (var k = 1; k <= maxIterations; k++) {
     final a = aFn(k);
     final b = bFn(k);
     d = a * d + b;
@@ -76,7 +76,7 @@ Complex lentzCFComplex(
   Complex b0,
   Complex Function(int k) aFn,
   Complex Function(int k) bFn, {
-  int maxIter = 200,
+  int maxIterations = 200,
   double tol = 1e-15,
 }) {
   var c = const Complex(1.0 / tinyDouble);
@@ -84,7 +84,7 @@ Complex lentzCFComplex(
       ? const Complex(1.0 / tinyDouble)
       : b0.reciprocal();
   var h = d;
-  for (var k = 1; k <= maxIter; k++) {
+  for (var k = 1; k <= maxIterations; k++) {
     final a = aFn(k);
     final b = bFn(k);
     d = a * d + b;

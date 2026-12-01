@@ -41,7 +41,7 @@ void main() {
     '3. sorted=${sorted.toFlatList()}, sortIndices=${indices.toFlatList()}',
   );
   stdout.writeln(
-    '   filtered (>2.0)=${filtered.toFlatList()}, cumsum=${unsorted.cumsum().toFlatList()}',
+    '   filtered (>2.0)=${filtered.toFlatList()}, cumulativeSum=${unsorted.cumulativeSum().toFlatList()}',
   );
 
   // 4. Zero-copy strided slices, Tensor -> Matrix views & Einstein summation
@@ -49,11 +49,11 @@ void main() {
     const [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
     shape: const [2, 3],
   );
-  final sub = base.slice(const [Slice.all, Slice(0, 2)]);
+  final sub = base.slice(const [Slice.all, Slice(start: 0, end: 2)]);
   final matView = sub.asMatrixView();
   stdout.writeln(
     '4. Zero-copy Matrix view from slice sharesMemory=${matView.tensor.sharesMemoryWith(base)}, '
-    'det=${matView.det.toStringAsFixed(2)}',
+    'det=${matView.determinant.toStringAsFixed(2)}',
   );
   final gram = einsum('ij,kj->ik', [base, base]);
   stdout.writeln('   einsum Gram matrix ij,kj->ik = ${gram.toNestedList()}');

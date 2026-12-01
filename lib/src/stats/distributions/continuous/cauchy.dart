@@ -19,7 +19,7 @@ import '../utils.dart';
 /// ```
 class CauchyDistribution extends ContinuousDistribution {
   /// A Cauchy distribution with [location] and [scale].
-  new([this.location = 0.0, this.scale = 1.0]) {
+  new(this.location, this.scale) {
     if (!location.isFinite) {
       throw ArgumentError.value(
         location,
@@ -128,7 +128,7 @@ class CauchyDistribution extends ContinuousDistribution {
 
   @override
   double inverseCumulativeProbability(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     if (probability == 0) return double.negativeInfinity;
     if (probability == 1) return double.infinity;
     final pd = probability.toDouble();
@@ -140,7 +140,7 @@ class CauchyDistribution extends ContinuousDistribution {
 
   @override
   double inverseSurvival(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     if (probability == 0) return double.infinity;
     if (probability == 1) return double.negativeInfinity;
     final pd = probability.toDouble();

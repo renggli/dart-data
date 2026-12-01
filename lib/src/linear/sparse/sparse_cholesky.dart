@@ -45,9 +45,9 @@ class SparseCholesky {
     CscMatrix<double> matrix, {
     SparseOrdering ordering = SparseOrdering.amd,
   }) {
-    if (matrix.rowCount != matrix.colCount) {
+    if (matrix.rowCount != matrix.columnCount) {
       throw ArgumentError(
-        'SparseCholesky requires a square matrix, got (${matrix.rowCount} x ${matrix.colCount}).',
+        'SparseCholesky requires a square matrix, got (${matrix.rowCount} x ${matrix.columnCount}).',
       );
     }
     final n = matrix.rowCount;
@@ -60,8 +60,8 @@ class SparseCholesky {
       return SparseCholesky._(
         CscMatrix<double>(
           rowCount: 0,
-          colCount: 0,
-          colPointers: const [0],
+          columnCount: 0,
+          columnPointers: const [0],
           rowIndices: const [],
           values: Float64List(0),
           type: DataType.float64,
@@ -77,7 +77,7 @@ class SparseCholesky {
       );
     }
 
-    final aPerm = matrix.permute(perm);
+    final aPerm = matrix.permute(rowPerm: perm, colPerm: perm);
 
     // Symbolic phase: compute elimination tree and strict lower column counts.
     final parent = Int32List(n)..fillRange(0, n, -1);
@@ -86,8 +86,8 @@ class SparseCholesky {
 
     for (var k = 0; k < n; k++) {
       flag[k] = k;
-      final start = aPerm.colPointers[k];
-      final end = aPerm.colPointers[k + 1];
+      final start = aPerm.columnPointers[k];
+      final end = aPerm.columnPointers[k + 1];
       for (var p = start; p < end; p++) {
         var i = aPerm.rowIndices[p];
         if (i < k) {
@@ -129,8 +129,8 @@ class SparseCholesky {
     for (var k = 0; k < n; k++) {
       flag[k] = k;
       var top = n;
-      final start = aPerm.colPointers[k];
-      final end = aPerm.colPointers[k + 1];
+      final start = aPerm.columnPointers[k];
+      final end = aPerm.columnPointers[k + 1];
 
       for (var p = start; p < end; p++) {
         var i = aPerm.rowIndices[p];
@@ -182,8 +182,8 @@ class SparseCholesky {
 
     final lMatrix = CscMatrix<double>(
       rowCount: n,
-      colCount: n,
-      colPointers: lPointers,
+      columnCount: n,
+      columnPointers: lPointers,
       rowIndices: lRowIndices,
       values: lValues,
       type: DataType.float64,
@@ -219,7 +219,7 @@ class SparseCholesky {
   }
 
   /// Determinant of the factored symmetric matrix `A`.
-  double get det {
+  double get determinant {
     final dVals = d.tensor.data as Float64List;
     var product = 1.0;
     for (var i = 0; i < dVals.length; i++) {
@@ -255,8 +255,8 @@ class SparseCholesky {
     // Solve L^T * xPerm = z column-by-column in reverse (row j of L^T = col j of L).
     for (var j = n - 1; j >= 0; j--) {
       var sum = xPerm[j];
-      final start = l.colPointers[j] + 1; // skip unit diagonal
-      final end = l.colPointers[j + 1];
+      final start = l.columnPointers[j] + 1; // skip unit diagonal
+      final end = l.columnPointers[j + 1];
       for (var p = start; p < end; p++) {
         sum -= l.values[p] * xPerm[l.rowIndices[p]];
       }
@@ -281,12 +281,12 @@ class SparseCholesky {
     }
     final result = Matrix<double>.filled(
       n,
-      b.colCount,
+      b.columnCount,
       0.0,
       type: DataType.float64,
     );
-    for (var c = 0; c < b.colCount; c++) {
-      final sol = solveVector(b.col(c));
+    for (var c = 0; c < b.columnCount; c++) {
+      final sol = solveVector(b.column(c));
       for (var r = 0; r < n; r++) {
         result.setUnchecked(r, c, sol.getUnchecked(r));
       }

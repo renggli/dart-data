@@ -153,7 +153,7 @@ void main() {
       final df = DataFrame.fromCsv(csv, columnTypes: {'code': DataType.string});
       check(df['id'].toList()).deepEquals([1, 2]);
       check(df['code'].toList()).deepEquals(['007', '042']);
-      check(df['code'].dataType).equals(DataType.string);
+      check(df['code'].type).equals(DataType.string);
     });
 
     test('throws ArgumentError on empty separator', () {

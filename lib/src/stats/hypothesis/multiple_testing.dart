@@ -29,7 +29,7 @@ enum MultipleTestingMethod {
 /// [MultipleTestingMethod.benjaminiYekutieli]). Returns a fixed-length list in
 /// the original order of [pValues], preserving empty inputs.
 ///
-/// Throws an [InvalidProbability] if any p-value is non-finite or outside
+/// Throws an [InvalidProbabilityError] if any p-value is non-finite or outside
 /// `[0, 1]`.
 ///
 /// ```dart
@@ -43,7 +43,7 @@ List<double> adjustPValues(
 }) {
   final raw = <double>[];
   for (final p in pValues) {
-    InvalidProbability.check(p);
+    InvalidProbabilityError.check(p);
     raw.add(p == 0.0 ? 0.0 : p);
   }
   final m = raw.length;

@@ -21,7 +21,7 @@ Map<String, Object?> valueToJson(CalcValue value) => switch (value) {
     'rows': [
       for (var r = 0; r < matrix.rowCount; r++)
         [
-          for (var c = 0; c < matrix.colCount; c++)
+          for (var c = 0; c < matrix.columnCount; c++)
             _exprToJson(matrix.getUnchecked(r, c)),
         ],
     ],

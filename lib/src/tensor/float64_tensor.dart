@@ -197,8 +197,8 @@ extension type Float64Tensor._(Tensor<double> _tensor)
 
   /// Returns a transposed view as [Float64Tensor].
   @redeclare
-  Float64Tensor transpose([List<int>? permutation]) =>
-      Float64Tensor._(_tensor.transpose(permutation));
+  Float64Tensor transpose({List<int>? axes}) =>
+      Float64Tensor._(_tensor.transpose(axes: axes));
 
   /// Returns a view swapping [axis1] and [axis2] as [Float64Tensor].
   @redeclare
@@ -207,7 +207,8 @@ extension type Float64Tensor._(Tensor<double> _tensor)
 
   /// Returns a squeezed view as [Float64Tensor].
   @redeclare
-  Float64Tensor squeeze([int? axis]) => Float64Tensor._(_tensor.squeeze(axis));
+  Float64Tensor squeeze({int? axis}) =>
+      Float64Tensor._(_tensor.squeeze(axis: axis));
 
   /// Returns an unsqueezed view as [Float64Tensor].
   @redeclare
@@ -302,8 +303,8 @@ extension type Float64Tensor._(Tensor<double> _tensor)
 
   /// Unboxed matrix multiplication with [other], dispatching contiguous and
   /// transposed slices through BLAS `dgemm`.
-  Float64Tensor matmul(Tensor<double> other, {Float64Tensor? target}) =>
-      Float64Tensor._(_tensor.matmul(other, target: target?._tensor));
+  Float64Tensor matrixMultiply(Tensor<double> other, {Float64Tensor? target}) =>
+      Float64Tensor._(_tensor.matrixMultiply(other, target: target?._tensor));
 
   /// Computes the sum of all elements as an unboxed `double` (`0.0` when
   /// empty), using [Vforce.sum] on contiguous buffers.
@@ -378,17 +379,14 @@ extension type Float64Tensor._(Tensor<double> _tensor)
     return best;
   }
 
-  /// Computes the variance over all elements as an unboxed `double` with
-  /// [ddof] delta degrees of freedom.
-  double varianceAll({int ddof = 0}) {
-    RangeError.checkNotNegative(ddof, 'ddof');
-    final denom = length - ddof;
+  /// Computes the sample (default) or population variance over all elements as
+  /// an unboxed `double`.
+  double varianceAll({bool population = false}) {
+    final denom = population ? length : length - 1;
     if (denom <= 0) throw StateError('Degrees of freedom <= 0');
     if (isContiguous) {
       final view = _contiguousView();
-      if (ddof == 0) return Vforce.variance(x: view, sample: false);
-      if (ddof == 1) return Vforce.variance(x: view, sample: true);
-      return Vforce.variance(x: view, sample: false) * (length / denom);
+      return Vforce.variance(x: view, population: population);
     }
     final meanVal = _safeMean(values, length);
     var sumSq = 0.0;
@@ -399,11 +397,10 @@ extension type Float64Tensor._(Tensor<double> _tensor)
     return sumSq / denom;
   }
 
-  /// Computes the standard deviation over all elements as an unboxed `double`
-  /// with overflow/underflow safety.
-  double stdAll({int ddof = 0}) {
-    RangeError.checkNotNegative(ddof, 'ddof');
-    final v = varianceAll(ddof: ddof);
+  /// Computes the sample (default) or population standard deviation over all
+  /// elements as an unboxed `double` with overflow/underflow safety.
+  double standardDeviationAll({bool population = false}) {
+    final v = varianceAll(population: population);
     if (v.isFinite && v > 0.0) return math.sqrt(v);
     final meanVal = _safeMean(values, length);
     if (!meanVal.isFinite) return double.nan;
@@ -411,16 +408,17 @@ extension type Float64Tensor._(Tensor<double> _tensor)
     for (final val in values) {
       acc.addAbs((val - meanVal).abs());
     }
-    return acc.norm / math.sqrt(length - ddof);
+    final denom = population ? length : length - 1;
+    return acc.norm / math.sqrt(denom);
   }
 
   /// Computes the `L_p` norm of this tensor, dispatching `pNorm == 2` to
   /// [Blas.dnrm2] on contiguous buffers.
-  double norm([num pNorm = 2]) {
+  double norm({num pNorm = 2}) {
     if (isContiguous && pNorm == 2 && length > 0) {
       return Blas.dnrm2(n: length, x: asTypedList, xOffset: offset, incX: 1);
     }
-    return _tensor.norm(pNorm);
+    return _tensor.norm(pNorm: pNorm);
   }
 
   /// Computes the sum of elements along [axis], or globally if `null`.
@@ -472,39 +470,43 @@ extension type Float64Tensor._(Tensor<double> _tensor)
   Float64Tensor variance({
     int? axis,
     bool keepDims = false,
-    int ddof = 0,
+    bool population = false,
     Float64Tensor? target,
   }) => Float64Tensor._(
     _tensor.variance(
       axis: axis,
       keepDims: keepDims,
-      ddof: ddof,
+      population: population,
       target: target?._tensor,
     ),
   );
 
   /// Computes the standard deviation along [axis], or globally if `null`.
-  Float64Tensor std({
+  Float64Tensor standardDeviation({
     int? axis,
     bool keepDims = false,
-    int ddof = 0,
+    bool population = false,
     Float64Tensor? target,
   }) => Float64Tensor._(
-    _tensor.std(
+    _tensor.standardDeviation(
       axis: axis,
       keepDims: keepDims,
-      ddof: ddof,
+      population: population,
       target: target?._tensor,
     ),
   );
 
   /// Computes the cumulative sum along [axis], or flattened if `null`.
-  Float64Tensor cumsum({int? axis, Float64Tensor? target}) =>
-      Float64Tensor._(_tensor.cumsum(axis: axis, target: target?._tensor));
+  Float64Tensor cumulativeSum({int? axis, Float64Tensor? target}) =>
+      Float64Tensor._(
+        _tensor.cumulativeSum(axis: axis, target: target?._tensor),
+      );
 
   /// Computes the cumulative product along [axis], or flattened if `null`.
-  Float64Tensor cumprod({int? axis, Float64Tensor? target}) =>
-      Float64Tensor._(_tensor.cumprod(axis: axis, target: target?._tensor));
+  Float64Tensor cumulativeProduct({int? axis, Float64Tensor? target}) =>
+      Float64Tensor._(
+        _tensor.cumulativeProduct(axis: axis, target: target?._tensor),
+      );
 
   /// Unboxed element-wise absolute value.
   Float64Tensor abs() => _mapContiguous((v) => v.abs(), _tensor.abs);

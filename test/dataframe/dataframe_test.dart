@@ -353,11 +353,11 @@ void main() {
       check(nanDesc['v'][4]).equals(-double.infinity);
       check(nanDesc['v'][5]).isNull;
 
-      final head2 = sorted.head(2);
+      final head2 = sorted.head(count: 2);
       check(head2.rowCount).equals(2);
       check(head2['val'].toList()).deepEquals([10, 20]);
 
-      final tail2 = sorted.tail(2);
+      final tail2 = sorted.tail(count: 2);
       check(tail2.rowCount).equals(2);
       check(tail2['val'].toList()).deepEquals([50, 60]);
 
@@ -366,8 +366,8 @@ void main() {
       check(slicedInverted.rowCount).equals(0);
 
       // head and tail with negative count throw RangeError
-      check(() => df.head(-1)).throws<RangeError>();
-      check(() => df.tail(-1)).throws<RangeError>();
+      check(() => df.head(count: -1)).throws<RangeError>();
+      check(() => df.tail(count: -1)).throws<RangeError>();
 
       // toString with > 5 rows
       final repr = df.toString();
@@ -386,7 +386,7 @@ void main() {
         // Multi-column non-null TypedSeries<double> (bulk copy path)
         final mat = df.toMatrix();
         check(mat.rowCount).equals(3);
-        check(mat.colCount).equals(2);
+        check(mat.columnCount).equals(2);
         check(mat.get(0, 0)).equals(1.0);
         check(mat.get(0, 1)).equals(4.0);
         check(mat.get(1, 0)).equals(2.0);
@@ -470,7 +470,7 @@ void main() {
         check(emptyTensor.shape).deepEquals([0, 0]);
         final emptyMat = emptyDf.toMatrix();
         check(emptyMat.rowCount).equals(0);
-        check(emptyMat.colCount).equals(0);
+        check(emptyMat.columnCount).equals(0);
       },
     );
   });
@@ -487,14 +487,14 @@ void main() {
       final grouped = df.groupBy(['dept']);
       final summary = grouped.aggregate({
         'salary': [
-          Agg.count,
-          Agg.mean,
-          Agg.sum,
-          Agg.min,
-          Agg.max,
-          Agg.std,
-          Agg.first,
-          Agg.last,
+          Aggregation.count,
+          Aggregation.mean,
+          Aggregation.sum,
+          Aggregation.min,
+          Aggregation.max,
+          Aggregation.standardDeviation,
+          Aggregation.first,
+          Aggregation.last,
         ],
       });
 
@@ -506,7 +506,7 @@ void main() {
         'salary_sum',
         'salary_min',
         'salary_max',
-        'salary_std',
+        'salary_standardDeviation',
         'salary_first',
         'salary_last',
       ]);
@@ -591,10 +591,10 @@ Charlie,,60000.0,true
       check(df.columnNames).deepEquals(['name', 'age', 'salary', 'active']);
 
       // Type inference
-      check(df['age'].dataType.name).equals('int32');
-      check(df['salary'].dataType.name).equals('float64');
-      check(df['active'].dataType.name).equals('boolean');
-      check(df['name'].dataType.name).equals('string');
+      check(df['age'].type.name).equals('int32');
+      check(df['salary'].type.name).equals('float64');
+      check(df['active'].type.name).equals('boolean');
+      check(df['name'].type.name).equals('string');
 
       // Null handling
       check(df['age'][2]).isNull;
@@ -648,7 +648,7 @@ line 2",10
     test('TypedSeries empty list creation without error', () {
       final emptySeries = TypedSeries<double>.fromList('empty', []);
       check(emptySeries.length).equals(0);
-      check(emptySeries.dataType.name).equals('float64');
+      check(emptySeries.type.name).equals('float64');
     });
 
     test('DataFrame.fromRecords constructs from sparse record maps', () {
@@ -931,9 +931,9 @@ line 2",10
         Series.fromList('a', [3.5, 4.5], type: DataType.float64),
       ]);
       final combined = df1.concat(df2);
-      check(combined['a'].dataType).equals(DataType.float64);
+      check(combined['a'].type).equals(DataType.float64);
       check(combined['a'].toList()).deepEquals([1.0, 2.0, 3.5, 4.5]);
-      check(combined['a'].dataType).not(.it()..equals(DataType.dynamicType));
+      check(combined['a'].type).not(.it()..equals(DataType.dynamicType));
     });
 
     test('sortBy supports multiple columns and directions', () {
@@ -972,7 +972,7 @@ line 2",10
 
     test('CSV 64-bit integer preservation', () {
       final dfCsv = DataFrame.fromCsv('id\n5000000000\n-5000000000');
-      check(dfCsv['id'].dataType).equals(DataType.int64);
+      check(dfCsv['id'].type).equals(DataType.int64);
       check(dfCsv['id'].toList()).deepEquals([5000000000, -5000000000]);
     });
 
@@ -1184,7 +1184,7 @@ line 2",10
         ]);
         final emptyMelted = emptyDf.melt(idVars: ['id']);
         check(emptyMelted.rowCount).equals(0);
-        check(emptyMelted['value'].dataType).equals(DataType.float64);
+        check(emptyMelted['value'].type).equals(DataType.float64);
 
         // Mixed integer and float value columns promote to float64
         final mixedDf = DataFrame([
@@ -1197,7 +1197,7 @@ line 2",10
           valueVars: ['i_val', 'f_val'],
         );
         check(mixedMelted.rowCount).equals(4);
-        check(mixedMelted['value'].dataType).equals(DataType.float64);
+        check(mixedMelted['value'].type).equals(DataType.float64);
         check(mixedMelted['value'].toList()).deepEquals([10.0, 20.0, 1.5, 2.5]);
       });
 
@@ -1261,21 +1261,24 @@ line 2",10
         check(pivoted['a'].toList().sublist(0, 1)).deepEquals([30]);
       });
 
-      test('pivot preserves valCol.dataType when aggregate is null on all-null cells', () {
-        final df = DataFrame([
-          Series.fromList('id', [1, 2]),
-          Series.fromList('category', ['A', 'B']),
-          Series.fromList('val', <int?>[null, null], type: DataType.int32),
-        ]);
-        final pivoted = df.pivot(
-          index: 'id',
-          columns: 'category',
-          values: 'val',
-        );
-        check(pivoted.columnCount).equals(3);
-        check(pivoted['A'].dataType).equals(DataType.int32);
-        check(pivoted['B'].dataType).equals(DataType.int32);
-      });
+      test(
+        'pivot preserves valCol.type when aggregate is null on all-null cells',
+        () {
+          final df = DataFrame([
+            Series.fromList('id', [1, 2]),
+            Series.fromList('category', ['A', 'B']),
+            Series.fromList('val', <int?>[null, null], type: DataType.int32),
+          ]);
+          final pivoted = df.pivot(
+            index: 'id',
+            columns: 'category',
+            values: 'val',
+          );
+          check(pivoted.columnCount).equals(3);
+          check(pivoted['A'].type).equals(DataType.int32);
+          check(pivoted['B'].type).equals(DataType.int32);
+        },
+      );
 
       test(
         'validates collisions in melt/pivot and new convenience helpers',
@@ -1385,7 +1388,7 @@ line 2",10
             ObjectSeries<Object?>(
               name: 'o',
               data: [1, 'bad'],
-              dataType: DataType.numeric,
+              type: DataType.numeric,
             ),
           ]);
           check(typedNumBadElemDf.toTensor).throws<UnsupportedError>();

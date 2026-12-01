@@ -18,8 +18,10 @@ void main() {
       check(Fn.erf(-x).simplify()).equals(-Fn.erf(x));
 
       const v = 0.7;
-      check(Fn.erf(x).evaluate({'x': v}) + Fn.erfc(x).evaluate({'x': v}))
-          .isCloseTo(1.0, 1e-14);
+      check(
+        Fn.erf(x).evaluate(context: {'x': v}) +
+            Fn.erfc(x).evaluate(context: {'x': v}),
+      ).isCloseTo(1.0, 1e-14);
 
       check(Fn.erf(x).substitute('x', y)).equals(Fn.erf(y));
       check(Fn.erf(x).mapChildren((_) => y)).equals(Fn.erf(y));
@@ -37,13 +39,13 @@ void main() {
           .equals(IntegerNumber.of(24));
       check(Fn.gamma(FractionNumber.half).simplify())
           .equals(Pow.of(Constant.pi, FractionNumber.half));
-      check(Fn.gamma(x).evaluate({'x': 4.0})).isCloseTo(6.0, 1e-12);
+      check(Fn.gamma(x).evaluate(context: {'x': 4.0})).isCloseTo(6.0, 1e-12);
       check(Fn.gamma(x).substitute('x', y)).equals(Fn.gamma(y));
       check(Fn.gamma(x).mapChildren((_) => y)).equals(Fn.gamma(y));
 
       check(Fn.beta(IntegerNumber.of(2), IntegerNumber.of(3)).simplify())
           .equals(RationalNumber(1, 12));
-      check(Fn.beta(x, y).evaluate({'x': 2.0, 'y': 3.0}))
+      check(Fn.beta(x, y).evaluate(context: {'x': 2.0, 'y': 3.0}))
           .isCloseTo(1.0 / 12.0, 1e-12);
       check(Fn.beta(x, y).substitute('x', IntegerNumber.two))
           .equals(Fn.beta(IntegerNumber.two, y));
@@ -88,20 +90,20 @@ void main() {
         check(Fn.lambertW(negInvE, IntegerNumber.negativeOne).simplify())
             .equals(IntegerNumber.negativeOne);
 
-        check(w0.evaluate({'x': 0.0})).equals(0.0);
-        check(w0.evaluate({'x': math.e})).isCloseTo(1.0, 1e-14);
-        final w1 = w0.evaluate({'x': 1.0});
+        check(w0.evaluate(context: {'x': 0.0})).equals(0.0);
+        check(w0.evaluate(context: {'x': math.e})).isCloseTo(1.0, 1e-14);
+        final w1 = w0.evaluate(context: {'x': 1.0});
         check(w1 * math.exp(w1)).isCloseTo(1.0, 1e-14);
-        final w2 = w0.evaluate({'x': 2.0});
+        final w2 = w0.evaluate(context: {'x': 2.0});
         check(w2 * math.exp(w2)).isCloseTo(2.0, 1e-14);
-        final wm1Val = wm1.evaluate({'x': -0.2});
+        final wm1Val = wm1.evaluate(context: {'x': -0.2});
         check(wm1Val).isLessThan(-1.0);
         check(wm1Val * math.exp(wm1Val)).isCloseTo(-0.2, 1e-13);
-        check(w0.evaluate({'x': -0.5}).isNaN).isTrue;
-        check(wm1.evaluate({'x': 0.5}).isNaN).isTrue;
+        check(w0.evaluate(context: {'x': -0.5}).isNaN).isTrue;
+        check(wm1.evaluate(context: {'x': 0.5}).isNaN).isTrue;
 
         const z = Complex(1.0);
-        final wC = Fn.lambertW(x).evaluateComplex({'x': z});
+        final wC = Fn.lambertW(x).evaluateComplex(context: {'x': z});
         final checkZ = wC * wC.exp();
         check(checkZ.a).isCloseTo(z.a, 1e-12);
         check(checkZ.b).isCloseTo(0.0, 1e-12);
@@ -132,9 +134,9 @@ void main() {
         check(Fn.zeta(IntegerNumber.of(4)).simplify()).equals(
           RationalNumber(1, 90) * Pow.of(Constant.pi, IntegerNumber.of(4)),
         );
-        check(Fn.zeta(x).evaluate({'x': 2.0}))
+        check(Fn.zeta(x).evaluate(context: {'x': 2.0}))
             .isCloseTo(1.6449340668482264, 1e-12);
-        check(Fn.zeta(x).evaluate({'x': 3.0}))
+        check(Fn.zeta(x).evaluate(context: {'x': 3.0}))
             .isCloseTo(1.202056903159594, 1e-12);
         check(Fn.zeta(x).substitute('x', y)).equals(Fn.zeta(y));
         check(Fn.zeta(x).mapChildren((_) => y)).equals(Fn.zeta(y));
@@ -161,11 +163,11 @@ void main() {
 
         check(Fn.digamma(IntegerNumber.one).evaluate())
             .isCloseTo(-0.5772156649015329, 1e-12);
-        check(Fn.digamma(x).evaluate({'x': 1.0}))
+        check(Fn.digamma(x).evaluate(context: {'x': 1.0}))
             .isCloseTo(-0.5772156649015329, 1e-12);
-        check(Fn.digamma(x).evaluate({'x': 2.0}))
+        check(Fn.digamma(x).evaluate(context: {'x': 2.0}))
             .isCloseTo(1.0 - 0.5772156649015329, 1e-12);
-        check(Fn.polygamma(IntegerNumber.one, x).evaluate({'x': 1.0}))
+        check(Fn.polygamma(IntegerNumber.one, x).evaluate(context: {'x': 1.0}))
             .isCloseTo(1.6449340668482264, 1e-12);
         check(Fn.digamma(x).substitute('x', y)).equals(Fn.digamma(y));
         check(Fn.digamma(x).mapChildren((_) => y)).equals(Fn.digamma(y));
@@ -196,15 +198,15 @@ void main() {
       check(Fn.besselI(IntegerNumber.one, IntegerNumber.zero).simplify())
           .equals(IntegerNumber.zero);
 
-      check(Fn.besselJ(IntegerNumber.zero, x).evaluate({'x': 1.0}))
+      check(Fn.besselJ(IntegerNumber.zero, x).evaluate(context: {'x': 1.0}))
           .isCloseTo(0.7651976865579666, 1e-7);
-      check(Fn.besselJ(IntegerNumber.one, x).evaluate({'x': 1.0}))
+      check(Fn.besselJ(IntegerNumber.one, x).evaluate(context: {'x': 1.0}))
           .isCloseTo(0.4400505857449335, 1e-7);
-      check(Fn.besselY(IntegerNumber.zero, x).evaluate({'x': 1.0}))
+      check(Fn.besselY(IntegerNumber.zero, x).evaluate(context: {'x': 1.0}))
           .isCloseTo(0.08825696421567697, 1e-7);
-      check(Fn.besselI(IntegerNumber.zero, x).evaluate({'x': 1.0}))
+      check(Fn.besselI(IntegerNumber.zero, x).evaluate(context: {'x': 1.0}))
           .isCloseTo(1.2660658777520084, 1e-7);
-      check(Fn.besselK(IntegerNumber.zero, x).evaluate({'x': 1.0}))
+      check(Fn.besselK(IntegerNumber.zero, x).evaluate(context: {'x': 1.0}))
           .isCloseTo(0.42102443824070834, 1e-7);
 
       for (final (node, expected) in [
@@ -225,9 +227,9 @@ void main() {
           .equals(FractionNumber.half * Constant.pi);
       check(Fn.ellipticE(IntegerNumber.one).simplify())
           .equals(IntegerNumber.one);
-      check(Fn.ellipticK(k).evaluate({'k': 0.5}))
+      check(Fn.ellipticK(k).evaluate(context: {'k': 0.5}))
           .isCloseTo(1.685750354812596, 1e-12);
-      check(Fn.ellipticE(k).evaluate({'k': 0.5}))
+      check(Fn.ellipticE(k).evaluate(context: {'k': 0.5}))
           .isCloseTo(1.4674622093394272, 1e-12);
       check(Fn.ellipticK(k).substitute('k', m)).equals(Fn.ellipticK(m));
       check(Fn.ellipticK(k).mapChildren((_) => m)).equals(Fn.ellipticK(m));
@@ -252,12 +254,14 @@ void main() {
           .equals(IntegerNumber.one);
       check(Expr.parse('hypergeometric([1, 2], [2, 3], x)').simplify())
           .equals(Expr.parse('hypergeometric([1], [3], x)'));
-      check(h.evaluate({'x': 0.5})).isCloseTo(1.5451774444795623, 1e-10);
+      check(h.evaluate(context: {'x': 0.5}))
+          .isCloseTo(1.5451774444795623, 1e-10);
       final dh = h.derivative('x');
       final fd =
-          (h.evaluate({'x': 0.4 + 1e-6}) - h.evaluate({'x': 0.4 - 1e-6})) /
+          (h.evaluate(context: {'x': 0.4 + 1e-6}) -
+              h.evaluate(context: {'x': 0.4 - 1e-6})) /
           2e-6;
-      check(dh.evaluate({'x': 0.4})).isCloseTo(fd, 1e-6);
+      check(dh.evaluate(context: {'x': 0.4})).isCloseTo(fd, 1e-6);
 
       final hyp = Fn.hypergeometric(
         Fn.tuple([x]),
@@ -280,7 +284,8 @@ void main() {
       check(e2.toString()).equals('expIntegralE(2, x)');
       check(Expr.parse('expIntegralE(0, x)').simplify())
           .equals(Expr.parse('exp(-x) / x').simplify());
-      check(e2.evaluate({'x': 1.0})).isCloseTo(0.14849550677592205, 1e-10);
+      check(e2.evaluate(context: {'x': 1.0}))
+          .isCloseTo(0.14849550677592205, 1e-10);
       check(e2.derivative('x')).equals(-Fn.expIntegralE(IntegerNumber.one, x));
     });
 
@@ -291,8 +296,10 @@ void main() {
       check(hz.toString()).equals('zeta(3, x)');
       check(Expr.parse('zeta(3, 1)').simplify())
           .equals(Fn.zeta(IntegerNumber.of(3)));
-      check(hz.evaluate({'x': 1.0})).isCloseTo(1.202056903159594, 1e-10);
-      check(hz.evaluate({'x': 2.0})).isCloseTo(0.202056903159594, 1e-10);
+      check(hz.evaluate(context: {'x': 1.0}))
+          .isCloseTo(1.202056903159594, 1e-10);
+      check(hz.evaluate(context: {'x': 2.0}))
+          .isCloseTo(0.202056903159594, 1e-10);
       check(hz.derivative('x')).equals(
         (-IntegerNumber.of(3) * Fn.zeta(IntegerNumber.of(4), x)).simplify(),
       );
@@ -428,13 +435,13 @@ void main() {
       final df = rubiAnti.derivative('x');
       final diffAtPt =
           (df - Expr.parse('1 / (sqrt(2*x) * (1 + 2*x) * (1 + 3*x)^2)'))
-              .evaluateComplex(const {'x': Complex(0.15, 0.05)});
+              .evaluateComplex(context: const {'x': Complex(0.15, 0.05)});
       check(diffAtPt.abs()).isLessThan(1e-12);
 
       final bc = Expr.parse('appellF1(1/2, 1, -1/2, 3/2, x, 2*x)')
           .toBytecode(variables: const ['x']);
       final directC = Expr.parse('appellF1(1/2, 1, -1/2, 3/2, x, 2*x)')
-          .evaluateComplex(const {'x': Complex(0.2, 0.1)});
+          .evaluateComplex(context: const {'x': Complex(0.2, 0.1)});
       check((bc.evaluateComplex1D(const Complex(0.2, 0.1)) - directC).abs())
           .isLessThan(1e-12);
 
@@ -444,13 +451,11 @@ void main() {
         Fn.zeta(
           const RealNumber(2.0),
           const RealNumber(1.5),
-        ).evaluateComplex(const {}).a,
+        ).evaluateComplex().a,
       ).isCloseTo(0.9348022005446793, 1e-12);
       check(
-        () => Fn.polygamma(
-          ComplexNumber.i,
-          IntegerNumber.two,
-        ).evaluateComplex(const {}),
+        () =>
+            Fn.polygamma(ComplexNumber.i, IntegerNumber.two).evaluateComplex(),
       ).throws<UnsupportedError>();
       check(Fn.polylog(IntegerNumber.one, x).derivative('x').simplify())
           .equals((IntegerNumber.one / (IntegerNumber.one - x)).simplify());

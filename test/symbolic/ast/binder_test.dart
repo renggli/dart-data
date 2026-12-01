@@ -34,7 +34,7 @@ void main() {
 
     test('evaluation, traversal, point evaluation, and alpha-renaming', () {
       final d = Derivative(Fn.sin(x), 'x');
-      check(d.evaluate({'x': 1.0})).isCloseTo(math.cos(1.0), 1e-12);
+      check(d.evaluate(context: {'x': 1.0})).isCloseTo(math.cos(1.0), 1e-12);
 
       final prodD = Derivative(x * y, 'x');
       check(prodD.freeVariables).deepEquals({'x', 'y'});
@@ -101,7 +101,7 @@ void main() {
         final indef = Integral(a * t, 't');
 
         check(indef.isDefinite).isFalse;
-        check(indef.evaluate({'a': 1.0, 't': 2.0}).isNaN).isTrue;
+        check(indef.evaluate(context: {'a': 1.0, 't': 2.0}).isNaN).isTrue;
         check(indef.freeVariables).unorderedEquals(['a', 't']);
         check(indef.dependsOn('t')).isTrue;
         check(indef.dependsOn('a')).isTrue;
@@ -236,7 +236,7 @@ void main() {
       check(lim.variable).equals('x');
       check(lim.point).equals(IntegerNumber.zero);
       check(lim.direction).equals(LimitDirection.both);
-      check(lim.evaluate({'x': 1.0})).isCloseTo(1.0, 1e-12);
+      check(lim.evaluate(context: {'x': 1.0})).isCloseTo(1.0, 1e-12);
 
       final a = Limit(
         x + y,
@@ -312,15 +312,15 @@ void main() {
     test('evaluation, traversal, simplification, and immutability', () {
       final pw = Expr.parse('piecewise(x < -1, -1, x > 1, 1, x)');
       check(pw).isA<Piecewise>();
-      check(pw.evaluate({'x': -5.0})).equals(-1.0);
-      check(pw.evaluate({'x': 0.25})).equals(0.25);
-      check(pw.evaluate({'x': 5.0})).equals(1.0);
+      check(pw.evaluate(context: {'x': -5.0})).equals(-1.0);
+      check(pw.evaluate(context: {'x': 0.25})).equals(0.25);
+      check(pw.evaluate(context: {'x': 5.0})).equals(1.0);
 
       final partial = Piecewise([
         (relation: Relational.lessThan(x, IntegerNumber.zero), expr: y),
       ]);
-      check(partial.evaluate({'x': -1.0, 'y': 4.0})).equals(4.0);
-      check(partial.evaluate({'x': 1.0, 'y': 4.0}).isNaN).isTrue;
+      check(partial.evaluate(context: {'x': -1.0, 'y': 4.0})).equals(4.0);
+      check(partial.evaluate(context: {'x': 1.0, 'y': 4.0}).isNaN).isTrue;
       check(partial.freeVariables).unorderedEquals(['x', 'y']);
       check(partial.dependsOn('x')).isTrue;
       check(partial.dependsOn('y')).isTrue;
@@ -398,7 +398,8 @@ void main() {
         final replaced = rs.substitute('x', t + y) as RootSum;
         check(replaced.variable == 't').isFalse;
         check(replaced.freeVariables).deepEquals({'t', 'y'});
-        check(replaced.evaluate({'t': 1.0, 'y': 3.0})).isCloseTo(8.0, 1e-9);
+        check(replaced.evaluate(context: {'t': 1.0, 'y': 3.0}))
+            .isCloseTo(8.0, 1e-9);
 
         final a = Expr.parse('rootsum(t^2 - 1, t, t)');
         final b = Expr.parse('rootsum(t^2 - 2, t, t)');
@@ -431,7 +432,8 @@ void main() {
         check(Expr.parse('rootsum(t^3 - 2, t, t)').simplify()).isA<RootSum>();
 
         final param = Expr.parse('rootsum(t^2 - x, t, t^3)');
-        check(param.derivative('x').evaluate({'x': 4.0})).isCloseTo(0.0, 1e-9);
+        check(param.derivative('x').evaluate(context: {'x': 4.0}))
+            .isCloseTo(0.0, 1e-9);
         check(Expr.parse('rootsum(x^2 - 2, x, x)').derivative('x'))
             .equals(IntegerNumber.zero);
 
@@ -441,12 +443,12 @@ void main() {
         final blakeIntegrand = Expr.parse(
           '(x^16 - 1) / (x^4 + 1)^(1/2) / (x^16 + 1)',
         );
-        final deriv = blakeIntegral.derivative('x').evaluateComplex({
-          'x': const Complex(1.3),
-        });
-        final expected = blakeIntegrand.evaluateComplex({
-          'x': const Complex(1.3),
-        });
+        final deriv = blakeIntegral
+            .derivative('x')
+            .evaluateComplex(context: {'x': const Complex(1.3)});
+        final expected = blakeIntegrand.evaluateComplex(
+          context: {'x': const Complex(1.3)},
+        );
         check(deriv.a).isCloseTo(expected.a, 1e-8);
         check(deriv.b).isCloseTo(expected.b, 1e-8);
 
@@ -456,8 +458,10 @@ void main() {
             .isCloseTo(13.0, 1e-9);
         check(Expr.parse('rootsum(t^2 + 1, t, t^2)').evaluate())
             .isCloseTo(-2.0, 1e-9);
-        check(Expr.parse('rootsum(t^3 - a*t - 1, t, t^2)').evaluate({'a': 3.5}))
-            .isCloseTo(7.0, 1e-9);
+        check(
+          Expr.parse('rootsum(t^3 - a*t - 1, t, t^2)')
+              .evaluate(context: {'a': 3.5}),
+        ).isCloseTo(7.0, 1e-9);
         final complexVal = Expr.parse('rootsum(t^3 - i, t, t^3)')
             .evaluateComplex();
         check(complexVal.a).isCloseTo(0.0, 1e-9);

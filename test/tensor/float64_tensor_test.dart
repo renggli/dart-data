@@ -59,7 +59,7 @@ void main() {
       check(r.get2D(0, 0)).equals(0.0);
       check(r.get2D(1, 0)).equals(2.0);
 
-      final tr = t.transpose([1, 0]);
+      final tr = t.transpose(axes: [1, 0]);
       check(tr.shape).deepEquals([3, 2]);
       check(tr.get2D(0, 1)).equals(3.0);
     });
@@ -94,7 +94,7 @@ void main() {
       final a = Float64Tensor.generate(
         (key) => (key[0] * 2 + key[1]).toDouble(),
         shape: [2, 2],
-      ).transpose([1, 0]);
+      ).transpose(axes: [1, 0]);
       final b = Float64Tensor.filled(1.0, shape: [2, 2]);
 
       final resSum = a + b;
@@ -208,7 +208,7 @@ void main() {
       check(range.asTypedList).identicalTo(t.asTypedList);
       check(range.toFlatList()).deepEquals([2.0, 3.0, 5.0, 6.0]);
 
-      final sliced = t.slice(const [Slice.all, Slice(0, 2)]);
+      final sliced = t.slice(const [Slice.all, Slice(start: 0, end: 2)]);
       check(sliced.asTypedList).identicalTo(t.asTypedList);
       check(sliced.toFlatList()).deepEquals([1.0, 2.0, 4.0, 5.0]);
 
@@ -291,9 +291,9 @@ void main() {
     );
   });
 
-  group('Float64Tensor unboxed matmul, reductions, and math ops', () {
+  group('Float64Tensor unboxed matrixMultiply, reductions, and math ops', () {
     accelerationTest(
-      'matmul delegates contiguous and target calls via Float64Tensor',
+      'matrixMultiply delegates contiguous and target calls via Float64Tensor',
       () {
         final a = Float64Tensor.fromObject([
           [1.0, 2.0, 3.0],
@@ -305,7 +305,7 @@ void main() {
           [11.0, 12.0],
         ]);
         final target = Float64Tensor.zeros([2, 2]);
-        final out = a.matmul(b, target: target);
+        final out = a.matrixMultiply(b, target: target);
         check(out.asTypedList).identicalTo(target.asTypedList);
         check(out.asTypedList).deepEquals([58.0, 64.0, 139.0, 154.0]);
       },
@@ -319,10 +319,12 @@ void main() {
       check(slice.meanAll()).isCloseTo(3.75, 1e-12);
       check(slice.minAll()).equals(2.0);
       check(slice.maxAll()).equals(5.0);
-      check(slice.varianceAll()).isCloseTo(1.1875, 1e-12);
-      check(slice.varianceAll(ddof: 1)).isCloseTo(4.75 / 3.0, 1e-12);
-      check(slice.varianceAll(ddof: 2)).isCloseTo(2.375, 1e-12);
-      check(slice.stdAll()).isCloseTo(math.sqrt(1.1875), 1e-12);
+      check(slice.varianceAll(population: true)).isCloseTo(1.1875, 1e-12);
+      check(slice.varianceAll()).isCloseTo(4.75 / 3.0, 1e-12);
+      check(slice.standardDeviationAll(population: true))
+          .isCloseTo(math.sqrt(1.1875), 1e-12);
+      check(slice.standardDeviationAll())
+          .isCloseTo(math.sqrt(4.75 / 3.0), 1e-12);
       check(slice.norm()).isCloseTo(math.sqrt(4.0 + 16.0 + 16.0 + 25.0), 1e-12);
 
       // Strided non-contiguous fallbacks
@@ -334,9 +336,13 @@ void main() {
       check(strided.meanAll()).equals(2.5);
       check(strided.minAll()).equals(1.0);
       check(strided.maxAll()).equals(4.0);
-      check(strided.varianceAll(ddof: 2)).isCloseTo(2.5, 1e-12);
-      check(strided.stdAll()).isCloseTo(math.sqrt(1.25), 1e-12);
-      check(strided.norm(1)).equals(10.0);
+      check(strided.varianceAll(population: true)).isCloseTo(1.25, 1e-12);
+      check(strided.varianceAll()).isCloseTo(5.0 / 3.0, 1e-12);
+      check(strided.standardDeviationAll(population: true))
+          .isCloseTo(math.sqrt(1.25), 1e-12);
+      check(strided.standardDeviationAll())
+          .isCloseTo(math.sqrt(5.0 / 3.0), 1e-12);
+      check(strided.norm(pNorm: 1)).equals(10.0);
 
       // Huge overflow-safe meanAll and stdAll
       final huge = Float64Tensor.fromObject([
@@ -344,7 +350,7 @@ void main() {
         [1e308, 1e308],
       ]).transpose();
       check(huge.meanAll()).isCloseTo(1e308, 1e295);
-      check(huge.stdAll()).equals(0.0);
+      check(huge.standardDeviationAll()).equals(0.0);
 
       // NaN propagation in minAll / maxAll and empty guards
       final withNan = Float64Tensor.fromIterable([1.0, double.nan, 3.0]);
@@ -375,12 +381,16 @@ void main() {
         check(m.mean(axis: 1).asTypedList).deepEquals([2.0, 5.0]);
         check(m.min(axis: 1).asTypedList).deepEquals([1.0, 4.0]);
         check(m.max(axis: 0).asTypedList).deepEquals([4.0, 5.0, 6.0]);
-        check(m.variance(axis: 1).asTypedList[0]).isCloseTo(2.0 / 3.0, 1e-12);
-        check(m.std(axis: 1).asTypedList[0])
+        check(m.variance(axis: 1, population: true).asTypedList[0])
+            .isCloseTo(2.0 / 3.0, 1e-12);
+        check(m.standardDeviation(axis: 1, population: true).asTypedList[0])
             .isCloseTo(math.sqrt(2.0 / 3.0), 1e-12);
-        check(m.cumsum().asTypedList)
+        check(m.variance(axis: 1).asTypedList[0]).isCloseTo(1.0, 1e-12);
+        check(m.standardDeviation(axis: 1).asTypedList[0])
+            .isCloseTo(1.0, 1e-12);
+        check(m.cumulativeSum().asTypedList)
             .deepEquals([1.0, 3.0, 6.0, 10.0, 15.0, 21.0]);
-        check(m.cumprod(axis: 1).asTypedList)
+        check(m.cumulativeProduct(axis: 1).asTypedList)
             .deepEquals([1.0, 2.0, 6.0, 4.0, 20.0, 120.0]);
       },
     );

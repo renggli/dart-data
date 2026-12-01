@@ -114,13 +114,13 @@ class UniformDistribution extends ContinuousDistribution {
 
   @override
   double inverseCumulativeProbability(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     return min + probability * (max - min);
   }
 
   @override
   double inverseSurvival(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     return max - probability * (max - min);
   }
 

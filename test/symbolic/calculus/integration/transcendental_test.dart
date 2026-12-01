@@ -12,7 +12,8 @@ void main() {
     final antideriv = integrand.integrate('x');
     check(antideriv.anyNode((n) => n is Integral)).isFalse;
     final deriv = antideriv.derivative('x');
-    check(deriv.evaluate(env)).isCloseTo(integrand.evaluate(env), 1e-7);
+    check(deriv.evaluate(context: env))
+        .isCloseTo(integrand.evaluate(context: env), 1e-7);
   }
 
   group('Transcendental tower integration', () {
@@ -109,8 +110,8 @@ void main() {
       final antiLaurent = laurentExp.integrate('x');
       check(antiLaurent.anyNode((n) => n is Integral)).isFalse;
       check(
-        (antiLaurent.derivative('x').evaluate(const {'x': 0.5}) -
-                laurentExp.evaluate(const {'x': 0.5}))
+        (antiLaurent.derivative('x').evaluate(context: const {'x': 0.5}) -
+                laurentExp.evaluate(context: const {'x': 0.5}))
             .abs(),
       ).isCloseTo(0.0, 1e-10);
     });
@@ -143,9 +144,9 @@ void main() {
       );
       check(expOdePoly).isNotNull();
       check(
-        (expOdePoly!.derivative('x').evaluate(const {'x': 0.5}) -
+        (expOdePoly!.derivative('x').evaluate(context: const {'x': 0.5}) -
                 Expr.parse('(exp(x) + exp(2 * x)) * exp(exp(x))')
-                    .evaluate(const {'x': 0.5}))
+                    .evaluate(context: const {'x': 0.5}))
             .abs(),
       ).isCloseTo(0.0, 1e-7);
 
@@ -157,9 +158,9 @@ void main() {
       );
       check(deltaNeg1).isNotNull();
       check(
-        (deltaNeg1!.derivative('x').evaluate(const {'x': 1.5}) -
+        (deltaNeg1!.derivative('x').evaluate(context: const {'x': 1.5}) -
                 Expr.parse('((x^2 - x - 1) / x^2) * exp(1 / x)')
-                    .evaluate(const {'x': 1.5}))
+                    .evaluate(context: const {'x': 1.5}))
             .abs(),
       ).isCloseTo(0.0, 1e-8);
 
@@ -170,9 +171,9 @@ void main() {
       );
       check(nonRatTower).isNotNull();
       check(
-        (nonRatTower!.derivative('x').evaluate(const {'x': 1.2}) -
+        (nonRatTower!.derivative('x').evaluate(context: const {'x': 1.2}) -
                 Expr.parse('x^sin(x) * (cos(x) * ln(x) + sin(x) / x)')
-                    .evaluate(const {'x': 1.2}))
+                    .evaluate(context: const {'x': 1.2}))
             .abs(),
       ).isCloseTo(0.0, 1e-8);
 
@@ -184,9 +185,9 @@ void main() {
       check(expKernelFallback).isNotNull();
       final kfEnv = {'x': 0.4, 'a': 1.3};
       check(
-        (expKernelFallback!.derivative('x').evaluate(kfEnv) -
+        (expKernelFallback!.derivative('x').evaluate(context: kfEnv) -
                 Expr.parse('exp(a * x + x) / (exp((a + 1) * x) + 1)')
-                    .evaluate(kfEnv))
+                    .evaluate(context: kfEnv))
             .abs(),
       ).isCloseTo(0.0, 1e-8);
     });

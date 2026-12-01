@@ -99,9 +99,7 @@ extension SeriesExtension on Expr {
           if (cExpr is T) {
             coeffs[k] = effectiveType.cast(cExpr);
           } else {
-            final val = cExpr is Number
-                ? cExpr.toDouble()
-                : cExpr.evaluate(const {});
+            final val = cExpr is Number ? cExpr.toDouble() : cExpr.evaluate();
             coeffs[k] = effectiveType.cast(val);
           }
         }
@@ -127,9 +125,7 @@ extension SeriesExtension on Expr {
           if (cExpr is T) {
             coeff = effectiveType.cast(cExpr);
           } else {
-            final val = cExpr is Number
-                ? cExpr.toDouble()
-                : cExpr.evaluate(const {});
+            final val = cExpr is Number ? cExpr.toDouble() : cExpr.evaluate();
             coeff = effectiveType.cast(val);
           }
           if (coeff != field.additiveIdentity) {

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:checks/checks.dart';
 import 'package:data/linear.dart';
+import 'package:data/src/linear/sparse/ordering.dart';
 import 'package:test/scaffolding.dart';
 
 void main() {
@@ -24,8 +25,8 @@ void main() {
 
     int bandwidth(CscMatrix<double> m) {
       var bw = 0;
-      for (var c = 0; c < m.colCount; c++) {
-        for (var p = m.colPointers[c]; p < m.colPointers[c + 1]; p++) {
+      for (var c = 0; c < m.columnCount; c++) {
+        for (var p = m.columnPointers[c]; p < m.columnPointers[c + 1]; p++) {
           bw = math.max(bw, (m.rowIndices[p] - c).abs());
         }
       }
@@ -65,8 +66,12 @@ void main() {
       check(p.toSet().length).equals(100);
       // Random scramble has large bandwidth; RCM brings it back down <= grid + 1.
       final scrambled = [for (var i = 0; i < 100; i++) (i * 37) % 100];
-      final aScrambled = a.permute(scrambled);
-      final rcmOnScrambled = aScrambled.permute(rcmOrder(aScrambled));
+      final aScrambled = a.permute(rowPerm: scrambled, colPerm: scrambled);
+      final rcmPerm = rcmOrder(aScrambled);
+      final rcmOnScrambled = aScrambled.permute(
+        rowPerm: rcmPerm,
+        colPerm: rcmPerm,
+      );
       check(bandwidth(rcmOnScrambled)).isLessOrEqual(bandwidth(aScrambled));
     });
 
@@ -81,9 +86,9 @@ void main() {
       final p = amdOrder(arrow);
       // Hub 0 is delayed until only {0, lastLeaf} remain (degree 1 each).
       check(p.indexOf(0)).isGreaterOrEqual(n - 2);
-      check(arrow.sparseCholesky(ordering: SparseOrdering.amd).l.nnz)
+      check(arrow.sparseCholesky(ordering: SparseOrdering.amd).l.nonZeroCount)
           .equals(2 * n - 1);
-      check(arrow.sparseCholesky(ordering: SparseOrdering.none).l.nnz)
+      check(arrow.sparseCholesky(ordering: SparseOrdering.none).l.nonZeroCount)
           .equals(n * (n + 1) ~/ 2);
     });
   });

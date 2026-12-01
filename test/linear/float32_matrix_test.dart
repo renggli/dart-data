@@ -14,7 +14,7 @@ void main() {
     test('constructors and Float32List backing', () {
       final filled = Float32Matrix.filled(2, 3, 1.5);
       check(filled.rowCount).equals(2);
-      check(filled.colCount).equals(3);
+      check(filled.columnCount).equals(3);
       check(filled.type).equals(DataType.float32);
       check(filled.asTypedList).isA<Float32List>();
       check(filled.asTypedList).deepEquals([1.5, 1.5, 1.5, 1.5, 1.5, 1.5]);
@@ -92,7 +92,7 @@ void main() {
 
       final rect = Float32Matrix.fromPackedRows(2, 3, [1, 2, 3, 4, 5, 6]);
       check(rect.row(0).toList()).deepEquals([1.0, 2.0, 3.0]);
-      check(rect.col(1).toList()).deepEquals([2.0, 5.0]);
+      check(rect.column(1).toList()).deepEquals([2.0, 5.0]);
       check(rect.transposed.get(2, 0)).equals(3.0);
       check(rect.conjugateTranspose.get(2, 1)).equals(6.0);
       check(m.diagonal().toList()).deepEquals([1.5, 0.0]);
@@ -103,7 +103,7 @@ void main() {
       check(flippedV.get(0, 0)).equals(4.0);
       final rotated = rect.rotated();
       check(rotated.rowCount).equals(3);
-      check(rotated.colCount).equals(2);
+      check(rotated.columnCount).equals(2);
     });
 
     accelerationTest(
@@ -137,36 +137,45 @@ void main() {
       isSupported: Blas.isAvailable,
     );
 
-    accelerationTest('syrk (ssyrk), solve (sgesv), inverse, and det', () {
-      final a = Float32Matrix.fromPackedRows(2, 2, [4.0, 1.0, 1.0, 3.0]);
-      final bMat = Float32Matrix.fromRows([
-        [1.0, 0.0],
-        [0.0, 1.0],
-      ]);
-      final xMat = a.solve(bMat);
-      check(xMat.asTypedList).isA<Float32List>();
-      check((a * xMat).isClose(bMat, epsilon: 1e-5)).isTrue;
+    accelerationTest(
+      'symmetricRankKUpdate (ssyrk), solve (sgesv), inverse, and det',
+      () {
+        final a = Float32Matrix.fromPackedRows(2, 2, [4.0, 1.0, 1.0, 3.0]);
+        final bMat = Float32Matrix.fromRows([
+          [1.0, 0.0],
+          [0.0, 1.0],
+        ]);
+        final xMat = a.solve(bMat);
+        check(xMat.asTypedList).isA<Float32List>();
+        check((a * xMat).isClose(bMat, epsilon: 1e-5)).isTrue;
 
-      final xVec = a.solveVector(Float32Vector.fromList([1.0, 2.0]));
-      check(xVec.asTypedList).isA<Float32List>();
-      check(a.apply(xVec)[0]).isCloseTo(1.0, 1e-5);
-      check(a.apply(xVec)[1]).isCloseTo(2.0, 1e-5);
+        final xVec = a.solveVector(Float32Vector.fromList([1.0, 2.0]));
+        check(xVec.asTypedList).isA<Float32List>();
+        check(a.apply(xVec)[0]).isCloseTo(1.0, 1e-5);
+        check(a.apply(xVec)[1]).isCloseTo(2.0, 1e-5);
 
-      check(a.det).isCloseTo(11.0, 1e-4);
-      final inv = a.inverse;
-      check(inv.asTypedList).isA<Float32List>();
-      check((a * inv).isClose(Float32Matrix.identity(2), epsilon: 1e-5)).isTrue;
+        check(a.determinant).isCloseTo(11.0, 1e-4);
+        final inv = a.inverse;
+        check(inv.asTypedList).isA<Float32List>();
+        check((a * inv).isClose(Float32Matrix.identity(2), epsilon: 1e-5))
+            .isTrue;
 
-      final target = Float32Matrix.identity(2);
-      final s = Float32Matrix.fromPackedRows(2, 2, [1.0, 2.0, 3.0, 4.0]);
-      final out = s.syrk(alpha: 1.0, beta: 2.0, target: target);
-      check(identical(out, target)).isTrue;
-      check(target.get(0, 0)).isCloseTo(7.0, 1e-5);
-      check(target.get(0, 1)).isCloseTo(11.0, 1e-5);
-      check(target.get(1, 1)).isCloseTo(27.0, 1e-5);
-      final outAlloc = s.syrk();
-      check(outAlloc.asTypedList).isA<Float32List>();
-    }, isSupported: Blas.isAvailable && Lapack.isAvailable);
+        final target = Float32Matrix.identity(2);
+        final s = Float32Matrix.fromPackedRows(2, 2, [1.0, 2.0, 3.0, 4.0]);
+        final out = s.symmetricRankKUpdate(
+          alpha: 1.0,
+          beta: 2.0,
+          target: target,
+        );
+        check(identical(out, target)).isTrue;
+        check(target.get(0, 0)).isCloseTo(7.0, 1e-5);
+        check(target.get(0, 1)).isCloseTo(11.0, 1e-5);
+        check(target.get(1, 1)).isCloseTo(27.0, 1e-5);
+        final outAlloc = s.symmetricRankKUpdate();
+        check(outAlloc.asTypedList).isA<Float32List>();
+      },
+      isSupported: Blas.isAvailable && Lapack.isAvailable,
+    );
 
     test('arithmetic, Hadamard, Kronecker, concat, and pseudoinverse', () {
       final a = Float32Matrix.fromPackedRows(2, 2, [1.0, 2.0, 3.0, 4.0]);
@@ -181,14 +190,14 @@ void main() {
       final kron = a.kronecker(b);
       check(kron.asTypedList).isA<Float32List>();
       check(kron.rowCount).equals(4);
-      check(kron.colCount).equals(4);
+      check(kron.columnCount).equals(4);
 
       final pinv = a.pseudoinverse();
       check(pinv.asTypedList).isA<Float32List>();
       check((a * pinv).isClose(Float32Matrix.identity(2), epsilon: 1e-4))
           .isTrue;
 
-      check(a.concatHorizontal(b).colCount).equals(4);
+      check(a.concatHorizontal(b).columnCount).equals(4);
       check(a.concatVertical(b).rowCount).equals(4);
 
       check(() => a + Float32Matrix.filled(2, 3, 1.0)).throws<ArgumentError>();
@@ -210,8 +219,8 @@ void main() {
       final sub = full.subMatrix(
         rowStart: 0,
         rowEnd: 2,
-        colStart: 0,
-        colEnd: 2,
+        columnStart: 0,
+        columnEnd: 2,
       );
       check(() => sub.get(2, 0)).throws<RangeError>();
       check(() => sub.get(0, -1)).throws<RangeError>();

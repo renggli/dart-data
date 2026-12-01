@@ -29,9 +29,9 @@ class MultivariateNormalDistribution extends MultivariateDistribution<double> {
       );
     }
     if (dimensions != _covariance.rowCount ||
-        _covariance.rowCount != _covariance.colCount) {
+        _covariance.rowCount != _covariance.columnCount) {
       throw ArgumentError(
-        'Mean length ($dimensions) must match square covariance dimension (${_covariance.rowCount}x${_covariance.colCount}).',
+        'Mean length ($dimensions) must match square covariance dimension (${_covariance.rowCount}x${_covariance.columnCount}).',
       );
     }
     for (var i = 0; i < dimensions; i++) {
@@ -85,12 +85,13 @@ class MultivariateNormalDistribution extends MultivariateDistribution<double> {
   }
 
   /// Fits a multivariate normal distribution to [samples] via sample mean and
-  /// sample covariance (Bessel-corrected by default when [unbiased] is true).
+  /// sample covariance (or maximum-likelihood population covariance when
+  /// [population] is `true`).
   ///
   /// Throws an [ArgumentError] if fewer than 2 samples are provided, dimensions
   /// are zero or inconsistent across samples, entries are non-finite, or the
   /// resulting sample covariance matrix is not symmetric positive definite.
-  factory fit(Iterable<Vector<num>> samples, {bool unbiased = true}) {
+  factory fit(Iterable<Vector<num>> samples, {bool population = false}) {
     final sampleList = samples.toList(growable: false);
     final n = sampleList.length;
     if (n < 2) {
@@ -122,7 +123,7 @@ class MultivariateNormalDistribution extends MultivariateDistribution<double> {
       meanArr[j] /= n;
     }
 
-    final denom = unbiased ? (n - 1).toDouble() : n.toDouble();
+    final denom = population ? n.toDouble() : (n - 1).toDouble();
     final covMat = Matrix<double>.filled(d, d, 0.0, type: DataType.float64);
     for (var sIdx = 0; sIdx < n; sIdx++) {
       final vec = sampleList[sIdx];

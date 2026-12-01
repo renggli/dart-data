@@ -470,7 +470,7 @@ class CompressedPolynomial<T> extends Polynomial<T> {
   }
 
   @override
-  Polynomial<T> integrate([T? constant]) {
+  Polynomial<T> integrate({T? constant}) {
     final field = type.field;
     final zero = field.additiveIdentity;
     final c0 = normalizeCoefficient(constant ?? zero, zero);

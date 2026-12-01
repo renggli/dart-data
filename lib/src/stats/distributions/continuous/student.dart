@@ -10,15 +10,15 @@ import '../errors.dart';
 import 'gamma.dart';
 import 'normal.dart';
 
-/// The Student's t-distribution with [dof] ν > 0 degrees of freedom.
+/// The Student's t-distribution with [degreesOfFreedom] ν > 0 degrees of freedom.
 ///
 /// See https://en.wikipedia.org/wiki/Student%27s_t-distribution.
 class StudentDistribution extends ContinuousDistribution {
-  /// A Student's t-distribution with degrees of freedom [dof] ν.
-  new(this.dof) {
-    if (!dof.isFinite || dof <= 0) {
+  /// A Student's t-distribution with degrees of freedom [degreesOfFreedom] ν.
+  new(this.degreesOfFreedom) {
+    if (!degreesOfFreedom.isFinite || degreesOfFreedom <= 0) {
       throw ArgumentError.value(
-        dof,
+        degreesOfFreedom,
         'dof',
         'Degrees of freedom must be strictly positive',
       );
@@ -46,7 +46,9 @@ class StudentDistribution extends ContinuousDistribution {
     double logLikelihood(double nu) {
       final term1 =
           sampleCount *
-          (gammaLn(0.5 * (nu + 1.0)) - gammaLn(0.5 * nu) - 0.5 * log(nu * pi));
+          (logGamma(0.5 * (nu + 1.0)) -
+              logGamma(0.5 * nu) -
+              0.5 * log(nu * pi));
       var term2 = 0.0;
       for (final x in list) {
         term2 += log1p((x * x) / nu);
@@ -83,10 +85,10 @@ class StudentDistribution extends ContinuousDistribution {
   }
 
   /// The degrees of freedom ν.
-  final double dof;
+  final double degreesOfFreedom;
 
   @override
-  double get mean => dof > 1.0 ? 0.0 : double.nan;
+  double get mean => degreesOfFreedom > 1.0 ? 0.0 : double.nan;
 
   @override
   double get median => 0.0;
@@ -95,19 +97,19 @@ class StudentDistribution extends ContinuousDistribution {
   double get mode => 0.0;
 
   @override
-  double get variance => dof > 2.0
-      ? dof / (dof - 2.0)
-      : dof > 1.0
+  double get variance => degreesOfFreedom > 2.0
+      ? degreesOfFreedom / (degreesOfFreedom - 2.0)
+      : degreesOfFreedom > 1.0
       ? double.infinity
       : double.nan;
 
   @override
-  double get skewness => dof > 3.0 ? 0.0 : double.nan;
+  double get skewness => degreesOfFreedom > 3.0 ? 0.0 : double.nan;
 
   @override
-  double get excessKurtosis => dof > 4.0
-      ? 6.0 / (dof - 4.0)
-      : dof > 2.0
+  double get excessKurtosis => degreesOfFreedom > 4.0
+      ? 6.0 / (degreesOfFreedom - 4.0)
+      : degreesOfFreedom > 2.0
       ? double.infinity
       : double.nan;
 
@@ -122,14 +124,14 @@ class StudentDistribution extends ContinuousDistribution {
   double logProbability(double x) {
     if (x.isNaN) return double.nan;
     if (x.isInfinite) return double.negativeInfinity;
-    final t = x.abs() / sqrt(dof);
+    final t = x.abs() / sqrt(degreesOfFreedom);
     final logOnePlus = t > 1e8
         ? 2.0 * log(t) + log1p(1.0 / (t * t))
         : log1p(t * t);
-    return gammaLn(0.5 * (dof + 1.0)) -
-        gammaLn(0.5 * dof) -
-        0.5 * log(dof * pi) -
-        0.5 * (dof + 1.0) * logOnePlus;
+    return logGamma(0.5 * (degreesOfFreedom + 1.0)) -
+        logGamma(0.5 * degreesOfFreedom) -
+        0.5 * log(degreesOfFreedom * pi) -
+        0.5 * (degreesOfFreedom + 1.0) * logOnePlus;
   }
 
   @override
@@ -138,9 +140,9 @@ class StudentDistribution extends ContinuousDistribution {
     if (x == double.infinity) return 1.0;
     if (x == double.negativeInfinity) return 0.0;
     if (x == 0.0) return 0.5;
-    final t = x.abs() / sqrt(dof);
+    final t = x.abs() / sqrt(degreesOfFreedom);
     final z = t > 1e8 ? (1.0 / t) * (1.0 / t) : 1.0 / (1.0 + t * t);
-    final halfIbeta = 0.5 * betaI(z, 0.5 * dof, 0.5);
+    final halfIbeta = 0.5 * incompleteBeta(z, 0.5 * degreesOfFreedom, 0.5);
     return x > 0.0 ? 1.0 - halfIbeta : halfIbeta;
   }
 
@@ -150,50 +152,59 @@ class StudentDistribution extends ContinuousDistribution {
     if (x == double.infinity) return 0.0;
     if (x == double.negativeInfinity) return 1.0;
     if (x == 0.0) return 0.5;
-    final t = x.abs() / sqrt(dof);
+    final t = x.abs() / sqrt(degreesOfFreedom);
     final z = t > 1e8 ? (1.0 / t) * (1.0 / t) : 1.0 / (1.0 + t * t);
-    final halfIbeta = 0.5 * betaI(z, 0.5 * dof, 0.5);
+    final halfIbeta = 0.5 * incompleteBeta(z, 0.5 * degreesOfFreedom, 0.5);
     return x > 0.0 ? halfIbeta : 1.0 - halfIbeta;
   }
 
   @override
   double inverseCumulativeProbability(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     if (probability == 0.0) return double.negativeInfinity;
     if (probability == 1.0) return double.infinity;
     if (probability == 0.5) return 0.0;
-    var x = betaIInv(2.0 * min(probability, 1.0 - probability), 0.5 * dof, 0.5);
-    x = sqrt(dof * (1.0 - x) / x);
+    var x = inverseIncompleteBeta(
+      2.0 * min(probability, 1.0 - probability),
+      0.5 * degreesOfFreedom,
+      0.5,
+    );
+    x = sqrt(degreesOfFreedom * (1.0 - x) / x);
     return probability > 0.5 ? x : -x;
   }
 
   @override
   double inverseSurvival(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     if (probability == 0.0) return double.infinity;
     if (probability == 1.0) return double.negativeInfinity;
     if (probability == 0.5) return 0.0;
-    var x = betaIInv(2.0 * min(probability, 1.0 - probability), 0.5 * dof, 0.5);
-    x = sqrt(dof * (1.0 - x) / x);
+    var x = inverseIncompleteBeta(
+      2.0 * min(probability, 1.0 - probability),
+      0.5 * degreesOfFreedom,
+      0.5,
+    );
+    x = sqrt(degreesOfFreedom * (1.0 - x) / x);
     return probability < 0.5 ? x : -x;
   }
 
   @override
   double sample({Random? random}) {
     const normal = NormalDistribution.standard();
-    final gamma = GammaDistribution.shape(0.5 * dof);
+    final gamma = GammaDistribution.shape(0.5 * degreesOfFreedom);
     return normal.sample(random: random) *
-        sqrt(dof / (2.0 * gamma.sample(random: random)));
+        sqrt(degreesOfFreedom / (2.0 * gamma.sample(random: random)));
   }
 
   @override
   bool operator ==(Object other) =>
-      other is StudentDistribution && dof == other.dof;
+      other is StudentDistribution &&
+      degreesOfFreedom == other.degreesOfFreedom;
 
   @override
-  int get hashCode => Object.hash(StudentDistribution, dof);
+  int get hashCode => Object.hash(StudentDistribution, degreesOfFreedom);
 
   @override
   ObjectPrinter get toStringPrinter =>
-      super.toStringPrinter..addValue(dof, name: 'ν');
+      super.toStringPrinter..addValue(degreesOfFreedom, name: 'ν');
 }

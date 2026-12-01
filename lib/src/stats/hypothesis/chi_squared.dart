@@ -11,21 +11,25 @@ import 'utils.dart';
 /// When [expected] is omitted, assumes a uniform distribution across all
 /// categories. When [expected] is provided, scales expected values to match
 /// the observed total if they differ beyond relative tolerance `1e-7`. Adjusts
-/// degrees of freedom as `categories - 1 - ddof`.
+/// degrees of freedom as `categories - 1 - deltaDegreesOfFreedom`.
 ///
 /// Throws [ArgumentError] if fewer than 2 categories exist, counts are
 /// negative/non-finite, [expected] entries are non-positive or length-mismatched,
-/// [ddof] is negative, resulting degrees of freedom are non-positive, or
-/// [alpha] is outside `(0, 1)`.
+/// [deltaDegreesOfFreedom] is negative, resulting degrees of freedom are
+/// non-positive, or [alpha] is outside `(0, 1)`.
 HypothesisTestResult chiSquaredTest(
   Iterable<num> observed, {
   Iterable<num>? expected,
-  int ddof = 0,
+  int deltaDegreesOfFreedom = 0,
   double alpha = 0.05,
 }) {
   validateAlpha(alpha);
-  if (ddof < 0) {
-    throw ArgumentError.value(ddof, 'ddof', 'ddof must be non-negative');
+  if (deltaDegreesOfFreedom < 0) {
+    throw ArgumentError.value(
+      deltaDegreesOfFreedom,
+      'deltaDegreesOfFreedom',
+      'deltaDegreesOfFreedom must be non-negative',
+    );
   }
   final obs = <double>[];
   var obsSum = 0.0;
@@ -78,7 +82,7 @@ HypothesisTestResult chiSquaredTest(
     }
   }
 
-  final dof = (numCategories - 1 - ddof).toDouble();
+  final dof = (numCategories - 1 - deltaDegreesOfFreedom).toDouble();
   if (dof <= 0.0) {
     throw ArgumentError('Degrees of freedom must be positive');
   }
@@ -108,24 +112,24 @@ HypothesisTestResult chiSquaredTest(
 /// Throws [ArgumentError] if dimensions are smaller than 2x2, any entry is
 /// negative or non-finite, any row/column marginal sum is zero, or [alpha] is
 /// outside `(0, 1)`.
-HypothesisTestResult chiSquaredContingency(
+HypothesisTestResult chiSquaredContingencyTest(
   Matrix<num> table, {
   bool continuityCorrection = false,
   double alpha = 0.05,
 }) {
   validateAlpha(alpha);
   final rowCount = table.rowCount;
-  final colCount = table.colCount;
-  if (rowCount < 2 || colCount < 2) {
+  final columnCount = table.columnCount;
+  if (rowCount < 2 || columnCount < 2) {
     throw ArgumentError('Contingency table must be at least 2x2');
   }
 
   final rowSums = List<double>.filled(rowCount, 0.0);
-  final colSums = List<double>.filled(colCount, 0.0);
+  final colSums = List<double>.filled(columnCount, 0.0);
   var total = 0.0;
 
   for (var i = 0; i < rowCount; i++) {
-    for (var j = 0; j < colCount; j++) {
+    for (var j = 0; j < columnCount; j++) {
       final val = table.getUnchecked(i, j).toDouble();
       if (val < 0.0 || !val.isFinite) {
         throw ArgumentError.value(
@@ -147,16 +151,16 @@ HypothesisTestResult chiSquaredContingency(
       throw ArgumentError('Row $i marginal sum must be positive');
     }
   }
-  for (var j = 0; j < colCount; j++) {
+  for (var j = 0; j < columnCount; j++) {
     if (colSums[j] <= 0.0) {
       throw ArgumentError('Column $j marginal sum must be positive');
     }
   }
 
-  final applyYates = continuityCorrection && rowCount == 2 && colCount == 2;
+  final applyYates = continuityCorrection && rowCount == 2 && columnCount == 2;
   var chi2 = 0.0;
   for (var i = 0; i < rowCount; i++) {
-    for (var j = 0; j < colCount; j++) {
+    for (var j = 0; j < columnCount; j++) {
       final expected = (rowSums[i] * colSums[j]) / total;
       final observed = table.getUnchecked(i, j).toDouble();
       var absDiff = (observed - expected).abs();
@@ -167,7 +171,7 @@ HypothesisTestResult chiSquaredContingency(
     }
   }
 
-  final dof = ((rowCount - 1) * (colCount - 1)).toDouble();
+  final dof = ((rowCount - 1) * (columnCount - 1)).toDouble();
   final pValue = ChiSquaredDistribution(dof).survival(chi2).clamp(0.0, 1.0);
 
   return HypothesisTestResult(

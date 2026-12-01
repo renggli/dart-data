@@ -17,16 +17,16 @@ extension ContractionTensorExtension<T> on Tensor<T> {
   /// - When [contractAxes] is provided, contracts the listed axes in
   ///   `contractAxes.self` with `contractAxes.other`.
   ///
-  /// Maps to 2D matrix multiplication ([matmul]), leveraging hardware BLAS
+  /// Maps to 2D matrix multiplication ([matrixMultiply]), leveraging hardware BLAS
   /// acceleration when available.
   ///
   /// ```dart
   /// final a = Tensor<int>.fromObject([[1, 2], [3, 4]]);
   /// final b = Tensor<int>.fromObject([[5, 6], [7, 8]]);
-  /// final c = a.tensordot(b, axes: 1);
+  /// final c = a.tensorDot(b, axes: 1);
   /// // c has shape [2, 2] and values [[19, 22], [43, 50]]
   /// ```
-  Tensor<T> tensordot(
+  Tensor<T> tensorDot(
     Tensor<T> other, {
     int axes = 2,
     ({List<int> self, List<int> other})? contractAxes,
@@ -127,15 +127,15 @@ Tensor<T> _tensorDot<T>(
 
   final transA = permA.isEmpty || isIdentityPermutation(permA)
       ? a
-      : a.transpose(permA);
+      : a.transpose(axes: permA);
   final transB = permB.isEmpty || isIdentityPermutation(permB)
       ? b
-      : b.transpose(permB);
+      : b.transpose(axes: permB);
 
   final matA = transA.reshape([sizeFreeA, sizeContracted]);
   final matB = transB.reshape([sizeContracted, sizeFreeB]);
 
-  final prodMat = matA.matmul(matB);
+  final prodMat = matA.matrixMultiply(matB);
   final outShape = [...shapeFreeA, ...shapeFreeB];
   return prodMat.reshape(outShape);
 }

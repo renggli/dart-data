@@ -193,6 +193,6 @@ double _mannWhitneyLowerCdf(int target, int n1, int n2) {
   for (var u = 0; u <= uCap; u++) {
     sum += finalRow[u];
   }
-  final total = math.exp(binomialLn(n1 + n2, n1));
+  final total = math.exp(logBinomial(n1 + n2, n1));
   return sum / total;
 }

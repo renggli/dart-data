@@ -141,7 +141,7 @@ extension type Float32Vector._(Vector<double> _vector)
   ///
   /// For `p = 2` (default Euclidean norm), routes directly to BLAS `snrm2`.
   @redeclare
-  double norm([num pNorm = 2]) {
+  double norm({num pNorm = 2}) {
     if (pNorm == 2) {
       if (length == 0) return 0.0;
       final t = _vector.tensor;
@@ -162,7 +162,7 @@ extension type Float32Vector._(Vector<double> _vector)
         );
       }
     }
-    return _vector.norm(pNorm);
+    return _vector.norm(pNorm: pNorm);
   }
 
   /// Inlined vector addition.
@@ -314,22 +314,22 @@ extension type Float32Vector._(Vector<double> _vector)
 
   /// Computes the cumulative sum (prefix sum) along this vector.
   @redeclare
-  Float32Vector cumsum({Float32Vector? target}) {
+  Float32Vector cumulativeSum({Float32Vector? target}) {
     if (target != null) {
-      _vector.cumsum(target: target._vector);
+      _vector.cumulativeSum(target: target._vector);
       return target;
     }
-    return Float32Vector._(_vector.cumsum());
+    return Float32Vector._(_vector.cumulativeSum());
   }
 
   /// Computes the cumulative product (prefix product) along this vector.
   @redeclare
-  Float32Vector cumprod({Float32Vector? target}) {
+  Float32Vector cumulativeProduct({Float32Vector? target}) {
     if (target != null) {
-      _vector.cumprod(target: target._vector);
+      _vector.cumulativeProduct(target: target._vector);
       return target;
     }
-    return Float32Vector._(_vector.cumprod());
+    return Float32Vector._(_vector.cumulativeProduct());
   }
 
   Float32Vector _fromBuffer(Float32List out) => Float32Vector._(

@@ -33,12 +33,12 @@ void main() {
       }
       check(gamma(23.0)).equals(1124000727777607680000.0);
       for (final x in [105.0, 171.5]) {
-        check(math.log(gamma(x))).isCloseTo(gammaLn(x), 1e-12);
+        check(math.log(gamma(x))).isCloseTo(logGamma(x), 1e-12);
       }
       final gNegLarge = gamma(-171.5);
       check(gNegLarge).isGreaterThan(0.0);
       check(math.log(gNegLarge))
-          .isCloseTo(math.log(math.pi) - gammaLn(172.5), 1e-12);
+          .isCloseTo(math.log(math.pi) - logGamma(172.5), 1e-12);
     });
 
     test('handles poles, overflows, and non-finite inputs', () {
@@ -53,27 +53,27 @@ void main() {
     });
   });
 
-  group('gammaLn', () {
+  group('logGamma', () {
     test('matches log(gamma) and handles boundaries', () {
       for (final (x, expected) in gammaTuples) {
         if (x > 0) {
           check(
-            because: 'gammaLn($x)',
-            gammaLn(x),
+            because: 'logGamma($x)',
+            logGamma(x),
           ).isCloseTo(math.log(expected), 1e-14);
         }
       }
-      check(gammaLn(1.0)).equals(0.0);
-      check(gammaLn(2.0)).equals(0.0);
+      check(logGamma(1.0)).equals(0.0);
+      check(logGamma(2.0)).equals(0.0);
     });
 
     test('handles poles and non-finite inputs', () {
       for (final pole in [0.0, -0.0, -1.0, -2.0, -10.0]) {
-        check(gammaLn(pole)).isNaN;
+        check(logGamma(pole)).isNaN;
       }
-      check(gammaLn(double.nan)).isNaN;
-      check(gammaLn(double.negativeInfinity)).isNaN;
-      check(gammaLn(double.infinity)).equals(double.infinity);
+      check(logGamma(double.nan)).isNaN;
+      check(logGamma(double.negativeInfinity)).isNaN;
+      check(logGamma(double.infinity)).equals(double.infinity);
     });
   });
 
@@ -116,17 +116,17 @@ void main() {
     });
   });
 
-  group('gammaLnComplex', () {
+  group('logGammaComplex', () {
     test('satisfies log-gamma recurrence across real and large-Im inputs', () {
-      check(gammaLnComplex(const Complex(3.5)).a.toDouble())
-          .isCloseTo(gammaLn(3.5), 1e-13);
+      check(logGammaComplex(const Complex(3.5)).a.toDouble())
+          .isCloseTo(logGamma(3.5), 1e-13);
 
       for (final z in const [Complex(1.5, 0.8), Complex(0.2, 250.0)]) {
-        final diff = gammaLnComplex(z + Complex.one) - gammaLnComplex(z);
+        final diff = logGammaComplex(z + Complex.one) - logGammaComplex(z);
         check((diff - z.log()).abs()).isLessThan(1e-12);
       }
-      check(gammaLnComplex(Complex.zero).isNaN).isTrue;
-      check(gammaLnComplex(Complex.nan).isNaN).isTrue;
+      check(logGammaComplex(Complex.zero).isNaN).isTrue;
+      check(logGammaComplex(Complex.nan).isNaN).isTrue;
     });
   });
 
@@ -226,7 +226,7 @@ void main() {
 
       final lg = lowerGamma(160.0, 170.0);
       check(math.log(lg))
-          .isCloseTo(gammaLn(160.0) + math.log(gammaP(160.0, 170.0)), 1e-13);
+          .isCloseTo(logGamma(160.0) + math.log(gammaP(160.0, 170.0)), 1e-13);
       check(lowerGamma(double.negativeInfinity, 1.0)).isNaN;
     });
   });
@@ -243,7 +243,7 @@ void main() {
 
       final ug = upperGamma(160.0, 170.0);
       check(math.log(ug))
-          .isCloseTo(gammaLn(160.0) + math.log(gammaQ(160.0, 170.0)), 1e-13);
+          .isCloseTo(logGamma(160.0) + math.log(gammaQ(160.0, 170.0)), 1e-13);
       check(upperGamma(double.negativeInfinity, 1.0)).isNaN;
     });
   });

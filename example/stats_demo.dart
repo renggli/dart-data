@@ -14,7 +14,7 @@ void main() {
     '   Sample A mean: ${sampleA.mean()}, std: ${sampleA.standardDeviation()}',
   );
   stdout.writeln(
-    '   Sample A median: ${sampleA.median()}, IQR: ${sampleA.iqr()}',
+    '   Sample A median: ${sampleA.median()}, IQR: ${sampleA.interquartileRange()}',
   );
   stdout.writeln(
     '   Pearson correlation: ${pearsonCorrelation(sampleA, sampleB)}',
@@ -40,7 +40,7 @@ void main() {
 
   final pcaModel = pca(featureMatrix, nComponents: 2);
   stdout.writeln(
-    '   Components shape: ${pcaModel.components.rowCount} x ${pcaModel.components.colCount}',
+    '   Components shape: ${pcaModel.components.rowCount} x ${pcaModel.components.columnCount}',
   );
   stdout.writeln(
     '   Explained variance ratio: ${pcaModel.explainedVarianceRatio.toList()}',
@@ -59,7 +59,7 @@ void main() {
   final groupControl = [5.2, 5.5, 4.9, 5.1, 5.3, 5.0, 5.4, 4.8];
   final groupTreatment = [6.1, 6.4, 5.9, 6.3, 6.2, 5.8, 6.5, 6.0];
 
-  final tTest = tTestTwoSample(groupControl, groupTreatment);
+  final tTest = twoSampleTTest(groupControl, groupTreatment);
   stdout.writeln(
     '   Two-Sample Welch t-test: t = ${tTest.statistic}, p-value = ${tTest.pValue}',
   );

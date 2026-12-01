@@ -449,7 +449,7 @@ abstract class Polynomial<T> {
   /// final p = Polynomial.fromCoefficients([2, 6]); // 2 + 6x
   /// final intP = p.integrate(); // 2x + 3x^2
   /// ```
-  Polynomial<T> integrate([T? constant]);
+  Polynomial<T> integrate({T? constant});
 
   /// Computes all complex roots of this polynomial.
   ///

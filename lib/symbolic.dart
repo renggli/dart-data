@@ -91,7 +91,17 @@ export 'src/symbolic/algebra/simplify.dart' show SimplifierExtension;
 export 'src/symbolic/algebra/trig.dart'
     show RewriteTarget, TrigRewriteExtension;
 export 'src/symbolic/assumptions.dart' show Assumptions, VariableBounds;
-export 'src/symbolic/ast.dart';
+export 'src/symbolic/ast.dart'
+    hide
+        kFlagHasBinder,
+        kFlagHasComplex,
+        kFlagHasOrder,
+        kFlagHasReal,
+        kFlagHasRelational,
+        kFlagHasSpecial,
+        kFlagHasVariable,
+        kFlagSimplified,
+        kStructuralFlagsMask;
 export 'src/symbolic/calculus/differentiation.dart'
     show DifferentiationExtension;
 export 'src/symbolic/calculus/integration/integration.dart'

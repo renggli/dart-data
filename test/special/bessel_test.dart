@@ -57,7 +57,7 @@ void main() {
 
       // Large order log-gamma series branch (nu > 100, x <= 2)
       check(math.log(besselJ(120.5, 1.5)))
-          .isCloseTo(120.5 * math.log(0.75) - gammaLn(121.5), 1e-2);
+          .isCloseTo(120.5 * math.log(0.75) - logGamma(121.5), 1e-2);
       check(besselJ(200.5, 0.1)).equals(0.0);
     });
 
@@ -211,7 +211,7 @@ void main() {
 
       // Large nu > 100 series branch and large x > 700 asymptotic branch
       check(math.log(besselI(120.5, 1.5)))
-          .isCloseTo(120.5 * math.log(0.75) - gammaLn(121.5), 1e-2);
+          .isCloseTo(120.5 * math.log(0.75) - logGamma(121.5), 1e-2);
       check(besselI(200.5, 0.1)).equals(0.0);
       check(math.log(besselI(0, 705.0)))
           .isCloseTo(705.0 - 0.5 * math.log(2.0 * math.pi * 705.0), 1e-3);

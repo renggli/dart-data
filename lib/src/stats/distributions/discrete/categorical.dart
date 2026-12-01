@@ -236,7 +236,7 @@ class CategoricalDistribution extends DiscreteDistribution {
 
   @override
   int inverseCumulativeProbability(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     if (probability == 0) return 0;
     final p = probability.toDouble();
     var low = 0;
@@ -254,7 +254,7 @@ class CategoricalDistribution extends DiscreteDistribution {
 
   @override
   int inverseSurvival(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     if (probability == 1) return 0;
     if (probability == 0) return upperBound;
     final target = 1.0 - probability.toDouble();

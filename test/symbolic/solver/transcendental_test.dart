@@ -563,7 +563,7 @@ void main() {
         final expRoots = expEq.solve('x');
         check(expRoots.length).equals(2);
         for (final r in expRoots) {
-          final v = r.evaluate({'_u_exp': 3.0});
+          final v = r.evaluate(context: {'_u_exp': 3.0});
           check(math.exp(2 * v) - 3.0 * math.exp(v) + 2.0)
               .isCloseTo(0.0, 1e-10);
         }

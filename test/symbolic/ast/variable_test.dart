@@ -9,8 +9,8 @@ void main() {
     test('evaluation, freeVariables, dependsOn, and substitute', () {
       const x = Variable('x');
       const y = Variable('y');
-      check(() => x.evaluate({})).throws<ArgumentError>();
-      check(x.evaluate({'x': 4.5})).equals(4.5);
+      check(() => x.evaluate()).throws<ArgumentError>();
+      check(x.evaluate(context: {'x': 4.5})).equals(4.5);
       check(x.mapChildren((e) => y)).equals(x);
       check(x.anyNode((e) => e == x)).isTrue;
 
@@ -21,7 +21,8 @@ void main() {
 
       final sub = expr.substitute('x', IntegerNumber.one);
       check(sub.freeVariables).unorderedEquals(['y']);
-      check(sub.evaluate({'y': 5.0})).isCloseTo(5.0 + math.sin(1.0), 1e-12);
+      check(sub.evaluate(context: {'y': 5.0}))
+          .isCloseTo(5.0 + math.sin(1.0), 1e-12);
     });
   });
 
@@ -74,7 +75,7 @@ void main() {
       final sub = simplified.substitute('y', IntegerNumber.one);
       check(sub.toString()).equals('f(2 * x, 1)');
 
-      check(() => simplified.evaluate({'x': 1.0, 'y': 2.0}))
+      check(() => simplified.evaluate(context: {'x': 1.0, 'y': 2.0}))
           .throws<UnsupportedError>();
       check(simplified.evaluateComplex).throws<UnsupportedError>();
       check(simplified.derivative('x')).equals(Derivative(simplified, 'x'));

@@ -107,7 +107,7 @@ class StringSeries extends Series<String> {
   final int length;
 
   @override
-  DataType<String> get dataType => DataType.string;
+  DataType<String> get type => DataType.string;
 
   @override
   int get nullCount => mask?.nullCount ?? 0;
@@ -416,10 +416,10 @@ class StringSeries extends Series<String> {
   double? variance({bool population = false}) => null;
 
   @override
-  double? std({bool population = false}) => null;
+  double? standardDeviation({bool population = false}) => null;
 
   @override
-  double? median() => null;
+  double? get median => null;
 
   @override
   double? quantile(double p) => null;

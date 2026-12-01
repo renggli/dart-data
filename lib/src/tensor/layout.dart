@@ -3,7 +3,7 @@ import 'dart:typed_data';
 /// Range and step specification along an axis for multi-axis tensor slicing.
 class Slice {
   /// Creates a slice with optional [start], [end], and [step].
-  const new([this.start, this.end, this.step = 1])
+  const new({this.start, this.end, this.step = 1})
     : assert(step != 0, 'Slice step cannot be zero');
 
   /// A slice that selects all elements along an axis.
@@ -246,7 +246,7 @@ class Layout {
   }
 
   /// Transposes the layout by permuting the axes.
-  Layout transpose([List<int>? axes]) {
+  Layout transpose({List<int>? axes}) {
     final perm = axes != null
         ? List<int>.from(axes)
         : List<int>.generate(rank, (i) => rank - 1 - i);
@@ -290,7 +290,7 @@ class Layout {
   ///
   /// When [axis] is provided, only that axis (supporting negative indexing) is
   /// removed and an [ArgumentError] is thrown if `shape[axis] != 1`.
-  Layout squeeze([int? axis]) {
+  Layout squeeze({int? axis}) {
     if (axis != null) {
       final normAxis = _normalizeAxis(axis, rank, 'axis');
       if (shape[normAxis] != 1) {

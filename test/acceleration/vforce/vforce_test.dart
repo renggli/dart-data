@@ -140,19 +140,18 @@ void main() {
       ]);
       check(Vforce.sum(x: data)).isCloseTo(40.0, 1e-9);
       check(Vforce.mean(x: data)).isCloseTo(5.0, 1e-9);
-      check(Vforce.variance(x: data, sample: true))
-          .isCloseTo(4.5714285714, 1e-7);
-      check(Vforce.variance(x: data, sample: false)).isCloseTo(4.0, 1e-7);
+      check(Vforce.variance(x: data)).isCloseTo(4.5714285714, 1e-7);
+      check(Vforce.variance(x: data, population: true)).isCloseTo(4.0, 1e-7);
 
       // Extreme finite inputs remain finite without overflow
       final maxPair = Float64List.fromList([1e308, 1e308]);
       check(Vforce.mean(x: maxPair)).isCloseTo(1e308, 1e294);
-      check(Vforce.variance(x: maxPair, sample: true)).equals(0.0);
-      check(Vforce.variance(x: maxPair, sample: false)).equals(0.0);
+      check(Vforce.variance(x: maxPair)).equals(0.0);
+      check(Vforce.variance(x: maxPair, population: true)).equals(0.0);
 
       final sym = Float64List.fromList([-1e153, 1e153]);
       check(Vforce.mean(x: sym)).equals(0.0);
-      check(Vforce.variance(x: sym, sample: false)).isCloseTo(1e306, 1e292);
+      check(Vforce.variance(x: sym, population: true)).isCloseTo(1e306, 1e292);
     }, isSupported: Vforce.isAvailable);
 
     accelerationTest('1D convolution and cross-correlation', () {

@@ -387,7 +387,8 @@ void main() {
       final deriv = poly.derivative();
       check(deriv.coefficients).deepEquals([4.0, 6.0, 6.0]);
       check(poly.derivative(order: 2).coefficients).deepEquals([6.0, 12.0]);
-      check(deriv.integrate(5.0).coefficients).deepEquals([5.0, 4.0, 3.0, 2.0]);
+      check(deriv.integrate(constant: 5.0).coefficients)
+          .deepEquals([5.0, 4.0, 3.0, 2.0]);
 
       final symPoly = Polynomial<Expr>.sparse({
         99: IntegerNumber.of(1),

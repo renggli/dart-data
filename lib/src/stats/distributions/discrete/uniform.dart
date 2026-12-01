@@ -10,7 +10,7 @@ import '../utils.dart';
 /// inclusive.
 ///
 /// See https://en.wikipedia.org/wiki/Discrete_uniform_distribution.
-class UniformDiscreteDistribution extends DiscreteDistribution {
+class DiscreteUniformDistribution extends DiscreteDistribution {
   /// A discrete uniform distribution with integer bounds [min] and [max].
   new(this.min, this.max) {
     if (min > max) {
@@ -38,7 +38,7 @@ class UniformDiscreteDistribution extends DiscreteDistribution {
     if (minVal == null || maxVal == null) {
       throw ArgumentError.value(samples, 'samples', 'Cannot fit empty samples');
     }
-    return UniformDiscreteDistribution(minVal, maxVal);
+    return DiscreteUniformDistribution(minVal, maxVal);
   }
 
   /// Minimum value of the distribution.
@@ -116,7 +116,7 @@ class UniformDiscreteDistribution extends DiscreteDistribution {
 
   @override
   int inverseCumulativeProbability(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     if (probability == 0) return min;
     if (probability == 1) return max;
     final nd = max.toDouble() - min.toDouble() + 1.0;
@@ -125,7 +125,7 @@ class UniformDiscreteDistribution extends DiscreteDistribution {
 
   @override
   int inverseSurvival(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     if (probability == 0) return max;
     if (probability == 1) return min;
     final nd = max.toDouble() - min.toDouble() + 1.0;
@@ -144,12 +144,12 @@ class UniformDiscreteDistribution extends DiscreteDistribution {
 
   @override
   bool operator ==(Object other) =>
-      other is UniformDiscreteDistribution &&
+      other is DiscreteUniformDistribution &&
       min == other.min &&
       max == other.max;
 
   @override
-  int get hashCode => Object.hash(UniformDiscreteDistribution, min, max);
+  int get hashCode => Object.hash(DiscreteUniformDistribution, min, max);
 
   @override
   ObjectPrinter get toStringPrinter => super.toStringPrinter

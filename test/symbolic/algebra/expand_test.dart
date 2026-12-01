@@ -13,7 +13,7 @@ void main() {
       check(e2.toString()).equals('x ^ 2 - y ^ 2');
 
       final e3 = Expr.parse('(x + y + 1)^2').expand();
-      check(e3.evaluate({'x': 2.0, 'y': 3.0})).equals(36.0);
+      check(e3.evaluate(context: {'x': 2.0, 'y': 3.0})).equals(36.0);
 
       final e4 = Expr.parse('(x + 1)^5').expand();
       check(e4.toString())
@@ -37,7 +37,7 @@ void main() {
           IntegerNumber.of(4),
         ]);
         final expanded = Mul.of([unsortedLeft, unsortedRight]).expand();
-        check(expanded.evaluate({'x': 2.0, 'y': 3.0, 'z': 5.0}))
+        check(expanded.evaluate(context: {'x': 2.0, 'y': 3.0, 'z': 5.0}))
             .equals((2 * 3 * 2 + 3) * (5 * 4 + 3 * 5 + 4));
 
         // Merging opposite exponents in polynomial expansion: x * x^(-1) -> 1
@@ -64,7 +64,7 @@ void main() {
         final nonPoly = Expr.parse(
           '(sin(x) + sqrt(x) + 2 * x * cos(x)) * (x + 1)',
         ).expand();
-        check(nonPoly.evaluate({'x': 1.0})).isCloseTo(
+        check(nonPoly.evaluate(context: {'x': 1.0})).isCloseTo(
           (1.0 + 2.0 * 0.5403023058681398 + 0.8414709848078965) * 2.0,
           1e-12,
         );
@@ -83,10 +83,10 @@ void main() {
           .equals('(1 + x) ^ 2.0');
 
       final negPow = Expr.parse('(x + 1)^(-2)').expand();
-      check(negPow.evaluate({'x': 1.0})).equals(0.25);
+      check(negPow.evaluate(context: {'x': 1.0})).equals(0.25);
 
       final fracPow = Expr.parse('((x + 1)^2)^(1/2)').expand();
-      check(fracPow.evaluate({'x': 3.0})).equals(4.0);
+      check(fracPow.evaluate(context: {'x': 3.0})).equals(4.0);
 
       check(Pow.of(IntegerNumber.zero, IntegerNumber.negativeOne).expand())
           .equals(Constant.undefined);

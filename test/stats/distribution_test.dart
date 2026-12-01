@@ -45,7 +45,7 @@ class _MinimalDistribution extends Distribution<double> {
 
   @override
   double inverseCumulativeProbability(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     return probability.toDouble();
   }
 
@@ -72,9 +72,9 @@ void main() {
       check(distribution.survival(0.25)).isCloseTo(0.75, 1e-12);
       check(distribution.inverseSurvival(0.25)).isCloseTo(0.75, 1e-12);
       check(() => distribution.inverseSurvival(-0.1))
-          .throws<InvalidProbability>();
+          .throws<InvalidProbabilityError>();
       check(() => distribution.inverseSurvival(1.1))
-          .throws<InvalidProbability>();
+          .throws<InvalidProbabilityError>();
     });
 
     test('generates lazy infinite samples stream', () {

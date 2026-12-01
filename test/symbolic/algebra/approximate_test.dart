@@ -54,10 +54,9 @@ void main() {
 
     test('substitutes bindings before approximation', () {
       final expr = Expr.parse('pi * x + y / 4');
-      final approx = expr.approximate({
-        'x': IntegerNumber.two,
-        'y': IntegerNumber.of(3),
-      });
+      final approx = expr.approximate(
+        bindings: {'x': IntegerNumber.two, 'y': IntegerNumber.of(3)},
+      );
       check(approx).isA<RealNumber>();
       check((approx as RealNumber).value).isCloseTo(2 * math.pi + 0.75, 1e-12);
     });
@@ -303,10 +302,9 @@ void main() {
       const x = Variable('x');
       const y = Variable('y');
       check(
-        Relational.lessThan(
-          x,
-          y,
-        ).approximate(const {'x': RealNumber(1.0), 'y': RealNumber(2.0)}),
+        Relational.lessThan(x, y).approximate(
+          bindings: const {'x': RealNumber(1.0), 'y': RealNumber(2.0)},
+        ),
       ).equals(IntegerNumber.one);
 
       // Pow with rational base and fractional exponent
@@ -402,7 +400,7 @@ void main() {
           Pow.of(
             const Variable('x'),
             IntegerNumber.two,
-          ).approximate({'x': Constant.pi}),
+          ).approximate(bindings: {'x': Constant.pi}),
         ).isA<RealNumber>();
         const x = Variable('x');
         check(
@@ -441,13 +439,13 @@ void main() {
           (Fn.factorial(IntegerNumber.of(200)) /
                   Fn.factorial(IntegerNumber.of(198)))
               .approximate()
-              .evaluate(const {}),
+              .evaluate(),
         ).isCloseTo(39800.0, 1e-6);
         check(
           (Fn.binomial(IntegerNumber.of(200), IntegerNumber.of(2)) /
                   Fn.binomial(IntegerNumber.of(200), IntegerNumber.one))
               .approximate()
-              .evaluate(const {}),
+              .evaluate(),
         ).isCloseTo(99.5, 1e-6);
         check(
           Pow.of(

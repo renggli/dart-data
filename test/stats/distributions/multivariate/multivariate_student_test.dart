@@ -16,26 +16,29 @@ void main() {
   final standard = MultivariateStudentDistribution.standard(2, 5.0);
 
   group('MultivariateStudentDistribution parameters and moments', () {
-    test('exposes location, shape, dof, and moment thresholds', () {
-      check(mvt.dimensions).equals(2);
-      check(mvt.dof).equals(5.0);
-      check(mvt.location).equals(loc);
-      check(mvt.shape).equals(shape);
-      check(mvt.mean).equals(loc);
+    test(
+      'exposes location, shape, degreesOfFreedom, and moment thresholds',
+      () {
+        check(mvt.dimensions).equals(2);
+        check(mvt.degreesOfFreedom).equals(5.0);
+        check(mvt.location).equals(loc);
+        check(mvt.shape).equals(shape);
+        check(mvt.mean).equals(loc);
 
-      final cov = mvt.covariance;
-      check(cov[0][0]).isCloseTo(2.0 * 5.0 / 3.0, 1e-12);
-      check(cov[0][1]).isCloseTo(0.6 * 5.0 / 3.0, 1e-12);
+        final cov = mvt.covariance;
+        check(cov[0][0]).isCloseTo(2.0 * 5.0 / 3.0, 1e-12);
+        check(cov[0][1]).isCloseTo(0.6 * 5.0 / 3.0, 1e-12);
 
-      // Thresholds: nu <= 1 => mean NaN, nu <= 2 => cov NaN
-      final cauchyLike = MultivariateStudentDistribution.standard(2, 1.0);
-      check(cauchyLike.mean[0].isNaN).isTrue;
-      check(cauchyLike.covariance[0][0].isNaN).isTrue;
+        // Thresholds: nu <= 1 => mean NaN, nu <= 2 => cov NaN
+        final cauchyLike = MultivariateStudentDistribution.standard(2, 1.0);
+        check(cauchyLike.mean[0].isNaN).isTrue;
+        check(cauchyLike.covariance[0][0].isNaN).isTrue;
 
-      final df2 = MultivariateStudentDistribution.standard(2, 2.0);
-      check(df2.mean[0]).equals(0.0);
-      check(df2.covariance[0][0].isNaN).isTrue;
-    });
+        final df2 = MultivariateStudentDistribution.standard(2, 2.0);
+        check(df2.mean[0]).equals(0.0);
+        check(df2.covariance[0][0].isNaN).isTrue;
+      },
+    );
 
     test('defensively copies inputs and outputs', () {
       final m = Vector<double>.fromList([1.0, 2.0]);

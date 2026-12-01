@@ -28,19 +28,19 @@
 ///   concatenation, stacking, tiling, padding, splitting, boolean filtering
 ///   (`filter`), `gather`, `scatter`, `take`, and `repeat`.
 /// - **Contractions & Einstein Summation**: [einsum],
-///   [ContractionTensorExtension.tensordot],
+///   [ContractionTensorExtension.tensorDot],
 ///   [ContractionTensorExtension.innerProduct], and
 ///   [ContractionTensorExtension.outerProduct] perform multi-tensor
 ///   contractions specified by index strings or axis indices.
 /// - **Hardware-Accelerated Math, Scans & Sorting**: Fast batch matrix
-///   multiplication ([MatmulTensorExtension.matmul]), unboxed [Float64Tensor]
+///   multiplication ([MatrixMultiplyTensorExtension.matrixMultiply]), unboxed [Float64Tensor]
 ///   math and reductions (`sumAll`, `meanAll`, `minAll`, `maxAll`, `varianceAll`,
-///   `stdAll`, `norm`), axis reductions ([ReductionTensorExtension.sum],
+///   `standardDeviationAll`, `norm`), axis reductions ([ReductionTensorExtension.sum],
 ///   [ReductionTensorExtension.prod], [ReductionTensorExtension.mean],
 ///   [ReductionTensorExtension.min], [ReductionTensorExtension.max],
 ///   [LogicalReductionTensorExtension.all],
-///   [LogicalReductionTensorExtension.any]), cumulative scans (`cumsum`,
-///   `cumprod`), and stable sorting (`sort`, `sortIndices`).
+///   [LogicalReductionTensorExtension.any]), cumulative scans (`cumulativeSum`,
+///   `cumulativeProduct`), and stable sorting (`sort`, `sortIndices`).
 ///
 /// ## Example
 ///
@@ -78,8 +78,8 @@ import 'src/tensor/operations/reduction.dart';
 import 'src/tensor/tensor.dart';
 
 export 'src/tensor/float64_tensor.dart';
-export 'src/tensor/layout.dart';
-export 'src/tensor/operations/contraction.dart';
+export 'src/tensor/layout.dart' hide areShapesEqual;
+export 'src/tensor/operations/contraction.dart' hide isIdentityPermutation;
 export 'src/tensor/operations/einsum.dart';
 export 'src/tensor/operations/manipulation.dart';
 export 'src/tensor/operations/matmul.dart';

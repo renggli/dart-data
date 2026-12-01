@@ -42,7 +42,7 @@ void main() {
       },
     );
 
-    test('quantile, quantiles, median, iqr, and medianAbsoluteDeviation', () {
+    test('quantile, quantiles, median, interquartileRange, and medianAbsoluteDeviation', () {
       const data = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0];
       check(median(data)).isCloseTo(5.0, 1e-12);
       check(quantile(data, 0.0)).equals(1.0);
@@ -50,7 +50,7 @@ void main() {
       check(quantile(data, 0.5)).equals(5.0);
       check(quantile(data, 0.75)).equals(7.0);
       check(quantile(data, 1.0)).equals(9.0);
-      check(iqr(data)).equals(4.0);
+      check(interquartileRange(data)).equals(4.0);
       check(quantiles(data, const [0.0, 0.25, 0.5, 0.75, 1.0]))
           .deepEquals([1.0, 3.0, 5.0, 7.0, 9.0]);
       check(quantiles(data, const <double>[])).isEmpty;
@@ -254,7 +254,7 @@ void main() {
       check(weightedVariance(values, weights)).isCloseTo(80.0, 1e-12);
       check(weightedStandardDeviation(values, weights))
           .isCloseTo(math.sqrt(80.0), 1e-12);
-      check(weightedVariance(values, weights, unbiased: false))
+      check(weightedVariance(values, weights, population: true))
           .isCloseTo(50.0, 1e-12);
 
       // Weight scaling invariance even at extreme weight magnitudes (1e200).
@@ -335,7 +335,7 @@ void main() {
       check(data.median()).equals(2.0);
       check(data.quantile(0.5)).equals(2.0);
       check(data.quantiles(const [0.0, 1.0])).deepEquals([1.0, 4.0]);
-      check(data.iqr()).equals(1.0);
+      check(data.interquartileRange()).equals(1.0);
       check(data.medianAbsoluteDeviation()).equals(1.0);
       check(data.skewness().isFinite).isTrue;
       check(data.kurtosis(bias: true, excess: false).isFinite).isTrue;
@@ -378,7 +378,7 @@ void main() {
       check(vec1.median()).equals(3.0);
       check(vec1.quantile(0.5)).equals(3.0);
       check(vec1.quantiles(const [0.0, 1.0])).deepEquals([1.0, 5.0]);
-      check(vec1.iqr()).equals(2.0);
+      check(vec1.interquartileRange()).equals(2.0);
       check(vec1.medianAbsoluteDeviation()).equals(1.0);
       check(vec1.skewness()).isCloseTo(0.0, 1e-12);
       check(vec1.kurtosis()).isCloseTo(-1.2, 1e-12);
@@ -424,14 +424,15 @@ void main() {
       check(tensor.harmonicMean()).isGreaterThan(0.0);
       check(DescriptiveTensorNumExtension(tensor).variance())
           .isGreaterThan(0.0);
-      check(tensor.standardDeviation()).isCloseTo(
-        math.sqrt(DescriptiveTensorNumExtension(tensor).variance()),
-        1e-12,
-      );
+      check(DescriptiveTensorNumExtension(tensor).standardDeviation())
+          .isCloseTo(
+            math.sqrt(DescriptiveTensorNumExtension(tensor).variance()),
+            1e-12,
+          );
       check(tensor.median()).isCloseTo(2.5, 1e-12);
       check(tensor.quantile(0.5)).isCloseTo(2.5, 1e-12);
       check(tensor.quantiles(const [0.0, 1.0])).deepEquals([1.0, 6.0]);
-      check(tensor.iqr()).isCloseTo(1.75, 1e-12);
+      check(tensor.interquartileRange()).isCloseTo(1.75, 1e-12);
       check(tensor.medianAbsoluteDeviation()).isCloseTo(1.0, 1e-12);
       check(tensor.skewness().isFinite).isTrue;
       check(tensor.kurtosis().isFinite).isTrue;
@@ -455,7 +456,7 @@ void main() {
       check(matrix.median()).isCloseTo(2.5, 1e-12);
       check(matrix.quantile(0.5)).isCloseTo(2.5, 1e-12);
       check(matrix.quantiles(const [0.0, 1.0])).deepEquals([1.0, 4.0]);
-      check(matrix.iqr()).isCloseTo(1.5, 1e-12);
+      check(matrix.interquartileRange()).isCloseTo(1.5, 1e-12);
       check(matrix.medianAbsoluteDeviation()).equals(1.0);
       check(matrix.skewness().isFinite).isTrue;
       check(matrix.kurtosis().isFinite).isTrue;

@@ -262,7 +262,7 @@ void main() {
       check(result.predict(4.0)).isCloseTo(3.0 * math.exp(0.5 * 4.0), 1e-4);
       check(result.iterations).isGreaterThan(0);
       check(result.covariance.rowCount).equals(2);
-      check(result.covariance.colCount).equals(2);
+      check(result.covariance.columnCount).equals(2);
       check(result.standardErrors.length).equals(2);
       check(result.standardErrors[0])
           .isCloseTo(math.sqrt(result.covariance.get(0, 0)), 1e-12);
@@ -500,7 +500,7 @@ void main() {
         [1.0, 0.0, 9.0],
         [0.0, 1.0, 9.0],
         [1.0, 1.0, 9.0],
-      ]).subMatrix(rowStart: 0, rowEnd: 3, colStart: 0, colEnd: 2);
+      ]).subMatrix(rowStart: 0, rowEnd: 3, columnStart: 0, columnEnd: 2);
       final qrB = Vector<double>.fromList([1.0, 2.0, 3.0]);
       final qrSol = leastSquares(qrA, qrB);
       check(qrSol[0]).isCloseTo(1.0, 1e-10);

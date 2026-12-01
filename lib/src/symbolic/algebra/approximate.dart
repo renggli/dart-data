@@ -23,7 +23,7 @@ extension ApproximationExtension on Expr {
   /// (Constant.pi / 4 + const Variable('x')).approximate();
   /// // 0.7853981633974483 + x
   /// ```
-  Expr approximate([Map<String, Expr> bindings = const {}]) {
+  Expr approximate({Map<String, Expr> bindings = const {}}) {
     final target = bindings.isEmpty
         ? this
         : _substituteBindings(this, bindings);

@@ -60,14 +60,14 @@ void main() {
         check(allSqueezed.strides).deepEquals([2, 1]);
         check(allSqueezed.offset).equals(2);
 
-        final singleSqueezed = layout.squeeze(-2);
+        final singleSqueezed = layout.squeeze(axis: -2);
         check(singleSqueezed.shape).deepEquals([1, 3, 2]);
         check(singleSqueezed.strides).deepEquals([6, 2, 1]);
 
         final noSingletons = Layout(shape: [2, 3]);
         check(identical(noSingletons.squeeze(), noSingletons)).isTrue;
-        check(() => layout.squeeze(1)).throws<ArgumentError>();
-        check(() => layout.squeeze(5)).throws<RangeError>();
+        check(() => layout.squeeze(axis: 1)).throws<ArgumentError>();
+        check(() => layout.squeeze(axis: 5)).throws<RangeError>();
       });
 
       test(
@@ -101,34 +101,34 @@ void main() {
 
       test('valid permutation succeeds', () {
         final layout = Layout(shape: [2, 3, 4]);
-        final transposed = layout.transpose([1, 2, 0]);
+        final transposed = layout.transpose(axes: [1, 2, 0]);
         check(transposed.shape).deepEquals([3, 4, 2]);
         check(transposed.strides).deepEquals([4, 1, 12]);
       });
 
       test('negative axes permutation succeeds', () {
         final layout = Layout(shape: [2, 3, 4]);
-        final transposed = layout.transpose([-1, -2, -3]);
+        final transposed = layout.transpose(axes: [-1, -2, -3]);
         check(transposed.shape).deepEquals([4, 3, 2]);
         check(transposed.strides).deepEquals([1, 4, 12]);
       });
 
       test('throws on duplicate axes', () {
         final layout = Layout(shape: [2, 3]);
-        check(() => layout.transpose([0, 0])).throws<ArgumentError>();
-        check(() => layout.transpose([1, -1])).throws<ArgumentError>();
+        check(() => layout.transpose(axes: [0, 0])).throws<ArgumentError>();
+        check(() => layout.transpose(axes: [1, -1])).throws<ArgumentError>();
       });
 
       test('throws on out-of-range axis', () {
         final layout = Layout(shape: [2, 3]);
-        check(() => layout.transpose([0, 2])).throws<ArgumentError>();
-        check(() => layout.transpose([-3, 0])).throws<ArgumentError>();
+        check(() => layout.transpose(axes: [0, 2])).throws<ArgumentError>();
+        check(() => layout.transpose(axes: [-3, 0])).throws<ArgumentError>();
       });
 
       test('throws on length mismatch', () {
         final layout = Layout(shape: [2, 3]);
-        check(() => layout.transpose([0])).throws<ArgumentError>();
-        check(() => layout.transpose([1, 0, 2])).throws<ArgumentError>();
+        check(() => layout.transpose(axes: [0])).throws<ArgumentError>();
+        check(() => layout.transpose(axes: [1, 0, 2])).throws<ArgumentError>();
       });
     });
 
@@ -242,7 +242,10 @@ void main() {
       });
 
       test('non-contiguous transposed layout matches keys', () {
-        final layout = Layout(shape: [2, 3, 4], offset: 5).transpose([2, 0, 1]);
+        final layout = Layout(
+          shape: [2, 3, 4],
+          offset: 5,
+        ).transpose(axes: [2, 0, 1]);
         check(layout.isContiguous).isFalse;
         final expected = [for (final k in layout.keys) layout.toIndex(k)];
         check(layout.indices.toList()).deepEquals(expected);
@@ -251,8 +254,8 @@ void main() {
       test('non-contiguous strided layout with step matches keys', () {
         final base = Layout(shape: [6, 8], offset: 2);
         final sliced = base.slice([
-          const Slice(1, 5, 2),
-          const Slice(6, 1, -2),
+          const Slice(start: 1, end: 5, step: 2),
+          const Slice(start: 6, end: 1, step: -2),
         ]);
         check(sliced.isContiguous).isFalse;
         final expected = [for (final k in sliced.keys) sliced.toIndex(k)];
@@ -288,7 +291,7 @@ void main() {
         final emptySlice = tensor.getRange(axis: 0, start: 3, end: 3).copy();
         check(emptySlice.shape).deepEquals([0]);
 
-        check(() => Layout(shape: [2, 2]).transpose([2, 0]))
+        check(() => Layout(shape: [2, 2]).transpose(axes: [2, 0]))
             .throws<RangeError>();
         final l1 = Layout(shape: [2, 3]);
         final l2 = Layout(shape: [2, 3]);

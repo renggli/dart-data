@@ -22,7 +22,7 @@ extension MatrixNormExtension<T extends num> on Matrix<T> {
   /// print(m.normFrobenius); // 5.0
   /// ```
   double get normFrobenius {
-    if (rowCount == 0 || colCount == 0) return 0.0;
+    if (rowCount == 0 || columnCount == 0) return 0.0;
     if (tensor.isContiguous && tensor.data is Float64List) {
       return Blas.dnrm2(
         n: tensor.length,
@@ -41,7 +41,7 @@ extension MatrixNormExtension<T extends num> on Matrix<T> {
     }
     final acc = ScaledNormAccumulator();
     for (var row = 0; row < rowCount; row++) {
-      for (var col = 0; col < colCount; col++) {
+      for (var col = 0; col < columnCount; col++) {
         acc.add(getUnchecked(row, col).toDouble());
       }
     }
@@ -59,7 +59,7 @@ extension MatrixNormExtension<T extends num> on Matrix<T> {
   /// ```
   double get norm1 {
     var result = 0.0;
-    for (var col = 0; col < colCount; col++) {
+    for (var col = 0; col < columnCount; col++) {
       var sum = 0.0;
       for (var row = 0; row < rowCount; row++) {
         sum += getUnchecked(row, col).abs().toDouble();
@@ -79,7 +79,7 @@ extension MatrixNormExtension<T extends num> on Matrix<T> {
   /// ]);
   /// print(m.norm2); // 5.0
   /// ```
-  double get norm2 => rowCount == 0 || colCount == 0
+  double get norm2 => rowCount == 0 || columnCount == 0
       ? 0.0
       : SingularValueDecomposition(this, computeVectors: false).norm2;
 
@@ -96,7 +96,7 @@ extension MatrixNormExtension<T extends num> on Matrix<T> {
     var result = 0.0;
     for (var row = 0; row < rowCount; row++) {
       var sum = 0.0;
-      for (var col = 0; col < colCount; col++) {
+      for (var col = 0; col < columnCount; col++) {
         sum += getUnchecked(row, col).abs().toDouble();
       }
       if (sum.isNaN) return double.nan;
@@ -109,11 +109,11 @@ extension MatrixNormExtension<T extends num> on Matrix<T> {
   ///
   /// ```dart
   /// final id = Matrix<double>.identity(2);
-  /// print(id.cond); // 1.0
+  /// print(id.conditionNumber); // 1.0
   /// ```
-  double get cond => rowCount == 0 || colCount == 0
+  double get conditionNumber => rowCount == 0 || columnCount == 0
       ? 0.0
-      : SingularValueDecomposition(this, computeVectors: false).cond;
+      : SingularValueDecomposition(this, computeVectors: false).conditionNumber;
 
   /// Returns the effective numerical rank of the matrix via SVD singular-value
   /// thresholding.
@@ -125,7 +125,7 @@ extension MatrixNormExtension<T extends num> on Matrix<T> {
   /// ]);
   /// print(m.rank); // 1
   /// ```
-  int get rank => rowCount == 0 || colCount == 0
+  int get rank => rowCount == 0 || columnCount == 0
       ? 0
       : SingularValueDecomposition(this, computeVectors: false).rank;
 

@@ -527,7 +527,7 @@ class RationalFunction<T> {
     var resSq = 0.0;
     for (var i = 0; i < a.rowCount; i++) {
       var dot = 0.0;
-      for (var j = 0; j < a.colCount; j++) {
+      for (var j = 0; j < a.columnCount; j++) {
         dot += a.getUnchecked(i, j) * x[j];
       }
       final diff = dot - b[i];

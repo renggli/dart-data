@@ -220,7 +220,8 @@ void main() {
       final lnOverX = lnOverXEq.solve('x');
       check(lnOverX.length).equals(2);
       for (final root in lnOverX) {
-        check(lnOverXEq.evaluate({'x': root.evaluate()})).isCloseTo(0.0, 1e-12);
+        check(lnOverXEq.evaluate(context: {'x': root.evaluate()}))
+            .isCloseTo(0.0, 1e-12);
       }
 
       // Parametric extraneous root rejection under positive assumptions

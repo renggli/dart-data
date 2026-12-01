@@ -35,7 +35,7 @@ Float64List filterSignal(Float64List b, Float64List a, Float64List x) {
 ///
 /// Throws [ArgumentError] if [b] or [a] is empty, or if `a[0]` is zero or
 /// non-finite.
-Float64List filtfilt(Float64List b, Float64List a, Float64List x) {
+Float64List filterZeroPhase(Float64List b, Float64List a, Float64List x) {
   final coeffs = _normalizeFilter(b, a);
   final n = x.length;
   if (n == 0) return Float64List(0);
@@ -184,7 +184,7 @@ Float64List _steadyStateInit(Float64List b, Float64List a, int order) {
     (i) => b[i + 1] - a[i + 1] * b0,
     type: DataType.float64,
   );
-  final lu = LUDecomposition<double>(sys);
+  final lu = LuDecomposition<double>(sys);
   if (!lu.isNonsingular) {
     return Float64List(order);
   }

@@ -138,7 +138,7 @@ void main() {
 
     // L_2 condition number, ratio of singular values.
     {
-      final c = m.cond;
+      final c = m.conditionNumber;
       final cn = c < 1 / eps ? c : double.infinity;
       buffer.add(doublePrinter(3)(cn));
       assert(

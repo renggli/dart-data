@@ -23,7 +23,7 @@ import 'vector.dart';
 /// ```dart
 /// final m = Matrix<double>.filled(2, 3, 0.0);
 /// final rows = m.rowCount; // 2
-/// final cols = m.colCount; // 3
+/// final cols = m.columnCount; // 3
 /// ```
 class Matrix<T> implements LinearOperator<T> {
   /// Creates a [Matrix] wrapping a 2-dimensional [tensor].
@@ -35,36 +35,36 @@ class Matrix<T> implements LinearOperator<T> {
   new(this.tensor)
     : assert(tensor.rank == 2, 'Tensor must have rank 2, got ${tensor.rank}');
 
-  /// Constructs a [rowCount] by [colCount] [Matrix] filled with [value].
-  factory filled(int rowCount, int colCount, T value, {DataType<T>? type}) {
+  /// Constructs a [rowCount] by [columnCount] [Matrix] filled with [value].
+  factory filled(int rowCount, int columnCount, T value, {DataType<T>? type}) {
     final effectiveType = type ?? DataType.fromInstance(value);
     final tensor = Tensor<T>.filled(
       value,
-      shape: [rowCount, colCount],
+      shape: [rowCount, columnCount],
       type: effectiveType,
     );
     return Matrix(tensor);
   }
 
-  /// Constructs a [rowCount] by [colCount] [Matrix] using [generator].
+  /// Constructs a [rowCount] by [columnCount] [Matrix] using [generator].
   factory generate(
     int rowCount,
-    int colCount,
+    int columnCount,
     T Function(int row, int col) generator, {
     DataType<T>? type,
   }) {
     final effectiveType = type ?? DataType.fromType<T>();
-    final data = effectiveType.newList(rowCount * colCount);
+    final data = effectiveType.newList(rowCount * columnCount);
     var index = 0;
     for (var r = 0; r < rowCount; r++) {
-      for (var c = 0; c < colCount; c++) {
+      for (var c = 0; c < columnCount; c++) {
         data[index++] = generator(r, c);
       }
     }
     return Matrix(
       Tensor.internal(
         type: effectiveType,
-        layout: Layout(shape: [rowCount, colCount]),
+        layout: Layout(shape: [rowCount, columnCount]),
         data: data,
       ),
     );
@@ -165,29 +165,29 @@ class Matrix<T> implements LinearOperator<T> {
 
   /// Constructs a [Matrix] from an iterable of packed row-major [values].
   ///
-  /// Throws an [ArgumentError] if `rowCount * colCount != values.length` or if
+  /// Throws an [ArgumentError] if `rowCount * columnCount != values.length` or if
   /// any dimension is negative.
   factory fromPackedRows(
     int rowCount,
-    int colCount,
+    int columnCount,
     Iterable<T> values, {
     DataType<T>? type,
   }) => Matrix(
-    Tensor<T>.fromIterable(values, shape: [rowCount, colCount], type: type),
+    Tensor<T>.fromIterable(values, shape: [rowCount, columnCount], type: type),
   );
 
   /// Constructs a [Matrix] from an iterable of packed column-major [values].
   ///
-  /// Throws an [ArgumentError] if `rowCount * colCount != values.length` or if
+  /// Throws an [ArgumentError] if `rowCount * columnCount != values.length` or if
   /// any dimension is negative.
   factory fromPackedColumns(
     int rowCount,
-    int colCount,
+    int columnCount,
     Iterable<T> values, {
     DataType<T>? type,
   }) {
     final list = values.toList(growable: false);
-    final effectiveLayout = Layout(shape: [rowCount, colCount]);
+    final effectiveLayout = Layout(shape: [rowCount, columnCount]);
     if (list.length != effectiveLayout.length) {
       throw ArgumentError(
         'Iterable length (${list.length}) does not match shape length (${effectiveLayout.length})',
@@ -196,9 +196,9 @@ class Matrix<T> implements LinearOperator<T> {
     final effectiveType = type ?? DataType.fromIterable(list);
     final data = effectiveType.newList(effectiveLayout.length);
     var srcIndex = 0;
-    for (var col = 0; col < colCount; col++) {
+    for (var col = 0; col < columnCount; col++) {
       for (var row = 0; row < rowCount; row++) {
-        data[row * colCount + col] = list[srcIndex++];
+        data[row * columnCount + col] = list[srcIndex++];
       }
     }
     return Matrix(
@@ -278,13 +278,13 @@ class Matrix<T> implements LinearOperator<T> {
   int get rowCount => tensor.shape[0];
 
   @override
-  int get colCount => tensor.shape[1];
+  int get columnCount => tensor.shape[1];
 
   @override
   DataType<T> get type => tensor.type;
 
   /// Returns `true` if this matrix has zero rows or zero columns.
-  bool get isEmpty => rowCount == 0 || colCount == 0;
+  bool get isEmpty => rowCount == 0 || columnCount == 0;
 
   /// Returns `true` if this matrix has at least one row and one column.
   bool get isNotEmpty => !isEmpty;
@@ -301,22 +301,22 @@ class Matrix<T> implements LinearOperator<T> {
   void setUnchecked(int row, int col, T value) => tensor.set2D(row, col, value);
 
   /// Tests if [row] and [col] are within the bounds of this matrix
-  /// (`0 <= row < rowCount` and `0 <= col < colCount`).
+  /// (`0 <= row < rowCount` and `0 <= col < columnCount`).
   @pragma('vm:prefer-inline')
   bool isWithinBounds(int row, int col) =>
-      0 <= row && row < rowCount && 0 <= col && col < colCount;
+      0 <= row && row < rowCount && 0 <= col && col < columnCount;
 
   /// Gets the element at [row] and [col].
   T get(int row, int col) {
     RangeError.checkValidIndex(row, this, 'row', rowCount);
-    RangeError.checkValidIndex(col, this, 'col', colCount);
+    RangeError.checkValidIndex(col, this, 'col', columnCount);
     return getUnchecked(row, col);
   }
 
   /// Sets the element at [row] and [col] to [value].
   void set(int row, int col, T value) {
     RangeError.checkValidIndex(row, this, 'row', rowCount);
-    RangeError.checkValidIndex(col, this, 'col', colCount);
+    RangeError.checkValidIndex(col, this, 'col', columnCount);
     setUnchecked(row, col, value);
   }
 
@@ -336,22 +336,22 @@ class Matrix<T> implements LinearOperator<T> {
   /// Sets the contents of the specified [row] to the elements of [values].
   ///
   /// Throws a [RangeError] if [row] is out of bounds, and an [ArgumentError] if
-  /// [values] length does not match [colCount].
+  /// [values] length does not match [columnCount].
   @pragma('vm:prefer-inline')
   void operator []=(int row, Vector<T> values) {
     RangeError.checkValidIndex(row, this, 'row', rowCount);
-    if (values.length != colCount) {
+    if (values.length != columnCount) {
       throw ArgumentError.value(
         values.length,
         'values.length',
-        'Length must match column count ($colCount)',
+        'Length must match column count ($columnCount)',
       );
     }
     final targetRow = this.row(row);
     final src = sharesMemory(tensor.data, values.tensor.data)
         ? values.copy()
         : values;
-    for (var col = 0; col < colCount; col++) {
+    for (var col = 0; col < columnCount; col++) {
       targetRow.setUnchecked(col, src.getUnchecked(col));
     }
   }
@@ -359,18 +359,19 @@ class Matrix<T> implements LinearOperator<T> {
   /// Slices the [row] index into a 1D [Vector].
   Vector<T> row(int row) => Vector(tensor[row]);
 
-  /// Slices the [col] index into a 1D [Vector].
-  Vector<T> col(int col) => Vector(tensor.transpose([1, 0])[col]);
+  /// Slices the [column] index into a 1D [Vector].
+  Vector<T> column(int column) =>
+      Vector(tensor.transpose(axes: [1, 0])[column]);
 
   /// Returns a zero-copy transposed view of this matrix.
-  Matrix<T> get transposed => Matrix(tensor.transpose([1, 0]));
+  Matrix<T> get transposed => Matrix(tensor.transpose(axes: [1, 0]));
 
   /// Returns the conjugate transpose (Hermitian adjoint `A^* = (conj(A))^T`)
   /// of this matrix.
   Matrix<T> get conjugateTranspose {
     final field = type.field;
     return Matrix<T>.generate(
-      colCount,
+      columnCount,
       rowCount,
       (r, c) => field.conjugate(getUnchecked(c, r)),
       type: type,
@@ -384,29 +385,29 @@ class Matrix<T> implements LinearOperator<T> {
   /// subdiagonals below it.
   ///
   /// Throws a [RangeError] if [offset] is outside
-  /// `[-colCount + 1, rowCount - 1]` (for empty matrices, only `offset: 0` is
+  /// `[-columnCount + 1, rowCount - 1]` (for empty matrices, only `offset: 0` is
   /// valid and yields an empty vector).
   Vector<T> diagonal({int offset = 0}) {
-    if (rowCount == 0 || colCount == 0) {
+    if (rowCount == 0 || columnCount == 0) {
       if (offset != 0) {
         throw RangeError.value(
           offset,
           'offset',
-          'Offset out of bounds for empty matrix ($rowCount x $colCount)',
+          'Offset out of bounds for empty matrix ($rowCount x $columnCount)',
         );
       }
       return Vector<T>.filled(0, type.defaultValue, type: type);
     }
     RangeError.checkValueInInterval(
       offset,
-      -colCount + 1,
+      -columnCount + 1,
       rowCount - 1,
       'offset',
     );
     final startRow = offset > 0 ? offset : 0;
     final startCol = offset < 0 ? -offset : 0;
     final remRows = rowCount - startRow;
-    final remCols = colCount - startCol;
+    final remCols = columnCount - startCol;
     final diagLen = remRows < remCols ? remRows : remCols;
     final diagStride = tensor.strides[0] + tensor.strides[1];
     final diagOffset =
@@ -427,9 +428,9 @@ class Matrix<T> implements LinearOperator<T> {
   ///
   /// Throws an [ArgumentError] if the matrix is not square.
   T get trace {
-    if (rowCount != colCount) {
+    if (rowCount != columnCount) {
       throw ArgumentError(
-        'Trace is only defined for square matrices, got $rowCount x $colCount.',
+        'Trace is only defined for square matrices, got $rowCount x $columnCount.',
       );
     }
     final field = type.field;
@@ -440,8 +441,8 @@ class Matrix<T> implements LinearOperator<T> {
     return sum;
   }
 
-  /// Tests if this matrix is square (`rowCount == colCount`).
-  bool get isSquare => rowCount == colCount;
+  /// Tests if this matrix is square (`rowCount == columnCount`).
+  bool get isSquare => rowCount == columnCount;
 
   /// Tests if this matrix is symmetric (`A == A^T`).
   bool get isSymmetric {
@@ -484,7 +485,7 @@ class Matrix<T> implements LinearOperator<T> {
     final eq = type.equality;
     final zero = type.defaultValue;
     for (var row = 0; row < rowCount; row++) {
-      for (var col = 0; col < colCount; col++) {
+      for (var col = 0; col < columnCount; col++) {
         if (row != col && !eq.isEqual(getUnchecked(row, col), zero)) {
           return false;
         }
@@ -498,7 +499,7 @@ class Matrix<T> implements LinearOperator<T> {
     final eq = type.equality;
     final zero = type.defaultValue;
     for (var row = 0; row < rowCount; row++) {
-      for (var col = row + 1; col < colCount; col++) {
+      for (var col = row + 1; col < columnCount; col++) {
         if (!eq.isEqual(getUnchecked(row, col), zero)) {
           return false;
         }
@@ -512,7 +513,7 @@ class Matrix<T> implements LinearOperator<T> {
     final eq = type.equality;
     final zero = type.defaultValue;
     for (var row = 1; row < rowCount; row++) {
-      for (var col = 0; col < colCount && col < row; col++) {
+      for (var col = 0; col < columnCount && col < row; col++) {
         if (!eq.isEqual(getUnchecked(row, col), zero)) {
           return false;
         }
@@ -528,7 +529,7 @@ class Matrix<T> implements LinearOperator<T> {
   Matrix<T> flippedVertical() => Matrix(tensor.flip(axis: 0));
 
   /// Rotates this matrix clockwise by 90 degrees times [count].
-  Matrix<T> rotated([int count = 1]) {
+  Matrix<T> rotated({int count = 1}) {
     final normalized = count % 4;
     return switch (normalized) {
       0 => this,
@@ -548,24 +549,24 @@ class Matrix<T> implements LinearOperator<T> {
     }
     return Matrix.generate(
       rowCount,
-      colCount + other.colCount,
-      (row, col) => col < colCount
+      columnCount + other.columnCount,
+      (row, col) => col < columnCount
           ? getUnchecked(row, col)
-          : other.getUnchecked(row, col - colCount),
+          : other.getUnchecked(row, col - columnCount),
       type: type,
     );
   }
 
   /// Concatenates [other] vertically to the bottom of this matrix.
   Matrix<T> concatVertical(Matrix<T> other) {
-    if (colCount != other.colCount) {
+    if (columnCount != other.columnCount) {
       throw ArgumentError(
-        'Column counts must match to concatenate vertically: $colCount vs ${other.colCount}.',
+        'Column counts must match to concatenate vertically: $columnCount vs ${other.columnCount}.',
       );
     }
     return Matrix.generate(
       rowCount + other.rowCount,
-      colCount,
+      columnCount,
       (row, col) => row < rowCount
           ? getUnchecked(row, col)
           : other.getUnchecked(row - rowCount, col),
@@ -592,17 +593,17 @@ class Matrix<T> implements LinearOperator<T> {
   Vector<T> solveVector(Vector<T> b) {
     if (b.length != rowCount) {
       throw ArgumentError(
-        'Dimension mismatch: Matrix $rowCount x $colCount, Vector ${b.length}',
+        'Dimension mismatch: Matrix $rowCount x $columnCount, Vector ${b.length}',
       );
     }
     if (rowCount == 0) {
       return Vector<T>.filled(
-        colCount,
+        columnCount,
         type.field.additiveIdentity,
         type: type,
       );
     }
-    return solve(b.toMatrix()).col(0).copy();
+    return solve(b.toMatrix()).column(0).copy();
   }
 
   /// Solves the linear system `A * X = B` or linear least-squares problem
@@ -630,17 +631,17 @@ class Matrix<T> implements LinearOperator<T> {
   Matrix<T> subMatrix({
     int rowStart = 0,
     int? rowEnd,
-    int colStart = 0,
-    int? colEnd,
+    int columnStart = 0,
+    int? columnEnd,
   }) {
     final rEnd = rowEnd ?? rowCount;
-    final cEnd = colEnd ?? colCount;
+    final cEnd = columnEnd ?? columnCount;
     final rowSlice = tensor.layout.getRange(
       axis: 0,
       start: rowStart,
       end: rEnd,
     );
-    final subLayout = rowSlice.getRange(axis: 1, start: colStart, end: cEnd);
+    final subLayout = rowSlice.getRange(axis: 1, start: columnStart, end: cEnd);
     return Matrix(
       Tensor.internal(type: type, layout: subLayout, data: tensor.data),
     );
@@ -673,9 +674,9 @@ class Matrix<T> implements LinearOperator<T> {
   /// [other] is `p x q`, the resulting matrix has size `(m * p) x (n * q)`.
   Matrix<T> kronecker(Matrix<T> other) {
     final m = rowCount;
-    final n = colCount;
+    final n = columnCount;
     final p = other.rowCount;
-    final q = other.colCount;
+    final q = other.columnCount;
     final outRows = m * p;
     final outCols = n * q;
     final field = type.field;
@@ -705,32 +706,32 @@ class Matrix<T> implements LinearOperator<T> {
   }
 
   /// Computes matrix multiplication (or operator composition) A * B.
-  Matrix<T> operator *(Matrix<T> other) => matmul(other) as Matrix<T>;
+  Matrix<T> operator *(Matrix<T> other) => matrixMultiply(other) as Matrix<T>;
 
   @override
-  LinearOperator<T> matmul(LinearOperator<T> other) {
-    if (colCount != other.rowCount) {
+  LinearOperator<T> matrixMultiply(LinearOperator<T> other) {
+    if (columnCount != other.rowCount) {
       throw ArgumentError(
-        'Dimension mismatch: Matrix ($rowCount x $colCount) * Operator (${other.rowCount} x ${other.colCount})',
+        'Dimension mismatch: Matrix ($rowCount x $columnCount) * Operator (${other.rowCount} x ${other.columnCount})',
       );
     }
     if (other is Matrix<T>) {
-      return Matrix(tensor.matmul(other.tensor));
+      return Matrix(tensor.matrixMultiply(other.tensor));
     }
     // Generic column-by-column composition
     final field = type.field;
     final result = Matrix<T>.filled(
       rowCount,
-      other.colCount,
+      other.columnCount,
       field.additiveIdentity,
       type: type,
     );
     final eJ = Vector<T>.filled(
-      other.colCount,
+      other.columnCount,
       field.additiveIdentity,
       type: type,
     );
-    for (var j = 0; j < other.colCount; j++) {
+    for (var j = 0; j < other.columnCount; j++) {
       if (j > 0) eJ[j - 1] = field.additiveIdentity;
       eJ[j] = field.multiplicativeIdentity;
       final colJ = other.apply(eJ);
@@ -744,14 +745,14 @@ class Matrix<T> implements LinearOperator<T> {
 
   @override
   Vector<T> apply(Vector<T> x) {
-    if (colCount != x.length) {
+    if (columnCount != x.length) {
       throw ArgumentError(
-        'Vector length (${x.length}) must match colCount ($colCount)',
+        'Vector length (${x.length}) must match columnCount ($columnCount)',
       );
     }
     final field = type.field;
     final res = Vector<T>.filled(rowCount, field.additiveIdentity, type: type);
-    if (rowCount == 0 || colCount == 0) return res;
+    if (rowCount == 0 || columnCount == 0) return res;
 
     // Fast-path: hardware-accelerated DGEMV / SGEMV
     if (T == double && x.tensor.strides[0] > 0 && res.tensor.strides[0] > 0) {
@@ -761,16 +762,16 @@ class Matrix<T> implements LinearOperator<T> {
       int? mVal;
       int? nVal;
       int? lda;
-      if (s1 == 1 && (s0 >= colCount || rowCount == 1)) {
+      if (s1 == 1 && (s0 >= columnCount || rowCount == 1)) {
         transA = cblasNoTrans;
         mVal = rowCount;
-        nVal = colCount;
-        lda = rowCount == 1 ? (colCount > 0 ? colCount : 1) : s0;
-      } else if (s0 == 1 && (s1 >= rowCount || colCount == 1)) {
+        nVal = columnCount;
+        lda = rowCount == 1 ? (columnCount > 0 ? columnCount : 1) : s0;
+      } else if (s0 == 1 && (s1 >= rowCount || columnCount == 1)) {
         transA = cblasTrans;
-        mVal = colCount;
+        mVal = columnCount;
         nVal = rowCount;
-        lda = colCount == 1 ? (rowCount > 0 ? rowCount : 1) : s1;
+        lda = columnCount == 1 ? (rowCount > 0 ? rowCount : 1) : s1;
       }
 
       if (transA != null && lda != null && mVal != null && nVal != null) {
@@ -796,19 +797,19 @@ class Matrix<T> implements LinearOperator<T> {
       var mOffset = tensor.offset;
       for (var i = 0; i < rowCount; i++) {
         var sum = field.additiveIdentity;
-        for (var j = 0; j < colCount; j++) {
+        for (var j = 0; j < columnCount; j++) {
           sum = field.add(
             sum,
             field.mul(mData[mOffset + j], xData[xOffset + j]),
           );
         }
         res[i] = sum;
-        mOffset += colCount;
+        mOffset += columnCount;
       }
     } else {
       for (var i = 0; i < rowCount; i++) {
         var sum = field.additiveIdentity;
-        for (var j = 0; j < colCount; j++) {
+        for (var j = 0; j < columnCount; j++) {
           sum = field.add(
             sum,
             field.mul(getUnchecked(i, j), x.getUnchecked(j)),
@@ -828,8 +829,12 @@ class Matrix<T> implements LinearOperator<T> {
       );
     }
     final field = type.field;
-    final res = Vector<T>.filled(colCount, field.additiveIdentity, type: type);
-    if (rowCount == 0 || colCount == 0) return res;
+    final res = Vector<T>.filled(
+      columnCount,
+      field.additiveIdentity,
+      type: type,
+    );
+    if (rowCount == 0 || columnCount == 0) return res;
 
     // Fast-path: hardware-accelerated DGEMV / SGEMV
     if (T == double && x.tensor.strides[0] > 0 && res.tensor.strides[0] > 0) {
@@ -839,16 +844,16 @@ class Matrix<T> implements LinearOperator<T> {
       int? mVal;
       int? nVal;
       int? lda;
-      if (s1 == 1 && (s0 >= colCount || rowCount == 1)) {
+      if (s1 == 1 && (s0 >= columnCount || rowCount == 1)) {
         transA = cblasTrans;
         mVal = rowCount;
-        nVal = colCount;
-        lda = rowCount == 1 ? (colCount > 0 ? colCount : 1) : s0;
-      } else if (s0 == 1 && (s1 >= rowCount || colCount == 1)) {
+        nVal = columnCount;
+        lda = rowCount == 1 ? (columnCount > 0 ? columnCount : 1) : s0;
+      } else if (s0 == 1 && (s1 >= rowCount || columnCount == 1)) {
         transA = cblasNoTrans;
-        mVal = colCount;
+        mVal = columnCount;
         nVal = rowCount;
-        lda = colCount == 1 ? (rowCount > 0 ? rowCount : 1) : s1;
+        lda = columnCount == 1 ? (rowCount > 0 ? rowCount : 1) : s1;
       }
 
       if (transA != null && lda != null && mVal != null && nVal != null) {
@@ -867,7 +872,7 @@ class Matrix<T> implements LinearOperator<T> {
 
     for (var i = 0; i < rowCount; i++) {
       final xi = x.getUnchecked(i);
-      for (var j = 0; j < colCount; j++) {
+      for (var j = 0; j < columnCount; j++) {
         res.setUnchecked(
           j,
           field.add(res.getUnchecked(j), field.mul(getUnchecked(i, j), xi)),
@@ -888,12 +893,16 @@ class Matrix<T> implements LinearOperator<T> {
       );
     }
     final field = type.field;
-    final res = Vector<T>.filled(colCount, field.additiveIdentity, type: type);
-    if (rowCount == 0 || colCount == 0) return res;
+    final res = Vector<T>.filled(
+      columnCount,
+      field.additiveIdentity,
+      type: type,
+    );
+    if (rowCount == 0 || columnCount == 0) return res;
 
     for (var i = 0; i < rowCount; i++) {
       final xi = x.getUnchecked(i);
-      for (var j = 0; j < colCount; j++) {
+      for (var j = 0; j < columnCount; j++) {
         res.setUnchecked(
           j,
           field.add(
@@ -908,18 +917,19 @@ class Matrix<T> implements LinearOperator<T> {
 
   /// Computes symmetric rank-k update `C = alpha * A * A^T + beta * C` (or
   /// `A^T * A`).
-  Matrix<T> syrk({
+  Matrix<T> symmetricRankKUpdate({
     double alpha = 1.0,
     double beta = 0.0,
     bool transpose = false,
     Matrix<T>? target,
   }) {
-    final dim = transpose ? colCount : rowCount;
-    final kDim = transpose ? rowCount : colCount;
+    final dim = transpose ? columnCount : rowCount;
+    final kDim = transpose ? rowCount : columnCount;
     final field = type.field;
-    if (target != null && (target.rowCount != dim || target.colCount != dim)) {
+    if (target != null &&
+        (target.rowCount != dim || target.columnCount != dim)) {
       throw ArgumentError(
-        'Target matrix dimensions must match $dim x $dim, got ${target.rowCount} x ${target.colCount}',
+        'Target matrix dimensions must match $dim x $dim, got ${target.rowCount} x ${target.columnCount}',
       );
     }
     final result =
@@ -946,12 +956,12 @@ class Matrix<T> implements LinearOperator<T> {
       final s1 = tensor.strides[1];
       int? effectiveTrans;
       int? lda;
-      if (s1 == 1 && (s0 >= colCount || rowCount == 1)) {
+      if (s1 == 1 && (s0 >= columnCount || rowCount == 1)) {
         effectiveTrans = transpose ? cblasTrans : cblasNoTrans;
-        lda = rowCount == 1 ? (colCount > 0 ? colCount : 1) : s0;
-      } else if (s0 == 1 && (s1 >= rowCount || colCount == 1)) {
+        lda = rowCount == 1 ? (columnCount > 0 ? columnCount : 1) : s0;
+      } else if (s0 == 1 && (s1 >= rowCount || columnCount == 1)) {
         effectiveTrans = transpose ? cblasNoTrans : cblasTrans;
-        lda = colCount == 1 ? (rowCount > 0 ? rowCount : 1) : s1;
+        lda = columnCount == 1 ? (rowCount > 0 ? rowCount : 1) : s1;
       }
 
       if (effectiveTrans != null &&
@@ -1026,7 +1036,7 @@ class Matrix<T> implements LinearOperator<T> {
   /// Converts this matrix into nested rows.
   List<List<T>> toNestedList() => List<List<T>>.generate(
     rowCount,
-    (row) => List<T>.generate(colCount, (col) => getUnchecked(row, col)),
+    (row) => List<T>.generate(columnCount, (col) => getUnchecked(row, col)),
   );
 
   /// Returns whether this matrix is element-wise close to [other] within
@@ -1035,7 +1045,7 @@ class Matrix<T> implements LinearOperator<T> {
       tensor.isClose(other.tensor, epsilon: epsilon);
 
   @override
-  String toString() => 'Matrix($rowCount x $colCount, ${toNestedList()})';
+  String toString() => 'Matrix($rowCount x $columnCount, ${toNestedList()})';
 
   @override
   bool operator ==(Object other) =>
@@ -1119,7 +1129,7 @@ extension NumericMatrixToDoubleExtension<T extends num> on Matrix<T> {
       ? this as Matrix<double>
       : Matrix<double>.generate(
           rowCount,
-          colCount,
+          columnCount,
           (r, c) => getUnchecked(r, c).toDouble(),
           type: DataType.float64,
         );

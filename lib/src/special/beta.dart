@@ -28,7 +28,7 @@ double beta(num a, num b) {
   final lo = min(ad, bd);
   final hi = max(ad, bd);
   if (lo + hi > 150.0) {
-    return exp(betaLn(lo, hi));
+    return exp(logBeta(lo, hi));
   }
   return gamma(lo) * (gamma(hi) / gamma(lo + hi));
 }
@@ -44,7 +44,7 @@ Complex betaComplex(Complex a, Complex b) {
   if (a.abs() < 50.0 && b.abs() < 50.0) {
     return gammaComplex(a) * gammaComplex(b) / gammaComplex(a + b);
   }
-  return betaLnComplex(a, b).exp();
+  return logBetaComplex(a, b).exp();
 }
 
 /// Returns the natural logarithm of the beta function
@@ -56,24 +56,24 @@ Complex betaComplex(Complex a, Complex b) {
 /// See https://en.wikipedia.org/wiki/Beta_function for details.
 ///
 /// ```dart
-/// final val = betaLn(2, 3); // ~ -2.484906649788
+/// final val = logBeta(2, 3); // ~ -2.484906649788
 /// ```
-double betaLn(num a, num b) {
+double logBeta(num a, num b) {
   if (a.isNaN || b.isNaN || a <= 0 || b <= 0) {
     return double.nan;
   }
   if (a.isInfinite || b.isInfinite) {
     return double.negativeInfinity;
   }
-  return gammaLn(a) + gammaLn(b) - gammaLn(a + b);
+  return logGamma(a) + logGamma(b) - logGamma(a + b);
 }
 
 /// Returns the complex log-beta function
 /// `ln(B(a, b)) = ln(Γ(a)) + ln(Γ(b)) - ln(Γ(a + b))`.
 ///
 /// See https://en.wikipedia.org/wiki/Beta_function for details.
-Complex betaLnComplex(Complex a, Complex b) =>
-    gammaLnComplex(a) + gammaLnComplex(b) - gammaLnComplex(a + b);
+Complex logBetaComplex(Complex a, Complex b) =>
+    logGammaComplex(a) + logGammaComplex(b) - logGammaComplex(a + b);
 
 /// Returns the regularized incomplete beta function `I_x(a, b)`.
 ///
@@ -84,9 +84,9 @@ Complex betaLnComplex(Complex a, Complex b) =>
 /// details.
 ///
 /// ```dart
-/// final p = betaI(0.5, 2, 3); // 0.6875
+/// final p = incompleteBeta(0.5, 2, 3); // 0.6875
 /// ```
-double betaI(num x, num a, num b) {
+double incompleteBeta(num x, num a, num b) {
   if (x.isNaN || a.isNaN || b.isNaN || x < 0 || x > 1 || a <= 0 || b <= 0) {
     return double.nan;
   }
@@ -99,9 +99,9 @@ double betaI(num x, num a, num b) {
   final ad = a.toDouble();
   final bd = b.toDouble();
   final bt = exp(
-    gammaLn(ad + bd) -
-        gammaLn(ad) -
-        gammaLn(bd) +
+    logGamma(ad + bd) -
+        logGamma(ad) -
+        logGamma(bd) +
         ad * log(xd) +
         bd * log1p(-xd),
   );
@@ -122,9 +122,9 @@ double betaI(num x, num a, num b) {
 /// details.
 ///
 /// ```dart
-/// final x = betaIInv(0.6875, 2, 3); // ~ 0.5
+/// final x = inverseIncompleteBeta(0.6875, 2, 3); // ~ 0.5
 /// ```
-double betaIInv(num p, num a, num b) {
+double inverseIncompleteBeta(num p, num a, num b) {
   if (p.isNaN ||
       a.isNaN ||
       b.isNaN ||
@@ -174,7 +174,7 @@ double betaIInv(num p, num a, num b) {
       x = 1.0 - pow(bd * wVal * (1.0 - pd), 1.0 / bd);
     }
   }
-  final afac = -gammaLn(ad) - gammaLn(bd) + gammaLn(ad + bd);
+  final afac = -logGamma(ad) - logGamma(bd) + logGamma(ad + bd);
   var xMin = 0.0;
   var xMax = 1.0;
   if (x <= 0.0 || x >= 1.0 || x.isNaN) {
@@ -185,7 +185,7 @@ double betaIInv(num p, num a, num b) {
     if (x <= xMin || x >= xMax) {
       x = 0.5 * (xMin + xMax); // coverage:ignore-line
     }
-    final curProb = betaI(x, ad, bd);
+    final curProb = incompleteBeta(x, ad, bd);
     final err = curProb - pd;
     if (err > 0) {
       if (x < xMax) xMax = x;
@@ -233,8 +233,10 @@ double _betacf(double x, double a, double b) {
   }
   dVal = 1.0 / dVal;
   var hVal = dVal;
-  final maxIter = qab.isFinite ? max(200, min(100000, (qab * 2).ceil())) : 200;
-  for (var stepIdx = 1; stepIdx <= maxIter; stepIdx++) {
+  final maxIterations = qab.isFinite
+      ? max(200, min(100000, (qab * 2).ceil()))
+      : 200;
+  for (var stepIdx = 1; stepIdx <= maxIterations; stepIdx++) {
     final m2 = 2.0 * stepIdx;
     var aa = stepIdx * (b - stepIdx) * x / ((qam + m2) * (a + m2));
     dVal = 1.0 + aa * dVal;

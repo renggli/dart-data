@@ -312,7 +312,7 @@ void main() {
       check(revHadamard.toFlatList()).deepEquals([1.0, 6.0, 6.0, 16.0]);
 
       // Transposed b has shape [3, 2]
-      final bT = b.transpose([1, 0]);
+      final bT = b.transpose(axes: [1, 0]);
       final c = einsum('ij,jk->ik', [a, bT]);
       check(c.shape).deepEquals([2, 2]);
       // [1, 2, 3] * [7, 8, 9] = 7 + 16 + 27 = 50

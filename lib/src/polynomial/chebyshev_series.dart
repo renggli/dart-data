@@ -253,7 +253,7 @@ class ChebyshevSeries {
   /// Computes the antiderivative `F(x) = constant + ∫_a^x p(t) dt` on `[a, b]`.
   ///
   /// Throws an [ArgumentError] if [constant] is non-finite.
-  ChebyshevSeries integrate([double constant = 0.0]) {
+  ChebyshevSeries integrate({double constant = 0.0}) {
     if (!constant.isFinite) {
       throw ArgumentError.value(
         constant,

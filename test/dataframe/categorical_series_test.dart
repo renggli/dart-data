@@ -24,8 +24,8 @@ void main() {
       check(s.sum).isNull;
       check(s.mean).isNull;
       check(s.variance()).isNull;
-      check(s.std()).isNull;
-      check(s.median()).isNull;
+      check(s.standardDeviation()).isNull;
+      check(s.median).isNull;
       check(s.quantile(0.5)).isNull;
     });
 

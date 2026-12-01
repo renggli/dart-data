@@ -127,7 +127,7 @@ void main() {
         1: IntegerNumber.negativeOne,
         2: IntegerNumber.of(3),
       }, 3);
-      check(centered.toExpr().evaluate({'x': 2.0})).equals(4.0);
+      check(centered.toExpr().evaluate(context: {'x': 2.0})).equals(4.0);
     });
   });
 
@@ -156,11 +156,11 @@ void main() {
           ((IntegerNumber.one / x) *
                   (IntegerNumber.one / (x + Pow.of(x, IntegerNumber.two))))
               .series('x', order: 2);
-      check(bothPoles.removeOrder().evaluate({'x': 0.1}))
+      check(bothPoles.removeOrder().evaluate(context: {'x': 0.1}))
           .isCloseTo(1.0 / (0.1 * 0.11), 1e-1);
 
       final tripleNoPole = (x * Fn.sin(x) * Fn.cos(x)).series('x', order: 5);
-      check(tripleNoPole.removeOrder().evaluate({'x': 0.1}))
+      check(tripleNoPole.removeOrder().evaluate(context: {'x': 0.1}))
           .isCloseTo(0.1 * 0.1 - 2.0 / 3.0 * 0.0001, 1e-12);
 
       final tripleWithPole =
@@ -171,7 +171,7 @@ void main() {
                     IntegerNumber.negativeOne,
                   ))
               .series('x', order: 3);
-      check(tripleWithPole.removeOrder().evaluate({'x': 0.1}))
+      check(tripleWithPole.removeOrder().evaluate(context: {'x': 0.1}))
           .isCloseTo(0.1 - 0.01, 1e-12);
 
       // Multi-factor product with pole order loss regression test
@@ -187,7 +187,7 @@ void main() {
         Expr.parse('exp(x + 1)')
             .series('x', order: 3)
             .removeOrder()
-            .evaluate({'x': 0.0}),
+            .evaluate(context: {'x': 0.0}),
       ).isCloseTo(2.718281828459045, 1e-12);
 
       check(Expr.parse('ln(1 + x)').series('x', order: 4).toString())
@@ -196,14 +196,14 @@ void main() {
         Expr.parse('ln(2 + x)')
             .series('x', order: 3)
             .removeOrder()
-            .evaluate({'x': 0.1}),
+            .evaluate(context: {'x': 0.1}),
       ).isCloseTo(0.6931471805599453 + 0.05 - 0.01 / 8.0, 1e-12);
 
       check(
         Pow.of(
           Fn.sin(x),
           IntegerNumber.of(-2),
-        ).series('x', order: 1).removeOrder().evaluate({'x': 0.1}),
+        ).series('x', order: 1).removeOrder().evaluate(context: {'x': 0.1}),
       ).isCloseTo(100.0 + 1.0 / 3.0, 1e-12);
 
       // Pole base raised to positive power preserves requested order:
@@ -217,7 +217,7 @@ void main() {
         Pow.of(
           IntegerNumber.one + x,
           x,
-        ).series('x', order: 3).removeOrder().evaluate({'x': 0.1}),
+        ).series('x', order: 3).removeOrder().evaluate(context: {'x': 0.1}),
       ).isCloseTo(1.0 + 0.01, 1e-12);
     });
 
@@ -230,8 +230,8 @@ void main() {
         Fn.sin(x)
             .series('x', point: IntegerNumber.one, order: 3)
             .removeOrder()
-            .evaluate({'x': 1.05}),
-      ).isCloseTo(Fn.sin(x).evaluate({'x': 1.05}), 1e-4);
+            .evaluate(context: {'x': 1.05}),
+      ).isCloseTo(Fn.sin(x).evaluate(context: {'x': 1.05}), 1e-4);
 
       check(Fn.sinh(x).series('x', order: 4).toString())
           .equals('x + 1/6 * x ^ 3 + O(x^4)');
@@ -242,8 +242,12 @@ void main() {
 
       check(Fn.asin(x).series('x', order: 4).toString())
           .equals('x + 1/6 * x ^ 3 + O(x^4)');
-      check(Fn.acos(x).series('x', order: 4).removeOrder().evaluate({'x': 0.1}))
-          .isCloseTo(1.5707963267948966 - 0.1 - 0.001 / 6.0, 1e-12);
+      check(
+        Fn.acos(x)
+            .series('x', order: 4)
+            .removeOrder()
+            .evaluate(context: {'x': 0.1}),
+      ).isCloseTo(1.5707963267948966 - 0.1 - 0.001 / 6.0, 1e-12);
       check(Fn.atan(x).series('x', order: 4).toString())
           .equals('x - 1/3 * x ^ 3 + O(x^4)');
 
@@ -255,8 +259,8 @@ void main() {
         Fn.acosh(x)
             .series('x', point: IntegerNumber.two, order: 3)
             .removeOrder()
-            .evaluate({'x': 2.05}),
-      ).isCloseTo(Fn.acosh(x).evaluate({'x': 2.05}), 1e-4);
+            .evaluate(context: {'x': 2.05}),
+      ).isCloseTo(Fn.acosh(x).evaluate(context: {'x': 2.05}), 1e-4);
     });
   });
 
@@ -285,10 +289,18 @@ void main() {
                 .series('x', point: -IntegerNumber.one / Constant.e, order: 3),
       ).throws<UnsupportedError>();
 
-      check(Fn.erf(x).series('x', order: 4).removeOrder().evaluate({'x': 0.1}))
-          .isCloseTo(Fn.erf(x).evaluate({'x': 0.1}), 1e-5);
-      check(Fn.erfc(x).series('x', order: 4).removeOrder().evaluate({'x': 0.1}))
-          .isCloseTo(Fn.erfc(x).evaluate({'x': 0.1}), 1e-5);
+      check(
+        Fn.erf(x)
+            .series('x', order: 4)
+            .removeOrder()
+            .evaluate(context: {'x': 0.1}),
+      ).isCloseTo(Fn.erf(x).evaluate(context: {'x': 0.1}), 1e-5);
+      check(
+        Fn.erfc(x)
+            .series('x', order: 4)
+            .removeOrder()
+            .evaluate(context: {'x': 0.1}),
+      ).isCloseTo(Fn.erfc(x).evaluate(context: {'x': 0.1}), 1e-5);
 
       final pw = Piecewise([
         (relation: Relational.lessThan(x, IntegerNumber.zero), expr: -x),
@@ -302,7 +314,7 @@ void main() {
         pw
             .series('x', point: IntegerNumber.one, order: 3)
             .removeOrder()
-            .evaluate({'x': 2.0}),
+            .evaluate(context: {'x': 2.0}),
       ).equals(4.0);
 
       // Sign, Floor, Ceil, Round at non-singular points
@@ -407,7 +419,7 @@ void main() {
 
       final lnTaylor = Fn.ln(x)
           .series('x', point: 1, order: 4, includeOrder: false);
-      check(lnTaylor.evaluate({'x': 1.1}))
+      check(lnTaylor.evaluate(context: {'x': 1.1}))
           .isCloseTo(0.1 - 0.01 / 2 + 0.001 / 3, 1e-12);
 
       final bigPoint = (x * x).series(
@@ -416,7 +428,7 @@ void main() {
         order: 3,
         includeOrder: false,
       );
-      check(bigPoint.evaluate({'x': 3.0})).isCloseTo(9.0, 1e-12);
+      check(bigPoint.evaluate(context: {'x': 3.0})).isCloseTo(9.0, 1e-12);
 
       final rationalCenter = (x * x).series(
         'x',
@@ -424,11 +436,12 @@ void main() {
         order: 3,
         includeOrder: false,
       );
-      check(rationalCenter.evaluate({'x': 1.5})).isCloseTo(2.25, 1e-12);
+      check(rationalCenter.evaluate(context: {'x': 1.5}))
+          .isCloseTo(2.25, 1e-12);
 
       final realCenter = Fn.sin(x)
           .series('x', point: 3.141592653589793, order: 4, includeOrder: false);
-      check(realCenter.evaluate({'x': 3.141592653589793 + 0.1}))
+      check(realCenter.evaluate(context: {'x': 3.141592653589793 + 0.1}))
           .isCloseTo(-0.09983341664682815, 1e-5);
 
       final absPlusPi = Fn.abs(x + Constant.pi)
@@ -603,24 +616,24 @@ void main() {
           .simplify();
       check(kSeries)
           .equals(Expr.parse('pi/2 + pi/8*x^2 + 9*pi/128*x^4').simplify());
-      check(kSeries.evaluate({'x': 0.2}))
+      check(kSeries.evaluate(context: {'x': 0.2}))
           .isCloseTo(Fn.ellipticK(const RealNumber(0.2)).evaluate(), 2e-5);
       check(
         Fn.ellipticK(x)
             .series('x', order: 7, includeOrder: false)
-            .evaluate({'x': 0.2}),
+            .evaluate(context: {'x': 0.2}),
       ).isCloseTo(Fn.ellipticK(const RealNumber(0.2)).evaluate(), 1e-6);
       final eSeries = Fn.ellipticE(x)
           .series('x', order: 5, includeOrder: false)
           .simplify();
       check(eSeries)
           .equals(Expr.parse('pi/2 - pi/8*x^2 - 3*pi/128*x^4').simplify());
-      check(eSeries.evaluate({'x': 0.2}))
+      check(eSeries.evaluate(context: {'x': 0.2}))
           .isCloseTo(Fn.ellipticE(const RealNumber(0.2)).evaluate(), 1e-5);
       check(
         Fn.ellipticE(x)
             .series('x', order: 7, includeOrder: false)
-            .evaluate({'x': 0.2}),
+            .evaluate(context: {'x': 0.2}),
       ).isCloseTo(Fn.ellipticE(const RealNumber(0.2)).evaluate(), 1e-6);
       check(
         Fn.ei(x)
@@ -754,24 +767,24 @@ void main() {
             ], otherwise: -Fn.sin(x))
             .series('x', point: IntegerNumber.one, order: 3)
             .removeOrder()
-            .evaluate({'x': 1.1}),
+            .evaluate(context: {'x': 1.1}),
       ).isCloseTo(math.sin(1.1), 1e-3);
     });
 
     test('expands shifted SinIntegral/SinhIntegral, zero-leading powers, order-0, and branch singularities', () {
       const x = Variable('x');
       final siShifted = Fn.si(x + IntegerNumber.one).series('x', order: 3);
-      check(siShifted.removeOrder().evaluate({'x': 0.1}))
+      check(siShifted.removeOrder().evaluate(context: {'x': 0.1}))
           .isCloseTo(Fn.si(const RealNumber(1.1)).evaluate(), 1e-3);
       final shiShifted = Fn.shi(x + IntegerNumber.one).series('x', order: 3);
-      check(shiShifted.removeOrder().evaluate({'x': 0.1}))
+      check(shiShifted.removeOrder().evaluate(context: {'x': 0.1}))
           .isCloseTo(Fn.shi(const RealNumber(1.1)).evaluate(), 1e-3);
 
       final zeroLead = Pow.of(
         IntegerNumber.one - Fn.cos(x),
         FractionNumber.half,
       ).series('x', order: 3);
-      check(zeroLead.removeOrder().evaluate({'x': 0.1}))
+      check(zeroLead.removeOrder().evaluate(context: {'x': 0.1}))
           .isCloseTo(math.sqrt(1.0 - math.cos(0.1)), 1e-4);
 
       final ord0 = Fn.si(x).series('x', order: 0);
@@ -868,7 +881,7 @@ void main() {
         IntegerNumber.one / x + Fn.sin(x),
         IntegerNumber.two,
       ).series('x', order: 4);
-      check(poleSq.removeOrder().evaluate({'x': 0.1}))
+      check(poleSq.removeOrder().evaluate(context: {'x': 0.1}))
           .isCloseTo(math.pow(10.0 + math.sin(0.1), 2), 1e-4);
 
       // Fractional power with valuation != 0 requiring order expansion
@@ -876,7 +889,7 @@ void main() {
         IntegerNumber.one - Fn.cos(x),
         FractionNumber.half,
       ).series('x', order: 4);
-      check(zeroLead4.removeOrder().evaluate({'x': 0.1}))
+      check(zeroLead4.removeOrder().evaluate(context: {'x': 0.1}))
           .isCloseTo(math.sqrt(1.0 - math.cos(0.1)), 1e-6);
 
       // abs with complex constant falls back to non-differentiable

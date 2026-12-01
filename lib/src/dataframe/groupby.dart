@@ -7,7 +7,7 @@ import 'series.dart';
 import 'tuple_key.dart';
 
 /// Aggregation operations supported in [GroupBy].
-enum Agg {
+enum Aggregation {
   /// Number of non-null values.
   count,
 
@@ -24,7 +24,7 @@ enum Agg {
   max,
 
   /// Sample standard deviation.
-  std,
+  standardDeviation,
 
   /// Sample variance (Bessel's correction, n - 1).
   variance,
@@ -86,19 +86,19 @@ class GroupBy {
   int get groupCount => _groups.length;
 
   /// Evaluates aggregations across each group and produces a new [DataFrame].
-  DataFrame aggregate(Map<String, List<Agg>> aggregations) {
+  DataFrame aggregate(Map<String, List<Aggregation>> aggregations) {
     final resultCols = <String, List<Object?>>{};
     final outTypes = <String, DataType<Object?>>{};
     final usedNames = <String>{};
     // Initialize group key columns
     for (final col in byColumns) {
       resultCols[col] = [];
-      outTypes[col] = dataFrame.column(col).dataType;
+      outTypes[col] = dataFrame.column(col).type;
       usedNames.add(col);
     }
 
     // Initialize aggregation output columns
-    final specs = <({Series<Object?> col, Agg agg, String outName})>[];
+    final specs = <({Series<Object?> col, Aggregation agg, String outName})>[];
     for (final entry in aggregations.entries) {
       final colName = entry.key;
       final srcCol = dataFrame.column(colName);
@@ -112,14 +112,19 @@ class GroupBy {
         specs.add((col: srcCol, agg: agg, outName: outName));
         resultCols[outName] = [];
         outTypes[outName] = switch (agg) {
-          Agg.count => DataType.int32,
-          Agg.mean || Agg.std || Agg.variance || Agg.median => DataType.float64,
-          Agg.sum =>
-            srcCol.dataType is DataType<double> ||
-                    srcCol.dataType == DataType.numeric
+          Aggregation.count => DataType.int32,
+          Aggregation.mean ||
+          Aggregation.standardDeviation ||
+          Aggregation.variance ||
+          Aggregation.median => DataType.float64,
+          Aggregation.sum =>
+            srcCol.type is DataType<double> || srcCol.type == DataType.numeric
                 ? DataType.float64
                 : DataType.int64,
-          Agg.min || Agg.max || Agg.first || Agg.last => srcCol.dataType,
+          Aggregation.min ||
+          Aggregation.max ||
+          Aggregation.first ||
+          Aggregation.last => srcCol.type,
         };
       }
     }
@@ -169,7 +174,7 @@ class GroupBy {
     for (final col in byColumns) {
       final origCol = dataFrame.column(col);
       final colVals = resultCols[col] ?? const <Object?>[];
-      outputSeries.add(Series.fromList(col, colVals, type: origCol.dataType));
+      outputSeries.add(Series.fromList(col, colVals, type: origCol.type));
     }
     for (final entry in resultCols.entries) {
       if (byColumns.contains(entry.key)) continue;
@@ -182,31 +187,34 @@ class GroupBy {
   }
 
   /// Computes mean of all numeric columns per group.
-  DataFrame mean() => _aggregateCols(_numericTargetColumns(), Agg.mean);
+  DataFrame mean() => _aggregateCols(_numericTargetColumns(), Aggregation.mean);
 
   /// Computes sum of all numeric columns per group.
-  DataFrame sum() => _aggregateCols(_numericTargetColumns(), Agg.sum);
+  DataFrame sum() => _aggregateCols(_numericTargetColumns(), Aggregation.sum);
 
   /// Computes minimum of all non-key columns per group.
-  DataFrame min() => _aggregateCols(_nonKeyColumns(), Agg.min);
+  DataFrame min() => _aggregateCols(_nonKeyColumns(), Aggregation.min);
 
   /// Computes maximum of all non-key columns per group.
-  DataFrame max() => _aggregateCols(_nonKeyColumns(), Agg.max);
+  DataFrame max() => _aggregateCols(_nonKeyColumns(), Aggregation.max);
 
   /// Computes sample standard deviation of all numeric columns per group.
-  DataFrame std() => _aggregateCols(_numericTargetColumns(), Agg.std);
+  DataFrame standardDeviation() =>
+      _aggregateCols(_numericTargetColumns(), Aggregation.standardDeviation);
 
   /// Computes sample variance of all numeric columns per group.
-  DataFrame variance() => _aggregateCols(_numericTargetColumns(), Agg.variance);
+  DataFrame variance() =>
+      _aggregateCols(_numericTargetColumns(), Aggregation.variance);
 
   /// Computes median of all numeric columns per group.
-  DataFrame median() => _aggregateCols(_numericTargetColumns(), Agg.median);
+  DataFrame median() =>
+      _aggregateCols(_numericTargetColumns(), Aggregation.median);
 
   /// Computes count of entries per group.
   DataFrame count() {
     final targetCols = _nonKeyColumns();
     final cols = targetCols.isNotEmpty ? targetCols : [byColumns.first];
-    return _aggregateCols(cols, Agg.count);
+    return _aggregateCols(cols, Aggregation.count);
   }
 
   List<String> _nonKeyColumns() =>
@@ -215,10 +223,10 @@ class GroupBy {
   List<String> _numericTargetColumns() => dataFrame.columnNames.where((name) {
     if (byColumns.contains(name)) return false;
     final col = dataFrame.column(name);
-    return col.dataType.isNumeric || col is Series<num>;
+    return col.type.isNumeric || col is Series<num>;
   }).toList();
 
-  DataFrame _aggregateCols(List<String> cols, Agg agg) => aggregate({
+  DataFrame _aggregateCols(List<String> cols, Aggregation agg) => aggregate({
     for (final col in cols) col: [agg],
   });
 
@@ -238,31 +246,30 @@ class GroupBy {
   Object? _computeAgg(
     Series<Object?> col,
     List<int> indices,
-    Agg agg,
+    Aggregation agg,
     List<double> scratch,
   ) {
     switch (agg) {
-      case Agg.count:
+      case Aggregation.count:
         var count = 0;
         for (var i = 0; i < indices.length; i++) {
           if (!col.isNull(indices[i])) count++;
         }
         return count;
-      case Agg.first:
+      case Aggregation.first:
         for (var i = 0; i < indices.length; i++) {
           final val = col[indices[i]];
           if (val != null) return val;
         }
         return null;
-      case Agg.last:
+      case Aggregation.last:
         for (var i = indices.length - 1; i >= 0; i--) {
           final val = col[indices[i]];
           if (val != null) return val;
         }
         return null;
-      case Agg.sum:
-        var total =
-            col.dataType is DataType<double> || col.dataType == DataType.numeric
+      case Aggregation.sum:
+        var total = col.type is DataType<double> || col.type == DataType.numeric
             ? 0.0
             : 0;
         var hasValid = false;
@@ -274,12 +281,12 @@ class GroupBy {
           }
         }
         return hasValid ? total : null;
-      case Agg.mean:
+      case Aggregation.mean:
         return computeNumericMean(indices.length, (i) {
           final val = col[indices[i]];
           return val is num ? val.toDouble() : null;
         });
-      case Agg.min:
+      case Aggregation.min:
         Object? minVal;
         for (var i = 0; i < indices.length; i++) {
           final val = col[indices[i]];
@@ -292,7 +299,7 @@ class GroupBy {
           }
         }
         return minVal;
-      case Agg.max:
+      case Aggregation.max:
         Object? maxVal;
         for (var i = 0; i < indices.length; i++) {
           final val = col[indices[i]];
@@ -305,18 +312,18 @@ class GroupBy {
           }
         }
         return maxVal;
-      case Agg.std:
+      case Aggregation.standardDeviation:
         final variance = computeNumericVariance(indices.length, (i) {
           final val = col[indices[i]];
           return val is num ? val.toDouble() : null;
         }, population: false);
         return variance != null ? math.sqrt(variance) : null;
-      case Agg.variance:
+      case Aggregation.variance:
         return computeNumericVariance(indices.length, (i) {
           final val = col[indices[i]];
           return val is num ? val.toDouble() : null;
         }, population: false);
-      case Agg.median:
+      case Aggregation.median:
         scratch.clear();
         for (var i = 0; i < indices.length; i++) {
           final val = col[indices[i]];

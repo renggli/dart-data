@@ -66,9 +66,9 @@ Vector<T> solveIterative<T>(
       'Iterative solvers only support real numeric types, got ${a.type}',
     );
   }
-  if (method != IterativeMethod.lsqr && a.rowCount != a.colCount) {
+  if (method != IterativeMethod.lsqr && a.rowCount != a.columnCount) {
     throw ArgumentError(
-      'Matrix A must be square, got ${a.rowCount} x ${a.colCount}',
+      'Matrix A must be square, got ${a.rowCount} x ${a.columnCount}',
     );
   }
   if (a.rowCount != b.length) {
@@ -76,9 +76,9 @@ Vector<T> solveIterative<T>(
       'Matrix rowCount (${a.rowCount}) must match vector b length (${b.length})',
     );
   }
-  if (x0 != null && x0.length != a.colCount) {
+  if (x0 != null && x0.length != a.columnCount) {
     throw ArgumentError(
-      'Initial guess x0 length (${x0.length}) must match colCount (${a.colCount})',
+      'Initial guess x0 length (${x0.length}) must match columnCount (${a.columnCount})',
     );
   }
   if (tolerance.isNaN || tolerance < 0.0) {
@@ -168,7 +168,7 @@ Vector<T> _conjugateGradient<T>(
   final field = a.type.field;
   final x =
       x0?.copy() ??
-      Vector<T>.filled(a.colCount, field.additiveIdentity, type: a.type);
+      Vector<T>.filled(a.columnCount, field.additiveIdentity, type: a.type);
   if (b.length == 0) return x;
 
   final residual = b - a.apply(x);
@@ -241,7 +241,7 @@ Vector<T> _gmres<T>(
   final field = a.type.field;
   final x =
       x0?.copy() ??
-      Vector<T>.filled(a.colCount, field.additiveIdentity, type: a.type);
+      Vector<T>.filled(a.columnCount, field.additiveIdentity, type: a.type);
   final dim = b.length;
   if (dim == 0) return x;
 
@@ -395,7 +395,7 @@ Vector<T> _biCgStab<T>(
 }) {
   final field = a.type.field;
   final zero = field.additiveIdentity;
-  final x = x0?.copy() ?? Vector<T>.filled(a.colCount, zero, type: a.type);
+  final x = x0?.copy() ?? Vector<T>.filled(a.columnCount, zero, type: a.type);
   if (b.length == 0) return x;
 
   var residual = b - a.apply(x);
@@ -506,7 +506,7 @@ Vector<T> _minres<T>(
 }) {
   final field = a.type.field;
   final zero = field.additiveIdentity;
-  final x = x0?.copy() ?? Vector<T>.filled(a.colCount, zero, type: a.type);
+  final x = x0?.copy() ?? Vector<T>.filled(a.columnCount, zero, type: a.type);
   final n = b.length;
   if (n == 0) return x;
 
@@ -629,8 +629,8 @@ Vector<T> _lsqr<T>(
 }) {
   final field = a.type.field;
   final zero = field.additiveIdentity;
-  final x = x0?.copy() ?? Vector<T>.filled(a.colCount, zero, type: a.type);
-  if (a.rowCount == 0 || a.colCount == 0) return x;
+  final x = x0?.copy() ?? Vector<T>.filled(a.columnCount, zero, type: a.type);
+  if (a.rowCount == 0 || a.columnCount == 0) return x;
 
   var u = b - a.apply(x);
   var beta = u.norm();
@@ -662,7 +662,7 @@ Vector<T> _lsqr<T>(
   var rhobar = alpha;
 
   // Track solution delta in preconditioned space and lift at exit (or accumulate directly).
-  final ySol = Vector<T>.filled(a.colCount, zero, type: a.type);
+  final ySol = Vector<T>.filled(a.columnCount, zero, type: a.type);
   final normalTol = tolerance * normalRef;
 
   var converged = false;

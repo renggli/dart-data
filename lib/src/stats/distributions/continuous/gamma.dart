@@ -91,7 +91,7 @@ class GammaDistribution extends ContinuousDistribution {
     }
     return (shape - 1.0) * log(x) -
         x / scale -
-        gammaLn(shape) -
+        logGamma(shape) -
         shape * log(scale);
   }
 
@@ -109,13 +109,13 @@ class GammaDistribution extends ContinuousDistribution {
 
   @override
   double inverseCumulativeProbability(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     return gammaPInv(shape, probability) * scale;
   }
 
   @override
   double inverseSurvival(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     return gammaQInv(shape, probability) * scale;
   }
 

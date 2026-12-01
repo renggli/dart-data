@@ -119,7 +119,7 @@ class BinomialDistribution extends DiscreteDistribution {
     if (x < 0 || x > n) return double.negativeInfinity;
     if (p == 0.0) return x == 0 ? 0.0 : double.negativeInfinity;
     if (p == 1.0) return x == n ? 0.0 : double.negativeInfinity;
-    return binomialLn(n, x) + x * log(p) + (n - x) * log1p(-p);
+    return logBinomial(n, x) + x * log(p) + (n - x) * log1p(-p);
   }
 
   @override
@@ -128,7 +128,7 @@ class BinomialDistribution extends DiscreteDistribution {
     if (k >= n) return 1.0;
     if (p == 0.0) return 1.0;
     if (p == 1.0) return 0.0;
-    return betaI(q, n - k, k + 1);
+    return incompleteBeta(q, n - k, k + 1);
   }
 
   @override
@@ -137,7 +137,7 @@ class BinomialDistribution extends DiscreteDistribution {
     if (x >= n) return 0.0;
     if (p == 0.0) return 0.0;
     if (p == 1.0) return 1.0;
-    return betaI(p, x + 1, n - x);
+    return incompleteBeta(p, x + 1, n - x);
   }
 
   @override
@@ -194,7 +194,7 @@ int _sampleBtrs(int n, double p, Random rng) {
   final alpha = (2.83 + 5.1 / b) * spq;
   final lpq = log(p / (1.0 - p));
   final m = ((n + 1) * p).floor();
-  final h = factorialLn(m) + factorialLn(n - m);
+  final h = logFactorial(m) + logFactorial(n - m);
 
   for (;;) {
     final u = rng.nextDouble() - 0.5;
@@ -203,7 +203,7 @@ int _sampleBtrs(int n, double p, Random rng) {
     if (k < 0 || k > n) continue;
     final v = nextOpenUnit(rng);
     final logRatio = log(v * alpha / (a / (us * us) + b));
-    final target = h - factorialLn(k) - factorialLn(n - k) + (k - m) * lpq;
+    final target = h - logFactorial(k) - logFactorial(n - k) + (k - m) * lpq;
     if (logRatio <= target) {
       return k;
     }

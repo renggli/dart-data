@@ -20,8 +20,11 @@ void main() {
       );
       check(res).isNotNull();
       final env = {'x': 0.4, 'n': 1.5};
-      check((res!.derivative('x').evaluate(env) - expr.evaluate(env)).abs())
-          .isCloseTo(0.0, 1e-8);
+      check(
+        (res!.derivative('x').evaluate(context: env) -
+                expr.evaluate(context: env))
+            .abs(),
+      ).isCloseTo(0.0, 1e-8);
     });
 
     test('replaces tan in Weierstrass substitution helper', () {
@@ -66,9 +69,9 @@ void main() {
       check(zeroExpTrig).isNotNull();
       final zEnv = {'x': 0.4, 'a': 0.3, 'b': 0.8};
       check(
-        (zeroExpTrig!.derivative('x').evaluate(zEnv) -
+        (zeroExpTrig!.derivative('x').evaluate(context: zEnv) -
                 Expr.parse('sin(a + b * x)^(-1.0) * cos(a + b * x)^3')
-                    .evaluate(zEnv))
+                    .evaluate(context: zEnv))
             .abs(),
       ).isCloseTo(0.0, 1e-8);
     });

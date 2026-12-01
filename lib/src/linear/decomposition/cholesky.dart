@@ -46,8 +46,8 @@ class CholeskyDecomposition<T> {
         matrix.type.field.additiveIdentity,
         type: matrix.type,
       ),
-      _isSymmetricPositiveDefinite = matrix.rowCount == matrix.colCount {
-    if (matrix.rowCount != matrix.colCount) {
+      _isSymmetricPositiveDefinite = matrix.rowCount == matrix.columnCount {
+    if (matrix.rowCount != matrix.columnCount) {
       return;
     }
     if (matrix.tensor.data is Float32List && _l.tensor.data is Float32List) {
@@ -71,7 +71,7 @@ class CholeskyDecomposition<T> {
   Matrix<T> get l => _l.copy();
 
   /// Returns the determinant of `A = (prod L_ii) * conj(prod L_ii)`.
-  T get det {
+  T get determinant {
     if (!_isSymmetricPositiveDefinite) {
       throw StateError('Matrix is not symmetric positive definite.');
     }
@@ -110,7 +110,7 @@ class CholeskyDecomposition<T> {
   /// Solves `A * x = b` for vector `x`.
   Vector<T> solveVector(Vector<T> b) {
     final mat = solve(b.toMatrix());
-    return mat.col(0);
+    return mat.column(0);
   }
 
   void _decomposeFloat32(Matrix<double> matrix, Matrix<double> l) {
@@ -278,7 +278,7 @@ class CholeskyDecomposition<T> {
 
   Matrix<double> _solveFloat64(Matrix<double> b) {
     final lData = _l.tensor.data as Float64List;
-    final nx = b.colCount;
+    final nx = b.columnCount;
     final result = Matrix<double>.generate(
       _n,
       nx,
@@ -320,7 +320,7 @@ class CholeskyDecomposition<T> {
 
   Matrix<double> _solveFloat32(Matrix<double> b) {
     final lData = _l.tensor.data as Float32List;
-    final nx = b.colCount;
+    final nx = b.columnCount;
     final result = Matrix<double>.generate(
       _n,
       nx,
@@ -362,7 +362,7 @@ class CholeskyDecomposition<T> {
 
   Matrix<T> _solveGeneric(Matrix<T> b) {
     final field = _type.field;
-    final nx = b.colCount;
+    final nx = b.columnCount;
     final result = b.copy();
 
     // Solve L * Y = B

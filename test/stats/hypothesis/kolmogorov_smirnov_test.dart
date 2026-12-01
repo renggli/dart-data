@@ -118,38 +118,38 @@ void main() {
     );
   });
 
-  group('kolmogorovSmirnovTwoSample', () {
+  group('kolmogorovSmirnovTwoSampleTest', () {
     test('compares two empirical samples via asymptotic and exact DP paths', () {
       const normal = NormalDistribution.standard();
       final sample1 = normal.samples(random: math.Random(1)).take(120).toList();
       final sample2 = normal.samples(random: math.Random(2)).take(120).toList();
 
-      final resSame = kolmogorovSmirnovTwoSample(sample1, sample2);
+      final resSame = kolmogorovSmirnovTwoSampleTest(sample1, sample2);
       check(resSame.isSignificant).isFalse;
       check(resSame.pValue).isGreaterThan(0.05);
 
       final shifted = [for (final x in sample1) x + 3.0];
-      final resDiff = kolmogorovSmirnovTwoSample(sample1, shifted);
+      final resDiff = kolmogorovSmirnovTwoSampleTest(sample1, shifted);
       check(resDiff.isSignificant).isTrue;
       check(resDiff.pValue).isLessThan(1e-4);
 
       // Exact untied small two-sample DP checks:
       // [1, 2] vs [3, 4] has D = 1.0 => exact P(twoSided) = 2 / C(4, 2) = 1/3, P(greater) = 1/6.
-      final exactTwo = kolmogorovSmirnovTwoSample(
+      final exactTwo = kolmogorovSmirnovTwoSampleTest(
         const [1.0, 2.0],
         const [3.0, 4.0],
       );
       check(exactTwo.statistic).equals(1.0);
       check(exactTwo.pValue).isCloseTo(1.0 / 3.0, 1e-12);
 
-      final exactGreater = kolmogorovSmirnovTwoSample(
+      final exactGreater = kolmogorovSmirnovTwoSampleTest(
         const [1.0, 2.0],
         const [3.0, 4.0],
         alternative: AlternativeHypothesis.greater,
       );
       check(exactGreater.pValue).isCloseTo(1.0 / 6.0, 1e-12);
 
-      final exactLess = kolmogorovSmirnovTwoSample(
+      final exactLess = kolmogorovSmirnovTwoSampleTest(
         const [1.0, 2.0],
         const [3.0, 4.0],
         alternative: AlternativeHypothesis.less,
@@ -159,7 +159,7 @@ void main() {
 
       // Non-trivial intermediate 0 < D < 1 exact lattice DP across alternatives
       // plus trailing sample1 elements after sample2 ends.
-      final midTwo = kolmogorovSmirnovTwoSample(
+      final midTwo = kolmogorovSmirnovTwoSampleTest(
         const [1.0, 2.0, 5.0, 7.0],
         const [3.0, 4.0, 6.0, 8.0],
       );
@@ -167,7 +167,7 @@ void main() {
       check(midTwo.pValue).isGreaterThan(0.1);
       check(midTwo.pValue).isLessThan(1.0);
 
-      final midGreater = kolmogorovSmirnovTwoSample(
+      final midGreater = kolmogorovSmirnovTwoSampleTest(
         const [1.0, 2.0, 5.0, 7.0],
         const [3.0, 4.0, 6.0, 8.0],
         alternative: AlternativeHypothesis.greater,
@@ -175,7 +175,7 @@ void main() {
       check(midGreater.statistic).isCloseTo(0.5, 1e-12);
       check(midGreater.pValue).isLessThan(midTwo.pValue);
 
-      final midLess = kolmogorovSmirnovTwoSample(
+      final midLess = kolmogorovSmirnovTwoSampleTest(
         const [3.0, 4.0, 6.0, 9.0],
         const [1.0, 2.0, 5.0, 7.0],
         alternative: AlternativeHypothesis.less,
@@ -185,26 +185,26 @@ void main() {
     });
 
     test('handles ties, NaN, empty samples, and invalid alpha', () {
-      final tiedRes = kolmogorovSmirnovTwoSample(
+      final tiedRes = kolmogorovSmirnovTwoSampleTest(
         const [1.0, 2.0, 2.0, 3.0],
         const [2.0, 3.0, 4.0, 5.0],
         alternative: AlternativeHypothesis.less,
       );
       check(tiedRes.pValue).isGreaterThan(0.0);
 
-      final nanRes = kolmogorovSmirnovTwoSample(
+      final nanRes = kolmogorovSmirnovTwoSampleTest(
         const [1.0, 2.0],
         const [double.nan, 3.0],
       );
       check(nanRes.statistic.isNaN).isTrue;
       check(nanRes.pValue.isNaN).isTrue;
 
-      check(() => kolmogorovSmirnovTwoSample(const <double>[], const [1.0]))
+      check(() => kolmogorovSmirnovTwoSampleTest(const <double>[], const [1.0]))
           .throws<ArgumentError>();
-      check(() => kolmogorovSmirnovTwoSample(const [1.0], const <double>[]))
+      check(() => kolmogorovSmirnovTwoSampleTest(const [1.0], const <double>[]))
           .throws<ArgumentError>();
       check(
-        () => kolmogorovSmirnovTwoSample(
+        () => kolmogorovSmirnovTwoSampleTest(
           const [1.0, 2.0],
           const [3.0, 4.0],
           alpha: 1.0,

@@ -14,15 +14,15 @@ void main() {
       final eq = Relational.equal(x, IntegerNumber.zero);
       final ne = Relational.notEqual(x, IntegerNumber.zero);
 
-      check(lt.evaluate({'x': -1.0})).equals(1.0);
-      check(lt.evaluate({'x': 0.0})).equals(0.0);
+      check(lt.evaluate(context: {'x': -1.0})).equals(1.0);
+      check(lt.evaluate(context: {'x': 0.0})).equals(0.0);
 
-      check(le.evaluate({'x': 0.0})).equals(1.0);
-      check(gt.evaluate({'x': 1.0})).equals(1.0);
-      check(ge.evaluate({'x': 0.0})).equals(1.0);
-      check(eq.evaluate({'x': 0.0})).equals(1.0);
-      check(ne.evaluate({'x': 1.0})).equals(1.0);
-      check(ne.evaluate({'x': 0.0})).equals(0.0);
+      check(le.evaluate(context: {'x': 0.0})).equals(1.0);
+      check(gt.evaluate(context: {'x': 1.0})).equals(1.0);
+      check(ge.evaluate(context: {'x': 0.0})).equals(1.0);
+      check(eq.evaluate(context: {'x': 0.0})).equals(1.0);
+      check(ne.evaluate(context: {'x': 1.0})).equals(1.0);
+      check(ne.evaluate(context: {'x': 0.0})).equals(0.0);
 
       for (final (node, build)
           in <(Relational, Relational Function(Expr, Expr))>[

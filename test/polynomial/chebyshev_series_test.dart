@@ -204,14 +204,15 @@ void main() {
 
     test('integrate satisfies fundamental theorem of calculus on [a, b]', () {
       final zero = ChebyshevSeries.fromCoefficients(const [], a: 1.0, b: 5.0);
-      final intZero = zero.integrate(7.0);
+      final intZero = zero.integrate(constant: 7.0);
       check(intZero.evaluate(3.0)).equals(7.0);
 
-      check(() => zero.integrate(double.infinity)).throws<ArgumentError>();
+      check(() => zero.integrate(constant: double.infinity))
+          .throws<ArgumentError>();
 
       // Constant integral
       final c = ChebyshevSeries.fromCoefficients([3.0], a: 1.0, b: 5.0);
-      final intC = c.integrate(2.0);
+      final intC = c.integrate(constant: 2.0);
       check(intC.evaluate(1.0)).isCloseTo(2.0, 1e-14);
       check(intC.evaluate(5.0)).isCloseTo(14.0, 1e-14);
 
@@ -222,7 +223,9 @@ void main() {
         a: 0.0,
         b: math.pi,
       );
-      final antideriv = sinSeries.integrate(-1.0); // -cos(x), F(0) = -1
+      final antideriv = sinSeries.integrate(
+        constant: -1.0,
+      ); // -cos(x), F(0) = -1
       check(antideriv.evaluate(0.0)).isCloseTo(-1.0, 1e-14);
       check(antideriv.evaluate(math.pi)).isCloseTo(1.0, 1e-13);
       check(antideriv.evaluate(math.pi / 2.0)).isCloseTo(0.0, 1e-13);

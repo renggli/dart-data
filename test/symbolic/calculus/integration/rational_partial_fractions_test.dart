@@ -11,8 +11,8 @@ void main() {
       final res = tryDistinctLinearPartialFractions(left, right, 'x');
       check(res).isNotNull();
       check(
-        (res!.derivative('x').evaluate({'x': 0.5}) -
-                (left / right).evaluate({'x': 0.5}))
+        (res!.derivative('x').evaluate(context: {'x': 0.5}) -
+                (left / right).evaluate(context: {'x': 0.5}))
             .abs(),
       ).isLessThan(1e-10);
     });
@@ -47,8 +47,8 @@ void main() {
       );
       check(res).isNotNull();
       check(
-        (res!.derivative('x').evaluate({'x': 1.2, 'y': 2.5}) -
-                (left / (t1 + t2)).evaluate({'x': 1.2, 'y': 2.5}))
+        (res!.derivative('x').evaluate(context: {'x': 1.2, 'y': 2.5}) -
+                (left / (t1 + t2)).evaluate(context: {'x': 1.2, 'y': 2.5}))
             .abs(),
       ).isLessThan(1e-9);
     });

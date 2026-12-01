@@ -112,7 +112,7 @@ HypothesisTestResult kolmogorovSmirnovTest(
 ///
 /// Throws [ArgumentError] if either sample is empty or [alpha] is outside
 /// `(0, 1)`. Returns `NaN` statistic and p-value if any observation is `NaN`.
-HypothesisTestResult kolmogorovSmirnovTwoSample(
+HypothesisTestResult kolmogorovSmirnovTwoSampleTest(
   Iterable<num> sample1,
   Iterable<num> sample2, {
   AlternativeHypothesis alternative = AlternativeHypothesis.twoSided,
@@ -248,7 +248,7 @@ double _smirnovOneSidedExactPValue(double d, int n) {
     if (p1 <= 0.0) continue;
     final logTerm =
         logD +
-        binomialLn(n, j) +
+        logBinomial(n, j) +
         (n - j) * math.log(p1) +
         (j - 1) * math.log(p2);
     if (logTerm > -745.0) {
@@ -269,11 +269,11 @@ double _kolmogorovExactCdf(double d, int n) {
   final m = 2 * k - 1;
   final h = k.toDouble() - n * d;
 
-  // Precompute reciprocal factorials 1 / r! via gammaLn to avoid overflow above 170!.
+  // Precompute reciprocal factorials 1 / r! via logGamma to avoid overflow above 170!.
   final invFact = Float64List(m + 1);
   invFact[0] = 1.0;
   for (var r = 1; r <= m; r++) {
-    invFact[r] = math.exp(-gammaLn(r + 1.0));
+    invFact[r] = math.exp(-logGamma(r + 1.0));
   }
 
   final hMat = Float64List(m * m);
@@ -327,7 +327,7 @@ double _twoSampleExactPValue(
 ) {
   if (dStat <= 0.0) return 1.0;
   if (dStat >= 1.0) {
-    final totalPaths = math.exp(binomialLn(n1 + n2, n1));
+    final totalPaths = math.exp(logBinomial(n1 + n2, n1));
     if (alternative == AlternativeHypothesis.twoSided) {
       return (2.0 / totalPaths).clamp(0.0, 1.0);
     }

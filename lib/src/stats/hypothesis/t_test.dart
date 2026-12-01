@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import '../distributions/continuous/student_t.dart';
+import '../distributions/continuous/student.dart';
 import 'hypothesis_test_result.dart';
 import 'utils.dart';
 
@@ -16,9 +16,9 @@ import 'utils.dart';
 /// if any observation is non-finite.
 ///
 /// ```dart
-/// final res = tTestOneSample([10.0, 11.0, 9.5, 10.5, 10.2], mu0: 10.0);
+/// final res = oneSampleTTest([10.0, 11.0, 9.5, 10.5, 10.2], mu0: 10.0);
 /// ```
-HypothesisTestResult tTestOneSample(
+HypothesisTestResult oneSampleTTest(
   Iterable<num> sample, {
   double mu0 = 0.0,
   AlternativeHypothesis alternative = AlternativeHypothesis.twoSided,
@@ -68,9 +68,9 @@ HypothesisTestResult tTestOneSample(
 /// p-value if any observation is non-finite.
 ///
 /// ```dart
-/// final res = tTestTwoSample([1.0, 2.0, 3.0], [4.0, 5.0, 6.0]);
+/// final res = twoSampleTTest([1.0, 2.0, 3.0], [4.0, 5.0, 6.0]);
 /// ```
-HypothesisTestResult tTestTwoSample(
+HypothesisTestResult twoSampleTTest(
   Iterable<num> sample1,
   Iterable<num> sample2, {
   double mu0 = 0.0,
@@ -159,7 +159,7 @@ HypothesisTestResult tTestTwoSample(
 ///
 /// Throws [ArgumentError] if samples differ in length, have fewer than 2 pairs,
 /// [mu0] is not finite, or [alpha] is outside `(0, 1)`.
-HypothesisTestResult tTestPaired(
+HypothesisTestResult pairedTTest(
   Iterable<num> sample1,
   Iterable<num> sample2, {
   double mu0 = 0.0,
@@ -186,7 +186,7 @@ HypothesisTestResult tTestPaired(
   if (iter2.moveNext()) {
     throw ArgumentError('Paired samples must have equal length');
   }
-  final res = tTestOneSample(
+  final res = oneSampleTTest(
     diffs,
     mu0: mu0,
     alternative: alternative,

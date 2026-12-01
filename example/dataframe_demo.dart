@@ -29,8 +29,8 @@ void main() {
 
   // 3. GroupBy aggregations across categories
   final irisSummary = iris.groupBy(['species']).aggregate({
-    'sepal_length': [Agg.mean, Agg.std],
-    'petal_length': [Agg.mean, Agg.max],
+    'sepal_length': [Aggregation.mean, Aggregation.standardDeviation],
+    'petal_length': [Aggregation.mean, Aggregation.max],
   });
   stdout.writeln('\n3. Iris species summary:\n$irisSummary');
 

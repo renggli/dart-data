@@ -12,7 +12,7 @@ void main() {
     test('filled constructor', () {
       final m = Float64Matrix.filled(2, 3, 1.5);
       check(m.rowCount).equals(2);
-      check(m.colCount).equals(3);
+      check(m.columnCount).equals(3);
       check(m.asTypedList).isA<Float64List>();
       check(m.asTypedList).deepEquals([1.5, 1.5, 1.5, 1.5, 1.5, 1.5]);
       check(m.get(1, 2)).equals(1.5);
@@ -52,7 +52,7 @@ void main() {
           6.0,
         ]);
         check(m.rowCount).equals(2);
-        check(m.colCount).equals(3);
+        check(m.columnCount).equals(3);
         check(m.get(0, 2)).equals(3.0);
 
         final mc = Float64Matrix.fromPackedColumns(2, 3, [
@@ -127,7 +127,7 @@ void main() {
       final r0 = m.row(0);
       check(r0.toList()).deepEquals([1.0, 2.0, 3.0]);
 
-      final c1 = m.col(1);
+      final c1 = m.column(1);
       check(c1.toList()).deepEquals([2.0, 5.0]);
 
       final sq = Float64Matrix.fromPackedRows(2, 2, [1.0, 2.0, 3.0, 4.0]);
@@ -136,7 +136,7 @@ void main() {
 
       final t = m.transposed;
       check(t.rowCount).equals(3);
-      check(t.colCount).equals(2);
+      check(t.columnCount).equals(2);
       check(t.get(0, 1)).equals(4.0);
       check(t.get(2, 0)).equals(3.0);
     });
@@ -163,7 +163,7 @@ void main() {
       // [4*7+5*9+6*2, 4*8+5*1+6*3] = [28+45+12, 32+5+18] = [85, 55]
       final c = a * b;
       check(c.rowCount).equals(2);
-      check(c.colCount).equals(2);
+      check(c.columnCount).equals(2);
       check(c.asTypedList).deepEquals([31.0, 19.0, 85.0, 55.0]);
     });
 
@@ -259,7 +259,7 @@ void main() {
         30.0,
         40.0,
       ]);
-      final offsetMat = full.subMatrix(rowStart: 1, colStart: 1);
+      final offsetMat = full.subMatrix(rowStart: 1, columnStart: 1);
       final sumOffset = a + offsetMat;
       check(sumOffset.asTypedList).deepEquals([11.0, 22.0, 33.0, 44.0]);
       final diffOffset = a - offsetMat;
@@ -274,7 +274,7 @@ void main() {
         30.0,
         40.0,
       ]);
-      final contigOffsetMat = fullRows.subMatrix(rowStart: 1, colStart: 0);
+      final contigOffsetMat = fullRows.subMatrix(rowStart: 1, columnStart: 0);
       check((a + contigOffsetMat).asTypedList)
           .deepEquals([11.0, 22.0, 33.0, 44.0]);
       check((a - contigOffsetMat).asTypedList)
@@ -306,11 +306,11 @@ void main() {
       final sub = full.subMatrix(
         rowStart: 0,
         rowEnd: 2,
-        colStart: 0,
-        colEnd: 2,
+        columnStart: 0,
+        columnEnd: 2,
       );
       check(sub.rowCount).equals(2);
-      check(sub.colCount).equals(2);
+      check(sub.columnCount).equals(2);
       check(sub.get(0, 0)).equals(1.0);
       check(sub.get(1, 1)).equals(5.0);
 
@@ -346,10 +346,10 @@ void main() {
 
       check(() => sub.row(2)).throws<RangeError>();
       check(() => sub.row(-3)).throws<RangeError>();
-      check(() => sub.col(2)).throws<RangeError>();
-      check(() => sub.col(-3)).throws<RangeError>();
+      check(() => sub.column(2)).throws<RangeError>();
+      check(() => sub.column(-3)).throws<RangeError>();
       check(sub.row(-1).toList()).deepEquals([4.0, 5.0]);
-      check(sub.col(-1).toList()).deepEquals([2.0, 5.0]);
+      check(sub.column(-1).toList()).deepEquals([2.0, 5.0]);
 
       // getUnchecked and setUnchecked bypass bounds checks
       check(sub.getUnchecked(0, 2)).equals(3.0);
@@ -366,7 +366,7 @@ void main() {
 
         final copied = Float64Matrix.fromDoubleMatrix(f32Mat);
         check(copied.rowCount).equals(2);
-        check(copied.colCount).equals(2);
+        check(copied.columnCount).equals(2);
         check(copied.asTypedList).isA<Float64List>();
         check(copied.asTypedList).deepEquals([1.0, 1.0, 1.0, 1.0]);
         copied.set(0, 0, 42.0);
@@ -412,7 +412,7 @@ void main() {
       final kron = a.kronecker(b);
       check(kron).isA<Float64Matrix>();
       check(kron.rowCount).equals(4);
-      check(kron.colCount).equals(4);
+      check(kron.columnCount).equals(4);
       check(kron.toNestedList()).deepEquals([
         [0.0, 5.0, 0.0, 10.0],
         [6.0, 7.0, 12.0, 14.0],
@@ -456,14 +456,14 @@ void main() {
       final ct = m.conjugateTranspose;
       check(ct).isA<Float64Matrix>();
       check(ct.rowCount).equals(3);
-      check(ct.colCount).equals(2);
+      check(ct.columnCount).equals(2);
       check(ct.get(2, 1)).equals(6.0);
     });
 
-    test('syrk updates explicit Float64Matrix target', () {
+    test('symmetricRankKUpdate updates explicit Float64Matrix target', () {
       final a = Float64Matrix.fromPackedRows(2, 2, [1.0, 2.0, 3.0, 4.0]);
       final target = Float64Matrix.identity(2);
-      final out = a.syrk(alpha: 1.0, beta: 2.0, target: target);
+      final out = a.symmetricRankKUpdate(alpha: 1.0, beta: 2.0, target: target);
       check(identical(out, target)).isTrue;
       check(target.get(0, 0)).isCloseTo(7.0, 1e-10);
       check(target.get(0, 1)).isCloseTo(11.0, 1e-10);

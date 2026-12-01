@@ -30,7 +30,7 @@ class _MinimalContinuousDistribution extends ContinuousDistribution {
 
   @override
   double inverseCumulativeProbability(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     return math.tan(math.pi * (probability - 0.5));
   }
 

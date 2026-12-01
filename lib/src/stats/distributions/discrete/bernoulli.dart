@@ -101,13 +101,13 @@ class BernoulliDistribution extends DiscreteDistribution {
 
   @override
   int inverseCumulativeProbability(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     return probability <= q ? 0 : 1;
   }
 
   @override
   int inverseSurvival(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     return probability >= p ? 0 : 1;
   }
 

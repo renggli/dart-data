@@ -193,7 +193,7 @@ void main() {
         columnTypes: {'x': DataType.int32, 'y': DataType.string},
       );
       check(dfEmptyTyped.rowCount).equals(0);
-      check(dfEmptyTyped['x'].dataType).equals(DataType.int32);
+      check(dfEmptyTyped['x'].type).equals(DataType.int32);
 
       // readChunks with header: false
       final chunksNoHeader = await CsvStream.readChunks(
@@ -252,7 +252,7 @@ void main() {
         const csv64 = 'id\n5000000000\n\n-5000000000\n';
         final df = await CsvStream.readStream(Stream.value(csv64));
         check(df.rowCount).equals(3);
-        check(df['id'].dataType).equals(DataType.int64);
+        check(df['id'].type).equals(DataType.int64);
         check(df['id'].toList()).deepEquals([5000000000, null, -5000000000]);
       },
     );
@@ -282,8 +282,8 @@ void main() {
           chunkSize: 2,
         ).toList();
         check(chunks.length).equals(2);
-        check(chunks[0]['val'].dataType).equals(DataType.int32);
-        check(chunks[1]['val'].dataType).equals(DataType.int32);
+        check(chunks[0]['val'].type).equals(DataType.int32);
+        check(chunks[1]['val'].type).equals(DataType.int32);
       },
     );
 
@@ -310,13 +310,13 @@ void main() {
 
       // Chunk 1: a is nulls, b has [null, 10] (int32)
       check(chunks[0]['a'].toList()).deepEquals([null, null]);
-      check(chunks[0]['b'].dataType).equals(DataType.int32);
+      check(chunks[0]['b'].type).equals(DataType.int32);
       check(chunks[0]['b'].toList()).deepEquals([null, 10]);
 
       // Chunk 2: a should infer int32 (not locked to string), b widens to float64
-      check(chunks[1]['a'].dataType).equals(DataType.int32);
+      check(chunks[1]['a'].type).equals(DataType.int32);
       check(chunks[1]['a'].toList()).deepEquals([42]);
-      check(chunks[1]['b'].dataType).equals(DataType.float64);
+      check(chunks[1]['b'].type).equals(DataType.float64);
       check(chunks[1]['b'].toList()).deepEquals([20.5]);
     });
 
@@ -364,8 +364,8 @@ void main() {
         chunkSize: 1,
       ).toList();
       check(chunks.length).equals(2);
-      check(chunks[0]['n'].dataType).equals(DataType.int64);
-      check(chunks[1]['n'].dataType).equals(DataType.int64);
+      check(chunks[0]['n'].type).equals(DataType.int64);
+      check(chunks[1]['n'].type).equals(DataType.int64);
 
       check(() => CsvStreamTransformer(separator: '"', quoteChar: '"'))
           .throws<ArgumentError>();
@@ -395,8 +395,8 @@ void main() {
         chunkSize: 1,
       ).toList();
       check(inferredChunks.length).equals(2);
-      check(inferredChunks[0]['x'].dataType).equals(DataType.int32);
-      check(inferredChunks[1]['x'].dataType).equals(DataType.int32);
+      check(inferredChunks[0]['x'].type).equals(DataType.int32);
+      check(inferredChunks[1]['x'].type).equals(DataType.int32);
       check(inferredChunks[1]['x'].toList()).deepEquals([null]);
     });
   });

@@ -26,4 +26,5 @@ Complex factorialComplex(Complex z) => gammaComplex(z + Complex.one);
 /// Returns `double.nan` for `n < 0` or `NaN`, and `double.infinity` for `+∞`.
 ///
 /// See https://en.wikipedia.org/wiki/Factorial for details.
-double factorialLn(num n) => n.isNaN || n < 0.0 ? double.nan : gammaLn(1.0 + n);
+double logFactorial(num n) =>
+    n.isNaN || n < 0.0 ? double.nan : logGamma(1.0 + n);

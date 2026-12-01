@@ -13,31 +13,34 @@ void main() {
   final wishart = WishartDistribution(scale, 6.0);
 
   group('WishartDistribution parameters and moments', () {
-    test('exposes dimensions, scale, dof, mean, mode, and variance', () {
-      check(wishart.dimensions).equals(2);
-      check(wishart.dof).equals(6.0);
-      check(wishart.scale).equals(scale);
+    test(
+      'exposes dimensions, scale, degreesOfFreedom, mean, mode, and variance',
+      () {
+        check(wishart.dimensions).equals(2);
+        check(wishart.degreesOfFreedom).equals(6.0);
+        check(wishart.scale).equals(scale);
 
-      final mean = wishart.mean;
-      check(mean[0][0]).isCloseTo(12.0, 1e-12);
-      check(mean[0][1]).isCloseTo(3.0, 1e-12);
-      check(mean[1][1]).isCloseTo(9.0, 1e-12);
+        final mean = wishart.mean;
+        check(mean[0][0]).isCloseTo(12.0, 1e-12);
+        check(mean[0][1]).isCloseTo(3.0, 1e-12);
+        check(mean[1][1]).isCloseTo(9.0, 1e-12);
 
-      // mode = (6 - 2 - 1) * V = 3 * V
-      final mode = wishart.mode;
-      check(mode[0][0]).isCloseTo(6.0, 1e-12);
-      check(mode[0][1]).isCloseTo(1.5, 1e-12);
+        // mode = (6 - 2 - 1) * V = 3 * V
+        final mode = wishart.mode;
+        check(mode[0][0]).isCloseTo(6.0, 1e-12);
+        check(mode[0][1]).isCloseTo(1.5, 1e-12);
 
-      // When nu < p + 1, mode is NaN matrix
-      final lowDof = WishartDistribution(scale, 2.0);
-      check(lowDof.mode[0][0].isNaN).isTrue;
+        // When nu < p + 1, mode is NaN matrix
+        final lowDof = WishartDistribution(scale, 2.0);
+        check(lowDof.mode[0][0].isNaN).isTrue;
 
-      // Var(X_00) = 6 * (4 + 4) = 48; Var(X_01) = 6 * (0.25 + 3) = 19.5
-      final vari = wishart.variance;
-      check(vari[0][0]).isCloseTo(48.0, 1e-12);
-      check(vari[0][1]).isCloseTo(19.5, 1e-12);
-      check(vari[1][1]).isCloseTo(27.0, 1e-12);
-    });
+        // Var(X_00) = 6 * (4 + 4) = 48; Var(X_01) = 6 * (0.25 + 3) = 19.5
+        final vari = wishart.variance;
+        check(vari[0][0]).isCloseTo(48.0, 1e-12);
+        check(vari[0][1]).isCloseTo(19.5, 1e-12);
+        check(vari[1][1]).isCloseTo(27.0, 1e-12);
+      },
+    );
   });
 
   group('WishartDistribution probabilities and sampling', () {

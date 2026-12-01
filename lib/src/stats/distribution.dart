@@ -67,7 +67,7 @@ abstract class Distribution<T extends num> with ToStringPrinter {
 
   /// Returns the inverse survival function for [probability] in `[0, 1]`.
   T inverseSurvival(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     return inverseCumulativeProbability(1.0 - probability);
   }
 

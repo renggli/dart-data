@@ -201,7 +201,7 @@ void main() {
       );
       check(df.rowCount).equals(2);
       check(df.columnNames).deepEquals(['first', 'score']);
-      check(df['score'].dataType).equals(DataType.float64);
+      check(df['score'].type).equals(DataType.float64);
       check(df['score'].toList()).deepEquals([95.5, 88.0]);
     });
 
@@ -306,9 +306,9 @@ void main() {
         orient: JsonOrient.columns,
         columnTypes: {'a': DataType.float64, 'b': DataType.int32},
       );
-      check(df['a'].dataType).equals(DataType.float64);
+      check(df['a'].type).equals(DataType.float64);
       check(df['a'].toList()).deepEquals([1.0, 2.0]);
-      check(df['b'].dataType).equals(DataType.int32);
+      check(df['b'].type).equals(DataType.int32);
       check(df['b'].toList()).deepEquals([10, 20]);
     });
   });

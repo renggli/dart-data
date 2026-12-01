@@ -41,7 +41,7 @@ class ValidityMask {
   ///
   /// If [nullCount] is not specified, it is computed using bit-parallel
   /// population count from [BitUint32Extension.bitCount].
-  factory fromBytes(int length, Uint8List bytes, [int? nullCount]) {
+  factory fromBytes(int length, Uint8List bytes, {int? nullCount}) {
     RangeError.checkNotNegative(length, 'length');
     if (nullCount != null) {
       RangeError.checkValueInInterval(nullCount, 0, length, 'nullCount');

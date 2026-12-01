@@ -27,21 +27,21 @@ void main() {
     });
   });
 
-  group('permutationLn', () {
-    test('avoids cancellation for small k and matches gammaLn', () {
-      check(permutationLn(5, 2)).isCloseTo(math.log(20.0), 1e-14);
-      check(permutationLn(1e10, 2))
+  group('logPermutation', () {
+    test('avoids cancellation for small k and matches logGamma', () {
+      check(logPermutation(5, 2)).isCloseTo(math.log(20.0), 1e-14);
+      check(logPermutation(1e10, 2))
           .isCloseTo(math.log(1e10) + math.log(1e10 - 1.0), 1e-14);
-      check(permutationLn(100, 50))
-          .isCloseTo(gammaLn(101) - gammaLn(51), 1e-13);
+      check(logPermutation(100, 50))
+          .isCloseTo(logGamma(101) - logGamma(51), 1e-13);
     });
 
     test('handles boundaries and non-finite inputs', () {
-      check(permutationLn(5, 0)).equals(0.0);
-      check(permutationLn(5, 6)).isNaN;
-      check(permutationLn(double.infinity, 2)).equals(double.infinity);
-      check(permutationLn(double.infinity, double.infinity)).isNaN;
-      check(permutationLn(double.nan, 2)).isNaN;
+      check(logPermutation(5, 0)).equals(0.0);
+      check(logPermutation(5, 6)).isNaN;
+      check(logPermutation(double.infinity, 2)).equals(double.infinity);
+      check(logPermutation(double.infinity, double.infinity)).isNaN;
+      check(logPermutation(double.nan, 2)).isNaN;
     });
   });
 

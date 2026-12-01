@@ -7,16 +7,16 @@
 ///
 /// ## Implemented Function Families
 ///
-/// - **Gamma & Factorial Functions** ([gamma], [gammaComplex], [gammaLn],
-///   [gammaLnComplex], [gammaP], [gammaQ], [gammaPInv], [gammaQInv],
+/// - **Gamma & Factorial Functions** ([gamma], [gammaComplex], [logGamma],
+///   [logGammaComplex], [gammaP], [gammaQ], [gammaPInv], [gammaQInv],
 ///   [lowerGamma], [lowerGammaComplex], [upperGamma], [upperGammaComplex],
-///   [factorial], [factorialComplex], [factorialLn], [binomial],
-///   [binomialComplex], [binomialLn], [permutation], [permutationComplex],
-///   [permutationLn]): The continuous extension of the factorial
+///   [factorial], [factorialComplex], [logFactorial], [binomial],
+///   [binomialComplex], [logBinomial], [permutation], [permutationComplex],
+///   [logPermutation]): The continuous extension of the factorial
 ///   `Γ(n) = (n - 1)!` and its regularized and unregularized incomplete forms,
 ///   evaluated via 15-term Lanczos approximation with 15-16 digits of precision.
-/// - **Beta Functions** ([beta], [betaComplex], [betaLn], [betaLnComplex],
-///   [betaI], [betaIInv]): Euler's integral of the first kind `B(a, b)`, and
+/// - **Beta Functions** ([beta], [betaComplex], [logBeta], [logBetaComplex],
+///   [incompleteBeta], [inverseIncompleteBeta]): Euler's integral of the first kind `B(a, b)`, and
 ///   the regularized incomplete beta function and its inverse.
 /// - **Psi, Zeta & Polylogarithm Functions** ([digamma], [digammaComplex],
 ///   [polygamma], [polygammaComplex], [zeta], [zetaComplex], [hurwitzZeta],

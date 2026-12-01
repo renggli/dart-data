@@ -35,7 +35,7 @@ void main() {
 
       // A * v_i == lambda_i * v_i
       for (var i = 0; i < 3; i++) {
-        final colI = vMat.col(i);
+        final colI = vMat.column(i);
         final aCol = a.apply(colI);
         final lambdaCol = colI.scale(vals[i]);
         for (var k = 0; k < 3; k++) {
@@ -168,7 +168,7 @@ void main() {
       check(eig.realEigenvalues[1]).isCloseTo(3.0, 1e-9);
     });
 
-    test('non-square matrix with rowCount > colCount throws', () {
+    test('non-square matrix with rowCount > columnCount throws', () {
       final a = Matrix<double>.fromRows([
         [1.0, 2.0],
         [3.0, 4.0],
@@ -487,9 +487,9 @@ void main() {
       check(eig.realEigenvalues.length).equals(0);
       check(eig.imagEigenvalues.length).equals(0);
       check(eig.v.rowCount).equals(0);
-      check(eig.v.colCount).equals(0);
+      check(eig.v.columnCount).equals(0);
       check(eig.d.rowCount).equals(0);
-      check(eig.d.colCount).equals(0);
+      check(eig.d.columnCount).equals(0);
     });
 
     test('non-square complex matrix throws ArgumentError', () {

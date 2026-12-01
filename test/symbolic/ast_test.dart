@@ -38,7 +38,7 @@ void main() {
         Mul.of([IntegerNumber.two, y]),
       ]);
       final sub = expr.substitute('x', IntegerNumber.of(5));
-      check(sub.evaluate({'y': 3.0})).equals(11.0);
+      check(sub.evaluate(context: {'y': 3.0})).equals(11.0);
     });
 
     test('evaluates isReal across calculus, piecewise, and function nodes', () {

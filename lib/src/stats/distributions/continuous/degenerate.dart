@@ -18,7 +18,7 @@ import '../errors.dart';
 /// ```
 class DegenerateDistribution extends ContinuousDistribution {
   /// A degenerate distribution with parameter [k].
-  new([this.k = 0]) {
+  new(this.k) {
     if (!k.isFinite) {
       throw ArgumentError.value(k, 'k', 'Parameter k must be finite');
     }
@@ -105,13 +105,13 @@ class DegenerateDistribution extends ContinuousDistribution {
 
   @override
   double inverseCumulativeProbability(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     return k;
   }
 
   @override
   double inverseSurvival(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     return k;
   }
 

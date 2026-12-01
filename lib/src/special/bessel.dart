@@ -546,7 +546,7 @@ double _besselJMillerNth(double mu, int n, double x) {
     Complex(2.0 * x, 2.0),
     (k) => Complex((k + 0.5) * (k + 0.5) - mu2),
     (k) => Complex(2.0 * x, 2.0 * (k + 1)),
-    maxIter: 400,
+    maxIterations: 400,
     tol: 1e-15,
   );
   final pq = Complex(-0.5 / x, 1.0) + Complex(0.0, (0.25 - mu2) / x) * h;
@@ -803,7 +803,7 @@ Complex _besselYIntComplex(int n, Complex z) {
   final hz2 = hz * hz;
   var fin = Complex.zero;
   if (n > 0) {
-    var fTerm = Complex(exp(gammaLn(n.toDouble())));
+    var fTerm = Complex(exp(logGamma(n.toDouble())));
     for (var k = 0; k < n; k++) {
       fin += fTerm;
       if (k + 1 < n) {
@@ -817,7 +817,7 @@ Complex _besselYIntComplex(int n, Complex z) {
   for (var j = 1; j <= n; j++) {
     hkn += 1.0 / j;
   }
-  var iTerm = Complex(exp(-gammaLn(n + 1.0)));
+  var iTerm = Complex(exp(-logGamma(n + 1.0)));
   var infSum = iTerm * Complex(hk + hkn);
   for (var k = 1; k <= 80; k++) {
     iTerm *= -hz2 / Complex((k * (n + k)).toDouble());
@@ -840,7 +840,7 @@ Complex _besselKIntComplex(int n, Complex z) {
   final hz2 = hz * hz;
   var fin = Complex.zero;
   if (m > 0) {
-    var fTerm = Complex(exp(gammaLn(m.toDouble())));
+    var fTerm = Complex(exp(logGamma(m.toDouble())));
     for (var k = 0; k < m; k++) {
       fin += fTerm;
       if (k + 1 < m) {
@@ -854,7 +854,7 @@ Complex _besselKIntComplex(int n, Complex z) {
   for (var j = 1; j <= m; j++) {
     hkm += 1.0 / j;
   }
-  var iTerm = Complex(exp(-gammaLn(m + 1.0)));
+  var iTerm = Complex(exp(-logGamma(m + 1.0)));
   var infSum = iTerm * Complex(hk + hkm);
   for (var k = 1; k <= 80; k++) {
     iTerm *= hz2 / Complex((k * (m + k)).toDouble());

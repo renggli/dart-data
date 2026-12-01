@@ -165,28 +165,28 @@ extension ReductionTensorExtension<T> on Tensor<T> {
   /// Conceptually, variance measures how spread out the values are from their
   /// arithmetic mean. A variance of zero indicates all values are identical.
   ///
-  /// Formally, this calculates the sample or population variance
-  /// `σ^2 = (1 / (N - ddof)) * ∑_{i=1}^N (x_i - mean)^2`.
+  /// Computes sample variance (`(1 / (N - 1)) * ∑ (x_i - mean)^2`) by default,
+  /// or population variance (`(1 / N) * ∑ (x_i - mean)^2`) when [population]
+  /// is `true`.
   ///
-  /// Throws a [RangeError] if [ddof] is negative, or a [StateError] if
-  /// `N - ddof <= 0`.
+  /// Throws a [StateError] if degrees of freedom (`N` for population, `N - 1`
+  /// for sample) is `<= 0`.
   ///
   /// ```dart
   /// final t = Tensor<double>.fromIterable(
   ///   [2.0, 4.0, 4.0, 4.0, 5.0, 5.0, 7.0, 9.0],
   /// );
-  /// final v = t.variance().toFlatList().first; // 4.0
+  /// final v = t.variance(population: true).toFlatList().first; // 4.0
   /// ```
   Tensor<double> variance({
     int? axis,
     bool keepDims = false,
-    int ddof = 0,
+    bool population = false,
     Tensor<double>? target,
   }) {
-    RangeError.checkNotNegative(ddof, 'ddof');
     if (axis == null) {
       final count = length;
-      final denom = count - ddof;
+      final denom = population ? count : count - 1;
       if (denom <= 0) throw StateError('Degrees of freedom <= 0');
 
       final outShape = keepDims ? List<int>.filled(rank, 1) : <int>[];
@@ -202,14 +202,7 @@ extension ReductionTensorExtension<T> on Tensor<T> {
                 layout.offset,
                 layout.offset + count,
               );
-        if (ddof == 0) {
-          v = Vforce.variance(x: view, sample: false);
-        } else if (ddof == 1) {
-          v = Vforce.variance(x: view, sample: true);
-        } else {
-          final popVar = Vforce.variance(x: view, sample: false);
-          v = popVar * (count / denom);
-        }
+        v = Vforce.variance(x: view, population: population);
       } else {
         final meanVal = _safeMeanIterable(values, count);
         var sumSq = 0.0;
@@ -229,7 +222,7 @@ extension ReductionTensorExtension<T> on Tensor<T> {
 
     final (:normalizedAxis, :outTensor, :outShape, :count, :axisStride) =
         _prepareAxisFloatReduction(axis, keepDims, target);
-    final denom = count - ddof;
+    final denom = population ? count : count - 1;
     if (denom <= 0) throw StateError('Degrees of freedom <= 0');
 
     final outLayout = Layout(shape: outShape);
@@ -259,19 +252,18 @@ extension ReductionTensorExtension<T> on Tensor<T> {
   ///
   /// Uses [ScaledNormAccumulator] fallback when squaring deviations overflows
   /// or underflows for finite inputs.
-  Tensor<double> std({
+  Tensor<double> standardDeviation({
     int? axis,
     bool keepDims = false,
-    int ddof = 0,
+    bool population = false,
     Tensor<double>? target,
   }) {
-    RangeError.checkNotNegative(ddof, 'ddof');
     final hasHazard = target != null && sharesMemory(target.data, data);
     final safeTarget = hasHazard ? null : target;
     final outTensor = variance(
       axis: axis,
       keepDims: keepDims,
-      ddof: ddof,
+      population: population,
       target: safeTarget,
     );
 
@@ -281,13 +273,14 @@ extension ReductionTensorExtension<T> on Tensor<T> {
       if (v.isFinite && v > 0.0) {
         s = math.sqrt(v);
       } else {
-        s = _safeStdIterable(values, length, length - ddof);
+        final denom = population ? length : length - 1;
+        s = _safeStdIterable(values, length, denom);
       }
       outTensor.data[outTensor.layout.offset] = s;
     } else {
       final normalizedAxis = _normalizeReductionAxis(axis, rank);
       final count = layout.shape[normalizedAxis];
-      final denom = count - ddof;
+      final denom = population ? count : count - 1;
       final axisStride = layout.strides[normalizedAxis];
       for (final key in outTensor.layout.keys) {
         final v = outTensor.getValue(key);
@@ -311,7 +304,7 @@ extension ReductionTensorExtension<T> on Tensor<T> {
   }
 
   /// Computes the `L_p` norm of this tensor.
-  double norm([num pNorm = 2]) {
+  double norm({num pNorm = 2}) {
     if (pNorm.isNaN || pNorm < 1) {
       throw ArgumentError.value(pNorm, 'pNorm', 'pNorm must be >= 1');
     }
@@ -370,7 +363,7 @@ extension ReductionTensorExtension<T> on Tensor<T> {
 
   /// Finds the index of the minimum value along [axis], or globally when
   /// [axis] is `null`.
-  Tensor<int> argmin({int? axis, bool keepDims = false, Tensor<int>? target}) =>
+  Tensor<int> argMin({int? axis, bool keepDims = false, Tensor<int>? target}) =>
       _argReduceAxis(
         axis: axis,
         keepDims: keepDims,
@@ -380,7 +373,7 @@ extension ReductionTensorExtension<T> on Tensor<T> {
 
   /// Finds the index of the maximum value along [axis], or globally when
   /// [axis] is `null`.
-  Tensor<int> argmax({int? axis, bool keepDims = false, Tensor<int>? target}) =>
+  Tensor<int> argMax({int? axis, bool keepDims = false, Tensor<int>? target}) =>
       _argReduceAxis(
         axis: axis,
         keepDims: keepDims,
@@ -390,12 +383,12 @@ extension ReductionTensorExtension<T> on Tensor<T> {
 
   /// Computes the cumulative sum of elements along [axis], or over flattened
   /// row-major order when [axis] is `null`.
-  Tensor<T> cumsum({int? axis, Tensor<T>? target}) =>
+  Tensor<T> cumulativeSum({int? axis, Tensor<T>? target}) =>
       _cumulativeScan(isProduct: false, axis: axis, target: target);
 
   /// Computes the cumulative product of elements along [axis], or over flattened
   /// row-major order when [axis] is `null`.
-  Tensor<T> cumprod({int? axis, Tensor<T>? target}) =>
+  Tensor<T> cumulativeProduct({int? axis, Tensor<T>? target}) =>
       _cumulativeScan(isProduct: true, axis: axis, target: target);
 
   /// Returns a sorted copy of this tensor along [axis], ordering values in

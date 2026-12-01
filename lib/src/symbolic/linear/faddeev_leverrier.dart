@@ -33,7 +33,7 @@ class FaddeevLeVerrierEngine {
   }) {
     if (!matrix.isSquare) {
       throw ArgumentError(
-        'Matrix must be square, got ${matrix.rowCount} x ${matrix.colCount}.',
+        'Matrix must be square, got ${matrix.rowCount} x ${matrix.columnCount}.',
       );
     }
 
@@ -123,7 +123,7 @@ class FaddeevLeVerrierEngine {
     if (!matrix.isSquare) {
       throw ArgumentError(
         'Matrix must be square to compute characteristic polynomial, got '
-        '${matrix.rowCount} x ${matrix.colCount}.',
+        '${matrix.rowCount} x ${matrix.columnCount}.',
       );
     }
 
@@ -160,7 +160,7 @@ class FaddeevLeVerrierEngine {
     if (!matrix.isSquare) {
       throw ArgumentError(
         'Matrix must be square to compute inverse, got '
-        '${matrix.rowCount} x ${matrix.colCount}.',
+        '${matrix.rowCount} x ${matrix.columnCount}.',
       );
     }
 

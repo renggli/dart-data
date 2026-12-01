@@ -188,9 +188,9 @@ class HypergeometricDistribution extends DiscreteDistribution {
   @override
   double logProbability(int x) {
     if (x < lowerBound || x > upperBound) return double.negativeInfinity;
-    return binomialLn(successStates, x) +
-        binomialLn(populationSize - successStates, draws - x) -
-        binomialLn(populationSize, draws);
+    return logBinomial(successStates, x) +
+        logBinomial(populationSize - successStates, draws - x) -
+        logBinomial(populationSize, draws);
   }
 
   @override

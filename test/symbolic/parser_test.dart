@@ -149,11 +149,11 @@ void main() {
         check(negSq).equals(
           Mul.of([IntegerNumber.negativeOne, Pow.of(x, IntegerNumber.two)]),
         );
-        check(negSq.evaluate({'x': 3.0})).equals(-9.0);
+        check(negSq.evaluate(context: {'x': 3.0})).equals(-9.0);
 
         // (-x)^2 is Pow(-x, 2)
         final parenSq = Expr.parse('(-x)^2');
-        check(parenSq.evaluate({'x': 3.0})).equals(9.0);
+        check(parenSq.evaluate(context: {'x': 3.0})).equals(9.0);
 
         // Signed exponent: x^-2 and x^+2
         check(Expr.parse('x^-2')).equals(Pow.of(x, IntegerNumber.of(-2)));
@@ -293,7 +293,7 @@ void main() {
 
         final mat = syntax.parseMatrix('[[1, 2], [3, 4]]');
         check(mat.rowCount).equals(2);
-        check(syntax.tryParseMatrix('[[1, 2], [3, 4]]')!.colCount).equals(2);
+        check(syntax.tryParseMatrix('[[1, 2], [3, 4]]')!.columnCount).equals(2);
         check(syntax.tryParseMatrix('[[1, 2], [3]]')).isNull;
         check(syntax.tryParseMatrix('[1, 2]')).isNull;
         check(() => syntax.parseMatrix('[[1, 2], [3]]'))

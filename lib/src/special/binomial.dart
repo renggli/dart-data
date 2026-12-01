@@ -125,9 +125,9 @@ Complex binomialComplex(Complex n, Complex k) {
       return Complex(sign) * binomialComplex(Complex(-n.a + kd - 1.0), k);
     }
   }
-  return (gammaLnComplex(n + 1) -
-          gammaLnComplex(k + 1) -
-          gammaLnComplex(n - k + 1))
+  return (logGammaComplex(n + 1) -
+          logGammaComplex(k + 1) -
+          logGammaComplex(n - k + 1))
       .exp();
 }
 
@@ -138,7 +138,7 @@ Complex binomialComplex(Complex n, Complex k) {
 /// `NaN`.
 ///
 /// See https://en.wikipedia.org/wiki/Binomial_coefficient for details.
-double binomialLn(num n, num k) {
+double logBinomial(num n, num k) {
   if (n.isNaN || k.isNaN) return double.nan;
   final nd = n.toDouble();
   final kd = k.toDouble();
@@ -161,5 +161,5 @@ double binomialLn(num n, num k) {
       return sum;
     }
   }
-  return gammaLn(nd + 1.0) - gammaLn(kd + 1.0) - gammaLn(nd - kd + 1.0);
+  return logGamma(nd + 1.0) - logGamma(kd + 1.0) - logGamma(nd - kd + 1.0);
 }

@@ -93,39 +93,34 @@ extension NumericSeriesExtension<T extends num> on Series<T> {
   /// omitted).
   Series<T> shift(int periods, {T? fillValue}) {
     final len = length;
-    final outData = dataType.newList(len);
+    final outData = type.newList(len);
     ValidityMask? outMask;
-    final castFill = fillValue != null ? dataType.cast(fillValue) : null;
+    final castFill = fillValue != null ? type.cast(fillValue) : null;
     for (var i = 0; i < len; i++) {
       final srcIdx = i - periods;
       if (srcIdx < 0 || srcIdx >= len) {
         if (castFill == null) {
           outMask ??= ValidityMask(len);
           outMask.setNull(i);
-          outData[i] = dataType.defaultValue;
+          outData[i] = type.defaultValue;
         } else {
           outData[i] = castFill;
         }
       } else if (isNull(srcIdx)) {
         outMask ??= ValidityMask(len);
         outMask.setNull(i);
-        outData[i] = dataType.defaultValue;
+        outData[i] = type.defaultValue;
       } else {
-        outData[i] = dataType.cast(this[srcIdx]);
+        outData[i] = type.cast(this[srcIdx]);
       }
     }
-    return TypedSeries<T>(
-      name: name,
-      data: outData,
-      dataType: dataType,
-      mask: outMask,
-    );
+    return TypedSeries<T>(name: name, data: outData, type: type, mask: outMask);
   }
 
   /// Computes the discrete difference `this[i] - this[i - periods]`.
   ///
   /// Positions where either operand is out of bounds or `null` become `null`.
-  Series<double> diff([int periods = 1]) {
+  Series<double> diff({int periods = 1}) {
     final len = length;
     final outData = DataType.float64.newList(len);
     ValidityMask? outMask;
@@ -142,17 +137,17 @@ extension NumericSeriesExtension<T extends num> on Series<T> {
     return TypedSeries<double>(
       name: name,
       data: outData,
-      dataType: DataType.float64,
+      type: DataType.float64,
       mask: outMask,
     );
   }
 
   /// Computes the cumulative sum across non-null entries, preserving nulls.
-  Series<T> cumsum() => _cumulativeScan(isProduct: false);
+  Series<T> cumulativeSum() => _cumulativeScan(isProduct: false);
 
   /// Computes the cumulative product across non-null entries, preserving
   /// nulls.
-  Series<T> cumprod() => _cumulativeScan(isProduct: true);
+  Series<T> cumulativeProduct() => _cumulativeScan(isProduct: true);
 
   /// Computes 1-based average ranks across non-null entries, preserving nulls.
   Series<double> rank({bool ascending = true}) {
@@ -191,7 +186,7 @@ extension NumericSeriesExtension<T extends num> on Series<T> {
     return TypedSeries<double>(
       name: name,
       data: outData,
-      dataType: DataType.float64,
+      type: DataType.float64,
       mask: outMask,
     );
   }
@@ -248,7 +243,7 @@ extension NumericSeriesExtension<T extends num> on Series<T> {
     return TypedSeries<double>(
       name: name,
       data: outData,
-      dataType: DataType.float64,
+      type: DataType.float64,
       mask: outMask,
     );
   }
@@ -299,19 +294,19 @@ extension NumericSeriesExtension<T extends num> on Series<T> {
 
   TypedSeries<T> _cumulativeScan({required bool isProduct}) {
     final len = length;
-    final outData = dataType.newList(len);
+    final outData = type.newList(len);
     ValidityMask? outMask;
-    if (dataType.isInteger) {
+    if (type.isInteger) {
       var acc = isProduct ? 1 : 0;
       for (var i = 0; i < len; i++) {
         if (isNull(i)) {
           outMask ??= ValidityMask(len);
           outMask.setNull(i);
-          outData[i] = dataType.defaultValue;
+          outData[i] = type.defaultValue;
         } else {
           final val = (this[i] as num).toInt();
           acc = isProduct ? acc * val : acc + val;
-          outData[i] = dataType.cast(acc);
+          outData[i] = type.cast(acc);
         }
       }
     } else {
@@ -320,20 +315,15 @@ extension NumericSeriesExtension<T extends num> on Series<T> {
         if (isNull(i)) {
           outMask ??= ValidityMask(len);
           outMask.setNull(i);
-          outData[i] = dataType.defaultValue;
+          outData[i] = type.defaultValue;
         } else {
           final val = (this[i] as num).toDouble();
           acc = isProduct ? acc * val : acc + val;
-          outData[i] = dataType.cast(acc);
+          outData[i] = type.cast(acc);
         }
       }
     }
-    return TypedSeries<T>(
-      name: name,
-      data: outData,
-      dataType: dataType,
-      mask: outMask,
-    );
+    return TypedSeries<T>(name: name, data: outData, type: type, mask: outMask);
   }
 }
 

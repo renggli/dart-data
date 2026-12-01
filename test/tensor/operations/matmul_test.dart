@@ -7,7 +7,7 @@ import 'package:test/scaffolding.dart';
 import '../../acceleration/test_utils.dart';
 
 void main() {
-  group('matmul', () {
+  group('matrixMultiply', () {
     accelerationTest('2D Float64 matrix multiplication', () {
       final a = Tensor<double>.fromIterable(
         [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
@@ -20,7 +20,7 @@ void main() {
         type: DataType.float64,
       );
 
-      final c = a.matmul(b);
+      final c = a.matrixMultiply(b);
       check(c.shape).deepEquals([2, 2]);
       // [1*7 + 2*9 + 3*11, 1*8 + 2*10 + 3*12] = [58, 64]
       // [4*7 + 5*9 + 6*11, 4*8 + 5*10 + 6*12] = [139, 154]
@@ -42,7 +42,7 @@ void main() {
         type: DataType.float32,
       );
 
-      final c = a.matmul(b);
+      final c = a.matrixMultiply(b);
       check(c.shape).deepEquals([2, 2]);
       check(c.getValue([0, 0])).isCloseTo(4.0, 1e-5);
       check(c.getValue([0, 1])).isCloseTo(4.0, 1e-5);
@@ -62,7 +62,7 @@ void main() {
         type: DataType.int32,
       );
 
-      final c = a.matmul(b);
+      final c = a.matrixMultiply(b);
       check(c.shape).deepEquals([2, 2]);
       check(c.getValue([0, 0])).equals(4);
       check(c.getValue([0, 1])).equals(4);
@@ -84,7 +84,7 @@ void main() {
 
       // A^T [2, 3] * B [3, 2] -> [2, 2]
       final aT = a.transpose();
-      final c1 = aT.matmul(b);
+      final c1 = aT.matrixMultiply(b);
       check(c1.shape).deepEquals([2, 2]);
       // [1*7 + 3*9 + 5*11, 1*8 + 3*10 + 5*12] = [89, 98]
       // [2*7 + 4*9 + 6*11, 2*8 + 4*10 + 6*12] = [116, 128]
@@ -95,7 +95,7 @@ void main() {
 
       // A [3, 2] * B^T [2, 3] -> [3, 3]
       final bT = b.transpose();
-      final c2 = a.matmul(bT);
+      final c2 = a.matrixMultiply(bT);
       check(c2.shape).deepEquals([3, 3]);
       check(c2.getValue([0, 0])).isCloseTo(23.0, 1e-10);
       check(c2.getValue([2, 2])).isCloseTo(127.0, 1e-10);
@@ -113,7 +113,7 @@ void main() {
         type: DataType.float64,
       );
 
-      final c = a.matmul(b);
+      final c = a.matrixMultiply(b);
       check(c.shape).deepEquals([2, 3, 2, 2]);
       for (var b0 = 0; b0 < 2; b0++) {
         for (var b1 = 0; b1 < 3; b1++) {
@@ -135,7 +135,7 @@ void main() {
         shape: [0, 3],
         type: DataType.float64,
       );
-      final cZeroK = aZeroK.matmul(bZeroK);
+      final cZeroK = aZeroK.matrixMultiply(bZeroK);
       check(cZeroK.shape).deepEquals([2, 3]);
       for (var i = 0; i < 2; i++) {
         for (var j = 0; j < 3; j++) {
@@ -153,7 +153,7 @@ void main() {
         shape: [2, 3],
         type: DataType.float64,
       );
-      final cEmpty = aEmpty.matmul(bEmpty);
+      final cEmpty = aEmpty.matrixMultiply(bEmpty);
       check(cEmpty.shape).deepEquals([0, 3]);
     });
 
@@ -175,13 +175,13 @@ void main() {
         shape: [2, 2],
         type: DataType.float64,
       );
-      final res = a.matmul(b, target: target);
+      final res = a.matrixMultiply(b, target: target);
       check(identical(res, target)).isTrue;
       check(target.getValue([0, 0])).isCloseTo(4.0, 1e-10);
       check(target.getValue([1, 1])).isCloseTo(8.0, 1e-10);
 
-      // Target aliases input: a.matmul(b, target: a)
-      final aliasedRes = a.matmul(b, target: a);
+      // Target aliases input: a.matrixMultiply(b, target: a)
+      final aliasedRes = a.matrixMultiply(b, target: a);
       check(identical(aliasedRes, a)).isTrue;
       check(a.getValue([0, 0])).isCloseTo(4.0, 1e-10);
       check(a.getValue([0, 1])).isCloseTo(4.0, 1e-10);
@@ -192,24 +192,24 @@ void main() {
     test('validation errors', () {
       final t1D = Tensor<double>.filled(1.0, shape: [3]);
       final t2D = Tensor<double>.filled(1.0, shape: [3, 3]);
-      check(() => t1D.matmul(t2D)).throws<ArgumentError>();
-      check(() => t2D.matmul(t1D)).throws<ArgumentError>();
+      check(() => t1D.matrixMultiply(t2D)).throws<ArgumentError>();
+      check(() => t2D.matrixMultiply(t1D)).throws<ArgumentError>();
 
       final mismatch = Tensor<double>.filled(1.0, shape: [4, 2]);
-      check(() => t2D.matmul(mismatch)).throws<ArgumentError>();
+      check(() => t2D.matrixMultiply(mismatch)).throws<ArgumentError>();
 
       final badTargetRank = Tensor<double>.filled(0.0, shape: [3]);
-      check(() => t2D.matmul(t2D, target: badTargetRank))
+      check(() => t2D.matrixMultiply(t2D, target: badTargetRank))
           .throws<ArgumentError>();
 
       final badTargetShape = Tensor<double>.filled(0.0, shape: [2, 2]);
-      check(() => t2D.matmul(t2D, target: badTargetShape))
+      check(() => t2D.matrixMultiply(t2D, target: badTargetShape))
           .throws<ArgumentError>();
 
       // Inner dimension 0 (e.g. [2, 0] * [0, 3] -> [2, 3] zeros)
       final a20 = Tensor<double>.filled(0.0, shape: [2, 0]);
       final b03 = Tensor<double>.filled(0.0, shape: [0, 3]);
-      final c23 = a20.matmul(b03);
+      final c23 = a20.matrixMultiply(b03);
       check(c23.shape).deepEquals([2, 3]);
       check(c23.toFlatList()).deepEquals([0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
 
@@ -217,16 +217,16 @@ void main() {
       final a31 = Tensor<double>.fromIterable(
         [1.0, 2.0, 3.0],
         shape: [1, 3],
-      ).transpose([1, 0]);
+      ).transpose(axes: [1, 0]);
       final b12 = Tensor<double>.fromIterable([4.0, 5.0], shape: [1, 2]);
-      check(a31.matmul(b12).shape).deepEquals([3, 2]);
+      check(a31.matrixMultiply(b12).shape).deepEquals([3, 2]);
 
-      // Non-contiguous target in batched matmul with innerDim == 0
+      // Non-contiguous target in batched matrixMultiply with innerDim == 0
       final batchA = Tensor<double>.filled(0.0, shape: [2, 2, 0]);
       final batchB = Tensor<double>.filled(0.0, shape: [2, 0, 2]);
       final fullTarget = Tensor<double>.filled(1.0, shape: [2, 2, 4]);
       final slicedTarget = fullTarget.getRange(axis: 2, start: 0, end: 2);
-      batchA.matmul(batchB, target: slicedTarget);
+      batchA.matrixMultiply(batchB, target: slicedTarget);
       check(slicedTarget.toFlatList()).every(.it()..equals(0.0));
     });
   });

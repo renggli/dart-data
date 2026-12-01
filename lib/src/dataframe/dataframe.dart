@@ -97,7 +97,7 @@ class DataFrame {
   /// Column names default to `'col_0'`, `'col_1'`, etc., unless [columnNames]
   /// is specified.
   factory fromMatrix(Matrix<Object?> matrix, {List<String>? columnNames}) {
-    final cols = matrix.colCount;
+    final cols = matrix.columnCount;
     final rows = matrix.rowCount;
     if (columnNames != null && columnNames.length != cols) {
       throw ArgumentError(
@@ -442,16 +442,16 @@ class DataFrame {
 
     DataType<Object?>? valueDataType;
     if (valCols.isNotEmpty) {
-      valueDataType = valCols.first.dataType;
+      valueDataType = valCols.first.type;
       for (var i = 1; i < valCols.length; i++) {
-        valueDataType = valueDataType?.promoteWith(valCols[i].dataType);
+        valueDataType = valueDataType?.promoteWith(valCols[i].type);
       }
     }
 
     if (totalRows == 0) {
       final newCols = <Series<Object?>>[
         for (final idCol in idCols)
-          Series.fromList(idCol.name, const [], type: idCol.dataType),
+          Series.fromList(idCol.name, const [], type: idCol.type),
         Series<String>.fromList(varName, const []),
         Series.fromList(valueName, const [], type: valueDataType),
       ];
@@ -479,7 +479,7 @@ class DataFrame {
 
     final newCols = <Series<Object?>>[
       for (var i = 0; i < idCols.length; i++)
-        Series.fromList(idCols[i].name, newIdData[i], type: idCols[i].dataType),
+        Series.fromList(idCols[i].name, newIdData[i], type: idCols[i].type),
       Series<String>.fromList(varName, newVarData),
       Series.fromList(valueName, newValData, type: valueDataType),
     ];
@@ -549,7 +549,7 @@ class DataFrame {
 
     final pivotColNames = <String>{index};
     final newCols = <Series<Object?>>[
-      Series.fromList(index, orderedIndexValues, type: indexCol.dataType),
+      Series.fromList(index, orderedIndexValues, type: indexCol.type),
     ];
 
     for (final colVal in orderedColValues) {
@@ -575,7 +575,7 @@ class DataFrame {
         Series.fromList(
           colName,
           cellValues,
-          type: aggregate == null ? valCol.dataType : null,
+          type: aggregate == null ? valCol.type : null,
         ),
       );
     }
@@ -620,8 +620,8 @@ class DataFrame {
         continue;
       }
       final Object? castValue;
-      if (col.dataType.isNumeric && replacement is num) {
-        castValue = col.dataType.cast(replacement);
+      if (col.type.isNumeric && replacement is num) {
+        castValue = col.type.cast(replacement);
       } else {
         castValue = replacement;
       }
@@ -637,7 +637,7 @@ class DataFrame {
   /// Generates descriptive summary statistics for numeric columns.
   DataFrame describe() {
     final numericCols = _columns
-        .where((col) => col.dataType.isNumeric || col is Series<num>)
+        .where((col) => col.type.isNumeric || col is Series<num>)
         .toList();
     final stats = <String, List<Object?>>{
       'statistic': ['count', 'mean', 'std', 'min', '25%', '50%', '75%', 'max'],
@@ -774,13 +774,13 @@ class DataFrame {
   }
 
   /// Returns the first [count] rows.
-  DataFrame head([int count = 5]) {
+  DataFrame head({int count = 5}) {
     RangeError.checkNotNegative(count, 'count');
     return slice(0, count);
   }
 
   /// Returns the last [count] rows.
-  DataFrame tail([int count = 5]) {
+  DataFrame tail({int count = 5}) {
     RangeError.checkNotNegative(count, 'count');
     return slice(math.max(0, rowCount - count), rowCount);
   }
@@ -936,10 +936,10 @@ class DataFrame {
         ? columns.map(column).toList()
         : _columns;
     for (final col in targetCols) {
-      if (!col.dataType.isNumeric && col is! Series<num>) {
+      if (!col.type.isNumeric && col is! Series<num>) {
         throw UnsupportedError(
           'Cannot convert non-numeric column "${col.name}" of type '
-          '${col.dataType} to numeric tensor.',
+          '${col.type} to numeric tensor.',
         );
       }
     }
@@ -1098,19 +1098,19 @@ class DataFrame {
       for (var r = 0; r < rows; r++) {
         data[r] = getAt(r) as double;
       }
-      return TypedSeries<double>(name: name, data: data, dataType: type);
+      return TypedSeries<double>(name: name, data: data, type: type);
     } else if (type is DataType<int>) {
       final data = type.newList(rows);
       for (var r = 0; r < rows; r++) {
         data[r] = getAt(r) as int;
       }
-      return TypedSeries<int>(name: name, data: data, dataType: type);
+      return TypedSeries<int>(name: name, data: data, type: type);
     } else if (type is DataType<num>) {
       final data = type.newList(rows);
       for (var r = 0; r < rows; r++) {
         data[r] = getAt(r) as num;
       }
-      return TypedSeries<num>(name: name, data: data, dataType: type);
+      return TypedSeries<num>(name: name, data: data, type: type);
     } else if (type is DataType<bool>) {
       final data = List<bool>.generate(rows, (r) => getAt(r) as bool);
       return BoolSeries(name: name, data: data);

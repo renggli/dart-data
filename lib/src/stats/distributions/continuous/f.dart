@@ -105,7 +105,7 @@ class FDistribution extends ContinuousDistribution {
     return 0.5 * d1 * (log(d1) - log(d2)) +
         (0.5 * d1 - 1.0) * log(x) -
         0.5 * (d1 + d2) * logOnePlusZ -
-        betaLn(0.5 * d1, 0.5 * d2);
+        logBeta(0.5 * d1, 0.5 * d2);
   }
 
   @override
@@ -115,7 +115,7 @@ class FDistribution extends ContinuousDistribution {
     if (x == double.infinity) return 1.0;
     final ratio = (d2 / d1) / x;
     final z = ratio == 0.0 ? 1.0 : 1.0 / (1.0 + ratio);
-    return betaI(z, 0.5 * d1, 0.5 * d2);
+    return incompleteBeta(z, 0.5 * d1, 0.5 * d2);
   }
 
   @override
@@ -125,24 +125,24 @@ class FDistribution extends ContinuousDistribution {
     if (x == double.infinity) return 0.0;
     final ratio = (d2 / d1) / x;
     final z = ratio.isInfinite ? 1.0 : ratio / (1.0 + ratio);
-    return betaI(z, 0.5 * d2, 0.5 * d1);
+    return incompleteBeta(z, 0.5 * d2, 0.5 * d1);
   }
 
   @override
   double inverseCumulativeProbability(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     if (probability == 0.0) return 0.0;
     if (probability == 1.0) return double.infinity;
-    final betaVal = betaIInv(probability, 0.5 * d1, 0.5 * d2);
+    final betaVal = inverseIncompleteBeta(probability, 0.5 * d1, 0.5 * d2);
     return (d2 * betaVal) / (d1 * (1.0 - betaVal));
   }
 
   @override
   double inverseSurvival(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     if (probability == 0.0) return double.infinity;
     if (probability == 1.0) return 0.0;
-    final betaVal = betaIInv(probability, 0.5 * d2, 0.5 * d1);
+    final betaVal = inverseIncompleteBeta(probability, 0.5 * d2, 0.5 * d1);
     return (d2 * (1.0 - betaVal)) / (d1 * betaVal);
   }
 

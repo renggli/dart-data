@@ -31,7 +31,7 @@ void main() {
     'salary': [120000.0, 140000.0, 90000.0, 110000.0],
   });
   final grouped = df.groupBy(['department']).aggregate({
-    'salary': [Agg.mean, Agg.count],
+    'salary': [Aggregation.mean, Aggregation.count],
   });
   stdout.writeln('DataFrame GroupBy:\n$grouped');
 

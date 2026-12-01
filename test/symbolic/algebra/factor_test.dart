@@ -37,16 +37,16 @@ void main() {
 
       // Pure negative power and product of negative powers
       final negPow = Expr.parse('(x^2 - 1)^(-2)').factor();
-      check(negPow.evaluate({'x': 2.0})).isCloseTo(1.0 / 9.0, 1e-12);
+      check(negPow.evaluate(context: {'x': 2.0})).isCloseTo(1.0 / 9.0, 1e-12);
 
       final posPow = Expr.parse('(x^2 - 1)^2').factor();
-      check(posPow.evaluate({'x': 2.0})).equals(9.0);
+      check(posPow.evaluate(context: {'x': 2.0})).equals(9.0);
 
       final invProd = Mul.of([
         Pow.of(Expr.parse('x - 1'), IntegerNumber.negativeOne),
         Pow.of(Expr.parse('x + 1'), IntegerNumber.negativeOne),
       ]).factor();
-      check(invProd.evaluate({'x': 2.0})).isCloseTo(1.0 / 3.0, 1e-12);
+      check(invProd.evaluate(context: {'x': 2.0})).isCloseTo(1.0 / 3.0, 1e-12);
     });
 
     test('handles expressions that collapse to atomic or power nodes upon expansion', () {

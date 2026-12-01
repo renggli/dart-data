@@ -873,7 +873,7 @@ void updateMultivariateTelemetry() {
 void _setMatrixAttr(web.HTMLElement element, Matrix<double> matrix) {
   final rowsPlain = [
     for (var r = 0; r < matrix.rowCount; r++)
-      '[${[for (var c = 0; c < matrix.colCount; c++) formatNumber(matrix.getUnchecked(r, c), precision: 3)].join(', ')}]',
+      '[${[for (var c = 0; c < matrix.columnCount; c++) formatNumber(matrix.getUnchecked(r, c), precision: 3)].join(', ')}]',
   ];
   final plainText = '[${rowsPlain.join(', ')}]';
   element.title = plainText;
@@ -882,7 +882,7 @@ void _setMatrixAttr(web.HTMLElement element, Matrix<double> matrix) {
   final mtableRows = StringBuffer();
   for (var r = 0; r < matrix.rowCount; r++) {
     mtableRows.write('<mtr>');
-    for (var c = 0; c < matrix.colCount; c++) {
+    for (var c = 0; c < matrix.columnCount; c++) {
       mtableRows.write(
         '<mtd><mn>${formatNumber(matrix.getUnchecked(r, c), precision: 3)}</mn></mtd>',
       );

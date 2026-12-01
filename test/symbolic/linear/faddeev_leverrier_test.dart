@@ -96,8 +96,10 @@ void main() {
       ], type: exprDataType);
       final symInv = sym.inverse();
       check(symInv).isNotNull();
-      check(symInv!.get(0, 0).evaluate({'x': 2.0})).isCloseTo(1.0 / 3.0, 1e-12);
-      check(symInv.get(1, 1).evaluate({'x': 2.0})).isCloseTo(1.0 / 4.0, 1e-12);
+      check(symInv!.get(0, 0).evaluate(context: {'x': 2.0}))
+          .isCloseTo(1.0 / 3.0, 1e-12);
+      check(symInv.get(1, 1).evaluate(context: {'x': 2.0}))
+          .isCloseTo(1.0 / 4.0, 1e-12);
 
       final singular = Matrix<Expr>.fromRows([
         [IntegerNumber.one, IntegerNumber.two],

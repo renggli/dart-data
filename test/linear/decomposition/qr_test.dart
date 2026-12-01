@@ -88,10 +88,10 @@ void main() {
         5.0,
         7.0,
       ], type: DataType.float32);
-      final qr = QRDecomposition<double>(a);
+      final qr = QrDecomposition<double>(a);
       final q = qr.q;
       check(q.rowCount).equals(3);
-      check(q.colCount).equals(2);
+      check(q.columnCount).equals(2);
       final x = qr.solveVector(b);
       check(x[0]).isCloseTo(1.0, 1e-5);
       check(x[1]).isCloseTo(2.0, 1e-5);
@@ -115,7 +115,7 @@ void main() {
       final qr = a.qr;
       final x = qr.solve(b);
       check(x.rowCount).equals(2);
-      check(x.colCount).equals(2);
+      check(x.columnCount).equals(2);
       check(x.get(0, 0)).isCloseTo(2.0, 1e-6);
       check(x.get(1, 0)).isCloseTo(3.0, 1e-6);
       check(x.get(0, 1)).isCloseTo(4.0, 1e-6);
@@ -283,7 +283,7 @@ void main() {
 
       final x = qr.solve(b);
       check(x.rowCount).equals(2);
-      check(x.colCount).equals(2);
+      check(x.columnCount).equals(2);
     });
 
     test('rank deficient matrix solve throws StateError', () {

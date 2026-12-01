@@ -145,8 +145,9 @@ void main() {
           .equals('tan(x)');
 
       final tanhExp = Expr.parse('tanh(x)').rewrite(RewriteTarget.exp);
-      check(tanhExp.evaluate({'x': 0.5}))
-          .isCloseTo(Expr.parse('tanh(x)').evaluate({'x': 0.5}), 1e-12);
+      check(
+        tanhExp.evaluate(context: {'x': 0.5}),
+      ).isCloseTo(Expr.parse('tanh(x)').evaluate(context: {'x': 0.5}), 1e-12);
 
       check(Expr.parse('exp(x)').rewrite(RewriteTarget.trig).toString())
           .equals('exp(x)');

@@ -12,9 +12,9 @@ void _checkTraversal(
   check(list.length).equals(expectedCoords.length);
   for (var i = 0; i < list.length; i++) {
     final entry = list[i];
-    final expected = '${entry.row},${entry.col}';
+    final expected = '${entry.row},${entry.column}';
     check(expected).equals(expectedCoords[i]);
-    check(entry.value).equals(matrix.get(entry.row, entry.col));
+    check(entry.value).equals(matrix.get(entry.row, entry.column));
     check(entry.value).equals(expected);
   }
 }
@@ -34,7 +34,7 @@ void main() {
         check(rows[r].length).equals(4);
         check(rows[r].type).equals(DataType.string);
         check(rows[r].toList())
-            .deepEquals([for (var c = 0; c < matrix.colCount; c++) '$r,$c']);
+            .deepEquals([for (var c = 0; c < matrix.columnCount; c++) '$r,$c']);
       }
 
       rows[1][2] = 'updated';
@@ -69,7 +69,7 @@ void main() {
       );
       final cols = matrix.columns.toList();
       check(cols.length).equals(4);
-      for (var c = 0; c < matrix.colCount; c++) {
+      for (var c = 0; c < matrix.columnCount; c++) {
         check(cols[c].length).equals(3);
         check(cols[c].type).equals(DataType.string);
         check(cols[c].toList())
@@ -199,7 +199,7 @@ void main() {
       ]);
       final trans = matrix.transposed;
       final coords = trans.rowMajor
-          .map((e) => (e.row, e.col, e.value))
+          .map((e) => (e.row, e.column, e.value))
           .toList();
       check(coords).deepEquals([
         (0, 0, 1),

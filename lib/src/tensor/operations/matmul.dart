@@ -10,7 +10,7 @@ import '../tensor.dart';
 
 /// Matrix multiplication and batched matrix multiplication operations on
 /// tensors.
-extension MatmulTensorExtension<T> on Tensor<T> {
+extension MatrixMultiplyTensorExtension<T> on Tensor<T> {
   /// Multiplies this tensor with [other] using matrix multiplication semantics.
   ///
   /// Conceptually, this performs standard matrix multiplication by computing
@@ -27,13 +27,13 @@ extension MatmulTensorExtension<T> on Tensor<T> {
   /// ```dart
   /// final a = Tensor<int>.fromObject([[1, 2], [3, 4]]);
   /// final b = Tensor<int>.fromObject([[2, 0], [1, 2]]);
-  /// final c = a.matmul(b);
+  /// final c = a.matrixMultiply(b);
   /// // c is [[4, 4], [10, 8]]
   /// ```
-  Tensor<T> matmul(Tensor<T> other, {Tensor<T>? target}) {
+  Tensor<T> matrixMultiply(Tensor<T> other, {Tensor<T>? target}) {
     if (rank < 2 || other.rank < 2) {
       throw ArgumentError(
-        'matmul requires tensors of rank >= 2, got $rank and ${other.rank}',
+        'matrixMultiply requires tensors of rank >= 2, got $rank and ${other.rank}',
       );
     }
 

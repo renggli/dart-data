@@ -186,7 +186,8 @@ void main() {
         check(sol.dependsOn('x')).isTrue;
         final residual = (sol.derivative('x') - Pow.of(Constant.e, x + sol))
             .simplify();
-        check(residual.evaluate({'x': 0.5, 'C1': -5.0})).isCloseTo(0.0, 1e-12);
+        check(residual.evaluate(context: {'x': 0.5, 'C1': -5.0}))
+            .isCloseTo(0.0, 1e-12);
       });
 
       test('equation without derivative throws ArgumentError', () {

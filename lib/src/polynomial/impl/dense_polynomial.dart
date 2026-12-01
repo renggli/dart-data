@@ -331,7 +331,7 @@ class DensePolynomial<T> extends Polynomial<T> {
   }
 
   @override
-  Polynomial<T> integrate([T? constant]) {
+  Polynomial<T> integrate({T? constant}) {
     final field = type.field;
     final c0 = constant ?? field.additiveIdentity;
     final deg = degree;

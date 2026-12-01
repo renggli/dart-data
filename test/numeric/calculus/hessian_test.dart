@@ -36,7 +36,7 @@ void main() {
         ], type: DataType.float64);
         final h = hessian(function, pt);
         check(h.rowCount).equals(3);
-        check(h.colCount).equals(3);
+        check(h.columnCount).equals(3);
         check(evalCount).equals(19);
       },
     );
@@ -60,7 +60,7 @@ void main() {
         return 0.0;
       }, Vector<double>.fromList([], type: DataType.float64));
       check(res.rowCount).equals(0);
-      check(res.colCount).equals(0);
+      check(res.columnCount).equals(0);
       check(called).isFalse;
     });
 

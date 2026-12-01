@@ -70,8 +70,9 @@ void main() {
       }
 
       check(() => gammaDist.inverseCumulativeProbability(-0.1))
-          .throws<InvalidProbability>();
-      check(() => gammaDist.inverseSurvival(1.1)).throws<InvalidProbability>();
+          .throws<InvalidProbabilityError>();
+      check(() => gammaDist.inverseSurvival(1.1))
+          .throws<InvalidProbabilityError>();
     });
   });
 

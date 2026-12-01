@@ -71,8 +71,8 @@ Radau5RawResult solveRadau5({
 
   Matrix<double>? cachedJac;
   double? luStep;
-  LUDecomposition<double>? cachedStageLu;
-  LUDecomposition<double>? cachedErrLu;
+  LuDecomposition<double>? cachedStageLu;
+  LuDecomposition<double>? cachedErrLu;
   Radau5Segment? prevSegment;
 
   const maxNewtonIters = 10;
@@ -130,12 +130,12 @@ Radau5RawResult solveRadau5({
           }
         }
       }
-      cachedStageLu = LUDecomposition<double>(sysMat);
+      cachedStageLu = LuDecomposition<double>(sysMat);
       final errMat = Matrix<double>.generate(dim, dim, (r, col) {
         final id = r == col ? 1.0 : 0.0;
         return id - step * gamma * cachedJac!.getUnchecked(r, col);
       }, type: DataType.float64);
-      cachedErrLu = LUDecomposition<double>(errMat);
+      cachedErrLu = LuDecomposition<double>(errMat);
       luStep = step;
     }
 

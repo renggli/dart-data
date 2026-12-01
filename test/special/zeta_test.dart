@@ -43,7 +43,7 @@ void main() {
             s * math.ln2 +
             (s - 1.0) * math.log(math.pi) +
             math.log(math.sin(0.5 * math.pi * s).abs()) +
-            gammaLn(1.0 - s) +
+            logGamma(1.0 - s) +
             math.log(zeta(1.0 - s));
         check(math.log(v.abs())).isCloseTo(expectedLog, 1e-12);
       }
@@ -83,7 +83,7 @@ void main() {
         final rhs =
             (const Complex(math.ln2) * s +
                     Complex(math.log(math.pi)) * (s - Complex.one) +
-                    gammaLnComplex(Complex.one - s))
+                    logGammaComplex(Complex.one - s))
                 .exp() *
             (const Complex(0.5 * math.pi) * s).sin() *
             zetaComplex(Complex.one - s);
@@ -94,7 +94,7 @@ void main() {
       final lhsLog =
           sNegLarge * const Complex(math.ln2) +
           (sNegLarge - Complex.one) * Complex(math.log(math.pi)) +
-          gammaLnComplex(Complex.one - sNegLarge) +
+          logGammaComplex(Complex.one - sNegLarge) +
           (const Complex(0.5 * math.pi) * sNegLarge).sin().log() +
           zetaComplex(Complex.one - sNegLarge).log();
       final actualNegLarge = zetaComplex(sNegLarge);

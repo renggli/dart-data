@@ -12,7 +12,7 @@ import '../vector.dart';
 /// Extension methods providing QR decomposition on matrices.
 extension QrMatrixExtension<T> on Matrix<T> {
   /// Computes the QR decomposition of this matrix.
-  QRDecomposition<T> get qr => QRDecomposition<T>(this);
+  QrDecomposition<T> get qr => QrDecomposition<T>(this);
 }
 
 /// QR Decomposition of an `m x n` matrix `A` with `m >= n`.
@@ -34,23 +34,23 @@ extension QrMatrixExtension<T> on Matrix<T> {
 /// final q = qr.q;
 /// final r = qr.r;
 /// ```
-class QRDecomposition<T> {
+class QrDecomposition<T> {
   /// Computes the QR decomposition of [matrix].
   new(Matrix<T> matrix)
     : _m = matrix.rowCount,
-      _n = matrix.colCount,
+      _n = matrix.columnCount,
       _type = matrix.type,
       _qr = matrix.copy(),
       _rdiag = List<T>.filled(
-        matrix.colCount,
+        matrix.columnCount,
         matrix.type.field.additiveIdentity,
       ),
       _tau = matrix.tensor.data is Float64List
-          ? Float64List(matrix.colCount)
-          : List<double>.filled(matrix.colCount, 0.0) {
+          ? Float64List(matrix.columnCount)
+          : List<double>.filled(matrix.columnCount, 0.0) {
     if (_m < _n) {
       throw ArgumentError(
-        'QR decomposition requires rowCount ($m) >= colCount ($n).',
+        'QR decomposition requires rowCount ($m) >= columnCount ($n).',
       );
     }
     if (_qr.tensor.data is Float64List) {
@@ -168,7 +168,7 @@ class QRDecomposition<T> {
       throw StateError('Matrix is rank deficient.');
     }
     final mat = solve(b.toMatrix());
-    return mat.col(0);
+    return mat.column(0);
   }
 
   /// Solves the least squares problem `A * X ~= B` for matrix [b].
@@ -185,7 +185,7 @@ class QRDecomposition<T> {
       return _solveFloat64(b as Matrix<double>) as Matrix<T>;
     }
     final field = _type.field;
-    final nx = b.colCount;
+    final nx = b.columnCount;
     final x = b.copy();
 
     // Compute Y = Q^* * B
@@ -240,7 +240,9 @@ class QRDecomposition<T> {
       }
     }
 
-    return x.subMatrix(rowStart: 0, rowEnd: _n, colStart: 0, colEnd: nx).copy();
+    return x
+        .subMatrix(rowStart: 0, rowEnd: _n, columnStart: 0, columnEnd: nx)
+        .copy();
   }
 
   void _decomposeFloat64() {
@@ -330,7 +332,7 @@ class QRDecomposition<T> {
   Matrix<double> _solveFloat64(Matrix<double> b) {
     final qrData = _qr.tensor.data as Float64List;
     final tau = _tau as Float64List;
-    final nx = b.colCount;
+    final nx = b.columnCount;
     final x = Matrix<double>.generate(
       _m,
       nx,
@@ -372,6 +374,8 @@ class QRDecomposition<T> {
       );
     }
 
-    return x.subMatrix(rowStart: 0, rowEnd: _n, colStart: 0, colEnd: nx).copy();
+    return x
+        .subMatrix(rowStart: 0, rowEnd: _n, columnStart: 0, columnEnd: nx)
+        .copy();
   }
 }

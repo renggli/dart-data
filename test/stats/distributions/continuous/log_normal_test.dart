@@ -77,8 +77,9 @@ void main() {
       }
 
       check(() => standard.inverseCumulativeProbability(-0.1))
-          .throws<InvalidProbability>();
-      check(() => standard.inverseSurvival(1.1)).throws<InvalidProbability>();
+          .throws<InvalidProbabilityError>();
+      check(() => standard.inverseSurvival(1.1))
+          .throws<InvalidProbabilityError>();
     });
   });
 

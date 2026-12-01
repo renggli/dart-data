@@ -63,8 +63,8 @@ abstract final class CsvReader {
       colNames = parsedRows.first;
       dataRows = parsedRows.sublist(1);
     } else {
-      final colCount = parsedRows.first.length;
-      colNames = List.generate(colCount, (i) => 'col_$i');
+      final columnCount = parsedRows.first.length;
+      colNames = List.generate(columnCount, (i) => 'col_$i');
       dataRows = parsedRows;
     }
 

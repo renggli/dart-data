@@ -1,5 +1,6 @@
 import 'package:checks/checks.dart';
 import 'package:data/linear.dart';
+import 'package:data/src/linear/solvers/direct.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
 
@@ -16,7 +17,7 @@ void main() {
       ]);
       final x = solveDirect(a, b);
       check(x.rowCount).equals(2);
-      check(x.colCount).equals(1);
+      check(x.columnCount).equals(1);
       check(x.get(0, 0)).isCloseTo(1.0, 1e-10);
       check(x.get(1, 0)).isCloseTo(2.0, 1e-10);
     });
@@ -57,7 +58,7 @@ void main() {
       ]);
       final x = solveUnderdeterminedMatrix(a, b);
       check(x.rowCount).equals(3);
-      check(x.colCount).equals(1);
+      check(x.columnCount).equals(1);
       check(x.get(0, 0)).isCloseTo(1.0, 1e-10);
       check(x.get(1, 0)).isCloseTo(1.0, 1e-10);
       check(x.get(2, 0)).isCloseTo(1.0, 1e-10);
@@ -71,7 +72,7 @@ void main() {
       final zeroRhs = Matrix<double>.filled(2, 2, 0.0);
       final sol = solveDirect(zeroCols, zeroRhs);
       check(sol.rowCount).equals(0);
-      check(sol.colCount).equals(2);
+      check(sol.columnCount).equals(2);
 
       final nonZeroRhs = Matrix<double>.fromRows([
         [0.0],
@@ -83,7 +84,7 @@ void main() {
       final sq2 = Matrix<double>.identity(2);
       final emptyColSol = solveDirect(sq2, emptyColRhs);
       check(emptyColSol.rowCount).equals(2);
-      check(emptyColSol.colCount).equals(0);
+      check(emptyColSol.columnCount).equals(0);
     });
 
     test('solveDirect float32 square system preserves float32 type', () {

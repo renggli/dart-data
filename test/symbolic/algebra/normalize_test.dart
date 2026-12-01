@@ -51,8 +51,8 @@ void main() {
       final bigTrig = Expr.parse(
         'sin(2*x) * cos(3*x) * sin(5*x) * cos(7*x) * sin(11*x) * cos(13*x) * sin(17*x)',
       );
-      check(bigTrig.normalize().evaluate({'x': 0.3}))
-          .isCloseTo(bigTrig.evaluate({'x': 0.3}), 1e-12);
+      check(bigTrig.normalize().evaluate(context: {'x': 0.3}))
+          .isCloseTo(bigTrig.evaluate(context: {'x': 0.3}), 1e-12);
     });
 
     test('scores OrderTerm, Relational, Piecewise, and BinderExpr nodes', () {

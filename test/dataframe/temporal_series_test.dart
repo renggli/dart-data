@@ -13,7 +13,7 @@ void main() {
         final s = Series<DateTime?>.fromList('ts', [d1, null, d2]);
 
         check(s).isA<DateTimeSeries>();
-        check(s.dataType).equals(DataType.dateTime);
+        check(s.type).equals(DataType.dateTime);
         check(s.length).equals(3);
         check(s.nullCount).equals(1);
         check(s[0]).equals(d1);
@@ -24,8 +24,8 @@ void main() {
         check(s.sum).isNull;
         check(s.mean).isNull;
         check(s.variance()).isNull;
-        check(s.std()).isNull;
-        check(s.median()).isNull;
+        check(s.standardDeviation()).isNull;
+        check(s.median).isNull;
         check(s.quantile(0.5)).isNull;
       },
     );
@@ -142,7 +142,7 @@ void main() {
         ]);
 
         check(s).isA<DurationSeries>();
-        check(s.dataType).equals(DataType.duration);
+        check(s.type).equals(DataType.duration);
         check(s.min).equals(const Duration(seconds: 3));
         check(s.max).equals(const Duration(seconds: 12));
         check((s as DurationSeries).totalDuration)

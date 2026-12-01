@@ -630,7 +630,7 @@ double _hypergeometric2F1Logarithmic(
       gC.sign * gA.sign * gB.sign * exp(gC.logAbs - gA.logAbs - gB.logAbs);
   final infPrefactor = (m.isEven ? -1.0 : 1.0) * gammaRatio * pow(oneMinusZ, m);
   final lnOneMinusZ = log(oneMinusZ);
-  var coeff = exp(-gammaLn(m + 1.0));
+  var coeff = exp(-logGamma(m + 1.0));
   var psiN1 = digamma(1.0);
   var psiNM1 = digamma(m + 1.0);
   var psiA = digamma(a + m);
@@ -675,10 +675,10 @@ Complex _hypergeometric2F1LogarithmicComplex(
       poly += term;
     }
     final pre =
-        (gammaLnComplex(Complex(m.toDouble())) +
-                gammaLnComplex(c) -
-                gammaLnComplex(a + m.toDouble()) -
-                gammaLnComplex(b + m.toDouble()))
+        (logGammaComplex(Complex(m.toDouble())) +
+                logGammaComplex(c) -
+                logGammaComplex(a + m.toDouble()) -
+                logGammaComplex(b + m.toDouble()))
             .exp();
     finiteSum = pre * poly;
   }
@@ -692,7 +692,7 @@ Complex _hypergeometric2F1LogarithmicComplex(
       gammaRatio *
       oneMinusZ.pow(Complex(m.toDouble()));
   final lnOneMinusZ = oneMinusZ.log();
-  var coeff = Complex(exp(-gammaLn(m + 1.0)));
+  var coeff = Complex(exp(-logGamma(m + 1.0)));
   var psiN1 = Complex(digamma(1.0));
   var psiNM1 = Complex(digamma(m + 1.0));
   var psiA = digammaComplex(a + m.toDouble());
@@ -763,10 +763,10 @@ Complex _hypergeometric2F1InvLogarithmicComplex(
       poly += term;
     }
     final pre =
-        (gammaLnComplex(Complex(m.toDouble())) +
-                gammaLnComplex(c) -
-                gammaLnComplex(bVal) -
-                gammaLnComplex(ca))
+        (logGammaComplex(Complex(m.toDouble())) +
+                logGammaComplex(c) -
+                logGammaComplex(bVal) -
+                logGammaComplex(ca))
             .exp() *
         negZ.pow(-a);
     finiteSum = pre * poly;
@@ -781,11 +781,11 @@ Complex _hypergeometric2F1InvLogarithmicComplex(
     final kInt = cb.a.round();
     var coeff =
         signM *
-        (gammaLnComplex(c) -
-                gammaLnComplex(a) -
-                gammaLnComplex(bVal) -
-                gammaLnComplex(Complex(kInt.toDouble())) -
-                gammaLnComplex(Complex((m + 1).toDouble())))
+        (logGammaComplex(c) -
+                logGammaComplex(a) -
+                logGammaComplex(bVal) -
+                logGammaComplex(Complex(kInt.toDouble())) -
+                logGammaComplex(Complex((m + 1).toDouble())))
             .exp() *
         negZPowNegB;
     var h =
@@ -807,12 +807,12 @@ Complex _hypergeometric2F1InvLogarithmicComplex(
     }
     var tailTerm =
         signM *
-        (gammaLnComplex(c) +
-                gammaLnComplex(bVal + kInt.toDouble()) -
-                gammaLnComplex(a) -
-                gammaLnComplex(bVal) -
-                gammaLnComplex(Complex((m + kInt + 1).toDouble())) -
-                gammaLnComplex(Complex((kInt + 1).toDouble())))
+        (logGammaComplex(c) +
+                logGammaComplex(bVal + kInt.toDouble()) -
+                logGammaComplex(a) -
+                logGammaComplex(bVal) -
+                logGammaComplex(Complex((m + kInt + 1).toDouble())) -
+                logGammaComplex(Complex((kInt + 1).toDouble())))
             .exp() *
         negZ.pow(-bVal - kInt.toDouble());
     for (var j = kInt; j < kInt + 2000; j++) {
@@ -829,11 +829,11 @@ Complex _hypergeometric2F1InvLogarithmicComplex(
 
   var coeff =
       signM *
-      (gammaLnComplex(c) -
-              gammaLnComplex(a) -
-              gammaLnComplex(bVal) -
-              gammaLnComplex(cb) -
-              gammaLnComplex(Complex((m + 1).toDouble())))
+      (logGammaComplex(c) -
+              logGammaComplex(a) -
+              logGammaComplex(bVal) -
+              logGammaComplex(cb) -
+              logGammaComplex(Complex((m + 1).toDouble())))
           .exp() *
       negZPowNegB;
   var h =
@@ -1201,7 +1201,7 @@ Complex _appellF1EulerTanhSinh(
   const steps = 40;
   final aMinus1 = a - Complex.one;
   final cMinusAMinus1 = c - a - Complex.one;
-  final pre = (gammaLnComplex(c) - gammaLnComplex(a) - gammaLnComplex(c - a))
+  final pre = (logGammaComplex(c) - logGammaComplex(a) - logGammaComplex(c - a))
       .exp();
   var integral = Complex.zero;
   for (var k = -steps; k <= steps; k++) {

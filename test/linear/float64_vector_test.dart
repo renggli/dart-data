@@ -128,8 +128,8 @@ void main() {
         [7.0, 8.0],
       ]);
       // Column vectors have stride > 1
-      final c1 = Float64Vector(m1.col(0));
-      final c2 = Float64Vector(m2.col(0));
+      final c1 = Float64Vector(m1.column(0));
+      final c2 = Float64Vector(m2.column(0));
       // 1*5 + 3*7 = 5 + 21 = 26
       check(c1.dot(c2)).equals(26.0);
     });
@@ -221,8 +221,8 @@ void main() {
         // Non-contiguous (negative stride) views in Float64Vector
         final flipped = Float64Vector(Vector<double>(copied.tensor.flip()));
         check(flipped.dot(copied)).isFinite;
-        check(flipped.norm(2)).isFinite;
-        check(flipped.norm(1)).isFinite;
+        check(flipped.norm(pNorm: 2)).isFinite;
+        check(flipped.norm(pNorm: 1)).isFinite;
         check((flipped + copied).length).equals(3);
         check((flipped - copied).length).equals(3);
         check((flipped * copied).length).equals(3);
@@ -244,11 +244,11 @@ void main() {
         check(identical(resCopy, targetCopy)).isTrue;
         check(targetCopy.toList()).deepEquals([42.0, 1.0, 1.0]);
 
-        final resCumsum = copied.cumsum(target: targetCumsum);
+        final resCumsum = copied.cumulativeSum(target: targetCumsum);
         check(identical(resCumsum, targetCumsum)).isTrue;
         check(targetCumsum.toList()).deepEquals([42.0, 43.0, 44.0]);
 
-        final resCumprod = copied.cumprod(target: targetCumprod);
+        final resCumprod = copied.cumulativeProduct(target: targetCumprod);
         check(identical(resCumprod, targetCumprod)).isTrue;
         check(targetCumprod.toList()).deepEquals([42.0, 42.0, 42.0]);
       },
@@ -272,8 +272,8 @@ void main() {
     test('norm(2) does not overflow on flipped large vector', () {
       final largeVec = Float64Vector.fromIterable([1e200, 1e200]);
       final flipped = Float64Vector(Vector<double>(largeVec.tensor.flip()));
-      check(flipped.norm(2)).isCloseTo(math.sqrt(2) * 1e200, 1e190);
-      check(Float64Vector.fromIterable([]).norm(2)).equals(0.0);
+      check(flipped.norm(pNorm: 2)).isCloseTo(math.sqrt(2) * 1e200, 1e190);
+      check(Float64Vector.fromIterable([]).norm(pNorm: 2)).equals(0.0);
     });
 
     test('normalizes vector.type to DataType.float64', () {
@@ -299,7 +299,7 @@ void main() {
       check(a.distanceTo(b)).isCloseTo(13.0, 1e-12);
       check(a.distanceTo(b, pNorm: 1)).isCloseTo(19.0, 1e-12);
       check(a.distanceTo(b, pNorm: double.infinity)).equals(12.0);
-      check(a.distanceTo(b, pNorm: 3)).isCloseTo((a - b).norm(3), 1e-12);
+      check(a.distanceTo(b, pNorm: 3)).isCloseTo((a - b).norm(pNorm: 3), 1e-12);
     });
   });
 }

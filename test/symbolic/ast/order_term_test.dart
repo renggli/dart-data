@@ -16,7 +16,7 @@ void main() {
         check(o3.dependsOn('x')).isTrue;
         check(o3.dependsOn('y')).isFalse;
         check(o3.freeVariables).unorderedEquals(['x']);
-        check(o3.evaluate({'x': 2.0})).equals(0.0);
+        check(o3.evaluate(context: {'x': 2.0})).equals(0.0);
         check(o3.hashCode).equals(OrderTerm('x', 3).hashCode);
 
         final shifted = OrderTerm('x', 2, point: a);

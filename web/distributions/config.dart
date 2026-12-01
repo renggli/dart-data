@@ -691,7 +691,7 @@ final List<DistributionConfig> distributions = [
     creator: (p) {
       final a = p[0].toInt();
       final b = math.max(a, p[1].toInt());
-      return UniformDiscreteDistribution(a, b);
+      return DiscreteUniformDistribution(a, b);
     },
   ),
   DistributionConfig(
@@ -1073,7 +1073,7 @@ final List<MultivariateDistributionConfig> multivariateDistributions = [
       v1: p[0],
       v2: p[1],
       correlation: p[2],
-      dof: p[3],
+      degreesOfFreedom: p[3],
     ),
     supportLabel: (_) => 'SPD₂ = {X ∈ ℝ²ˣ² : X = Xᵀ ≻ 0}',
   ),
@@ -1083,12 +1083,12 @@ final List<MultivariateDistributionConfig> multivariateDistributions = [
 /// [MultivariateDistribution<double>] over `(x₁₁, x₂₂)`.
 class Wishart2DAdapter extends MultivariateDistribution<double> {
   /// Builds a [Wishart2DAdapter] from 2×2 scale entries [v1], [v2], scale
-  /// [correlation], and degrees of freedom [dof].
+  /// [correlation], and degrees of freedom [degreesOfFreedom].
   factory fromParameters({
     required double v1,
     required double v2,
     required double correlation,
-    required double dof,
+    required double degreesOfFreedom,
   }) {
     final safeV1 = math.max(0.2, v1);
     final safeV2 = math.max(0.2, v2);
@@ -1099,7 +1099,7 @@ class Wishart2DAdapter extends MultivariateDistribution<double> {
       [v12, safeV2],
     ], type: DataType.float64);
     return Wishart2DAdapter._(
-      wishart: WishartDistribution(scale, dof),
+      wishart: WishartDistribution(scale, degreesOfFreedom),
       v1: safeV1,
       v2: safeV2,
       v12: v12,
@@ -1135,13 +1135,13 @@ class Wishart2DAdapter extends MultivariateDistribution<double> {
 
   @override
   Vector<double> get mean => Vector<double>.fromList([
-    wishart.dof * v1,
-    wishart.dof * v2,
+    wishart.degreesOfFreedom * v1,
+    wishart.degreesOfFreedom * v2,
   ], type: DataType.float64);
 
   @override
   Matrix<double> get covariance {
-    final nu = wishart.dof;
+    final nu = wishart.degreesOfFreedom;
     final off = 2.0 * nu * v12 * v12;
     return Matrix<double>.fromRows([
       [2.0 * nu * v1 * v1, off],

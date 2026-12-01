@@ -82,23 +82,26 @@ void main() {
     test('diff computes lag differences with null propagation', () {
       final s = Series<double>.fromList('p', [10.0, 13.0, null, 20.0, 25.0]);
       check(s.diff().toList()).deepEquals([null, 3.0, null, null, 5.0]);
-      check(s.diff(2).toList()).deepEquals([null, null, null, 7.0, null]);
-      check(s.diff(-1).toList()).deepEquals([-3.0, null, null, -5.0, null]);
+      check(s.diff(periods: 2).toList())
+          .deepEquals([null, null, null, 7.0, null]);
+      check(s.diff(periods: -1).toList())
+          .deepEquals([-3.0, null, null, -5.0, null]);
     });
 
-    test('cumsum and cumprod preserve types and nulls', () {
+    test('cumulativeSum and cumulativeProduct preserve types and nulls', () {
       final ints = Series<int>.fromList('i', [
         2,
         null,
         3,
         4,
       ], type: DataType.int32);
-      check(ints.cumsum().toList()).deepEquals([2, null, 5, 9]);
-      check(ints.cumprod().toList()).deepEquals([2, null, 6, 24]);
+      check(ints.cumulativeSum().toList()).deepEquals([2, null, 5, 9]);
+      check(ints.cumulativeProduct().toList()).deepEquals([2, null, 6, 24]);
 
       final dbls = Series<double>.fromList('d', [1.5, null, 2.0, 3.0]);
-      check(dbls.cumsum().toList()).deepEquals([1.5, null, 3.5, 6.5]);
-      check(dbls.cumprod().toList()).deepEquals([1.5, null, 3.0, 9.0]);
+      check(dbls.cumulativeSum().toList()).deepEquals([1.5, null, 3.5, 6.5]);
+      check(dbls.cumulativeProduct().toList())
+          .deepEquals([1.5, null, 3.0, 9.0]);
     });
 
     test('rank assigns average 1-based ranks and preserves nulls', () {

@@ -13,24 +13,24 @@ import '../utils.dart';
 
 /// Wishart probability distribution `W_p(V, ν)` over symmetric positive
 /// definite `p × p` matrices, parameterized by scale matrix [scale] `V` and
-/// degrees of freedom [dof] `ν > p - 1`.
+/// degrees of freedom [degreesOfFreedom] `ν > p - 1`.
 ///
 /// See https://en.wikipedia.org/wiki/Wishart_distribution.
 @immutable
 class WishartDistribution with ToStringPrinter {
   /// Constructs a Wishart distribution with symmetric positive definite [scale]
-  /// matrix `V` (`p × p`) and degrees of freedom [dof] `ν > p - 1`.
-  new(Matrix<double> scale, this.dof)
+  /// matrix `V` (`p × p`) and degrees of freedom [degreesOfFreedom] `ν > p - 1`.
+  new(Matrix<double> scale, this.degreesOfFreedom)
     : _scale = scale.copy(),
       dimensions = scale.rowCount {
-    if (dimensions <= 0 || _scale.rowCount != _scale.colCount) {
+    if (dimensions <= 0 || _scale.rowCount != _scale.columnCount) {
       throw ArgumentError(
-        'Scale matrix must be non-empty square (got ${_scale.rowCount}x${_scale.colCount}).',
+        'Scale matrix must be non-empty square (got ${_scale.rowCount}x${_scale.columnCount}).',
       );
     }
-    if (!dof.isFinite || dof <= dimensions - 1) {
+    if (!degreesOfFreedom.isFinite || degreesOfFreedom <= dimensions - 1) {
       throw ArgumentError.value(
-        dof,
+        degreesOfFreedom,
         'dof',
         'Degrees of freedom must satisfy ν > p - 1 (${dimensions - 1}).',
       );
@@ -59,16 +59,19 @@ class WishartDistribution with ToStringPrinter {
     final logDetV = 2.0 * logDetHalf;
     var logGammaP = 0.25 * dimensions * (dimensions - 1) * log(pi);
     for (var j = 1; j <= dimensions; j++) {
-      logGammaP += gammaLn(0.5 * (dof + 1.0 - j));
+      logGammaP += logGamma(0.5 * (degreesOfFreedom + 1.0 - j));
     }
-    _logNorm = -0.5 * dof * dimensions * ln2 - 0.5 * dof * logDetV - logGammaP;
+    _logNorm =
+        -0.5 * degreesOfFreedom * dimensions * ln2 -
+        0.5 * degreesOfFreedom * logDetV -
+        logGammaP;
   }
 
   /// Dimension `p` of the `p × p` matrix draws.
   final int dimensions;
 
   /// Degrees of freedom `ν > p - 1`.
-  final double dof;
+  final double degreesOfFreedom;
 
   final Matrix<double> _scale;
   late final Matrix<double> _l;
@@ -78,11 +81,11 @@ class WishartDistribution with ToStringPrinter {
   Matrix<double> get scale => _scale.copy();
 
   /// The expected matrix `E[X] = ν V`.
-  Matrix<double> get mean => _scale.scale(dof);
+  Matrix<double> get mean => _scale.scale(degreesOfFreedom);
 
   /// The mode `(ν - p - 1) V` when `ν >= p + 1`, or `NaN` matrix otherwise.
-  Matrix<double> get mode => dof >= dimensions + 1
-      ? _scale.scale(dof - dimensions - 1.0)
+  Matrix<double> get mode => degreesOfFreedom >= dimensions + 1
+      ? _scale.scale(degreesOfFreedom - dimensions - 1.0)
       : Matrix<double>.filled(
           dimensions,
           dimensions,
@@ -96,7 +99,7 @@ class WishartDistribution with ToStringPrinter {
         final vrc = _scale.getUnchecked(r, c);
         final vrr = _scale.getUnchecked(r, r);
         final vcc = _scale.getUnchecked(c, c);
-        return dof * (vrc * vrc + vrr * vcc);
+        return degreesOfFreedom * (vrc * vrc + vrr * vcc);
       }, type: DataType.float64);
 
   /// Evaluates the natural logarithm of the Wishart probability density at [x].
@@ -106,9 +109,9 @@ class WishartDistribution with ToStringPrinter {
   /// `double.negativeInfinity` if [x] is non-finite or not symmetric positive
   /// definite.
   double logProbability(Matrix<double> x) {
-    if (x.rowCount != dimensions || x.colCount != dimensions) {
+    if (x.rowCount != dimensions || x.columnCount != dimensions) {
       throw ArgumentError(
-        'Matrix shape (${x.rowCount}x${x.colCount}) must match ${dimensions}x$dimensions.',
+        'Matrix shape (${x.rowCount}x${x.columnCount}) must match ${dimensions}x$dimensions.',
       );
     }
     var hasNonFinite = false;
@@ -148,7 +151,7 @@ class WishartDistribution with ToStringPrinter {
     }
 
     return _logNorm +
-        0.5 * (dof - dimensions - 1.0) * logDetX -
+        0.5 * (degreesOfFreedom - dimensions - 1.0) * logDetX -
         0.5 * traceInvVX;
   }
 
@@ -167,7 +170,10 @@ class WishartDistribution with ToStringPrinter {
     final a = Matrix<double>.filled(p, p, 0.0, type: DataType.float64);
 
     for (var i = 0; i < p; i++) {
-      final chi2 = GammaDistribution(0.5 * (dof - i), 2.0).sample(random: rng);
+      final chi2 = GammaDistribution(
+        0.5 * (degreesOfFreedom - i),
+        2.0,
+      ).sample(random: rng);
       a.setUnchecked(i, i, sqrt(chi2));
       for (var j = 0; j < i; j++) {
         // Standard normal draw via Box-Muller.
@@ -221,16 +227,17 @@ class WishartDistribution with ToStringPrinter {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is WishartDistribution &&
-          dof == other.dof &&
+          degreesOfFreedom == other.degreesOfFreedom &&
           dimensions == other.dimensions &&
           _scale == other._scale;
 
   @override
-  int get hashCode => Object.hash(WishartDistribution, _scale, dof);
+  int get hashCode =>
+      Object.hash(WishartDistribution, _scale, degreesOfFreedom);
 
   @override
   ObjectPrinter get toStringPrinter => super.toStringPrinter
     ..addValue(dimensions, name: 'dimensions')
     ..addValue(_scale, name: 'scale')
-    ..addValue(dof, name: 'dof');
+    ..addValue(degreesOfFreedom, name: 'dof');
 }

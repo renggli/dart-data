@@ -13,7 +13,7 @@ import '../../type/data_type.dart';
   required bool hasIntercept,
 }) {
   final n = x.rowCount;
-  final k = x.colCount;
+  final k = x.columnCount;
   if (n <= 0 || k <= 0) {
     throw ArgumentError('Design matrix x must be non-empty (got ${n}x$k).');
   }
@@ -54,7 +54,7 @@ import '../../type/data_type.dart';
 /// values when [intercept] is true.
 Matrix<double> buildDesignMatrix(Matrix<num> x, {required bool intercept}) {
   final n = x.rowCount;
-  final k = x.colCount;
+  final k = x.columnCount;
   final p = intercept ? k + 1 : k;
   return Matrix<double>.generate(
     n,
@@ -74,9 +74,9 @@ Vector<double> predictLinearFromDesign(
   required int featureCount,
   required bool hasIntercept,
 }) {
-  if (x.colCount != featureCount) {
+  if (x.columnCount != featureCount) {
     throw ArgumentError(
-      'Feature matrix column count (${x.colCount}) must match fitted feature count ($featureCount).',
+      'Feature matrix column count (${x.columnCount}) must match fitted feature count ($featureCount).',
     );
   }
   final n = x.rowCount;

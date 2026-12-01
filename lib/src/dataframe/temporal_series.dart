@@ -83,10 +83,10 @@ abstract class _MicrosTemporalSeries<T extends Comparable<Object>>
   double? variance({bool population = false}) => null;
 
   @override
-  double? std({bool population = false}) => null;
+  double? standardDeviation({bool population = false}) => null;
 
   @override
-  double? median() => null;
+  double? get median => null;
 
   @override
   double? quantile(double p) => null;
@@ -229,7 +229,7 @@ class DateTimeSeries extends _MicrosTemporalSeries<DateTime> {
   }
 
   @override
-  DataType<DateTime> get dataType => DataType.dateTime;
+  DataType<DateTime> get type => DataType.dateTime;
 
   @override
   DateTimeSeries? tryFillNull(Object value) =>
@@ -294,7 +294,7 @@ class DurationSeries extends _MicrosTemporalSeries<Duration> {
   }
 
   @override
-  DataType<Duration> get dataType => DataType.duration;
+  DataType<Duration> get type => DataType.duration;
 
   /// Total duration across non-null entries, or `null` if all entries are null.
   Duration? get totalDuration {
@@ -507,7 +507,7 @@ extension DateTimeSeriesExtension on Series<DateTime> {
     return TypedSeries<int>(
       name: name,
       data: outData,
-      dataType: DataType.int32,
+      type: DataType.int32,
       mask: outMask,
     );
   }
@@ -570,7 +570,7 @@ extension DurationSeriesExtension on Series<Duration> {
     return TypedSeries<int>(
       name: name,
       data: outData,
-      dataType: DataType.int64,
+      type: DataType.int64,
       mask: outMask,
     );
   }
@@ -665,7 +665,7 @@ extension DurationSeriesExtension on Series<Duration> {
     return TypedSeries<double>(
       name: name,
       data: outData,
-      dataType: DataType.float64,
+      type: DataType.float64,
       mask: outMask,
     );
   }

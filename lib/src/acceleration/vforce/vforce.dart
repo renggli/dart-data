@@ -165,16 +165,17 @@ abstract final class Vforce {
 
   /// Computes the sample (`n >= 2`) or population (`n >= 1`) variance of vector
   /// elements, returning [double.nan] for insufficient length or non-finite inputs.
-  static double variance({required Float64List x, bool sample = true}) {
+  static double variance({required Float64List x, bool population = false}) {
     final len = x.length;
-    if (len == 0 || (sample && len < 2)) return double.nan;
+    if (len == 0 || (!population && len < 2)) return double.nan;
 
     return executeAccelerated(
       feature: 'vDSP',
       operation: 'variance',
       isAvailable: VforceNative.hasReductions,
-      accelerate: () => VforceNative.variance(x: x, n: len, sample: sample),
-      fallback: () => VforceDart.variance(x: x, n: len, sample: sample),
+      accelerate: () =>
+          VforceNative.variance(x: x, n: len, population: population),
+      fallback: () => VforceDart.variance(x: x, n: len, population: population),
     );
   }
 

@@ -99,14 +99,15 @@ class NegativeBinomialDistribution extends DiscreteDistribution {
   @override
   double logProbability(int x) {
     if (x < 0) return double.negativeInfinity;
-    return binomialLn(x + r - 1.0, x) + x * log(p) + r * log1p(-p);
+    return logBinomial(x + r - 1.0, x) + x * log(p) + r * log1p(-p);
   }
 
   @override
-  double cumulativeProbability(int k) => k < 0 ? 0.0 : betaI(q, r, k + 1);
+  double cumulativeProbability(int k) =>
+      k < 0 ? 0.0 : incompleteBeta(q, r, k + 1);
 
   @override
-  double survival(int x) => x < 0 ? 1.0 : betaI(p, x + 1, r);
+  double survival(int x) => x < 0 ? 1.0 : incompleteBeta(p, x + 1, r);
 
   @override
   int sample({Random? random}) {

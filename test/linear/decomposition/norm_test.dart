@@ -53,16 +53,16 @@ void main() {
 
     test('cond computes 2-norm condition number', () {
       final id = Matrix<double>.identity(3, type: DataType.float64);
-      check(id.cond).isCloseTo(1.0, 1e-10);
+      check(id.conditionNumber).isCloseTo(1.0, 1e-10);
 
       final singular = Matrix<double>.fromRows([
         [1.0, 2.0],
         [2.0, 4.0],
       ], type: DataType.float64);
-      check(singular.cond).equals(double.infinity);
+      check(singular.conditionNumber).equals(double.infinity);
 
       final empty = Matrix<double>.fromRows(const [], type: DataType.float64);
-      check(empty.cond).equals(0.0);
+      check(empty.conditionNumber).equals(0.0);
     });
 
     test('rank computes effective numerical rank via SVD', () {
@@ -94,7 +94,7 @@ void main() {
         check(m.norm1).equals(0.0);
         check(m.norm2).equals(0.0);
         check(m.normInfinity).equals(0.0);
-        check(m.cond).equals(0.0);
+        check(m.conditionNumber).equals(0.0);
         check(m.rank).equals(0);
       }
 
@@ -156,7 +156,7 @@ void main() {
       ]);
       final ns = a.nullSpace();
       check(ns.rowCount).equals(3);
-      check(ns.colCount).equals(2);
+      check(ns.columnCount).equals(2);
       check((a * ns).normFrobenius).isLessThan(1e-12);
       check(
         (ns.transposed * ns).isClose(
@@ -169,7 +169,7 @@ void main() {
         [1.0, 0.0],
         [0.0, 1e-4],
       ]).nullSpace(tolerance: 1e-2);
-      check(strictNs.colCount).equals(1);
+      check(strictNs.columnCount).equals(1);
     });
   });
 }

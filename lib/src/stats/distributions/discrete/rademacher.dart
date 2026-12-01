@@ -90,13 +90,13 @@ class RademacherDistribution extends DiscreteDistribution {
 
   @override
   int inverseCumulativeProbability(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     return probability <= 0.5 ? -1 : 1;
   }
 
   @override
   int inverseSurvival(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     return probability >= 0.5 ? -1 : 1;
   }
 

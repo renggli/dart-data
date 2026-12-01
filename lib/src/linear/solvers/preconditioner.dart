@@ -51,9 +51,9 @@ class JacobiPreconditioner<T> implements Preconditioner<T> {
   /// Throws [ArgumentError] if [operator] is not square, or [StateError] if
   /// any diagonal entry is zero.
   factory(LinearOperator<T> operator) {
-    if (operator.rowCount != operator.colCount) {
+    if (operator.rowCount != operator.columnCount) {
       throw ArgumentError(
-        'JacobiPreconditioner requires a square operator, got (${operator.rowCount} x ${operator.colCount}).',
+        'JacobiPreconditioner requires a square operator, got (${operator.rowCount} x ${operator.columnCount}).',
       );
     }
     final n = operator.rowCount;
@@ -121,9 +121,9 @@ class SsorPreconditioner implements Preconditioner<double> {
   /// Constructs an SSOR preconditioner for square [matrix] with relaxation
   /// parameter [omega] (`0.0 < omega < 2.0`).
   factory(CsrMatrix<double> matrix, {double omega = 1.0}) {
-    if (matrix.rowCount != matrix.colCount) {
+    if (matrix.rowCount != matrix.columnCount) {
       throw ArgumentError(
-        'SsorPreconditioner requires a square matrix, got (${matrix.rowCount} x ${matrix.colCount}).',
+        'SsorPreconditioner requires a square matrix, got (${matrix.rowCount} x ${matrix.columnCount}).',
       );
     }
     if (omega.isNaN || omega <= 0.0 || omega >= 2.0) {
@@ -170,7 +170,7 @@ class SsorPreconditioner implements Preconditioner<double> {
     final res = Vector<double>.filled(n, 0.0, type: DataType.float64);
     final z = res.tensor.data as Float64List;
     final rowPtrs = _matrix.rowPointers;
-    final colIdx = _matrix.colIndices;
+    final colIdx = _matrix.columnIndices;
     final vals = _matrix.values;
 
     // Forward sweep: (D/omega + L) * z = x.
@@ -215,14 +215,14 @@ class IncompleteLuPreconditioner implements Preconditioner<double> {
   /// Throws [ArgumentError] if [matrix] is not square, or [StateError] if a
   /// zero or missing diagonal pivot is encountered.
   factory(CsrMatrix<double> matrix) {
-    if (matrix.rowCount != matrix.colCount) {
+    if (matrix.rowCount != matrix.columnCount) {
       throw ArgumentError(
-        'IncompleteLuPreconditioner requires a square matrix, got (${matrix.rowCount} x ${matrix.colCount}).',
+        'IncompleteLuPreconditioner requires a square matrix, got (${matrix.rowCount} x ${matrix.columnCount}).',
       );
     }
     final n = matrix.rowCount;
     final rowPtrs = List<int>.of(matrix.rowPointers, growable: false);
-    final colIdx = List<int>.of(matrix.colIndices, growable: false);
+    final colIdx = List<int>.of(matrix.columnIndices, growable: false);
     final vals = Float64List.fromList(matrix.values);
 
     final diagPtr = Int32List(n);
@@ -290,9 +290,9 @@ class IncompleteLuPreconditioner implements Preconditioner<double> {
 
     final factors = CsrMatrix<double>(
       rowCount: n,
-      colCount: n,
+      columnCount: n,
       rowPointers: rowPtrs,
-      colIndices: colIdx,
+      columnIndices: colIdx,
       values: vals,
       type: DataType.float64,
     );
@@ -325,9 +325,9 @@ class IncompleteCholeskyPreconditioner implements Preconditioner<double> {
   /// Throws [ArgumentError] if [matrix] is not square, or [StateError] if any
   /// pivot becomes non-positive (`<= 0`).
   factory(CsrMatrix<double> matrix) {
-    if (matrix.rowCount != matrix.colCount) {
+    if (matrix.rowCount != matrix.columnCount) {
       throw ArgumentError(
-        'IncompleteCholeskyPreconditioner requires a square matrix, got (${matrix.rowCount} x ${matrix.colCount}).',
+        'IncompleteCholeskyPreconditioner requires a square matrix, got (${matrix.rowCount} x ${matrix.columnCount}).',
       );
     }
     final n = matrix.rowCount;
@@ -342,7 +342,7 @@ class IncompleteCholeskyPreconditioner implements Preconditioner<double> {
       final end = matrix.rowPointers[i + 1];
       var hasDiag = false;
       for (var p = start; p < end; p++) {
-        final col = matrix.colIndices[p];
+        final col = matrix.columnIndices[p];
         if (col > i) break;
         lColIdx.add(col);
         lValsList.add(matrix.values[p]);
@@ -402,9 +402,9 @@ class IncompleteCholeskyPreconditioner implements Preconditioner<double> {
 
     final lower = CsrMatrix<double>(
       rowCount: n,
-      colCount: n,
+      columnCount: n,
       rowPointers: lRowPtr,
-      colIndices: lColIdx,
+      columnIndices: lColIdx,
       values: lVals,
       type: DataType.float64,
     );

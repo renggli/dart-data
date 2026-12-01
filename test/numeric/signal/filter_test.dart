@@ -73,7 +73,7 @@ void main() {
     });
   });
 
-  group('filtfilt', () {
+  group('filterZeroPhase', () {
     test('preserves zero phase on sinusoidal mixtures and attenuates high frequency', () {
       // 2nd-order lowpass around fc ~ 0.1*fs
       final b = Float64List.fromList([
@@ -93,7 +93,7 @@ void main() {
         noisy[i] = low + high;
       }
 
-      final filtered = filtfilt(b, a, noisy);
+      final filtered = filterZeroPhase(b, a, noisy);
       check(filtered.length).equals(n);
 
       // Zero phase means interior peaks/zero-crossings align with cleanLow (no lag).
@@ -108,13 +108,13 @@ void main() {
       final b = Float64List.fromList([0.2, 0.3, 0.2]);
       final a = Float64List.fromList([1.0, -0.3]);
 
-      check(filtfilt(b, a, Float64List(0))).isEmpty;
-      final one = filtfilt(b, a, Float64List.fromList([2.0]));
+      check(filterZeroPhase(b, a, Float64List(0))).isEmpty;
+      final one = filterZeroPhase(b, a, Float64List.fromList([2.0]));
       check(one.length).equals(1);
       check(one[0]).isCloseTo(2.0, 1e-12);
 
       // Order-0 pure gain squared:
-      final order0 = filtfilt(
+      final order0 = filterZeroPhase(
         Float64List.fromList([2.0]),
         Float64List.fromList([1.0]),
         Float64List.fromList([1.0, 2.0, 3.0]),
@@ -123,20 +123,20 @@ void main() {
 
       // Constant signal stays constant with zero edge transient thanks to zi:
       final constant = Float64List.fromList(List<double>.filled(24, 5.0));
-      final outConst = filtfilt(b, a, constant);
+      final outConst = filterZeroPhase(b, a, constant);
       for (final v in outConst) {
         check(v).isCloseTo(5.0, 1e-11);
       }
 
       // Accumulator filter where sum(a) == 0 makes (I - A_companion) singular;
       // falls back gracefully without throwing.
-      final diffLike = filtfilt(
+      final diffLike = filterZeroPhase(
         Float64List.fromList([1.0, -1.0]),
         Float64List.fromList([1.0, -1.0]),
         Float64List.fromList([1.0, 2.0, 3.0, 4.0, 5.0]),
       );
       check(diffLike.length).equals(5);
-      final singleAccum = filtfilt(
+      final singleAccum = filterZeroPhase(
         Float64List.fromList([1.0, 0.0]),
         Float64List.fromList([1.0, -1.0]),
         Float64List.fromList([2.0]),

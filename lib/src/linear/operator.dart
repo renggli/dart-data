@@ -8,7 +8,7 @@ abstract interface class LinearOperator<T> {
   int get rowCount;
 
   /// The number of columns (dimension of the domain).
-  int get colCount;
+  int get columnCount;
 
   /// The data type of the operator elements.
   DataType<T> get type;
@@ -24,5 +24,5 @@ abstract interface class LinearOperator<T> {
   Vector<T> applyConjugateTranspose(Vector<T> x);
 
   /// Computes the operator composition: (A * other).
-  LinearOperator<T> matmul(LinearOperator<T> other);
+  LinearOperator<T> matrixMultiply(LinearOperator<T> other);
 }

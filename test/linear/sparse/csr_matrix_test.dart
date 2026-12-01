@@ -15,8 +15,8 @@ void main() {
       final csr = coo.toCsr();
 
       check(csr.rowCount).equals(3);
-      check(csr.colCount).equals(3);
-      check(csr.nnz).equals(6);
+      check(csr.columnCount).equals(3);
+      check(csr.nonZeroCount).equals(6);
       check(csr.get(0, 0)).equals(1.0);
       check(csr.get(0, 1)).equals(0.0);
       check(csr.get(0, 2)).equals(2.0);
@@ -28,7 +28,7 @@ void main() {
           .deepEquals(dense.toNestedList() as List);
 
       final cooFromCsr = csr.toCoo();
-      check(cooFromCsr.nnz).equals(6);
+      check(cooFromCsr.nonZeroCount).equals(6);
       check(cooFromCsr.toDense().toNestedList() as List)
           .deepEquals(dense.toNestedList() as List);
     });
@@ -38,7 +38,7 @@ void main() {
         (0, 0, 5.0),
         (1, 1, 10.0),
       ], type: DataType.float64);
-      check(csr.nnz).equals(2);
+      check(csr.nonZeroCount).equals(2);
       check(csr.get(0, 0)).equals(5.0);
       check(csr.get(0, 1)).equals(0.0);
       check(csr.get(1, 1)).equals(10.0);
@@ -63,16 +63,16 @@ void main() {
       check(csr.applyTranspose(yT).toList()).deepEquals(expectedT.toList());
     });
 
-    test('matmul with dense matrix', () {
+    test('matrixMultiply with dense matrix', () {
       final dense = Matrix<double>.fromRows([
         [1.0, 2.0],
         [0.0, 3.0],
       ]);
       final csr = CooMatrix.fromDense(dense).toCsr();
-      final matmulRes = csr.matmul(dense);
+      final matmulRes = csr.matrixMultiply(dense);
       check(matmulRes).isA<Matrix<double>>();
       check(matmulRes.rowCount).equals(2);
-      check(matmulRes.colCount).equals(2);
+      check(matmulRes.columnCount).equals(2);
       final x = Vector<double>.fromList([1.0, 0.0]);
       check(matmulRes.apply(x).toList()).deepEquals([1.0, 0.0]);
 
@@ -87,7 +87,7 @@ void main() {
         [5.0, 0.0, 2.0, 1.0],
       ]);
       final csrA = CooMatrix.fromDense(denseA).toCsr();
-      final denseAB = csrA.matmul(denseB);
+      final denseAB = csrA.matrixMultiply(denseB);
       check(denseAB).isA<Matrix<double>>();
       final expectedAB = denseA * denseB;
       for (var r = 0; r < 2; r++) {
@@ -104,7 +104,7 @@ void main() {
       }
     });
 
-    test('matmul with CsrMatrix produces sparse CsrMatrix', () {
+    test('matrixMultiply with CsrMatrix produces sparse CsrMatrix', () {
       final denseA = Matrix<double>.fromRows([
         [10.0, 0.0, 0.0, 2.0],
         [0.0, 3.0, 0.0, 0.0],
@@ -120,7 +120,7 @@ void main() {
       final csrA = CooMatrix.fromDense(denseA).toCsr();
       final csrB = CooMatrix.fromDense(denseB).toCsr();
 
-      final res = csrA.matmul(csrB);
+      final res = csrA.matrixMultiply(csrB);
       check(res).isA<CsrMatrix<double>>();
       final csrRes = res as CsrMatrix<double>;
 
@@ -133,7 +133,7 @@ void main() {
       }
     });
 
-    test('matmul with CooMatrix and CscMatrix', () {
+    test('matrixMultiply with CooMatrix and CscMatrix', () {
       final denseA = Matrix<double>.fromRows([
         [1.0, 2.0],
         [3.0, 4.0],
@@ -146,9 +146,9 @@ void main() {
       final cooB = CooMatrix.fromDense(denseB);
       final cscB = cooB.toCsc();
 
-      final resFromCoo = csrA.matmul(cooB);
+      final resFromCoo = csrA.matrixMultiply(cooB);
       check(resFromCoo).isA<CsrMatrix<double>>();
-      final resFromCsc = csrA.matmul(cscB);
+      final resFromCsc = csrA.matrixMultiply(cscB);
       check(resFromCsc).isA<CsrMatrix<double>>();
 
       final expected = denseA * denseB;
@@ -162,7 +162,7 @@ void main() {
       }
     });
 
-    test('matmul sparse cancellation drops exact zeros', () {
+    test('matrixMultiply sparse cancellation drops exact zeros', () {
       final denseA = Matrix<double>.fromRows([
         [1.0, 1.0],
       ]);
@@ -173,14 +173,14 @@ void main() {
       final csrA = CooMatrix.fromDense(denseA).toCsr();
       final csrB = CooMatrix.fromDense(denseB).toCsr();
 
-      final res = csrA.matmul(csrB) as CsrMatrix<double>;
+      final res = csrA.matrixMultiply(csrB) as CsrMatrix<double>;
       check(res.rowCount).equals(1);
-      check(res.colCount).equals(1);
-      check(res.nnz).equals(0);
+      check(res.columnCount).equals(1);
+      check(res.nonZeroCount).equals(0);
       check(res.toDense().get(0, 0)).equals(0.0);
     });
 
-    test('matmul with custom LinearOperator', () {
+    test('matrixMultiply with custom LinearOperator', () {
       final denseA = Matrix<double>.fromRows([
         [2.0, 0.0],
         [0.0, 3.0],
@@ -188,10 +188,10 @@ void main() {
       final csrA = CooMatrix.fromDense(denseA).toCsr();
       final customOp = _CustomScaleOperator(2, 2, DataType.float64, 5.0);
 
-      final res = csrA.matmul(customOp);
+      final res = csrA.matrixMultiply(customOp);
       check(res).isA<Matrix<double>>();
       check(res.rowCount).equals(2);
-      check(res.colCount).equals(2);
+      check(res.columnCount).equals(2);
       final x = Vector<double>.fromList([1.0, 2.0]);
       check(res.apply(x).toList()).deepEquals([10.0, 30.0]);
     });
@@ -228,16 +228,16 @@ void main() {
       check(() => csr.applyTranspose(vWrong)).throws<ArgumentError>();
 
       final wrongOp = Matrix<double>.filled(3, 2, 0.0);
-      check(() => csr.matmul(wrongOp)).throws<ArgumentError>();
+      check(() => csr.matrixMultiply(wrongOp)).throws<ArgumentError>();
     });
 
     test('invalid internal buffer length or indexing throws', () {
       check(
         () => CsrMatrix<double>(
           rowCount: 2,
-          colCount: 2,
+          columnCount: 2,
           rowPointers: [0, 1],
-          colIndices: [0],
+          columnIndices: [0],
           values: [1.0],
           type: DataType.float64,
         ),
@@ -245,9 +245,9 @@ void main() {
       check(
         () => CsrMatrix<double>(
           rowCount: 2,
-          colCount: 2,
+          columnCount: 2,
           rowPointers: [0, 1, 1],
-          colIndices: [0, 1],
+          columnIndices: [0, 1],
           values: [1.0],
           type: DataType.float64,
         ),
@@ -255,9 +255,9 @@ void main() {
       check(
         () => CsrMatrix<double>(
           rowCount: 2,
-          colCount: 2,
+          columnCount: 2,
           rowPointers: [1, 1, 1],
-          colIndices: [],
+          columnIndices: [],
           values: [],
           type: DataType.float64,
         ),
@@ -265,9 +265,9 @@ void main() {
       check(
         () => CsrMatrix<double>(
           rowCount: 2,
-          colCount: 2,
+          columnCount: 2,
           rowPointers: [0, 2, 1],
-          colIndices: [0],
+          columnIndices: [0],
           values: [1.0],
           type: DataType.float64,
         ),
@@ -275,9 +275,9 @@ void main() {
       check(
         () => CsrMatrix<double>(
           rowCount: 2,
-          colCount: 2,
+          columnCount: 2,
           rowPointers: [0, 1, 2],
-          colIndices: [0, 2],
+          columnIndices: [0, 2],
           values: [1.0, 2.0],
           type: DataType.float64,
         ),
@@ -285,9 +285,9 @@ void main() {
       check(
         () => CsrMatrix<double>(
           rowCount: -1,
-          colCount: 2,
+          columnCount: 2,
           rowPointers: const [],
-          colIndices: const [],
+          columnIndices: const [],
           values: const [],
           type: DataType.float64,
         ),
@@ -298,9 +298,9 @@ void main() {
       check(
         () => CsrMatrix<double>(
           rowCount: 1,
-          colCount: 3,
+          columnCount: 3,
           rowPointers: [0, 2],
-          colIndices: [2, 0],
+          columnIndices: [2, 0],
           values: [5.0, 3.0],
           type: DataType.float64,
         ),
@@ -309,7 +309,7 @@ void main() {
 
     test('conversions and vector operations', () {
       final fromDense = CsrMatrix<double>.fromDense(Matrix<double>.identity(2));
-      check(fromDense.toCsc().nnz).equals(2);
+      check(fromDense.toCsc().nonZeroCount).equals(2);
       final vFlipped = Vector<double>(
         Vector<double>.fromList([1.0, 2.0]).tensor.flip(),
       );
@@ -336,7 +336,7 @@ void main() {
     test('transposed', () {
       final at = a.transposed;
       check(at.rowCount).equals(3);
-      check(at.colCount).equals(2);
+      check(at.columnCount).equals(2);
       check(at.get(0, 0)).equals(1.0);
       check(at.get(2, 0)).equals(2.0);
       check(at.get(1, 1)).equals(3.0);
@@ -350,7 +350,7 @@ void main() {
       check(scaled.get(1, 1)).equals(6.0);
 
       final zeroScaled = a.scale(0.0);
-      check(zeroScaled.nnz).equals(0);
+      check(zeroScaled.nonZeroCount).equals(0);
       check(zeroScaled.get(0, 0)).equals(0.0);
     });
 
@@ -365,7 +365,7 @@ void main() {
     test('addition and subtraction', () {
       final sum = a + b;
       check(sum.rowCount).equals(2);
-      check(sum.colCount).equals(3);
+      check(sum.columnCount).equals(3);
       check(sum.get(0, 0)).equals(11.0);
       check(sum.get(1, 1)).equals(0.0);
       check(sum.get(1, 2)).equals(5.0);
@@ -394,9 +394,9 @@ void main() {
       // Explicit zero element does not violate hashCode contract
       final withExplicitZero = CsrMatrix<double>(
         rowCount: 2,
-        colCount: 3,
+        columnCount: 3,
         rowPointers: [0, 3, 4],
-        colIndices: [0, 1, 2, 1],
+        columnIndices: [0, 1, 2, 1],
         values: [1.0, 0.0, 2.0, 3.0],
         type: DataType.float64,
       );
@@ -406,17 +406,17 @@ void main() {
       // Different row for same non-zero value produces different hashCode
       final mRow0 = CsrMatrix<double>(
         rowCount: 2,
-        colCount: 2,
+        columnCount: 2,
         rowPointers: [0, 1, 1],
-        colIndices: [0],
+        columnIndices: [0],
         values: [5.0],
         type: DataType.float64,
       );
       final mRow1 = CsrMatrix<double>(
         rowCount: 2,
-        colCount: 2,
+        columnCount: 2,
         rowPointers: [0, 0, 1],
-        colIndices: [0],
+        columnIndices: [0],
         values: [5.0],
         type: DataType.float64,
       );
@@ -424,13 +424,13 @@ void main() {
       check(mRow0.hashCode == mRow1.hashCode).isFalse;
     });
 
-    test('constructor rejects unsorted or duplicate colIndices', () {
+    test('constructor rejects unsorted or duplicate columnIndices', () {
       check(
         () => CsrMatrix<double>(
           rowCount: 1,
-          colCount: 3,
+          columnCount: 3,
           rowPointers: [0, 2],
-          colIndices: [2, 1],
+          columnIndices: [2, 1],
           values: [1.0, 2.0],
           type: DataType.float64,
         ),
@@ -438,9 +438,9 @@ void main() {
       check(
         () => CsrMatrix<double>(
           rowCount: 1,
-          colCount: 3,
+          columnCount: 3,
           rowPointers: [0, 2],
-          colIndices: [1, 1],
+          columnIndices: [1, 1],
           values: [1.0, 2.0],
           type: DataType.float64,
         ),
@@ -448,15 +448,15 @@ void main() {
     });
 
     test('string conversion', () {
-      check(a.toString()).contains('CsrMatrix<double>(2 x 3, nnz: 3)');
+      check(a.toString()).contains('CsrMatrix<double>(2 x 3, nonZeroCount: 3)');
     });
 
-    test('binary-search get, O(nnz) toCsc/transposed/conjugateTranspose, scale(0), and cross-type ==', () {
+    test('binary-search get, O(nonZeroCount) toCsc/transposed/conjugateTranspose, scale(0), and cross-type ==', () {
       final denseLike = CsrMatrix<double>(
         rowCount: 2,
-        colCount: 5,
+        columnCount: 5,
         rowPointers: [0, 4, 5],
-        colIndices: [0, 1, 3, 4, 2],
+        columnIndices: [0, 1, 3, 4, 2],
         values: [10.0, 20.0, 30.0, 40.0, 50.0],
         type: DataType.float64,
       );
@@ -475,22 +475,22 @@ void main() {
       // Explicit zeros in CSR are stripped on toCsc and skipped in operator == across types
       final dZero = CsrMatrix<double>(
         rowCount: 1,
-        colCount: 1,
+        columnCount: 1,
         rowPointers: [0, 1],
-        colIndices: [0],
+        columnIndices: [0],
         values: [0.0],
         type: DataType.float64,
       );
       final iNonZero = CsrMatrix<int>(
         rowCount: 1,
-        colCount: 1,
+        columnCount: 1,
         rowPointers: [0, 1],
-        colIndices: [0],
+        columnIndices: [0],
         values: [5],
         type: DataType.int32,
       );
       check(dZero == iNonZero).isFalse;
-      check(dZero.toCsc().nnz).equals(0);
+      check(dZero.toCsc().nonZeroCount).equals(0);
 
       final cCsr = CsrMatrix<Complex>.fromEntries(2, 2, const [
         (0, 1, Complex(1.0, 2.0)),
@@ -511,9 +511,9 @@ void main() {
       check(
         () => CsrMatrix<double>(
           rowCount: 1,
-          colCount: 2,
+          columnCount: 2,
           rowPointers: [0, 0],
-          colIndices: [0],
+          columnIndices: [0],
           values: [1.0],
           type: DataType.float64,
         ),
@@ -521,9 +521,9 @@ void main() {
       check(
         () => CsrMatrix<double>(
           rowCount: 2,
-          colCount: 2,
+          columnCount: 2,
           rowPointers: [0, 1, 0],
-          colIndices: const [],
+          columnIndices: const [],
           values: const [],
           type: DataType.float64,
         ),
@@ -564,7 +564,7 @@ void main() {
       ]);
       final prod = left * right;
       check(prod).isA<CsrMatrix<double>>();
-      check(prod.nnz).equals(2);
+      check(prod.nonZeroCount).equals(2);
       check(prod.get(0, 0)).equals(0.0);
       check(prod.get(0, 1)).equals(6.0);
       check(prod.get(1, 1)).equals(-4.0);
@@ -646,13 +646,13 @@ void main() {
 }
 
 class _CustomScaleOperator implements LinearOperator<double> {
-  new(this.rowCount, this.colCount, this.type, this.scale);
+  new(this.rowCount, this.columnCount, this.type, this.scale);
 
   @override
   final int rowCount;
 
   @override
-  final int colCount;
+  final int columnCount;
 
   @override
   final DataType<double> type;
@@ -670,6 +670,6 @@ class _CustomScaleOperator implements LinearOperator<double> {
   Vector<double> applyConjugateTranspose(Vector<double> x) => apply(x);
 
   @override
-  LinearOperator<double> matmul(LinearOperator<double> other) =>
+  LinearOperator<double> matrixMultiply(LinearOperator<double> other) =>
       throw UnimplementedError();
 }

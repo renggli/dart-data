@@ -70,9 +70,9 @@ void main() {
 
       final largeVec = Float32Vector.fromIterable([1e18, 1e18]);
       final flipped = Float32Vector(Vector<double>(largeVec.tensor.flip()));
-      check(flipped.norm(2)).isCloseTo(math.sqrt(2) * 1e18, 1e12);
-      check(Float32Vector.fromIterable([]).norm(2)).equals(0.0);
-      check(v.norm(1)).isCloseTo(7.0, 1e-5);
+      check(flipped.norm(pNorm: 2)).isCloseTo(math.sqrt(2) * 1e18, 1e12);
+      check(Float32Vector.fromIterable([]).norm(pNorm: 2)).equals(0.0);
+      check(v.norm(pNorm: 1)).isCloseTo(7.0, 1e-5);
     }, isSupported: Blas.isAvailable);
 
     test('inlined arithmetic operations', () {
@@ -96,8 +96,8 @@ void main() {
         [5.0, 6.0],
         [7.0, 8.0],
       ]);
-      final c1 = m1.col(0);
-      final c2 = m2.col(0);
+      final c1 = m1.column(0);
+      final c2 = m2.column(0);
       check(c1.dot(c2)).isCloseTo(26.0, 1e-5);
     }, isSupported: Blas.isAvailable);
 
@@ -150,7 +150,7 @@ void main() {
       v[2] = 30.0;
     });
 
-    test('constructor validation, fromDoubleVector copy, and copy/cumsum/cumprod targets', () {
+    test('constructor validation, fromDoubleVector copy, and copy/cumulativeSum/cumulativeProduct targets', () {
       final f64Vec = Vector<double>.filled(3, 1.0, type: DataType.float64);
       check(() => Float32Vector(f64Vec)).throws<ArgumentError>();
 
@@ -165,7 +165,7 @@ void main() {
 
       final flipped = Float32Vector(Vector<double>(copied.tensor.flip()));
       check(flipped.dot(copied)).isFinite;
-      check(flipped.norm(2)).isFinite;
+      check(flipped.norm(pNorm: 2)).isFinite;
       check((flipped + copied).length).equals(3);
       check((flipped - copied).length).equals(3);
       check((flipped * copied).length).equals(3);
@@ -181,15 +181,19 @@ void main() {
       check(targetCopy.toList()).deepEquals([42.0, 1.0, 1.0]);
       check(identical(copied.copy(), copied)).isFalse;
 
-      check(identical(copied.cumsum(target: targetCumsum), targetCumsum))
+      check(identical(copied.cumulativeSum(target: targetCumsum), targetCumsum))
           .isTrue;
       check(targetCumsum.toList()).deepEquals([42.0, 43.0, 44.0]);
-      check(copied.cumsum().toList()).deepEquals([42.0, 43.0, 44.0]);
+      check(copied.cumulativeSum().toList()).deepEquals([42.0, 43.0, 44.0]);
 
-      check(identical(copied.cumprod(target: targetCumprod), targetCumprod))
-          .isTrue;
+      check(
+        identical(
+          copied.cumulativeProduct(target: targetCumprod),
+          targetCumprod,
+        ),
+      ).isTrue;
       check(targetCumprod.toList()).deepEquals([42.0, 42.0, 42.0]);
-      check(copied.cumprod().toList()).deepEquals([42.0, 42.0, 42.0]);
+      check(copied.cumulativeProduct().toList()).deepEquals([42.0, 42.0, 42.0]);
     });
 
     test('normalized, cross product, and type normalization', () {
@@ -223,7 +227,7 @@ void main() {
       check(a.distanceTo(b)).isCloseTo(13.0, 1e-5);
       check(a.distanceTo(b, pNorm: 1)).isCloseTo(19.0, 1e-5);
       check(a.distanceTo(b, pNorm: double.infinity)).isCloseTo(12.0, 1e-5);
-      check(a.distanceTo(b, pNorm: 3)).isCloseTo((a - b).norm(3), 1e-5);
+      check(a.distanceTo(b, pNorm: 3)).isCloseTo((a - b).norm(pNorm: 3), 1e-5);
     });
   });
 }

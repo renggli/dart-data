@@ -25,9 +25,9 @@ enum SparseOrdering {
 ///
 /// Throws [ArgumentError] if [matrix] is not square.
 List<int> rcmOrder(CscMatrix<Object?> matrix) {
-  if (matrix.rowCount != matrix.colCount) {
+  if (matrix.rowCount != matrix.columnCount) {
     throw ArgumentError(
-      'RCM ordering requires a square matrix, got (${matrix.rowCount} x ${matrix.colCount}).',
+      'RCM ordering requires a square matrix, got (${matrix.rowCount} x ${matrix.columnCount}).',
     );
   }
   final n = matrix.rowCount;
@@ -152,9 +152,9 @@ List<int> rcmOrder(CscMatrix<Object?> matrix) {
 ///
 /// Throws [ArgumentError] if [matrix] is not square.
 List<int> amdOrder(CscMatrix<Object?> matrix) {
-  if (matrix.rowCount != matrix.colCount) {
+  if (matrix.rowCount != matrix.columnCount) {
     throw ArgumentError(
-      'AMD ordering requires a square matrix, got (${matrix.rowCount} x ${matrix.colCount}).',
+      'AMD ordering requires a square matrix, got (${matrix.rowCount} x ${matrix.columnCount}).',
     );
   }
   final n = matrix.rowCount;
@@ -224,8 +224,8 @@ List<List<int>> _buildSymAdjacency(CscMatrix<Object?> matrix) {
   final n = matrix.rowCount;
   final sets = List<Set<int>>.generate(n, (_) => <int>{});
   for (var col = 0; col < n; col++) {
-    final start = matrix.colPointers[col];
-    final end = matrix.colPointers[col + 1];
+    final start = matrix.columnPointers[col];
+    final end = matrix.columnPointers[col + 1];
     for (var p = start; p < end; p++) {
       final row = matrix.rowIndices[p];
       if (row != col) {

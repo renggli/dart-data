@@ -790,8 +790,8 @@ bool verifyDerivative(
     var checked = 0;
     for (final pt in const [0.37, 0.73, 1.19, 1.63, 2.11]) {
       env[variable] = pt;
-      final lhs = deriv.evaluate(env);
-      final rhs = integrand.evaluate(env);
+      final lhs = deriv.evaluate(context: env);
+      final rhs = integrand.evaluate(context: env);
       if (!lhs.isFinite || !rhs.isFinite) continue;
       if ((lhs - rhs).abs() > 1e-6 * math.max(1.0, rhs.abs())) return false;
       checked++;
@@ -816,8 +816,8 @@ bool verifyDerivative(
       Complex(5.41, -0.31),
     ]) {
       complexEnv[variable] = pt;
-      final lhs = deriv.evaluateComplex(complexEnv);
-      final rhs = integrand.evaluateComplex(complexEnv);
+      final lhs = deriv.evaluateComplex(context: complexEnv);
+      final rhs = integrand.evaluateComplex(context: complexEnv);
       if (!lhs.a.isFinite ||
           !lhs.b.isFinite ||
           !rhs.a.isFinite ||
@@ -889,8 +889,8 @@ bool verifyExprEquivalent(
             ? (sample + 2 + i).toDouble()
             : 0.43 + 0.37 * sample + 0.29 * i;
       }
-      final a = sActual.evaluate(env);
-      final b = sExpected.evaluate(env);
+      final a = sActual.evaluate(context: env);
+      final b = sExpected.evaluate(context: env);
       if (!a.isFinite || !b.isFinite) continue;
       if ((a - b).abs() > 1e-6 * math.max(1.0, b.abs())) return false;
       checked++;
@@ -913,8 +913,8 @@ bool verifyExprEquivalent(
             ? Complex(0.43 + 0.37 * sample + 0.29 * i)
             : Complex(0.43 + 0.31 * sample + 0.19 * i, 0.17 + 0.11 * sample);
       }
-      final a = sActual.evaluateComplex(env);
-      final b = sExpected.evaluateComplex(env);
+      final a = sActual.evaluateComplex(context: env);
+      final b = sExpected.evaluateComplex(context: env);
       if (!a.a.isFinite || !a.b.isFinite || !b.a.isFinite || !b.b.isFinite) {
         continue;
       }

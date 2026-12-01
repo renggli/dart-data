@@ -12,7 +12,8 @@ void main() {
     check(antideriv).isNotA<Integral>();
     final diff = antideriv.derivative('x');
     for (final pt in points) {
-      check(diff.evaluate({'x': pt})).isCloseTo(f.evaluate({'x': pt}), 1e-8);
+      check(diff.evaluate(context: {'x': pt}))
+          .isCloseTo(f.evaluate(context: {'x': pt}), 1e-8);
     }
   }
 
@@ -33,7 +34,8 @@ void main() {
       final symLnDiff = symLnInt.derivative('x');
       for (final pt in const [0.5, 1.2, 2.0]) {
         final env = {'a': 2.0, 'n': 2.5, 'x': pt};
-        check(symLnDiff.evaluate(env)).isCloseTo(symLn.evaluate(env), 1e-8);
+        check(symLnDiff.evaluate(context: env))
+            .isCloseTo(symLn.evaluate(context: env), 1e-8);
       }
     });
 
@@ -178,8 +180,8 @@ void main() {
           'd': const Complex(1.5, 0.15),
         };
         check(
-          (antideriv.derivative('x').evaluateComplex(cEnv) -
-                  integrand.evaluateComplex(cEnv))
+          (antideriv.derivative('x').evaluateComplex(context: cEnv) -
+                  integrand.evaluateComplex(context: cEnv))
               .abs(),
         ).isCloseTo(0.0, 1e-8);
       }
@@ -193,7 +195,8 @@ void main() {
         check(antideriv.anyNode((n) => n is Integral)).isFalse;
         final env = {'x': 0.4, 'a': 1.3, 'b': 0.7, 'c': 0.6, 'd': 1.5};
         check(
-          (antideriv.derivative('x').evaluate(env) - integrand.evaluate(env))
+          (antideriv.derivative('x').evaluate(context: env) -
+                  integrand.evaluate(context: env))
               .abs(),
         ).isCloseTo(0.0, 1e-8);
       }
@@ -216,9 +219,11 @@ void main() {
       final symPowLog = Expr.parse('x^a * ln(2 * x)').integrate('x');
       check(symPowLog.anyNode((n) => n is Integral)).isFalse;
       check(
-        (symPowLog.derivative('x').evaluate(const {'x': 1.5, 'a': 2.5}) -
+        (symPowLog
+                    .derivative('x')
+                    .evaluate(context: const {'x': 1.5, 'a': 2.5}) -
                 Expr.parse('x^a * ln(2 * x)')
-                    .evaluate(const {'x': 1.5, 'a': 2.5}))
+                    .evaluate(context: const {'x': 1.5, 'a': 2.5}))
             .abs(),
       ).isCloseTo(0.0, 1e-10);
     });

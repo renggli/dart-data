@@ -768,8 +768,8 @@ bool _hasAnyDenominatorPole(
             expr.dependsOn(variable)) {
       if (low.isFinite && high.isFinite) {
         final hitTrig = trySymbolicOp(() {
-          final u1 = expr.evaluate({variable: low});
-          final u2 = expr.evaluate({variable: high});
+          final u1 = expr.evaluate(context: {variable: low});
+          final u2 = expr.evaluate(context: {variable: high});
           if (u1.isFinite && u2.isFinite) {
             final uMin = math.min(u1, u2);
             final uMax = math.max(u1, u2);
@@ -880,8 +880,8 @@ List<({double value, Expr expr})>? _collectSymbolicInteriorPoles(
             low.isFinite &&
             high.isFinite) {
       final okTrig = trySymbolicOp(() {
-        final u1 = arg.evaluate({variable: low});
-        final u2 = arg.evaluate({variable: high});
+        final u1 = arg.evaluate(context: {variable: low});
+        final u2 = arg.evaluate(context: {variable: high});
         if (u1.isFinite && u2.isFinite) {
           final uMin = math.min(u1, u2);
           final uMax = math.max(u1, u2);
@@ -1017,8 +1017,8 @@ List<({double value, Expr expr})>? _antiderivativeJumps(
         }
       } else {
         trySymbolicOp(() {
-          final u1 = arg.evaluate({variable: low});
-          final u2 = arg.evaluate({variable: high});
+          final u1 = arg.evaluate(context: {variable: low});
+          final u2 = arg.evaluate(context: {variable: high});
           if (u1.isFinite && u2.isFinite) {
             final uMin = math.min(u1, u2);
             final uMax = math.max(u1, u2);
@@ -1762,7 +1762,7 @@ Expr? _tryFloorCeilDefinite(
     var sign = 0;
     for (var s = 1; s <= 7; s++) {
       final sx = numFrom + (numTo - numFrom) * (s / 8.0);
-      final dv = gPrime.evaluate({variable: sx});
+      final dv = gPrime.evaluate(context: {variable: sx});
       if (!dv.isFinite || dv == 0.0) return null;
       final curSign = dv > 0 ? 1 : -1;
       if (sign == 0) {
@@ -1771,8 +1771,8 @@ Expr? _tryFloorCeilDefinite(
         return null;
       }
     }
-    final gFrom = innermostArg!.evaluate({variable: numFrom});
-    final gTo = innermostArg!.evaluate({variable: numTo});
+    final gFrom = innermostArg!.evaluate(context: {variable: numFrom});
+    final gTo = innermostArg!.evaluate(context: {variable: numTo});
     if (!gFrom.isFinite || !gTo.isFinite) return null;
     final kMin = math.min(gFrom, gTo).floor() - 1;
     final kMax = math.max(gFrom, gTo).ceil() + 1;
@@ -1805,11 +1805,13 @@ Expr? _tryFloorCeilDefinite(
       final v1 = evaluateBoundNumeric(p1);
       if (v0 == null || v1 == null) return null;
       final mid = 0.5 * (v0 + v1);
-      final gMid = innermostArg!.evaluate({variable: mid});
+      final gMid = innermostArg!.evaluate(context: {variable: mid});
       if (!gMid.isFinite) return null;
       final expectedStep = isFloorNode ? gMid.floor() : gMid.ceil();
       for (final frac in const [0.2, 0.8]) {
-        final gv = innermostArg!.evaluate({variable: v0 + (v1 - v0) * frac});
+        final gv = innermostArg!.evaluate(
+          context: {variable: v0 + (v1 - v0) * frac},
+        );
         if (!gv.isFinite) return null;
         final step = isFloorNode ? gv.floor() : gv.ceil();
         if (step != expectedStep) return null;
@@ -2153,16 +2155,16 @@ Expr? _tryPiecewiseAbsMinMax(
       final mChild = e.mapChildren(resolvePiecewise);
       if (mChild case Call(id: FunctionId.abs, args: [final expr])
           when expr.dependsOn(variable)) {
-        final mv = expr.evaluate({variable: mid});
+        final mv = expr.evaluate(context: {variable: mid});
         if (!mv.isFinite) return mChild;
         return mv >= 0 ? expr : (-expr).simplify(assumptions: assumptions);
       }
       if (mChild case Call(id: FunctionId.min, :final args)
           when mChild.dependsOn(variable)) {
         var best = args.first;
-        var bestVal = best.evaluate({variable: mid});
+        var bestVal = best.evaluate(context: {variable: mid});
         for (var j = 1; j < args.length; j++) {
-          final av = args[j].evaluate({variable: mid});
+          final av = args[j].evaluate(context: {variable: mid});
           if (av < bestVal) {
             bestVal = av;
             best = args[j];
@@ -2173,9 +2175,9 @@ Expr? _tryPiecewiseAbsMinMax(
       if (mChild case Call(id: FunctionId.max, :final args)
           when mChild.dependsOn(variable)) {
         var best = args.first;
-        var bestVal = best.evaluate({variable: mid});
+        var bestVal = best.evaluate(context: {variable: mid});
         for (var j = 1; j < args.length; j++) {
-          final av = args[j].evaluate({variable: mid});
+          final av = args[j].evaluate(context: {variable: mid});
           if (av > bestVal) {
             bestVal = av;
             best = args[j];

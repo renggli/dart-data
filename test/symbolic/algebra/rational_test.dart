@@ -247,7 +247,7 @@ void main() {
       // Fractional denominator scalar clearing in together()
       final fracDen = Expr.parse('1 / (1/2 * x + 1/2 * y) + 1 / (x - y)')
           .together();
-      check(fracDen.evaluate({'x': 3.0, 'y': 1.0}))
+      check(fracDen.evaluate(context: {'x': 3.0, 'y': 1.0}))
           .isCloseTo(1.0 / (1.5 + 0.5) + 1.0 / 2.0, 1e-12);
 
       // polynomialDivide edge cases: zero dividend (symbolic divisor) and zero divisor error

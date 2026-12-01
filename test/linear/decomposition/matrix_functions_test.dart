@@ -11,7 +11,7 @@ void main() {
       final empty = Matrix<double>.filled(0, 0, 0.0);
       final eEmpty = empty.expm();
       check(eEmpty.rowCount).equals(0);
-      check(eEmpty.colCount).equals(0);
+      check(eEmpty.columnCount).equals(0);
 
       final zero = Matrix<double>.filled(3, 3, 0.0);
       check(zero.expm().isClose(Matrix<double>.identity(3))).isTrue;

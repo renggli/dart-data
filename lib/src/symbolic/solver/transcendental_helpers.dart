@@ -277,7 +277,7 @@ double? tryEvalReal(Expr expr) {
       return value;
     case _ when expr.freeVariables.isEmpty:
       try {
-        final v = expr.evaluate(const {});
+        final v = expr.evaluate();
         if (v.isFinite) return v;
       } on ArgumentError {
         // Ignored.

@@ -42,7 +42,7 @@ void main() {
 
     test('transposed layout is non-contiguous', () {
       final layout = Layout(shape: [2, 3]);
-      final transposed = layout.transpose([1, 0]);
+      final transposed = layout.transpose(axes: [1, 0]);
       check(transposed.shape).deepEquals([3, 2]);
       check(transposed.strides).deepEquals([1, 3]);
       check(transposed.isContiguous).isFalse;
@@ -139,9 +139,9 @@ void main() {
       check(() => layout2D.toKey(10)).throws<RangeError>();
 
       // transpose error
-      check(() => layout2D.transpose([0])).throws<ArgumentError>();
-      check(() => layout2D.transpose([0, 0])).throws<ArgumentError>();
-      check(() => layout2D.transpose([0, 2])).throws<ArgumentError>();
+      check(() => layout2D.transpose(axes: [0])).throws<ArgumentError>();
+      check(() => layout2D.transpose(axes: [0, 0])).throws<ArgumentError>();
+      check(() => layout2D.transpose(axes: [0, 2])).throws<ArgumentError>();
 
       // reshape errors and inference
       final inferred = layout2D.reshape([-1, 2]);
@@ -390,27 +390,29 @@ void main() {
       check(maxAxis.toFlatList()).deepEquals([4.0, 5.0, 6.0]);
 
       // Variance and Standard Deviation
-      final variance = a.variance();
+      final variance = a.variance(population: true);
       check(variance.getValue([])).isCloseTo(35.0 / 12.0, 1e-4);
-      final stdDev = a.std();
+      final stdDev = a.standardDeviation(population: true);
       check(stdDev.getValue([])).isCloseTo(math.sqrt(35.0 / 12.0), 1e-4);
 
-      final vAxis = a.variance(axis: 1, ddof: 1);
+      final vAxis = a.variance(axis: 1);
       check(vAxis.shape).deepEquals([2]);
       check(vAxis.toFlatList()).deepEquals([1.0, 1.0]);
 
       // Norms
-      check(a.norm(1)).equals(21.0);
-      check(a.norm(2)).isCloseTo(math.sqrt(91.0), 1e-6);
-      check(a.norm(3)).isCloseTo(math.pow(441.0, 1.0 / 3.0), 1e-4);
-      check(a.norm(double.infinity)).equals(6.0);
+      check(a.norm(pNorm: 1)).equals(21.0);
+      check(a.norm(pNorm: 2)).isCloseTo(math.sqrt(91.0), 1e-6);
+      check(a.norm(pNorm: 3)).isCloseTo(math.pow(441.0, 1.0 / 3.0), 1e-4);
+      check(a.norm(pNorm: double.infinity)).equals(6.0);
 
       final empty = Tensor<double>.fromIterable([]);
       check(empty.norm()).equals(0.0);
       check(empty.mean).throws<StateError>();
       check(empty.min).throws<StateError>();
       check(empty.max).throws<StateError>();
-      check(() => a.variance(ddof: 6)).throws<StateError>();
+      check(() => empty.variance(population: true)).throws<StateError>();
+      check(() => Tensor<double>.fromIterable([1.0]).variance())
+          .throws<StateError>();
 
       // Non-contiguous reduction (transposed tensor)
       final transposed = a.transpose();
@@ -421,28 +423,28 @@ void main() {
 
     test('argmin and argmax', () {
       final a = Tensor<int>.fromIterable([10, 5, 20, 15], shape: [4]);
-      check(a.argmin().getValue([])).equals(1);
-      check(a.argmax().getValue([])).equals(2);
+      check(a.argMin().getValue([])).equals(1);
+      check(a.argMax().getValue([])).equals(2);
 
       final m = Tensor<int>.fromIterable(
         [10, 20, 30, 5, 50, 15],
         shape: [2, 3],
       );
 
-      final min0 = m.argmin(axis: 0);
+      final min0 = m.argMin(axis: 0);
       check(min0.shape).deepEquals([3]);
       check(min0.toFlatList()).deepEquals([1, 0, 1]);
 
-      final max1 = m.argmax(axis: 1, keepDims: true);
+      final max1 = m.argMax(axis: 1, keepDims: true);
       check(max1.shape).deepEquals([2, 1]);
       check(max1.toFlatList()).deepEquals([2, 1]);
 
-      final maxNeg = m.argmax(axis: -1);
+      final maxNeg = m.argMax(axis: -1);
       check(maxNeg.shape).deepEquals([2]);
       check(maxNeg.toFlatList()).deepEquals([2, 1]);
 
-      check(() => m.argmin(axis: 5)).throws<RangeError>();
-      check(() => Tensor<int>.fromIterable([]).argmin()).throws<StateError>();
+      check(() => m.argMin(axis: 5)).throws<RangeError>();
+      check(() => Tensor<int>.fromIterable([]).argMin()).throws<StateError>();
     });
 
     test('unary and binary operations with hazards and target shapes', () {
@@ -493,7 +495,7 @@ void main() {
       final a = Tensor<double>.fromIterable([1, 2, 3, 4, 5, 6], shape: [2, 3]);
       final b = Tensor<double>.fromIterable([7, 8, 9, 1, 2, 3], shape: [3, 2]);
 
-      final product = a.matmul(b);
+      final product = a.matrixMultiply(b);
       check(product.shape).deepEquals([2, 2]);
       check(product.toNestedList() as List).deepEquals([
         [31.0, 19.0],
@@ -516,7 +518,7 @@ void main() {
         shape: [2, 2, 2],
       );
 
-      final product = a.matmul(b);
+      final product = a.matrixMultiply(b);
       check(product.shape).deepEquals([2, 2, 2]);
       check(product.toNestedList() as List).deepEquals([
         [
@@ -647,7 +649,7 @@ void main() {
       check(dst.toFlatList()).deepEquals([30, 10]);
     });
 
-    test('matmul into aliased operand target computes safely', () {
+    test('matrixMultiply into aliased operand target computes safely', () {
       final a = Tensor<double>.fromObject([
         [1.0, 2.0],
         [3.0, 4.0],
@@ -656,38 +658,44 @@ void main() {
         [2.0, 0.0],
         [1.0, 2.0],
       ]);
-      final expected = a.matmul(b);
+      final expected = a.matrixMultiply(b);
 
-      a.matmul(b, target: a);
+      a.matrixMultiply(b, target: a);
       check(a.toFlatList()).deepEquals(expected.toFlatList());
     });
 
-    test('matmul with zero-sized dimensions and pre-allocated target', () {
-      // 2x0 * 0x2 -> 2x2
-      final a = Tensor<double>.filled(1.0, shape: [2, 0]);
-      final b = Tensor<double>.filled(2.0, shape: [0, 2]);
-      final res = a.matmul(b);
-      check(res.shape).deepEquals([2, 2]);
-      check(res.toFlatList()).deepEquals([0.0, 0.0, 0.0, 0.0]);
+    test(
+      'matrixMultiply with zero-sized dimensions and pre-allocated target',
+      () {
+        // 2x0 * 0x2 -> 2x2
+        final a = Tensor<double>.filled(1.0, shape: [2, 0]);
+        final b = Tensor<double>.filled(2.0, shape: [0, 2]);
+        final res = a.matrixMultiply(b);
+        check(res.shape).deepEquals([2, 2]);
+        check(res.toFlatList()).deepEquals([0.0, 0.0, 0.0, 0.0]);
 
-      // Pre-allocated non-zero target must be zero-filled
-      final target = Tensor<double>.filled(42.0, shape: [2, 2]);
-      final targetRes = a.matmul(b, target: target);
-      check(identical(targetRes, target)).isTrue;
-      check(target.toFlatList()).deepEquals([0.0, 0.0, 0.0, 0.0]);
+        // Pre-allocated non-zero target must be zero-filled
+        final target = Tensor<double>.filled(42.0, shape: [2, 2]);
+        final targetRes = a.matrixMultiply(b, target: target);
+        check(identical(targetRes, target)).isTrue;
+        check(target.toFlatList()).deepEquals([0.0, 0.0, 0.0, 0.0]);
 
-      // 0x0 * 0x0 -> 0x0
-      final zeroA = Tensor<double>.filled(0.0, shape: [0, 0]);
-      final zeroB = Tensor<double>.filled(0.0, shape: [0, 0]);
-      final zeroC = zeroA.matmul(zeroB);
-      check(zeroC.shape).deepEquals([0, 0]);
-      check(zeroC.length).equals(0);
+        // 0x0 * 0x0 -> 0x0
+        final zeroA = Tensor<double>.filled(0.0, shape: [0, 0]);
+        final zeroB = Tensor<double>.filled(0.0, shape: [0, 0]);
+        final zeroC = zeroA.matrixMultiply(zeroB);
+        check(zeroC.shape).deepEquals([0, 0]);
+        check(zeroC.length).equals(0);
 
-      // Target shape mismatch validation
-      check(
-        () => a.matmul(b, target: Tensor<double>.filled(0.0, shape: [3, 2])),
-      ).throws<ArgumentError>();
-    });
+        // Target shape mismatch validation
+        check(
+          () => a.matrixMultiply(
+            b,
+            target: Tensor<double>.filled(0.0, shape: [3, 2]),
+          ),
+        ).throws<ArgumentError>();
+      },
+    );
   });
 
   group('Tensor operations comprehensive suite', () {
@@ -805,8 +813,8 @@ void main() {
       check((t1 | t2).toFlatList()).deepEquals([true, true, true, false]);
     });
 
-    test('batched matmul and error cases', () {
-      // 3D batched matmul
+    test('batched matrixMultiply and error cases', () {
+      // 3D batched matrixMultiply
       final b1 = Tensor<double>.fromObject([
         [
           [1.0, 2.0],
@@ -827,42 +835,42 @@ void main() {
           [0.0, 0.5],
         ],
       ]);
-      final batchedResult = b1.matmul(b2);
+      final batchedResult = b1.matrixMultiply(b2);
       check(batchedResult.shape).deepEquals([2, 2, 2]);
       check(batchedResult.toFlatList()).deepEquals([
         1.0, 2.0, 3.0, 4.0, // identity product
         1.0, 0.0, 0.5, 1.0, // scaled product
       ]);
 
-      // Batched broadcasting matmul [1, 2, 2] x [2, 2, 2] -> [2, 2, 2]
+      // Batched broadcasting matrixMultiply [1, 2, 2] x [2, 2, 2] -> [2, 2, 2]
       final singleBatch = Tensor<double>.fromObject([
         [
           [1.0, 0.0],
           [0.0, 1.0],
         ],
       ]);
-      final broadcastResult = singleBatch.matmul(b1);
+      final broadcastResult = singleBatch.matrixMultiply(b1);
       check(broadcastResult.shape).deepEquals([2, 2, 2]);
       check(broadcastResult.toFlatList()).deepEquals(b1.toFlatList());
 
-      // Batched matmul with hazard target
-      final batchedHazard = b1.matmul(b2, target: b1);
+      // Batched matrixMultiply with hazard target
+      final batchedHazard = b1.matrixMultiply(b2, target: b1);
       check(batchedHazard.toFlatList()).deepEquals(batchedResult.toFlatList());
 
       // Error: rank < 2
       final vec1 = Tensor<double>.fromIterable([1.0, 2.0]);
-      check(() => vec1.matmul(b1)).throws<ArgumentError>();
+      check(() => vec1.matrixMultiply(b1)).throws<ArgumentError>();
 
       // Error: inner dimensions mismatch
       final badK = Tensor<double>.filled(0.0, shape: [3, 2]);
-      check(() => b1.matmul(badK)).throws<ArgumentError>();
+      check(() => b1.matrixMultiply(badK)).throws<ArgumentError>();
 
       // Error: incompatible batch shapes
       final badBatchA = Tensor<double>.filled(0.0, shape: [2, 2, 2]);
       final badBatchB = Tensor<double>.filled(0.0, shape: [3, 2, 2]);
-      check(() => badBatchA.matmul(badBatchB)).throws<ArgumentError>();
+      check(() => badBatchA.matrixMultiply(badBatchB)).throws<ArgumentError>();
 
-      // Float32List matmul
+      // Float32List matrixMultiply
       final f32A = Tensor<double>.fromObject([
         [1.0, 2.0],
         [3.0, 4.0],
@@ -871,10 +879,10 @@ void main() {
         [2.0, 0.0],
         [1.0, 2.0],
       ], type: DataType.float32);
-      final f32C = f32A.matmul(f32B);
+      final f32C = f32A.matrixMultiply(f32B);
       check(f32C.toFlatList()).deepEquals([4.0, 4.0, 10.0, 8.0]);
 
-      // Integer matmul (pure Dart fallback loop)
+      // Integer matrixMultiply (pure Dart fallback loop)
       final intA = Tensor<int>.fromObject([
         [1, 2],
         [3, 4],
@@ -883,12 +891,12 @@ void main() {
         [2, 0],
         [1, 2],
       ]);
-      final intC = intA.matmul(intB);
+      final intC = intA.matrixMultiply(intB);
       check(intC.toFlatList()).deepEquals([4, 4, 10, 8]);
 
       // Matmul target aliased with `other`
       final targetOther = intB.copy();
-      final resTarget = intA.matmul(intB, target: targetOther);
+      final resTarget = intA.matrixMultiply(intB, target: targetOther);
       check(resTarget.toFlatList()).deepEquals([4, 4, 10, 8]);
     });
 

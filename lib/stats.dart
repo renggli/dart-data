@@ -7,7 +7,7 @@
 /// ## Core Modules
 ///
 /// - **Descriptive Statistics**: [mean], [geometricMean], [harmonicMean],
-///   [median], [variance], [standardDeviation], [quantile], [quantiles], [iqr],
+///   [median], [variance], [standardDeviation], [quantile], [quantiles], [interquartileRange],
 ///   [medianAbsoluteDeviation], [skewness], [kurtosis], [covariance],
 ///   [pearsonCorrelation], [spearmanCorrelation], [kendallCorrelation],
 ///   [covarianceMatrix], [pearsonCorrelationMatrix],
@@ -28,16 +28,16 @@
 ///   [BinomialDistribution], [CategoricalDistribution], [PoissonDistribution],
 ///   [BernoulliDistribution], [GeometricDistribution],
 ///   [HypergeometricDistribution], [NegativeBinomialDistribution],
-///   [RademacherDistribution], and [UniformDiscreteDistribution].
+///   [RademacherDistribution], and [DiscreteUniformDistribution].
 /// - **Multivariate Distributions**: [MultivariateDistribution] base class,
 ///   [MultivariateNormalDistribution], [MultivariateStudentDistribution],
 ///   [DirichletDistribution], [MultinomialDistribution], and
 ///   [WishartDistribution].
-/// - **Hypothesis Testing**: [tTestOneSample], [tTestTwoSample] (Student's and
-///   Welch's t-tests), [tTestPaired], [oneWayAnova] (F-test),
-///   [kruskalWallisTest], [chiSquaredTest], [chiSquaredContingency],
+/// - **Hypothesis Testing**: [oneSampleTTest], [twoSampleTTest] (Student's and
+///   Welch's t-tests), [pairedTTest], [oneWayAnovaTest] (F-test),
+///   [kruskalWallisTest], [chiSquaredTest], [chiSquaredContingencyTest],
 ///   [mannWhitneyUTest], [wilcoxonSignedRankTest], [kolmogorovSmirnovTest],
-///   [kolmogorovSmirnovTwoSample], [jarqueBeraTest], [shapiroWilkTest],
+///   [kolmogorovSmirnovTwoSampleTest], [jarqueBeraTest], [shapiroWilkTest],
 ///   [fisherExactTest], and multiple-testing correction ([adjustPValues],
 ///   [MultipleTestingMethod]).
 /// - **Resampling & Inference**: [Bootstrap] (normal, basic, percentile, and
@@ -48,7 +48,7 @@
 ///   L2/L1 regularized regression ([fitRidge], [fitLasso],
 ///   [RegularizedRegressionResult]).
 /// - **Distribution Infrastructure**: [Distribution] abstract contract and
-///   [InvalidProbability] validation error.
+///   [InvalidProbabilityError] validation error.
 ///
 /// ## Example
 ///
@@ -68,7 +68,7 @@
 ///   // 3. Two-sample t-test comparing treatment vs control
 ///   final treatment = [12.1, 14.3, 13.8, 15.2, 14.9];
 ///   final control = [10.2, 11.5, 10.8, 12.0, 11.1];
-///   final test = tTestTwoSample(treatment, control);
+///   final test = twoSampleTTest(treatment, control);
 ///   print('p-value: ${test.pValue}, significant: ${test.isSignificant}');
 /// }
 /// ```
@@ -90,7 +90,7 @@ import 'src/stats/distributions/continuous/log_normal.dart';
 import 'src/stats/distributions/continuous/logistic.dart';
 import 'src/stats/distributions/continuous/normal.dart';
 import 'src/stats/distributions/continuous/pareto.dart';
-import 'src/stats/distributions/continuous/student_t.dart';
+import 'src/stats/distributions/continuous/student.dart';
 import 'src/stats/distributions/continuous/uniform.dart';
 import 'src/stats/distributions/continuous/weibull.dart';
 import 'src/stats/distributions/discrete.dart';
@@ -146,7 +146,7 @@ export 'src/stats/distributions/continuous/log_normal.dart';
 export 'src/stats/distributions/continuous/logistic.dart';
 export 'src/stats/distributions/continuous/normal.dart';
 export 'src/stats/distributions/continuous/pareto.dart';
-export 'src/stats/distributions/continuous/student_t.dart';
+export 'src/stats/distributions/continuous/student.dart';
 export 'src/stats/distributions/continuous/uniform.dart';
 export 'src/stats/distributions/continuous/weibull.dart';
 export 'src/stats/distributions/discrete.dart';

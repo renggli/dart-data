@@ -73,7 +73,7 @@ Complex fresnelCComplex(Complex z) => _fresnelPairComplex(z).c;
       return Complex(-n * (n + 1).toDouble());
     },
     (int k) => Complex(1.0 + 4.0 * k, -pix2),
-    maxIter: 99,
+    maxIterations: 99,
   );
 
   final xh = h * ax;

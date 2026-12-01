@@ -36,13 +36,13 @@ void main() {
 
     test('evaluates real, complex, and unsupported symbolic calls', () {
       const x = Variable('x');
-      check(Fn.sin(x).evaluate({'x': 0.0})).equals(0.0);
-      check(Fn.sin(x).evaluateComplex({'x': const Complex(0.0)}))
+      check(Fn.sin(x).evaluate(context: {'x': 0.0})).equals(0.0);
+      check(Fn.sin(x).evaluateComplex(context: {'x': const Complex(0.0)}))
           .equals(Complex.zero);
 
       final sym = Fn.symbolic('f', [x]);
-      check(() => sym.evaluate({'x': 1.0})).throws<UnsupportedError>();
-      check(() => sym.evaluateComplex({'x': Complex.one}))
+      check(() => sym.evaluate(context: {'x': 1.0})).throws<UnsupportedError>();
+      check(() => sym.evaluateComplex(context: {'x': Complex.one}))
           .throws<UnsupportedError>();
     });
   });

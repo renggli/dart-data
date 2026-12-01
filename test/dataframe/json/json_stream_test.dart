@@ -6,7 +6,7 @@ import 'package:data/dataframe.dart';
 import 'package:test/scaffolding.dart';
 
 void main() {
-  group('DataFrameJsonStream', () {
+  group('JsonStream', () {
     test('parses NDJSON stream into a single DataFrame', () async {
       final ndjson = [
         '{"id": 1, "name": "Alice", "score": 90.5}\n',
@@ -14,7 +14,7 @@ void main() {
         '{"id": 3, "name": "Charlie", "score": 92.0}\n',
       ];
       final stream = Stream.fromIterable(ndjson);
-      final df = await DataFrameJsonStream.readNdjson(stream);
+      final df = await JsonStream.readNdjson(stream);
 
       check(df.rowCount).equals(3);
       check(df.columnNames).deepEquals(['id', 'name', 'score']);
@@ -26,7 +26,7 @@ void main() {
     test('yields chunked DataFrames from NDJSON stream', () async {
       final lines = [for (var i = 0; i < 25; i++) '{"k": $i, "v": "val_$i"}\n'];
       final stream = Stream.fromIterable(lines);
-      final chunks = await DataFrameJsonStream.readNdjsonChunks(
+      final chunks = await JsonStream.readNdjsonChunks(
         stream,
         chunkSize: 10,
       ).toList();
@@ -43,12 +43,12 @@ void main() {
     test('parses byte stream of NDJSON', () async {
       const raw = '{"a": 10}\n{"a": 20}\n';
       final byteStream = Stream.value(utf8.encode(raw));
-      final df = await DataFrameJsonStream.readByteStream(byteStream);
+      final df = await JsonStream.readByteStream(byteStream);
 
       check(df.rowCount).equals(2);
       check(df['a'].toList()).deepEquals([10, 20]);
 
-      final byteChunks = await DataFrameJsonStream.readByteChunks(
+      final byteChunks = await JsonStream.readByteChunks(
         Stream.value(utf8.encode(raw)),
         chunkSize: 1,
       ).toList();
@@ -57,23 +57,21 @@ void main() {
 
     test('throws FormatException on malformed non-object JSON line', () async {
       final stream = Stream.value('[1, 2, 3]\n');
-      await check(DataFrameJsonStream.readNdjson(stream))
-          .throws<FormatException>();
+      await check(JsonStream.readNdjson(stream)).throws<FormatException>();
       await check(
-        DataFrameJsonStream.readNdjsonChunks(Stream.value('[1, 2, 3]\n'))
-            .toList(),
+        JsonStream.readNdjsonChunks(Stream.value('[1, 2, 3]\n')).toList(),
       ).throws<FormatException>();
     });
 
     test('throws RangeError when chunkSize is non-positive', () async {
       await check(
-        DataFrameJsonStream.readNdjsonChunks(
+        JsonStream.readNdjsonChunks(
           Stream.value('{"a": 1}\n'),
           chunkSize: 0,
         ).toList(),
       ).throws<RangeError>();
       await check(
-        DataFrameJsonStream.readByteChunks(
+        JsonStream.readByteChunks(
           Stream.value(utf8.encode('{"a": 1}\n')),
           chunkSize: -1,
         ).toList(),

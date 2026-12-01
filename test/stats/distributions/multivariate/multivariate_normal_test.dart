@@ -211,7 +211,7 @@ void main() {
 
           final mleFitted = MultivariateNormalDistribution.fit(
             draws,
-            unbiased: false,
+            population: true,
           );
           check(mleFitted.covariance[0][0])
               .isCloseTo(fitted.covariance[0][0] * 2999.0 / 3000.0, 1e-12);

@@ -10,7 +10,7 @@ void main() {
 
   group('ChiSquaredDistribution moments and bounds', () {
     test('parameters, support bounds, and moments', () {
-      check(chi5.dof).equals(5.0);
+      check(chi5.degreesOfFreedom).equals(5.0);
       check(chi5.lowerBound).equals(0.0);
       check(chi5.upperBound).equals(double.infinity);
       check(chi5.isLowerBoundOpen).isFalse;
@@ -70,8 +70,8 @@ void main() {
       }
 
       check(() => chi5.inverseCumulativeProbability(-0.1))
-          .throws<InvalidProbability>();
-      check(() => chi5.inverseSurvival(1.1)).throws<InvalidProbability>();
+          .throws<InvalidProbabilityError>();
+      check(() => chi5.inverseSurvival(1.1)).throws<InvalidProbabilityError>();
     });
   });
 
@@ -85,9 +85,9 @@ void main() {
 
     test('fit estimates degrees of freedom and validates inputs', () {
       final fitted = ChiSquaredDistribution.fit(const [2.0, 4.0, 6.0]);
-      check(fitted.dof).isCloseTo(4.0, 1e-12);
+      check(fitted.degreesOfFreedom).isCloseTo(4.0, 1e-12);
       final zeroFit = ChiSquaredDistribution.fit(const [0.0, 0.0]);
-      check(zeroFit.dof).equals(1.0);
+      check(zeroFit.degreesOfFreedom).equals(1.0);
 
       check(() => ChiSquaredDistribution.fit(const [])).throws<ArgumentError>();
       check(() => ChiSquaredDistribution.fit(const [-1.0, 2.0]))

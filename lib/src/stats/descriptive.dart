@@ -103,9 +103,9 @@ double median(Iterable<num> values) => _median(values);
 /// Returns the interquartile range (`Q(0.75) - Q(0.25)`) of [values].
 ///
 /// ```dart
-/// final r = iqr([1.0, 2.0, 5.0, 6.0, 7.0, 9.0]);
+/// final r = interquartileRange([1.0, 2.0, 5.0, 6.0, 7.0, 9.0]);
 /// ```
-double iqr(Iterable<num> values) => _iqr(values);
+double interquartileRange(Iterable<num> values) => _iqr(values);
 
 /// Returns the median absolute deviation `median(|x_i - median(x)|)` of
 /// [values].
@@ -239,7 +239,7 @@ double kendallCorrelation(Iterable<num> x, Iterable<num> y) =>
 /// columns represent observations. If [population] is true, normalizes by `n`
 /// instead of `n - 1`.
 ///
-/// Uses [Matrix.syrk] BLAS acceleration for `Xc^T * Xc`.
+/// Uses [Matrix.symmetricRankKUpdate] BLAS acceleration for `Xc^T * Xc`.
 Matrix<double> covarianceMatrix(
   Matrix<num> data, {
   bool rowVar = false,
@@ -278,21 +278,22 @@ double weightedMean(Iterable<num> values, Iterable<num> weights) =>
 /// Returns the weighted variance of [values] weighted by non-negative finite
 /// [weights].
 ///
-/// If [unbiased] is true (default), applies Bessel reliability-weights
+/// By default (`population: false`), applies Bessel reliability-weights
 /// correction `V1 / (V1^2 - V2) * sum(w_i * (x_i - x_w)^2)` with max-weight
-/// normalization to prevent intermediate overflow or underflow.
+/// normalization to prevent intermediate overflow or underflow; when
+/// [population] is `true`, divides by `V1`.
 double weightedVariance(
   Iterable<num> values,
   Iterable<num> weights, {
-  bool unbiased = true,
-}) => _weightedVariance(values, weights, unbiased: unbiased);
+  bool population = false,
+}) => _weightedVariance(values, weights, population: population);
 
 /// Returns the weighted standard deviation of [values] weighted by [weights].
 double weightedStandardDeviation(
   Iterable<num> values,
   Iterable<num> weights, {
-  bool unbiased = true,
-}) => _weightedStandardDeviation(values, weights, unbiased: unbiased);
+  bool population = false,
+}) => _weightedStandardDeviation(values, weights, population: population);
 
 /// Computes the simple moving average (SMA) of [values] over a rolling window
 /// of [windowSize] in amortized `O(N)` time.
@@ -357,7 +358,7 @@ extension DescriptiveIterableNumExtension on Iterable<num> {
       _quantiles(this, probabilities);
 
   /// Returns the interquartile range (IQR).
-  double iqr() => _iqr(this);
+  double interquartileRange() => _iqr(this);
 
   /// Returns the median absolute deviation (MAD).
   double medianAbsoluteDeviation({bool scale = false}) =>
@@ -374,14 +375,14 @@ extension DescriptiveIterableNumExtension on Iterable<num> {
   double weightedMean(Iterable<num> weights) => _weightedMean(this, weights);
 
   /// Returns the weighted variance of values using [weights].
-  double weightedVariance(Iterable<num> weights, {bool unbiased = true}) =>
-      _weightedVariance(this, weights, unbiased: unbiased);
+  double weightedVariance(Iterable<num> weights, {bool population = false}) =>
+      _weightedVariance(this, weights, population: population);
 
   /// Returns the weighted standard deviation of values using [weights].
   double weightedStandardDeviation(
     Iterable<num> weights, {
-    bool unbiased = true,
-  }) => _weightedStandardDeviation(this, weights, unbiased: unbiased);
+    bool population = false,
+  }) => _weightedStandardDeviation(this, weights, population: population);
 
   /// Computes the simple moving average (SMA) over [windowSize].
   List<double> movingAverage(int windowSize) =>
@@ -463,7 +464,7 @@ extension DescriptiveVectorNumExtension on Vector<num> {
       final view = offset == 0 && tData.length == length
           ? tData
           : Float64List.sublistView(tData, offset, offset + length);
-      return Vforce.variance(x: view, sample: !population);
+      return Vforce.variance(x: view, population: population);
     }
     return _variance(values, population: population);
   }
@@ -483,7 +484,7 @@ extension DescriptiveVectorNumExtension on Vector<num> {
       _quantiles(values, probabilities);
 
   /// Returns the interquartile range (IQR).
-  double iqr() => _iqr(values);
+  double interquartileRange() => _iqr(values);
 
   /// Returns the median absolute deviation (MAD).
   double medianAbsoluteDeviation({bool scale = false}) =>
@@ -501,14 +502,18 @@ extension DescriptiveVectorNumExtension on Vector<num> {
       _weightedMean(values, weights.values);
 
   /// Returns the weighted variance of vector elements using [weights].
-  double weightedVariance(Vector<num> weights, {bool unbiased = true}) =>
-      _weightedVariance(values, weights.values, unbiased: unbiased);
+  double weightedVariance(Vector<num> weights, {bool population = false}) =>
+      _weightedVariance(values, weights.values, population: population);
 
   /// Returns the weighted standard deviation of vector elements using [weights].
   double weightedStandardDeviation(
     Vector<num> weights, {
-    bool unbiased = true,
-  }) => _weightedStandardDeviation(values, weights.values, unbiased: unbiased);
+    bool population = false,
+  }) => _weightedStandardDeviation(
+    values,
+    weights.values,
+    population: population,
+  );
 
   /// Computes the simple moving average (SMA) over [windowSize].
   Vector<double> movingAverage(int windowSize) => Vector<double>.fromList(
@@ -570,7 +575,7 @@ extension DescriptiveTensorNumExtension on Tensor<num> {
       _quantiles(values, probabilities);
 
   /// Returns the interquartile range (IQR).
-  double iqr() => _iqr(values);
+  double interquartileRange() => _iqr(values);
 
   /// Returns the median absolute deviation (MAD).
   double medianAbsoluteDeviation({bool scale = false}) =>
@@ -653,7 +658,7 @@ extension DescriptiveMatrixNumExtension on Matrix<num> {
       tensor.quantiles(probabilities);
 
   /// Returns the interquartile range (IQR).
-  double iqr() => tensor.iqr();
+  double interquartileRange() => tensor.interquartileRange();
 
   /// Returns the median absolute deviation (MAD).
   double medianAbsoluteDeviation({bool scale = false}) =>
@@ -745,7 +750,7 @@ double _variance(Iterable<num> values, {bool population = false}) {
   if (values is Float64List) {
     final divisor = population ? values.length : values.length - 1;
     if (divisor < 1) return double.nan;
-    return Vforce.variance(x: values, sample: !population);
+    return Vforce.variance(x: values, population: population);
   }
   var count = 0;
   var mean = 0.0;
@@ -1108,7 +1113,7 @@ Matrix<double> _covarianceMatrix(
   bool population = false,
 }) {
   final numRows = matrix.rowCount;
-  final numCols = matrix.colCount;
+  final numCols = matrix.columnCount;
   final nSamples = rowVar ? numCols : numRows;
   final nFeatures = rowVar ? numRows : numCols;
 
@@ -1146,7 +1151,7 @@ Matrix<double> _covarianceMatrix(
   }
 
   final scale = 1.0 / (population ? nSamples : nSamples - 1.0);
-  return xc.syrk(transpose: true, alpha: scale);
+  return xc.symmetricRankKUpdate(transpose: true, alpha: scale);
 }
 
 Matrix<double> _pearsonCorrelationMatrix(
@@ -1179,7 +1184,7 @@ Matrix<double> _spearmanCorrelationMatrix(
   bool rowVar = false,
 }) {
   final numRows = matrix.rowCount;
-  final numCols = matrix.colCount;
+  final numCols = matrix.columnCount;
   final nSamples = rowVar ? numCols : numRows;
   final nFeatures = rowVar ? numRows : numCols;
 
@@ -1217,7 +1222,7 @@ Matrix<double> _kendallCorrelationMatrix(
   bool rowVar = false,
 }) {
   final numRows = matrix.rowCount;
-  final numCols = matrix.colCount;
+  final numCols = matrix.columnCount;
   final nSamples = rowVar ? numCols : numRows;
   final nFeatures = rowVar ? numRows : numCols;
 
@@ -1295,7 +1300,7 @@ double _weightedMean(Iterable<num> values, Iterable<num> weights) {
 double _weightedVariance(
   Iterable<num> values,
   Iterable<num> weights, {
-  bool unbiased = true,
+  bool population = false,
 }) {
   final valList = [for (final v in values) v.toDouble()];
   final weightList = [for (final w in weights) w.toDouble()];
@@ -1337,7 +1342,7 @@ double _weightedVariance(
     }
   }
 
-  if (!unbiased) {
+  if (population) {
     return ssW / v1;
   }
   final denom = v1 - (v2 / v1);
@@ -1347,8 +1352,8 @@ double _weightedVariance(
 double _weightedStandardDeviation(
   Iterable<num> values,
   Iterable<num> weights, {
-  bool unbiased = true,
-}) => math.sqrt(_weightedVariance(values, weights, unbiased: unbiased));
+  bool population = false,
+}) => math.sqrt(_weightedVariance(values, weights, population: population));
 
 List<double> _movingAverage(Iterable<num> values, int windowSize) {
   if (windowSize <= 0) {

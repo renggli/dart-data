@@ -85,7 +85,7 @@ extension SymbolicMatrixExtension on Matrix<Expr> {
     if (!isSquare) {
       throw ArgumentError(
         'Matrix must be square to compute characteristic polynomial, got '
-        '$rowCount x $colCount.',
+        '$rowCount x $columnCount.',
       );
     }
     if (_matrixVariables(this).contains(lambda)) {
@@ -110,7 +110,7 @@ extension SymbolicMatrixExtension on Matrix<Expr> {
   List<Expr> eigenvalues({Assumptions assumptions = Assumptions.none}) {
     if (!isSquare) {
       throw ArgumentError(
-        'Matrix must be square to compute eigenvalues, got $rowCount x $colCount.',
+        'Matrix must be square to compute eigenvalues, got $rowCount x $columnCount.',
       );
     }
     if (rowCount == 0) return const [];
@@ -145,7 +145,7 @@ extension SymbolicMatrixExtension on Matrix<Expr> {
   }) {
     if (!isSquare) {
       throw ArgumentError(
-        'Matrix must be square to compute eigenvectors, got $rowCount x $colCount.',
+        'Matrix must be square to compute eigenvectors, got $rowCount x $columnCount.',
       );
     }
     if (rowCount == 0) return const [];
@@ -168,7 +168,7 @@ extension SymbolicMatrixExtension on Matrix<Expr> {
       );
       final shifted = Matrix<Expr>.generate(
         rowCount,
-        colCount,
+        columnCount,
         (r, c) => r == c
             ? (getUnchecked(r, c) - root).simplify(assumptions: assumptions)
             : getUnchecked(r, c),
@@ -216,7 +216,7 @@ extension SymbolicMatrixExtension on Matrix<Expr> {
   }) {
     if (!isSquare) {
       throw ArgumentError(
-        'Matrix must be square to compute matrix power, got $rowCount x $colCount.',
+        'Matrix must be square to compute matrix power, got $rowCount x $columnCount.',
       );
     }
     final effectiveType = type is ExprDataType ? type : exprDataType;
@@ -271,8 +271,8 @@ extension SymbolicMatrixExtension on Matrix<Expr> {
       _mapEntries((e) => e.substitute(variable, replacement));
 
   /// Evaluates closed numeric subtrees in every entry of this matrix.
-  Matrix<Expr> approximate([Map<String, Expr> bindings = const {}]) =>
-      _mapEntries((e) => e.approximate(bindings));
+  Matrix<Expr> approximate({Map<String, Expr> bindings = const {}}) =>
+      _mapEntries((e) => e.approximate(bindings: bindings));
 
   /// Converts floating-point literals in every entry to exact rationals.
   Matrix<Expr> rationalize({
@@ -325,13 +325,13 @@ extension SymbolicMatrixExtension on Matrix<Expr> {
   /// compatible with `ExprSyntax.parseMatrix`.
   String format() =>
       '[${[
-        for (var r = 0; r < rowCount; r++) '[${[for (var c = 0; c < colCount; c++) getUnchecked(r, c).format()].join(', ')}]',
+        for (var r = 0; r < rowCount; r++) '[${[for (var c = 0; c < columnCount; c++) getUnchecked(r, c).format()].join(', ')}]',
       ].join(', ')}]';
 
   /// Formats this matrix into LaTeX `\begin{bmatrix} ... \end{bmatrix}` syntax.
   String toLatex() =>
       '\\begin{bmatrix} ${[
-        for (var r = 0; r < rowCount; r++) [for (var c = 0; c < colCount; c++) getUnchecked(r, c).toLatex()].join(' & '),
+        for (var r = 0; r < rowCount; r++) [for (var c = 0; c < columnCount; c++) getUnchecked(r, c).toLatex()].join(' & '),
       ].join(' \\\\ ')} \\end{bmatrix}';
 
   /// Formats this matrix into W3C MathML `<mtable>` markup.
@@ -343,7 +343,7 @@ extension SymbolicMatrixExtension on Matrix<Expr> {
   String toMathMl({bool display = false, bool root = true}) {
     final inner =
         '<mrow><mo>[</mo><mtable>${[
-          for (var r = 0; r < rowCount; r++) '<mtr>${[for (var c = 0; c < colCount; c++) '<mtd>${getUnchecked(r, c).toMathMl(root: false)}</mtd>'].join()}</mtr>',
+          for (var r = 0; r < rowCount; r++) '<mtr>${[for (var c = 0; c < columnCount; c++) '<mtd>${getUnchecked(r, c).toMathMl(root: false)}</mtd>'].join()}</mtr>',
         ].join()}</mtable><mo>]</mo></mrow>';
     if (!root) return inner;
     final attr = display ? ' display="block"' : '';
@@ -353,7 +353,7 @@ extension SymbolicMatrixExtension on Matrix<Expr> {
   Matrix<Expr> _mapEntries(Expr Function(Expr) transform) =>
       Matrix<Expr>.generate(
         rowCount,
-        colCount,
+        columnCount,
         (r, c) => transform(getUnchecked(r, c)),
         type: type is ExprDataType ? type : exprDataType,
       );
@@ -378,8 +378,8 @@ extension SymbolicVectorExtension on Vector<Expr> {
       _mapEntries((e) => e.substitute(variable, replacement));
 
   /// Evaluates closed numeric subtrees in every entry of this vector.
-  Vector<Expr> approximate([Map<String, Expr> bindings = const {}]) =>
-      _mapEntries((e) => e.approximate(bindings));
+  Vector<Expr> approximate({Map<String, Expr> bindings = const {}}) =>
+      _mapEntries((e) => e.approximate(bindings: bindings));
 
   /// Converts floating-point literals in every entry to exact rationals.
   Vector<Expr> rationalize({
@@ -458,7 +458,7 @@ extension SymbolicVectorExtension on Vector<Expr> {
 Set<String> _matrixVariables(Matrix<Expr> matrix) {
   final vars = <String>{};
   for (var r = 0; r < matrix.rowCount; r++) {
-    for (var c = 0; c < matrix.colCount; c++) {
+    for (var c = 0; c < matrix.columnCount; c++) {
       vars.addAll(matrix.getUnchecked(r, c).freeVariables);
     }
   }

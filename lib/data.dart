@@ -11,13 +11,13 @@
 ///   stride layouts ([Layout]), creation factories ([Tensor.zeros],
 ///   [Tensor.ones], [Tensor.identity], [Tensor.range], [Tensor.linearSpaced],
 ///   [Tensor.select]), element-wise math & clamping, indexing & sorting
-///   (`filter`, `gather`, `scatter`, `take`, `repeat`, `sort`, `cumsum`),
+///   (`filter`, `gather`, `scatter`, `take`, `repeat`, `sort`, `cumulativeSum`),
 ///   unboxed [Float64Tensor] fast paths, contraction, and Einstein summation
 ///   ([einsum]).
 /// - **Linear Algebra** (`linear.dart`): Vectors ([Vector]), matrices
 ///   ([Matrix]), zero-copy tensor views ([TensorLinearViewExtension]), iterative
-///   solvers ([solveIterative]), and matrix factorizations ([LUDecomposition],
-///   [QRDecomposition], [CholeskyDecomposition], [SingularValueDecomposition],
+///   solvers ([solveIterative]), and matrix factorizations ([LuDecomposition],
+///   [QrDecomposition], [CholeskyDecomposition], [SingularValueDecomposition],
 ///   [EigenvalueDecomposition]).
 /// - **DataFrames** (`dataframe.dart`): Apache Arrow-aligned columnar tabular
 ///   data engine with zero-allocation slicing, relational hash joins, and
@@ -43,8 +43,8 @@
 ///   ([erf]), and Lambert `W` ([lambertW]).
 /// - **Statistics** (`stats.dart`): Parametric univariate and multivariate
 ///   probability distributions ([NormalDistribution], [StudentDistribution],
-///   [WishartDistribution]), hypothesis testing ([tTestOneSample],
-///   [tTestTwoSample], [oneWayAnova], [chiSquaredTest], [adjustPValues]),
+///   [WishartDistribution]), hypothesis testing ([oneSampleTTest],
+///   [twoSampleTTest], [oneWayAnovaTest], [chiSquaredTest], [adjustPValues]),
 ///   regression ([OrdinaryLeastSquares], [fitGlm], [fitRidge], [fitLasso]),
 ///   nonparametric density estimation ([KernelDensity]), time-series diagnostics
 ///   ([acf], [pacf], [ljungBoxTest]), and bootstrap resampling ([Bootstrap]).

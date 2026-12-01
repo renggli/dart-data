@@ -18,7 +18,7 @@ Import `package:data/dataframe.dart` for typed columnar tabular workflows.
 - **Vectorized Series Ops**: Arithmetic (`+`, `-`, `*`, `/`) and comparisons (`<`, `<=`, `>`, `>=`, `equalTo`, `notEqualTo`) on `NumericSeriesExtension`; Kleene 3-valued logic (`&`, `|`, `~`) on `BoolSeriesExtension`; string transforms (`toLowerCase`, `toUpperCase`, `trim`, `contains`, `startsWith`, `endsWith`) on `StringSeriesExtension`.
 - **Filtering & Windows**: `df.filter(boolSeries)` (null treats as `false`), `df.withColumns([...])`, `df.select([...])`, `df.explode('list_col')`, `.rolling(window).mean()`, and `.expanding().sum()`.
 - **Grouping & Joining**:
-  - `df.groupBy(['key']).aggregate({'val': [Agg.mean, Agg.std, Agg.median, Agg.count]})`.
+  - `df.groupBy(['key']).aggregate({'val': [Aggregation.mean, Aggregation.standardDeviation, Aggregation.median, Aggregation.count]})`.
   - `left.join(right, on: ['id'], type: JoinType.left, method: JoinMethod.hash)` (or `JoinMethod.sortMerge` for pre-sorted columns; null/`NaN` keys never match).
 
 ## Arrow IPC & C Data Interface
@@ -36,7 +36,7 @@ void main() {
   });
   final values = df.typedColumn<num>('value');
   final high = df.filter(values > 15.0);
-  final summary = df.groupBy(['group']).aggregate({'value': [Agg.mean]});
+  final summary = df.groupBy(['group']).aggregate({'value': [Aggregation.mean]});
   final roundTrip = DataFrame.fromArrowIpc(summary.toArrowIpc());
   assert(high.rowCount == 2 && roundTrip == summary);
 }

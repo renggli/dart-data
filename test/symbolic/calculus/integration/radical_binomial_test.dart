@@ -17,12 +17,14 @@ void main() {
     final antideriv = integrand.integrate('x');
     check(antideriv.anyNode((n) => n is Integral)).isFalse;
     final deriv = antideriv.derivative('x');
-    check((deriv.evaluate(realEnv) - integrand.evaluate(realEnv)).abs())
-        .isCloseTo(0.0, tolerance);
+    check(
+      (deriv.evaluate(context: realEnv) - integrand.evaluate(context: realEnv))
+          .abs(),
+    ).isCloseTo(0.0, tolerance);
     if (complexEnv != null) {
       check(
-        (deriv.evaluateComplex(complexEnv) -
-                integrand.evaluateComplex(complexEnv))
+        (deriv.evaluateComplex(context: complexEnv) -
+                integrand.evaluateComplex(context: complexEnv))
             .abs(),
       ).isCloseTo(0.0, tolerance);
     }
@@ -89,7 +91,8 @@ void main() {
       check(antideriv.anyNode((n) => n is Integral)).isFalse;
       final env = {'x': 0.45, 'a': 1.9, 'b': 0.7, 'c': 2.3, 'd': 0.6};
       check(
-        (antideriv.derivative('x').evaluate(env) - integrand.evaluate(env))
+        (antideriv.derivative('x').evaluate(context: env) -
+                integrand.evaluate(context: env))
             .abs(),
       ).isCloseTo(0.0, 1e-7);
     });
@@ -148,7 +151,8 @@ void main() {
         'a': const Complex(1.7, 0.21),
       };
       check(
-        (a2.derivative('x').evaluateComplex(cEnv) - s2.evaluateComplex(cEnv))
+        (a2.derivative('x').evaluateComplex(context: cEnv) -
+                s2.evaluateComplex(context: cEnv))
             .abs(),
       ).isCloseTo(0.0, 1e-8);
 
@@ -157,15 +161,17 @@ void main() {
           .integrate('x');
       check(zeroDet.anyNode((n) => n is Integral)).isFalse;
       check(
-        (zeroDet.derivative('x').evaluate(const {'x': 1.0}) - math.sqrt(2.0))
+        (zeroDet.derivative('x').evaluate(context: const {'x': 1.0}) -
+                math.sqrt(2.0))
             .abs(),
       ).isCloseTo(0.0, 1e-10);
 
       final backCheb = Expr.parse('(1 + x^2)^(1/2) / x^2').integrate('x');
       check(backCheb.anyNode((n) => n is Integral)).isFalse;
       check(
-        (backCheb.derivative('x').evaluate(const {'x': 2.0}) -
-                Expr.parse('(1 + x^2)^(1/2) / x^2').evaluate(const {'x': 2.0}))
+        (backCheb.derivative('x').evaluate(context: const {'x': 2.0}) -
+                Expr.parse('(1 + x^2)^(1/2) / x^2')
+                    .evaluate(context: const {'x': 2.0}))
             .abs(),
       ).isCloseTo(0.0, 1e-10);
     });
@@ -182,9 +188,9 @@ void main() {
       check(zdDirect).isNotNull();
       final zdEnv = {'x': 0.8, 'a': 3.2, 'b': 1.7};
       check(
-        (zdDirect!.derivative('x').evaluate(zdEnv) -
+        (zdDirect!.derivative('x').evaluate(context: zdEnv) -
                 Expr.parse('x * ((a * x + a) / (b * x + b))^(1/2)')
-                    .evaluate(zdEnv))
+                    .evaluate(context: zdEnv))
             .abs(),
       ).isCloseTo(0.0, 1e-8);
 
@@ -196,8 +202,11 @@ void main() {
         final expr = Expr.parse(source);
         final anti = expr.integrate('x');
         check(anti.anyNode((n) => n is Integral)).isFalse;
-        check((anti.derivative('x').evaluate(env) - expr.evaluate(env)).abs())
-            .isCloseTo(0.0, 1e-8);
+        check(
+          (anti.derivative('x').evaluate(context: env) -
+                  expr.evaluate(context: env))
+              .abs(),
+        ).isCloseTo(0.0, 1e-8);
       }
 
       final f21Sym = Expr.parse('(1 + x)^n * (2 + 3 * x)^m').integrate('x');

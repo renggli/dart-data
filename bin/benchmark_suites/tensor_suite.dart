@@ -8,11 +8,11 @@ import 'package:data/tensor.dart';
 
 import 'benchmark_suite.dart';
 
-/// Tensor creation, elementwise math, reductions, indexing, and matmul suite.
+/// Tensor creation, elementwise math, reductions, indexing, and matrixMultiply suite.
 final BenchmarkSuite tensorSuite = BenchmarkSuite(
   name: 'tensor',
   title: 'Tensor & Float64Tensor Benchmark',
-  description: 'Evaluates Float64Tensor Vforce transcendentals, clamping, scalar/axis reductions, batched BLAS matmul, conditional select, gather, take, sort, and cumsum.',
+  description: 'Evaluates Float64Tensor Vforce transcendentals, clamping, scalar/axis reductions, batched BLAS matrixMultiply, conditional select, gather, take, sort, and cumulativeSum.',
   compareModes: true,
   buildSpecs: _buildSpecs,
 );
@@ -78,12 +78,12 @@ List<BenchmarkSpec> _buildSpecs() {
       action: () => a.sumAll() + a.meanAll() + a.norm(),
     ),
     BenchmarkSpec(
-      name: 'Float64Tensor matmul (128x128)',
-      action: () => matA.matmul(matB),
+      name: 'Float64Tensor matrixMultiply (128x128)',
+      action: () => matA.matrixMultiply(matB),
     ),
     BenchmarkSpec(
-      name: 'Float64Tensor batched matmul (8x48x48)',
-      action: () => batchA.matmul(batchB),
+      name: 'Float64Tensor batched matrixMultiply (8x48x48)',
+      action: () => batchA.matrixMultiply(batchB),
     ),
     BenchmarkSpec(
       name: 'Tensor.select (65k)',
@@ -97,8 +97,8 @@ List<BenchmarkSpec> _buildSpecs() {
       },
     ),
     BenchmarkSpec(
-      name: 'Tensor.sort & cumsum (32x256)',
-      action: () => sortGrid.sort(axis: 1).cumsum(axis: 1),
+      name: 'Tensor.sort & cumulativeSum (32x256)',
+      action: () => sortGrid.sort(axis: 1).cumulativeSum(axis: 1),
     ),
   ];
 }

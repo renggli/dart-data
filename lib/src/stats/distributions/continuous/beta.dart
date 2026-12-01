@@ -132,7 +132,7 @@ class BetaDistribution extends ContinuousDistribution {
     }
     return (alpha - 1.0) * log(x) +
         (beta - 1.0) * log1p(-x) -
-        betaLn(alpha, beta);
+        logBeta(alpha, beta);
   }
 
   @override
@@ -140,7 +140,7 @@ class BetaDistribution extends ContinuousDistribution {
     if (x.isNaN) return double.nan;
     if (x <= 0.0) return 0.0;
     if (x >= 1.0) return 1.0;
-    return betaI(x, alpha, beta);
+    return incompleteBeta(x, alpha, beta);
   }
 
   @override
@@ -148,19 +148,19 @@ class BetaDistribution extends ContinuousDistribution {
     if (x.isNaN) return double.nan;
     if (x <= 0.0) return 1.0;
     if (x >= 1.0) return 0.0;
-    return betaI(1.0 - x, beta, alpha);
+    return incompleteBeta(1.0 - x, beta, alpha);
   }
 
   @override
   double inverseCumulativeProbability(num probability) {
-    InvalidProbability.check(probability);
-    return betaIInv(probability, alpha, beta);
+    InvalidProbabilityError.check(probability);
+    return inverseIncompleteBeta(probability, alpha, beta);
   }
 
   @override
   double inverseSurvival(num probability) {
-    InvalidProbability.check(probability);
-    return 1.0 - betaIInv(probability, beta, alpha);
+    InvalidProbabilityError.check(probability);
+    return 1.0 - inverseIncompleteBeta(probability, beta, alpha);
   }
 
   @override

@@ -84,7 +84,7 @@ final class ExprEquality extends NaturalEquality<Expr> {
 
   static bool _evalClose(Expr diff, double epsilon) {
     try {
-      return diff.evaluateComplex(const {}).abs() <= epsilon;
+      return diff.evaluateComplex().abs() <= epsilon;
     } on ArgumentError {
       return false;
     } on UnsupportedError {
@@ -162,7 +162,7 @@ final class ExprField extends ExtendedField<Expr> {
   @override
   double norm(Expr a) {
     try {
-      return a.evaluate(const {}).abs();
+      return a.evaluate().abs();
     } on ArgumentError {
       return _complexNorm(a);
     } on UnsupportedError {
@@ -174,7 +174,7 @@ final class ExprField extends ExtendedField<Expr> {
 
   static double _complexNorm(Expr a) {
     try {
-      return a.evaluateComplex(const {}).abs();
+      return a.evaluateComplex().abs();
     } on ArgumentError {
       // Rethrow as UnsupportedError below.
     } on UnsupportedError {

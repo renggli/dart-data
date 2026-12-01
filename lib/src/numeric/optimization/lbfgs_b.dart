@@ -300,7 +300,7 @@ _CompactModel _buildCompactModel(
     }
   }
 
-  final lu = LUDecomposition<double>(mInv);
+  final lu = LuDecomposition<double>(mInv);
   if (!lu.isNonsingular) {
     return _CompactModel(
       k: 0,
@@ -552,7 +552,7 @@ Vector<double> _subspaceMinimize({
       }
     }
 
-    final lu = LUDecomposition<double>(nSys);
+    final lu = LuDecomposition<double>(nSys);
     if (lu.isNonsingular) {
       final v = lu.solveVector(wtR);
       final candidate = List<double>.of(dF);

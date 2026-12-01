@@ -15,7 +15,8 @@ void main() {
     check(antideriv).isNotA<Integral>();
     final diff = antideriv.derivative('x');
     for (final pt in points) {
-      check(diff.evaluate({'x': pt})).isCloseTo(f.evaluate({'x': pt}), 1e-8);
+      check(diff.evaluate(context: {'x': pt}))
+          .isCloseTo(f.evaluate(context: {'x': pt}), 1e-8);
     }
   }
 
@@ -120,8 +121,8 @@ void main() {
         (relation: Relational.lessThan(x, IntegerNumber.zero), expr: -x),
       ], otherwise: x);
       final intPw2 = pw2.integrate('x');
-      check(intPw2.evaluate({'x': -2.0})).equals(-2.0);
-      check(intPw2.evaluate({'x': 2.0})).equals(2.0);
+      check(intPw2.evaluate(context: {'x': -2.0})).equals(-2.0);
+      check(intPw2.evaluate(context: {'x': 2.0})).equals(2.0);
 
       final pwNoOth = Piecewise([
         (relation: Relational.lessThan(x, IntegerNumber.zero), expr: x),
@@ -675,7 +676,7 @@ void main() {
       final diffHyper =
           (binomHyper.derivative('x') - Expr.parse('x * (2 + 3 * x^3)^(1/2)'))
               .simplify();
-      check(diffHyper.evaluate({'x': 0.25})).isCloseTo(0.0, 1e-8);
+      check(diffHyper.evaluate(context: {'x': 0.25})).isCloseTo(0.0, 1e-8);
 
       final expE = Expr.parse('x^(-1/3) * exp(-2 * x + 1)').integrate('x');
       check(expE.anyNode((n) => n is Call && n.id == FunctionId.expIntegralE))
@@ -683,7 +684,7 @@ void main() {
       final diffExpE =
           (expE.derivative('x') - Expr.parse('x^(-1/3) * exp(-2 * x + 1)'))
               .simplify();
-      check(diffExpE.evaluate({'x': 0.5})).isCloseTo(0.0, 1e-8);
+      check(diffExpE.evaluate(context: {'x': 0.5})).isCloseTo(0.0, 1e-8);
 
       final shiftedCi = Expr.parse('cos(2 * x + 1) / (3 * x + 4)')
           .integrate('x');
@@ -693,7 +694,7 @@ void main() {
           (shiftedCi.derivative('x') -
                   Expr.parse('cos(2 * x + 1) / (3 * x + 4)'))
               .simplify();
-      check(diffCi.evaluate({'x': 0.7})).isCloseTo(0.0, 1e-9);
+      check(diffCi.evaluate(context: {'x': 0.7})).isCloseTo(0.0, 1e-9);
     });
 
     test(
@@ -726,8 +727,8 @@ void main() {
         check(antideriv.anyNode((n) => n is Integral)).isFalse;
         final cEnv = {'x': const Complex(0.37, 0.29)};
         check(
-          (antideriv.derivative('x').evaluateComplex(cEnv) -
-                  integrand.evaluateComplex(cEnv))
+          (antideriv.derivative('x').evaluateComplex(context: cEnv) -
+                  integrand.evaluateComplex(context: cEnv))
               .abs(),
         ).isCloseTo(0.0, 1e-12);
 
@@ -735,8 +736,8 @@ void main() {
         final tanhAnti = tanhExpr.integrate('x');
         check(tanhAnti.anyNode((n) => n is Integral)).isFalse;
         check(
-          (tanhAnti.derivative('x').evaluateComplex(cEnv) -
-                  tanhExpr.evaluateComplex(cEnv))
+          (tanhAnti.derivative('x').evaluateComplex(context: cEnv) -
+                  tanhExpr.evaluateComplex(context: cEnv))
               .abs(),
         ).isCloseTo(0.0, 1e-12);
       },
@@ -755,8 +756,8 @@ void main() {
         'b': const Complex(1.0, 0.2),
       };
       check(
-        (cheb4.derivative('x').evaluateComplex(cEnv) -
-                Expr.parse('(a*x^4 - b)^(3/4)').evaluateComplex(cEnv))
+        (cheb4.derivative('x').evaluateComplex(context: cEnv) -
+                Expr.parse('(a*x^4 - b)^(3/4)').evaluateComplex(context: cEnv))
             .abs(),
       ).isCloseTo(0.0, 1e-10);
 
@@ -766,8 +767,8 @@ void main() {
       final nestedAnti = nestedExp.integrate('x');
       check(nestedAnti.anyNode((n) => n is Integral)).isFalse;
       check(
-        (nestedAnti.derivative('x').evaluate({'x': 0.45}) -
-                nestedExp.evaluate({'x': 0.45}))
+        (nestedAnti.derivative('x').evaluate(context: {'x': 0.45}) -
+                nestedExp.evaluate(context: {'x': 0.45}))
             .abs(),
       ).isCloseTo(0.0, 1e-10);
 
@@ -776,7 +777,8 @@ void main() {
       check(hypAnti.anyNode((n) => n is Integral)).isFalse;
       final hypEnv = {'x': 0.41, 'a': 0.3, 'b': 0.7};
       check(
-        (hypAnti.derivative('x').evaluate(hypEnv) - hypProd.evaluate(hypEnv))
+        (hypAnti.derivative('x').evaluate(context: hypEnv) -
+                hypProd.evaluate(context: hypEnv))
             .abs(),
       ).isCloseTo(0.0, 1e-9);
 
@@ -787,8 +789,8 @@ void main() {
       check((highRatAnti.derivative('x') - highRat).together())
           .equals(IntegerNumber.zero);
       check(
-        (highRatAnti.derivative('x').evaluate(ratEnv) -
-                highRat.evaluate(ratEnv))
+        (highRatAnti.derivative('x').evaluate(context: ratEnv) -
+                highRat.evaluate(context: ratEnv))
             .abs(),
       ).isCloseTo(0.0, 1e-9);
     });
@@ -810,7 +812,8 @@ void main() {
         final antideriv = integrand.integrate('x');
         check(antideriv.anyNode((n) => n is Integral)).isFalse;
         check(
-          (antideriv.derivative('x').evaluate(env) - integrand.evaluate(env))
+          (antideriv.derivative('x').evaluate(context: env) -
+                  integrand.evaluate(context: env))
               .abs(),
         ).isCloseTo(0.0, 1e-8);
       }
@@ -828,7 +831,8 @@ void main() {
         final antideriv = integrand.integrate('x');
         check(antideriv.anyNode((n) => n is Integral)).isFalse;
         check(
-          (antideriv.derivative('x').evaluate(env) - integrand.evaluate(env))
+          (antideriv.derivative('x').evaluate(context: env) -
+                  integrand.evaluate(context: env))
               .abs(),
         ).isCloseTo(0.0, 1e-8);
       }
@@ -847,8 +851,8 @@ void main() {
           'b': const Complex(0.7, 0.15),
         };
         check(
-          (antideriv.derivative('x').evaluateComplex(cEnv) -
-                  integrand.evaluateComplex(cEnv))
+          (antideriv.derivative('x').evaluateComplex(context: cEnv) -
+                  integrand.evaluateComplex(context: cEnv))
               .abs(),
         ).isCloseTo(0.0, 1e-8);
       }
@@ -875,7 +879,8 @@ void main() {
           final antideriv = integrand.integrate('x');
           check(antideriv.anyNode((n) => n is Integral)).isFalse;
           check(
-            (antideriv.derivative('x').evaluate(env) - integrand.evaluate(env))
+            (antideriv.derivative('x').evaluate(context: env) -
+                    integrand.evaluate(context: env))
                 .abs(),
           ).isCloseTo(0.0, 1e-8);
         }
@@ -884,9 +889,9 @@ void main() {
             .integrate('x', assumptions: Assumptions.positive);
         check(posLogProd.anyNode((n) => n is Integral)).isFalse;
         check(
-          (posLogProd.derivative('x').evaluate(const {'x': 2.0}) -
+          (posLogProd.derivative('x').evaluate(context: const {'x': 2.0}) -
                   Expr.parse('ln(2 * x * (x + 1)^2)')
-                      .evaluate(const {'x': 2.0}))
+                      .evaluate(context: const {'x': 2.0}))
               .abs(),
         ).isCloseTo(0.0, 1e-10);
       },

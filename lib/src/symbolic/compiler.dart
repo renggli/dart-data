@@ -20,9 +20,9 @@ extension CompilerExtension on Expr {
   ///
   /// ```dart
   /// final expr = Expr.parse('x^2 + 2*x + 1');
-  /// final val = expr.evaluate({'x': 3.0}); // 16.0
+  /// final val = expr.evaluate(context: {'x': 3.0}); // 16.0
   /// ```
-  double evaluate([Map<String, double> context = const {}]) =>
+  double evaluate({Map<String, double> context = const {}}) =>
       _cachedEvaluator().evaluateMap(context);
 
   /// Evaluates this expression in the complex domain C given complex
@@ -33,9 +33,9 @@ extension CompilerExtension on Expr {
   ///
   /// ```dart
   /// final z = const Variable('x') + 2 * i;
-  /// final val = z.evaluateComplex({'x': const Complex(3, 1)}); // Complex(3, 3)
+  /// final val = z.evaluateComplex(context: {'x': const Complex(3, 1)}); // Complex(3, 3)
   /// ```
-  Complex evaluateComplex([Map<String, Complex> context = const {}]) =>
+  Complex evaluateComplex({Map<String, Complex> context = const {}}) =>
       _cachedEvaluator().evaluateComplexMap(context);
 
   /// Compiles this expression into a fast native Dart function
@@ -205,14 +205,14 @@ extension CompilerExtension on Expr {
 /// Evaluates [expr] with [context], returning `null` if evaluation throws an
 /// [ArgumentError], [UnsupportedError], or [StateError].
 double? tryEvaluateReal(Expr expr, [Map<String, double> context = const {}]) =>
-    trySymbolicOp(() => expr.evaluate(context));
+    trySymbolicOp(() => expr.evaluate(context: context));
 
 /// Evaluates [expr] in C with [context], returning `null` if evaluation throws
 /// an [ArgumentError], [UnsupportedError], or [StateError].
 Complex? tryEvaluateComplex(
   Expr expr, [
   Map<String, Complex> context = const {},
-]) => trySymbolicOp(() => expr.evaluateComplex(context));
+]) => trySymbolicOp(() => expr.evaluateComplex(context: context));
 
 /// Runs [action], returning `null` on [ArgumentError], [UnsupportedError], or
 /// [StateError].

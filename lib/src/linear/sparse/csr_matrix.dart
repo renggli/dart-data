@@ -13,14 +13,14 @@ import 'csc_matrix.dart';
 /// that matrix-vector multiplication is fast and memory-efficient.
 /// Mathematically, this represents a sparse matrix with compressed row
 /// intervals `[rowPointers[i], rowPointers[i + 1])` indexing column numbers and
-/// values, providing `O(nnz)` row slicing and SpMV performance.
+/// values, providing `O(nonZeroCount)` row slicing and SpMV performance.
 ///
 /// ```dart
 /// final csr = CsrMatrix<double>(
 ///   rowCount: 2,
-///   colCount: 2,
+///   columnCount: 2,
 ///   rowPointers: [0, 1, 2],
-///   colIndices: [0, 1],
+///   columnIndices: [0, 1],
 ///   values: [1.0, 2.0],
 ///   type: DataType.float64,
 /// );
@@ -30,15 +30,15 @@ class CsrMatrix<T> implements LinearOperator<T> {
   /// indices, and values.
   new({
     required this.rowCount,
-    required this.colCount,
+    required this.columnCount,
     required this.rowPointers,
-    required this.colIndices,
+    required this.columnIndices,
     required this.values,
     required this.type,
   }) {
-    if (rowCount < 0 || colCount < 0) {
+    if (rowCount < 0 || columnCount < 0) {
       throw ArgumentError(
-        'Dimensions must be non-negative: ($rowCount x $colCount)',
+        'Dimensions must be non-negative: ($rowCount x $columnCount)',
       );
     }
     if (rowPointers.length != rowCount + 1) {
@@ -46,9 +46,9 @@ class CsrMatrix<T> implements LinearOperator<T> {
         'rowPointers length (${rowPointers.length}) must be rowCount + 1 (${rowCount + 1}).',
       );
     }
-    if (colIndices.length != values.length) {
+    if (columnIndices.length != values.length) {
       throw ArgumentError(
-        'colIndices (${colIndices.length}) and values (${values.length}) must have the same length.',
+        'columnIndices (${columnIndices.length}) and values (${values.length}) must have the same length.',
       );
     }
     if (rowPointers.first != 0) {
@@ -74,18 +74,18 @@ class CsrMatrix<T> implements LinearOperator<T> {
         );
       }
       for (var p = start; p < end - 1; p++) {
-        if (colIndices[p] >= colIndices[p + 1]) {
+        if (columnIndices[p] >= columnIndices[p + 1]) {
           throw ArgumentError(
-            'colIndices within row $i must be strictly increasing: '
-            'colIndices[$p] (${colIndices[p]}) >= colIndices[${p + 1}] (${colIndices[p + 1]}).',
+            'columnIndices within row $i must be strictly increasing: '
+            'columnIndices[$p] (${columnIndices[p]}) >= columnIndices[${p + 1}] (${columnIndices[p + 1]}).',
           );
         }
       }
     }
-    for (var i = 0; i < colIndices.length; i++) {
-      final c = colIndices[i];
-      if (c < 0 || c >= colCount) {
-        throw RangeError.range(c, 0, colCount - 1, 'colIndices[$i]');
+    for (var i = 0; i < columnIndices.length; i++) {
+      final c = columnIndices[i];
+      if (c < 0 || c >= columnCount) {
+        throw RangeError.range(c, 0, columnCount - 1, 'columnIndices[$i]');
       }
     }
   }
@@ -93,10 +93,11 @@ class CsrMatrix<T> implements LinearOperator<T> {
   /// Constructs a CSR matrix from coordinate triplets.
   factory fromEntries(
     int rowCount,
-    int colCount,
+    int columnCount,
     Iterable<(int, int, T)> entries, {
     DataType<T>? type,
-  }) => CooMatrix.fromEntries(rowCount, colCount, entries, type: type).toCsr();
+  }) =>
+      CooMatrix.fromEntries(rowCount, columnCount, entries, type: type).toCsr();
 
   /// Constructs a CSR matrix from a dense [matrix].
   factory fromDense(Matrix<T> matrix) => CooMatrix.fromDense(matrix).toCsr();
@@ -105,35 +106,35 @@ class CsrMatrix<T> implements LinearOperator<T> {
   final int rowCount;
 
   @override
-  final int colCount;
+  final int columnCount;
 
   @override
   final DataType<T> type;
 
-  /// Index pointers into [colIndices] and [values] for each row.
+  /// Index pointers into [columnIndices] and [values] for each row.
   final List<int> rowPointers;
 
   /// Column index for each non-zero element.
-  final List<int> colIndices;
+  final List<int> columnIndices;
 
   /// Non-zero entry values.
   final List<T> values;
 
   /// Number of stored non-zero elements.
-  int get nnz => values.length;
+  int get nonZeroCount => values.length;
 
   /// Gets the element at ([row], [col]), returning additive identity if zero.
   T get(int row, int col) {
-    if (row < 0 || row >= rowCount || col < 0 || col >= colCount) {
+    if (row < 0 || row >= rowCount || col < 0 || col >= columnCount) {
       throw RangeError(
-        'Coordinates ($row, $col) out of bounds for matrix ($rowCount x $colCount)',
+        'Coordinates ($row, $col) out of bounds for matrix ($rowCount x $columnCount)',
       );
     }
     var lo = rowPointers[row];
     var hi = rowPointers[row + 1] - 1;
     while (lo <= hi) {
       final mid = (lo + hi) >>> 1;
-      final midCol = colIndices[mid];
+      final midCol = columnIndices[mid];
       if (midCol < col) {
         lo = mid + 1;
       } else if (midCol > col) {
@@ -147,9 +148,9 @@ class CsrMatrix<T> implements LinearOperator<T> {
 
   @override
   Vector<T> apply(Vector<T> x) {
-    if (colCount != x.length) {
+    if (columnCount != x.length) {
       throw ArgumentError(
-        'Vector length (${x.length}) must match colCount ($colCount)',
+        'Vector length (${x.length}) must match columnCount ($columnCount)',
       );
     }
     final field = type.field;
@@ -166,14 +167,14 @@ class CsrMatrix<T> implements LinearOperator<T> {
         for (var ptr = start; ptr < end; ptr++) {
           sum = field.add(
             sum,
-            field.mul(values[ptr], xData[xOffset + colIndices[ptr]]),
+            field.mul(values[ptr], xData[xOffset + columnIndices[ptr]]),
           );
         }
       } else {
         for (var ptr = start; ptr < end; ptr++) {
           sum = field.add(
             sum,
-            field.mul(values[ptr], x.getUnchecked(colIndices[ptr])),
+            field.mul(values[ptr], x.getUnchecked(columnIndices[ptr])),
           );
         }
       }
@@ -190,13 +191,17 @@ class CsrMatrix<T> implements LinearOperator<T> {
       );
     }
     final field = type.field;
-    final res = Vector<T>.filled(colCount, field.additiveIdentity, type: type);
+    final res = Vector<T>.filled(
+      columnCount,
+      field.additiveIdentity,
+      type: type,
+    );
     for (var i = 0; i < rowCount; i++) {
       final xi = x.getUnchecked(i);
       final start = rowPointers[i];
       final end = rowPointers[i + 1];
       for (var ptr = start; ptr < end; ptr++) {
-        final col = colIndices[ptr];
+        final col = columnIndices[ptr];
         res.setUnchecked(
           col,
           field.add(res.getUnchecked(col), field.mul(values[ptr], xi)),
@@ -214,13 +219,17 @@ class CsrMatrix<T> implements LinearOperator<T> {
       );
     }
     final field = type.field;
-    final res = Vector<T>.filled(colCount, field.additiveIdentity, type: type);
+    final res = Vector<T>.filled(
+      columnCount,
+      field.additiveIdentity,
+      type: type,
+    );
     for (var i = 0; i < rowCount; i++) {
       final xi = x.getUnchecked(i);
       final start = rowPointers[i];
       final end = rowPointers[i + 1];
       for (var ptr = start; ptr < end; ptr++) {
-        final col = colIndices[ptr];
+        final col = columnIndices[ptr];
         res.setUnchecked(
           col,
           field.add(
@@ -234,10 +243,10 @@ class CsrMatrix<T> implements LinearOperator<T> {
   }
 
   @override
-  LinearOperator<T> matmul(LinearOperator<T> other) {
-    if (colCount != other.rowCount) {
+  LinearOperator<T> matrixMultiply(LinearOperator<T> other) {
+    if (columnCount != other.rowCount) {
       throw ArgumentError(
-        'Dimension mismatch: CsrMatrix ($rowCount x $colCount) * Operator (${other.rowCount} x ${other.colCount})',
+        'Dimension mismatch: CsrMatrix ($rowCount x $columnCount) * Operator (${other.rowCount} x ${other.columnCount})',
       );
     }
     if (other is CsrMatrix<T>) {
@@ -257,10 +266,10 @@ class CsrMatrix<T> implements LinearOperator<T> {
   CsrMatrix<T> get transposed {
     final transposed = _transposeArrays(conjugate: false);
     return CsrMatrix(
-      rowCount: colCount,
-      colCount: rowCount,
-      rowPointers: transposed.colPointers,
-      colIndices: transposed.rowIndices,
+      rowCount: columnCount,
+      columnCount: rowCount,
+      rowPointers: transposed.columnPointers,
+      columnIndices: transposed.rowIndices,
       values: transposed.values,
       type: type,
     );
@@ -270,10 +279,10 @@ class CsrMatrix<T> implements LinearOperator<T> {
   CsrMatrix<T> get conjugateTranspose {
     final transposed = _transposeArrays(conjugate: true);
     return CsrMatrix(
-      rowCount: colCount,
-      colCount: rowCount,
-      rowPointers: transposed.colPointers,
-      colIndices: transposed.rowIndices,
+      rowCount: columnCount,
+      columnCount: rowCount,
+      rowPointers: transposed.columnPointers,
+      columnIndices: transposed.rowIndices,
       values: transposed.values,
       type: type,
     );
@@ -294,7 +303,7 @@ class CsrMatrix<T> implements LinearOperator<T> {
       for (var i = start; i < end; i++) {
         final scaled = field.mul(values[i], scalar);
         if (!equality.isEqual(scaled, zero)) {
-          newColIndices.add(colIndices[i]);
+          newColIndices.add(columnIndices[i]);
           newValuesList.add(scaled);
         }
       }
@@ -306,9 +315,9 @@ class CsrMatrix<T> implements LinearOperator<T> {
     }
     return CsrMatrix(
       rowCount: rowCount,
-      colCount: colCount,
+      columnCount: columnCount,
       rowPointers: newRowPointers,
-      colIndices: List<int>.of(newColIndices, growable: false),
+      columnIndices: List<int>.of(newColIndices, growable: false),
       values: newValues,
       type: type,
     );
@@ -325,11 +334,11 @@ class CsrMatrix<T> implements LinearOperator<T> {
   /// Multiplies this CSR matrix with [other] CSR matrix (`A * other`).
   ///
   /// Uses Gustavson's row-by-row algorithm with zero-entry pruning. Throws
-  /// [ArgumentError] if `colCount != other.rowCount`.
+  /// [ArgumentError] if `columnCount != other.rowCount`.
   CsrMatrix<T> operator *(CsrMatrix<T> other) {
-    if (colCount != other.rowCount) {
+    if (columnCount != other.rowCount) {
       throw ArgumentError(
-        'Dimension mismatch: CsrMatrix ($rowCount x $colCount) * CsrMatrix (${other.rowCount} x ${other.colCount})',
+        'Dimension mismatch: CsrMatrix ($rowCount x $columnCount) * CsrMatrix (${other.rowCount} x ${other.columnCount})',
       );
     }
     return _matmulSparse(other);
@@ -366,9 +375,9 @@ class CsrMatrix<T> implements LinearOperator<T> {
     }
     return CsrMatrix(
       rowCount: rowCount,
-      colCount: colCount,
+      columnCount: columnCount,
       rowPointers: List<int>.of(rowPointers, growable: false),
-      colIndices: List<int>.of(colIndices, growable: false),
+      columnIndices: List<int>.of(columnIndices, growable: false),
       values: negatedValues,
       type: type,
     );
@@ -379,10 +388,10 @@ class CsrMatrix<T> implements LinearOperator<T> {
     if (identical(this, other)) return true;
     if (other is! CsrMatrix ||
         rowCount != other.rowCount ||
-        colCount != other.colCount) {
+        columnCount != other.columnCount) {
       return false;
     }
-    if (nnz == other.nnz) {
+    if (nonZeroCount == other.nonZeroCount) {
       var exactMatch = true;
       for (var i = 0; i <= rowCount; i++) {
         if (rowPointers[i] != other.rowPointers[i]) {
@@ -391,9 +400,9 @@ class CsrMatrix<T> implements LinearOperator<T> {
         }
       }
       if (exactMatch) {
-        for (var i = 0; i < nnz; i++) {
+        for (var i = 0; i < nonZeroCount; i++) {
           final otherVal = other.values[i];
-          if (colIndices[i] != other.colIndices[i] ||
+          if (columnIndices[i] != other.columnIndices[i] ||
               otherVal is! T ||
               !type.equality.isEqual(values[i], otherVal)) {
             exactMatch = false;
@@ -423,8 +432,8 @@ class CsrMatrix<T> implements LinearOperator<T> {
         if (pA >= endA && pB >= endB) break;
         if (pA >= endA || pB >= endB) return false;
 
-        final colA = colIndices[pA];
-        final colB = other.colIndices[pB];
+        final colA = columnIndices[pA];
+        final colB = other.columnIndices[pB];
         if (colA != colB) return false;
 
         final valB = other.values[pB];
@@ -441,14 +450,19 @@ class CsrMatrix<T> implements LinearOperator<T> {
   @override
   int get hashCode {
     final zero = type.field.additiveIdentity;
-    var hash = Object.hash(rowCount, colCount);
+    var hash = Object.hash(rowCount, columnCount);
     for (var r = 0; r < rowCount; r++) {
       final start = rowPointers[r];
       final end = rowPointers[r + 1];
       for (var p = start; p < end; p++) {
         final val = values[p];
         if (!type.equality.isEqual(val, zero)) {
-          hash = Object.hash(hash, r, colIndices[p], type.equality.hash(val));
+          hash = Object.hash(
+            hash,
+            r,
+            columnIndices[p],
+            type.equality.hash(val),
+          );
         }
       }
     }
@@ -456,13 +470,14 @@ class CsrMatrix<T> implements LinearOperator<T> {
   }
 
   @override
-  String toString() => 'CsrMatrix<$T>($rowCount x $colCount, nnz: $nnz)';
+  String toString() =>
+      'CsrMatrix<$T>($rowCount x $columnCount, nonZeroCount: $nonZeroCount)';
 
   /// Converts this CSR matrix to Coordinate (COO) format.
   CooMatrix<T> toCoo() {
-    final rIdx = List<int>.filled(nnz, 0);
-    final cIdx = List<int>.filled(nnz, 0);
-    final vals = type.newList(nnz);
+    final rIdx = List<int>.filled(nonZeroCount, 0);
+    final cIdx = List<int>.filled(nonZeroCount, 0);
+    final vals = type.newList(nonZeroCount);
 
     var k = 0;
     for (var i = 0; i < rowCount; i++) {
@@ -470,7 +485,7 @@ class CsrMatrix<T> implements LinearOperator<T> {
       final end = rowPointers[i + 1];
       for (var ptr = start; ptr < end; ptr++) {
         rIdx[k] = i;
-        cIdx[k] = colIndices[ptr];
+        cIdx[k] = columnIndices[ptr];
         vals[k] = values[ptr];
         k++;
       }
@@ -478,22 +493,22 @@ class CsrMatrix<T> implements LinearOperator<T> {
 
     return CooMatrix(
       rowCount: rowCount,
-      colCount: colCount,
+      columnCount: columnCount,
       rowIndices: rIdx,
-      colIndices: cIdx,
+      columnIndices: cIdx,
       values: vals,
       type: type,
     );
   }
 
   /// Converts this CSR matrix to Compressed Sparse Column (CSC) format in
-  /// `O(nnz + m + n)` time.
+  /// `O(nonZeroCount + m + n)` time.
   CscMatrix<T> toCsc() {
     final csc = _transposeArrays(conjugate: false);
     return CscMatrix(
       rowCount: rowCount,
-      colCount: colCount,
-      colPointers: csc.colPointers,
+      columnCount: columnCount,
+      columnPointers: csc.columnPointers,
       rowIndices: csc.rowIndices,
       values: csc.values,
       type: type,
@@ -505,7 +520,7 @@ class CsrMatrix<T> implements LinearOperator<T> {
     final field = type.field;
     final res = Matrix<T>.filled(
       rowCount,
-      colCount,
+      columnCount,
       field.additiveIdentity,
       type: type,
     );
@@ -513,33 +528,33 @@ class CsrMatrix<T> implements LinearOperator<T> {
       final start = rowPointers[i];
       final end = rowPointers[i + 1];
       for (var ptr = start; ptr < end; ptr++) {
-        final c = colIndices[ptr];
+        final c = columnIndices[ptr];
         res.setUnchecked(i, c, field.add(res.getUnchecked(i, c), values[ptr]));
       }
     }
     return res;
   }
 
-  ({List<int> colPointers, List<int> rowIndices, List<T> values})
+  ({List<int> columnPointers, List<int> rowIndices, List<T> values})
   _transposeArrays({required bool conjugate}) {
     final field = type.field;
     final equality = type.equality;
     final zero = field.additiveIdentity;
-    final colPointers = List<int>.filled(colCount + 1, 0);
+    final columnPointers = List<int>.filled(columnCount + 1, 0);
     for (var r = 0; r < rowCount; r++) {
       final start = rowPointers[r];
       final end = rowPointers[r + 1];
       for (var p = start; p < end; p++) {
         if (!equality.isEqual(values[p], zero)) {
-          colPointers[colIndices[p] + 1]++;
+          columnPointers[columnIndices[p] + 1]++;
         }
       }
     }
-    for (var c = 0; c < colCount; c++) {
-      colPointers[c + 1] += colPointers[c];
+    for (var c = 0; c < columnCount; c++) {
+      columnPointers[c + 1] += columnPointers[c];
     }
-    final totalNnz = colPointers[colCount];
-    final nextPos = List<int>.of(colPointers);
+    final totalNnz = columnPointers[columnCount];
+    final nextPos = List<int>.of(columnPointers);
     final outRows = List<int>.filled(totalNnz, 0);
     final outVals = type.newList(totalNnz);
     for (var r = 0; r < rowCount; r++) {
@@ -548,20 +563,24 @@ class CsrMatrix<T> implements LinearOperator<T> {
       for (var p = start; p < end; p++) {
         final val = values[p];
         if (!equality.isEqual(val, zero)) {
-          final c = colIndices[p];
+          final c = columnIndices[p];
           final dst = nextPos[c]++;
           outRows[dst] = r;
           outVals[dst] = conjugate ? field.conjugate(val) : val;
         }
       }
     }
-    return (colPointers: colPointers, rowIndices: outRows, values: outVals);
+    return (
+      columnPointers: columnPointers,
+      rowIndices: outRows,
+      values: outVals,
+    );
   }
 
   CsrMatrix<T> _combine(CsrMatrix<T> other, {required bool subtract}) {
-    if (rowCount != other.rowCount || colCount != other.colCount) {
+    if (rowCount != other.rowCount || columnCount != other.columnCount) {
       throw ArgumentError(
-        'Matrix dimensions must agree: ($rowCount x $colCount) vs (${other.rowCount} x ${other.colCount})',
+        'Matrix dimensions must agree: ($rowCount x $columnCount) vs (${other.rowCount} x ${other.columnCount})',
       );
     }
     final field = type.field;
@@ -578,8 +597,8 @@ class CsrMatrix<T> implements LinearOperator<T> {
       final end2 = other.rowPointers[r + 1];
 
       while (p1 < end1 && p2 < end2) {
-        final c1 = colIndices[p1];
-        final c2 = other.colIndices[p2];
+        final c1 = columnIndices[p1];
+        final c2 = other.columnIndices[p2];
         if (c1 < c2) {
           newCols.add(c1);
           newVals.add(values[p1]);
@@ -603,12 +622,12 @@ class CsrMatrix<T> implements LinearOperator<T> {
         }
       }
       while (p1 < end1) {
-        newCols.add(colIndices[p1]);
+        newCols.add(columnIndices[p1]);
         newVals.add(values[p1]);
         p1++;
       }
       while (p2 < end2) {
-        newCols.add(other.colIndices[p2]);
+        newCols.add(other.columnIndices[p2]);
         newVals.add(subtract ? field.neg(other.values[p2]) : other.values[p2]);
         p2++;
       }
@@ -622,9 +641,9 @@ class CsrMatrix<T> implements LinearOperator<T> {
 
     return CsrMatrix(
       rowCount: rowCount,
-      colCount: colCount,
+      columnCount: columnCount,
       rowPointers: newRowPointers,
-      colIndices: List<int>.of(newCols, growable: false),
+      columnIndices: List<int>.of(newCols, growable: false),
       values: valList,
       type: type,
     );
@@ -633,7 +652,7 @@ class CsrMatrix<T> implements LinearOperator<T> {
   CsrMatrix<T> _matmulSparse(CsrMatrix<T> other) {
     final field = type.field;
     final m = rowCount;
-    final n = other.colCount;
+    final n = other.columnCount;
 
     final cRowPointers = List<int>.filled(m + 1, 0);
     final cColIndices = <int>[];
@@ -649,13 +668,13 @@ class CsrMatrix<T> implements LinearOperator<T> {
 
       for (var aPtr = aStart; aPtr < aEnd; aPtr++) {
         final aVal = values[aPtr];
-        final k = colIndices[aPtr];
+        final k = columnIndices[aPtr];
 
         final bStart = other.rowPointers[k];
         final bEnd = other.rowPointers[k + 1];
 
         for (var bPtr = bStart; bPtr < bEnd; bPtr++) {
-          final col = other.colIndices[bPtr];
+          final col = other.columnIndices[bPtr];
           final bVal = other.values[bPtr];
           final prod = field.mul(aVal, bVal);
 
@@ -691,9 +710,9 @@ class CsrMatrix<T> implements LinearOperator<T> {
 
     return CsrMatrix<T>(
       rowCount: m,
-      colCount: n,
+      columnCount: n,
       rowPointers: cRowPointers,
-      colIndices: cColIndices,
+      columnIndices: cColIndices,
       values: cValues,
       type: type,
     );
@@ -702,7 +721,7 @@ class CsrMatrix<T> implements LinearOperator<T> {
   Matrix<T> _matmulDense(Matrix<T> other) {
     final field = type.field;
     final m = rowCount;
-    final n = other.colCount;
+    final n = other.columnCount;
 
     final res = Matrix<T>.filled(m, n, field.additiveIdentity, type: type);
 
@@ -711,7 +730,7 @@ class CsrMatrix<T> implements LinearOperator<T> {
       final end = rowPointers[i + 1];
       for (var ptr = start; ptr < end; ptr++) {
         final aVal = values[ptr];
-        final k = colIndices[ptr];
+        final k = columnIndices[ptr];
 
         for (var j = 0; j < n; j++) {
           final prod = field.mul(aVal, other.getUnchecked(k, j));
@@ -725,7 +744,7 @@ class CsrMatrix<T> implements LinearOperator<T> {
   Matrix<T> _matmulOperator(LinearOperator<T> other) {
     final field = type.field;
     final m = rowCount;
-    final n = other.colCount;
+    final n = other.columnCount;
 
     final res = Matrix<T>.filled(m, n, field.additiveIdentity, type: type);
     final eJ = Vector<T>.filled(n, field.additiveIdentity, type: type);
@@ -746,9 +765,9 @@ class CsrMatrix<T> implements LinearOperator<T> {
     required bool upper,
     required bool unitDiagonal,
   }) {
-    if (rowCount != colCount) {
+    if (rowCount != columnCount) {
       throw ArgumentError(
-        'Triangular solve requires a square matrix, got ($rowCount x $colCount).',
+        'Triangular solve requires a square matrix, got ($rowCount x $columnCount).',
       );
     }
     if (b.length != rowCount) {
@@ -772,7 +791,7 @@ class CsrMatrix<T> implements LinearOperator<T> {
         var diag = unitDiagonal ? 1.0 : 0.0;
         var hasDiag = unitDiagonal;
         for (var p = start; p < end; p++) {
-          final col = colIndices[p];
+          final col = columnIndices[p];
           if (upper ? col > i : col < i) {
             sum -= dVals[p] * x[col];
           } else if (!unitDiagonal && col == i) {
@@ -801,7 +820,7 @@ class CsrMatrix<T> implements LinearOperator<T> {
       var sum = res.getUnchecked(i);
       T? diag;
       for (var p = start; p < end; p++) {
-        final col = colIndices[p];
+        final col = columnIndices[p];
         if (upper ? col > i : col < i) {
           sum = field.sub(sum, field.mul(values[p], res.getUnchecked(col)));
         } else if (!unitDiagonal && col == i) {

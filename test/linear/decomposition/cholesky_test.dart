@@ -42,7 +42,7 @@ void main() {
       }
 
       // Check determinant: det(A) = 4*(37*98 - 43*43) - ...
-      check(cholesky.det).isCloseTo(36.0, 1e-6);
+      check(cholesky.determinant).isCloseTo(36.0, 1e-6);
     });
 
     test('solves linear system A * x = b', () {
@@ -107,7 +107,7 @@ void main() {
         }
       }
 
-      check(cholesky.det).isCloseTo(const Complex(10.0, 0.0), 1e-6);
+      check(cholesky.determinant).isCloseTo(const Complex(10.0, 0.0), 1e-6);
 
       final b = Vector<Complex>.fromList([
         const Complex(1.0, 2.0),
@@ -165,7 +165,7 @@ void main() {
       ], type: DataType.complex);
       final cholNonHerm = nonHermitian.cholesky;
       check(cholNonHerm.isSymmetricPositiveDefinite).isFalse;
-      check(() => cholNonHerm.det).throws<StateError>();
+      check(() => cholNonHerm.determinant).throws<StateError>();
       check(
         () => cholNonHerm.solve(
           Matrix<Complex>.identity(2, type: DataType.complex),
@@ -220,7 +220,7 @@ void main() {
       final empty = Matrix<double>.filled(0, 0, 0.0);
       final emptyChol = empty.cholesky;
       check(emptyChol.isSymmetricPositiveDefinite).isTrue;
-      check(emptyChol.det).equals(1.0);
+      check(emptyChol.determinant).equals(1.0);
       check(emptyChol.inverse.rowCount).equals(0);
 
       final spdF32 = Matrix<double>.fromRows([

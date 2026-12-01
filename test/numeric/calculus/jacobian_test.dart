@@ -42,7 +42,7 @@ void main() {
       ], type: DataType.float64);
       final jac = jacobian(function, pt);
       check(jac.rowCount).equals(10);
-      check(jac.colCount).equals(3);
+      check(jac.columnCount).equals(3);
       // Exactly 2 * n (3 inputs) = 6 evaluations (f0 is not evaluated)
       check(evalCount).equals(6);
     });
@@ -67,7 +67,7 @@ void main() {
         emptyIn,
       );
       check(jacEmptyIn.rowCount).equals(2);
-      check(jacEmptyIn.colCount).equals(0);
+      check(jacEmptyIn.columnCount).equals(0);
 
       final pt = Vector<double>.fromList([1.0], type: DataType.float64);
       final jacEmptyOut = jacobian(
@@ -75,7 +75,7 @@ void main() {
         pt,
       );
       check(jacEmptyOut.rowCount).equals(0);
-      check(jacEmptyOut.colCount).equals(1);
+      check(jacEmptyOut.columnCount).equals(1);
     });
 
     test('validates positive finite step', () {

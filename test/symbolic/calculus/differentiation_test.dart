@@ -51,24 +51,24 @@ void main() {
       check(
         Expr.parse('2 * x * sin(x) * cos(x)')
             .derivative('x')
-            .evaluate({'x': 0.5}),
+            .evaluate(context: {'x': 0.5}),
       ).isCloseTo(2 * 0.5 * math.cos(1.0) + math.sin(1.0), 1e-12);
 
       check(
-        (Fn.sin(x) / x).derivative('x').evaluate({'x': 1.2}),
+        (Fn.sin(x) / x).derivative('x').evaluate(context: {'x': 1.2}),
       ).isCloseTo((1.2 * math.cos(1.2) - math.sin(1.2)) / (1.2 * 1.2), 1e-12);
       check(
-        (Fn.sin(x) / Pow.of(x, IntegerNumber.two)).derivative('x').evaluate({
-          'x': 1.2,
-        }),
+        (Fn.sin(x) / Pow.of(x, IntegerNumber.two))
+            .derivative('x')
+            .evaluate(context: {'x': 1.2}),
       ).isCloseTo(
         (1.2 * math.cos(1.2) - 2 * math.sin(1.2)) / (1.2 * 1.2 * 1.2),
         1e-12,
       );
       check(
-        ((x * Fn.sin(x)) / (Fn.cos(x) * Fn.ln(x))).derivative('x').evaluate({
-          'x': 2.0,
-        }),
+        ((x * Fn.sin(x)) / (Fn.cos(x) * Fn.ln(x)))
+            .derivative('x')
+            .evaluate(context: {'x': 2.0}),
       ).isCloseTo(
         ((math.sin(2.0) + 2.0 * math.cos(2.0)) *
                     (math.cos(2.0) * math.log(2.0)) -
@@ -82,9 +82,13 @@ void main() {
     test('differentiates exponential and generalized power forms', () {
       check(Expr.parse('exp(2*x)').derivative('x').toString())
           .equals('2 * exp(2 * x)');
-      check(Pow.of(IntegerNumber.two, x).derivative('x').evaluate({'x': 3.0}))
-          .isCloseTo(8.0 * math.log(2.0), 1e-12);
-      check(Pow.of(x, x).derivative('x').evaluate({'x': 2.0}))
+      check(
+        Pow.of(
+          IntegerNumber.two,
+          x,
+        ).derivative('x').evaluate(context: {'x': 3.0}),
+      ).isCloseTo(8.0 * math.log(2.0), 1e-12);
+      check(Pow.of(x, x).derivative('x').evaluate(context: {'x': 2.0}))
           .isCloseTo(4.0 * (math.log(2.0) + 1.0), 1e-12);
     });
   });
@@ -93,47 +97,50 @@ void main() {
     test(
       'differentiates trigonometric and inverse trigonometric functions',
       () {
-        check(Fn.tan(x).derivative('x').evaluate({'x': 0.5}))
+        check(Fn.tan(x).derivative('x').evaluate(context: {'x': 0.5}))
             .isCloseTo(1.0 / math.pow(math.cos(0.5), 2), 1e-12);
-        check(Fn.asin(x).derivative('x').evaluate({'x': 0.5}))
+        check(Fn.asin(x).derivative('x').evaluate(context: {'x': 0.5}))
             .isCloseTo(1.0 / math.sqrt(1.0 - 0.25), 1e-12);
-        check(Fn.acos(x).derivative('x').evaluate({'x': 0.5}))
+        check(Fn.acos(x).derivative('x').evaluate(context: {'x': 0.5}))
             .isCloseTo(-1.0 / math.sqrt(1.0 - 0.25), 1e-12);
-        check(Fn.atan(x).derivative('x').evaluate({'x': 1.0}))
+        check(Fn.atan(x).derivative('x').evaluate(context: {'x': 1.0}))
             .isCloseTo(0.5, 1e-12);
       },
     );
 
     test('differentiates hyperbolic and inverse hyperbolic functions', () {
-      check(Fn.sinh(x).derivative('x').evaluate({'x': 0.0}))
+      check(Fn.sinh(x).derivative('x').evaluate(context: {'x': 0.0}))
           .isCloseTo(1.0, 1e-12);
-      check(Fn.cosh(x).derivative('x').evaluate({'x': 0.0}))
+      check(Fn.cosh(x).derivative('x').evaluate(context: {'x': 0.0}))
           .isCloseTo(0.0, 1e-12);
-      check(Fn.tanh(x).derivative('x').evaluate({'x': 0.0}))
+      check(Fn.tanh(x).derivative('x').evaluate(context: {'x': 0.0}))
           .isCloseTo(1.0, 1e-12);
-      check(Fn.asinh(x).derivative('x').evaluate({'x': 0.0}))
+      check(Fn.asinh(x).derivative('x').evaluate(context: {'x': 0.0}))
           .isCloseTo(1.0, 1e-12);
-      check(Fn.acosh(x).derivative('x').evaluate({'x': 2.0}))
+      check(Fn.acosh(x).derivative('x').evaluate(context: {'x': 2.0}))
           .isCloseTo(1.0 / math.sqrt(3.0), 1e-12);
-      check(Fn.atanh(x).derivative('x').evaluate({'x': 0.5}))
+      check(Fn.atanh(x).derivative('x').evaluate(context: {'x': 0.5}))
           .isCloseTo(1.0 / 0.75, 1e-12);
     });
 
     test('differentiates logarithm and absolute value', () {
-      check(Expr.parse('ln(x^2 + 1)').derivative('x').evaluate({'x': 2.0}))
-          .isCloseTo(4.0 / 5.0, 1e-12);
-      check(Fn.abs(x).derivative('x').evaluate({'x': 3.0})).equals(1.0);
-      check(Fn.abs(x).derivative('x').evaluate({'x': -3.0})).equals(-1.0);
+      check(
+        Expr.parse('ln(x^2 + 1)').derivative('x').evaluate(context: {'x': 2.0}),
+      ).isCloseTo(4.0 / 5.0, 1e-12);
+      check(Fn.abs(x).derivative('x').evaluate(context: {'x': 3.0}))
+          .equals(1.0);
+      check(Fn.abs(x).derivative('x').evaluate(context: {'x': -3.0}))
+          .equals(-1.0);
     });
   });
 
   group('Special functions, Piecewise, OrderTerm, and Integral', () {
     test('differentiates Erf, Erfc, LambertW, and returns unevaluated Derivative for Zeta and VariableFunction', () {
-      check(Fn.erf(x).derivative('x').evaluate({'x': 0.0}))
+      check(Fn.erf(x).derivative('x').evaluate(context: {'x': 0.0}))
           .isCloseTo(2.0 / math.sqrt(math.pi), 1e-12);
-      check(Fn.erfc(x).derivative('x').evaluate({'x': 0.0}))
+      check(Fn.erfc(x).derivative('x').evaluate(context: {'x': 0.0}))
           .isCloseTo(-2.0 / math.sqrt(math.pi), 1e-12);
-      check(Fn.lambertW(x).derivative('x').evaluate({'x': 1.0}))
+      check(Fn.lambertW(x).derivative('x').evaluate(context: {'x': 1.0}))
           .isCloseTo(0.3618962566348892, 1e-12);
       check(Fn.zeta(x).derivative('x')).equals(Derivative(Fn.zeta(x), 'x'));
       check(Fn.zeta(x).derivative('x', order: 2))
@@ -210,15 +217,15 @@ void main() {
 
       final pwWithOtherwise = Expr.parse('piecewise(x < 0, -x^2, x^2)')
           .derivative('x');
-      check(pwWithOtherwise.evaluate({'x': -2.0})).equals(4.0);
-      check(pwWithOtherwise.evaluate({'x': 2.0})).equals(4.0);
+      check(pwWithOtherwise.evaluate(context: {'x': -2.0})).equals(4.0);
+      check(pwWithOtherwise.evaluate(context: {'x': 2.0})).equals(4.0);
 
       final pwNoOtherwise = Piecewise([
         (relation: Relational.lessThan(x, IntegerNumber.zero), expr: -x),
         (relation: Relational.greaterEqual(x, IntegerNumber.zero), expr: x),
       ]).derivative('x');
-      check(pwNoOtherwise.evaluate({'x': -2.0})).equals(-1.0);
-      check(pwNoOtherwise.evaluate({'x': 2.0})).equals(1.0);
+      check(pwNoOtherwise.evaluate(context: {'x': -2.0})).equals(-1.0);
+      check(pwNoOtherwise.evaluate(context: {'x': 2.0})).equals(1.0);
     });
 
     test(
@@ -262,7 +269,7 @@ void main() {
           upper: Pow.of(x, IntegerNumber.two),
         );
         final dFull = fullLeibniz.derivative('x');
-        check(dFull.evaluate({'x': 2.0})).isCloseTo(
+        check(dFull.evaluate(context: {'x': 2.0})).isCloseTo(
           2.0 * 4.0 * 4.0 - 2.0 * 2.0 * 1.0 + 0.5 * (16.0 - 4.0),
           1e-12,
         );
@@ -316,16 +323,16 @@ void main() {
       const x0 = 0.5;
       const h = 1e-6;
       final kNum =
-          (Fn.ellipticK(x).evaluate({'x': x0 + h}) -
-              Fn.ellipticK(x).evaluate({'x': x0 - h})) /
+          (Fn.ellipticK(x).evaluate(context: {'x': x0 + h}) -
+              Fn.ellipticK(x).evaluate(context: {'x': x0 - h})) /
           (2 * h);
-      check(dK.evaluate({'x': x0})).isCloseTo(kNum, 1e-6);
+      check(dK.evaluate(context: {'x': x0})).isCloseTo(kNum, 1e-6);
 
       final eNum =
-          (Fn.ellipticE(x).evaluate({'x': x0 + h}) -
-              Fn.ellipticE(x).evaluate({'x': x0 - h})) /
+          (Fn.ellipticE(x).evaluate(context: {'x': x0 + h}) -
+              Fn.ellipticE(x).evaluate(context: {'x': x0 - h})) /
           (2 * h);
-      check(dE.evaluate({'x': x0})).isCloseTo(eNum, 1e-6);
+      check(dE.evaluate(context: {'x': x0})).isCloseTo(eNum, 1e-6);
     });
   });
 
@@ -439,10 +446,10 @@ void main() {
         final dFdk = Fn.ellipticF(piOver3, k).derivative('k');
         const h = 1e-6;
         final fd =
-            (Fn.ellipticF(piOver3, k).evaluate({'k': 0.5 + h}) -
-                Fn.ellipticF(piOver3, k).evaluate({'k': 0.5 - h})) /
+            (Fn.ellipticF(piOver3, k).evaluate(context: {'k': 0.5 + h}) -
+                Fn.ellipticF(piOver3, k).evaluate(context: {'k': 0.5 - h})) /
             (2.0 * h);
-        check(dFdk.evaluate({'k': 0.5})).isCloseTo(fd, 1e-6);
+        check(dFdk.evaluate(context: {'k': 0.5})).isCloseTo(fd, 1e-6);
       },
     );
 
@@ -484,25 +491,28 @@ void main() {
         final piK = Expr.parse('ellipticPi(0.3, 0.8, x)');
         final dPidK = piK.derivative('x');
         final fdK =
-            (piK.evaluate({'x': 0.5 + h}) - piK.evaluate({'x': 0.5 - h})) /
+            (piK.evaluate(context: {'x': 0.5 + h}) -
+                piK.evaluate(context: {'x': 0.5 - h})) /
             (2.0 * h);
-        check(dPidK.evaluate({'x': 0.5})).isCloseTo(fdK, 1e-6);
+        check(dPidK.evaluate(context: {'x': 0.5})).isCloseTo(fdK, 1e-6);
 
         // EllipticPi wrt characteristic n
         final piN = Expr.parse('ellipticPi(x, 0.8, 0.5)');
         final dPidN = piN.derivative('x');
         final fdN =
-            (piN.evaluate({'x': 0.3 + h}) - piN.evaluate({'x': 0.3 - h})) /
+            (piN.evaluate(context: {'x': 0.3 + h}) -
+                piN.evaluate(context: {'x': 0.3 - h})) /
             (2.0 * h);
-        check(dPidN.evaluate({'x': 0.3})).isCloseTo(fdN, 1e-6);
+        check(dPidN.evaluate(context: {'x': 0.3})).isCloseTo(fdN, 1e-6);
 
         // Atan2 wrt y and x
         final a2 = Expr.parse('atan2(x^2, 2*x + 1)');
         final da2 = a2.derivative('x');
         final fdA2 =
-            (a2.evaluate({'x': 1.2 + h}) - a2.evaluate({'x': 1.2 - h})) /
+            (a2.evaluate(context: {'x': 1.2 + h}) -
+                a2.evaluate(context: {'x': 1.2 - h})) /
             (2.0 * h);
-        check(da2.evaluate({'x': 1.2})).isCloseTo(fdA2, 1e-6);
+        check(da2.evaluate(context: {'x': 1.2})).isCloseTo(fdA2, 1e-6);
       },
     );
 
@@ -513,9 +523,10 @@ void main() {
       final general = Expr.parse('binomial(x, 25)').derivative('x');
       check(general.anyNode((n) => n is Call && n.id == FunctionId.polygamma))
           .isTrue;
-      check(general.evaluate({'x': 27.0})).isCloseTo(
-        (Expr.parse('binomial(x, 25)').evaluate({'x': 27.0 + 1e-6}) -
-                Expr.parse('binomial(x, 25)').evaluate({'x': 27.0 - 1e-6})) /
+      check(general.evaluate(context: {'x': 27.0})).isCloseTo(
+        (Expr.parse('binomial(x, 25)').evaluate(context: {'x': 27.0 + 1e-6}) -
+                Expr.parse('binomial(x, 25)')
+                    .evaluate(context: {'x': 27.0 - 1e-6})) /
             2e-6,
         1e-4,
       );
@@ -529,7 +540,9 @@ void main() {
         'x': const Complex(0.72, 0.17),
       };
       check(
-        (dAcosh.evaluateComplex(zEnv) - expAcosh.evaluateComplex(zEnv)).abs(),
+        (dAcosh.evaluateComplex(context: zEnv) -
+                expAcosh.evaluateComplex(context: zEnv))
+            .abs(),
       ).isCloseTo(0.0, 1e-12);
 
       final dTrig = Expr.parse(
@@ -539,7 +552,8 @@ void main() {
         'sqrt(c * sin(a + b * x)) / (d * cos(a + b * x))^(5/2)',
       );
       final rEnv = {'a': 1.54, 'b': 1.83, 'c': 2.12, 'd': 2.41, 'x': 2.70};
-      check(dTrig.evaluate(rEnv)).isCloseTo(expTrig.evaluate(rEnv), 1e-12);
+      check(dTrig.evaluate(context: rEnv))
+          .isCloseTo(expTrig.evaluate(context: rEnv), 1e-12);
       final cEnv = {
         'a': const Complex(0.63, 0.19),
         'b': const Complex(0.94, 0.12),
@@ -548,7 +562,9 @@ void main() {
         'x': const Complex(0.37, 0.29),
       };
       check(
-        (dTrig.evaluateComplex(cEnv) - expTrig.evaluateComplex(cEnv)).abs(),
+        (dTrig.evaluateComplex(context: cEnv) -
+                expTrig.evaluateComplex(context: cEnv))
+            .abs(),
         because: 'dTrig=$dTrig',
       ).isCloseTo(0.0, 1e-9);
     });
@@ -564,16 +580,17 @@ void main() {
           'b': const Complex(-0.7, 0.5),
           'x': const Complex(0.8, 0.4),
         };
-        final expected1 = Expr.parse('a / (a * x + b)').evaluateComplex(cEnv);
-        check((d1.evaluateComplex(cEnv) - expected1).abs())
+        final expected1 = Expr.parse('a / (a * x + b)')
+            .evaluateComplex(context: cEnv);
+        check((d1.evaluateComplex(context: cEnv) - expected1).abs())
             .isCloseTo(0.0, 1e-12);
 
         final f2 = Expr.parse('ln(abs(x - 1) * abs(x + 2))');
         final d2 = f2.derivative('x').simplify();
         check(d2.anyNode((n) => n is Call && n.id == FunctionId.abs)).isFalse;
         final expected2 = Expr.parse('1 / (x - 1) + 1 / (x + 2)')
-            .evaluateComplex(cEnv);
-        check((d2.evaluateComplex(cEnv) - expected2).abs())
+            .evaluateComplex(context: cEnv);
+        check((d2.evaluateComplex(context: cEnv) - expected2).abs())
             .isCloseTo(0.0, 1e-12);
       },
     );
@@ -626,7 +643,7 @@ void main() {
         check(
           ((x * x + IntegerNumber.one) / (x + IntegerNumber.one))
               .derivative('x')
-              .evaluate({'x': 1.0}),
+              .evaluate(context: {'x': 1.0}),
         ).isCloseTo(0.5, 1e-12);
         check(Pow.of(x, a).derivative('x'))
             .equals(a * Pow.of(x, a - IntegerNumber.one));

@@ -139,7 +139,7 @@ void main() {
       final numSeries = TypedSeries<num>(
         name: 'x',
         data: <num>[1, 2.5, 0, 42],
-        dataType: DataType.numeric,
+        type: DataType.numeric,
       );
       final outArray = calloc<ArrowArray>();
       final outSchema = calloc<ArrowSchema>();
@@ -168,7 +168,7 @@ void main() {
       final regularListSeries = TypedSeries<double>(
         name: 'y',
         data: <double>[10.0, 20.0, 0.0],
-        dataType: DataType.float64,
+        type: DataType.float64,
         mask: ValidityMask(3)..setNull(2),
       );
       final outArrayY = calloc<ArrowArray>();
@@ -261,7 +261,7 @@ void main() {
             array: outArray,
           );
           check(imported.length).equals(series.length);
-          if (series.dataType == DataType.float32) {
+          if (series.type == DataType.float32) {
             check(imported[0] as double).isCloseTo(1.5, 1e-5);
           } else {
             check(imported.toList()).deepEquals(series.toList());
@@ -776,7 +776,7 @@ void main() {
             <Object?>[],
             [3],
           ],
-          dataType: DataType.fromType<List<Object?>>(),
+          type: DataType.fromType<List<Object?>>(),
         ),
       ]);
 

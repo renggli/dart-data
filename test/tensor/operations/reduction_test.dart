@@ -47,9 +47,9 @@ void main() {
       final meanTarget = Tensor<double>.filled(0.0, shape: []);
       check(sliced.mean(target: meanTarget).getValue([])).isCloseTo(5.0, 1e-10);
       final varTarget = Tensor<double>.filled(0.0, shape: []);
-      check(sliced.variance(ddof: 1, target: varTarget).getValue([]))
+      check(sliced.variance(target: varTarget).getValue([]))
           .isCloseTo(1.0, 1e-10);
-      check(sliced.std(ddof: 1).getValue([])).isCloseTo(1.0, 1e-10);
+      check(sliced.standardDeviation().getValue([])).isCloseTo(1.0, 1e-10);
     }, isSupported: Vforce.isAvailable);
 
     test('prod, all, and any reductions', () {
@@ -101,7 +101,7 @@ void main() {
       check(target.getValue([0])).isCloseTo(2.5, 1e-10);
 
       // Non-contiguous transposed view
-      final tTrans = t.transpose([1, 0]);
+      final tTrans = t.transpose(axes: [1, 0]);
       final mTrans = tTrans.mean();
       check(mTrans.getValue([])).isCloseTo(3.5, 1e-10);
     }, isSupported: Vforce.isAvailable);
@@ -118,21 +118,19 @@ void main() {
         9.0,
       ], type: DataType.float64);
 
-      // Population variance (ddof=0): mean is 5.0, sum of sq diff is 32.0, var = 4.0
-      final vPop = t.variance(ddof: 0);
+      // Population variance (population: true): mean is 5.0, sum of sq diff is 32.0, var = 4.0
+      final vPop = t.variance(population: true);
       check(vPop.getValue([])).isCloseTo(4.0, 1e-10);
 
-      // Sample variance (ddof=1): 32.0 / 7 = 4.5714285714
-      final vSamp = t.variance(ddof: 1);
+      // Sample variance (default, population: false): 32.0 / 7 = 4.5714285714
+      final vSamp = t.variance();
       check(vSamp.getValue([])).isCloseTo(32.0 / 7.0, 1e-10);
 
-      // Custom ddof=2: 32.0 / 6 = 5.3333333333
-      final vD2 = t.variance(ddof: 2);
-      check(vD2.getValue([])).isCloseTo(32.0 / 6.0, 1e-10);
-
-      // std: sqrt(4.0) = 2.0
-      final sPop = t.std(ddof: 0);
+      // standardDeviation: sqrt(4.0) = 2.0 (population), sqrt(32/7) (sample)
+      final sPop = t.standardDeviation(population: true);
       check(sPop.getValue([])).isCloseTo(2.0, 1e-10);
+      check(t.standardDeviation().getValue([]))
+          .isCloseTo(math.sqrt(32.0 / 7.0), 1e-10);
 
       // Multi-dimensional axis variance and std
       final t2D = Tensor<double>.fromIterable(
@@ -140,21 +138,20 @@ void main() {
         shape: [2, 3],
         type: DataType.float64,
       );
-      // Axis 1: row 0 is [1, 2, 3], mean 2, diffs [-1, 0, 1], sumsq 2, ddof=0 -> 2/3
-      //         row 1 is [4, 5, 6], mean 5, diffs [-1, 0, 1], sumsq 2, ddof=0 -> 2/3
-      final vAxis1 = t2D.variance(axis: 1, ddof: 0);
+      // Axis 1: row 0 is [1, 2, 3], mean 2, diffs [-1, 0, 1], sumsq 2, population -> 2/3, sample -> 1
+      final vAxis1 = t2D.variance(axis: 1, population: true);
       check(vAxis1.shape).deepEquals([2]);
       check(vAxis1.getValue([0])).isCloseTo(2.0 / 3.0, 1e-10);
       check(vAxis1.getValue([1])).isCloseTo(2.0 / 3.0, 1e-10);
 
-      final sAxis1 = t2D.std(axis: 1, ddof: 0);
+      final sAxis1 = t2D.standardDeviation(axis: 1, population: true);
       check(sAxis1.getValue([0])).isCloseTo(math.sqrt(2.0 / 3.0), 1e-10);
       check(sAxis1.getValue([1])).isCloseTo(math.sqrt(2.0 / 3.0), 1e-10);
 
-      // keepDims = true
+      // keepDims = true (default sample variance: 2 / 2 = 1.0)
       final vKeep = t2D.variance(axis: 1, keepDims: true);
       check(vKeep.shape).deepEquals([2, 1]);
-      check(vKeep.getValue([0, 0])).isCloseTo(2.0 / 3.0, 1e-10);
+      check(vKeep.getValue([0, 0])).isCloseTo(1.0, 1e-10);
 
       // Target with memory hazard
       final targetHazard = Tensor<double>.internal(
@@ -162,7 +159,11 @@ void main() {
         layout: Layout(shape: [2]),
         data: t2D.data,
       );
-      final vTarget = t2D.variance(axis: 1, target: targetHazard);
+      final vTarget = t2D.variance(
+        axis: 1,
+        population: true,
+        target: targetHazard,
+      );
       check(vTarget).equals(targetHazard);
       check(targetHazard.getValue([0])).isCloseTo(2.0 / 3.0, 1e-10);
 
@@ -177,8 +178,10 @@ void main() {
         7,
         9,
       ], type: DataType.int32);
-      check(intTensor.variance(ddof: 0).getValue([])).isCloseTo(4.0, 1e-10);
-      check(intTensor.std(ddof: 0).getValue([])).isCloseTo(2.0, 1e-10);
+      check(intTensor.variance(population: true).getValue([]))
+          .isCloseTo(4.0, 1e-10);
+      check(intTensor.standardDeviation(population: true).getValue([]))
+          .isCloseTo(2.0, 1e-10);
     }, isSupported: Vforce.isAvailable);
 
     test('min, max, argmin, argmax', () {
@@ -196,15 +199,15 @@ void main() {
       check(minAxis1.getValue([0])).equals(1.0);
       check(minAxis1.getValue([1])).equals(2.0);
 
-      final argminGlobal = t.argmin();
+      final argminGlobal = t.argMin();
       check(argminGlobal.shape).isEmpty;
       check(argminGlobal.getValue([])).equals(1);
 
-      final argmaxGlobal = t.argmax();
+      final argmaxGlobal = t.argMax();
       check(argmaxGlobal.shape).isEmpty;
       check(argmaxGlobal.getValue([])).equals(2);
 
-      final argminAxis1 = t.argmin(axis: 1);
+      final argminAxis1 = t.argMin(axis: 1);
       check(argminAxis1.shape).deepEquals([2]);
       check(argminAxis1.getValue([0])).equals(1);
       check(argminAxis1.getValue([1])).equals(2);
@@ -215,32 +218,33 @@ void main() {
         3.0,
         -4.0,
       ], type: DataType.float64);
-      check(t64.norm(1)).isCloseTo(7.0, 1e-10);
-      check(t64.norm(2)).isCloseTo(5.0, 1e-10);
-      check(t64.norm(double.infinity)).isCloseTo(4.0, 1e-10);
-      check(t64.norm(3)).isCloseTo(math.pow(27.0 + 64.0, 1.0 / 3.0), 1e-10);
+      check(t64.norm(pNorm: 1)).isCloseTo(7.0, 1e-10);
+      check(t64.norm(pNorm: 2)).isCloseTo(5.0, 1e-10);
+      check(t64.norm(pNorm: double.infinity)).isCloseTo(4.0, 1e-10);
+      check(t64.norm(pNorm: 3))
+          .isCloseTo(math.pow(27.0 + 64.0, 1.0 / 3.0), 1e-10);
 
       final t32 = Tensor<double>.fromIterable([
         3.0,
         -4.0,
       ], type: DataType.float32);
-      check(t32.norm(2)).isCloseTo(5.0, 1e-5);
+      check(t32.norm(pNorm: 2)).isCloseTo(5.0, 1e-5);
     }, isSupported: Blas.isAvailable);
 
     test('edge cases on empty tensors and target validation', () {
       final empty = Tensor<double>.filled(0.0, shape: [0]);
       check(empty.sum().getValue([])).equals(0.0);
-      check(empty.norm(2)).equals(0.0);
+      check(empty.norm(pNorm: 2)).equals(0.0);
 
       check(empty.mean).throws<StateError>();
       check(empty.min).throws<StateError>();
       check(empty.max).throws<StateError>();
-      check(empty.argmin).throws<StateError>();
-      check(empty.argmax).throws<StateError>();
+      check(empty.argMin).throws<StateError>();
+      check(empty.argMax).throws<StateError>();
 
       final empty2D = Tensor<double>.filled(0.0, shape: [2, 0]);
-      check(() => empty2D.argmin(axis: 1)).throws<StateError>();
-      check(() => empty2D.argmax(axis: 1)).throws<StateError>();
+      check(() => empty2D.argMin(axis: 1)).throws<StateError>();
+      check(() => empty2D.argMax(axis: 1)).throws<StateError>();
       check(() => empty2D.min(axis: 1)).throws<StateError>();
       check(() => empty2D.max(axis: 1)).throws<StateError>();
 
@@ -264,7 +268,8 @@ void main() {
         Fraction(3, 2),
       ]);
       check(fracTensor.mean().getValue([])).equals(1.0);
-      check(fracTensor.variance().getValue([])).equals(0.25);
+      check(fracTensor.variance().getValue([])).equals(0.5);
+      check(fracTensor.variance(population: true).getValue([])).equals(0.25);
 
       // NaN propagation in min, max, argmin, argmax, and norm(infinity)
       final nanTensor = Tensor<double>.fromIterable(
@@ -275,11 +280,11 @@ void main() {
       check(nanTensor.max().getValue([]).isNaN).isTrue;
       check(nanTensor.min(axis: 1).toFlatList()[0].isNaN).isTrue;
       check(nanTensor.max(axis: 1).toFlatList()[0].isNaN).isTrue;
-      check(nanTensor.argmin().getValue([])).equals(1);
-      check(nanTensor.argmax().getValue([])).equals(1);
-      check(nanTensor.argmin(axis: 1).toFlatList()).deepEquals([1, 0]);
-      check(nanTensor.argmax(axis: 1).toFlatList()).deepEquals([1, 1]);
-      check(nanTensor.norm(double.infinity).isNaN).isTrue;
+      check(nanTensor.argMin().getValue([])).equals(1);
+      check(nanTensor.argMax().getValue([])).equals(1);
+      check(nanTensor.argMin(axis: 1).toFlatList()).deepEquals([1, 0]);
+      check(nanTensor.argMax(axis: 1).toFlatList()).deepEquals([1, 1]);
+      check(nanTensor.norm(pNorm: double.infinity).isNaN).isTrue;
 
       // min/max along non-empty axis on [0, 3] tensor returns [0] tensor
       final emptyRows = Tensor<double>.filled(0.0, shape: [0, 3]);
@@ -292,7 +297,7 @@ void main() {
       final cTensor = Tensor<Complex>.fromIterable([
         const Complex(3, 4),
       ], type: DataType.complex);
-      check(cTensor.norm(2)).isCloseTo(5.0, 1e-12);
+      check(cTensor.norm(pNorm: 2)).isCloseTo(5.0, 1e-12);
       final scalarTarget = Tensor<double>.filled(0.0, shape: []);
       check(t.min(target: scalarTarget)).equals(scalarTarget);
       check(() => t.min(axis: 5)).throws<RangeError>();
@@ -308,9 +313,9 @@ void main() {
       'norm validates pNorm >= 1 and scaled summation prevents overflow',
       () {
         final t = Tensor<double>.fromIterable([3.0, 4.0]);
-        check(() => t.norm(0)).throws<ArgumentError>();
-        check(() => t.norm(-1)).throws<ArgumentError>();
-        check(() => t.norm(double.nan)).throws<ArgumentError>();
+        check(() => t.norm(pNorm: 0)).throws<ArgumentError>();
+        check(() => t.norm(pNorm: -1)).throws<ArgumentError>();
+        check(() => t.norm(pNorm: double.nan)).throws<ArgumentError>();
 
         // Non-contiguous tensor falls back to non-BLAS loop, where scaled summation prevents overflow
         final largeStrided = Tensor<double>.internal(
@@ -318,12 +323,14 @@ void main() {
           layout: Layout(shape: [2], strides: [2]),
           data: [3e160, 0.0, 4e160, 0.0],
         );
-        check(largeStrided.norm(2)).isCloseTo(5e160, 1e148);
-        check(largeStrided.norm(3))
+        check(largeStrided.norm(pNorm: 2)).isCloseTo(5e160, 1e148);
+        check(largeStrided.norm(pNorm: 3))
             .isCloseTo(math.pow(27 + 64, 1 / 3) * 1e160, 1e148);
-        check(Tensor<double>.fromIterable([1.0, double.nan]).norm(3).isNaN)
-            .isTrue;
-        check(Tensor<double>.fromIterable([0.0, 0.0]).norm(3)).equals(0.0);
+        check(
+          Tensor<double>.fromIterable([1.0, double.nan]).norm(pNorm: 3).isNaN,
+        ).isTrue;
+        check(Tensor<double>.fromIterable([0.0, 0.0]).norm(pNorm: 3))
+            .equals(0.0);
       },
     );
 
@@ -349,23 +356,27 @@ void main() {
         [1e200, 2e200, 1e-200, 2e-200],
         shape: [2, 2],
       );
-      check(hugeStd[0].std(ddof: 0).getValue([])).isCloseTo(5e199, 1e186);
-      check(hugeStd[1].std(ddof: 0).getValue([])).isCloseTo(5e-201, 1e-214);
-      final axisStd = hugeStd.std(axis: 1, ddof: 0);
+      check(hugeStd[0].standardDeviation(population: true).getValue([]))
+          .isCloseTo(5e199, 1e186);
+      check(hugeStd[1].standardDeviation(population: true).getValue([]))
+          .isCloseTo(5e-201, 1e-214);
+      final axisStd = hugeStd.standardDeviation(axis: 1, population: true);
       check(axisStd.getValue([0])).isCloseTo(5e199, 1e186);
       check(axisStd.getValue([1])).isCloseTo(5e-201, 1e-214);
       check(
         Tensor<double>.fromIterable([double.infinity, 1.0])
-            .std()
+            .standardDeviation()
             .getValue([])
             .isNaN,
       ).isTrue;
 
-      // Negative ddof throws RangeError
-      check(() => hugeStd.variance(ddof: -1)).throws<RangeError>();
-      check(() => hugeStd.std(ddof: -1)).throws<RangeError>();
+      // Insufficient degrees of freedom throws StateError
+      final singleVal = Tensor<double>.fromIterable([42.0]);
+      check(singleVal.variance).throws<StateError>();
+      check(singleVal.standardDeviation).throws<StateError>();
+      check(singleVal.variance(population: true).getValue([])).equals(0.0);
 
-      // Hazard-safe std and argmin/argmax target support
+      // Hazard-safe std and argMin/argMax target support
       final t2D = Tensor<double>.fromIterable(
         [1.0, 2.0, 3.0, 4.0],
         shape: [2, 2],
@@ -375,12 +386,17 @@ void main() {
         layout: Layout(shape: [2]),
         data: t2D.data,
       );
-      check(t2D.std(axis: 1, target: sharedDoubleTarget))
-          .equals(sharedDoubleTarget);
+      check(
+        t2D.standardDeviation(
+          axis: 1,
+          population: true,
+          target: sharedDoubleTarget,
+        ),
+      ).equals(sharedDoubleTarget);
       check(sharedDoubleTarget.getValue([0])).isCloseTo(0.5, 1e-12);
 
       final argGlobalTarget = Tensor<int>.filled(-1, shape: []);
-      check(t2D.argmin(target: argGlobalTarget)).equals(argGlobalTarget);
+      check(t2D.argMin(target: argGlobalTarget)).equals(argGlobalTarget);
       check(argGlobalTarget.getValue([])).equals(0);
 
       final intGrid = Tensor<int>.fromIterable([5, 2, 1, 9], shape: [2, 2]);
@@ -389,12 +405,12 @@ void main() {
         layout: Layout(shape: [2]),
         data: intGrid.data,
       );
-      check(intGrid.argmax(axis: 1, target: sharedArgTarget))
+      check(intGrid.argMax(axis: 1, target: sharedArgTarget))
           .equals(sharedArgTarget);
       check(sharedArgTarget.getValue([0])).equals(0);
       check(sharedArgTarget.getValue([1])).equals(1);
 
-      check(() => t2D.argmin(target: Tensor<int>.filled(0, shape: [2])))
+      check(() => t2D.argMin(target: Tensor<int>.filled(0, shape: [2])))
           .throws<ArgumentError>();
 
       // Shared-memory target in axis mean and non-contiguous global min (initialValue == null)
@@ -415,7 +431,7 @@ void main() {
         [5, 2, 1, 9],
         shape: [2, 2],
       );
-      final intMin = freshIntGrid.transpose([1, 0]).min();
+      final intMin = freshIntGrid.transpose(axes: [1, 0]).min();
       check(intMin.getValue([])).equals(1);
     });
   });
@@ -429,25 +445,25 @@ void main() {
           shape: [2, 3],
         );
 
-        check(a.cumsum().toFlatList())
+        check(a.cumulativeSum().toFlatList())
             .deepEquals([1.0, 3.0, 6.0, 10.0, 15.0, 21.0]);
-        check(a.cumprod().toFlatList())
+        check(a.cumulativeProduct().toFlatList())
             .deepEquals([1.0, 2.0, 6.0, 24.0, 120.0, 720.0]);
 
-        check(a.cumsum(axis: 0).toNestedList() as List).deepEquals([
+        check(a.cumulativeSum(axis: 0).toNestedList() as List).deepEquals([
           [1.0, 2.0, 3.0],
           [5.0, 7.0, 9.0],
         ]);
-        check(a.cumprod(axis: -1).toNestedList() as List).deepEquals([
+        check(a.cumulativeProduct(axis: -1).toNestedList() as List).deepEquals([
           [1.0, 2.0, 6.0],
           [4.0, 20.0, 120.0],
         ]);
 
         // Strided transposed input and hazard-safe target
         final aT = a.transpose(); // [[1, 4], [2, 5], [3, 6]]
-        check(aT.cumsum().toFlatList())
+        check(aT.cumulativeSum().toFlatList())
             .deepEquals([1.0, 5.0, 7.0, 12.0, 15.0, 21.0]);
-        check(aT.cumsum(axis: 1).toNestedList() as List).deepEquals([
+        check(aT.cumulativeSum(axis: 1).toNestedList() as List).deepEquals([
           [1.0, 5.0],
           [2.0, 7.0],
           [3.0, 9.0],
@@ -458,7 +474,7 @@ void main() {
           layout: Layout(shape: [6]),
           data: a.data,
         );
-        check(a.cumsum(target: sharedFlat)).equals(sharedFlat);
+        check(a.cumulativeSum(target: sharedFlat)).equals(sharedFlat);
         check(sharedFlat.toFlatList())
             .deepEquals([1.0, 3.0, 6.0, 10.0, 15.0, 21.0]);
 
@@ -468,15 +484,20 @@ void main() {
           layout: Layout(shape: [2, 2]),
           data: b.data,
         );
-        check(b.cumprod(axis: 0, target: sharedAxis)).equals(sharedAxis);
+        check(b.cumulativeProduct(axis: 0, target: sharedAxis))
+            .equals(sharedAxis);
         check(sharedAxis.toFlatList()).deepEquals([1, 2, 3, 8]);
 
         // Empty and scalar edge cases
-        check(Tensor<double>.zeros([0]).cumsum().shape).deepEquals([0]);
-        check(Tensor<double>.zeros([0, 2]).cumsum(axis: 1).shape)
+        check(Tensor<double>.zeros([0]).cumulativeSum().shape).deepEquals([0]);
+        check(Tensor<double>.zeros([0, 2]).cumulativeSum(axis: 1).shape)
             .deepEquals([0, 2]);
-        check(() => Tensor<double>.filled(1.0, shape: const []).cumsum(axis: 0))
-            .throws<ArgumentError>();
+        check(
+          () => Tensor<double>.filled(
+            1.0,
+            shape: const [],
+          ).cumulativeSum(axis: 0),
+        ).throws<ArgumentError>();
       },
     );
 

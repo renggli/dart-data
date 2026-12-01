@@ -463,11 +463,11 @@ final class NotebookEvaluator implements EvaluatorContext {
 
       case MatrixLiteralNode(:final rows):
         final rowCount = rows.length;
-        final colCount = rows.first.length;
+        final columnCount = rows.first.length;
         for (var r = 1; r < rowCount; r++) {
-          if (rows[r].length != colCount) {
+          if (rows[r].length != columnCount) {
             throw FormatException(
-              'Inconsistent matrix row lengths: expected $colCount, got ${rows[r].length}',
+              'Inconsistent matrix row lengths: expected $columnCount, got ${rows[r].length}',
             );
           }
         }
@@ -749,7 +749,7 @@ final class NotebookEvaluator implements EvaluatorContext {
         '*' => MatrixValue(
           Matrix<Expr>.generate(
             lv.matrix.rowCount,
-            lv.matrix.colCount,
+            lv.matrix.columnCount,
             (r, c) => lv.matrix.getUnchecked(r, c) * rv.expr,
             type: exprDataType,
           ),
@@ -757,7 +757,7 @@ final class NotebookEvaluator implements EvaluatorContext {
         '/' => MatrixValue(
           Matrix<Expr>.generate(
             lv.matrix.rowCount,
-            lv.matrix.colCount,
+            lv.matrix.columnCount,
             (r, c) => lv.matrix.getUnchecked(r, c) / rv.expr,
             type: exprDataType,
           ),
@@ -801,7 +801,7 @@ final class NotebookEvaluator implements EvaluatorContext {
       return MatrixValue(
         Matrix<Expr>.generate(
           rv.matrix.rowCount,
-          rv.matrix.colCount,
+          rv.matrix.columnCount,
           (r, c) => lv.expr * rv.matrix.getUnchecked(r, c),
           type: exprDataType,
         ),
@@ -811,16 +811,16 @@ final class NotebookEvaluator implements EvaluatorContext {
     if (lv is MatrixValue && rv is VectorValue && op == '*') {
       final m = lv.matrix;
       final v = rv.vector;
-      if (m.colCount != v.length) {
+      if (m.columnCount != v.length) {
         throw ArgumentBindingException(
-          'Matrix columns (${m.colCount}) must match vector length (${v.length})',
+          'Matrix columns (${m.columnCount}) must match vector length (${v.length})',
           offset: offset,
         );
       }
       return VectorValue(
         Vector<Expr>.generate(m.rowCount, (r) {
           Expr sum = IntegerNumber.zero;
-          for (var c = 0; c < m.colCount; c++) {
+          for (var c = 0; c < m.columnCount; c++) {
             sum = sum + m.getUnchecked(r, c) * v.getUnchecked(c);
           }
           return sum;

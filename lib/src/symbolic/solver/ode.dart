@@ -744,7 +744,7 @@ int _rootMultiplicity(
 double? _tryEvalFiniteReal(Expr expr) {
   if (!expr.isReal || expr.freeVariables.isNotEmpty) return null;
   try {
-    final v = expr.evaluate(const {});
+    final v = expr.evaluate();
     return v.isFinite ? v : null;
     // coverage:ignore-start
   } on ArgumentError {

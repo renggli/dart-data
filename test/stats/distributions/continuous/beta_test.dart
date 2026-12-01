@@ -97,8 +97,8 @@ void main() {
       }
 
       check(() => beta.inverseCumulativeProbability(-0.1))
-          .throws<InvalidProbability>();
-      check(() => beta.inverseSurvival(1.1)).throws<InvalidProbability>();
+          .throws<InvalidProbabilityError>();
+      check(() => beta.inverseSurvival(1.1)).throws<InvalidProbabilityError>();
     });
   });
 

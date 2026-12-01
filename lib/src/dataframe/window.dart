@@ -69,7 +69,7 @@ class RollingSeries<T extends num> {
 
   /// Computes the rolling sample ([population] = `false`) or population
   /// ([population] = `true`) standard deviation over each window.
-  TypedSeries<double> std({bool population = false}) =>
+  TypedSeries<double> standardDeviation({bool population = false}) =>
       _rollingVariance(population: population, isStd: true);
 
   TypedSeries<double> _rollingSumOrMean({required bool isMean}) {
@@ -78,7 +78,7 @@ class RollingSeries<T extends num> {
       return TypedSeries<double>(
         name: series.name,
         data: Float64List(0),
-        dataType: DataType.float64,
+        type: DataType.float64,
       );
     }
 
@@ -162,7 +162,7 @@ class RollingSeries<T extends num> {
     return TypedSeries<double>(
       name: series.name,
       data: outData,
-      dataType: DataType.float64,
+      type: DataType.float64,
       mask: outMask,
     );
   }
@@ -173,7 +173,7 @@ class RollingSeries<T extends num> {
       return TypedSeries<double>(
         name: series.name,
         data: Float64List(0),
-        dataType: DataType.float64,
+        type: DataType.float64,
       );
     }
 
@@ -243,7 +243,7 @@ class RollingSeries<T extends num> {
     return TypedSeries<double>(
       name: series.name,
       data: outData,
-      dataType: DataType.float64,
+      type: DataType.float64,
       mask: outMask,
     );
   }
@@ -257,7 +257,7 @@ class RollingSeries<T extends num> {
       return TypedSeries<double>(
         name: series.name,
         data: Float64List(0),
-        dataType: DataType.float64,
+        type: DataType.float64,
       );
     }
 
@@ -289,7 +289,7 @@ class RollingSeries<T extends num> {
     return TypedSeries<double>(
       name: series.name,
       data: outData,
-      dataType: DataType.float64,
+      type: DataType.float64,
       mask: outMask,
     );
   }
@@ -344,7 +344,7 @@ class ExpandingSeries<T extends num> {
 
   /// Computes the cumulative expanding sample ([population] = `false`) or
   /// population ([population] = `true`) standard deviation.
-  TypedSeries<double> std({bool population = false}) =>
+  TypedSeries<double> standardDeviation({bool population = false}) =>
       _expandingVariance(population: population, isStd: true);
 
   TypedSeries<double> _expandingSumOrMean({required bool isMean}) {
@@ -353,7 +353,7 @@ class ExpandingSeries<T extends num> {
       return TypedSeries<double>(
         name: series.name,
         data: Float64List(0),
-        dataType: DataType.float64,
+        type: DataType.float64,
       );
     }
 
@@ -416,7 +416,7 @@ class ExpandingSeries<T extends num> {
     return TypedSeries<double>(
       name: series.name,
       data: outData,
-      dataType: DataType.float64,
+      type: DataType.float64,
       mask: outMask,
     );
   }
@@ -427,7 +427,7 @@ class ExpandingSeries<T extends num> {
       return TypedSeries<double>(
         name: series.name,
         data: Float64List(0),
-        dataType: DataType.float64,
+        type: DataType.float64,
       );
     }
 
@@ -468,7 +468,7 @@ class ExpandingSeries<T extends num> {
     return TypedSeries<double>(
       name: series.name,
       data: outData,
-      dataType: DataType.float64,
+      type: DataType.float64,
       mask: outMask,
     );
   }
@@ -482,7 +482,7 @@ class ExpandingSeries<T extends num> {
       return TypedSeries<double>(
         name: series.name,
         data: Float64List(0),
-        dataType: DataType.float64,
+        type: DataType.float64,
       );
     }
 
@@ -537,7 +537,7 @@ class ExpandingSeries<T extends num> {
     return TypedSeries<double>(
       name: series.name,
       data: outData,
-      dataType: DataType.float64,
+      type: DataType.float64,
       mask: outMask,
     );
   }

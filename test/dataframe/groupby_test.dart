@@ -15,7 +15,7 @@ void main() {
 
       final grouped = df.groupBy(['key']);
       final result = grouped.aggregate({
-        'val': [Agg.count, Agg.sum],
+        'val': [Aggregation.count, Aggregation.sum],
       });
 
       check(result.rowCount).equals(3);
@@ -43,7 +43,7 @@ void main() {
 
       final grouped = df.groupBy(['id']);
       final result = grouped.aggregate({
-        'val': [Agg.count, Agg.sum],
+        'val': [Aggregation.count, Aggregation.sum],
       });
 
       check(result.rowCount).equals(2);
@@ -71,7 +71,7 @@ void main() {
 
       final grouped = df.groupBy(['col1', 'col2']);
       final result = grouped.aggregate({
-        'amount': [Agg.count, Agg.sum],
+        'amount': [Aggregation.count, Aggregation.sum],
       });
 
       // Must result in 2 distinct groups, not merged into 1
@@ -89,7 +89,7 @@ void main() {
 
       final grouped = df.groupBy(['dept', 'role']);
       final result = grouped.aggregate({
-        'salary': [Agg.count],
+        'salary': [Aggregation.count],
       });
 
       check(result.rowCount).equals(4);
@@ -106,7 +106,7 @@ void main() {
 
       final grouped = df.groupBy(['c1', 'c2', 'c3']);
       final result = grouped.aggregate({
-        'metric': [Agg.sum],
+        'metric': [Aggregation.sum],
       });
 
       check(result.rowCount).equals(3);
@@ -131,7 +131,7 @@ void main() {
 
       final grouped = df.groupBy(['k1', 'k2', 'k3', 'k4']);
       final result = grouped.aggregate({
-        'val': [Agg.count, Agg.sum],
+        'val': [Aggregation.count, Aggregation.sum],
       });
 
       check(result.rowCount).equals(2);
@@ -149,16 +149,16 @@ void main() {
 
       final result = df.groupBy(['g']).aggregate({
         'v': [
-          Agg.count,
-          Agg.sum,
-          Agg.mean,
-          Agg.min,
-          Agg.max,
-          Agg.first,
-          Agg.last,
-          Agg.std,
-          Agg.variance,
-          Agg.median,
+          Aggregation.count,
+          Aggregation.sum,
+          Aggregation.mean,
+          Aggregation.min,
+          Aggregation.max,
+          Aggregation.first,
+          Aggregation.last,
+          Aggregation.standardDeviation,
+          Aggregation.variance,
+          Aggregation.median,
         ],
       });
 
@@ -172,7 +172,7 @@ void main() {
       check(result['v_max'][0]).equals(30.0);
       check(result['v_first'][0]).equals(10.0);
       check(result['v_last'][0]).equals(30.0);
-      check(result['v_std'][0]).equals(10.0);
+      check(result['v_standardDeviation'][0]).equals(10.0);
       check(result['v_variance'][0]).equals(100.0);
       check(result['v_median'][0]).equals(20.0);
 
@@ -184,7 +184,7 @@ void main() {
       check(result['v_max'][1]).isNull;
       check(result['v_first'][1]).isNull;
       check(result['v_last'][1]).isNull;
-      check(result['v_std'][1]).isNull;
+      check(result['v_standardDeviation'][1]).isNull;
       check(result['v_variance'][1]).isNull;
       check(result['v_median'][1]).isNull;
     });
@@ -211,9 +211,9 @@ void main() {
       check(grouped.min()['score_min'].toList()).deepEquals([10.0, 30.0]);
       check(grouped.max()['score_max'].toList()).deepEquals([20.0, 30.0]);
       check(grouped.median()['score_median'].toList()).deepEquals([15.0, 30.0]);
-      check(grouped.std()['score_std'][0] as double)
+      check(grouped.standardDeviation()['score_standardDeviation'][0] as double)
           .isCloseTo(math.sqrt(50.0), 1e-9);
-      check(grouped.std()['score_std'][1]).isNull;
+      check(grouped.standardDeviation()['score_standardDeviation'][1]).isNull;
       check(grouped.variance()['score_variance'][0]).equals(50.0);
     });
 
@@ -228,8 +228,8 @@ void main() {
         check(() => df.groupBy(['g', 'g'])).throws<ArgumentError>();
 
         final dupAgg = df.groupBy(['g']).aggregate({
-          'v': [Agg.sum, Agg.sum],
-          'b': [Agg.min, Agg.max],
+          'v': [Aggregation.sum, Aggregation.sum],
+          'b': [Aggregation.min, Aggregation.max],
         });
         check(dupAgg.columnNames)
             .deepEquals(['g', 'v_sum', 'v_sum_1', 'b_min', 'b_max']);
@@ -237,7 +237,7 @@ void main() {
         check(dupAgg['b_max'][0]).equals(true);
 
         final extreme = df.groupBy(['g']).aggregate({
-          'v': [Agg.mean, Agg.variance],
+          'v': [Aggregation.mean, Aggregation.variance],
         });
         check(extreme['v_mean'][0] as double).isCloseTo(1e308, 1e294);
         check(extreme['v_variance'][0]).equals(0.0);
@@ -256,32 +256,32 @@ void main() {
       check(countDf['v2_count'].toList()).deepEquals([2, 1]);
     });
 
-    test('Agg.sum widens narrow integers to int64 and returns null for all-null groups', () {
+    test('Aggregation.sum widens narrow integers to int64 and returns null for all-null groups', () {
       final df = DataFrame([
         Series.fromList('grp', ['g1', 'g1', 'g2', 'g2']),
         Series.fromList('i8', [100, 100, null, null], type: DataType.int8),
         Series.fromList('u8', [200, 100, null, null], type: DataType.uint8),
       ]);
       final res = df.groupBy(['grp']).aggregate({
-        'i8': [Agg.sum],
-        'u8': [Agg.sum],
+        'i8': [Aggregation.sum],
+        'u8': [Aggregation.sum],
       });
 
-      check(res['i8_sum'].dataType).equals(DataType.int64);
-      check(res['u8_sum'].dataType).equals(DataType.int64);
+      check(res['i8_sum'].type).equals(DataType.int64);
+      check(res['u8_sum'].type).equals(DataType.int64);
       check(res['i8_sum'].toList()).deepEquals([200, null]);
       check(res['u8_sum'].toList()).deepEquals([300, null]);
     });
 
-    test('Agg.sum promotes DataType.numeric and double sums to float64 without crash', () {
+    test('Aggregation.sum promotes DataType.numeric and double sums to float64 without crash', () {
       final df = DataFrame([
         Series.fromList('grp', ['g1', 'g1', 'g2', 'g2']),
         Series.fromList('num_col', [1, 2.5, 3, 4], type: DataType.numeric),
       ]);
       final res = df.groupBy(['grp']).aggregate({
-        'num_col': [Agg.sum],
+        'num_col': [Aggregation.sum],
       });
-      check(res['num_col_sum'].dataType).equals(DataType.float64);
+      check(res['num_col_sum'].type).equals(DataType.float64);
       check(res['num_col_sum'].toList()).deepEquals([3.5, 7.0]);
     });
 
@@ -293,7 +293,7 @@ void main() {
           'a': [10, 20],
         });
         final res = df.groupBy(['a_count']).aggregate({
-          'a': [Agg.count],
+          'a': [Aggregation.count],
         });
         check(res.columnNames).deepEquals(['a_count', 'a_count_1']);
         check(res.rowCount).equals(2);
@@ -326,7 +326,7 @@ void main() {
 
       final grouped = df.groupBy(['k']);
       final result = grouped.aggregate({
-        'v': [Agg.sum],
+        'v': [Aggregation.sum],
       });
 
       check(result.rowCount).equals(2);
@@ -349,7 +349,7 @@ void main() {
 
       final grouped = df.groupBy(['k1', 'k2', 'k3', 'k4']);
       final result = grouped.aggregate({
-        'v': [Agg.count, Agg.sum],
+        'v': [Aggregation.count, Aggregation.sum],
       });
 
       // null and 'null' should form 2 distinct groups
@@ -372,7 +372,7 @@ void main() {
       final emptyDf = DataFrame.fromColumns({'k': [], 'v': []});
       final grouped = emptyDf.groupBy(['k']);
       final result = grouped.aggregate({
-        'v': [Agg.count, Agg.sum],
+        'v': [Aggregation.count, Aggregation.sum],
       });
 
       check(result.rowCount).equals(0);
@@ -438,7 +438,7 @@ void main() {
       });
 
       final res = df.groupBy(['group']).aggregate({
-        'val': [Agg.median],
+        'val': [Aggregation.median],
       });
 
       final map = <String, double>{};
@@ -461,7 +461,7 @@ void main() {
       });
 
       final res = dfWithPair.groupBy(['group']).aggregate({
-        'val': [Agg.count, Agg.variance, Agg.median],
+        'val': [Aggregation.count, Aggregation.variance, Aggregation.median],
       });
 
       for (var row = 0; row < res.rowCount; row++) {
@@ -499,7 +499,7 @@ void main() {
       });
 
       final res = df.groupBy(['cat']).aggregate({
-        'x': [Agg.count, Agg.variance, Agg.median],
+        'x': [Aggregation.count, Aggregation.variance, Aggregation.median],
       });
 
       for (var row = 0; row < res.rowCount; row++) {
@@ -555,7 +555,12 @@ void main() {
       });
 
       final res = df.groupBy(['set']).aggregate({
-        'v': [Agg.mean, Agg.variance, Agg.std, Agg.median],
+        'v': [
+          Aggregation.mean,
+          Aggregation.variance,
+          Aggregation.standardDeviation,
+          Aggregation.median,
+        ],
       });
 
       for (var row = 0; row < res.rowCount; row++) {
@@ -564,13 +569,13 @@ void main() {
           check(res['v_mean'][row]).equals(5.0);
           final var1 = res['v_variance'][row] as double;
           check(var1).isCloseTo(32.0 / 7.0, 1e-12);
-          final std1 = res['v_std'][row] as double;
+          final std1 = res['v_standardDeviation'][row] as double;
           check(std1).isCloseTo(math.sqrt(32.0 / 7.0), 1e-12);
           check(res['v_median'][row]).equals(4.5);
         } else if (s == 'b2') {
           check(res['v_mean'][row]).equals(30.0);
           check(res['v_variance'][row]).equals(250.0);
-          final std2 = res['v_std'][row] as double;
+          final std2 = res['v_standardDeviation'][row] as double;
           check(std2).isCloseTo(math.sqrt(250.0), 1e-12);
           check(res['v_median'][row]).equals(30.0);
         }
@@ -585,7 +590,13 @@ void main() {
       });
 
       final res = df.groupBy(['dept', 'role']).aggregate({
-        'salary': [Agg.count, Agg.mean, Agg.variance, Agg.median, Agg.std],
+        'salary': [
+          Aggregation.count,
+          Aggregation.mean,
+          Aggregation.variance,
+          Aggregation.median,
+          Aggregation.standardDeviation,
+        ],
       });
 
       check(res.rowCount).equals(3);
@@ -598,20 +609,20 @@ void main() {
           check(res['salary_mean'][row]).equals(110.0);
           check(res['salary_variance'][row]).equals(200.0);
           check(res['salary_median'][row]).equals(110.0);
-          final stdVal = res['salary_std'][row] as double;
+          final stdVal = res['salary_standardDeviation'][row] as double;
           check(stdVal).isCloseTo(math.sqrt(200.0), 1e-12);
         } else if (dept == 'IT' && role == 'qa') {
           check(res['salary_count'][row]).equals(1);
           check(res['salary_mean'][row]).equals(90.0);
           check(res['salary_variance'][row]).isNull;
           check(res['salary_median'][row]).equals(90.0);
-          check(res['salary_std'][row]).isNull;
+          check(res['salary_standardDeviation'][row]).isNull;
         } else if (dept == 'HR' && role == 'recruiter') {
           check(res['salary_count'][row]).equals(2);
           check(res['salary_mean'][row]).equals(60.0);
           check(res['salary_variance'][row]).equals(200.0);
           check(res['salary_median'][row]).equals(60.0);
-          final stdVal = res['salary_std'][row] as double;
+          final stdVal = res['salary_standardDeviation'][row] as double;
           check(stdVal).isCloseTo(math.sqrt(200.0), 1e-12);
         }
       }
@@ -635,7 +646,7 @@ void main() {
         });
 
         final res = df.groupBy(['group']).aggregate({
-          'val': [Agg.median, Agg.variance],
+          'val': [Aggregation.median, Aggregation.variance],
         });
 
         for (var row = 0; row < res.rowCount; row++) {
@@ -661,7 +672,12 @@ void main() {
       });
 
       final res = df.groupBy(['group']).aggregate({
-        'val': [Agg.min, Agg.max, Agg.median, Agg.variance],
+        'val': [
+          Aggregation.min,
+          Aggregation.max,
+          Aggregation.median,
+          Aggregation.variance,
+        ],
       });
 
       check((res['val_min'][0] as double).isNaN).isTrue;
@@ -684,7 +700,7 @@ void main() {
             'v': values,
           });
           final res = df.groupBy(['k']).aggregate({
-            'v': [Agg.median],
+            'v': [Aggregation.median],
           });
           check(res['v_median'][0] as double).isCloseTo(expectedMedian, 1e-12);
         }

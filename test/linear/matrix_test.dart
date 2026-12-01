@@ -15,7 +15,7 @@ void main() {
       );
 
       check(matrix.rowCount).equals(3);
-      check(matrix.colCount).equals(4);
+      check(matrix.columnCount).equals(4);
 
       for (var r = 0; r < 3; r++) {
         for (var c = 0; c < 4; c++) {
@@ -114,8 +114,8 @@ void main() {
         final sub = matrix.subMatrix(
           rowStart: 0,
           rowEnd: 2,
-          colStart: 1,
-          colEnd: 3,
+          columnStart: 1,
+          columnEnd: 3,
         );
         check(sub.isWithinBounds(1, 1)).isTrue;
         check(sub.isWithinBounds(1, 2)).isFalse;
@@ -136,7 +136,7 @@ void main() {
       final trans = matrix.transposed;
 
       check(trans.rowCount).equals(3);
-      check(trans.colCount).equals(2);
+      check(trans.columnCount).equals(2);
 
       for (var r = 0; r < 3; r++) {
         for (var c = 0; c < 2; c++) {
@@ -161,12 +161,12 @@ void main() {
       final sub = matrix.subMatrix(
         rowStart: 1,
         rowEnd: 3,
-        colStart: 1,
-        colEnd: 4,
+        columnStart: 1,
+        columnEnd: 4,
       );
 
       check(sub.rowCount).equals(2);
-      check(sub.colCount).equals(3);
+      check(sub.columnCount).equals(3);
 
       check(sub[0][0]).equals(matrix[1][1]);
       check(sub.getUnchecked(0, 0)).equals(matrix.getUnchecked(1, 1));
@@ -180,35 +180,35 @@ void main() {
     test('0-sized matrices bounds and factories', () {
       final m00 = Matrix<double>.generate(0, 0, (r, c) => 0.0);
       check(m00.rowCount).equals(0);
-      check(m00.colCount).equals(0);
+      check(m00.columnCount).equals(0);
       check(() => m00.get(0, 0)).throws<RangeError>();
       check(() => m00[0]).throws<RangeError>();
 
       final m03 = Matrix<double>.generate(0, 3, (r, c) => 0.0);
       check(m03.rowCount).equals(0);
-      check(m03.colCount).equals(3);
+      check(m03.columnCount).equals(3);
       check(() => m03.get(0, 1)).throws<RangeError>();
 
       final m30 = Matrix<double>.generate(3, 0, (r, c) => 0.0);
       check(m30.rowCount).equals(3);
-      check(m30.colCount).equals(0);
+      check(m30.columnCount).equals(0);
       check(() => m30.get(1, 0)).throws<RangeError>();
 
       final emptyFromRows = Matrix<int>.fromRows([]);
       check(emptyFromRows.rowCount).equals(0);
-      check(emptyFromRows.colCount).equals(0);
+      check(emptyFromRows.columnCount).equals(0);
 
       final emptyFromCols = Matrix<int>.fromColumns([]);
       check(emptyFromCols.rowCount).equals(0);
-      check(emptyFromCols.colCount).equals(0);
+      check(emptyFromCols.columnCount).equals(0);
 
       final emptyFromColList = Matrix<int>.fromColumns([[]]);
       check(emptyFromColList.rowCount).equals(0);
-      check(emptyFromColList.colCount).equals(1);
+      check(emptyFromColList.columnCount).equals(1);
 
       final emptyNestedRows = Matrix<int>.fromRows([[], []]);
       check(emptyNestedRows.rowCount).equals(2);
-      check(emptyNestedRows.colCount).equals(0);
+      check(emptyNestedRows.columnCount).equals(0);
     });
 
     test('factories fromRows and fromColumns direct buffer initialization', () {
@@ -217,7 +217,7 @@ void main() {
         [4, 5, 6],
       ]);
       check(mRows.rowCount).equals(2);
-      check(mRows.colCount).equals(3);
+      check(mRows.columnCount).equals(3);
       check(mRows.getUnchecked(0, 0)).equals(1);
       check(mRows.getUnchecked(1, 2)).equals(6);
 
@@ -227,7 +227,7 @@ void main() {
         [3, 6],
       ]);
       check(mCols.rowCount).equals(2);
-      check(mCols.colCount).equals(3);
+      check(mCols.columnCount).equals(3);
       check(mCols.getUnchecked(0, 0)).equals(1);
       check(mCols.getUnchecked(1, 2)).equals(6);
     });
@@ -345,10 +345,16 @@ void main() {
         [7.0, 8.0, 9.0],
       ]);
       check(mat.transposed.trace).equals(15.0);
-      check(mat.subMatrix(rowStart: 0, rowEnd: 2, colStart: 0, colEnd: 2).trace)
-          .equals(6.0);
-      check(mat.subMatrix(rowStart: 1, rowEnd: 3, colStart: 1, colEnd: 3).trace)
-          .equals(14.0);
+      check(
+        mat
+            .subMatrix(rowStart: 0, rowEnd: 2, columnStart: 0, columnEnd: 2)
+            .trace,
+      ).equals(6.0);
+      check(
+        mat
+            .subMatrix(rowStart: 1, rowEnd: 3, columnStart: 1, columnEnd: 3)
+            .trace,
+      ).equals(14.0);
     });
   });
 
@@ -360,7 +366,7 @@ void main() {
       ]);
 
       final lu = a.lu;
-      check(lu.det).isCloseTo(16.0, 1e-10);
+      check(lu.determinant).isCloseTo(16.0, 1e-10);
 
       final qr = a.qr;
       check(qr.isFullRank).isTrue;
@@ -383,7 +389,7 @@ void main() {
       ]);
 
       final lu = a.lu;
-      check(lu.det).isCloseTo(4.0, 1e-10);
+      check(lu.determinant).isCloseTo(4.0, 1e-10);
 
       final qr = a.qr;
       check(qr.isFullRank).isTrue;
@@ -405,7 +411,7 @@ void main() {
       ], type: DataType.float64);
 
       final lu = a.lu;
-      check(lu.det).isCloseTo(16.0, 1e-10);
+      check(lu.determinant).isCloseTo(16.0, 1e-10);
 
       final qr = a.qr;
       check(qr.isFullRank).isTrue;
@@ -429,12 +435,12 @@ void main() {
 
       final lu = a.lu;
       check(lu.isNonsingular).isTrue;
-      check(lu.det).equals(Fraction(16));
-      check(a.det).equals(Fraction(16));
+      check(lu.determinant).equals(Fraction(16));
+      check(a.determinant).equals(Fraction(16));
 
       final inv = a.inverse;
       check(inv.rowCount).equals(2);
-      check(inv.colCount).equals(2);
+      check(inv.columnCount).equals(2);
       final ident = a * inv;
       check(ident.get(0, 0)).equals(Fraction.one);
       check(ident.get(1, 1)).equals(Fraction.one);
@@ -498,7 +504,7 @@ void main() {
       final x = a.solve(b);
 
       check(x.rowCount).equals(2);
-      check(x.colCount).equals(2);
+      check(x.columnCount).equals(2);
       // Col 0: [1.0, 2.0]
       check(x[0][0]).isCloseTo(1.0, 1e-10);
       check(x[1][0]).isCloseTo(2.0, 1e-10);
@@ -546,7 +552,7 @@ void main() {
       final x = a.solve(b);
 
       check(x.rowCount).equals(2);
-      check(x.colCount).equals(2);
+      check(x.columnCount).equals(2);
       // Col 0: [1/3, 1.5]
       check(x[0][0]).isCloseTo(1.0 / 3.0, 1e-10);
       check(x[1][0]).isCloseTo(1.5, 1e-10);
@@ -566,7 +572,7 @@ void main() {
       ]);
       final x = a.solve(b);
       check(x.rowCount).equals(3);
-      check(x.colCount).equals(2);
+      check(x.columnCount).equals(2);
       final ax = a * x;
       check(ax[0][0]).isCloseTo(1.0, 1e-10);
       check(ax[0][1]).isCloseTo(2.0, 1e-10);
@@ -655,13 +661,13 @@ void main() {
     });
   });
 
-  group('Matrix.det and Matrix.inverse', () {
+  group('Matrix.determinant and Matrix.inverse', () {
     test('determinant of 2x2 and 3x3 matrices', () {
       final a2 = Matrix<double>.fromRows([
         [3.0, 8.0],
         [4.0, 6.0],
       ]);
-      check(a2.det).isCloseTo(-14.0, 1e-10);
+      check(a2.determinant).isCloseTo(-14.0, 1e-10);
 
       final a3 = Matrix<double>.fromRows([
         [6.0, 1.0, 1.0],
@@ -670,7 +676,7 @@ void main() {
       ]);
       // det = 6*(-14 - 40) - 1*(28 - 10) + 1*(32 - (-4)) = 6*(-54) - 18 + 36 =
       // -324 - 18 + 36 = -306
-      check(a3.det).isCloseTo(-306.0, 1e-10);
+      check(a3.determinant).isCloseTo(-306.0, 1e-10);
     });
 
     test('inverse of 2x2 and 3x3 invertible matrices', () {
@@ -717,7 +723,7 @@ void main() {
         [2.0, 1.0],
         [1.0, 2.0],
       ]);
-      check(m.det).isCloseTo(3.0, 1e-10);
+      check(m.determinant).isCloseTo(3.0, 1e-10);
 
       final inv = m.inverse;
       check(inv[0][0]).isCloseTo(2.0 / 3.0, 1e-10);
@@ -731,8 +737,8 @@ void main() {
         [const Complex(1.0, 1.0), const Complex(0.0, 0.0)],
         [const Complex(0.0, 0.0), const Complex(2.0, 0.0)],
       ]);
-      check(cMat.det.a).isCloseTo(2.0, 1e-10);
-      check(cMat.det.b).isCloseTo(2.0, 1e-10);
+      check(cMat.determinant.a).isCloseTo(2.0, 1e-10);
+      check(cMat.determinant.b).isCloseTo(2.0, 1e-10);
 
       final cInv = cMat.inverse;
       // 1 / (1 + i) = (1 - i) / 2 = 0.5 - 0.5i
@@ -753,7 +759,7 @@ void main() {
       ], type: DataType.fraction);
       final x = a.solve(b);
       check(x.rowCount).equals(3);
-      check(x.colCount).equals(2);
+      check(x.columnCount).equals(2);
       check((a * x).toNestedList()).deepEquals(b.toNestedList());
     });
 
@@ -800,7 +806,7 @@ void main() {
       ], type: DataType.float64);
       final xOverMat = aOver.solve(bOverMat);
       check(xOverMat.rowCount).equals(2);
-      check(xOverMat.colCount).equals(2);
+      check(xOverMat.columnCount).equals(2);
       check(xOverMat[0][0]).isCloseTo(1.0, 1e-10);
       check(xOverMat[1][0]).isCloseTo(2.0, 1e-10);
       check(xOverMat[0][1]).isCloseTo(2.0, 1e-10);
@@ -891,7 +897,7 @@ void main() {
 
         final prod2x2 = m2x0 * m0x2;
         check(prod2x2.rowCount).equals(2);
-        check(prod2x2.colCount).equals(2);
+        check(prod2x2.columnCount).equals(2);
         check(prod2x2[0][0]).equals(0.0);
         check(m2x0.apply(v0).length).equals(2);
 
@@ -900,19 +906,19 @@ void main() {
           [3.0, 4.0],
         ]);
         check(m.row(-1)[0]).equals(3.0);
-        check(m.col(-1)[0]).equals(2.0);
+        check(m.column(-1)[0]).equals(2.0);
       },
     );
 
-    test('subMatrix with omitted rowEnd and colEnd', () {
+    test('subMatrix with omitted rowEnd and columnEnd', () {
       final m = Matrix<int>.fromRows([
         [1, 2, 3],
         [4, 5, 6],
         [7, 8, 9],
       ]);
-      final sub = m.subMatrix(rowStart: 1, colStart: 1);
+      final sub = m.subMatrix(rowStart: 1, columnStart: 1);
       check(sub.rowCount).equals(2);
-      check(sub.colCount).equals(2);
+      check(sub.columnCount).equals(2);
       check(sub[0][0]).equals(5);
       check(sub[1][1]).equals(9);
     });
@@ -937,21 +943,25 @@ void main() {
       check(res2.length).equals(2);
     });
 
-    test('syrk fallback on integer matrix', () {
+    test('symmetricRankKUpdate fallback on integer matrix', () {
       final m = Matrix<int>.fromRows([
         [1, 2],
         [3, 4],
       ]);
-      final res = m.syrk();
+      final res = m.symmetricRankKUpdate();
       check(res.rowCount).equals(2);
-      check(res.colCount).equals(2);
+      check(res.columnCount).equals(2);
 
       // Fallback with beta and target
       final cTarget = Matrix<int>.fromRows([
         [1, 1],
         [1, 1],
       ]);
-      final resTarget = m.syrk(alpha: 2, beta: 3, target: cTarget);
+      final resTarget = m.symmetricRankKUpdate(
+        alpha: 2,
+        beta: 3,
+        target: cTarget,
+      );
       check(resTarget).identicalTo(cTarget);
       check(resTarget.get(0, 0)).equals(2 * 5 + 3 * 1);
       check(resTarget.get(0, 1)).equals(2 * 11 + 3 * 1);
@@ -959,7 +969,7 @@ void main() {
       check(resTarget.get(1, 1)).equals(2 * 25 + 3 * 1);
     });
 
-    test('syrk with float64 target matrix C applies beta', () {
+    test('symmetricRankKUpdate with float64 target matrix C applies beta', () {
       final a = Matrix<double>.fromRows([
         [1.0, 2.0],
         [3.0, 4.0],
@@ -968,7 +978,11 @@ void main() {
         [10.0, 10.0],
         [10.0, 10.0],
       ]);
-      final res = a.syrk(alpha: 2.0, beta: 3.0, target: cTarget);
+      final res = a.symmetricRankKUpdate(
+        alpha: 2.0,
+        beta: 3.0,
+        target: cTarget,
+      );
       check(res).identicalTo(cTarget);
       check(res.get(0, 0)).equals(40.0);
       check(res.get(0, 1)).equals(52.0);
@@ -976,7 +990,7 @@ void main() {
       check(res.get(1, 1)).equals(80.0);
     });
 
-    test('syrk early return with alpha 0.0 and beta != 1.0 scales target', () {
+    test('symmetricRankKUpdate early return with alpha 0.0 and beta != 1.0 scales target', () {
       final a = Matrix<double>.fromRows([
         [1.0, 2.0],
         [3.0, 4.0],
@@ -985,7 +999,11 @@ void main() {
         [10.0, 20.0],
         [30.0, 40.0],
       ]);
-      final res = a.syrk(alpha: 0.0, beta: 2.0, target: cTarget);
+      final res = a.symmetricRankKUpdate(
+        alpha: 0.0,
+        beta: 2.0,
+        target: cTarget,
+      );
       check(res).identicalTo(cTarget);
       check(cTarget.get(0, 0)).equals(20.0);
       check(cTarget.get(0, 1)).equals(40.0);
@@ -993,7 +1011,7 @@ void main() {
       check(cTarget.get(1, 1)).equals(80.0);
     });
 
-    test('syrk with strided submatrix target', () {
+    test('symmetricRankKUpdate with strided submatrix target', () {
       final a = Matrix<double>.fromRows([
         [1.0, 2.0],
         [3.0, 4.0],
@@ -1003,10 +1021,10 @@ void main() {
       final subTarget = parent.subMatrix(
         rowStart: 0,
         rowEnd: 2,
-        colStart: 0,
-        colEnd: 2,
+        columnStart: 0,
+        columnEnd: 2,
       );
-      a.syrk(alpha: 1.0, beta: 0.0, target: subTarget);
+      a.symmetricRankKUpdate(alpha: 1.0, beta: 0.0, target: subTarget);
       // a * a^T = [[5, 11], [11, 25]]
       check(subTarget.get(0, 0)).equals(5.0);
       check(subTarget.get(0, 1)).equals(11.0);
@@ -1045,7 +1063,7 @@ void main() {
     test('constructors: identity, fromRows, fromColumns, diagonal', () {
       final eye = Matrix<double>.identity(3);
       check(eye.rowCount).equals(3);
-      check(eye.colCount).equals(3);
+      check(eye.columnCount).equals(3);
       check(eye.get(0, 0)).equals(1.0);
       check(eye.get(0, 1)).equals(0.0);
       check(eye.get(1, 1)).equals(1.0);
@@ -1069,7 +1087,7 @@ void main() {
 
       final packed = Matrix<int>.fromPackedRows(2, 3, [1, 2, 3, 4, 5, 6]);
       check(packed.rowCount).equals(2);
-      check(packed.colCount).equals(3);
+      check(packed.columnCount).equals(3);
       check(packed.get(0, 0)).equals(1);
       check(packed.get(1, 2)).equals(6);
     });
@@ -1080,24 +1098,29 @@ void main() {
         [4, 5, 6],
       ]);
       check(m.row(0).toList()).deepEquals([1, 2, 3]);
-      check(m.col(2).toList()).deepEquals([3, 6]);
+      check(m.column(2).toList()).deepEquals([3, 6]);
 
       final mt = m.transposed;
       check(mt.rowCount).equals(3);
-      check(mt.colCount).equals(2);
+      check(mt.columnCount).equals(2);
       check(mt.get(2, 1)).equals(6);
 
-      final sub = m.subMatrix(rowStart: 0, rowEnd: 2, colStart: 1, colEnd: 3);
+      final sub = m.subMatrix(
+        rowStart: 0,
+        rowEnd: 2,
+        columnStart: 1,
+        columnEnd: 3,
+      );
       check(sub.rowCount).equals(2);
-      check(sub.colCount).equals(2);
+      check(sub.columnCount).equals(2);
       check(sub.toNestedList() as List).deepEquals([
         [2, 3],
         [5, 6],
       ]);
 
-      final subDefault = m.subMatrix(rowEnd: 1, colEnd: 2);
+      final subDefault = m.subMatrix(rowEnd: 1, columnEnd: 2);
       check(subDefault.rowCount).equals(1);
-      check(subDefault.colCount).equals(2);
+      check(subDefault.columnCount).equals(2);
       check(subDefault.toNestedList() as List).deepEquals([
         [1, 2],
       ]);
@@ -1189,13 +1212,13 @@ void main() {
         [1, 2],
       ]);
 
-      final rot1 = m.rotated(1);
+      final rot1 = m.rotated(count: 1);
       check(rot1.toNestedList() as List).deepEquals([
         [3, 1],
         [4, 2],
       ]);
 
-      final rot2 = m.rotated(2);
+      final rot2 = m.rotated(count: 2);
       check(rot2.toNestedList() as List).deepEquals([
         [4, 3],
         [2, 1],
@@ -1230,7 +1253,7 @@ void main() {
       check(a.normInfinity).equals(7.0);
       check(a.norm2).isCloseTo(5.4649857, 1e-4);
       check(a.rank).equals(2);
-      check(a.cond).isGreaterThan(1.0);
+      check(a.conditionNumber).isGreaterThan(1.0);
       check(a.trace).equals(5.0);
     });
 
@@ -1265,7 +1288,7 @@ void main() {
 
       final aH = a.conjugateTranspose;
       check(aH.rowCount).equals(2);
-      check(aH.colCount).equals(2);
+      check(aH.columnCount).equals(2);
 
       check(aH.get(0, 0)).equals(const Complex(1.0, -2.0));
       check(aH.get(0, 1)).equals(const Complex(5.0, 0.0));
@@ -1296,7 +1319,7 @@ void main() {
 
       final aH = a.conjugateTranspose;
       check(aH.rowCount).equals(3);
-      check(aH.colCount).equals(2);
+      check(aH.columnCount).equals(2);
 
       check(aH.get(0, 0)).equals(const Complex(1.0, -1.0));
       check(aH.get(0, 1)).equals(const Complex(-1.0, -4.0));
@@ -1312,14 +1335,14 @@ void main() {
       final prod = m20 * m02;
       check(prod.isNotEmpty).isTrue;
       check(prod.rowCount).equals(2);
-      check(prod.colCount).equals(2);
+      check(prod.columnCount).equals(2);
 
       check(m20.apply(Vector<double>.filled(0, 0.0)).length).equals(2);
       check(m02.applyTranspose(Vector<double>.filled(0, 0.0)).length).equals(2);
       check(m02.applyConjugateTranspose(Vector<double>.filled(0, 0.0)).length)
           .equals(2);
-      check(m20.syrk().rowCount).equals(2);
-      check(m02.syrk().rowCount).equals(0);
+      check(m20.symmetricRankKUpdate().rowCount).equals(2);
+      check(m02.symmetricRankKUpdate().rowCount).equals(0);
 
       final infMat = Matrix<double>.fromRows([
         [double.infinity, double.infinity],
@@ -1328,15 +1351,15 @@ void main() {
       check(infMat.normFrobenius).equals(double.infinity);
 
       final nanVec = Vector<double>.fromList([1.0, double.nan, 3.0]);
-      check(nanVec.norm(double.infinity).isNaN).isTrue;
+      check(nanVec.norm(pNorm: double.infinity).isNaN).isTrue;
     });
 
     test('Float64Vector and Float64Matrix typed wrappers', () {
       final f64v = Float64Vector.fromList([3.0, 4.0]);
       check(f64v.normalized().norm()).isCloseTo(1.0, 1e-12);
       check(f64v.copy()).equals(f64v);
-      check(f64v.cumsum().toList()).deepEquals([3.0, 7.0]);
-      check(f64v.cumprod().toList()).deepEquals([3.0, 12.0]);
+      check(f64v.cumulativeSum().toList()).deepEquals([3.0, 7.0]);
+      check(f64v.cumulativeProduct().toList()).deepEquals([3.0, 12.0]);
 
       final f64m = Float64Matrix.fromRows([
         [2.0, 1.0],
@@ -1346,15 +1369,15 @@ void main() {
       check(f64m.hadamard(f64m)[0][0]).equals(4.0);
       check(f64m.flippedHorizontal()[0][0]).equals(1.0);
       check(f64m.flippedVertical()[0][0]).equals(1.0);
-      check(f64m.rotated(1).rowCount).equals(2);
-      check(f64m.rotated(3)[0][0]).equals(1.0);
-      check(f64m.concatHorizontal(f64m).colCount).equals(4);
+      check(f64m.rotated(count: 1).rowCount).equals(2);
+      check(f64m.rotated(count: 3)[0][0]).equals(1.0);
+      check(f64m.concatHorizontal(f64m).columnCount).equals(4);
       check(f64m.concatVertical(f64m).rowCount).equals(4);
       check(f64m.solveVector(f64v).length).equals(2);
       check(f64m.solve(f64m).rowCount).equals(2);
       check(f64m.applyTranspose(f64v).length).equals(2);
       check(f64m.applyConjugateTranspose(f64v).length).equals(2);
-      check(f64m.syrk().rowCount).equals(2);
+      check(f64m.symmetricRankKUpdate().rowCount).equals(2);
     });
 
     test('matrix negation, operator -, fromColumns, and dimension checks', () {
@@ -1439,105 +1462,108 @@ void main() {
       },
     );
 
-    test('float32, non-contiguous, RREF, and syrk edge paths', () {
-      final f32Mat = Matrix<double>.fromRows([
-        [2.0, 1.0],
-        [1.0, 3.0],
-        [0.0, 1.0],
-      ], type: DataType.float32);
-      final f32B = Matrix<double>.fromRows([
-        [5.0],
-        [7.0],
-        [2.0],
-      ], type: DataType.float32);
-      check(f32Mat.solve(f32B).rowCount).equals(2);
-      check(f32Mat.syrk().rowCount).equals(3);
-      check(f32Mat.transposed.syrk(transpose: true).rowCount).equals(3);
-      final f32Vec = Vector<double>.fromList([
-        1.0,
-        2.0,
-      ], type: DataType.float32);
-      check(f32Mat.apply(f32Vec).length).equals(3);
-      check(f32Mat.transposed.applyTranspose(f32Vec).length).equals(3);
+    test(
+      'float32, non-contiguous, RREF, and symmetricRankKUpdate edge paths',
+      () {
+        final f32Mat = Matrix<double>.fromRows([
+          [2.0, 1.0],
+          [1.0, 3.0],
+          [0.0, 1.0],
+        ], type: DataType.float32);
+        final f32B = Matrix<double>.fromRows([
+          [5.0],
+          [7.0],
+          [2.0],
+        ], type: DataType.float32);
+        check(f32Mat.solve(f32B).rowCount).equals(2);
+        check(f32Mat.symmetricRankKUpdate().rowCount).equals(3);
+        check(f32Mat.transposed.symmetricRankKUpdate(transpose: true).rowCount)
+            .equals(3);
+        final f32Vec = Vector<double>.fromList([
+          1.0,
+          2.0,
+        ], type: DataType.float32);
+        check(f32Mat.apply(f32Vec).length).equals(3);
+        check(f32Mat.transposed.applyTranspose(f32Vec).length).equals(3);
 
-      final f32Under = Matrix<double>.fromRows([
-        [1.0, 2.0, 3.0],
-        [4.0, 5.0, 6.0],
-      ], type: DataType.float32);
-      final f32UnderB = Matrix<double>.fromRows([
-        [1.0],
-        [2.0],
-      ], type: DataType.float32);
-      check(f32Under.solve(f32UnderB).rowCount).equals(3);
+        final f32Under = Matrix<double>.fromRows([
+          [1.0, 2.0, 3.0],
+          [4.0, 5.0, 6.0],
+        ], type: DataType.float32);
+        final f32UnderB = Matrix<double>.fromRows([
+          [1.0],
+          [2.0],
+        ], type: DataType.float32);
+        check(f32Under.solve(f32UnderB).rowCount).equals(3);
 
-      final rankDefUnder = Matrix<double>.fromRows([
-        [0.0, 0.0, 0.0],
-        [1.0, 2.0, 3.0],
-      ], type: DataType.float32);
-      check(() => rankDefUnder.solve(f32UnderB)).throws<StateError>();
+        final rankDefUnder = Matrix<double>.fromRows([
+          [0.0, 0.0, 0.0],
+          [1.0, 2.0, 3.0],
+        ], type: DataType.float32);
+        check(() => rankDefUnder.solve(f32UnderB)).throws<StateError>();
 
-      final rankDefRectTall = Matrix<double>.fromRows([
-        [1.0, 2.0],
-        [2.0, 4.0],
-        [3.0, 6.0],
-      ]);
-      final rectTallB = Matrix<double>.fromRows([
-        [1.0],
-        [2.0],
-        [3.0],
-      ]);
-      check(() => rankDefRectTall.solve(rectTallB)).throws<StateError>();
+        final rankDefRectTall = Matrix<double>.fromRows([
+          [1.0, 2.0],
+          [2.0, 4.0],
+          [3.0, 6.0],
+        ]);
+        final rectTallB = Matrix<double>.fromRows([
+          [1.0],
+          [2.0],
+          [3.0],
+        ]);
+        check(() => rankDefRectTall.solve(rectTallB)).throws<StateError>();
 
-      final rankDefRectWide = Matrix<double>.fromRows([
-        [1.0, 2.0, 3.0],
-        [2.0, 4.0, 6.0],
-      ]);
-      final rectWideB = Matrix<double>.fromRows([
-        [1.0],
-        [2.0],
-      ]);
-      check(() => rankDefRectWide.solve(rectWideB)).throws<StateError>();
+        final rankDefRectWide = Matrix<double>.fromRows([
+          [1.0, 2.0, 3.0],
+          [2.0, 4.0, 6.0],
+        ]);
+        final rectWideB = Matrix<double>.fromRows([
+          [1.0],
+          [2.0],
+        ]);
+        check(() => rankDefRectWide.solve(rectWideB)).throws<StateError>();
 
-      final subMatA = Matrix<double>.fromRows([
-        [2.0, 1.0, 9.0],
-        [1.0, 3.0, 9.0],
-      ]).subMatrix(rowStart: 0, rowEnd: 2, colStart: 0, colEnd: 2);
-      final subMatB = Matrix<double>.fromRows([
-        [5.0, 9.0],
-        [5.0, 9.0],
-      ]).subMatrix(rowStart: 0, rowEnd: 2, colStart: 0, colEnd: 1);
-      final subSol = subMatA.solve(subMatB);
-      check(subSol[0][0]).isCloseTo(2.0, 1e-12);
-      check(subSol[1][0]).isCloseTo(1.0, 1e-12);
+        final subMatA = Matrix<double>.fromRows([
+          [2.0, 1.0, 9.0],
+          [1.0, 3.0, 9.0],
+        ]).subMatrix(rowStart: 0, rowEnd: 2, columnStart: 0, columnEnd: 2);
+        final subMatB = Matrix<double>.fromRows([
+          [5.0, 9.0],
+          [5.0, 9.0],
+        ]).subMatrix(rowStart: 0, rowEnd: 2, columnStart: 0, columnEnd: 1);
+        final subSol = subMatA.solve(subMatB);
+        check(subSol[0][0]).isCloseTo(2.0, 1e-12);
+        check(subSol[1][0]).isCloseTo(1.0, 1e-12);
 
-      final rrefSwapA = Matrix<Fraction>.fromRows([
-        [Fraction.zero, Fraction.one],
-        [Fraction.one, Fraction(2)],
-      ], type: DataType.fraction);
-      final rrefSwapB = Matrix<Fraction>.fromRows([
-        [Fraction(3)],
-        [Fraction(7)],
-      ], type: DataType.fraction);
-      final rrefSwapSol = rrefSwapA.solve(rrefSwapB);
-      check(rrefSwapSol[0][0]).equals(Fraction.one);
-      check(rrefSwapSol[1][0]).equals(Fraction(3));
+        final rrefSwapA = Matrix<Fraction>.fromRows([
+          [Fraction.zero, Fraction.one],
+          [Fraction.one, Fraction(2)],
+        ], type: DataType.fraction);
+        final rrefSwapB = Matrix<Fraction>.fromRows([
+          [Fraction(3)],
+          [Fraction(7)],
+        ], type: DataType.fraction);
+        final rrefSwapSol = rrefSwapA.solve(rrefSwapB);
+        check(rrefSwapSol[0][0]).equals(Fraction.one);
+        check(rrefSwapSol[1][0]).equals(Fraction(3));
 
-      final ratSyrk = rrefSwapA.syrk();
-      check(ratSyrk.rowCount).equals(2);
-      check(ratSyrk[0][0]).equals(Fraction.one);
+        final ratSyrk = rrefSwapA.symmetricRankKUpdate();
+        check(ratSyrk.rowCount).equals(2);
+        check(ratSyrk[0][0]).equals(Fraction.one);
 
-      // syrk dimension mismatch on target and alpha == 0, beta == 0 zeroing of NaN
-      final nanTarget = Matrix<double>.filled(2, 2, double.nan);
-      final zeroed = Matrix<double>.identity(2)
-          .syrk(alpha: 0.0, beta: 0.0, target: nanTarget);
-      check(zeroed.get(0, 0)).equals(0.0);
-      check(zeroed.get(1, 1)).equals(0.0);
-      check(
-        () =>
-            Matrix<double>.identity(2)
-                .syrk(target: Matrix<double>.filled(3, 3, 0.0)),
-      ).throws<ArgumentError>();
-    });
+        // symmetricRankKUpdate dimension mismatch on target and alpha == 0, beta == 0 zeroing of NaN
+        final nanTarget = Matrix<double>.filled(2, 2, double.nan);
+        final zeroed = Matrix<double>.identity(2)
+            .symmetricRankKUpdate(alpha: 0.0, beta: 0.0, target: nanTarget);
+        check(zeroed.get(0, 0)).equals(0.0);
+        check(zeroed.get(1, 1)).equals(0.0);
+        check(
+          () => Matrix<double>.identity(2)
+              .symmetricRankKUpdate(target: Matrix<double>.filled(3, 3, 0.0)),
+        ).throws<ArgumentError>();
+      },
+    );
   });
 
   group('Matrix.kronecker, pseudoinverse, and isClose', () {
@@ -1573,7 +1599,7 @@ void main() {
       ]);
       final kron = a.kronecker(b);
       check(kron.rowCount).equals(4);
-      check(kron.colCount).equals(4);
+      check(kron.columnCount).equals(4);
       check(kron.toNestedList()).deepEquals([
         [0, 5, 0, 10],
         [6, 7, 12, 14],
@@ -1590,7 +1616,7 @@ void main() {
       ]);
       final pinv = a.pseudoinverse();
       check(pinv.rowCount).equals(2);
-      check(pinv.colCount).equals(3);
+      check(pinv.columnCount).equals(3);
 
       // Condition 1: A * A^+ * A = A
       final cond1 = a * pinv * a;
@@ -1618,7 +1644,7 @@ void main() {
       // Empty matrix
       final empty = Matrix<double>.filled(0, 0, 0.0);
       check(empty.pseudoinverse().rowCount).equals(0);
-      check(empty.pseudoinverse().colCount).equals(0);
+      check(empty.pseudoinverse().columnCount).equals(0);
     });
 
     test('toDoubleMatrix', () {
@@ -1634,24 +1660,24 @@ void main() {
       ]);
       final converted = intMat.toDoubleMatrix();
       check(converted.rowCount).equals(2);
-      check(converted.colCount).equals(2);
+      check(converted.columnCount).equals(2);
       check(converted.get(0, 0)).equals(1.0);
       check(converted.get(1, 1)).equals(4.0);
       check(converted.type).equals(DataType.float64);
     });
 
-    test('syrk fallback for non-float matrices', () {
+    test('symmetricRankKUpdate fallback for non-float matrices', () {
       final m = Matrix<int>.fromRows([
         [1, 2],
         [3, 4],
       ]);
-      final s = m.syrk();
+      final s = m.symmetricRankKUpdate();
       check(s[0][0]).equals(5);
       check(s[0][1]).equals(11);
       check(s[1][0]).equals(11);
       check(s[1][1]).equals(25);
 
-      final sT = m.syrk(transpose: true);
+      final sT = m.symmetricRankKUpdate(transpose: true);
       check(sT[0][0]).equals(10);
       check(sT[0][1]).equals(14);
       check(sT[1][0]).equals(14);
@@ -1663,7 +1689,7 @@ void main() {
     test('parses row-major text with inferred and explicit types', () {
       final mi = Matrix<int>.fromString('1 2\n3 4');
       check(mi.rowCount).equals(2);
-      check(mi.colCount).equals(2);
+      check(mi.columnCount).equals(2);
       check(mi.toNestedList()).deepEquals([
         [1, 2],
         [3, 4],
@@ -1699,11 +1725,11 @@ void main() {
       final mEmpty = Matrix.fromString('', type: DataType.int32);
       check(mEmpty.type).equals(DataType.int32);
       check(mEmpty.rowCount).equals(0);
-      check(mEmpty.colCount).equals(0);
+      check(mEmpty.columnCount).equals(0);
 
       final mBlank = Matrix<double>.fromString(' \n \t ');
       check(mBlank.rowCount).equals(0);
-      check(mBlank.colCount).equals(0);
+      check(mBlank.columnCount).equals(0);
     });
 
     test('supports custom rowSplitter and columnSplitter', () {
@@ -1713,7 +1739,7 @@ void main() {
         columnSplitter: ',',
       );
       check(m.rowCount).equals(3);
-      check(m.colCount).equals(2);
+      check(m.columnCount).equals(2);
       check(m.toNestedList()).deepEquals([
         [1, 2],
         [3, 4],
@@ -1765,7 +1791,7 @@ void main() {
     test('fromPackedColumns packs column-major iterables cleanly', () {
       final m = Matrix<int>.fromPackedColumns(2, 3, [1, 4, 2, 5, 3, 6]);
       check(m.rowCount).equals(2);
-      check(m.colCount).equals(3);
+      check(m.columnCount).equals(3);
       check(m.tensor.isContiguous).isTrue;
       check(m.toNestedList()).deepEquals([
         [1, 2, 3],
@@ -1802,7 +1828,7 @@ void main() {
           type: DataType.int32,
         );
         check(mr.rowCount).equals(shape.rows);
-        check(mr.colCount).equals(shape.cols);
+        check(mr.columnCount).equals(shape.cols);
 
         final mc = Matrix<int>.fromPackedColumns(
           shape.rows,
@@ -1811,7 +1837,7 @@ void main() {
           type: DataType.int32,
         );
         check(mc.rowCount).equals(shape.rows);
-        check(mc.colCount).equals(shape.cols);
+        check(mc.columnCount).equals(shape.cols);
       }
 
       check(() => Matrix<int>.fromPackedRows(2, 3, [1, 2, 3]))

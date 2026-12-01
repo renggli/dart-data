@@ -17,23 +17,23 @@ import '../matrix.dart';
 Matrix<T> solveDirect<T>(Matrix<T> a, Matrix<T> b) {
   if (b.rowCount != a.rowCount) {
     throw ArgumentError(
-      'Dimension mismatch: Matrix ${a.rowCount} x ${a.colCount}, Matrix RHS ${b.rowCount} x ${b.colCount}',
+      'Dimension mismatch: Matrix ${a.rowCount} x ${a.columnCount}, Matrix RHS ${b.rowCount} x ${b.columnCount}',
     );
   }
   final rowCount = a.rowCount;
-  final colCount = a.colCount;
-  final nrhs = b.colCount;
+  final columnCount = a.columnCount;
+  final nrhs = b.columnCount;
   final type = a.type;
 
   if (rowCount == 0 || nrhs == 0) {
     return Matrix<T>.filled(
-      colCount,
+      columnCount,
       nrhs,
       type.field.additiveIdentity,
       type: type,
     );
   }
-  if (colCount == 0) {
+  if (columnCount == 0) {
     final zero = type.field.additiveIdentity;
     final eq = type.equality;
     for (final val in b.values) {
@@ -44,15 +44,15 @@ Matrix<T> solveDirect<T>(Matrix<T> a, Matrix<T> b) {
     return Matrix<T>.filled(0, nrhs, zero, type: type);
   }
   final DataType<Object?> rawType = type;
-  if (rowCount == colCount) {
+  if (rowCount == columnCount) {
     if (rawType == DataType.float64) {
-      final aData = _copyTensorToFloat64List(a.tensor, rowCount * colCount);
+      final aData = _copyTensorToFloat64List(a.tensor, rowCount * columnCount);
       final bData = _copyTensorToFloat64List(b.tensor, rowCount * nrhs);
       final success = Lapack.dgesv(
         n: rowCount,
         nrhs: nrhs,
         a: aData,
-        lda: math.max(1, colCount),
+        lda: math.max(1, columnCount),
         b: bData,
         ldb: math.max(1, nrhs),
       );
@@ -60,19 +60,19 @@ Matrix<T> solveDirect<T>(Matrix<T> a, Matrix<T> b) {
         return Matrix<T>(
           Tensor.internal(
             type: type,
-            layout: Layout(shape: [colCount, nrhs]),
+            layout: Layout(shape: [columnCount, nrhs]),
             data: bData as List<T>,
           ),
         );
       }
     } else if (rawType == DataType.float32) {
-      final aData = _copyTensorToFloat32List(a.tensor, rowCount * colCount);
+      final aData = _copyTensorToFloat32List(a.tensor, rowCount * columnCount);
       final bData = _copyTensorToFloat32List(b.tensor, rowCount * nrhs);
       final success = Lapack.sgesv(
         n: rowCount,
         nrhs: nrhs,
         a: aData,
-        lda: math.max(1, colCount),
+        lda: math.max(1, columnCount),
         b: bData,
         ldb: math.max(1, nrhs),
       );
@@ -80,7 +80,7 @@ Matrix<T> solveDirect<T>(Matrix<T> a, Matrix<T> b) {
         return Matrix<T>(
           Tensor.internal(
             type: type,
-            layout: Layout(shape: [colCount, nrhs]),
+            layout: Layout(shape: [columnCount, nrhs]),
             data: bData as List<T>,
           ),
         );
@@ -88,14 +88,14 @@ Matrix<T> solveDirect<T>(Matrix<T> a, Matrix<T> b) {
     } else if (rawType == DataType.complex) {
       final aData = _copyTensorToFloat64ComplexList(
         a.tensor,
-        rowCount * colCount,
+        rowCount * columnCount,
       );
       final bData = _copyTensorToFloat64ComplexList(b.tensor, rowCount * nrhs);
       final success = Lapack.zgesv(
         n: rowCount,
         nrhs: nrhs,
         a: aData,
-        lda: math.max(1, colCount),
+        lda: math.max(1, columnCount),
         b: bData,
         ldb: math.max(1, nrhs),
       );
@@ -103,74 +103,74 @@ Matrix<T> solveDirect<T>(Matrix<T> a, Matrix<T> b) {
         return Matrix<T>(
           Tensor.internal(
             type: type,
-            layout: Layout(shape: [colCount, nrhs]),
+            layout: Layout(shape: [columnCount, nrhs]),
             data: bData as List<T>,
           ),
         );
       }
     }
-    return LUDecomposition<T>(a).solve(b);
+    return LuDecomposition<T>(a).solve(b);
   } else if (rawType == DataType.float64) {
-    final aData = _copyTensorToFloat64List(a.tensor, rowCount * colCount);
-    final maxMN = math.max(rowCount, colCount);
+    final aData = _copyTensorToFloat64List(a.tensor, rowCount * columnCount);
+    final maxMN = math.max(rowCount, columnCount);
     final bData = _copyTensorToFloat64List(b.tensor, maxMN * nrhs);
     final success = Lapack.dgels(
       m: rowCount,
-      n: colCount,
+      n: columnCount,
       nrhs: nrhs,
       a: aData,
-      lda: math.max(1, colCount),
+      lda: math.max(1, columnCount),
       b: bData,
       ldb: math.max(1, nrhs),
     );
     if (success) {
-      final resultData = maxMN == colCount
+      final resultData = maxMN == columnCount
           ? bData
-          : bData.sublist(0, colCount * nrhs);
+          : bData.sublist(0, columnCount * nrhs);
       return Matrix<T>(
         Tensor.internal(
           type: type,
-          layout: Layout(shape: [colCount, nrhs]),
+          layout: Layout(shape: [columnCount, nrhs]),
           data: resultData as List<T>,
         ),
       );
     }
-    if (rowCount > colCount) {
-      return QRDecomposition<T>(a).solve(b);
+    if (rowCount > columnCount) {
+      return QrDecomposition<T>(a).solve(b);
     }
     return solveUnderdeterminedMatrix(a, b);
   } else if (rawType == DataType.float32) {
-    final aData = _copyTensorToFloat32List(a.tensor, rowCount * colCount);
-    final maxMN = math.max(rowCount, colCount);
+    final aData = _copyTensorToFloat32List(a.tensor, rowCount * columnCount);
+    final maxMN = math.max(rowCount, columnCount);
     final bData = _copyTensorToFloat32List(b.tensor, maxMN * nrhs);
     final success = Lapack.sgels(
       m: rowCount,
-      n: colCount,
+      n: columnCount,
       nrhs: nrhs,
       a: aData,
-      lda: math.max(1, colCount),
+      lda: math.max(1, columnCount),
       b: bData,
       ldb: math.max(1, nrhs),
     );
     if (success) {
-      final resultData = maxMN == colCount
+      final resultData = maxMN == columnCount
           ? bData
-          : bData.sublist(0, colCount * nrhs);
+          : bData.sublist(0, columnCount * nrhs);
       return Matrix<T>(
         Tensor.internal(
           type: type,
-          layout: Layout(shape: [colCount, nrhs]),
+          layout: Layout(shape: [columnCount, nrhs]),
           data: resultData as List<T>,
         ),
       );
     }
-    if (rowCount > colCount) {
-      return QRDecomposition<T>(a).solve(b);
+    if (rowCount > columnCount) {
+      return QrDecomposition<T>(a).solve(b);
     }
     return solveUnderdeterminedMatrix(a, b);
   } else if (T == double || T == num || T == Complex) {
-    if (rowCount > colCount) {
-      return QRDecomposition<T>(a).solve(b);
+    if (rowCount > columnCount) {
+      return QrDecomposition<T>(a).solve(b);
     }
     return solveUnderdeterminedMatrix(a, b);
   } else {
@@ -185,8 +185,8 @@ Matrix<T> solveRref<T>(Matrix<T> a, Matrix<T> b) {
   final zero = field.additiveIdentity;
   final one = field.multiplicativeIdentity;
   final m = a.rowCount;
-  final n = a.colCount;
-  final k = b.colCount;
+  final n = a.columnCount;
+  final k = b.columnCount;
   final totalCols = n + k;
   final grid = [
     for (var r = 0; r < m; r++)
@@ -257,13 +257,13 @@ Matrix<T> solveRref<T>(Matrix<T> a, Matrix<T> b) {
 /// of the conjugate transpose `A^* = Q * R`.
 Matrix<T> solveUnderdeterminedMatrix<T>(Matrix<T> a, Matrix<T> b) {
   final at = a.conjugateTranspose;
-  final qr = QRDecomposition<T>(at);
+  final qr = QrDecomposition<T>(at);
   if (!qr.isFullRank) {
     throw StateError('Matrix is rank deficient.');
   }
   final field = a.type.field;
   final rMat = qr.r;
-  final nx = b.colCount;
+  final nx = b.columnCount;
   final y = Matrix<T>.generate(
     a.rowCount,
     nx,
@@ -290,7 +290,7 @@ Matrix<T> solveUnderdeterminedMatrix<T>(Matrix<T> a, Matrix<T> b) {
     }
   }
   final qMat = qr.q;
-  return Matrix<T>.generate(a.colCount, nx, (i, j) {
+  return Matrix<T>.generate(a.columnCount, nx, (i, j) {
     var sum = field.additiveIdentity;
     for (var k = 0; k < a.rowCount; k++) {
       sum = field.add(

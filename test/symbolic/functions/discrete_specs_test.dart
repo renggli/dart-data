@@ -22,7 +22,8 @@ void main() {
       check(Expr.parse('(x + 1)!').toLatex()).equals('(1 + x)!');
       check(Expr.parse('x!').toMathMl())
           .equals('<math><mrow><mi>x</mi><mo>!</mo></mrow></math>');
-      check(Expr.parse('x!').evaluate({'x': 5.0})).isCloseTo(120.0, 1e-12);
+      check(Expr.parse('x!').evaluate(context: {'x': 5.0}))
+          .isCloseTo(120.0, 1e-12);
       check(Expr.parse('x!').toFunction1D('x')(5.0)).isCloseTo(120.0, 1e-12);
     });
 
@@ -36,8 +37,9 @@ void main() {
       check(Expr.parse('binomial(x, x)').simplify()).equals(IntegerNumber.one);
       check(Expr.parse('binomial(n, k)').toString()).equals('binomial(n, k)');
       check(Expr.parse('binomial(n, k)').toLatex()).equals(r'\binom{n}{k}');
-      check(Expr.parse('binomial(n, k)').evaluate({'n': 5.0, 'k': 2.0}))
-          .isCloseTo(10.0, 1e-12);
+      check(
+        Expr.parse('binomial(n, k)').evaluate(context: {'n': 5.0, 'k': 2.0}),
+      ).isCloseTo(10.0, 1e-12);
       check(Expr.parse('binomial(x, 2)').toFunction1D('x')(5.0))
           .isCloseTo(10.0, 1e-12);
       check(Fn.binomial(x, y).substitute('x', IntegerNumber.two))
@@ -45,9 +47,12 @@ void main() {
       check(
         Fn.binomial(x, y).mapChildren((e) => e == x ? IntegerNumber.two : e),
       ).equals(Fn.binomial(IntegerNumber.two, y));
-      check(Fn.binomial(x, y).evaluate({'x': double.nan, 'y': 2.0})).isNaN;
-      check(Fn.binomial(x, y).evaluate({'x': 5.0, 'y': -1.0})).equals(0.0);
-      check(Fn.binomial(x, y).evaluate({'x': 3.0, 'y': 5.0})).equals(0.0);
+      check(Fn.binomial(x, y).evaluate(context: {'x': double.nan, 'y': 2.0}))
+          .isNaN;
+      check(Fn.binomial(x, y).evaluate(context: {'x': 5.0, 'y': -1.0}))
+          .equals(0.0);
+      check(Fn.binomial(x, y).evaluate(context: {'x': 3.0, 'y': 5.0}))
+          .equals(0.0);
     });
   });
 
@@ -82,7 +87,7 @@ void main() {
       check(gcdSym).equals(Fn.gcd([IntegerNumber.of(6), x]));
       check(gcdSym.substitute('x', IntegerNumber.of(15)).simplify())
           .equals(IntegerNumber.of(3));
-      check(gcdSym.evaluate({'x': 15.0})).equals(3.0);
+      check(gcdSym.evaluate(context: {'x': 15.0})).equals(3.0);
       check(gcdSym.toString()).equals('gcd(6, x)');
       check(gcdSym.toLatex()).equals(r'\gcd\left(6, x\right)');
       check(gcdSym.toMathMl()).equals(
@@ -93,7 +98,7 @@ void main() {
       check(lcmSym).equals(Fn.lcm([IntegerNumber.of(12), x]));
       check(lcmSym.substitute('x', IntegerNumber.of(8)).simplify())
           .equals(IntegerNumber.of(24));
-      check(lcmSym.evaluate({'x': 8.0})).equals(24.0);
+      check(lcmSym.evaluate(context: {'x': 8.0})).equals(24.0);
       check(Expr.parse('lcm(x, 0)').simplify()).equals(IntegerNumber.zero);
       check(Expr.parse('gcd(x, 0)').simplify()).equals(Fn.abs(x));
       check(
@@ -147,16 +152,16 @@ void main() {
             (Fn.sign.call, -3.6, -1.0),
           ]) {
         final node = build(x);
-        check(node.evaluate({'x': val})).equals(expected);
-        check(node.evaluate({'x': double.nan})).isNaN;
+        check(node.evaluate(context: {'x': val})).equals(expected);
+        check(node.evaluate(context: {'x': double.nan})).isNaN;
         check(node.substitute('x', y)).equals(build(y));
         check(node.mapChildren((_) => y)).equals(build(y));
       }
-      check(Fn.sign(x).evaluate({'x': 0.0})).equals(0.0);
-      check(Fn.sign(x).evaluate({'x': 2.5})).equals(1.0);
+      check(Fn.sign(x).evaluate(context: {'x': 0.0})).equals(0.0);
+      check(Fn.sign(x).evaluate(context: {'x': 2.5})).equals(1.0);
 
-      check(Fn.mod(x, y).evaluate({'x': 17.0, 'y': 5.0})).equals(2.0);
-      check(Fn.mod(x, y).evaluate({'x': 17.0, 'y': 0.0})).isNaN;
+      check(Fn.mod(x, y).evaluate(context: {'x': 17.0, 'y': 5.0})).equals(2.0);
+      check(Fn.mod(x, y).evaluate(context: {'x': 17.0, 'y': 0.0})).isNaN;
       check(Fn.mod(x, y).substitute('x', IntegerNumber.two))
           .equals(Fn.mod(IntegerNumber.two, y));
       check(Fn.mod(x, y).mapChildren((e) => e == x ? IntegerNumber.two : e))
@@ -166,14 +171,20 @@ void main() {
       final mx = Expr.parse('max(x, 3, 5)').simplify();
       check(mn).equals(Fn.min([IntegerNumber.of(3), x]));
       check(mx).equals(Fn.max([IntegerNumber.of(5), x]));
-      check(mn.evaluate({'x': 1.0})).equals(1.0);
-      check(mn.evaluate({'x': 4.0})).equals(3.0);
-      check(mx.evaluate({'x': 1.0})).equals(5.0);
-      check(mx.evaluate({'x': 8.0})).equals(8.0);
-      check(Fn.min([x, IntegerNumber.two]).derivative('x').evaluate({'x': 1.0}))
-          .isCloseTo(1.0, 1e-12);
-      check(Fn.max([x, IntegerNumber.two]).derivative('x').evaluate({'x': 1.0}))
-          .isCloseTo(0.0, 1e-12);
+      check(mn.evaluate(context: {'x': 1.0})).equals(1.0);
+      check(mn.evaluate(context: {'x': 4.0})).equals(3.0);
+      check(mx.evaluate(context: {'x': 1.0})).equals(5.0);
+      check(mx.evaluate(context: {'x': 8.0})).equals(8.0);
+      check(
+        Fn.min([x, IntegerNumber.two])
+            .derivative('x')
+            .evaluate(context: {'x': 1.0}),
+      ).isCloseTo(1.0, 1e-12);
+      check(
+        Fn.max([x, IntegerNumber.two])
+            .derivative('x')
+            .evaluate(context: {'x': 1.0}),
+      ).isCloseTo(0.0, 1e-12);
       check(Fn.min([x, y]).anyNode((n) => n == x)).isTrue;
       check(Fn.max([x, y]).anyNode((n) => n == y)).isTrue;
       check(Fn.gcd([x, y]).anyNode((n) => n == x)).isTrue;
@@ -188,20 +199,11 @@ void main() {
       check(Fn.factorial(Fn.factorial(x)).toLatex()).contains('!');
       check(Fn.min([x, y]).toLatex()).contains(r'\min');
       check(Fn.max([x, y]).toLatex()).contains(r'\max');
-      check(
-        Fn.binomial(
-          const RealNumber(-2.0),
-          IntegerNumber.of(3),
-        ).evaluate(const {}),
-      ).isCloseTo(-4.0, 1e-12);
-      check(
-        Fn.binomial(
-          const RealNumber(5.0),
-          IntegerNumber.two,
-        ).evaluate(const {}),
-      ).isCloseTo(10.0, 1e-12);
-      check(Fn.factorial(Constant.infinity).evaluate(const {}))
-          .equals(double.infinity);
+      check(Fn.binomial(const RealNumber(-2.0), IntegerNumber.of(3)).evaluate())
+          .isCloseTo(-4.0, 1e-12);
+      check(Fn.binomial(const RealNumber(5.0), IntegerNumber.two).evaluate())
+          .isCloseTo(10.0, 1e-12);
+      check(Fn.factorial(Constant.infinity).evaluate()).equals(double.infinity);
       check(Fn.binomial(x, y).derivative('y').anyNode((n) => n is Derivative))
           .isFalse;
 
@@ -215,7 +217,7 @@ void main() {
       check(
         () =>
             Fn.min([x, IntegerNumber.one])
-                .evaluateComplex({'x': const Complex(1, 1)}),
+                .evaluateComplex(context: {'x': const Complex(1, 1)}),
       ).throws<UnsupportedError>();
       check(() => tupleSpec.evaluateReal([1.0])).throws<UnsupportedError>();
       check(() => tupleSpec.evaluateComplex([Complex.one]))

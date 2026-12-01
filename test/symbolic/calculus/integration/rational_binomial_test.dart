@@ -16,15 +16,19 @@ void main() {
     check(antideriv.anyNode((n) => n is Integral)).isFalse;
     final deriv = antideriv.derivative('x');
     final realMap = realEnv.map((k, v) => MapEntry(k, (v as num).toDouble()));
-    check((deriv.evaluate(realMap) - integrand.evaluate(realMap)).abs())
-        .isCloseTo(0.0, tolerance);
+    check(
+      (deriv.evaluate(context: realMap) - integrand.evaluate(context: realMap))
+          .abs(),
+    ).isCloseTo(0.0, tolerance);
     if (complexEnv != null) {
       final cMap = complexEnv.map(
         (k, v) =>
             MapEntry(k, v is Complex ? v : Complex((v as num).toDouble())),
       );
       check(
-        (deriv.evaluateComplex(cMap) - integrand.evaluateComplex(cMap)).abs(),
+        (deriv.evaluateComplex(context: cMap) -
+                integrand.evaluateComplex(context: cMap))
+            .abs(),
       ).isCloseTo(0.0, tolerance);
     }
   }
@@ -129,8 +133,8 @@ void main() {
       );
       check(powLogDirect).isNotNull();
       check(
-        (powLogDirect!.derivative('x').evaluate({'x': 1.5}) -
-                Expr.parse('x^3 / ln(2*x)^2').evaluate({'x': 1.5}))
+        (powLogDirect!.derivative('x').evaluate(context: {'x': 1.5}) -
+                Expr.parse('x^3 / ln(2*x)^2').evaluate(context: {'x': 1.5}))
             .abs(),
       ).isLessThan(1e-8);
 

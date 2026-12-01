@@ -48,23 +48,23 @@ void main() {
     });
   });
 
-  group('binomialLn', () {
-    test('avoids cancellation for small k and matches gammaLn', () {
-      check(binomialLn(5, 2)).isCloseTo(math.log(10.0), 1e-14);
-      check(binomialLn(1e10, 2))
+  group('logBinomial', () {
+    test('avoids cancellation for small k and matches logGamma', () {
+      check(logBinomial(5, 2)).isCloseTo(math.log(10.0), 1e-14);
+      check(logBinomial(1e10, 2))
           .isCloseTo(math.log(1e10) + math.log(1e10 - 1.0) - math.ln2, 1e-14);
-      check(binomialLn(100, 50))
-          .isCloseTo(gammaLn(101) - 2.0 * gammaLn(51), 1e-13);
+      check(logBinomial(100, 50))
+          .isCloseTo(logGamma(101) - 2.0 * logGamma(51), 1e-13);
     });
 
     test('handles boundaries and non-finite inputs', () {
-      check(binomialLn(5, 0)).equals(0.0);
-      check(binomialLn(5, 5)).equals(0.0);
-      check(binomialLn(double.infinity, 2)).equals(double.infinity);
-      check(binomialLn(double.infinity, double.infinity)).isNaN;
-      check(binomialLn(5, 6)).isNaN;
-      check(binomialLn(-1, 2)).isNaN;
-      check(binomialLn(5, double.nan)).isNaN;
+      check(logBinomial(5, 0)).equals(0.0);
+      check(logBinomial(5, 5)).equals(0.0);
+      check(logBinomial(double.infinity, 2)).equals(double.infinity);
+      check(logBinomial(double.infinity, double.infinity)).isNaN;
+      check(logBinomial(5, 6)).isNaN;
+      check(logBinomial(-1, 2)).isNaN;
+      check(logBinomial(5, double.nan)).isNaN;
     });
   });
 

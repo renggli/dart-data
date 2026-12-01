@@ -27,20 +27,20 @@ void main() {
     });
   });
 
-  group('factorialLn', () {
+  group('logFactorial', () {
     test('evaluates positive real arguments', () {
-      check(factorialLn(0)).equals(0.0);
-      check(factorialLn(1)).equals(0.0);
-      check(factorialLn(5)).isCloseTo(math.log(120.0), 1e-14);
-      check(factorialLn(0.5))
+      check(logFactorial(0)).equals(0.0);
+      check(logFactorial(1)).equals(0.0);
+      check(logFactorial(5)).isCloseTo(math.log(120.0), 1e-14);
+      check(logFactorial(0.5))
           .isCloseTo(math.log(0.5 * math.sqrt(math.pi)), 1e-14);
     });
 
     test('handles out-of-domain and non-finite inputs', () {
-      check(factorialLn(-1)).isNaN;
-      check(factorialLn(-2.5)).isNaN;
-      check(factorialLn(double.nan)).isNaN;
-      check(factorialLn(double.infinity)).equals(double.infinity);
+      check(logFactorial(-1)).isNaN;
+      check(logFactorial(-2.5)).isNaN;
+      check(logFactorial(double.nan)).isNaN;
+      check(logFactorial(double.infinity)).equals(double.infinity);
     });
   });
 

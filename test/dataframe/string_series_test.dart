@@ -21,7 +21,7 @@ void main() {
       check(series.length).equals(5);
       check(series.hasNulls).isTrue;
       check(series.nullCount).equals(1);
-      check(series.dataType).equals(DataType.string);
+      check(series.type).equals(DataType.string);
 
       check(series[0]).equals('Alice');
       check(series[1]).isNull;

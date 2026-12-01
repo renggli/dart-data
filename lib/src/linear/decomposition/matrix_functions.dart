@@ -204,8 +204,8 @@ extension MatrixFunctionsExtension<T extends num> on Matrix<T> {
     var z = Matrix<double>.identity(n, type: DataType.float64);
 
     for (var iter = 0; iter < maxIterations; iter++) {
-      final luY = LUDecomposition<double>(y);
-      final luZ = LUDecomposition<double>(z);
+      final luY = LuDecomposition<double>(y);
+      final luZ = LuDecomposition<double>(z);
       if (!luY.isNonsingular || !luZ.isNonsingular) {
         throw StateError(
           'Matrix is singular or near-singular during sqrtm Denman-Beavers iteration.',
@@ -330,9 +330,9 @@ extension MatrixFunctionsExtension<T extends num> on Matrix<T> {
   }
 
   void _requireSquare(String name) {
-    if (rowCount != colCount) {
+    if (rowCount != columnCount) {
       throw ArgumentError(
-        'Matrix.$name requires a square matrix, got ($rowCount x $colCount).',
+        'Matrix.$name requires a square matrix, got ($rowCount x $columnCount).',
       );
     }
   }
@@ -340,7 +340,7 @@ extension MatrixFunctionsExtension<T extends num> on Matrix<T> {
 
 bool _allFinite(Matrix<double> a) {
   for (var r = 0; r < a.rowCount; r++) {
-    for (var c = 0; c < a.colCount; c++) {
+    for (var c = 0; c < a.columnCount; c++) {
       if (!a.getUnchecked(r, c).isFinite) return false;
     }
   }
@@ -361,8 +361,8 @@ bool _isSymmetric(Matrix<double> a) {
 }
 
 double _denmanBeaversScale(
-  LUDecomposition<double> luY,
-  LUDecomposition<double> luZ,
+  LuDecomposition<double> luY,
+  LuDecomposition<double> luZ,
   int n,
 ) {
   final uY = luY.upper;

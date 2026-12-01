@@ -26,7 +26,7 @@ class BareissEngine {
     if (!matrix.isSquare) {
       throw ArgumentError(
         'Matrix must be square to compute determinant, got '
-        '${matrix.rowCount} x ${matrix.colCount}.',
+        '${matrix.rowCount} x ${matrix.columnCount}.',
       );
     }
 
@@ -113,16 +113,16 @@ class BareissEngine {
     int maxOperations = 2000,
   }) {
     final m = matrix.rowCount;
-    final n = matrix.colCount;
+    final n = matrix.columnCount;
     if (b.rowCount != m) {
       throw ArgumentError(
-        'Dimension mismatch: Matrix $m x $n, Matrix RHS ${b.rowCount} x ${b.colCount}',
+        'Dimension mismatch: Matrix $m x $n, Matrix RHS ${b.rowCount} x ${b.columnCount}',
       );
     }
     final effectiveType = matrix.type is ExprDataType
         ? matrix.type
         : exprDataType;
-    final k = b.colCount;
+    final k = b.columnCount;
     final augmented = Matrix<Expr>.generate(
       m,
       n + k,
@@ -171,16 +171,16 @@ class BareissEngine {
       matrix,
       assumptions: assumptions,
     );
-    final colCount = matrix.colCount;
+    final columnCount = matrix.columnCount;
     final effectiveType = matrix.type is ExprDataType
         ? matrix.type
         : exprDataType;
     final pivotSet = pivotColumns.toSet();
     final basis = <Vector<Expr>>[];
 
-    for (var freeCol = 0; freeCol < colCount; freeCol++) {
+    for (var freeCol = 0; freeCol < columnCount; freeCol++) {
       if (pivotSet.contains(freeCol)) continue;
-      final coords = List<Expr>.filled(colCount, IntegerNumber.zero);
+      final coords = List<Expr>.filled(columnCount, IntegerNumber.zero);
       coords[freeCol] = IntegerNumber.one;
       for (var pIdx = 0; pIdx < pivotColumns.length; pIdx++) {
         final pCol = pivotColumns[pIdx];
@@ -202,7 +202,7 @@ class BareissEngine {
     Assumptions assumptions = Assumptions.none,
   }) {
     final m = matrix.rowCount;
-    final n = matrix.colCount;
+    final n = matrix.columnCount;
     final effectiveType = matrix.type is ExprDataType
         ? matrix.type
         : exprDataType;
@@ -218,16 +218,16 @@ class BareissEngine {
         b.toMatrix(),
         assumptions: assumptions,
       );
-      return solvedMat?.col(0).copy() as S?;
+      return solvedMat?.column(0).copy() as S?;
     }
 
     if (b is Matrix<Expr>) {
       if (b.rowCount != m) {
         throw ArgumentError(
-          'Dimension mismatch: Matrix $m x $n, Matrix RHS ${b.rowCount} x ${b.colCount}',
+          'Dimension mismatch: Matrix $m x $n, Matrix RHS ${b.rowCount} x ${b.columnCount}',
         );
       }
-      final k = b.colCount;
+      final k = b.columnCount;
       final augmented = Matrix<Expr>.generate(
         m,
         n + k,
@@ -263,15 +263,15 @@ class BareissEngine {
     int? maxOperations,
   }) {
     final rowCount = matrix.rowCount;
-    final colCount = matrix.colCount;
+    final columnCount = matrix.columnCount;
     final effectiveType = matrix.type is ExprDataType
         ? matrix.type
         : exprDataType;
-    if (rowCount == 0 || colCount == 0) {
+    if (rowCount == 0 || columnCount == 0) {
       return (
         rref: Matrix<Expr>.filled(
           rowCount,
-          colCount,
+          columnCount,
           IntegerNumber.zero,
           type: effectiveType,
         ),
@@ -282,14 +282,14 @@ class BareissEngine {
     final grid = [
       for (var r = 0; r < rowCount; r++)
         [
-          for (var c = 0; c < colCount; c++)
+          for (var c = 0; c < columnCount; c++)
             matrix.getUnchecked(r, c).simplify(assumptions: assumptions),
         ],
     ];
     final pivotColumns = <int>[];
     var pivotRow = 0;
 
-    for (var col = 0; col < colCount && pivotRow < rowCount; col++) {
+    for (var col = 0; col < columnCount && pivotRow < rowCount; col++) {
       var bestRow = -1;
       var bestScore = -1;
       for (var r = pivotRow; r < rowCount; r++) {
@@ -317,7 +317,7 @@ class BareissEngine {
       }
       grid[pivotRow][col] = IntegerNumber.one;
       if (pivot != IntegerNumber.one) {
-        for (var c = col + 1; c < colCount; c++) {
+        for (var c = col + 1; c < columnCount; c++) {
           if (maxOperations != null && ++operations > maxOperations) {
             return null;
           }
@@ -342,7 +342,7 @@ class BareissEngine {
           continue;
         }
         grid[r][col] = IntegerNumber.zero;
-        for (var c = col + 1; c < colCount; c++) {
+        for (var c = col + 1; c < columnCount; c++) {
           final pivotEntry = grid[pivotRow][c];
           if (!_isExprZero(pivotEntry, assumptions)) {
             if (maxOperations != null && ++operations > maxOperations) {

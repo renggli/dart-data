@@ -86,7 +86,7 @@ void main() {
           .equals(-compareStructural(symSin, customCall));
       check(compareStructural(customCall, symSin) == 0).isFalse;
 
-      check(customCall.evaluate({'x': 2.0})).equals(12.0);
+      check(customCall.evaluate(context: {'x': 2.0})).equals(12.0);
       check(customSin(IntegerNumber.two).approximate())
           .equals(const RealNumber(12.0));
       final compiled = customCall.compile(['x']);

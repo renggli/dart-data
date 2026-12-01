@@ -319,7 +319,9 @@ bool? _evalRelationAtPosInf(Relational relation, String variable) {
   }
   bool? agreed;
   for (final sample in const [1e9, 1e15, 1e30]) {
-    final v = trySymbolicOp(() => relation.evaluate({variable: sample}));
+    final v = trySymbolicOp(
+      () => relation.evaluate(context: {variable: sample}),
+    );
     if (v == null || v.isNaN) return null;
     final res = v == 1.0;
     if (agreed == null) {

@@ -22,9 +22,9 @@
 ///   ([JoinType]) using hash or sort-merge execution ([JoinMethod]) powered by
 ///   collision-free composite keys.
 /// - **Group-by & Aggregations**: Grouping rows by one or more keys and
-///   aggregating with numerically stable Welford variance ([Agg.variance]), median
-///   ([Agg.median]), mean ([Agg.mean]), sum ([Agg.sum]), min ([Agg.min]), and
-///   max ([Agg.max]).
+///   aggregating with numerically stable Welford variance ([Aggregation.variance]), median
+///   ([Aggregation.median]), mean ([Aggregation.mean]), sum ([Aggregation.sum]), min ([Aggregation.min]), and
+///   max ([Aggregation.max]).
 /// - **Data Ingestion & Export**: Robust RFC 4180 CSV/TSV parsing
 ///   ([DataFrame.fromCsv], [DataFrame.fromTsv]), CSV formatting
 ///   ([DataFrame.toCsv]), direct record construction ([DataFrame.fromRecords]),
@@ -50,7 +50,7 @@
 ///
 ///   // Group by department and compute average salary
 ///   final summary = df.groupBy(['department']).aggregate({
-///     'salary': [Agg.mean, Agg.count],
+///     'salary': [Aggregation.mean, Aggregation.count],
 ///   });
 ///   print(summary);
 /// }

@@ -17,7 +17,7 @@ void main() {
     });
 
     test('custom start, end, and step', () {
-      const slice = Slice(2, 8, 2);
+      const slice = Slice(start: 2, end: 8, step: 2);
       check(slice.start).equals(2);
       check(slice.end).equals(8);
       check(slice.step).equals(2);
@@ -25,27 +25,31 @@ void main() {
     });
 
     test('equality and hashCode', () {
-      const s1 = Slice(1, 5, 2);
-      const s2 = Slice(1, 5, 2);
-      const s3 = Slice(1, 5, 1);
+      const s1 = Slice(start: 1, end: 5, step: 2);
+      const s2 = Slice(start: 1, end: 5, step: 2);
+      const s3 = Slice(start: 1, end: 5, step: 1);
       check(s1).equals(s2);
       check(s1.hashCode).equals(s2.hashCode);
       check(s1 == s3).isFalse;
     });
 
     test('zero step assertion/exception', () {
-      check(() => Slice(0, 5, 0)).throws<AssertionError>();
+      check(() => Slice(start: 0, end: 5, step: 0)).throws<AssertionError>();
       final layout = Layout(shape: [5]);
       // Also verify Layout.slice throws ArgumentError when step is 0
-      check(() => layout.slice([const Slice(0, 2, 1), const Slice(0, 2, 1)]))
-          .throws<ArgumentError>();
+      check(
+        () => layout.slice([
+          const Slice(start: 0, end: 2, step: 1),
+          const Slice(start: 0, end: 2, step: 1),
+        ]),
+      ).throws<ArgumentError>();
     });
   });
 
   group('Layout.slice', () {
     test('1D strided slicing and isContiguous', () {
       final layout = Layout(shape: [10]);
-      final sub = layout.slice(const [Slice(2, 8, 2)]);
+      final sub = layout.slice(const [Slice(start: 2, end: 8, step: 2)]);
       check(sub.shape).deepEquals([3]);
       check(sub.strides).deepEquals([2]);
       check(sub.offset).equals(2);
@@ -56,7 +60,7 @@ void main() {
 
     test('1D contiguous sub-slice', () {
       final layout = Layout(shape: [10]);
-      final sub = layout.slice(const [Slice(2, 7, 1)]);
+      final sub = layout.slice(const [Slice(start: 2, end: 7, step: 1)]);
       check(sub.shape).deepEquals([5]);
       check(sub.strides).deepEquals([1]);
       check(sub.offset).equals(2);
@@ -66,7 +70,7 @@ void main() {
 
     test('1D full reversal with negative step', () {
       final layout = Layout(shape: [5]);
-      final rev = layout.slice(const [Slice(null, null, -1)]);
+      final rev = layout.slice(const [Slice(start: null, end: null, step: -1)]);
       check(rev.shape).deepEquals([5]);
       check(rev.strides).deepEquals([-1]);
       check(rev.offset).equals(4);
@@ -78,7 +82,7 @@ void main() {
     test('1D partial negative step slicing', () {
       final layout = Layout(shape: [5]);
       // [4, 2] -> indices 4, 2
-      final sub = layout.slice(const [Slice(4, 1, -2)]);
+      final sub = layout.slice(const [Slice(start: 4, end: 1, step: -2)]);
       check(sub.shape).deepEquals([2]);
       check(sub.strides).deepEquals([-2]);
       check(sub.offset).equals(4);
@@ -88,7 +92,7 @@ void main() {
     test('negative indices relative to dimension length', () {
       final layout = Layout(shape: [10]);
       // -7 -> 3, -2 -> 8, step 2 -> indices 3, 5, 7
-      final sub = layout.slice(const [Slice(-7, -2, 2)]);
+      final sub = layout.slice(const [Slice(start: -7, end: -2, step: 2)]);
       check(sub.shape).deepEquals([3]);
       check(sub.offset).equals(3);
       check(sub.indices.toList()).deepEquals([3, 5, 7]);
@@ -97,7 +101,7 @@ void main() {
     test('negative indices with negative step', () {
       final layout = Layout(shape: [5]);
       // -2 -> 3, -5 -> 0, step -1 -> indices 3, 2, 1
-      final sub = layout.slice(const [Slice(-2, -5, -1)]);
+      final sub = layout.slice(const [Slice(start: -2, end: -5, step: -1)]);
       check(sub.shape).deepEquals([3]);
       check(sub.offset).equals(3);
       check(sub.indices.toList()).deepEquals([3, 2, 1]);
@@ -106,13 +110,17 @@ void main() {
     test('clamping of out-of-bounds indices', () {
       final layout = Layout(shape: [5]);
       // Clamped to [0, 5) -> all 5 elements
-      final subPos = layout.slice(const [Slice(-100, 100, 1)]);
+      final subPos = layout.slice(const [
+        Slice(start: -100, end: 100, step: 1),
+      ]);
       check(subPos.shape).deepEquals([5]);
       check(subPos.offset).equals(0);
       check(subPos.indices.toList()).deepEquals([0, 1, 2, 3, 4]);
 
       // Negative step clamped from high to low -> all 5 elements reversed
-      final subNeg = layout.slice(const [Slice(100, -100, -1)]);
+      final subNeg = layout.slice(const [
+        Slice(start: 100, end: -100, step: -1),
+      ]);
       check(subNeg.shape).deepEquals([5]);
       check(subNeg.offset).equals(4);
       check(subNeg.indices.toList()).deepEquals([4, 3, 2, 1, 0]);
@@ -120,12 +128,12 @@ void main() {
 
     test('empty slices produce zero length', () {
       final layout = Layout(shape: [5]);
-      final emptyPos = layout.slice(const [Slice(4, 2, 1)]);
+      final emptyPos = layout.slice(const [Slice(start: 4, end: 2, step: 1)]);
       check(emptyPos.shape).deepEquals([0]);
       check(emptyPos.length).equals(0);
       check(emptyPos.indices.toList()).isEmpty;
 
-      final emptyNeg = layout.slice(const [Slice(2, 4, -1)]);
+      final emptyNeg = layout.slice(const [Slice(start: 2, end: 4, step: -1)]);
       check(emptyNeg.shape).deepEquals([0]);
       check(emptyNeg.length).equals(0);
       check(emptyNeg.indices.toList()).isEmpty;
@@ -133,7 +141,7 @@ void main() {
 
     test('omitted trailing slices default to Slice.all', () {
       final layout = Layout(shape: [3, 4]);
-      final sub = layout.slice(const [Slice(1, 3)]);
+      final sub = layout.slice(const [Slice(start: 1, end: 3)]);
       check(sub.shape).deepEquals([2, 4]);
       check(sub.strides).deepEquals([4, 1]);
       check(sub.offset).equals(4);
@@ -166,7 +174,10 @@ void main() {
       ]);
       // Rows: 0..4 step 2 -> rows 0, 2
       // Cols: 1..5 step 2 -> cols 1, 3
-      final sliced = tensor.slice(const [Slice(0, 4, 2), Slice(1, 5, 2)]);
+      final sliced = tensor.slice(const [
+        Slice(start: 0, end: 4, step: 2),
+        Slice(start: 1, end: 5, step: 2),
+      ]);
       check(sliced.shape).deepEquals([2, 2]);
       check(sliced.toNestedList() as List).deepEquals([
         [1, 3],
@@ -180,14 +191,20 @@ void main() {
         [4, 5, 6],
       ]);
       // Reverse rows, keep columns
-      final revRows = tensor.slice(const [Slice(null, null, -1), Slice.all]);
+      final revRows = tensor.slice(const [
+        Slice(start: null, end: null, step: -1),
+        Slice.all,
+      ]);
       check(revRows.toNestedList() as List).deepEquals([
         [4, 5, 6],
         [1, 2, 3],
       ]);
 
       // Keep rows, reverse columns
-      final revCols = tensor.slice(const [Slice.all, Slice(null, null, -1)]);
+      final revCols = tensor.slice(const [
+        Slice.all,
+        Slice(start: null, end: null, step: -1),
+      ]);
       check(revCols.toNestedList() as List).deepEquals([
         [3, 2, 1],
         [6, 5, 4],
@@ -195,8 +212,8 @@ void main() {
 
       // Reverse both
       final revBoth = tensor.slice(const [
-        Slice(null, null, -1),
-        Slice(null, null, -1),
+        Slice(start: null, end: null, step: -1),
+        Slice(start: null, end: null, step: -1),
       ]);
       check(revBoth.toNestedList() as List).deepEquals([
         [6, 5, 4],
@@ -210,7 +227,10 @@ void main() {
         [4, 5, 6],
         [7, 8, 9],
       ]);
-      final sub = tensor.slice(const [Slice(1, 3), Slice(1, 3)]);
+      final sub = tensor.slice(const [
+        Slice(start: 1, end: 3),
+        Slice(start: 1, end: 3),
+      ]);
       check(sub.sharesMemoryWith(tensor)).isTrue;
       check(sub.toNestedList() as List).deepEquals([
         [5, 6],
@@ -230,7 +250,7 @@ void main() {
 
     test('zero-copy negative step view mutation', () {
       final tensor = Tensor.fromIterable([10, 20, 30, 40, 50]);
-      final rev = tensor.slice(const [Slice(null, null, -1)]);
+      final rev = tensor.slice(const [Slice(start: null, end: null, step: -1)]);
       check(rev.sharesMemoryWith(tensor)).isTrue;
       check(rev.toFlatList()).deepEquals([50, 40, 30, 20, 10]);
 
@@ -428,16 +448,16 @@ void main() {
         );
 
         // Slices:
-        // Axis 0: reverse [Slice(null, null, -1)] -> indices [1, 0] (len 2)
-        // Axis 1: step 2 [Slice(0, 3, 2)] -> indices [0, 2] (len 2)
-        // Axis 2: sub-range step 2 [Slice(1, 4, 2)] -> indices [1, 3] (len 2)
-        // Axis 3: reverse step -2 [Slice(null, null, -2)] -> indices [4, 2, 0]
+        // Axis 0: reverse [Slice(start: null, end: null, step: -1)] -> indices [1, 0] (len 2)
+        // Axis 1: step 2 [Slice(start: 0, end: 3, step: 2)] -> indices [0, 2] (len 2)
+        // Axis 2: sub-range step 2 [Slice(start: 1, end: 4, step: 2)] -> indices [1, 3] (len 2)
+        // Axis 3: reverse step -2 [Slice(start: null, end: null, step: -2)] -> indices [4, 2, 0]
         // (len 3)
         final sliced = tensor.slice(const [
-          Slice(null, null, -1),
-          Slice(0, 3, 2),
-          Slice(1, 4, 2),
-          Slice(null, null, -2),
+          Slice(start: null, end: null, step: -1),
+          Slice(start: 0, end: 3, step: 2),
+          Slice(start: 1, end: 4, step: 2),
+          Slice(start: null, end: null, step: -2),
         ]);
 
         check(sliced.shape).deepEquals([2, 2, 2, 3]);
@@ -467,17 +487,23 @@ void main() {
       );
 
       // First slice: rows 1..4 (len 3), cols 1..5 step 2 (len 2: cols 1, 3)
-      final s1 = tensor.slice(const [Slice(1, 4), Slice(1, 5, 2)]);
+      final s1 = tensor.slice(const [
+        Slice(start: 1, end: 4),
+        Slice(start: 1, end: 5, step: 2),
+      ]);
       check(s1.shape).deepEquals([3, 2]);
       // s1 rows: [ [6, 8], [11, 13], [16, 18] ]
 
       // Second slice: reverse rows, take col 1
-      final s2 = s1.slice(const [Slice(null, null, -1), Slice(1, 2)]);
+      final s2 = s1.slice(const [
+        Slice(start: null, end: null, step: -1),
+        Slice(start: 1, end: 2),
+      ]);
       check(s2.shape).deepEquals([3, 1]);
       check(s2.toFlatList()).deepEquals([18, 13, 8]);
 
       // Third slice: reverse again (should restore ascending order 8, 13, 18)
-      final s3 = s2.slice(const [Slice(null, null, -1)]);
+      final s3 = s2.slice(const [Slice(start: null, end: null, step: -1)]);
       check(s3.shape).deepEquals([3, 1]);
       check(s3.toFlatList()).deepEquals([8, 13, 18]);
 
@@ -501,8 +527,8 @@ void main() {
         // Slice rows 1..3, reverse cols -> rows [ [1, 4], [2, 5] ] reversed
         // cols -> [ [4, 1], [5, 2] ]
         final sliced = transposed.slice(const [
-          Slice(1, 3),
-          Slice(null, null, -1),
+          Slice(start: 1, end: 3),
+          Slice(start: null, end: null, step: -1),
         ]);
         check(sliced.shape).deepEquals([2, 2]);
         check(sliced.toNestedList() as List).deepEquals([
@@ -524,7 +550,11 @@ void main() {
           shape: [2, 3, 4],
         );
         // Empty slice on axis 1
-        final empty = tensor.slice(const [Slice.all, Slice(2, 2), Slice.all]);
+        final empty = tensor.slice(const [
+          Slice.all,
+          Slice(start: 2, end: 2),
+          Slice.all,
+        ]);
         check(empty.shape).deepEquals([2, 0, 4]);
         check(empty.length).equals(0);
         check(empty.layout.indices.toList()).isEmpty;
@@ -566,7 +596,9 @@ void main() {
     test('concatenateAll and stackAll with contiguous and strided inputs', () {
       final a = Tensor<int>.fromIterable([1, 2, 3, 4], shape: [2, 2]);
       final b = Tensor<int>.fromIterable([5, 6, 7, 8], shape: [2, 2]);
-      final bT = b.transpose([1, 0]); // non-contiguous view: [[5, 7], [6, 8]]
+      final bT = b.transpose(
+        axes: [1, 0],
+      ); // non-contiguous view: [[5, 7], [6, 8]]
 
       // Concatenate along axis 0
       final cat0 = ManipulationTensorExtension.concatenateAll([a, bT], axis: 0);
@@ -635,7 +667,7 @@ void main() {
 
     test('tile with rank expansion and non-contiguous inputs', () {
       final a = Tensor<int>.fromIterable([1, 2, 3, 4], shape: [2, 2]);
-      final aT = a.transpose([1, 0]); // [[1, 3], [2, 4]]
+      final aT = a.transpose(axes: [1, 0]); // [[1, 3], [2, 4]]
 
       // Tile 2D with reps [2, 3] -> [4, 6]
       final tiled = aT.tile([2, 3]);
@@ -655,7 +687,7 @@ void main() {
 
     test('pad on multidimensional and strided tensors', () {
       final a = Tensor<int>.fromIterable([1, 2, 3, 4], shape: [2, 2]);
-      final aT = a.transpose([1, 0]); // [[1, 3], [2, 4]]
+      final aT = a.transpose(axes: [1, 0]); // [[1, 3], [2, 4]]
 
       final padded = aT.pad([
         [1, 1],

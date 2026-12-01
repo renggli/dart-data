@@ -8,15 +8,15 @@ import '../errors.dart';
 import '../utils.dart';
 import 'gamma.dart';
 
-/// The Chi-squared (χ²) distribution with [dof] degrees of freedom.
+/// The Chi-squared (χ²) distribution with [degreesOfFreedom] degrees of freedom.
 ///
 /// See https://en.wikipedia.org/wiki/Chi-squared_distribution.
 class ChiSquaredDistribution extends ContinuousDistribution {
-  /// A Chi-squared distribution with degrees of freedom [dof] k.
-  new(this.dof) {
-    if (!dof.isFinite || dof <= 0) {
+  /// A Chi-squared distribution with degrees of freedom [degreesOfFreedom] k.
+  new(this.degreesOfFreedom) {
+    if (!degreesOfFreedom.isFinite || degreesOfFreedom <= 0) {
       throw ArgumentError.value(
-        dof,
+        degreesOfFreedom,
         'dof',
         'Degrees of freedom must be strictly positive',
       );
@@ -35,33 +35,33 @@ class ChiSquaredDistribution extends ContinuousDistribution {
   }
 
   /// The degrees of freedom k.
-  final double dof;
+  final double degreesOfFreedom;
 
   @override
   double get lowerBound => 0.0;
 
   @override
-  double get mean => dof;
+  double get mean => degreesOfFreedom;
 
   @override
-  double get mode => dof >= 2.0 ? dof - 2.0 : 0.0;
+  double get mode => degreesOfFreedom >= 2.0 ? degreesOfFreedom - 2.0 : 0.0;
 
   @override
-  double get variance => 2.0 * dof;
+  double get variance => 2.0 * degreesOfFreedom;
 
   @override
-  double get skewness => sqrt(8.0 / dof);
+  double get skewness => sqrt(8.0 / degreesOfFreedom);
 
   @override
-  double get excessKurtosis => 12.0 / dof;
+  double get excessKurtosis => 12.0 / degreesOfFreedom;
 
   @override
   double probability(double x) {
     if (x.isNaN) return double.nan;
     if (x < 0.0 || x == double.infinity) return 0.0;
     if (x == 0.0) {
-      if (dof < 2.0) return double.infinity;
-      if (dof == 2.0) return 0.5;
+      if (degreesOfFreedom < 2.0) return double.infinity;
+      if (degreesOfFreedom == 2.0) return 0.5;
       return 0.0;
     }
     return exp(logProbability(x));
@@ -72,50 +72,51 @@ class ChiSquaredDistribution extends ContinuousDistribution {
     if (x.isNaN) return double.nan;
     if (x < 0.0 || x == double.infinity) return double.negativeInfinity;
     if (x == 0.0) {
-      if (dof < 2.0) return double.infinity;
-      if (dof == 2.0) return -ln2;
+      if (degreesOfFreedom < 2.0) return double.infinity;
+      if (degreesOfFreedom == 2.0) return -ln2;
       return double.negativeInfinity;
     }
-    final kHalf = 0.5 * dof;
-    return (kHalf - 1.0) * log(x) - 0.5 * x - kHalf * ln2 - gammaLn(kHalf);
+    final kHalf = 0.5 * degreesOfFreedom;
+    return (kHalf - 1.0) * log(x) - 0.5 * x - kHalf * ln2 - logGamma(kHalf);
   }
 
   @override
   double cumulativeProbability(double x) {
     if (x.isNaN) return double.nan;
-    return x <= 0.0 ? 0.0 : gammaP(0.5 * dof, 0.5 * x);
+    return x <= 0.0 ? 0.0 : gammaP(0.5 * degreesOfFreedom, 0.5 * x);
   }
 
   @override
   double survival(double x) {
     if (x.isNaN) return double.nan;
-    return x <= 0.0 ? 1.0 : gammaQ(0.5 * dof, 0.5 * x);
+    return x <= 0.0 ? 1.0 : gammaQ(0.5 * degreesOfFreedom, 0.5 * x);
   }
 
   @override
   double inverseCumulativeProbability(num probability) {
-    InvalidProbability.check(probability);
-    return gammaPInv(0.5 * dof, probability) * 2.0;
+    InvalidProbabilityError.check(probability);
+    return gammaPInv(0.5 * degreesOfFreedom, probability) * 2.0;
   }
 
   @override
   double inverseSurvival(num probability) {
-    InvalidProbability.check(probability);
-    return gammaQInv(0.5 * dof, probability) * 2.0;
+    InvalidProbabilityError.check(probability);
+    return gammaQInv(0.5 * degreesOfFreedom, probability) * 2.0;
   }
 
   @override
   double sample({Random? random}) =>
-      GammaDistribution(0.5 * dof, 2.0).sample(random: random);
+      GammaDistribution(0.5 * degreesOfFreedom, 2.0).sample(random: random);
 
   @override
   bool operator ==(Object other) =>
-      other is ChiSquaredDistribution && dof == other.dof;
+      other is ChiSquaredDistribution &&
+      degreesOfFreedom == other.degreesOfFreedom;
 
   @override
-  int get hashCode => Object.hash(ChiSquaredDistribution, dof);
+  int get hashCode => Object.hash(ChiSquaredDistribution, degreesOfFreedom);
 
   @override
   ObjectPrinter get toStringPrinter =>
-      super.toStringPrinter..addValue(dof, name: 'k');
+      super.toStringPrinter..addValue(degreesOfFreedom, name: 'k');
 }

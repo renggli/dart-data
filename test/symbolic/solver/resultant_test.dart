@@ -72,7 +72,7 @@ void main() {
         'x',
       );
       check(unexpMat.rowCount).equals(3);
-      check(unexpMat.colCount).equals(3);
+      check(unexpMat.columnCount).equals(3);
       final unexpRes = SylvesterResultantSolver.resultant(unexpF, unexpG, 'x');
       check(unexpRes.toString()).equals('-4 + 4 * y ^ 2');
     });

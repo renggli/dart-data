@@ -38,7 +38,7 @@ double zeta(num s) {
           sd * ln2 +
           (sd - 1.0) * _lnPi +
           log(sinVal.abs()) +
-          gammaLn(oneMinusS) +
+          logGamma(oneMinusS) +
           log(zeta(oneMinusS));
       if (logMag > 709.782712893384) {
         return sign * double.infinity;
@@ -102,7 +102,7 @@ Complex zetaComplex(Complex s) {
       final logFactor =
           Complex(sigma * ln2 + (sigma - 1.0) * _lnPi, t * (ln2 + _lnPi)) +
           logSin +
-          gammaLnComplex(oneMinusS);
+          logGammaComplex(oneMinusS);
       return logFactor.exp() * zetaReflected;
     }
     final scaleMag = exp(sigma * ln2 + (sigma - 1.0) * _lnPi);

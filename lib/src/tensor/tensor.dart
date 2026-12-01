@@ -252,13 +252,13 @@ class Tensor<T> {
   /// // [[0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
   /// ```
   factory identity(int rows, {int? cols, int offset = 0, DataType<T>? type}) {
-    final colCount = cols ?? rows;
+    final columnCount = cols ?? rows;
     if (rows < 0) {
       throw ArgumentError.value(rows, 'rows', 'Rows must be non-negative');
     }
-    if (colCount < 0) {
+    if (columnCount < 0) {
       throw ArgumentError.value(
-        colCount,
+        columnCount,
         'cols',
         'Columns must be non-negative',
       );
@@ -267,12 +267,12 @@ class Tensor<T> {
     final field = effectiveType.field;
     final tensor = Tensor<T>.filled(
       field.additiveIdentity,
-      shape: [rows, colCount],
+      shape: [rows, columnCount],
       type: effectiveType,
     );
     final one = field.multiplicativeIdentity;
     final startRow = math.max(0, -offset);
-    final endRow = math.min(rows, colCount - offset);
+    final endRow = math.min(rows, columnCount - offset);
     for (var r = startRow; r < endRow; r++) {
       tensor.set2D(r, r + offset, one);
     }
@@ -572,8 +572,11 @@ class Tensor<T> {
       Tensor.internal(type: type, layout: layout[index], data: data);
 
   /// Zero-copy transposition of axes.
-  Tensor<T> transpose([List<int>? axes]) =>
-      Tensor.internal(type: type, layout: layout.transpose(axes), data: data);
+  Tensor<T> transpose({List<int>? axes}) => Tensor.internal(
+    type: type,
+    layout: layout.transpose(axes: axes),
+    data: data,
+  );
 
   /// Zero-copy view swapping [axis1] and [axis2].
   Tensor<T> swapAxes(int axis1, int axis2) => Tensor.internal(
@@ -586,8 +589,11 @@ class Tensor<T> {
   ///
   /// If [axis] is specified, only that axis is removed and an [ArgumentError]
   /// is thrown if its length is not `1`.
-  Tensor<T> squeeze([int? axis]) =>
-      Tensor.internal(type: type, layout: layout.squeeze(axis), data: data);
+  Tensor<T> squeeze({int? axis}) => Tensor.internal(
+    type: type,
+    layout: layout.squeeze(axis: axis),
+    data: data,
+  );
 
   /// Zero-copy view inserting a singleton axis of length `1` at [axis].
   Tensor<T> unsqueeze(int axis) =>

@@ -12,7 +12,7 @@ class _DiagOperator implements LinearOperator<double> {
   int get rowCount => diag.length;
 
   @override
-  int get colCount => diag.length;
+  int get columnCount => diag.length;
 
   @override
   DataType<double> get type => DataType.float64;
@@ -28,7 +28,7 @@ class _DiagOperator implements LinearOperator<double> {
   Vector<double> applyConjugateTranspose(Vector<double> x) => apply(x);
 
   @override
-  LinearOperator<double> matmul(LinearOperator<double> other) => other;
+  LinearOperator<double> matrixMultiply(LinearOperator<double> other) => other;
 }
 
 void main() {

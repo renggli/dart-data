@@ -84,7 +84,7 @@ class InverseGammaDistribution extends ContinuousDistribution {
     if (x <= 0.0 || x == double.infinity) return double.negativeInfinity;
     return -(shape + 1.0) * log(x) -
         scale / x -
-        gammaLn(shape) +
+        logGamma(shape) +
         shape * log(scale);
   }
 
@@ -106,7 +106,7 @@ class InverseGammaDistribution extends ContinuousDistribution {
 
   @override
   double inverseCumulativeProbability(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     if (probability == 0.0) return 0.0;
     if (probability == 1.0) return double.infinity;
     return scale / gammaQInv(shape, probability);
@@ -114,7 +114,7 @@ class InverseGammaDistribution extends ContinuousDistribution {
 
   @override
   double inverseSurvival(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     if (probability == 0.0) return double.infinity;
     if (probability == 1.0) return 0.0;
     return scale / gammaPInv(shape, probability);

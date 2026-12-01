@@ -62,8 +62,8 @@ void main() {
           .isLessOrEqual(1e-6 * (1.0 + 1e-12));
 
       check(() => dist.inverseCumulativeProbability(-0.1))
-          .throws<InvalidProbability>();
-      check(() => dist.inverseSurvival(1.1)).throws<InvalidProbability>();
+          .throws<InvalidProbabilityError>();
+      check(() => dist.inverseSurvival(1.1)).throws<InvalidProbabilityError>();
     });
   });
 

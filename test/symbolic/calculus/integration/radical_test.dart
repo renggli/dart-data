@@ -13,7 +13,8 @@ void main() {
     check(antideriv).isNotA<Integral>();
     final diff = antideriv.derivative('x');
     for (final pt in points) {
-      check(diff.evaluate({'x': pt})).isCloseTo(f.evaluate({'x': pt}), 1e-8);
+      check(diff.evaluate(context: {'x': pt}))
+          .isCloseTo(f.evaluate(context: {'x': pt}), 1e-8);
     }
   }
 
@@ -29,7 +30,8 @@ void main() {
       final diff = antideriv.derivative('x');
       for (final pt in points) {
         final env = {...params, 'x': pt};
-        check(diff.evaluate(env)).isCloseTo(f.evaluate(env), 1e-8);
+        check(diff.evaluate(context: env))
+            .isCloseTo(f.evaluate(context: env), 1e-8);
       }
     }
 
@@ -325,13 +327,9 @@ void main() {
                   Expr.parse('sqrt(a + b * x) * sqrt(c + d * x)'))
               .simplify();
       check(
-        diffProd.evaluate({
-          'a': 1.37,
-          'b': 1.78,
-          'c': 2.19,
-          'd': 2.60,
-          'x': 0.5,
-        }),
+        diffProd.evaluate(
+          context: {'a': 1.37, 'b': 1.78, 'c': 2.19, 'd': 2.60, 'x': 0.5},
+        ),
       ).isCloseTo(0.0, 1e-9);
 
       final linDenom = Expr.parse(
@@ -344,15 +342,17 @@ void main() {
                   ))
               .simplify();
       check(
-        diffLin.evaluate({
-          'A': 1.1,
-          'B': 1.5,
-          'b': 1.3,
-          'c': 1.7,
-          'd': 2.1,
-          'e': 2.5,
-          'x': 0.7,
-        }),
+        diffLin.evaluate(
+          context: {
+            'A': 1.1,
+            'B': 1.5,
+            'b': 1.3,
+            'c': 1.7,
+            'd': 2.1,
+            'e': 2.5,
+            'x': 0.7,
+          },
+        ),
       ).isCloseTo(0.0, 1e-9);
 
       verifyAntiderivative(
@@ -372,8 +372,11 @@ void main() {
           (oppRad.derivative('x') -
                   Expr.parse('1 / (sqrt(-3 * x - 2) * sqrt(3 * x + 2))'))
               .simplify();
-      check(diffOpp.evaluateComplex({'x': const Complex(0.37, 0.29)}).abs())
-          .isCloseTo(0.0, 1e-9);
+      check(
+        diffOpp
+            .evaluateComplex(context: {'x': const Complex(0.37, 0.29)})
+            .abs(),
+      ).isCloseTo(0.0, 1e-9);
 
       final complexTrig = Expr.parse(
         '(i * a * tan(c + d * x) + a) * cot(c + d * x)^2',
@@ -413,9 +416,9 @@ void main() {
       final integrand = Expr.parse('(2 + 3 * x^2)^(9/2) / x^15');
       for (final px in const [0.4, 0.9, 1.5]) {
         final env = {'x': px};
-        final expected = integrand.evaluate(env);
+        final expected = integrand.evaluate(context: env);
         check(
-          chebExt.derivative('x').evaluate(env) - expected,
+          chebExt.derivative('x').evaluate(context: env) - expected,
         ).isCloseTo(0.0, 1e-12 * (expected.abs() > 1.0 ? expected.abs() : 1.0));
       }
 
@@ -433,8 +436,9 @@ void main() {
       check(negSq.anyNode((n) => n is Integral)).isFalse;
       final cEnv = {'x': const Complex(0.7, 0.4)};
       check(
-        (negSq.derivative('x').evaluateComplex(cEnv) -
-                Expr.parse('sqrt(-9 * x^2 + 12 * x - 4)').evaluateComplex(cEnv))
+        (negSq.derivative('x').evaluateComplex(context: cEnv) -
+                Expr.parse('sqrt(-9 * x^2 + 12 * x - 4)')
+                    .evaluateComplex(context: cEnv))
             .abs(),
       ).isCloseTo(0.0, 1e-11);
 
@@ -451,9 +455,9 @@ void main() {
         ]) {
           final env = {'x': pt};
           check(
-            (biquad.derivative('x').evaluateComplex(env) -
+            (biquad.derivative('x').evaluateComplex(context: env) -
                     Expr.parse('1 / (x * sqrt(-x^4 + x^2 - 1))')
-                        .evaluateComplex(env))
+                        .evaluateComplex(context: env))
                 .abs(),
           ).isCloseTo(0.0, 1e-11);
         }
@@ -476,9 +480,9 @@ void main() {
         'x': const Complex(0.6, 0.5),
       };
       check(
-        (symQuad.derivative('x').evaluateComplex(envSym) -
+        (symQuad.derivative('x').evaluateComplex(context: envSym) -
                 Expr.parse('1 / sqrt(a * x^2 + b * x + c)')
-                    .evaluateComplex(envSym))
+                    .evaluateComplex(context: envSym))
             .abs(),
       ).isCloseTo(0.0, 1e-11);
 
@@ -510,9 +514,9 @@ void main() {
         {'b': -1.7, 'x': 0.7},
       ]) {
         check(
-          linPair.derivative('x').evaluate(env) -
+          linPair.derivative('x').evaluate(context: env) -
               Expr.parse('1 / (sqrt(-b * x + 3) * sqrt(b * x + 2))')
-                  .evaluate(env),
+                  .evaluate(context: env),
         ).isCloseTo(0.0, 1e-11);
       }
 
@@ -526,9 +530,9 @@ void main() {
         {'a': -1.4, 'x': -0.35},
       ]) {
         check(
-          unitPair.derivative('x').evaluate(env) -
+          unitPair.derivative('x').evaluate(context: env) -
               Expr.parse('(a * x + 1) / (sqrt(a * x) * sqrt(-a * x + 1))')
-                  .evaluate(env),
+                  .evaluate(context: env),
         ).isCloseTo(0.0, 1e-11);
       }
       final complexUnitEnv = {
@@ -536,9 +540,9 @@ void main() {
         'x': const Complex(0.37, 0.29),
       };
       check(
-        (unitPair.derivative('x').evaluateComplex(complexUnitEnv) -
+        (unitPair.derivative('x').evaluateComplex(context: complexUnitEnv) -
                 Expr.parse('(a * x + 1) / (sqrt(a * x) * sqrt(-a * x + 1))')
-                    .evaluateComplex(complexUnitEnv))
+                    .evaluateComplex(context: complexUnitEnv))
             .abs(),
       ).isCloseTo(0.0, 1e-11);
     });
@@ -558,7 +562,8 @@ void main() {
           check(antideriv == Expr.parse('x')).isFalse;
           final env = {'x': 8.0, 'a': 3.5, 'b': 1.2};
           check(
-            (antideriv.derivative('x').evaluate(env) - integrand.evaluate(env))
+            (antideriv.derivative('x').evaluate(context: env) -
+                    integrand.evaluate(context: env))
                 .abs(),
           ).isCloseTo(0.0, 1e-9);
         }
@@ -574,7 +579,8 @@ void main() {
       check(antideriv == Expr.parse('_u0')).isFalse;
       final env = {'_u0': 8.0, 'a': 3.5, 'b': 1.2};
       check(
-        (antideriv.derivative('_u0').evaluate(env) - integrand.evaluate(env))
+        (antideriv.derivative('_u0').evaluate(context: env) -
+                integrand.evaluate(context: env))
             .abs(),
       ).isCloseTo(0.0, 1e-9);
     });
@@ -592,7 +598,8 @@ void main() {
         final antideriv = integrand.integrate('x');
         check(antideriv.anyNode((n) => n is Integral)).isFalse;
         check(
-          (antideriv.derivative('x').evaluate(env) - integrand.evaluate(env))
+          (antideriv.derivative('x').evaluate(context: env) -
+                  integrand.evaluate(context: env))
               .abs(),
         ).isCloseTo(0.0, 1e-7);
       }
@@ -629,7 +636,8 @@ void main() {
         final antideriv = integrand.integrate('x');
         check(antideriv.anyNode((n) => n is Integral)).isFalse;
         check(
-          (antideriv.derivative('x').evaluate(env) - integrand.evaluate(env))
+          (antideriv.derivative('x').evaluate(context: env) -
+                  integrand.evaluate(context: env))
               .abs(),
         ).isCloseTo(0.0, 1e-7);
       }
@@ -653,7 +661,8 @@ void main() {
         );
         check(anti.anyNode((n) => n is Integral)).isFalse;
         check(
-          (anti.derivative('x').evaluate({'x': pt}) - expr.evaluate({'x': pt}))
+          (anti.derivative('x').evaluate(context: {'x': pt}) -
+                  expr.evaluate(context: {'x': pt}))
               .abs(),
         ).isCloseTo(0.0, 1e-8);
       }
@@ -667,8 +676,8 @@ void main() {
         check(anti.anyNode((n) => n is Integral)).isFalse;
         final cEnv = {'x': const Complex(0.3, 0.4)};
         check(
-          (anti.derivative('x').evaluateComplex(cEnv) -
-                  expr.evaluateComplex(cEnv))
+          (anti.derivative('x').evaluateComplex(context: cEnv) -
+                  expr.evaluateComplex(context: cEnv))
               .abs(),
         ).isCloseTo(0.0, 1e-7);
       }
@@ -676,8 +685,9 @@ void main() {
       final realHalf = Expr.parse('x * (x + 1)^0.5').integrate('x');
       check(realHalf.anyNode((n) => n is Integral)).isFalse;
       check(
-        (realHalf.derivative('x').evaluate(const {'x': 1.2}) -
-                Expr.parse('x * (x + 1)^0.5').evaluate(const {'x': 1.2}))
+        (realHalf.derivative('x').evaluate(context: const {'x': 1.2}) -
+                Expr.parse('x * (x + 1)^0.5')
+                    .evaluate(context: const {'x': 1.2}))
             .abs(),
       ).isCloseTo(0.0, 1e-8);
 

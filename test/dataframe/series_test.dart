@@ -56,7 +56,7 @@ void main() {
       final series = TypedSeries<double>.fromList('f64', originalList);
 
       check(series.data).isA<Float64List>();
-      check(series.dataType).equals(DataType.float64);
+      check(series.type).equals(DataType.float64);
       check(series.hasNulls).isFalse;
       check(series.nullCount).equals(0);
 
@@ -285,7 +285,7 @@ void main() {
         () => TypedSeries<double>(
           name: 'x',
           data: [1.0, 2.0],
-          dataType: DataType.float64,
+          type: DataType.float64,
           mask: ValidityMask(3),
         ),
       ).throws<ArgumentError>();
@@ -307,17 +307,17 @@ void main() {
           5000000000,
           -5000000000,
         ]);
-        check(s64.dataType).equals(DataType.int64);
+        check(s64.type).equals(DataType.int64);
         check(s64.toList()).deepEquals([1, 5000000000, -5000000000]);
 
         final s32 = TypedSeries<int>.fromList('small', [1, 100, -100]);
-        check(s32.dataType).equals(DataType.int32);
+        check(s32.type).equals(DataType.int32);
       },
     );
 
     test('Series equality, hashCode, mixed num, and mask/filter errors', () {
       final mixedNum = Series<num>.fromList('mixed', [1, 2.5, 3]);
-      check(mixedNum.dataType).equals(DataType.float64);
+      check(mixedNum.type).equals(DataType.float64);
       check(mixedNum.toList()).deepEquals([1.0, 2.5, 3.0]);
 
       final s1 = Series<int>.fromList('a', [1, null, 3]);
@@ -348,7 +348,7 @@ void main() {
         () => ObjectSeries<String>(
           name: 'o',
           data: ['a'],
-          dataType: DataType.string,
+          type: DataType.string,
           mask: ValidityMask(2),
         ),
       ).throws<ArgumentError>();
@@ -619,8 +619,8 @@ void main() {
           .isCloseTo(2.5, 1e-12); // sample var: sum((x-3)^2)/4 = 10/4 = 2.5
       check(s.variance(population: true)!)
           .isCloseTo(2.0, 1e-12); // pop var: 10/5 = 2.0
-      check(s.std()!).isCloseTo(1.5811388300841898, 1e-12);
-      check(s.median()).equals(3.0);
+      check(s.standardDeviation()!).isCloseTo(1.5811388300841898, 1e-12);
+      check(s.median).equals(3.0);
       check(s.quantile(0.0)).equals(1.0);
       check(s.quantile(0.5)).equals(3.0);
       check(s.quantile(1.0)).equals(5.0);
@@ -639,30 +639,30 @@ void main() {
       check(withNulls.max).equals(30.0);
       check(withNulls.mean).equals(20.0);
       check(withNulls.variance()!).isCloseTo(100.0, 1e-12);
-      check(withNulls.std()!).isCloseTo(10.0, 1e-12);
-      check(withNulls.median()).equals(20.0);
+      check(withNulls.standardDeviation()!).isCloseTo(10.0, 1e-12);
+      check(withNulls.median).equals(20.0);
 
       final withNaN = TypedSeries<double>.fromList('x', [1.0, double.nan, 3.0]);
       check(withNaN.variance()!.isNaN).isTrue;
-      check(withNaN.std()!.isNaN).isTrue;
-      check(withNaN.median()!.isNaN).isTrue;
+      check(withNaN.standardDeviation()!.isNaN).isTrue;
+      check(withNaN.median!.isNaN).isTrue;
       check(withNaN.quantile(0.5)!.isNaN).isTrue;
 
       final single = TypedSeries<double>.fromList('x', [42.0]);
       check(single.count).equals(1);
       check(single.variance()).isNull; // sample variance requires n >= 2
       check(single.variance(population: true)).equals(0.0);
-      check(single.std()).isNull;
-      check(single.std(population: true)).equals(0.0);
-      check(single.median()).equals(42.0);
+      check(single.standardDeviation()).isNull;
+      check(single.standardDeviation(population: true)).equals(0.0);
+      check(single.median).equals(42.0);
 
       final empty = TypedSeries<double>.fromList('x', []);
       check(empty.count).equals(0);
       check(empty.min).isNull;
       check(empty.max).isNull;
       check(empty.variance()).isNull;
-      check(empty.std()).isNull;
-      check(empty.median()).isNull;
+      check(empty.standardDeviation()).isNull;
+      check(empty.median).isNull;
       check(empty.quantile(0.5)).isNull;
 
       check(() => withNulls.quantile(-0.1)).throws<RangeError>();
@@ -675,8 +675,8 @@ void main() {
       check(sMixed.min).equals(false);
       check(sMixed.max).equals(true);
       check(sMixed.variance()).isNull;
-      check(sMixed.std()).isNull;
-      check(sMixed.median()).isNull;
+      check(sMixed.standardDeviation()).isNull;
+      check(sMixed.median).isNull;
       check(sMixed.quantile(0.5)).isNull;
 
       final sAllTrue = BoolSeries.fromList('b', [true, true]);
@@ -712,14 +712,14 @@ void main() {
       check(sNum.sum).equals(60);
       check(sNum.mean).equals(20.0);
       check(sNum.variance()!).isCloseTo(100.0, 1e-12);
-      check(sNum.std()!).isCloseTo(10.0, 1e-12);
-      check(sNum.median()).equals(20.0);
+      check(sNum.standardDeviation()!).isCloseTo(10.0, 1e-12);
+      check(sNum.median).equals(20.0);
       check(sNum.quantile(0.5)).equals(20.0);
 
       final sArrow = StringSeries.fromList('a', ['x', 'y']);
       check(sArrow.variance()).isNull;
-      check(sArrow.std()).isNull;
-      check(sArrow.median()).isNull;
+      check(sArrow.standardDeviation()).isNull;
+      check(sArrow.median).isNull;
       check(sArrow.quantile(0.5)).isNull;
     });
 
@@ -732,15 +732,15 @@ void main() {
       final objNum = ObjectSeries<Object?>(
         name: 'n',
         data: [10, 20, null, 40, 50],
-        dataType: DataType.object,
+        type: DataType.object,
         mask: ValidityMask(5)..setNull(2),
       );
       check(objNum.sum).equals(120);
       check(objNum.mean).equals(30.0);
       check(objNum.variance()!).isCloseTo(333.3333333333333, 1e-9);
       check(objNum.variance(population: true)!).isCloseTo(250.0, 1e-9);
-      check(objNum.std()!).isCloseTo(math.sqrt(1000 / 3), 1e-9);
-      check(objNum.median()).equals(30.0);
+      check(objNum.standardDeviation()!).isCloseTo(math.sqrt(1000 / 3), 1e-9);
+      check(objNum.median).equals(30.0);
       check(objNum.quantile(1.0)).equals(50.0);
       check(() => objNum.quantile(-0.1)).throws<RangeError>();
       check(() => objNum.quantile(double.nan)).throws<RangeError>();
@@ -748,7 +748,7 @@ void main() {
       final objNan = ObjectSeries<Object?>(
         name: 'nan',
         data: [1.0, double.nan],
-        dataType: DataType.object,
+        type: DataType.object,
       );
       check(objNan.variance()!).isNaN;
       check(objNan.quantile(0.5)!).isNaN;
@@ -756,7 +756,7 @@ void main() {
       final objEmpty = ObjectSeries<Object?>(
         name: 'empty',
         data: [null, null],
-        dataType: DataType.object,
+        type: DataType.object,
         mask: ValidityMask(2)
           ..setNull(0)
           ..setNull(1),
@@ -764,13 +764,13 @@ void main() {
       check(objEmpty.sum).isNull;
       check(objEmpty.mean).isNull;
       check(objEmpty.variance()).isNull;
-      check(objEmpty.std()).isNull;
+      check(objEmpty.standardDeviation()).isNull;
       check(objEmpty.quantile(0.5)).isNull;
 
       final objNonNum = ObjectSeries<Object?>(
         name: 's',
         data: ['a', 'b'],
-        dataType: DataType.object,
+        type: DataType.object,
       );
       check(objNonNum.sum).isNull;
       check(objNonNum.variance()).isNull;
@@ -779,7 +779,7 @@ void main() {
       final objSort = ObjectSeries<Object?>(
         name: 'sort',
         data: [null, 2.0, double.nan, 1.0],
-        dataType: DataType.object,
+        type: DataType.object,
         mask: ValidityMask(4)..setNull(0),
       );
       final sortedFirst = objSort.sort(nullsLast: false);
@@ -811,12 +811,12 @@ void main() {
       final sInt = ObjectSeries<Object?>(
         name: 'n',
         data: [0, 1],
-        dataType: DataType.object,
+        type: DataType.object,
       );
       final sDbl = ObjectSeries<Object?>(
         name: 'n',
         data: [-0.0, 1.0],
-        dataType: DataType.object,
+        type: DataType.object,
       );
       check(sInt == sDbl).isTrue;
       check(sInt.hashCode).equals(sDbl.hashCode);
@@ -840,7 +840,7 @@ void main() {
 
       final unsorted = TypedSeries<int>.fromList('q', [50, 10, 40, 20, 30]);
       check(unsorted.quantile(0.25)).equals(20.0);
-      check(unsorted.median()).equals(30.0);
+      check(unsorted.median).equals(30.0);
       check(unsorted.quantile(0.75)).equals(40.0);
     });
 
@@ -848,7 +848,7 @@ void main() {
       final objNaN = ObjectSeries<Object?>(
         name: 'm',
         data: [2.0, double.nan, 1.0],
-        dataType: DataType.object,
+        type: DataType.object,
       );
       check((objNaN.min as num).isNaN).isTrue;
       check((objNaN.max as num).isNaN).isTrue;
@@ -856,7 +856,7 @@ void main() {
       final objMixed = ObjectSeries<Object?>(
         name: 'm',
         data: [1, 'a', true],
-        dataType: DataType.object,
+        type: DataType.object,
       );
       check(objMixed.min).isNull;
       check(objMixed.max).isNull;
@@ -871,7 +871,7 @@ void main() {
       final nullableObj = ObjectSeries<Object?>(
         name: 'o',
         data: [1, null, 3],
-        dataType: DataType.numeric,
+        type: DataType.numeric,
         mask: ValidityMask(3)..setNull(1),
       );
       check(nullableObj.tryFillNull(2.0)!.toList()).deepEquals([1, 2.0, 3]);
@@ -881,7 +881,7 @@ void main() {
       final unmaskedNullObj = ObjectSeries<Object?>(
         name: 'u',
         data: [1, null, 3],
-        dataType: DataType.object,
+        type: DataType.object,
       );
       check(unmaskedNullObj.sort(nullsLast: false).toList())
           .deepEquals([null, 1, 3]);
@@ -908,7 +908,7 @@ void main() {
       final oMask = ObjectSeries<Object?>(
         name: 'om',
         data: ['a', '', 'b'],
-        dataType: DataType.object,
+        type: DataType.object,
         mask: ValidityMask(3)..setNull(1),
       );
       check(oMask.permute([1, 2]).toList()).deepEquals(<Object?>[null, 'b']);
@@ -919,7 +919,7 @@ void main() {
           .deepEquals([1.5, 2.5]);
 
       final numIntSeries = TypedSeries<num>.fromList('ni', [1, 2, 3]);
-      check(numIntSeries.dataType).equals(DataType.int32);
+      check(numIntSeries.type).equals(DataType.int32);
       check(numIntSeries.toList()).deepEquals([1, 2, 3]);
 
       final boolFiltered = BoolSeries.fromList('bf', [
@@ -939,7 +939,7 @@ void main() {
       final unmaskedMultiNull = ObjectSeries<Object?>(
         name: 'um',
         data: [null, 2, null, 1],
-        dataType: DataType.object,
+        type: DataType.object,
       );
       check(unmaskedMultiNull.sort(nullsLast: false).toList())
           .deepEquals([null, null, 1, 2]);

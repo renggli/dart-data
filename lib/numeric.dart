@@ -39,7 +39,7 @@
 ///   [WindowType]), discrete cosine transforms ([dct], [idct]), short-time
 ///   Fourier transforms ([stft], [istft]), convolution/correlation ([convolve],
 ///   [correlate], [ConvolutionMode]), and FIR/IIR filtering ([filterSignal],
-///   [filtfilt]).
+///   [filterZeroPhase]).
 ///
 /// ## Example
 ///

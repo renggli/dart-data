@@ -12,13 +12,13 @@
 
 ## Key Features
 
-- **Tensors & Multi-dimensional Arrays**: Zero-copy strided layouts, standard factories (`zeros`, `ones`, `identity`, `range`, `linearSpaced`, conditional `select`), multidimensional slicing, broadcasting, vectorized trig/power/clamping/rounding, indexing & sorting (`filter`, `gather`, `scatter`, `take`, `repeat`, `sort`, `cumsum`, `cumprod`), unboxed `Float64Tensor` `Vforce`/`Blas` kernels, zero-copy `asMatrixView`/`asVectorView` linear bridges, einsum, and tensor contraction.
+- **Tensors & Multi-dimensional Arrays**: Zero-copy strided layouts, standard factories (`zeros`, `ones`, `identity`, `range`, `linearSpaced`, conditional `select`), multidimensional slicing, broadcasting, vectorized trig/power/clamping/rounding, indexing & sorting (`filter`, `gather`, `scatter`, `take`, `repeat`, `sort`, `cumulativeSum`, `cumulativeProduct`), unboxed `Float64Tensor` `Vforce`/`Blas` kernels, zero-copy `asMatrixView`/`asVectorView` linear bridges, einsum, and tensor contraction.
 - **Hardware Acceleration**: Dynamic native FFI discovery for real and complex BLAS (GEMM, GEMV, ZGEMM, ZGEMV, SYRK, SYMM, SYR2, TRMM, TRSM, TRMV, TRSV, AXPY, SCAL, DOT, NRM2), double/single/complex LAPACK (GESV, ZGESV, GELS, POTRF, GETRF, GETRI, GEQRF, ORGQR, SYEV, GEEV, ZGEEV, GESVD), cross-platform FFT (Apple Accelerate vDSP and FFTW3), and Apple vForce/vDSP vector math via direct leaf `@ffi.Native` bindings (and cached `DynamicLibrary.lookup` leaf bindings on Windows), with SIMD-accelerated pure Dart fallbacks.
-- **Linear Algebra**: Vectors and Matrices, zero-cost `Float64Matrix`, `Float64Vector`, `Float32Matrix`, and `Float32Vector` extension types, full dense decompositions (Cholesky, LU, QR, SVD with `nullSpace`, real and complex Eigenvalue), matrix functions (`expm`, `sqrtm`, `logm`), matrix norms and condition numbers, sparse CSR/CSC/COO multiplication and triangular solvers, fill-reducing RCM/AMD orderings with `SparseCholesky` and `SparseLU`, preconditioners (`Jacobi`, `SSOR`, `ILU(0)`, `IC(0)`), and preconditioned iterative Krylov solvers (`Conjugate Gradient`, `GMRES`, `BiCGSTAB`, `MINRES`, `LSQR`).
+- **Linear Algebra**: Vectors and Matrices, zero-cost `Float64Matrix`, `Float64Vector`, `Float32Matrix`, and `Float32Vector` extension types, full dense decompositions (Cholesky, LU, QR, SVD with `nullSpace`, real and complex Eigenvalue), matrix functions (`expm`, `sqrtm`, `logm`), matrix norms and condition numbers, sparse CSR/CSC/COO multiplication and triangular solvers, fill-reducing RCM/AMD orderings with `SparseCholesky` and `SparseLu`, preconditioners (`Jacobi`, `SSOR`, `ILU(0)`, `IC(0)`), and preconditioned iterative Krylov solvers (`Conjugate Gradient`, `GMRES`, `BiCGSTAB`, `MINRES`, `LSQR`).
 - **Columnar DataFrames & Arrow**: Apache Arrow-aligned columnar tables with typed numeric, UTF-8 string, boolean, `DateTime`/`Duration`, and dictionary-encoded `CategoricalSeries` columns, eager vectorized expressions, rolling/expanding windows, relational joins, grouping, streaming CSV/TSV parser, JSON orientations, Arrow IPC streaming and `.arrow` file formats (with pure-Dart LZ4 Frame compression), and the Arrow C Data interface for zero-copy memory sharing with Python, C++, DuckDB, and Polars.
 - **Exact Symbolic Mathematics**: Symbolic expression ASTs, exact numeric tower (`IntegerNumber`, `FractionNumber`, `RealNumber`, `ComplexNumber`), canonical simplification under domain assumptions, closed-form summation and products, exact calculus (derivatives, integration, limits, power series), polynomial/transcendental equation and ODE solving (`solveOde`), Gröbner bases, multivariable calculus (`gradient`, `hessian`, `jacobian`, `laplacian`, `divergence`, `curl`), exact symbolic matrix algebra, LaTeX/MathML generation, and fast bytecode VM compilation to Dart closures (`toFunction1D`, `toComplexFunction1D`).
 - **Probability & Statistics**: 30 continuous, discrete, and multivariate probability distributions with exact probability density, cumulative probability, and quantile calculations, random sampling, descriptive statistics, Pearson/Spearman/Kendall correlation, PCA, hypothesis testing (t-tests, ANOVA, Kruskal-Wallis, Chi-squared, Fisher's exact, Kolmogorov-Smirnov, Mann-Whitney U, Wilcoxon, Jarque-Bera, Shapiro-Wilk, multiple-testing p-value corrections via `adjustPValues`), applied regression (`OrdinaryLeastSquares`, `fitGlm`, `fitRidge`, `fitLasso`), `KernelDensity` estimation, time-series diagnostics (`acf`, `pacf`, `ljungBoxTest`), and Bootstrap & Jackknife resampling.
-- **Numeric Algorithms, Polynomials & Special Functions**: Differential equations (`solveOde` with Dormand-Prince 45, RK4, BDF2, and L-stable 5th-order `radau5`, continuous dense output `OdeSolution.at`, and root-finding `OdeEvent`s), nonlinear optimization (`minimize` with Nelder-Mead, BFGS, L-BFGS, native active-set L-BFGS-B, Brent, and augmented Lagrangian constraints) and linear programming (`solveLinearProgram`), numerical integration (`integrate` with adaptive Simpson and Gauss-Kronrod, `integrate2D`, and N-D cubature `integrateN`), root finding (`solve` with Brent-Dekker, Newton-Raphson, Bisection, and `solveSystem`), 1D/2D interpolation (Linear, Cubic Spline, PCHIP, Lagrange, Nearest/Step, Bilinear, Bicubic), curve fitting (`curveFit`, `leastSquares`, `linearRegression`, `polynomialRegression`, `fitNonlinear`), coordinate sampling & adaptive curve sampling (`linearSpaced`, `sampleCurve`), cross-platform 1D/2D FFT & signal processing (`rfft`/`irfft`, `dct`/`idct`, `window`, `stft`/`istft`, `convolve`, `correlate`, `filterSignal`, `filtfilt`), typed univariate polynomials (`Polynomial` with Newton `interpolate`, FFT multiplication, and balanced real/complex companion roots), Padé approximation (`RationalFunction.pade`), spectral `ChebyshevSeries` approximation on `[a, b]`, and real/complex special functions (Γ, B, ψ, ζ, Li_s, erf/erfc/erfi, Fresnel S/C, exponential/trig/hyperbolic integrals, Bessel J_ν/Y_ν/I_ν/K_ν, elliptic K/E/F/Π, hypergeometric 1F1/2F1/pFq, and Lambert W).
+- **Numeric Algorithms, Polynomials & Special Functions**: Differential equations (`solveOde` with Dormand-Prince 45, RK4, BDF2, and L-stable 5th-order `radau5`, continuous dense output `OdeSolution.at`, and root-finding `OdeEvent`s), nonlinear optimization (`minimize` with Nelder-Mead, BFGS, L-BFGS, native active-set L-BFGS-B, Brent, and augmented Lagrangian constraints) and linear programming (`solveLinearProgram`), numerical integration (`integrate` with adaptive Simpson and Gauss-Kronrod, `integrate2D`, and N-D cubature `integrateN`), root finding (`solve` with Brent-Dekker, Newton-Raphson, Bisection, and `solveSystem`), 1D/2D interpolation (Linear, Cubic Spline, PCHIP, Lagrange, Nearest/Step, Bilinear, Bicubic), curve fitting (`curveFit`, `leastSquares`, `linearRegression`, `polynomialRegression`, `fitNonlinear`), coordinate sampling & adaptive curve sampling (`linearSpaced`, `sampleCurve`), cross-platform 1D/2D FFT & signal processing (`rfft`/`irfft`, `dct`/`idct`, `window`, `stft`/`istft`, `convolve`, `correlate`, `filterSignal`, `filterZeroPhase`), typed univariate polynomials (`Polynomial` with Newton `interpolate`, FFT multiplication, and balanced real/complex companion roots), Padé approximation (`RationalFunction.pade`), spectral `ChebyshevSeries` approximation on `[a, b]`, and real/complex special functions (Γ, B, ψ, ζ, Li_s, erf/erfc/erfi, Fresnel S/C, exponential/trig/hyperbolic integrals, Bessel J_ν/Y_ν/I_ν/K_ν, elliptic K/E/F/Π, hypergeometric 1F1/2F1/pFq, and Lambert W).
 
 ## Targeted Imports & Bundle Size
 
@@ -67,11 +67,11 @@ void main() {
   final aT = a.transpose(); // shape [3, 2]
 
   // Matrix multiplication: [2, 3] x [3, 2] -> [2, 2]
-  final product = a.matmul(aT);
+  final product = a.matrixMultiply(aT);
   print(product.toNestedList()); // [[14.0, 32.0], [32.0, 77.0]]
 
   // Slicing along axes
-  final slice = a.slice(const [Slice(0, 1), Slice.all]); // row 0
+  final slice = a.slice(const [Slice(start: 0, end: 1), Slice.all]); // row 0
   print(slice.shape); // [1, 3]
 }
 ```
@@ -102,10 +102,10 @@ void main() {
   final lu = matrix.lu;
   final qr = matrix.qr;
   final svd = matrix.svd;
-  print('Determinant (LU): ${lu.det}'); // 16.0
+  print('Determinant (LU): ${lu.determinant}'); // 16.0
   print('Upper triangular R: ${qr.r}');
   print('Singular values: ${svd.s}'); // Vector([~6.5616, ~2.4384])
-  print('Condition number: ${matrix.cond}'); // ~2.6909
+  print('Condition number: ${matrix.conditionNumber}'); // ~2.6909
 }
 ```
 

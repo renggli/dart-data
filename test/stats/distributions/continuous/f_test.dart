@@ -81,8 +81,8 @@ void main() {
       }
 
       check(() => dist.inverseCumulativeProbability(-0.1))
-          .throws<InvalidProbability>();
-      check(() => dist.inverseSurvival(1.1)).throws<InvalidProbability>();
+          .throws<InvalidProbabilityError>();
+      check(() => dist.inverseSurvival(1.1)).throws<InvalidProbabilityError>();
     });
   });
 

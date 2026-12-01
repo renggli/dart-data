@@ -11,7 +11,7 @@ This document describes the achieved architecture across all subsystems of `pack
   - Silent repeated recomputations whenever elements are accessed multiple times.
   - Hidden memory retention chains preventing garbage collection of intermediate buffers.
 - **Implementation & Constraints**:
-  - All arithmetic operators (`+`, `-`, `*`, `/`, `matmul`) across `Tensor`, `Matrix`, and `Vector` are strictly eager.
+  - All arithmetic operators (`+`, `-`, `*`, `/`, `matrixMultiply`) across `Tensor`, `Matrix`, and `Vector` are strictly eager.
   - When an arithmetic operation is invoked, computation executes immediately into a pre-allocated target buffer or a newly allocated contiguous buffer.
   - Structural view operations (`transpose`, `reshape`, `getRange`, `flip`) remain zero-copy by manipulating `Layout` strides and offsets, without wrapping deferred computation logic.
 
@@ -21,7 +21,7 @@ This document describes the achieved architecture across all subsystems of `pack
 - **Implementation & Constraints**:
   - Direct `ByteBuffer` memory inspection utilities reside in `lib/src/type/utils/memory.dart`.
   - `sharesMemory(List a, List b)` and `hasOverlap(TypedData a, TypedData b)` verify whether two storage arrays share underlying physical RAM via byte buffer pointer arithmetic and byte offset inspection.
-  - In `Tensor.unaryOperation`, `binaryOperation`, `matmul`, and `reduction`, memory aliasing between inputs and output targets is detected prior to loop execution.
+  - In `Tensor.unaryOperation`, `binaryOperation`, `matrixMultiply`, and `reduction`, memory aliasing between inputs and output targets is detected prior to loop execution.
   - If hazardous overlap is detected (e.g., writing to a broadcast operand's buffer), intermediate calculations automatically route through a temporary copy buffer before writing to the target.
 
 ### 1.3 Unified Type System & Algebraic Fields
@@ -53,9 +53,9 @@ This document describes the achieved architecture across all subsystems of `pack
     - Expose `asTypedList` property providing direct, unboxed access to the underlying `Float64List` or `Float32List` storage buffer.
     - Fast contiguous element access: inlined indexers bypass generic checks and bounds-checking cascades.
     - Implement inlined arithmetic operators (`+`, `-`, `*`, `/`, `-()`, `scale`) that bypass generic field abstraction and execute contiguous vector loops directly on `Float64List`/`Float32List` buffers.
-    - On `Float64Tensor`: mirror `Tensor` creation factories and conditional selection (`zeros`, `ones`, `identity`, `range`, `linearSpaced`, `select`), dispatch unboxed `matmul` (`Blas.dgemm`), `norm` (`Blas.dnrm2`), scalar reductions (`sumAll`, `meanAll`, `minAll`, `maxAll`, `varianceAll`, `stdAll`), axis reductions and cumulative scans (`sum`, `prod`, `mean`, `min`, `max`, `variance`, `std`, `cumsum`, `cumprod`), and vectorized elementwise ops (`abs`, `sqrt`, `exp`, `log`, `sin`, `cos`, `tan`, `pow`, `powTensor`, `clamp`, `floor`, `ceil`, `round`) via `Vforce` on contiguous views with clean strided fallbacks.
-    - On `Float64Matrix`/`Float32Matrix`: matrix multiplication (`*`) routes directly to native BLAS `dgemm`/`sgemm`, `apply` to `dgemv`/`sgemv`, `syrk` to `dsyrk`/`ssyrk`, and `solve` to LAPACK `dgesv`/`sgesv`.
-    - On `Float64Vector`/`Float32Vector`: algebraic inner product (`dot`) routes directly to BLAS `ddot`/`sdot`, and Euclidean norm (`norm([pNorm = 2])`) routes directly to BLAS `dnrm2`/`snrm2` when `p = 2`.
+    - On `Float64Tensor`: mirror `Tensor` creation factories and conditional selection (`zeros`, `ones`, `identity`, `range`, `linearSpaced`, `select`), dispatch unboxed `matrixMultiply` (`Blas.dgemm`), `norm` (`Blas.dnrm2`), scalar reductions (`sumAll`, `meanAll`, `minAll`, `maxAll`, `varianceAll`, `standardDeviationAll`), axis reductions and cumulative scans (`sum`, `prod`, `mean`, `min`, `max`, `variance`, `standardDeviation`, `cumulativeSum`, `cumulativeProduct`), and vectorized elementwise ops (`abs`, `sqrt`, `exp`, `log`, `sin`, `cos`, `tan`, `pow`, `powTensor`, `clamp`, `floor`, `ceil`, `round`) via `Vforce` on contiguous views with clean strided fallbacks.
+    - On `Float64Matrix`/`Float32Matrix`: matrix multiplication (`*`) routes directly to native BLAS `dgemm`/`sgemm`, `apply` to `dgemv`/`sgemv`, `symmetricRankKUpdate` to `dsyrk`/`ssyrk`, and `solve` to LAPACK `dgesv`/`sgesv`.
+    - On `Float64Vector`/`Float32Vector`: algebraic inner product (`dot`) routes directly to BLAS `ddot`/`sdot`, and Euclidean norm (`norm({pNorm = 2})`) routes directly to BLAS `dnrm2`/`snrm2` when `p = 2`.
     - Seamless subtyping: `Float64Tensor implements Tensor<double>`, `Float64Matrix`/`Float32Matrix implement Matrix<double>`, and `Float64Vector`/`Float32Vector implement Vector<double>`, enabling them to pass transparently into any existing API accepting generic floating-point containers.
 
 ---
@@ -68,8 +68,8 @@ This document describes the achieved architecture across all subsystems of `pack
 - **Implementation & Constraints**:
   - `Layout` (`lib/src/tensor/layout.dart`) models dimensions (`shape`), step sizes (`strides`), buffer displacement (`offset`), and whether storage is contiguous (`isContiguous`).
   - Zero-copy transformations produce new `Layout` instances referencing the same underlying `data` buffer:
-    - `transpose(axes)` / `swapAxes(axis1, axis2)`: Reorder shape and strides arrays.
-    - `squeeze([axis])` / `unsqueeze(axis)`: Remove or insert singleton axes of length `1`.
+    - `transpose({axes})` / `swapAxes(axis1, axis2)`: Reorder shape and strides arrays.
+    - `squeeze({axis})` / `unsqueeze(axis)`: Remove or insert singleton axes of length `1`.
     - `reshape(newShape)`: Recomputes contiguous strides if layout permits; otherwise triggers a contiguous buffer copy.
     - `getRange({required int axis, int? start, int? end, int step = 1})`: Offsets the start pointer and truncates the dimension along `axis`.
     - `flip(axis)`: Negates the stride along `axis` and offsets the pointer to the end of the axis.
@@ -99,7 +99,7 @@ This document describes the achieved architecture across all subsystems of `pack
 - **Implementation & Constraints**:
   - Standard creation & selection constructors on `Tensor<T>` (`zeros`, `ones`, `identity`, `range`, `linearSpaced`, `select`) construct numeric grids and perform 3-way broadcasted conditional selection.
   - Elementwise arithmetic, `Vforce`-accelerated transcendentals (`sqrt`, `exp`, `log`, `sin`, `cos`, `tan`, `pow`, `powTensor`), clamping (`clamp`), and rounding (`floor`, `ceil`, `round`) in `lib/src/tensor/operations/operation.dart` dispatch on `type` rather than runtime element values to guarantee identical VM and `dart2js`/`dart2wasm` semantics.
-  - Reductions in `lib/src/tensor/operations/reduction.dart` (`sum`, `prod`, `mean`, `min`, `max`, `std`, `variance`, `argmin`, `argmax`, `cumsum`, `cumprod`, `sort`, `sortIndices`, and boolean quantifiers `all`, `any`) support arbitrary `axis`, `keepDims`, and `target` options, with overflow-safe Welford mean, `ScaledNormAccumulator` standard deviation / `L_p` norm fallbacks, and deterministic stable sorting with `NaN` placed last.
+  - Reductions in `lib/src/tensor/operations/reduction.dart` (`sum`, `prod`, `mean`, `min`, `max`, `standardDeviation`, `variance`, `argMin`, `argMax`, `cumulativeSum`, `cumulativeProduct`, `sort`, `sortIndices`, and boolean quantifiers `all`, `any`) support arbitrary `axis`, `keepDims`, and `target` options, with overflow-safe Welford mean, `ScaledNormAccumulator` standard deviation / `L_p` norm fallbacks, and deterministic stable sorting with `NaN` placed last.
   - Axis reductions maintain accumulator buffers and stride directly along fibers without per-element coordinate allocation.
   - Element-wise comparisons include `equalTo` and `notEqualTo`; boolean operations include `~`, `&`, `|`, and `^`.
   - Structural & indexing operations in `lib/src/tensor/operations/manipulation.dart`:
@@ -112,7 +112,7 @@ This document describes the achieved architecture across all subsystems of `pack
     - `filter`: Selects elements where a matching-shape boolean mask is `true` into a flat 1D tensor.
     - `gather` / `scatter` / `take` / `repeat`: Axis-aware indexing, scattering, slice selection, and element repetition supporting negative indices wrapped modulo axis length.
   - Multi-axis strided slicing in `lib/src/tensor/layout.dart` and `lib/src/tensor/tensor.dart`:
-    - `Slice(start, end, step)`: Specifies range and stride per axis, with `Slice.all` selecting all elements.
+    - `Slice({start, end, step})`: Specifies range and stride per axis, with `Slice.all` selecting all elements.
     - `Layout.slice(slices)` and `Tensor.slice(slices)`: Constructs zero-copy strided views recalculating `offset`, `shape`, `strides`, `length`, and `isContiguous`.
     - Conforms to Python/NumPy slicing rules: supports positive and negative steps (reversals), open-ended bounds (`null`), negative indices wrapping relative to dimension length, and boundary clamping for out-of-bounds indices. Missing trailing slices default to `Slice.all`.
 
@@ -120,16 +120,16 @@ This document describes the achieved architecture across all subsystems of `pack
 
 - **Reasoning**: Deep learning, graphics, and multivariate Kalman filters require batched matrix multiplication over arbitrary leading batch axes: `(..., M, K) x (..., K, N) -> (..., M, N)`.
 - **Implementation & Constraints**:
-  - `matmul` (`lib/src/tensor/operations/matmul.dart`) validates that inner dimensions match (`K`).
+  - `matrixMultiply` (`lib/src/tensor/operations/matmul.dart`) validates that inner dimensions match (`K`).
   - Evaluates outer batch iterations over Cartesian product of leading batch dimensions, executing 2D slice multiplications across contiguous sub-matrices.
 
-### 2.6 Generalized Tensor Contraction & Einstein Summation (`tensordot`, `einsum`)
+### 2.6 Generalized Tensor Contraction & Einstein Summation (`tensorDot`, `einsum`)
 
 - **Reasoning**: Scientific computing, quantum mechanics, and deep learning architectures require multi-axis tensor contractions and declarative index reductions.
 - **Implementation & Constraints**:
-  - `tensordot` (`lib/src/tensor/operations/contraction.dart`): Contracts arbitrary subsets of axes between two tensors. Permutes free and contracted axes to form contiguous 2D block shapes, dispatches to accelerated 2D `matmul` (mapping to BLAS GEMM when float32/float64), and reshapes to output dimensions.
+  - `tensorDot` (`lib/src/tensor/operations/contraction.dart`): Contracts arbitrary subsets of axes between two tensors. Permutes free and contracted axes to form contiguous 2D block shapes, dispatches to accelerated 2D `matrixMultiply` (mapping to BLAS GEMM when float32/float64), and reshapes to output dimensions.
   - `innerProduct` and `outerProduct`: Specialized contractions representing full multi-axis inner products (yielding rank-0 scalar tensors) and zero-contraction outer products.
-  - `einsum` (`lib/src/tensor/operations/einsum.dart`): Evaluates Einstein summation convention matching NumPy notation (e.g. `'ij,jk->ik'`, `'ii->'`, `'ij,ij->ij'`, `'bij,bjk->bik'`, `'i,j,k->ijk'`). Validates alphabetic subscript labels, strips arbitrary whitespace, parses explicit (`->`) and implicit output conventions, routes 2-operand Hadamard products to aligned element-wise multiplication and 2-operand contractions to `matmul`, and executes universal multi-index odometer evaluation for general contractions, diagonals, traces, and batched equations.
+  - `einsum` (`lib/src/tensor/operations/einsum.dart`): Evaluates Einstein summation convention matching NumPy notation (e.g. `'ij,jk->ik'`, `'ii->'`, `'ij,ij->ij'`, `'bij,bjk->bik'`, `'i,j,k->ijk'`). Validates alphabetic subscript labels, strips arbitrary whitespace, parses explicit (`->`) and implicit output conventions, routes 2-operand Hadamard products to aligned element-wise multiplication and 2-operand contractions to `matrixMultiply`, and executes universal multi-index odometer evaluation for general contractions, diagonals, traces, and batched equations.
 
 ---
 
@@ -139,10 +139,10 @@ This document describes the achieved architecture across all subsystems of `pack
 
 - **Reasoning**: Rather than maintaining duplicate storage hierarchies, dense matrices and vectors are thin, zero-copy, rank-constrained wrappers around `Tensor<T>`.
 - **Implementation & Constraints**:
-  - `Matrix<T>` wraps a `Tensor<T>` where `rank == 2`. Dimensions are `rowCount = shape[0]` and `colCount = shape[1]`.
+  - `Matrix<T>` wraps a `Tensor<T>` where `rank == 2`. Dimensions are `rowCount = shape[0]` and `columnCount = shape[1]`.
   - `Vector<T>` wraps a `Tensor<T>` where `rank == 1`. Dimension is `length = shape[0]`.
   - `TensorLinearViewExtension` (`asMatrixView()`, `asVectorView()`) and `Float64TensorLinearViewExtension` in `lib/src/linear/tensor_view.dart` construct zero-copy rank-validated `Matrix<T>`/`Vector<T>` (and `Float64Matrix`/`Float64Vector`) views directly over strided tensors without copying.
-  - Operations like `matrix.transposed`, `matrix.conjugateTranspose`, `matrix.row(i)`, `matrix.col(j)`, and `matrix.diagonal()` return views or conjugated adjoints backed by the underlying tensor elements (`Float64Matrix.conjugateTranspose` redeclares to `transposed`). Matrices expose `isEmpty`, `isNotEmpty`, `isSquare`, `isSymmetric`, `isHermitian`, `isDiagonal`, `isLowerTriangular`, and `isUpperTriangular`; vectors expose `isEmpty` and `isNotEmpty`.
+  - Operations like `matrix.transposed`, `matrix.conjugateTranspose`, `matrix.row(i)`, `matrix.column(j)`, and `matrix.diagonal()` return views or conjugated adjoints backed by the underlying tensor elements (`Float64Matrix.conjugateTranspose` redeclares to `transposed`). Matrices expose `isEmpty`, `isNotEmpty`, `isSquare`, `isSymmetric`, `isHermitian`, `isDiagonal`, `isLowerTriangular`, and `isUpperTriangular`; vectors expose `isEmpty` and `isNotEmpty`.
   - **Trace & Diagonal Extraction**:
     - `matrix.diagonal()` returns a zero-copy 1D view of the main diagonal; `Matrix.identity` and `Matrix.diagonal` initialize diagonals in `O(N)` writes without per-element closures.
     - `matrix.trace` sums main diagonal elements `A_ii` for square matrices, returning `T` via `type.field.add` and throwing `ArgumentError` if non-square (`M != N`). The property is unified strictly on `Matrix<T>`, eliminating shadowing from `MatrixNormExtension`.
@@ -162,12 +162,12 @@ This document describes the achieved architecture across all subsystems of `pack
     ```dart
     abstract interface class LinearOperator<T> {
       int get rowCount;
-      int get colCount;
+      int get columnCount;
       DataType<T> get type;
       Vector<T> apply(Vector<T> x);
       Vector<T> applyTranspose(Vector<T> x);
       Vector<T> applyConjugateTranspose(Vector<T> x);
-      Matrix<T> matmul(Matrix<T> other);
+      Matrix<T> matrixMultiply(Matrix<T> other);
     }
     ```
 
@@ -178,17 +178,17 @@ This document describes the achieved architecture across all subsystems of `pack
 - **Reasoning**: Large-scale scientific and graph problems contain `>99%` zero entries. Dense storage wastes memory and induces `O(N²)` operation costs.
 - **Implementation & Constraints**:
   - **Compressed Sparse Row (`CsrMatrix`)**:
-    - Stores non-zero elements in `values`, corresponding column indices in `colIndices`, and row start pointers in `rowPointers` of size `M + 1`.
-    - Optimal for row slicing, `O(log k)` binary-search element lookup (`get`), matrix-vector multiplication `y = A * x`, Gustavson row-wise sparse-sparse matrix multiplication (`CsrMatrix * CsrMatrix` with sorted unique column indices and explicit-zero filtering), forward/backward triangular solves (`solveLowerTriangular`, `solveUpperTriangular`), `O(nnz + m + n)` `transposed`, `conjugateTranspose`, and `toCsc()` conversion.
+    - Stores non-zero elements in `values`, corresponding column indices in `columnIndices`, and row start pointers in `rowPointers` of size `M + 1`.
+    - Optimal for row slicing, `O(log k)` binary-search element lookup (`get`), matrix-vector multiplication `y = A * x`, Gustavson row-wise sparse-sparse matrix multiplication (`CsrMatrix * CsrMatrix` with sorted unique column indices and explicit-zero filtering), forward/backward triangular solves (`solveLowerTriangular`, `solveUpperTriangular`), `O(nonZeroCount + m + n)` `transposed`, `conjugateTranspose`, and `toCsc()` conversion.
   - **Compressed Sparse Column (`CscMatrix`)**:
-    - Stores column start pointers in `colPointers` of size `N + 1`.
-    - Optimal for column slicing, `O(log k)` binary-search element lookup (`get`), native column-wise Gustavson `CscMatrix * CscMatrix` (`operator *`, `matmul`), transposed products `y = A^T * x`, forward/backward triangular solves (`solveLowerTriangular`, `solveUpperTriangular`), symmetric row/column permutations (`permute`), and `O(nnz + m + n)` `transposed`, `conjugateTranspose`, and `toCsr()` conversion.
+    - Stores column start pointers in `columnPointers` of size `N + 1`.
+    - Optimal for column slicing, `O(log k)` binary-search element lookup (`get`), native column-wise Gustavson `CscMatrix * CscMatrix` (`operator *`, `matrixMultiply`), transposed products `y = A^T * x`, forward/backward triangular solves (`solveLowerTriangular`, `solveUpperTriangular`), symmetric row/column permutations (`permute`), and `O(nonZeroCount + m + n)` `transposed`, `conjugateTranspose`, and `toCsr()` conversion.
   - **Coordinate List (`CooMatrix`)**:
     - Flat triplets `(row, col, value)` with `transposed`, `conjugateTranspose`, and `operator *`. Ideal for dynamic assembly and incremental sparse matrix construction before converting to CSR/CSC via `toCsr()` or `toCsc()`.
   - **Fill-Reducing Orderings & Sparse Direct Factorizations**:
     - `SparseOrdering` (`natural`, `rcm`, `amd` via `rcmOrder` and `amdOrder` in `lib/src/linear/sparse/ordering.dart`) reduces bandwidth (Reverse Cuthill-McKee on symmetrized adjacency graphs) or symbolic fill-in (Approximate Minimum Degree via quotient-graph degree updates).
     - `SparseCholesky` (`lib/src/linear/sparse/sparse_cholesky.dart`): Up-looking sparse `L * D * L^T` / `P * A * P^T = L * L^T` Cholesky factorization with elimination tree and topological reach symbolic analysis on `CscMatrix`/`CsrMatrix`, supporting square single/multi-RHS `solveVector` and `solve`.
-    - `SparseLU` (`lib/src/linear/sparse/sparse_lu.dart`): Gilbert-Peierls left-looking sparse `P_r * A * P_c = L * U` factorization with DFS reachability, partial row pivoting with threshold, and optional column fill-reducing ordering (`SparseOrdering.amd`/`rcm`).
+    - `SparseLu` (`lib/src/linear/sparse/sparse_lu.dart`): Gilbert-Peierls left-looking sparse `P_r * A * P_c = L * U` factorization with DFS reachability, partial row pivoting with threshold, and optional column fill-reducing ordering (`SparseOrdering.amd`/`rcm`).
 
 ### 3.4 Tridiagonal, Preconditioner & Matrix-Free Krylov Solvers
 
@@ -212,19 +212,19 @@ This document describes the achieved architecture across all subsystems of `pack
 - **Implementation & Constraints**:
   - **Modular Type-Safe Extensions**: Factorization and matrix-function entry points are declared at the top of their dedicated files in `lib/src/linear/decomposition/` and exported via `package:data/linear.dart`:
     - `CholeskyMatrixExtension<T>` in `cholesky.dart` (`.cholesky`)
-    - `LuMatrixExtension<T>` in `lu.dart` (`.lu`, `.det`, `.inverse`; `Matrix.inverse` delegates directly to `solve(identity)` for LAPACK `dgesv` acceleration)
+    - `LuMatrixExtension<T>` in `lu.dart` (`.lu`, `.determinant`, `.inverse`; `Matrix.inverse` delegates directly to `solve(identity)` for LAPACK `dgesv` acceleration)
     - `QrMatrixExtension<T>` in `qr.dart` (`.qr`)
-    - `SvdMatrixExtension<T extends num>` in `svd.dart` (`.svd`, `.pseudoinverse`)
+    - `SvdMatrixExtension<T extends num>` in `svd.dart` (`.svd`, `.pseudoinverse({tolerance})`)
     - `EigenvalueMatrixExtension<T extends num>` and `ComplexEigenvalueMatrixExtension` in `eigenvalue.dart` (`.eigenvalue`)
-    - `MatrixNormExtension<T extends num>` in `norm.dart` (`normFrobenius`, `norm1`, `norm2`, `normInfinity`, `cond`, `rank`, `nullSpace`)
+    - `MatrixNormExtension<T extends num>` in `norm.dart` (`normFrobenius`, `norm1`, `norm2`, `normInfinity`, `conditionNumber`, `rank`, `nullSpace`)
     - `MatrixFunctionsExtension<T extends num>` in `matrix_functions.dart` (`expm`, `sqrtm`, `logm`)
-  - **Generic Decomposition Classes**: `LUDecomposition<T>`, `QRDecomposition<T>`, and `CholeskyDecomposition<T>` execute specialized `Float64List`/`Float32List` fast-paths backed by LAPACK and BLAS (`dtrsm`/`strsm` triangular solves) and generic algebraic field operations via `type.field` for general scalar fields (including `Complex`).
-  - **LU Decomposition (`LUDecomposition<T>`)**: Doolittle algorithm / LAPACK `dgetrf` & `sgetrf` with partial row pivoting (`P * A = L * U`) based on modulus norm (`field.norm`). Provides determinant computation, `inverse` (`dgetri`), and `dtrsm`/`strsm` triangular solves for real and complex fields.
-  - **QR Decomposition (`QRDecomposition<T>`)**: Complex Householder reflector transformations / LAPACK `dgeqrf` & `dorgqr` yielding unitary/orthogonal `Q` (`Q^* * Q = I`) and upper-triangular `R`. Uses phase factor `mu = x_k / |x_k|` to guarantee numerical stability and provides full-rank least-squares solves (`dtrsm` on `float64`) via canonical `solve(Matrix<T> b)` and `solveVector(Vector<T> b)`.
+  - **Generic Decomposition Classes**: `LuDecomposition<T>`, `QrDecomposition<T>`, and `CholeskyDecomposition<T>` execute specialized `Float64List`/`Float32List` fast-paths backed by LAPACK and BLAS (`dtrsm`/`strsm` triangular solves) and generic algebraic field operations via `type.field` for general scalar fields (including `Complex`).
+  - **LU Decomposition (`LuDecomposition<T>`)**: Doolittle algorithm / LAPACK `dgetrf` & `sgetrf` with partial row pivoting (`P * A = L * U`) based on modulus norm (`field.norm`). Provides determinant computation, `inverse` (`dgetri`), and `dtrsm`/`strsm` triangular solves for real and complex fields.
+  - **QR Decomposition (`QrDecomposition<T>`)**: Complex Householder reflector transformations / LAPACK `dgeqrf` & `dorgqr` yielding unitary/orthogonal `Q` (`Q^* * Q = I`) and upper-triangular `R`. Uses phase factor `mu = x_k / |x_k|` to guarantee numerical stability and provides full-rank least-squares solves (`dtrsm` on `float64`) via canonical `solve(Matrix<T> b)` and `solveVector(Vector<T> b)`.
   - **Cholesky Factorization (`CholeskyDecomposition<T>`)**: `A = L * L^*` via LAPACK `dpotrf`/`spotrf` for symmetric/Hermitian positive-definite matrices, executing in roughly one-third `N^3` operations (twice as fast as LU). Enforces strictly positive real diagonal entries `L_ii > 0`, verifies Hermitian symmetry `A_kj = conj(A_jk)`, and provides `inverse` and `solve`/`solveVector` (`dtrsm`/`strsm` on `float64`/`float32`).
-  - **Singular Value Decomposition (`SingularValueDecomposition`)**: Golub-Reinsch / LAPACK `dgesvd` computing `A = U * Sigma * V^T` (returning defensive copies from `u`, `vt`, `v` and identity factors on `m == 0` or `n == 0`). Provides `pseudoinverse`, `rank`, `cond`, `norm2`, `solve`/`solveVector`, and orthonormal `nullSpace({double? tolerance})` extracted from trailing rows of `V^T`.
+  - **Singular Value Decomposition (`SingularValueDecomposition`)**: Golub-Reinsch / LAPACK `dgesvd` computing `A = U * Sigma * V^T` (returning defensive copies from `u`, `vt`, `v` and identity factors on `m == 0` or `n == 0`). Provides `pseudoinverse`, `rank`, `conditionNumber`, `norm2`, `solve`/`solveVector`, and orthonormal `nullSpace({double? tolerance})` extracted from trailing rows of `V^T`.
   - **Eigenvalue Decomposition (`EigenvalueDecomposition`, `ComplexEigenvalueDecomposition`)**: Real symmetric inputs route through `dsyev` (avoiding dense Hessenberg scratch allocations); real general inputs route through `dgeev` (or Hessenberg + Francis double-shift QR fallback); complex matrices (`Matrix<Complex>.eigenvalue`) route through `Lapack.zgeev`. Exposes `isSymmetric`/`isHermitian`, defensive `v`, `d`, and real/imaginary/complex eigenvalues.
-  - **Matrix Norms (`MatrixNormExtension`)**: Computes `normFrobenius` (`Blas.dnrm2`/`snrm2` on contiguous float buffers with `ScaledNormAccumulator` fallback), `norm1`, `normInfinity`, and delegates `norm2`, `cond`, `rank`, and `nullSpace` to `SingularValueDecomposition`.
+  - **Matrix Norms (`MatrixNormExtension`)**: Computes `normFrobenius` (`Blas.dnrm2`/`snrm2` on contiguous float buffers with `ScaledNormAccumulator` fallback), `norm1`, `normInfinity`, and delegates `norm2`, `conditionNumber`, `rank`, and `nullSpace` to `SingularValueDecomposition`.
   - **Transcendental Matrix Functions (`MatrixFunctionsExtension`)**:
     - `expm()`: Higham scaling-and-squaring with Padé approximants of degrees `3, 5, 7, 9, 13` routed through `Blas.dgemm` (`Matrix *`) and `Lapack.dgesv` (`Matrix.solve`).
     - `sqrtm()`: Spectral eigendecomposition (`V * diag(sqrt(lambda)) * V^T`) for symmetric PSD matrices, and log-determinant product-scaled Denman-Beavers iteration for general invertible real matrices.
@@ -234,10 +234,10 @@ This document describes the achieved architecture across all subsystems of `pack
 
 - **Reasoning**: Geometric and functional operations on vectors are foundational across numerical analysis, optimization, and signal processing.
 - **Implementation & Constraints**:
-  - Generalized `L_p` norm: `norm([p = 2.0])` supports `L_1` (Manhattan), `L_2` (Euclidean via BLAS / `ScaledNormAccumulator`), `L_inf` (Chebyshev maximum absolute), and max-abs scaled general `p >= 1`.
+  - Generalized `L_p` norm: `norm({pNorm = 2.0})` supports `L_1` (Manhattan), `L_2` (Euclidean via BLAS / `ScaledNormAccumulator`), `L_inf` (Chebyshev maximum absolute), and max-abs scaled general `p >= 1`.
   - Cumulative prefix scans:
-    - `cumsum({Vector<T>? target})`: Computes prefix sum in `O(N)` single pass using `field.add`. Fast paths iterate contiguous buffers directly; supports in-place accumulation (`target: this`) and safe defensive copying for overlapping slice aliases.
-    - `cumprod({Vector<T>? target})`: Computes prefix product in `O(N)` single pass starting from `field.multiplicativeIdentity` using `field.mul`.
+    - `cumulativeSum({Vector<T>? target})`: Computes prefix sum in `O(N)` single pass using `field.add`. Fast paths iterate contiguous buffers directly; supports in-place accumulation (`target: this`) and safe defensive copying for overlapping slice aliases.
+    - `cumulativeProduct({Vector<T>? target})`: Computes prefix product in `O(N)` single pass starting from `field.multiplicativeIdentity` using `field.mul`.
   - Orthogonal decomposition (`VectorProjectionExtension<T extends num>` in `lib/src/linear/projection.dart`):
     - `project(onto)`: Computes `(<u, v> / ||v||_2^2) * v` using max-abs scaling across subnormal and near-overflow magnitudes. Throws `ArgumentError` if lengths mismatch or if `onto` is empty, zero, or contains non-finite elements.
     - `reject(from)`: Computes `u - proj_v(u)` via in-place reusable buffer update with zero extraneous allocations.
@@ -268,18 +268,18 @@ This document describes the achieved architecture across all subsystems of `pack
 - **Reasoning**: Different data types require specialized memory structures. Numeric columns should achieve Arrow-grade performance without boxing primitives or thrashing garbage collection during query operations.
 - **Implementation & Constraints**:
   - `TypedSeries<T>`: Backed by `TypedData` lists for high-performance numeric data.
-    - Zero-allocation `filter`: Counts valid entries in `filterMask`, pre-allocates target typed array of exact length (`dataType.newList(count)`), copies unboxed elements directly, and maps the validity bitmask without boxing primitives.
+    - Zero-allocation `filter`: Counts valid entries in `filterMask`, pre-allocates target typed array of exact length (`type.newList(count)`), copies unboxed elements directly, and maps the validity bitmask without boxing primitives.
     - Zero-allocation `slice`: Slices underlying typed array directly via `data.sublist(start, end)` and slices validity mask via `ValidityMask.slice(start, end)`.
     - Zero-overhead scalar access: `getNonNull(int index)` retrieves non-null values (throwing `StateError` on missing entries) without requiring `!` assertions from callers; `getUnchecked(int index)` provides inline raw array access when `hasNulls == false`.
-    - Shared overflow-safe reductions and `O(N)` expected-time selection (`lib/src/dataframe/numeric_stats.dart`) compute `mean`, `variance`, `std`, `median`, `quantile`, `GroupBy` statistics, and `DataFrame.describe()` without intermediate full sorting or finite-input overflow.
+    - Shared overflow-safe reductions and `O(N)` expected-time selection (`lib/src/dataframe/numeric_stats.dart`) compute `mean`, `variance`, `standardDeviation`, `median`, `quantile`, `GroupBy` statistics, and `DataFrame.describe()` without intermediate full sorting or finite-input overflow.
   - `StringSeries`: Backed by Arrow-compatible UTF-8 byte and offset buffers for textual data (with UTF-8 byte-order comparisons for `sort`, `min`, and `max`).
   - `BoolSeries`: Boolean series backed by a `List<bool>` data buffer with an optional `ValidityMask` for null tracking.
   - `DateTimeSeries` & `DurationSeries` (`lib/src/dataframe/temporal_series.dart`): Columnar temporal storage backed by 64-bit integer microsecond buffers (`DataType.int64.emptyList` for Dart VM/Wasm/JS portability) and UTC normalization, paired with `DateTimeSeriesExtension` (`year`, `month`, `day`, `hour`, `minute`, `second`, `weekday`, comparisons, `+`/`-` with `Duration`) and `DurationSeriesExtension` (`inMicroseconds`, `inMilliseconds`, `inSeconds`, comparisons, arithmetic, `totalDuration`).
   - `CategoricalSeries` (`lib/src/dataframe/categorical_series.dart`): Dictionary-encoded string series backed by `Uint32List` index codes, an unmodifiable `categories` vocabulary, an optional `ValidityMask`, and an `ordered` flag controlling category ordering semantics.
   - `ObjectSeries`: General object reference series for complex domain models and nested collections (such as `List` columns).
   - Vectorized operations & filtering (`lib/src/dataframe/series_operations.dart`, `lib/src/dataframe/window.dart`):
-    - Eager element-wise `NumericSeriesExtension` (`+`, `-`, `*`, `/`, `<`, `<=`, `>`, `>=`, `equalTo`, `notEqualTo`, `shift`, `diff`, `cumsum`, `cumprod`, `rank`), `BoolSeriesExtension` with Kleene 3-valued `&`, `|`, `~` logic, and `StringSeriesExtension` (`toLowerCase`, `toUpperCase`, `trim`, `contains`, `startsWith`, `endsWith`, `equalTo`, `notEqualTo`).
-    - Canonical `DataFrame.filter(BoolSeries)` (treating `null` entries as `false`), multi-column `DataFrame.withColumns`, list-column `DataFrame.explode`, and window aggregations (`RollingSeries` with `O(N)` sliding sum/mean, `O(N)` monotonic-deque `min`/`max`, and Welford `variance`/`std`; `ExpandingSeries` cumulative windowing).
+    - Eager element-wise `NumericSeriesExtension` (`+`, `-`, `*`, `/`, `<`, `<=`, `>`, `>=`, `equalTo`, `notEqualTo`, `shift`, `diff`, `cumulativeSum`, `cumulativeProduct`, `rank`), `BoolSeriesExtension` with Kleene 3-valued `&`, `|`, `~` logic, and `StringSeriesExtension` (`toLowerCase`, `toUpperCase`, `trim`, `contains`, `startsWith`, `endsWith`, `equalTo`, `notEqualTo`).
+    - Canonical `DataFrame.filter(BoolSeries)` (treating `null` entries as `false`), multi-column `DataFrame.withColumns`, list-column `DataFrame.explode`, and window aggregations (`RollingSeries` with `O(N)` sliding sum/mean, `O(N)` monotonic-deque `min`/`max`, and Welford `variance`/`standardDeviation`; `ExpandingSeries` cumulative windowing).
 
 ### 4.4 Relational Hash Joins & GroupBy Aggregations
 
@@ -293,9 +293,9 @@ This document describes the achieved architecture across all subsystems of `pack
     - Supports hash join (`JoinMethod.hash`) and zero-copy pre-sorted sort-merge join (`JoinMethod.sortMerge`) across `inner`, `left`, `right`, and `outer` joins. Null and `NaN` keys never match in joins.
   - `GroupBy` engine (`lib/src/dataframe/groupby.dart`):
     - Partitions row indices into buckets based on composite key objects (`Map<Object?, List<int>>`).
-    - Aggregates groups across columns with `Agg.count`, `Agg.sum`, `Agg.mean`, `Agg.min`, `Agg.max`, `Agg.std`, `Agg.variance`, `Agg.median`, `Agg.first`, and `Agg.last`, plus shorthand methods `mean()`, `sum()`, `min()`, `max()`, `std()`, `variance()`, `median()`, and `count()`.
-    - Overflow-safe single-pass Welford accumulators (with two-pass scaled fallback on huge finite inputs) for sample variance (`Agg.variance`, with Bessel's correction `n - 1`, returning `null` when `n < 2`) and sample standard deviation (`Agg.std`).
-    - In-place Dutch National Flag 3-way Quickselect for median (`Agg.median`) operating on a reused group scratch buffer without temporary heap allocations.
+    - Aggregates groups across columns with `Aggregation.count`, `Aggregation.sum`, `Aggregation.mean`, `Aggregation.min`, `Aggregation.max`, `Aggregation.standardDeviation`, `Aggregation.variance`, `Aggregation.median`, `Aggregation.first`, and `Aggregation.last`, plus shorthand methods `mean()`, `sum()`, `min()`, `max()`, `standardDeviation()`, `variance()`, `median()`, and `count()`.
+    - Overflow-safe single-pass Welford accumulators (with two-pass scaled fallback on huge finite inputs) for sample variance (`Aggregation.variance`, with Bessel's correction `n - 1`, returning `null` when `n < 2`) and sample standard deviation (`Aggregation.standardDeviation`).
+    - In-place Dutch National Flag 3-way Quickselect for median (`Aggregation.median`) operating on a reused group scratch buffer without temporary heap allocations.
 
 ### 4.5 Tabular Parsing (PetitParser), CSV/TSV Serialization & Container Conversions
 
@@ -384,7 +384,7 @@ This document describes the achieved architecture across all subsystems of `pack
 
 ### 5.4 LAPACK Solvers & Factorizations (`lib/src/acceleration/lapack/`)
 
-- **Reasoning**: Production scientific systems rely on LAPACK for numerically stable factorizations and solves across `linear` decompositions and solvers (`LUDecomposition`, `QRDecomposition`, `CholeskyDecomposition`, `SingularValueDecomposition`, `EigenvalueDecomposition`, `ComplexEigenvalueDecomposition`, and `solveDirect`), as well as `tensor` contractions and `numeric` curve fitting.
+- **Reasoning**: Production scientific systems rely on LAPACK for numerically stable factorizations and solves across `linear` decompositions and solvers (`LuDecomposition`, `QrDecomposition`, `CholeskyDecomposition`, `SingularValueDecomposition`, `EigenvalueDecomposition`, `ComplexEigenvalueDecomposition`, and `solveDirect`), as well as `tensor` contractions and `numeric` curve fitting.
 - **Routines**:
   - `dgesv`, `sgesv`, `zgesv`: Real double, single-precision, and complex double-precision general linear system solvers `A * X = B` with partial pivoting. Multi-RHS matrices (`N x nrhs`) and strided RHS matrices transparently gather to column-major layout for Fortran LAPACK routines (`dgesv_`/`sgesv_`/`zgesv_`) or compacted LAPACKE buffers and scatter back to row-major format, with zero-copy fast paths for contiguous single RHS.
   - `dpotrf`, `spotrf`: Double and single-precision Cholesky factorization of symmetric positive-definite matrices, reading only the referenced triangle and validating finiteness before overwriting.
@@ -438,7 +438,7 @@ This document describes the achieved architecture across all subsystems of `pack
     - Non-L-BFGS box-bounded solvers (`bfgs`, `nelderMead`) utilize coordinate-wise smooth sigmoid variable transformations with chain-rule gradient scaling, strictly preventing out-of-bounds evaluations and domain violations.
     - General inequality and equality constraints are resolved via the Powell-Hestenes-Rockafellar Augmented Lagrangian Method (ALM) with adaptive penalty parameter scaling (`μ`) and multiplier updates (`λ_j <- max(0, λ_j + μ g_j(x))`, `ν_k <- ν_k + μ h_k(x)`), delegating inner box-bounded subproblems natively to `lbfgsB` when `OptimizationMethod.lbfgs` is selected.
     - Accepts objective closures `double Function(Vector<double>)` and constraint functions `List<double Function(Vector<double>)>` (which may be compiled from symbolic expressions via `expr.toVectorFunction()`), supporting both equality (`h(x) = 0`) and inequality (`g(x) <= 0`) constraints with automatic Lagrange multiplier updates.
-  - `solveLinearProgram` (`lib/src/numeric/optimization/linear_program.dart`): Two-phase revised simplex linear programming solver with Bland's anti-cycling rule and `LUDecomposition` basis solves (`optimal`, `unbounded`, `infeasible`, `iterationLimit` via `LinearProgramResult`), supporting inequality (`A_ub x <= b_ub`), equality (`A_eq x = b_eq`), and general `BoxBound` constraints (fixed, lower-only, upper-only, two-sided, and free variables).
+  - `solveLinearProgram` (`lib/src/numeric/optimization/linear_program.dart`): Two-phase revised simplex linear programming solver with Bland's anti-cycling rule and `LuDecomposition` basis solves (`optimal`, `unbounded`, `infeasible`, `iterationLimit` via `LinearProgramResult`), supporting inequality (`A_ub x <= b_ub`), equality (`A_eq x = b_eq`), and general `BoxBound` constraints (fixed, lower-only, upper-only, two-sided, and free variables).
 
 ### 6.2 Adaptive & Stiff Ordinary Differential Equation (ODE) Solvers
 
@@ -448,7 +448,7 @@ This document describes the achieved architecture across all subsystems of `pack
     - `OdeMethod.rk4`: Classical 4th order Runge-Kutta solver with fixed step size.
     - `OdeMethod.dormandPrince45`: Dormand-Prince 5(4) embedded adaptive Runge-Kutta solver. Computes 4th and 5th order step estimates with First-Same-As-Last (FSAL) efficiency, dynamically adjusting step size `h` to maintain local truncation error within user tolerances (`atol`, `rtol`).
     - `OdeMethod.bdf2`: Two-step Backward Differentiation Formula implicit solver for stiff systems using Newton-Raphson iterations and analytical or finite-difference Jacobians.
-    - `OdeMethod.radau5` (`lib/src/numeric/ode/radau5.dart`): 3-stage 5th-order L-stable implicit Radau IIA Runge-Kutta solver with collocation predictor, cached Newton/LU stage solves (`LUDecomposition`), and Hairer-Wanner embedded error estimation for severely stiff systems (Robertson kinetics, Van der Pol).
+    - `OdeMethod.radau5` (`lib/src/numeric/ode/radau5.dart`): 3-stage 5th-order L-stable implicit Radau IIA Runge-Kutta solver with collocation predictor, cached Newton/LU stage solves (`LuDecomposition`), and Hairer-Wanner embedded error estimation for severely stiff systems (Robertson kinetics, Van der Pol).
   - Continuous Dense Output (`denseOutput: true` -> `OdeSolution.at(double t)` and `OdeSolution.hasDenseOutput`) backed by `lib/src/numeric/ode/dense_output.dart`: Shampine 4th-order DP5 continuous quartic polynomial for `dormandPrince45`, cubic collocation Lagrange interpolation for `radau5`, and `C¹` cubic Hermite interpolation for `rk4`/`bdf2`, plus optional `tEval` evaluation grids.
   - Root-Finding Event Detection (`events: List<OdeEvent>` -> `OdeSolution.events` of `OdeEventOccurrence`): Locates zero crossings `condition(t, y) == 0` along accepted solver steps to Brent root tolerance (`direction` filtering `-1`/`0`/`+1`, `terminal` stopping, chronological ordering).
 
@@ -474,7 +474,7 @@ This document describes the achieved architecture across all subsystems of `pack
     - `correlate`: 1D discrete cross-correlation supporting `ConvolutionMode.valid` (default), `ConvolutionMode.full`, and `ConvolutionMode.same`.
   - Real spectral transforms, windows, STFT & filters in `lib/src/numeric/signal/`:
     - `spectral.dart`: `rfft` / `irfft` (Hermitian half-spectrum packing built over `Fft.fft`), `window` (`WindowType.{rectangular, hann, hamming, blackman, kaiser}` with periodic/symmetric modes and `besselI` from `package:data/special.dart`), `dct` / `idct` (`type: 1..4`, orthonormal & unnormalized `O(n log n)` via `Fft.fft`), and `stft` / `istft` overlap-add synthesis.
-    - `filter.dart`: `filterSignal` (causal Direct Form II Transposed FIR/IIR recurrence) and `filtfilt` (zero-phase forward-backward IIR/FIR filtering with odd-reflected boundary padding and steady-state initial state solved via `LUDecomposition`).
+    - `filter.dart`: `filterSignal` (causal Direct Form II Transposed FIR/IIR recurrence) and `filterZeroPhase` (zero-phase forward-backward IIR/FIR filtering with odd-reflected boundary padding and steady-state initial state solved via `LuDecomposition`).
 
 ### 6.5 Stable Interpolation & Curve Fitting
 
@@ -510,7 +510,7 @@ This document describes the achieved architecture across all subsystems of `pack
 
 - **Reasoning**: Comprehensive summary profiles of empirical distributions.
 - **Implementation & Constraints**:
-  - Measures of location and dispersion: `mean`, `geometricMean`, `harmonicMean`, `quantile`, `quantiles`, `median`, `iqr`, `medianAbsoluteDeviation`, scale-normalized sample `skewness`, and excess `kurtosis`.
+  - Measures of location and dispersion: `mean`, `geometricMean`, `harmonicMean`, `quantile`, `quantiles`, `median`, `interquartileRange`, `medianAbsoluteDeviation`, scale-normalized sample `skewness`, and excess `kurtosis`.
   - Weighted statistics: `weightedMean`, `weightedVariance` (supporting observation weights and Bessel reliability weight correction with max-weight normalization), and `weightedStandardDeviation`.
   - Moving window aggregations: Simple moving average (`movingAverage`) over rolling windows in `O(N)` amortized time with periodic/spike-triggered exact refresh to prevent drift and `NaN` poisoning, and exponential moving average (`exponentialMovingAverage`) with smoothing parameter `α ∈ (0, 1]`.
   - Association matrices: `covarianceMatrix`, `correlationMatrix` (`pearsonCorrelationMatrix`, `spearmanCorrelationMatrix`, and `kendallCorrelationMatrix` / `kendallCorrelation` `τ_b` in `O(n log n)`).
@@ -522,30 +522,30 @@ This document describes the achieved architecture across all subsystems of `pack
 - **Implementation & Constraints**:
   - 25 univariate distributions (16 continuous, 9 discrete) with `probability`, `logProbability`, `cumulativeProbability`, `survival`, `inverseCumulativeProbability`, `inverseSurvival`, and random sampling (`sample`, `samples`):
     - Continuous: `NormalDistribution`, `StudentDistribution`, `FDistribution`, `BetaDistribution`, `GammaDistribution`, `InverseGammaDistribution`, `ExponentialDistribution`, `ChiSquaredDistribution`, `UniformDistribution`, `CauchyDistribution`, `LaplaceDistribution`, `LogisticDistribution`, `LogNormalDistribution`, `ParetoDistribution`, `WeibullDistribution`, `DegenerateDistribution`.
-    - Discrete: `BernoulliDistribution`, `BinomialDistribution` (exact Bernoulli, geometric gap, and Hörmann BTRS sampling), `CategoricalDistribution`, `GeometricDistribution`, `HypergeometricDistribution`, `NegativeBinomialDistribution`, `PoissonDistribution` (exact Knuth and Hörmann PTRD sampling), `RademacherDistribution`, `UniformDiscreteDistribution`.
+    - Discrete: `BernoulliDistribution`, `BinomialDistribution` (exact Bernoulli, geometric gap, and Hörmann BTRS sampling), `CategoricalDistribution`, `GeometricDistribution`, `HypergeometricDistribution`, `NegativeBinomialDistribution`, `PoissonDistribution` (exact Knuth and Hörmann PTRD sampling), `RademacherDistribution`, `DiscreteUniformDistribution`.
   - 5 multivariate distributions (`MultivariateDistribution<T extends num>`):
     - `MultivariateNormalDistribution`: Correlated Gaussian density over `ℝ^k` parameterized by mean `μ ∈ ℝ^k` and covariance matrix `Σ ∈ ℝ^(k × k)`. Defensively copies parameter containers for strict immutability, computes Cholesky factor `Σ = L Lᵀ`, evaluates `ln PDF` via forward triangular solve (`L y = x - μ => (x - μ)ᵀ Σ⁻¹ (x - μ) = ||y||_2²`), fits MLE via `MultivariateNormalDistribution.fit`, and generates correlated random samples `x = μ + L z` with paired standard normal draws.
-    - `DirichletDistribution`: Continuous probability distribution over the open `(k - 1)`-simplex parameterized by defensively copied concentration vector `α ∈ ℝ^k` (`α_i > 0`). Evaluates log multivariate beta function via `gammaLn`, provides exact covariance matrix, fits MLE via Minka's `O(d)` Newton-Raphson `DirichletDistribution.fit`, and generates samples via normalized Gamma draws (with log-space fallback for small `α`).
-    - `MultinomialDistribution`: Discrete distribution over `k` categories across `n` trials parameterized by defensively copied probability vector `p ∈ [0, 1]^k` (`∑ p_i = 1`). Evaluates log PMF via `factorialLn`, provides exact covariance matrix, and draws samples in `O(k)` via sequential conditional `BinomialDistribution` sampling.
+    - `DirichletDistribution`: Continuous probability distribution over the open `(k - 1)`-simplex parameterized by defensively copied concentration vector `α ∈ ℝ^k` (`α_i > 0`). Evaluates log multivariate beta function via `logGamma`, provides exact covariance matrix, fits MLE via Minka's `O(d)` Newton-Raphson `DirichletDistribution.fit`, and generates samples via normalized Gamma draws (with log-space fallback for small `α`).
+    - `MultinomialDistribution`: Discrete distribution over `k` categories across `n` trials parameterized by defensively copied probability vector `p ∈ [0, 1]^k` (`∑ p_i = 1`). Evaluates log PMF via `logFactorial`, provides exact covariance matrix, and draws samples in `O(k)` via sequential conditional `BinomialDistribution` sampling.
     - `MultivariateStudentDistribution`: Heavy-tailed elliptical distribution over `ℝ^k` parameterized by location `μ ∈ ℝ^k`, positive-definite shape `Σ ∈ ℝ^(k × k)`, and degrees of freedom `ν > 0` (`MultivariateStudentDistribution.standard(d, ν)`), sampling via scaled Chi-squared normal mixtures.
     - `WishartDistribution`: Matrix-variate conjugate prior over `p × p` symmetric positive-definite matrices (`Matrix<double>`) parameterized by SPD scale `V` and degrees of freedom `ν > p - 1`, using Bartlett's Cholesky decomposition for exact `O(p³)` sampling and multivariate gamma `logProbability`.
-  - All 25 univariate distributions plus `MultivariateNormalDistribution` and `DirichletDistribution` support analytical or numerical MLE fitting via `.fit(...)` constructors (`BernoulliDistribution`, `BetaDistribution`, `BinomialDistribution`, `CategoricalDistribution`, `CauchyDistribution`, `ChiSquaredDistribution`, `DegenerateDistribution`, `DirichletDistribution`, `ExponentialDistribution`, `FDistribution`, `GammaDistribution`, `GeometricDistribution`, `HypergeometricDistribution`, `InverseGammaDistribution`, `LaplaceDistribution`, `LogisticDistribution`, `LogNormalDistribution`, `MultivariateNormalDistribution`, `NegativeBinomialDistribution`, `NormalDistribution`, `ParetoDistribution`, `PoissonDistribution`, `RademacherDistribution`, `StudentDistribution`, `UniformDistribution`, `UniformDiscreteDistribution`, `WeibullDistribution`).
+  - All 25 univariate distributions plus `MultivariateNormalDistribution` and `DirichletDistribution` support analytical or numerical MLE fitting via `.fit(...)` constructors (`BernoulliDistribution`, `BetaDistribution`, `BinomialDistribution`, `CategoricalDistribution`, `CauchyDistribution`, `ChiSquaredDistribution`, `DegenerateDistribution`, `DirichletDistribution`, `ExponentialDistribution`, `FDistribution`, `GammaDistribution`, `GeometricDistribution`, `HypergeometricDistribution`, `InverseGammaDistribution`, `LaplaceDistribution`, `LogisticDistribution`, `LogNormalDistribution`, `MultivariateNormalDistribution`, `NegativeBinomialDistribution`, `NormalDistribution`, `ParetoDistribution`, `PoissonDistribution`, `RademacherDistribution`, `StudentDistribution`, `UniformDistribution`, `DiscreteUniformDistribution`, `WeibullDistribution`).
 
 ### 7.3 Hypothesis Testing & Multiple-Testing Suite
 
 - **Reasoning**: Rigorous statistical inference for experimental hypothesis testing, goodness-of-fit validation, non-parametric paired testing, and family-wise / false-discovery-rate p-value multiplicity adjustment.
 - **Implementation & Constraints**:
-  - `tTestOneSample`: Single-pass Welford Student's t-test comparing sample mean against hypothesized value.
-  - `tTestTwoSample`: Two-sample t-test supporting Student's pooled variance and Welch's t-test for unequal variances with overflow-safe Satterthwaite degrees of freedom.
-  - `tTestPaired`: Paired-difference t-test supporting hypothesized difference `mu0`.
-  - `oneWayAnova`: One-way Analysis of Variance testing equality of two or more group means, reporting both numerator and denominator degrees of freedom.
+  - `oneSampleTTest`: Single-pass Welford Student's t-test comparing sample mean against hypothesized value.
+  - `twoSampleTTest`: Two-sample t-test supporting Student's pooled variance and Welch's t-test for unequal variances with overflow-safe Satterthwaite degrees of freedom.
+  - `pairedTTest`: Paired-difference t-test supporting hypothesized difference `mu0`.
+  - `oneWayAnovaTest`: One-way Analysis of Variance testing equality of two or more group means, reporting both numerator and denominator degrees of freedom.
   - `kruskalWallisTest`: Non-parametric k-sample rank test with tie correction against `χ²(k - 1)`.
-  - `chiSquaredTest` and `chiSquaredContingency`: Goodness-of-fit and contingency table test of independence with optional Yates' continuity correction for `2 x 2` tables.
+  - `chiSquaredTest` and `chiSquaredContingencyTest`: Goodness-of-fit and contingency table test of independence with optional Yates' continuity correction for `2 x 2` tables.
   - `fisherExactTest`: Exact test for independence in `2 x 2` `Matrix<int>` contingency tables based on `HypergeometricDistribution` without large-sample approximations.
   - `shapiroWilkTest`: Normality test based on Royston's AS R94 with translation-invariant symmetric pairing.
   - `mannWhitneyUTest`: Non-parametric test for equality of two independent continuous distributions with exact small-sample permutation DP and tie-corrected normal approximation.
   - `kolmogorovSmirnovTest`: One-sample Kolmogorov-Smirnov test for `ContinuousDistribution` supporting `twoSided`, `greater`, and `less` alternatives with exact small-sample (`n <= 100`) Smirnov / Marsaglia-Tsang-Wang probabilities and asymptotics.
-  - `kolmogorovSmirnovTwoSample`: Two-sample Kolmogorov-Smirnov test supporting `twoSided`, `greater`, and `less` alternatives with exact untied lattice-path DP (`n_1 * n_2 <= 10000`) and asymptotic probabilities.
+  - `kolmogorovSmirnovTwoSampleTest`: Two-sample Kolmogorov-Smirnov test supporting `twoSided`, `greater`, and `less` alternatives with exact untied lattice-path DP (`n_1 * n_2 <= 10000`) and asymptotic probabilities.
   - `jarqueBeraTest`: Normality test matching scaled central-moment skewness `S` and excess kurtosis `K - 3`, testing `JB = (n / 6) * (S² + (K - 3)² / 4) ~ χ²(2)`.
   - `wilcoxonSignedRankTest`: Non-parametric paired signed-rank test (or one-sample median against 0) with exact subset-sum DP for small untied samples (`n <= 25`) and tie-corrected normal approximation.
   - `adjustPValues` (`MultipleTestingMethod`): Family-wise error rate (`bonferroni`, `holm`) and false-discovery-rate (`benjaminiHochberg`, `benjaminiYekutieli`) adjustments with step-up/step-down monotonicity enforcement and `[0, 1]` clamping.
@@ -737,21 +737,21 @@ This document describes the achieved architecture across all subsystems of `pack
 
 - **Gamma Functions**:
   - `gamma(x)` and `gammaComplex(z)`: Complete gamma function `Γ(x)` computed via exact lookup for integers `1..23`, 15-term Lanczos approximation (`g = 607 / 128`) yielding 15–16 digits of relative precision, and Euler's reflection formula `Γ(1 - z) * Γ(z) = π / sin(π * z)` with log-space overflow protection for `x < -100`.
-  - `gammaLn(x)` and `gammaLnComplex(z)`: Logarithm of `Γ(z)`, using overflow-free `logSinPiComplex` in the left half-plane and preventing overflow up to `x ≈ 10^300`.
+  - `logGamma(x)` and `logGammaComplex(z)`: Logarithm of `Γ(z)`, using overflow-free `logSinPiComplex` in the left half-plane and preventing overflow up to `x ≈ 10^300`.
   - `gammaP(a, x)` and `gammaQ(a, x)`: Lower `P(a, x) = γ(a, x) / Γ(a)` and upper `Q(a, x) = Γ(a, x) / Γ(a)` regularized incomplete gamma functions. Evaluated via power series when `x < a + 1`, and Legendre's continued fraction via modified Lentz's method when `x >= a + 1`.
   - `lowerGamma(s, x)`, `lowerGammaComplex(s, z)`, `upperGamma(s, x)`, and `upperGammaComplex(s, z)`: Unregularized incomplete gamma functions with iterative negative-`s` recurrence.
   - `gammaPInv(a, p)` and `gammaQInv(a, q)`: Inverses of the regularized incomplete lower and upper gamma functions (shape `a` first, probability second), using Wilson-Hilferty / asymptotic initial approximations refined by bracketed Halley iterations with probability-scaled convergence tolerances.
 - **Beta Functions**:
-  - `beta(a, b)`, `betaComplex(a, b)`, `betaLn(a, b)`, and `betaLnComplex(a, b)`: Euler's beta function `B(a, b) = Γ(a) * Γ(b) / Γ(a + b)` and log-beta `ln B(a, b)`, guarding asymmetric overflow when `a + b > 150`.
-  - `betaI(x, a, b)`: Regularized incomplete beta function `I_x(a, b) = B(x; a, b) / B(a, b)`, evaluated via continued fraction with symmetry transformation `I_x(a, b) = 1 - I_{1-x}(b, a)` when `x >= (a + 1) / (a + b + 2)`.
-  - `betaIInv(p, a, b)`: Inverse incomplete beta function `x` such that `I_x(a, b) = p` using asymptotic approximations refined by bracketed Halley steps with relative tail tolerance.
+  - `beta(a, b)`, `betaComplex(a, b)`, `logBeta(a, b)`, and `logBetaComplex(a, b)`: Euler's beta function `B(a, b) = Γ(a) * Γ(b) / Γ(a + b)` and log-beta `ln B(a, b)`, guarding asymmetric overflow when `a + b > 150`.
+  - `incompleteBeta(x, a, b)`: Regularized incomplete beta function `I_x(a, b) = B(x; a, b) / B(a, b)`, evaluated via continued fraction with symmetry transformation `I_x(a, b) = 1 - I_{1-x}(b, a)` when `x >= (a + 1) / (a + b + 2)`.
+  - `inverseIncompleteBeta(p, a, b)`: Inverse incomplete beta function `x` such that `I_x(a, b) = p` using asymptotic approximations refined by bracketed Halley steps with relative tail tolerance.
 - **Logarithmic Derivatives & Zeta Functions**:
   - `digamma(x)` and `digammaComplex(z)`: Logarithmic derivative `ψ(z) = Γ'(z) / Γ(z)`, evaluated via recurrence shifted to `|z| >= 10`, 14th-order Bernoulli asymptotic expansion, and overflow-free `cotPiComplex` reflection.
   - `polygamma(m, x)` and `polygammaComplex(m, z)`: Order-`m` logarithmic derivative `ψ^(m)(z)` with incremental 10-term Bernoulli asymptotic expansion and log-space factorial scaling for `m > 150`.
   - `zeta(s)` and `zetaComplex(s)`: Riemann zeta function `ζ(s)`, computed via Borwein's accelerated alternating series (`n = 21`) near the real axis, adaptive Euler–Maclaurin summation for larger `|Im(s)|`, and log-space Riemann reflection for `Re(s) < 0.5`.
   - `hurwitzZeta(s, a)` and `hurwitzZetaComplex(s, a)`: Hurwitz zeta function `ζ(s, a)` via exact Bernoulli polynomials `-B_{n+1}(a) / (n + 1)` at non-positive integers `s = -n` and shifted Euler–Maclaurin summation elsewhere.
 - **Combinatorics**:
-  - `factorial`, `factorialComplex`, `factorialLn`, `binomial`, `binomialComplex`, `binomialLn`, `permutation`, `permutationComplex`, and `permutationLn` with exact safe-integer / `BigInt` fast paths, generalized real/complex extensions, and cancellation-free small-`k` log-sums.
+  - `factorial`, `factorialComplex`, `logFactorial`, `binomial`, `binomialComplex`, `logBinomial`, `permutation`, `permutationComplex`, and `logPermutation` with exact safe-integer / `BigInt` fast paths, generalized real/complex extensions, and cancellation-free small-`k` log-sums.
 
 ### 10.3 Gaussian Error & Fresnel Functions (`lib/src/special/erf.dart`, `fresnel.dart`)
 

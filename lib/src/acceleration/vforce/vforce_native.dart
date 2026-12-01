@@ -152,9 +152,9 @@ abstract final class VforceNative {
   static double? variance({
     required Float64List x,
     required int n,
-    required bool sample,
+    required bool population,
   }) {
-    final minCount = sample ? 2 : 1;
+    final minCount = population ? 1 : 2;
     if (!hasReductions || n < minCount || x.length < n) {
       return null;
     }
@@ -168,7 +168,7 @@ abstract final class VforceNative {
     _vdspSvesqD(diff.address, 1, _outBuf.address, n);
 
     final sumSq = _outBuf[0];
-    final divisor = sample ? n - 1 : n;
+    final divisor = population ? n : n - 1;
     if (sumSq.isFinite) {
       return sumSq / divisor;
     }

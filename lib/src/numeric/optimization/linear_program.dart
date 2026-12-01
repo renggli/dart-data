@@ -116,9 +116,9 @@ LinearProgramResult solveLinearProgram({
     throw ArgumentError('aUb and bUb must both be provided or both omitted.');
   }
   if (aUb != null && bUb != null) {
-    if (aUb.colCount != n) {
+    if (aUb.columnCount != n) {
       throw ArgumentError(
-        'aUb column count (${aUb.colCount}) must match c length ($n).',
+        'aUb column count (${aUb.columnCount}) must match c length ($n).',
       );
     }
     if (aUb.rowCount != bUb.length) {
@@ -133,9 +133,9 @@ LinearProgramResult solveLinearProgram({
     throw ArgumentError('aEq and bEq must both be provided or both omitted.');
   }
   if (aEq != null && bEq != null) {
-    if (aEq.colCount != n) {
+    if (aEq.columnCount != n) {
       throw ArgumentError(
-        'aEq column count (${aEq.colCount}) must match c length ($n).',
+        'aEq column count (${aEq.columnCount}) must match c length ($n).',
       );
     }
     if (aEq.rowCount != bEq.length) {
@@ -396,7 +396,7 @@ LinearProgramResult solveLinearProgram({
 
       // Build current basis to test pivot candidates in row r.
       final bMat = _extractBasisMatrix(currentAMat, basis, activeRows);
-      final lu = LUDecomposition<double>(bMat);
+      final lu = LuDecomposition<double>(bMat);
       var pivoted = false;
       if (lu.isNonsingular) {
         for (var j = 0; j < nonArtCount; j++) {
@@ -461,7 +461,7 @@ LinearProgramResult solveLinearProgram({
     );
   }
 
-  final phase2Cost = List<double>.filled(currentAMat.colCount, 0.0);
+  final phase2Cost = List<double>.filled(currentAMat.columnCount, 0.0);
   for (var k = 0; k < nShifted; k++) {
     phase2Cost[k] = stdCosts[k];
   }
@@ -471,7 +471,7 @@ LinearProgramResult solveLinearProgram({
     bList: bVec,
     costs: phase2Cost,
     basis: basis,
-    activeCols: activeCols.sublist(0, currentAMat.colCount),
+    activeCols: activeCols.sublist(0, currentAMat.columnCount),
     tolerance: tolerance,
     maxIterations: maxIterations - totalIters,
   );
@@ -565,7 +565,7 @@ _runRevisedSimplex({
   required int maxIterations,
 }) {
   final m = aMat.rowCount;
-  final totalCols = aMat.colCount;
+  final totalCols = aMat.columnCount;
   final bVec = Vector<double>.fromList(bList, type: DataType.float64);
 
   var maxC = 1.0;
@@ -584,7 +584,7 @@ _runRevisedSimplex({
   var iters = 0;
   while (true) {
     final bMat = _extractBasisMatrix(aMat, basis, m);
-    final lu = LUDecomposition<double>(bMat);
+    final lu = LuDecomposition<double>(bMat);
     if (!lu.isNonsingular) {
       return (
         status: LinearProgramStatus.infeasible,
@@ -700,7 +700,7 @@ Matrix<double> _extractBasisMatrix(
 
 void _checkFiniteMatrix(Matrix<double> mat, String name) {
   for (var r = 0; r < mat.rowCount; r++) {
-    for (var c = 0; c < mat.colCount; c++) {
+    for (var c = 0; c < mat.columnCount; c++) {
       if (!mat.getUnchecked(r, c).isFinite) {
         throw ArgumentError('$name[$r, $c] must be finite.');
       }

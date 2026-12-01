@@ -33,7 +33,8 @@ void main() {
 
         for (final (build, input, expected) in builders) {
           final node = build(x);
-          check(node.evaluate({'x': input})).isCloseTo(expected, 1e-12);
+          check(node.evaluate(context: {'x': input}))
+              .isCloseTo(expected, 1e-12);
           check(node.substitute('x', y)).equals(build(y));
           check(node.mapChildren((_) => y)).equals(build(y));
           check(node.freeVariables).unorderedEquals(['x']);
@@ -50,30 +51,34 @@ void main() {
   group('Hyperbolic and inverse hyperbolic boundary cases', () {
     test('saturation, asymptotic domains, and NaN/infinity boundaries', () {
       const x = Variable('x');
-      check(Fn.tanh(x).evaluate({'x': 25.0})).equals(1.0);
-      check(Fn.tanh(x).evaluate({'x': -25.0})).equals(-1.0);
+      check(Fn.tanh(x).evaluate(context: {'x': 25.0})).equals(1.0);
+      check(Fn.tanh(x).evaluate(context: {'x': -25.0})).equals(-1.0);
 
-      check(Fn.asinh(x).evaluate({'x': double.nan}).isNaN).isTrue;
-      check(Fn.asinh(x).evaluate({'x': double.infinity}))
+      check(Fn.asinh(x).evaluate(context: {'x': double.nan}).isNaN).isTrue;
+      check(Fn.asinh(x).evaluate(context: {'x': double.infinity}))
           .equals(double.infinity);
-      check(Fn.asinh(x).evaluate({'x': -1e10}))
+      check(Fn.asinh(x).evaluate(context: {'x': -1e10}))
           .isCloseTo(-(math.log(1e10) + math.ln2), 1e-12);
 
-      check(Fn.acosh(x).evaluate({'x': 0.5}).isNaN).isTrue;
-      check(Fn.acosh(x).evaluate({'x': 1e10}))
+      check(Fn.acosh(x).evaluate(context: {'x': 0.5}).isNaN).isTrue;
+      check(Fn.acosh(x).evaluate(context: {'x': 1e10}))
           .isCloseTo(math.log(1e10) + math.ln2, 1e-12);
 
-      check(Fn.atanh(x).evaluate({'x': -1.5}).isNaN).isTrue;
-      check(Fn.atanh(x).evaluate({'x': 1.5}).isNaN).isTrue;
-      check(Fn.atanh(x).evaluate({'x': 1.0})).equals(double.infinity);
-      check(Fn.atanh(x).evaluate({'x': -1.0})).equals(double.negativeInfinity);
+      check(Fn.atanh(x).evaluate(context: {'x': -1.5}).isNaN).isTrue;
+      check(Fn.atanh(x).evaluate(context: {'x': 1.5}).isNaN).isTrue;
+      check(Fn.atanh(x).evaluate(context: {'x': 1.0})).equals(double.infinity);
+      check(Fn.atanh(x).evaluate(context: {'x': -1.0}))
+          .equals(double.negativeInfinity);
 
       final sinhVal = Fn.sinh(const RealNumber(1.2)).evaluate();
       final coshVal = Fn.cosh(const RealNumber(1.2)).evaluate();
       final tanhVal = Fn.tanh(const RealNumber(0.6)).evaluate();
-      check(Fn.asinh(x).evaluate({'x': sinhVal})).isCloseTo(1.2, 1e-12);
-      check(Fn.acosh(x).evaluate({'x': coshVal})).isCloseTo(1.2, 1e-12);
-      check(Fn.atanh(x).evaluate({'x': tanhVal})).isCloseTo(0.6, 1e-12);
+      check(Fn.asinh(x).evaluate(context: {'x': sinhVal}))
+          .isCloseTo(1.2, 1e-12);
+      check(Fn.acosh(x).evaluate(context: {'x': coshVal}))
+          .isCloseTo(1.2, 1e-12);
+      check(Fn.atanh(x).evaluate(context: {'x': tanhVal}))
+          .isCloseTo(0.6, 1e-12);
       check(Fn.asinh(IntegerNumber.zero).simplify()).equals(IntegerNumber.zero);
       check(Fn.acosh(IntegerNumber.one).simplify()).equals(IntegerNumber.zero);
       check(Fn.atanh(IntegerNumber.zero).simplify()).equals(IntegerNumber.zero);
@@ -139,16 +144,18 @@ void main() {
       check(Fn.arg(x).isReal).isTrue;
       check(
         Fn.abs(ComplexNumber.of(IntegerNumber.of(3), IntegerNumber.of(4)))
-            .evaluate({'x': 1.0}),
+            .evaluate(context: {'x': 1.0}),
       ).isCloseTo(5.0, 1e-12);
-      check(Fn.re(x).evaluate({'x': 3.5})).equals(3.5);
-      check(Fn.re(x + ComplexNumber.i).evaluate({'x': 3.5})).equals(3.5);
-      check(Fn.im(x).evaluate({'x': 3.5})).equals(0.0);
+      check(Fn.re(x).evaluate(context: {'x': 3.5})).equals(3.5);
+      check(Fn.re(x + ComplexNumber.i).evaluate(context: {'x': 3.5}))
+          .equals(3.5);
+      check(Fn.im(x).evaluate(context: {'x': 3.5})).equals(0.0);
       check(
-        Fn.im(x + ComplexNumber.i * IntegerNumber.of(4)).evaluate({'x': 3.5}),
+        Fn.im(x + ComplexNumber.i * IntegerNumber.of(4))
+            .evaluate(context: {'x': 3.5}),
       ).equals(4.0);
-      check(Fn.arg(x).evaluate({'x': -2.0})).isCloseTo(math.pi, 1e-12);
-      check(Fn.conj(x).evaluate({'x': 3.5})).equals(3.5);
+      check(Fn.arg(x).evaluate(context: {'x': -2.0})).isCloseTo(math.pi, 1e-12);
+      check(Fn.conj(x).evaluate(context: {'x': 3.5})).equals(3.5);
 
       check(Fn.re(x).substitute('x', z)).equals(Fn.re(z));
       check(Fn.re(x).mapChildren((_) => z)).equals(Fn.re(z));

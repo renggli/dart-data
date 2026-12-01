@@ -15,9 +15,9 @@ import 'csr_matrix.dart';
 /// ```dart
 /// final coo = CooMatrix<double>(
 ///   rowCount: 3,
-///   colCount: 3,
+///   columnCount: 3,
 ///   rowIndices: [0, 1, 2],
-///   colIndices: [0, 1, 2],
+///   columnIndices: [0, 1, 2],
 ///   values: [1.0, 2.0, 3.0],
 ///   type: DataType.float64,
 /// );
@@ -27,31 +27,31 @@ class CooMatrix<T> implements LinearOperator<T> {
   /// value buffers.
   new({
     required this.rowCount,
-    required this.colCount,
+    required this.columnCount,
     required this.rowIndices,
-    required this.colIndices,
+    required this.columnIndices,
     required this.values,
     required this.type,
   }) {
-    if (rowCount < 0 || colCount < 0) {
+    if (rowCount < 0 || columnCount < 0) {
       throw ArgumentError(
-        'Dimensions must be non-negative: ($rowCount x $colCount)',
+        'Dimensions must be non-negative: ($rowCount x $columnCount)',
       );
     }
-    if (rowIndices.length != colIndices.length ||
+    if (rowIndices.length != columnIndices.length ||
         rowIndices.length != values.length) {
       throw ArgumentError(
-        'rowIndices (${rowIndices.length}), colIndices (${colIndices.length}), and values (${values.length}) must have the same length.',
+        'rowIndices (${rowIndices.length}), columnIndices (${columnIndices.length}), and values (${values.length}) must have the same length.',
       );
     }
     for (var i = 0; i < rowIndices.length; i++) {
       final r = rowIndices[i];
-      final c = colIndices[i];
+      final c = columnIndices[i];
       if (r < 0 || r >= rowCount) {
         throw RangeError.range(r, 0, rowCount - 1, 'rowIndices[$i]');
       }
-      if (c < 0 || c >= colCount) {
-        throw RangeError.range(c, 0, colCount - 1, 'colIndices[$i]');
+      if (c < 0 || c >= columnCount) {
+        throw RangeError.range(c, 0, columnCount - 1, 'columnIndices[$i]');
       }
     }
   }
@@ -59,13 +59,13 @@ class CooMatrix<T> implements LinearOperator<T> {
   /// Constructs a COO matrix from coordinate triplets.
   factory fromEntries(
     int rowCount,
-    int colCount,
+    int columnCount,
     Iterable<(int, int, T)> entries, {
     DataType<T>? type,
   }) {
-    if (rowCount < 0 || colCount < 0) {
+    if (rowCount < 0 || columnCount < 0) {
       throw ArgumentError(
-        'Dimensions must be non-negative: ($rowCount x $colCount)',
+        'Dimensions must be non-negative: ($rowCount x $columnCount)',
       );
     }
     final list = entries.toList(growable: false);
@@ -75,23 +75,23 @@ class CooMatrix<T> implements LinearOperator<T> {
             ? DataType.fromType<T>()
             : DataType.fromIterable([for (final (_, _, v) in list) v]));
     final rowIndices = <int>[];
-    final colIndices = <int>[];
+    final columnIndices = <int>[];
     final values = <T>[];
     for (final (r, c, v) in list) {
-      if (r < 0 || r >= rowCount || c < 0 || c >= colCount) {
+      if (r < 0 || r >= rowCount || c < 0 || c >= columnCount) {
         throw RangeError(
-          'Coordinates ($r, $c) out of bounds for matrix ($rowCount x $colCount)',
+          'Coordinates ($r, $c) out of bounds for matrix ($rowCount x $columnCount)',
         );
       }
       rowIndices.add(r);
-      colIndices.add(c);
+      columnIndices.add(c);
       values.add(v);
     }
     return CooMatrix(
       rowCount: rowCount,
-      colCount: colCount,
+      columnCount: columnCount,
       rowIndices: rowIndices,
-      colIndices: colIndices,
+      columnIndices: columnIndices,
       values: values,
       type: effectiveType,
     );
@@ -102,23 +102,23 @@ class CooMatrix<T> implements LinearOperator<T> {
     final type = matrix.type;
     final zero = type.field.additiveIdentity;
     final rowIndices = <int>[];
-    final colIndices = <int>[];
+    final columnIndices = <int>[];
     final values = <T>[];
     for (var row = 0; row < matrix.rowCount; row++) {
-      for (var col = 0; col < matrix.colCount; col++) {
+      for (var col = 0; col < matrix.columnCount; col++) {
         final val = matrix.getUnchecked(row, col);
         if (!type.equality.isEqual(val, zero)) {
           rowIndices.add(row);
-          colIndices.add(col);
+          columnIndices.add(col);
           values.add(val);
         }
       }
     }
     return CooMatrix(
       rowCount: matrix.rowCount,
-      colCount: matrix.colCount,
+      columnCount: matrix.columnCount,
       rowIndices: rowIndices,
-      colIndices: colIndices,
+      columnIndices: columnIndices,
       values: values,
       type: type,
     );
@@ -128,7 +128,7 @@ class CooMatrix<T> implements LinearOperator<T> {
   final int rowCount;
 
   @override
-  final int colCount;
+  final int columnCount;
 
   @override
   final DataType<T> type;
@@ -137,25 +137,25 @@ class CooMatrix<T> implements LinearOperator<T> {
   final List<int> rowIndices;
 
   /// Column coordinate list.
-  final List<int> colIndices;
+  final List<int> columnIndices;
 
   /// Non-zero entry values.
   final List<T> values;
 
   /// Number of stored non-zero entries.
-  int get nnz => values.length;
+  int get nonZeroCount => values.length;
 
   /// Gets the element at ([row], [col]), returning additive identity if zero.
   T get(int row, int col) {
-    if (row < 0 || row >= rowCount || col < 0 || col >= colCount) {
+    if (row < 0 || row >= rowCount || col < 0 || col >= columnCount) {
       throw RangeError(
-        'Coordinates ($row, $col) out of bounds for matrix ($rowCount x $colCount)',
+        'Coordinates ($row, $col) out of bounds for matrix ($rowCount x $columnCount)',
       );
     }
     final field = type.field;
     var sum = field.additiveIdentity;
-    for (var k = 0; k < nnz; k++) {
-      if (rowIndices[k] == row && colIndices[k] == col) {
+    for (var k = 0; k < nonZeroCount; k++) {
+      if (rowIndices[k] == row && columnIndices[k] == col) {
         sum = field.add(sum, values[k]);
       }
     }
@@ -164,16 +164,16 @@ class CooMatrix<T> implements LinearOperator<T> {
 
   @override
   Vector<T> apply(Vector<T> x) {
-    if (colCount != x.length) {
+    if (columnCount != x.length) {
       throw ArgumentError(
-        'Vector length (${x.length}) must match colCount ($colCount)',
+        'Vector length (${x.length}) must match columnCount ($columnCount)',
       );
     }
     final field = type.field;
     final res = Vector<T>.filled(rowCount, field.additiveIdentity, type: type);
-    for (var k = 0; k < nnz; k++) {
+    for (var k = 0; k < nonZeroCount; k++) {
       final row = rowIndices[k];
-      final col = colIndices[k];
+      final col = columnIndices[k];
       res.setUnchecked(
         row,
         field.add(
@@ -193,10 +193,14 @@ class CooMatrix<T> implements LinearOperator<T> {
       );
     }
     final field = type.field;
-    final res = Vector<T>.filled(colCount, field.additiveIdentity, type: type);
-    for (var k = 0; k < nnz; k++) {
+    final res = Vector<T>.filled(
+      columnCount,
+      field.additiveIdentity,
+      type: type,
+    );
+    for (var k = 0; k < nonZeroCount; k++) {
       final row = rowIndices[k];
-      final col = colIndices[k];
+      final col = columnIndices[k];
       res.setUnchecked(
         col,
         field.add(
@@ -216,10 +220,14 @@ class CooMatrix<T> implements LinearOperator<T> {
       );
     }
     final field = type.field;
-    final res = Vector<T>.filled(colCount, field.additiveIdentity, type: type);
-    for (var k = 0; k < nnz; k++) {
+    final res = Vector<T>.filled(
+      columnCount,
+      field.additiveIdentity,
+      type: type,
+    );
+    for (var k = 0; k < nonZeroCount; k++) {
       final row = rowIndices[k];
-      final col = colIndices[k];
+      final col = columnIndices[k];
       res.setUnchecked(
         col,
         field.add(
@@ -233,10 +241,10 @@ class CooMatrix<T> implements LinearOperator<T> {
 
   /// Returns the transposed sparse matrix.
   CooMatrix<T> get transposed => CooMatrix(
-    rowCount: colCount,
-    colCount: rowCount,
-    rowIndices: List<int>.of(colIndices, growable: false),
-    colIndices: List<int>.of(rowIndices, growable: false),
+    rowCount: columnCount,
+    columnCount: rowCount,
+    rowIndices: List<int>.of(columnIndices, growable: false),
+    columnIndices: List<int>.of(rowIndices, growable: false),
     values: type.copyList(values),
     type: type,
   );
@@ -249,10 +257,10 @@ class CooMatrix<T> implements LinearOperator<T> {
       conjValues[i] = field.conjugate(values[i]);
     }
     return CooMatrix(
-      rowCount: colCount,
-      colCount: rowCount,
-      rowIndices: List<int>.of(colIndices, growable: false),
-      colIndices: List<int>.of(rowIndices, growable: false),
+      rowCount: columnCount,
+      columnCount: rowCount,
+      rowIndices: List<int>.of(columnIndices, growable: false),
+      columnIndices: List<int>.of(rowIndices, growable: false),
       values: conjValues,
       type: type,
     );
@@ -270,7 +278,7 @@ class CooMatrix<T> implements LinearOperator<T> {
       final scaled = field.mul(values[i], scalar);
       if (!equality.isEqual(scaled, zero)) {
         newRowIndices.add(rowIndices[i]);
-        newColIndices.add(colIndices[i]);
+        newColIndices.add(columnIndices[i]);
         newValuesList.add(scaled);
       }
     }
@@ -280,9 +288,9 @@ class CooMatrix<T> implements LinearOperator<T> {
     }
     return CooMatrix(
       rowCount: rowCount,
-      colCount: colCount,
+      columnCount: columnCount,
       rowIndices: List<int>.of(newRowIndices, growable: false),
-      colIndices: List<int>.of(newColIndices, growable: false),
+      columnIndices: List<int>.of(newColIndices, growable: false),
       values: newValues,
       type: type,
     );
@@ -298,11 +306,11 @@ class CooMatrix<T> implements LinearOperator<T> {
 
   /// Multiplies this COO matrix with [other] COO matrix (`A * other`).
   ///
-  /// Throws [ArgumentError] if `colCount != other.rowCount`.
+  /// Throws [ArgumentError] if `columnCount != other.rowCount`.
   CooMatrix<T> operator *(CooMatrix<T> other) {
-    if (colCount != other.rowCount) {
+    if (columnCount != other.rowCount) {
       throw ArgumentError(
-        'Dimension mismatch: CooMatrix ($rowCount x $colCount) * CooMatrix (${other.rowCount} x ${other.colCount})',
+        'Dimension mismatch: CooMatrix ($rowCount x $columnCount) * CooMatrix (${other.rowCount} x ${other.columnCount})',
       );
     }
     return (toCsr() * other.toCsr()).toCoo();
@@ -317,9 +325,9 @@ class CooMatrix<T> implements LinearOperator<T> {
     }
     return CooMatrix(
       rowCount: rowCount,
-      colCount: colCount,
+      columnCount: columnCount,
       rowIndices: List<int>.of(rowIndices, growable: false),
-      colIndices: List<int>.of(colIndices, growable: false),
+      columnIndices: List<int>.of(columnIndices, growable: false),
       values: negatedValues,
       type: type,
     );
@@ -330,7 +338,7 @@ class CooMatrix<T> implements LinearOperator<T> {
     if (identical(this, other)) return true;
     if (other is! CooMatrix ||
         rowCount != other.rowCount ||
-        colCount != other.colCount) {
+        columnCount != other.columnCount) {
       return false;
     }
     return toCsr() == other.toCsr();
@@ -340,17 +348,19 @@ class CooMatrix<T> implements LinearOperator<T> {
   int get hashCode => toCsr().hashCode;
 
   @override
-  String toString() => 'CooMatrix<$T>($rowCount x $colCount, nnz: $nnz)';
+  String toString() =>
+      'CooMatrix<$T>($rowCount x $columnCount, nonZeroCount: $nonZeroCount)';
 
   @override
-  LinearOperator<T> matmul(LinearOperator<T> other) => toCsr().matmul(other);
+  LinearOperator<T> matrixMultiply(LinearOperator<T> other) =>
+      toCsr().matrixMultiply(other);
 
   /// Converts this COO matrix to Compressed Sparse Row (CSR) format.
   CsrMatrix<T> toCsr() {
-    final order = List<int>.generate(nnz, (i) => i);
+    final order = List<int>.generate(nonZeroCount, (i) => i);
     order.sort((a, b) {
       final cmp = rowIndices[a].compareTo(rowIndices[b]);
-      return cmp != 0 ? cmp : colIndices[a].compareTo(colIndices[b]);
+      return cmp != 0 ? cmp : columnIndices[a].compareTo(columnIndices[b]);
     });
 
     final field = type.field;
@@ -361,15 +371,15 @@ class CooMatrix<T> implements LinearOperator<T> {
     final coalescedVals = <T>[];
 
     var k = 0;
-    while (k < nnz) {
+    while (k < nonZeroCount) {
       final idx = order[k];
       final r = rowIndices[idx];
-      final c = colIndices[idx];
+      final c = columnIndices[idx];
       var sum = values[idx];
       k++;
-      while (k < nnz) {
+      while (k < nonZeroCount) {
         final nextIdx = order[k];
-        if (rowIndices[nextIdx] != r || colIndices[nextIdx] != c) break;
+        if (rowIndices[nextIdx] != r || columnIndices[nextIdx] != c) break;
         sum = field.add(sum, values[nextIdx]);
         k++;
       }
@@ -390,9 +400,9 @@ class CooMatrix<T> implements LinearOperator<T> {
 
     return CsrMatrix(
       rowCount: rowCount,
-      colCount: colCount,
+      columnCount: columnCount,
       rowPointers: rowPointers,
-      colIndices: List<int>.of(coalescedCols, growable: false),
+      columnIndices: List<int>.of(coalescedCols, growable: false),
       values: csrValues,
       type: type,
     );
@@ -400,40 +410,40 @@ class CooMatrix<T> implements LinearOperator<T> {
 
   /// Converts this COO matrix to Compressed Sparse Column (CSC) format.
   CscMatrix<T> toCsc() {
-    final order = List<int>.generate(nnz, (i) => i);
+    final order = List<int>.generate(nonZeroCount, (i) => i);
     order.sort((a, b) {
-      final cmp = colIndices[a].compareTo(colIndices[b]);
+      final cmp = columnIndices[a].compareTo(columnIndices[b]);
       return cmp != 0 ? cmp : rowIndices[a].compareTo(rowIndices[b]);
     });
 
     final field = type.field;
     final equality = type.equality;
     final zero = field.additiveIdentity;
-    final colPointers = List<int>.filled(colCount + 1, 0);
+    final columnPointers = List<int>.filled(columnCount + 1, 0);
     final coalescedRows = <int>[];
     final coalescedVals = <T>[];
 
     var k = 0;
-    while (k < nnz) {
+    while (k < nonZeroCount) {
       final idx = order[k];
       final r = rowIndices[idx];
-      final c = colIndices[idx];
+      final c = columnIndices[idx];
       var sum = values[idx];
       k++;
-      while (k < nnz) {
+      while (k < nonZeroCount) {
         final nextIdx = order[k];
-        if (colIndices[nextIdx] != c || rowIndices[nextIdx] != r) break;
+        if (columnIndices[nextIdx] != c || rowIndices[nextIdx] != r) break;
         sum = field.add(sum, values[nextIdx]);
         k++;
       }
       if (!equality.isEqual(sum, zero)) {
-        colPointers[c + 1]++;
+        columnPointers[c + 1]++;
         coalescedRows.add(r);
         coalescedVals.add(sum);
       }
     }
-    for (var j = 0; j < colCount; j++) {
-      colPointers[j + 1] += colPointers[j];
+    for (var j = 0; j < columnCount; j++) {
+      columnPointers[j + 1] += columnPointers[j];
     }
 
     final cscValues = type.newList(coalescedVals.length);
@@ -443,8 +453,8 @@ class CooMatrix<T> implements LinearOperator<T> {
 
     return CscMatrix(
       rowCount: rowCount,
-      colCount: colCount,
-      colPointers: colPointers,
+      columnCount: columnCount,
+      columnPointers: columnPointers,
       rowIndices: List<int>.of(coalescedRows, growable: false),
       values: cscValues,
       type: type,
@@ -456,43 +466,43 @@ class CooMatrix<T> implements LinearOperator<T> {
     final field = type.field;
     final res = Matrix<T>.filled(
       rowCount,
-      colCount,
+      columnCount,
       field.additiveIdentity,
       type: type,
     );
-    for (var k = 0; k < nnz; k++) {
+    for (var k = 0; k < nonZeroCount; k++) {
       final r = rowIndices[k];
-      final c = colIndices[k];
+      final c = columnIndices[k];
       res.setUnchecked(r, c, field.add(res.getUnchecked(r, c), values[k]));
     }
     return res;
   }
 
   CooMatrix<T> _combine(CooMatrix<T> other, {required bool subtract}) {
-    if (rowCount != other.rowCount || colCount != other.colCount) {
+    if (rowCount != other.rowCount || columnCount != other.columnCount) {
       throw ArgumentError(
-        'Matrix dimensions must agree: ($rowCount x $colCount) vs (${other.rowCount} x ${other.colCount})',
+        'Matrix dimensions must agree: ($rowCount x $columnCount) vs (${other.rowCount} x ${other.columnCount})',
       );
     }
-    final combinedVals = type.newList(nnz + other.nnz);
-    for (var i = 0; i < nnz; i++) {
+    final combinedVals = type.newList(nonZeroCount + other.nonZeroCount);
+    for (var i = 0; i < nonZeroCount; i++) {
       combinedVals[i] = values[i];
     }
     if (subtract) {
       final field = type.field;
-      for (var i = 0; i < other.nnz; i++) {
-        combinedVals[nnz + i] = field.neg(other.values[i]);
+      for (var i = 0; i < other.nonZeroCount; i++) {
+        combinedVals[nonZeroCount + i] = field.neg(other.values[i]);
       }
     } else {
-      for (var i = 0; i < other.nnz; i++) {
-        combinedVals[nnz + i] = other.values[i];
+      for (var i = 0; i < other.nonZeroCount; i++) {
+        combinedVals[nonZeroCount + i] = other.values[i];
       }
     }
     return CooMatrix(
       rowCount: rowCount,
-      colCount: colCount,
+      columnCount: columnCount,
       rowIndices: [...rowIndices, ...other.rowIndices],
-      colIndices: [...colIndices, ...other.colIndices],
+      columnIndices: [...columnIndices, ...other.columnIndices],
       values: combinedVals,
       type: type,
     );

@@ -58,27 +58,33 @@ extension type Float32Matrix._(Matrix<double> _matrix)
     return Float32Matrix._(
       Matrix<double>.generate(
         matrix.rowCount,
-        matrix.colCount,
+        matrix.columnCount,
         (r, c) => matrix.get(r, c),
         type: DataType.float32,
       ),
     );
   }
 
-  /// Constructs a [rowCount] by [colCount] [Float32Matrix] filled with [value].
-  factory filled(int rowCount, int colCount, double value) => Float32Matrix._(
-    Matrix<double>.filled(rowCount, colCount, value, type: DataType.float32),
-  );
+  /// Constructs a [rowCount] by [columnCount] [Float32Matrix] filled with [value].
+  factory filled(int rowCount, int columnCount, double value) =>
+      Float32Matrix._(
+        Matrix<double>.filled(
+          rowCount,
+          columnCount,
+          value,
+          type: DataType.float32,
+        ),
+      );
 
-  /// Constructs a [rowCount] by [colCount] [Float32Matrix] using [generator].
+  /// Constructs a [rowCount] by [columnCount] [Float32Matrix] using [generator].
   factory generate(
     int rowCount,
-    int colCount,
+    int columnCount,
     double Function(int row, int col) generator,
   ) => Float32Matrix._(
     Matrix<double>.generate(
       rowCount,
-      colCount,
+      columnCount,
       generator,
       type: DataType.float32,
     ),
@@ -94,26 +100,29 @@ extension type Float32Matrix._(Matrix<double> _matrix)
 
   /// Constructs a [Float32Matrix] from an iterable of packed row-major
   /// [values].
-  factory fromPackedRows(int rowCount, int colCount, Iterable<double> values) =>
-      Float32Matrix._(
-        Matrix<double>.fromPackedRows(
-          rowCount,
-          colCount,
-          values,
-          type: DataType.float32,
-        ),
-      );
+  factory fromPackedRows(
+    int rowCount,
+    int columnCount,
+    Iterable<double> values,
+  ) => Float32Matrix._(
+    Matrix<double>.fromPackedRows(
+      rowCount,
+      columnCount,
+      values,
+      type: DataType.float32,
+    ),
+  );
 
   /// Constructs a [Float32Matrix] from an iterable of packed column-major
   /// [values].
   factory fromPackedColumns(
     int rowCount,
-    int colCount,
+    int columnCount,
     Iterable<double> values,
   ) => Float32Matrix._(
     Matrix<double>.fromPackedColumns(
       rowCount,
-      colCount,
+      columnCount,
       values,
       type: DataType.float32,
     ),
@@ -181,7 +190,7 @@ extension type Float32Matrix._(Matrix<double> _matrix)
   @redeclare
   double get(int row, int col) {
     RangeError.checkValidIndex(row, this, 'row', rowCount);
-    RangeError.checkValidIndex(col, this, 'col', colCount);
+    RangeError.checkValidIndex(col, this, 'col', columnCount);
     return getUnchecked(row, col);
   }
 
@@ -190,7 +199,7 @@ extension type Float32Matrix._(Matrix<double> _matrix)
   @redeclare
   void set(int row, int col, double value) {
     RangeError.checkValidIndex(row, this, 'row', rowCount);
-    RangeError.checkValidIndex(col, this, 'col', colCount);
+    RangeError.checkValidIndex(col, this, 'col', columnCount);
     setUnchecked(row, col, value);
   }
 
@@ -207,23 +216,23 @@ extension type Float32Matrix._(Matrix<double> _matrix)
   /// Sets the contents of the specified [row] to the elements of [values].
   ///
   /// Throws a [RangeError] if [row] is out of bounds, and an [ArgumentError] if
-  /// [values] length does not match [colCount].
+  /// [values] length does not match [columnCount].
   @pragma('vm:prefer-inline')
   @redeclare
   void operator []=(int row, Vector<double> values) {
     RangeError.checkValidIndex(row, this, 'row', rowCount);
-    if (values.length != colCount) {
+    if (values.length != columnCount) {
       throw ArgumentError.value(
         values.length,
         'values.length',
-        'Length must match column count ($colCount)',
+        'Length must match column count ($columnCount)',
       );
     }
     final targetRow = this.row(row);
     final src = sharesMemory(_matrix.tensor.data, values.tensor.data)
         ? values.copy()
         : values;
-    for (var col = 0; col < colCount; col++) {
+    for (var col = 0; col < columnCount; col++) {
       targetRow.setUnchecked(col, src.getUnchecked(col));
     }
   }
@@ -232,23 +241,23 @@ extension type Float32Matrix._(Matrix<double> _matrix)
   @redeclare
   Float32Vector row(int row) => Float32Vector(_matrix.row(row));
 
-  /// Slices [col] index into a 1D [Float32Vector].
+  /// Slices [column] index into a 1D [Float32Vector].
   @redeclare
-  Float32Vector col(int col) => Float32Vector(_matrix.col(col));
+  Float32Vector column(int column) => Float32Vector(_matrix.column(column));
 
   /// Returns a zero-copy submatrix view as [Float32Matrix].
   @redeclare
   Float32Matrix subMatrix({
     int rowStart = 0,
     int? rowEnd,
-    int colStart = 0,
-    int? colEnd,
+    int columnStart = 0,
+    int? columnEnd,
   }) => Float32Matrix._(
     _matrix.subMatrix(
       rowStart: rowStart,
       rowEnd: rowEnd,
-      colStart: colStart,
-      colEnd: colEnd,
+      columnStart: columnStart,
+      columnEnd: columnEnd,
     ),
   );
 
@@ -266,7 +275,7 @@ extension type Float32Matrix._(Matrix<double> _matrix)
       Float32Vector(_matrix.diagonal(offset: offset));
 
   /// Computes the determinant of this matrix.
-  double get det => _matrix.det;
+  double get determinant => _matrix.determinant;
 
   /// Computes the multiplicative inverse of this square, non-singular matrix.
   Float32Matrix get inverse => Float32Matrix.fromDoubleMatrix(_matrix.inverse);
@@ -285,7 +294,7 @@ extension type Float32Matrix._(Matrix<double> _matrix)
   @redeclare
   Float32Matrix scale(double scalar) {
     final t = _matrix.tensor;
-    final len = rowCount * colCount;
+    final len = rowCount * columnCount;
     if (t.isContiguous) {
       final out = Float32List(len);
       final data = asTypedList;
@@ -301,16 +310,16 @@ extension type Float32Matrix._(Matrix<double> _matrix)
   /// Inlined matrix addition.
   @redeclare
   Float32Matrix operator +(Matrix<double> other) {
-    if (rowCount != other.rowCount || colCount != other.colCount) {
+    if (rowCount != other.rowCount || columnCount != other.columnCount) {
       throw ArgumentError(
-        'Matrix shape mismatch: ($rowCount x $colCount) vs (${other.rowCount} x ${other.colCount})',
+        'Matrix shape mismatch: ($rowCount x $columnCount) vs (${other.rowCount} x ${other.columnCount})',
       );
     }
     final tA = _matrix.tensor;
     final tB = other.tensor;
     final dataB = tB.data;
     if (tA.isContiguous && tB.isContiguous && dataB is Float32List) {
-      final len = rowCount * colCount;
+      final len = rowCount * columnCount;
       final a = asTypedList;
       final aOff = tA.offset;
       final bOff = tB.offset;
@@ -326,16 +335,16 @@ extension type Float32Matrix._(Matrix<double> _matrix)
   /// Inlined matrix subtraction.
   @redeclare
   Float32Matrix operator -(Matrix<double> other) {
-    if (rowCount != other.rowCount || colCount != other.colCount) {
+    if (rowCount != other.rowCount || columnCount != other.columnCount) {
       throw ArgumentError(
-        'Matrix shape mismatch: ($rowCount x $colCount) vs (${other.rowCount} x ${other.colCount})',
+        'Matrix shape mismatch: ($rowCount x $columnCount) vs (${other.rowCount} x ${other.columnCount})',
       );
     }
     final tA = _matrix.tensor;
     final tB = other.tensor;
     final dataB = tB.data;
     if (tA.isContiguous && tB.isContiguous && dataB is Float32List) {
-      final len = rowCount * colCount;
+      final len = rowCount * columnCount;
       final a = asTypedList;
       final aOff = tA.offset;
       final bOff = tB.offset;
@@ -352,7 +361,7 @@ extension type Float32Matrix._(Matrix<double> _matrix)
   @redeclare
   Float32Matrix operator -() {
     final t = _matrix.tensor;
-    final len = rowCount * colCount;
+    final len = rowCount * columnCount;
     if (t.isContiguous) {
       final out = Float32List(len);
       final a = asTypedList;
@@ -386,8 +395,10 @@ extension type Float32Matrix._(Matrix<double> _matrix)
       Float32Matrix.fromDoubleMatrix(_matrix.kronecker(other));
 
   /// Computes the Moore-Penrose pseudoinverse `A^+` using SVD as [Float32Matrix].
-  Float32Matrix pseudoinverse({double rcond = 1e-6}) =>
-      Float32Matrix.fromDoubleMatrix(_matrix.pseudoinverse(rcond: rcond));
+  Float32Matrix pseudoinverse({double tolerance = 1e-6}) =>
+      Float32Matrix.fromDoubleMatrix(
+        _matrix.pseudoinverse(tolerance: tolerance),
+      );
 
   /// Horizontally flipped view of this matrix as [Float32Matrix].
   @redeclare
@@ -400,8 +411,8 @@ extension type Float32Matrix._(Matrix<double> _matrix)
 
   /// Rotates this matrix clockwise by 90 degrees times [count] as [Float32Matrix].
   @redeclare
-  Float32Matrix rotated([int count = 1]) =>
-      Float32Matrix._(_matrix.rotated(count));
+  Float32Matrix rotated({int count = 1}) =>
+      Float32Matrix._(_matrix.rotated(count: count));
 
   /// Concatenates [other] horizontally to the right of this matrix.
   @redeclare
@@ -435,14 +446,14 @@ extension type Float32Matrix._(Matrix<double> _matrix)
 
   /// Computes symmetric rank-k update as [Float32Matrix] via BLAS `ssyrk`.
   @redeclare
-  Float32Matrix syrk({
+  Float32Matrix symmetricRankKUpdate({
     double alpha = 1.0,
     double beta = 0.0,
     bool transpose = false,
     Float32Matrix? target,
   }) {
     if (target != null) {
-      _matrix.syrk(
+      _matrix.symmetricRankKUpdate(
         alpha: alpha,
         beta: beta,
         transpose: transpose,
@@ -451,7 +462,11 @@ extension type Float32Matrix._(Matrix<double> _matrix)
       return target;
     }
     return Float32Matrix._(
-      _matrix.syrk(alpha: alpha, beta: beta, transpose: transpose),
+      _matrix.symmetricRankKUpdate(
+        alpha: alpha,
+        beta: beta,
+        transpose: transpose,
+      ),
     );
   }
 
@@ -459,7 +474,7 @@ extension type Float32Matrix._(Matrix<double> _matrix)
     Matrix(
       Tensor.internal(
         type: DataType.float32,
-        layout: Layout(shape: [rowCount, colCount]),
+        layout: Layout(shape: [rowCount, columnCount]),
         data: out,
       ),
     ),

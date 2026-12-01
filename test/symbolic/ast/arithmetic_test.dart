@@ -15,7 +15,7 @@ void main() {
       check(sum).isA<Add>();
       final terms = (sum as Add).terms;
       check(terms.length).equals(4);
-      check(sum.evaluate({'x': 1.0, 'y': 2.0, 'z': 0.5})).equals(3.5);
+      check(sum.evaluate(context: {'x': 1.0, 'y': 2.0, 'z': 0.5})).equals(3.5);
       check(sum.mapChildren((e) => e)).equals(sum);
       check(sum.anyNode((e) => e == z)).isTrue;
       check(sum.anyNode((e) => e == const Variable('w'))).isFalse;
@@ -26,7 +26,7 @@ void main() {
       check(prod).isA<Mul>();
       final factors = (prod as Mul).factors;
       check(factors.length).equals(3);
-      check(prod.evaluate({'x': 3.0, 'y': 4.0, 'z': 2.0})).equals(6.0);
+      check(prod.evaluate(context: {'x': 3.0, 'y': 4.0, 'z': 2.0})).equals(6.0);
       check(prod.mapChildren((e) => e)).equals(prod);
       check(prod.anyNode((e) => e == z)).isTrue;
       check(prod.anyNode((e) => e == const Variable('w'))).isFalse;
@@ -78,10 +78,11 @@ void main() {
         const x = Variable('x');
         check(Pow.of(Constant.e, IntegerNumber.one).evaluate())
             .isCloseTo(math.e, 1e-15);
-        check(Pow.of(x, FractionNumber.half).evaluate({'x': 9.0})).equals(3.0);
-        check(Pow.of(x, FractionNumber.third).evaluate({'x': -8.0}))
+        check(Pow.of(x, FractionNumber.half).evaluate(context: {'x': 9.0}))
+            .equals(3.0);
+        check(Pow.of(x, FractionNumber.third).evaluate(context: {'x': -8.0}))
             .isCloseTo(-2.0, 1e-15);
-        check(Pow.of(x, RationalNumber(2, 3)).evaluate({'x': -8.0}))
+        check(Pow.of(x, RationalNumber(2, 3)).evaluate(context: {'x': -8.0}))
             .isCloseTo(4.0, 1e-15);
         check(Pow.of(x, IntegerNumber.two).substitute('x', IntegerNumber.of(3)))
             .equals(IntegerNumber.of(9));

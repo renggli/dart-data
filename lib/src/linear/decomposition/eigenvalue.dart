@@ -47,19 +47,19 @@ extension ComplexEigenvalueMatrixExtension on Matrix<Complex> {
 class EigenvalueDecomposition {
   /// Computes the eigenvalue decomposition of a square [matrix].
   new(Matrix<num> matrix)
-    : _n = matrix.colCount,
+    : _n = matrix.columnCount,
       _isSymmetric = _checkSymmetry(matrix),
-      _d = List<double>.filled(matrix.colCount, 0.0),
-      _e = List<double>.filled(matrix.colCount, 0.0),
+      _d = List<double>.filled(matrix.columnCount, 0.0),
+      _e = List<double>.filled(matrix.columnCount, 0.0),
       _v = Matrix<double>.filled(
-        matrix.colCount,
-        matrix.colCount,
+        matrix.columnCount,
+        matrix.columnCount,
         0.0,
         type: DataType.float64,
       ) {
-    if (matrix.rowCount != matrix.colCount) {
+    if (matrix.rowCount != matrix.columnCount) {
       throw ArgumentError(
-        'Matrix must be square, got ${matrix.rowCount} x ${matrix.colCount}.',
+        'Matrix must be square, got ${matrix.rowCount} x ${matrix.columnCount}.',
       );
     }
     if (_n == 0) return;
@@ -174,7 +174,7 @@ class EigenvalueDecomposition {
   }
 
   static bool _checkSymmetry(Matrix<num> a) {
-    if (a.rowCount != a.colCount) return false;
+    if (a.rowCount != a.columnCount) return false;
     final count = a.rowCount;
     if (count <= 1) return true;
     var maxVal = 0.0;
@@ -218,12 +218,12 @@ class EigenvalueDecomposition {
 class ComplexEigenvalueDecomposition {
   /// Computes the eigenvalue decomposition of a square complex [matrix].
   factory(Matrix<Complex> matrix) {
-    if (matrix.rowCount != matrix.colCount) {
+    if (matrix.rowCount != matrix.columnCount) {
       throw ArgumentError(
-        'Matrix must be square, got ${matrix.rowCount} x ${matrix.colCount}.',
+        'Matrix must be square, got ${matrix.rowCount} x ${matrix.columnCount}.',
       );
     }
-    final n = matrix.colCount;
+    final n = matrix.columnCount;
     final w = Float64ComplexList(n);
     final vData = Float64ComplexList(n * n);
     final v = Matrix<Complex>(
@@ -338,7 +338,7 @@ class ComplexEigenvalueDecomposition {
   }
 
   static bool _checkHermitian(Matrix<Complex> matrix) {
-    if (matrix.rowCount != matrix.colCount) return false;
+    if (matrix.rowCount != matrix.columnCount) return false;
     final n = matrix.rowCount;
     for (var i = 0; i < n; i++) {
       final diag = matrix.getUnchecked(i, i);

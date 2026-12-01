@@ -31,7 +31,7 @@ double gamma(num x) {
     final sinVal = sin(pi * r);
     if (xd < -100.0) {
       final sign = sinVal > 0.0 ? 1.0 : -1.0;
-      final logMag = log(pi) - log(sinVal.abs()) - gammaLn(1.0 - xd);
+      final logMag = log(pi) - log(sinVal.abs()) - logGamma(1.0 - xd);
       return sign * exp(logMag);
     }
     return pi / (sinVal * gamma(1.0 - xd));
@@ -66,14 +66,14 @@ Complex gammaComplex(Complex z) {
   if (!z.a.isFinite || !z.b.isFinite) return Complex.nan;
   if (z.a < 0.5) {
     if (z.a < -100.0 || z.b.abs() > 100.0) {
-      return gammaLnComplex(z).exp();
+      return logGammaComplex(z).exp();
     }
     final r = z.a - 2.0 * (z.a / 2.0).roundToDouble();
     final piZ = Complex(pi * r, pi * z.b);
     return const Complex(pi) / (piZ.sin() * gammaComplex(Complex.one - z));
   }
   if (z.a > 100.0 || z.b.abs() > 100.0) {
-    return gammaLnComplex(z).exp();
+    return logGammaComplex(z).exp();
   }
   var y = Complex(_lanczosCoeffs[0]);
   for (var i = _lanczosCoeffs.length - 1; i > 0; --i) {
@@ -96,9 +96,9 @@ Complex gammaComplex(Complex z) {
 /// See https://en.wikipedia.org/wiki/Gamma_function for details.
 ///
 /// ```dart
-/// final logVal = gammaLn(5); // ~ 3.17805383
+/// final logVal = logGamma(5); // ~ 3.17805383
 /// ```
-double gammaLn(num x) {
+double logGamma(num x) {
   if (x.isNaN) return double.nan;
   if (x == double.infinity) return double.infinity;
   final xd = x.toDouble();
@@ -116,7 +116,7 @@ double gammaLn(num x) {
 /// approximation and overflow-free Euler reflection.
 ///
 /// See https://en.wikipedia.org/wiki/Gamma_function for details.
-Complex gammaLnComplex(Complex z) {
+Complex logGammaComplex(Complex z) {
   if (z.isNaN) return Complex.nan;
   if (z.b == 0.0 && z.a == double.infinity) {
     return const Complex(double.infinity);
@@ -128,7 +128,7 @@ Complex gammaLnComplex(Complex z) {
   if (z.a < 0.5) {
     return const Complex(_lnPi) -
         logSinPiComplex(z) -
-        gammaLnComplex(Complex.one - z);
+        logGammaComplex(Complex.one - z);
   }
   var y = Complex(_lanczosCoeffs[0]);
   for (var i = _lanczosCoeffs.length - 1; i > 0; --i) {
@@ -170,15 +170,15 @@ double gammaP(num a, num x) {
   }
   final ad = a.toDouble();
   final xd = x.toDouble();
-  final aln = gammaLn(ad);
+  final aln = logGamma(ad);
   var ap = ad;
   var sum = 1.0 / ad;
   var del = sum;
   final sumAX = ad + xd;
-  final maxIter = sumAX.isFinite
+  final maxIterations = sumAX.isFinite
       ? max(200, min(100000, sumAX.ceil() * 2))
       : 200;
-  for (var i = 1; i <= maxIter; i++) {
+  for (var i = 1; i <= maxIterations; i++) {
     del *= xd / ++ap;
     sum += del;
     if (del.abs() < sum.abs() * 1.0e-15) {
@@ -216,16 +216,16 @@ double gammaQ(num a, num x) {
   if (xd < ad + 1.0) {
     return 1.0 - gammaP(ad, xd);
   }
-  final aln = gammaLn(ad);
+  final aln = logGamma(ad);
   var b = xd + 1.0 - ad;
   var cVal = 1.0 / tinyDouble;
   var dVal = b.abs() < tinyDouble ? 1.0 / tinyDouble : 1.0 / b;
   var hVal = dVal;
   final sumAX = ad + xd;
-  final maxIter = sumAX.isFinite
+  final maxIterations = sumAX.isFinite
       ? max(200, min(100000, sumAX.ceil() * 2))
       : 200;
-  for (var i = 1; i <= maxIter; i++) {
+  for (var i = 1; i <= maxIterations; i++) {
     final an = -i * (i - ad);
     b += 2.0;
     dVal = an * dVal + b;
@@ -259,7 +259,7 @@ double gammaPInv(num a, num p) {
   final ad = a.toDouble();
   final pd = p.toDouble();
   final a1 = ad - 1.0;
-  final gln = gammaLn(ad);
+  final gln = logGamma(ad);
   var x = 0.0;
   var afac = 0.0;
   var lna1 = 0.0;
@@ -318,7 +318,7 @@ double gammaQInv(num a, num q) {
 
   final ad = a.toDouble();
   final qd = q.toDouble();
-  final gln = gammaLn(ad);
+  final gln = logGamma(ad);
   final a1 = ad - 1.0;
   final lna1 = a1 > 0.0 ? log(a1) : 0.0;
   final afac = a1 > 0.0 ? exp(a1 * (lna1 - 1.0) - gln) : 0.0;
@@ -366,7 +366,7 @@ double lowerGamma(num s, num x) {
   if (sd > 0.0) {
     final p = gammaP(sd, xd);
     if (sd > 150.0) {
-      return p == 0.0 ? 0.0 : exp(gammaLn(sd) + log(p));
+      return p == 0.0 ? 0.0 : exp(logGamma(sd) + log(p));
     }
     return gamma(sd) * p;
   }
@@ -418,7 +418,7 @@ double upperGamma(num s, num x) {
   if (sd > 0.0) {
     final q = gammaQ(sd, xd);
     if (sd > 150.0) {
-      return q == 0.0 ? 0.0 : exp(gammaLn(sd) + log(q));
+      return q == 0.0 ? 0.0 : exp(logGamma(sd) + log(q));
     }
     return gamma(sd) * q;
   }
@@ -490,14 +490,14 @@ Complex upperGammaComplex(Complex s, Complex z) {
     return (logAbs: double.infinity, sign: 1);
   }
   if (x > 0.0) {
-    return (logAbs: gammaLn(x), sign: 1);
+    return (logAbs: logGamma(x), sign: 1);
   }
   final r = x - 2.0 * (x / 2.0).roundToDouble();
   if (r == 0.0 || r.abs() == 1.0) {
     return (logAbs: double.infinity, sign: 0);
   }
   final sinVal = sin(pi * r);
-  final logAbs = _lnPi - log(sinVal.abs()) - gammaLn(1.0 - x);
+  final logAbs = _lnPi - log(sinVal.abs()) - logGamma(1.0 - x);
   return (logAbs: logAbs, sign: sinVal > 0.0 ? 1 : -1);
 }
 

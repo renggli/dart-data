@@ -52,7 +52,7 @@ abstract final class VforceNative {
   static double? variance({
     required Float64List x,
     required int n,
-    required bool sample,
+    required bool population,
   }) => null;
 
   static bool convolve({

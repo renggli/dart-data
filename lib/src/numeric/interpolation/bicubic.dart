@@ -45,9 +45,9 @@ class BicubicInterpolation implements Interpolator2D {
         throw ArgumentError('ys must be strictly monotonically increasing.');
       }
     }
-    if (values.rowCount != nx || values.colCount != ny) {
+    if (values.rowCount != nx || values.columnCount != ny) {
       throw ArgumentError(
-        'Values matrix shape (${values.rowCount}x${values.colCount}) must '
+        'Values matrix shape (${values.rowCount}x${values.columnCount}) must '
         'match grid dimensions ($nx x $ny).',
       );
     }

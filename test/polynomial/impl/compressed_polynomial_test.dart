@@ -146,7 +146,7 @@ void main() {
       check(intDp[10000]).equals(1.0);
       check(intDp[0]).equals(0.0);
 
-      final intP = p.integrate(5.0);
+      final intP = p.integrate(constant: 5.0);
       check(intP.degree).equals(10001);
       check(intP[0]).equals(5.0);
       check(intP[1]).equals(-1.0);

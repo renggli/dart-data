@@ -13,8 +13,8 @@ void main() {
       ]);
       final coo = CooMatrix.fromDense(dense);
       check(coo.rowCount).equals(3);
-      check(coo.colCount).equals(3);
-      check(coo.nnz).equals(6);
+      check(coo.columnCount).equals(3);
+      check(coo.nonZeroCount).equals(6);
       check(coo.get(0, 0)).equals(1.0);
       check(coo.get(0, 1)).equals(0.0);
       check(coo.get(0, 2)).equals(2.0);
@@ -32,7 +32,7 @@ void main() {
         (0, 1, 2.0),
         (1, 1, 3.0),
       ], type: DataType.float64);
-      check(coo.nnz).equals(4);
+      check(coo.nonZeroCount).equals(4);
       check(coo.get(0, 0)).equals(5.0);
       check(coo.get(0, 1)).equals(2.0);
       check(coo.get(1, 0)).equals(0.0);
@@ -42,12 +42,12 @@ void main() {
       check(dense.get(0, 0)).equals(5.0);
 
       final csr = coo.toCsr();
-      check(csr.nnz).equals(3);
+      check(csr.nonZeroCount).equals(3);
       check(csr.get(0, 0)).equals(5.0);
       check(csr.toDense().get(0, 0)).equals(5.0);
 
       final csc = coo.toCsc();
-      check(csc.nnz).equals(3);
+      check(csc.nonZeroCount).equals(3);
 
       // Duplicate entries canceling out to zero
       final cancelingCoo = CooMatrix<double>.fromEntries(2, 2, [
@@ -56,12 +56,12 @@ void main() {
         (0, 1, 2.0),
       ], type: DataType.float64);
       final cancelingCsr = cancelingCoo.toCsr();
-      check(cancelingCsr.nnz).equals(1);
+      check(cancelingCsr.nonZeroCount).equals(1);
       check(cancelingCsr.get(0, 0)).equals(0.0);
       check(cancelingCsr.get(0, 1)).equals(2.0);
 
       final cancelingCsc = cancelingCoo.toCsc();
-      check(cancelingCsc.nnz).equals(1);
+      check(cancelingCsc.nonZeroCount).equals(1);
       check(cancelingCsc.get(0, 0)).equals(0.0);
       check(cancelingCsc.get(0, 1)).equals(2.0);
       check(csc.get(0, 0)).equals(5.0);
@@ -87,15 +87,15 @@ void main() {
       check(coo.applyTranspose(yT).toList()).deepEquals(expectedT.toList());
     });
 
-    test('matmul with dense matrix', () {
+    test('matrixMultiply with dense matrix', () {
       final dense = Matrix<double>.fromRows([
         [1.0, 2.0],
         [0.0, 3.0],
       ]);
       final coo = CooMatrix.fromDense(dense);
-      final res = coo.matmul(dense);
+      final res = coo.matrixMultiply(dense);
       check(res.rowCount).equals(2);
-      check(res.colCount).equals(2);
+      check(res.columnCount).equals(2);
       final x = Vector<double>.fromList([1.0, 0.0]);
       check(res.apply(x).toList()).deepEquals([1.0, 0.0]);
     });
@@ -138,9 +138,9 @@ void main() {
       check(
         () => CooMatrix<double>(
           rowCount: -1,
-          colCount: 2,
+          columnCount: 2,
           rowIndices: [],
-          colIndices: [],
+          columnIndices: [],
           values: [],
           type: DataType.float64,
         ),
@@ -148,9 +148,9 @@ void main() {
       check(
         () => CooMatrix<double>(
           rowCount: 2,
-          colCount: 2,
+          columnCount: 2,
           rowIndices: [0],
-          colIndices: [],
+          columnIndices: [],
           values: [1.0],
           type: DataType.float64,
         ),
@@ -158,9 +158,9 @@ void main() {
       check(
         () => CooMatrix<double>(
           rowCount: 2,
-          colCount: 2,
+          columnCount: 2,
           rowIndices: [2],
-          colIndices: [0],
+          columnIndices: [0],
           values: [1.0],
           type: DataType.float64,
         ),
@@ -168,9 +168,9 @@ void main() {
       check(
         () => CooMatrix<double>(
           rowCount: 2,
-          colCount: 2,
+          columnCount: 2,
           rowIndices: [0],
-          colIndices: [-1],
+          columnIndices: [-1],
           values: [1.0],
           type: DataType.float64,
         ),
@@ -194,7 +194,7 @@ void main() {
     test('transposed', () {
       final at = a.transposed;
       check(at.rowCount).equals(3);
-      check(at.colCount).equals(2);
+      check(at.columnCount).equals(2);
       check(at.get(0, 0)).equals(1.0);
       check(at.get(2, 0)).equals(2.0);
       check(at.get(1, 1)).equals(3.0);
@@ -208,7 +208,7 @@ void main() {
       check(scaled.get(1, 1)).equals(6.0);
 
       final zeroScaled = a.scale(0.0);
-      check(zeroScaled.nnz).equals(0);
+      check(zeroScaled.nonZeroCount).equals(0);
       check(zeroScaled.get(0, 0)).equals(0.0);
     });
 
@@ -223,7 +223,7 @@ void main() {
     test('addition and subtraction', () {
       final sum = a + b;
       check(sum.rowCount).equals(2);
-      check(sum.colCount).equals(3);
+      check(sum.columnCount).equals(3);
       check(sum.get(0, 0)).equals(11.0);
       check(sum.get(1, 1)).equals(0.0);
       check(sum.get(1, 2)).equals(5.0);
@@ -251,7 +251,7 @@ void main() {
     });
 
     test('string conversion', () {
-      check(a.toString()).contains('CooMatrix<double>(2 x 3, nnz: 3)');
+      check(a.toString()).contains('CooMatrix<double>(2 x 3, nonZeroCount: 3)');
     });
 
     test('conjugateTranspose, fromEntries validation/inference, and scale(0) non-finite preservation', () {

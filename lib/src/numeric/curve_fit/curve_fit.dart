@@ -37,7 +37,7 @@ Vector<double> leastSquares(Matrix<num> a, Vector<num> b) {
     );
   }
   final rows = a.rowCount;
-  final cols = a.colCount;
+  final cols = a.columnCount;
   if (cols == 0 || rows == 0) {
     return Vector<double>.filled(cols, 0.0, type: DataType.float64);
   }
@@ -272,7 +272,7 @@ multipleLinearRegression(
     throw ArgumentError('x rowCount must match y length.');
   }
   final numSamples = x.rowCount;
-  final numFeatures = x.colCount;
+  final numFeatures = x.columnCount;
   final numParams = fitIntercept ? numFeatures + 1 : numFeatures;
   if (numSamples < 1 || numSamples < numParams) {
     throw ArgumentError(
@@ -508,7 +508,7 @@ CurveFitResult curveFit({
   final rse = df > 0 ? math.sqrt(ssRes / df) : double.nan;
 
   final j = calculus.jacobian(computeResiduals, optimalParams, step: 1e-7);
-  final jTj = j.syrk(transpose: true);
+  final jTj = j.symmetricRankKUpdate(transpose: true);
   final eye = Matrix<double>.identity(numParams, type: DataType.float64);
   final Matrix<double> inv;
   Matrix<double>? solvedInv;
@@ -704,7 +704,7 @@ _levenbergMarquardt({
     final j = calculus.jacobian(residualFunction, params, step: 1e-7);
 
     // Augmented normal equations: (J^T J + lambda * diag(J^T J)) delta = -J^T r
-    final jTj = j.syrk(transpose: true);
+    final jTj = j.symmetricRankKUpdate(transpose: true);
     final jTr = j.applyTranspose(residuals);
 
     final a = Matrix<double>.generate(numParams, numParams, (row, col) {

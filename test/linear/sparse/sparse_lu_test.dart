@@ -3,7 +3,7 @@ import 'package:data/linear.dart';
 import 'package:test/scaffolding.dart';
 
 void main() {
-  group('SparseLU', () {
+  group('SparseLu', () {
     CscMatrix<double> bandedNonsymmetric(int n) {
       final entries = <(int, int, double)>[];
       for (var i = 0; i < n; i++) {
@@ -36,9 +36,12 @@ void main() {
 
         for (final ord in SparseOrdering.values) {
           final lu = sparse.sparseLu(ordering: ord);
-          check(lu.det).isCloseTo(dense.det, 1e-10);
+          check(lu.determinant).isCloseTo(dense.determinant, 1e-10);
 
-          final pAq = sparse.permute(lu.rowPermutation, lu.colPermutation);
+          final pAq = sparse.permute(
+            rowPerm: lu.rowPermutation,
+            colPerm: lu.columnPermutation,
+          );
           final prod = lu.l * lu.u;
           for (var r = 0; r < 4; r++) {
             for (var c = 0; c < 4; c++) {
@@ -64,7 +67,7 @@ void main() {
       );
       final xMat = lu.solve(bMat);
       for (var c = 0; c < 2; c++) {
-        final res = a.apply(xMat.col(c)) - bMat.col(c);
+        final res = a.apply(xMat.column(c)) - bMat.column(c);
         check(res.norm()).isLessThan(1e-10);
       }
     });
@@ -73,24 +76,24 @@ void main() {
       'validates arguments, emptiness, RHS shapes, and singular matrices',
       () {
         final rect = CscMatrix<double>.fromEntries(2, 3, const []);
-        check(() => SparseLU(rect)).throws<ArgumentError>();
+        check(() => SparseLu(rect)).throws<ArgumentError>();
 
         final sq = CscMatrix<double>.fromEntries(2, 2, const [
           (0, 0, 1.0),
           (1, 1, 2.0),
         ]);
-        check(() => SparseLU(sq, pivotTolerance: -0.1)).throws<ArgumentError>();
-        check(() => SparseLU(sq, pivotTolerance: 1.5)).throws<ArgumentError>();
-        check(() => SparseLU(sq, pivotTolerance: double.nan))
+        check(() => SparseLu(sq, pivotTolerance: -0.1)).throws<ArgumentError>();
+        check(() => SparseLu(sq, pivotTolerance: 1.5)).throws<ArgumentError>();
+        check(() => SparseLu(sq, pivotTolerance: double.nan))
             .throws<ArgumentError>();
 
         final singular = CscMatrix<double>.fromEntries(2, 2, const [
           (0, 0, 1.0),
           (1, 0, 2.0),
         ]);
-        check(() => SparseLU(singular)).throws<StateError>();
+        check(() => SparseLu(singular)).throws<StateError>();
 
-        final emptyLu = SparseLU(CscMatrix<double>.fromEntries(0, 0, const []));
+        final emptyLu = SparseLu(CscMatrix<double>.fromEntries(0, 0, const []));
         check(emptyLu.solveVector(Vector<double>.fromList([])).length)
             .equals(0);
 

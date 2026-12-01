@@ -271,7 +271,8 @@ void main() {
       check(closed.inverseSurvival(0.8)).equals(-2);
       check(closed.inverseSurvival(0.2)).equals(1);
       check(closed.inverseSurvival(0.0)).equals(2);
-      check(() => closed.inverseSurvival(-0.1)).throws<InvalidProbability>();
+      check(() => closed.inverseSurvival(-0.1))
+          .throws<InvalidProbabilityError>();
 
       const unbounded = _UnboundedDiscrete();
       check(unbounded.inverseSurvival(0.0)).equals(DataType.integer.safeMax);

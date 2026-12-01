@@ -29,7 +29,7 @@ void main() {
         final poly = chebyshevT(n);
         for (final theta in [0.2, 0.7, 1.3, 2.1]) {
           final xVal = math.cos(theta);
-          final actual = poly.evaluate({'x': xVal});
+          final actual = poly.evaluate(context: {'x': xVal});
           final expected = math.cos(n * theta);
           check(actual).isCloseTo(expected, 1e-12);
         }
@@ -60,7 +60,7 @@ void main() {
         final poly = chebyshevU(n);
         for (final theta in [0.3, 0.8, 1.2, 2.4]) {
           final xVal = math.cos(theta);
-          final actual = poly.evaluate({'x': xVal}) * math.sin(theta);
+          final actual = poly.evaluate(context: {'x': xVal}) * math.sin(theta);
           final expected = math.sin((n + 1) * theta);
           check(actual).isCloseTo(expected, 1e-12);
         }
@@ -90,8 +90,8 @@ void main() {
     test('satisfies Pn(1) = 1 and Pn(-1) = (-1)^n', () {
       for (var n = 0; n <= 6; n++) {
         final poly = legendreP(n);
-        check(poly.evaluate({'x': 1.0})).isCloseTo(1.0, 1e-12);
-        check(poly.evaluate({'x': -1.0}))
+        check(poly.evaluate(context: {'x': 1.0})).isCloseTo(1.0, 1e-12);
+        check(poly.evaluate(context: {'x': -1.0}))
             .isCloseTo(n.isEven ? 1.0 : -1.0, 1e-12);
       }
     });
@@ -186,7 +186,7 @@ void main() {
     test('satisfies L_n(0) = 1 for standard Laguerre', () {
       for (var n = 0; n <= 5; n++) {
         final poly = laguerreL(n);
-        check(poly.evaluate({'x': 0.0})).isCloseTo(1.0, 1e-12);
+        check(poly.evaluate(context: {'x': 0.0})).isCloseTo(1.0, 1e-12);
       }
     });
   });

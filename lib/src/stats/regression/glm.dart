@@ -414,7 +414,7 @@ GlmResult fitGlm(
       for (var i = 0; i < n; i++) {
         final yi = yVals[i];
         final mui = math.max(mu[i], 1e-15);
-        ll += yi * math.log(mui) - mui - gammaLn(yi + 1.0);
+        ll += yi * math.log(mui) - mui - logGamma(yi + 1.0);
       }
       logLik = ll;
       aic = -2.0 * ll + 2.0 * p;
@@ -448,7 +448,7 @@ void _updateEtaMu(
   Float64List mu,
 ) {
   final n = design.rowCount;
-  final p = design.colCount;
+  final p = design.columnCount;
   for (var i = 0; i < n; i++) {
     var acc = 0.0;
     for (var j = 0; j < p; j++) {

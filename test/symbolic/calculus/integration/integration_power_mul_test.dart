@@ -16,8 +16,11 @@ void main() {
   }) {
     final anti = expr.integrate('x', assumptions: assumptions);
     check(anti.anyNode((n) => n is Integral)).isFalse;
-    check((anti.derivative('x').evaluate(env) - expr.evaluate(env)).abs())
-        .isCloseTo(0.0, tol);
+    check(
+      (anti.derivative('x').evaluate(context: env) -
+              expr.evaluate(context: env))
+          .abs(),
+    ).isCloseTo(0.0, tol);
   }
 
   group('Power and product integration', () {
@@ -73,8 +76,8 @@ void main() {
       check(antiAtanNL.anyNode((n) => n is Integral)).isFalse;
       final cEnv = {'x': const Complex(0.4, 0.2)};
       check(
-        (antiAtanNL.derivative('x').evaluateComplex(cEnv) -
-                expAtanNL.evaluateComplex(cEnv))
+        (antiAtanNL.derivative('x').evaluateComplex(context: cEnv) -
+                expAtanNL.evaluateComplex(context: cEnv))
             .abs(),
       ).isCloseTo(0.0, 1e-7);
 
@@ -98,8 +101,11 @@ void main() {
           assumptions: Assumptions.none,
         );
         check(res).isNotNull();
-        check((res!.derivative('x').evaluate(env) - expr.evaluate(env)).abs())
-            .isCloseTo(0.0, 1e-7);
+        check(
+          (res!.derivative('x').evaluate(context: env) -
+                  expr.evaluate(context: env))
+              .abs(),
+        ).isCloseTo(0.0, 1e-7);
       }
 
       final rw = rewritePowerLogIdentities(
@@ -129,8 +135,11 @@ void main() {
         final expr = Expr.parse(source);
         final anti = expr.integrate('x');
         check(anti.anyNode((n) => n is Integral)).isFalse;
-        check((anti.derivative('x').evaluate(env) - expr.evaluate(env)).abs())
-            .isCloseTo(0.0, 1e-7);
+        check(
+          (anti.derivative('x').evaluate(context: env) -
+                  expr.evaluate(context: env))
+              .abs(),
+        ).isCloseTo(0.0, 1e-7);
       }
     });
 
@@ -156,8 +165,8 @@ void main() {
         check(ibpSymPowLn).isNotNull();
         final env = {'x': 1.5, 'k': 2.5};
         check(
-          (ibpSymPowLn!.derivative('x').evaluate(env) -
-                  Expr.parse('x^k * ln(2 * x)').evaluate(env))
+          (ibpSymPowLn!.derivative('x').evaluate(context: env) -
+                  Expr.parse('x^k * ln(2 * x)').evaluate(context: env))
               .abs(),
         ).isCloseTo(0.0, 1e-8);
       },

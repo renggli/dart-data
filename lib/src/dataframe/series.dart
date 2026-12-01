@@ -252,7 +252,7 @@ abstract class Series<T> {
   String get name;
 
   /// The data type of elements in this series.
-  DataType<T> get dataType;
+  DataType<T> get type;
 
   /// The number of rows.
   int get length;
@@ -300,7 +300,7 @@ abstract class Series<T> {
     if (name != other.name ||
         length != other.length ||
         nullCount != other.nullCount ||
-        dataType != other.dataType) {
+        type != other.type) {
       return false;
     }
     for (var i = 0; i < length; i++) {
@@ -309,14 +309,14 @@ abstract class Series<T> {
       if (a == null && b == null) continue;
       if (a == null || b == null) return false;
       if (a is num && b is num && a.isNaN && b.isNaN) continue;
-      if (!dataType.equality.isEqual(a as T, b as T)) return false;
+      if (!type.equality.isEqual(a as T, b as T)) return false;
     }
     return true;
   }
 
   @override
   int get hashCode {
-    var hash = Object.hash(name, length, nullCount, dataType);
+    var hash = Object.hash(name, length, nullCount, type);
     for (var i = 0; i < length; i++) {
       final val = this[i];
       final Object? elem;
@@ -329,7 +329,7 @@ abstract class Series<T> {
           elem = val.hashCode;
         }
       } else if (val != null) {
-        elem = dataType.equality.hash(val);
+        elem = type.equality.hash(val);
       } else {
         elem = null;
       }
@@ -354,7 +354,7 @@ abstract class Series<T> {
 
   /// Returns a new series with [other] concatenated to the end.
   Series<Object?> concat(Series<Object?> other) {
-    final combinedType = dataType.promoteWith(other.dataType);
+    final combinedType = type.promoteWith(other.type);
     final combinedVals = <Object?>[
       for (var i = 0; i < length; i++)
         if (isNull(i)) null else combinedType.cast(this[i]),
@@ -436,7 +436,7 @@ abstract class Series<T> {
     final valueList = [for (final e in entries) keyToValue[e.key]];
     final countList = [for (final e in entries) e.value];
     return DataFrame([
-      Series.fromList(name, valueList, type: dataType),
+      Series.fromList(name, valueList, type: type),
       Series<int>.fromList(outCountName, countList, type: DataType.int32),
     ]);
   }
@@ -477,12 +477,12 @@ abstract class Series<T> {
   ///
   /// Returns `null` if the series has fewer than 2 elements (or fewer than 1
   /// for [population] variance), or if the series is non-numeric.
-  double? std({bool population = false});
+  double? standardDeviation({bool population = false});
 
   /// Median value in the series, ignoring nulls.
   ///
   /// Returns `null` if the series has no non-null elements or is non-numeric.
-  double? median();
+  double? get median;
 
   /// Empirical quantile of values for fraction [p] in `[0.0, 1.0]`, ignoring
   /// nulls, using linear interpolation.
@@ -493,14 +493,10 @@ abstract class Series<T> {
 
 /// [Series] backed by typed contiguous buffers for numerical values.
 class TypedSeries<T extends num> extends Series<T> {
-  /// Creates a typed series with [name], underlying typed [data], [dataType],
+  /// Creates a typed series with [name], underlying typed [data], [type],
   /// and optional null [mask].
-  new({
-    required this.name,
-    required this.data,
-    required this.dataType,
-    this.mask,
-  }) : length = data.length {
+  new({required this.name, required this.data, required this.type, this.mask})
+    : length = data.length {
     final m = mask;
     if (m != null && m.length != data.length) {
       throw ArgumentError(
@@ -540,12 +536,7 @@ class TypedSeries<T extends num> extends Series<T> {
       }
     }
 
-    return TypedSeries(
-      name: name,
-      data: data,
-      dataType: effectiveType,
-      mask: mask,
-    );
+    return TypedSeries(name: name, data: data, type: effectiveType, mask: mask);
   }
 
   @override
@@ -559,7 +550,7 @@ class TypedSeries<T extends num> extends Series<T> {
   final ValidityMask? mask;
 
   @override
-  final DataType<T> dataType;
+  final DataType<T> type;
 
   @override
   final int length;
@@ -602,7 +593,7 @@ class TypedSeries<T extends num> extends Series<T> {
     for (var i = 0; i < length; i++) {
       if (condition.isTrue(i)) count++;
     }
-    final targetData = dataType.newList(count);
+    final targetData = type.newList(count);
     ValidityMask? targetMask;
     var targetIndex = 0;
     for (var i = 0; i < length; i++) {
@@ -618,7 +609,7 @@ class TypedSeries<T extends num> extends Series<T> {
     return TypedSeries<T>(
       name: name,
       data: targetData,
-      dataType: dataType,
+      type: type,
       mask: targetMask,
     );
   }
@@ -632,7 +623,7 @@ class TypedSeries<T extends num> extends Series<T> {
     return TypedSeries<T>(
       name: name,
       data: slicedData,
-      dataType: dataType,
+      type: type,
       mask: (slicedMask != null && slicedMask.nullCount > 0)
           ? slicedMask
           : null,
@@ -642,14 +633,14 @@ class TypedSeries<T extends num> extends Series<T> {
   @override
   Series<T> permute(List<int> indices) {
     final count = indices.length;
-    final permutedData = dataType.newList(count);
+    final permutedData = type.newList(count);
     ValidityMask? permutedMask;
     for (var i = 0; i < count; i++) {
       final idx = indices[i];
       if (isNull(idx)) {
         permutedMask ??= ValidityMask(count);
         permutedMask.setNull(i);
-        permutedData[i] = dataType.defaultValue;
+        permutedData[i] = type.defaultValue;
       } else {
         permutedData[i] = data[idx];
       }
@@ -657,20 +648,20 @@ class TypedSeries<T extends num> extends Series<T> {
     return TypedSeries<T>(
       name: name,
       data: permutedData,
-      dataType: dataType,
+      type: type,
       mask: permutedMask,
     );
   }
 
   @override
   TypedSeries<T>? tryFillNull(Object value) =>
-      value is num ? fillNull(dataType.cast(value)) : null;
+      value is num ? fillNull(type.cast(value)) : null;
 
   @override
   TypedSeries<T> fillNull(T value) {
     if (!hasNulls) return this;
-    final castValue = dataType.cast(value);
-    final newData = dataType.newList(length);
+    final castValue = type.cast(value);
+    final newData = type.newList(length);
     newData.setRange(0, length, data);
     final m = mask;
     if (m != null) {
@@ -680,19 +671,14 @@ class TypedSeries<T extends num> extends Series<T> {
         }
       }
     }
-    return TypedSeries<T>(
-      name: name,
-      data: newData,
-      dataType: dataType,
-      mask: null,
-    );
+    return TypedSeries<T>(name: name, data: newData, type: type, mask: null);
   }
 
   @override
   Series<Object?> concat(Series<Object?> other) {
-    if (other is TypedSeries<T> && other.dataType == dataType) {
+    if (other is TypedSeries<T> && other.type == type) {
       final newLen = length + other.length;
-      final newData = dataType.newList(newLen);
+      final newData = type.newList(newLen);
       newData.setRange(0, length, data);
       newData.setRange(length, newLen, other.data);
       final newMask = ValidityMask.concatMasks(
@@ -704,7 +690,7 @@ class TypedSeries<T extends num> extends Series<T> {
       return TypedSeries<T>(
         name: name,
         data: newData,
-        dataType: dataType,
+        type: type,
         mask: newMask,
       );
     }
@@ -742,7 +728,7 @@ class TypedSeries<T extends num> extends Series<T> {
 
   @override
   Series<T> rename(String newName) =>
-      TypedSeries(name: newName, data: data, dataType: dataType, mask: mask);
+      TypedSeries(name: newName, data: data, type: type, mask: mask);
 
   @override
   T? get min {
@@ -776,7 +762,7 @@ class TypedSeries<T extends num> extends Series<T> {
 
   @override
   num? get sum {
-    if (dataType is DataType<double>) {
+    if (type is DataType<double>) {
       if (length == 0) return null;
       final m = mask;
       final raw = data;
@@ -823,7 +809,10 @@ class TypedSeries<T extends num> extends Series<T> {
     final raw = data;
     if (mask == null && raw is Float64List) {
       if (length == 0 || (length == 1 && !population)) return null;
-      final res = Vforce.variance(x: raw as Float64List, sample: !population);
+      final res = Vforce.variance(
+        x: raw as Float64List,
+        population: population,
+      );
       if (res.isFinite) return res;
     }
     return computeNumericVariance(
@@ -834,13 +823,13 @@ class TypedSeries<T extends num> extends Series<T> {
   }
 
   @override
-  double? std({bool population = false}) {
+  double? standardDeviation({bool population = false}) {
     final v = variance(population: population);
     return v != null ? math.sqrt(v) : null;
   }
 
   @override
-  double? median() => quantile(0.5);
+  double? get median => quantile(0.5);
 
   @override
   double? quantile(double p) {
@@ -902,7 +891,7 @@ class BoolSeries extends Series<bool> {
   final int length;
 
   @override
-  DataType<bool> get dataType => DataType.boolean;
+  DataType<bool> get type => DataType.boolean;
 
   @override
   int get nullCount => mask?.nullCount ?? 0;
@@ -1066,10 +1055,10 @@ class BoolSeries extends Series<bool> {
   double? variance({bool population = false}) => null;
 
   @override
-  double? std({bool population = false}) => null;
+  double? standardDeviation({bool population = false}) => null;
 
   @override
-  double? median() => null;
+  double? get median => null;
 
   @override
   double? quantile(double p) => null;
@@ -1098,13 +1087,9 @@ class BoolSeries extends Series<bool> {
 /// Generic [Series] fallback for arbitrary Dart objects.
 class ObjectSeries<T> extends Series<T> {
   /// Creates an object series with [name], underlying object [data],
-  /// [dataType], and optional null [mask].
-  new({
-    required this.name,
-    required this.data,
-    required this.dataType,
-    this.mask,
-  }) : length = data.length {
+  /// [type], and optional null [mask].
+  new({required this.name, required this.data, required this.type, this.mask})
+    : length = data.length {
     final m = mask;
     if (m != null && m.length != data.length) {
       throw ArgumentError(
@@ -1137,7 +1122,7 @@ class ObjectSeries<T> extends Series<T> {
     return ObjectSeries(
       name: name,
       data: data,
-      dataType: effectiveType,
+      type: effectiveType,
       mask: mask,
     );
   }
@@ -1153,7 +1138,7 @@ class ObjectSeries<T> extends Series<T> {
   final ValidityMask? mask;
 
   @override
-  final DataType<T> dataType;
+  final DataType<T> type;
 
   @override
   final int length;
@@ -1181,7 +1166,7 @@ class ObjectSeries<T> extends Series<T> {
     for (var i = 0; i < length; i++) {
       if (condition.isTrue(i)) count++;
     }
-    final targetData = List<T>.filled(count, dataType.defaultValue);
+    final targetData = List<T>.filled(count, type.defaultValue);
     ValidityMask? targetMask;
     var targetIndex = 0;
     for (var i = 0; i < length; i++) {
@@ -1197,7 +1182,7 @@ class ObjectSeries<T> extends Series<T> {
     return ObjectSeries<T>(
       name: name,
       data: targetData,
-      dataType: dataType,
+      type: type,
       mask: targetMask,
     );
   }
@@ -1211,7 +1196,7 @@ class ObjectSeries<T> extends Series<T> {
     return ObjectSeries<T>(
       name: name,
       data: slicedData,
-      dataType: dataType,
+      type: type,
       mask: (slicedMask != null && slicedMask.nullCount > 0)
           ? slicedMask
           : null,
@@ -1221,7 +1206,7 @@ class ObjectSeries<T> extends Series<T> {
   @override
   Series<T> permute(List<int> indices) {
     final count = indices.length;
-    final permutedData = List<T>.filled(count, dataType.defaultValue);
+    final permutedData = List<T>.filled(count, type.defaultValue);
     ValidityMask? permutedMask;
     for (var i = 0; i < count; i++) {
       final idx = indices[i];
@@ -1235,7 +1220,7 @@ class ObjectSeries<T> extends Series<T> {
     return ObjectSeries<T>(
       name: name,
       data: permutedData,
-      dataType: dataType,
+      type: type,
       mask: permutedMask,
     );
   }
@@ -1243,8 +1228,8 @@ class ObjectSeries<T> extends Series<T> {
   @override
   ObjectSeries<T>? tryFillNull(Object value) {
     if (value is T) return fillNull(value as T);
-    if (dataType.isNumeric && value is num) {
-      final cast = dataType.cast(value);
+    if (type.isNumeric && value is num) {
+      final cast = type.cast(value);
       return fillNull(cast);
     }
     return null;
@@ -1262,19 +1247,14 @@ class ObjectSeries<T> extends Series<T> {
         }
       }
     }
-    return ObjectSeries<T>(
-      name: name,
-      data: newData,
-      dataType: dataType,
-      mask: null,
-    );
+    return ObjectSeries<T>(name: name, data: newData, type: type, mask: null);
   }
 
   @override
   Series<Object?> concat(Series<Object?> other) {
-    if (other is ObjectSeries<T> && other.dataType == dataType) {
+    if (other is ObjectSeries<T> && other.type == type) {
       final newLen = length + other.length;
-      final newData = List<T>.filled(newLen, dataType.defaultValue);
+      final newData = List<T>.filled(newLen, type.defaultValue);
       newData.setRange(0, length, data);
       newData.setRange(length, newLen, other.data);
       final newMask = ValidityMask.concatMasks(
@@ -1286,7 +1266,7 @@ class ObjectSeries<T> extends Series<T> {
       return ObjectSeries<T>(
         name: name,
         data: newData,
-        dataType: dataType,
+        type: type,
         mask: newMask,
       );
     }
@@ -1315,7 +1295,7 @@ class ObjectSeries<T> extends Series<T> {
 
   @override
   Series<T> rename(String newName) =>
-      ObjectSeries(name: newName, data: data, dataType: dataType, mask: mask);
+      ObjectSeries(name: newName, data: data, type: type, mask: mask);
 
   @override
   T? get min {
@@ -1407,13 +1387,13 @@ class ObjectSeries<T> extends Series<T> {
   }
 
   @override
-  double? std({bool population = false}) {
+  double? standardDeviation({bool population = false}) {
     final v = variance(population: population);
     return v != null ? math.sqrt(v) : null;
   }
 
   @override
-  double? median() => quantile(0.5);
+  double? get median => quantile(0.5);
 
   @override
   double? quantile(double p) {

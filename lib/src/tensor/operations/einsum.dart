@@ -138,7 +138,7 @@ Tensor<T> einsum<T>(String equation, List<Tensor<T>> operands) {
         for (var i = 0; i < outputPart.length; i++)
           inLabel.indexOf(outputPart[i]),
       ];
-      return op.transpose(perm);
+      return op.transpose(axes: perm);
     }
   }
 
@@ -179,10 +179,10 @@ Tensor<T> einsum<T>(String equation, List<Tensor<T>> operands) {
           ];
           final alignedA = isIdentityPermutation(permA)
               ? opA
-              : opA.transpose(permA);
+              : opA.transpose(axes: permA);
           final alignedB = isIdentityPermutation(permB)
               ? opB
-              : opB.transpose(permB);
+              : opB.transpose(axes: permB);
           return alignedA * alignedB;
         }
 
@@ -224,15 +224,15 @@ Tensor<T> einsum<T>(String equation, List<Tensor<T>> operands) {
 
         final transA = isIdentityPermutation(permA)
             ? opA
-            : opA.transpose(permA);
+            : opA.transpose(axes: permA);
         final transB = isIdentityPermutation(permB)
             ? opB
-            : opB.transpose(permB);
+            : opB.transpose(axes: permB);
 
         final matA = transA.reshape([...batchShape, sizeFreeA, sizeContracted]);
         final matB = transB.reshape([...batchShape, sizeContracted, sizeFreeB]);
 
-        final prodMat = matA.matmul(matB);
+        final prodMat = matA.matrixMultiply(matB);
         final reshaped = prodMat.reshape([
           ...batchShape,
           ...shapeFreeA,
@@ -251,7 +251,7 @@ Tensor<T> einsum<T>(String equation, List<Tensor<T>> operands) {
             for (var i = 0; i < outputPart.length; i++)
               intermediateLabels.indexOf(outputPart[i]),
           ];
-          return reshaped.transpose(outPerm);
+          return reshaped.transpose(axes: outPerm);
         }
       }
     }

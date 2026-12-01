@@ -13,7 +13,7 @@ void main() {
 
       final hess = f.hessian(['x', 'y']);
       check(hess.rowCount).equals(2);
-      check(hess.colCount).equals(2);
+      check(hess.columnCount).equals(2);
       check(hess.get(0, 0).toString()).equals('2 * y');
       check(hess.get(0, 1).toString()).equals('2 * x');
       check(hess.get(1, 0).toString()).equals('2 * x');
@@ -28,7 +28,7 @@ void main() {
         Expr.parse('x + y'),
       ].jacobian(['x', 'y']);
       check(jac.rowCount).equals(2);
-      check(jac.colCount).equals(2);
+      check(jac.columnCount).equals(2);
       check(jac.get(0, 0)).equals(const Variable('y'));
       check(jac.get(0, 1)).equals(const Variable('x'));
       check(jac.get(1, 0)).equals(IntegerNumber.one);

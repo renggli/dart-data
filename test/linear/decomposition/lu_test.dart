@@ -53,7 +53,7 @@ void main() {
       }
 
       // Determinant
-      check(lu.det).isCloseTo(6.0, 1e-6);
+      check(lu.determinant).isCloseTo(6.0, 1e-6);
     });
 
     test('DataType.float32 matrix LU decomposition and solve', () {
@@ -62,8 +62,8 @@ void main() {
         [1.0, 3.0],
       ], type: DataType.float32);
       final b = Vector<double>.fromList([4.0, 7.0], type: DataType.float32);
-      final lu = LUDecomposition<double>(a);
-      check(lu.det).isCloseTo(5.0, 1e-5);
+      final lu = LuDecomposition<double>(a);
+      check(lu.determinant).isCloseTo(5.0, 1e-5);
       final x = lu.solveVector(b);
       check(x[0]).isCloseTo(1.0, 1e-5);
       check(x[1]).isCloseTo(2.0, 1e-5);
@@ -155,25 +155,25 @@ void main() {
       check(lu.m).equals(2);
       check(lu.n).equals(3);
       check(lu.isNonsingular).isFalse;
-      check(() => lu.det).throws<ArgumentError>();
+      check(() => lu.determinant).throws<ArgumentError>();
 
       final lower = lu.lower;
       final upper = lu.upper;
       final piv = lu.pivot;
 
       check(lower.rowCount).equals(2);
-      check(lower.colCount).equals(2);
+      check(lower.columnCount).equals(2);
       check(lower.get(0, 0)).equals(1.0);
       check(lower.get(1, 1)).equals(1.0);
       check(lower.get(0, 1)).equals(0.0);
 
       check(upper.rowCount).equals(2);
-      check(upper.colCount).equals(3);
+      check(upper.columnCount).equals(3);
       check(upper.get(1, 0)).equals(0.0);
 
       final luProd = lower * upper;
       check(luProd.rowCount).equals(2);
-      check(luProd.colCount).equals(3);
+      check(luProd.columnCount).equals(3);
       for (var i = 0; i < 2; i++) {
         for (var j = 0; j < 3; j++) {
           check(luProd.get(i, j)).isCloseTo(a.get(piv[i], j), 1e-6);
@@ -192,25 +192,25 @@ void main() {
       check(lu.m).equals(3);
       check(lu.n).equals(2);
       check(lu.isNonsingular).isFalse;
-      check(() => lu.det).throws<ArgumentError>();
+      check(() => lu.determinant).throws<ArgumentError>();
 
       final lower = lu.lower;
       final upper = lu.upper;
       final piv = lu.pivot;
 
       check(lower.rowCount).equals(3);
-      check(lower.colCount).equals(2);
+      check(lower.columnCount).equals(2);
       check(lower.get(0, 0)).equals(1.0);
       check(lower.get(1, 1)).equals(1.0);
       check(lower.get(0, 1)).equals(0.0);
 
       check(upper.rowCount).equals(2);
-      check(upper.colCount).equals(2);
+      check(upper.columnCount).equals(2);
       check(upper.get(1, 0)).equals(0.0);
 
       final luProd = lower * upper;
       check(luProd.rowCount).equals(3);
-      check(luProd.colCount).equals(2);
+      check(luProd.columnCount).equals(2);
       for (var i = 0; i < 3; i++) {
         for (var j = 0; j < 2; j++) {
           check(luProd.get(i, j)).isCloseTo(a.get(piv[i], j), 1e-6);
@@ -330,9 +330,9 @@ void main() {
       final piv = lu.pivot;
 
       check(l.rowCount).equals(2);
-      check(l.colCount).equals(2);
+      check(l.columnCount).equals(2);
       check(u.rowCount).equals(2);
-      check(u.colCount).equals(3);
+      check(u.columnCount).equals(3);
 
       final luProd = l * u;
       for (var i = 0; i < 2; i++) {
@@ -360,9 +360,9 @@ void main() {
       final piv = lu.pivot;
 
       check(l.rowCount).equals(3);
-      check(l.colCount).equals(2);
+      check(l.columnCount).equals(2);
       check(u.rowCount).equals(2);
-      check(u.colCount).equals(2);
+      check(u.columnCount).equals(2);
 
       final luProd = l * u;
       for (var i = 0; i < 3; i++) {

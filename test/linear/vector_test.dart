@@ -115,10 +115,10 @@ void main() {
     });
   });
 
-  group('Vector cumsum and cumprod', () {
-    test('cumsum with integer vectors', () {
+  group('Vector cumulativeSum and cumulativeProduct', () {
+    test('cumulativeSum with integer vectors', () {
       final v = Vector<int>.fromList([1, 2, 3, 4, 5], type: DataType.int32);
-      final cs = v.cumsum();
+      final cs = v.cumulativeSum();
 
       check(cs.length).equals(5);
       check(cs.toList()).deepEquals([1, 3, 6, 10, 15]);
@@ -126,13 +126,13 @@ void main() {
       check(v.toList()).deepEquals([1, 2, 3, 4, 5]);
     });
 
-    test('cumsum with float vectors', () {
+    test('cumulativeSum with float vectors', () {
       final v = Vector<double>.fromList([
         0.5,
         1.5,
         2.0,
       ], type: DataType.float64);
-      final cs = v.cumsum();
+      final cs = v.cumulativeSum();
 
       check(cs.length).equals(3);
       check(cs[0]).isCloseTo(0.5, 1e-10);
@@ -140,35 +140,35 @@ void main() {
       check(cs[2]).isCloseTo(4.0, 1e-10);
     });
 
-    test('cumsum in-place when target is this', () {
+    test('cumulativeSum in-place when target is this', () {
       final v = Vector<int>.fromList([2, 4, 6, 8], type: DataType.int32);
-      final ret = v.cumsum(target: v);
+      final ret = v.cumulativeSum(target: v);
 
       check(identical(ret, v)).isTrue;
       check(v.toList()).deepEquals([2, 6, 12, 20]);
     });
 
-    test('cumsum with explicit target vector', () {
+    test('cumulativeSum with explicit target vector', () {
       final v = Vector<int>.fromList([10, 20, 30], type: DataType.int32);
       final target = Vector<int>.filled(3, 0, type: DataType.int32);
-      final ret = v.cumsum(target: target);
+      final ret = v.cumulativeSum(target: target);
 
       check(identical(ret, target)).isTrue;
       check(target.toList()).deepEquals([10, 30, 60]);
       check(v.toList()).deepEquals([10, 20, 30]);
     });
 
-    test('cumsum with overlapping subVector target alias', () {
+    test('cumulativeSum with overlapping subVector target alias', () {
       final v = Vector<int>.fromList([1, 2, 3, 4, 5], type: DataType.int32);
       final src = v.subVector(0, 3); // [1, 2, 3]
       final dst = v.subVector(1, 4); // target range [2, 3, 4]
-      src.cumsum(target: dst);
+      src.cumulativeSum(target: dst);
 
       check(dst.toList()).deepEquals([1, 3, 6]);
       check(v.toList()).deepEquals([1, 1, 3, 6, 5]);
     });
 
-    test('cumsum on non-contiguous strided vector', () {
+    test('cumulativeSum on non-contiguous strided vector', () {
       final v = Vector<int>.fromList([
         10,
         20,
@@ -177,48 +177,48 @@ void main() {
         50,
       ], type: DataType.int32);
       final sub = v.subVector(1, 4); // [20, 30, 40]
-      final cs = sub.cumsum();
+      final cs = sub.cumulativeSum();
 
       check(cs.toList()).deepEquals([20, 50, 90]);
     });
 
-    test('cumsum on empty vector', () {
+    test('cumulativeSum on empty vector', () {
       final v = Vector<int>.filled(0, 0, type: DataType.int32);
-      final cs = v.cumsum();
+      final cs = v.cumulativeSum();
 
       check(cs.length).equals(0);
     });
 
-    test('cumsum throws on mismatched target length', () {
+    test('cumulativeSum throws on mismatched target length', () {
       final v = Vector<int>.fromList([1, 2, 3], type: DataType.int32);
       final badTarget = Vector<int>.filled(2, 0, type: DataType.int32);
 
-      check(() => v.cumsum(target: badTarget)).throws<ArgumentError>();
+      check(() => v.cumulativeSum(target: badTarget)).throws<ArgumentError>();
     });
 
-    test('cumprod with integer vectors', () {
+    test('cumulativeProduct with integer vectors', () {
       final v = Vector<int>.fromList([1, 2, 3, 4], type: DataType.int32);
-      final cp = v.cumprod();
+      final cp = v.cumulativeProduct();
 
       check(cp.length).equals(4);
       check(cp.toList()).deepEquals([1, 2, 6, 24]);
       check(v.toList()).deepEquals([1, 2, 3, 4]);
     });
 
-    test('cumprod with zeroes and negative values', () {
+    test('cumulativeProduct with zeroes and negative values', () {
       final v = Vector<int>.fromList([2, -3, 0, 5], type: DataType.int32);
-      final cp = v.cumprod();
+      final cp = v.cumulativeProduct();
 
       check(cp.toList()).deepEquals([2, -6, 0, 0]);
     });
 
-    test('cumprod with float vectors', () {
+    test('cumulativeProduct with float vectors', () {
       final v = Vector<double>.fromList([
         2.0,
         0.5,
         4.0,
       ], type: DataType.float64);
-      final cp = v.cumprod();
+      final cp = v.cumulativeProduct();
 
       check(cp.length).equals(3);
       check(cp[0]).isCloseTo(2.0, 1e-10);
@@ -226,54 +226,55 @@ void main() {
       check(cp[2]).isCloseTo(4.0, 1e-10);
     });
 
-    test('cumprod in-place when target is this', () {
+    test('cumulativeProduct in-place when target is this', () {
       final v = Vector<int>.fromList([3, 2, 4], type: DataType.int32);
-      final ret = v.cumprod(target: v);
+      final ret = v.cumulativeProduct(target: v);
 
       check(identical(ret, v)).isTrue;
       check(v.toList()).deepEquals([3, 6, 24]);
     });
 
-    test('cumprod with explicit target vector', () {
+    test('cumulativeProduct with explicit target vector', () {
       final v = Vector<int>.fromList([2, 3, 4], type: DataType.int32);
       final target = Vector<int>.filled(3, 0, type: DataType.int32);
-      final ret = v.cumprod(target: target);
+      final ret = v.cumulativeProduct(target: target);
 
       check(identical(ret, target)).isTrue;
       check(target.toList()).deepEquals([2, 6, 24]);
       check(v.toList()).deepEquals([2, 3, 4]);
     });
 
-    test('cumprod with overlapping subVector target alias', () {
+    test('cumulativeProduct with overlapping subVector target alias', () {
       final v = Vector<int>.fromList([2, 3, 4, 5, 6], type: DataType.int32);
       final src = v.subVector(0, 3); // [2, 3, 4]
       final dst = v.subVector(1, 4); // target range [3, 4, 5]
-      src.cumprod(target: dst);
+      src.cumulativeProduct(target: dst);
 
       check(dst.toList()).deepEquals([2, 6, 24]);
       check(v.toList()).deepEquals([2, 2, 6, 24, 6]);
     });
 
-    test('cumprod on non-contiguous strided vector', () {
+    test('cumulativeProduct on non-contiguous strided vector', () {
       final v = Vector<int>.fromList([1, 2, 3, 4, 5], type: DataType.int32);
       final sub = v.subVector(1, 4); // [2, 3, 4]
-      final cp = sub.cumprod();
+      final cp = sub.cumulativeProduct();
 
       check(cp.toList()).deepEquals([2, 6, 24]);
     });
 
-    test('cumprod on empty vector', () {
+    test('cumulativeProduct on empty vector', () {
       final v = Vector<int>.filled(0, 0, type: DataType.int32);
-      final cp = v.cumprod();
+      final cp = v.cumulativeProduct();
 
       check(cp.length).equals(0);
     });
 
-    test('cumprod throws on mismatched target length', () {
+    test('cumulativeProduct throws on mismatched target length', () {
       final v = Vector<int>.fromList([1, 2, 3], type: DataType.int32);
       final badTarget = Vector<int>.filled(4, 0, type: DataType.int32);
 
-      check(() => v.cumprod(target: badTarget)).throws<ArgumentError>();
+      check(() => v.cumulativeProduct(target: badTarget))
+          .throws<ArgumentError>();
     });
   });
 
@@ -307,7 +308,7 @@ void main() {
 
       final outer = a.outer(b);
       check(outer.rowCount).equals(3);
-      check(outer.colCount).equals(3);
+      check(outer.columnCount).equals(3);
       check(outer.get(0, 0)).equals(4.0);
       check(outer.get(0, 1)).equals(5.0);
       check(outer.get(1, 0)).equals(8.0);
@@ -316,21 +317,21 @@ void main() {
 
     test('norm and normalized', () {
       final vector = Vector<double>.fromList([3.0, 4.0]);
-      check(vector.norm(2)).equals(5.0);
-      check(vector.norm(1)).equals(7.0);
-      check(vector.norm(double.infinity)).equals(4.0);
+      check(vector.norm(pNorm: 2)).equals(5.0);
+      check(vector.norm(pNorm: 1)).equals(7.0);
+      check(vector.norm(pNorm: double.infinity)).equals(4.0);
 
       final normalized = vector.normalized();
       check(normalized[0]).isCloseTo(0.6, 1e-10);
       check(normalized[1]).isCloseTo(0.8, 1e-10);
-      check(normalized.norm(2)).isCloseTo(1.0, 1e-10);
+      check(normalized.norm(pNorm: 2)).isCloseTo(1.0, 1e-10);
     });
 
     test('matrix conversion and subVector', () {
       final vector = Vector<double>.fromList([1.0, 2.0, 3.0, 4.0]);
       final colMat = vector.toMatrix(asColumn: true);
       check(colMat.rowCount).equals(4);
-      check(colMat.colCount).equals(1);
+      check(colMat.columnCount).equals(1);
       check(colMat.get(2, 0)).equals(3.0);
 
       final sub = vector.subVector(1, 3);
@@ -347,7 +348,7 @@ void main() {
       final emptyVec = Vector<double>.fromList([]);
       check(emptyVec.isEmpty).isTrue;
       check(emptyVec.isNotEmpty).isFalse;
-      check(emptyVec.norm(2)).equals(0.0);
+      check(emptyVec.norm(pNorm: 2)).equals(0.0);
 
       final genVec = Vector<int>.generate(4, (i) => i * 3);
       check(genVec.toList()).deepEquals([0, 3, 6, 9]);
@@ -366,33 +367,36 @@ void main() {
 
     test('norms, scaling stability, and normalization edge cases', () {
       final vector = Vector<double>.fromList([1.0, 2.0, 2.0]);
-      check(vector.norm(3)).isCloseTo(2.57128159, 1e-5);
+      check(vector.norm(pNorm: 3)).isCloseTo(2.57128159, 1e-5);
 
-      check(() => vector.norm(0)).throws<ArgumentError>();
-      check(() => vector.norm(-1)).throws<ArgumentError>();
-      check(() => vector.norm(double.nan)).throws<ArgumentError>();
+      check(() => vector.norm(pNorm: 0)).throws<ArgumentError>();
+      check(() => vector.norm(pNorm: -1)).throws<ArgumentError>();
+      check(() => vector.norm(pNorm: double.nan)).throws<ArgumentError>();
 
       final hugeP = Vector<double>.fromList([1e200, 1e200]);
-      check(hugeP.norm(3)).isCloseTo(math.pow(2.0, 1.0 / 3.0) * 1e200, 1e188);
+      check(hugeP.norm(pNorm: 3))
+          .isCloseTo(math.pow(2.0, 1.0 / 3.0) * 1e200, 1e188);
 
       final subP = Vector<double>.fromList([1e-200, 1e-200]);
-      check(subP.norm(3)).isCloseTo(math.pow(2.0, 1.0 / 3.0) * 1e-200, 1e-210);
+      check(subP.norm(pNorm: 3))
+          .isCloseTo(math.pow(2.0, 1.0 / 3.0) * 1e-200, 1e-210);
 
       final nanP = Vector<double>.fromList([1.0, double.nan]);
-      check(nanP.norm(3).isNaN).isTrue;
+      check(nanP.norm(pNorm: 3).isNaN).isTrue;
       final infP = Vector<double>.fromList([1.0, double.infinity]);
-      check(infP.norm(3)).equals(double.infinity);
+      check(infP.norm(pNorm: 3)).equals(double.infinity);
 
       final largeNumVec = Vector<num>.fromList([
         3e160,
         4e160,
       ], type: DataType.numeric);
-      check(largeNumVec.norm(2)).isCloseTo(5e160, 1e148);
+      check(largeNumVec.norm(pNorm: 2)).isCloseTo(5e160, 1e148);
 
       final largeFlippedF64 = Vector<double>(
         Vector<double>.fromList([1e200, 1e200]).tensor.flip(),
       );
-      check(largeFlippedF64.norm(2)).isCloseTo(math.sqrt(2) * 1e200, 1e190);
+      check(largeFlippedF64.norm(pNorm: 2))
+          .isCloseTo(math.sqrt(2) * 1e200, 1e190);
 
       final flippedF32 = Vector<double>(
         Vector<double>.fromList([
@@ -400,7 +404,7 @@ void main() {
           4.0,
         ], type: DataType.float32).tensor.flip(),
       );
-      check(flippedF32.norm(2)).isCloseTo(5.0, 1e-5);
+      check(flippedF32.norm(pNorm: 2)).isCloseTo(5.0, 1e-5);
 
       final zeroVec = Vector<double>.fromList([0.0, 0.0]);
       check(zeroVec.normalized).throws<StateError>();
@@ -449,7 +453,7 @@ void main() {
         6.0,
       ], type: DataType.float32);
       check(f32_1.dot(f32_2)).equals(32.0);
-      check(f32_1.norm(2)).isCloseTo(3.741657, 1e-4);
+      check(f32_1.norm(pNorm: 2)).isCloseTo(3.741657, 1e-4);
 
       f32_1.addScaled(f32_2, 2.0);
       check(f32_1.toList()[0]).isCloseTo(9.0, 1e-4);
@@ -458,22 +462,22 @@ void main() {
       check(f32_1.toList()[0]).isCloseTo(4.5, 1e-4);
     });
 
-    test('non-contiguous dot and aliased cumsum target views', () {
+    test('non-contiguous dot and aliased cumulativeSum target views', () {
       final mat = Matrix<int>.fromRows([
         [1, 2],
         [3, 4],
         [5, 6],
       ]);
-      final col0 = mat.col(0);
-      final col1 = mat.col(1);
+      final col0 = mat.column(0);
+      final col1 = mat.column(1);
       check(col0.dot(col1)).equals(1 * 2 + 3 * 4 + 5 * 6);
-      final targetCol = Matrix<int>.filled(3, 2, 0).col(0);
-      col0.cumsum(target: targetCol);
+      final targetCol = Matrix<int>.filled(3, 2, 0).column(0);
+      col0.cumulativeSum(target: targetCol);
       check(targetCol.toList()).deepEquals([1, 4, 9]);
 
       final vRev = Vector<int>.fromList([1, 2, 3, 4]);
       final revView = Vector<int>(vRev.tensor.flip());
-      revView.cumsum(target: revView);
+      revView.cumulativeSum(target: revView);
       check(revView.toList()).deepEquals([4, 7, 9, 10]);
 
       final bufferData = Float64List.fromList([1.0, 2.0, 3.0, 4.0, 5.0]);
@@ -491,7 +495,7 @@ void main() {
           data: Float64List.sublistView(bufferData, 1, 5),
         ),
       );
-      vSrc.cumsum(target: vDst);
+      vSrc.cumulativeSum(target: vDst);
       check(vDst.toList()).deepEquals([1.0, 3.0, 6.0, 10.0]);
     });
 
@@ -609,7 +613,7 @@ void main() {
       check(a.distanceTo(a)).equals(0.0);
       check(a.distanceTo(b, pNorm: 1)).isCloseTo(19.0, 1e-12);
       check(a.distanceTo(b, pNorm: double.infinity)).equals(12.0);
-      check(a.distanceTo(b, pNorm: 3)).isCloseTo((a - b).norm(3), 1e-12);
+      check(a.distanceTo(b, pNorm: 3)).isCloseTo((a - b).norm(pNorm: 3), 1e-12);
     });
 
     test('computes metrics on integer and complex vectors', () {
@@ -642,13 +646,15 @@ void main() {
         10.0,
       ], type: DataType.float64);
       final f32 = Vector<double>.fromList([4.0, 6.0], type: DataType.float32);
-      final strided = Vector<double>(f64.tensor.slice([const Slice(1, 5, 2)]));
+      final strided = Vector<double>(
+        f64.tensor.slice([const Slice(start: 1, end: 5, step: 2)]),
+      );
       check(strided.distanceTo(f32)).isCloseTo(5.0, 1e-6);
       check(strided.distanceTo(f32, pNorm: 1)).isCloseTo(7.0, 1e-6);
       check(strided.distanceTo(f32, pNorm: double.infinity))
           .isCloseTo(4.0, 1e-6);
       check(strided.distanceTo(f32, pNorm: 3))
-          .isCloseTo((strided - f32).norm(3), 1e-6);
+          .isCloseTo((strided - f32).norm(pNorm: 3), 1e-6);
 
       final flipped = Vector<double>(f32.tensor.flip());
       final flat = Vector<double>.fromList([3.0, 0.0], type: DataType.float64);

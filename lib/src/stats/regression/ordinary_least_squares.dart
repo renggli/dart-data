@@ -9,7 +9,7 @@ import '../../linear/matrix.dart';
 import '../../linear/vector.dart';
 import '../../type/data_type.dart';
 import '../distributions/continuous/f.dart';
-import '../distributions/continuous/student_t.dart';
+import '../distributions/continuous/student.dart';
 import '../hypothesis/utils.dart';
 import 'utils.dart';
 
@@ -36,7 +36,7 @@ class OrdinaryLeastSquares with ToStringPrinter {
   ///
   /// When [intercept] is true (the default), a leading column of `1.0`s is
   /// prepended to the design matrix so [coefficients] has length
-  /// `x.colCount + 1` with `coefficients[0]` being the intercept.
+  /// `x.columnCount + 1` with `coefficients[0]` being the intercept.
   ///
   /// Throws an [ArgumentError] if [x] or [y] is empty, mismatched in row count,
   /// contains non-finite values, or has fewer observations than parameters.
@@ -313,7 +313,7 @@ class OrdinaryLeastSquares with ToStringPrinter {
 
   /// Predicts response values for a new predictor matrix [x].
   ///
-  /// Throws an [ArgumentError] if `x.colCount != featureCount` or if [x]
+  /// Throws an [ArgumentError] if `x.columnCount != featureCount` or if [x]
   /// contains non-finite values.
   Vector<double> predict(Matrix<num> x) => predictLinearFromDesign(
     x,

@@ -161,9 +161,9 @@ abstract final class VforceDart {
   static double variance({
     required Float64List x,
     required int n,
-    required bool sample,
+    required bool population,
   }) {
-    if (n == 0 || (sample && n < 2)) return double.nan;
+    if (n == 0 || (!population && n < 2)) return double.nan;
     final avg = mean(x: x, n: n);
     if (!avg.isFinite) return double.nan;
 
@@ -205,7 +205,7 @@ abstract final class VforceDart {
       final diff = x[i] - avg;
       sumSq += diff * diff;
     }
-    final divisor = sample ? n - 1 : n;
+    final divisor = population ? n : n - 1;
     if (sumSq.isFinite) {
       return sumSq / divisor;
     }

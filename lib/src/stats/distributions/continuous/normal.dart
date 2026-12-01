@@ -90,7 +90,7 @@ class NormalDistribution extends ContinuousDistribution {
 
   @override
   double inverseCumulativeProbability(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     if (probability == 0.0) return double.negativeInfinity;
     if (probability == 1.0) return double.infinity;
     return probability < 0.5
@@ -100,7 +100,7 @@ class NormalDistribution extends ContinuousDistribution {
 
   @override
   double inverseSurvival(num probability) {
-    InvalidProbability.check(probability);
+    InvalidProbabilityError.check(probability);
     if (probability == 0.0) return double.infinity;
     if (probability == 1.0) return double.negativeInfinity;
     return probability < 0.5

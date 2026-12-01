@@ -20,13 +20,13 @@ import 'special_specs.dart';
     return (logAbs: double.infinity, sign: 0);
   }
   if (z > 0.0) {
-    return (logAbs: special_gamma.gammaLn(z), sign: 1);
+    return (logAbs: special_gamma.logGamma(z), sign: 1);
   }
   final r = z - 2.0 * (z / 2.0).roundToDouble();
   final s = math.sin(math.pi * r);
   if (s == 0.0) return (logAbs: double.infinity, sign: 0);
   final logAbs =
-      math.log(math.pi) - math.log(s.abs()) - special_gamma.gammaLn(1.0 - z);
+      math.log(math.pi) - math.log(s.abs()) - special_gamma.logGamma(1.0 - z);
   return (logAbs: logAbs, sign: s > 0.0 ? 1 : -1);
 }
 
@@ -41,10 +41,10 @@ import 'special_specs.dart';
   }
   if (k == 0.0) return (logAbs: 0.0, sign: 1);
   if (n >= 0.0 && k >= 0.0 && k <= n) {
-    return (logAbs: special_binomial.binomialLn(n, k), sign: 1);
+    return (logAbs: special_binomial.logBinomial(n, k), sign: 1);
   }
   if (n <= -1.0 && k == k.roundToDouble() && k >= 0.0) {
-    final logAbs = special_binomial.binomialLn(-n + k - 1.0, k);
+    final logAbs = special_binomial.logBinomial(-n + k - 1.0, k);
     final isOdd = (k - 2.0 * (k / 2.0).floorToDouble()) != 0.0;
     return (logAbs: logAbs, sign: isOdd ? -1 : 1);
   }

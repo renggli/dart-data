@@ -106,12 +106,12 @@ void main() {
       ], type: DataType.int32);
       final withIntercept = buildDesignMatrix(x, intercept: true);
       check(withIntercept.rowCount).equals(2);
-      check(withIntercept.colCount).equals(3);
+      check(withIntercept.columnCount).equals(3);
       check(withIntercept[0].toList()).deepEquals([1.0, 2.0, 3.0]);
       check(withIntercept[1].toList()).deepEquals([1.0, 4.0, 5.0]);
 
       final withoutIntercept = buildDesignMatrix(x, intercept: false);
-      check(withoutIntercept.colCount).equals(2);
+      check(withoutIntercept.columnCount).equals(2);
       check(withoutIntercept[0].toList()).deepEquals([2.0, 3.0]);
     });
   });

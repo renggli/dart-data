@@ -74,12 +74,13 @@ void main() {
       }
     });
 
-    test('rejects invalid probabilities with InvalidProbability', () {
-      check(() => adjustPValues([-0.01])).throws<InvalidProbability>();
-      check(() => adjustPValues([1.01])).throws<InvalidProbability>();
-      check(() => adjustPValues([double.nan])).throws<InvalidProbability>();
+    test('rejects invalid probabilities with InvalidProbabilityError', () {
+      check(() => adjustPValues([-0.01])).throws<InvalidProbabilityError>();
+      check(() => adjustPValues([1.01])).throws<InvalidProbabilityError>();
+      check(() => adjustPValues([double.nan]))
+          .throws<InvalidProbabilityError>();
       check(() => adjustPValues([0.2, double.infinity]))
-          .throws<InvalidProbability>();
+          .throws<InvalidProbabilityError>();
     });
   });
 }

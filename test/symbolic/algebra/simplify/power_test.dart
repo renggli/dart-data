@@ -500,7 +500,7 @@ void main() {
                     IntegerNumber.two,
                   ))
               .simplify()
-              .evaluate(const {'x': 1.2}),
+              .evaluate(context: const {'x': 1.2}),
         ).isCloseTo(0.0, 1e-12);
         check(
           (Pow.of(Constant.e, IntegerNumber.two * Fn.acosh(x)) -
@@ -509,7 +509,7 @@ void main() {
                     IntegerNumber.two,
                   ))
               .simplify(assumptions: Assumptions.positive)
-              .evaluate(const {'x': 2.0}),
+              .evaluate(context: const {'x': 2.0}),
         ).isCloseTo(0.0, 1e-12);
         check(
           Pow.of(
@@ -563,12 +563,12 @@ void main() {
             Constant.e,
             Mul.raw([Fn.asinh(x), IntegerNumber.two]),
             assumptions: Assumptions.none,
-          ).evaluate(const {'x': 1.2}),
+          ).evaluate(context: const {'x': 1.2}),
         ).isCloseTo(
           Pow.of(
             Pow.of(x * x + IntegerNumber.one, FractionNumber.half) + x,
             IntegerNumber.two,
-          ).evaluate(const {'x': 1.2}),
+          ).evaluate(context: const {'x': 1.2}),
           1e-12,
         );
         check(
@@ -576,12 +576,12 @@ void main() {
             Constant.e,
             Mul.raw([Fn.acosh(x), IntegerNumber.two]),
             assumptions: Assumptions.positive,
-          ).evaluate(const {'x': 2.0}),
+          ).evaluate(context: const {'x': 2.0}),
         ).isCloseTo(
           Pow.of(
             x + Pow.of(x * x - IntegerNumber.one, FractionNumber.half),
             IntegerNumber.two,
-          ).evaluate(const {'x': 2.0}),
+          ).evaluate(context: const {'x': 2.0}),
           1e-12,
         );
         check(

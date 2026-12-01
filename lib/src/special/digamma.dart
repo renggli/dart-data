@@ -136,7 +136,7 @@ double polygamma(int m, num x) {
   final sign = m.isOdd ? 1.0 : -1.0;
   final shiftSign = m.isEven ? -1.0 : 1.0;
   final useLog = m > 150;
-  final logMFact = useLog ? gammaLn(m + 1.0) : 0.0;
+  final logMFact = useLog ? logGamma(m + 1.0) : 0.0;
   var mFact = 1.0;
   if (!useLog) {
     for (var i = 2; i <= m; i++) {
@@ -155,7 +155,7 @@ double polygamma(int m, num x) {
   final invVal = 1.0 / value;
   final invVal2 = invVal * invVal;
   final mMinus1FactOverInv = useLog
-      ? exp(gammaLn(m.toDouble()) + m * log(invVal))
+      ? exp(logGamma(m.toDouble()) + m * log(invVal))
       : (mFact / m) * pow(invVal, m);
   final mFactOverInv = useLog
       ? exp(logMFact + (m + 1) * log(invVal))

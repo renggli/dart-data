@@ -205,13 +205,13 @@ void main() {
       check(poly.derivative(order: 3).isZero).isTrue;
       check(() => poly.derivative(order: -1)).throws<RangeError>();
 
-      final integ = poly.integrate(5.0);
+      final integ = poly.integrate(constant: 5.0);
       check(integ.coefficients).deepEquals([5.0, 1.0, 1.5, 4.0 / 3.0]);
       check(poly.integrate().coefficients)
           .deepEquals([0.0, 1.0, 1.5, 4.0 / 3.0]);
       check(
         DensePolynomial<double>.fromCoefficients(const [])
-            .integrate(5.0)
+            .integrate(constant: 5.0)
             .coefficients,
       ).deepEquals([5.0]);
       check(identical(poly.toDense(), poly)).isTrue;

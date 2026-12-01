@@ -451,10 +451,10 @@ const lambertWSpec = OptionalBinaryFunctionSpec(
 );
 
 double _evalRealLogGamma(double x) =>
-    x <= 0.0 ? double.nan : special_gamma.gammaLn(x);
+    x <= 0.0 ? double.nan : special_gamma.logGamma(x);
 
 Complex _evalComplexLogGamma(Complex z) =>
-    special_gamma.gammaLnComplex(normalizeComplexZero(z));
+    special_gamma.logGammaComplex(normalizeComplexZero(z));
 
 double _evalRealPolygamma(double m, double x) {
   if (!m.isFinite || m < 0.0 || m != m.roundToDouble()) return double.nan;

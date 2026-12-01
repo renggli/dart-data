@@ -1,9 +1,9 @@
 /// Performance benchmarks for dense and sparse linear algebra routines.
 ///
-/// Measures throughput of dense matrix decompositions ([LUDecomposition],
-/// [QRDecomposition], [MatrixFunctionsExtension.expm]), single-precision
+/// Measures throughput of dense matrix decompositions ([LuDecomposition],
+/// [QrDecomposition], [MatrixFunctionsExtension.expm]), single-precision
 /// [Float32Matrix] multiplications, sparse CSR SpMM (`operator *`), fill-reducing
-/// sparse direct solvers ([SparseCholesky], [SparseLU]), and preconditioned
+/// sparse direct solvers ([SparseCholesky], [SparseLu]), and preconditioned
 /// Krylov solvers (`solveIterative`).
 library;
 
@@ -17,7 +17,7 @@ import 'benchmark_suite.dart';
 final BenchmarkSuite linearSuite = BenchmarkSuite(
   name: 'linear',
   title: 'Linear Algebra (Dense, Sparse & Krylov) Benchmark',
-  description: 'Evaluates dense LU/QR/expm, Float32Matrix, sparse SpMM, SparseCholesky, SparseLU, and preconditioned Krylov solvers.',
+  description: 'Evaluates dense LU/QR/expm, Float32Matrix, sparse SpMM, SparseCholesky, SparseLu, and preconditioned Krylov solvers.',
   buildSpecs: _buildSpecs,
 );
 
@@ -77,13 +77,13 @@ List<BenchmarkSpec> _buildSpecs() {
 
   return [
     BenchmarkSpec(
-      name: 'LUDecomposition (128x128)',
+      name: 'LuDecomposition (128x128)',
       category: 'Dense Decompositions',
       runs: 15,
       action: () => denseA128.lu,
     ),
     BenchmarkSpec(
-      name: 'QRDecomposition (128x128)',
+      name: 'QrDecomposition (128x128)',
       category: 'Dense Decompositions',
       runs: 15,
       action: () => denseA128.qr,
@@ -95,7 +95,7 @@ List<BenchmarkSpec> _buildSpecs() {
       action: expmMat32.expm,
     ),
     BenchmarkSpec(
-      name: 'Float32Matrix.matmul (128x128)',
+      name: 'Float32Matrix.matrixMultiply (128x128)',
       category: 'Dense Arithmetic',
       runs: 20,
       action: () => f32A128 * f32B128,
@@ -116,11 +116,11 @@ List<BenchmarkSpec> _buildSpecs() {
       ).solveVector(bSpd),
     ),
     BenchmarkSpec(
-      name: 'SparseLU factor+solve (AMD, n=225)',
+      name: 'SparseLu factor+solve (AMD, n=225)',
       category: 'Sparse Solvers & Ops',
       runs: 15,
       action: () =>
-          SparseLU(cscNs, ordering: SparseOrdering.amd).solveVector(bNs),
+          SparseLu(cscNs, ordering: SparseOrdering.amd).solveVector(bNs),
     ),
     BenchmarkSpec(
       name: 'CG unpreconditioned (n=400)',

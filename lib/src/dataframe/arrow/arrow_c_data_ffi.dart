@@ -438,8 +438,8 @@ void exportSeriesToArrowC({
       outArrayPtr.ref.buffers = buffers;
     } else if (series is DateTimeSeries ||
         series is DurationSeries ||
-        series.dataType == DataType.dateTime ||
-        series.dataType == DataType.duration) {
+        series.type == DataType.dateTime ||
+        series.type == DataType.duration) {
       outArrayPtr.ref.n_buffers = 2;
       final buffers = calloc<ffi.Pointer<ffi.Void>>(2);
       buffers[0] = maskBuffer;
@@ -451,7 +451,7 @@ void exportSeriesToArrowC({
           i64.setAll(0, series.microseconds);
         } else if (series is DurationSeries) {
           i64.setAll(0, series.microseconds);
-        } else if (series.dataType == DataType.dateTime) {
+        } else if (series.type == DataType.dateTime) {
           for (var i = 0; i < series.length; i++) {
             final v = series[i] as DateTime?;
             i64[i] = v?.toUtc().microsecondsSinceEpoch ?? 0;
@@ -511,9 +511,9 @@ void exportSeriesToArrowC({
       if (series.data is TypedData) {
         typedData = series.data as TypedData;
       } else {
-        final targetType = series.dataType == DataType.numeric
+        final targetType = series.type == DataType.numeric
             ? DataType.float64
-            : series.dataType;
+            : series.type;
         final list = targetType.newList(series.length);
         for (var i = 0; i < series.length; i++) {
           list[i] = targetType.cast(series.data[i]);
@@ -693,7 +693,7 @@ Series<Object?> importSeriesFromArrowC({
         name: name,
         data: rows,
         mask: mask,
-        dataType: DataType.fromType<List<Object?>>(),
+        type: DataType.fromType<List<Object?>>(),
       );
     }
 
@@ -740,7 +740,7 @@ Series<Object?> importSeriesFromArrowC({
         name: name,
         data: out,
         mask: mask,
-        dataType: DataType.float64,
+        type: DataType.float64,
       );
     }
 
@@ -755,7 +755,7 @@ Series<Object?> importSeriesFromArrowC({
           name: name,
           data: data,
           mask: mask,
-          dataType: DataType.float64,
+          type: DataType.float64,
         );
       case 'f':
         final data = _readAlignedFloat32(
@@ -767,7 +767,7 @@ Series<Object?> importSeriesFromArrowC({
           name: name,
           data: data,
           mask: mask,
-          dataType: DataType.float32,
+          type: DataType.float32,
         );
       case 'i':
         final data = _readAlignedInt32(arrayPtr.ref.buffers[1], offset, length);
@@ -775,7 +775,7 @@ Series<Object?> importSeriesFromArrowC({
           name: name,
           data: data,
           mask: mask,
-          dataType: DataType.int32,
+          type: DataType.int32,
         );
       case 'l':
         final data = _readAlignedInt64(arrayPtr.ref.buffers[1], offset, length);
@@ -783,7 +783,7 @@ Series<Object?> importSeriesFromArrowC({
           name: name,
           data: data,
           mask: mask,
-          dataType: DataType.int64,
+          type: DataType.int64,
         );
       case 's':
         final data = _readAlignedInt16(arrayPtr.ref.buffers[1], offset, length);
@@ -791,7 +791,7 @@ Series<Object?> importSeriesFromArrowC({
           name: name,
           data: data,
           mask: mask,
-          dataType: DataType.int16,
+          type: DataType.int16,
         );
       case 'c':
         final raw = arrayPtr.ref.buffers[1].cast<ffi.Int8>().asTypedList(
@@ -804,7 +804,7 @@ Series<Object?> importSeriesFromArrowC({
           name: name,
           data: data,
           mask: mask,
-          dataType: DataType.int8,
+          type: DataType.int8,
         );
       case 'I':
         final data = _readAlignedUint32(
@@ -816,7 +816,7 @@ Series<Object?> importSeriesFromArrowC({
           name: name,
           data: data,
           mask: mask,
-          dataType: DataType.uint32,
+          type: DataType.uint32,
         );
       case 'L':
         final data = _readAlignedUint64(
@@ -828,7 +828,7 @@ Series<Object?> importSeriesFromArrowC({
           name: name,
           data: data,
           mask: mask,
-          dataType: DataType.uint64,
+          type: DataType.uint64,
         );
       case 'S':
         final data = _readAlignedUint16(
@@ -840,7 +840,7 @@ Series<Object?> importSeriesFromArrowC({
           name: name,
           data: data,
           mask: mask,
-          dataType: DataType.uint16,
+          type: DataType.uint16,
         );
       case 'C':
         final raw = arrayPtr.ref.buffers[1].cast<ffi.Uint8>().asTypedList(
@@ -853,7 +853,7 @@ Series<Object?> importSeriesFromArrowC({
           name: name,
           data: data,
           mask: mask,
-          dataType: DataType.uint8,
+          type: DataType.uint8,
         );
       case 'u':
         final rawOffsets = _readAlignedUint32(
@@ -923,7 +923,7 @@ Series<Object?> _createEmptySeries({
     return ObjectSeries<List<Object?>>(
       name: name,
       data: const [],
-      dataType: DataType.fromType<List<Object?>>(),
+      type: DataType.fromType<List<Object?>>(),
     );
   }
   if (format == 'tdD' || format == 'tdm' || format.startsWith('ts')) {
@@ -936,7 +936,7 @@ Series<Object?> _createEmptySeries({
     return TypedSeries<double>(
       name: name,
       data: Float64List(0),
-      dataType: DataType.float64,
+      type: DataType.float64,
     );
   }
   switch (format) {
@@ -944,61 +944,61 @@ Series<Object?> _createEmptySeries({
       return TypedSeries<double>(
         name: name,
         data: Float64List(0),
-        dataType: DataType.float64,
+        type: DataType.float64,
       );
     case 'f':
       return TypedSeries<double>(
         name: name,
         data: Float32List(0),
-        dataType: DataType.float32,
+        type: DataType.float32,
       );
     case 'i':
       return TypedSeries<int>(
         name: name,
         data: Int32List(0),
-        dataType: DataType.int32,
+        type: DataType.int32,
       );
     case 'l':
       return TypedSeries<int>(
         name: name,
         data: Int64List(0),
-        dataType: DataType.int64,
+        type: DataType.int64,
       );
     case 's':
       return TypedSeries<int>(
         name: name,
         data: Int16List(0),
-        dataType: DataType.int16,
+        type: DataType.int16,
       );
     case 'c':
       return TypedSeries<int>(
         name: name,
         data: Int8List(0),
-        dataType: DataType.int8,
+        type: DataType.int8,
       );
     case 'I':
       return TypedSeries<int>(
         name: name,
         data: Uint32List(0),
-        dataType: DataType.uint32,
+        type: DataType.uint32,
       );
     case 'L':
       return TypedSeries<int>(
         name: name,
         data: Uint64List(0),
-        dataType: DataType.uint64,
+        type: DataType.uint64,
       );
     case 'S':
       return TypedSeries<int>(
         name: name,
         data: Uint16List(0),
-        dataType: DataType.uint16,
+        type: DataType.uint16,
       );
     case 'C':
       return TypedSeries<int>(
         name: name,
         data: Uint8List(0),
-        dataType: DataType.uint8,
+        type: DataType.uint8,
       );
     case 'u':
       return StringSeries(
@@ -1053,7 +1053,7 @@ ValidityMask? _extractValidityMask({
     return null;
   }
 
-  return ValidityMask.fromBytes(length, outMaskBytes, actualNulls);
+  return ValidityMask.fromBytes(length, outMaskBytes, nullCount: actualNulls);
 }
 
 void _invokeRelease({
@@ -1077,16 +1077,16 @@ void _invokeRelease({
 String _getFormatCode(Series<Object?> series) {
   if (series is CategoricalSeries) return 'I';
   if (_isListCSeries(series)) return '+l';
-  if (series is DateTimeSeries || series.dataType == DataType.dateTime) {
+  if (series is DateTimeSeries || series.type == DataType.dateTime) {
     return 'tsu:UTC';
   }
-  if (series is DurationSeries || series.dataType == DataType.duration) {
+  if (series is DurationSeries || series.type == DataType.duration) {
     return 'tDu';
   }
   if (series is StringSeries) return 'u';
   if (series is BoolSeries) return 'b';
   if (series is TypedSeries) {
-    final type = series.dataType;
+    final type = series.type;
     if (type == DataType.float64 || type == DataType.numeric) return 'g';
     if (type == DataType.float32) return 'f';
     if (type == DataType.int64) return 'l';
@@ -1099,7 +1099,7 @@ String _getFormatCode(Series<Object?> series) {
     if (type == DataType.uint8) return 'C';
   }
   throw UnsupportedError(
-    'Unsupported series data type for Arrow C Data: ${series.dataType}',
+    'Unsupported series data type for Arrow C Data: ${series.type}',
   );
 }
 
@@ -1115,19 +1115,19 @@ Series<Object?> _applyParentMask(
     final TypedSeries<int> s => TypedSeries<int>(
       name: s.name,
       data: s.data,
-      dataType: s.dataType,
+      type: s.type,
       mask: combinedMask,
     ),
     final TypedSeries<double> s => TypedSeries<double>(
       name: s.name,
       data: s.data,
-      dataType: s.dataType,
+      type: s.type,
       mask: combinedMask,
     ),
     final TypedSeries<num> s => TypedSeries<num>(
       name: s.name,
       data: s.data,
-      dataType: s.dataType,
+      type: s.type,
       mask: combinedMask,
     ),
     final StringSeries s => StringSeries(
@@ -1161,7 +1161,7 @@ Series<Object?> _applyParentMask(
     final ObjectSeries<List<Object?>> s => ObjectSeries<List<Object?>>(
       name: s.name,
       data: s.data,
-      dataType: s.dataType,
+      type: s.type,
       mask: combinedMask,
     ),
     _ => series,

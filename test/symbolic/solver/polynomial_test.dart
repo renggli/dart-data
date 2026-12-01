@@ -109,7 +109,7 @@ void main() {
       for (final r in roots) {
         final v = r.evaluateComplex();
         check(v.b.abs()).isLessThan(1e-10);
-        check(poly.evaluateComplex({'x': v}).abs()).isLessThan(1e-10);
+        check(poly.evaluateComplex(context: {'x': v}).abs()).isLessThan(1e-10);
       }
       final realVals = roots.map((r) => r.evaluateComplex().a).toList()..sort();
       check((realVals[0] - (-1.4729976)).abs()).isLessThan(1e-6);
@@ -125,7 +125,8 @@ void main() {
         check(roots.length).equals(3);
         for (final r in roots) {
           final v = r.evaluateComplex();
-          check(cardano.evaluateComplex({'x': v}).abs()).isLessThan(1e-10);
+          check(cardano.evaluateComplex(context: {'x': v}).abs())
+              .isLessThan(1e-10);
         }
 
         final pure = Expr.parse('x^3 - 2');
@@ -133,7 +134,8 @@ void main() {
         check(pureRoots.length).equals(3);
         for (final r in pureRoots) {
           final v = r.evaluateComplex();
-          check(pure.evaluateComplex({'x': v}).abs()).isLessThan(1e-10);
+          check(pure.evaluateComplex(context: {'x': v}).abs())
+              .isLessThan(1e-10);
         }
 
         final shifted = Expr.parse('x^3 + 3*x^2 - 1');
@@ -141,7 +143,8 @@ void main() {
         check(shiftedRoots.length).equals(3);
         for (final r in shiftedRoots) {
           final v = r.evaluateComplex();
-          check(shifted.evaluateComplex({'x': v}).abs()).isLessThan(1e-10);
+          check(shifted.evaluateComplex(context: {'x': v}).abs())
+              .isLessThan(1e-10);
         }
 
         // Triple root (p == 0, q == 0) and double root (delta == 0)

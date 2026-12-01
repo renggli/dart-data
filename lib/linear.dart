@@ -26,7 +26,7 @@
 ///
 /// ## Matrix Factorizations, Functions & Sparse Direct Solvers
 ///
-/// - [LUDecomposition] (`P * A = L * U`), [QRDecomposition] (`A = Q * R`), and
+/// - [LuDecomposition] (`P * A = L * U`), [QrDecomposition] (`A = Q * R`), and
 ///   [CholeskyDecomposition] (`A = L * L^*`): Dense direct factorizations.
 /// - [SingularValueDecomposition] (`A = U * Sigma * V^T`): Low-rank
 ///   approximations, pseudo-inverses, and orthonormal
@@ -38,7 +38,7 @@
 ///   `expm`, principal square root `sqrtm`, and principal logarithm `logm`.
 /// - Matrix norms ([MatrixNormExtension]): Induced L1, L2, L-infinity,
 ///   Frobenius norms, condition numbers, rank, and `nullSpace`.
-/// - Sparse direct solvers: [SparseCholesky] (for SPD systems) and [SparseLU]
+/// - Sparse direct solvers: [SparseCholesky] (for SPD systems) and [SparseLu]
 ///   (for general square sparse systems) with RCM and AMD orderings.
 ///
 /// ## Solvers & Preconditioners
@@ -119,14 +119,13 @@ export 'src/linear/iterable.dart';
 export 'src/linear/matrix.dart';
 export 'src/linear/operator.dart';
 export 'src/linear/projection.dart';
-export 'src/linear/solvers/direct.dart';
 export 'src/linear/solvers/iterative.dart';
 export 'src/linear/solvers/preconditioner.dart';
 export 'src/linear/solvers/tridiagonal.dart';
 export 'src/linear/sparse/coo_matrix.dart';
 export 'src/linear/sparse/csc_matrix.dart';
 export 'src/linear/sparse/csr_matrix.dart';
-export 'src/linear/sparse/ordering.dart';
+export 'src/linear/sparse/ordering.dart' show SparseOrdering;
 export 'src/linear/sparse/sparse_cholesky.dart';
 export 'src/linear/sparse/sparse_lu.dart';
 export 'src/linear/tensor_view.dart';

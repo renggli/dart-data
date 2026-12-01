@@ -13,7 +13,7 @@ void main() {
       final matrix = tensor.asMatrixView();
 
       check(matrix.rowCount).equals(2);
-      check(matrix.colCount).equals(3);
+      check(matrix.columnCount).equals(3);
       check(matrix.tensor.sharesMemoryWith(tensor)).isTrue;
       check(matrix.get(1, 2)).equals(6);
 
@@ -30,13 +30,13 @@ void main() {
         shape: [3, 3],
       );
       final strided = base.slice([
-        const Slice(1, 3),
-        const Slice(0, 3, 2),
+        const Slice(start: 1, end: 3),
+        const Slice(start: 0, end: 3, step: 2),
       ]).transpose(); // shape [2, 2] -> [[4, 7], [6, 9]]
 
       final matrix = strided.asMatrixView();
       check(matrix.rowCount).equals(2);
-      check(matrix.colCount).equals(2);
+      check(matrix.columnCount).equals(2);
       check(matrix.tensor.sharesMemoryWith(base)).isTrue;
       check(matrix[0][0]).equals(4.0);
       check(matrix[0][1]).equals(7.0);
@@ -51,7 +51,7 @@ void main() {
       );
       final diagTensor = matrixTensor.slice([
         Slice.all,
-        const Slice(1, 2),
+        const Slice(start: 1, end: 2),
       ]).squeeze();
       final vector = diagTensor.asVectorView();
 

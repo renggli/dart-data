@@ -75,7 +75,7 @@ class KernelDensity with ToStringPrinter {
         );
       }
       final std = values.standardDeviation();
-      final iqrScaled = values.iqr() / 1.3489795003921634;
+      final iqrScaled = values.interquartileRange() / 1.3489795003921634;
       final spread = (std > 0.0 && iqrScaled > 0.0)
           ? math.min(std, iqrScaled)
           : math.max(std, iqrScaled);

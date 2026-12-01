@@ -61,7 +61,7 @@ class PoissonDistribution extends DiscreteDistribution {
 
   @override
   double logProbability(int x) =>
-      x < 0 ? double.negativeInfinity : x * log(rate) - rate - factorialLn(x);
+      x < 0 ? double.negativeInfinity : x * log(rate) - rate - logFactorial(x);
 
   @override
   double cumulativeProbability(int k) => k < 0 ? 0.0 : gammaQ(k + 1.0, rate);
@@ -118,7 +118,7 @@ int _samplePtrd(double rate, Random rng) {
       continue;
     }
     final logRatio = log(v) + log(invAlpha) - log(a / (us * us) + b);
-    if (logRatio <= -rate + k * logRate - factorialLn(k)) {
+    if (logRatio <= -rate + k * logRate - logFactorial(k)) {
       return k;
     }
   }

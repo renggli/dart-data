@@ -12,7 +12,8 @@ void main() {
     check(antideriv).isNotA<Integral>();
     final diff = antideriv.derivative('x');
     for (final pt in points) {
-      check(diff.evaluate({'x': pt})).isCloseTo(f.evaluate({'x': pt}), 1e-8);
+      check(diff.evaluate(context: {'x': pt}))
+          .isCloseTo(f.evaluate(context: {'x': pt}), 1e-8);
     }
   }
 
@@ -212,8 +213,11 @@ void main() {
       check(sym).isA<Add>();
       final diff = (sym.derivative('x') - Expr.parse('x^k / (a + b*x^n)^2'))
           .simplify();
-      check(diff.evaluate({'a': 2.0, 'b': 3.0, 'k': 1.5, 'n': 2.5, 'x': 0.7}))
-          .isCloseTo(0.0, 1e-12);
+      check(
+        diff.evaluate(
+          context: {'a': 2.0, 'b': 3.0, 'k': 1.5, 'n': 2.5, 'x': 0.7},
+        ),
+      ).isCloseTo(0.0, 1e-12);
 
       verifyAntiderivative(
         Expr.parse('x / (1 + 2 * x^3)^2'),
@@ -226,8 +230,11 @@ void main() {
       final deriv1 = res1.derivative('x');
       final diff1 = (deriv1 - Expr.parse('1 / ((a + b*x) * (c + d*x)^8)'))
           .simplify();
-      check(diff1.evaluate({'a': 1.0, 'b': 1.0, 'c': 1.0, 'd': 2.0, 'x': 1.0}))
-          .isCloseTo(0.0, 1e-6);
+      check(
+        diff1.evaluate(
+          context: {'a': 1.0, 'b': 1.0, 'c': 1.0, 'd': 2.0, 'x': 1.0},
+        ),
+      ).isCloseTo(0.0, 1e-6);
 
       final res2 = Expr.parse('1 / (x^2 * (a + b*x)^3 * (c + d*x)^3)')
           .integrate('x');
@@ -235,8 +242,11 @@ void main() {
           (res2.derivative('x') -
                   Expr.parse('1 / (x^2 * (a + b*x)^3 * (c + d*x)^3)'))
               .simplify();
-      check(diff2.evaluate({'a': 1.0, 'b': 1.0, 'c': 1.0, 'd': 2.0, 'x': 1.0}))
-          .isCloseTo(0.0, 1e-6);
+      check(
+        diff2.evaluate(
+          context: {'a': 1.0, 'b': 1.0, 'c': 1.0, 'd': 2.0, 'x': 1.0},
+        ),
+      ).isCloseTo(0.0, 1e-6);
     });
 
     test('integrates linear log, atan, and atanh quotients via Polylog', () {
@@ -255,7 +265,8 @@ void main() {
         final antideriv = integrand.integrate('x');
         check(antideriv.anyNode((n) => n is Integral)).isFalse;
         check(
-          (antideriv.derivative('x').evaluate(env) - integrand.evaluate(env))
+          (antideriv.derivative('x').evaluate(context: env) -
+                  integrand.evaluate(context: env))
               .abs(),
         ).isCloseTo(0.0, 1e-8);
       }
@@ -270,8 +281,8 @@ void main() {
         'd': const Complex(1.2, 0.1),
       };
       check(
-        (cAnti.derivative('x').evaluateComplex(cEnv) -
-                cIntegrand.evaluateComplex(cEnv))
+        (cAnti.derivative('x').evaluateComplex(context: cEnv) -
+                cIntegrand.evaluateComplex(context: cEnv))
             .abs(),
       ).isCloseTo(0.0, 1e-8);
 
@@ -288,8 +299,8 @@ void main() {
         final anti = integrand.integrate('x');
         check(anti.anyNode((n) => n is Integral)).isFalse;
         check(
-          (anti.derivative('x').evaluate({'x': 0.4}) -
-                  integrand.evaluate({'x': 0.4}))
+          (anti.derivative('x').evaluate(context: {'x': 0.4}) -
+                  integrand.evaluate(context: {'x': 0.4}))
               .abs(),
         ).isLessThan(1e-8);
       }
@@ -335,8 +346,8 @@ void main() {
         check(anti.anyNode((n) => n is Integral)).isFalse;
         final cEnv = {for (final e in env.entries) e.key: Complex(e.value)};
         check(
-          (anti.derivative('x').evaluateComplex(cEnv) -
-                  integrand.evaluateComplex(cEnv))
+          (anti.derivative('x').evaluateComplex(context: cEnv) -
+                  integrand.evaluateComplex(context: cEnv))
               .abs(),
         ).isCloseTo(0.0, 1e-7);
       }

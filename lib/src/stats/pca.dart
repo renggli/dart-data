@@ -20,7 +20,7 @@ class PcaResult with ToStringPrinter {
     required this.singularValues,
     required this.mean,
     required this.standardize,
-    this.std,
+    this.standardDeviation,
   });
 
   /// Principal axes in feature space with shape `(nComponents, nFeatures)`.
@@ -42,7 +42,7 @@ class PcaResult with ToStringPrinter {
   final bool standardize;
 
   /// Per-feature empirical standard deviation when [standardize] is true.
-  final Vector<double>? std;
+  final Vector<double>? standardDeviation;
 
   /// Cumulative proportion of variance explained across components.
   Vector<double> get cumulativeExplainedVarianceRatio {
@@ -61,21 +61,21 @@ class PcaResult with ToStringPrinter {
   /// Throws [ArgumentError] if the feature count of [x] does not match [mean].
   Matrix<double> transform(Matrix<num> x) {
     final rowCount = x.rowCount;
-    final colCount = x.colCount;
-    if (colCount != mean.length) {
+    final columnCount = x.columnCount;
+    if (columnCount != mean.length) {
       throw ArgumentError(
-        'Feature dimension $colCount does not match fitted features ${mean.length}',
+        'Feature dimension $columnCount does not match fitted features ${mean.length}',
       );
     }
     final centered = Matrix<double>.filled(
       rowCount,
-      colCount,
+      columnCount,
       0.0,
       type: DataType.float64,
     );
-    final stdVec = std;
+    final stdVec = standardDeviation;
     for (var i = 0; i < rowCount; i++) {
-      for (var j = 0; j < colCount; j++) {
+      for (var j = 0; j < columnCount; j++) {
         var val = x.getUnchecked(i, j).toDouble() - mean[j];
         if (standardize && stdVec != null && stdVec[j] > 0.0) {
           val /= stdVec[j];
@@ -93,16 +93,16 @@ class PcaResult with ToStringPrinter {
   /// `components.rowCount`.
   Matrix<double> inverseTransform(Matrix<num> x) {
     final rowCount = x.rowCount;
-    final compCount = x.colCount;
+    final compCount = x.columnCount;
     if (compCount != components.rowCount) {
       throw ArgumentError(
         'Component dimension $compCount does not match ${components.rowCount}',
       );
     }
-    final featureCount = components.colCount;
+    final featureCount = components.columnCount;
     final xDouble = x is Matrix<double> ? x : x.toDoubleMatrix();
     final recon = xDouble * components;
-    final stdVec = std;
+    final stdVec = standardDeviation;
     for (var i = 0; i < rowCount; i++) {
       for (var j = 0; j < featureCount; j++) {
         var val = recon.getUnchecked(i, j);
@@ -125,7 +125,7 @@ class PcaResult with ToStringPrinter {
       explainedVarianceRatio == other.explainedVarianceRatio &&
       singularValues == other.singularValues &&
       mean == other.mean &&
-      std == other.std;
+      standardDeviation == other.standardDeviation;
 
   @override
   int get hashCode => Object.hash(
@@ -136,7 +136,7 @@ class PcaResult with ToStringPrinter {
     singularValues,
     mean,
     standardize,
-    std,
+    standardDeviation,
   );
 
   @override
@@ -162,7 +162,7 @@ class PcaResult with ToStringPrinter {
 /// component counts, or non-finite entries.
 PcaResult pca(Matrix<num> data, {int? nComponents, bool standardize = false}) {
   final nSamples = data.rowCount;
-  final nFeatures = data.colCount;
+  final nFeatures = data.columnCount;
   if (nSamples < 2) {
     throw ArgumentError('At least 2 samples required for PCA');
   }
@@ -261,7 +261,10 @@ PcaResult pca(Matrix<num> data, {int? nComponents, bool standardize = false}) {
       }
     }
   } else {
-    final cov = xCentered.syrk(transpose: true, alpha: 1.0 / dof);
+    final cov = xCentered.symmetricRankKUpdate(
+      transpose: true,
+      alpha: 1.0 / dof,
+    );
     final eig = EigenvalueDecomposition(cov);
     final rawEigenvalues = eig.realEigenvalues;
     final eigVectors = eig.v;
@@ -318,6 +321,6 @@ PcaResult pca(Matrix<num> data, {int? nComponents, bool standardize = false}) {
     singularValues: singValues,
     mean: meanVec,
     standardize: standardize,
-    std: standardize ? stdVec : null,
+    standardDeviation: standardize ? stdVec : null,
   );
 }

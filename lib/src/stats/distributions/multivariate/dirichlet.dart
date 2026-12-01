@@ -37,10 +37,10 @@ class DirichletDistribution extends MultivariateDistribution<double> {
         );
       }
       sum += a;
-      sumGammaLn += gammaLn(a);
+      sumGammaLn += logGamma(a);
     }
     _alpha0 = sum;
-    _logBeta = sumGammaLn - gammaLn(_alpha0);
+    _logBeta = sumGammaLn - logGamma(_alpha0);
   }
 
   /// Constructs a symmetric Dirichlet distribution with [dimensions] and scalar
@@ -170,10 +170,10 @@ class DirichletDistribution extends MultivariateDistribution<double> {
       var dotLog = 0.0;
       for (var j = 0; j < d; j++) {
         aSum += a[j];
-        gammaSum += gammaLn(a[j]);
+        gammaSum += logGamma(a[j]);
         dotLog += (a[j] - 1.0) * logMean[j];
       }
-      return gammaLn(aSum) - gammaSum + dotLog;
+      return logGamma(aSum) - gammaSum + dotLog;
     }
 
     var curLl = logLik(alpha);

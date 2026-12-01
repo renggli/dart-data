@@ -61,8 +61,8 @@ void main() {
         const x = Variable('x');
         final imSqrt = Fn.im(Pow.of(x, FractionNumber.half));
         final reSqrt = Fn.re(Pow.of(x, FractionNumber.half));
-        check(imSqrt.evaluate({'x': -4.0})).equals(2.0);
-        check(reSqrt.evaluate({'x': -4.0})).equals(0.0);
+        check(imSqrt.evaluate(context: {'x': -4.0})).equals(2.0);
+        check(reSqrt.evaluate(context: {'x': -4.0})).equals(0.0);
         check(imSqrt.toFunction1D('x')(-4.0)).equals(2.0);
         check(reSqrt.toFunction1D('x')(-4.0)).equals(0.0);
         check(Expr.parse('abs(sqrt(x))').toFunction1D('x')(-4.0)).equals(2.0);
@@ -82,10 +82,10 @@ void main() {
       ]) {
         final expr = Expr.parse(source);
         final deriv = expr.derivative('x');
-        final fPlus = expr.evaluateComplex({...params, 'x': z + h});
-        final fMinus = expr.evaluateComplex({...params, 'x': z - h});
+        final fPlus = expr.evaluateComplex(context: {...params, 'x': z + h});
+        final fMinus = expr.evaluateComplex(context: {...params, 'x': z - h});
         final fd = (fPlus - fMinus) / (h * const Complex(2));
-        final exact = deriv.evaluateComplex({...params, 'x': z});
+        final exact = deriv.evaluateComplex(context: {...params, 'x': z});
         check((exact - fd).abs()).isLessThan(1e-6);
       }
     });
@@ -109,8 +109,8 @@ void main() {
           .equals(const Complex(3, 2));
 
       final exprXY = x + const Variable('y');
-      check(() => exprXY.evaluate({'x': 1.0})).throws<ArgumentError>();
-      check(() => exprXY.evaluateComplex({'x': Complex.one}))
+      check(() => exprXY.evaluate(context: {'x': 1.0})).throws<ArgumentError>();
+      check(() => exprXY.evaluateComplex(context: {'x': Complex.one}))
           .throws<ArgumentError>();
 
       final kernelXY = exprXY.compileTensorKernel(['x', 'y']);
@@ -143,8 +143,8 @@ void main() {
       ];
 
       for (final (expr, expected) in realCases) {
-        check(expr.evaluate({'x': 1.0})).isCloseTo(expected, 1e-10);
-        final cVal = expr.evaluateComplex({'x': Complex.one});
+        check(expr.evaluate(context: {'x': 1.0})).isCloseTo(expected, 1e-10);
+        final cVal = expr.evaluateComplex(context: {'x': Complex.one});
         check(cVal.a).isCloseTo(expected, 1e-10);
         check(cVal.b).isCloseTo(0.0, 1e-12);
       }
@@ -153,7 +153,7 @@ void main() {
       final polyC = Fn.polylog(
         IntegerNumber.two,
         x,
-      ).evaluateComplex({'x': const Complex(0.3, 0.4)});
+      ).evaluateComplex(context: {'x': const Complex(0.3, 0.4)});
       check(polyC.a.isFinite).isTrue;
       check(polyC.b.isFinite).isTrue;
 
@@ -174,7 +174,7 @@ void main() {
         Fn.ellipticF(x, FractionNumber.half),
         Fn.ellipticE(x, FractionNumber.half),
       ]) {
-        check(expr.evaluateComplex({'x': z}).isFinite).isTrue;
+        check(expr.evaluateComplex(context: {'x': z}).isFinite).isTrue;
       }
     });
   });

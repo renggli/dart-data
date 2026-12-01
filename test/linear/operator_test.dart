@@ -5,14 +5,14 @@ import 'package:test/scaffolding.dart';
 
 void main() {
   group('LinearOperator', () {
-    test('rowCount, colCount, type, and apply', () {
+    test('rowCount, columnCount, type, and apply', () {
       final LinearOperator<double> op = Matrix<double>.fromRows([
         [1.0, 2.0, 3.0],
         [4.0, 5.0, 6.0],
       ], type: DataType.float64);
 
       check(op.rowCount).equals(2);
-      check(op.colCount).equals(3);
+      check(op.columnCount).equals(3);
       check(op.type).equals(DataType.float64);
 
       final x = Vector<double>.fromList([1.0, 0.0, 2.0]);
@@ -47,20 +47,20 @@ void main() {
       check(res[0].b).isCloseTo(-2.0, 1e-10);
     });
 
-    test('matmul composition and dimension validation', () {
+    test('matrixMultiply composition and dimension validation', () {
       final m1 = Matrix<int>.fromRows([
         [1, 2],
         [3, 4],
       ]);
       final op2 = CooMatrix<int>.fromDense(m1);
-      final composed = m1.matmul(op2);
+      final composed = m1.matrixMultiply(op2);
       check((composed as Matrix<int>).toNestedList() as List).deepEquals([
         [7, 10],
         [15, 22],
       ]);
 
       final badDim = Matrix<int>.filled(3, 2, 1);
-      check(() => m1.matmul(badDim)).throws<ArgumentError>();
+      check(() => m1.matrixMultiply(badDim)).throws<ArgumentError>();
     });
   });
 }

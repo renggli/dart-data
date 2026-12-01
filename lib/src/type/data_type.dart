@@ -43,7 +43,7 @@ abstract base class DataType<T> {
   /// ```dart
   /// final personType = DataType.nullableObject<Person?>();
   /// ```
-  static ObjectDataType<T?> nullableObject<T>([T? defaultValue]) =>
+  static ObjectDataType<T?> nullableObject<T>({T? defaultValue}) =>
       ObjectDataType<T?>(defaultValue);
 
   /// Dynamic object type that can hold any [Object] or `null`.

@@ -36,9 +36,12 @@ void main() {
         for (final ord in SparseOrdering.values) {
           final chol = sparse.sparseCholesky(ordering: ord);
           check(chol.isPositiveDefinite).isTrue;
-          check(chol.det).isCloseTo(dense.det, 1e-10);
+          check(chol.determinant).isCloseTo(dense.determinant, 1e-10);
 
-          final pAp = sparse.permute(chol.permutation);
+          final pAp = sparse.permute(
+            rowPerm: chol.permutation,
+            colPerm: chol.permutation,
+          );
           final dMat = CscMatrix<double>.fromEntries(4, 4, [
             for (var i = 0; i < 4; i++) (i, i, chol.d[i]),
           ]);
@@ -69,7 +72,7 @@ void main() {
         );
         final xMat = chol.solve(bMat);
         for (var c = 0; c < 2; c++) {
-          final res = a.apply(xMat.col(c)) - bMat.col(c);
+          final res = a.apply(xMat.column(c)) - bMat.column(c);
           check(res.norm()).isLessThan(1e-10);
         }
       },
@@ -84,7 +87,7 @@ void main() {
       );
       final chol = symIndef.sparseCholesky(ordering: SparseOrdering.none);
       check(chol.isPositiveDefinite).isFalse;
-      check(chol.det).isCloseTo(-5.0, 1e-12);
+      check(chol.determinant).isCloseTo(-5.0, 1e-12);
       final b = Vector<double>.fromList([8.0, 7.0]);
       final x = chol.solveVector(b);
       check(x[0]).isCloseTo(1.0, 1e-12);

@@ -27,9 +27,9 @@ void main() {
         check(beta(a, b)).isCloseTo(beta(b, a), 1e-14 * expected);
       }
       for (final a in [90.0, 100.0]) {
-        check(math.log(beta(a, a))).isCloseTo(betaLn(a, a), 1e-13);
+        check(math.log(beta(a, a))).isCloseTo(logBeta(a, a), 1e-13);
       }
-      check(beta(150.0, 2.0)).isCloseTo(math.exp(betaLn(150.0, 2.0)), 1e-14);
+      check(beta(150.0, 2.0)).isCloseTo(math.exp(logBeta(150.0, 2.0)), 1e-14);
       check(beta(160.0, 1e-30)).isCloseTo(1e30, 1e-12 * 1e30);
     });
 
@@ -42,17 +42,17 @@ void main() {
     });
   });
 
-  group('betaLn', () {
+  group('logBeta', () {
     test('matches log(beta) and handles boundaries', () {
       for (final (a, b, expected) in betaTuples) {
         check(
-          because: 'betaLn($a, $b)',
-          betaLn(a, b),
+          because: 'logBeta($a, $b)',
+          logBeta(a, b),
         ).isCloseTo(math.log(expected), 1e-9);
       }
-      check(betaLn(0.0, 1.0)).isNaN;
-      check(betaLn(double.infinity, 2.0)).equals(double.negativeInfinity);
-      check(betaLn(double.nan, 1.0)).isNaN;
+      check(logBeta(0.0, 1.0)).isNaN;
+      check(logBeta(double.infinity, 2.0)).equals(double.negativeInfinity);
+      check(logBeta(double.nan, 1.0)).isNaN;
     });
   });
 
@@ -67,11 +67,11 @@ void main() {
       final expected = gammaComplex(a) * gammaComplex(b) / gammaComplex(a + b);
       check((betaComplex(a, b) - expected).abs()).isLessThan(1e-12);
 
-      // Large |a + b| switches to betaLnComplex(...).exp()
+      // Large |a + b| switches to logBetaComplex(...).exp()
       const aLarge = Complex(90.0, 1.0);
       const bLarge = Complex(90.0, -1.0);
       final bVal = betaComplex(aLarge, bLarge);
-      final bLogExp = betaLnComplex(aLarge, bLarge).exp();
+      final bLogExp = logBetaComplex(aLarge, bLarge).exp();
       check((bVal - bLogExp).abs() / bLogExp.abs()).isLessThan(1e-13);
       check((bVal - betaComplex(bLarge, aLarge)).abs() / bVal.abs())
           .isLessThan(1e-13);
@@ -79,66 +79,70 @@ void main() {
     });
   });
 
-  group('betaLnComplex', () {
-    test('satisfies identity with gammaLnComplex and boundaries', () {
+  group('logBetaComplex', () {
+    test('satisfies identity with logGammaComplex and boundaries', () {
       const a = Complex(1.5, 0.4);
       const b = Complex(2.2, -0.3);
       final expected =
-          gammaLnComplex(a) + gammaLnComplex(b) - gammaLnComplex(a + b);
-      check((betaLnComplex(a, b) - expected).abs()).isLessThan(1e-13);
-      check(betaLnComplex(Complex.zero, b).isNaN).isTrue;
-      check(betaLnComplex(Complex.nan, b).isNaN).isTrue;
+          logGammaComplex(a) + logGammaComplex(b) - logGammaComplex(a + b);
+      check((logBetaComplex(a, b) - expected).abs()).isLessThan(1e-13);
+      check(logBetaComplex(Complex.zero, b).isNaN).isTrue;
+      check(logBetaComplex(Complex.nan, b).isNaN).isTrue;
     });
   });
 
-  group('betaI', () {
+  group('incompleteBeta', () {
     test('evaluates symmetric, exact, and infinite cases', () {
-      check(betaI(0.0, 2.0, 3.0)).equals(0.0);
-      check(betaI(1.0, 2.0, 3.0)).equals(1.0);
-      check(betaI(0.5, 1.0, 1.0)).isCloseTo(0.5, 1e-14);
-      check(betaI(0.4, 2.0, 3.0)).isCloseTo(1.0 - betaI(0.6, 3.0, 2.0), 1e-14);
-      check(betaI(-0.1, 1, 1)).isNaN;
-      check(betaI(1.1, 1, 1)).isNaN;
-      check(betaI(double.nan, 2.0, 3.0)).isNaN;
-      check(betaI(0.5, double.nan, 3.0)).isNaN;
-      check(betaI(0.5, double.infinity, 2.0)).equals(0.0);
-      check(betaI(0.5, 2.0, double.infinity)).equals(1.0);
-      check(betaI(0.5, double.infinity, double.infinity)).isNaN;
+      check(incompleteBeta(0.0, 2.0, 3.0)).equals(0.0);
+      check(incompleteBeta(1.0, 2.0, 3.0)).equals(1.0);
+      check(incompleteBeta(0.5, 1.0, 1.0)).isCloseTo(0.5, 1e-14);
+      check(incompleteBeta(0.4, 2.0, 3.0))
+          .isCloseTo(1.0 - incompleteBeta(0.6, 3.0, 2.0), 1e-14);
+      check(incompleteBeta(-0.1, 1, 1)).isNaN;
+      check(incompleteBeta(1.1, 1, 1)).isNaN;
+      check(incompleteBeta(double.nan, 2.0, 3.0)).isNaN;
+      check(incompleteBeta(0.5, double.nan, 3.0)).isNaN;
+      check(incompleteBeta(0.5, double.infinity, 2.0)).equals(0.0);
+      check(incompleteBeta(0.5, 2.0, double.infinity)).equals(1.0);
+      check(incompleteBeta(0.5, double.infinity, double.infinity)).isNaN;
     });
   });
 
-  group('betaIInv', () {
-    test('inverts betaI across moderate, skewed, and extreme shapes', () {
-      for (final (a, b, x) in [
-        (3.0, 4.0, 0.4),
-        (2.0, 5.0, 0.3),
-        (10.0, 10.0, 0.5),
-        (50.0, 50.0, 0.48),
-        (100.0, 50.0, 0.65),
-        (5.0, 2.0, 0.001),
-        (0.02, 0.02, 0.1),
-        (0.05, 50.0, 0.5),
-        (50.0, 0.05, 0.5),
-      ]) {
-        final p = betaI(x, a, b);
-        final inv = betaIInv(p, a, b);
-        check(betaI(inv, a, b)).isCloseTo(p, 1e-11);
-      }
-      check(betaIInv(0.95, 0.3, 0.3))
-          .isCloseTo(1.0 - betaIInv(0.05, 0.3, 0.3), 1e-11);
-    });
+  group('inverseIncompleteBeta', () {
+    test(
+      'inverts incompleteBeta across moderate, skewed, and extreme shapes',
+      () {
+        for (final (a, b, x) in [
+          (3.0, 4.0, 0.4),
+          (2.0, 5.0, 0.3),
+          (10.0, 10.0, 0.5),
+          (50.0, 50.0, 0.48),
+          (100.0, 50.0, 0.65),
+          (5.0, 2.0, 0.001),
+          (0.02, 0.02, 0.1),
+          (0.05, 50.0, 0.5),
+          (50.0, 0.05, 0.5),
+        ]) {
+          final p = incompleteBeta(x, a, b);
+          final inv = inverseIncompleteBeta(p, a, b);
+          check(incompleteBeta(inv, a, b)).isCloseTo(p, 1e-11);
+        }
+        check(inverseIncompleteBeta(0.95, 0.3, 0.3))
+            .isCloseTo(1.0 - inverseIncompleteBeta(0.05, 0.3, 0.3), 1e-11);
+      },
+    );
 
     test('handles boundaries and invalid parameters', () {
-      check(betaIInv(0.0, 2.5, 0.5)).equals(0.0);
-      check(betaIInv(1.0, 2.5, 0.5)).equals(1.0);
-      check(betaIInv(-0.1, 2.0, 3.0)).isNaN;
-      check(betaIInv(1.1, 2.0, 3.0)).isNaN;
-      check(betaIInv(double.nan, 2.0, 3.0)).isNaN;
-      check(betaIInv(0.5, double.infinity, 2.0)).isNaN;
-      check(betaIInv(0.15, 0.05, 50.0)).isGreaterThan(0.0);
-      check(betaIInv(0.85, 50.0, 0.05)).isLessThan(1.0);
-      check(betaIInv(1e-300, 500.0, 500.0)).isGreaterThan(0.0);
-      check(betaIInv(1e-300, 1000.0, 2.0)).isGreaterThan(0.0);
+      check(inverseIncompleteBeta(0.0, 2.5, 0.5)).equals(0.0);
+      check(inverseIncompleteBeta(1.0, 2.5, 0.5)).equals(1.0);
+      check(inverseIncompleteBeta(-0.1, 2.0, 3.0)).isNaN;
+      check(inverseIncompleteBeta(1.1, 2.0, 3.0)).isNaN;
+      check(inverseIncompleteBeta(double.nan, 2.0, 3.0)).isNaN;
+      check(inverseIncompleteBeta(0.5, double.infinity, 2.0)).isNaN;
+      check(inverseIncompleteBeta(0.15, 0.05, 50.0)).isGreaterThan(0.0);
+      check(inverseIncompleteBeta(0.85, 50.0, 0.05)).isLessThan(1.0);
+      check(inverseIncompleteBeta(1e-300, 500.0, 500.0)).isGreaterThan(0.0);
+      check(inverseIncompleteBeta(1e-300, 1000.0, 2.0)).isGreaterThan(0.0);
     });
   });
 }

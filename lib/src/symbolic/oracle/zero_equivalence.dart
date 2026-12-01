@@ -90,7 +90,7 @@ bool _disproveNumerically(Expr expr) {
       for (var i = 0; i < vars.length; i++) vars[i]: baseProbes[p] + i * 0.19,
     };
     try {
-      final val = expr.evaluate(env);
+      final val = expr.evaluate(context: env);
       if (val.isFinite && val.abs() > 1e-6) {
         return true;
       }

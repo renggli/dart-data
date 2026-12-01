@@ -95,8 +95,8 @@ void main() {
         (d) => d.id == 'uniform_discrete',
       );
       final udDist = uniformDiscDef.creator([10.0, 3.0]);
-      check(udDist).isA<UniformDiscreteDistribution>();
-      check((udDist as UniformDiscreteDistribution).upperBound).equals(10);
+      check(udDist).isA<DiscreteUniformDistribution>();
+      check((udDist as DiscreteUniformDistribution).upperBound).equals(10);
 
       final hyperDef = distributions.firstWhere(
         (d) => d.id == 'hypergeometric',
@@ -118,7 +118,7 @@ void main() {
         check(dist.dimensions).equals(def.dimensions);
         check(dist.mean.length).equals(def.dimensions);
         check(dist.covariance.rowCount).equals(def.dimensions);
-        check(dist.covariance.colCount).equals(def.dimensions);
+        check(dist.covariance.columnCount).equals(def.dimensions);
 
         if (def.isContinuous) {
           check(dist).isA<MultivariateDistribution<double>>();

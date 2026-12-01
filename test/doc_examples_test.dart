@@ -10,7 +10,7 @@ void main() {
     test('Expr evaluation and operations', () {
       const x = Variable('x');
       final expr = x * 2 + 1;
-      final result = expr.evaluate({'x': 3});
+      final result = expr.evaluate(context: {'x': 3});
       check(result).equals(7.0);
     });
 
@@ -31,13 +31,13 @@ void main() {
     test('derivative', () {
       const x = Variable('x');
       final d = (x * x * x).derivative('x');
-      check(d.evaluate({'x': 2.0})).equals(12.0);
+      check(d.evaluate(context: {'x': 2.0})).equals(12.0);
     });
 
     test('integrate', () {
       const x = Variable('x');
       final area = (x * x).integrate('x', from: 0.0, to: 3.0);
-      check(area.evaluate({})).isCloseTo(9.0, 1e-4);
+      check(area.evaluate()).isCloseTo(9.0, 1e-4);
     });
 
     test('gradient, hessian, jacobian', () {
@@ -48,12 +48,12 @@ void main() {
 
       final hess = (x * x + y * y).hessian(['x', 'y']);
       check(hess.rowCount).equals(2);
-      check(hess.colCount).equals(2);
+      check(hess.columnCount).equals(2);
       check(hess[0].length).equals(2);
 
       final jac = [x * y, x + y].jacobian(['x', 'y']);
       check(jac.rowCount).equals(2);
-      check(jac.colCount).equals(2);
+      check(jac.columnCount).equals(2);
       check(jac[0].length).equals(2);
     });
 
@@ -63,7 +63,7 @@ void main() {
         Constant.e,
         x,
       ).series('x', order: 3, includeOrder: false);
-      check(poly.evaluate({'x': 0.0})).isCloseTo(1.0, 1e-6);
+      check(poly.evaluate(context: {'x': 0.0})).isCloseTo(1.0, 1e-6);
     });
 
     test('simplify, compile, toLatex', () {
@@ -150,7 +150,7 @@ void main() {
       check(layout.toIndex([1, 2])).equals(5);
       check(layout.toKey(5)).deepEquals([1, 2]);
 
-      const slice = Slice(1, 5, 2);
+      const slice = Slice(start: 1, end: 5, step: 2);
       check(slice.start).equals(1);
       check(slice.end).equals(5);
       check(slice.step).equals(2);
@@ -167,7 +167,8 @@ void main() {
         7.0,
         9.0,
       ]);
-      check(t.variance().toFlatList().first).isCloseTo(4.0, 1e-6);
+      check(t.variance(population: true).toFlatList().first)
+          .isCloseTo(4.0, 1e-6);
 
       final a = Tensor<int>.fromObject([
         [1, 2],
@@ -177,7 +178,7 @@ void main() {
         [5, 6],
         [7, 8],
       ]);
-      final c = a.tensordot(b, axes: 1);
+      final c = a.tensorDot(b, axes: 1);
       check(c.shape).deepEquals([2, 2]);
       check(c.toFlatList()).deepEquals([19, 22, 43, 50]);
 
@@ -199,7 +200,7 @@ void main() {
         [2, 0],
         [1, 2],
       ]);
-      final matC = matA.matmul(matB);
+      final matC = matA.matrixMultiply(matB);
       check(matC.toFlatList()).deepEquals([4, 4, 10, 8]);
 
       final einC = einsum('ij,jk->ik', [matA, matB]);
@@ -266,14 +267,14 @@ void main() {
       final vb = Vector<int>.fromList([3, 4, 5]);
       final outer = va.outer(vb);
       check(outer.rowCount).equals(2);
-      check(outer.colCount).equals(3);
+      check(outer.columnCount).equals(3);
     });
 
     test('Matrix constructors and solve', () {
       final t = Tensor<int>.filled(0, shape: [2, 3]);
       final m = Matrix<int>(t);
       check(m.rowCount).equals(2);
-      check(m.colCount).equals(3);
+      check(m.columnCount).equals(3);
 
       final a = Matrix<double>.fromRows([
         [2.0, 1.0],
@@ -288,36 +289,36 @@ void main() {
     test('Sparse matrices: COO, CSR, CSC', () {
       final coo = CooMatrix<double>(
         rowCount: 3,
-        colCount: 3,
+        columnCount: 3,
         rowIndices: [0, 1, 2],
-        colIndices: [0, 1, 2],
+        columnIndices: [0, 1, 2],
         values: [1.0, 2.0, 3.0],
         type: DataType.float64,
       );
       check(coo.rowCount).equals(3);
-      check(coo.colCount).equals(3);
+      check(coo.columnCount).equals(3);
 
       final csr = CsrMatrix<double>(
         rowCount: 2,
-        colCount: 2,
+        columnCount: 2,
         rowPointers: [0, 1, 2],
-        colIndices: [0, 1],
+        columnIndices: [0, 1],
         values: [1.0, 2.0],
         type: DataType.float64,
       );
       check(csr.rowCount).equals(2);
-      check(csr.colCount).equals(2);
+      check(csr.columnCount).equals(2);
 
       final csc = CscMatrix<double>(
         rowCount: 2,
-        colCount: 2,
-        colPointers: [0, 1, 2],
+        columnCount: 2,
+        columnPointers: [0, 1, 2],
         rowIndices: [0, 1],
         values: [1.0, 2.0],
         type: DataType.float64,
       );
       check(csc.rowCount).equals(2);
-      check(csc.colCount).equals(2);
+      check(csc.columnCount).equals(2);
     });
   });
 
@@ -358,15 +359,15 @@ void main() {
   });
 
   group('Special Functions Doc Examples', () {
-    test('gamma and gammaLn', () {
+    test('gamma and logGamma', () {
       check(gamma(5)).isCloseTo(24.0, 1e-9);
-      check(gammaLn(5)).isCloseTo(3.17805383, 1e-6);
+      check(logGamma(5)).isCloseTo(3.17805383, 1e-6);
     });
 
-    test('beta, betaLn, betaI', () {
+    test('beta, logBeta, incompleteBeta', () {
       check(beta(2, 3)).isCloseTo(1.0 / 12.0, 1e-9);
-      check(betaLn(2, 3)).isCloseTo(-2.484906649788, 1e-6);
-      check(betaI(0.5, 2, 3)).isCloseTo(0.6875, 1e-6);
+      check(logBeta(2, 3)).isCloseTo(-2.484906649788, 1e-6);
+      check(incompleteBeta(0.5, 2, 3)).isCloseTo(0.6875, 1e-6);
     });
 
     test('erf and erfInv', () {
@@ -392,11 +393,11 @@ void main() {
 
   group('Statistics Doc Examples', () {
     test('t-tests', () {
-      final res1 = tTestOneSample([10.0, 11.0, 9.5, 10.5, 10.2], mu0: 10.0);
+      final res1 = oneSampleTTest([10.0, 11.0, 9.5, 10.5, 10.2], mu0: 10.0);
       check(res1.statistic).isA<double>();
       check(res1.pValue).isA<double>();
 
-      final res2 = tTestTwoSample([1.0, 2.0, 3.0], [4.0, 5.0, 6.0]);
+      final res2 = twoSampleTTest([1.0, 2.0, 3.0], [4.0, 5.0, 6.0]);
       check(res2.isSignificant).isTrue;
     });
 
@@ -544,7 +545,7 @@ void main() {
       check(m.norm1).equals(4.0);
       check(m.norm2).isCloseTo(4.0, 1e-10);
       check(m.normInfinity).equals(4.0);
-      check(m.cond).isCloseTo(4.0 / 3.0, 1e-10);
+      check(m.conditionNumber).isCloseTo(4.0 / 3.0, 1e-10);
       check(m.rank).equals(2);
     });
   });
@@ -573,7 +574,7 @@ void main() {
         'salary': [120000.0, 135000.0, 95000.0, 105000.0],
       });
       final summary = df.groupBy(['department']).aggregate({
-        'salary': [Agg.mean, Agg.count],
+        'salary': [Aggregation.mean, Aggregation.count],
       });
       check(summary.rowCount).equals(2);
       check(summary.columnNames).contains('salary_mean');
@@ -650,7 +651,7 @@ void main() {
 
       final treatment = [12.1, 14.3, 13.8, 15.2, 14.9];
       final control = [10.2, 11.5, 10.8, 12.0, 11.1];
-      final testResult = tTestTwoSample(treatment, control);
+      final testResult = twoSampleTTest(treatment, control);
       check(testResult.pValue).isA<double>();
       check(testResult.isSignificant).isA<bool>();
     });
@@ -736,7 +737,7 @@ void main() {
     test('Float64 extension types doc examples', () {
       final m = Float64Matrix.filled(2, 2, 1.5);
       check(m.rowCount).equals(2);
-      check(m.colCount).equals(2);
+      check(m.columnCount).equals(2);
 
       final v = Float64Vector.filled(3, 2.5);
       check(v.length).equals(3);
@@ -791,7 +792,7 @@ void main() {
       final mat = t.asMatrixView();
       final b = Float64Vector.fromList(const [1.0, 2.0]);
       final x = mat.cholesky.solveVector(b);
-      check(mat.det).isCloseTo(11.0, 1e-10);
+      check(mat.determinant).isCloseTo(11.0, 1e-10);
       check(x.length).equals(2);
     });
 
@@ -803,7 +804,7 @@ void main() {
       final values = df.typedColumn<num>('value');
       final high = df.filter(values > 15.0);
       final summary = df.groupBy(['group']).aggregate({
-        'value': [Agg.mean],
+        'value': [Aggregation.mean],
       });
       final roundTrip = DataFrame.fromArrowIpc(summary.toArrowIpc());
       check(high.rowCount).equals(2);

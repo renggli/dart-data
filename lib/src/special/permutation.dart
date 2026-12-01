@@ -9,7 +9,7 @@ import 'utils.dart';
 /// `P(n, k) = Γ(n + 1) / Γ(n - k + 1)`.
 ///
 /// Uses exact integer arithmetic with overflow fallback to [BigInt] for safe
-/// non-negative integers with `k <= 1000`, and [permutationLn] via [gammaLn]
+/// non-negative integers with `k <= 1000`, and [logPermutation] via [logGamma]
 /// for general real inputs.
 ///
 /// See https://en.wikipedia.org/wiki/Permutation#k-permutations_of_n for details.
@@ -50,7 +50,7 @@ double permutation(num n, num k) {
     }
     return bigRes.toDouble();
   }
-  return exp(permutationLn(nd, kd));
+  return exp(logPermutation(nd, kd));
 }
 
 /// Returns the complex `k`-permutation `P(n, k) = Γ(n + 1) / Γ(n - k + 1)`.
@@ -77,7 +77,7 @@ Complex permutationComplex(Complex n, Complex k) {
       return res;
     }
   }
-  return (gammaLnComplex(n + 1) - gammaLnComplex(n - k + 1)).exp();
+  return (logGammaComplex(n + 1) - logGammaComplex(n - k + 1)).exp();
 }
 
 /// Returns the natural logarithm of `P(n, k)` for `0 <= k <= n`.
@@ -86,7 +86,7 @@ Complex permutationComplex(Complex n, Complex k) {
 /// `NaN`.
 ///
 /// See https://en.wikipedia.org/wiki/Permutation#k-permutations_of_n for details.
-double permutationLn(num n, num k) {
+double logPermutation(num n, num k) {
   if (n.isNaN || k.isNaN) return double.nan;
   final nd = n.toDouble();
   final kd = k.toDouble();
@@ -103,5 +103,5 @@ double permutationLn(num n, num k) {
     }
     return sum;
   }
-  return gammaLn(nd + 1.0) - gammaLn(nd - kd + 1.0);
+  return logGamma(nd + 1.0) - logGamma(nd - kd + 1.0);
 }

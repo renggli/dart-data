@@ -76,7 +76,7 @@ void main() {
 
       final psi200 = polygamma(200, 5.0);
       check(psi200).isLessThan(0.0);
-      final logAsymp200 = gammaLn(201.0) - 201.0 * math.log(5.0);
+      final logAsymp200 = logGamma(201.0) - 201.0 * math.log(5.0);
       check(math.log(-psi200)).isCloseTo(logAsymp200, 1e-2);
     });
 

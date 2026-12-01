@@ -67,8 +67,9 @@ void main() {
           .isCloseTo(3.0 + 2.0 * 1.959963984540054, 1e-9);
 
       check(() => standard.inverseCumulativeProbability(-0.1))
-          .throws<InvalidProbability>();
-      check(() => standard.inverseSurvival(1.1)).throws<InvalidProbability>();
+          .throws<InvalidProbabilityError>();
+      check(() => standard.inverseSurvival(1.1))
+          .throws<InvalidProbabilityError>();
     });
   });
 

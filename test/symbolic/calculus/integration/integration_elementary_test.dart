@@ -15,8 +15,8 @@ void main() {
       final anti = expr.integrate('x');
       check(anti.anyNode((n) => n is Integral)).isFalse;
       check(
-        (anti.derivative('x').evaluate(const {'x': 0.7}) -
-                expr.evaluate(const {'x': 0.7}))
+        (anti.derivative('x').evaluate(context: const {'x': 0.7}) -
+                expr.evaluate(context: const {'x': 0.7}))
             .abs(),
       ).isCloseTo(0.0, 1e-8);
     });
@@ -36,7 +36,8 @@ void main() {
         Assumptions.none,
       );
       check(
-        (withSingleConst.derivative('x').evaluate(const {'x': 0.5}) - 1.0)
+        (withSingleConst.derivative('x').evaluate(context: const {'x': 0.5}) -
+                1.0)
             .abs(),
       ).isCloseTo(0.0, 1e-10);
 
@@ -48,8 +49,10 @@ void main() {
         ]),
         Assumptions.none,
       );
-      check((withConst.derivative('x').evaluate(const {'x': 0.5}) - 1.0).abs())
-          .isCloseTo(0.0, 1e-10);
+      check(
+        (withConst.derivative('x').evaluate(context: const {'x': 0.5}) - 1.0)
+            .abs(),
+      ).isCloseTo(0.0, 1e-10);
     });
 
     test('integrates ln(|a + b * B^x|) and multi-constant log-exp forms', () {
@@ -60,8 +63,11 @@ void main() {
         final expr = Expr.parse(source);
         final anti = expr.integrate('x');
         check(anti.anyNode((n) => n is Integral)).isFalse;
-        check((anti.derivative('x').evaluate(env) - expr.evaluate(env)).abs())
-            .isCloseTo(0.0, 1e-8);
+        check(
+          (anti.derivative('x').evaluate(context: env) -
+                  expr.evaluate(context: env))
+              .abs(),
+        ).isCloseTo(0.0, 1e-8);
       }
     });
 

@@ -323,7 +323,7 @@ class Vector<T> {
   /// final v = Vector<double>.fromList([3.0, 4.0]);
   /// final length = v.norm(); // 5.0
   /// ```
-  double norm([num pNorm = 2]) {
+  double norm({num pNorm = 2}) {
     if (pNorm.isNaN || pNorm < 1) {
       throw ArgumentError.value(pNorm, 'pNorm', 'pNorm must be >= 1');
     }
@@ -637,10 +637,10 @@ class Vector<T> {
   ///
   /// ```dart
   /// final v = Vector<int>.fromList([1, 2, 3, 4]);
-  /// final result = v.cumsum();
+  /// final result = v.cumulativeSum();
   /// print(result); // Vector([1, 3, 6, 10])
   /// ```
-  Vector<T> cumsum({Vector<T>? target}) {
+  Vector<T> cumulativeSum({Vector<T>? target}) {
     final field = type.field;
     return _scan(field.additiveIdentity, field.add, target: target);
   }
@@ -655,10 +655,10 @@ class Vector<T> {
   ///
   /// ```dart
   /// final v = Vector<int>.fromList([1, 2, 3, 4]);
-  /// final result = v.cumprod();
+  /// final result = v.cumulativeProduct();
   /// print(result); // Vector([1, 2, 6, 24])
   /// ```
-  Vector<T> cumprod({Vector<T>? target}) {
+  Vector<T> cumulativeProduct({Vector<T>? target}) {
     final field = type.field;
     return _scan(field.multiplicativeIdentity, field.mul, target: target);
   }

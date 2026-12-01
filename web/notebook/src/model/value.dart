@@ -205,7 +205,7 @@ final class MatrixValue extends CalcValue {
   @override
   bool get isExact {
     for (var r = 0; r < matrix.rowCount; r++) {
-      for (var c = 0; c < matrix.colCount; c++) {
+      for (var c = 0; c < matrix.columnCount; c++) {
         if (_containsRealNumber(matrix.getUnchecked(r, c))) return false;
       }
     }
@@ -216,7 +216,7 @@ final class MatrixValue extends CalcValue {
   String toCanonicalText() {
     final rows = [
       for (var r = 0; r < matrix.rowCount; r++)
-        '[${[for (var c = 0; c < matrix.colCount; c++) matrix.getUnchecked(r, c)].join(', ')}]',
+        '[${[for (var c = 0; c < matrix.columnCount; c++) matrix.getUnchecked(r, c)].join(', ')}]',
     ];
     return '[${rows.join(', ')}]';
   }

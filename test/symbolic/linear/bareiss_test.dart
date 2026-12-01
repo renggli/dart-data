@@ -223,7 +223,7 @@ void main() {
           type: exprDataType,
         );
         check(zeroByThree.rowEchelon().rowCount).equals(0);
-        check(zeroByThree.rowEchelon().colCount).equals(3);
+        check(zeroByThree.rowEchelon().columnCount).equals(3);
         check(zeroByThree.rank()).equals(0);
 
         const posX = Assumptions(domains: {'x': VariableDomain.positive});
@@ -349,7 +349,7 @@ void main() {
       ], type: exprDataType);
       final detSeqDiv = mSeqDiv.determinant();
       check(detSeqDiv.freeVariables).unorderedEquals({'x', 'y'});
-      check(detSeqDiv.evaluate({'x': 0.5, 'y': 2.0})).isCloseTo(
+      check(detSeqDiv.evaluate(context: {'x': 0.5, 'y': 2.0})).isCloseTo(
         ((2.0 + 1.0) * (math.sin(0.5) + 1.0)) * (2 * 5 - 3 * 3) -
             (2.0 + 1.0) * (1 * 5 - 3 * 1) +
             (math.sin(0.5) + 1.0) * (1 * 3 - 2 * 1),

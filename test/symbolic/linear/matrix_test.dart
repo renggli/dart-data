@@ -37,7 +37,7 @@ void main() {
         '[[(x + 1) * (x - 1), x + x], [x^2 - 4, pi]]',
       );
       check(parsed.rowCount).equals(2);
-      check(parsed.colCount).equals(2);
+      check(parsed.columnCount).equals(2);
       check(syntax.parseMatrix(parsed.format()).toNestedList())
           .deepEquals(parsed.toNestedList());
 
