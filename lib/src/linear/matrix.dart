@@ -163,15 +163,48 @@ class Matrix<T> implements LinearOperator<T> {
     );
   }
 
-  /// Constructs a [Matrix] from a flat list in row-major order.
-  factory fromList(
+  /// Constructs a [Matrix] from an iterable of packed row-major [values].
+  ///
+  /// Throws an [ArgumentError] if `rowCount * colCount != values.length` or if
+  /// any dimension is negative.
+  factory fromPackedRows(
     int rowCount,
     int colCount,
-    List<T> values, {
+    Iterable<T> values, {
     DataType<T>? type,
   }) => Matrix(
     Tensor<T>.fromIterable(values, shape: [rowCount, colCount], type: type),
   );
+
+  /// Constructs a [Matrix] from an iterable of packed column-major [values].
+  ///
+  /// Throws an [ArgumentError] if `rowCount * colCount != values.length` or if
+  /// any dimension is negative.
+  factory fromPackedColumns(
+    int rowCount,
+    int colCount,
+    Iterable<T> values, {
+    DataType<T>? type,
+  }) {
+    final list = values.toList(growable: false);
+    final effectiveLayout = Layout(shape: [rowCount, colCount]);
+    if (list.length != effectiveLayout.length) {
+      throw ArgumentError(
+        'Iterable length (${list.length}) does not match shape length (${effectiveLayout.length})',
+      );
+    }
+    final effectiveType = type ?? DataType.fromIterable(list);
+    final data = effectiveType.newList(effectiveLayout.length);
+    var srcIndex = 0;
+    for (var col = 0; col < colCount; col++) {
+      for (var row = 0; row < rowCount; row++) {
+        data[row * colCount + col] = list[srcIndex++];
+      }
+    }
+    return Matrix(
+      Tensor.internal(type: effectiveType, layout: effectiveLayout, data: data),
+    );
+  }
 
   /// Constructs a [Matrix] from a [source] string.
   ///

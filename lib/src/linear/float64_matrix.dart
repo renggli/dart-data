@@ -94,16 +94,32 @@ extension type Float64Matrix._(Matrix<double> _matrix)
   factory fromColumns(Iterable<Iterable<double>> cols) =>
       Float64Matrix._(Matrix<double>.fromColumns(cols, type: DataType.float64));
 
-  /// Constructs a matrix from a flat list in row-major order.
-  factory fromList(int rowCount, int colCount, List<double> values) =>
+  /// Constructs a [Float64Matrix] from an iterable of packed row-major
+  /// [values].
+  factory fromPackedRows(int rowCount, int colCount, Iterable<double> values) =>
       Float64Matrix._(
-        Matrix<double>.fromList(
+        Matrix<double>.fromPackedRows(
           rowCount,
           colCount,
           values,
           type: DataType.float64,
         ),
       );
+
+  /// Constructs a [Float64Matrix] from an iterable of packed column-major
+  /// [values].
+  factory fromPackedColumns(
+    int rowCount,
+    int colCount,
+    Iterable<double> values,
+  ) => Float64Matrix._(
+    Matrix<double>.fromPackedColumns(
+      rowCount,
+      colCount,
+      values,
+      type: DataType.float64,
+    ),
+  );
 
   /// Constructs a [Float64Matrix] from a [source] string.
   factory fromString(

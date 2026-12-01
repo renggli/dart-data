@@ -40,8 +40,20 @@ void main() {
       check(mCols.get(0, 1)).equals(2.0);
       check(mCols.get(1, 0)).equals(3.0);
 
-      final mList = Float32Matrix.fromList(2, 3, [1, 2, 3, 4, 5, 6]);
+      final mList = Float32Matrix.fromPackedRows(2, 3, [1, 2, 3, 4, 5, 6]);
       check(mList.get(0, 2)).equals(3.0);
+
+      final mColsPacked = Float32Matrix.fromPackedColumns(2, 3, [
+        1,
+        4,
+        2,
+        5,
+        3,
+        6,
+      ]);
+      check(mColsPacked.type).equals(DataType.float32);
+      check(mColsPacked.asTypedList).isA<Float32List>();
+      check(mColsPacked.asTypedList).deepEquals([1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
 
       final id = Float32Matrix.identity(3);
       check(id.get(0, 0)).equals(1.0);
@@ -74,7 +86,7 @@ void main() {
       m[0][0] = 1.5;
       check(m.asTypedList).deepEquals([1.5, 4.5, 8.5, 0.0]);
 
-      final rect = Float32Matrix.fromList(2, 3, [1, 2, 3, 4, 5, 6]);
+      final rect = Float32Matrix.fromPackedRows(2, 3, [1, 2, 3, 4, 5, 6]);
       check(rect.row(0).toList()).deepEquals([1.0, 2.0, 3.0]);
       check(rect.col(1).toList()).deepEquals([2.0, 5.0]);
       check(rect.transposed.get(2, 0)).equals(3.0);
@@ -93,8 +105,8 @@ void main() {
     accelerationTest(
       'matrix multiplication (sgemm) and matrix-vector apply (sgemv)',
       () {
-        final a = Float32Matrix.fromList(2, 3, [1, 2, 3, 4, 5, 6]);
-        final b = Float32Matrix.fromList(3, 2, [7, 8, 9, 1, 2, 3]);
+        final a = Float32Matrix.fromPackedRows(2, 3, [1, 2, 3, 4, 5, 6]);
+        final b = Float32Matrix.fromPackedRows(3, 2, [7, 8, 9, 1, 2, 3]);
         final c = a * b;
         check(c.asTypedList).isA<Float32List>();
         check(c.get(0, 0)).isCloseTo(31.0, 1e-4);
@@ -122,7 +134,7 @@ void main() {
     );
 
     accelerationTest('syrk (ssyrk), solve (sgesv), inverse, and det', () {
-      final a = Float32Matrix.fromList(2, 2, [4.0, 1.0, 1.0, 3.0]);
+      final a = Float32Matrix.fromPackedRows(2, 2, [4.0, 1.0, 1.0, 3.0]);
       final bMat = Float32Matrix.fromRows([
         [1.0, 0.0],
         [0.0, 1.0],
@@ -142,7 +154,7 @@ void main() {
       check((a * inv).isClose(Float32Matrix.identity(2), epsilon: 1e-5)).isTrue;
 
       final target = Float32Matrix.identity(2);
-      final s = Float32Matrix.fromList(2, 2, [1.0, 2.0, 3.0, 4.0]);
+      final s = Float32Matrix.fromPackedRows(2, 2, [1.0, 2.0, 3.0, 4.0]);
       final out = s.syrk(alpha: 1.0, beta: 2.0, target: target);
       check(identical(out, target)).isTrue;
       check(target.get(0, 0)).isCloseTo(7.0, 1e-5);
@@ -153,8 +165,8 @@ void main() {
     }, isSupported: Blas.isAvailable && Lapack.isAvailable);
 
     test('arithmetic, Hadamard, Kronecker, concat, and pseudoinverse', () {
-      final a = Float32Matrix.fromList(2, 2, [1.0, 2.0, 3.0, 4.0]);
-      final b = Float32Matrix.fromList(2, 2, [10.0, 20.0, 30.0, 40.0]);
+      final a = Float32Matrix.fromPackedRows(2, 2, [1.0, 2.0, 3.0, 4.0]);
+      final b = Float32Matrix.fromPackedRows(2, 2, [10.0, 20.0, 30.0, 40.0]);
 
       check((a + b).asTypedList).deepEquals([11.0, 22.0, 33.0, 44.0]);
       check((b - a).asTypedList).deepEquals([9.0, 18.0, 27.0, 36.0]);
@@ -180,7 +192,17 @@ void main() {
     });
 
     test('subMatrix views, bounds errors, non-contiguous paths, and type normalization', () {
-      final full = Float32Matrix.fromList(3, 3, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+      final full = Float32Matrix.fromPackedRows(3, 3, [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+      ]);
       final sub = full.subMatrix(
         rowStart: 0,
         rowEnd: 2,

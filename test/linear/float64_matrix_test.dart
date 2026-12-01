@@ -40,22 +40,46 @@ void main() {
       check(m2.get(1, 0)).equals(3.0);
     });
 
-    test('fromList, identity, and diagonal constructors', () {
-      final m = Float64Matrix.fromList(2, 3, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
-      check(m.rowCount).equals(2);
-      check(m.colCount).equals(3);
-      check(m.get(0, 2)).equals(3.0);
+    test(
+      'fromPackedRows, fromPackedColumns, identity, and diagonal constructors',
+      () {
+        final m = Float64Matrix.fromPackedRows(2, 3, [
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+        ]);
+        check(m.rowCount).equals(2);
+        check(m.colCount).equals(3);
+        check(m.get(0, 2)).equals(3.0);
 
-      final id = Float64Matrix.identity(3);
-      check(id.get(0, 0)).equals(1.0);
-      check(id.get(1, 1)).equals(1.0);
-      check(id.get(0, 1)).equals(0.0);
+        final mc = Float64Matrix.fromPackedColumns(2, 3, [
+          1.0,
+          4.0,
+          2.0,
+          5.0,
+          3.0,
+          6.0,
+        ]);
+        check(mc.type).equals(DataType.float64);
+        check(mc.asTypedList).isA<Float64List>();
+        check(mc.asTypedList).deepEquals([1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
 
-      final diag = Float64Matrix.diagonal(Float64Vector.fromList([5.0, 10.0]));
-      check(diag.get(0, 0)).equals(5.0);
-      check(diag.get(1, 1)).equals(10.0);
-      check(diag.get(0, 1)).equals(0.0);
-    });
+        final id = Float64Matrix.identity(3);
+        check(id.get(0, 0)).equals(1.0);
+        check(id.get(1, 1)).equals(1.0);
+        check(id.get(0, 1)).equals(0.0);
+
+        final diag = Float64Matrix.diagonal(
+          Float64Vector.fromList([5.0, 10.0]),
+        );
+        check(diag.get(0, 0)).equals(5.0);
+        check(diag.get(1, 1)).equals(10.0);
+        check(diag.get(0, 1)).equals(0.0);
+      },
+    );
 
     test('fromString constructor', () {
       final m = Float64Matrix.fromString('1.0 2.5\n3.5 4.0');
@@ -87,7 +111,14 @@ void main() {
     });
 
     test('row, col, diagonal slices, and transposition', () {
-      final m = Float64Matrix.fromList(2, 3, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+      final m = Float64Matrix.fromPackedRows(2, 3, [
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        5.0,
+        6.0,
+      ]);
 
       final r0 = m.row(0);
       check(r0.toList()).deepEquals([1.0, 2.0, 3.0]);
@@ -95,7 +126,7 @@ void main() {
       final c1 = m.col(1);
       check(c1.toList()).deepEquals([2.0, 5.0]);
 
-      final sq = Float64Matrix.fromList(2, 2, [1.0, 2.0, 3.0, 4.0]);
+      final sq = Float64Matrix.fromPackedRows(2, 2, [1.0, 2.0, 3.0, 4.0]);
       final d = sq.diagonal();
       check(d.toList()).deepEquals([1.0, 4.0]);
 
@@ -107,8 +138,22 @@ void main() {
     });
 
     test('matrix multiplication (BLAS dgemm)', () {
-      final a = Float64Matrix.fromList(2, 3, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
-      final b = Float64Matrix.fromList(3, 2, [7.0, 8.0, 9.0, 1.0, 2.0, 3.0]);
+      final a = Float64Matrix.fromPackedRows(2, 3, [
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        5.0,
+        6.0,
+      ]);
+      final b = Float64Matrix.fromPackedRows(3, 2, [
+        7.0,
+        8.0,
+        9.0,
+        1.0,
+        2.0,
+        3.0,
+      ]);
 
       // [1*7+2*9+3*2, 1*8+2*1+3*3] = [7+18+6, 8+2+9] = [31, 19]
       // [4*7+5*9+6*2, 4*8+5*1+6*3] = [28+45+12, 32+5+18] = [85, 55]
@@ -119,7 +164,14 @@ void main() {
     });
 
     test('matrix-vector multiplication (BLAS dgemv)', () {
-      final a = Float64Matrix.fromList(2, 3, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+      final a = Float64Matrix.fromPackedRows(2, 3, [
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        5.0,
+        6.0,
+      ]);
       final x = Float64Vector.fromList([2.0, 3.0, 4.0]);
 
       // [1*2+2*3+3*4, 4*2+5*3+6*4] = [2+6+12, 8+15+24] = [20, 47]
@@ -129,8 +181,8 @@ void main() {
     });
 
     test('inlined arithmetic operators', () {
-      final a = Float64Matrix.fromList(2, 2, [1.0, 2.0, 3.0, 4.0]);
-      final b = Float64Matrix.fromList(2, 2, [10.0, 20.0, 30.0, 40.0]);
+      final a = Float64Matrix.fromPackedRows(2, 2, [1.0, 2.0, 3.0, 4.0]);
+      final b = Float64Matrix.fromPackedRows(2, 2, [10.0, 20.0, 30.0, 40.0]);
 
       final sum = a + b;
       check(sum.asTypedList).deepEquals([11.0, 22.0, 33.0, 44.0]);
@@ -149,8 +201,8 @@ void main() {
       final prev = AccelerationManager.mode;
       try {
         AccelerationManager.mode = AccelerationMode.dart;
-        final a = Float64Matrix.fromList(2, 2, [1.0, 2.0, 3.0, 4.0]);
-        final b = Float64Matrix.fromList(2, 2, [10.0, 20.0, 30.0, 40.0]);
+        final a = Float64Matrix.fromPackedRows(2, 2, [1.0, 2.0, 3.0, 4.0]);
+        final b = Float64Matrix.fromPackedRows(2, 2, [10.0, 20.0, 30.0, 40.0]);
         final x = Float64Vector.fromList([2.0, 3.0]);
 
         check((a * b).asTypedList).deepEquals([70.0, 100.0, 150.0, 220.0]);
@@ -176,7 +228,7 @@ void main() {
     });
 
     test('operations with generic Matrix<double> and non-contiguous views', () {
-      final a = Float64Matrix.fromList(2, 2, [1.0, 2.0, 3.0, 4.0]);
+      final a = Float64Matrix.fromPackedRows(2, 2, [1.0, 2.0, 3.0, 4.0]);
       final genericMat = Matrix<double>.generate(
         2,
         2,
@@ -192,7 +244,7 @@ void main() {
       final prod = a * genericMat;
       check(prod.asTypedList).deepEquals([70.0, 100.0, 150.0, 220.0]);
 
-      final full = Float64Matrix.fromList(3, 3, [
+      final full = Float64Matrix.fromPackedRows(3, 3, [
         0.0,
         0.0,
         0.0,
@@ -210,7 +262,7 @@ void main() {
       check(diffOffset.asTypedList).deepEquals([-9.0, -18.0, -27.0, -36.0]);
 
       // Contiguous subMatrix with non-zero offset (full columns)
-      final fullRows = Float64Matrix.fromList(3, 2, [
+      final fullRows = Float64Matrix.fromPackedRows(3, 2, [
         0.0,
         0.0,
         10.0,
@@ -236,7 +288,7 @@ void main() {
     });
 
     test('subMatrix and row/col out-of-bounds indexing throws RangeError', () {
-      final full = Float64Matrix.fromList(3, 3, [
+      final full = Float64Matrix.fromPackedRows(3, 3, [
         1.0,
         2.0,
         3.0,
@@ -335,7 +387,12 @@ void main() {
         check(copied.apply(f32Vec).length).equals(2);
         check(nonContig.apply(f32Vec).length).equals(2);
 
-        final targetCopy = Float64Matrix.fromList(2, 2, [0.0, 0.0, 0.0, 0.0]);
+        final targetCopy = Float64Matrix.fromPackedRows(2, 2, [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+        ]);
         final resCopy = copied.copy(target: targetCopy);
         check(identical(resCopy, targetCopy)).isTrue;
         check(targetCopy.toNestedList()).deepEquals([
@@ -346,8 +403,8 @@ void main() {
     );
 
     test('kronecker and pseudoinverse', () {
-      final a = Float64Matrix.fromList(2, 2, [1.0, 2.0, 3.0, 4.0]);
-      final b = Float64Matrix.fromList(2, 2, [0.0, 5.0, 6.0, 7.0]);
+      final a = Float64Matrix.fromPackedRows(2, 2, [1.0, 2.0, 3.0, 4.0]);
+      final b = Float64Matrix.fromPackedRows(2, 2, [0.0, 5.0, 6.0, 7.0]);
       final kron = a.kronecker(b);
       check(kron).isA<Float64Matrix>();
       check(kron.rowCount).equals(4);
@@ -364,7 +421,7 @@ void main() {
       final prod = a * pinv;
       check(
         prod.isClose(
-          Float64Matrix.fromList(2, 2, [1.0, 0.0, 0.0, 1.0]),
+          Float64Matrix.fromPackedRows(2, 2, [1.0, 0.0, 0.0, 1.0]),
           epsilon: 1e-10,
         ),
       ).isTrue;
@@ -384,7 +441,14 @@ void main() {
     });
 
     test('conjugateTranspose returns transposed Float64Matrix', () {
-      final m = Float64Matrix.fromList(2, 3, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+      final m = Float64Matrix.fromPackedRows(2, 3, [
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        5.0,
+        6.0,
+      ]);
       final ct = m.conjugateTranspose;
       check(ct).isA<Float64Matrix>();
       check(ct.rowCount).equals(3);
@@ -393,7 +457,7 @@ void main() {
     });
 
     test('syrk updates explicit Float64Matrix target', () {
-      final a = Float64Matrix.fromList(2, 2, [1.0, 2.0, 3.0, 4.0]);
+      final a = Float64Matrix.fromPackedRows(2, 2, [1.0, 2.0, 3.0, 4.0]);
       final target = Float64Matrix.identity(2);
       final out = a.syrk(alpha: 1.0, beta: 2.0, target: target);
       check(identical(out, target)).isTrue;

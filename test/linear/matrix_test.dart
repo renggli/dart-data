@@ -1036,11 +1036,11 @@ void main() {
       check(diag.get(1, 1)).equals(5.0);
       check(diag.get(0, 1)).equals(0.0);
 
-      final fromList = Matrix<int>.fromList(2, 3, [1, 2, 3, 4, 5, 6]);
-      check(fromList.rowCount).equals(2);
-      check(fromList.colCount).equals(3);
-      check(fromList.get(0, 0)).equals(1);
-      check(fromList.get(1, 2)).equals(6);
+      final packed = Matrix<int>.fromPackedRows(2, 3, [1, 2, 3, 4, 5, 6]);
+      check(packed.rowCount).equals(2);
+      check(packed.colCount).equals(3);
+      check(packed.get(0, 0)).equals(1);
+      check(packed.get(1, 2)).equals(6);
     });
 
     test('views: row, col, transpose, subMatrix', () {
@@ -1704,6 +1704,93 @@ void main() {
     test('throws ArgumentError on ragged rows or invalid tokens', () {
       check(() => Matrix<int>.fromString('1 2\n3')).throws<ArgumentError>();
       check(() => Matrix<int>.fromString('1 x\n3 4')).throws<ArgumentError>();
+    });
+  });
+
+  group('Matrix.fromPackedRows and Matrix.fromPackedColumns', () {
+    test(
+      'fromPackedRows handles iterables, explicit types, and immutability',
+      () {
+        final source = [1, 2, 3, 4, 5, 6];
+        final m = Matrix<int>.fromPackedRows(
+          2,
+          3,
+          source.map((x) => x * 10),
+          type: DataType.int32,
+        );
+        check(m.type).equals(DataType.int32);
+        check(m.tensor.isContiguous).isTrue;
+        check(m.toNestedList()).deepEquals([
+          [10, 20, 30],
+          [40, 50, 60],
+        ]);
+
+        final copied = Matrix<int>.fromPackedRows(2, 3, source);
+        source[0] = 999;
+        check(copied.get(0, 0)).equals(1);
+      },
+    );
+
+    test('fromPackedColumns packs column-major iterables cleanly', () {
+      final m = Matrix<int>.fromPackedColumns(2, 3, [1, 4, 2, 5, 3, 6]);
+      check(m.rowCount).equals(2);
+      check(m.colCount).equals(3);
+      check(m.tensor.isContiguous).isTrue;
+      check(m.toNestedList()).deepEquals([
+        [1, 2, 3],
+        [4, 5, 6],
+      ]);
+
+      final mc = Matrix<Complex>.fromPackedColumns(
+        3,
+        2,
+        [
+          const Complex(1, 0),
+          const Complex(2, 0),
+          const Complex(3, 0),
+          const Complex(4, 1),
+          const Complex(5, 1),
+          const Complex(6, 1),
+        ].where((_) => true),
+        type: DataType.complex,
+      );
+      check(mc.type).equals(DataType.complex);
+      check(mc.get(2, 1)).equals(const Complex(6, 1));
+    });
+
+    test('empty matrices and error validation', () {
+      for (final shape in [
+        (rows: 0, cols: 0),
+        (rows: 0, cols: 3),
+        (rows: 3, cols: 0),
+      ]) {
+        final mr = Matrix<int>.fromPackedRows(
+          shape.rows,
+          shape.cols,
+          const [],
+          type: DataType.int32,
+        );
+        check(mr.rowCount).equals(shape.rows);
+        check(mr.colCount).equals(shape.cols);
+
+        final mc = Matrix<int>.fromPackedColumns(
+          shape.rows,
+          shape.cols,
+          const [],
+          type: DataType.int32,
+        );
+        check(mc.rowCount).equals(shape.rows);
+        check(mc.colCount).equals(shape.cols);
+      }
+
+      check(() => Matrix<int>.fromPackedRows(2, 3, [1, 2, 3]))
+          .throws<ArgumentError>();
+      check(() => Matrix<int>.fromPackedRows(-1, 2, const []))
+          .throws<ArgumentError>();
+      check(() => Matrix<int>.fromPackedColumns(2, 3, [1, 2, 3, 4]))
+          .throws<ArgumentError>();
+      check(() => Matrix<int>.fromPackedColumns(2, -1, const []))
+          .throws<ArgumentError>();
     });
   });
 }
