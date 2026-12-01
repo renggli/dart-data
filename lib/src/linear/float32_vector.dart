@@ -79,6 +79,20 @@ extension type Float32Vector._(Vector<double> _vector)
     Vector<double>.fromIterable(iterable, type: DataType.float32),
   );
 
+  /// Constructs a [Float32Vector] from a [source] string.
+  factory fromString(
+    String source, {
+    double Function(String)? converter,
+    Pattern? splitter,
+  }) => Float32Vector._(
+    Vector<double>.fromString(
+      source,
+      converter: converter,
+      splitter: splitter,
+      type: DataType.float32,
+    ),
+  );
+
   /// Direct zero-copy access to the underlying [Float32List] buffer.
   Float32List get asTypedList => _vector.tensor.data as Float32List;
 

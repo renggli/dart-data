@@ -1627,4 +1627,83 @@ void main() {
       check(sT[1][1]).equals(20);
     });
   });
+
+  group('Matrix.fromString', () {
+    test('parses row-major text with inferred and explicit types', () {
+      final mi = Matrix<int>.fromString('1 2\n3 4');
+      check(mi.rowCount).equals(2);
+      check(mi.colCount).equals(2);
+      check(mi.toNestedList()).deepEquals([
+        [1, 2],
+        [3, 4],
+      ]);
+
+      final mi32 = Matrix.fromString(
+        '10 20 30\r\n40 50 60\r\n',
+        type: DataType.int32,
+      );
+      check(mi32.type).equals(DataType.int32);
+      check(mi32.toNestedList()).deepEquals([
+        [10, 20, 30],
+        [40, 50, 60],
+      ]);
+
+      final md = Matrix<double>.fromString('''
+        1.5  2.5
+        -3.0 4
+      ''');
+      check(md.toNestedList()).deepEquals([
+        [1.5, 2.5],
+        [-3.0, 4.0],
+      ]);
+
+      final mc = Matrix.fromString('1+2i 0\n-i 3', type: DataType.complex);
+      check(mc.toNestedList()).deepEquals([
+        [const Complex(1, 2), Complex.zero],
+        [const Complex(0, -1), const Complex(3, 0)],
+      ]);
+    });
+
+    test('returns empty 0x0 matrix on empty or whitespace-only input', () {
+      final mEmpty = Matrix.fromString('', type: DataType.int32);
+      check(mEmpty.type).equals(DataType.int32);
+      check(mEmpty.rowCount).equals(0);
+      check(mEmpty.colCount).equals(0);
+
+      final mBlank = Matrix<double>.fromString(' \n \t ');
+      check(mBlank.rowCount).equals(0);
+      check(mBlank.colCount).equals(0);
+    });
+
+    test('supports custom rowSplitter and columnSplitter', () {
+      final m = Matrix<int>.fromString(
+        '1,2;3,4;5,6;',
+        rowSplitter: ';',
+        columnSplitter: ',',
+      );
+      check(m.rowCount).equals(3);
+      check(m.colCount).equals(2);
+      check(m.toNestedList()).deepEquals([
+        [1, 2],
+        [3, 4],
+        [5, 6],
+      ]);
+    });
+
+    test('supports custom converter', () {
+      final m = Matrix<int>.fromString(
+        'a b\nc d',
+        converter: (s) => int.parse(s, radix: 16),
+      );
+      check(m.toNestedList()).deepEquals([
+        [10, 11],
+        [12, 13],
+      ]);
+    });
+
+    test('throws ArgumentError on ragged rows or invalid tokens', () {
+      check(() => Matrix<int>.fromString('1 2\n3')).throws<ArgumentError>();
+      check(() => Matrix<int>.fromString('1 x\n3 4')).throws<ArgumentError>();
+    });
+  });
 }

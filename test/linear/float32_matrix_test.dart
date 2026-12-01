@@ -51,6 +51,20 @@ void main() {
       check(diag.get(0, 0)).equals(5.0);
       check(diag.get(1, 1)).equals(10.0);
       check(diag.get(0, 1)).equals(0.0);
+
+      final mStr = Float32Matrix.fromString('1.0 2.5\n3.5 4.0');
+      check(mStr.type).equals(DataType.float32);
+      check(mStr.asTypedList).isA<Float32List>();
+      check(mStr.asTypedList).deepEquals([1.0, 2.5, 3.5, 4.0]);
+
+      final mCustom = Float32Matrix.fromString(
+        '2,4;6,8',
+        rowSplitter: ';',
+        columnSplitter: ',',
+        converter: (s) => double.parse(s) + 1.0,
+      );
+      check(mCustom.asTypedList).deepEquals([3.0, 5.0, 7.0, 9.0]);
+      check(Float32Matrix.fromString('').rowCount).equals(0);
     });
 
     test('element access, slices, and views', () {

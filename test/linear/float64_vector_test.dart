@@ -35,6 +35,21 @@ void main() {
       check(v2[0]).equals(4.0);
     });
 
+    test('fromString', () {
+      final v = Float64Vector.fromString('1.5 2.5 -3.0');
+      check(v.type).equals(DataType.float64);
+      check(v.asTypedList).isA<Float64List>();
+      check(v.asTypedList).deepEquals([1.5, 2.5, -3.0]);
+
+      final custom = Float64Vector.fromString(
+        '10;20',
+        splitter: ';',
+        converter: (s) => double.parse(s) / 2.0,
+      );
+      check(custom.asTypedList).deepEquals([5.0, 10.0]);
+      check(Float64Vector.fromString('').length).equals(0);
+    });
+
     test('indexing and mutation', () {
       final v = Float64Vector.filled(3, 0.0);
       v[0] = 10.0;

@@ -30,6 +30,19 @@ void main() {
       final v2 = Float32Vector.fromIterable([4.0, 5.0, 6.0]);
       check(v2.length).equals(3);
       check(v2[0]).equals(4.0);
+
+      final vStr = Float32Vector.fromString('1.5 2.5 -3.0');
+      check(vStr.type).equals(DataType.float32);
+      check(vStr.asTypedList).isA<Float32List>();
+      check(vStr.asTypedList).deepEquals([1.5, 2.5, -3.0]);
+
+      final vCustom = Float32Vector.fromString(
+        '10,20',
+        splitter: ',',
+        converter: (s) => double.parse(s) + 1.0,
+      );
+      check(vCustom.asTypedList).deepEquals([11.0, 21.0]);
+      check(Float32Vector.fromString('').length).equals(0);
     });
 
     test('indexing and mutation', () {

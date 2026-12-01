@@ -15,7 +15,7 @@
   - Added zero-copy `asMatrixView()` / `asVectorView()` extensions in `package:data/linear.dart`.
 - **Linear Algebra (`package:data/linear.dart`)**:
   - Sparse direct solvers `SparseCholesky` and `SparseLU`, fill-reducing orderings (`SparseOrdering.rcm`, `amd`), preconditioners (`JacobiPreconditioner`, `SsorPreconditioner`, `IncompleteLuPreconditioner`, `IncompleteCholeskyPreconditioner`), and iterative Krylov solvers (`solveIterative`).
-  - Matrix functions `expm`, `sqrtm`, `logm`, matrix norms (`norm1`, `norm2`, `normFrobenius`, `normInfinity`, `cond`, `rank`, `nullSpace`), complex `EigenvalueDecomposition`, and `Float32Matrix` / `Float32Vector` extension types.
+  - Matrix functions `expm`, `sqrtm`, `logm`, matrix norms (`norm1`, `norm2`, `normFrobenius`, `normInfinity`, `cond`, `rank`, `nullSpace`), complex `EigenvalueDecomposition`, `Float32Matrix` / `Float32Vector` extension types, and `Vector.fromString` / `Matrix.fromString` (plus float extension type `.fromString` constructors) with `{DataType<T>? type}`.
 - **DataFrames (`package:data/dataframe.dart`)**:
   - Added `DateTimeSeries`, `DurationSeries`, `CategoricalSeries`, eager vectorized `Series` operators, `RollingSeries`/`ExpandingSeries` windows, `DataFrame.filter(BoolSeries)`, `explode`, Apache Arrow IPC with pure-Dart `ArrowCompression.lz4Frame`, and Arrow C Data interface (`exportTo` / `importFrom`).
 - **Numeric & Polynomials (`package:data/numeric.dart`, `package:data/polynomial.dart`)**:
@@ -39,7 +39,6 @@
 
 - **Unified Linear Algebra Entrypoint**: `package:data/matrix.dart` and `package:data/vector.dart` barrels have been removed. Import `package:data/linear.dart` directly instead.
 - **Removed Constructors & Methods**:
-  - `Vector.fromString` and `Matrix.fromString`: Parse data through `DataType` parsers or CSV/table readers in `package:data/dataframe.dart`.
   - `Vector.fromTensor` and `Matrix.fromTensor`: Use zero-copy views (`tensor.asVectorView()`, `tensor.asMatrixView()`) via `TensorLinearViewExtension` / `Float64TensorLinearViewExtension`, or zero-cost extension types (`Float64Matrix`, `Float64Vector`) directly.
   - `Vector.distance` and `Vector.distanceSquared`: Use `(a - b).norm()` or `(a - b).norm() * (a - b).norm()` via vector norm operations in `package:data/linear.dart`.
 

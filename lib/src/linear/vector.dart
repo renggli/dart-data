@@ -76,6 +76,42 @@ class Vector<T> {
   factory fromIterable(Iterable<T> iterable, {DataType<T>? type}) =>
       Vector.fromList(iterable.toList(growable: false), type: type);
 
+  /// Constructs a [Vector] from a [source] string.
+  ///
+  /// An optional [converter] maps each extracted token to [T]; by default, the
+  /// standard converter of [type] (or `DataType.fromType<T>()`) is used.
+  ///
+  /// [splitter] separates values within [source]. By default, leading and
+  /// trailing whitespace is trimmed and values are separated by runs of
+  /// whitespace.
+  ///
+  /// ```dart
+  /// final vector = Vector.fromString('1 2 3', type: DataType.int32);
+  /// print(vector); // Vector([1, 2, 3])
+  /// ```
+  factory fromString(
+    String source, {
+    T Function(String)? converter,
+    Pattern? splitter,
+    DataType<T>? type,
+  }) {
+    final effectiveType = type ?? DataType.fromType<T>();
+    final effectiveConverter = converter ?? effectiveType.cast;
+    final List<String> tokens;
+    if (splitter == null) {
+      final trimmed = source.trim();
+      tokens = trimmed.isEmpty
+          ? const <String>[]
+          : trimmed.split(_whitespacePattern);
+    } else {
+      tokens = source.isEmpty ? const <String>[] : source.split(splitter);
+    }
+    return Vector<T>.fromList(
+      tokens.map(effectiveConverter).toList(growable: false),
+      type: effectiveType,
+    );
+  }
+
   /// The underlying 1D [Tensor].
   final Tensor<T> tensor;
 
@@ -599,3 +635,5 @@ class Vector<T> {
     return result;
   }
 }
+
+final _whitespacePattern = RegExp(r'\s+');

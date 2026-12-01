@@ -173,6 +173,59 @@ class Matrix<T> implements LinearOperator<T> {
     Tensor<T>.fromIterable(values, shape: [rowCount, colCount], type: type),
   );
 
+  /// Constructs a [Matrix] from a [source] string.
+  ///
+  /// An optional [converter] maps each extracted token to [T]; by default, the
+  /// standard converter of [type] (or `DataType.fromType<T>()`) is used.
+  ///
+  /// [rowSplitter] and [columnSplitter] split [source] into rows and columns
+  /// respectively. By default, rows are separated by newlines (`\n` or `\r\n`)
+  /// with a trailing empty row removed, and columns are trimmed and separated
+  /// by runs of whitespace.
+  ///
+  /// ```dart
+  /// final matrix = Matrix.fromString('1 2\n3 4', type: DataType.int32);
+  /// print(matrix); // Matrix(2 x 2, [[1, 2], [3, 4]])
+  /// ```
+  factory fromString(
+    String source, {
+    T Function(String)? converter,
+    Pattern? rowSplitter,
+    Pattern? columnSplitter,
+    DataType<T>? type,
+  }) {
+    final effectiveType = type ?? DataType.fromType<T>();
+    final effectiveConverter = converter ?? effectiveType.cast;
+    if (source.isEmpty ||
+        (rowSplitter == null &&
+            columnSplitter == null &&
+            source.trim().isEmpty)) {
+      return Matrix<T>.fromRows(const [], type: effectiveType);
+    }
+    final rows = source.split(rowSplitter ?? _newlinePattern);
+    if (rows.isNotEmpty &&
+        (columnSplitter == null
+            ? rows.last.trim().isEmpty
+            : rows.last.isEmpty)) {
+      rows.removeLast();
+    }
+    final parsedRows = rows
+        .map((row) {
+          final List<String> tokens;
+          if (columnSplitter == null) {
+            final trimmed = row.trim();
+            tokens = trimmed.isEmpty
+                ? const <String>[]
+                : trimmed.split(_whitespacePattern);
+          } else {
+            tokens = row.isEmpty ? const <String>[] : row.split(columnSplitter);
+          }
+          return tokens.map(effectiveConverter).toList(growable: false);
+        })
+        .toList(growable: false);
+    return Matrix<T>.fromRows(parsedRows, type: effectiveType);
+  }
+
   /// Constructs a diagonal [Matrix] from [diagonal] vector.
   factory diagonal(Vector<T> diagonal) {
     final dim = diagonal.length;
@@ -1000,3 +1053,6 @@ extension NumericMatrixToDoubleExtension<T extends num> on Matrix<T> {
           type: DataType.float64,
         );
 }
+
+final _newlinePattern = RegExp(r'\r?\n');
+final _whitespacePattern = RegExp(r'\s+');

@@ -82,6 +82,20 @@ extension type Float64Vector._(Vector<double> _vector)
     Vector<double>.fromIterable(iterable, type: DataType.float64),
   );
 
+  /// Constructs a [Float64Vector] from a [source] string.
+  factory fromString(
+    String source, {
+    double Function(String)? converter,
+    Pattern? splitter,
+  }) => Float64Vector._(
+    Vector<double>.fromString(
+      source,
+      converter: converter,
+      splitter: splitter,
+      type: DataType.float64,
+    ),
+  );
+
   /// Direct zero-copy access to the underlying [Float64List] buffer.
   Float64List get asTypedList => _vector.tensor.data as Float64List;
 

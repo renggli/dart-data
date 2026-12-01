@@ -103,6 +103,22 @@ extension type Float32Matrix._(Matrix<double> _matrix)
         ),
       );
 
+  /// Constructs a [Float32Matrix] from a [source] string.
+  factory fromString(
+    String source, {
+    double Function(String)? converter,
+    Pattern? rowSplitter,
+    Pattern? columnSplitter,
+  }) => Float32Matrix._(
+    Matrix<double>.fromString(
+      source,
+      converter: converter,
+      rowSplitter: rowSplitter,
+      columnSplitter: columnSplitter,
+      type: DataType.float32,
+    ),
+  );
+
   /// Constructs an identity matrix of dimension [size] by [size].
   factory identity(int size) =>
       Float32Matrix._(Matrix<double>.identity(size, type: DataType.float32));

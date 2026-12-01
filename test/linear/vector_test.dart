@@ -503,4 +503,76 @@ void main() {
       check(v.toList()).deepEquals([1, null, 2]);
     });
   });
+
+  group('Vector.fromString', () {
+    test(
+      'parses whitespace-separated elements with inferred and explicit types',
+      () {
+        final vi = Vector<int>.fromString('1 2 3');
+        check(vi.toList()).deepEquals([1, 2, 3]);
+
+        final vi32 = Vector.fromString('10 20 30', type: DataType.int32);
+        check(vi32.type).equals(DataType.int32);
+        check(vi32.toList()).deepEquals([10, 20, 30]);
+
+        final vd = Vector<double>.fromString('1.5 -2.25 3');
+        check(vd.toList()).deepEquals([1.5, -2.25, 3.0]);
+
+        final vc = Vector.fromString('1+2i -3i 4', type: DataType.complex);
+        check(vc.toList()).deepEquals([
+          const Complex(1, 2),
+          const Complex(0, -3),
+          const Complex(4, 0),
+        ]);
+
+        final vs = Vector.fromString('alpha beta gamma', type: DataType.string);
+        check(vs.toList()).deepEquals(['alpha', 'beta', 'gamma']);
+      },
+    );
+
+    test('handles leading, trailing, and mixed whitespace', () {
+      final v = Vector<int>.fromString('  1\t\n2   3 \r\n ');
+      check(v.toList()).deepEquals([1, 2, 3]);
+    });
+
+    test('returns empty vector on empty or whitespace-only input', () {
+      final vEmpty = Vector.fromString('', type: DataType.int32);
+      check(vEmpty.type).equals(DataType.int32);
+      check(vEmpty.length).equals(0);
+
+      final vBlank = Vector<double>.fromString('   \t\n ');
+      check(vBlank.length).equals(0);
+    });
+
+    test('supports custom splitter including empty input', () {
+      final vCsv = Vector<int>.fromString('1,2,3', splitter: ',');
+      check(vCsv.toList()).deepEquals([1, 2, 3]);
+
+      final vRegex = Vector<double>.fromString(
+        '1; 2.5 | 3',
+        splitter: RegExp(r'\s*[;|]\s*'),
+      );
+      check(vRegex.toList()).deepEquals([1.0, 2.5, 3.0]);
+
+      final vStrEmpty = Vector<String>.fromString('', splitter: ',');
+      check(vStrEmpty.length).equals(0);
+
+      final vStrTokens = Vector<String>.fromString('a,,b', splitter: ',');
+      check(vStrTokens.toList()).deepEquals(['a', '', 'b']);
+    });
+
+    test('supports custom converter', () {
+      final vHex = Vector<int>.fromString(
+        '0a ff 10',
+        converter: (s) => int.parse(s, radix: 16),
+      );
+      check(vHex.toList()).deepEquals([10, 255, 16]);
+    });
+
+    test('throws ArgumentError on invalid token', () {
+      check(() => Vector<int>.fromString('1 foo 3')).throws<ArgumentError>();
+      check(() => Vector<double>.fromString('1.0 NaN_x'))
+          .throws<ArgumentError>();
+    });
+  });
 }

@@ -45,7 +45,6 @@ void main() {
 ## Removed 0.15.x Patterns (Do Not Use)
 
 - Do **not** import removed `package:data/matrix.dart` or `package:data/vector.dart`; import `package:data/linear.dart`.
-- Do **not** call removed `Vector.fromString` or `Matrix.fromString`; parse values with `DataType.cast` or `DataFrame.fromCsv`.
 - Do **not** call removed `Vector.fromTensor` or `Matrix.fromTensor`; use `tensor.asVectorView()` and `tensor.asMatrixView()` from `package:data/linear.dart`.
 - Do **not** call removed `Vector.distance` / `distanceSquared`; use `(a - b).norm()`.
 - Arithmetic operators on `Matrix`, `Vector`, `Tensor`, and `Polynomial` are **eager** (use `slice`/`transpose`/`subMatrix` for zero-copy views).

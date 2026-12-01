@@ -57,6 +57,22 @@ void main() {
       check(diag.get(0, 1)).equals(0.0);
     });
 
+    test('fromString constructor', () {
+      final m = Float64Matrix.fromString('1.0 2.5\n3.5 4.0');
+      check(m.type).equals(DataType.float64);
+      check(m.asTypedList).isA<Float64List>();
+      check(m.asTypedList).deepEquals([1.0, 2.5, 3.5, 4.0]);
+
+      final custom = Float64Matrix.fromString(
+        '2,4;6,8',
+        rowSplitter: ';',
+        columnSplitter: ',',
+        converter: (s) => double.parse(s) * 0.5,
+      );
+      check(custom.asTypedList).deepEquals([1.0, 2.0, 3.0, 4.0]);
+      check(Float64Matrix.fromString('').rowCount).equals(0);
+    });
+
     test('element access and mutation', () {
       final m = Float64Matrix.filled(2, 2, 0.0);
       m.set(0, 1, 4.5);
