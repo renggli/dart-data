@@ -250,9 +250,10 @@ extension type Float64Matrix._(Matrix<double> _matrix)
   @redeclare
   Float64Matrix get conjugateTranspose => transposed;
 
-  /// Returns a zero-copy 1D view of the main diagonal.
+  /// Returns a zero-copy 1D view of the diagonal at [offset].
   @redeclare
-  Float64Vector diagonal() => Float64Vector(_matrix.diagonal());
+  Float64Vector diagonal({int offset = 0}) =>
+      Float64Vector(_matrix.diagonal(offset: offset));
 
   /// Computes the determinant of this matrix.
   double get det => _matrix.det;

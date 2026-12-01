@@ -338,14 +338,46 @@ class Matrix<T> implements LinearOperator<T> {
     );
   }
 
-  /// Returns a zero-copy 1D view of the main diagonal.
-  Vector<T> diagonal() {
-    final minDim = rowCount < colCount ? rowCount : colCount;
+  /// Returns a zero-copy 1D [Vector] view of the diagonal at [offset].
+  ///
+  /// An [offset] of `0` selects the main diagonal, negative offsets select
+  /// superdiagonals above the main diagonal, and positive offsets select
+  /// subdiagonals below it.
+  ///
+  /// Throws a [RangeError] if [offset] is outside
+  /// `[-colCount + 1, rowCount - 1]` (for empty matrices, only `offset: 0` is
+  /// valid and yields an empty vector).
+  Vector<T> diagonal({int offset = 0}) {
+    if (rowCount == 0 || colCount == 0) {
+      if (offset != 0) {
+        throw RangeError.value(
+          offset,
+          'offset',
+          'Offset out of bounds for empty matrix ($rowCount x $colCount)',
+        );
+      }
+      return Vector<T>.filled(0, type.defaultValue, type: type);
+    }
+    RangeError.checkValueInInterval(
+      offset,
+      -colCount + 1,
+      rowCount - 1,
+      'offset',
+    );
+    final startRow = offset > 0 ? offset : 0;
+    final startCol = offset < 0 ? -offset : 0;
+    final remRows = rowCount - startRow;
+    final remCols = colCount - startCol;
+    final diagLen = remRows < remCols ? remRows : remCols;
     final diagStride = tensor.strides[0] + tensor.strides[1];
+    final diagOffset =
+        tensor.offset +
+        startRow * tensor.strides[0] +
+        startCol * tensor.strides[1];
     final diagLayout = Layout(
-      shape: [minDim],
+      shape: [diagLen],
       strides: [diagStride],
-      offset: tensor.offset,
+      offset: diagOffset,
     );
     return Vector(
       Tensor.internal(type: type, layout: diagLayout, data: tensor.data),

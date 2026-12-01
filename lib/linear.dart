@@ -11,7 +11,8 @@
 ///   product, L1, L2, and L-infinity norms, and projections
 ///   ([VectorProjectionExtension]).
 /// - [Matrix]: 2-dimensional matrix supporting matrix multiplication,
-///   transposition, inversion, determinant, trace, and block slicing.
+///   transposition, inversion, determinant, trace, block slicing, and
+///   row/column/diagonal/element traversal ([IterableMatrixExtension]).
 /// - [Float64Matrix], [Float64Vector], [Float32Matrix], and [Float32Vector]:
 ///   Zero-cost extension types providing direct unboxed buffer access and
 ///   optimized operations for double- and single-precision floats, alongside
@@ -82,6 +83,7 @@ import 'src/linear/float32_matrix.dart';
 import 'src/linear/float32_vector.dart';
 import 'src/linear/float64_matrix.dart';
 import 'src/linear/float64_vector.dart';
+import 'src/linear/iterable.dart';
 import 'src/linear/matrix.dart';
 import 'src/linear/operator.dart';
 import 'src/linear/projection.dart';
@@ -113,6 +115,7 @@ export 'src/linear/float32_matrix.dart';
 export 'src/linear/float32_vector.dart';
 export 'src/linear/float64_matrix.dart';
 export 'src/linear/float64_vector.dart';
+export 'src/linear/iterable.dart';
 export 'src/linear/matrix.dart';
 export 'src/linear/operator.dart';
 export 'src/linear/projection.dart';

@@ -19,7 +19,7 @@ Import `package:data/tensor.dart` for strided N-D arrays and `package:data/linea
 ## Linear Algebra (`package:data/linear.dart`)
 
 - **Zero-Copy Tensor Bridge**: Convert rank-2 and rank-1 tensors to matrices and vectors without copying via `tensor.asMatrixView()` and `tensor.asVectorView()`.
-- **Containers**: `Matrix<T>`, `Vector<T>`, and zero-cost `Float64Matrix`, `Float64Vector`, `Float32Matrix`, `Float32Vector` extension types (with `.fromString` constructors and `distanceTo` metric on vectors). Use `matrix.getUnchecked(r, c)` / `matrix[r][c]` and `matrix.scale(alpha)` (not `matrix * scalar`).
+- **Containers**: `Matrix<T>`, `Vector<T>`, and zero-cost `Float64Matrix`, `Float64Vector`, `Float32Matrix`, `Float32Vector` extension types (with `.fromString` constructors, `distanceTo` metric on vectors, `Matrix.diagonal(offset: ...)`, and `IterableMatrixExtension` for `rows`/`columns`/`diagonals`/`rowMajor`/`columnMajor`/`spiral`/`zigZag`). Use `matrix.getUnchecked(r, c)` / `matrix[r][c]` and `matrix.scale(alpha)` (not `matrix * scalar`).
 - **Decompositions & Functions**: `.lu`, `.qr`, `.cholesky`, `.svd` (with `.pseudoinverse()`, `.nullSpace()`, `.rank`, `.cond`), `.eigenvalue` (real and `Complex`), `.expm()`, `.sqrtm()`, `.logm()`, `.det`, `.inverse()`, `.trace`.
 - **Sparse & Iterative Solvers**: `CooMatrix`, `CsrMatrix`, `CscMatrix`, `SparseOrdering` (`rcm`, `amd`), `SparseCholesky`, `SparseLU`, `solveTridiagonal`, `solveIterative` (`conjugateGradient`, `gmres`, `biCgStab`, `minres`, `lsqr`), and preconditioners (`JacobiPreconditioner`, `SsorPreconditioner`, `IncompleteLuPreconditioner`, `IncompleteCholeskyPreconditioner`).
 
