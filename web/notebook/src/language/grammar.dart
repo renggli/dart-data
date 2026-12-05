@@ -1,4 +1,5 @@
 import 'package:data/symbolic.dart';
+import 'package:meta/meta.dart';
 import 'package:petitparser/petitparser.dart';
 
 import 'ast.dart';
@@ -32,6 +33,10 @@ final class CalcGrammar {
   new({this.implicitMultiplication = true});
 
   final bool implicitMultiplication;
+
+  /// Underlying anchored PetitParser [Parser] for notebook statements.
+  @visibleForTesting
+  Parser<CalcStatement> get parser => _programParser;
 
   late final Parser<CalcStatement> _programParser = _buildProgramParser();
 
@@ -178,7 +183,7 @@ final class CalcGrammar {
       <Parser<String>>[
         seq2(char(r'\'), any()).map2((_, c) => _unescape(c)),
         noneOf("'\\\r\n"),
-      ].toChoiceParser().starString(),
+      ].toChoiceParser().star().map((chars) => chars.join()),
       char("'"),
     ).token().map((tok) => StringLiteralNode(tok.value.$2, tok.start));
 
@@ -187,7 +192,7 @@ final class CalcGrammar {
       <Parser<String>>[
         seq2(char(r'\'), any()).map2((_, c) => _unescape(c)),
         noneOf('"\\\r\n'),
-      ].toChoiceParser().starString(),
+      ].toChoiceParser().star().map((chars) => chars.join()),
       char('"'),
     ).token().map((tok) => StringLiteralNode(tok.value.$2, tok.start));
 
@@ -301,7 +306,7 @@ final class CalcGrammar {
       ..primitive(_htrim(bracketLiteral));
 
     // Parentheses
-    builder.group().wrapper(
+    builder.wrapper(
       _htrim(char('(')),
       _htrim(char(')')),
       (_, value, _) => value,
@@ -351,17 +356,10 @@ final class CalcGrammar {
     final caretOp = _htrim(
       <Parser<String>>[string('**'), char('^')].toChoiceParser(),
     );
-    builder.group()
-      ..right(
-        seq2(caretOp, _htrim(char('-'))),
-        (a, _, b) =>
-            BinaryOpNode('^', a, UnaryOpNode('-', b, b.offset), a.offset),
-      )
-      ..right(
-        seq2(caretOp, _htrim(char('+'))),
-        (a, _, b) => BinaryOpNode('^', a, b, a.offset),
-      )
-      ..right(caretOp, (a, _, b) => BinaryOpNode('^', a, b, a.offset));
+    builder.group().right(
+      caretOp,
+      (a, _, b) => BinaryOpNode('^', a, b, a.offset),
+    );
 
     // Unary prefix (+, -)
     builder.group()
@@ -419,7 +417,7 @@ final class CalcGrammar {
         (a, _, b) => BinaryOpNode('=', a, b, a.offset),
       );
 
-    return resolve(builder.build());
+    return builder.build();
   }
 
   static Parser<Expr> _numberParser() {
@@ -427,7 +425,7 @@ final class CalcGrammar {
       anyOf('eE'),
       anyOf('+-').optional(),
       digit().plusString(),
-    ).flatten();
+    );
     final intWithOptFrac = seq2<String, void>(
       digit().plusString(),
       seq2<String, void>(
@@ -436,7 +434,7 @@ final class CalcGrammar {
       ).optional(),
     );
     final leadingFrac = seq2<String, String>(char('.'), digit().plusString());
-    return seq2<Object, String?>(
+    return seq2<Object, Object?>(
       <Parser<Object>>[intWithOptFrac, leadingFrac].toChoiceParser(),
       exponent.optional(),
     ).flatten().map((raw) => ExprSyntax.numberTokenParser.parse(raw).value);

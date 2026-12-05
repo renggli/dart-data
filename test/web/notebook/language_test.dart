@@ -1,5 +1,6 @@
 import 'package:checks/checks.dart';
 import 'package:data/symbolic.dart';
+import 'package:petitparser/reflection.dart';
 import 'package:test/scaffolding.dart';
 
 import '../../../web/notebook/src/engine/commands.dart';
@@ -119,6 +120,23 @@ void main() {
       check(stmt).isA<EvalStatement>();
       final bin = (stmt as EvalStatement).node as BinaryOpNode;
       check(bin.op).equals('+');
+    });
+
+    test('parsers are free of linter defects', () {
+      check(linter(CalcGrammar().parser)).isEmpty;
+      check(linter(CalcGrammar(implicitMultiplication: false).parser)).isEmpty;
+    });
+
+    test('unescapes escape sequences in single- and double-quoted strings', () {
+      final single =
+          (grammar.parse(r"'a\nb\tc\'\\'") as EvalStatement).node
+              as StringLiteralNode;
+      check(single.value).equals("a\nb\tc'\\");
+
+      final doubleQuoted =
+          (grammar.parse(r'"a\nb\tc\"\\"') as EvalStatement).node
+              as StringLiteralNode;
+      check(doubleQuoted.value).equals('a\nb\tc"\\');
     });
   });
 

@@ -1,3 +1,4 @@
+import 'package:meta/meta.dart';
 import 'package:petitparser/petitparser.dart';
 
 import '../linear/matrix.dart';
@@ -401,6 +402,14 @@ class ExprSyntax {
   /// Underlying anchored PetitParser [Parser] for [Expr] strings.
   late final Parser<Expr> parser = _expressionParser.end();
 
+  /// Underlying anchored PetitParser [Parser] for bracketed vector literals.
+  @visibleForTesting
+  Parser<Vector<Expr>> get vectorParser => _vectorParser;
+
+  /// Underlying anchored PetitParser [Parser] for bracketed matrix literals.
+  @visibleForTesting
+  Parser<Matrix<Expr>> get matrixParser => _matrixParser;
+
   /// Parses [input] into an [Expr], throwing [FormatException] on syntax error.
   Expr parse(String input) => switch (parser.parse(input)) {
     Success(:final value) => value,
@@ -508,7 +517,7 @@ class ExprSyntax {
     ].toChoiceParser().neg();
     return seq2(
       identifierStart,
-      identifierCont.starString(),
+      identifierCont.star(),
     ).flatten(message: 'identifier expected');
   }
 
@@ -544,11 +553,7 @@ class ExprSyntax {
             .skip(before: char('[').trim(), after: char(']').trim()),
       );
 
-    builder.group().wrapper(
-      char('(').trim(),
-      char(')').trim(),
-      (_, value, _) => value,
-    );
+    builder.wrapper(char('(').trim(), char(')').trim(), (_, value, _) => value);
 
     builder.group().postfix(
       seq2(char('!'), char('=').not()).trim(),
@@ -559,16 +564,7 @@ class ExprSyntax {
       string('**'),
       anyOf('^ˆ\u0302‸＾'),
     ].toChoiceParser().trim();
-    final unarySignList = anyOf('+-').trim().plus();
-    builder.group()
-      ..right(
-        seq2(
-          caretOp,
-          unarySignList,
-        ).map2((_, signs) => signs.where((s) => s == '-').length.isOdd),
-        (a, isOddNeg, b) => Pow.of(a, isOddNeg ? -b : b),
-      )
-      ..right(caretOp, (a, _, b) => Pow.of(a, b));
+    builder.group().right(caretOp, (a, _, b) => Pow.of(a, b));
 
     builder.group()
       ..prefix(char('+').trim(), (_, a) => a)
@@ -599,7 +595,7 @@ class ExprSyntax {
         (a, _, b) => Relational.equal(a, b),
       );
 
-    return resolve(builder.build());
+    return builder.build();
   }
 
   static Matrix<Expr> _createMatrix(List<List<Expr>> rows) {

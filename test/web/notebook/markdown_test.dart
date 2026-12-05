@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:checks/checks.dart';
 import 'package:data/symbolic.dart';
+import 'package:petitparser/reflection.dart';
 import 'package:test/scaffolding.dart';
 
 import '../../../web/notebook/src/engine/evaluator.dart';
@@ -170,6 +171,10 @@ diff(sin(x), x)
         }
       },
     );
+
+    test('inline parser is free of linter defects', () {
+      check(linter(MarkdownParser.inlineParser)).isEmpty;
+    });
 
     test('escapeHtml escapes reserved HTML characters safely', () {
       check(

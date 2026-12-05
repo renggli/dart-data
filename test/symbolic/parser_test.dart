@@ -1,6 +1,7 @@
 import 'package:checks/checks.dart';
 import 'package:data/symbolic.dart';
 import 'package:more/number.dart' show Complex;
+import 'package:petitparser/reflection.dart';
 import 'package:test/scaffolding.dart';
 
 void main() {
@@ -562,5 +563,32 @@ void main() {
         ).equals(const Variable('e') + Pow.of(Constant.e, const Variable('e')));
       },
     );
+  });
+
+  group('ExprSyntax linter', () {
+    test('token parsers are free of linter defects', () {
+      check(linter(ExprSyntax.identifierTokenParser)).isEmpty;
+      check(linter(ExprSyntax.numberTokenParser)).isEmpty;
+    });
+
+    test('standard syntax parsers are free of linter defects', () {
+      check(linter(ExprSyntax.standard.parser)).isEmpty;
+      check(linter(ExprSyntax.standard.vectorParser)).isEmpty;
+      check(linter(ExprSyntax.standard.matrixParser)).isEmpty;
+    });
+
+    test(
+      'implicit multiplication syntax parsers are free of linter defects',
+      () {
+        final syntax = ExprSyntax(implicitMultiplication: true);
+        check(linter(syntax.parser)).isEmpty;
+        check(linter(syntax.vectorParser)).isEmpty;
+        check(linter(syntax.matrixParser)).isEmpty;
+      },
+    );
+
+    test('empty syntax parser is free of linter defects', () {
+      check(linter(ExprSyntax.empty().parser)).isEmpty;
+    });
   });
 }

@@ -1,3 +1,4 @@
+import 'package:meta/meta.dart';
 import 'package:petitparser/petitparser.dart';
 
 /// Block-level Markdown AST node.
@@ -308,6 +309,10 @@ final class MarkdownParser {
     return blocks;
   }
 
+  /// Underlying anchored PetitParser [Parser] for inline Markdown spans.
+  @visibleForTesting
+  static Parser<List<MdInline>> get inlineParser => _inlineParser;
+
   static final Parser<List<MdInline>> _inlineParser = _buildInlineParser();
 
   /// Parses inline Markdown spans including `$expr$` and `{{ref}}`.
@@ -331,16 +336,16 @@ final class MarkdownParser {
 
     final inlineMath = seq3(
       char(r'$'),
-      seq2(char(r'$').not(), any()).map2((_, c) => c).plusString(),
+      noneOf(r'$').plusString(),
       char(r'$'),
     ).map3((_, expr, _) => MdInlineMath(expr.trim()));
 
     final interpolation =
-        seq3(
-          string('{{'),
-          seq2(string('}}').not(), any()).map2((_, c) => c).plusString(),
-          string('}}'),
-        ).map3((_, raw, _) {
+        seq3(string('{{'), string('}}').neg().plusString(), string('}}')).map3((
+          _,
+          raw,
+          _,
+        ) {
           final target = raw.trim();
           final rMatch = _resultRefRe.firstMatch(target);
           if (rMatch != null) {
@@ -410,7 +415,7 @@ final class MarkdownParser {
       ].toChoiceParser(),
     );
 
-    return inline.star().end();
+    return resolve(inline.star().end());
   }
 
   static List<MdInline> _coalesceText(List<MdInline> nodes) {
