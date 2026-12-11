@@ -18,31 +18,38 @@ abstract class _MicrosTemporalSeries<T extends Comparable<Object>>
     }
   }
 
+  /// Column name.
   @override
   final String name;
 
   /// Underlying signed 64-bit microsecond storage buffer.
   final List<int> microseconds;
 
+  /// Optional validity bitmask tracking null entries.
   @override
   final ValidityMask? mask;
 
+  /// Number of elements in this series.
   @override
   final int length;
 
+  /// Number of null entries in this series.
   @override
   int get nullCount => mask?.nullCount ?? 0;
 
+  /// Returns `true` if the element at [index] is null.
   @override
   bool isNull(int index) {
     RangeError.checkValidIndex(index, this, 'index', length);
     return mask?.isNull(index) ?? false;
   }
 
+  /// Returns the decoded temporal value at [index], or `null` if missing.
   @override
   T? operator [](int index) =>
       isNull(index) ? null : _decodeMicros(microseconds[index]);
 
+  /// Minimum non-null value in this series, or `null` if none exist.
   @override
   T? get min {
     var best = 0;
@@ -58,6 +65,7 @@ abstract class _MicrosTemporalSeries<T extends Comparable<Object>>
     return found ? _decodeMicros(best) : null;
   }
 
+  /// Maximum non-null value in this series, or `null` if none exist.
   @override
   T? get max {
     var best = 0;
@@ -73,24 +81,32 @@ abstract class _MicrosTemporalSeries<T extends Comparable<Object>>
     return found ? _decodeMicros(best) : null;
   }
 
+  /// Returns `null` because temporal series do not define a numeric sum.
   @override
   num? get sum => null;
 
+  /// Returns `null` because temporal series do not define a numeric mean.
   @override
   double? get mean => null;
 
+  /// Returns `null` because temporal series do not define a numeric variance.
   @override
   double? variance({bool population = false}) => null;
 
+  /// Returns `null` because temporal series do not define a numeric standard
+  /// deviation.
   @override
   double? standardDeviation({bool population = false}) => null;
 
+  /// Returns `null` because temporal series do not define a numeric median.
   @override
   double? get median => null;
 
+  /// Returns `null` because temporal series do not define numeric quantiles.
   @override
   double? quantile(double p) => null;
 
+  /// Filters this series according to the boolean [condition] mask.
   @override
   Series<T> filter(BoolSeries condition) {
     if (condition.length != length) {
@@ -118,6 +134,7 @@ abstract class _MicrosTemporalSeries<T extends Comparable<Object>>
     return _withBuffers(name: name, microseconds: outMicros, mask: outMask);
   }
 
+  /// Returns a sub-series spanning indices `[start, end)`.
   @override
   Series<T> slice(int start, int end) {
     final s = math.max(0, start);
@@ -135,6 +152,7 @@ abstract class _MicrosTemporalSeries<T extends Comparable<Object>>
     );
   }
 
+  /// Reorders elements according to the given [indices].
   @override
   Series<T> permute(List<int> indices) {
     final count = indices.length;
@@ -152,6 +170,7 @@ abstract class _MicrosTemporalSeries<T extends Comparable<Object>>
     return _withBuffers(name: name, microseconds: outMicros, mask: outMask);
   }
 
+  /// Returns a new series with null entries replaced by [value].
   @override
   Series<T> fillNull(T value) {
     if (!hasNulls) return this;
@@ -169,6 +188,7 @@ abstract class _MicrosTemporalSeries<T extends Comparable<Object>>
     return _withBuffers(name: name, microseconds: outMicros, mask: null);
   }
 
+  /// Returns a sorted copy of this series.
   @override
   Series<T> sort({bool ascending = true, bool nullsLast = true}) {
     final indices = List<int>.generate(length, (i) => i);
@@ -184,6 +204,7 @@ abstract class _MicrosTemporalSeries<T extends Comparable<Object>>
     return permute(indices);
   }
 
+  /// Returns a view of this series with [newName].
   @override
   Series<T> rename(String newName) =>
       _withBuffers(name: newName, microseconds: microseconds, mask: mask);

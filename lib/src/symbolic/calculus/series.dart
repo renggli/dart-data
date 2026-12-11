@@ -535,6 +535,7 @@ class PowerSeries {
     return Map.unmodifiable(result);
   }
 
+  /// Returns `true` if [expr] is structurally zero.
   static bool isZero(Expr expr) => isZeroExpr(expr);
 }
 
