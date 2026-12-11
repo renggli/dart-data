@@ -2,8 +2,6 @@
 .agents/
 AGENTS.md
 ARCHITECTURE.md
-EVALUATION.md
-TASKS.md
 
 # Non-package directories
 doc/
@@ -17,7 +15,6 @@ web/
 .DS_Store
 .github/
 .idea/
-.opencode/
 .packages
 .pub/
 .vscode/
@@ -25,6 +22,7 @@ web/
 *.dart.js.deps
 *.dart.js.map
 *.iml
+build/
 coverage/
 pubspec.lock
 

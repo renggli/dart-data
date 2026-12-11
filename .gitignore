@@ -8,6 +8,7 @@
 .opencode/
 *.iml
 pubspec.lock
+build/
 coverage/
 *.dart.js
 *.dart.js.map
