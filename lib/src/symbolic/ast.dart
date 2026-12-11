@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:collection/collection.dart' show ListEquality;
+import 'package:meta/meta.dart';
 import 'package:more/math.dart';
 import 'package:more/number.dart' show Complex, Fraction;
 

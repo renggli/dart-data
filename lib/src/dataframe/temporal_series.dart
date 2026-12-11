@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:meta/meta.dart';
+
 import '../type/data_type.dart';
 import 'bitmask.dart';
 import 'series.dart';
@@ -252,6 +254,7 @@ class DateTimeSeries extends _MicrosTemporalSeries<DateTime> {
   @override
   DataType<DateTime> get type => DataType.dateTime;
 
+  @internal
   @override
   DateTimeSeries? tryFillNull(Object value) =>
       value is DateTime ? fillNull(value) as DateTimeSeries : null;
@@ -330,6 +333,7 @@ class DurationSeries extends _MicrosTemporalSeries<Duration> {
     return hasValid ? Duration(microseconds: total) : null;
   }
 
+  @internal
   @override
   DurationSeries? tryFillNull(Object value) =>
       value is Duration ? fillNull(value) as DurationSeries : null;

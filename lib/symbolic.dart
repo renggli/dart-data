@@ -90,6 +90,27 @@ export 'src/symbolic/algebra/trig.dart'
 export 'src/symbolic/assumptions.dart' show Assumptions, VariableBounds;
 export 'src/symbolic/ast.dart'
     hide
+        BinaryFunctionSpec,
+        ComplexBinaryEval,
+        ComplexTernaryEval,
+        ComplexUnaryEval,
+        ComplexVariadicEval,
+        FunctionDerivativeRule,
+        FunctionLatexFormatter,
+        FunctionMathMlFormatter,
+        FunctionTextFormatter,
+        OptionalBinaryFunctionSpec,
+        RealBinaryEval,
+        RealTernaryEval,
+        RealUnaryEval,
+        RealVariadicEval,
+        RichChildFormatter,
+        SymbolicFunctionSpec,
+        TernaryFunctionSpec,
+        TextChildFormatter,
+        UnaryFunctionSpec,
+        VariadicFunctionSpec,
+        compareStructural,
         kFlagHasBinder,
         kFlagHasComplex,
         kFlagHasOrder,
@@ -98,7 +119,8 @@ export 'src/symbolic/ast.dart'
         kFlagHasSpecial,
         kFlagHasVariable,
         kFlagSimplified,
-        kStructuralFlagsMask;
+        kStructuralFlagsMask,
+        realScalarValue;
 export 'src/symbolic/calculus/differentiation.dart'
     show DifferentiationExtension;
 export 'src/symbolic/calculus/integration/integration.dart'

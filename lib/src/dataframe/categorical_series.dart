@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart';
+
 import '../type/data_type.dart';
 import 'bitmask.dart';
 import 'series.dart';
@@ -236,6 +238,7 @@ class CategoricalSeries extends Series<String> {
     );
   }
 
+  @internal
   @override
   CategoricalSeries? tryFillNull(Object value) =>
       value is String ? fillNull(value) : null;

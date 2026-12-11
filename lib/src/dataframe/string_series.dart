@@ -2,6 +2,8 @@ import 'dart:convert' show utf8;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart';
+
 import '../type/data_type.dart';
 import 'bitmask.dart';
 import 'series.dart';
@@ -303,6 +305,7 @@ class StringSeries extends Series<String> {
     return super.concat(other);
   }
 
+  @internal
   @override
   StringSeries? tryFillNull(Object value) =>
       value is String ? fillNull(value) : null;

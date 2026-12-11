@@ -88,12 +88,14 @@ sealed class Expr {
   }
 
   /// Packed structural bitmask (`kFlag*` constants).
+  @internal
   int get flags;
 
   /// Total AST node count in this subtree.
   int get nodeCount;
 
-  /// Deterministic structural category tag used by [compareStructural].
+  /// Deterministic structural category tag used by `compareStructural`.
+  @internal
   int get structuralTag;
 
   /// Whether this expression is known to be canonically simplified with empty

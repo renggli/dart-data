@@ -1,4 +1,6 @@
 import 'package:checks/checks.dart';
+import 'package:data/src/symbolic/ast.dart'
+    show UnaryFunctionSpec, compareStructural, realScalarValue;
 import 'package:data/symbolic.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';

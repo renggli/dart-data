@@ -1,4 +1,6 @@
 import 'package:checks/checks.dart';
+import 'package:data/src/symbolic/ast.dart'
+    show SymbolicFunctionSpec, UnaryFunctionSpec, compareStructural;
 import 'package:data/symbolic.dart';
 import 'package:more/number.dart' show Complex;
 import 'package:test/scaffolding.dart';

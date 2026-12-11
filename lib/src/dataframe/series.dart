@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart';
+
 import '../acceleration/vforce/vforce.dart';
 import '../type/data_type.dart';
 import '../type/types/datetime.dart';
@@ -382,6 +384,7 @@ abstract class Series<T> {
 
   /// Attempts to replace null values with [value] if [value] is compatible
   /// with this series type, returning `null` otherwise.
+  @internal
   Series<T>? tryFillNull(Object value);
 
   /// Transforms elements of this series using [fn], ignoring null entries.
@@ -653,6 +656,7 @@ class TypedSeries<T extends num> extends Series<T> {
     );
   }
 
+  @internal
   @override
   TypedSeries<T>? tryFillNull(Object value) =>
       value is num ? fillNull(type.cast(value)) : null;
@@ -971,6 +975,7 @@ class BoolSeries extends Series<bool> {
     return BoolSeries(name: name, data: permutedData, mask: permutedMask);
   }
 
+  @internal
   @override
   BoolSeries? tryFillNull(Object value) =>
       value is bool ? fillNull(value) : null;
@@ -1225,6 +1230,7 @@ class ObjectSeries<T> extends Series<T> {
     );
   }
 
+  @internal
   @override
   ObjectSeries<T>? tryFillNull(Object value) {
     if (value is T) return fillNull(value as T);

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart';
 import 'package:more/math.dart' show BitUint32Extension;
 
 /// Apache Arrow-compliant validity bitmask for tracking null values.
@@ -255,6 +256,7 @@ class ValidityMask {
 
   /// Concatenates two optional validity masks. Returns `null` if the combined
   /// mask has no nulls.
+  @internal
   static ValidityMask? concatMasks(
     ValidityMask? maskA,
     int lenA,

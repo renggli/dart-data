@@ -469,6 +469,7 @@ class Tensor<T> {
   final Layout layout;
 
   /// The underlying flat memory buffer.
+  @internal
   final List<T> data;
 
   /// Checks whether this tensor shares underlying memory with [other].
@@ -546,23 +547,27 @@ class Tensor<T> {
   void setValue(List<int> key, T value) => data[layout.toIndex(key)] = value;
 
   /// Returns the value at [r] and [c] without bounds checks for rank-2 tensors.
+  @internal
   @pragma('vm:prefer-inline')
   T get2D(int r, int c) =>
       data[layout.offset + r * layout.strides[0] + c * layout.strides[1]];
 
   /// Sets the value at [r] and [c] to [value] without bounds checks for rank-2
   /// tensors.
+  @internal
   @pragma('vm:prefer-inline')
   void set2D(int r, int c, T value) =>
       data[layout.offset + r * layout.strides[0] + c * layout.strides[1]] =
           value;
 
   /// Returns the value at [index] without bounds checks for rank-1 tensors.
+  @internal
   @pragma('vm:prefer-inline')
   T get1D(int index) => data[layout.offset + index * layout.strides[0]];
 
   /// Sets the value at [index] to [value] without bounds checks for rank-1
   /// tensors.
+  @internal
   @pragma('vm:prefer-inline')
   void set1D(int index, T value) =>
       data[layout.offset + index * layout.strides[0]] = value;

@@ -4,6 +4,7 @@ import 'package:data/src/symbolic/algebra/simplify/discrete.dart';
 import 'package:data/src/symbolic/algebra/simplify/special.dart';
 import 'package:data/src/symbolic/algebra/simplify/special_integrals.dart';
 import 'package:data/src/symbolic/algebra/simplify/transcendental.dart';
+import 'package:data/src/symbolic/ast.dart' show compareStructural;
 import 'package:data/src/symbolic/oracle/sign.dart';
 import 'package:data/symbolic.dart';
 import 'package:more/number.dart' show Complex;

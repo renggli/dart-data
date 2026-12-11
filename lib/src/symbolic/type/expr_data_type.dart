@@ -21,7 +21,7 @@ const ExprDataType exprDataType = ExprDataType();
 ///
 /// Underpins symbolic vectors ([Vector]) and matrices ([Matrix]) with exact
 /// algebraic field axioms ([ExprField]), total structural ordering
-/// ([compareStructural]), and automatic algebraic simplification.
+/// (`compareStructural`), and automatic algebraic simplification.
 final class ExprDataType extends DataType<Expr> {
   /// Const constructor for [ExprDataType].
   const new();

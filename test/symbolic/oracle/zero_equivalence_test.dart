@@ -1,4 +1,5 @@
 import 'package:checks/checks.dart';
+import 'package:data/src/symbolic/ast.dart' show UnaryFunctionSpec;
 import 'package:data/src/symbolic/oracle/zero_equivalence.dart';
 import 'package:data/symbolic.dart';
 import 'package:more/number.dart' show Complex;
