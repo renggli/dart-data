@@ -59,16 +59,16 @@
 ///   print(c);
 /// }
 /// ```
+///
+/// @docImport 'src/acceleration/acceleration_error.dart';
+/// @docImport 'src/acceleration/acceleration_manager.dart';
+/// @docImport 'src/acceleration/acceleration_mode.dart';
+/// @docImport 'src/acceleration/blas/blas.dart';
+/// @docImport 'src/acceleration/fft/fft.dart';
+/// @docImport 'src/acceleration/lapack/lapack.dart';
+/// @docImport 'src/acceleration/vforce/vforce.dart';
+/// @docImport 'src/type/types/complex.dart';
 library;
-
-import 'src/acceleration/acceleration_error.dart';
-import 'src/acceleration/acceleration_manager.dart';
-import 'src/acceleration/acceleration_mode.dart';
-import 'src/acceleration/blas/blas.dart';
-import 'src/acceleration/fft/fft.dart';
-import 'src/acceleration/lapack/lapack.dart';
-import 'src/acceleration/vforce/vforce.dart';
-import 'src/type/types/complex.dart';
 
 export 'src/acceleration/acceleration_error.dart';
 export 'src/acceleration/acceleration_manager.dart';

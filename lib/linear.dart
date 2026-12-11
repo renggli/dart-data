@@ -70,34 +70,34 @@
 ///   print('Solution: $x');
 /// }
 /// ```
+///
+/// @docImport 'src/linear/decomposition/cholesky.dart';
+/// @docImport 'src/linear/decomposition/eigenvalue.dart';
+/// @docImport 'src/linear/decomposition/lu.dart';
+/// @docImport 'src/linear/decomposition/matrix_functions.dart';
+/// @docImport 'src/linear/decomposition/norm.dart';
+/// @docImport 'src/linear/decomposition/qr.dart';
+/// @docImport 'src/linear/decomposition/svd.dart';
+/// @docImport 'src/linear/float32_matrix.dart';
+/// @docImport 'src/linear/float32_vector.dart';
+/// @docImport 'src/linear/float64_matrix.dart';
+/// @docImport 'src/linear/float64_vector.dart';
+/// @docImport 'src/linear/iterable.dart';
+/// @docImport 'src/linear/matrix.dart';
+/// @docImport 'src/linear/operator.dart';
+/// @docImport 'src/linear/projection.dart';
+/// @docImport 'src/linear/solvers/iterative.dart';
+/// @docImport 'src/linear/solvers/preconditioner.dart';
+/// @docImport 'src/linear/solvers/tridiagonal.dart';
+/// @docImport 'src/linear/sparse/coo_matrix.dart';
+/// @docImport 'src/linear/sparse/csc_matrix.dart';
+/// @docImport 'src/linear/sparse/csr_matrix.dart';
+/// @docImport 'src/linear/sparse/ordering.dart';
+/// @docImport 'src/linear/sparse/sparse_cholesky.dart';
+/// @docImport 'src/linear/sparse/sparse_lu.dart';
+/// @docImport 'src/linear/tensor_view.dart';
+/// @docImport 'src/linear/vector.dart';
 library;
-
-import 'src/linear/decomposition/cholesky.dart';
-import 'src/linear/decomposition/eigenvalue.dart';
-import 'src/linear/decomposition/lu.dart';
-import 'src/linear/decomposition/matrix_functions.dart';
-import 'src/linear/decomposition/norm.dart';
-import 'src/linear/decomposition/qr.dart';
-import 'src/linear/decomposition/svd.dart';
-import 'src/linear/float32_matrix.dart';
-import 'src/linear/float32_vector.dart';
-import 'src/linear/float64_matrix.dart';
-import 'src/linear/float64_vector.dart';
-import 'src/linear/iterable.dart';
-import 'src/linear/matrix.dart';
-import 'src/linear/operator.dart';
-import 'src/linear/projection.dart';
-import 'src/linear/solvers/iterative.dart';
-import 'src/linear/solvers/preconditioner.dart';
-import 'src/linear/solvers/tridiagonal.dart';
-import 'src/linear/sparse/coo_matrix.dart';
-import 'src/linear/sparse/csc_matrix.dart';
-import 'src/linear/sparse/csr_matrix.dart';
-import 'src/linear/sparse/ordering.dart';
-import 'src/linear/sparse/sparse_cholesky.dart';
-import 'src/linear/sparse/sparse_lu.dart';
-import 'src/linear/tensor_view.dart';
-import 'src/linear/vector.dart';
 
 export 'src/linear/decomposition/cholesky.dart';
 export 'src/linear/decomposition/eigenvalue.dart'

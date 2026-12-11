@@ -39,11 +39,11 @@
 ///   print(list);
 /// }
 /// ```
+///
+/// @docImport 'src/type/data_type.dart';
+/// @docImport 'src/type/models/equality.dart';
+/// @docImport 'src/type/models/field.dart';
 library;
-
-import 'src/type/data_type.dart';
-import 'src/type/models/equality.dart';
-import 'src/type/models/field.dart';
 
 export 'package:more/comparator.dart';
 export 'package:more/number.dart' show Complex, Fraction, Quaternion;

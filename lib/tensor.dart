@@ -65,17 +65,17 @@
 ///   print('Einsum result:\n$c');
 /// }
 /// ```
+///
+/// @docImport 'src/tensor/float64_tensor.dart';
+/// @docImport 'src/tensor/layout.dart';
+/// @docImport 'src/tensor/operations/contraction.dart';
+/// @docImport 'src/tensor/operations/einsum.dart';
+/// @docImport 'src/tensor/operations/manipulation.dart';
+/// @docImport 'src/tensor/operations/matmul.dart';
+/// @docImport 'src/tensor/operations/operation.dart';
+/// @docImport 'src/tensor/operations/reduction.dart';
+/// @docImport 'src/tensor/tensor.dart';
 library;
-
-import 'src/tensor/float64_tensor.dart';
-import 'src/tensor/layout.dart';
-import 'src/tensor/operations/contraction.dart';
-import 'src/tensor/operations/einsum.dart';
-import 'src/tensor/operations/manipulation.dart';
-import 'src/tensor/operations/matmul.dart';
-import 'src/tensor/operations/operation.dart';
-import 'src/tensor/operations/reduction.dart';
-import 'src/tensor/tensor.dart';
 
 export 'src/tensor/float64_tensor.dart';
 export 'src/tensor/layout.dart' hide areShapesEqual;

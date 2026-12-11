@@ -55,19 +55,19 @@
 ///   print(summary);
 /// }
 /// ```
+///
+/// @docImport 'src/dataframe/arrow/arrow_ipc.dart';
+/// @docImport 'src/dataframe/bitmask.dart';
+/// @docImport 'src/dataframe/categorical_series.dart';
+/// @docImport 'src/dataframe/dataframe.dart';
+/// @docImport 'src/dataframe/groupby.dart';
+/// @docImport 'src/dataframe/join.dart';
+/// @docImport 'src/dataframe/json/json_orient.dart';
+/// @docImport 'src/dataframe/series.dart';
+/// @docImport 'src/dataframe/string_series.dart';
+/// @docImport 'src/dataframe/temporal_series.dart';
+/// @docImport 'src/dataframe/window.dart';
 library;
-
-import 'src/dataframe/arrow/arrow_ipc.dart';
-import 'src/dataframe/bitmask.dart';
-import 'src/dataframe/categorical_series.dart';
-import 'src/dataframe/dataframe.dart';
-import 'src/dataframe/groupby.dart';
-import 'src/dataframe/join.dart';
-import 'src/dataframe/json/json_orient.dart';
-import 'src/dataframe/series.dart';
-import 'src/dataframe/string_series.dart';
-import 'src/dataframe/temporal_series.dart';
-import 'src/dataframe/window.dart';
 
 export 'src/dataframe/arrow/arrow_c_data.dart'
     show

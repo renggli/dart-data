@@ -1,4 +1,5 @@
-import 'acceleration_mode.dart';
+/// @docImport 'acceleration_mode.dart';
+library;
 
 /// Base class for errors thrown by the acceleration subsystem.
 sealed class AccelerationError extends StateError {

@@ -67,24 +67,24 @@
 ///   print('J_0(0.0) = ${besselJ(0, 0.0)}');
 /// }
 /// ```
+///
+/// @docImport 'src/special/bessel.dart';
+/// @docImport 'src/special/beta.dart';
+/// @docImport 'src/special/binomial.dart';
+/// @docImport 'src/special/digamma.dart';
+/// @docImport 'src/special/elliptic.dart';
+/// @docImport 'src/special/erf.dart';
+/// @docImport 'src/special/exp_integral.dart';
+/// @docImport 'src/special/factorial.dart';
+/// @docImport 'src/special/fresnel.dart';
+/// @docImport 'src/special/gamma.dart';
+/// @docImport 'src/special/hypergeometric.dart';
+/// @docImport 'src/special/lambert_w.dart';
+/// @docImport 'src/special/permutation.dart';
+/// @docImport 'src/special/polylog.dart';
+/// @docImport 'src/special/trig_integral.dart';
+/// @docImport 'src/special/zeta.dart';
 library;
-
-import 'src/special/bessel.dart';
-import 'src/special/beta.dart';
-import 'src/special/binomial.dart';
-import 'src/special/digamma.dart';
-import 'src/special/elliptic.dart';
-import 'src/special/erf.dart';
-import 'src/special/exp_integral.dart';
-import 'src/special/factorial.dart';
-import 'src/special/fresnel.dart';
-import 'src/special/gamma.dart';
-import 'src/special/hypergeometric.dart';
-import 'src/special/lambert_w.dart';
-import 'src/special/permutation.dart';
-import 'src/special/polylog.dart';
-import 'src/special/trig_integral.dart';
-import 'src/special/zeta.dart';
 
 export 'src/special/bessel.dart';
 export 'src/special/beta.dart';

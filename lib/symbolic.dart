@@ -50,35 +50,32 @@
 ///   print(fn(0.0)); // 1.0
 /// }
 /// ```
+///
+/// @docImport 'src/symbolic/algebra/expand.dart' show ExpandExtension;
+/// @docImport 'src/symbolic/algebra/factor.dart' show FactorExtension;
+/// @docImport 'src/symbolic/algebra/orthogonal.dart' show chebyshevT;
+/// @docImport 'src/symbolic/algebra/rational.dart' show RationalFunctionExtension;
+/// @docImport 'src/symbolic/assumptions.dart' show Assumptions, VariableBounds;
+/// @docImport 'src/symbolic/ast.dart';
+/// @docImport 'src/symbolic/calculus/differentiation.dart' show DifferentiationExtension;
+/// @docImport 'src/symbolic/calculus/integration/integration.dart' show IntegrationExtension;
+/// @docImport 'src/symbolic/calculus/limit.dart' show LimitExtension;
+/// @docImport 'src/symbolic/calculus/multivariable.dart' show MultivariableExtension, MultivariableIterableExtension;
+/// @docImport 'src/symbolic/calculus/puiseux_series.dart' show PuiseuxSeriesExtension;
+/// @docImport 'src/symbolic/calculus/series.dart' show SeriesExtension;
+/// @docImport 'src/symbolic/calculus/summation.dart' show SummationExtension;
+/// @docImport 'src/symbolic/compiler.dart' show CompilerExtension;
+/// @docImport 'src/symbolic/compiler/evaluator.dart' show BytecodeEvaluator;
+/// @docImport 'src/symbolic/functions/fn.dart' show Fn;
+/// @docImport 'src/symbolic/linear/matrix.dart' show SymbolicMatrixExtension;
+/// @docImport 'src/symbolic/parser.dart' show ExprSyntax;
+/// @docImport 'src/symbolic/solver/ode.dart' show OdeExtension;
+/// @docImport 'src/symbolic/solver/system.dart' show SystemSolverExtension;
+/// @docImport 'src/symbolic/solver/univariate.dart' show SolverExtension;
+/// @docImport 'src/symbolic/textualization/latex.dart' show LatexExtension;
+/// @docImport 'src/symbolic/textualization/mathml.dart' show MathMlExtension;
+/// @docImport 'src/symbolic/type/expr_data_type.dart' show ExprDataType, ExprField;
 library;
-
-import 'src/symbolic/algebra/expand.dart' show ExpandExtension;
-import 'src/symbolic/algebra/factor.dart' show FactorExtension;
-import 'src/symbolic/algebra/orthogonal.dart' show chebyshevT;
-import 'src/symbolic/algebra/rational.dart' show RationalFunctionExtension;
-import 'src/symbolic/assumptions.dart' show Assumptions, VariableBounds;
-import 'src/symbolic/ast.dart';
-import 'src/symbolic/calculus/differentiation.dart'
-    show DifferentiationExtension;
-import 'src/symbolic/calculus/integration/integration.dart'
-    show IntegrationExtension;
-import 'src/symbolic/calculus/limit.dart' show LimitExtension;
-import 'src/symbolic/calculus/multivariable.dart'
-    show MultivariableExtension, MultivariableIterableExtension;
-import 'src/symbolic/calculus/puiseux_series.dart' show PuiseuxSeriesExtension;
-import 'src/symbolic/calculus/series.dart' show SeriesExtension;
-import 'src/symbolic/calculus/summation.dart' show SummationExtension;
-import 'src/symbolic/compiler.dart' show CompilerExtension;
-import 'src/symbolic/compiler/evaluator.dart' show BytecodeEvaluator;
-import 'src/symbolic/functions/fn.dart' show Fn;
-import 'src/symbolic/linear/matrix.dart' show SymbolicMatrixExtension;
-import 'src/symbolic/parser.dart' show ExprSyntax;
-import 'src/symbolic/solver/ode.dart' show OdeExtension;
-import 'src/symbolic/solver/system.dart' show SystemSolverExtension;
-import 'src/symbolic/solver/univariate.dart' show SolverExtension;
-import 'src/symbolic/textualization/latex.dart' show LatexExtension;
-import 'src/symbolic/textualization/mathml.dart' show MathMlExtension;
-import 'src/symbolic/type/expr_data_type.dart' show ExprDataType, ExprField;
 
 export 'src/symbolic/algebra/approximate.dart' show ApproximationExtension;
 export 'src/symbolic/algebra/expand.dart' show ExpandExtension;

@@ -74,18 +74,18 @@
 ///   print(df['score'].mean);
 /// }
 /// ```
+///
+/// @docImport 'acceleration.dart';
+/// @docImport 'dataframe.dart';
+/// @docImport 'linear.dart';
+/// @docImport 'numeric.dart';
+/// @docImport 'polynomial.dart';
+/// @docImport 'special.dart';
+/// @docImport 'stats.dart';
+/// @docImport 'symbolic.dart';
+/// @docImport 'tensor.dart';
+/// @docImport 'type.dart';
 library;
-
-import 'acceleration.dart';
-import 'dataframe.dart';
-import 'linear.dart';
-import 'numeric.dart';
-import 'polynomial.dart';
-import 'special.dart';
-import 'stats.dart';
-import 'symbolic.dart';
-import 'tensor.dart';
-import 'type.dart';
 
 export 'acceleration.dart';
 export 'dataframe.dart';

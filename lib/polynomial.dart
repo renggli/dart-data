@@ -64,12 +64,12 @@
 ///   print('Roots: ${p.roots}');
 /// }
 /// ```
+///
+/// @docImport 'src/polynomial/chebyshev_series.dart';
+/// @docImport 'src/polynomial/orthogonal.dart';
+/// @docImport 'src/polynomial/polynomial.dart';
+/// @docImport 'src/polynomial/rational.dart';
 library;
-
-import 'src/polynomial/chebyshev_series.dart';
-import 'src/polynomial/orthogonal.dart';
-import 'src/polynomial/polynomial.dart';
-import 'src/polynomial/rational.dart';
 
 export 'src/polynomial/chebyshev_series.dart';
 export 'src/polynomial/orthogonal.dart'

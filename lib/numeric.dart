@@ -57,33 +57,33 @@
 ///   print('Root: $root');
 /// }
 /// ```
+///
+/// @docImport 'src/numeric/calculus/derivative.dart';
+/// @docImport 'src/numeric/calculus/gradient.dart';
+/// @docImport 'src/numeric/calculus/hessian.dart';
+/// @docImport 'src/numeric/calculus/jacobian.dart';
+/// @docImport 'src/numeric/curve_fit/curve_fit.dart';
+/// @docImport 'src/numeric/fft/fft.dart';
+/// @docImport 'src/numeric/integration/integration.dart';
+/// @docImport 'src/numeric/integration/multi_integration.dart';
+/// @docImport 'src/numeric/interpolation/bicubic.dart';
+/// @docImport 'src/numeric/interpolation/bilinear.dart';
+/// @docImport 'src/numeric/interpolation/cubic_spline.dart';
+/// @docImport 'src/numeric/interpolation/linear.dart';
+/// @docImport 'src/numeric/interpolation/pchip.dart';
+/// @docImport 'src/numeric/ode/ode_event.dart';
+/// @docImport 'src/numeric/ode/ode_method.dart';
+/// @docImport 'src/numeric/ode/solve_ode.dart';
+/// @docImport 'src/numeric/optimization/linear_program.dart';
+/// @docImport 'src/numeric/optimization/minimize.dart';
+/// @docImport 'src/numeric/optimization/optimization_types.dart';
+/// @docImport 'src/numeric/root_finding/root_method.dart';
+/// @docImport 'src/numeric/root_finding/solve.dart';
+/// @docImport 'src/numeric/root_finding/solve_system.dart';
+/// @docImport 'src/numeric/sampling/sampling.dart';
+/// @docImport 'src/numeric/signal/filter.dart';
+/// @docImport 'src/numeric/signal/spectral.dart';
 library;
-
-import 'src/numeric/calculus/derivative.dart';
-import 'src/numeric/calculus/gradient.dart';
-import 'src/numeric/calculus/hessian.dart';
-import 'src/numeric/calculus/jacobian.dart';
-import 'src/numeric/curve_fit/curve_fit.dart';
-import 'src/numeric/fft/fft.dart';
-import 'src/numeric/integration/integration.dart';
-import 'src/numeric/integration/multi_integration.dart';
-import 'src/numeric/interpolation/bicubic.dart';
-import 'src/numeric/interpolation/bilinear.dart';
-import 'src/numeric/interpolation/cubic_spline.dart';
-import 'src/numeric/interpolation/linear.dart';
-import 'src/numeric/interpolation/pchip.dart';
-import 'src/numeric/ode/ode_event.dart';
-import 'src/numeric/ode/ode_method.dart';
-import 'src/numeric/ode/solve_ode.dart';
-import 'src/numeric/optimization/linear_program.dart';
-import 'src/numeric/optimization/minimize.dart';
-import 'src/numeric/optimization/optimization_types.dart';
-import 'src/numeric/root_finding/root_method.dart';
-import 'src/numeric/root_finding/solve.dart';
-import 'src/numeric/root_finding/solve_system.dart';
-import 'src/numeric/sampling/sampling.dart';
-import 'src/numeric/signal/filter.dart';
-import 'src/numeric/signal/spectral.dart';
 
 export 'src/numeric/calculus/derivative.dart';
 export 'src/numeric/calculus/gradient.dart';

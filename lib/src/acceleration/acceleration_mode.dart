@@ -1,4 +1,5 @@
-import 'acceleration_error.dart';
+/// @docImport 'acceleration_error.dart';
+library;
 
 /// Execution mode for numerical backend acceleration.
 enum AccelerationMode {
