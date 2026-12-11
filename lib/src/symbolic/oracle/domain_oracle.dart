@@ -383,22 +383,22 @@ final class DomainOracle {
       final diff = rel.left - rel.right;
       if (diff == expr) {
         return switch (rel.op) {
-          RelOp.greaterThan => Sign.positive,
-          RelOp.greaterEqual => Sign.nonNegative,
-          RelOp.lessThan => Sign.negative,
-          RelOp.lessEqual => Sign.nonPositive,
-          RelOp.equal => Sign.zero,
-          RelOp.notEqual => Sign.nonZero,
+          RelationalOp.greaterThan => Sign.positive,
+          RelationalOp.greaterEqual => Sign.nonNegative,
+          RelationalOp.lessThan => Sign.negative,
+          RelationalOp.lessEqual => Sign.nonPositive,
+          RelationalOp.equal => Sign.zero,
+          RelationalOp.notEqual => Sign.nonZero,
         };
       }
       if (-diff == expr) {
         return switch (rel.op) {
-          RelOp.greaterThan => Sign.negative,
-          RelOp.greaterEqual => Sign.nonPositive,
-          RelOp.lessThan => Sign.positive,
-          RelOp.lessEqual => Sign.nonNegative,
-          RelOp.equal => Sign.zero,
-          RelOp.notEqual => Sign.nonZero,
+          RelationalOp.greaterThan => Sign.negative,
+          RelationalOp.greaterEqual => Sign.nonPositive,
+          RelationalOp.lessThan => Sign.positive,
+          RelationalOp.lessEqual => Sign.nonNegative,
+          RelationalOp.equal => Sign.zero,
+          RelationalOp.notEqual => Sign.nonZero,
         };
       }
     }

@@ -42,7 +42,8 @@ List<Map<String, Expr>> solvePolynomialSystemEquations(
   final normalizedEqs = [
     for (final e in equations)
       (switch (e) {
-        Relational(op: RelOp.equal, :final left, :final right) => left - right,
+        Relational(op: RelationalOp.equal, :final left, :final right) =>
+          left - right,
         _ => e,
       }).expand(assumptions: assumptions).simplify(assumptions: assumptions),
   ];

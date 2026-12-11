@@ -69,7 +69,7 @@ extension NumericSeriesExtension<T extends num> on Series<T> {
   /// returned mask.
   BoolSeries equalTo(Object? other) {
     if (other == null) {
-      return _nullCheckBoolSeries(name: name, matchNull: true);
+      return _nullCheckBoolSeries(this, name: name, matchNull: true);
     }
     return _binaryComparison(other, (a, b) => a == b);
   }
@@ -82,7 +82,7 @@ extension NumericSeriesExtension<T extends num> on Series<T> {
   /// returned mask.
   BoolSeries notEqualTo(Object? other) {
     if (other == null) {
-      return _nullCheckBoolSeries(name: name, matchNull: false);
+      return _nullCheckBoolSeries(this, name: name, matchNull: false);
     }
     return _binaryComparison(other, (a, b) => a != b);
   }
@@ -391,7 +391,7 @@ extension BoolSeriesExtension on BoolSeries {
   /// or `null`.
   BoolSeries equalTo(Object? other) {
     if (other == null) {
-      return _nullCheckBoolSeries(name: name, matchNull: true);
+      return _nullCheckBoolSeries(this, name: name, matchNull: true);
     }
     return _compareBool(other, expectEqual: true);
   }
@@ -400,7 +400,7 @@ extension BoolSeriesExtension on BoolSeries {
   /// or `null`.
   BoolSeries notEqualTo(Object? other) {
     if (other == null) {
-      return _nullCheckBoolSeries(name: name, matchNull: false);
+      return _nullCheckBoolSeries(this, name: name, matchNull: false);
     }
     return _compareBool(other, expectEqual: false);
   }
@@ -472,7 +472,7 @@ extension StringSeriesExtension on StringSeries {
   /// [Series<String>], or `null`.
   BoolSeries equalTo(Object? other) {
     if (other == null) {
-      return _nullCheckBoolSeries(name: name, matchNull: true);
+      return _nullCheckBoolSeries(this, name: name, matchNull: true);
     }
     return _compareStrings(other, expectEqual: true);
   }
@@ -481,7 +481,7 @@ extension StringSeriesExtension on StringSeries {
   /// [Series<String>], or `null`.
   BoolSeries notEqualTo(Object? other) {
     if (other == null) {
-      return _nullCheckBoolSeries(name: name, matchNull: false);
+      return _nullCheckBoolSeries(this, name: name, matchNull: false);
     }
     return _compareStrings(other, expectEqual: false);
   }
@@ -561,15 +561,14 @@ extension StringSeriesExtension on StringSeries {
   }
 }
 
-extension on Series<Object?> {
-  BoolSeries _nullCheckBoolSeries({
-    required String name,
-    required bool matchNull,
-  }) => BoolSeries(
-    name: name,
-    data: [for (var i = 0; i < length; i++) isNull(i) == matchNull],
-  );
-}
+BoolSeries _nullCheckBoolSeries(
+  Series<Object?> series, {
+  required String name,
+  required bool matchNull,
+}) => BoolSeries(
+  name: name,
+  data: [for (var i = 0; i < series.length; i++) series.isNull(i) == matchNull],
+);
 
 bool _bytesEqual(List<int> a, List<int> b) {
   if (a.length != b.length) return false;

@@ -120,44 +120,44 @@ void _recordConstantBound(Relational rel, Map<String, VariableBounds> out) {
   final prev = out[varName] ?? VariableBounds.unbounded;
 
   switch (op) {
-    case RelOp.greaterThan:
+    case RelationalOp.greaterThan:
       out[varName] = VariableBounds(
         lower: bound,
         lowerInclusive: false,
         upper: prev.upper,
         upperInclusive: prev.upperInclusive,
       );
-    case RelOp.greaterEqual:
+    case RelationalOp.greaterEqual:
       out[varName] = VariableBounds(
         lower: bound,
         lowerInclusive: true,
         upper: prev.upper,
         upperInclusive: prev.upperInclusive,
       );
-    case RelOp.lessThan:
+    case RelationalOp.lessThan:
       out[varName] = VariableBounds(
         lower: prev.lower,
         lowerInclusive: prev.lowerInclusive,
         upper: bound,
         upperInclusive: false,
       );
-    case RelOp.lessEqual:
+    case RelationalOp.lessEqual:
       out[varName] = VariableBounds(
         lower: prev.lower,
         lowerInclusive: prev.lowerInclusive,
         upper: bound,
         upperInclusive: true,
       );
-    case RelOp.equal || RelOp.notEqual:
+    case RelationalOp.equal || RelationalOp.notEqual:
       break;
   }
 }
 
-RelOp _flipRelOp(RelOp op) => switch (op) {
-  RelOp.greaterThan => RelOp.lessThan,
-  RelOp.greaterEqual => RelOp.lessEqual,
-  RelOp.lessThan => RelOp.greaterThan,
-  RelOp.lessEqual => RelOp.greaterEqual,
-  RelOp.equal => RelOp.equal,
-  RelOp.notEqual => RelOp.notEqual,
+RelationalOp _flipRelOp(RelationalOp op) => switch (op) {
+  RelationalOp.greaterThan => RelationalOp.lessThan,
+  RelationalOp.greaterEqual => RelationalOp.lessEqual,
+  RelationalOp.lessThan => RelationalOp.greaterThan,
+  RelationalOp.lessEqual => RelationalOp.greaterEqual,
+  RelationalOp.equal => RelationalOp.equal,
+  RelationalOp.notEqual => RelationalOp.notEqual,
 };

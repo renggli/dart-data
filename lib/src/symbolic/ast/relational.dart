@@ -1,7 +1,7 @@
 part of '../ast.dart';
 
 /// Comparison operator for a [Relational] expression.
-enum RelOp {
+enum RelationalOp {
   /// Strict less-than `left < right`.
   lessThan('<', '<', '&lt;'),
 
@@ -40,29 +40,30 @@ final class Relational extends Expr {
 
   /// Creates `left < right`.
   factory lessThan(Expr left, Expr right) =>
-      Relational(RelOp.lessThan, left, right);
+      Relational(RelationalOp.lessThan, left, right);
 
   /// Creates `left <= right`.
   factory lessEqual(Expr left, Expr right) =>
-      Relational(RelOp.lessEqual, left, right);
+      Relational(RelationalOp.lessEqual, left, right);
 
   /// Creates `left > right`.
   factory greaterThan(Expr left, Expr right) =>
-      Relational(RelOp.greaterThan, left, right);
+      Relational(RelationalOp.greaterThan, left, right);
 
   /// Creates `left >= right`.
   factory greaterEqual(Expr left, Expr right) =>
-      Relational(RelOp.greaterEqual, left, right);
+      Relational(RelationalOp.greaterEqual, left, right);
 
   /// Creates `left == right`.
-  factory equal(Expr left, Expr right) => Relational(RelOp.equal, left, right);
+  factory equal(Expr left, Expr right) =>
+      Relational(RelationalOp.equal, left, right);
 
   /// Creates `left != right`.
   factory notEqual(Expr left, Expr right) =>
-      Relational(RelOp.notEqual, left, right);
+      Relational(RelationalOp.notEqual, left, right);
 
   /// Comparison operator.
-  final RelOp op;
+  final RelationalOp op;
 
   /// Left-hand expression.
   final Expr left;

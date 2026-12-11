@@ -52,7 +52,7 @@ List<Expr> solveEquation(
   required Assumptions assumptions,
 }) {
   final effectiveDomain = assumptions.domainOf(variable);
-  final normalized = expr is Relational && expr.op == RelOp.equal
+  final normalized = expr is Relational && expr.op == RelationalOp.equal
       ? expr.left - expr.right
       : expr;
   final rawRoots = _solveUnfiltered(expr, variable, assumptions);
@@ -191,7 +191,7 @@ List<Expr> _solveUnfiltered(
   String variable,
   Assumptions assumptions,
 ) {
-  if (expr case Relational(op: RelOp.equal, :final left, :final right)) {
+  if (expr case Relational(op: RelationalOp.equal, :final left, :final right)) {
     expr = left - right;
   }
   expr = expr.simplify(assumptions: assumptions);

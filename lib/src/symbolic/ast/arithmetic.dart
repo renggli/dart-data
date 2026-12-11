@@ -374,7 +374,7 @@ final class Mul extends Expr {
 
     Number coeff = IntegerNumber.one;
     final baseExps = <Expr, Expr>{};
-    Map<(String, Expr), int>? orderTerms;
+    Map<({String variable, Expr point}), int>? orderTerms;
 
     for (var i = 0; i < flat.length; i++) {
       final f = flat[i];
@@ -386,8 +386,8 @@ final class Mul extends Expr {
         continue;
       }
       if (f is OrderTerm) {
-        final map = orderTerms ??= <(String, Expr), int>{};
-        final key = (f.variable, f.point);
+        final map = orderTerms ??= <({String variable, Expr point}), int>{};
+        final key = (variable: f.variable, point: f.point);
         map[key] = (map[key] ?? 0) + f.order;
         continue;
       }
@@ -439,10 +439,9 @@ final class Mul extends Expr {
     }
 
     if (orderTerms != null) {
-      for (final entry in orderTerms.entries) {
-        remaining.add(
-          OrderTerm(entry.key.$1, entry.value, point: entry.key.$2),
-        );
+      for (final MapEntry(key: (:variable, :point), value: order)
+          in orderTerms.entries) {
+        remaining.add(OrderTerm(variable, order, point: point));
       }
     }
 

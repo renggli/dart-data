@@ -667,18 +667,18 @@ Expr antiDerivPiecewise(
 
 Expr? _extractBoundaryPoint(Expr cond, String variable) => switch (cond) {
   Relational(
-    op: RelOp.lessThan ||
-        RelOp.lessEqual ||
-        RelOp.greaterThan ||
-        RelOp.greaterEqual,
+    op: RelationalOp.lessThan ||
+        RelationalOp.lessEqual ||
+        RelationalOp.greaterThan ||
+        RelationalOp.greaterEqual,
     left: Variable(:final name),
     right: final bound,
   ) ||
   Relational(
-    op: RelOp.lessThan ||
-        RelOp.lessEqual ||
-        RelOp.greaterThan ||
-        RelOp.greaterEqual,
+    op: RelationalOp.lessThan ||
+        RelationalOp.lessEqual ||
+        RelationalOp.greaterThan ||
+        RelationalOp.greaterEqual,
     left: final bound,
     right: Variable(:final name),
   ) when name == variable && !bound.dependsOn(variable) => bound,

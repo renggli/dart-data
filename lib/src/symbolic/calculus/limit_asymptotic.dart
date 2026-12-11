@@ -302,16 +302,20 @@ bool? _evalRelationAtPosInf(Relational relation, String variable) {
   final sign = asymptoticSignAtInfinity(diff, variable);
   if (sign != 0) {
     return switch (relation.op) {
-      RelOp.greaterThan || RelOp.greaterEqual => sign > 0,
-      RelOp.lessThan || RelOp.lessEqual => sign < 0,
-      RelOp.equal => false,
-      RelOp.notEqual => true,
+      RelationalOp.greaterThan || RelationalOp.greaterEqual => sign > 0,
+      RelationalOp.lessThan || RelationalOp.lessEqual => sign < 0,
+      RelationalOp.equal => false,
+      RelationalOp.notEqual => true,
     };
   }
   if (diff is Number && diff.isZero) {
     return switch (relation.op) {
-      RelOp.greaterEqual || RelOp.lessEqual || RelOp.equal => true,
-      RelOp.greaterThan || RelOp.lessThan || RelOp.notEqual => false,
+      RelationalOp.greaterEqual ||
+      RelationalOp.lessEqual ||
+      RelationalOp.equal => true,
+      RelationalOp.greaterThan ||
+      RelationalOp.lessThan ||
+      RelationalOp.notEqual => false,
     };
   }
   if (relation.freeVariables.difference({variable}).isNotEmpty) {

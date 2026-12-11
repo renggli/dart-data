@@ -76,7 +76,11 @@ Expr _solveOde(
     );
   }
   final Expr eq;
-  if (equation case Relational(op: RelOp.equal, :final left, :final right)) {
+  if (equation case Relational(
+    op: RelationalOp.equal,
+    :final left,
+    :final right,
+  )) {
     eq = left - right;
   } else if (equation is Relational) {
     throw ArgumentError.value(

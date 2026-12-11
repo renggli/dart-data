@@ -16,12 +16,12 @@ Expr simplifyRelational(Relational expr, {required Assumptions assumptions}) {
   if (left is RealNumeric && right is RealNumeric) {
     final cmp = left.compareTo(right);
     final matched = switch (expr.op) {
-      RelOp.lessThan => cmp < 0,
-      RelOp.lessEqual => cmp <= 0,
-      RelOp.greaterThan => cmp > 0,
-      RelOp.greaterEqual => cmp >= 0,
-      RelOp.equal => cmp == 0,
-      RelOp.notEqual => cmp != 0,
+      RelationalOp.lessThan => cmp < 0,
+      RelationalOp.lessEqual => cmp <= 0,
+      RelationalOp.greaterThan => cmp > 0,
+      RelationalOp.greaterEqual => cmp >= 0,
+      RelationalOp.equal => cmp == 0,
+      RelationalOp.notEqual => cmp != 0,
     };
     return matched ? IntegerNumber.one : IntegerNumber.zero;
   }
@@ -31,20 +31,33 @@ Expr simplifyRelational(Relational expr, {required Assumptions assumptions}) {
       isProvenReal(right, assumptions)) {
     final diffSign = inferSign(left - right, assumptions: assumptions);
     final decided = switch ((expr.op, diffSign)) {
-      (RelOp.lessThan, Sign.negative) => true,
-      (RelOp.lessThan, Sign.zero || Sign.positive || Sign.nonNegative) => false,
-      (RelOp.lessEqual, Sign.negative || Sign.zero || Sign.nonPositive) => true,
-      (RelOp.lessEqual, Sign.positive) => false,
-      (RelOp.greaterThan, Sign.positive) => true,
-      (RelOp.greaterThan, Sign.zero || Sign.negative || Sign.nonPositive) =>
+      (RelationalOp.lessThan, Sign.negative) => true,
+      (RelationalOp.lessThan, Sign.zero || Sign.positive || Sign.nonNegative) =>
         false,
-      (RelOp.greaterEqual, Sign.positive || Sign.zero || Sign.nonNegative) =>
+      (
+        RelationalOp.lessEqual,
+        Sign.negative || Sign.zero || Sign.nonPositive,
+      ) =>
         true,
-      (RelOp.greaterEqual, Sign.negative) => false,
-      (RelOp.equal, Sign.zero) => true,
-      (RelOp.equal, Sign.negative || Sign.positive || Sign.nonZero) => false,
-      (RelOp.notEqual, Sign.negative || Sign.positive || Sign.nonZero) => true,
-      (RelOp.notEqual, Sign.zero) => false,
+      (RelationalOp.lessEqual, Sign.positive) => false,
+      (RelationalOp.greaterThan, Sign.positive) => true,
+      (
+        RelationalOp.greaterThan,
+        Sign.zero || Sign.negative || Sign.nonPositive,
+      ) =>
+        false,
+      (
+        RelationalOp.greaterEqual,
+        Sign.positive || Sign.zero || Sign.nonNegative,
+      ) =>
+        true,
+      (RelationalOp.greaterEqual, Sign.negative) => false,
+      (RelationalOp.equal, Sign.zero) => true,
+      (RelationalOp.equal, Sign.negative || Sign.positive || Sign.nonZero) =>
+        false,
+      (RelationalOp.notEqual, Sign.negative || Sign.positive || Sign.nonZero) =>
+        true,
+      (RelationalOp.notEqual, Sign.zero) => false,
       _ => null,
     };
     if (decided != null) {

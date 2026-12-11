@@ -91,7 +91,8 @@ List<Map<String, Expr>> solveEquations(
 
   for (final rawEq in equations) {
     final diff = switch (rawEq) {
-      Relational(op: RelOp.equal, :final left, :final right) => left - right,
+      Relational(op: RelationalOp.equal, :final left, :final right) =>
+        left - right,
       _ => rawEq,
     };
     _collectDenominatorBases(diff, varSet, denominators);

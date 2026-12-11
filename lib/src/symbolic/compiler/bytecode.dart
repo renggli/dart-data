@@ -486,12 +486,12 @@ BytecodeEvaluator compileToBytecode(
         final dst = resolveDst(target, cseReg != null ? expr : null);
         emitBinaryOp(
           switch (op) {
-            RelOp.lessThan => Op.relLt,
-            RelOp.lessEqual => Op.relLe,
-            RelOp.greaterThan => Op.relGt,
-            RelOp.greaterEqual => Op.relGe,
-            RelOp.equal => Op.relEq,
-            RelOp.notEqual => Op.relNe,
+            RelationalOp.lessThan => Op.relLt,
+            RelationalOp.lessEqual => Op.relLe,
+            RelationalOp.greaterThan => Op.relGt,
+            RelationalOp.greaterEqual => Op.relGe,
+            RelationalOp.equal => Op.relEq,
+            RelationalOp.notEqual => Op.relNe,
           },
           left,
           right,

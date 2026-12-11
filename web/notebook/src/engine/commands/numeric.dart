@@ -76,7 +76,7 @@ final List<Command> numericCommands = [
     examples: ['nsolve(cos(x) = x, x, range: 0..1)'],
     run: (args, _) {
       final raw = args.expr('eq');
-      final expr = raw is Relational && raw.op == RelOp.equal
+      final expr = raw is Relational && raw.op == RelationalOp.equal
           ? raw.left - raw.right
           : raw;
       final v = inferVariable(expr, args.symbolOrNull('var'));
@@ -194,7 +194,7 @@ final List<Command> numericCommands = [
       }
       final fns = [
         for (final raw in rawEqs)
-          (raw is Relational && raw.op == RelOp.equal
+          (raw is Relational && raw.op == RelationalOp.equal
                   ? raw.left - raw.right
                   : raw)
               .toVectorFunction(vars),

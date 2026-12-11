@@ -365,7 +365,9 @@ final List<Command> plotCommands = [
     examples: ['ode(-y, y, t, y0: 1, t: 0..5)'],
     run: (args, _) {
       var rhs = args.expr('rhs');
-      if (rhs case Relational(op: RelOp.equal, :final right)) rhs = right;
+      if (rhs case Relational(op: RelationalOp.equal, :final right)) {
+        rhs = right;
+      }
       final yVar = args.symbolOrNull('yVar') ?? 'y';
       final tVar = args.symbolOrNull('tVar') ?? 't';
       final y0 = args.doubleVal('y0');

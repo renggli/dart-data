@@ -464,12 +464,17 @@ void main() {
     });
 
     test('parses relational operators', () {
-      check((Expr.parse('x = 1') as Relational).op).equals(RelOp.equal);
-      check((Expr.parse('x != 0') as Relational).op).equals(RelOp.notEqual);
-      check((Expr.parse('x < 2') as Relational).op).equals(RelOp.lessThan);
-      check((Expr.parse('x <= 2') as Relational).op).equals(RelOp.lessEqual);
-      check((Expr.parse('x > 0') as Relational).op).equals(RelOp.greaterThan);
-      check((Expr.parse('x >= 0') as Relational).op).equals(RelOp.greaterEqual);
+      check((Expr.parse('x = 1') as Relational).op).equals(RelationalOp.equal);
+      check((Expr.parse('x != 0') as Relational).op)
+          .equals(RelationalOp.notEqual);
+      check((Expr.parse('x < 2') as Relational).op)
+          .equals(RelationalOp.lessThan);
+      check((Expr.parse('x <= 2') as Relational).op)
+          .equals(RelationalOp.lessEqual);
+      check((Expr.parse('x > 0') as Relational).op)
+          .equals(RelationalOp.greaterThan);
+      check((Expr.parse('x >= 0') as Relational).op)
+          .equals(RelationalOp.greaterEqual);
     });
 
     test('standardFunctions covers built-in functions', () {

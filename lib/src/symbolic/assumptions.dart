@@ -338,13 +338,13 @@ final class Assumptions {
             final mask = _relationMaskOfZeroOp(op, flipped: flipped);
             if (mask != 0) {
               final domain =
-                  (op != RelOp.notEqual && curr.domains[name] == null)
+                  (op != RelationalOp.notEqual && curr.domains[name] == null)
                   ? VariableDomain.real
                   : null;
               return curr._withPropertyMask(name, mask, domain: domain);
             }
-          } else if (op != RelOp.equal &&
-              op != RelOp.notEqual &&
+          } else if (op != RelationalOp.equal &&
+              op != RelationalOp.notEqual &&
               (curr.domains[name] ?? curr.defaultDomain) ==
                   VariableDomain.unknown) {
             return curr.withReal(name);
@@ -424,26 +424,26 @@ final class Assumptions {
     return mask;
   }
 
-  static int _relationMaskOfZeroOp(RelOp op, {required bool flipped}) {
+  static int _relationMaskOfZeroOp(RelationalOp op, {required bool flipped}) {
     final effectiveOp = flipped
         ? switch (op) {
-            RelOp.greaterThan => RelOp.lessThan,
-            RelOp.greaterEqual => RelOp.lessEqual,
-            RelOp.lessThan => RelOp.greaterThan,
-            RelOp.lessEqual => RelOp.greaterEqual,
-            RelOp.equal => RelOp.equal,
-            RelOp.notEqual => RelOp.notEqual,
+            RelationalOp.greaterThan => RelationalOp.lessThan,
+            RelationalOp.greaterEqual => RelationalOp.lessEqual,
+            RelationalOp.lessThan => RelationalOp.greaterThan,
+            RelationalOp.lessEqual => RelationalOp.greaterEqual,
+            RelationalOp.equal => RelationalOp.equal,
+            RelationalOp.notEqual => RelationalOp.notEqual,
           }
         : op;
     return switch (effectiveOp) {
-      RelOp.greaterThan =>
+      RelationalOp.greaterThan =>
         _kPropReal | _kPropPositive | _kPropNonNegative | _kPropNonZero,
-      RelOp.greaterEqual => _kPropReal | _kPropNonNegative,
-      RelOp.lessThan =>
+      RelationalOp.greaterEqual => _kPropReal | _kPropNonNegative,
+      RelationalOp.lessThan =>
         _kPropReal | _kPropNegative | _kPropNonPositive | _kPropNonZero,
-      RelOp.lessEqual => _kPropReal | _kPropNonPositive,
-      RelOp.notEqual => _kPropNonZero,
-      RelOp.equal => 0,
+      RelationalOp.lessEqual => _kPropReal | _kPropNonPositive,
+      RelationalOp.notEqual => _kPropNonZero,
+      RelationalOp.equal => 0,
     };
   }
 
@@ -454,7 +454,7 @@ final class Assumptions {
         if (otherSide is Number && otherSide.isZero) {
           return _relationMaskOfZeroOp(rel.op, flipped: flipped);
         }
-        if (rel.op != RelOp.equal && rel.op != RelOp.notEqual) {
+        if (rel.op != RelationalOp.equal && rel.op != RelationalOp.notEqual) {
           return _kPropReal;
         }
       }

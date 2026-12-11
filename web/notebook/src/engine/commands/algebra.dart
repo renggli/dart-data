@@ -120,7 +120,7 @@ final List<Command> algebraCommands = [
     run: (args, _) {
       var expr = args.expr('expr');
       for (final item in args.rest) {
-        if (item is Relational && item.op == RelOp.equal) {
+        if (item is Relational && item.op == RelationalOp.equal) {
           if (item.left case Variable(:final name)) {
             expr = expr.substitute(name, item.right);
             continue;
