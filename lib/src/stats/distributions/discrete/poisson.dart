@@ -10,7 +10,7 @@ import '../utils.dart';
 /// The Poisson distribution with arrival rate [rate] (λ > 0).
 ///
 /// See https://en.wikipedia.org/wiki/Poisson_distribution.
-class PoissonDistribution extends DiscreteDistribution {
+final class PoissonDistribution extends DiscreteDistribution {
   /// A Poisson distribution with expected arrival [rate] λ.
   new(this.rate) {
     if (!rate.isFinite || rate <= 0) {

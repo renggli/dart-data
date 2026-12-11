@@ -27,7 +27,7 @@ import 'series.dart';
 /// print(series.isNull(1)); // true
 /// final bytes = series.getBytes(2); // UTF-8 view of 'Bob'
 /// ```
-class StringSeries extends Series<String> {
+final class StringSeries extends Series<String> {
   /// Constructs a [StringSeries] from raw buffers.
   new({
     required this.name,

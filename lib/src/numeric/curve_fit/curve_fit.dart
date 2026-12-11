@@ -341,7 +341,7 @@ multipleLinearRegression(
 }
 
 /// Result of non-linear parametric curve fitting.
-class CurveFitResult {
+final class CurveFitResult {
   /// Creates a [CurveFitResult].
   const new({
     required this.parameters,

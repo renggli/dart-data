@@ -9,7 +9,7 @@ import '../utils.dart';
 /// Continuous uniform distribution between [min] and [max].
 ///
 /// See https://en.wikipedia.org/wiki/Continuous_uniform_distribution.
-class UniformDistribution extends ContinuousDistribution {
+final class UniformDistribution extends ContinuousDistribution {
   /// Creates a continuous uniform distribution with bounds [min] and [max].
   new(this.min, this.max) {
     if (!min.isFinite) {

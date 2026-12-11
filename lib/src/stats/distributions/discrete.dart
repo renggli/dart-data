@@ -6,7 +6,7 @@ import 'continuous/normal.dart';
 import 'errors.dart';
 
 /// Abstract base class for discrete probability distributions over [int].
-abstract class DiscreteDistribution extends Distribution<int> {
+abstract base class DiscreteDistribution extends Distribution<int> {
   /// Abstract constant constructor for subclassing [DiscreteDistribution].
   const new();
 

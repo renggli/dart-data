@@ -25,7 +25,7 @@ import 'csc_matrix.dart';
 ///   type: DataType.float64,
 /// );
 /// ```
-class CsrMatrix<T> implements LinearOperator<T> {
+final class CsrMatrix<T> implements LinearOperator<T> {
   /// Creates a Compressed Sparse Row (CSR) matrix from row pointers, column
   /// indices, and values.
   new({

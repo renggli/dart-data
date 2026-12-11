@@ -17,7 +17,7 @@ enum AlternativeHypothesis {
 
 /// Result of a hypothesis test.
 @immutable
-class HypothesisTestResult with ToStringPrinter {
+final class HypothesisTestResult with ToStringPrinter {
   /// Creates a [HypothesisTestResult] summarizing a statistical test.
   const new({
     required this.testName,

@@ -36,7 +36,7 @@ extension SvdMatrixExtension<T extends num> on Matrix<T> {
 /// final svd = a.svd;
 /// print(svd.s); // [4.0, 3.0]
 /// ```
-class SingularValueDecomposition {
+final class SingularValueDecomposition {
   /// Computes the SVD of [matrix].
   factory(Matrix<num> matrix, {bool computeVectors = true}) {
     final rowsA = matrix.rowCount;

@@ -3,7 +3,7 @@ import 'ode_event.dart';
 
 /// Trajectory of an ODE simulation containing time points [t], state vectors
 /// [y], detected [events], and optional continuous dense output ([at]).
-class OdeSolution {
+final class OdeSolution {
   /// Constructs an ODE solution.
   const new({
     required this.t,

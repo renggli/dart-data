@@ -2,7 +2,7 @@ import 'package:meta/meta.dart';
 
 /// Encapsulates a mathematical field.
 @immutable
-abstract class Field<T> {
+abstract base class Field<T> {
   /// Default const constructor for subclasses.
   const new();
 
@@ -84,7 +84,7 @@ abstract class Field<T> {
 
 /// An algebraic field extended with norm, square root, power, and
 /// transcendental functions.
-abstract class ExtendedField<T> extends Field<T> {
+abstract base class ExtendedField<T> extends Field<T> {
   /// Default const constructor for subclasses.
   const new();
 }

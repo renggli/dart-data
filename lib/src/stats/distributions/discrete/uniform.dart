@@ -10,7 +10,7 @@ import '../utils.dart';
 /// inclusive.
 ///
 /// See https://en.wikipedia.org/wiki/Discrete_uniform_distribution.
-class DiscreteUniformDistribution extends DiscreteDistribution {
+final class DiscreteUniformDistribution extends DiscreteDistribution {
   /// A discrete uniform distribution with integer bounds [min] and [max].
   new(this.min, this.max) {
     if (min > max) {

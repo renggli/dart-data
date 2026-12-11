@@ -8,7 +8,7 @@ import 'series.dart';
 
 /// Base columnar series storing 64-bit microsecond temporal values alongside an
 /// optional [ValidityMask].
-abstract class _MicrosTemporalSeries<T extends Comparable<Object>>
+abstract base class _MicrosTemporalSeries<T extends Comparable<Object>>
     extends Series<T> {
   new({required this.name, required this.microseconds, this.mask})
     : length = microseconds.length {
@@ -227,7 +227,7 @@ abstract class _MicrosTemporalSeries<T extends Comparable<Object>>
 ///
 /// Input timestamps are normalized to UTC and stored in a compact microsecond
 /// buffer with an optional [ValidityMask] bitmask for nulls.
-class DateTimeSeries extends _MicrosTemporalSeries<DateTime> {
+final class DateTimeSeries extends _MicrosTemporalSeries<DateTime> {
   /// Constructs a [DateTimeSeries] from raw epoch [microseconds] storage.
   new({required super.name, required super.microseconds, super.mask});
 
@@ -293,7 +293,7 @@ class DateTimeSeries extends _MicrosTemporalSeries<DateTime> {
 }
 
 /// Columnar series of [Duration] values stored as 64-bit microsecond integers.
-class DurationSeries extends _MicrosTemporalSeries<Duration> {
+final class DurationSeries extends _MicrosTemporalSeries<Duration> {
   /// Constructs a [DurationSeries] from raw [microseconds] storage.
   new({required super.name, required super.microseconds, super.mask});
 

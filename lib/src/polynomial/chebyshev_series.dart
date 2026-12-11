@@ -29,7 +29,7 @@ import 'polynomial.dart';
 /// );
 /// final approx = series.evaluate(0.3);
 /// ```
-class ChebyshevSeries {
+final class ChebyshevSeries {
   /// Constructs a Chebyshev series from [coefficients] in ascending order
   /// `[c_0, c_1, ..., c_n]` over the domain `[a, b]` (defaulting to `[-1, 1]`).
   ///

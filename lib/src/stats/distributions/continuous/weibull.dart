@@ -16,7 +16,7 @@ import '../utils.dart';
 /// final distribution = WeibullDistribution(1, 1);
 /// print(distribution.mean);  // 1.0
 /// ```
-class WeibullDistribution extends ContinuousDistribution {
+final class WeibullDistribution extends ContinuousDistribution {
   /// A Weibull distribution with parameters [shape] k and [scale] λ.
   new(this.shape, this.scale) {
     if (!shape.isFinite || shape <= 0) {

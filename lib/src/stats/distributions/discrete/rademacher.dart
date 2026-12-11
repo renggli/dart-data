@@ -13,7 +13,7 @@ import '../utils.dart';
 /// final distribution = RademacherDistribution();
 /// print(distribution.probability(1));  // 0.5
 /// ```
-class RademacherDistribution extends DiscreteDistribution {
+final class RademacherDistribution extends DiscreteDistribution {
   /// A Rademacher distribution.
   const new();
 

@@ -14,7 +14,8 @@ import '../utils.dart';
 /// μ and [covariance] matrix Σ.
 ///
 /// See https://en.wikipedia.org/wiki/Multivariate_normal_distribution.
-class MultivariateNormalDistribution extends MultivariateDistribution<double> {
+final class MultivariateNormalDistribution
+    extends MultivariateDistribution<double> {
   /// Constructs a multivariate normal distribution with given [mean] and
   /// [covariance].
   new(Vector<double> mean, Matrix<double> covariance)

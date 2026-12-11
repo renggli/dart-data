@@ -10,7 +10,7 @@ import '../utils.dart';
 /// The exponential distribution with rate parameter [rate] (λ > 0).
 ///
 /// See https://en.wikipedia.org/wiki/Exponential_distribution.
-class ExponentialDistribution extends ContinuousDistribution {
+final class ExponentialDistribution extends ContinuousDistribution {
   /// An exponential distribution with [rate] λ.
   new(this.rate) {
     if (!rate.isFinite || rate <= 0) {

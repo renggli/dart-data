@@ -11,7 +11,7 @@ import '../utils.dart';
 /// [standardDeviation] σ.
 ///
 /// See https://en.wikipedia.org/wiki/Normal_distribution.
-class NormalDistribution extends ContinuousDistribution {
+final class NormalDistribution extends ContinuousDistribution {
   /// A normal distribution with parameters [mean] μ and
   /// [standardDeviation] σ.
   new(this.mean, this.standardDeviation) {

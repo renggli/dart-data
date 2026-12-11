@@ -43,7 +43,7 @@ extension _RationalOrdering on RationalNumber {
 
 /// Truncated formal Puiseux series with sorted rational exponents:
 /// `sum_{q in Q, q < N} c_q * (x - a)^q + O((x - a)^N)`.
-class PuiseuxSeries {
+final class PuiseuxSeries {
   /// Creates a truncated Puiseux series with sparse rational-exponent
   /// [coefficients] strictly below [order].
   new(

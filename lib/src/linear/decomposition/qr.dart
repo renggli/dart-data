@@ -34,7 +34,7 @@ extension QrMatrixExtension<T> on Matrix<T> {
 /// final q = qr.q;
 /// final r = qr.r;
 /// ```
-class QrDecomposition<T> {
+final class QrDecomposition<T> {
   /// Computes the QR decomposition of [matrix].
   new(Matrix<T> matrix)
     : _m = matrix.rowCount,

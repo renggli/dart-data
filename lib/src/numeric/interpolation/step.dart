@@ -2,7 +2,7 @@ import 'interpolator.dart';
 import 'search.dart';
 
 /// 1D Nearest neighbor interpolation.
-class NearestInterpolation implements Interpolator {
+final class NearestInterpolation implements Interpolator {
   /// Constructs a nearest-neighbor interpolator from strictly increasing points
   /// [xs] and [ys].
   new(Iterable<num> xs, Iterable<num> ys, {this.preferLower = true})
@@ -35,7 +35,7 @@ class NearestInterpolation implements Interpolator {
 }
 
 /// 1D Step-wise previous value interpolation.
-class PreviousInterpolation implements Interpolator {
+final class PreviousInterpolation implements Interpolator {
   /// Constructs a step-wise previous interpolator from strictly increasing
   /// points [xs] and [ys].
   new(Iterable<num> xs, Iterable<num> ys, {this.left = double.nan})
@@ -61,7 +61,7 @@ class PreviousInterpolation implements Interpolator {
 }
 
 /// 1D Step-wise next value interpolation.
-class NextInterpolation implements Interpolator {
+final class NextInterpolation implements Interpolator {
   /// Constructs a step-wise next interpolator from strictly increasing points
   /// [xs] and [ys].
   new(Iterable<num> xs, Iterable<num> ys, {this.right = double.nan})

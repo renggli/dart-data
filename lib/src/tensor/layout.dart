@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 /// Range and step specification along an axis for multi-axis tensor slicing.
-class Slice {
+final class Slice {
   /// Creates a slice with optional [start], [end], and [step].
   const new({this.start, this.end, this.step = 1})
     : assert(step != 0, 'Slice step cannot be zero');
@@ -46,7 +46,7 @@ class Slice {
 /// final layout = Layout(shape: [2, 3]);
 /// final index = layout.toIndex([1, 2]); // 5
 /// ```
-class Layout {
+final class Layout {
   /// Creates a strided multi-dimensional layout descriptor.
   ///
   /// Computes canonical row-major strides if [strides] is omitted.

@@ -4,7 +4,7 @@ import 'interpolator.dart';
 
 /// Polynomial interpolation through sample points using Lagrange barycentric
 /// formula.
-class LagrangeInterpolation implements Interpolator {
+final class LagrangeInterpolation implements Interpolator {
   /// Constructs a Lagrange polynomial interpolator through finite sample points
   /// [xs] and [ys].
   new(Iterable<num> xs, Iterable<num> ys)

@@ -16,7 +16,7 @@ import '../errors.dart';
 /// print(distribution.probability(10));  // 1.0
 /// print(distribution.probability(5));  // 0.0
 /// ```
-class DegenerateDistribution extends ContinuousDistribution {
+final class DegenerateDistribution extends ContinuousDistribution {
   /// A degenerate distribution with parameter [k].
   new(this.k) {
     if (!k.isFinite) {

@@ -36,7 +36,7 @@ final class ExprFunctionInfo {
 /// Built-in mathematical functions use strictly one canonical name each (zero
 /// default spelling or casing aliases). Callers needing domain-specific aliases
 /// (for example SymPy, Rubi, or Mathematica corpora) may supply [aliases].
-class ExprSyntax {
+final class ExprSyntax {
   /// Creates a syntax combining standard mathematical constants and functions
   /// with optional custom [constants], [aliases], [unaryFunctions],
   /// [binaryFunctions], and [variadicFunctions].

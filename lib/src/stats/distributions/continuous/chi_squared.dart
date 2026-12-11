@@ -11,7 +11,7 @@ import 'gamma.dart';
 /// The Chi-squared (χ²) distribution with [degreesOfFreedom] degrees of freedom.
 ///
 /// See https://en.wikipedia.org/wiki/Chi-squared_distribution.
-class ChiSquaredDistribution extends ContinuousDistribution {
+final class ChiSquaredDistribution extends ContinuousDistribution {
   /// A Chi-squared distribution with degrees of freedom [degreesOfFreedom] k.
   new(this.degreesOfFreedom) {
     if (!degreesOfFreedom.isFinite || degreesOfFreedom <= 0) {

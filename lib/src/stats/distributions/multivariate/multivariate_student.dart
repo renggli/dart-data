@@ -16,7 +16,8 @@ import '../utils.dart';
 /// positive-definite [shape] matrix Σ, and degrees of freedom [degreesOfFreedom] ν > 0.
 ///
 /// See https://en.wikipedia.org/wiki/Multivariate_t-distribution.
-class MultivariateStudentDistribution extends MultivariateDistribution<double> {
+final class MultivariateStudentDistribution
+    extends MultivariateDistribution<double> {
   /// Constructs a multivariate Student's t-distribution with [location] μ,
   /// symmetric positive definite [shape] Σ, and [degreesOfFreedom] ν > 0.
   new(Vector<double> location, Matrix<double> shape, this.degreesOfFreedom)

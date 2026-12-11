@@ -17,7 +17,7 @@ import 'normal.dart';
 /// final distribution = LogNormalDistribution(0, 1);
 /// print(distribution.mean);  // 1.6487212707001282
 /// ```
-class LogNormalDistribution extends ContinuousDistribution {
+final class LogNormalDistribution extends ContinuousDistribution {
   /// A log-normal distribution with parameters [mu] μ and [sigma] σ.
   new(this.mu, this.sigma) {
     if (!mu.isFinite) {

@@ -12,7 +12,7 @@ import '../utils.dart';
 /// categories `{0, 1, ..., k - 1}` with event [probabilities].
 ///
 /// See https://en.wikipedia.org/wiki/Categorical_distribution.
-class CategoricalDistribution extends DiscreteDistribution {
+final class CategoricalDistribution extends DiscreteDistribution {
   /// Constructs a categorical distribution with non-negative event
   /// [probabilities] summing to `1.0`.
   ///

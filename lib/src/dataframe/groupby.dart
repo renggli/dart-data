@@ -54,7 +54,7 @@ enum Aggregation {
 /// final grouped = df.groupBy(['dept']);
 /// final summary = grouped.mean();
 /// ```
-class GroupBy {
+final class GroupBy {
   /// Creates a grouped view of [dataFrame] partitioned by values in
   /// [byColumns].
   new(this.dataFrame, List<String> byColumns)

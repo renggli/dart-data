@@ -42,7 +42,7 @@ extension SparseLuCsrExtension on CsrMatrix<double> {
 /// final lu = a.sparseLu();
 /// final x = lu.solveVector(Vector<double>.fromList([3.0, 7.0]));
 /// ```
-class SparseLu {
+final class SparseLu {
   /// Factors square [matrix] with column [ordering] and partial pivoting
   /// threshold [pivotTolerance] (`0.0 <= pivotTolerance <= 1.0`).
   ///

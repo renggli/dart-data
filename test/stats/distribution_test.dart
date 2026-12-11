@@ -4,7 +4,7 @@ import 'package:checks/checks.dart';
 import 'package:data/stats.dart';
 import 'package:test/scaffolding.dart';
 
-class _MinimalDistribution extends Distribution<double> {
+final class _MinimalDistribution extends Distribution<double> {
   const new();
 
   @override

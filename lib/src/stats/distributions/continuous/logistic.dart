@@ -17,7 +17,7 @@ import '../utils.dart';
 /// final distribution = LogisticDistribution(0, 1);
 /// print(distribution.mean);  // 0.0
 /// ```
-class LogisticDistribution extends ContinuousDistribution {
+final class LogisticDistribution extends ContinuousDistribution {
   /// A Logistic distribution with [location] and [scale].
   new(this.location, this.scale) {
     if (!location.isFinite) {

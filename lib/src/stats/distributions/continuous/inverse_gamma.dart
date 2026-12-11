@@ -11,7 +11,7 @@ import 'gamma.dart';
 /// The inverse gamma distribution with [shape] α > 0 and [scale] β > 0.
 ///
 /// See https://en.wikipedia.org/wiki/Inverse-gamma_distribution.
-class InverseGammaDistribution extends ContinuousDistribution {
+final class InverseGammaDistribution extends ContinuousDistribution {
   /// An inverse gamma distribution with parameters [shape] α and [scale] β.
   new(this.shape, this.scale) {
     if (!shape.isFinite || shape <= 0) {

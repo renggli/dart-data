@@ -1081,7 +1081,7 @@ final List<MultivariateDistributionConfig> multivariateDistributions = [
 
 /// 2D diagonal-slice adapter exposing a 2×2 [WishartDistribution] as a
 /// [MultivariateDistribution<double>] over `(x₁₁, x₂₂)`.
-class Wishart2DAdapter extends MultivariateDistribution<double> {
+final class Wishart2DAdapter extends MultivariateDistribution<double> {
   /// Builds a [Wishart2DAdapter] from 2×2 scale entries [v1], [v2], scale
   /// [correlation], and degrees of freedom [degreesOfFreedom].
   factory fromParameters({

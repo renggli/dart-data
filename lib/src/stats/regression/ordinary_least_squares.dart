@@ -31,7 +31,7 @@ import 'utils.dart';
 /// print(model.rSquared); // 1.0
 /// ```
 @immutable
-class OrdinaryLeastSquares with ToStringPrinter {
+final class OrdinaryLeastSquares with ToStringPrinter {
   /// Fits an OLS linear regression of [y] on predictor matrix [x].
   ///
   /// When [intercept] is true (the default), a leading column of `1.0`s is

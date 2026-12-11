@@ -11,7 +11,7 @@ import 'distributions/errors.dart';
 /// quantiles, survival function, and random sampling of a random variable `X`
 /// over numeric values of type [T].
 @immutable
-abstract class Distribution<T extends num> with ToStringPrinter {
+abstract base class Distribution<T extends num> with ToStringPrinter {
   /// Abstract constant constructor for subclassing [Distribution].
   const new();
 

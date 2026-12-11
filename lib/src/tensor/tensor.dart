@@ -26,7 +26,7 @@ import 'operations/operation.dart';
 /// t.setValue([0, 1], 42.0);
 /// final val = t.getValue([0, 1]); // 42.0
 /// ```
-class Tensor<T> {
+final class Tensor<T> {
   @internal
   new internal({required this.type, required this.layout, required this.data}) {
     if (layout.length > 0) {

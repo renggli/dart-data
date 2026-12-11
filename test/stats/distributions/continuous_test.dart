@@ -4,7 +4,7 @@ import 'package:checks/checks.dart';
 import 'package:data/stats.dart';
 import 'package:test/scaffolding.dart';
 
-class _MinimalContinuousDistribution extends ContinuousDistribution {
+final class _MinimalContinuousDistribution extends ContinuousDistribution {
   const new();
 
   @override

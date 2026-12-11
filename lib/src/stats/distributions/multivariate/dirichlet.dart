@@ -15,7 +15,7 @@ import '../utils.dart';
 /// Dirichlet distribution parameterized by concentration vector [alpha] α.
 ///
 /// See https://en.wikipedia.org/wiki/Dirichlet_distribution.
-class DirichletDistribution extends MultivariateDistribution<double> {
+final class DirichletDistribution extends MultivariateDistribution<double> {
   /// Constructs a Dirichlet distribution with concentration vector [alpha].
   new(Vector<double> alpha) : _alpha = alpha.copy(), dimensions = alpha.length {
     if (dimensions < 2) {

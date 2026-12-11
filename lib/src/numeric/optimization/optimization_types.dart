@@ -17,7 +17,7 @@ enum OptimizationMethod {
 }
 
 /// Result of a numerical optimization.
-class OptimizationResult {
+final class OptimizationResult {
   /// Constructs an optimization result.
   const new({
     required this.point,
@@ -66,7 +66,7 @@ class OptimizationResult {
 }
 
 /// Defines lower and upper bounds for a coordinate in constrained optimization.
-class BoxBound {
+final class BoxBound {
   /// Creates a box bound with optional [lower] and [upper] limits.
   const new({this.lower, this.upper});
 

@@ -5,7 +5,7 @@ import 'package:data/stats.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
 
-class _GenericDiscrete extends DiscreteDistribution {
+final class _GenericDiscrete extends DiscreteDistribution {
   const new(this.min, this.max);
 
   final int min;
@@ -51,7 +51,7 @@ class _GenericDiscrete extends DiscreteDistribution {
   int sample({math.Random? random}) => min;
 }
 
-class _UnboundedDiscrete extends DiscreteDistribution {
+final class _UnboundedDiscrete extends DiscreteDistribution {
   const new();
 
   @override
@@ -80,7 +80,7 @@ class _UnboundedDiscrete extends DiscreteDistribution {
   int sample({math.Random? random}) => 0;
 }
 
-class _LargeRangeDiscrete extends DiscreteDistribution {
+final class _LargeRangeDiscrete extends DiscreteDistribution {
   const new();
 
   @override
@@ -118,7 +118,7 @@ class _LargeRangeDiscrete extends DiscreteDistribution {
   int sample({math.Random? random}) => 0;
 }
 
-class _NegativeLargeRangeDiscrete extends DiscreteDistribution {
+final class _NegativeLargeRangeDiscrete extends DiscreteDistribution {
   const new();
 
   @override
@@ -156,7 +156,7 @@ class _NegativeLargeRangeDiscrete extends DiscreteDistribution {
   int sample({math.Random? random}) => -1;
 }
 
-class _ShiftedBoundsDiscrete extends DiscreteDistribution {
+final class _ShiftedBoundsDiscrete extends DiscreteDistribution {
   const new(this.min, this.max);
 
   final int min;

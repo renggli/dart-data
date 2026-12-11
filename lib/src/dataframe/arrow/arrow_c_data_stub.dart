@@ -14,7 +14,7 @@ const int arrowFlagNullable = 2;
 const int arrowFlagMapKeysSorted = 4;
 
 /// Stub representation of Apache Arrow Schema structure on non-FFI platforms.
-class ArrowSchema {
+final class ArrowSchema {
   /// Throws [UnsupportedError] as Arrow C Data interface requires `dart:ffi`.
   new() {
     throw UnsupportedError('Arrow C Data interface requires dart:ffi.');
@@ -22,7 +22,7 @@ class ArrowSchema {
 }
 
 /// Stub representation of Apache Arrow Array structure on non-FFI platforms.
-class ArrowArray {
+final class ArrowArray {
   /// Throws [UnsupportedError] as Arrow C Data interface requires `dart:ffi`.
   new() {
     throw UnsupportedError('Arrow C Data interface requires dart:ffi.');

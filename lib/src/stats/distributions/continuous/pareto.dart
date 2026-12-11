@@ -17,7 +17,7 @@ import '../utils.dart';
 /// final distribution = ParetoDistribution(3, 1);
 /// print(distribution.mean);  // 1.5
 /// ```
-class ParetoDistribution extends ContinuousDistribution {
+final class ParetoDistribution extends ContinuousDistribution {
   /// A Pareto distribution with parameters [shape] and [scale].
   new(this.shape, this.scale) {
     if (!shape.isFinite || shape <= 0) {

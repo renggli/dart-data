@@ -19,7 +19,7 @@ import 'gamma.dart';
 /// distributions.
 ///
 /// See https://en.wikipedia.org/wiki/Beta_distribution.
-class BetaDistribution extends ContinuousDistribution {
+final class BetaDistribution extends ContinuousDistribution {
   /// A Beta distribution with shape parameters [alpha] α and [beta] β.
   new(this.alpha, this.beta) {
     if (!alpha.isFinite || alpha <= 0) {

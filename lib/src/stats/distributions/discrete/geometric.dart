@@ -16,7 +16,7 @@ import '../utils.dart';
 /// final distribution = GeometricDistribution(0.5);
 /// print(distribution.mean);  // 1.0
 /// ```
-class GeometricDistribution extends DiscreteDistribution {
+final class GeometricDistribution extends DiscreteDistribution {
   /// A geometric distribution with success probability [p] in `(0, 1]`.
   new(this.p) {
     if (p.isNaN || p <= 0.0 || p > 1.0) {

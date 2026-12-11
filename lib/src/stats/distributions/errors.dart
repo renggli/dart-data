@@ -1,5 +1,5 @@
 /// Error thrown when a probability value lies outside `[0, 1]`.
-class InvalidProbabilityError extends ArgumentError {
+final class InvalidProbabilityError extends ArgumentError {
   /// Creates an error for an invalid [probability] argument.
   new(this.probability, {String? name})
     : super.value(probability, name, 'Invalid probability');

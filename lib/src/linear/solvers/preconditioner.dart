@@ -24,7 +24,7 @@ abstract interface class Preconditioner<T> {
 ///
 /// Stores the element-wise reciprocal of the main diagonal for `O(n)` setup and
 /// application across dense and sparse linear operators.
-class JacobiPreconditioner<T> implements Preconditioner<T> {
+final class JacobiPreconditioner<T> implements Preconditioner<T> {
   /// Constructs a Jacobi preconditioner from an explicit diagonal [Vector].
   ///
   /// Throws [StateError] if any diagonal entry is zero or non-finite.
@@ -117,7 +117,7 @@ class JacobiPreconditioner<T> implements Preconditioner<T> {
 /// Applies `M^-1 = (D/omega + U)^-1 * (D/omega) * (D/omega + L)^-1` via a
 /// forward sweep followed by a backward sweep, preserving symmetry when the
 /// underlying matrix is symmetric (`0 < omega < 2`).
-class SsorPreconditioner implements Preconditioner<double> {
+final class SsorPreconditioner implements Preconditioner<double> {
   /// Constructs an SSOR preconditioner for square [matrix] with relaxation
   /// parameter [omega] (`0.0 < omega < 2.0`).
   factory(CsrMatrix<double> matrix, {double omega = 1.0}) {
@@ -209,7 +209,7 @@ class SsorPreconditioner implements Preconditioner<double> {
 /// preserving the exact sparsity pattern of [CsrMatrix], and applies
 /// `M^-1 * x = U^-1 * (L^-1 * x)` via [CsrMatrix.solveLowerTriangular] and
 /// [CsrMatrix.solveUpperTriangular].
-class IncompleteLuPreconditioner implements Preconditioner<double> {
+final class IncompleteLuPreconditioner implements Preconditioner<double> {
   /// Computes an ILU(0) factorization of square [matrix].
   ///
   /// Throws [ArgumentError] if [matrix] is not square, or [StateError] if a
@@ -319,7 +319,7 @@ class IncompleteLuPreconditioner implements Preconditioner<double> {
 ///
 /// Computes a lower-triangular factor `L` with the same lower-triangle sparsity
 /// pattern as the input matrix and applies `M^-1 * x = L^-T * (L^-1 * x)`.
-class IncompleteCholeskyPreconditioner implements Preconditioner<double> {
+final class IncompleteCholeskyPreconditioner implements Preconditioner<double> {
   /// Computes an IC(0) factorization of symmetric positive-definite [matrix].
   ///
   /// Throws [ArgumentError] if [matrix] is not square, or [StateError] if any

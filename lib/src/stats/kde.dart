@@ -26,7 +26,7 @@ enum KernelType {
 /// print(kde.density(0.0));
 /// ```
 @immutable
-class KernelDensity with ToStringPrinter {
+final class KernelDensity with ToStringPrinter {
   /// Fits a [KernelDensity] estimator to [samples] using [kernel] and smoothing
   /// [bandwidth].
   ///

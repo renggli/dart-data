@@ -16,7 +16,7 @@ import '../utils.dart';
 /// final distribution = HypergeometricDistribution(50, 10, 5);
 /// print(distribution.mean);  // 1.0
 /// ```
-class HypergeometricDistribution extends DiscreteDistribution {
+final class HypergeometricDistribution extends DiscreteDistribution {
   /// A hypergeometric distribution with [populationSize], [successStates] in
   /// the population, and number of [draws].
   new(this.populationSize, this.successStates, this.draws) {

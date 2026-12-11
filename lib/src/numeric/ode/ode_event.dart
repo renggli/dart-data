@@ -5,7 +5,7 @@ import '../../linear/vector.dart';
 /// Tracks zero crossings `condition(t, y) == 0` along the solution trajectory,
 /// optionally terminating integration at the first matching root when
 /// [terminal] is `true`.
-class OdeEvent {
+final class OdeEvent {
   /// Constructs an [OdeEvent] tracking zero crossings of [condition].
   ///
   /// When [direction] is `0` (default), triggers on crossings in either
@@ -29,7 +29,7 @@ class OdeEvent {
 }
 
 /// Recorded occurrence of an [OdeEvent] located along an ODE trajectory.
-class OdeEventOccurrence {
+final class OdeEventOccurrence {
   /// Constructs an [OdeEventOccurrence] at time [t], state [y], and matching
   /// [eventIndex] into the `events` list passed to `solveOde`.
   const new({required this.t, required this.y, required this.eventIndex});

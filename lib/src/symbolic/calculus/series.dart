@@ -147,7 +147,7 @@ extension SeriesExtension on Expr {
 /// In mathematical analysis, a formal power series represents a function as an
 /// infinite polynomial. When truncated to order `N`, it provides exact local
 /// asymptotic approximations with rigorous remainder propagation.
-class PowerSeries {
+final class PowerSeries {
   /// Creates a truncated power series with sparse [coefficients] up to [order].
   new(this.variable, this.point, Map<int, Expr> coefficients, this.order)
     : coefficients = _cleanCoefficients(coefficients, order);

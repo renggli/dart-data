@@ -30,7 +30,7 @@ enum GlmFamily {
 /// Fitted Generalized Linear Model (GLM) with parameter inference, goodness-of-fit
 /// statistics, and prediction.
 @immutable
-class GlmResult with ToStringPrinter {
+final class GlmResult with ToStringPrinter {
   const new _({
     required this.family,
     required this.featureCount,

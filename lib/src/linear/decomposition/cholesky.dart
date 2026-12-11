@@ -35,7 +35,7 @@ extension CholeskyMatrixExtension<T> on Matrix<T> {
 /// final chol = a.cholesky;
 /// print(chol.l);
 /// ```
-class CholeskyDecomposition<T> {
+final class CholeskyDecomposition<T> {
   /// Computes the Cholesky decomposition of [matrix].
   new(Matrix<T> matrix)
     : _n = matrix.rowCount,

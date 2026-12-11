@@ -52,7 +52,7 @@ extension LuMatrixExtension<T> on Matrix<T> {
 /// final b = Vector<double>.fromList([4.0, 7.0]);
 /// final x = lu.solve(b.toMatrix());
 /// ```
-class LuDecomposition<T> {
+final class LuDecomposition<T> {
   /// Computes the LU decomposition of [matrix].
   new(Matrix<T> matrix)
     : _m = matrix.rowCount,

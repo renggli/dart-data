@@ -25,7 +25,7 @@ import 'vector.dart';
 /// final rows = m.rowCount; // 2
 /// final cols = m.columnCount; // 3
 /// ```
-class Matrix<T> implements LinearOperator<T> {
+final class Matrix<T> implements LinearOperator<T> {
   /// Creates a [Matrix] wrapping a 2-dimensional [tensor].
   ///
   /// ```dart

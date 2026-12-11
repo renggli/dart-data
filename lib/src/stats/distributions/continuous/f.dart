@@ -12,7 +12,7 @@ import 'chi_squared.dart';
 /// The Fisher-Snedecor F-distribution.
 ///
 /// See https://en.wikipedia.org/wiki/F-distribution.
-class FDistribution extends ContinuousDistribution {
+final class FDistribution extends ContinuousDistribution {
   /// An F-distribution with numerator degrees of freedom [d1] and denominator
   /// degrees of freedom [d2].
   new(this.d1, this.d2) {

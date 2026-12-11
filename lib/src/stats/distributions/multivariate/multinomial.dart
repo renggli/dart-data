@@ -15,7 +15,7 @@ import '../utils.dart';
 /// [probabilities].
 ///
 /// See https://en.wikipedia.org/wiki/Multinomial_distribution.
-class MultinomialDistribution extends MultivariateDistribution<int> {
+final class MultinomialDistribution extends MultivariateDistribution<int> {
   /// Constructs a multinomial distribution with given [trials] count and
   /// category [probabilities].
   new(this.trials, Vector<double> probabilities)

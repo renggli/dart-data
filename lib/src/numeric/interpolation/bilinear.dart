@@ -5,7 +5,7 @@ import 'interpolator.dart';
 import 'search.dart';
 
 /// 2D Bilinear surface interpolation over a rectilinear grid.
-class BilinearInterpolation implements Interpolator2D {
+final class BilinearInterpolation implements Interpolator2D {
   /// Constructs a bilinear interpolator.
   ///
   /// Points in [xs] and [ys] must be finite and strictly monotonically

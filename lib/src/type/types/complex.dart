@@ -167,7 +167,7 @@ final class ComplexField extends ExtendedField<Complex> {
 
 /// A fixed-length [List] of [Complex] numbers backed by a single contiguous
 /// interleaved [Float64List] buffer `[re0, im0, re1, im1, ...]`.
-class Float64ComplexList with ListMixin<Complex> {
+base class Float64ComplexList with ListMixin<Complex> {
   /// Constructs a [Float64ComplexList] of the given [length] backed by a
   /// contiguous interleaved [Float64List] of length `2 * length`.
   factory(int length) => Float64ComplexList.fromData(Float64List(2 * length));

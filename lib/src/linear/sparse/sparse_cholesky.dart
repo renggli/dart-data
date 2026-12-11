@@ -36,7 +36,7 @@ extension SparseCholeskyCsrExtension on CsrMatrix<double> {
 /// final chol = a.sparseCholesky();
 /// final x = chol.solveVector(Vector<double>.fromList([1.0, 2.0]));
 /// ```
-class SparseCholesky {
+final class SparseCholesky {
   /// Factors symmetric [matrix] with optional fill-reducing [ordering].
   ///
   /// Throws [ArgumentError] if [matrix] is not square, or [StateError] if any

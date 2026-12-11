@@ -30,7 +30,7 @@ import 'tuple_key.dart';
 /// print(series.name); // 'scores'
 /// print(series.mean); // ~91.83
 /// ```
-abstract class Series<T> {
+abstract base class Series<T> {
   /// Initializes a [Series] instance.
   const new();
 
@@ -495,7 +495,7 @@ abstract class Series<T> {
 }
 
 /// [Series] backed by typed contiguous buffers for numerical values.
-class TypedSeries<T extends num> extends Series<T> {
+final class TypedSeries<T extends num> extends Series<T> {
   /// Creates a typed series with [name], underlying typed [data], [type],
   /// and optional null [mask].
   new({required this.name, required this.data, required this.type, this.mask})
@@ -849,7 +849,7 @@ class TypedSeries<T extends num> extends Series<T> {
 }
 
 /// Boolean [Series] column representation.
-class BoolSeries extends Series<bool> {
+final class BoolSeries extends Series<bool> {
   /// Creates a boolean series with [name], underlying boolean [data], and
   /// optional null [mask].
   new({required this.name, required this.data, this.mask})
@@ -1090,7 +1090,7 @@ class BoolSeries extends Series<bool> {
 }
 
 /// Generic [Series] fallback for arbitrary Dart objects.
-class ObjectSeries<T> extends Series<T> {
+final class ObjectSeries<T> extends Series<T> {
   /// Creates an object series with [name], underlying object [data],
   /// [type], and optional null [mask].
   new({required this.name, required this.data, required this.type, this.mask})

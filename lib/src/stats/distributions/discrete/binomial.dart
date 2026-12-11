@@ -13,7 +13,7 @@ import '../utils.dart';
 /// probability [p].
 ///
 /// See https://en.wikipedia.org/wiki/Binomial_distribution.
-class BinomialDistribution extends DiscreteDistribution {
+final class BinomialDistribution extends DiscreteDistribution {
   /// A binomial distribution with [n] trials and success probability [p].
   new(this.n, this.p) {
     if (n < 0) {

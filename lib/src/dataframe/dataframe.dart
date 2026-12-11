@@ -32,7 +32,7 @@ import 'tuple_key.dart';
 ///   'score': [95.0, 88.5],
 /// });
 /// ```
-class DataFrame {
+final class DataFrame {
   /// Creates a [DataFrame] from an ordered collection of [columns].
   ///
   /// Every column must have the same length [rowCount].

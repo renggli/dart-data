@@ -22,7 +22,7 @@ import 'csr_matrix.dart';
 ///   type: DataType.float64,
 /// );
 /// ```
-class CooMatrix<T> implements LinearOperator<T> {
+final class CooMatrix<T> implements LinearOperator<T> {
   /// Creates a Coordinate format (COO) sparse matrix from explicit index and
   /// value buffers.
   new({

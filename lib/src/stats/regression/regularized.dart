@@ -14,7 +14,7 @@ import 'utils.dart';
 /// Fitted regularized linear regression model (Ridge or Lasso), with optional
 /// k-fold cross-validation metrics and out-of-sample prediction.
 @immutable
-class RegularizedRegressionResult with ToStringPrinter {
+final class RegularizedRegressionResult with ToStringPrinter {
   const new _({
     required this.alpha,
     required this.featureCount,

@@ -17,7 +17,7 @@ import '../utils.dart';
 ///
 /// See https://en.wikipedia.org/wiki/Wishart_distribution.
 @immutable
-class WishartDistribution with ToStringPrinter {
+final class WishartDistribution with ToStringPrinter {
   /// Constructs a Wishart distribution with symmetric positive definite [scale]
   /// matrix `V` (`p × p`) and degrees of freedom [degreesOfFreedom] `ν > p - 1`.
   new(Matrix<double> scale, this.degreesOfFreedom)

@@ -20,7 +20,7 @@ import 'matrix.dart';
 /// final v = Vector<double>.fromList([1.0, 2.0, 3.0]);
 /// final len = v.length; // 3
 /// ```
-class Vector<T> {
+final class Vector<T> {
   /// Creates a [Vector] wrapping a 1-dimensional [tensor].
   ///
   /// ```dart

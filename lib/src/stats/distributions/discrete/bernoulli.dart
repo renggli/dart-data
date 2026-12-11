@@ -9,7 +9,7 @@ import '../utils.dart';
 /// The Bernoulli distribution over `{0, 1}` with success probability [p].
 ///
 /// See https://en.wikipedia.org/wiki/Bernoulli_distribution.
-class BernoulliDistribution extends DiscreteDistribution {
+final class BernoulliDistribution extends DiscreteDistribution {
   /// A Bernoulli distribution with success probability [p].
   new(this.p) {
     if (p.isNaN || p < 0.0 || p > 1.0) {

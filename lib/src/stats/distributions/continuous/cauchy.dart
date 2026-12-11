@@ -17,7 +17,7 @@ import '../utils.dart';
 /// final distribution = CauchyDistribution(0, 1);
 /// print(distribution.median);  // 0.0
 /// ```
-class CauchyDistribution extends ContinuousDistribution {
+final class CauchyDistribution extends ContinuousDistribution {
   /// A Cauchy distribution with [location] and [scale].
   new(this.location, this.scale) {
     if (!location.isFinite) {

@@ -11,7 +11,7 @@ import '../type/data_type.dart';
 
 /// Result of Principal Component Analysis (PCA).
 @immutable
-class PcaResult with ToStringPrinter {
+final class PcaResult with ToStringPrinter {
   /// Creates a [PcaResult] with the fitted principal axes and variance metrics.
   const new({
     required this.components,

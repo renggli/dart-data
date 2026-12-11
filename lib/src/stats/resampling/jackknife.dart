@@ -13,7 +13,7 @@ import '../distributions/continuous/normal.dart';
 ///
 /// See https://en.wikipedia.org/wiki/Jackknife_resampling.
 @immutable
-class Jackknife<T> with ToStringPrinter {
+final class Jackknife<T> with ToStringPrinter {
   /// Constructs a Jackknife estimator over [samples] for [statistic].
   ///
   /// Throws [ArgumentError] if fewer than 2 samples are provided or

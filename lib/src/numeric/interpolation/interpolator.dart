@@ -1,5 +1,5 @@
 /// Base interface for 1D interpolators.
-abstract class Interpolator {
+abstract interface class Interpolator {
   /// Creates a 1D interpolator.
   const new();
 
@@ -8,7 +8,7 @@ abstract class Interpolator {
 }
 
 /// Base interface for 2D surface interpolators.
-abstract class Interpolator2D {
+abstract interface class Interpolator2D {
   /// Creates a 2D surface interpolator.
   const new();
 

@@ -16,7 +16,7 @@ import 'series.dart';
 /// final avg = s.rolling(2).mean();
 /// print(avg.toList()); // [1.0, 1.5, 2.5, 3.5]
 /// ```
-class RollingSeries<T extends num> {
+final class RollingSeries<T extends num> {
   /// Creates a [RollingSeries] over [series] with trailing window size
   /// [window] and minimum valid observation count [minPeriods].
   new(this.series, {required this.window, this.minPeriods = 1}) {
@@ -306,7 +306,7 @@ class RollingSeries<T extends num> {
 /// final avg = s.expanding().mean();
 /// print(avg.toList()); // [2.0, 3.0, 4.0]
 /// ```
-class ExpandingSeries<T extends num> {
+final class ExpandingSeries<T extends num> {
   /// Creates an [ExpandingSeries] over [series] requiring at least
   /// [minPeriods] non-null observations before emitting non-null results.
   new(this.series, {this.minPeriods = 1}) {

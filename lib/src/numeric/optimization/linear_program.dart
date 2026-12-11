@@ -22,7 +22,7 @@ enum LinearProgramStatus {
 }
 
 /// Solution returned by [solveLinearProgram].
-class LinearProgramResult {
+final class LinearProgramResult {
   /// Constructs a linear programming result.
   const new({
     required this.status,

@@ -15,7 +15,7 @@ import 'string_series.dart';
 /// print(dept.categories); // ['Eng', 'Sales']
 /// print(dept.codes); // [0, 1, 0]
 /// ```
-class CategoricalSeries extends Series<String> {
+final class CategoricalSeries extends Series<String> {
   /// Constructs a [CategoricalSeries] from unique [categories], integer
   /// [codes], and an optional null [mask].
   new({

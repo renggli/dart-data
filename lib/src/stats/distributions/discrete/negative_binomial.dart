@@ -20,7 +20,7 @@ import 'poisson.dart';
 /// final distribution = NegativeBinomialDistribution(1, 0.5);
 /// print(distribution.probability(0));  // 0.5
 /// ```
-class NegativeBinomialDistribution extends DiscreteDistribution {
+final class NegativeBinomialDistribution extends DiscreteDistribution {
   /// A negative binomial distribution with parameters [r] and [p].
   new(this.r, this.p) {
     if (!r.isFinite || r <= 0) {

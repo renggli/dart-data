@@ -13,7 +13,7 @@ import 'search.dart';
 /// final interp = LinearInterpolation([0.0, 1.0, 2.0], [0.0, 10.0, 20.0]);
 /// print(interp(0.5)); // 5.0
 /// ```
-class LinearInterpolation implements Interpolator {
+final class LinearInterpolation implements Interpolator {
   /// Constructs a linear interpolator from strictly increasing finite points
   /// [xs] and [ys].
   new(Iterable<num> xs, Iterable<num> ys)

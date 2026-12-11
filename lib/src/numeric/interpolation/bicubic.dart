@@ -7,7 +7,7 @@ import 'interpolator.dart';
 import 'search.dart';
 
 /// 2D Bicubic surface interpolation over a rectilinear grid with C¹ continuity.
-class BicubicInterpolation implements Interpolator2D {
+final class BicubicInterpolation implements Interpolator2D {
   /// Constructs a bicubic interpolator.
   ///
   /// Points in [xs] and [ys] must be finite and strictly monotonically

@@ -313,7 +313,8 @@ abstract final class CsvStream {
 
 /// Stream transformer that tokenizes a [Stream<String>] into CSV row lists
 /// adhering to RFC 4180.
-class CsvStreamTransformer extends StreamTransformerBase<String, List<String>> {
+final class CsvStreamTransformer
+    extends StreamTransformerBase<String, List<String>> {
   /// Creates a [CsvStreamTransformer] with configured [separator] and
   /// [quoteChar].
   new({this.separator = ',', this.quoteChar = '"'}) {

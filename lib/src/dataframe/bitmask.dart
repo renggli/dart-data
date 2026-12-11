@@ -16,7 +16,7 @@ import 'package:more/math.dart' show BitUint32Extension;
 /// print(mask.nullCount); // 1
 /// print(mask.isNull(3)); // true
 /// ```
-class ValidityMask {
+final class ValidityMask {
   /// Creates a validity mask of [length] with all entries marked valid
   /// (non-null).
   new(this.length)

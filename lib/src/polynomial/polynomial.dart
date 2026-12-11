@@ -14,7 +14,7 @@ import 'orthogonal.dart' as orthogonal;
 ///
 /// Coefficients are ordered in ascending power of `x`:
 /// `P(x) = c_0 + c_1 x + c_2 x^2 + ... + c_n x^n`.
-abstract class Polynomial<T> {
+abstract base class Polynomial<T> {
   /// Base constructor for polynomial implementations.
   const new();
 

@@ -44,7 +44,7 @@ extension ComplexEigenvalueMatrixExtension on Matrix<Complex> {
 /// final eig = a.eigenvalue;
 /// print(eig.realEigenvalues); // [2.0, 3.0]
 /// ```
-class EigenvalueDecomposition {
+final class EigenvalueDecomposition {
   /// Computes the eigenvalue decomposition of a square [matrix].
   new(Matrix<num> matrix)
     : _n = matrix.columnCount,
@@ -215,7 +215,7 @@ class EigenvalueDecomposition {
 /// final eig = a.eigenvalue;
 /// print(eig.realEigenvalues); // [3.0, 1.0]
 /// ```
-class ComplexEigenvalueDecomposition {
+final class ComplexEigenvalueDecomposition {
   /// Computes the eigenvalue decomposition of a square complex [matrix].
   factory(Matrix<Complex> matrix) {
     if (matrix.rowCount != matrix.columnCount) {

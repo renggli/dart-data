@@ -30,7 +30,7 @@ enum CubicSplineBoundary {
 /// final spline = CubicSpline([0.0, 1.0, 2.0], [0.0, 1.0, 8.0]);
 /// print(spline(1.5));
 /// ```
-class CubicSpline implements Interpolator {
+final class CubicSpline implements Interpolator {
   /// Constructs a cubic spline interpolator.
   new(
     Iterable<num> xs,

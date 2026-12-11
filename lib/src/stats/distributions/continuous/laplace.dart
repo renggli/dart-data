@@ -16,7 +16,7 @@ import '../utils.dart';
 /// final distribution = LaplaceDistribution(0, 1);
 /// print(distribution.variance);  // 2.0
 /// ```
-class LaplaceDistribution extends ContinuousDistribution {
+final class LaplaceDistribution extends ContinuousDistribution {
   /// A Laplace distribution with [location] and [scale].
   new(this.location, this.scale) {
     if (!location.isFinite) {

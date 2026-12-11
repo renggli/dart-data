@@ -25,7 +25,7 @@ import 'polynomial.dart';
 /// final r = RationalFunction(num, den);
 /// final y = r.evaluateDouble(0.0); // 1.0 / 2.0 = 0.5
 /// ```
-class RationalFunction<T> {
+final class RationalFunction<T> {
   /// Constructs a rational function with [numerator] and [denominator].
   ///
   /// Throws an [ArgumentError] if [numerator] and [denominator] have different

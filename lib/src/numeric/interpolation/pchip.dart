@@ -5,7 +5,7 @@ import 'search.dart';
 ///
 /// Preserves shape and monotonicity of data without overshoot (Fritsch-Carlson
 /// algorithm).
-class PchipInterpolation implements Interpolator {
+final class PchipInterpolation implements Interpolator {
   /// Constructs a monotonic PCHIP interpolator.
   new(Iterable<num> xs, Iterable<num> ys)
     : _xs = [for (final x in xs) x.toDouble()],

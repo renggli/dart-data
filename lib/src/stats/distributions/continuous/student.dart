@@ -13,7 +13,7 @@ import 'normal.dart';
 /// The Student's t-distribution with [degreesOfFreedom] ν > 0 degrees of freedom.
 ///
 /// See https://en.wikipedia.org/wiki/Student%27s_t-distribution.
-class StudentDistribution extends ContinuousDistribution {
+final class StudentDistribution extends ContinuousDistribution {
   /// A Student's t-distribution with degrees of freedom [degreesOfFreedom] ν.
   new(this.degreesOfFreedom) {
     if (!degreesOfFreedom.isFinite || degreesOfFreedom <= 0) {

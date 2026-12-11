@@ -14,7 +14,7 @@ import 'jackknife.dart';
 ///
 /// See https://en.wikipedia.org/wiki/Bootstrapping_(statistics).
 @immutable
-class Bootstrap<T> with ToStringPrinter {
+final class Bootstrap<T> with ToStringPrinter {
   /// Computes non-parametric bootstrap estimates and confidence intervals by
   /// resampling an unmodifiable copy of [samples] with replacement.
   ///

@@ -26,7 +26,7 @@ import 'formatting.dart';
 /// final deg = p.degree; // 10000
 /// final val = p.evaluate(1.0); // 0.0
 /// ```
-class CompressedPolynomial<T> extends Polynomial<T> {
+final class CompressedPolynomial<T> extends Polynomial<T> {
   /// Constructs a [CompressedPolynomial] from parallel [exponents] and
   /// [coefficients].
   ///

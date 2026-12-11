@@ -147,7 +147,7 @@ class _SignedTag implements Comparable<_SignedTag> {
   int get hashCode => value.hashCode;
 }
 
-class _SignedTagField extends Field<_SignedTag> {
+final class _SignedTagField extends Field<_SignedTag> {
   const new();
 
   @override
