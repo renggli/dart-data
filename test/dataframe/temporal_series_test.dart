@@ -283,6 +283,23 @@ void main() {
               DateTime.utc(2026),
             ]),
       ).throws<ArgumentError>();
+
+      final dtWithNulls = DateTimeSeries.fromList('n', [
+        null,
+        DateTime.utc(2026, 2),
+        DateTime.utc(2026, 1),
+      ]);
+      check(dtWithNulls.sort(nullsLast: false).isNull(0)).isTrue;
+
+      final objDt = ObjectSeries<DateTime>.fromList('odt', [
+        DateTime.utc(2026, 1, 2),
+      ]);
+      check((objDt + const Duration(days: 1))[0])
+          .equals(DateTime.utc(2026, 1, 3));
+      final objDur = ObjectSeries<Duration>.fromList('odur', [
+        const Duration(seconds: 4),
+      ]);
+      check((objDur * 2)[0]).equals(const Duration(seconds: 8));
     });
   });
 }

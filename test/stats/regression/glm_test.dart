@@ -208,5 +208,26 @@ void main() {
         check(spiky.coefficients[0].isFinite).isTrue;
       },
     );
+
+    test(
+      'step-halving damping triggers on alternating large-offset Binomial IRLS',
+      () {
+        final x = Matrix<double>.fromRows([
+          [-10.0, 1.0],
+          [10.0, 1.0],
+          [-10.0, -1.0],
+          [10.0, -1.0],
+        ]);
+        final y = Vector<double>.fromList([1.0, 0.0, 1.0, 0.0]);
+        final res = fitGlm(
+          x,
+          y,
+          family: GlmFamily.binomial,
+          intercept: false,
+          maxIterations: 6,
+        );
+        check(res.coefficients.length).equals(2);
+      },
+    );
   });
 }

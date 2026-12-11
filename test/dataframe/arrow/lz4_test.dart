@@ -172,6 +172,67 @@ void main() {
       final badBd = Uint8List.fromList(compressedLong);
       badBd[5] = 0x10;
       check(() => lz4FrameDecompress(badBd)).throws<FormatException>();
+
+      // Oversized block payload triggers maxBlockSize guard
+      final oversized = Uint8List.fromList([
+        0x04, 0x22, 0x4D, 0x18, // magic
+        0x60, 0x40, // FLG (B.Indep=1), BD (64KB max)
+        0xD5, // HC placeholder? compute properly:
+      ]);
+      oversized[6] = (xx32(Uint8List.sublistView(oversized, 4, 6)) >> 8) & 0xFF;
+      final oversizedFrame = BytesBuilder()
+        ..add(oversized)
+        ..add(const [0x01, 0x00, 0x02, 0x00]); // 131073 > 65536
+      check(() => lz4FrameDecompress(oversizedFrame.toBytes()))
+          .throws<FormatException>();
+
+      Uint8List buildFrame(List<int> block, {required bool independent}) {
+        final flg = independent ? 0x60 : 0x40;
+        final hc = (xx32(Uint8List.fromList([flg, 0x40])) >> 8) & 0xFF;
+        final b = BytesBuilder()
+          ..add([0x04, 0x22, 0x4D, 0x18, flg, 0x40, hc])
+          ..add([
+            block.length & 0xFF,
+            (block.length >> 8) & 0xFF,
+            (block.length >> 16) & 0xFF,
+            (block.length >> 24) & 0xFF,
+          ])
+          ..add(block)
+          ..add(const [0, 0, 0, 0]);
+        return b.toBytes();
+      }
+
+      // Independent block invalid match offset
+      check(
+        () => lz4FrameDecompress(
+          buildFrame([0x10, 65, 0x63, 0x00], independent: true),
+        ),
+      ).throws<FormatException>();
+
+      // Dependent block with extended literal length (>=15) and extended match length (>=15)
+      final depValid = buildFrame([
+        0xFF, // litLen = 15 + ..., matchLen = 4 + 15 + ...
+        0x01, // +1 literal -> 16 literals
+        ...List<int>.filled(16, 65),
+        0x01, 0x00, // offset = 1
+        0x01, // +1 match -> 20 bytes
+      ], independent: false);
+      check(lz4FrameDecompress(depValid))
+          .deepEquals(Uint8List.fromList(List<int>.filled(36, 65)));
+
+      // Dependent block error cases: truncated litLen, invalid offset, truncated matchLen
+      check(() => lz4FrameDecompress(buildFrame([0xF0], independent: false)))
+          .throws<FormatException>();
+      check(
+        () => lz4FrameDecompress(
+          buildFrame([0x10, 65, 0x63, 0x00], independent: false),
+        ),
+      ).throws<FormatException>();
+      check(
+        () => lz4FrameDecompress(
+          buildFrame([0x1F, 65, 0x01, 0x00], independent: false),
+        ),
+      ).throws<FormatException>();
     });
   });
 }

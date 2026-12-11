@@ -131,6 +131,15 @@ void main() {
           'y': Expr.parse('3 + 2*sqrt(2)').simplify(),
         },
       ]);
+
+      final relSols = solvePolynomialSystemEquations(
+        [Expr.parse('x + y = 5'), Expr.parse('x - y = 1')],
+        ['x', 'y'],
+        assumptions: Assumptions.none,
+      );
+      check(relSols).deepEquals([
+        {'x': IntegerNumber.of(3), 'y': IntegerNumber.of(2)},
+      ]);
     });
   });
 }

@@ -181,5 +181,24 @@ void main() {
       check(nonFinite.expanding().sum()[2]!).isNaN;
       check(nonFinite.expanding().variance()[2]!).isNaN;
     });
+
+    test(
+      'handles overflow recomputation and non-Float64List series with nulls',
+      () {
+        final huge = Series<double>.fromList('h', [1e308, null, 1e308, 1e308]);
+        final expSum = huge.expanding().sum();
+        check(expSum[2]!).isInfinite;
+        final expMean = huge.expanding().mean();
+        check(expMean[2]!).isCloseTo(1e308, 1e295);
+        final expVar = huge.expanding().variance();
+        check(expVar[2]!).isCloseTo(0.0, 1e-10);
+
+        final ints = Series<int>.fromList('i', [2, null, 6]);
+        check(ints.expanding().sum().toList()).deepEquals([2.0, 2.0, 8.0]);
+
+        final objNums = ObjectSeries<num>.fromList('o', [2, null, 6]);
+        check(objNums.expanding().sum().toList()).deepEquals([2.0, 2.0, 8.0]);
+      },
+    );
   });
 }

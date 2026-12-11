@@ -1201,6 +1201,11 @@ void main() {
           Tensor<int>.ones([3]),
         ),
       ).throws<ArgumentError>();
+
+      final exactStop = Tensor.range(0.0, 1.0, step: 0.5);
+      check(exactStop.toFlatList()).deepEquals([0.0, 0.5]);
+      final floatOvershoot = Tensor.range(0.0, 0.3, step: 0.1);
+      check(floatOvershoot.length).equals(3);
     });
   });
 }

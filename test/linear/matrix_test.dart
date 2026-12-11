@@ -1849,5 +1849,22 @@ void main() {
       check(() => Matrix<int>.fromPackedColumns(2, -1, const []))
           .throws<ArgumentError>();
     });
+
+    test('complex matrix apply uses complex GEMV fast path', () {
+      final m = Matrix<Complex>.generate(
+        16,
+        16,
+        (r, c) => Complex(r == c ? 2.0 : 0.0, r == 0 && c == 1 ? 1.0 : 0.0),
+        type: DataType.complex,
+      );
+      final x = Vector<Complex>.generate(
+        16,
+        (i) => Complex(i + 1.0, -1.0),
+        type: DataType.complex,
+      );
+      final y = m.apply(x);
+      check(y[0]).equals(const Complex(3.0, 0.0));
+      check(y[1]).equals(const Complex(4.0, -2.0));
+    });
   });
 }

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:checks/checks.dart';
 import 'package:data/linear.dart';
@@ -461,6 +462,22 @@ void main() {
       check(matrix.skewness().isFinite).isTrue;
       check(matrix.kurtosis().isFinite).isTrue;
       check(matrix.kendallCorrelationMatrix().get(0, 1)).equals(1.0);
+    });
+
+    test('Float64List and Vector<int> descriptive fast and fallback paths', () {
+      final emptyF64 = Float64List(0);
+      check(mean(emptyF64)).isNaN;
+      check(variance(emptyF64)).isNaN;
+      check(variance(Float64List.fromList([3.0]))).isNaN;
+      check(mean(Float64List.fromList([2.0, 4.0]))).equals(3.0);
+      check(variance(Float64List.fromList([2.0, 4.0]))).equals(2.0);
+      check(variance(Float64List.fromList([2.0, 4.0]), population: true))
+          .equals(1.0);
+
+      final intVec = Vector<int>.fromList([2, 4, 6]);
+      check(DescriptiveVectorNumExtension(intVec).sum()).equals(12.0);
+      check(intVec.mean()).equals(4.0);
+      check(intVec.variance()).equals(4.0);
     });
   });
 }

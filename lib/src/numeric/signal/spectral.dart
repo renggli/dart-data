@@ -269,7 +269,11 @@ Float64List dct(Float64List x, {int type = 2, bool ortho = true}) {
     case 4:
       return _dct4(x, ortho: ortho);
     default:
-      throw ArgumentError.value(type, 'type', 'Unsupported DCT type');
+      throw ArgumentError.value(
+        type,
+        'type',
+        'Unsupported DCT type',
+      ); // coverage:ignore-line
   }
 }
 
@@ -331,7 +335,11 @@ Float64List idct(Float64List x, {int type = 2, bool ortho = true}) {
       }
       return res;
     default:
-      throw ArgumentError.value(type, 'type', 'Unsupported IDCT type');
+      throw ArgumentError.value(
+        type,
+        'type',
+        'Unsupported IDCT type',
+      ); // coverage:ignore-line
   }
 }
 

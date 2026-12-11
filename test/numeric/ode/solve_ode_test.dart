@@ -550,5 +550,87 @@ void main() {
       );
       check(bdf2MainHalf.converged).isFalse;
     });
+
+    test('denseOutput handles terminal events, NaN steps, and degenerate intervals', () {
+      // RK4 with denseOutput and terminal event
+      final rk4Term = solveOde(
+        f: (t, y) => Vector<double>.fromList([1.0], type: DataType.float64),
+        t0: 0.0,
+        tEnd: 5.0,
+        y0: Vector<double>.fromList([0.0], type: DataType.float64),
+        method: OdeMethod.rk4,
+        stepSize: 1.0,
+        denseOutput: true,
+        events: [OdeEvent(condition: (t, y) => y[0] - 2.5, terminal: true)],
+      );
+      check(rk4Term.t.last).isCloseTo(2.5, 1e-6);
+      check(rk4Term.at(1.25)[0]).isCloseTo(1.25, 1e-6);
+
+      // RK4 with NaN step and denseOutput
+      final rk4Nan = solveOde(
+        f: (t, y) => Vector<double>.fromList([
+          if (t > 1.5) double.nan else 1.0,
+        ], type: DataType.float64),
+        t0: 0.0,
+        tEnd: 5.0,
+        y0: Vector<double>.fromList([0.0], type: DataType.float64),
+        method: OdeMethod.rk4,
+        stepSize: 1.0,
+        denseOutput: true,
+      );
+      check(rk4Nan.converged).isFalse;
+      check(rk4Nan.at(0.5)[0]).isCloseTo(0.5, 1e-6);
+
+      // RK4 and BDF2 degenerate zero-length interval with denseOutput and tEval
+      final degenRk4 = solveOde(
+        f: (t, y) => Vector<double>.fromList([-y[0]], type: DataType.float64),
+        t0: 1.0,
+        tEnd: 1.0,
+        y0: Vector<double>.fromList([3.0], type: DataType.float64),
+        method: OdeMethod.rk4,
+        denseOutput: true,
+        tEval: const [1.0],
+      );
+      check(degenRk4.at(1.0)[0]).equals(3.0);
+
+      final degenBdf2 = solveOde(
+        f: (t, y) => Vector<double>.fromList([-y[0]], type: DataType.float64),
+        t0: 1.0,
+        tEnd: 1.0,
+        y0: Vector<double>.fromList([3.0], type: DataType.float64),
+        method: OdeMethod.bdf2,
+        denseOutput: true,
+        tEval: const [1.0],
+      );
+      check(degenBdf2.y.first[0]).equals(3.0);
+
+      // BDF2 first-step terminal event with denseOutput
+      final bdf2FirstEvent = solveOde(
+        f: (t, y) => Vector<double>.fromList([1.0], type: DataType.float64),
+        t0: 0.0,
+        tEnd: 2.0,
+        y0: Vector<double>.fromList([0.0], type: DataType.float64),
+        method: OdeMethod.bdf2,
+        stepSize: 0.5,
+        denseOutput: true,
+        events: [OdeEvent(condition: (t, y) => y[0] - 0.1, terminal: true)],
+      );
+      check(bdf2FirstEvent.t.last).isCloseTo(0.1, 1e-6);
+      check(bdf2FirstEvent.at(0.05)[0]).isCloseTo(0.05, 1e-6);
+
+      // BDF2 subsequent-step terminal event with denseOutput
+      final bdf2LaterEvent = solveOde(
+        f: (t, y) => Vector<double>.fromList([1.0], type: DataType.float64),
+        t0: 0.0,
+        tEnd: 5.0,
+        y0: Vector<double>.fromList([0.0], type: DataType.float64),
+        method: OdeMethod.bdf2,
+        stepSize: 0.2,
+        denseOutput: true,
+        events: [OdeEvent(condition: (t, y) => y[0] - 1.5, terminal: true)],
+      );
+      check(bdf2LaterEvent.t.last).isCloseTo(1.5, 1e-6);
+      check(bdf2LaterEvent.at(1.0)[0]).isCloseTo(1.0, 1e-6);
+    });
   });
 }

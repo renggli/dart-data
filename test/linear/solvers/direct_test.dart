@@ -1,4 +1,5 @@
 import 'package:checks/checks.dart';
+import 'package:data/acceleration.dart';
 import 'package:data/linear.dart';
 import 'package:data/src/linear/solvers/direct.dart';
 import 'package:data/type.dart';
@@ -134,6 +135,64 @@ void main() {
       check(x.get(0, 0).b).isCloseTo(0.0, 1e-10);
       check(x.get(1, 0).a).isCloseTo(1.0, 1e-10);
       check(x.get(1, 0).b).isCloseTo(0.0, 1e-10);
+    });
+
+    test('solveDirect handles overdetermined and non-contiguous complex/float32 matrices', () {
+      final aOverC = Matrix<Complex>.fromRows([
+        [Complex.one, Complex.zero],
+        [Complex.zero, Complex.one],
+        [Complex.one, Complex.one],
+      ], type: DataType.complex);
+      final bOverC = Matrix<Complex>.fromRows([
+        [const Complex(1, 1)],
+        [const Complex(2, -1)],
+        [const Complex(3, 0)],
+      ], type: DataType.complex);
+      final xOverC = solveDirect(aOverC, bOverC);
+      check(xOverC.get(0, 0).a).isCloseTo(1.0, 1e-9);
+      check(xOverC.get(1, 0).a).isCloseTo(2.0, 1e-9);
+
+      final aF32T = Matrix<double>.fromRows([
+        [2.0, 1.0],
+        [1.0, 3.0],
+      ], type: DataType.float32).transposed;
+      final bF32T = Matrix<double>.fromRows([
+        [4.0, 7.0],
+      ], type: DataType.float32).transposed;
+      final xF32 = solveDirect(aF32T, bF32T);
+      check(xF32.get(0, 0)).isCloseTo(1.0, 1e-4);
+      check(xF32.get(1, 0)).isCloseTo(2.0, 1e-4);
+
+      final aCT = Matrix<Complex>.fromRows([
+        [const Complex(2, 1), Complex.one],
+        [Complex.one, const Complex(3, -1)],
+      ], type: DataType.complex).transposed;
+      final bCT = Matrix<Complex>.fromRows([
+        [const Complex(3, 1), const Complex(4, -1)],
+      ], type: DataType.complex).transposed;
+      final xCT = solveDirect(aCT, bCT);
+      check(xCT.get(0, 0).a).isCloseTo(1.0, 1e-9);
+      check(xCT.get(1, 0).a).isCloseTo(1.0, 1e-9);
+
+      final prevMode = AccelerationManager.mode;
+      try {
+        AccelerationManager.mode = AccelerationMode.dart;
+        final aOverD = Matrix<double>.fromRows([
+          [1.0, 1.0],
+          [1.0, 2.0],
+          [1.0, 3.0],
+        ], type: DataType.float64);
+        final bOverD = Matrix<double>.fromRows([
+          [6.0],
+          [0.0],
+          [0.0],
+        ], type: DataType.float64);
+        final xOverD = solveDirect(aOverD, bOverD);
+        check(xOverD.get(0, 0)).isCloseTo(8.0, 1e-9);
+        check(xOverD.get(1, 0)).isCloseTo(-3.0, 1e-9);
+      } finally {
+        AccelerationManager.mode = prevMode;
+      }
     });
   });
 }

@@ -1026,5 +1026,29 @@ void main() {
       check(cz.ceil).throws<UnsupportedError>();
       check(cz.round).throws<UnsupportedError>();
     });
+
+    test('pow and powTensor handle contiguous sliced Float64List views', () {
+      final base = Tensor<double>.fromIterable([
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+      ], type: DataType.float64);
+      final exp = Tensor<double>.fromIterable([
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+      ], type: DataType.float64);
+      final subBase = base.getRange(axis: 0, start: 1, end: 3);
+      final subExp = exp.getRange(axis: 0, start: 1, end: 3);
+      check(subBase.pow(2.0).toFlatList()).deepEquals([4.0, 9.0]);
+      final fracPow = subBase.pow(1.5).toFlatList();
+      check(fracPow[0]).isCloseTo(math.pow(2.0, 1.5).toDouble(), 1e-12);
+      check(fracPow[1]).isCloseTo(math.pow(3.0, 1.5).toDouble(), 1e-12);
+      final res = subBase.powTensor(subExp).toFlatList();
+      check(res[0]).isCloseTo(4.0, 1e-12);
+      check(res[1]).isCloseTo(27.0, 1e-12);
+    });
   });
 }

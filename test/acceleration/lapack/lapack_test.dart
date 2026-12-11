@@ -598,6 +598,8 @@ void main() {
           .throws<ArgumentError>();
       check(() => Lapack.dorgqr(m: 2, n: 2, k: 3, a: a, lda: 2, tau: w))
           .throws<ArgumentError>();
+      check(() => Lapack.dorgqr(m: -1, n: 0, k: 0, a: a, lda: 1, tau: w))
+          .throws<ArgumentError>();
     });
 
     test('dgeev validates job flags, dimension, and eigenvector buffers', () {
@@ -917,6 +919,8 @@ void main() {
       final a = Float32List(4);
       check(() => Lapack.sgetrf(m: -1, n: 2, a: a, lda: 2, ipiv: Int32List(2)))
           .throws<ArgumentError>();
+      check(() => Lapack.sgetrf(m: 2, n: -1, a: a, lda: 2, ipiv: Int32List(2)))
+          .throws<ArgumentError>();
       check(() => Lapack.sgetrf(m: 2, n: 2, a: a, lda: 2, ipiv: Int32List(1)))
           .throws<RangeError>();
     });
@@ -978,6 +982,9 @@ void main() {
         () => Lapack.sgels(m: -1, n: 2, nrhs: 1, a: a, lda: 2, b: b, ldb: 1),
       ).throws<ArgumentError>();
       check(
+        () => Lapack.sgels(m: 2, n: -1, nrhs: 1, a: a, lda: 2, b: b, ldb: 1),
+      ).throws<ArgumentError>();
+      check(
         () => Lapack.sgels(m: 2, n: 2, nrhs: -1, a: a, lda: 2, b: b, ldb: 1),
       ).throws<ArgumentError>();
     });
@@ -1025,6 +1032,10 @@ void main() {
     test('sgesvd validates job flags and required buffers', () {
       final a = Float32List(4);
       final s = Float32List(2);
+      check(() => Lapack.sgesvd(m: -1, n: 2, a: a, lda: 2, s: s))
+          .throws<ArgumentError>();
+      check(() => Lapack.sgesvd(m: 2, n: -1, a: a, lda: 2, s: s))
+          .throws<ArgumentError>();
       check(() => Lapack.sgesvd(jobu: 'X', m: 2, n: 2, a: a, lda: 2, s: s))
           .throws<ArgumentError>();
       check(() => Lapack.sgesvd(jobvt: 'X', m: 2, n: 2, a: a, lda: 2, s: s))
@@ -1039,6 +1050,18 @@ void main() {
           lda: 2,
           s: s,
           u: null,
+        ),
+      ).throws<ArgumentError>();
+      check(
+        () => Lapack.sgesvd(
+          jobu: 'N',
+          jobvt: 'A',
+          m: 2,
+          n: 2,
+          a: a,
+          lda: 2,
+          s: s,
+          vt: null,
         ),
       ).throws<ArgumentError>();
     });
@@ -1093,6 +1116,8 @@ void main() {
       final a = Float64ComplexList(4);
       final b = Float64ComplexList(2);
       check(() => Lapack.zgesv(n: -1, nrhs: 1, a: a, lda: 2, b: b, ldb: 1))
+          .throws<ArgumentError>();
+      check(() => Lapack.zgesv(n: 2, nrhs: -1, a: a, lda: 2, b: b, ldb: 1))
           .throws<ArgumentError>();
       check(
         () => Lapack.zgesv(
@@ -1201,6 +1226,12 @@ void main() {
       final a = Float64ComplexList(4);
       final w = Float64ComplexList(2);
       check(() => Lapack.zgeev(jobvl: 'X', n: 2, a: a, lda: 2, w: w))
+          .throws<ArgumentError>();
+      check(() => Lapack.zgeev(jobvr: 'X', n: 2, a: a, lda: 2, w: w))
+          .throws<ArgumentError>();
+      check(() => Lapack.zgeev(n: -1, a: a, lda: 2, w: w))
+          .throws<ArgumentError>();
+      check(() => Lapack.zgeev(jobvl: 'V', n: 2, a: a, lda: 2, w: w, vl: null))
           .throws<ArgumentError>();
       check(() => Lapack.zgeev(jobvr: 'V', n: 2, a: a, lda: 2, w: w, vr: null))
           .throws<ArgumentError>();

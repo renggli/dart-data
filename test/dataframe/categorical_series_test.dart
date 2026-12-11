@@ -152,6 +152,9 @@ void main() {
       check(a.rename('team').name).equals('team');
       final objJoined = a.concat(Series<int>.fromList('i', [1]));
       check(objJoined).isA<ObjectSeries<Object?>>();
+
+      final withNulls = CategoricalSeries.fromList('c', [null, 'b', 'a']);
+      check(withNulls.sort(nullsLast: false).isNull(0)).isTrue;
     });
   });
 }

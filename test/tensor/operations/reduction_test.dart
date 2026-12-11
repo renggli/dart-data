@@ -548,6 +548,9 @@ void main() {
             .throws<ArgumentError>();
         check(() => Tensor<int>.filled(1, shape: const []).sortIndices())
             .throws<ArgumentError>();
+
+        final twoNans = Tensor<double>.fromIterable([double.nan, double.nan]);
+        check(twoNans.sortIndices().toFlatList()).deepEquals([0, 1]);
       },
     );
   });

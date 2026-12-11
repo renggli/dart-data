@@ -532,6 +532,50 @@ void main() {
         check(() => m.permute(rowPerm: [0, 5, 1])).throws<RangeError>();
         check(() => m.permute(rowPerm: p, colPerm: [0, 0, 1]))
             .throws<ArgumentError>();
+        check(() => m.permute(colPerm: [0, 1])).throws<ArgumentError>();
+        check(() => m.permute(colPerm: [0, 5, 1])).throws<RangeError>();
+      },
+    );
+
+    test(
+      'matrixMultiply and triangular solve handle CSC dispatch and error cases',
+      () {
+        final a = CscMatrix<double>.fromDense(
+          Matrix<double>.fromRows([
+            [2.0, 0.0],
+            [1.0, 3.0],
+          ]),
+        );
+        final prod = a.matrixMultiply(a);
+        check(prod).isA<CscMatrix<double>>();
+        check(prod.apply(Vector<double>.fromList([1.0, 1.0])).toList())
+            .deepEquals([4.0, 14.0]);
+
+        final rect = CscMatrix<double>.fromDense(
+          Matrix<double>.fromRows([
+            [1.0, 2.0, 3.0],
+            [4.0, 5.0, 6.0],
+          ]),
+        );
+        check(() => rect.matrixMultiply(a)).throws<ArgumentError>();
+        check(
+          () => rect.solveLowerTriangular(Vector<double>.fromList([1.0, 2.0])),
+        ).throws<ArgumentError>();
+
+        final missingDiagFrac = CscMatrix<Fraction>.fromDense(
+          Matrix<Fraction>.fromRows([
+            [Fraction.zero, Fraction.one],
+            [Fraction.one, Fraction.one],
+          ], type: DataType.fraction),
+        );
+        check(
+          () => missingDiagFrac.solveLowerTriangular(
+            Vector<Fraction>.fromList([
+              Fraction.one,
+              Fraction.one,
+            ], type: DataType.fraction),
+          ),
+        ).throws<StateError>();
       },
     );
   });

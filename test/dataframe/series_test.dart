@@ -946,5 +946,79 @@ void main() {
       check(unmaskedMultiNull.sort(ascending: false, nullsLast: true).toList())
           .deepEquals([2, 1, null, null]);
     });
+
+    test('ObjectSeries slice, rename, and mixed Comparable min/max', () {
+      final obj = ObjectSeries<String>(
+        name: 'words',
+        data: ['a', '', 'c', 'b'],
+        type: DataType.string,
+        mask: ValidityMask(4)..setNull(1),
+      );
+      final sliced = obj.slice(1, 4);
+      check(sliced.toList()).deepEquals([null, 'c', 'b']);
+      check(sliced.rename('sliced').name).equals('sliced');
+
+      final noNullSlice = obj.slice(2, 4);
+      check(noNullSlice.hasNulls).isFalse;
+      check(noNullSlice.toList()).deepEquals(['c', 'b']);
+
+      final lateNan = ObjectSeries<Object?>(
+        name: 'n',
+        data: [1.0, double.nan],
+        type: DataType.object,
+      );
+      check((lateNan.min as double).isNaN).isTrue;
+      check((lateNan.max as double).isNaN).isTrue;
+
+      final decreasing = ObjectSeries<String>(
+        name: 'd',
+        data: ['c', 'a', 'b'],
+        type: DataType.string,
+      );
+      check(decreasing.min).equals('a');
+      check(decreasing.max).equals('c');
+    });
+
+    test('Series.fromList supports explicit and inferred DateTime and Duration casting', () {
+      final dt0 = DateTime.utc(2026, 1, 1);
+      final dt1 = DateTime.utc(2026, 2, 1);
+      final explicitDt = Series<DateTime>.fromList('dt', <Object?>[
+        dt0.toIso8601String(),
+        null,
+        dt1,
+      ], type: DataType.dateTime);
+      check(explicitDt).isA<DateTimeSeries>();
+      check(explicitDt.toList()).deepEquals([dt0, null, dt1]);
+
+      final inferredDt = Series<DateTime>.fromList('dt2', <Object?>[
+        dt0,
+        dt1.toIso8601String(),
+      ]);
+      check(inferredDt).isA<DateTimeSeries>();
+      check(inferredDt.toList()).deepEquals([dt0, dt1]);
+
+      final dtByValue = Series<Object?>.fromList('dt3', <Object?>[dt0, dt1]);
+      check(dtByValue).isA<DateTimeSeries>();
+
+      const d0 = Duration(seconds: 5);
+      const d1 = Duration(seconds: 10);
+      final explicitDur = Series<Duration>.fromList('dur', <Object?>[
+        d0,
+        null,
+        d1.inMicroseconds,
+      ], type: DataType.duration);
+      check(explicitDur).isA<DurationSeries>();
+      check(explicitDur.toList()).deepEquals([d0, null, d1]);
+
+      final inferredDur = Series<Duration>.fromList('dur2', <Object?>[
+        d0,
+        d1.inMicroseconds,
+      ]);
+      check(inferredDur).isA<DurationSeries>();
+      check(inferredDur.toList()).deepEquals([d0, d1]);
+
+      final durByValue = Series<Object?>.fromList('dur3', <Object?>[d0, d1]);
+      check(durByValue).isA<DurationSeries>();
+    });
   });
 }
