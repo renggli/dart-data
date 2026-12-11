@@ -3,7 +3,6 @@
 ## 1.0.0
 
 - **Packaging & API Stabilization**:
-  - Moved `args` from `dependencies` to `dev_dependencies`.
   - Hid internal bytecode VM `Op` enum from `package:data/symbolic.dart`.
   - Added canonical `example/example.dart` and subsystem demos (`dataframe_demo.dart`, `tensor_demo.dart`, `acceleration_demo.dart`).
   - Added bundled first-party AI agent skills under `skills/`.

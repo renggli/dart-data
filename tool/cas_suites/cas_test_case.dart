@@ -1,5 +1,5 @@
 /// Shared test case definitions, declarative builders, SymPy syntax rewriters,
-/// and symbolic/numerical equivalence verifiers for `bin/cas_runner.dart`.
+/// and symbolic/numerical equivalence verifiers for `tool/cas_runner.dart`.
 library;
 
 import 'dart:math' as math;

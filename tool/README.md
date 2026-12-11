@@ -2,12 +2,12 @@
 
 This directory contains command-line benchmark and diagnostic runners for evaluating the performance and mathematical completeness of `package:data`:
 
-- **`bin/benchmark_runner.dart`** (suites in `bin/benchmark_suites/`): Measures execution speed and hardware acceleration speedups across all 7 registered suites (`tensor`, `numeric`, `linear`, `polynomial`, `stats`, `dataframe`, and `symbolic`), reporting median times and non-parametric 95% bootstrap confidence intervals.
-- **`bin/cas_runner.dart`** (suites in `bin/cas_suites/`): Evaluates symbolic correctness across external Computer Algebra System corpora (Wester's 1999 CAS benchmark, Gruntz's 1996 limit thesis suite, SymPy algebra/series/summation/product/solver suites, and the external `sympy/integration-test-suites` integration and differentiation corpora).
+- **`tool/benchmark_runner.dart`** (suites in `tool/benchmark_suites/`): Measures execution speed and hardware acceleration speedups across all 7 registered suites (`tensor`, `numeric`, `linear`, `polynomial`, `stats`, `dataframe`, and `symbolic`), reporting median times and non-parametric 95% bootstrap confidence intervals.
+- **`tool/cas_runner.dart`** (suites in `tool/cas_suites/`): Evaluates symbolic correctness across external Computer Algebra System corpora (Wester's 1999 CAS benchmark, Gruntz's 1996 limit thesis suite, SymPy algebra/series/summation/product/solver suites, and the external `sympy/integration-test-suites` integration and differentiation corpora).
 
 ---
 
-## Performance Benchmarks (`bin/benchmark_runner.dart`)
+## Performance Benchmarks (`tool/benchmark_runner.dart`)
 
 Captured on macOS (Apple Silicon), Dart 3.14 VM (JIT via `dart run`).
 
@@ -15,19 +15,19 @@ Captured on macOS (Apple Silicon), Dart 3.14 VM (JIT via `dart run`).
 
 ```sh
 # Run all benchmark suites (numeric and symbolic)
-dart run bin/benchmark_runner.dart
+dart run tool/benchmark_runner.dart
 
 # Run only a specific suite (-s / --suite)
-dart run bin/benchmark_runner.dart -s numeric
-dart run bin/benchmark_runner.dart -s symbolic
+dart run tool/benchmark_runner.dart -s numeric
+dart run tool/benchmark_runner.dart -s symbolic
 
 # Filter workloads by name or category pattern (-t / --test or positional args)
-dart run bin/benchmark_runner.dart gemm
-dart run bin/benchmark_runner.dart fft
-dart run bin/benchmark_runner.dart katsura
+dart run tool/benchmark_runner.dart gemm
+dart run tool/benchmark_runner.dart fft
+dart run tool/benchmark_runner.dart katsura
 
 # Print only the markdown summary tables (-q / --quiet)
-dart run bin/benchmark_runner.dart -q
+dart run tool/benchmark_runner.dart -q
 ```
 
 Every workload executes untimed warmup iterations first, followed by timed sample runs. Confidence intervals (95%) are computed non-parametrically using 1,000 bootstrap resamples of the sample median via `Bootstrap` in `package:data/stats.dart`.
@@ -91,20 +91,20 @@ Evaluates exact AST manipulation, canonical simplification, Taylor series expans
 
 ---
 
-## CAS Diagnostic Benchmark Suites (`bin/cas_runner.dart`)
+## CAS Diagnostic Benchmark Suites (`tool/cas_runner.dart`)
 
 ### Running the CAS Suites
 
 ```sh
 # Run the built-in CAS benchmark suites
-dart run bin/cas_runner.dart -s "wester|gruntz|algebra|series|solvers"
+dart run tool/cas_runner.dart -s "wester|gruntz|algebra|series|solvers"
 
 # Run external SymPy integration and differentiation corpora (clones on demand)
-dart run bin/cas_runner.dart -s "_integrate"
-dart run bin/cas_runner.dart -s "_differentiate"
+dart run tool/cas_runner.dart -s "_integrate"
+dart run tool/cas_runner.dart -s "_differentiate"
 
 # Filter individual cases and print quiet summary
-dart run bin/cas_runner.dart -q -t "gruntz_8"
+dart run tool/cas_runner.dart -q -t "gruntz_8"
 ```
 
 ### Built-in CAS Suite Results

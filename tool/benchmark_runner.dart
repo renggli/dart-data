@@ -8,7 +8,6 @@ library;
 
 import 'dart:io';
 
-// ignore: depend_on_referenced_packages
 import 'package:args/args.dart';
 
 import 'benchmark_suites/benchmark_suite.dart';
@@ -31,7 +30,7 @@ final List<BenchmarkSuite> allBenchmarkSuites = [
   dataframeSuite,
 ];
 
-/// Standard CLI [ArgParser] for `bin/benchmark_runner.dart`.
+/// Standard CLI [ArgParser] for `tool/benchmark_runner.dart`.
 final ArgParser parser = ArgParser()
   ..addFlag(
     'help',
@@ -77,7 +76,7 @@ void main(List<String> arguments) {
 
   if (argResults.flag('help')) {
     stdout.writeln(
-      'Usage: dart run bin/benchmark_runner.dart [options] [patterns]\n\n'
+      'Usage: dart run tool/benchmark_runner.dart [options] [patterns]\n\n'
       'Positional arguments are treated as benchmark workload filters.\n\n'
       'Available suites:\n'
       '${allBenchmarkSuites.map((s) => '  - ${s.name.padRight(16)} ${s.description}').join('\n')}\n\n'

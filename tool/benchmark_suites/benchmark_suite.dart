@@ -1,5 +1,5 @@
 /// Shared benchmark suite definitions, statistical measurement, and formatting
-/// utilities for `bin/benchmark_runner.dart`.
+/// utilities for `tool/benchmark_runner.dart`.
 library;
 
 import 'dart:io';

@@ -6,9 +6,9 @@ EVALUATION.md
 TASKS.md
 
 # Non-package directories
-bin/
 doc/
 test/web/
+tool/
 web/
 
 # Build artifacts, dependencies, and IDE files

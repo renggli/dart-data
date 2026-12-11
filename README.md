@@ -323,13 +323,13 @@ Run the performance and Computer Algebra System (CAS) benchmark suites from the 
 
 ```bash
 # Run numeric hardware-acceleration and symbolic performance benchmarks
-dart run bin/benchmark_runner.dart
+dart run tool/benchmark_runner.dart
 
 # Run symbolic CAS diagnostic benchmark suites (Wester, Gruntz, SymPy)
-dart run bin/cas_runner.dart -s "wester|gruntz|algebra|series|solvers"
+dart run tool/cas_runner.dart -s "wester|gruntz|algebra|series|solvers"
 ```
 
-See [bin/README.md](bin/README.md) for detailed baseline tables, confidence intervals, and suite breakdowns.
+See [tool/README.md](tool/README.md) for detailed baseline tables, confidence intervals, and suite breakdowns.
 
 ## Related Packages
 

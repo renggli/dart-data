@@ -22,8 +22,8 @@ dependencies:
   meta: ^1.19.0
   more: ^4.9.0
   petitparser: ^7.3.0
-  args: any
 dev_dependencies:
+  args: ^2.7.0
   build_runner: ^2.16.2
   build_web_compilers: ^4.8.12
   checks: ^0.4.0

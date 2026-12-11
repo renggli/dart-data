@@ -10,7 +10,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
-// ignore: depend_on_referenced_packages
 import 'package:args/args.dart';
 import 'package:more/printer.dart';
 
@@ -32,7 +31,7 @@ final List<CasTestSuite> allCasSuites = [
   ...sympyIntegrationSuites,
 ];
 
-/// Standard CLI [ArgParser] for `bin/cas_runner.dart`.
+/// Standard CLI [ArgParser] for `tool/cas_runner.dart`.
 final ArgParser parser = ArgParser()
   ..addFlag(
     'help',
@@ -105,7 +104,7 @@ Future<void> main(List<String> arguments) async {
 
   if (argResults.flag('help')) {
     stdout.writeln(
-      'Usage: dart run bin/cas_runner.dart [options] [patterns]\n\n'
+      'Usage: dart run tool/cas_runner.dart [options] [patterns]\n\n'
       'Positional arguments are treated as test case filters.\n\n'
       'Available suites:\n'
       '${allCasSuites.map((s) => '  - ${s.name.padRight(32)} ${s.description}').join('\n')}\n\n'
