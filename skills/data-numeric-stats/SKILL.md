@@ -12,7 +12,7 @@ Use solution-oriented top-level entrypoints parameterized by typed method enums 
 - **Roots & Systems**: `solve(f, a, b: ..., method: RootMethod.brent)` (`newtonRaphson`, `bisection`) and `solveSystem(f, initialPoint)`.
 - **Quadrature**: `integrate(f, a, b, method: IntegrationMethod.gaussKronrod)` (handles infinite/semi-infinite bounds & singularities), `integrate2D`, `integrateN`.
 - **Differentiation & Grids**: `derivative(f, x, order: 1)`, `gradient`, `hessian`, `jacobian`, `linearSpaced`, `logarithmicSpaced`, `geometricSpaced`, and discontinuity-splitting `sampleCurve`.
-- **Optimization & LP**: `minimize` (`OptimizationMethod`: `nelderMead`, `bfgs`, `lbfgs`, `lbfgsb`, `brent`, constrained) and revised simplex `solveLinearProgram`.
+- **Optimization & LP**: `minimize` (`OptimizationMethod`: `brent`, `nelderMead`, `bfgs`, `lbfgs`; pass `BoxBound` `bounds` with `lbfgs` for native active-set L-BFGS-B, or general constraints for augmented Lagrangian) and revised simplex `solveLinearProgram`.
 - **ODEs & Curve Fitting**: `solveOde(f: ..., t0: ..., tEnd: ..., y0: ..., method: OdeMethod.dormandPrince45)` (`rk4`, `bdf2`, `radau5` with `OdeEvent`s & continuous `sol.at(t)`), `curveFit`, `leastSquares`, `linearRegression`, `polynomialRegression`, `fitNonlinear`.
 - **Signals**: `fft`, `rfft`/`irfft`, `dct`/`idct`, `window`, `stft`/`istft`, `convolve`, `correlate`, `filterSignal`, `filterZeroPhase`.
 

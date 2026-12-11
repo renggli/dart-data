@@ -24,7 +24,7 @@ Import `package:data/dataframe.dart` for typed columnar tabular workflows.
 ## Arrow IPC & C Data Interface
 
 - **IPC Serialization**: `df.toArrowIpc(format: ArrowFormat.stream, compression: ArrowCompression.lz4Frame)` and `DataFrame.fromArrowIpc(bytes)` support streaming/file formats across VM and Web.
-- **Zero-Copy C Data (`dart:ffi`)**: Named parameters `df.exportTo(outSchema: ..., outArray: ...)` and `DataFrameArrowCExtension.importFrom(schema: ..., array: ...)`.
+- **Zero-Copy C Data (`dart:ffi`)**: Named parameters `df.exportTo(outSchema: ..., outArray: ...)` / `DataFrame.importFrom(schema: ..., array: ...)` and `series.exportTo(outSchema: ..., outArray: ...)` / `Series.importFrom(schema: ..., array: ...)`.
 
 ```dart
 import 'package:data/dataframe.dart';

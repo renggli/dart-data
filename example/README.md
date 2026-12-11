@@ -121,7 +121,7 @@ Interactive web applications located in `web/` can be launched with `build_runne
 dart run build_runner serve web
 ```
 
-- **[Catalog & Showcase](../web/index.html)**: Interactive documentation portal, feature overview, and package highlights.
-- **[Symbolic Mathematics Notebook](../web/notebook/)**: Executable Markdown and symbolic mathematics notebook with live MathML rendering, 2D/3D/complex plotting, matrix algebra, symbolic ODEs, and system solving.
-- **[Symbolic Expressions Explorer](../web/expressions/)**: Interactive algebra, calculus, Taylor series, limits, and equation solving playground.
-- **[Distributions Dashboard](../web/distributions/)**: Probability density, cumulative distribution, quantile visualizations, and real-time sampling histograms for 30 continuous, discrete, and multivariate distributions.
+- **[Catalog & Showcase](https://renggli.github.io/dart-data/)**: Interactive documentation portal, feature overview, and package highlights.
+- **[Symbolic Mathematics Notebook](https://renggli.github.io/dart-data/notebook/)**: Executable Markdown and symbolic mathematics notebook with live MathML rendering, 2D/3D/complex plotting, matrix algebra, symbolic ODEs, and system solving.
+- **[Symbolic Expressions Explorer](https://renggli.github.io/dart-data/expressions/)**: Interactive algebra, calculus, Taylor series, limits, and equation solving playground.
+- **[Distributions Dashboard](https://renggli.github.io/dart-data/distributions/)**: Probability density, cumulative distribution, quantile visualizations, and real-time sampling histograms for 30 continuous, discrete, and multivariate distributions.

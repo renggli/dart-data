@@ -329,7 +329,7 @@ dart run tool/benchmark_runner.dart
 dart run tool/cas_runner.dart -s "wester|gruntz|algebra|series|solvers"
 ```
 
-See [tool/README.md](tool/README.md) for detailed baseline tables, confidence intervals, and suite breakdowns.
+See [tool/README.md](https://github.com/renggli/dart-data/blob/main/tool/README.md) for detailed baseline tables, confidence intervals, and suite breakdowns.
 
 ## Related Packages
 
