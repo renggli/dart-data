@@ -3,36 +3,33 @@
 ## 1.0.0
 
 - **Packaging & API Stabilization**:
-  - Hid internal bytecode VM `Op` enum from `package:data/symbolic.dart`.
+  - Hid internal bytecode VM `Op` enum and internal AST helpers from `package:data/symbolic.dart`.
   - Added canonical `example/example.dart` and subsystem demos (`dataframe_demo.dart`, `tensor_demo.dart`, `acceleration_demo.dart`).
   - Added bundled first-party AI agent skills under `skills/`.
 - **Tensors (`package:data/tensor.dart`, `package:data/linear.dart`)**:
+  - Multi-dimensional `Tensor` subsystem with strided layouts, broadcasting, slicing, contractions, and Einstein summation (`einsum`).
+  - Zero-cost `Float64Tensor` extension type with direct unboxed buffer access, `matrixMultiply`, scalar/axis reductions, and `Vforce` math fast paths.
   - Standard factories `Tensor.zeros`, `Tensor.ones`, `Tensor.identity`, `Tensor.range`, `Tensor.linearSpaced`, and `Tensor.select`.
   - Elementwise `sin`, `cos`, `tan`, `pow`, `powTensor`, `clamp`, `floor`, `ceil`, `round` with `Vforce` dispatch.
-  - Indexing and scans `filter`, `gather`, `scatter`, `take`, `repeat`, `sort`, `sortIndices`, `cumsum`, `cumprod`.
-  - Completed unboxed `Float64Tensor` `matmul`, scalar/axis reductions, and `Vforce` math fast paths.
+  - Indexing and scans `filter`, `gather`, `scatter`, `take`, `repeat`, `sort`, `sortIndices`, `cumulativeSum`, `cumulativeProduct`.
   - Added zero-copy `asMatrixView()` / `asVectorView()` extensions in `package:data/linear.dart`.
+- **Hardware Acceleration (`package:data/acceleration.dart`)**:
+  - Hardware acceleration engine for BLAS, LAPACK, FFT, and vector math (`Blas`, `Lapack`, `Fft`, `Vforce`) with transparent pure Dart fallbacks.
 - **Linear Algebra (`package:data/linear.dart`)**:
-  - Sparse direct solvers `SparseCholesky` and `SparseLU`, fill-reducing orderings (`SparseOrdering.rcm`, `amd`), preconditioners (`JacobiPreconditioner`, `SsorPreconditioner`, `IncompleteLuPreconditioner`, `IncompleteCholeskyPreconditioner`), and iterative Krylov solvers (`solveIterative`).
-  - Matrix functions `expm`, `sqrtm`, `logm`, matrix norms (`norm1`, `norm2`, `normFrobenius`, `normInfinity`, `cond`, `rank`, `nullSpace`), complex `EigenvalueDecomposition`, `Float32Matrix` / `Float32Vector` extension types, `Vector.fromString` / `Matrix.fromString` (plus float extension type `.fromString` constructors) with `{DataType<T>? type}`, `Vector.distanceTo`, `Matrix.fromPackedRows` (replacing `Matrix.fromList`), `Matrix.fromPackedColumns`, and `IterableMatrixExtension` (with offset `Matrix.diagonal`).
+  - Full linear algebra decompositions (Cholesky, LU, QR, SVD, real and complex Eigenvalue), `Float64Matrix`/`Float64Vector`/`Float32Matrix`/`Float32Vector` extension types, matrix functions (`expm`, `sqrtm`, `logm`), and matrix norms (`norm1`, `norm2`, `normFrobenius`, `normInfinity`, `conditionNumber`, `rank`, `nullSpace`).
+  - Sparse direct solvers `SparseCholesky` and `SparseLu`, fill-reducing orderings (`SparseOrdering.rcm`, `amd`), preconditioners (`JacobiPreconditioner`, `SsorPreconditioner`, `IncompleteLuPreconditioner`, `IncompleteCholeskyPreconditioner`), and iterative Krylov solvers (`solveIterative`).
+  - `Vector.fromString` / `Matrix.fromString` (plus float extension type `.fromString` constructors) with `{DataType<T>? type}`, `Vector.distanceTo`, `Matrix.fromPackedRows` (replacing `Matrix.fromList`), `Matrix.fromPackedColumns`, and `IterableMatrixExtension` (with offset `Matrix.diagonal`).
 - **DataFrames (`package:data/dataframe.dart`)**:
-  - Added `DateTimeSeries`, `DurationSeries`, `CategoricalSeries`, eager vectorized `Series` operators, `RollingSeries`/`ExpandingSeries` windows, `DataFrame.filter(BoolSeries)`, `explode`, Apache Arrow IPC with pure-Dart `ArrowCompression.lz4Frame`, and Arrow C Data interface (`exportTo` / `importFrom`).
+  - Apache Arrow columnar `DataFrame` engine with streaming CSV/TSV/JSON parsing, relational joins, grouping, `DateTimeSeries`, `DurationSeries`, `CategoricalSeries`, eager vectorized `Series` operators, `RollingSeries`/`ExpandingSeries` windows, `DataFrame.filter(BoolSeries)`, `explode`, Apache Arrow IPC with pure-Dart `ArrowCompression.lz4Frame`, and Arrow C Data interface (`exportTo` / `importFrom`).
+- **Symbolic Mathematics (`package:data/symbolic.dart`)**:
+  - Exact symbolic mathematics and computer algebra engine with analytical calculus, equation and system solving, symbolic ODEs, LaTeX/MathML formatting, and bytecode VM compilation.
 - **Numeric & Polynomials (`package:data/numeric.dart`, `package:data/polynomial.dart`)**:
-  - Added `OdeMethod.radau5`, `OdeEvent`, `OdeSolution.at`, native active-set L-BFGS-B, simplex `solveLinearProgram`, N-D cubature `integrateN`, `linearSpaced`/`sampleCurve`, `rfft`/`dct`/`stft`/`filterSignal`/`filtfilt`, `Polynomial.interpolate`, `RationalFunction.pade`, and spectral `ChebyshevSeries`.
+  - Numerical algorithms for ODE solving (`solveOde` with `OdeMethod.radau5`, `OdeEvent`, `OdeSolution.at`), optimization (native active-set L-BFGS-B, simplex `solveLinearProgram`), root finding, curve fitting, 1D/2D interpolation, N-D cubature `integrateN`, `linearSpaced`/`sampleCurve`, and FFT/signal processing (`rfft`/`dct`/`stft`/`filterSignal`/`filterZeroPhase`).
+  - Typed univariate polynomials (`Polynomial.interpolate`, balanced companion roots), `RationalFunction.pade`, and spectral `ChebyshevSeries`.
 - **Statistics (`package:data/stats.dart`)**:
-  - Expanded to 30 probability distributions (adding `CategoricalDistribution`, `MultivariateStudentDistribution`, `WishartDistribution`, and `.fit` factories for `MultivariateNormalDistribution` / `DirichletDistribution`), `adjustPValues` (`MultipleTestingMethod`), `OrdinaryLeastSquares`, `fitGlm`, `fitRidge`, `fitLasso`, `KernelDensity`, and FFT-accelerated `acf`/`pacf`/`ljungBoxTest`.
-
-## 0.16.0
-
-- Multi-dimensional `Tensor` subsystem with strided layouts, broadcasting, slicing, contractions, and Einstein summation.
-- Zero-cost `Float64Tensor`, `Float64Matrix`, and `Float64Vector` extension types with direct unboxed buffer access.
-- Hardware acceleration engine for BLAS, LAPACK, FFT, and vector math with transparent pure Dart fallbacks.
-- Apache Arrow columnar `DataFrame` engine with streaming CSV parsing, relational joins, Arrow IPC, and Arrow C Data interoperability.
-- Exact symbolic mathematics and computer algebra engine with analytical calculus, equation and system solving, LaTeX/MathML formatting, and compiled evaluation.
-- Full linear algebra decompositions (Cholesky, LU, QR, SVD, Eigenvalue), condition numbers, and iterative Krylov solvers.
-- Numerical algorithms for ODE solving, optimization, root finding, curve fitting, 1D/2D interpolation, and adaptive curve sampling.
-- Comprehensive statistics toolkit with 25+ probability distributions, hypothesis testing, and Bootstrap/Jackknife resampling.
-- Interactive web applications: Library Showcase, Symbolic Calculator PWA, Expressions Explorer, and Distributions Dashboard.
+  - Expanded to 30 probability distributions (adding `CategoricalDistribution`, `MultivariateStudentDistribution`, `WishartDistribution`, and `.fit` factories for `MultivariateNormalDistribution` / `DirichletDistribution`), hypothesis testing, `adjustPValues` (`MultipleTestingMethod`), `OrdinaryLeastSquares`, `fitGlm`, `fitRidge`, `fitLasso`, `KernelDensity`, FFT-accelerated `acf`/`pacf`/`ljungBoxTest`, and Bootstrap/Jackknife resampling.
+- **Interactive Web Applications**:
+  - Library Showcase, Symbolic Mathematics Notebook, Expressions Explorer, and Distributions Dashboard.
 
 ### Breaking Changes & Migration
 
@@ -40,6 +37,7 @@
 - **Removed Constructors & Methods**:
   - `Vector.fromTensor` and `Matrix.fromTensor`: Use zero-copy views (`tensor.asVectorView()`, `tensor.asMatrixView()`) via `TensorLinearViewExtension` / `Float64TensorLinearViewExtension`, or zero-cost extension types (`Float64Matrix`, `Float64Vector`) directly.
   - `Vector.distance` and `Vector.distanceSquared`: Replaced by `Vector.distanceTo` in `package:data/linear.dart`.
+  - `Matrix.fromList`: Replaced by `Matrix.fromPackedRows` (and `Matrix.fromPackedColumns`) in `package:data/linear.dart`.
 
 ## 0.15.2
 
