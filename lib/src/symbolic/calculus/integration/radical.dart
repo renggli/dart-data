@@ -13,7 +13,37 @@ import 'definite.dart';
 import 'integration.dart';
 import 'radical_binomial.dart';
 
-/// Factors common monomials `x^m` or perfect-square trinomials out of
+({Expr coeff, Expr power})? _matchMonomialBase(
+  Expr base,
+  String variable,
+  Assumptions assumptions,
+) {
+  final factors = base is Mul ? base.factors : [base];
+  final consts = <Expr>[];
+  var power = IntegerNumber.zero as Expr;
+  var hasVar = false;
+  for (final f in factors) {
+    if (!f.dependsOn(variable)) {
+      consts.add(f);
+    } else if (f case Variable(:final name) when name == variable) {
+      power = (power + IntegerNumber.one).simplify(assumptions: assumptions);
+      hasVar = true;
+    } else if (f case Pow(base: Variable(:final name), :final exponent)
+        when name == variable && !exponent.dependsOn(variable)) {
+      power = (power + exponent).simplify(assumptions: assumptions);
+      hasVar = true;
+    } else {
+      return null;
+    }
+  }
+  if (!hasVar || (power is Number && power.isZero)) return null;
+  final coeff = consts.isEmpty
+      ? IntegerNumber.one
+      : Mul.of(consts).simplify(assumptions: assumptions);
+  return (coeff: coeff, power: power);
+}
+
+/// Extracts common monomials `x^m` or perfect-square trinomials out of
 /// fractional-power radicands and delegates to [antiDerivative].
 Expr? tryFactorRadicandPower(
   Expr expr,
@@ -85,6 +115,31 @@ Expr? tryFactorRadicandPower(
 
       final coeffs = extractPolynomialCoefficients(base, variable);
       if (coeffs == null) {
+        final monoBase = _matchMonomialBase(base, variable, assumptions);
+        if (monoBase != null &&
+            !(monoBase.coeff == IntegerNumber.one &&
+                monoBase.power == IntegerNumber.one)) {
+          final pulledExp = (monoBase.power * exponent).simplify(
+            assumptions: assumptions,
+          );
+          final pulled = Pow.of(
+            xVar,
+            pulledExp,
+          ).simplify(assumptions: assumptions);
+          final rewritten = rebuild(i, pulled);
+          if (rewritten != expr) {
+            final res = antiDerivative(
+              rewritten,
+              variable,
+              depth: depth + 1,
+              assumptions: assumptions,
+            );
+            if (!hasUnevaluatedIntegral(res, variable)) {
+              final unit = (factor / pulled).simplify(assumptions: assumptions);
+              return (unit * res).simplify(assumptions: assumptions);
+            }
+          }
+        }
         final negPoly = _extractNegLaurentShift(base, variable, assumptions);
         if (negPoly != null) {
           final (:k, :shiftedPoly) = negPoly;
@@ -118,6 +173,34 @@ Expr? tryFactorRadicandPower(
         for (final entry in coeffs.entries)
           if (entry.value is! Number || !(entry.value as Number).isZero) entry,
       ];
+      if (nonZero.length == 1) {
+        final entry = nonZero.first;
+        final deg = entry.key;
+        final coeff = entry.value;
+        if (deg >= 1 && !(coeff == IntegerNumber.one && deg == 1)) {
+          final pulledExp = (IntegerNumber.of(deg) * exponent).simplify(
+            assumptions: assumptions,
+          );
+          final pulled = Pow.of(
+            xVar,
+            pulledExp,
+          ).simplify(assumptions: assumptions);
+          final rewritten = rebuild(i, pulled);
+          if (rewritten != expr) {
+            final res = antiDerivative(
+              rewritten,
+              variable,
+              depth: depth + 1,
+              assumptions: assumptions,
+            );
+            if (!hasUnevaluatedIntegral(res, variable)) {
+              final unit = (factor / pulled).simplify(assumptions: assumptions);
+              return (unit * res).simplify(assumptions: assumptions);
+            }
+          }
+        }
+        continue;
+      }
       if (nonZero.length < 2) continue;
 
       final minDeg = nonZero.map((e) => e.key).reduce((a, b) => a < b ? a : b);

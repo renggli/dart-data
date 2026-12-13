@@ -573,6 +573,227 @@ Expr? tryConjugateRadicalDenominator(
   return hasUnevaluatedIntegral(res, variable) ? null : res;
 }
 
+/// Integrates proper rational functions `P(x) / (a + b * x^n)` for cyclotomic
+/// degrees `n in {5, 6, 8, 10, 12}` via exact real partial-fraction residues at
+/// the `n`-th roots of `∓1`.
+Expr? tryCyclotomicBinomialDenominator(
+  Expr left,
+  Expr right,
+  String variable, {
+  required Assumptions assumptions,
+}) {
+  final denCoeffs = extractPolynomialCoefficients(right, variable);
+  if (denCoeffs == null) return null;
+  final n = maxPolynomialDegree(denCoeffs);
+  if (n != 5 && n != 6 && n != 8 && n != 10 && n != 12) return null;
+  for (var d = 1; d < n; d++) {
+    final cd = denCoeffs[d];
+    if (cd != null && (cd is! Number || !cd.isZero)) return null;
+  }
+  final a = denCoeffs[0];
+  final b = denCoeffs[n];
+  if (a == null || b == null) return null;
+  if ((a is Number && a.isZero) || (b is Number && b.isZero)) return null;
+
+  final numCoeffs = extractPolynomialCoefficients(left, variable);
+  if (numCoeffs == null || maxPolynomialDegree(numCoeffs) >= n) return null;
+
+  final ratio = (a / b).simplify(assumptions: assumptions);
+  final isMinus = isSyntacticallyNegative(ratio) || isNegativeConstant(ratio);
+  final posRatio = isMinus
+      ? (-ratio).simplify(assumptions: assumptions)
+      : ratio;
+  final r = Pow.of(
+    posRatio,
+    RationalNumber(1, n),
+  ).simplify(assumptions: assumptions);
+  final xVar = Variable(variable);
+  final t = (xVar / r).simplify(assumptions: assumptions);
+  final nExpr = IntegerNumber.of(n);
+
+  // Collect exact (cos(theta), sin(theta)) for conjugate pairs in (0, pi).
+  final hasRootPos1 = isMinus;
+  final hasRootNeg1 = isMinus ? n.isEven : n.isOdd;
+  final pairs = <({Expr cos, Expr sin})>[];
+  if (isMinus) {
+    for (var k = 1; 2 * k < n; k++) {
+      final pair = _exactUnitAngle(2 * k, n);
+      if (pair == null) return null;
+      pairs.add(pair);
+    }
+  } else {
+    for (var k = 0; 2 * k + 1 < n; k++) {
+      final pair = _exactUnitAngle(2 * k + 1, n);
+      if (pair == null) return null;
+      pairs.add(pair);
+    }
+  }
+
+  // Accumulate coefficients for each real linear / quadratic factor across all
+  // monomials p_m * x^m in P(x).
+  var pos1Coeff = IntegerNumber.zero as Expr;
+  var neg1Coeff = IntegerNumber.zero as Expr;
+  final lnCoeffs = List<Expr>.filled(pairs.length, IntegerNumber.zero);
+  final atanCoeffs = List<Expr>.filled(pairs.length, IntegerNumber.zero);
+
+  // Precompute (cos(k*theta), sin(k*theta)) for k = 1..n for each pair.
+  final pairCos = <List<Expr>>[];
+  final pairSin = <List<Expr>>[];
+  for (final (:cos, :sin) in pairs) {
+    final cs = <Expr>[IntegerNumber.one, cos];
+    final ss = <Expr>[IntegerNumber.zero, sin];
+    for (var k = 2; k <= n; k++) {
+      cs.add((cs[k - 1] * cos - ss[k - 1] * sin).simplify());
+      ss.add((ss[k - 1] * cos + cs[k - 1] * sin).simplify());
+    }
+    pairCos.add(cs);
+    pairSin.add(ss);
+  }
+
+  for (final MapEntry(key: m, value: pm) in numCoeffs.entries) {
+    if (pm is Number && pm.isZero) continue;
+    final pref = (-pm * Pow.of(r, IntegerNumber.of(m + 1)) / (nExpr * a))
+        .simplify(assumptions: assumptions);
+    if (hasRootPos1) {
+      pos1Coeff = (pos1Coeff + pref).simplify(assumptions: assumptions);
+    }
+    if (hasRootNeg1) {
+      final sgn = (m + 1).isOdd ? IntegerNumber.negativeOne : IntegerNumber.one;
+      neg1Coeff = (neg1Coeff + sgn * pref).simplify(assumptions: assumptions);
+    }
+    for (var p = 0; p < pairs.length; p++) {
+      lnCoeffs[p] = (lnCoeffs[p] + pref * pairCos[p][m + 1]).simplify(
+        assumptions: assumptions,
+      );
+      atanCoeffs[p] =
+          (atanCoeffs[p] - IntegerNumber.two * pref * pairSin[p][m + 1])
+              .simplify(assumptions: assumptions);
+    }
+  }
+
+  final outTerms = <Expr>[];
+  if (hasRootPos1 && !(pos1Coeff is Number && pos1Coeff.isZero)) {
+    outTerms.add(
+      pos1Coeff *
+          logAntiderivative((t - IntegerNumber.one).simplify(), assumptions),
+    );
+  }
+  if (hasRootNeg1 && !(neg1Coeff is Number && neg1Coeff.isZero)) {
+    outTerms.add(
+      neg1Coeff *
+          logAntiderivative((t + IntegerNumber.one).simplify(), assumptions),
+    );
+  }
+  final tSq = Pow.of(t, IntegerNumber.two);
+  for (var p = 0; p < pairs.length; p++) {
+    final (:cos, :sin) = pairs[p];
+    if (!(lnCoeffs[p] is Number && (lnCoeffs[p] as Number).isZero)) {
+      final quad = (tSq - IntegerNumber.two * cos * t + IntegerNumber.one)
+          .simplify(assumptions: assumptions);
+      outTerms.add(lnCoeffs[p] * Fn.ln(quad));
+    }
+    if (!(atanCoeffs[p] is Number && (atanCoeffs[p] as Number).isZero)) {
+      final arg = ((t - cos) / sin).simplify(assumptions: assumptions);
+      outTerms.add(atanCoeffs[p] * Fn.atan(arg));
+    }
+  }
+  return outTerms.isEmpty
+      ? IntegerNumber.zero
+      : Add.of(outTerms).simplify(assumptions: assumptions);
+}
+
+({Expr cos, Expr sin})? _exactUnitAngle(int num, int den) {
+  var a = num;
+  var b = den;
+  while (b != 0) {
+    final t = a % b;
+    a = b;
+    b = t;
+  }
+  final p = num ~/ a;
+  final q = den ~/ a;
+  if (p <= 0 || p >= q) return null;
+  if (2 * p > q) {
+    final mirror = _exactUnitAngle(q - p, q);
+    if (mirror == null) return null;
+    return (cos: (-mirror.cos).simplify(), sin: mirror.sin);
+  }
+  final s2 = Pow.of(IntegerNumber.two, FractionNumber.half);
+  final s3 = Pow.of(IntegerNumber.of(3), FractionNumber.half);
+  final s5 = Pow.of(IntegerNumber.of(5), FractionNumber.half);
+  final s6 = Pow.of(IntegerNumber.of(6), FractionNumber.half);
+  const half = FractionNumber.half;
+  final quarter = RationalNumber(1, 4);
+
+  return switch ((p, q)) {
+    (1, 2) => (cos: IntegerNumber.zero, sin: IntegerNumber.one),
+    (1, 3) => (cos: half, sin: (s3 * half).simplify()),
+    (1, 4) => (cos: (s2 * half).simplify(), sin: (s2 * half).simplify()),
+    (1, 6) => (cos: (s3 * half).simplify(), sin: half),
+    (1, 5) => (
+      cos: ((IntegerNumber.one + s5) * quarter).simplify(),
+      sin:
+          (Pow.of(
+                    (IntegerNumber.of(10) - IntegerNumber.two * s5).simplify(),
+                    half,
+                  ) *
+                  quarter)
+              .simplify(),
+    ),
+    (2, 5) => (
+      cos: ((s5 - IntegerNumber.one) * quarter).simplify(),
+      sin:
+          (Pow.of(
+                    (IntegerNumber.of(10) + IntegerNumber.two * s5).simplify(),
+                    half,
+                  ) *
+                  quarter)
+              .simplify(),
+    ),
+    (1, 8) => (
+      cos: (Pow.of((IntegerNumber.two + s2).simplify(), half) * half)
+          .simplify(),
+      sin: (Pow.of((IntegerNumber.two - s2).simplify(), half) * half)
+          .simplify(),
+    ),
+    (3, 8) => (
+      cos: (Pow.of((IntegerNumber.two - s2).simplify(), half) * half)
+          .simplify(),
+      sin: (Pow.of((IntegerNumber.two + s2).simplify(), half) * half)
+          .simplify(),
+    ),
+    (1, 10) => (
+      cos:
+          (Pow.of(
+                    (IntegerNumber.of(10) + IntegerNumber.two * s5).simplify(),
+                    half,
+                  ) *
+                  quarter)
+              .simplify(),
+      sin: ((s5 - IntegerNumber.one) * quarter).simplify(),
+    ),
+    (3, 10) => (
+      cos:
+          (Pow.of(
+                    (IntegerNumber.of(10) - IntegerNumber.two * s5).simplify(),
+                    half,
+                  ) *
+                  quarter)
+              .simplify(),
+      sin: ((IntegerNumber.one + s5) * quarter).simplify(),
+    ),
+    (1, 12) => (
+      cos: ((s6 + s2) * quarter).simplify(),
+      sin: ((s6 - s2) * quarter).simplify(),
+    ),
+    (5, 12) => (
+      cos: ((s6 - s2) * quarter).simplify(),
+      sin: ((s6 + s2) * quarter).simplify(),
+    ),
+    _ => null,
+  };
+}
+
 bool containsComplexSubexpr(Expr expr) => expr.anyNode(
   (node) =>
       node is ComplexNumber ||

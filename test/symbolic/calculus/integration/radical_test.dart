@@ -274,6 +274,19 @@ void main() {
       );
     });
 
+    test('pulls branch-exact monomial powers (c * x^r)^p cleanly', () {
+      verifyAntiderivative(
+        Expr.parse('(2 * x^3)^(1/2) * (1 + x)^2'),
+        points: const [0.3, 0.8, 1.5],
+      );
+      verifyAntiderivative(
+        Expr.parse('(3 * x^2)^(1/3) / (1 + x)'),
+        points: const [0.4, 1.1, 2.0],
+      );
+      check(Expr.parse('(c * x^2)^p * (a + b * x)').integrate('x'))
+          .isNotA<Integral>();
+    });
+
     test(
       'integrates fractional variable powers via rational-power substitution',
       () {

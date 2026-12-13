@@ -339,6 +339,29 @@ Expr _antiDerivativeCore(
           ),
       ]).simplify(assumptions: assumptions);
       if (depth == 0 && hasUnevaluatedIntegral(sumRes, variable)) {
+        if (terms.length <= 12 && !exceedsNodeBudget(node, 300)) {
+          var varDenCount = 0;
+          for (final t in terms) {
+            final (_, d) = splitNumeratorDenominator(t);
+            if (d.dependsOn(variable)) varDenCount++;
+          }
+          if (varDenCount >= 2) {
+            final combined = node
+                .together(assumptions: assumptions)
+                .simplify(assumptions: assumptions);
+            if (combined != node &&
+                combined is! Add &&
+                !exceedsNodeBudget(combined, 400)) {
+              final combRes = antiDerivative(
+                combined,
+                variable,
+                assumptions: assumptions,
+                depth: depth + 1,
+              );
+              if (!hasUnevaluatedIntegral(combRes, variable)) return combRes;
+            }
+          }
+        }
         final paired = tryAdditiveProductRule(
           node,
           variable,

@@ -972,7 +972,11 @@ Expr? tryAntiDerivDiv(
     if (rawDegLeft != null &&
         rawDegRight != null &&
         rawDegRight >= 1 &&
-        (rawDegLeft >= rawDegRight ? rawDegRight <= 24 : rawDegRight <= 12) &&
+        (paramCount == 0
+            ? rawDegRight <= 64
+            : (rawDegLeft >= rawDegRight
+                  ? rawDegRight <= 24
+                  : rawDegRight <= 12)) &&
         !isIntegrationBudgetExhausted() &&
         !exceedsNodeBudget(left, 250) &&
         !exceedsNodeBudget(right, 250)) {
@@ -990,9 +994,10 @@ Expr? tryAntiDerivDiv(
             degRight >= 6 &&
             rightExp is Add &&
             rightExp.terms.length > 4;
+        final cancelCap = paramCount == 0 ? 48 : 12;
         if (depth < 2 &&
-            degLeft <= 12 &&
-            degRight <= 12 &&
+            degLeft <= cancelCap &&
+            degRight <= cancelCap &&
             withinPolyBudget &&
             !isDenseMultivariate) {
           final canceled = (leftExp / rightExp).cancel(
@@ -1009,7 +1014,8 @@ Expr? tryAntiDerivDiv(
             );
           }
         }
-        if (degLeft >= degRight && degRight <= 24) {
+        final divCap = paramCount == 0 ? 64 : 24;
+        if (degLeft >= degRight && degRight <= divCap) {
           final (:quotient, :remainder) = leftExp.polynomialDivide(
             rightExp,
             variable,
@@ -1064,6 +1070,21 @@ Expr? tryAntiDerivDiv(
           if (tryBiquadraticDenominator(leftExp, rightExp, variable)
               case final biqRes?) {
             return biqRes;
+          }
+        }
+        if (degRight == 5 ||
+            degRight == 6 ||
+            degRight == 8 ||
+            degRight == 10 ||
+            degRight == 12) {
+          if (tryCyclotomicBinomialDenominator(
+                leftExp,
+                rightExp,
+                variable,
+                assumptions: assumptions,
+              )
+              case final cycRes?) {
+            return cycRes;
           }
         }
         if (degRight >= 2) {
