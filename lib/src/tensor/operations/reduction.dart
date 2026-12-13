@@ -696,18 +696,67 @@ extension ReductionTensorExtension<T> on Tensor<T> {
     final fiberShape = _reducedShape(outShape, normAxis, false);
     final fiberLayout = Layout(shape: fiberShape);
 
-    for (final key in fiberLayout.keys) {
-      var sOff = _fiberBaseOffset(key, normAxis, false);
-      final inKey = List<int>.from(key)..insert(normAxis, 0);
-      var dOff = outTensor.layout.toIndex(inKey);
-      var acc = srcData[sOff];
-      dstData[dOff] = acc;
-      for (var k = 1; k < axisLen; k++) {
-        sOff += srcAxisStride;
-        dOff += dstAxisStride;
-        final val = srcData[sOff];
-        acc = isProduct ? field.mul(acc, val) : field.add(acc, val);
+    if (srcData is Float64List && dstData is Float64List) {
+      final srcF64 = srcData as Float64List;
+      final dstF64 = dstData as Float64List;
+      final fiberRank = fiberShape.length;
+      final totalFibers = fiberLayout.length;
+      final srcFiberStrides = Int32List(fiberRank);
+      final dstFiberStrides = Int32List(fiberRank);
+      var f = 0;
+      for (var d = 0; d < rank; d++) {
+        if (d == normAxis) continue;
+        srcFiberStrides[f] = strides[d];
+        dstFiberStrides[f] = outTensor.strides[d];
+        f++;
+      }
+      final coords = Int32List(fiberRank);
+      var sBase = offset;
+      var dBase = outTensor.offset;
+      for (var fiber = 0; fiber < totalFibers; fiber++) {
+        var sOff = sBase;
+        var dOff = dBase;
+        var acc = srcF64[sOff];
+        dstF64[dOff] = acc;
+        if (isProduct) {
+          for (var k = 1; k < axisLen; k++) {
+            sOff += srcAxisStride;
+            dOff += dstAxisStride;
+            acc *= srcF64[sOff];
+            dstF64[dOff] = acc;
+          }
+        } else {
+          for (var k = 1; k < axisLen; k++) {
+            sOff += srcAxisStride;
+            dOff += dstAxisStride;
+            acc += srcF64[sOff];
+            dstF64[dOff] = acc;
+          }
+        }
+        for (var d = fiberRank - 1; d >= 0; d--) {
+          coords[d]++;
+          sBase += srcFiberStrides[d];
+          dBase += dstFiberStrides[d];
+          if (coords[d] < fiberShape[d]) break;
+          sBase -= fiberShape[d] * srcFiberStrides[d];
+          dBase -= fiberShape[d] * dstFiberStrides[d];
+          coords[d] = 0;
+        }
+      }
+    } else {
+      for (final key in fiberLayout.keys) {
+        var sOff = _fiberBaseOffset(key, normAxis, false);
+        final inKey = List<int>.from(key)..insert(normAxis, 0);
+        var dOff = outTensor.layout.toIndex(inKey);
+        var acc = srcData[sOff];
         dstData[dOff] = acc;
+        for (var k = 1; k < axisLen; k++) {
+          sOff += srcAxisStride;
+          dOff += dstAxisStride;
+          final val = srcData[sOff];
+          acc = isProduct ? field.mul(acc, val) : field.add(acc, val);
+          dstData[dOff] = acc;
+        }
       }
     }
 
@@ -741,10 +790,122 @@ extension ReductionTensorExtension<T> on Tensor<T> {
     final axisLen = outShape[normAxis];
     final srcAxisStride = strides[normAxis];
     final outAxisStride = outTensor.strides[normAxis];
-    final cmp = type.comparator;
     final srcData = data;
     final outData = outTensor.data;
-    final fiberLayout = Layout(shape: _reducedShape(outShape, normAxis, false));
+    final fiberShape = _reducedShape(outShape, normAxis, false);
+    final fiberLayout = Layout(shape: fiberShape);
+
+    if (!returnIndices && srcData is Float64List && outData is Float64List) {
+      final srcF64 = srcData as Float64List;
+      final outF64 = outData as Float64List;
+      final fiberRank = fiberShape.length;
+      final totalFibers = fiberLayout.length;
+      final srcFiberStrides = Int32List(fiberRank);
+      final outFiberStrides = Int32List(fiberRank);
+      var f = 0;
+      for (var d = 0; d < rank; d++) {
+        if (d == normAxis) continue;
+        srcFiberStrides[f] = strides[d];
+        outFiberStrides[f] = outTensor.strides[d];
+        f++;
+      }
+      final coords = Int32List(fiberRank);
+      var sBase = offset;
+      var dBase = outTensor.offset;
+      final scratch = outAxisStride == 1 ? null : Float64List(axisLen);
+      for (var fiber = 0; fiber < totalFibers; fiber++) {
+        if (scratch == null) {
+          if (srcAxisStride == 1) {
+            outF64.setRange(dBase, dBase + axisLen, srcF64, sBase);
+          } else {
+            var sOff = sBase;
+            for (var k = 0; k < axisLen; k++) {
+              outF64[dBase + k] = srcF64[sOff];
+              sOff += srcAxisStride;
+            }
+          }
+          _sortFloat64Range(outF64, dBase, dBase + axisLen, ascending);
+        } else {
+          var sOff = sBase;
+          for (var k = 0; k < axisLen; k++) {
+            scratch[k] = srcF64[sOff];
+            sOff += srcAxisStride;
+          }
+          _sortFloat64Range(scratch, 0, axisLen, ascending);
+          var dOff = dBase;
+          for (var k = 0; k < axisLen; k++) {
+            outF64[dOff] = scratch[k];
+            dOff += outAxisStride;
+          }
+        }
+        for (var d = fiberRank - 1; d >= 0; d--) {
+          coords[d]++;
+          sBase += srcFiberStrides[d];
+          dBase += outFiberStrides[d];
+          if (coords[d] < fiberShape[d]) break;
+          sBase -= fiberShape[d] * srcFiberStrides[d];
+          dBase -= fiberShape[d] * outFiberStrides[d];
+          coords[d] = 0;
+        }
+      }
+      return outTensor;
+    }
+
+    if (!returnIndices &&
+        ((srcData is Int64List && outData is Int64List) ||
+            (srcData is Int32List && outData is Int32List))) {
+      final fiberRank = fiberShape.length;
+      final totalFibers = fiberLayout.length;
+      final srcFiberStrides = Int32List(fiberRank);
+      final outFiberStrides = Int32List(fiberRank);
+      var f = 0;
+      for (var d = 0; d < rank; d++) {
+        if (d == normAxis) continue;
+        srcFiberStrides[f] = strides[d];
+        outFiberStrides[f] = outTensor.strides[d];
+        f++;
+      }
+      final coords = Int32List(fiberRank);
+      var sBase = offset;
+      var dBase = outTensor.offset;
+      final srcInts = srcData as List<int>;
+      final outInts = outData as List<int>;
+      final scratch = outAxisStride == 1 ? null : List<int>.filled(axisLen, 0);
+      for (var fiber = 0; fiber < totalFibers; fiber++) {
+        if (scratch == null) {
+          var sOff = sBase;
+          for (var k = 0; k < axisLen; k++) {
+            outInts[dBase + k] = srcInts[sOff];
+            sOff += srcAxisStride;
+          }
+          _sortIntRange(outInts, dBase, dBase + axisLen, ascending);
+        } else {
+          var sOff = sBase;
+          for (var k = 0; k < axisLen; k++) {
+            scratch[k] = srcInts[sOff];
+            sOff += srcAxisStride;
+          }
+          _sortIntRange(scratch, 0, axisLen, ascending);
+          var dOff = dBase;
+          for (var k = 0; k < axisLen; k++) {
+            outInts[dOff] = scratch[k];
+            dOff += outAxisStride;
+          }
+        }
+        for (var d = fiberRank - 1; d >= 0; d--) {
+          coords[d]++;
+          sBase += srcFiberStrides[d];
+          dBase += outFiberStrides[d];
+          if (coords[d] < fiberShape[d]) break;
+          sBase -= fiberShape[d] * srcFiberStrides[d];
+          dBase -= fiberShape[d] * outFiberStrides[d];
+          coords[d] = 0;
+        }
+      }
+      return outTensor;
+    }
+
+    final cmp = type.comparator;
     final order = List<int>.filled(axisLen, 0);
 
     for (final key in fiberLayout.keys) {
@@ -913,4 +1074,187 @@ double _safeStdFiber(
 double _toDouble(Object? value) {
   if (value is num) return value.toDouble();
   return DataType.float64.cast(value);
+}
+
+void _sortFloat64Range(Float64List a, int start, int end, bool ascending) {
+  // Partition NaN values to the tail so the main sort loop operates purely on
+  // non-NaN doubles with hardware `<` / `>` comparisons.
+  var write = start;
+  var nanCount = 0;
+  for (var i = start; i < end; i++) {
+    final v = a[i];
+    if (v.isNaN) {
+      nanCount++;
+    } else {
+      a[write++] = v;
+    }
+  }
+  for (var i = write; i < end; i++) {
+    a[i] = double.nan;
+  }
+  if (write - start <= 1) return;
+  _quicksortFloat64(a, start, write - 1, ascending);
+  assert(end - write == nanCount);
+}
+
+void _quicksortFloat64(Float64List a, int lo, int hi, bool ascending) {
+  while (hi - lo > 16) {
+    final mid = lo + ((hi - lo) >> 1);
+    final pivot = _median3Float64(a[lo], a[mid], a[hi]);
+    var lt = lo;
+    var i = lo;
+    var gt = hi;
+    if (ascending) {
+      while (i <= gt) {
+        final v = a[i];
+        if (v < pivot) {
+          a[i] = a[lt];
+          a[lt] = v;
+          lt++;
+          i++;
+        } else if (v > pivot) {
+          a[i] = a[gt];
+          a[gt] = v;
+          gt--;
+        } else {
+          i++;
+        }
+      }
+    } else {
+      while (i <= gt) {
+        final v = a[i];
+        if (v > pivot) {
+          a[i] = a[lt];
+          a[lt] = v;
+          lt++;
+          i++;
+        } else if (v < pivot) {
+          a[i] = a[gt];
+          a[gt] = v;
+          gt--;
+        } else {
+          i++;
+        }
+      }
+    }
+    if (lt - lo < hi - gt) {
+      if (lo < lt - 1) _quicksortFloat64(a, lo, lt - 1, ascending);
+      lo = gt + 1;
+    } else {
+      if (gt + 1 < hi) _quicksortFloat64(a, gt + 1, hi, ascending);
+      hi = lt - 1;
+    }
+  }
+  // Insertion sort for small partition.
+  if (ascending) {
+    for (var i = lo + 1; i <= hi; i++) {
+      final v = a[i];
+      var j = i - 1;
+      while (j >= lo && a[j] > v) {
+        a[j + 1] = a[j];
+        j--;
+      }
+      a[j + 1] = v;
+    }
+  } else {
+    for (var i = lo + 1; i <= hi; i++) {
+      final v = a[i];
+      var j = i - 1;
+      while (j >= lo && a[j] < v) {
+        a[j + 1] = a[j];
+        j--;
+      }
+      a[j + 1] = v;
+    }
+  }
+}
+
+double _median3Float64(double x, double y, double z) {
+  if (x < y) {
+    if (y < z) return y;
+    return x < z ? z : x;
+  }
+  if (x < z) return x;
+  return y < z ? z : y;
+}
+
+void _sortIntRange(List<int> a, int start, int end, bool ascending) {
+  if (end - start <= 1) return;
+  _quicksortInt(a, start, end - 1, ascending);
+}
+
+void _quicksortInt(List<int> a, int lo, int hi, bool ascending) {
+  while (hi - lo > 16) {
+    final mid = lo + ((hi - lo) >> 1);
+    final x = a[lo];
+    final y = a[mid];
+    final z = a[hi];
+    final pivot = x < y
+        ? (y < z ? y : (x < z ? z : x))
+        : (x < z ? x : (y < z ? z : y));
+    var lt = lo;
+    var i = lo;
+    var gt = hi;
+    if (ascending) {
+      while (i <= gt) {
+        final v = a[i];
+        if (v < pivot) {
+          a[i] = a[lt];
+          a[lt] = v;
+          lt++;
+          i++;
+        } else if (v > pivot) {
+          a[i] = a[gt];
+          a[gt] = v;
+          gt--;
+        } else {
+          i++;
+        }
+      }
+    } else {
+      while (i <= gt) {
+        final v = a[i];
+        if (v > pivot) {
+          a[i] = a[lt];
+          a[lt] = v;
+          lt++;
+          i++;
+        } else if (v < pivot) {
+          a[i] = a[gt];
+          a[gt] = v;
+          gt--;
+        } else {
+          i++;
+        }
+      }
+    }
+    if (lt - lo < hi - gt) {
+      if (lo < lt - 1) _quicksortInt(a, lo, lt - 1, ascending);
+      lo = gt + 1;
+    } else {
+      if (gt + 1 < hi) _quicksortInt(a, gt + 1, hi, ascending);
+      hi = lt - 1;
+    }
+  }
+  if (ascending) {
+    for (var i = lo + 1; i <= hi; i++) {
+      final v = a[i];
+      var j = i - 1;
+      while (j >= lo && a[j] > v) {
+        a[j + 1] = a[j];
+        j--;
+      }
+      a[j + 1] = v;
+    }
+  } else {
+    for (var i = lo + 1; i <= hi; i++) {
+      final v = a[i];
+      var j = i - 1;
+      while (j >= lo && a[j] < v) {
+        a[j + 1] = a[j];
+        j--;
+      }
+      a[j + 1] = v;
+    }
+  }
 }

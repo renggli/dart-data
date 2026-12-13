@@ -103,7 +103,146 @@ extension MatrixMultiplyTensorExtension<T> on Tensor<T> {
       return result;
     }
 
-    // Batched path
+    // Batched path: fast zero-allocation strided BLAS loop when trailing 2D
+    // slices are BLAS-compatible Float64List / Float32List / Float64ComplexList.
+    final aRowStride = layout.strides[rank - 2];
+    final aColStride = layout.strides[rank - 1];
+    final bRowStride = other.layout.strides[other.rank - 2];
+    final bColStride = other.layout.strides[other.rank - 1];
+    final cRowStride = result.layout.strides[result.rank - 2];
+    final cColStride = result.layout.strides[result.rank - 1];
+    final blasParams = _resolveBlas2D(
+      aRowStride: aRowStride,
+      aColStride: aColStride,
+      bRowStride: bRowStride,
+      bColStride: bColStride,
+      cRowStride: cRowStride,
+      cColStride: cColStride,
+      rowsA: mRows,
+      innerDim: kDim,
+      colsB: nCols,
+    );
+
+    if (blasParams != null &&
+        ((data is Float64List &&
+                other.data is Float64List &&
+                result.data is Float64List) ||
+            (data is Float32List &&
+                other.data is Float32List &&
+                result.data is Float32List) ||
+            (data is Float64ComplexList &&
+                other.data is Float64ComplexList &&
+                result.data is Float64ComplexList))) {
+      final batchRank = batchShape.length;
+      final aBatchStrides = Int32List(batchRank);
+      final bBatchStrides = Int32List(batchRank);
+      final cBatchStrides = Int32List(batchRank);
+      var totalBatches = 1;
+      for (var d = 0; d < batchRank; d++) {
+        totalBatches *= batchShape[d];
+        cBatchStrides[d] = result.layout.strides[d];
+        final aIdx = d - (batchRank - thisBatch.length);
+        if (aIdx >= 0 && thisBatch[aIdx] > 1) {
+          aBatchStrides[d] = layout.strides[aIdx];
+        }
+        final bIdx = d - (batchRank - otherBatch.length);
+        if (bIdx >= 0 && otherBatch[bIdx] > 1) {
+          bBatchStrides[d] = other.layout.strides[bIdx];
+        }
+      }
+
+      final coords = Int32List(batchRank);
+      var aOff = offset;
+      var bOff = other.offset;
+      var cOff = result.offset;
+      var allSucceeded = true;
+
+      for (var batch = 0; batch < totalBatches; batch++) {
+        final bool ok;
+        if (data is Float64List) {
+          ok = Blas.dgemm(
+            transA: blasParams.transA,
+            transB: blasParams.transB,
+            m: mRows,
+            n: nCols,
+            k: kDim,
+            alpha: 1.0,
+            a: data as Float64List,
+            aOffset: aOff,
+            lda: blasParams.lda,
+            b: other.data as Float64List,
+            bOffset: bOff,
+            ldb: blasParams.ldb,
+            beta: 0.0,
+            c: result.data as Float64List,
+            cOffset: cOff,
+            ldc: blasParams.ldc,
+          );
+        } else if (data is Float32List) {
+          ok = Blas.sgemm(
+            transA: blasParams.transA,
+            transB: blasParams.transB,
+            m: mRows,
+            n: nCols,
+            k: kDim,
+            alpha: 1.0,
+            a: data as Float32List,
+            aOffset: aOff,
+            lda: blasParams.lda,
+            b: other.data as Float32List,
+            bOffset: bOff,
+            ldb: blasParams.ldb,
+            beta: 0.0,
+            c: result.data as Float32List,
+            cOffset: cOff,
+            ldc: blasParams.ldc,
+          );
+        } else {
+          ok = Blas.zgemm(
+            transA: blasParams.transA,
+            transB: blasParams.transB,
+            m: mRows,
+            n: nCols,
+            k: kDim,
+            a: data as Float64ComplexList,
+            aOffset: aOff,
+            lda: blasParams.lda,
+            b: other.data as Float64ComplexList,
+            bOffset: bOff,
+            ldb: blasParams.ldb,
+            c: result.data as Float64ComplexList,
+            cOffset: cOff,
+            ldc: blasParams.ldc,
+          );
+        }
+        if (!ok) {
+          allSucceeded = false;
+          break;
+        }
+        // Advance batch odometer.
+        for (var d = batchRank - 1; d >= 0; d--) {
+          coords[d]++;
+          aOff += aBatchStrides[d];
+          bOff += bBatchStrides[d];
+          cOff += cBatchStrides[d];
+          if (coords[d] < batchShape[d]) break;
+          aOff -= batchShape[d] * aBatchStrides[d];
+          bOff -= batchShape[d] * bBatchStrides[d];
+          cOff -= batchShape[d] * cBatchStrides[d];
+          coords[d] = 0;
+        }
+      }
+
+      if (allSucceeded) {
+        if (hasHazard) {
+          result.copy(target: target);
+          return target;
+        }
+        return result;
+      }
+    }
+
+    // General batched fallback
     final batchLayout = Layout(shape: batchShape);
     for (final batchKey in batchLayout.keys) {
       final aKey = _mapBatchKey(batchKey, thisBatch);
@@ -121,6 +260,52 @@ extension MatrixMultiplyTensorExtension<T> on Tensor<T> {
       return target;
     }
     return result;
+  }
+
+  static ({int transA, int lda, int transB, int ldb, int ldc})? _resolveBlas2D({
+    required int aRowStride,
+    required int aColStride,
+    required int bRowStride,
+    required int bColStride,
+    required int cRowStride,
+    required int cColStride,
+    required int rowsA,
+    required int innerDim,
+    required int colsB,
+  }) {
+    int? transA;
+    int? lda;
+    if (aColStride == 1 && (aRowStride >= innerDim || rowsA == 1)) {
+      transA = cblasNoTrans;
+      lda = rowsA == 1 ? innerDim : (aRowStride > 0 ? aRowStride : 1);
+    } else if (aRowStride == 1 && (aColStride >= rowsA || innerDim == 1)) {
+      transA = cblasTrans;
+      lda = innerDim == 1 ? rowsA : (aColStride > 0 ? aColStride : 1);
+    }
+
+    int? transB;
+    int? ldb;
+    if (bColStride == 1 && (bRowStride >= colsB || innerDim == 1)) {
+      transB = cblasNoTrans;
+      ldb = innerDim == 1 ? colsB : (bRowStride > 0 ? bRowStride : 1);
+    } else if (bRowStride == 1 && (bColStride >= innerDim || colsB == 1)) {
+      transB = cblasTrans;
+      ldb = colsB == 1 ? innerDim : (bColStride > 0 ? bColStride : 1);
+    }
+
+    int? ldc;
+    if (cColStride == 1 && (cRowStride >= colsB || rowsA == 1)) {
+      ldc = rowsA == 1 ? colsB : (cRowStride > 0 ? cRowStride : 1);
+    }
+
+    if (transA == null ||
+        lda == null ||
+        transB == null ||
+        ldb == null ||
+        ldc == null) {
+      return null;
+    }
+    return (transA: transA, lda: lda, transB: transB, ldb: ldb, ldc: ldc);
   }
 
   static void _gemm2D<T>(

@@ -509,7 +509,19 @@ extension type Float64Tensor._(Tensor<double> _tensor)
       );
 
   /// Unboxed element-wise absolute value.
-  Float64Tensor abs() => _mapContiguous((v) => v.abs(), _tensor.abs);
+  Float64Tensor abs() {
+    if (isContiguous) {
+      final a = asTypedList;
+      final n = length;
+      final out = Float64List(n);
+      final off = offset;
+      for (var i = 0; i < n; i++) {
+        out[i] = a[off + i].abs();
+      }
+      return _wrapBuffer(out);
+    }
+    return Float64Tensor._(_tensor.abs());
+  }
 
   /// Unboxed element-wise square root via [Vforce.vsqrt].
   Float64Tensor sqrt() => _vforceUnary(Vforce.vsqrt, _tensor.sqrt);
@@ -579,22 +591,66 @@ extension type Float64Tensor._(Tensor<double> _tensor)
         'Invalid clamp bounds: lowerLimit ($lowerLimit) must be <= upperLimit ($upperLimit)',
       );
     }
-    return _mapContiguous(
-      (v) => v < lowerLimit ? lowerLimit : (v > upperLimit ? upperLimit : v),
-      () => _tensor.clamp(lowerLimit, upperLimit),
-    );
+    if (isContiguous) {
+      final a = asTypedList;
+      final n = length;
+      final out = Float64List(n);
+      final off = offset;
+      for (var i = 0; i < n; i++) {
+        final v = a[off + i];
+        out[i] = v < lowerLimit
+            ? lowerLimit
+            : (v > upperLimit ? upperLimit : v);
+      }
+      return _wrapBuffer(out);
+    }
+    return Float64Tensor._(_tensor.clamp(lowerLimit, upperLimit));
   }
 
   /// Unboxed element-wise floor.
-  Float64Tensor floor() =>
-      _mapContiguous((v) => v.floorToDouble(), _tensor.floor);
+  Float64Tensor floor() {
+    if (isContiguous) {
+      final a = asTypedList;
+      final n = length;
+      final out = Float64List(n);
+      final off = offset;
+      for (var i = 0; i < n; i++) {
+        out[i] = a[off + i].floorToDouble();
+      }
+      return _wrapBuffer(out);
+    }
+    return Float64Tensor._(_tensor.floor());
+  }
 
   /// Unboxed element-wise ceiling.
-  Float64Tensor ceil() => _mapContiguous((v) => v.ceilToDouble(), _tensor.ceil);
+  Float64Tensor ceil() {
+    if (isContiguous) {
+      final a = asTypedList;
+      final n = length;
+      final out = Float64List(n);
+      final off = offset;
+      for (var i = 0; i < n; i++) {
+        out[i] = a[off + i].ceilToDouble();
+      }
+      return _wrapBuffer(out);
+    }
+    return Float64Tensor._(_tensor.ceil());
+  }
 
   /// Unboxed element-wise rounding.
-  Float64Tensor round() =>
-      _mapContiguous((v) => v.roundToDouble(), _tensor.round);
+  Float64Tensor round() {
+    if (isContiguous) {
+      final a = asTypedList;
+      final n = length;
+      final out = Float64List(n);
+      final off = offset;
+      for (var i = 0; i < n; i++) {
+        out[i] = a[off + i].roundToDouble();
+      }
+      return _wrapBuffer(out);
+    }
+    return Float64Tensor._(_tensor.round());
+  }
 
   Float64List _contiguousView() {
     final raw = asTypedList;
@@ -664,27 +720,49 @@ extension type Float64Tensor._(Tensor<double> _tensor)
         other.isContiguous &&
         areShapesEqual(shape, other.shape)) {
       final a = asTypedList;
-      final b = other.data;
-      final out = Float64List(length);
+      final bRaw = other.data;
+      final n = length;
+      final out = Float64List(n);
       final aOff = offset;
       final bOff = other.offset;
-      switch (op) {
-        case 0:
-          for (var i = 0; i < length; i++) {
-            out[i] = a[aOff + i] + b[bOff + i];
-          }
-        case 1:
-          for (var i = 0; i < length; i++) {
-            out[i] = a[aOff + i] - b[bOff + i];
-          }
-        case 2:
-          for (var i = 0; i < length; i++) {
-            out[i] = a[aOff + i] * b[bOff + i];
-          }
-        case 3:
-          for (var i = 0; i < length; i++) {
-            out[i] = a[aOff + i] / b[bOff + i];
-          }
+      if (bRaw is Float64List) {
+        switch (op) {
+          case 0:
+            for (var i = 0; i < n; i++) {
+              out[i] = a[aOff + i] + bRaw[bOff + i];
+            }
+          case 1:
+            for (var i = 0; i < n; i++) {
+              out[i] = a[aOff + i] - bRaw[bOff + i];
+            }
+          case 2:
+            for (var i = 0; i < n; i++) {
+              out[i] = a[aOff + i] * bRaw[bOff + i];
+            }
+          case 3:
+            for (var i = 0; i < n; i++) {
+              out[i] = a[aOff + i] / bRaw[bOff + i];
+            }
+        }
+      } else {
+        switch (op) {
+          case 0:
+            for (var i = 0; i < n; i++) {
+              out[i] = a[aOff + i] + bRaw[bOff + i];
+            }
+          case 1:
+            for (var i = 0; i < n; i++) {
+              out[i] = a[aOff + i] - bRaw[bOff + i];
+            }
+          case 2:
+            for (var i = 0; i < n; i++) {
+              out[i] = a[aOff + i] * bRaw[bOff + i];
+            }
+          case 3:
+            for (var i = 0; i < n; i++) {
+              out[i] = a[aOff + i] / bRaw[bOff + i];
+            }
+        }
       }
       return Float64Tensor._(
         Tensor.internal(
