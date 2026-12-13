@@ -6,6 +6,7 @@ import '../../assumptions.dart';
 import '../../ast.dart';
 import '../../functions/fn.dart';
 import '../../poly/bridge.dart';
+import '../../poly/multivariate.dart';
 import '../../poly/univariate.dart';
 import '../differentiation.dart';
 import 'definite.dart';
@@ -23,7 +24,7 @@ Expr? tryTranscendentalTower(
   required Assumptions assumptions,
   int depth = 0,
 }) {
-  if (depth >= 2 ||
+  if (depth >= 3 ||
       isIntegrationBudgetExhausted() ||
       exceedsNodeBudget(node, 600)) {
     return null;
@@ -79,10 +80,20 @@ Expr? tryExpRischOde(
       .simplify(assumptions: assumptions);
   if (gPrime is Number && gPrime.isZero) return null;
 
-  // Fast track 1: when g'(x) itself contains transcendental kernels (exp/ln),
-  // match the top kernel ratio h = lc(coeff, T) / lc(g', T) and verify
-  // h' + g' * h - coeff == 0 directly.
+  // Fast track 0: direct MultivariatePolynomial check for h(x) * exp(g(x))
+  // with constant h = c or linear h = a0 + a1*x (handles rational g'(x) over
+  // multi-level exp/ln towers without symbolic `.cancel()` blowup).
   if (_hasExpOrLn(gPrime, variable)) {
+    if (_tryFastExpMultiPolyMatch(
+          coeff,
+          exponent,
+          gPrime,
+          variable,
+          assumptions,
+        )
+        case final fastRes?) {
+      return fastRes;
+    }
     final candidate = _tryNonRationalOdeCandidate(
       coeff,
       gPrime,
@@ -1490,6 +1501,12 @@ Expr? _safeCancel(Expr e, Assumptions assumptions) {
             : res;
       }
     }
+    if (_tryFastMultiPolyCancel(rawNum, rawDen, assumptions)
+        case final mpRes?) {
+      return (exceedsNodeBudget(mpRes, 350) || _exceedsBitBudget(mpRes, 128))
+          ? null
+          : mpRes;
+    }
     target = combined;
   }
   if (consumeIntegrationWork(4) || exceedsNodeBudget(target, 350)) {
@@ -1541,6 +1558,7 @@ bool _isPolyCoeffZero(Expr expr, Assumptions assumptions) {
   final s = expr.simplify(assumptions: assumptions);
   if (s is Number && s.isZero) return true;
   if (!s.anyNode((n) => n is Add || n is Pow || n is Mul)) return false;
+  if (_isMultiPolyZero(s)) return true;
   return s.expand().simplify(assumptions: assumptions) == IntegerNumber.zero;
 }
 
@@ -1820,4 +1838,253 @@ Expr _polyEval(_Poly poly, Expr kernelExpr, Assumptions assumptions) {
         c * Pow.of(kernelExpr, IntegerNumber.of(k)),
   ];
   return Add.of(terms).simplify(assumptions: assumptions);
+}
+
+final class _MultiPolyAbstractor {
+  new(this.variable, Set<String> usedVars) : _used = Set<String>.of(usedVars);
+
+  final String variable;
+  final Set<String> _used;
+  final Map<Expr, String> _atomToName = <Expr, String>{};
+  final Map<String, Expr> nameToAtom = <String, Expr>{};
+  final List<String> variables = <String>[];
+
+  String _fresh(Expr atom) {
+    final existing = _atomToName[atom];
+    if (existing != null) return existing;
+    var idx = _atomToName.length;
+    while (_used.contains('_mp$idx')) {
+      idx++;
+    }
+    final name = '_mp$idx';
+    _used.add(name);
+    _atomToName[atom] = name;
+    nameToAtom[name] = atom;
+    variables.add(name);
+    return name;
+  }
+
+  Expr abstract(Expr e) {
+    if (e is Number) return e;
+    if (e is Variable) {
+      if (!variables.contains(e.name)) variables.add(e.name);
+      return e;
+    }
+    if (e == Constant.e) return Variable(_fresh(Constant.e));
+    if (e case Pow(base: Constant.e, :final exponent)) {
+      if (exponent case IntegerNumber(asInt: final k?)
+          when k != 0 && k.abs() <= 24) {
+        final eVar = Variable(_fresh(Constant.e));
+        return k == 1 ? eVar : Pow.of(eVar, IntegerNumber.of(k));
+      }
+      if (exponent.dependsOn(variable)) {
+        final expFlat = exponent.expand().simplify();
+        final terms = expFlat is Add ? expFlat.terms : [expFlat];
+        final constTerms = <Expr>[];
+        final varTerms = <Expr>[];
+        for (final t in terms) {
+          if (t.dependsOn(variable)) {
+            varTerms.add(t);
+          } else {
+            constTerms.add(t);
+          }
+        }
+        if (varTerms.isNotEmpty) {
+          final varPart = varTerms.length == 1
+              ? varTerms.first
+              : Add.of(varTerms).simplify();
+          final split = _splitExpExponent(varPart, variable);
+          if (split.primBase != null &&
+              split.scale != 0 &&
+              split.scale.abs() <= 12) {
+            final tName = _fresh(Pow.of(Constant.e, split.primBase!));
+            final tExpr = split.scale == 1
+                ? Variable(tName)
+                : Pow.of(Variable(tName), IntegerNumber.of(split.scale));
+            if (constTerms.isEmpty) return tExpr;
+            final cExpr = constTerms.length == 1
+                ? constTerms.first
+                : Add.of(constTerms).simplify();
+            final cPow = abstract(Pow.of(Constant.e, cExpr));
+            return cPow * tExpr;
+          }
+        }
+      }
+      return Variable(_fresh(e));
+    }
+    if (e is Call || e is Constant) return Variable(_fresh(e));
+    return e.mapChildren(abstract);
+  }
+}
+
+/// Fast `MultivariatePolynomial` check for `coeff * exp(exponent)` equal to
+/// `d/dx [ (a0 + a1 * x) * exp(exponent) ]` (covering constant `a0` and linear
+/// `a0 + a1 * x` even when `exponent'` is a rational function over exp/ln towers).
+Expr? _tryFastExpMultiPolyMatch(
+  Expr coeff,
+  Expr exponent,
+  Expr gPrime,
+  String variable,
+  Assumptions assumptions,
+) {
+  if (exceedsNodeBudget(coeff, 300) || exceedsNodeBudget(gPrime, 300)) {
+    return null;
+  }
+  final used = <String>{
+    variable,
+    ...coeff.freeVariables,
+    ...gPrime.freeVariables,
+  };
+  final abs = _MultiPolyAbstractor(variable, used);
+  final cAbs = abs
+      .abstract(coeff)
+      .together(assumptions: assumptions)
+      .simplify(assumptions: assumptions);
+  final gAbs = abs
+      .abstract(gPrime)
+      .together(assumptions: assumptions)
+      .simplify(assumptions: assumptions);
+  if (abs.variables.length > 6 ||
+      exceedsNodeBudget(cAbs, 350) ||
+      exceedsNodeBudget(gAbs, 350)) {
+    return null;
+  }
+  if (!abs.variables.contains(variable)) abs.variables.add(variable);
+
+  final (cNum, cDen) = splitNumeratorDenominator(cAbs);
+  final (gNum, gDen) = splitNumeratorDenominator(gAbs);
+  final nc = MultivariatePolynomial.tryFromExpr(cNum, abs.variables);
+  final dc = MultivariatePolynomial.tryFromExpr(cDen, abs.variables);
+  final ng = MultivariatePolynomial.tryFromExpr(gNum, abs.variables);
+  final dg = MultivariatePolynomial.tryFromExpr(gDen, abs.variables);
+  if (nc == null || dc == null || ng == null || dg == null) return null;
+  if (dc.isZero || dg.isZero || ng.isZero || nc.isZero) return null;
+  if (nc.totalDegree > 20 ||
+      dc.totalDegree > 20 ||
+      ng.totalDegree > 20 ||
+      dg.totalDegree > 20) {
+    return null;
+  }
+
+  final rhs = nc * dg;
+  final t0 = ng * dc;
+
+  // Check A: constant h = a0 => a0 * (ng * dc) == nc * dg.
+  if (rhs.terms.length == t0.terms.length) {
+    final lm = t0.leadingMonomial();
+    final rhsCoeff = rhs.terms[lm];
+    if (rhsCoeff != null) {
+      final a0 = rhsCoeff.divRational(t0.terms[lm]!);
+      var match = true;
+      for (final MapEntry(key: m, value: v) in t0.terms.entries) {
+        if (rhs.terms[m] != a0.mulRational(v)) {
+          match = false;
+          break;
+        }
+      }
+      if (match) {
+        return (a0 * Pow.of(Constant.e, exponent)).simplify(
+          assumptions: assumptions,
+        );
+      }
+    }
+  }
+
+  // Check B: linear h = a0 + a1 * x => a0 * (ng * dc) + a1 * ((dg + x * ng) * dc) == nc * dg.
+  final xPoly = MultivariatePolynomial.tryFromExpr(
+    Variable(variable),
+    abs.variables,
+  );
+  if (xPoly == null) return null;
+  final t1 = (dg + xPoly * ng) * dc;
+
+  final allMons = <Monomial>{
+    ...t0.terms.keys,
+    ...t1.terms.keys,
+    ...rhs.terms.keys,
+  };
+  Monomial? m1;
+  Monomial? m2;
+  RationalNumber det = IntegerNumber.zero;
+  for (final m in allMons) {
+    final a = t0.terms[m] ?? IntegerNumber.zero;
+    final b = t1.terms[m] ?? IntegerNumber.zero;
+    if (a.isZero && b.isZero) {
+      if (!(rhs.terms[m] ?? IntegerNumber.zero).isZero) return null;
+      continue;
+    }
+    if (m1 == null) {
+      m1 = m;
+      continue;
+    }
+    final d = (t0.terms[m1] ?? IntegerNumber.zero)
+        .mulRational(b)
+        .subRational((t1.terms[m1] ?? IntegerNumber.zero).mulRational(a));
+    if (!d.isZero) {
+      m2 = m;
+      det = d;
+      break;
+    }
+  }
+  if (m1 == null || m2 == null) return null;
+
+  final a1 = t0.terms[m1] ?? IntegerNumber.zero;
+  final b1 = t1.terms[m1] ?? IntegerNumber.zero;
+  final y1 = rhs.terms[m1] ?? IntegerNumber.zero;
+  final a2 = t0.terms[m2] ?? IntegerNumber.zero;
+  final b2 = t1.terms[m2] ?? IntegerNumber.zero;
+  final y2 = rhs.terms[m2] ?? IntegerNumber.zero;
+  final c0 = y1
+      .mulRational(b2)
+      .subRational(b1.mulRational(y2))
+      .divRational(det);
+  final c1 = a1
+      .mulRational(y2)
+      .subRational(y1.mulRational(a2))
+      .divRational(det);
+
+  for (final m in allMons) {
+    final lhs = c0
+        .mulRational(t0.terms[m] ?? IntegerNumber.zero)
+        .addRational(c1.mulRational(t1.terms[m] ?? IntegerNumber.zero));
+    if (lhs != (rhs.terms[m] ?? IntegerNumber.zero)) return null;
+  }
+  return ((c0 + c1 * Variable(variable)) * Pow.of(Constant.e, exponent))
+      .simplify(assumptions: assumptions);
+}
+
+Expr? _tryFastMultiPolyCancel(
+  Expr rawNum,
+  Expr rawDen,
+  Assumptions assumptions,
+) {
+  if (exceedsNodeBudget(rawNum, 250) || exceedsNodeBudget(rawDen, 250)) {
+    return null;
+  }
+  final used = <String>{...rawNum.freeVariables, ...rawDen.freeVariables};
+  final abs = _MultiPolyAbstractor('', used);
+  final nAbs = abs.abstract(rawNum);
+  final dAbs = abs.abstract(rawDen);
+  if (abs.variables.isEmpty || abs.variables.length > 5) return null;
+  final pNum = MultivariatePolynomial.tryFromExpr(nAbs, abs.variables);
+  final pDen = MultivariatePolynomial.tryFromExpr(dAbs, abs.variables);
+  if (pNum == null || pDen == null || pDen.isZero) return null;
+  if (pNum.isZero) return IntegerNumber.zero;
+  if (pNum.tryDivideExact(pDen) case final q?) {
+    var out = q.toExpr();
+    for (final MapEntry(key: name, value: atom) in abs.nameToAtom.entries) {
+      out = out.substitute(name, atom);
+    }
+    return out.simplify(assumptions: assumptions);
+  }
+  return null;
+}
+
+bool _isMultiPolyZero(Expr expr) {
+  if (exceedsNodeBudget(expr, 250)) return false;
+  final abs = _MultiPolyAbstractor('', expr.freeVariables);
+  final eAbs = abs.abstract(expr);
+  if (abs.variables.isEmpty || abs.variables.length > 5) return false;
+  final p = MultivariatePolynomial.tryFromExpr(eAbs, abs.variables);
+  return p != null && p.isZero;
 }

@@ -1184,6 +1184,36 @@ Expr? tryAntiDerivDiv(
                 }
               }
             }
+          } else if (degRight <= 10 &&
+              degLeft <= 14 &&
+              !exceedsNodeBudget(leftExp, 250) &&
+              !exceedsNodeBudget(rightExp, 250)) {
+            if (hermiteReduceExpr(
+                  leftExp,
+                  rightExp,
+                  variable,
+                  assumptions: assumptions,
+                )
+                case final exprHermite?) {
+              if (isZeroExpr(exprHermite.remNum)) {
+                return exprHermite.rationalPart;
+              }
+              if (!isZeroExpr(exprHermite.rationalPart) && depth < 2) {
+                final remInt = antiDerivative(
+                  (exprHermite.remNum / exprHermite.remDen).simplify(
+                    assumptions: assumptions,
+                  ),
+                  variable,
+                  depth: depth + 1,
+                  assumptions: assumptions,
+                );
+                if (!hasUnevaluatedIntegral(remInt, variable)) {
+                  return (exprHermite.rationalPart + remInt).simplify(
+                    assumptions: assumptions,
+                  );
+                }
+              }
+            }
           }
         }
         if (degRight >= 2 &&

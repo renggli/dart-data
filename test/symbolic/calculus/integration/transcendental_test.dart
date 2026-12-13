@@ -191,5 +191,20 @@ void main() {
             .abs(),
       ).isCloseTo(0.0, 1e-8);
     });
+
+    test('solves multi-level rational-exponent exponential towers via MultivariatePolynomial', () {
+      for (final (source, env) in const [
+        (
+          'exp(2 * x^2 / (10 + 7 * x + x^2 + exp(5 + x) * (10 + 2 * x))) * (40 * x + 14 * x^2 + exp(5 + x) * (40 * x - 16 * x^2 - 4 * x^3)) / (100 + 140 * x + 69 * x^2 + 14 * x^3 + x^4 + exp(5 + x) * (200 + 180 * x + 48 * x^2 + 4 * x^3) + exp(10 + 2 * x) * (100 + 40 * x + 4 * x^2))',
+          {'x': 0.5},
+        ),
+        (
+          '((20 * x^4 - 30 * x^3 + 12 * x^2 + 4 * x) * exp(x)^2 + (200 * x^4 - 300 * x^3 + 300 * x^2 - 236 * x) * exp(x) + 500 * x^4 - 750 * x^3 + 1500 * x^2 - 1400 * x + 720) / ((5 * x^4 - 10 * x^3 + 5 * x^2) * exp(x)^2 + (50 * x^4 - 100 * x^3 + 110 * x^2 - 60 * x) * exp(x) + 125 * x^4 - 250 * x^3 + 425 * x^2 - 300 * x + 180) / exp(((5 * x - 2) * exp(x) + 25 * x - 10) / ((10 * x^2 - 10 * x) * exp(x) + 50 * x^2 - 50 * x + 60))',
+          {'x': 0.4},
+        ),
+      ]) {
+        verifyIndefinite(source, env: env);
+      }
+    });
   });
 }

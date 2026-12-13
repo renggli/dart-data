@@ -272,5 +272,28 @@ void main() {
               .cancel();
       check(rtDiff).equals(IntegerNumber.zero);
     });
+
+    test('reduces parametric and transcendental-constant repeated denominators via hermiteReduceExpr', () {
+      for (final (source, env) in const [
+        (
+          'ln(2) * (-120 * x^2 + 240 * x^3 - 40 * x^4 + e * (24 - 24 * x^2 - 16 * x^3)) / (225 * x^2 - 150 * x^3 + 25 * x^4 + e * (-30 * x - 20 * x^2 + 10 * x^3) + exp(2) * (1 + 2 * x + x^2))',
+          {'x': 1.4},
+        ),
+        (
+          '(10602576 - 29160 * x + 23328 * ln(ln(12)) - 2916 * x^2 + 2916 * ln(ln(12))^2) / (1 - 1454 * x + 528531 * x^2 - 1454 * x^3 + x^4 + ln(ln(12))^4 + ln(ln(12)) * (-4 + 2904 * x + 2904 * x^2 - 4 * x^3) + ln(ln(12))^2 * (6 - 1446 * x + 6 * x^2) + ln(ln(12))^3 * (-4 - 4 * x))',
+          {'x': 1.7},
+        ),
+        ('(a * x^2 - a * b^2) / (x^2 + b^2)^2', {'x': 1.2, 'a': 3.0, 'b': 2.0}),
+      ]) {
+        final integrand = Expr.parse(source);
+        final antideriv = integrand.integrate('x');
+        check(antideriv.anyNode((n) => n is Integral)).isFalse;
+        check(
+          (antideriv.derivative('x').evaluate(context: env) -
+                  integrand.evaluate(context: env))
+              .abs(),
+        ).isCloseTo(0.0, 1e-7);
+      }
+    });
   });
 }
