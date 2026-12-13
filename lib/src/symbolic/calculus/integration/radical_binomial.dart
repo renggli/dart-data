@@ -180,6 +180,262 @@ Expr? tryChebyshevBinomial(
   return null;
 }
 
+/// Integrates general binomial products `c * x^m * (a + b * x^n)^p` (including
+/// symbolic or fractional exponents `m`, `n`, `p`) via Gauss's hypergeometric
+/// function `_2F_1`.
+Expr? tryHypergeometricBinomial(
+  Expr expr,
+  String variable, {
+  required Assumptions assumptions,
+}) {
+  final factors = expr is Mul ? expr.factors : [expr];
+  var constScale = IntegerNumber.one as Expr;
+  Expr m = IntegerNumber.zero;
+  Pow? binomPow;
+  for (final f in factors) {
+    if (!f.dependsOn(variable)) {
+      constScale = (constScale * f).simplify(assumptions: assumptions);
+    } else if (f is Variable && f.name == variable) {
+      m = (m + IntegerNumber.one).simplify(assumptions: assumptions);
+    } else if (f case Pow(base: Variable(:final name), :final exponent)
+        when name == variable && !exponent.dependsOn(variable)) {
+      m = (m + exponent).simplify(assumptions: assumptions);
+    } else if (f is Pow &&
+        !f.exponent.dependsOn(variable) &&
+        binomPow == null) {
+      binomPow = f;
+    } else {
+      return null;
+    }
+  }
+  if (binomPow == null) return null;
+  final p = binomPow.exponent;
+  if (p is Number && p.isZero) return null;
+
+  // Match binomPow.base == a + b * x^n with a, b, n free of variable.
+  if (binomPow.base is! Add) return null;
+  final baseTerms = (binomPow.base as Add).terms;
+  final constTerms = <Expr>[];
+  final varTerms = <Expr>[];
+  for (final t in baseTerms) {
+    if (!t.dependsOn(variable)) {
+      constTerms.add(t);
+    } else {
+      varTerms.add(t);
+    }
+  }
+  if (constTerms.isEmpty || varTerms.length != 1) return null;
+  final a = constTerms.length == 1
+      ? constTerms.first
+      : Add.of(constTerms).simplify(assumptions: assumptions);
+  if (a is Number && a.isZero) return null;
+
+  final vt = varTerms.first;
+  final vtFactors = vt is Mul ? vt.factors : [vt];
+  final bFactors = <Expr>[];
+  final xPowFactors = <Expr>[];
+  for (final f in vtFactors) {
+    if (!f.dependsOn(variable)) {
+      bFactors.add(f);
+    } else {
+      xPowFactors.add(f);
+    }
+  }
+  if (xPowFactors.length != 1) return null;
+  final Expr n;
+  final xf = xPowFactors.first;
+  if (xf is Variable && xf.name == variable) {
+    n = IntegerNumber.one;
+  } else if (xf case Pow(base: Variable(:final name), :final exponent)
+      when name == variable && !exponent.dependsOn(variable)) {
+    n = exponent;
+  } else {
+    return null;
+  }
+  if (n is Number && n.isZero) return null;
+  if (m is IntegerNumber && n is IntegerNumber && p is IntegerNumber) {
+    return null;
+  }
+  final b = bFactors.isEmpty
+      ? IntegerNumber.one as Expr
+      : Mul.of(bFactors).simplify(assumptions: assumptions);
+  if (b is Number && b.isZero) return null;
+
+  final mPlus1 = (m + IntegerNumber.one).simplify(assumptions: assumptions);
+  if (mPlus1 is Number && mPlus1.isZero) return null;
+  final alpha = (mPlus1 / n).simplify(assumptions: assumptions);
+  if (alpha case IntegerNumber(:final value) when value <= BigInt.zero) {
+    return null;
+  }
+
+  final xVar = Variable(variable);
+  final z = (-b * Pow.of(xVar, n) / a).simplify(assumptions: assumptions);
+  final prefactor = (p is IntegerNumber || isPositiveConstant(a))
+      ? Pow.of(a, p).simplify(assumptions: assumptions)
+      : (Pow.of(binomPow.base, p) / Pow.of(IntegerNumber.one - z, p)).simplify(
+          assumptions: assumptions,
+        );
+  final beta = (-p).simplify(assumptions: assumptions);
+  final gamma = (alpha + IntegerNumber.one).simplify(assumptions: assumptions);
+  return (constScale *
+          prefactor *
+          Pow.of(xVar, mPlus1) *
+          Fn.hypergeometric(Fn.tuple([alpha, beta]), Fn.tuple([gamma]), z) /
+          mPlus1)
+      .simplify(assumptions: assumptions);
+}
+
+/// Integrates canonical incomplete elliptic forms in Legendre notation via
+/// `ellipticF` and `ellipticE`.
+Expr? tryEllipticIntegral(
+  Expr expr,
+  String variable, {
+  required Assumptions assumptions,
+}) {
+  final factors = expr is Mul ? expr.factors : [expr];
+  var constScale = IntegerNumber.one as Expr;
+  final varFactors = <Expr>[];
+  for (final f in factors) {
+    if (!f.dependsOn(variable)) {
+      constScale = (constScale * f).simplify(assumptions: assumptions);
+    } else {
+      varFactors.add(f);
+    }
+  }
+  if (varFactors.isEmpty) return null;
+
+  // Form 1: (A + B * sin(a*x + b)^2)^(+-1/2) -> ellipticF / ellipticE
+  if (varFactors case [Pow(:final base, :final exponent)]) {
+    final half = halfIntExponent(exponent);
+    if ((half == 1 || half == -1) && base is Add) {
+      final constTerms = <Expr>[];
+      final varTerms = <Expr>[];
+      for (final t in base.terms) {
+        if (!t.dependsOn(variable)) {
+          constTerms.add(t);
+        } else {
+          varTerms.add(t);
+        }
+      }
+      if (constTerms.isNotEmpty && varTerms.length == 1) {
+        final bigA = constTerms.length == 1
+            ? constTerms.first
+            : Add.of(constTerms).simplify(assumptions: assumptions);
+        if (!(bigA is Number && bigA.isZero) && isSymbolicPositive(bigA)) {
+          final vt = varTerms.first;
+          final vtFactors = vt is Mul ? vt.factors : [vt];
+          final bCoeffFactors = <Expr>[];
+          Expr? sinInner;
+          var ok = true;
+          for (final f in vtFactors) {
+            if (!f.dependsOn(variable)) {
+              bCoeffFactors.add(f);
+            } else if (f
+                case Pow(
+                  base: Call(id: FunctionId.sin, args: [final inner]),
+                  exponent: IntegerNumber(asInt: 2),
+                )
+                when sinInner == null) {
+              sinInner = inner;
+            } else {
+              ok = false;
+              break;
+            }
+          }
+          if (ok && sinInner != null) {
+            if (sinInner.matchLinear(variable) case (a: final slope, b: _)) {
+              final bigB = bCoeffFactors.isEmpty
+                  ? IntegerNumber.one as Expr
+                  : Mul.of(bCoeffFactors).simplify(assumptions: assumptions);
+              final mParam = (-bigB / bigA).simplify(assumptions: assumptions);
+              final k = Pow.of(
+                mParam,
+                FractionNumber.half,
+              ).simplify(assumptions: assumptions);
+              final sqrtA = Pow.of(
+                bigA,
+                FractionNumber.half,
+              ).simplify(assumptions: assumptions);
+              if (half == -1) {
+                return (constScale *
+                        Fn.ellipticF(sinInner, k) /
+                        (slope * sqrtA))
+                    .simplify(assumptions: assumptions);
+              }
+              return (constScale * sqrtA * Fn.ellipticE(sinInner, k) / slope)
+                  .simplify(assumptions: assumptions);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Form 2: (a1 + b1*x^2)^(-1/2) * (a2 + b2*x^2)^(+-1/2)
+  //         or 1 / sqrt((a1 + b1*x^2) * (a2 + b2*x^2))
+  final quads = <({Expr a, Expr b, int half})>[];
+  if (varFactors
+      case [Pow(base: Mul(factors: [final q1, final q2]), :final exponent)]
+      when halfIntExponent(exponent) == -1) {
+    final m1 = _matchEvenQuadratic(q1, variable);
+    final m2 = _matchEvenQuadratic(q2, variable);
+    if (m1 != null && m2 != null) {
+      quads.add((a: m1.a, b: m1.b, half: -1));
+      quads.add((a: m2.a, b: m2.b, half: -1));
+    }
+  } else if (varFactors.length == 2) {
+    for (final f in varFactors) {
+      if (f case Pow(:final base, :final exponent)) {
+        final h = halfIntExponent(exponent);
+        if (h == 1 || h == -1) {
+          if (_matchEvenQuadratic(base, variable) case (:final a, :final b)) {
+            quads.add((a: a, b: b, half: h!));
+          }
+        }
+      }
+    }
+  }
+
+  if (quads.length == 2) {
+    // Ensure quads[0] has half == -1.
+    final first = quads[0].half == -1 ? quads[0] : quads[1];
+    final second = quads[0].half == -1 ? quads[1] : quads[0];
+    if (first.half == -1 &&
+        isSymbolicPositive(first.a) &&
+        isSymbolicPositive(second.a) &&
+        isSyntacticallyNegative(first.b) &&
+        isSyntacticallyNegative(second.b)) {
+      final negB1 = (-first.b).simplify(assumptions: assumptions);
+      final negB2 = (-second.b).simplify(assumptions: assumptions);
+      final p = Pow.of(
+        negB1 / first.a,
+        FractionNumber.half,
+      ).simplify(assumptions: assumptions);
+      final k = Pow.of(
+        (negB2 * first.a) / (negB1 * second.a),
+        FractionNumber.half,
+      ).simplify(assumptions: assumptions);
+      final phi = Fn.asin((p * Variable(variable)).simplify());
+      final sqrtA1 = Pow.of(
+        first.a,
+        FractionNumber.half,
+      ).simplify(assumptions: assumptions);
+      final sqrtA2 = Pow.of(
+        second.a,
+        FractionNumber.half,
+      ).simplify(assumptions: assumptions);
+      if (second.half == -1) {
+        return (constScale * Fn.ellipticF(phi, k) / (p * sqrtA1 * sqrtA2))
+            .simplify(assumptions: assumptions);
+      }
+      return (constScale * sqrtA2 * Fn.ellipticE(phi, k) / (p * sqrtA1))
+          .simplify(assumptions: assumptions);
+    }
+  }
+
+  return null;
+}
+
 /// Integrates `P(x) / sqrt(Q(x))`, `sqrt(Q(x)) / x^k`, or `c / (x^k * sqrt(Q(x)))`.
 Expr? tryPolynomialOverSqrtQuadratic(Expr left, Expr right, String variable) {
   // Case 1: P(x) / sqrt(Ax^2 + Bx + C) with deg(P) >= 2
@@ -1165,4 +1421,15 @@ Expr? tryLinearBinomialProductSpecial(
           ]) /
           denFactor)
       .simplify(assumptions: assumptions);
+}
+
+({Expr a, Expr b})? _matchEvenQuadratic(Expr expr, String variable) {
+  final coeffs = extractPolynomialCoefficients(expr, variable);
+  if (coeffs == null || maxPolynomialDegree(coeffs) != 2) return null;
+  final c1 = coeffs[1] ?? IntegerNumber.zero;
+  if (!(c1 is Number && c1.isZero)) return null;
+  final a = coeffs[0] ?? IntegerNumber.zero;
+  final b = coeffs[2] ?? IntegerNumber.zero;
+  if ((a is Number && a.isZero) || (b is Number && b.isZero)) return null;
+  return (a: a, b: b);
 }

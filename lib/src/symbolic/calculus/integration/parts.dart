@@ -309,7 +309,8 @@ Expr? tryIntegrationByParts(
 
     if (degP >= 2) {
       final isIntegrableV = switch (vExpr) {
-        Pow(:final base, :final exponent) when base == Constant.e =>
+        Pow(:final base, :final exponent)
+            when !base.dependsOn(variable) && isValidExponentialBase(base) =>
           exponent.matchLinear(variable) != null,
         Call(
           id: FunctionId.sin ||
@@ -362,9 +363,15 @@ Expr? tryIntegrationByParts(
 
   // General polynomial fallback: P(x) of degree 1..4 times any integrable vExpr
   final allowPolyPolylogOrExpInv = switch (vExpr) {
-    Call(id: FunctionId.polylog, args: [final left, _]) => !left.dependsOn(
+    Call(
+      id: FunctionId.polylog || FunctionId.polygamma,
+      args: [final left, _],
+    ) =>
+      !left.dependsOn(variable),
+    Call(id: FunctionId.zeta, args: [final left, _]) => !left.dependsOn(
       variable,
     ),
+    Call(id: FunctionId.digamma) => true,
     Call(
       id: FunctionId.atan || FunctionId.atanh || FunctionId.ln,
       args: [final expr],

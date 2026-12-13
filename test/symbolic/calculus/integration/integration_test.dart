@@ -896,5 +896,105 @@ void main() {
         ).isCloseTo(0.0, 1e-10);
       },
     );
+
+    test('integrates zeta, digamma, polygamma, and polylog power products', () {
+      for (final (source, env) in const [
+        ('zeta(3, 2 + 3 * x)', {'x': 0.5}),
+        ('zeta(2, 1 + 2 * x)', {'x': 0.5}),
+        ('x * zeta(3, 1 + 2 * x)', {'x': 0.5}),
+        ('digamma(2 + 3 * x)', {'x': 0.5}),
+        ('polygamma(2, 1 + 2 * x)', {'x': 0.5}),
+        ('polylog(2, a * x)', {'x': 0.4, 'a': 0.5}),
+        ('x^2 * polylog(3, a * x)', {'x': 0.4, 'a': 0.5}),
+        ('polylog(2, a * x) / x^2', {'x': 0.4, 'a': 0.5}),
+        ('polylog(3, a * x^2) / x', {'x': 0.4, 'a': 0.5}),
+        ('x * polylog(2, a * x^2)', {'x': 0.4, 'a': 0.5}),
+        ('polylog(2, a * x^q) / x^2', {'x': 0.4, 'a': 0.5, 'q': 1.5}),
+      ]) {
+        final integrand = Expr.parse(source);
+        final antideriv = integrand.integrate('x');
+        check(antideriv.anyNode((n) => n is Integral)).isFalse;
+        check(
+          (antideriv.derivative('x').evaluate(context: env) -
+                  integrand.evaluate(context: env))
+              .abs(),
+        ).isCloseTo(0.0, 1e-7);
+      }
+    });
+
+    test('integrates Lambert W substitutions, general-base exponentials, and upperGamma', () {
+      for (final (source, env) in const [
+        ('lambertW(a + b * x)^2', {'x': 0.5, 'a': 0.4, 'b': 0.7}),
+        ('1 / lambertW(a + b * x)', {'x': 0.5, 'a': 0.4, 'b': 0.7}),
+        ('x * lambertW(a * x^2)', {'x': 0.6, 'a': 0.8}),
+        ('1 / (x * lambertW(a * x^2)^2)', {'x': 0.6, 'a': 0.8}),
+        (
+          'F^(c * (a + b * x)) / (d + k * x)^2',
+          {
+            'x': 0.5,
+            'F': 2.3,
+            'a': 0.2,
+            'b': 0.4,
+            'c': 0.5,
+            'd': 1.2,
+            'k': 0.7,
+          },
+        ),
+        (
+          'F^(c * (a + b * x)) * (d + k * x)^(4/3)',
+          {
+            'x': 0.5,
+            'F': 2.1,
+            'a': 0.2,
+            'b': -0.4,
+            'c': 0.5,
+            'd': 1.2,
+            'k': 0.7,
+          },
+        ),
+        ('exp(-x^3)', {'x': 0.7}),
+        ('exp(-a * x^2 + b * x + c)', {'x': 0.5, 'a': 0.8, 'b': 0.3, 'c': 0.2}),
+        ('exp(a * x^2 + b * x + c)', {'x': 0.5, 'a': 0.4, 'b': 0.3, 'c': 0.2}),
+        ('sin(2 * x + 1) / (3 * x + 2)^2', {'x': 0.5}),
+        ('sinh(2 * x + 1) / (3 * x + 2)^2', {'x': 0.5}),
+      ]) {
+        final integrand = Expr.parse(source);
+        final antideriv = integrand.integrate('x');
+        check(antideriv.anyNode((n) => n is Integral)).isFalse;
+        final cEnv = {
+          for (final MapEntry(:key, :value) in env.entries) key: Complex(value),
+        };
+        check(
+          (antideriv.derivative('x').evaluateComplex(context: cEnv) -
+                  integrand.evaluateComplex(context: cEnv))
+              .abs(),
+        ).isCloseTo(0.0, 1e-7);
+      }
+    });
+
+    test(
+      'integrates canonical elliptic and general hypergeometric binomial forms',
+      () {
+        for (final (source, env) in const [
+          ('1 / sqrt(1 - m * sin(2 * x + 1)^2)', {'x': 0.4, 'm': 0.5}),
+          ('sqrt(1 - m * sin(2 * x + 1)^2)', {'x': 0.4, 'm': 0.5}),
+          ('1 / sqrt((1 - x^2) * (1 - m * x^2))', {'x': 0.4, 'm': 0.5}),
+          ('sqrt(1 - m * x^2) / sqrt(1 - x^2)', {'x': 0.4, 'm': 0.5}),
+          (
+            'x^m * (a + b * x^n)^p',
+            {'x': 0.4, 'a': 2.0, 'b': 0.5, 'm': 1.3, 'n': 2.2, 'p': -0.7},
+          ),
+        ]) {
+          final integrand = Expr.parse(source);
+          final antideriv = integrand.integrate('x');
+          check(antideriv.anyNode((n) => n is Integral)).isFalse;
+          check(
+            (antideriv.derivative('x').evaluate(context: env) -
+                    integrand.evaluate(context: env))
+                .abs(),
+          ).isCloseTo(0.0, 1e-7);
+        }
+      },
+    );
   });
 }

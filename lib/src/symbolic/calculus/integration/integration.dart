@@ -5,6 +5,7 @@ import '../../algebra/simplify.dart';
 import '../../assumptions.dart';
 import '../../ast.dart';
 import '../../compiler.dart';
+import '../../functions/fn.dart';
 import '../differentiation.dart';
 import '../linear_form.dart';
 import 'definite.dart';
@@ -285,6 +286,10 @@ Expr _antiDerivativeCore(
   }
 
   if (depth == 0 &&
+      !node.anyNode(
+        (n) =>
+            n is Pow && n.base == Constant.e && n.exponent.dependsOn(variable),
+      ) &&
       node.anyNode(
         (n) =>
             n is Pow &&
@@ -481,6 +486,21 @@ Expr _antiDerivativeCore(
               args[1],
               variable,
               assumptions: assumptions,
+              depth: depth,
+            ) ??
+            unsupportedIntegral(node, variable),
+      FunctionId.zeta =>
+        antiDerivZeta(args, variable, assumptions: assumptions) ??
+            unsupportedIntegral(node, variable),
+      FunctionId.digamma =>
+        antiDerivDigamma(args[0], variable, assumptions: assumptions) ??
+            unsupportedIntegral(node, variable),
+      FunctionId.polygamma =>
+        antiDerivPolygamma(
+              args[0],
+              args[1],
+              variable,
+              assumptions: assumptions,
             ) ??
             unsupportedIntegral(node, variable),
       _ => unsupportedIntegral(node, variable),
@@ -662,6 +682,50 @@ Expr _antiDerivativeCore(
         case final binomSpecRes?) {
       return binomSpecRes;
     }
+    if (tryPolylogPowerProduct(
+          node,
+          variable,
+          assumptions: assumptions,
+          depth: depth,
+        )
+        case final polylogRes?) {
+      return polylogRes;
+    }
+    if (tryLambertWSubstitution(
+          node,
+          variable,
+          assumptions: assumptions,
+          depth: depth,
+        )
+        case final lambertRes?) {
+      return lambertRes;
+    }
+    if (tryExpPowerLinear(
+          node,
+          variable,
+          assumptions: assumptions,
+          depth: depth,
+        )
+        case final expPowRes?) {
+      return expPowRes;
+    }
+    if (tryEllipticIntegral(node, variable, assumptions: assumptions)
+        case final ellipticRes?) {
+      return ellipticRes;
+    }
+    if (tryHypergeometricBinomial(node, variable, assumptions: assumptions)
+        case final hyperBinomRes?) {
+      return hyperBinomRes;
+    }
+    if (_tryRewriteGeneralExpBase(
+          node,
+          variable,
+          assumptions: assumptions,
+          depth: depth,
+        )
+        case final genBaseRes?) {
+      return genBaseRes;
+    }
     if (!(node is Call && node.id == FunctionId.tan) &&
         node.anyNode(
           (n) => n is Call && n.id == FunctionId.tan && n.dependsOn(variable),
@@ -827,4 +891,102 @@ int? halfIntExponent(Expr exponent) {
     }
   }
   return null;
+}
+
+/// Rewrites general-base exponentials `F^g(x)` -> `exp(_lnB * g(x))` and
+/// nested powers `(F^g(x))^n` -> `branchUnit * exp(n * _lnB * g(x))` using a
+/// fresh constant placeholder `_lnB` for `ln(F)` (preventing `.simplify()` from
+/// collapsing `exp(ln(F) * g)` back to `F^g`), then substitutes `_lnB -> ln(F)`
+/// after integration.
+Expr? _tryRewriteGeneralExpBase(
+  Expr node,
+  String variable, {
+  required Assumptions assumptions,
+  int depth = 0,
+}) {
+  if (depth >= 2) return null;
+  var changed = false;
+  final baseToPlaceholder = <Expr, String>{};
+  final branchUnits = <Expr>[];
+
+  Expr placeholderFor(Expr base) {
+    if (base == Constant.e) return IntegerNumber.one;
+    final existing = baseToPlaceholder[base];
+    if (existing != null) return Variable(existing);
+    final name = freshIntegrationVar(
+      '_lnB',
+      node,
+      variable,
+      depth * 10 + baseToPlaceholder.length,
+    );
+    baseToPlaceholder[base] = name;
+    return Variable(name);
+  }
+
+  final topFactors = node is Mul ? node.factors : [node];
+  final topFactorSet = topFactors.toSet();
+
+  Expr rewrite(Expr e) {
+    if (!e.dependsOn(variable)) return e;
+    if (topFactorSet.contains(e)) {
+      if (e
+          case Pow(
+            base: Pow(base: final base, exponent: final innerExp),
+            exponent: final outerExp,
+          )
+          when !base.dependsOn(variable) &&
+              innerExp.dependsOn(variable) &&
+              !outerExp.dependsOn(variable) &&
+              isValidExponentialBase(base)) {
+        changed = true;
+        final lnPh = placeholderFor(base);
+        final flatExp = Pow.of(
+          Constant.e,
+          (outerExp * lnPh * innerExp).simplify(assumptions: assumptions),
+        );
+        if (outerExp is! IntegerNumber) {
+          final actualFlat = Pow.of(
+            Constant.e,
+            (outerExp *
+                    (base == Constant.e ? IntegerNumber.one : Fn.ln(base)) *
+                    innerExp)
+                .simplify(assumptions: assumptions),
+          );
+          branchUnits.add((e / actualFlat).simplify(assumptions: assumptions));
+        }
+        return flatExp;
+      }
+    }
+    if (e case Pow(:final base, :final exponent)
+        when base != Constant.e &&
+            !base.dependsOn(variable) &&
+            exponent.dependsOn(variable) &&
+            isValidExponentialBase(base)) {
+      changed = true;
+      final lnPh = placeholderFor(base);
+      return Pow.of(
+        Constant.e,
+        (lnPh * exponent).simplify(assumptions: assumptions),
+      );
+    }
+    return e.mapChildren(rewrite);
+  }
+
+  final rewritten = rewrite(node).simplify(assumptions: assumptions);
+  if (!changed || rewritten == node || exceedsNodeBudget(rewritten, 350)) {
+    return null;
+  }
+  var res = antiDerivative(
+    rewritten,
+    variable,
+    assumptions: assumptions,
+    depth: depth + 1,
+  );
+  if (hasUnevaluatedIntegral(res, variable)) return null;
+  for (final MapEntry(key: base, value: phName) in baseToPlaceholder.entries) {
+    res = res.substitute(phName, Fn.ln(base));
+  }
+  res = res.simplify(assumptions: assumptions);
+  if (branchUnits.isEmpty) return res;
+  return (Mul.of(branchUnits) * res).simplify(assumptions: assumptions);
 }

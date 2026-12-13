@@ -571,12 +571,72 @@ Expr? antiDerivAtanh(Expr inner, String variable) {
   return null;
 }
 
-/// Integrates `polylog(order, c * B^(a*x + b))` with respect to [variable].
+/// Integrates `zeta(s, a + b*x)` with respect to [variable].
+Expr? antiDerivZeta(
+  List<Expr> args,
+  String variable, {
+  required Assumptions assumptions,
+}) {
+  if (args.length < 2 || args[0].dependsOn(variable)) return null;
+  final s = args[0];
+  if (args[1].matchLinear(variable) case (:final a, b: _)) {
+    if (s == IntegerNumber.two || (s is RealNumber && s.value == 2.0)) {
+      return (Fn.digamma(args[1]) / a).simplify(assumptions: assumptions);
+    }
+    final oneMinusS = (IntegerNumber.one - s).simplify(
+      assumptions: assumptions,
+    );
+    if (oneMinusS is Number && oneMinusS.isZero) return null;
+    final sMinus1 = (s - IntegerNumber.one).simplify(assumptions: assumptions);
+    return (Fn.zeta(sMinus1, args[1]) / (a * oneMinusS)).simplify(
+      assumptions: assumptions,
+    );
+  }
+  return null;
+}
+
+/// Integrates `digamma(a + b*x)` with respect to [variable].
+Expr? antiDerivDigamma(
+  Expr inner,
+  String variable, {
+  required Assumptions assumptions,
+}) => switch (inner.matchLinear(variable)) {
+  (:final a, b: _) => (Fn.logGamma(inner) / a).simplify(
+    assumptions: assumptions,
+  ),
+  null => null,
+};
+
+/// Integrates `polygamma(n, a + b*x)` with respect to [variable].
+Expr? antiDerivPolygamma(
+  Expr order,
+  Expr inner,
+  String variable, {
+  required Assumptions assumptions,
+}) {
+  if (order.dependsOn(variable)) return null;
+  if (inner.matchLinear(variable) case (:final a, b: _)) {
+    if (order is Number && order.isZero) {
+      return (Fn.logGamma(inner) / a).simplify(assumptions: assumptions);
+    }
+    final prevOrder = (order - IntegerNumber.one).simplify(
+      assumptions: assumptions,
+    );
+    return (Fn.polygamma(prevOrder, inner) / a).simplify(
+      assumptions: assumptions,
+    );
+  }
+  return null;
+}
+
+/// Integrates `polylog(order, c * B^(a*x + b))` or `polylog(n, c * u^r)` with
+/// respect to [variable].
 Expr? antiDerivPolylog(
   Expr order,
   Expr arg,
   String variable, {
   required Assumptions assumptions,
+  int depth = 0,
 }) {
   if (order.dependsOn(variable)) return null;
   if (_matchExpScaledLinear(arg, variable) case (
@@ -595,7 +655,163 @@ Expr? antiDerivPolylog(
             (a * lnBase))
         .simplify(assumptions: assumptions);
   }
+  return tryPolylogPowerProduct(
+    Fn.polylog(order, arg),
+    variable,
+    assumptions: assumptions,
+    depth: depth,
+  );
+}
+
+/// Integrates `c0 * u^m * polylog(n, c * u^r)` (where `u` is linear in
+/// [variable], typically `x`) via direct antiderivative for `m == -1` and
+/// integration by parts reducing order `n` down to `ln(1 - c * u^r)`.
+Expr? tryPolylogPowerProduct(
+  Expr expr,
+  String variable, {
+  required Assumptions assumptions,
+  int depth = 0,
+}) {
+  if (depth >= 4 || isIntegrationBudgetExhausted()) return null;
+  final factors = expr is Mul ? expr.factors : [expr];
+  Call? polylogCall;
+  final otherVarFactors = <Expr>[];
+  final constFactors = <Expr>[];
+  for (final f in factors) {
+    if (!f.dependsOn(variable)) {
+      constFactors.add(f);
+    } else if (f is Call && f.id == FunctionId.polylog && polylogCall == null) {
+      polylogCall = f;
+    } else {
+      otherVarFactors.add(f);
+    }
+  }
+  if (polylogCall == null) return null;
+  final order = polylogCall.args[0];
+  final arg = polylogCall.args[1];
+  if (order.dependsOn(variable)) return null;
+
+  // Match arg = c * u^r where u = slope * x + shift (typically u = x).
+  final argMatch = _matchScaledLinearPower(arg, variable);
+  if (argMatch == null) return null;
+  final (:c, :u, :slope, :r) = argMatch;
+  if (r is Number && r.isZero) return null;
+
+  // Match product of otherVarFactors as branchScale * u^m.
+  Expr m = IntegerNumber.zero;
+  var branchScale = constFactors.isEmpty
+      ? IntegerNumber.one as Expr
+      : Mul.of(constFactors).simplify(assumptions: assumptions);
+  for (final f in otherVarFactors) {
+    if (f == u) {
+      m = (m + IntegerNumber.one).simplify(assumptions: assumptions);
+      continue;
+    }
+    if (f case Pow(:final base, :final exponent)
+        when !exponent.dependsOn(variable)) {
+      if (base == u) {
+        m = (m + exponent).simplify(assumptions: assumptions);
+        continue;
+      }
+      // Handle (d * x)^m when u == x (branch-exact pull of (d*x)^m / x^m).
+      if (u is Variable && u.name == variable) {
+        if (base.matchLinear(variable) case (a: _, b: final bLin)
+            when bLin is Number && bLin.isZero) {
+          m = (m + exponent).simplify(assumptions: assumptions);
+          branchScale = (branchScale * f / Pow.of(u, exponent)).simplify(
+            assumptions: assumptions,
+          );
+          continue;
+        }
+      }
+    }
+    return null;
+  }
+
+  // Case 1: m == -1 -> polylog(order + 1, arg) / (slope * r)
+  final mPlus1 = (m + IntegerNumber.one).simplify(assumptions: assumptions);
+  if (mPlus1 is Number && mPlus1.isZero) {
+    return (branchScale *
+            Fn.polylog(
+              (order + IntegerNumber.one).simplify(assumptions: assumptions),
+              arg,
+            ) /
+            (slope * r))
+        .simplify(assumptions: assumptions);
+  }
+
+  // Case 2: integer order n >= 2, <= 6 -> IBP with u = polylog(n, arg), dv = u^m dx
+  if (order case IntegerNumber(asInt: final n?) when n >= 2 && n <= 6) {
+    final v = (Pow.of(u, mPlus1) / (slope * mPlus1)).simplify(
+      assumptions: assumptions,
+    );
+    if (n == 2) {
+      // int(u^m * polylog(2, c*u^r)) = V * polylog(2, arg)
+      //   + (r / (m + 1)) * [ V * ln(1 - arg) + (c*r / (m + 1)) * int(u^(m+r) / (1 - c*u^r)) ]
+      final oneMinusArg = (IntegerNumber.one - arg).simplify(
+        assumptions: assumptions,
+      );
+      final ratIntegrand = (Pow.of(u, (m + r).simplify()) / oneMinusArg)
+          .simplify(assumptions: assumptions);
+      final ratInt = antiDerivative(
+        ratIntegrand,
+        variable,
+        assumptions: assumptions,
+        depth: depth + 1,
+      );
+      if (hasUnevaluatedIntegral(ratInt, variable)) return null;
+      final logPart = (v * Fn.ln(oneMinusArg) + (c * r / mPlus1) * ratInt)
+          .simplify(assumptions: assumptions);
+      return (branchScale * (v * polylogCall + (r / mPlus1) * logPart))
+          .simplify(assumptions: assumptions);
+    }
+    final lowerExpr = (Pow.of(u, m) * Fn.polylog(IntegerNumber.of(n - 1), arg))
+        .simplify(assumptions: assumptions);
+    final lowerInt = tryPolylogPowerProduct(
+      lowerExpr,
+      variable,
+      assumptions: assumptions,
+      depth: depth + 1,
+    );
+    if (lowerInt == null) return null;
+    return (branchScale * (v * polylogCall - (r / mPlus1) * lowerInt)).simplify(
+      assumptions: assumptions,
+    );
+  }
+
   return null;
+}
+
+({Expr c, Expr u, Expr slope, Expr r})? _matchScaledLinearPower(
+  Expr expr,
+  String variable,
+) {
+  final factors = expr is Mul ? expr.factors : [expr];
+  final consts = <Expr>[];
+  final vars = <Expr>[];
+  for (final f in factors) {
+    if (!f.dependsOn(variable)) {
+      consts.add(f);
+    } else {
+      vars.add(f);
+    }
+  }
+  if (vars.length != 1) return null;
+  final vf = vars.first;
+  final Expr u;
+  final Expr r;
+  if (vf case Pow(:final base, :final exponent)
+      when !exponent.dependsOn(variable)) {
+    u = base;
+    r = exponent;
+  } else {
+    u = vf;
+    r = IntegerNumber.one;
+  }
+  final lin = u.matchLinear(variable);
+  if (lin == null) return null;
+  final c = consts.isEmpty ? IntegerNumber.one : Mul.of(consts).simplify();
+  return (c: c, u: u, slope: lin.a, r: r);
 }
 
 Expr antiDerivPiecewise(
@@ -691,21 +907,40 @@ Expr? _extractBoundaryPoint(Expr cond, String variable) => switch (cond) {
 ) {
   final factors = expr is Mul ? expr.factors : [expr];
   final consts = <Expr>[];
-  Pow? expPow;
+  Expr? base;
+  Expr? slope;
+  Expr? intercept;
   for (final f in factors) {
     if (!f.dependsOn(variable)) {
       consts.add(f);
-    } else if (f is Pow && expPow == null && !f.base.dependsOn(variable)) {
-      expPow = f;
+    } else if (base == null &&
+        f is Pow &&
+        !f.base.dependsOn(variable) &&
+        isValidExponentialBase(f.base)) {
+      final lin = f.exponent.matchLinear(variable);
+      if (lin == null) return null;
+      base = f.base;
+      slope = lin.a;
+      intercept = lin.b;
+    } else if (base == null &&
+        f is Pow &&
+        !f.exponent.dependsOn(variable) &&
+        f.base is Pow &&
+        !(f.base as Pow).base.dependsOn(variable) &&
+        isValidExponentialBase((f.base as Pow).base)) {
+      final inner = f.base as Pow;
+      final lin = inner.exponent.matchLinear(variable);
+      if (lin == null) return null;
+      base = inner.base;
+      slope = (lin.a * f.exponent).simplify();
+      intercept = (lin.b * f.exponent).simplify();
     } else {
       return null;
     }
   }
-  if (expPow == null || !isValidExponentialBase(expPow.base)) return null;
-  final lin = expPow.exponent.matchLinear(variable);
-  if (lin == null) return null;
+  if (base == null || slope == null || intercept == null) return null;
   final scale = consts.isEmpty ? IntegerNumber.one : Mul.of(consts).simplify();
-  return (scale: scale, base: expPow.base, a: lin.a, b: lin.b);
+  return (scale: scale, base: base, a: slope, b: intercept);
 }
 
 ({Expr constTerm, Expr expTerm, Expr base, Expr slope})? _matchLinPlusExp(

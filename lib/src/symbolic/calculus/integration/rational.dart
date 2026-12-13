@@ -758,6 +758,55 @@ Expr? tryAntiDerivDiv(
 
   // Quadratic radical denominator: (p*x + q) / (Ax^2 + Bx + C)^(k/2)
   if (right case Pow(:final base, :final exponent)) {
+    // Higher linear power denominator: trig/hyp(a*x+b) / (c*x+d)^k (2 <= k <= 8)
+    // Reduced via IBP to Si / Ci / Shi / Chi.
+    if (exponent case IntegerNumber(asInt: final k?) when k >= 2 && k <= 8) {
+      if (base.matchLinear(variable) case (a: final c1, b: _)) {
+        final leftFactors = left is Mul ? left.factors : [left];
+        final (:constFactors, :varFactors) = partitionFactors(
+          leftFactors,
+          variable,
+        );
+        if (varFactors case [
+          Call(
+            id: final id &&
+                (FunctionId.sin ||
+                    FunctionId.cos ||
+                    FunctionId.sinh ||
+                    FunctionId.cosh),
+            args: [final inner],
+          ),
+        ]) {
+          if (inner.matchLinear(variable) case (a: final aTrig, b: _)) {
+            final scale = constFactors.isEmpty
+                ? IntegerNumber.one as Expr
+                : Mul.of(constFactors).simplify(assumptions: assumptions);
+            final km1 = IntegerNumber.of(k - 1);
+            final (Expr derivSign, Expr partner) = switch (id) {
+              FunctionId.sin => (IntegerNumber.one, Fn.cos(inner)),
+              FunctionId.cos => (IntegerNumber.negativeOne, Fn.sin(inner)),
+              FunctionId.sinh => (IntegerNumber.one, Fn.cosh(inner)),
+              FunctionId.cosh => (IntegerNumber.one, Fn.sinh(inner)),
+              _ => (IntegerNumber.one, inner),
+            };
+            final nextDen = k == 2 ? base : Pow.of(base, km1);
+            final rem = antiDerivative(
+              (partner / nextDen).simplify(assumptions: assumptions),
+              variable,
+              assumptions: assumptions,
+              depth: depth + 1,
+            );
+            if (!hasUnevaluatedIntegral(rem, variable)) {
+              final lead = (-varFactors.first / (km1 * c1 * nextDen)).simplify(
+                assumptions: assumptions,
+              );
+              return (scale * (lead + (derivSign * aTrig / (km1 * c1)) * rem))
+                  .simplify(assumptions: assumptions);
+            }
+          }
+        }
+      }
+    }
     if (halfIntExponent(exponent) case final halfExp?) {
       final quadRad = tryQuadraticRadical(left, base, -halfExp, variable);
       if (quadRad != null) return quadRad;

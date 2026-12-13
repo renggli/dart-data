@@ -285,49 +285,351 @@ Expr? tryGaussianAntiderivative(Expr exponent, String variable) {
   final a2 = coeffs[2] ?? IntegerNumber.zero;
   final a1 = coeffs[1] ?? IntegerNumber.zero;
   final a0 = coeffs[0] ?? IntegerNumber.zero;
+  if (a2 is Number && a2.isZero) return null;
 
-  // Positive leading coefficient a2 > 0 -> erfi
-  if (isPositiveConstant(a2)) {
-    final sqrtA2 = Pow.of(a2, FractionNumber.half).simplify();
-    final sqrtPi = Pow.of(Constant.pi, FractionNumber.half).simplify();
-    final xVar = Variable(variable);
-    if (a1 == IntegerNumber.zero && a0 == IntegerNumber.zero) {
-      return ((sqrtPi / (IntegerNumber.two * sqrtA2)) * Fn.erfi(sqrtA2 * xVar))
-          .simplify();
-    }
-    final shift = (a1 / (IntegerNumber.two * sqrtA2)).simplify();
-    final u = (sqrtA2 * xVar + shift).simplify();
-    final constExp =
-        (a0 - Pow.of(a1, IntegerNumber.two) / (IntegerNumber.of(4) * a2))
-            .simplify();
-    final expScale = Pow.of(Constant.e, constExp).simplify();
-    return ((expScale * sqrtPi / (IntegerNumber.two * sqrtA2)) * Fn.erfi(u))
-        .simplify();
-  }
-
-  // Require negative leading coefficient a2 = -k where k > 0 -> erf
-  final k = (-a2).simplify();
-  if (!isPositiveConstant(k)) return null;
-
-  final sqrtK = Pow.of(k, FractionNumber.half).simplify();
+  final useErf =
+      isPositiveConstant((-a2).simplify()) ||
+      (!isPositiveConstant(a2) && isSyntacticallyNegative(a2));
+  final coeff = useErf ? (-a2).simplify() : a2;
+  final sqrtC = Pow.of(coeff, FractionNumber.half).simplify();
   final sqrtPi = Pow.of(Constant.pi, FractionNumber.half).simplify();
   final xVar = Variable(variable);
 
   if (a1 == IntegerNumber.zero && a0 == IntegerNumber.zero) {
-    // int e^(-k*x^2) dx = (sqrt(pi) / (2 * sqrt(k))) * erf(sqrt(k) * x)
-    return ((sqrtPi / (IntegerNumber.two * sqrtK)) * Fn.erf(sqrtK * xVar))
-        .simplify();
+    final fn = useErf ? Fn.erf(sqrtC * xVar) : Fn.erfi(sqrtC * xVar);
+    return ((sqrtPi / (IntegerNumber.two * sqrtC)) * fn).simplify();
   }
 
-  // Complete the square: -k * x^2 + a1 * x + a0 = -(sqrt(k)*x - a1/(2*sqrt(k)))^2 + (a0 + a1^2/(4*k))
-  final shift = (a1 / (IntegerNumber.two * sqrtK)).simplify();
-  final u = (sqrtK * xVar - shift).simplify();
+  final shift = (a1 / (IntegerNumber.two * sqrtC)).simplify();
+  final u = useErf
+      ? (sqrtC * xVar - shift).simplify()
+      : (sqrtC * xVar + shift).simplify();
   final constExp =
-      (a0 + Pow.of(a1, IntegerNumber.two) / (IntegerNumber.of(4) * k))
+      (a0 - Pow.of(a1, IntegerNumber.two) / (IntegerNumber.of(4) * a2))
           .simplify();
   final expScale = Pow.of(Constant.e, constExp).simplify();
-  return ((expScale * sqrtPi / (IntegerNumber.two * sqrtK)) * Fn.erf(u))
-      .simplify();
+  final fn = useErf ? Fn.erf(u) : Fn.erfi(u);
+  return ((expScale * sqrtPi / (IntegerNumber.two * sqrtC)) * fn).simplify();
+}
+
+/// Integrates `c0 * exp(a * u^n + b) * u^m` (where `u = c + d*x` is linear in
+/// [variable]) and `c0 * exp(a*x + b) * P(x) / u^k` via `Ei`, finite IBP, or
+/// `upperGamma`.
+Expr? tryExpPowerLinear(
+  Expr expr,
+  String variable, {
+  required Assumptions assumptions,
+  int depth = 0,
+}) {
+  if (depth >= 4 || isIntegrationBudgetExhausted()) return null;
+  final factors = expr is Mul ? expr.factors : [expr];
+  final constFactors = <Expr>[];
+  final expExponents = <Expr>[];
+  final otherVarFactors = <Expr>[];
+  for (final f in factors) {
+    if (!f.dependsOn(variable)) {
+      constFactors.add(f);
+    } else if (f case Pow(base: Constant.e, :final exponent)) {
+      expExponents.add(exponent);
+    } else {
+      otherVarFactors.add(f);
+    }
+  }
+  if (expExponents.isEmpty) return null;
+  final expArg = expExponents.length == 1
+      ? expExponents.first
+      : Add.of(expExponents).simplify(assumptions: assumptions);
+  final constScale = constFactors.isEmpty
+      ? IntegerNumber.one as Expr
+      : Mul.of(constFactors).simplify(assumptions: assumptions);
+
+  // Case 1: linear exponent exp(a*x + b) times (c + d*x)^m or P(x)/(c + d*x)^k.
+  if (expArg.matchLinear(variable) case (a: final aExp, b: final bExp)
+      when otherVarFactors.isNotEmpty) {
+    // 1a. Single linear power (c + d*x)^m or perfect-power polynomial denominator.
+    if (otherVarFactors.length == 1) {
+      final f = otherVarFactors.first;
+      if (_matchLinearPowerFactor(f, variable, assumptions) case (
+        :final scale,
+        :final u,
+        :final d,
+        :final c,
+        :final m,
+      )) {
+        final aEff = (aExp / d).simplify(assumptions: assumptions);
+        final bEff = (bExp - aExp * c / d).simplify(assumptions: assumptions);
+        final core = _integrateExpUnitPower(
+          aEff,
+          bEff,
+          u,
+          d,
+          IntegerNumber.one,
+          m,
+          assumptions,
+        );
+        if (core != null) {
+          return (constScale * scale * core).simplify(assumptions: assumptions);
+        }
+      }
+    }
+    // 1b. P(x) / (c + d*x)^k with deg(P) <= 6, 1 <= k <= 8.
+    final (numPart, denPart) = splitNumeratorDenominator(
+      otherVarFactors.length == 1
+          ? otherVarFactors.first
+          : Mul.of(otherVarFactors).simplify(assumptions: assumptions),
+    );
+    if (denPart.dependsOn(variable)) {
+      final denLin = _matchLinearPowerFactor(
+        Pow.of(denPart, IntegerNumber.negativeOne).simplify(),
+        variable,
+        assumptions,
+      );
+      if (denLin != null &&
+          denLin.m is IntegerNumber &&
+          (denLin.m as IntegerNumber).asInt != null &&
+          (denLin.m as IntegerNumber).asInt! < 0 &&
+          (denLin.m as IntegerNumber).asInt! >= -8) {
+        final k = -(denLin.m as IntegerNumber).asInt!;
+        final degP = polynomialDegree(numPart, variable);
+        if (degP != null && degP <= 6) {
+          final uName = freshIntegrationVar('_eu', expr, variable, depth);
+          final uVar = Variable(uName);
+          final xInU = ((uVar - denLin.c) / denLin.d).simplify(
+            assumptions: assumptions,
+          );
+          final pInU = numPart
+              .substitute(variable, xInU)
+              .expand()
+              .simplify(assumptions: assumptions);
+          final coeffs = extractPolynomialCoefficients(pInU, uName);
+          if (coeffs != null) {
+            final aEff = (aExp / denLin.d).simplify(assumptions: assumptions);
+            final bEff = (bExp - aExp * denLin.c / denLin.d).simplify(
+              assumptions: assumptions,
+            );
+            final terms = <Expr>[];
+            var allOk = true;
+            for (final MapEntry(key: j, value: cj) in coeffs.entries) {
+              if (cj is Number && cj.isZero) continue;
+              final t = _integrateExpUnitPower(
+                aEff,
+                bEff,
+                denLin.u,
+                denLin.d,
+                IntegerNumber.one,
+                IntegerNumber.of(j - k),
+                assumptions,
+              );
+              if (t == null) {
+                allOk = false;
+                break;
+              }
+              terms.add((cj * t).simplify(assumptions: assumptions));
+            }
+            if (allOk && terms.isNotEmpty) {
+              return (constScale * denLin.scale * Add.of(terms)).simplify(
+                assumptions: assumptions,
+              );
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Case 2: nonlinear power exponent exp(a * u^n + b) * u^m.
+  if (_matchAffineLinearPower(expArg, variable)
+      case (:final a, :final b, :final u, :final d, :final n)
+      when !(n is Number && (n.isZero || n.isOne))) {
+    Expr m = IntegerNumber.zero;
+    var extraScale = IntegerNumber.one as Expr;
+    var ok = true;
+    for (final f in otherVarFactors) {
+      if (f == u) {
+        m = (m + IntegerNumber.one).simplify(assumptions: assumptions);
+      } else if (f case Pow(:final base, :final exponent)
+          when base == u && !exponent.dependsOn(variable)) {
+        m = (m + exponent).simplify(assumptions: assumptions);
+      } else if (u is Variable &&
+          u.name == variable &&
+          f is Pow &&
+          !f.exponent.dependsOn(variable) &&
+          f.base.matchLinear(variable) != null &&
+          f.base.matchLinear(variable)!.b is Number &&
+          (f.base.matchLinear(variable)!.b as Number).isZero) {
+        m = (m + f.exponent).simplify(assumptions: assumptions);
+        extraScale = (extraScale * f / Pow.of(u, f.exponent)).simplify(
+          assumptions: assumptions,
+        );
+      } else {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) {
+      final core = _integrateExpUnitPower(a, b, u, d, n, m, assumptions);
+      if (core != null) {
+        return (constScale * extraScale * core).simplify(
+          assumptions: assumptions,
+        );
+      }
+    }
+  }
+
+  return null;
+}
+
+/// Integrates expressions involving `lambertW(a*x + b)` or `x^m * H(lambertW(c * x^n))`
+/// by substituting `w = lambertW(...)`.
+Expr? tryLambertWSubstitution(
+  Expr expr,
+  String variable, {
+  required Assumptions assumptions,
+  int depth = 0,
+}) {
+  if (depth >= 2 || isIntegrationBudgetExhausted()) return null;
+  Call? wCall;
+  void findW(Expr n) {
+    if (wCall != null || !n.dependsOn(variable)) return;
+    if (n is Call &&
+        n.id == FunctionId.lambertW &&
+        n.args[0].dependsOn(variable)) {
+      wCall = n;
+      return;
+    }
+    n.mapChildren((c) {
+      findW(c);
+      return c;
+    });
+  }
+
+  findW(expr);
+  final found = wCall;
+  if (found == null) return null;
+
+  final arg = found.args[0];
+  final wName = freshIntegrationVar('_lw', expr, variable, depth);
+  final wVar = Variable(wName);
+
+  // Case 1: linear argument lambertW(a*x + b)
+  if (arg.matchLinear(variable) case (:final a, :final b)) {
+    final expW = Pow.of(Constant.e, wVar);
+    final xInW = ((wVar * expW - b) / a).simplify(assumptions: assumptions);
+    final dxDw = ((IntegerNumber.one + wVar) * expW / a).simplify(
+      assumptions: assumptions,
+    );
+    final replacedW = _substituteExpr(expr, found, wVar);
+    final transformed = (replacedW.substitute(variable, xInW) * dxDw).simplify(
+      assumptions: assumptions,
+    );
+    if (!transformed.dependsOn(variable) &&
+        !exceedsNodeBudget(transformed, 300)) {
+      final wInt = antiDerivative(
+        transformed,
+        wName,
+        assumptions: assumptions,
+        depth: depth + 1,
+      );
+      if (!hasUnevaluatedIntegral(wInt, wName)) {
+        return wInt.substitute(wName, found).simplify(assumptions: assumptions);
+      }
+    }
+  }
+
+  // Case 2: monomial argument lambertW(c * x^n) with integrand x^m * H(w)
+  if (_matchMonomialArg(arg, variable) case (:final c, :final n)
+      when !(n is Number && n.isZero)) {
+    final replacedW = _substituteExpr(expr, found, wVar);
+    final factors = replacedW is Mul ? replacedW.factors : [replacedW];
+    Expr m = IntegerNumber.zero;
+    final hFactors = <Expr>[];
+    var ok = true;
+    for (final f in factors) {
+      if (!f.dependsOn(variable)) {
+        hFactors.add(f);
+      } else if (f is Variable && f.name == variable) {
+        m = (m + IntegerNumber.one).simplify(assumptions: assumptions);
+      } else if (f case Pow(base: Variable(:final name), :final exponent)
+          when name == variable && !exponent.dependsOn(variable)) {
+        m = (m + exponent).simplify(assumptions: assumptions);
+      } else {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) {
+      final hOfW = hFactors.isEmpty
+          ? IntegerNumber.one as Expr
+          : Mul.of(hFactors).simplify(assumptions: assumptions);
+      final mPlus1 = (m + IntegerNumber.one).simplify(assumptions: assumptions);
+      if (mPlus1 is Number && mPlus1.isZero) {
+        final transformed = (hOfW * (IntegerNumber.one + wVar) / (n * wVar))
+            .simplify(assumptions: assumptions);
+        if (!exceedsNodeBudget(transformed, 300)) {
+          final wInt = antiDerivative(
+            transformed,
+            wName,
+            assumptions: assumptions,
+            depth: depth + 1,
+          );
+          if (!hasUnevaluatedIntegral(wInt, wName)) {
+            return wInt
+                .substitute(wName, found)
+                .simplify(assumptions: assumptions);
+          }
+        }
+      } else {
+        final alpha = (mPlus1 / n).simplify(assumptions: assumptions);
+        final expAlphaW = Pow.of(Constant.e, (alpha * wVar).simplify());
+        final wPowAlphaMinus1 = Pow.of(
+          wVar,
+          (alpha - IntegerNumber.one).simplify(assumptions: assumptions),
+        );
+        final Expr transformed;
+        final Expr? branchUnit;
+        if (alpha is IntegerNumber) {
+          transformed =
+              (hOfW *
+                      Pow.of(c, -alpha) *
+                      wPowAlphaMinus1 *
+                      (IntegerNumber.one + wVar) *
+                      expAlphaW /
+                      n)
+                  .simplify(assumptions: assumptions);
+          branchUnit = null;
+        } else {
+          transformed =
+              (hOfW *
+                      wPowAlphaMinus1 *
+                      (IntegerNumber.one + wVar) *
+                      expAlphaW /
+                      n)
+                  .simplify(assumptions: assumptions);
+          branchUnit =
+              (Pow.of(Variable(variable), mPlus1) /
+                      (Pow.of(found, alpha) *
+                          Pow.of(Constant.e, (alpha * found).simplify())))
+                  .simplify(assumptions: assumptions);
+        }
+        if (!exceedsNodeBudget(transformed, 300)) {
+          final wInt = antiDerivative(
+            transformed,
+            wName,
+            assumptions: assumptions,
+            depth: depth + 1,
+          );
+          if (!hasUnevaluatedIntegral(wInt, wName)) {
+            final back = wInt.substitute(wName, found);
+            return (branchUnit == null ? back : branchUnit * back).simplify(
+              assumptions: assumptions,
+            );
+          }
+        }
+      }
+    }
+  }
+
+  return null;
 }
 
 /// Attempts general `u`-substitution across composite subexpressions of [expr].
@@ -1109,4 +1411,211 @@ int? _integerLogBase(int value, int base) {
     exp += 1;
   }
   return current == value ? exp : null;
+}
+
+({Expr scale, Expr u, Expr d, Expr c, Expr m})? _matchLinearPowerFactor(
+  Expr factor,
+  String variable,
+  Assumptions assumptions,
+) {
+  if (factor.matchLinear(variable) case (:final a, :final b)) {
+    return (
+      scale: IntegerNumber.one,
+      u: factor,
+      d: a,
+      c: b,
+      m: IntegerNumber.one,
+    );
+  }
+  if (factor case Pow(:final base, :final exponent)
+      when !exponent.dependsOn(variable)) {
+    if (base.matchLinear(variable) case (:final a, :final b)) {
+      return (scale: IntegerNumber.one, u: base, d: a, c: b, m: exponent);
+    }
+    // Handle nested power ((c + d*x)^k)^m (branch-exact pull of factor / u^(k*m)).
+    if (base case Pow(base: final innerBase, exponent: final innerExp)
+        when !innerExp.dependsOn(variable)) {
+      if (innerBase.matchLinear(variable) case (:final a, :final b)) {
+        final effExp = (innerExp * exponent).simplify(assumptions: assumptions);
+        final unit = (factor / Pow.of(innerBase, effExp)).simplify(
+          assumptions: assumptions,
+        );
+        return (scale: unit, u: innerBase, d: a, c: b, m: effExp);
+      }
+    }
+    // Detect expanded perfect power (c + d*x)^k raised to any constant exponent m.
+    final coeffs = extractPolynomialCoefficients(base, variable);
+    final deg = coeffs == null ? null : maxPolynomialDegree(coeffs);
+    if (coeffs != null && deg != null && deg >= 2 && deg <= 6) {
+      final lead = coeffs[deg]!;
+      final sub = coeffs[deg - 1] ?? IntegerNumber.zero;
+      final shift = (sub / (IntegerNumber.of(deg) * lead)).simplify(
+        assumptions: assumptions,
+      );
+      final lin = (Variable(variable) + shift).simplify(
+        assumptions: assumptions,
+      );
+      final check = (base - lead * Pow.of(lin, IntegerNumber.of(deg)))
+          .expand()
+          .simplify(assumptions: assumptions);
+      if (check is Number && check.isZero) {
+        final effExp = (IntegerNumber.of(deg) * exponent).simplify(
+          assumptions: assumptions,
+        );
+        final scale = (exponent is IntegerNumber)
+            ? Pow.of(lead, exponent).simplify(assumptions: assumptions)
+            : (factor / Pow.of(lin, effExp)).simplify(assumptions: assumptions);
+        return (
+          scale: scale,
+          u: lin,
+          d: IntegerNumber.one,
+          c: shift,
+          m: effExp,
+        );
+      }
+    }
+  }
+  return null;
+}
+
+({Expr a, Expr b, Expr u, Expr d, Expr n})? _matchAffineLinearPower(
+  Expr expr,
+  String variable,
+) {
+  final terms = expr is Add ? expr.terms : [expr];
+  final consts = <Expr>[];
+  final vars = <Expr>[];
+  for (final t in terms) {
+    if (!t.dependsOn(variable)) {
+      consts.add(t);
+    } else {
+      vars.add(t);
+    }
+  }
+  if (vars.length != 1) return null;
+  final b = consts.isEmpty ? IntegerNumber.zero : Add.of(consts).simplify();
+  final vf = vars.first;
+  final factors = vf is Mul ? vf.factors : [vf];
+  final coeffFactors = <Expr>[];
+  final powFactors = <Expr>[];
+  for (final f in factors) {
+    if (!f.dependsOn(variable)) {
+      coeffFactors.add(f);
+    } else {
+      powFactors.add(f);
+    }
+  }
+  if (powFactors.length != 1) return null;
+  if (powFactors.first case Pow(:final base, :final exponent)
+      when !exponent.dependsOn(variable)) {
+    if (base.matchLinear(variable) case (a: final d, b: _)) {
+      final a = coeffFactors.isEmpty
+          ? IntegerNumber.one
+          : Mul.of(coeffFactors).simplify();
+      return (a: a, b: b, u: base, d: d, n: exponent);
+    }
+  }
+  return null;
+}
+
+({Expr c, Expr n})? _matchMonomialArg(Expr expr, String variable) {
+  final factors = expr is Mul ? expr.factors : [expr];
+  final consts = <Expr>[];
+  final vars = <Expr>[];
+  for (final f in factors) {
+    if (!f.dependsOn(variable)) {
+      consts.add(f);
+    } else {
+      vars.add(f);
+    }
+  }
+  if (vars.length != 1) return null;
+  final c = consts.isEmpty ? IntegerNumber.one : Mul.of(consts).simplify();
+  final vf = vars.first;
+  if (vf is Variable && vf.name == variable) {
+    return (c: c, n: IntegerNumber.one);
+  }
+  if (vf case Pow(base: Variable(:final name), :final exponent)
+      when name == variable && !exponent.dependsOn(variable)) {
+    return (c: c, n: exponent);
+  }
+  return null;
+}
+
+Expr? _integrateExpUnitPower(
+  Expr aEff,
+  Expr bEff,
+  Expr u,
+  Expr d,
+  Expr n,
+  Expr m,
+  Assumptions assumptions,
+) {
+  if (aEff is Number && aEff.isZero) return null;
+  final expConst = bEff is Number && bEff.isZero
+      ? IntegerNumber.one
+      : Pow.of(Constant.e, bEff).simplify(assumptions: assumptions);
+  final mPlus1 = (m + IntegerNumber.one).simplify(assumptions: assumptions);
+  final isNOne = n is Number && n.isOne;
+
+  if (mPlus1 is Number && mPlus1.isZero) {
+    final arg = isNOne
+        ? (aEff * u).simplify(assumptions: assumptions)
+        : (aEff * Pow.of(u, n)).simplify(assumptions: assumptions);
+    return (expConst * Fn.ei(arg) / (d * n)).simplify(assumptions: assumptions);
+  }
+
+  if (isNOne && m is IntegerNumber && m.asInt != null) {
+    final mi = m.asInt!;
+    if (mi >= 0 && mi <= 10) {
+      final sumTerms = <Expr>[];
+      var falling = BigInt.one;
+      for (var j = 0; j <= mi; j++) {
+        if (j > 0) falling *= BigInt.from(mi - j + 1);
+        final sign = j.isEven ? IntegerNumber.one : IntegerNumber.negativeOne;
+        final coeff = sign * IntegerNumber(falling);
+        final term =
+            (coeff *
+                    Pow.of(u, IntegerNumber.of(mi - j)) /
+                    Pow.of(aEff, IntegerNumber.of(j)))
+                .simplify(assumptions: assumptions);
+        sumTerms.add(term);
+      }
+      return (expConst *
+              Pow.of(Constant.e, (aEff * u).simplify()) *
+              Add.of(sumTerms) /
+              (d * aEff))
+          .simplify(assumptions: assumptions);
+    }
+    if (mi <= -2 && mi >= -10) {
+      final k = -mi;
+      final expAu = Pow.of(Constant.e, (aEff * u).simplify());
+      var cur = (Fn.ei((aEff * u).simplify()) / d).simplify(
+        assumptions: assumptions,
+      );
+      for (var j = 2; j <= k; j++) {
+        final jm1 = IntegerNumber.of(j - 1);
+        cur = (-expAu / (jm1 * d * Pow.of(u, jm1)) + (aEff / jm1) * cur)
+            .simplify(assumptions: assumptions);
+      }
+      return (expConst * cur).simplify(assumptions: assumptions);
+    }
+  }
+
+  final s = (mPlus1 / n).simplify(assumptions: assumptions);
+  final w = (-aEff * (isNOne ? u : Pow.of(u, n))).simplify(
+    assumptions: assumptions,
+  );
+  if (isNOne) {
+    return (expConst *
+            Pow.of(u, m) *
+            Fn.upperGamma(s, w) /
+            (d * aEff * Pow.of(w, m)))
+        .simplify(assumptions: assumptions);
+  }
+  return (-expConst *
+          Pow.of(u, mPlus1) *
+          Fn.upperGamma(s, w) /
+          (d * n * Pow.of(w, s)))
+      .simplify(assumptions: assumptions);
 }
