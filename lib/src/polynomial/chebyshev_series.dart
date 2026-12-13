@@ -62,7 +62,7 @@ final class ChebyshevSeries {
       cleaned[i] = _normalizeZero(coefficients[i]);
     }
     return ChebyshevSeries._(
-      List<double>.unmodifiable(cleaned),
+      cleaned.asUnmodifiableView(),
       _normalizeZero(a),
       _normalizeZero(b),
     );
@@ -482,44 +482,46 @@ final class ChebyshevSeries {
   ) {
     final m = Fft.nextPowerOf2(value: outDeg + 1);
     final len = 2 * m;
-    final aBuf = DataType.complex.newList(len);
-    final bBuf = DataType.complex.newList(len);
-
-    final aData = aBuf.data;
-    aData[0] = _coefficients[0];
+    // Pack both real even-symmetric sequences into a single complex buffer
+    // z = a + i*b. Because a and b are real and even-symmetric, their DFTs A
+    // and B are purely real, so DFT(z)[k] = A[k] + i*B[k], reducing 3 FFTs to
+    // 2 FFTs and cutting buffer allocations in half.
+    final buf = DataType.complex.newList(len);
+    final data = buf.data;
+    data[0] = _coefficients[0];
+    data[1] = other._coefficients[0];
     for (var k = 1; k <= deg1; k++) {
       final half = 0.5 * _coefficients[k];
-      aData[2 * k] = half;
-      aData[2 * (len - k)] = half;
+      data[2 * k] = half;
+      data[2 * (len - k)] = half;
     }
-
-    final bData = bBuf.data;
-    bData[0] = other._coefficients[0];
     for (var k = 1; k <= deg2; k++) {
       final half = 0.5 * other._coefficients[k];
-      bData[2 * k] = half;
-      bData[2 * (len - k)] = half;
+      data[2 * k + 1] = half;
+      data[2 * (len - k) + 1] = half;
     }
 
-    Fft.fft(buffer: aBuf);
-    Fft.fft(buffer: bBuf);
+    Fft.fft(buffer: buf);
     for (var i = 0; i < len; i++) {
       final idx = 2 * i;
-      final ar = aData[idx];
-      final ai = aData[idx + 1];
-      final br = bData[idx];
-      final bi = bData[idx + 1];
-      aData[idx] = ar * br - ai * bi;
-      aData[idx + 1] = ar * bi + ai * br;
+      data[idx] = data[idx] * data[idx + 1];
+      data[idx + 1] = 0.0;
     }
-    Fft.fft(buffer: aBuf, inverse: true);
+    Fft.fft(buffer: buf, inverse: true);
 
-    final res = Float64List(outDeg + 1);
-    res[0] = aData[0];
-    for (var k = 1; k <= outDeg; k++) {
-      res[k] = 2.0 * aData[2 * k];
+    var last = outDeg;
+    while (last > 0 && 2.0 * data[2 * last] == 0.0) {
+      last--;
     }
-    return ChebyshevSeries.fromCoefficients(res, a: a, b: b);
+    if (last == 0 && data[0] == 0.0) {
+      return ChebyshevSeries._(const <double>[], a, b);
+    }
+    final res = Float64List(last + 1);
+    res[0] = _normalizeZero(data[0]);
+    for (var k = 1; k <= last; k++) {
+      res[k] = _normalizeZero(2.0 * data[2 * k]);
+    }
+    return ChebyshevSeries._(res.asUnmodifiableView(), a, b);
   }
 
   void _checkSameDomain(ChebyshevSeries other) {
