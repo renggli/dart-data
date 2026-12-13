@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:checks/checks.dart';
 import 'package:data/linear.dart';
 import 'package:data/src/stats/regression/utils.dart';
@@ -166,6 +168,34 @@ void main() {
           hasIntercept: false,
         ),
       ).throws<ArgumentError>();
+    });
+  });
+
+  group('Cholesky regression helpers', () {
+    test(
+      'factors SPD matrix, solves system, and computes inverse diagonal',
+      () {
+        // A = [[4, 2], [2, 5]], det = 16, A^{-1} = [[5/16, -2/16], [-2/16, 4/16]].
+        final a = Float64List.fromList([4.0, 2.0, 2.0, 5.0]);
+        check(factorWellConditionedCholeskyUpper(a, 2)).isTrue;
+
+        final b = Float64List.fromList([8.0, 14.0]);
+        final x = solveCholeskyUpper(a, b, 2);
+        check(x[0]).isCloseTo(0.75, 1e-12);
+        check(x[1]).isCloseTo(2.5, 1e-12);
+
+        final invDiag = choleskyUpperInverseDiagonal(a, 2);
+        check(invDiag[0]).isCloseTo(5.0 / 16.0, 1e-12);
+        check(invDiag[1]).isCloseTo(4.0 / 16.0, 1e-12);
+      },
+    );
+
+    test('rejects singular and ill-conditioned matrices', () {
+      final singular = Float64List.fromList([1.0, 1.0, 1.0, 1.0]);
+      check(factorWellConditionedCholeskyUpper(singular, 2)).isFalse;
+
+      final illCond = Float64List.fromList([1.0, 0.0, 0.0, 1e-14]);
+      check(factorWellConditionedCholeskyUpper(illCond, 2)).isFalse;
     });
   });
 }

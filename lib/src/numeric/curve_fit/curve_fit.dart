@@ -105,7 +105,10 @@ Vector<double> leastSquares(Matrix<num> a, Vector<num> b) {
           (i) => b.getUnchecked(i).toDouble(),
           type: DataType.float64,
         );
-  return aDouble.svd.solveVector(bDouble);
+  return SingularValueDecomposition(
+    aDouble,
+    fullMatrices: false,
+  ).solveVector(bDouble);
 }
 
 /// Simple univariate linear regression fitting `y = slope · x + intercept`.

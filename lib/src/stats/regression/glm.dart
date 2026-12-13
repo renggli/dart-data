@@ -4,10 +4,14 @@ import 'dart:typed_data';
 import 'package:meta/meta.dart';
 import 'package:more/printer.dart' show ObjectPrinter, ToStringPrinter;
 
+import '../../acceleration/blas/blas.dart';
+import '../../acceleration/blas/cblas_constants.dart';
 import '../../linear/decomposition/svd.dart';
 import '../../linear/matrix.dart';
 import '../../linear/vector.dart';
 import '../../special/gamma.dart';
+import '../../tensor/layout.dart';
+import '../../tensor/tensor.dart';
 import '../../type/data_type.dart';
 import '../distributions/continuous/normal.dart';
 import 'utils.dart';
@@ -243,31 +247,71 @@ GlmResult fitGlm(
   var curDev = _deviance(family, yVals, mu);
   var converged = false;
   var iterations = 0;
-  late SingularValueDecomposition finalSvd;
+  final designData = design.tensor.data as Float64List;
+  final weightedXBuf = Float64List(n * p);
+  final weightedZ = Float64List(n);
+  final normalMat = Float64List(p * p);
+  final normalRhs = Float64List(p);
 
   for (var iter = 1; iter <= maxIterations; iter++) {
     iterations = iter;
-    final weightedX = Matrix<double>.filled(n, p, 0.0, type: DataType.float64);
-    final weightedZ = Float64List(n);
-
     for (var i = 0; i < n; i++) {
       final mui = mu[i];
       final v = _variance(family, mui);
       final sqrtW = math.sqrt(v);
       final z = eta[i] + (yVals[i] - mui) / v;
       weightedZ[i] = sqrtW * z;
+      final rowOff = i * p;
       for (var j = 0; j < p; j++) {
-        weightedX.setUnchecked(i, j, sqrtW * design.getUnchecked(i, j));
+        weightedXBuf[rowOff + j] = sqrtW * designData[rowOff + j];
       }
     }
 
-    final svd = weightedX.svd;
-    final betaVec = svd.solveVector(
-      Vector<double>.fromList(weightedZ, type: DataType.float64),
+    Blas.dsyrk(
+      uplo: cblasUpper,
+      trans: cblasTrans,
+      n: p,
+      k: n,
+      alpha: 1.0,
+      a: weightedXBuf,
+      lda: p,
+      beta: 0.0,
+      c: normalMat,
+      ldc: p,
     );
-    var nextBeta = Float64List(p);
-    for (var j = 0; j < p; j++) {
-      nextBeta[j] = betaVec.getUnchecked(j);
+    Blas.dgemv(
+      transA: cblasTrans,
+      m: n,
+      n: p,
+      alpha: 1.0,
+      a: weightedXBuf,
+      lda: p,
+      x: weightedZ,
+      incX: 1,
+      beta: 0.0,
+      y: normalRhs,
+      incY: 1,
+    );
+
+    Float64List nextBeta;
+    if (factorWellConditionedCholeskyUpper(normalMat, p)) {
+      nextBeta = solveCholeskyUpper(normalMat, normalRhs, p);
+    } else {
+      final weightedX = Matrix<double>(
+        Tensor.internal(
+          type: DataType.float64,
+          layout: Layout(shape: [n, p]),
+          data: weightedXBuf,
+        ),
+      );
+      final svd = SingularValueDecomposition(weightedX, fullMatrices: false);
+      final betaVec = svd.solveVector(
+        Vector<double>.fromList(weightedZ, type: DataType.float64),
+      );
+      nextBeta = Float64List(p);
+      for (var j = 0; j < p; j++) {
+        nextBeta[j] = betaVec.getUnchecked(j);
+      }
     }
 
     _updateEtaMu(design, nextBeta, family, eta, mu);
@@ -298,7 +342,6 @@ GlmResult fitGlm(
     prevDev = curDev;
     curDev = nextDev;
     beta = nextBeta;
-    finalSvd = svd;
 
     if (family == GlmFamily.gaussian) {
       converged = true;
@@ -311,28 +354,64 @@ GlmResult fitGlm(
     }
   }
 
-  // Recompute final weighted Fisher matrix SVD at converged parameters.
-  final fisherWeightedX = Matrix<double>.filled(
-    n,
-    p,
-    0.0,
-    type: DataType.float64,
-  );
+  // Recompute final weighted Fisher information at converged parameters.
   for (var i = 0; i < n; i++) {
     final sqrtW = math.sqrt(_variance(family, mu[i]));
+    final rowOff = i * p;
     for (var j = 0; j < p; j++) {
-      fisherWeightedX.setUnchecked(i, j, sqrtW * design.getUnchecked(i, j));
+      weightedXBuf[rowOff + j] = sqrtW * designData[rowOff + j];
     }
   }
-  finalSvd = fisherWeightedX.svd;
+  Blas.dsyrk(
+    uplo: cblasUpper,
+    trans: cblasTrans,
+    n: p,
+    k: n,
+    alpha: 1.0,
+    a: weightedXBuf,
+    lda: p,
+    beta: 0.0,
+    c: normalMat,
+    ldc: p,
+  );
 
-  final s = finalSvd.s;
-  final vt = finalSvd.vt;
-  final maxS = s.length > 0 ? s[0].abs() : 0.0;
-  final tol = math.max(n, p) * maxS * 2.220446049250313e-16;
-  var rank = 0;
-  for (var i = 0; i < s.length; i++) {
-    if (s[i] > tol) rank++;
+  final int rank;
+  final Float64List covDiag;
+  if (factorWellConditionedCholeskyUpper(normalMat, p)) {
+    rank = p;
+    covDiag = choleskyUpperInverseDiagonal(normalMat, p);
+  } else {
+    final fisherWeightedX = Matrix<double>(
+      Tensor.internal(
+        type: DataType.float64,
+        layout: Layout(shape: [n, p]),
+        data: weightedXBuf,
+      ),
+    );
+    final finalSvd = SingularValueDecomposition(
+      fisherWeightedX,
+      fullMatrices: false,
+    );
+    final s = finalSvd.s;
+    final vt = finalSvd.vt;
+    final maxS = s.length > 0 ? s[0].abs() : 0.0;
+    final tol = math.max(n, p) * maxS * 2.220446049250313e-16;
+    var r = 0;
+    for (var i = 0; i < s.length; i++) {
+      if (s[i] > tol) r++;
+    }
+    rank = r;
+    covDiag = Float64List(p);
+    for (var j = 0; j < p; j++) {
+      var diag = 0.0;
+      for (var m = 0; m < s.length; m++) {
+        if (s[m] > tol) {
+          final v = vt.getUnchecked(m, j) / s[m];
+          diag += v * v;
+        }
+      }
+      covDiag[j] = diag;
+    }
   }
 
   final resid = Float64List(n);
@@ -362,14 +441,7 @@ GlmResult fitGlm(
       pVals[j] = double.nan;
       continue;
     }
-    var diag = 0.0;
-    for (var m = 0; m < s.length; m++) {
-      if (s[m] > tol) {
-        final v = vt.getUnchecked(m, j) / s[m];
-        diag += v * v;
-      }
-    }
-    final se = math.sqrt(dispersion * diag);
+    final se = math.sqrt(dispersion * covDiag[j]);
     seVals[j] = se;
     final b = beta[j];
     if (se == 0.0) {

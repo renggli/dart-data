@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../acceleration/lapack/lapack.dart';
 import '../../linear/matrix.dart';
 import '../../linear/vector.dart';
 import '../../type/data_type.dart';
@@ -99,4 +100,79 @@ Vector<double> predictLinearFromDesign(
     out[i] = acc;
   }
   return Vector<double>.fromList(out, type: DataType.float64);
+}
+
+/// Factors an upper-triangular `n x n` row-major symmetric positive-definite
+/// matrix [a] in-place as `U^T * U`, returning `true` iff factorization
+/// succeeds and the diagonal ratio `min(U_ii) / max(U_ii)` exceeds
+/// [minDiagRatio].
+bool factorWellConditionedCholeskyUpper(
+  Float64List a,
+  int n, {
+  double minDiagRatio = 1e-6,
+}) {
+  if (!Lapack.dpotrf(n: n, a: a, lda: n)) return false;
+  var minDiag = double.infinity;
+  var maxDiag = 0.0;
+  for (var i = 0; i < n; i++) {
+    final d = a[i * n + i];
+    if (!d.isFinite || d <= 0.0) return false;
+    if (d < minDiag) minDiag = d;
+    if (d > maxDiag) maxDiag = d;
+  }
+  return maxDiag > 0.0 && minDiag > minDiagRatio * maxDiag;
+}
+
+/// Solves `(U^T * U) * x = b` given upper-triangular row-major Cholesky factor
+/// [u] of size `n x n` and right-hand side [b].
+Float64List solveCholeskyUpper(Float64List u, Float64List b, int n) {
+  final y = Float64List(n);
+  // Forward solve U^T * y = b.
+  for (var i = 0; i < n; i++) {
+    var sum = b[i];
+    for (var k = 0; k < i; k++) {
+      sum -= u[k * n + i] * y[k];
+    }
+    y[i] = sum / u[i * n + i];
+  }
+  // Backward solve U * x = y.
+  final x = Float64List(n);
+  for (var i = n - 1; i >= 0; i--) {
+    var sum = y[i];
+    final rowOff = i * n;
+    for (var k = i + 1; k < n; k++) {
+      sum -= u[rowOff + k] * x[k];
+    }
+    x[i] = sum / u[rowOff + i];
+  }
+  return x;
+}
+
+/// Computes the diagonal entries of `(U^T * U)^{-1}` from an upper-triangular
+/// row-major Cholesky factor [u] of size `n x n`.
+Float64List choleskyUpperInverseDiagonal(Float64List u, int n) {
+  // Compute W = U^{-1} (upper triangular), then diag((U^T U)^{-1})_i = ||W[i, i:]||_2^2.
+  final w = Float64List(n * n);
+  for (var j = 0; j < n; j++) {
+    w[j * n + j] = 1.0 / u[j * n + j];
+    for (var i = j - 1; i >= 0; i--) {
+      var sum = 0.0;
+      final rowOff = i * n;
+      for (var k = i + 1; k <= j; k++) {
+        sum += u[rowOff + k] * w[k * n + j];
+      }
+      w[rowOff + j] = -sum / u[rowOff + i];
+    }
+  }
+  final diag = Float64List(n);
+  for (var i = 0; i < n; i++) {
+    var sumSq = 0.0;
+    final rowOff = i * n;
+    for (var j = i; j < n; j++) {
+      final v = w[rowOff + j];
+      sumSq += v * v;
+    }
+    diag[i] = sumSq;
+  }
+  return diag;
 }

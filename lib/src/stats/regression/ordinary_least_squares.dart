@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:meta/meta.dart';
 import 'package:more/printer.dart' show ObjectPrinter, ToStringPrinter;
 
+import '../../acceleration/blas/blas.dart';
+import '../../acceleration/blas/cblas_constants.dart';
 import '../../linear/decomposition/svd.dart';
 import '../../linear/matrix.dart';
 import '../../linear/vector.dart';
@@ -54,7 +56,7 @@ final class OrdinaryLeastSquares with ToStringPrinter {
     final yVec = Vector<double>.fromList(yVals, type: DataType.float64);
 
     final design = buildDesignMatrix(x, intercept: intercept);
-    final svd = design.svd;
+    final svd = SingularValueDecomposition(design, fullMatrices: false);
     final s = svd.s;
     final uMat = svd.u;
     final vtMat = svd.vt;
@@ -356,32 +358,88 @@ final class OrdinaryLeastSquares with ToStringPrinter {
       return Vector<double>.filled(1, 1.0, type: DataType.float64);
     }
     final vifs = Float64List(k);
+    final means = Float64List(k);
+    final norms = Float64List(k);
+    final active = <int>[];
+
     for (var j = 0; j < k; j++) {
-      var ySum = 0.0;
-      final target = Float64List(n);
+      var sum = 0.0;
       for (var i = 0; i < n; i++) {
-        final v = x.getUnchecked(i, j).toDouble();
-        target[i] = v;
-        ySum += v;
+        sum += x.getUnchecked(i, j).toDouble();
       }
-      final yMean = ySum / n;
+      final mean = sum / n;
+      means[j] = mean;
       var tss = 0.0;
       for (var i = 0; i < n; i++) {
-        final d = target[i] - yMean;
+        final d = x.getUnchecked(i, j).toDouble() - mean;
         tss += d * d;
       }
       if (tss == 0.0) {
         vifs[j] = double.infinity;
-        continue;
+      } else {
+        norms[j] = math.sqrt(tss);
+        active.add(j);
       }
+    }
 
+    final m = active.length;
+    if (m == 0) {
+      return Vector<double>.fromList(vifs, type: DataType.float64);
+    }
+    if (m == 1) {
+      vifs[active[0]] = 1.0;
+      return Vector<double>.fromList(vifs, type: DataType.float64);
+    }
+
+    // Build standardized active predictor matrix Z (n x m) and R = Z^T * Z.
+    final z = Float64List(n * m);
+    for (var a = 0; a < m; a++) {
+      final col = active[a];
+      final mean = means[col];
+      final invNorm = 1.0 / norms[col];
+      for (var i = 0; i < n; i++) {
+        z[i * m + a] = (x.getUnchecked(i, col).toDouble() - mean) * invNorm;
+      }
+    }
+    final rMat = Float64List(m * m);
+    Blas.dsyrk(
+      uplo: cblasUpper,
+      trans: cblasTrans,
+      n: m,
+      k: n,
+      alpha: 1.0,
+      a: z,
+      lda: m,
+      beta: 0.0,
+      c: rMat,
+      ldc: m,
+    );
+
+    if (factorWellConditionedCholeskyUpper(rMat, m)) {
+      final invDiag = choleskyUpperInverseDiagonal(rMat, m);
+      for (var a = 0; a < m; a++) {
+        final v = invDiag[a];
+        vifs[active[a]] = !v.isFinite || v >= 1e12
+            ? double.infinity
+            : (v < 1.0 ? 1.0 : v);
+      }
+      return Vector<double>.fromList(vifs, type: DataType.float64);
+    }
+
+    // Fallback for rank-deficient or near-collinear predictors: auxiliary thin SVD.
+    for (final j in active) {
+      final target = Float64List(n);
+      final tss = norms[j] * norms[j];
+      for (var i = 0; i < n; i++) {
+        target[i] = x.getUnchecked(i, j).toDouble();
+      }
       final aux = Matrix<double>.generate(n, k, (r, c) {
         if (c == 0) return 1.0;
         final srcCol = c <= j ? c - 1 : c;
         return x.getUnchecked(r, srcCol).toDouble();
       }, type: DataType.float64);
 
-      final svd = aux.svd;
+      final svd = SingularValueDecomposition(aux, fullMatrices: false);
       final b = svd.solveVector(
         Vector<double>.fromList(target, type: DataType.float64),
       );

@@ -241,7 +241,10 @@ PcaResult pca(Matrix<num> data, {int? nComponents, bool standardize = false}) {
 
   final dof = nSamples - 1.0;
   if (nSamples <= 512) {
-    final svd = SingularValueDecomposition(xCentered);
+    final svd = SingularValueDecomposition(
+      xCentered,
+      fullMatrices: numComponents > nSamples,
+    );
     final sAll = svd.s;
     final vt = svd.vt;
     final nSing = sAll.length;

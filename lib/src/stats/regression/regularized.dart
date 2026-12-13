@@ -167,9 +167,9 @@ RegularizedRegressionResult fitRidge(
         intercept: intercept,
         standardize: standardize,
       );
-      final trainSvd = trainPrep.xScaled.svd;
+      final trainSvd = _prepareRidgeSvd(trainPrep);
       for (var aIdx = 0; aIdx < candidates.length; aIdx++) {
-        final fit = _solveRidgeFromSvd(
+        final fit = _solveRidgeFromPrepared(
           trainPrep,
           trainSvd,
           candidates[aIdx],
@@ -209,8 +209,8 @@ RegularizedRegressionResult fitRidge(
     intercept: intercept,
     standardize: standardize,
   );
-  final fullSvd = fullPrep.xScaled.svd;
-  final fullFit = _solveRidgeFromSvd(
+  final fullSvd = _prepareRidgeSvd(fullPrep);
+  final fullFit = _solveRidgeFromPrepared(
     fullPrep,
     fullSvd,
     chosenAlpha,
@@ -575,19 +575,45 @@ _StandardizedTrain _standardizeTrain(
   );
 }
 
-({double intercept, Float64List beta}) _solveRidgeFromSvd(
-  _StandardizedTrain prep,
-  SingularValueDecomposition svd,
-  double alpha, {
-  required bool intercept,
-}) {
+typedef _RidgeSvdCache = ({
+  Vector<double> s,
+  Matrix<double> vt,
+  Float64List uTy,
+  double tol,
+});
+
+_RidgeSvdCache _prepareRidgeSvd(_StandardizedTrain prep) {
   final n = prep.rows;
   final k = prep.cols;
+  final svd = SingularValueDecomposition(prep.xScaled, fullMatrices: false);
   final s = svd.s;
   final u = svd.u;
   final vt = svd.vt;
   final maxS = s.length > 0 ? s[0].abs() : 0.0;
   final tol = math.max(n, k) * maxS * 2.220446049250313e-16;
+  final mn = s.length;
+  final uTy = Float64List(mn);
+  for (var m = 0; m < mn; m++) {
+    var dot = 0.0;
+    for (var i = 0; i < n; i++) {
+      dot += u.getUnchecked(i, m) * prep.yCentered[i];
+    }
+    uTy[m] = dot;
+  }
+  return (s: s, vt: vt, uTy: uTy, tol: tol);
+}
+
+({double intercept, Float64List beta}) _solveRidgeFromPrepared(
+  _StandardizedTrain prep,
+  _RidgeSvdCache cache,
+  double alpha, {
+  required bool intercept,
+}) {
+  final k = prep.cols;
+  final s = cache.s;
+  final vt = cache.vt;
+  final uTy = cache.uTy;
+  final tol = cache.tol;
 
   final mn = s.length;
   final scaledProjection = Float64List(mn);
@@ -595,11 +621,7 @@ _StandardizedTrain _standardizeTrain(
     final sm = s[m];
     if (sm <= tol && alpha == 0.0) continue;
     if (sm == 0.0) continue;
-    var uTy = 0.0;
-    for (var i = 0; i < n; i++) {
-      uTy += u.getUnchecked(i, m) * prep.yCentered[i];
-    }
-    scaledProjection[m] = (sm / (sm * sm + alpha)) * uTy;
+    scaledProjection[m] = (sm / (sm * sm + alpha)) * uTy[m];
   }
 
   final betaS = Float64List(k);
