@@ -707,22 +707,30 @@ abstract final class LapackDart {
     if (m < 0 || n < 0 || lda < n) return false;
     final normJobu = jobu.toUpperCase();
     final normJobvt = jobvt.toUpperCase();
-    if (normJobu != 'A' && normJobu != 'N') return false;
-    if (normJobvt != 'A' && normJobvt != 'N') return false;
-    final effLdu = ldu ?? m;
+    if (normJobu != 'A' && normJobu != 'S' && normJobu != 'N') return false;
+    if (normJobvt != 'A' && normJobvt != 'S' && normJobvt != 'N') return false;
+    final minMN = math.min(m, n);
+    final computeU = normJobu != 'N';
+    final computeVt = normJobvt != 'N';
+    final uCols = normJobu == 'A' ? m : (normJobu == 'S' ? minMN : 0);
+    final vtRows = normJobvt == 'A' ? n : (normJobvt == 'S' ? minMN : 0);
+    final effLdu = ldu ?? uCols;
     final effLdvt = ldvt ?? n;
-    if (normJobu == 'A' && (u == null || effLdu < m)) return false;
-    if (normJobvt == 'A' && (vt == null || effLdvt < n)) return false;
+    if (computeU && (u == null || effLdu < uCols)) return false;
+    if (computeVt && (vt == null || effLdvt < n)) return false;
     if (m == 0 || n == 0) return true;
 
-    final minMN = math.min(m, n);
     final aRequired = aOffset + (m - 1) * lda + n;
     final sRequired = sOffset + minMN;
     if (a.length < aRequired || s.length < sRequired) return false;
-    if (normJobu == 'A' && u!.length < uOffset + (m - 1) * effLdu + m) {
+    if (computeU &&
+        uCols > 0 &&
+        u!.length < uOffset + (m - 1) * effLdu + uCols) {
       return false;
     }
-    if (normJobvt == 'A' && vt!.length < vtOffset + (n - 1) * effLdvt + n) {
+    if (computeVt &&
+        vtRows > 0 &&
+        vt!.length < vtOffset + (vtRows - 1) * effLdvt + n) {
       return false;
     }
 
@@ -736,20 +744,17 @@ abstract final class LapackDart {
       }
     }
 
-    final computeU = normJobu == 'A';
-    final computeVt = normJobvt == 'A';
-
     if (maxAbs == 0.0) {
       s.fillRange(sOffset, sOffset + minMN, 0.0);
       if (computeU) {
         for (var i = 0; i < m; i++) {
-          for (var j = 0; j < m; j++) {
+          for (var j = 0; j < uCols; j++) {
             u![uOffset + i * effLdu + j] = i == j ? 1.0 : 0.0;
           }
         }
       }
       if (computeVt) {
-        for (var i = 0; i < n; i++) {
+        for (var i = 0; i < vtRows; i++) {
           for (var j = 0; j < n; j++) {
             vt![vtOffset + i * effLdvt + j] = i == j ? 1.0 : 0.0;
           }
@@ -765,7 +770,7 @@ abstract final class LapackDart {
       }
     }
 
-    final uCol = computeU ? Float64List(m * m) : Float64List(0);
+    final uCol = computeU ? Float64List(m * uCols) : Float64List(0);
     final vList = computeVt ? Float64List(n * n) : Float64List(0);
     final sVals = Float64List(minMN);
 
@@ -775,6 +780,7 @@ abstract final class LapackDart {
       a: aCol,
       rowsA: m,
       colsA: n,
+      uCols: uCols,
       sVals: sVals,
       uVals: uCol,
       vList: vList,
@@ -788,13 +794,13 @@ abstract final class LapackDart {
     }
     if (computeU) {
       for (var i = 0; i < m; i++) {
-        for (var j = 0; j < m; j++) {
+        for (var j = 0; j < uCols; j++) {
           u![uOffset + i * effLdu + j] = uCol[j * m + i];
         }
       }
     }
     if (computeVt) {
-      for (var i = 0; i < n; i++) {
+      for (var i = 0; i < vtRows; i++) {
         for (var j = 0; j < n; j++) {
           vt![vtOffset + i * effLdvt + j] = vList[i * n + j];
         }
@@ -838,6 +844,7 @@ abstract final class LapackDart {
     required Float64List a,
     required int rowsA,
     required int colsA,
+    required int uCols,
     required Float64List sVals,
     required Float64List uVals,
     required Float64List vList,
@@ -846,7 +853,7 @@ abstract final class LapackDart {
     final eList = Float64List(colsA);
     final stemp = Float64List(math.min(rowsA + 1, colsA));
 
-    final ncu = rowsA;
+    final ncu = uCols;
     final nct = math.min(rowsA - 1, colsA);
     final nrt = math.max(0, math.min(colsA - 2, rowsA));
     final lu = math.max(nct, nrt);
@@ -2242,9 +2249,11 @@ abstract final class LapackDart {
     if (m == 0 || n == 0) return true;
     final normJobu = jobu.toUpperCase();
     final normJobvt = jobvt.toUpperCase();
-    final effLdu = ldu ?? m;
-    final effLdvt = ldvt ?? n;
     final minMN = math.min(m, n);
+    final uCols = normJobu == 'A' ? m : (normJobu == 'S' ? minMN : 0);
+    final vtRows = normJobvt == 'A' ? n : (normJobvt == 'S' ? minMN : 0);
+    final effLdu = ldu ?? uCols;
+    final effLdvt = ldvt ?? n;
 
     final a64 = Float64List(m * n);
     for (var i = 0; i < m; i++) {
@@ -2255,8 +2264,8 @@ abstract final class LapackDart {
       }
     }
     final s64 = Float64List(minMN);
-    final u64 = normJobu == 'A' ? Float64List(m * m) : null;
-    final vt64 = normJobvt == 'A' ? Float64List(n * n) : null;
+    final u64 = normJobu != 'N' ? Float64List(m * uCols) : null;
+    final vt64 = normJobvt != 'N' ? Float64List(vtRows * n) : null;
 
     final ok = dgesvd(
       jobu: normJobu,
@@ -2270,7 +2279,7 @@ abstract final class LapackDart {
       sOffset: 0,
       u: u64,
       uOffset: 0,
-      ldu: m,
+      ldu: uCols,
       vt: vt64,
       vtOffset: 0,
       ldvt: n,
@@ -2281,13 +2290,13 @@ abstract final class LapackDart {
     }
     if (u64 != null) {
       for (var i = 0; i < m; i++) {
-        for (var j = 0; j < m; j++) {
-          u![uOffset + i * effLdu + j] = u64[i * m + j];
+        for (var j = 0; j < uCols; j++) {
+          u![uOffset + i * effLdu + j] = u64[i * uCols + j];
         }
       }
     }
     if (vt64 != null) {
-      for (var i = 0; i < n; i++) {
+      for (var i = 0; i < vtRows; i++) {
         for (var j = 0; j < n; j++) {
           vt![vtOffset + i * effLdvt + j] = vt64[i * n + j];
         }

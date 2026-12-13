@@ -231,6 +231,101 @@ void main() {
       }
     }, isSupported: Lapack.isAvailable);
 
+    accelerationTest('dgesvd thin SVD (jobu: S, jobvt: S) for tall matrix', () {
+      final a0 = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0];
+      final a = Float64List.fromList(a0);
+      final s = Float64List(2);
+      final u = Float64List(4 * 2);
+      final vt = Float64List(2 * 2);
+
+      final ok = Lapack.dgesvd(
+        jobu: 'S',
+        jobvt: 'S',
+        m: 4,
+        n: 2,
+        a: a,
+        lda: 2,
+        s: s,
+        u: u,
+        vt: vt,
+      );
+      check(ok).isTrue;
+      for (var r = 0; r < 4; r++) {
+        for (var c = 0; c < 2; c++) {
+          var sum = 0.0;
+          for (var k = 0; k < 2; k++) {
+            sum += u[r * 2 + k] * s[k] * vt[k * 2 + c];
+          }
+          check(sum).isCloseTo(a0[r * 2 + c], 1e-10);
+        }
+      }
+      // Columns of U are orthonormal: U^T * U = I_2.
+      for (var i = 0; i < 2; i++) {
+        for (var j = 0; j < 2; j++) {
+          var dot = 0.0;
+          for (var r = 0; r < 4; r++) {
+            dot += u[r * 2 + i] * u[r * 2 + j];
+          }
+          check(dot).isCloseTo(i == j ? 1.0 : 0.0, 1e-10);
+        }
+      }
+    }, isSupported: Lapack.isAvailable);
+
+    accelerationTest('dgesvd thin SVD (jobu: S, jobvt: S) for wide matrix', () {
+      final a0 = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0];
+      final a = Float64List.fromList(a0);
+      final s = Float64List(2);
+      final u = Float64List(2 * 2);
+      final vt = Float64List(2 * 4);
+
+      final ok = Lapack.dgesvd(
+        jobu: 'S',
+        jobvt: 'S',
+        m: 2,
+        n: 4,
+        a: a,
+        lda: 4,
+        s: s,
+        u: u,
+        vt: vt,
+      );
+      check(ok).isTrue;
+      for (var r = 0; r < 2; r++) {
+        for (var c = 0; c < 4; c++) {
+          var sum = 0.0;
+          for (var k = 0; k < 2; k++) {
+            sum += u[r * 2 + k] * s[k] * vt[k * 4 + c];
+          }
+          check(sum).isCloseTo(a0[r * 4 + c], 1e-10);
+        }
+      }
+    }, isSupported: Lapack.isAvailable);
+
+    accelerationTest('dgesvd mixed jobu: S, jobvt: N', () {
+      final a = Float64List.fromList([1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+      final s = Float64List(2);
+      final u = Float64List(3 * 2);
+      final ok = Lapack.dgesvd(
+        jobu: 'S',
+        jobvt: 'N',
+        m: 3,
+        n: 2,
+        a: a,
+        lda: 2,
+        s: s,
+        u: u,
+      );
+      check(ok).isTrue;
+      check(s[0]).isGreaterThan(s[1]);
+      for (var i = 0; i < 2; i++) {
+        var norm2 = 0.0;
+        for (var r = 0; r < 3; r++) {
+          norm2 += u[r * 2 + i] * u[r * 2 + i];
+        }
+        check(norm2).isCloseTo(1.0, 1e-10);
+      }
+    }, isSupported: Lapack.isAvailable);
+
     accelerationTest('Lapack routines handle n = 0 without error', () {
       final empty64 = Float64List(0);
       final empty32 = Float32List(0);
@@ -1009,6 +1104,40 @@ void main() {
               sum += u[i * 2 + k] * s[k] * vt[k * 3 + j];
             }
             check(sum).isCloseTo(orig[i * 3 + j], 1e-4);
+          }
+        }
+      },
+      isSupported: Lapack.isAvailable,
+    );
+
+    accelerationTest(
+      'sgesvd thin SVD (jobu: S, jobvt: S) reconstructs tall and wide matrices',
+      () {
+        final orig = Float32List.fromList([1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+        final a = Float32List.fromList(orig);
+        final s = Float32List(2);
+        final u = Float32List(3 * 2);
+        final vt = Float32List(2 * 2);
+        check(
+          Lapack.sgesvd(
+            jobu: 'S',
+            jobvt: 'S',
+            m: 3,
+            n: 2,
+            a: a,
+            lda: 2,
+            s: s,
+            u: u,
+            vt: vt,
+          ),
+        ).isTrue;
+        for (var i = 0; i < 3; i++) {
+          for (var j = 0; j < 2; j++) {
+            var sum = 0.0;
+            for (var k = 0; k < 2; k++) {
+              sum += u[i * 2 + k] * s[k] * vt[k * 2 + j];
+            }
+            check(sum).isCloseTo(orig[i * 2 + j], 1e-4);
           }
         }
       },

@@ -400,4 +400,71 @@ void main() {
       check(nanSvd.nullSpace().get(0, 0).isNaN).isTrue;
     });
   });
+
+  group('economy (thin) SVD', () {
+    test('tall matrix produces m x n U, n x n Sigma, n x n Vt', () {
+      final a = Matrix<double>.fromRows([
+        [1.0, 2.0],
+        [3.0, 4.0],
+        [5.0, 6.0],
+        [7.0, 8.0],
+      ]);
+      final thin = SingularValueDecomposition(a, fullMatrices: false);
+      check(thin.fullMatrices).isFalse;
+      check(thin.u.rowCount).equals(4);
+      check(thin.u.columnCount).equals(2);
+      check(thin.sigma.rowCount).equals(2);
+      check(thin.sigma.columnCount).equals(2);
+      check(thin.vt.rowCount).equals(2);
+      check(thin.vt.columnCount).equals(2);
+      check(thin.v.rowCount).equals(2);
+      check(thin.v.columnCount).equals(2);
+
+      final reconstructed = thin.u * thin.sigma * thin.vt;
+      check(reconstructed.isClose(a, epsilon: 1e-10)).isTrue;
+
+      final b = Vector<double>.fromList([1.0, 2.0, 3.0, 4.0]);
+      check(thin.solveVector(b).isClose(a.svd.solveVector(b), epsilon: 1e-10))
+          .isTrue;
+      check(thin.pseudoinverse().isClose(a.svd.pseudoinverse(), epsilon: 1e-10))
+          .isTrue;
+      check(thin.nullSpace().columnCount).equals(0);
+    });
+
+    test('wide matrix produces m x m U, m x m Sigma, m x n Vt', () {
+      final a = Matrix<double>.fromRows([
+        [1.0, 2.0, 3.0, 4.0],
+        [5.0, 6.0, 7.0, 8.0],
+      ]);
+      final thin = SingularValueDecomposition(a, fullMatrices: false);
+      check(thin.u.rowCount).equals(2);
+      check(thin.u.columnCount).equals(2);
+      check(thin.sigma.rowCount).equals(2);
+      check(thin.sigma.columnCount).equals(2);
+      check(thin.vt.rowCount).equals(2);
+      check(thin.vt.columnCount).equals(4);
+
+      final reconstructed = thin.u * thin.sigma * thin.vt;
+      check(reconstructed.isClose(a, epsilon: 1e-10)).isTrue;
+      check(thin.pseudoinverse().isClose(a.svd.pseudoinverse(), epsilon: 1e-10))
+          .isTrue;
+      check(thin.nullSpace).throws<StateError>();
+    });
+
+    test('handles empty matrices with fullMatrices: false', () {
+      final m03 = Matrix<double>.filled(0, 3, 0.0);
+      final thin03 = SingularValueDecomposition(m03, fullMatrices: false);
+      check(thin03.u.rowCount).equals(0);
+      check(thin03.u.columnCount).equals(0);
+      check(thin03.vt.rowCount).equals(0);
+      check(thin03.vt.columnCount).equals(3);
+
+      final m30 = Matrix<double>.filled(3, 0, 0.0);
+      final thin30 = SingularValueDecomposition(m30, fullMatrices: false);
+      check(thin30.u.rowCount).equals(3);
+      check(thin30.u.columnCount).equals(0);
+      check(thin30.vt.rowCount).equals(0);
+      check(thin30.vt.columnCount).equals(0);
+    });
+  });
 }

@@ -294,18 +294,22 @@ abstract final class Lapack {
   ///
   /// Leaves [a] unmodified.
   ///
-  /// - [jobu]: `'A'` to compute all `m` left singular vectors in [u], or `'N'`
-  ///   for none.
-  /// - [jobvt]: `'A'` to compute all `n` right singular vectors in [vt], or `'N'`
-  ///   for none.
+  /// - [jobu]: `'A'` to compute all `m` left singular vectors (`m x m`) in [u],
+  ///   `'S'` to compute the first `min(m, n)` left singular vectors
+  ///   (`m x min(m, n)`) in [u], or `'N'` for none.
+  /// - [jobvt]: `'A'` to compute all `n` right singular vectors (`n x n`) in
+  ///   [vt], `'S'` to compute the first `min(m, n)` right singular vectors
+  ///   (`min(m, n) x n`) in [vt], or `'N'` for none.
   /// - [m]: Number of rows in `A`.
   /// - [n]: Number of columns in `A`.
   /// - [a]: `m x n` matrix in row-major layout with leading dimension [lda].
   /// - [lda]: Leading dimension of `A`, `lda >= max(1, n)`.
   /// - [s]: Output buffer for singular values `s_0 >= ... >= s_{min(m,n)-1} >= 0`.
-  /// - [u]: Output buffer for left singular vectors if [jobu] is `'A'`.
-  /// - [ldu]: Leading dimension of `U`, `ldu >= max(1, m)`.
-  /// - [vt]: Output buffer for right singular vectors if [jobvt] is `'A'`.
+  /// - [u]: Output buffer for left singular vectors if [jobu] is `'A'` or `'S'`.
+  /// - [ldu]: Leading dimension of `U`, `ldu >= max(1, uCols)` where `uCols` is
+  ///   `m` for `'A'` and `min(m, n)` for `'S'`.
+  /// - [vt]: Output buffer for right singular vectors if [jobvt] is `'A'` or
+  ///   `'S'`.
   /// - [ldvt]: Leading dimension of `V^T`, `ldvt >= max(1, n)`.
   static bool dgesvd({
     String jobu = 'A',
@@ -325,12 +329,12 @@ abstract final class Lapack {
     int? ldvt,
   }) {
     final normJobu = jobu.toUpperCase();
-    if (normJobu != 'A' && normJobu != 'N') {
-      throw ArgumentError.value(jobu, 'jobu', "Must be 'A' or 'N'");
+    if (normJobu != 'A' && normJobu != 'S' && normJobu != 'N') {
+      throw ArgumentError.value(jobu, 'jobu', "Must be 'A', 'S', or 'N'");
     }
     final normJobvt = jobvt.toUpperCase();
-    if (normJobvt != 'A' && normJobvt != 'N') {
-      throw ArgumentError.value(jobvt, 'jobvt', "Must be 'A' or 'N'");
+    if (normJobvt != 'A' && normJobvt != 'S' && normJobvt != 'N') {
+      throw ArgumentError.value(jobvt, 'jobvt', "Must be 'A', 'S', or 'N'");
     }
     if (m < 0) {
       throw ArgumentError.value(m, 'm', 'Matrix rows must be non-negative');
@@ -345,20 +349,22 @@ abstract final class Lapack {
     checkBlasOffset(sOffset, s.length, 'sOffset');
     checkBlasVectorBounds(s.length, minMN, sOffset, 1, 's');
 
-    final effLdu = ldu ?? m;
-    if (normJobu == 'A') {
+    final uCols = normJobu == 'A' ? m : (normJobu == 'S' ? minMN : 0);
+    final effLdu = ldu ?? uCols;
+    if (normJobu != 'N') {
       if (u == null) throw ArgumentError.notNull('u');
       checkBlasOffset(uOffset, u.length, 'uOffset');
-      checkBlasMatrixLeadingDim(effLdu, 'ldu', m);
-      checkBlasMatrixBounds(u.length, m, m, uOffset, effLdu, 'u');
+      checkBlasMatrixLeadingDim(effLdu, 'ldu', uCols);
+      checkBlasMatrixBounds(u.length, m, uCols, uOffset, effLdu, 'u');
     }
 
+    final vtRows = normJobvt == 'A' ? n : (normJobvt == 'S' ? minMN : 0);
     final effLdvt = ldvt ?? n;
-    if (normJobvt == 'A') {
+    if (normJobvt != 'N') {
       if (vt == null) throw ArgumentError.notNull('vt');
       checkBlasOffset(vtOffset, vt.length, 'vtOffset');
       checkBlasMatrixLeadingDim(effLdvt, 'ldvt', n);
-      checkBlasMatrixBounds(vt.length, n, n, vtOffset, effLdvt, 'vt');
+      checkBlasMatrixBounds(vt.length, vtRows, n, vtOffset, effLdvt, 'vt');
     }
 
     return executeAccelerated<bool>(
@@ -968,12 +974,12 @@ abstract final class Lapack {
     int? ldvt,
   }) {
     final normJobu = jobu.toUpperCase();
-    if (normJobu != 'A' && normJobu != 'N') {
-      throw ArgumentError.value(jobu, 'jobu', "Must be 'A' or 'N'");
+    if (normJobu != 'A' && normJobu != 'S' && normJobu != 'N') {
+      throw ArgumentError.value(jobu, 'jobu', "Must be 'A', 'S', or 'N'");
     }
     final normJobvt = jobvt.toUpperCase();
-    if (normJobvt != 'A' && normJobvt != 'N') {
-      throw ArgumentError.value(jobvt, 'jobvt', "Must be 'A' or 'N'");
+    if (normJobvt != 'A' && normJobvt != 'S' && normJobvt != 'N') {
+      throw ArgumentError.value(jobvt, 'jobvt', "Must be 'A', 'S', or 'N'");
     }
     if (m < 0) {
       throw ArgumentError.value(m, 'm', 'Matrix rows must be non-negative');
@@ -988,20 +994,22 @@ abstract final class Lapack {
     checkBlasOffset(sOffset, s.length, 'sOffset');
     checkBlasVectorBounds(s.length, minMN, sOffset, 1, 's');
 
-    final effLdu = ldu ?? m;
-    if (normJobu == 'A') {
+    final uCols = normJobu == 'A' ? m : (normJobu == 'S' ? minMN : 0);
+    final effLdu = ldu ?? uCols;
+    if (normJobu != 'N') {
       if (u == null) throw ArgumentError.notNull('u');
       checkBlasOffset(uOffset, u.length, 'uOffset');
-      checkBlasMatrixLeadingDim(effLdu, 'ldu', m);
-      checkBlasMatrixBounds(u.length, m, m, uOffset, effLdu, 'u');
+      checkBlasMatrixLeadingDim(effLdu, 'ldu', uCols);
+      checkBlasMatrixBounds(u.length, m, uCols, uOffset, effLdu, 'u');
     }
 
+    final vtRows = normJobvt == 'A' ? n : (normJobvt == 'S' ? minMN : 0);
     final effLdvt = ldvt ?? n;
-    if (normJobvt == 'A') {
+    if (normJobvt != 'N') {
       if (vt == null) throw ArgumentError.notNull('vt');
       checkBlasOffset(vtOffset, vt.length, 'vtOffset');
       checkBlasMatrixLeadingDim(effLdvt, 'ldvt', n);
-      checkBlasMatrixBounds(vt.length, n, n, vtOffset, effLdvt, 'vt');
+      checkBlasMatrixBounds(vt.length, vtRows, n, vtOffset, effLdvt, 'vt');
     }
 
     return executeAccelerated<bool>(

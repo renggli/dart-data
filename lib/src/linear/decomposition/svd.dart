@@ -17,7 +17,10 @@ extension SvdMatrixExtension<T extends num> on Matrix<T> {
 
   /// Computes the Moore-Penrose pseudoinverse `A^+` of this matrix using SVD.
   Matrix<double> pseudoinverse({double tolerance = 1e-15}) =>
-      svd.pseudoinverse(tolerance: tolerance);
+      SingularValueDecomposition(
+        toDoubleMatrix(),
+        fullMatrices: false,
+      ).pseudoinverse(tolerance: tolerance);
 }
 
 /// Singular Value Decomposition (SVD) of an `m x n` matrix `A`.
@@ -38,10 +41,22 @@ extension SvdMatrixExtension<T extends num> on Matrix<T> {
 /// ```
 final class SingularValueDecomposition {
   /// Computes the SVD of [matrix].
-  factory(Matrix<num> matrix, {bool computeVectors = true}) {
+  ///
+  /// When [fullMatrices] is `true` (the default), computes full `m x m` left
+  /// singular vectors `U` and `n x n` right singular vectors `V^T`. When
+  /// [fullMatrices] is `false`, computes economy (thin) `m x min(m, n)` left
+  /// singular vectors and `min(m, n) x n` right singular vectors, avoiding
+  /// `O(m^2)` allocation and work for rectangular matrices.
+  factory(
+    Matrix<num> matrix, {
+    bool computeVectors = true,
+    bool fullMatrices = true,
+  }) {
     final rowsA = matrix.rowCount;
     final colsA = matrix.columnCount;
     final nm = math.min(rowsA, colsA);
+    final uCols = fullMatrices ? rowsA : nm;
+    final vtRows = fullMatrices ? colsA : nm;
 
     if (rowsA == 0 || colsA == 0) {
       return SingularValueDecomposition._(
@@ -53,12 +68,29 @@ final class SingularValueDecomposition {
           ),
         ),
         computeVectors
-            ? Matrix<double>.identity(rowsA, type: DataType.float64)
+            ? (fullMatrices
+                  ? Matrix<double>.identity(rowsA, type: DataType.float64)
+                  : Matrix<double>(
+                      Tensor.internal(
+                        type: DataType.float64,
+                        layout: Layout(shape: [rowsA, 0]),
+                        data: Float64List(0),
+                      ),
+                    ))
             : null,
         computeVectors
-            ? Matrix<double>.identity(colsA, type: DataType.float64)
+            ? (fullMatrices
+                  ? Matrix<double>.identity(colsA, type: DataType.float64)
+                  : Matrix<double>(
+                      Tensor.internal(
+                        type: DataType.float64,
+                        layout: Layout(shape: [0, colsA]),
+                        data: Float64List(0),
+                      ),
+                    ))
             : null,
         computeVectors,
+        fullMatrices,
         rowsA,
         colsA,
       );
@@ -76,31 +108,32 @@ final class SingularValueDecomposition {
     }
 
     final sVals = Float64List(nm);
-    final uVals = computeVectors ? Float64List(rowsA * rowsA) : null;
-    final vtVals = computeVectors ? Float64List(colsA * colsA) : null;
+    final uVals = computeVectors ? Float64List(rowsA * uCols) : null;
+    final vtVals = computeVectors ? Float64List(vtRows * colsA) : null;
 
     if (!allFinite) {
       sVals.fillRange(0, nm, double.nan);
-      uVals?.fillRange(0, rowsA * rowsA, double.nan);
-      vtVals?.fillRange(0, colsA * colsA, double.nan);
+      uVals?.fillRange(0, rowsA * uCols, double.nan);
+      vtVals?.fillRange(0, vtRows * colsA, double.nan);
     } else {
+      final job = computeVectors ? (fullMatrices ? 'A' : 'S') : 'N';
       final ok = Lapack.dgesvd(
-        jobu: computeVectors ? 'A' : 'N',
-        jobvt: computeVectors ? 'A' : 'N',
+        jobu: job,
+        jobvt: job,
         m: rowsA,
         n: colsA,
         a: aVals,
         lda: colsA,
         s: sVals,
         u: uVals,
-        ldu: rowsA,
+        ldu: uCols,
         vt: vtVals,
         ldvt: colsA,
       );
       if (!ok) {
         sVals.fillRange(0, nm, double.nan);
-        uVals?.fillRange(0, rowsA * rowsA, double.nan);
-        vtVals?.fillRange(0, colsA * colsA, double.nan);
+        uVals?.fillRange(0, rowsA * uCols, double.nan);
+        vtVals?.fillRange(0, vtRows * colsA, double.nan);
       }
     }
 
@@ -115,7 +148,7 @@ final class SingularValueDecomposition {
         ? Matrix<double>(
             Tensor.internal(
               type: DataType.float64,
-              layout: Layout(shape: [rowsA, rowsA]),
+              layout: Layout(shape: [rowsA, uCols]),
               data: uVals!,
             ),
           )
@@ -124,7 +157,7 @@ final class SingularValueDecomposition {
         ? Matrix<double>(
             Tensor.internal(
               type: DataType.float64,
-              layout: Layout(shape: [colsA, colsA]),
+              layout: Layout(shape: [vtRows, colsA]),
               data: vtVals!,
             ),
           )
@@ -135,6 +168,7 @@ final class SingularValueDecomposition {
       uMatrix,
       vtMatrix,
       computeVectors,
+      fullMatrices,
       rowsA,
       colsA,
     );
@@ -145,6 +179,7 @@ final class SingularValueDecomposition {
     this._u,
     this._vt,
     this.vectorsComputed,
+    this.fullMatrices,
     this._rowCount,
     this._colCount,
   );
@@ -158,27 +193,34 @@ final class SingularValueDecomposition {
   /// Whether singular vectors were computed.
   final bool vectorsComputed;
 
+  /// Whether full (`m x m` and `n x n`) rather than economy (`m x min(m, n)`
+  /// and `min(m, n) x n`) singular vector matrices were requested.
+  final bool fullMatrices;
+
   final int _rowCount;
   final int _colCount;
 
-  /// The left singular vectors as an `m x m` orthogonal matrix.
+  /// The left singular vectors (`m x m` when [fullMatrices] is `true`, or
+  /// `m x min(m, n)` when `false`).
   Matrix<double> get u =>
       _u?.copy() ?? (throw StateError('Singular vectors were not computed.'));
 
-  /// The transpose of right singular vectors as an `n x n` orthogonal
-  /// matrix.
+  /// The transpose of right singular vectors (`n x n` when [fullMatrices] is
+  /// `true`, or `min(m, n) x n` when `false`).
   Matrix<double> get vt =>
       _vt?.copy() ?? (throw StateError('Singular vectors were not computed.'));
 
-  /// The right singular vectors as an `n x n` orthogonal matrix.
+  /// The right singular vectors (`n x n` when [fullMatrices] is `true`, or
+  /// `n x min(m, n)` when `false`).
   Matrix<double> get v =>
       _vt?.transposed.copy() ??
       (throw StateError('Singular vectors were not computed.'));
 
-  /// Returns the diagonal matrix of singular values of size `m x n`.
+  /// Returns the diagonal matrix of singular values (`m x n` when
+  /// [fullMatrices] is `true`, or `min(m, n) x min(m, n)` when `false`).
   Matrix<double> get sigma => Matrix<double>.generate(
-    _rowCount,
-    _colCount,
+    fullMatrices ? _rowCount : s.length,
+    fullMatrices ? _colCount : s.length,
     (row, col) => row == col && row < s.length ? s[row] : 0.0,
     type: DataType.float64,
   );
@@ -382,6 +424,11 @@ final class SingularValueDecomposition {
     final vtMat = _vt;
     if (!vectorsComputed || vtMat == null) {
       throw StateError('Singular vectors were not computed.');
+    }
+    if (vtMat.rowCount < _colCount) {
+      throw StateError(
+        'Null space requires full right singular vectors (fullMatrices: true).',
+      );
     }
     if (tolerance != null && (tolerance.isNaN || tolerance < 0.0)) {
       throw ArgumentError.value(
