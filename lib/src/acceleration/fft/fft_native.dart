@@ -1,6 +1,5 @@
 // coverage:ignore-file
 import 'dart:ffi' as ffi;
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
@@ -152,8 +151,8 @@ abstract final class FftNative {
       } else if (_hasFftw) {
         return _fft1dFftw(buffer: buffer, length: length, inverse: inverse);
       } else if ((length & (length - 1)) == 0 &&
-          _fft1dVdspFourStep(data, _log2(length), inverse)) {
-        // Handled by 4-step power-of-2 decomposition.
+          _fft1dVdspSplitComplex(data, _log2(length), inverse)) {
+        // Handled by native vDSP split-complex radix-2 FFT.
       } else {
         return false;
       }
@@ -169,81 +168,50 @@ abstract final class FftNative {
     return true;
   }
 
-  /// Computes a large 1D transform of size `1 << log2n` via Bailey's four-step
-  /// decomposition using vDSP interleaved kernels on the factor dimensions.
-  static bool _fft1dVdspFourStep(Float64List data, int log2n, bool inverse) {
-    final log2Rows = log2n >> 1;
-    final log2Cols = log2n - log2Rows;
-    final rows = 1 << log2Rows;
-    final cols = 1 << log2Cols;
+  static ffi.Pointer<ffi.Void>? _getVdspFftSetup(int log2n) {
+    if (!_hasVdspSplitFft) return null;
+    if (_vdspFftSetup != ffi.nullptr && log2n <= _vdspFftSetupLog2n) {
+      return _vdspFftSetup;
+    }
+    final targetLog2 = log2n < 16 ? 16 : log2n;
+    final created = _vdspCreateFftSetupD(targetLog2, _kFftRadix2);
+    if (created == ffi.nullptr) return null;
+    if (_vdspFftSetup != ffi.nullptr) {
+      _vdspDestroyFftSetupD(_vdspFftSetup);
+    }
+    _vdspFftSetup = created;
+    _vdspFftSetupLog2n = targetLog2;
+    return created;
+  }
+
+  /// Computes a large power-of-2 1D complex FFT via Apple vDSP split-complex
+  /// radix-2 kernels (`vDSP_fft_zipD`).
+  static bool _fft1dVdspSplitComplex(
+    Float64List data,
+    int log2n,
+    bool inverse,
+  ) {
+    final setup = _getVdspFftSetup(log2n);
+    if (setup == null || setup == ffi.nullptr) return false;
     final n = 1 << log2n;
+    return using((arena) {
+      final splitPtr = arena<_DspDoubleSplitComplex>();
+      final realPtr = arena<ffi.Double>(n);
+      final imagPtr = arena<ffi.Double>(n);
+      splitPtr.ref.realp = realPtr;
+      splitPtr.ref.imagp = imagPtr;
 
-    final setupRows = _getVdspSetup(rows, inverse);
-    final setupCols = _getVdspSetup(cols, inverse);
-    if (setupRows == null ||
-        setupRows == ffi.nullptr ||
-        setupCols == null ||
-        setupCols == ffi.nullptr) {
-      return false;
-    }
-
-    final colBuf = Float64List(rows << 1);
-    final work = Float64List(n << 1);
-    final rowStride = cols << 1;
-    final sign = inverse ? 1.0 : -1.0;
-    final baseAngle = sign * 2.0 * math.pi / n;
-
-    // 1. Transform each of the `cols` columns of length `rows` and apply twiddles.
-    for (var c = 0; c < cols; c++) {
-      var srcIdx = c << 1;
-      for (var r = 0; r < rows; r++) {
-        final r2 = r << 1;
-        colBuf[r2] = data[srcIdx];
-        colBuf[r2 + 1] = data[srcIdx + 1];
-        srcIdx += rowStride;
-      }
-      _vdspDftInterleavedExecuteD(setupRows, colBuf.address, colBuf.address);
-
-      final delta = baseAngle * c;
-      var dstIdx = c << 1;
-      for (var r = 0; r < rows; r++) {
-        final angle = delta * r;
-        final wr = math.cos(angle);
-        final wi = math.sin(angle);
-        final r2 = r << 1;
-        final re = colBuf[r2];
-        final im = colBuf[r2 + 1];
-        work[dstIdx] = re * wr - im * wi;
-        work[dstIdx + 1] = re * wi + im * wr;
-        dstIdx += rowStride;
-      }
-    }
-
-    // 2. Transform each of the `rows` contiguous rows of length `cols` and transpose.
-    final outColStride = rows << 1;
-    for (var r = 0; r < rows; r++) {
-      final rowOffset = r * rowStride;
-      final rowSlice = Float64List.sublistView(
-        work,
-        rowOffset,
-        rowOffset + rowStride,
+      _vdspCtozD(data.address, 2, splitPtr, 1, n);
+      _vdspFftZipD(
+        setup,
+        splitPtr,
+        1,
+        log2n,
+        inverse ? _vDspDftInverse : _vDspDftForward,
       );
-      _vdspDftInterleavedExecuteD(
-        setupCols,
-        rowSlice.address,
-        rowSlice.address,
-      );
-
-      var srcIdx = rowOffset;
-      var dstIdx = r << 1;
-      for (var c = 0; c < cols; c++) {
-        data[dstIdx] = work[srcIdx];
-        data[dstIdx + 1] = work[srcIdx + 1];
-        srcIdx += 2;
-        dstIdx += outColStride;
-      }
-    }
-    return true;
+      _vdspZtocD(splitPtr, 1, data.address, 2, n);
+      return true;
+    });
   }
 
   static bool _fft2dVdsp({
@@ -548,6 +516,13 @@ abstract final class FftNative {
       hasSymbol('vDSP_DFT_Interleaved_CreateSetupD', _libs) &&
       hasSymbol('vDSP_DFT_Interleaved_ExecuteD', _libs);
 
+  static final bool _hasVdspSplitFft =
+      hasSymbol('vDSP_create_fftsetupD', _libs) &&
+      hasSymbol('vDSP_destroy_fftsetupD', _libs) &&
+      hasSymbol('vDSP_fft_zipD', _libs) &&
+      hasSymbol('vDSP_ctozD', _libs) &&
+      hasSymbol('vDSP_ztocD', _libs);
+
   static final bool _hasFftw =
       hasSymbol('fftw_plan_dft_1d', _libs) &&
       hasSymbol('fftw_execute_dft', _libs) &&
@@ -563,6 +538,8 @@ abstract final class FftNative {
 
   static final Map<int, ffi.Pointer<ffi.Void>> _vdspFwdSetups = {};
   static final Map<int, ffi.Pointer<ffi.Void>> _vdspInvSetups = {};
+  static ffi.Pointer<ffi.Void> _vdspFftSetup = ffi.nullptr;
+  static int _vdspFftSetupLog2n = 0;
 
   static final Map<int, ffi.Pointer<ffi.Void>> _fftw1dFwdPlans = {};
   static final Map<int, ffi.Pointer<ffi.Void>> _fftw1dInvPlans = {};
@@ -673,6 +650,74 @@ external void _vdspDftInterleavedExecuteD(
   ffi.Pointer<ffi.Double> outReal,
 );
 
+final class _DspDoubleSplitComplex extends ffi.Struct {
+  external ffi.Pointer<ffi.Double> realp;
+  external ffi.Pointer<ffi.Double> imagp;
+}
+
+@ffi.Native<ffi.Pointer<ffi.Void> Function(ffi.Uint64, ffi.Int32)>(
+  symbol: 'vDSP_create_fftsetupD',
+  isLeaf: true,
+)
+external ffi.Pointer<ffi.Void> _vdspCreateFftSetupD(int log2n, int radix);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<ffi.Void>)>(
+  symbol: 'vDSP_destroy_fftsetupD',
+  isLeaf: true,
+)
+external void _vdspDestroyFftSetupD(ffi.Pointer<ffi.Void> setup);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<ffi.Double>,
+    ffi.IntPtr,
+    ffi.Pointer<_DspDoubleSplitComplex>,
+    ffi.IntPtr,
+    ffi.Uint64,
+  )
+>(symbol: 'vDSP_ctozD', isLeaf: true)
+external void _vdspCtozD(
+  ffi.Pointer<ffi.Double> c,
+  int ic,
+  ffi.Pointer<_DspDoubleSplitComplex> z,
+  int iz,
+  int n,
+);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<_DspDoubleSplitComplex>,
+    ffi.IntPtr,
+    ffi.Pointer<ffi.Double>,
+    ffi.IntPtr,
+    ffi.Uint64,
+  )
+>(symbol: 'vDSP_ztocD', isLeaf: true)
+external void _vdspZtocD(
+  ffi.Pointer<_DspDoubleSplitComplex> z,
+  int iz,
+  ffi.Pointer<ffi.Double> c,
+  int ic,
+  int n,
+);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<ffi.Void>,
+    ffi.Pointer<_DspDoubleSplitComplex>,
+    ffi.IntPtr,
+    ffi.Uint64,
+    ffi.Int32,
+  )
+>(symbol: 'vDSP_fft_zipD', isLeaf: true)
+external void _vdspFftZipD(
+  ffi.Pointer<ffi.Void> setup,
+  ffi.Pointer<_DspDoubleSplitComplex> c,
+  int ic,
+  int log2n,
+  int direction,
+);
+
 @ffi.Native<
   ffi.Pointer<ffi.Void> Function(
     ffi.Int32,
@@ -733,6 +778,7 @@ enum _FftBackend { none, vdsp, fftw }
 const int _vDspDftForward = 1;
 const int _vDspDftInverse = -1;
 const int _vDspDftInterleavedComplextoComplex = 0;
+const int _kFftRadix2 = 0;
 
 const int _fftwForward = -1;
 const int _fftwBackward = 1;
