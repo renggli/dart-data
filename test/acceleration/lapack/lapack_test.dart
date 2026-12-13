@@ -1145,6 +1145,70 @@ void main() {
     );
 
     accelerationTest(
+      'thin dgesvd and sgesvd preserve strided ldu/ldvt padding elements',
+      () {
+        const sentinel64 = -999.25;
+        final a64 = Float64List.fromList([1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+        final s64 = Float64List(2);
+        final u64 = Float64List(3 * 4)..fillRange(0, 12, sentinel64);
+        final vt64 = Float64List(2 * 4)..fillRange(0, 8, sentinel64);
+        check(
+          Lapack.dgesvd(
+            jobu: 'S',
+            jobvt: 'S',
+            m: 3,
+            n: 2,
+            a: a64,
+            lda: 2,
+            s: s64,
+            u: u64,
+            ldu: 4,
+            vt: vt64,
+            ldvt: 4,
+          ),
+        ).isTrue;
+        for (var i = 0; i < 3; i++) {
+          check(u64[i * 4 + 2]).equals(sentinel64);
+          check(u64[i * 4 + 3]).equals(sentinel64);
+        }
+        for (var i = 0; i < 2; i++) {
+          check(vt64[i * 4 + 2]).equals(sentinel64);
+          check(vt64[i * 4 + 3]).equals(sentinel64);
+        }
+
+        const sentinel32 = -125.5;
+        final a32 = Float32List.fromList([1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+        final s32 = Float32List(2);
+        final u32 = Float32List(3 * 4)..fillRange(0, 12, sentinel32);
+        final vt32 = Float32List(2 * 4)..fillRange(0, 8, sentinel32);
+        check(
+          Lapack.sgesvd(
+            jobu: 'S',
+            jobvt: 'S',
+            m: 3,
+            n: 2,
+            a: a32,
+            lda: 2,
+            s: s32,
+            u: u32,
+            ldu: 4,
+            vt: vt32,
+            ldvt: 4,
+          ),
+        ).isTrue;
+        for (var i = 0; i < 3; i++) {
+          check(u32[i * 4 + 2]).equals(sentinel32);
+          check(u32[i * 4 + 3]).equals(sentinel32);
+        }
+        for (var i = 0; i < 2; i++) {
+          check(vt32[i * 4 + 2]).equals(sentinel32);
+          check(vt32[i * 4 + 3]).equals(sentinel32);
+        }
+      },
+      isSupported: Lapack.isAvailable,
+    );
+
+    accelerationTest(
       'sgesvd computes singular values only when jobu and jobvt are N',
       () {
         final a = Float32List.fromList([3.0, 0.0, 0.0, 4.0]);

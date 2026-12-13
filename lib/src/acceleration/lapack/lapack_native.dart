@@ -1014,10 +1014,8 @@ abstract final class LapackNative {
             final fn = _dynLapackeDgesdd;
             if (fn == null) return null;
             final sPtr = arena<ffi.Double>(minMN);
-            final uSpan = computeU ? (m - 1) * effLdu + uCols : 1;
-            final vtSpan = computeVt ? (vtRows - 1) * effLdvt + n : 1;
-            final uPtr = arena<ffi.Double>(uSpan);
-            final vtPtr = arena<ffi.Double>(vtSpan);
+            final uPtr = arena<ffi.Double>(computeU ? m * uCols : 1);
+            final vtPtr = arena<ffi.Double>(computeVt ? vtRows * n : 1);
             final info = fn(
               cblasRowMajor,
               normJobu.codeUnitAt(0),
@@ -1027,9 +1025,9 @@ abstract final class LapackNative {
               n,
               sPtr,
               uPtr,
-              computeU ? effLdu : 1,
+              computeU ? uCols : 1,
               vtPtr,
-              computeVt ? effLdvt : 1,
+              computeVt ? n : 1,
             );
             if (info == 0) {
               for (var i = 0; i < minMN; i++) {
@@ -1038,10 +1036,26 @@ abstract final class LapackNative {
               }
               copyFloat64FromArena(sPtr, s, sOffset, minMN);
               if (computeU) {
-                copyFloat64FromArena(uPtr, u!, uOffset, uSpan);
+                if (effLdu == uCols) {
+                  copyFloat64FromArena(uPtr, u!, uOffset, m * uCols);
+                } else {
+                  for (var i = 0; i < m; i++) {
+                    for (var j = 0; j < uCols; j++) {
+                      u![uOffset + i * effLdu + j] = uPtr[i * uCols + j];
+                    }
+                  }
+                }
               }
               if (computeVt) {
-                copyFloat64FromArena(vtPtr, vt!, vtOffset, vtSpan);
+                if (effLdvt == n) {
+                  copyFloat64FromArena(vtPtr, vt!, vtOffset, vtRows * n);
+                } else {
+                  for (var i = 0; i < vtRows; i++) {
+                    for (var j = 0; j < n; j++) {
+                      vt![vtOffset + i * effLdvt + j] = vtPtr[i * n + j];
+                    }
+                  }
+                }
               }
               return true;
             }
@@ -1190,10 +1204,8 @@ abstract final class LapackNative {
           final fn = _dynLapackeDgesvd;
           if (fn == null) return null;
           final sPtr = arena<ffi.Double>(minMN);
-          final uSpan = computeU ? (m - 1) * effLdu + uCols : 1;
-          final vtSpan = computeVt ? (vtRows - 1) * effLdvt + n : 1;
-          final uPtr = arena<ffi.Double>(uSpan);
-          final vtPtr = arena<ffi.Double>(vtSpan);
+          final uPtr = arena<ffi.Double>(computeU ? m * uCols : 1);
+          final vtPtr = arena<ffi.Double>(computeVt ? vtRows * n : 1);
           final info = fn(
             cblasRowMajor,
             normJobu.codeUnitAt(0),
@@ -1204,9 +1216,9 @@ abstract final class LapackNative {
             n,
             sPtr,
             uPtr,
-            computeU ? effLdu : 1,
+            computeU ? uCols : 1,
             vtPtr,
-            computeVt ? effLdvt : 1,
+            computeVt ? n : 1,
             superb,
           );
           if (info == 0) {
@@ -1216,10 +1228,26 @@ abstract final class LapackNative {
             }
             copyFloat64FromArena(sPtr, s, sOffset, minMN);
             if (computeU) {
-              copyFloat64FromArena(uPtr, u!, uOffset, uSpan);
+              if (effLdu == uCols) {
+                copyFloat64FromArena(uPtr, u!, uOffset, m * uCols);
+              } else {
+                for (var i = 0; i < m; i++) {
+                  for (var j = 0; j < uCols; j++) {
+                    u![uOffset + i * effLdu + j] = uPtr[i * uCols + j];
+                  }
+                }
+              }
             }
             if (computeVt) {
-              copyFloat64FromArena(vtPtr, vt!, vtOffset, vtSpan);
+              if (effLdvt == n) {
+                copyFloat64FromArena(vtPtr, vt!, vtOffset, vtRows * n);
+              } else {
+                for (var i = 0; i < vtRows; i++) {
+                  for (var j = 0; j < n; j++) {
+                    vt![vtOffset + i * effLdvt + j] = vtPtr[i * n + j];
+                  }
+                }
+              }
             }
             return true;
           }
@@ -2459,10 +2487,8 @@ abstract final class LapackNative {
           final fn = _dynLapackeSgesvd;
           if (fn == null) return null;
           final sPtr = arena<ffi.Float>(minMN);
-          final uSpan = computeU ? (m - 1) * effLdu + uCols : 1;
-          final vtSpan = computeVt ? (vtRows - 1) * effLdvt + n : 1;
-          final uPtr = arena<ffi.Float>(uSpan);
-          final vtPtr = arena<ffi.Float>(vtSpan);
+          final uPtr = arena<ffi.Float>(computeU ? m * uCols : 1);
+          final vtPtr = arena<ffi.Float>(computeVt ? vtRows * n : 1);
           final info = fn(
             cblasRowMajor,
             normJobu.codeUnitAt(0),
@@ -2473,9 +2499,9 @@ abstract final class LapackNative {
             n,
             sPtr,
             uPtr,
-            computeU ? effLdu : 1,
+            computeU ? uCols : 1,
             vtPtr,
-            computeVt ? effLdvt : 1,
+            computeVt ? n : 1,
             superb,
           );
           if (info == 0) {
@@ -2485,10 +2511,26 @@ abstract final class LapackNative {
             }
             copyFloat32FromArena(sPtr, s, sOffset, minMN);
             if (computeU) {
-              copyFloat32FromArena(uPtr, u!, uOffset, uSpan);
+              if (effLdu == uCols) {
+                copyFloat32FromArena(uPtr, u!, uOffset, m * uCols);
+              } else {
+                for (var i = 0; i < m; i++) {
+                  for (var j = 0; j < uCols; j++) {
+                    u![uOffset + i * effLdu + j] = uPtr[i * uCols + j];
+                  }
+                }
+              }
             }
             if (computeVt) {
-              copyFloat32FromArena(vtPtr, vt!, vtOffset, vtSpan);
+              if (effLdvt == n) {
+                copyFloat32FromArena(vtPtr, vt!, vtOffset, vtRows * n);
+              } else {
+                for (var i = 0; i < vtRows; i++) {
+                  for (var j = 0; j < n; j++) {
+                    vt![vtOffset + i * effLdvt + j] = vtPtr[i * n + j];
+                  }
+                }
+              }
             }
             return true;
           }

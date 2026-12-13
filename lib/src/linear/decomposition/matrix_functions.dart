@@ -275,6 +275,14 @@ extension MatrixFunctionsExtension<T extends num> on Matrix<T> {
       rBuf[i] = vi + ui;
     }
     if (!Lapack.dgesv(n: n, nrhs: n, a: lhs, lda: n, b: rBuf, ldb: n)) {
+      // Lapack.dgesv mutates lhs and rBuf in-place on partial factorization;
+      // rebuild both from the intact vBuf/uBuf before falling back to solve().
+      for (var i = 0; i < nn; i++) {
+        final vi = vBuf[i];
+        final ui = uBuf[i];
+        lhs[i] = vi - ui;
+        rBuf[i] = vi + ui;
+      }
       final lhsMat = Matrix<double>(
         Tensor.internal(
           type: DataType.float64,
