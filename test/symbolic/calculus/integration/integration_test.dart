@@ -996,5 +996,17 @@ void main() {
         }
       },
     );
+
+    test('preserves principal branch on nested general-base powers and rejects negative polygamma order', () {
+      final nestedExp = Expr.parse('(2^(x^2))^(1/2) * (1 + (2^(x^2))^(1/2))');
+      final nestedAnti = nestedExp.integrate('x');
+      check(nestedAnti.anyNode((n) => n is Integral)).isFalse;
+      const cCtx = {'x': Complex(0.5, 5.0)};
+      final expected = nestedExp.evaluateComplex(context: cCtx);
+      final actual = nestedAnti.derivative('x').evaluateComplex(context: cCtx);
+      check((actual - expected).abs() / expected.abs()).isLessThan(1e-10);
+
+      check(Expr.parse('polygamma(-2, x)').integrate('x')).isA<Integral>();
+    });
   });
 }

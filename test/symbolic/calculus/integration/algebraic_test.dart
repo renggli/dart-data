@@ -104,5 +104,20 @@ void main() {
         ).isCloseTo(0.0, 1e-7);
       }
     });
+
+    test('preserves branch sign for negative constant in Euler radical', () {
+      final integrand = Expr.parse(
+        'sqrt(2*x^2 - 99/100 + (1/5)*x + (2*x + 1/5)*sqrt(-1 + x^2))',
+      );
+      final antideriv = integrand.integrate('x');
+      final deriv = antideriv.derivative('x');
+      for (final xVal in const [2.0, -2.0]) {
+        check(
+          (deriv.evaluate(context: {'x': xVal}) -
+                  integrand.evaluate(context: {'x': xVal}))
+              .abs(),
+        ).isCloseTo(0.0, 1e-7);
+      }
+    });
   });
 }

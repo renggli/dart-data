@@ -139,11 +139,33 @@ Expr? tryEulerQuadraticRadicalSubstitution(
   if (transformed.dependsOn(variable) || exceedsNodeBudget(transformed, 300)) {
     return null;
   }
-  transformed = _simplifyPositiveSqrtSquares(
-    transformed,
-    tName,
-    assumptions,
-  ).simplify(assumptions: assumptions);
+  final branchUnits = <Expr>[];
+  if (isSymbolicPositive(a)) {
+    transformed = _simplifyPositiveSqrtSquares(
+      transformed,
+      tName,
+      assumptions,
+    ).simplify(assumptions: assumptions);
+  } else {
+    final topFactors = transformed is Mul ? transformed.factors : [transformed];
+    final newFactors = <Expr>[];
+    var changed = false;
+    for (final f in topFactors) {
+      if (f is Pow) {
+        final rew = _rewritePerfectSquareSqrt(f, tName, assumptions);
+        if (rew != null) {
+          changed = true;
+          branchUnits.add((f / rew).simplify(assumptions: assumptions));
+          newFactors.add(rew);
+          continue;
+        }
+      }
+      newFactors.add(f);
+    }
+    if (changed) {
+      transformed = Mul.of(newFactors).simplify(assumptions: assumptions);
+    }
+  }
   if (exceedsNodeBudget(transformed, 300)) return null;
 
   final tInt = antiDerivative(
@@ -156,7 +178,8 @@ Expr? tryEulerQuadraticRadicalSubstitution(
   final backSub = (sqrtB * Variable(variable) + rad).simplify(
     assumptions: assumptions,
   );
-  return tInt.substitute(tName, backSub).simplify(assumptions: assumptions);
+  final result = branchUnits.isEmpty ? tInt : Mul.of(branchUnits) * tInt;
+  return result.substitute(tName, backSub).simplify(assumptions: assumptions);
 }
 
 ({Expr scale, Expr pExpr, Expr qExpr, Expr rExpr, int numExp, int denExp})?
@@ -829,66 +852,66 @@ Expr _simplifyPositiveSqrtSquares(
 ) {
   Expr walk(Expr e) {
     final mapped = e.mapChildren(walk);
-    if (mapped case Pow(:final base, :final exponent)) {
-      final h = halfIntExponent(exponent);
-      if (h != null && base.dependsOn(tName)) {
-        final combined = base
-            .together(assumptions: assumptions)
-            .simplify(assumptions: assumptions);
-        final (numP, denP) = splitNumeratorDenominator(combined);
-        final numExp = numP.expand().simplify(assumptions: assumptions);
-        final coeffs = extractPolynomialCoefficients(numExp, tName);
-        if (coeffs != null && maxPolynomialDegree(coeffs) == 2) {
-          final c2 = coeffs[2] ?? IntegerNumber.zero;
-          final c1 = coeffs[1] ?? IntegerNumber.zero;
-          final c0 = coeffs[0] ?? IntegerNumber.zero;
-          final disc = (c1 * c1 - IntegerNumber.of(4) * c2 * c0)
-              .expand()
-              .simplify(assumptions: assumptions);
-          if (disc is Number && disc.isZero && isSymbolicPositive(c2)) {
-            final r = (c1 / (IntegerNumber.two * c2)).simplify(
-              assumptions: assumptions,
-            );
-            if (isSymbolicPositive(r)) {
-              final lin = (Variable(tName) + r).simplify(
-                assumptions: assumptions,
-              );
-              final denFactors = denP is Mul ? denP.factors : [denP];
-              final denConsts = <Expr>[];
-              final denVars = <Expr>[];
-              for (final f in denFactors) {
-                if (!f.dependsOn(tName)) {
-                  denConsts.add(f);
-                } else {
-                  denVars.add(f);
-                }
-              }
-              final denConst = denConsts.isEmpty
-                  ? IntegerNumber.one as Expr
-                  : Mul.of(denConsts).simplify(assumptions: assumptions);
-              final denVar = denVars.isEmpty
-                  ? IntegerNumber.one as Expr
-                  : Mul.of(denVars).simplify(assumptions: assumptions);
-              final constRatio = (c2 / denConst).simplify(
-                assumptions: assumptions,
-              );
-              if (denVar != IntegerNumber.one &&
-                  isSymbolicPositive(constRatio)) {
-                return (Pow.of(lin, IntegerNumber.of(h)) *
-                        Pow.of(constRatio, exponent) *
-                        Pow.of(denVar, (-exponent).simplify()))
-                    .simplify(assumptions: assumptions);
-              }
-              final rest = (c2 / denP).simplify(assumptions: assumptions);
-              return (Pow.of(lin, IntegerNumber.of(h)) * Pow.of(rest, exponent))
-                  .simplify(assumptions: assumptions);
-            }
-          }
-        }
-      }
+    if (mapped is Pow) {
+      return _rewritePerfectSquareSqrt(mapped, tName, assumptions) ?? mapped;
     }
     return mapped;
   }
 
   return walk(expr);
+}
+
+Expr? _rewritePerfectSquareSqrt(
+  Pow pow,
+  String tName,
+  Assumptions assumptions,
+) {
+  final base = pow.base;
+  final exponent = pow.exponent;
+  final h = halfIntExponent(exponent);
+  if (h == null || !base.dependsOn(tName)) return null;
+  final combined = base
+      .together(assumptions: assumptions)
+      .simplify(assumptions: assumptions);
+  final (numP, denP) = splitNumeratorDenominator(combined);
+  final numExp = numP.expand().simplify(assumptions: assumptions);
+  final coeffs = extractPolynomialCoefficients(numExp, tName);
+  if (coeffs == null || maxPolynomialDegree(coeffs) != 2) return null;
+  final c2 = coeffs[2] ?? IntegerNumber.zero;
+  final c1 = coeffs[1] ?? IntegerNumber.zero;
+  final c0 = coeffs[0] ?? IntegerNumber.zero;
+  final disc = (c1 * c1 - IntegerNumber.of(4) * c2 * c0).expand().simplify(
+    assumptions: assumptions,
+  );
+  if (disc is! Number || !disc.isZero || !isSymbolicPositive(c2)) return null;
+  final r = (c1 / (IntegerNumber.two * c2)).simplify(assumptions: assumptions);
+  if (!isSymbolicPositive(r)) return null;
+  final lin = (Variable(tName) + r).simplify(assumptions: assumptions);
+  final denFactors = denP is Mul ? denP.factors : [denP];
+  final denConsts = <Expr>[];
+  final denVars = <Expr>[];
+  for (final f in denFactors) {
+    if (!f.dependsOn(tName)) {
+      denConsts.add(f);
+    } else {
+      denVars.add(f);
+    }
+  }
+  final denConst = denConsts.isEmpty
+      ? IntegerNumber.one as Expr
+      : Mul.of(denConsts).simplify(assumptions: assumptions);
+  final denVar = denVars.isEmpty
+      ? IntegerNumber.one as Expr
+      : Mul.of(denVars).simplify(assumptions: assumptions);
+  final constRatio = (c2 / denConst).simplify(assumptions: assumptions);
+  if (denVar != IntegerNumber.one && isSymbolicPositive(constRatio)) {
+    return (Pow.of(lin, IntegerNumber.of(h)) *
+            Pow.of(constRatio, exponent) *
+            Pow.of(denVar, (-exponent).simplify()))
+        .simplify(assumptions: assumptions);
+  }
+  final rest = (c2 / denP).simplify(assumptions: assumptions);
+  return (Pow.of(lin, IntegerNumber.of(h)) * Pow.of(rest, exponent)).simplify(
+    assumptions: assumptions,
+  );
 }

@@ -615,6 +615,7 @@ Expr? antiDerivPolygamma(
   required Assumptions assumptions,
 }) {
   if (order.dependsOn(variable)) return null;
+  if (order is RealNumeric && order.isNegative) return null;
   if (inner.matchLinear(variable) case (:final a, b: _)) {
     if (order is Number && order.isZero) {
       return (Fn.logGamma(inner) / a).simplify(assumptions: assumptions);

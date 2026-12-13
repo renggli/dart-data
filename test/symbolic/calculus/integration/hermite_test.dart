@@ -295,5 +295,15 @@ void main() {
         ).isCloseTo(0.0, 1e-7);
       }
     });
+
+    test('returns null promptly in hermiteReduceExpr for square-free parametric denominators', () {
+      final numExpr = Expr.parse(
+        '(147*x^4-504*x^3+432*x^2+12)*exp(4)^2+(-392*x^5+1344*x^4-1152*x^3)*exp(4)+245*x^6-840*x^5+720*x^4',
+      );
+      final denExpr = Expr.parse(
+        '(49*x^5-168*x^4+144*x^3-7*x^2+12*x)*exp(4)^2+(-98*x^6+336*x^5-288*x^4)*exp(4)+49*x^7-168*x^6+144*x^5',
+      );
+      check(hermiteReduceExpr(numExpr, denExpr, 'x')).isNull;
+    });
   });
 }

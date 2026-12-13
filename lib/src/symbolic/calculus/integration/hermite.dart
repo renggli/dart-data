@@ -243,11 +243,28 @@ HermiteReductionResult hermiteReduce(
       if (nPoly.totalDegree > 12 ||
           dPoly.totalDegree > 12 ||
           nPoly.terms.length > 40 ||
-          dPoly.terms.length > 40) {
+          dPoly.terms.length > 40 ||
+          _hasHugeRationalCoeffs(nPoly) ||
+          _hasHugeRationalCoeffs(dPoly)) {
         return null;
       }
       if (nPoly.tryDivideExact(dPoly) case final q?) {
         return q.toExpr();
+      }
+      if (paramVars.length == 1) {
+        final pVar = paramVars.first;
+        final nUni = exprToPolyQ(nPoly.toExpr(), pVar, expanded: true);
+        final dUni = exprToPolyQ(dPoly.toExpr(), pVar, expanded: true);
+        if (nUni != null && dUni != null && !dUni.isZero) {
+          final gUni = nUni.gcd(dUni);
+          if (!gUni.isConstant) {
+            final qn = nUni.divRem(gUni).quotient;
+            final qd = dUni.divRem(gUni).quotient;
+            return (polyQToExpr(qn, pVar) / polyQToExpr(qd, pVar)).simplify(
+              assumptions: assumptions,
+            );
+          }
+        }
       }
       final g = _multiPolyContentGcd(nPoly, dPoly);
       if (g != null && !g.isZero) {
@@ -338,9 +355,10 @@ HermiteReductionResult hermiteReduce(
         for (final MapEntry(key: k, value: v) in b.entries) k + shift: v * qk,
       };
       final next = subP(rem, sub);
-      if (next == null) return null;
+      if (next == null || degOf(next) >= dr) return null;
       rem = next;
     }
+    if (degOf(rem) >= db) return null;
     return (q: q, r: rem);
   }
 
@@ -371,7 +389,7 @@ HermiteReductionResult hermiteReduce(
       t0 = t1;
       t1 = nextT;
     }
-    if (degOf(r0) < 0) return null;
+    if (degOf(r1) >= 0 || degOf(r0) < 0) return null;
     final invLead = simpCoeff(IntegerNumber.one / r0[degOf(r0)]!);
     if (invLead == null) return null;
     final gMon = scaleP(r0, invLead);
@@ -379,6 +397,22 @@ HermiteReductionResult hermiteReduce(
     final tMon = scaleP(t0, invLead);
     if (gMon == null || sMon == null || tMon == null) return null;
     return (g: gMon, s: sMon, t: tMon);
+  }
+
+  Map<int, Expr>? gcdOnlyP(Map<int, Expr> a, Map<int, Expr> b) {
+    var r0 = a;
+    var r1 = b;
+    var guard = 0;
+    while (degOf(r1) >= 0 && guard++ < 16) {
+      final div = divRemP(r0, r1);
+      if (div == null) return null;
+      r0 = r1;
+      r1 = div.r;
+    }
+    if (degOf(r1) >= 0 || degOf(r0) < 0) return null;
+    final invLead = simpCoeff(IntegerNumber.one / r0[degOf(r0)]!);
+    if (invLead == null) return null;
+    return scaleP(r0, invLead);
   }
 
   Expr restore(Expr e) {
@@ -404,14 +438,31 @@ HermiteReductionResult hermiteReduce(
     return Add.of(terms).simplify(assumptions: assumptions);
   }
 
+  // Exact specialization square-free pre-check: if evaluating parameters at
+  // small primes preserves degree and yields gcd(D_spec, D_spec') == 1 in Q[x],
+  // then Res_x(D, D') != 0 identically and D is guaranteed square-free.
+  if (paramVars.isNotEmpty) {
+    const primes = [3, 5, 7, 11, 13];
+    var specDen = absDen;
+    for (var i = 0; i < paramVars.length; i++) {
+      specDen = specDen.substitute(paramVars[i], IntegerNumber.of(primes[i]));
+    }
+    final specPoly = exprToPolyQ(specDen.simplify(), variable, expanded: true);
+    if (specPoly != null &&
+        specPoly.degree == degDen &&
+        specPoly.gcd(specPoly.derivative()).isConstant) {
+      return null;
+    }
+  }
+
   final pTrim = trimPoly(numMap);
   final dTrim = trimPoly(denMap);
   if (pTrim == null || dTrim == null || degOf(dTrim) < 2) return null;
 
   // Quick square-free check: if gcd(D, D') is constant, nothing for Hermite to do.
   final dPrime = derivP(dTrim);
-  final gInit = extGcdP(dTrim, dPrime);
-  if (gInit == null || degOf(gInit.g) < 1) return null;
+  final gInit = gcdOnlyP(dTrim, dPrime);
+  if (gInit == null || degOf(gInit) < 1) return null;
 
   // Polynomial division P = Q*D + R.
   final rationalTerms = <Expr>[];
@@ -436,16 +487,15 @@ HermiteReductionResult hermiteReduce(
   // Square-free decomposition of monic D via repeated gcd.
   final factors = <Map<int, Expr>>[];
   final mults = <int>[];
-  var g = gInit.g;
+  var g = gInit;
   final wDiv = divRemP(dMonic, g);
   if (wDiv == null || degOf(wDiv.r) >= 0) return null;
   var w = wDiv.q;
   var mult = 1;
   var sqGuard = 0;
   while (degOf(w) >= 1 && sqGuard++ < 12) {
-    final yExt = extGcdP(w, g);
-    if (yExt == null) return null;
-    final y = yExt.g;
+    final y = gcdOnlyP(w, g);
+    if (y == null) return null;
     final zDiv = divRemP(w, y);
     if (zDiv == null || degOf(zDiv.r) >= 0) return null;
     if (degOf(zDiv.q) >= 1) {
@@ -458,7 +508,7 @@ HermiteReductionResult hermiteReduce(
     g = gNext.q;
     mult++;
   }
-  if (!mults.any((m) => m >= 2)) return null;
+  if (degOf(w) >= 1 || !mults.any((m) => m >= 2)) return null;
 
   // Mack's Hermite reduction loop.
   for (var idx = 0; idx < factors.length; idx++) {
@@ -802,4 +852,13 @@ MultivariatePolynomial? _multiPolyContentGcd(
   return MultivariatePolynomial(a.variables, {
     Monomial(minExps): IntegerNumber.one,
   });
+}
+
+bool _hasHugeRationalCoeffs(MultivariatePolynomial p) {
+  for (final c in p.terms.values) {
+    if (c.numerator.bitLength > 256 || c.denominator.bitLength > 256) {
+      return true;
+    }
+  }
+  return false;
 }

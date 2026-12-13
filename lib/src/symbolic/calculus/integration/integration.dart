@@ -942,39 +942,21 @@ Expr? _tryRewriteGeneralExpBase(
     return Variable(name);
   }
 
-  final topFactors = node is Mul ? node.factors : [node];
-  final topFactorSet = topFactors.toSet();
-
-  Expr rewrite(Expr e) {
+  Expr rewriteNested(Expr e) {
     if (!e.dependsOn(variable)) return e;
-    if (topFactorSet.contains(e)) {
-      if (e
-          case Pow(
-            base: Pow(base: final base, exponent: final innerExp),
-            exponent: final outerExp,
-          )
-          when !base.dependsOn(variable) &&
-              innerExp.dependsOn(variable) &&
-              !outerExp.dependsOn(variable) &&
-              isValidExponentialBase(base)) {
-        changed = true;
-        final lnPh = placeholderFor(base);
-        final flatExp = Pow.of(
-          Constant.e,
-          (outerExp * lnPh * innerExp).simplify(assumptions: assumptions),
-        );
-        if (outerExp is! IntegerNumber) {
-          final actualFlat = Pow.of(
-            Constant.e,
-            (outerExp *
-                    (base == Constant.e ? IntegerNumber.one : Fn.ln(base)) *
-                    innerExp)
-                .simplify(assumptions: assumptions),
-          );
-          branchUnits.add((e / actualFlat).simplify(assumptions: assumptions));
-        }
-        return flatExp;
-      }
+    // Do not rewrite the inner `F^g(x)` of a nested non-integer power
+    // `(F^g(x))^p` inside a subexpression: `.simplify()` would collapse
+    // `(exp(_lnB * g))^p -> exp(p * _lnB * g)` and discard the principal
+    // branch sign. Top-level factors handle this branch-exactly below.
+    if (e
+        case Pow(
+          base: Pow(base: final base, exponent: final innerExp),
+          exponent: final outerExp,
+        )
+        when !base.dependsOn(variable) &&
+            innerExp.dependsOn(variable) &&
+            outerExp is! IntegerNumber) {
+      return e;
     }
     if (e case Pow(:final base, :final exponent)
         when base != Constant.e &&
@@ -983,15 +965,53 @@ Expr? _tryRewriteGeneralExpBase(
             isValidExponentialBase(base)) {
       changed = true;
       final lnPh = placeholderFor(base);
+      final rewExp = rewriteNested(exponent);
       return Pow.of(
         Constant.e,
-        (lnPh * exponent).simplify(assumptions: assumptions),
+        (lnPh * rewExp).simplify(assumptions: assumptions),
       );
     }
-    return e.mapChildren(rewrite);
+    return e.mapChildren(rewriteNested);
   }
 
-  final rewritten = rewrite(node).simplify(assumptions: assumptions);
+  Expr rewriteTopFactor(Expr e) {
+    if (!e.dependsOn(variable)) return e;
+    if (e
+        case Pow(
+          base: Pow(base: final base, exponent: final innerExp),
+          exponent: final outerExp,
+        )
+        when !base.dependsOn(variable) &&
+            innerExp.dependsOn(variable) &&
+            !outerExp.dependsOn(variable) &&
+            isValidExponentialBase(base)) {
+      changed = true;
+      final lnPh = placeholderFor(base);
+      final rewInner = rewriteNested(innerExp);
+      final flatExp = Pow.of(
+        Constant.e,
+        (outerExp * lnPh * rewInner).simplify(assumptions: assumptions),
+      );
+      if (outerExp is! IntegerNumber) {
+        final actualFlat = Pow.of(
+          Constant.e,
+          (outerExp *
+                  (base == Constant.e ? IntegerNumber.one : Fn.ln(base)) *
+                  innerExp)
+              .simplify(assumptions: assumptions),
+        );
+        branchUnits.add((e / actualFlat).simplify(assumptions: assumptions));
+      }
+      return flatExp;
+    }
+    return rewriteNested(e);
+  }
+
+  final rewritten =
+      (node is Mul
+              ? Mul.of([for (final f in node.factors) rewriteTopFactor(f)])
+              : rewriteTopFactor(node))
+          .simplify(assumptions: assumptions);
   if (!changed || rewritten == node || exceedsNodeBudget(rewritten, 350)) {
     return null;
   }
