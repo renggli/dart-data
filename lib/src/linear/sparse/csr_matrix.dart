@@ -153,11 +153,46 @@ final class CsrMatrix<T> implements LinearOperator<T> {
         'Vector length (${x.length}) must match columnCount ($columnCount)',
       );
     }
-    final field = type.field;
-    final res = Vector<T>.filled(rowCount, field.additiveIdentity, type: type);
     final xContig = x.tensor.isContiguous;
     final xData = x.tensor.data;
     final xOffset = x.tensor.offset;
+
+    if (identical(type, DataType.float64) &&
+        values is Float64List &&
+        xContig &&
+        xData is Float64List) {
+      final res = Vector<double>.filled(rowCount, 0.0, type: DataType.float64);
+      final outData = res.tensor.data as Float64List;
+      final dVals = values as Float64List;
+      final xF64 = xData as Float64List;
+      final rPtrs = rowPointers;
+      final cIdx = columnIndices;
+      if (xOffset == 0) {
+        for (var i = 0; i < rowCount; i++) {
+          final start = rPtrs[i];
+          final end = rPtrs[i + 1];
+          var sum = 0.0;
+          for (var ptr = start; ptr < end; ptr++) {
+            sum += dVals[ptr] * xF64[cIdx[ptr]];
+          }
+          outData[i] = sum;
+        }
+      } else {
+        for (var i = 0; i < rowCount; i++) {
+          final start = rPtrs[i];
+          final end = rPtrs[i + 1];
+          var sum = 0.0;
+          for (var ptr = start; ptr < end; ptr++) {
+            sum += dVals[ptr] * xF64[xOffset + cIdx[ptr]];
+          }
+          outData[i] = sum;
+        }
+      }
+      return res as Vector<T>;
+    }
+
+    final field = type.field;
+    final res = Vector<T>.filled(rowCount, field.additiveIdentity, type: type);
 
     for (var i = 0; i < rowCount; i++) {
       final start = rowPointers[i];
@@ -779,32 +814,90 @@ final class CsrMatrix<T> implements LinearOperator<T> {
     if (identical(type, DataType.float64) && values is List<double>) {
       final res = Vector<double>.filled(n, 0.0, type: DataType.float64);
       final x = res.tensor.data as Float64List;
-      final dVals = values as List<double>;
-      for (var i = 0; i < n; i++) {
-        x[i] = (b.getUnchecked(i) as num).toDouble();
+      final bRaw = b.tensor.data;
+      if (b.tensor.isContiguous && bRaw is Float64List) {
+        x.setRange(0, n, bRaw as Float64List, b.tensor.offset);
+      } else {
+        for (var i = 0; i < n; i++) {
+          x[i] = (b.getUnchecked(i) as num).toDouble();
+        }
       }
-      for (var step = 0; step < n; step++) {
-        final i = upper ? n - 1 - step : step;
-        final start = rowPointers[i];
-        final end = rowPointers[i + 1];
-        var sum = x[i];
-        var diag = unitDiagonal ? 1.0 : 0.0;
-        var hasDiag = unitDiagonal;
-        for (var p = start; p < end; p++) {
-          final col = columnIndices[p];
-          if (upper ? col > i : col < i) {
-            sum -= dVals[p] * x[col];
-          } else if (!unitDiagonal && col == i) {
-            diag = dVals[p];
-            hasDiag = true;
+      final rPtrs = rowPointers;
+      final cIdx = columnIndices;
+      if (values is Float64List) {
+        final dVals = values as Float64List;
+        if (upper) {
+          for (var i = n - 1; i >= 0; i--) {
+            final start = rPtrs[i];
+            final end = rPtrs[i + 1];
+            var sum = x[i];
+            var diag = unitDiagonal ? 1.0 : 0.0;
+            var hasDiag = unitDiagonal;
+            for (var p = start; p < end; p++) {
+              final col = cIdx[p];
+              if (col > i) {
+                sum -= dVals[p] * x[col];
+              } else if (!unitDiagonal && col == i) {
+                diag = dVals[p];
+                hasDiag = true;
+              }
+            }
+            if (!hasDiag || diag == 0.0) {
+              throw StateError(
+                'Zero or missing diagonal entry at row $i in sparse triangular solve.',
+              );
+            }
+            x[i] = unitDiagonal ? sum : sum / diag;
+          }
+        } else {
+          for (var i = 0; i < n; i++) {
+            final start = rPtrs[i];
+            final end = rPtrs[i + 1];
+            var sum = x[i];
+            var diag = unitDiagonal ? 1.0 : 0.0;
+            var hasDiag = unitDiagonal;
+            for (var p = start; p < end; p++) {
+              final col = cIdx[p];
+              if (col < i) {
+                sum -= dVals[p] * x[col];
+              } else if (!unitDiagonal && col == i) {
+                diag = dVals[p];
+                hasDiag = true;
+              }
+            }
+            if (!hasDiag || diag == 0.0) {
+              throw StateError(
+                'Zero or missing diagonal entry at row $i in sparse triangular solve.',
+              );
+            }
+            x[i] = unitDiagonal ? sum : sum / diag;
           }
         }
-        if (!hasDiag || diag == 0.0) {
-          throw StateError(
-            'Zero or missing diagonal entry at row $i in sparse triangular solve.',
-          );
+      } else {
+        final dVals = values as List<double>;
+        for (var step = 0; step < n; step++) {
+          final i = upper ? n - 1 - step : step;
+          final start = rPtrs[i];
+          final end = rPtrs[i + 1];
+          var sum = x[i];
+          var diag = unitDiagonal ? 1.0 : 0.0;
+          var hasDiag = unitDiagonal;
+          for (var p = start; p < end; p++) {
+            final col = cIdx[p];
+            if (upper ? col > i : col < i) {
+              sum -= dVals[p] * x[col];
+            } else if (!unitDiagonal && col == i) {
+              diag = dVals[p];
+              hasDiag = true;
+            }
+          }
+          if (!hasDiag || diag == 0.0) {
+            throw StateError(
+              'Zero or missing diagonal entry at row $i in sparse triangular solve.',
+            );
+          }
+          x[i] = unitDiagonal ? sum : sum / diag;
         }
-        x[i] = unitDiagonal ? sum : sum / diag;
       }
       return res as Vector<T>;
     }
