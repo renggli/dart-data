@@ -1267,6 +1267,7 @@ Expr? _tryLinearExpTranscendentalElimination(
 bool mayBeComplexExpr(Expr expr) => expr.anyNode(
   (node) =>
       node is ComplexNumber ||
+      (node is Call && node.id == FunctionId.polylog) ||
       (node is Pow &&
           node.exponent is FractionNumber &&
           (node.exponent as FractionNumber).denominator.isEven &&
@@ -1279,9 +1280,25 @@ bool mayBeComplexExpr(Expr expr) => expr.anyNode(
 );
 
 Expr stripAbs(Expr expr) => switch (expr) {
-  Call(id: FunctionId.abs, args: [final expr]) => stripAbs(expr),
+  Call(id: FunctionId.abs, args: [final inner]) => _orientAbsForLog(
+    stripAbs(inner),
+  ),
   _ => expr.mapChildren(stripAbs),
 };
+
+/// When stripping `abs(...)` inside `ln(...)`, negates `-c + f(x)` (with
+/// positive constant `c`) to `c - f(x)` so that the logarithmic branch matches
+/// `d/dz [-Li_2(z)] = ln(1 - z) / z` and stays real where `|f(x)| < c`.
+Expr _orientAbsForLog(Expr inner) {
+  if (inner case Add(terms: [final t0, final t1])) {
+    final numConst = t0 is RealNumeric ? t0 : (t1 is RealNumeric ? t1 : null);
+    final other = identical(numConst, t0) ? t1 : t0;
+    if (numConst != null && numConst.sign < 0 && other is! RealNumeric) {
+      return (-inner).simplify();
+    }
+  }
+  return inner;
+}
 
 Expr stripAbsInLn(Expr expr) => switch (expr) {
   Call(id: FunctionId.ln, args: [final expr]) => Fn.ln(stripAbs(expr)),

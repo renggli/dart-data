@@ -340,6 +340,16 @@ void main() {
         ('(sin(x)^2 + cos(x)^2 + cos(x)) / (x + sin(x) + 1)^2', {'x': 0.4}),
         ('(1 + 2*sinh(x)^2) / (sinh(x)*cosh(x))', {'x': 0.4}),
         ('(1 + 2*sinh(x)^2) / (sinh(x)*cosh(x) + 1)^2', {'x': 0.4}),
+        (
+          'x / (a + b * exp(c + d * x))',
+          {'x': 0.7, 'a': 2.0, 'b': 1.5, 'c': 0.3, 'd': 1.1},
+        ),
+        (
+          'x^2 / (a + b * exp(c + d * x))',
+          {'x': 0.7, 'a': 2.0, 'b': 1.5, 'c': 0.3, 'd': 1.1},
+        ),
+        ('x * exp(x) / (1 - exp(2 * x))', {'x': 1.3}),
+        ('x^2 * exp(x) / (1 - exp(2 * x))', {'x': 1.3}),
       ]) {
         final integrand = Expr.parse(src);
         final anti = integrand.integrate('x');

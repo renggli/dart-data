@@ -177,7 +177,7 @@ Expr symbolicIntegrate(
 
     try {
       var res = antiDerivative(function, variable, assumptions: assumptions);
-      if (mayBeComplexExpr(function)) {
+      if (mayBeComplexExpr(function) || mayBeComplexExpr(res)) {
         res = stripAbsInLn(res);
       }
       return res.simplify(assumptions: assumptions);

@@ -190,6 +190,17 @@ Expr? tryAntiDerivDiv(
       final a = coeffs[2] ?? IntegerNumber.zero;
       final b = coeffs[1] ?? IntegerNumber.zero;
       final c = coeffs[0] ?? IntegerNumber.zero;
+      if (c is Number && c.isZero) {
+        final xVar = Variable(variable);
+        if (b is Number && b.isZero) {
+          return (-left / (a * xVar)).simplify(assumptions: assumptions);
+        }
+        final axPlusB = (a * xVar + b).simplify(assumptions: assumptions);
+        return ((left / b) *
+                (logAntiderivative(xVar, assumptions) -
+                    logAntiderivative(axPlusB, assumptions)))
+            .simplify(assumptions: assumptions);
+      }
       final delta = (IntegerNumber.of(4) * a * c - b * b).expand().simplify();
       final twoA = (IntegerNumber.two * a).simplify();
       final twoAxPlusB = (twoA * Variable(variable) + b).simplify();
@@ -227,15 +238,43 @@ Expr? tryAntiDerivDiv(
       return atanBranch();
     }
 
-    // int c / (d + exp(ax + b)) dx = (c / d) * (x - (1 / a) * ln|d + exp(ax + b)|)
-    if (right
-        case Add(terms: [final rL, Pow(base: Constant.e, :final exponent)])
-        when !rL.dependsOn(variable)) {
-      if (exponent.matchLinear(variable) case (:final a, b: _)) {
-        final term =
-            (Variable(variable) - (logAntiderivative(right, assumptions) / a))
-                .simplify(assumptions: assumptions);
-        return ((left / rL) * term).simplify(assumptions: assumptions);
+    // int c / (d + b * B^(a*x + e)) dx =
+    //     (c / d) * (x - (1 / (a * ln(B))) * ln|d + b * B^(a*x + e)|)
+    if (right case Add(terms: [final t0, final t1])) {
+      final Expr? constTerm;
+      final Expr? expTerm;
+      if (!t0.dependsOn(variable) && t1.dependsOn(variable)) {
+        constTerm = t0;
+        expTerm = t1;
+      } else if (!t1.dependsOn(variable) && t0.dependsOn(variable)) {
+        constTerm = t1;
+        expTerm = t0;
+      } else {
+        constTerm = null;
+        expTerm = null;
+      }
+      if (constTerm != null && expTerm != null) {
+        final expFactors = expTerm is Mul ? expTerm.factors : [expTerm];
+        final (:constFactors, :varFactors) = partitionFactors(
+          expFactors,
+          variable,
+        );
+        if (varFactors case [Pow(:final base, :final exponent)]
+            when !base.dependsOn(variable)) {
+          if (exponent.matchLinear(variable) case (:final a, b: _)) {
+            final lnBase = base == Constant.e
+                ? IntegerNumber.one
+                : Fn.ln(base).simplify(assumptions: assumptions);
+            final cEff = (a * lnBase).simplify(assumptions: assumptions);
+            final term =
+                (Variable(variable) -
+                        (logAntiderivative(right, assumptions) / cEff))
+                    .simplify(assumptions: assumptions);
+            return ((left / constTerm) * term).simplify(
+              assumptions: assumptions,
+            );
+          }
+        }
       }
     }
   }
@@ -254,18 +293,8 @@ Expr? tryAntiDerivDiv(
       case final trigHypLinRes?) {
     return trigHypLinRes;
   }
-  if (tryExpOverRational(
-        left,
-        right,
-        variable,
-        depth: depth,
-        assumptions: assumptions,
-      )
-      case final expRatRes?) {
-    return expRatRes;
-  }
-
   // int u'(x) / (a + b * u(x)^2) dx = (1 / sqrt(a * b)) * arctan(sqrt(b / a) * u(x))
+  // int u'(x) / (a - b * u(x)^2) dx = (1 / sqrt(a * b)) * atanh(sqrt(b / a) * u(x))
   if (right case Add(terms: [final rL, final rR])) {
     if (rL case RationalNumber(isOne: true) || RealNumber(value: 1.0)) {
       if (extractSquareBase(rR) case final u? when u.dependsOn(variable)) {
@@ -275,7 +304,7 @@ Expr? tryAntiDerivDiv(
         }
       }
     }
-    // General positive constant a + sqTerm
+    // General positive constant a + sqTerm -> atan, or a - sqTerm -> atanh
     if (!rL.dependsOn(variable) &&
         rR.dependsOn(variable) &&
         isSymbolicPositive(rL)) {
@@ -286,7 +315,34 @@ Expr? tryAntiDerivDiv(
           return Fn.atan(w).scale((k / rL).simplify());
         }
       }
+      if (isSyntacticallyNegative(rR)) {
+        final negRatio = (-rR / rL).simplify();
+        var w = extractScaledSquareBase(negRatio, variable);
+        if (w == null &&
+            negRatio is Pow &&
+            !negRatio.base.dependsOn(variable)) {
+          final halfExp = (negRatio.exponent / IntegerNumber.two).simplify();
+          w = Pow.of(negRatio.base, halfExp).simplify();
+        }
+        if (w != null && w is! Variable && w.dependsOn(variable)) {
+          final wPrime = w.derivative(variable).simplify();
+          if (left.matchScalarMultiple(wPrime, variable) case final k?) {
+            return Fn.atanh(w).scale((k / rL).simplify());
+          }
+        }
+      }
     }
+  }
+
+  if (tryExpOverRational(
+        left,
+        right,
+        variable,
+        depth: depth,
+        assumptions: assumptions,
+      )
+      case final expRatRes?) {
+    return expRatRes;
   }
 
   // int u'(x) / sqrt(a - u(x)^2) dx = asin(u(x) / sqrt(a))
