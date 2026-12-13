@@ -229,6 +229,7 @@ Expr? tryHypergeometricBinomial(
       ? constTerms.first
       : Add.of(constTerms).simplify(assumptions: assumptions);
   if (a is Number && a.isZero) return null;
+  if (!isSymbolicPositive(a)) return null;
 
   final vt = varTerms.first;
   final vtFactors = vt is Mul ? vt.factors : [vt];

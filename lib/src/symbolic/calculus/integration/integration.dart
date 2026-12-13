@@ -8,6 +8,7 @@ import '../../compiler.dart';
 import '../../functions/fn.dart';
 import '../differentiation.dart';
 import '../linear_form.dart';
+import 'algebraic.dart';
 import 'definite.dart';
 import 'integration_elementary.dart';
 import 'integration_power_mul.dart';
@@ -716,6 +717,24 @@ Expr _antiDerivativeCore(
     if (tryHypergeometricBinomial(node, variable, assumptions: assumptions)
         case final hyperBinomRes?) {
       return hyperBinomRes;
+    }
+    if (tryAlgebraicIntegrand(
+          node,
+          variable,
+          assumptions: assumptions,
+          depth: depth,
+        )
+        case final algRes?) {
+      return algRes;
+    }
+    if (tryEulerQuadraticRadicalSubstitution(
+          node,
+          variable,
+          assumptions: assumptions,
+          depth: depth,
+        )
+        case final eulerRes?) {
+      return eulerRes;
     }
     if (_tryRewriteGeneralExpBase(
           node,

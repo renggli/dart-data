@@ -368,6 +368,43 @@ Expr? tryFactorRadicandPower(
             }
           }
         }
+        // General perfect-power polynomial radicand: (lead * (x + shift)^d)^(p/q)
+        final deg = maxPolynomialDegree(coeffs);
+        if (deg >= 2 && deg <= 6) {
+          final lead = coeffs[deg]!;
+          final sub = coeffs[deg - 1] ?? IntegerNumber.zero;
+          final shift = (sub / (IntegerNumber.of(deg) * lead)).simplify(
+            assumptions: assumptions,
+          );
+          final lin = (xVar + shift).simplify(assumptions: assumptions);
+          final check = (base - lead * Pow.of(lin, IntegerNumber.of(deg)))
+              .expand()
+              .simplify(assumptions: assumptions);
+          if (check is Number && check.isZero) {
+            final newExp = (IntegerNumber.of(deg) * exp).simplify(
+              assumptions: assumptions,
+            );
+            final linPow = Pow.of(
+              lin,
+              newExp,
+            ).simplify(assumptions: assumptions);
+            final rewritten = rebuild(i, linPow);
+            if (rewritten != expr) {
+              final res = antiDerivative(
+                rewritten,
+                variable,
+                depth: depth + 1,
+                assumptions: assumptions,
+              );
+              if (!hasUnevaluatedIntegral(res, variable)) {
+                final unit = (factor / linPow).simplify(
+                  assumptions: assumptions,
+                );
+                return (unit * res).simplify(assumptions: assumptions);
+              }
+            }
+          }
+        }
       }
     }
   }

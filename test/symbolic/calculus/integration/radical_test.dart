@@ -756,20 +756,30 @@ void main() {
           assumptions: Assumptions.none,
         ),
       ).isNull;
+      final sinRecipRad = tryHalfAngleTrigRadical(
+        Expr.parse('sqrt(1 + 1 / sin(x))'),
+        'x',
+        assumptions: Assumptions.none,
+      );
+      check(sinRecipRad).isNotNull();
       check(
-        tryHalfAngleTrigRadical(
-          Expr.parse('sqrt(1 + 1 / sin(x))'),
-          'x',
-          assumptions: Assumptions.none,
-        ),
-      ).isNull;
+        (sinRecipRad!.derivative('x').evaluate(context: const {'x': 1.0}) -
+                Expr.parse('sqrt(1 + 1 / sin(x))')
+                    .evaluate(context: const {'x': 1.0}))
+            .abs(),
+      ).isCloseTo(0.0, 1e-10);
+      final cosRecipRad = tryHalfAngleTrigRadical(
+        Expr.parse('sqrt(1 + 1 / cos(x))'),
+        'x',
+        assumptions: Assumptions.none,
+      );
+      check(cosRecipRad).isNotNull();
       check(
-        tryHalfAngleTrigRadical(
-          Expr.parse('sqrt(1 + 1 / cos(x))'),
-          'x',
-          assumptions: Assumptions.none,
-        ),
-      ).isNull;
+        (cosRecipRad!.derivative('x').evaluate(context: const {'x': 0.7}) -
+                Expr.parse('sqrt(1 + 1 / cos(x))')
+                    .evaluate(context: const {'x': 0.7}))
+            .abs(),
+      ).isCloseTo(0.0, 1e-10);
     });
   });
 }
