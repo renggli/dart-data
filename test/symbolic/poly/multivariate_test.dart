@@ -186,5 +186,32 @@ void main() {
         ).isZero,
       ).isTrue;
     });
+
+    test('tryFromExpr and tryDivideExact handle exact and inexact cases', () {
+      const vars = ['x', 'y'];
+      final a = MultivariatePolynomial.tryFromExpr(
+        Expr.parse('(x + 2*y) * (3*x - y + 1)'),
+        vars,
+      )!;
+      final b = MultivariatePolynomial.tryFromExpr(
+        Expr.parse('x + 2*y'),
+        vars,
+      )!;
+      final q = a.tryDivideExact(b);
+      check(q).isNotNull();
+      check((q! * b - a).isZero).isTrue;
+
+      final inexact = a.tryDivideExact(
+        MultivariatePolynomial.tryFromExpr(Expr.parse('x + y'), vars)!,
+      );
+      check(inexact).isNull;
+      check(a.tryDivideExact(MultivariatePolynomial.zero(vars))).isNull;
+      check(MultivariatePolynomial.zero(vars).tryDivideExact(b)!.isZero).isTrue;
+      check(
+        MultivariatePolynomial.tryFromExpr(Fn.sin(const Variable('x')), vars),
+      ).isNull;
+      check(MultivariatePolynomial.tryFromExpr(Expr.parse('x + z'), vars))
+          .isNull;
+    });
   });
 }

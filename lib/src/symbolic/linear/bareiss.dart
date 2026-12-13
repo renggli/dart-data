@@ -8,6 +8,7 @@ import '../algebra/rational.dart';
 import '../algebra/simplify.dart';
 import '../assumptions.dart';
 import '../ast.dart';
+import '../poly/multivariate.dart';
 import '../type/expr_data_type.dart';
 
 /// Computational engine for fraction-free symbolic matrix determinants,
@@ -42,6 +43,10 @@ class BareissEngine {
       final d = matrix.getUnchecked(1, 1);
       return (a * d - b * c).expand().simplify(assumptions: assumptions);
     }
+
+    // Fast polynomial-space Bareiss when all entries are rational polynomials.
+    final polyDet = _tryPolyDeterminant(matrix, n, assumptions);
+    if (polyDet != null) return polyDet;
 
     // Working mutable grid of expressions.
     final m = matrix.toNestedList();
@@ -583,6 +588,84 @@ class BareissEngine {
     return isUnassumed
         ? built.expand()
         : built.expand().simplify(assumptions: assumptions);
+  }
+
+  static Expr? _tryPolyDeterminant(
+    Matrix<Expr> matrix,
+    int n,
+    Assumptions assumptions,
+  ) {
+    final varSet = <String>{};
+    for (var r = 0; r < n; r++) {
+      for (var c = 0; c < n; c++) {
+        varSet.addAll(matrix.getUnchecked(r, c).freeVariables);
+      }
+    }
+    final vars = varSet.toList()..sort();
+    final grid = List<List<MultivariatePolynomial>>.generate(
+      n,
+      (r) => List<MultivariatePolynomial>.filled(
+        n,
+        MultivariatePolynomial.zero(vars),
+      ),
+    );
+    for (var r = 0; r < n; r++) {
+      for (var c = 0; c < n; c++) {
+        final poly = MultivariatePolynomial.tryFromExpr(
+          matrix.getUnchecked(r, c),
+          vars,
+        );
+        if (poly == null) return null;
+        grid[r][c] = poly;
+      }
+    }
+
+    var sign = 1;
+    var pPrev = MultivariatePolynomial(vars, {
+      Monomial(List<int>.filled(vars.length, 0)): IntegerNumber.one,
+    });
+    for (var k = 0; k < n - 1; k++) {
+      var pivot = grid[k][k];
+      if (pivot.isZero) {
+        var swapRow = -1;
+        for (var r = k + 1; r < n; r++) {
+          if (!grid[r][k].isZero) {
+            swapRow = r;
+            break;
+          }
+        }
+        if (swapRow == -1) return IntegerNumber.zero;
+        final tmp = grid[k];
+        grid[k] = grid[swapRow];
+        grid[swapRow] = tmp;
+        sign = -sign;
+        pivot = grid[k][k];
+      }
+
+      final isFirstStep = k == 0;
+      for (var i = k + 1; i < n; i++) {
+        final mik = grid[i][k];
+        for (var j = k + 1; j < n; j++) {
+          final num = pivot * grid[i][j] - mik * grid[k][j];
+          if (isFirstStep) {
+            grid[i][j] = num;
+          } else {
+            final q = num.tryDivideExact(pPrev);
+            if (q == null) return null;
+            grid[i][j] = q;
+          }
+        }
+      }
+      pPrev = pivot;
+    }
+
+    final detPoly = sign == 1
+        ? grid[n - 1][n - 1]
+        : grid[n - 1][n - 1].scale(IntegerNumber.negativeOne);
+    final expr = detPoly.toExpr();
+    return assumptions.isEmpty
+        ? expr.simplify()
+        : expr.simplify(assumptions: assumptions);
   }
 
   static bool _hasDiv(Expr e) => e.anyNode(

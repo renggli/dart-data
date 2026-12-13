@@ -418,6 +418,60 @@ class MultivariatePolynomial {
     );
   }
 
+  /// Divides this polynomial exactly by [divisor], returning the quotient if
+  /// [divisor] divides this polynomial with zero remainder, or `null`
+  /// otherwise.
+  MultivariatePolynomial? tryDivideExact(
+    MultivariatePolynomial divisor, {
+    MonomialOrder order = MonomialOrder.grevlex,
+  }) {
+    if (divisor.isZero) return null;
+    if (isZero) return this;
+    if (divisor.terms.length == 1) {
+      final entry = divisor.terms.entries.first;
+      final dMon = entry.key;
+      final dCoeff = entry.value;
+      final quot = <Monomial, RationalNumber>{};
+      for (final MapEntry(key: m, value: c) in terms.entries) {
+        if (!dMon.divides(m)) return null;
+        quot[m.divide(dMon)] = c.divRational(dCoeff);
+      }
+      return MultivariatePolynomial(variables, quot);
+    }
+
+    final (lmG, lcG) = divisor.leadingTerm(order);
+    final working = Map<Monomial, RationalNumber>.of(terms);
+    final quot = <Monomial, RationalNumber>{};
+
+    while (working.isNotEmpty) {
+      var lmP = working.keys.first;
+      for (final m in working.keys.skip(1)) {
+        if (order.compare(m, lmP) > 0) {
+          lmP = m;
+        }
+      }
+      final lcP = working[lmP]!;
+      if (!lmG.divides(lmP)) return null;
+      final quotM = lmP.divide(lmG);
+      final quotC = lcP.divRational(lcG);
+      quot[quotM] = quotC;
+
+      for (final MapEntry(key: gm, value: gc) in divisor.terms.entries) {
+        final targetM = gm * quotM;
+        final delta = gc.mulRational(quotC);
+        final cur = working[targetM] ?? IntegerNumber.zero;
+        final diff = cur.subRational(delta);
+        if (diff.isZero) {
+          working.remove(targetM);
+        } else {
+          working[targetM] = diff;
+        }
+      }
+    }
+
+    return MultivariatePolynomial(variables, quot);
+  }
+
   /// Computes the S-polynomial `S(f, g)` between two polynomials.
   static MultivariatePolynomial sPolynomial(
     MultivariatePolynomial f,
@@ -442,6 +496,48 @@ class MultivariatePolynomial {
 
     final sPoly = termF - termG;
     return MultivariatePolynomial(f.variables, sPoly.terms, sugar: sSugar);
+  }
+
+  /// Attempts to parse a symbolic [Expr] into a [MultivariatePolynomial] in
+  /// [variables], returning `null` if [expr] is not a rational-coefficient
+  /// polynomial in [variables].
+  static MultivariatePolynomial? tryFromExpr(
+    Expr expr,
+    List<String> variables,
+  ) {
+    final varIndex = <String, int>{
+      for (var i = 0; i < variables.length; i++) variables[i]: i,
+    };
+    final expanded = expr.expand();
+    final termsList = <Expr>[];
+    collectAdditiveTerms(expanded, 1, termsList);
+
+    final termMap = <Monomial, RationalNumber>{};
+    for (final t in termsList) {
+      final (coeff, base) = decomposeTerm(t);
+      if (coeff is! RationalNumber) return null;
+      final powers = <String, int>{};
+      final residuals = <Expr>[];
+      collectVariablePowers(base, powers, residuals);
+      if (residuals.isNotEmpty) return null;
+
+      final expList = List<int>.filled(variables.length, 0);
+      for (final MapEntry(:key, :value) in powers.entries) {
+        final idx = varIndex[key];
+        if (idx == null) return null;
+        expList[idx] = value;
+      }
+      final mon = Monomial(expList);
+      final prev = termMap[mon] ?? IntegerNumber.zero;
+      final sum = prev.addRational(coeff);
+      if (sum.isZero) {
+        termMap.remove(mon);
+      } else {
+        termMap[mon] = sum;
+      }
+    }
+
+    return MultivariatePolynomial(variables, termMap);
   }
 
   /// Parses a symbolic [Expr] into a [MultivariatePolynomial] in [variables].
