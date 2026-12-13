@@ -711,13 +711,44 @@ final class DataFrame {
         'Condition length (${condition.length}) must match rowCount ($rowCount)',
       );
     }
-    return DataFrame(_columns.map((col) => col.filter(condition)));
+    if (_columns.isEmpty) return DataFrame(const []);
+    if (_columns.length == 1) {
+      return DataFrame([_columns.first.filter(condition)]);
+    }
+    final n = rowCount;
+    final condData = condition.data;
+    final condNoNulls = !condition.hasNulls;
+    var count = 0;
+    if (condNoNulls) {
+      for (var i = 0; i < n; i++) {
+        if (condData[i]) count++;
+      }
+    } else {
+      for (var i = 0; i < n; i++) {
+        if (condition.isTrue(i)) count++;
+      }
+    }
+    final indices = Int32List(count);
+    var outIdx = 0;
+    if (condNoNulls) {
+      for (var i = 0; i < n; i++) {
+        if (condData[i]) indices[outIdx++] = i;
+      }
+    } else {
+      for (var i = 0; i < n; i++) {
+        if (condition.isTrue(i)) indices[outIdx++] = i;
+      }
+    }
+    return DataFrame(_columns.map((col) => col.permute(indices)));
   }
 
   /// Filters rows using a row predicate.
   DataFrame filterBy(bool Function(Map<String, Object?> row) predicate) {
-    final mask = [for (var i = 0; i < rowCount; i++) predicate(getRow(i))];
-    return filter(BoolSeries(name: 'filter', data: mask));
+    final indices = <int>[];
+    for (var i = 0; i < rowCount; i++) {
+      if (predicate(getRow(i))) indices.add(i);
+    }
+    return DataFrame(_columns.map((col) => col.permute(indices)));
   }
 
   /// Expands each [Iterable] element in [column] into its own row, duplicating

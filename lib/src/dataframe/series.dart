@@ -592,11 +592,44 @@ final class TypedSeries<T extends num> extends Series<T> {
         'Condition length (${condition.length}) must match series length ($length)',
       );
     }
+    final condNoNulls = !condition.hasNulls;
+    final condData = condition.data;
     var count = 0;
-    for (var i = 0; i < length; i++) {
-      if (condition.isTrue(i)) count++;
+    if (condNoNulls) {
+      for (var i = 0; i < length; i++) {
+        if (condData[i]) count++;
+      }
+    } else {
+      for (var i = 0; i < length; i++) {
+        if (condition.isTrue(i)) count++;
+      }
     }
     final targetData = type.newList(count);
+    if (!hasNulls && condNoNulls) {
+      final src = data;
+      if (src is Float64List && targetData is Float64List) {
+        var j = 0;
+        for (var i = 0; i < length; i++) {
+          if (condData[i]) targetData[j++] = src[i];
+        }
+      } else if (src is Int64List && targetData is Int64List) {
+        var j = 0;
+        for (var i = 0; i < length; i++) {
+          if (condData[i]) targetData[j++] = src[i];
+        }
+      } else if (src is Int32List && targetData is Int32List) {
+        var j = 0;
+        for (var i = 0; i < length; i++) {
+          if (condData[i]) targetData[j++] = src[i];
+        }
+      } else {
+        var j = 0;
+        for (var i = 0; i < length; i++) {
+          if (condData[i]) targetData[j++] = src[i];
+        }
+      }
+      return TypedSeries<T>(name: name, data: targetData, type: type);
+    }
     ValidityMask? targetMask;
     var targetIndex = 0;
     for (var i = 0; i < length; i++) {
@@ -637,6 +670,47 @@ final class TypedSeries<T extends num> extends Series<T> {
   Series<T> permute(List<int> indices) {
     final count = indices.length;
     final permutedData = type.newList(count);
+    if (!hasNulls) {
+      final src = data;
+      if (indices is Int32List) {
+        if (src is Float64List && permutedData is Float64List) {
+          for (var i = 0; i < count; i++) {
+            permutedData[i] = src[indices[i]];
+          }
+        } else if (src is Int64List && permutedData is Int64List) {
+          for (var i = 0; i < count; i++) {
+            permutedData[i] = src[indices[i]];
+          }
+        } else if (src is Int32List && permutedData is Int32List) {
+          for (var i = 0; i < count; i++) {
+            permutedData[i] = src[indices[i]];
+          }
+        } else {
+          for (var i = 0; i < count; i++) {
+            permutedData[i] = src[indices[i]];
+          }
+        }
+      } else {
+        if (src is Float64List && permutedData is Float64List) {
+          for (var i = 0; i < count; i++) {
+            permutedData[i] = src[indices[i]];
+          }
+        } else if (src is Int64List && permutedData is Int64List) {
+          for (var i = 0; i < count; i++) {
+            permutedData[i] = src[indices[i]];
+          }
+        } else if (src is Int32List && permutedData is Int32List) {
+          for (var i = 0; i < count; i++) {
+            permutedData[i] = src[indices[i]];
+          }
+        } else {
+          for (var i = 0; i < count; i++) {
+            permutedData[i] = src[indices[i]];
+          }
+        }
+      }
+      return TypedSeries<T>(name: name, data: permutedData, type: type);
+    }
     ValidityMask? permutedMask;
     for (var i = 0; i < count; i++) {
       final idx = indices[i];

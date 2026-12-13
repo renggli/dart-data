@@ -152,13 +152,25 @@ final class StringSeries extends Series<String> {
         'Condition length (${condition.length}) must match series length ($length).',
       );
     }
+    final noNulls = !hasNulls;
+    final condNoNulls = !condition.hasNulls;
+    final condData = condition.data;
     var matchCount = 0;
     var filteredBytesTotal = 0;
-    for (var i = 0; i < length; i++) {
-      if (condition.isTrue(i)) {
-        matchCount++;
-        if (!isNull(i)) {
+    if (noNulls && condNoNulls) {
+      for (var i = 0; i < length; i++) {
+        if (condData[i]) {
+          matchCount++;
           filteredBytesTotal += offsets[i + 1] - offsets[i];
+        }
+      }
+    } else {
+      for (var i = 0; i < length; i++) {
+        if (condition.isTrue(i)) {
+          matchCount++;
+          if (!isNull(i)) {
+            filteredBytesTotal += offsets[i + 1] - offsets[i];
+          }
         }
       }
     }
@@ -170,26 +182,38 @@ final class StringSeries extends Series<String> {
     var currentIdx = 0;
     newOffsets[0] = 0;
 
-    for (var i = 0; i < length; i++) {
-      if (condition.isTrue(i)) {
-        if (isNull(i)) {
-          newMask ??= ValidityMask(matchCount);
-          newMask.setNull(currentIdx);
-        } else {
+    if (noNulls && condNoNulls) {
+      for (var i = 0; i < length; i++) {
+        if (condData[i]) {
           final s = offsets[i];
           final e = offsets[i + 1];
           final len = e - s;
           if (len > 0) {
-            newBytes.setRange(
-              currentByte,
-              currentByte + len,
-              Uint8List.sublistView(bytes, s, e),
-            );
+            newBytes.setRange(currentByte, currentByte + len, bytes, s);
             currentByte += len;
           }
+          currentIdx++;
+          newOffsets[currentIdx] = currentByte;
         }
-        currentIdx++;
-        newOffsets[currentIdx] = currentByte;
+      }
+    } else {
+      for (var i = 0; i < length; i++) {
+        if (condition.isTrue(i)) {
+          if (isNull(i)) {
+            newMask ??= ValidityMask(matchCount);
+            newMask.setNull(currentIdx);
+          } else {
+            final s = offsets[i];
+            final e = offsets[i + 1];
+            final len = e - s;
+            if (len > 0) {
+              newBytes.setRange(currentByte, currentByte + len, bytes, s);
+              currentByte += len;
+            }
+          }
+          currentIdx++;
+          newOffsets[currentIdx] = currentByte;
+        }
       }
     }
 
@@ -232,6 +256,49 @@ final class StringSeries extends Series<String> {
   @override
   Series<String> permute(List<int> indices) {
     final count = indices.length;
+    if (!hasNulls) {
+      var totalBytes = 0;
+      if (indices is Int32List) {
+        for (var i = 0; i < count; i++) {
+          final oldIdx = indices[i];
+          totalBytes += offsets[oldIdx + 1] - offsets[oldIdx];
+        }
+      } else {
+        for (var i = 0; i < count; i++) {
+          final oldIdx = indices[i];
+          totalBytes += offsets[oldIdx + 1] - offsets[oldIdx];
+        }
+      }
+      final newBytes = Uint8List(totalBytes);
+      final newOffsets = Uint32List(count + 1);
+      var curOffset = 0;
+      if (indices is Int32List) {
+        for (var i = 0; i < count; i++) {
+          newOffsets[i] = curOffset;
+          final oldIdx = indices[i];
+          final start = offsets[oldIdx];
+          final len = offsets[oldIdx + 1] - start;
+          if (len > 0) {
+            newBytes.setRange(curOffset, curOffset + len, bytes, start);
+            curOffset += len;
+          }
+        }
+      } else {
+        for (var i = 0; i < count; i++) {
+          newOffsets[i] = curOffset;
+          final oldIdx = indices[i];
+          final start = offsets[oldIdx];
+          final len = offsets[oldIdx + 1] - start;
+          if (len > 0) {
+            newBytes.setRange(curOffset, curOffset + len, bytes, start);
+            curOffset += len;
+          }
+        }
+      }
+      newOffsets[count] = curOffset;
+      return StringSeries(name: name, bytes: newBytes, offsets: newOffsets);
+    }
+
     var totalBytes = 0;
     ValidityMask? newMask;
     for (var i = 0; i < count; i++) {
@@ -254,8 +321,10 @@ final class StringSeries extends Series<String> {
         final start = offsets[oldIdx];
         final end = offsets[oldIdx + 1];
         final len = end - start;
-        newBytes.setRange(curOffset, curOffset + len, bytes, start);
-        curOffset += len;
+        if (len > 0) {
+          newBytes.setRange(curOffset, curOffset + len, bytes, start);
+          curOffset += len;
+        }
       }
     }
     newOffsets[count] = curOffset;
