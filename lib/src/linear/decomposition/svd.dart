@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../../acceleration/blas/blas.dart';
 import '../../acceleration/lapack/lapack.dart';
 import '../../tensor/layout.dart';
 import '../../tensor/tensor.dart';
@@ -12,15 +13,23 @@ import '../vector.dart';
 /// matrices.
 extension SvdMatrixExtension<T extends num> on Matrix<T> {
   /// Computes the Singular Value Decomposition (SVD) of this matrix.
-  SingularValueDecomposition get svd =>
-      SingularValueDecomposition(toDoubleMatrix());
+  ///
+  /// When [fullMatrices] is `true` (the default), computes full `m x m` left
+  /// singular vectors `U` and `n x n` right singular vectors `V^T`. Set
+  /// [fullMatrices] to `false` for economy (thin) SVD, or [computeVectors] to
+  /// `false` when only singular values are required.
+  SingularValueDecomposition svd({
+    bool computeVectors = true,
+    bool fullMatrices = true,
+  }) => SingularValueDecomposition(
+    toDoubleMatrix(),
+    computeVectors: computeVectors,
+    fullMatrices: fullMatrices,
+  );
 
   /// Computes the Moore-Penrose pseudoinverse `A^+` of this matrix using SVD.
   Matrix<double> pseudoinverse({double tolerance = 1e-15}) =>
-      SingularValueDecomposition(
-        toDoubleMatrix(),
-        fullMatrices: false,
-      ).pseudoinverse(tolerance: tolerance);
+      svd(fullMatrices: false).pseudoinverse(tolerance: tolerance);
 }
 
 /// Singular Value Decomposition (SVD) of an `m x n` matrix `A`.
@@ -28,15 +37,17 @@ extension SvdMatrixExtension<T extends num> on Matrix<T> {
 /// Conceptually, SVD breaks any matrix down into three intuitive geometric
 /// steps: an initial rotation (`V^T`), scaling along coordinate axes (`Sigma`),
 /// and a second rotation (`U`). More formally, it computes `A = U * Sigma * V^T`
-/// where `U` (`m x m`) and `V` (`n x n`) are orthogonal matrices and `Sigma`
-/// contains singular values `s_1 >= s_2 >= ... >= 0` in non-increasing order.
+/// where `U` (`m x m` in full mode, or `m x min(m, n)` in economy mode) and `V`
+/// (`n x n` in full mode, or `n x min(m, n)` in economy mode) have orthonormal
+/// columns, and `Sigma` contains singular values `s_1 >= s_2 >= ... >= 0` in
+/// non-increasing order.
 ///
 /// ```dart
 /// final a = Matrix<double>.fromRows([
 ///   [3.0, 0.0],
 ///   [0.0, 4.0],
 /// ]);
-/// final svd = a.svd;
+/// final svd = a.svd();
 /// print(svd.s); // [4.0, 3.0]
 /// ```
 final class SingularValueDecomposition {
@@ -116,7 +127,9 @@ final class SingularValueDecomposition {
       uVals?.fillRange(0, rowsA * uCols, double.nan);
       vtVals?.fillRange(0, vtRows * colsA, double.nan);
     } else {
-      final job = computeVectors ? (fullMatrices ? 'A' : 'S') : 'N';
+      final job = computeVectors
+          ? (fullMatrices ? SvdVectors.all : SvdVectors.economy)
+          : SvdVectors.none;
       final ok = Lapack.dgesvd(
         jobu: job,
         jobvt: job,
@@ -178,8 +191,8 @@ final class SingularValueDecomposition {
     this.s,
     this._u,
     this._vt,
-    this.vectorsComputed,
-    this.fullMatrices,
+    this.hasVectors,
+    this.hasFullMatrices,
     this._rowCount,
     this._colCount,
   );
@@ -191,36 +204,36 @@ final class SingularValueDecomposition {
   final Matrix<double>? _vt;
 
   /// Whether singular vectors were computed.
-  final bool vectorsComputed;
+  final bool hasVectors;
 
   /// Whether full (`m x m` and `n x n`) rather than economy (`m x min(m, n)`
   /// and `min(m, n) x n`) singular vector matrices were requested.
-  final bool fullMatrices;
+  final bool hasFullMatrices;
 
   final int _rowCount;
   final int _colCount;
 
-  /// The left singular vectors (`m x m` when [fullMatrices] is `true`, or
+  /// The left singular vectors (`m x m` when [hasFullMatrices] is `true`, or
   /// `m x min(m, n)` when `false`).
   Matrix<double> get u =>
       _u?.copy() ?? (throw StateError('Singular vectors were not computed.'));
 
-  /// The transpose of right singular vectors (`n x n` when [fullMatrices] is
+  /// The transpose of right singular vectors (`n x n` when [hasFullMatrices] is
   /// `true`, or `min(m, n) x n` when `false`).
   Matrix<double> get vt =>
       _vt?.copy() ?? (throw StateError('Singular vectors were not computed.'));
 
-  /// The right singular vectors (`n x n` when [fullMatrices] is `true`, or
+  /// The right singular vectors (`n x n` when [hasFullMatrices] is `true`, or
   /// `n x min(m, n)` when `false`).
   Matrix<double> get v =>
       _vt?.transposed.copy() ??
       (throw StateError('Singular vectors were not computed.'));
 
   /// Returns the diagonal matrix of singular values (`m x n` when
-  /// [fullMatrices] is `true`, or `min(m, n) x min(m, n)` when `false`).
+  /// [hasFullMatrices] is `true`, or `min(m, n) x min(m, n)` when `false`).
   Matrix<double> get sigma => Matrix<double>.generate(
-    fullMatrices ? _rowCount : s.length,
-    fullMatrices ? _colCount : s.length,
+    hasFullMatrices ? _rowCount : s.length,
+    hasFullMatrices ? _colCount : s.length,
     (row, col) => row == col && row < s.length ? s[row] : 0.0,
     type: DataType.float64,
   );
@@ -254,7 +267,7 @@ final class SingularValueDecomposition {
   Vector<double> solveVector(Vector<num> b, {double? tolerance}) {
     final uMat = _u;
     final vtMat = _vt;
-    if (!vectorsComputed || uMat == null || vtMat == null) {
+    if (!hasVectors || uMat == null || vtMat == null) {
       throw StateError('Singular vectors were not computed.');
     }
     if (uMat.rowCount != b.length) {
@@ -309,7 +322,7 @@ final class SingularValueDecomposition {
   Matrix<double> solve(Matrix<num> b, {double? tolerance}) {
     final uMat = _u;
     final vtMat = _vt;
-    if (!vectorsComputed || uMat == null || vtMat == null) {
+    if (!hasVectors || uMat == null || vtMat == null) {
       throw StateError('Singular vectors were not computed.');
     }
     if (uMat.rowCount != b.rowCount) {
@@ -372,7 +385,7 @@ final class SingularValueDecomposition {
   Matrix<double> pseudoinverse({double tolerance = 1e-15}) {
     final uMat = _u;
     final vtMat = _vt;
-    if (!vectorsComputed || uMat == null || vtMat == null) {
+    if (!hasVectors || uMat == null || vtMat == null) {
       throw StateError('Singular vectors were not computed.');
     }
     if (tolerance.isNaN || tolerance < 0.0) {
@@ -394,22 +407,37 @@ final class SingularValueDecomposition {
     if (maxS == 0.0) return result;
     final tol = tolerance * maxS;
 
-    for (var i = 0; i < k; i++) {
-      final sVal = s[i];
-      if (sVal.abs() > tol) {
-        final invS = 1.0 / sVal;
-        for (var r = 0; r < n; r++) {
-          final vVal = vtMat.getUnchecked(i, r) * invS;
-          for (var c = 0; c < m; c++) {
-            result.setUnchecked(
-              r,
-              c,
-              result.getUnchecked(r, c) + vVal * uMat.getUnchecked(c, i),
-            );
-          }
-        }
+    var activeRank = 0;
+    while (activeRank < k && s[activeRank].abs() > tol) {
+      activeRank++;
+    }
+    if (activeRank == 0) return result;
+
+    final scaledVt = Float64List(activeRank * n);
+    for (var i = 0; i < activeRank; i++) {
+      final invS = 1.0 / s[i];
+      final rowOff = i * n;
+      for (var c = 0; c < n; c++) {
+        scaledVt[rowOff + c] = vtMat.getUnchecked(i, c) * invS;
       }
     }
+    Blas.dgemm(
+      transA: BlasTranspose.transpose,
+      transB: BlasTranspose.transpose,
+      m: n,
+      n: m,
+      k: activeRank,
+      alpha: 1.0,
+      a: scaledVt,
+      lda: n,
+      b: uMat.tensor.data as Float64List,
+      bOffset: uMat.tensor.offset,
+      ldb: uMat.columnCount,
+      beta: 0.0,
+      c: result.tensor.data as Float64List,
+      cOffset: result.tensor.offset,
+      ldc: m,
+    );
     return result;
   }
 
@@ -419,10 +447,12 @@ final class SingularValueDecomposition {
   /// where `k = n - rank(A)` is the nullity determined using singular values
   /// with magnitude `<= tolerance` (defaulting to
   /// `max(m, n) * max(s) * eps`). Throws [StateError] if singular vectors were
-  /// not computed, or [ArgumentError] if [tolerance] is negative or `NaN`.
+  /// not computed or if economy mode (`hasFullMatrices == false`) produced
+  /// fewer than `n` rows in `V^T` (when `m < n`), or [ArgumentError] if
+  /// [tolerance] is negative or `NaN`.
   Matrix<double> nullSpace({double? tolerance}) {
     final vtMat = _vt;
-    if (!vectorsComputed || vtMat == null) {
+    if (!hasVectors || vtMat == null) {
       throw StateError('Singular vectors were not computed.');
     }
     if (vtMat.rowCount < _colCount) {

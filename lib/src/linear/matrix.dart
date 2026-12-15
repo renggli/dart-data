@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import '../acceleration/blas/blas.dart';
-import '../acceleration/blas/cblas_constants.dart';
 import '../tensor/layout.dart';
 import '../tensor/operations/matmul.dart';
 import '../tensor/operations/operation.dart';
@@ -324,8 +323,9 @@ final class Matrix<T> implements LinearOperator<T> {
   ///
   /// This enables natural 2D indexing syntax `matrix[r][c]`:
   /// ```dart
-  /// final val = matrix[row][col];
-  /// matrix[row][col] = 42.0;
+  /// final matrix = Matrix<double>.identity(2);
+  /// final val = matrix[0][1]; // 0.0
+  /// matrix[0][1] = 42.0;
   /// ```
   @pragma('vm:prefer-inline')
   Vector<T> operator [](int row) {
@@ -758,17 +758,17 @@ final class Matrix<T> implements LinearOperator<T> {
     if (T == double && x.tensor.strides[0] > 0 && res.tensor.strides[0] > 0) {
       final s0 = tensor.strides[0];
       final s1 = tensor.strides[1];
-      int? transA;
+      BlasTranspose? transA;
       int? mVal;
       int? nVal;
       int? lda;
       if (s1 == 1 && (s0 >= columnCount || rowCount == 1)) {
-        transA = cblasNoTrans;
+        transA = BlasTranspose.none;
         mVal = rowCount;
         nVal = columnCount;
         lda = rowCount == 1 ? (columnCount > 0 ? columnCount : 1) : s0;
       } else if (s0 == 1 && (s1 >= rowCount || columnCount == 1)) {
-        transA = cblasTrans;
+        transA = BlasTranspose.transpose;
         mVal = columnCount;
         nVal = rowCount;
         lda = columnCount == 1 ? (rowCount > 0 ? rowCount : 1) : s1;
@@ -840,17 +840,17 @@ final class Matrix<T> implements LinearOperator<T> {
     if (T == double && x.tensor.strides[0] > 0 && res.tensor.strides[0] > 0) {
       final s0 = tensor.strides[0];
       final s1 = tensor.strides[1];
-      int? transA;
+      BlasTranspose? transA;
       int? mVal;
       int? nVal;
       int? lda;
       if (s1 == 1 && (s0 >= columnCount || rowCount == 1)) {
-        transA = cblasTrans;
+        transA = BlasTranspose.transpose;
         mVal = rowCount;
         nVal = columnCount;
         lda = rowCount == 1 ? (columnCount > 0 ? columnCount : 1) : s0;
       } else if (s0 == 1 && (s1 >= rowCount || columnCount == 1)) {
-        transA = cblasNoTrans;
+        transA = BlasTranspose.none;
         mVal = columnCount;
         nVal = rowCount;
         lda = columnCount == 1 ? (rowCount > 0 ? rowCount : 1) : s1;
@@ -954,13 +954,17 @@ final class Matrix<T> implements LinearOperator<T> {
     if (T == double) {
       final s0 = tensor.strides[0];
       final s1 = tensor.strides[1];
-      int? effectiveTrans;
+      BlasTranspose? effectiveTrans;
       int? lda;
       if (s1 == 1 && (s0 >= columnCount || rowCount == 1)) {
-        effectiveTrans = transpose ? cblasTrans : cblasNoTrans;
+        effectiveTrans = transpose
+            ? BlasTranspose.transpose
+            : BlasTranspose.none;
         lda = rowCount == 1 ? (columnCount > 0 ? columnCount : 1) : s0;
       } else if (s0 == 1 && (s1 >= rowCount || columnCount == 1)) {
-        effectiveTrans = transpose ? cblasNoTrans : cblasTrans;
+        effectiveTrans = transpose
+            ? BlasTranspose.none
+            : BlasTranspose.transpose;
         lda = columnCount == 1 ? (rowCount > 0 ? rowCount : 1) : s1;
       }
 
@@ -970,7 +974,7 @@ final class Matrix<T> implements LinearOperator<T> {
           !sharesMemory(tensor.data, result.tensor.data)) {
         if (tensor.data is Float64List && result.tensor.data is Float64List) {
           final success = Blas.dsyrk(
-            uplo: cblasUpper,
+            uplo: MatrixTriangle.upper,
             trans: effectiveTrans,
             n: dim,
             k: kDim,
@@ -987,7 +991,7 @@ final class Matrix<T> implements LinearOperator<T> {
         } else if (tensor.data is Float32List &&
             result.tensor.data is Float32List) {
           final success = Blas.ssyrk(
-            uplo: cblasUpper,
+            uplo: MatrixTriangle.upper,
             trans: effectiveTrans,
             n: dim,
             k: kDim,
@@ -1055,7 +1059,7 @@ final class Matrix<T> implements LinearOperator<T> {
   int get hashCode => tensor.hashCode;
 
   bool _tryAcceleratedGemv({
-    required int transA,
+    required BlasTranspose transA,
     required int m,
     required int n,
     required int lda,

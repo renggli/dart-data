@@ -38,7 +38,7 @@ void main() {
     [1.1, 0.9, 0.2],
   ], type: DataType.float64);
 
-  final pcaModel = pca(featureMatrix, nComponents: 2);
+  final pcaModel = pca(featureMatrix, componentCount: 2);
   stdout.writeln(
     '   Components shape: ${pcaModel.components.rowCount} x ${pcaModel.components.columnCount}',
   );
@@ -117,7 +117,7 @@ void main() {
   stdout.writeln(
     '   OLS coefficients: ${ols.coefficients}, R^2=${ols.rSquared.toStringAsFixed(4)}',
   );
-  final logistic = fitGlm(
+  final logistic = GeneralizedLinearModel.fit(
     designX,
     Vector<double>.fromList([0, 0, 1, 0, 1, 1], type: DataType.float64),
     family: GlmFamily.binomial,
@@ -128,7 +128,7 @@ void main() {
   final kde = KernelDensity.fit(const [1.2, 1.5, 1.8, 2.0, 2.3, 2.7]);
   stdout.writeln('   KDE density(2.0): ${kde.density(2.0).toStringAsFixed(4)}');
   final series = [0.1, 0.4, 0.2, 0.5, 0.3, 0.6, 0.4, 0.7, 0.5, 0.8];
-  final acfVals = acf(series, maxLag: 3);
+  final acfVals = autocorrelation(series, maxLag: 3);
   final lb = ljungBoxTest(series, lags: 3);
   stdout.writeln(
     '   ACF(0..3): $acfVals, Ljung-Box p=${lb.pValue.toStringAsFixed(4)}',

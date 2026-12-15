@@ -306,7 +306,7 @@ List<BenchmarkSpec> _buildSpecs() {
       name: 'svd 32x32 (dgesvd)',
       category: 'LAPACK Solvers & Decompositions',
       isNativeSupported: () => Blas.isAvailable,
-      action: () => svd32.svd,
+      action: svd32.svd,
       runs: 15,
       inner: 2,
     ),

@@ -2,34 +2,6 @@ import 'dart:typed_data';
 
 import 'cblas_constants.dart';
 
-/// Validates CBLAS transpose constant.
-void checkBlasTrans(int trans, [String name = 'trans']) {
-  if (trans != cblasNoTrans && trans != cblasTrans && trans != cblasConjTrans) {
-    throw ArgumentError.value(trans, name, 'Invalid CBLAS transpose constant');
-  }
-}
-
-/// Validates CBLAS uplo constant.
-void checkBlasUplo(int uplo, [String name = 'uplo']) {
-  if (uplo != cblasUpper && uplo != cblasLower) {
-    throw ArgumentError.value(uplo, name, 'Invalid CBLAS uplo constant');
-  }
-}
-
-/// Validates CBLAS diag constant.
-void checkBlasDiag(int diag, [String name = 'diag']) {
-  if (diag != cblasNonUnit && diag != cblasUnit) {
-    throw ArgumentError.value(diag, name, 'Invalid CBLAS diag constant');
-  }
-}
-
-/// Validates CBLAS side constant.
-void checkBlasSide(int side, [String name = 'side']) {
-  if (side != cblasLeft && side != cblasRight) {
-    throw ArgumentError.value(side, name, 'Invalid CBLAS side constant');
-  }
-}
-
 /// Validates vector stride.
 void checkBlasInc(int inc, String name) {
   if (inc == 0) {

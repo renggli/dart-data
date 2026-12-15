@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../../acceleration/blas/blas.dart';
-import '../../acceleration/blas/cblas_constants.dart';
 import '../../acceleration/lapack/lapack.dart';
 import '../../acceleration/utils/norm_accumulator.dart';
 import '../../type/data_type.dart';
@@ -50,7 +49,7 @@ final class QrDecomposition<T> {
           : List<double>.filled(matrix.columnCount, 0.0) {
     if (_m < _n) {
       throw ArgumentError(
-        'QR decomposition requires rowCount ($m) >= columnCount ($n).',
+        'QR decomposition requires rowCount ($rowCount) >= columnCount ($columnCount).',
       );
     }
     if (_qr.tensor.data is Float64List) {
@@ -68,10 +67,10 @@ final class QrDecomposition<T> {
   final List<double>? _tau;
 
   /// Number of rows.
-  int get m => _m;
+  int get rowCount => _m;
 
   /// Number of columns.
-  int get n => _n;
+  int get columnCount => _n;
 
   /// Whether the matrix has full rank.
   bool get isFullRank {
@@ -361,10 +360,10 @@ final class QrDecomposition<T> {
     // Solve R * X = Y
     if (_n > 0 && nx > 0) {
       Blas.dtrsm(
-        side: cblasLeft,
-        uplo: cblasUpper,
-        transA: cblasNoTrans,
-        diag: cblasNonUnit,
+        side: BlasSide.left,
+        uplo: MatrixTriangle.upper,
+        transA: BlasTranspose.none,
+        diag: MatrixDiagonal.nonUnit,
         m: _n,
         n: nx,
         a: qrData,

@@ -20,7 +20,9 @@ typedef RowColumnValue<T> = ({int row, int column, T value});
 ///   [1, 2],
 ///   [3, 4],
 /// ]);
-/// final rowSums = [for (final r in matrix.rows) r.sum()]; // [3, 7]
+/// final rowSums = [
+///   for (final r in matrix.rows) r.values.fold(0, (a, b) => a + b),
+/// ]; // [3, 7]
 /// ```
 extension IterableMatrixExtension<T> on Matrix<T> {
   /// Returns an iterable over mutable zero-copy row [Vector] views of this

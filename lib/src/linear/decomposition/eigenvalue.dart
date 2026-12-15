@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:more/number.dart' show Complex;
 
-import '../../acceleration/blas/cblas_constants.dart';
+import '../../acceleration/blas/blas.dart';
 import '../../acceleration/lapack/lapack.dart';
 import '../../tensor/layout.dart';
 import '../../tensor/tensor.dart';
@@ -80,8 +80,8 @@ final class EigenvalueDecomposition {
     if (_isSymmetric) {
       final wList = Float64List(_n);
       final ok = Lapack.dsyev(
-        jobz: 'V',
-        uplo: cblasUpper,
+        jobz: EigenVectors.compute,
+        uplo: MatrixTriangle.upper,
         n: _n,
         a: aList,
         lda: _n,
@@ -102,8 +102,8 @@ final class EigenvalueDecomposition {
       final wiList = Float64List(_n);
       final vrList = Float64List(_n * _n);
       final ok = Lapack.dgeev(
-        jobvl: 'N',
-        jobvr: 'V',
+        jobvl: EigenVectors.none,
+        jobvr: EigenVectors.compute,
         n: _n,
         a: aList,
         lda: _n,
@@ -153,10 +153,22 @@ final class EigenvalueDecomposition {
   }
 
   /// The real parts of the eigenvalues.
-  List<double> get realEigenvalues => List<double>.unmodifiable(_d);
+  Vector<double> get realEigenvalues => Vector<double>(
+    Tensor<double>.internal(
+      type: DataType.float64,
+      layout: Layout(shape: [_n]),
+      data: Float64List.fromList(_d),
+    ),
+  );
 
   /// The imaginary parts of the eigenvalues.
-  List<double> get imagEigenvalues => List<double>.unmodifiable(_e);
+  Vector<double> get imaginaryEigenvalues => Vector<double>(
+    Tensor<double>.internal(
+      type: DataType.float64,
+      layout: Layout(shape: [_n]),
+      data: Float64List.fromList(_e),
+    ),
+  );
 
   /// The complex eigenvalues.
   List<Complex> get eigenvalues => [
@@ -256,8 +268,8 @@ final class ComplexEigenvalueDecomposition {
     }
 
     final ok = Lapack.zgeev(
-      jobvl: 'N',
-      jobvr: 'V',
+      jobvl: EigenVectors.none,
+      jobvr: EigenVectors.compute,
       n: n,
       a: aBuf,
       lda: n,
@@ -317,7 +329,7 @@ final class ComplexEigenvalueDecomposition {
   }
 
   /// The imaginary parts of the eigenvalues.
-  Vector<double> get imagEigenvalues {
+  Vector<double> get imaginaryEigenvalues {
     final imags = Float64List(_n);
     for (var i = 0; i < _n; i++) {
       imags[i] = _w[i].imaginary.toDouble();

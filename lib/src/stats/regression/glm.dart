@@ -5,7 +5,6 @@ import 'package:meta/meta.dart';
 import 'package:more/printer.dart' show ObjectPrinter, ToStringPrinter;
 
 import '../../acceleration/blas/blas.dart';
-import '../../acceleration/blas/cblas_constants.dart';
 import '../../linear/decomposition/svd.dart';
 import '../../linear/matrix.dart';
 import '../../linear/vector.dart';
@@ -31,10 +30,42 @@ enum GlmFamily {
   poisson,
 }
 
-/// Fitted Generalized Linear Model (GLM) with parameter inference, goodness-of-fit
-/// statistics, and prediction.
+/// Fitted Generalized Linear Model (GLM) with parameter inference,
+/// goodness-of-fit statistics, and prediction.
+///
+/// Conceptually, GLMs extend ordinary linear regression beyond normally
+/// distributed responses to binary/proportion outcomes ([GlmFamily.binomial])
+/// and count data ([GlmFamily.poisson]) via canonical link functions.
+///
+/// ```dart
+/// final x = Matrix<double>.fromRows([[0.0], [1.0], [2.0], [3.0]]);
+/// final y = Vector<double>.fromList([0.0, 0.0, 1.0, 1.0]);
+/// final glm = GeneralizedLinearModel.fit(x, y, family: GlmFamily.binomial);
+/// ```
 @immutable
-final class GlmResult with ToStringPrinter {
+final class GeneralizedLinearModel with ToStringPrinter {
+  /// Fits a Generalized Linear Model of [y] on [x] for the specified [family]
+  /// using damped Iteratively Reweighted Least Squares (IRLS).
+  ///
+  /// Throws an [ArgumentError] if inputs are empty, mismatched, non-finite,
+  /// underdetermined, violate domain constraints (`[0, 1]` for binomial, `>= 0`
+  /// for poisson), or if [maxIterations] / [tolerance] are invalid.
+  factory fit(
+    Matrix<num> x,
+    Vector<num> y, {
+    required GlmFamily family,
+    bool intercept = true,
+    int maxIterations = 100,
+    double tolerance = 1e-10,
+  }) => _fitGlm(
+    x,
+    y,
+    family: family,
+    intercept: intercept,
+    maxIterations: maxIterations,
+    tolerance: tolerance,
+  );
+
   const new _({
     required this.family,
     required this.featureCount,
@@ -123,7 +154,7 @@ final class GlmResult with ToStringPrinter {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is GlmResult &&
+      other is GeneralizedLinearModel &&
           family == other.family &&
           featureCount == other.featureCount &&
           observationCount == other.observationCount &&
@@ -133,7 +164,7 @@ final class GlmResult with ToStringPrinter {
 
   @override
   int get hashCode => Object.hash(
-    GlmResult,
+    GeneralizedLinearModel,
     family,
     featureCount,
     observationCount,
@@ -152,23 +183,7 @@ final class GlmResult with ToStringPrinter {
     ..addValue(converged, name: 'converged');
 }
 
-/// Fits a Generalized Linear Model of [y] on [x] for the specified [family]
-/// using damped Iteratively Reweighted Least Squares (IRLS).
-///
-/// Conceptually, GLMs extend ordinary linear regression beyond normally
-/// distributed responses to binary/proportion outcomes ([GlmFamily.binomial])
-/// and count data ([GlmFamily.poisson]) via canonical link functions.
-///
-/// Throws an [ArgumentError] if inputs are empty, mismatched, non-finite,
-/// underdetermined, violate domain constraints (`[0, 1]` for binomial, `>= 0`
-/// for poisson), or if [maxIterations] / [tolerance] are invalid.
-///
-/// ```dart
-/// final x = Matrix<double>.fromRows([[0.0], [1.0], [2.0], [3.0]]);
-/// final y = Vector<double>.fromList([0.0, 0.0, 1.0, 1.0]);
-/// final glm = fitGlm(x, y, family: GlmFamily.binomial);
-/// ```
-GlmResult fitGlm(
+GeneralizedLinearModel _fitGlm(
   Matrix<num> x,
   Vector<num> y, {
   required GlmFamily family,
@@ -268,8 +283,8 @@ GlmResult fitGlm(
     }
 
     Blas.dsyrk(
-      uplo: cblasUpper,
-      trans: cblasTrans,
+      uplo: MatrixTriangle.upper,
+      trans: BlasTranspose.transpose,
       n: p,
       k: n,
       alpha: 1.0,
@@ -280,7 +295,7 @@ GlmResult fitGlm(
       ldc: p,
     );
     Blas.dgemv(
-      transA: cblasTrans,
+      transA: BlasTranspose.transpose,
       m: n,
       n: p,
       alpha: 1.0,
@@ -363,8 +378,8 @@ GlmResult fitGlm(
     }
   }
   Blas.dsyrk(
-    uplo: cblasUpper,
-    trans: cblasTrans,
+    uplo: MatrixTriangle.upper,
+    trans: BlasTranspose.transpose,
     n: p,
     k: n,
     alpha: 1.0,
@@ -492,7 +507,7 @@ GlmResult fitGlm(
       aic = -2.0 * ll + 2.0 * p;
   }
 
-  return GlmResult._(
+  return GeneralizedLinearModel._(
     family: family,
     featureCount: k,
     observationCount: n,

@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:more/number.dart' show Complex;
 
 import '../../acceleration/blas/blas.dart';
-import '../../acceleration/blas/cblas_constants.dart';
 import '../../acceleration/lapack/lapack.dart';
 import '../../type/data_type.dart';
 import '../../type/models/field.dart';
@@ -79,10 +78,10 @@ final class LuDecomposition<T> {
   int _pivSign = 1;
 
   /// Number of rows.
-  int get m => _m;
+  int get rowCount => _m;
 
   /// Number of columns.
-  int get n => _n;
+  int get columnCount => _n;
 
   /// Whether the matrix is square and non-singular (`det != 0`).
   bool get isNonsingular {
@@ -102,7 +101,7 @@ final class LuDecomposition<T> {
   }
 
   /// Returns the unit lower triangular factor `L`.
-  Matrix<T> get lower {
+  Matrix<T> get l {
     final field = _type.field;
     final zero = field.additiveIdentity;
     final one = field.multiplicativeIdentity;
@@ -121,7 +120,7 @@ final class LuDecomposition<T> {
   }
 
   /// Returns the upper triangular factor `U`.
-  Matrix<T> get upper {
+  Matrix<T> get u {
     final field = _type.field;
     final zero = field.additiveIdentity;
     final k = math.min(_m, _n);
@@ -322,10 +321,10 @@ final class LuDecomposition<T> {
 
     // Solve L * Y = B(piv,:)
     Blas.dtrsm(
-      side: cblasLeft,
-      uplo: cblasLower,
-      transA: cblasNoTrans,
-      diag: cblasUnit,
+      side: BlasSide.left,
+      uplo: MatrixTriangle.lower,
+      transA: BlasTranspose.none,
+      diag: MatrixDiagonal.unit,
       m: _n,
       n: nx,
       a: luData,
@@ -336,10 +335,10 @@ final class LuDecomposition<T> {
 
     // Solve U * X = Y
     Blas.dtrsm(
-      side: cblasLeft,
-      uplo: cblasUpper,
-      transA: cblasNoTrans,
-      diag: cblasNonUnit,
+      side: BlasSide.left,
+      uplo: MatrixTriangle.upper,
+      transA: BlasTranspose.none,
+      diag: MatrixDiagonal.nonUnit,
       m: _n,
       n: nx,
       a: luData,
@@ -364,10 +363,10 @@ final class LuDecomposition<T> {
 
     // Solve L * Y = B(piv,:)
     Blas.strsm(
-      side: cblasLeft,
-      uplo: cblasLower,
-      transA: cblasNoTrans,
-      diag: cblasUnit,
+      side: BlasSide.left,
+      uplo: MatrixTriangle.lower,
+      transA: BlasTranspose.none,
+      diag: MatrixDiagonal.unit,
       m: _n,
       n: nx,
       a: luData,
@@ -378,10 +377,10 @@ final class LuDecomposition<T> {
 
     // Solve U * X = Y
     Blas.strsm(
-      side: cblasLeft,
-      uplo: cblasUpper,
-      transA: cblasNoTrans,
-      diag: cblasNonUnit,
+      side: BlasSide.left,
+      uplo: MatrixTriangle.upper,
+      transA: BlasTranspose.none,
+      diag: MatrixDiagonal.nonUnit,
       m: _n,
       n: nx,
       a: luData,

@@ -98,20 +98,38 @@ List<BenchmarkSpec> _buildSpecs() {
       action: () => OrdinaryLeastSquares.fit(xOls, yOls),
     ),
     BenchmarkSpec(
-      name: 'fitGlm binomial + poisson (250x12)',
+      name: 'GeneralizedLinearModel.fit binomial + poisson (250x12)',
       action: () {
-        final b = fitGlm(xOls, yBinom, family: GlmFamily.binomial);
-        final p = fitGlm(xOls, yPois, family: GlmFamily.poisson);
+        final b = GeneralizedLinearModel.fit(
+          xOls,
+          yBinom,
+          family: GlmFamily.binomial,
+        );
+        final p = GeneralizedLinearModel.fit(
+          xOls,
+          yPois,
+          family: GlmFamily.poisson,
+        );
         return b.iterations + p.iterations;
       },
     ),
     BenchmarkSpec(
-      name: 'fitRidge 5-fold CV (250x12)',
-      action: () => fitRidge(xOls, yOls, alphas: regAlphas, cvFolds: 5),
+      name: 'RegularizedRegression.fitRidge 5-fold CV (250x12)',
+      action: () => RegularizedRegression.fitRidge(
+        xOls,
+        yOls,
+        alphas: regAlphas,
+        crossValidationFolds: 5,
+      ),
     ),
     BenchmarkSpec(
-      name: 'fitLasso 5-fold CV (250x12)',
-      action: () => fitLasso(xOls, yOls, alphas: regAlphas, cvFolds: 5),
+      name: 'RegularizedRegression.fitLasso 5-fold CV (250x12)',
+      action: () => RegularizedRegression.fitLasso(
+        xOls,
+        yOls,
+        alphas: regAlphas,
+        crossValidationFolds: 5,
+      ),
     ),
     BenchmarkSpec(
       name: 'KernelDensity fit + 200 evals',
@@ -135,10 +153,10 @@ List<BenchmarkSpec> _buildSpecs() {
       },
     ),
     BenchmarkSpec(
-      name: 'FFT acf + pacf (n=1024, lag=64)',
+      name: 'FFT autocorrelation + partialAutocorrelation (n=1024, lag=64)',
       action: () {
-        acf(ts, maxLag: 64);
-        return pacf(ts, maxLag: 64);
+        autocorrelation(ts, maxLag: 64);
+        return partialAutocorrelation(ts, maxLag: 64);
       },
     ),
     BenchmarkSpec(

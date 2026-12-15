@@ -25,8 +25,8 @@ void main() {
       final lu = a.lu;
       check(lu.isNonsingular).isTrue;
 
-      final lower = lu.lower;
-      final upper = lu.upper;
+      final lower = lu.l;
+      final upper = lu.u;
       final piv = lu.pivot;
 
       // L must be unit lower triangular
@@ -152,13 +152,13 @@ void main() {
       ], type: DataType.float64);
 
       final lu = a.lu;
-      check(lu.m).equals(2);
-      check(lu.n).equals(3);
+      check(lu.rowCount).equals(2);
+      check(lu.columnCount).equals(3);
       check(lu.isNonsingular).isFalse;
       check(() => lu.determinant).throws<ArgumentError>();
 
-      final lower = lu.lower;
-      final upper = lu.upper;
+      final lower = lu.l;
+      final upper = lu.u;
       final piv = lu.pivot;
 
       check(lower.rowCount).equals(2);
@@ -189,13 +189,13 @@ void main() {
       ], type: DataType.float64);
 
       final lu = a.lu;
-      check(lu.m).equals(3);
-      check(lu.n).equals(2);
+      check(lu.rowCount).equals(3);
+      check(lu.columnCount).equals(2);
       check(lu.isNonsingular).isFalse;
       check(() => lu.determinant).throws<ArgumentError>();
 
-      final lower = lu.lower;
-      final upper = lu.upper;
+      final lower = lu.l;
+      final upper = lu.u;
       final piv = lu.pivot;
 
       check(lower.rowCount).equals(3);
@@ -242,8 +242,8 @@ void main() {
       final lu = a.lu;
       check(lu.isNonsingular).isTrue;
 
-      final l = lu.lower;
-      final u = lu.upper;
+      final l = lu.l;
+      final u = lu.u;
       final piv = lu.pivot;
 
       for (var i = 0; i < 3; i++) {
@@ -321,12 +321,12 @@ void main() {
       ], type: DataType.complex);
 
       final lu = a.lu;
-      check(lu.m).equals(2);
-      check(lu.n).equals(3);
+      check(lu.rowCount).equals(2);
+      check(lu.columnCount).equals(3);
       check(lu.isNonsingular).isFalse;
 
-      final l = lu.lower;
-      final u = lu.upper;
+      final l = lu.l;
+      final u = lu.u;
       final piv = lu.pivot;
 
       check(l.rowCount).equals(2);
@@ -351,12 +351,12 @@ void main() {
       ], type: DataType.complex);
 
       final lu = a.lu;
-      check(lu.m).equals(3);
-      check(lu.n).equals(2);
+      check(lu.rowCount).equals(3);
+      check(lu.columnCount).equals(2);
       check(lu.isNonsingular).isFalse;
 
-      final l = lu.lower;
-      final u = lu.upper;
+      final l = lu.l;
+      final u = lu.u;
       final piv = lu.pivot;
 
       check(l.rowCount).equals(3);

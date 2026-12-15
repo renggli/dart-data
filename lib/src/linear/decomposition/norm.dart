@@ -135,5 +135,5 @@ extension MatrixNormExtension<T extends num> on Matrix<T> {
   /// `k = n - rank(A)`. Optional [tolerance] overrides the singular-value
   /// threshold.
   Matrix<double> nullSpace({double? tolerance}) =>
-      SingularValueDecomposition(this).nullSpace(tolerance: tolerance);
+      svd(fullMatrices: rowCount < columnCount).nullSpace(tolerance: tolerance);
 }

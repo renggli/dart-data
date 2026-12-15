@@ -114,11 +114,9 @@ void main() {
     {
       final sym = (md + md.transposed).scale(0.5);
       final e = sym.eigenvalue;
-      buffer.add(doublePrinter(3)(e.realEigenvalues.last));
-      assert(
-        (e.realEigenvalues.last - m.trace).abs() < 0.0001,
-        'invalid eigenvalue',
-      );
+      final maxEig = e.realEigenvalues[e.realEigenvalues.length - 1];
+      buffer.add(doublePrinter(3)(maxEig));
+      assert((maxEig - m.trace).abs() < 0.0001, 'invalid eigenvalue');
     }
 
     // Linear algebraic rank, should equal n if n is odd, be less than n if n
@@ -153,8 +151,8 @@ void main() {
     // Test of LU factorization, norm1(L*U-A(p,:))/(n*eps).
     {
       final lu = md.lu;
-      final l = lu.lower;
-      final u = lu.upper;
+      final l = lu.l;
+      final u = lu.u;
       final p = lu.pivot;
       final pa = Matrix<double>.generate(
         n,

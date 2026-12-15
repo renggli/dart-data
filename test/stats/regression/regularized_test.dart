@@ -19,15 +19,15 @@ void main() {
         final y = Vector<double>.fromList([3.2, 5.1, 7.9, 9.8, 13.1, 14.9]);
 
         final ols = OrdinaryLeastSquares.fit(x, y);
-        final ridge0 = fitRidge(x, y, alpha: 0.0);
+        final ridge0 = RegularizedRegression.fitRidge(x, y, alpha: 0.0);
         check(ridge0.intercept).isCloseTo(ols.coefficients[0], 1e-11);
         check(ridge0.coefficients[0]).isCloseTo(ols.coefficients[1], 1e-11);
         check(ridge0.coefficients[1]).isCloseTo(ols.coefficients[2], 1e-11);
         check(ridge0.rSquared).isCloseTo(ols.rSquared, 1e-12);
         check(ridge0.converged).isTrue;
 
-        final ridge1 = fitRidge(x, y, alpha: 5.0);
-        final ridge10 = fitRidge(x, y, alpha: 50.0);
+        final ridge1 = RegularizedRegression.fitRidge(x, y, alpha: 5.0);
+        final ridge10 = RegularizedRegression.fitRidge(x, y, alpha: 50.0);
         double normSq(Vector<double> v) => v[0] * v[0] + v[1] * v[1];
         check(normSq(ridge1.coefficients))
             .isLessThan(normSq(ridge0.coefficients));
@@ -53,22 +53,22 @@ void main() {
       ]);
       final y = Vector<double>.fromList([3.0, 5.0, 7.0, 9.0, 11.0, 13.0]);
 
-      final cvModel = fitRidge(
+      final cvModel = RegularizedRegression.fitRidge(
         x,
         y,
-        alphas: [100.0, 10.0, 1e-6],
-        cvFolds: 3,
+        alphas: const [100.0, 10.0, 1e-6],
+        crossValidationFolds: 3,
         standardize: true,
       );
       check(cvModel.alpha).equals(1e-6);
-      check(cvModel.cvScores).isNotNull().length.equals(3);
-      check(cvModel.cvMse).isNotNull().isLessThan(1e-8);
+      check(cvModel.crossValidationScores).isNotNull().length.equals(3);
+      check(cvModel.crossValidationMse).isNotNull().isLessThan(1e-8);
       check(cvModel.intercept).isCloseTo(1.0, 1e-4);
       check(cvModel.coefficients[0]).isCloseTo(2.0, 1e-4);
       check(cvModel.coefficients[1]).isCloseTo(0.0, 1e-4);
 
       // Without intercept
-      final noInt = fitRidge(
+      final noInt = RegularizedRegression.fitRidge(
         Matrix<double>.fromRows([
           [1.0],
           [2.0],
@@ -96,7 +96,7 @@ void main() {
       // Soft threshold on orthogonal columns: col0 corr = 3.0, col1 corr = -0.4
       final yWithNoise = Vector<double>.fromList([2.4, 1.6, 8.4, 7.6]);
 
-      final lasso = fitLasso(x, yWithNoise, alpha: 0.5);
+      final lasso = RegularizedRegression.fitLasso(x, yWithNoise, alpha: 0.5);
       check(lasso.converged).isTrue;
       check(lasso.intercept).isCloseTo(5.0, 1e-12);
       // Soft threshold S(3.0, 0.5) = 2.5; S(-0.4, 0.5) = 0.0
@@ -126,23 +126,23 @@ void main() {
         ]);
         final y = Vector<double>.fromList([3.0, 5.0, 7.0, 9.0, 11.0, 13.0]);
 
-        final cv = fitLasso(
+        final cv = RegularizedRegression.fitLasso(
           x,
           y,
-          alphas: [1e-4, 5.0, 0.5],
-          cvFolds: 3,
+          alphas: const [1e-4, 5.0, 0.5],
+          crossValidationFolds: 3,
           standardize: true,
         );
         check(cv.alpha).equals(1e-4);
         check(cv.coefficients[1]).equals(0.0); // Zero-variance column
-        check(cv.cvScores!.length).equals(3);
+        check(cv.crossValidationScores!.length).equals(3);
 
         // Equality & toString
-        final same = fitLasso(
+        final same = RegularizedRegression.fitLasso(
           x,
           y,
-          alphas: [1e-4, 5.0, 0.5],
-          cvFolds: 3,
+          alphas: const [1e-4, 5.0, 0.5],
+          crossValidationFolds: 3,
           standardize: true,
         );
         check(cv == same).isTrue;
@@ -150,13 +150,24 @@ void main() {
         check(cv.toString()).contains('alpha');
 
         // Validation errors
-        check(() => fitRidge(x, y, alpha: -1.0)).throws<ArgumentError>();
-        check(() => fitRidge(x, y, alphas: const [])).throws<ArgumentError>();
-        check(() => fitRidge(x, y, alphas: [0.1], cvFolds: 1))
+        check(() => RegularizedRegression.fitRidge(x, y, alpha: -1.0))
             .throws<ArgumentError>();
-        check(() => fitLasso(x, y, alpha: double.nan)).throws<ArgumentError>();
-        check(() => fitLasso(x, y, maxIterations: 0)).throws<ArgumentError>();
-        check(() => fitLasso(x, y, tolerance: -1.0)).throws<ArgumentError>();
+        check(() => RegularizedRegression.fitRidge(x, y, alphas: const []))
+            .throws<ArgumentError>();
+        check(
+          () => RegularizedRegression.fitRidge(
+            x,
+            y,
+            alphas: const [0.1],
+            crossValidationFolds: 1,
+          ),
+        ).throws<ArgumentError>();
+        check(() => RegularizedRegression.fitLasso(x, y, alpha: double.nan))
+            .throws<ArgumentError>();
+        check(() => RegularizedRegression.fitLasso(x, y, maxIterations: 0))
+            .throws<ArgumentError>();
+        check(() => RegularizedRegression.fitLasso(x, y, tolerance: -1.0))
+            .throws<ArgumentError>();
       },
     );
   });

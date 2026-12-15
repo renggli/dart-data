@@ -25,7 +25,7 @@ Use solution-oriented top-level entrypoints parameterized by typed method enums 
 
 - **30 Probability Distributions**: 16 continuous + 9 discrete univariate (including `CategoricalDistribution`) and 5 multivariate (`MultivariateNormalDistribution`, `DirichletDistribution`, `MultinomialDistribution`, `MultivariateStudentDistribution`, `WishartDistribution`), with `.probability`, `.logProbability`, `.cumulativeProbability`, `.survival`, `.inverseCumulativeProbability`, `.sample()`, and MLE `.fit(...)` factories.
 - **Hypothesis & Multiple Testing**: `oneSampleTTest`, `twoSampleTTest`, `pairedTTest`, `oneWayAnovaTest`, `kruskalWallisTest`, `chiSquaredTest`, `fisherExactTest`, `shapiroWilkTest`, `mannWhitneyUTest`, `kolmogorovSmirnovTest`, `wilcoxonSignedRankTest`, `jarqueBeraTest`, and `adjustPValues` (`MultipleTestingMethod.benjaminiHochberg`, `holm`, `bonferroni`, `benjaminiYekutieli`).
-- **Regression, KDE, Time Series & Resampling**: `OrdinaryLeastSquares.fit`, `fitGlm` (`GlmFamily`), `fitRidge` / `fitLasso` with k-fold CV, `KernelDensity.fit`, FFT-accelerated `acf`/`pacf`/`ljungBoxTest`, `pca`, `Bootstrap`, and `Jackknife`.
+- **Regression, KDE, Time Series & Resampling**: `OrdinaryLeastSquares.fit`, `GeneralizedLinearModel.fit` (`GlmFamily`), `RegularizedRegression.fitRidge` / `fitLasso` with k-fold CV, `KernelDensity.fit`, FFT-accelerated `autocorrelation`/`partialAutocorrelation`/`ljungBoxTest`, `pca`, `Bootstrap`, and `Jackknife`.
 
 ```dart
 import 'dart:math' as math;

@@ -431,12 +431,12 @@ extension type Float64Tensor._(Tensor<double> _tensor)
   );
 
   /// Computes the product of elements along [axis], or globally if `null`.
-  Float64Tensor prod({
+  Float64Tensor product({
     int? axis,
     bool keepDims = false,
     Float64Tensor? target,
   }) => Float64Tensor._(
-    _tensor.prod(axis: axis, keepDims: keepDims, target: target?._tensor),
+    _tensor.product(axis: axis, keepDims: keepDims, target: target?._tensor),
   );
 
   /// Computes the arithmetic mean along [axis], or globally if `null`.

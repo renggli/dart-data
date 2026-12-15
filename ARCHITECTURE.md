@@ -214,7 +214,7 @@ This document describes the achieved architecture across all subsystems of `pack
     - `CholeskyMatrixExtension<T>` in `cholesky.dart` (`.cholesky`)
     - `LuMatrixExtension<T>` in `lu.dart` (`.lu`, `.determinant`, `.inverse`; `Matrix.inverse` delegates directly to `solve(identity)` for LAPACK `dgesv` acceleration)
     - `QrMatrixExtension<T>` in `qr.dart` (`.qr`)
-    - `SvdMatrixExtension<T extends num>` in `svd.dart` (`.svd`, `.pseudoinverse({tolerance})`)
+    - `SvdMatrixExtension<T extends num>` in `svd.dart` (`.svd({computeVectors, fullMatrices})`, `.pseudoinverse({tolerance})`)
     - `EigenvalueMatrixExtension<T extends num>` and `ComplexEigenvalueMatrixExtension` in `eigenvalue.dart` (`.eigenvalue`)
     - `MatrixNormExtension<T extends num>` in `norm.dart` (`normFrobenius`, `norm1`, `norm2`, `normInfinity`, `conditionNumber`, `rank`, `nullSpace`)
     - `MatrixFunctionsExtension<T extends num>` in `matrix_functions.dart` (`expm`, `sqrtm`, `logm`)
@@ -563,15 +563,15 @@ This document describes the achieved architecture across all subsystems of `pack
 - **Reasoning**: Linear, generalized linear, and penalized regression models built cleanly atop `package:data/linear.dart` decompositions without sacrificing numerical conditioning or out-of-sample hyperparameter tuning.
 - **Implementation & Constraints**:
   - `OrdinaryLeastSquares.fit`: Economy/thin SVD OLS estimator (`Rank`-aware pseudoinverse via `SingularValueDecomposition(..., fullMatrices: false)`) providing `coefficients`, `standardErrors`, `tStatistics`, `pValues`, `rSquared`, `adjustedRSquared`, `fStatistic`, `fPValue`, `leverage`, `varianceInflationFactors` (computed via a single `k × k` correlation-matrix `Blas.dsyrk` + Cholesky `Lapack.dpotrf` upper-triangular inverse diagonal, with thin-SVD fallback for collinear predictors), `confidenceIntervals`, and `predict`.
-  - `fitGlm` (`GlmFamily`, `GlmResult`): Iteratively reweighted least squares (IRLS) with step-halving line search using normal-equation `Blas.dsyrk` + `Blas.dgemv` + Cholesky solves (falling back to economy SVD when ill-conditioned) for `GlmFamily.gaussian` (identity link), `GlmFamily.binomial` (logit link), and `GlmFamily.poisson` (log link).
-  - `fitRidge` and `fitLasso` (`RegularizedRegressionResult`): L2 shrinkage via single economy-SVD spectral filtering (`σ_j / (σ_j² + λ)`) with hoisted `Uᵀ y` projections across the cross-validation alpha grid, and L1 coordinate descent with warm-started regularization paths and deterministic k-fold cross-validation (`alphas`, `cvFolds`, `standardize`).
+  - `GeneralizedLinearModel.fit` (`GlmFamily`): Iteratively reweighted least squares (IRLS) with step-halving line search using normal-equation `Blas.dsyrk` + `Blas.dgemv` + Cholesky solves (falling back to economy SVD when ill-conditioned) for `GlmFamily.gaussian` (identity link), `GlmFamily.binomial` (logit link), and `GlmFamily.poisson` (log link).
+  - `RegularizedRegression.fitRidge` and `RegularizedRegression.fitLasso`: L2 shrinkage via single economy-SVD spectral filtering (`σ_j / (σ_j² + λ)`) with hoisted `Uᵀ y` projections across the cross-validation alpha grid, and L1 coordinate descent with warm-started regularization paths and deterministic k-fold cross-validation (`alphas`, `crossValidationFolds`, `standardize`).
 
 ### 7.6 Kernel Density Estimation & Time-Series Diagnostics
 
 - **Reasoning**: Non-parametric density modeling and stationary autocorrelation diagnostics for residual and time-series validation.
 - **Implementation & Constraints**:
   - `KernelDensity.fit` (`KernelType`): One-dimensional KDE supporting `KernelType.gaussian` (log-sum-exp `logDensity` for underflow safety) and `KernelType.epanechnikov`, defaulting to Silverman's robust rule-of-thumb bandwidth (`0.9 * min(σ, IQR / 1.34) * n^(-1/5)`).
-  - `acf`, `pacf`, and `ljungBoxTest`: Sample autocorrelation using biased `n` normalization with automatic `Fft` Wiener-Khinchin acceleration (`n > 256 && maxLag > 32`), partial autocorrelation via Durbin-Levinson recursion, and the portmanteau Ljung-Box `Q` test evaluated against `χ²(h)`.
+  - `autocorrelation`, `partialAutocorrelation`, and `ljungBoxTest`: Sample autocorrelation using biased `n` normalization with automatic `Fft` Wiener-Khinchin acceleration (`n > 256 && maxLag > 32`), partial autocorrelation via Durbin-Levinson recursion, and the portmanteau Ljung-Box `Q` test evaluated against `χ²(h)`.
 
 ---
 

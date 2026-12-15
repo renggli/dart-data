@@ -374,7 +374,7 @@ void main() {
       final chol = a.cholesky;
       check(chol.isSymmetricPositiveDefinite).isTrue;
 
-      final svd = a.svd;
+      final svd = a.svd();
       check(svd.s.length).equals(2);
       check(svd.norm2).isGreaterThan(0.0);
 
@@ -397,7 +397,7 @@ void main() {
       final chol = a.cholesky;
       check(chol.isSymmetricPositiveDefinite).isTrue;
 
-      final svd = a.svd;
+      final svd = a.svd();
       check(svd.s.length).equals(2);
 
       final eig = a.eigenvalue;
@@ -419,7 +419,7 @@ void main() {
       final chol = a.cholesky;
       check(chol.isSymmetricPositiveDefinite).isTrue;
 
-      final svd = a.svd;
+      final svd = a.svd();
       check(svd.s.length).equals(2);
       check(svd.norm2).isGreaterThan(0.0);
 
@@ -472,7 +472,7 @@ void main() {
       // ignore: avoid_dynamic_calls
       check(() => (strMat as dynamic).cholesky).throws<NoSuchMethodError>();
       // ignore: avoid_dynamic_calls
-      check(() => (strMat as dynamic).svd).throws<NoSuchMethodError>();
+      check(() => (strMat as dynamic).svd()).throws<NoSuchMethodError>();
       // ignore: avoid_dynamic_calls
       check(() => (strMat as dynamic).eigenvalue).throws<NoSuchMethodError>();
     });

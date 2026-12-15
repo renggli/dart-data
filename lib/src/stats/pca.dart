@@ -23,7 +23,7 @@ final class PcaResult with ToStringPrinter {
     this.standardDeviation,
   });
 
-  /// Principal axes in feature space with shape `(nComponents, nFeatures)`.
+  /// Principal axes in feature space with shape `(componentCount, nFeatures)`.
   final Matrix<double> components;
 
   /// Amount of variance explained by each principal component.
@@ -150,8 +150,8 @@ final class PcaResult with ToStringPrinter {
 /// Fits Principal Component Analysis (PCA) on [data].
 ///
 /// Rows of [data] represent observations and columns represent features.
-/// When [nComponents] is omitted, retains `min(nSamples, nFeatures)`
-/// components; otherwise validates `1 <= nComponents <= nFeatures`. When
+/// When [componentCount] is omitted, retains `min(nSamples, nFeatures)`
+/// components; otherwise validates `1 <= componentCount <= nFeatures`. When
 /// [standardize] is true, scales each feature by its sample standard
 /// deviation before decomposition.
 ///
@@ -160,7 +160,11 @@ final class PcaResult with ToStringPrinter {
 /// matrices (`nSamples > 512`), enforcing deterministic eigenvector sign
 /// orientation. Throws [ArgumentError] or [RangeError] on invalid dimensions,
 /// component counts, or non-finite entries.
-PcaResult pca(Matrix<num> data, {int? nComponents, bool standardize = false}) {
+PcaResult pca(
+  Matrix<num> data, {
+  int? componentCount,
+  bool standardize = false,
+}) {
   final nSamples = data.rowCount;
   final nFeatures = data.columnCount;
   if (nSamples < 2) {
@@ -169,8 +173,13 @@ PcaResult pca(Matrix<num> data, {int? nComponents, bool standardize = false}) {
   if (nFeatures < 1) {
     throw ArgumentError('At least 1 feature required for PCA');
   }
-  final numComponents = nComponents ?? math.min(nSamples, nFeatures);
-  RangeError.checkValueInInterval(numComponents, 1, nFeatures, 'nComponents');
+  final numComponents = componentCount ?? math.min(nSamples, nFeatures);
+  RangeError.checkValueInInterval(
+    numComponents,
+    1,
+    nFeatures,
+    'componentCount',
+  );
 
   final meanVec = Vector<double>.filled(nFeatures, 0.0, type: DataType.float64);
   final stdVec = Vector<double>.filled(nFeatures, 1.0, type: DataType.float64);
@@ -275,7 +284,7 @@ PcaResult pca(Matrix<num> data, {int? nComponents, bool standardize = false}) {
       ..sort((a, b) => rawEigenvalues[b].compareTo(rawEigenvalues[a]));
 
     var totalVar = 0.0;
-    for (final val in rawEigenvalues) {
+    for (final val in rawEigenvalues.values) {
       if (val > 0.0) totalVar += val;
     }
 

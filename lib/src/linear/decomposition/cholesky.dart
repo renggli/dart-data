@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:more/number.dart' show Complex;
 
 import '../../acceleration/blas/blas.dart';
-import '../../acceleration/blas/cblas_constants.dart';
 import '../../acceleration/lapack/lapack.dart';
 import '../../type/data_type.dart';
 import '../matrix.dart';
@@ -126,7 +125,7 @@ final class CholeskyDecomposition<T> {
       }
     }
     final success = Lapack.spotrf(
-      uplo: cblasLower,
+      uplo: MatrixTriangle.lower,
       n: _n,
       a: aList,
       lda: math.max(1, _n),
@@ -149,7 +148,7 @@ final class CholeskyDecomposition<T> {
     }
 
     final success = Lapack.dpotrf(
-      uplo: cblasLower,
+      uplo: MatrixTriangle.lower,
       n: _n,
       a: aList,
       lda: math.max(1, _n),
@@ -290,10 +289,10 @@ final class CholeskyDecomposition<T> {
 
     // Solve L * Y = B
     Blas.dtrsm(
-      side: cblasLeft,
-      uplo: cblasLower,
-      transA: cblasNoTrans,
-      diag: cblasNonUnit,
+      side: BlasSide.left,
+      uplo: MatrixTriangle.lower,
+      transA: BlasTranspose.none,
+      diag: MatrixDiagonal.nonUnit,
       m: _n,
       n: nx,
       a: lData,
@@ -304,10 +303,10 @@ final class CholeskyDecomposition<T> {
 
     // Solve L^T * X = Y
     Blas.dtrsm(
-      side: cblasLeft,
-      uplo: cblasLower,
-      transA: cblasTrans,
-      diag: cblasNonUnit,
+      side: BlasSide.left,
+      uplo: MatrixTriangle.lower,
+      transA: BlasTranspose.transpose,
+      diag: MatrixDiagonal.nonUnit,
       m: _n,
       n: nx,
       a: lData,
@@ -332,10 +331,10 @@ final class CholeskyDecomposition<T> {
 
     // Solve L * Y = B
     Blas.strsm(
-      side: cblasLeft,
-      uplo: cblasLower,
-      transA: cblasNoTrans,
-      diag: cblasNonUnit,
+      side: BlasSide.left,
+      uplo: MatrixTriangle.lower,
+      transA: BlasTranspose.none,
+      diag: MatrixDiagonal.nonUnit,
       m: _n,
       n: nx,
       a: lData,
@@ -346,10 +345,10 @@ final class CholeskyDecomposition<T> {
 
     // Solve L^T * X = Y
     Blas.strsm(
-      side: cblasLeft,
-      uplo: cblasLower,
-      transA: cblasTrans,
-      diag: cblasNonUnit,
+      side: BlasSide.left,
+      uplo: MatrixTriangle.lower,
+      transA: BlasTranspose.transpose,
+      diag: MatrixDiagonal.nonUnit,
       m: _n,
       n: nx,
       a: lData,

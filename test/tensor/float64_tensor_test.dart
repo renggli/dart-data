@@ -377,7 +377,7 @@ void main() {
           [4.0, 5.0, 6.0],
         ]);
         check(m.sum(axis: 0).asTypedList).deepEquals([5.0, 7.0, 9.0]);
-        check(m.prod(axis: 0).asTypedList).deepEquals([4.0, 10.0, 18.0]);
+        check(m.product(axis: 0).asTypedList).deepEquals([4.0, 10.0, 18.0]);
         check(m.mean(axis: 1).asTypedList).deepEquals([2.0, 5.0]);
         check(m.min(axis: 1).asTypedList).deepEquals([1.0, 4.0]);
         check(m.max(axis: 0).asTypedList).deepEquals([4.0, 5.0, 6.0]);

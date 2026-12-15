@@ -14,7 +14,67 @@ import 'utils.dart';
 /// Fitted regularized linear regression model (Ridge or Lasso), with optional
 /// k-fold cross-validation metrics and out-of-sample prediction.
 @immutable
-final class RegularizedRegressionResult with ToStringPrinter {
+final class RegularizedRegression with ToStringPrinter {
+  /// Fits L2-regularized (Ridge) linear regression minimizing
+  /// `||y - β₀ - X β||₂² + α ||β||₂²` via SVD.
+  ///
+  /// When [alphas] is provided, selects the penalty with lowest k-fold
+  /// cross-validation MSE across [crossValidationFolds] contiguous folds while
+  /// reusing fold SVDs across all candidate penalties.
+  ///
+  /// Throws an [ArgumentError] if inputs are invalid, [alpha] or any candidate
+  /// in [alphas] is negative or non-finite, or [crossValidationFolds] is not
+  /// in `[2, n]`.
+  factory fitRidge(
+    Matrix<num> x,
+    Vector<num> y, {
+    double alpha = 1.0,
+    Iterable<double>? alphas,
+    int crossValidationFolds = 5,
+    bool intercept = true,
+    bool standardize = false,
+  }) => _fitRidge(
+    x,
+    y,
+    alpha: alpha,
+    alphas: alphas,
+    crossValidationFolds: crossValidationFolds,
+    intercept: intercept,
+    standardize: standardize,
+  );
+
+  /// Fits L1-regularized (Lasso) linear regression minimizing
+  /// `(1 / (2 n)) ||y - β₀ - X β||₂² + α ||β||₁` via cyclic coordinate descent.
+  ///
+  /// When [alphas] is provided, selects the penalty with lowest k-fold
+  /// cross-validation MSE across [crossValidationFolds] contiguous folds using
+  /// warm-started descending penalty paths.
+  ///
+  /// Throws an [ArgumentError] if inputs are invalid, [alpha] or any candidate
+  /// in [alphas] is negative or non-finite, [crossValidationFolds] is not in
+  /// `[2, n]`, or [maxIterations] / [tolerance] are invalid.
+  factory fitLasso(
+    Matrix<num> x,
+    Vector<num> y, {
+    double alpha = 1.0,
+    Iterable<double>? alphas,
+    int crossValidationFolds = 5,
+    bool intercept = true,
+    bool standardize = false,
+    int maxIterations = 1000,
+    double tolerance = 1e-8,
+  }) => _fitLasso(
+    x,
+    y,
+    alpha: alpha,
+    alphas: alphas,
+    crossValidationFolds: crossValidationFolds,
+    intercept: intercept,
+    standardize: standardize,
+    maxIterations: maxIterations,
+    tolerance: tolerance,
+  );
+
   const new _({
     required this.alpha,
     required this.featureCount,
@@ -25,8 +85,8 @@ final class RegularizedRegressionResult with ToStringPrinter {
     required this.fittedValues,
     required this.residuals,
     required this.rSquared,
-    required this.cvMse,
-    required this.cvScores,
+    required this.crossValidationMse,
+    required this.crossValidationScores,
     required this.iterations,
     required this.converged,
   });
@@ -59,10 +119,10 @@ final class RegularizedRegressionResult with ToStringPrinter {
   final double rSquared;
 
   /// Mean cross-validated MSE of the chosen [alpha] when `alphas` was given.
-  final double? cvMse;
+  final double? crossValidationMse;
 
   /// Cross-validated mean MSE for each candidate penalty in `alphas`.
-  final List<double>? cvScores;
+  final List<double>? crossValidationScores;
 
   /// Optimization iterations performed (`1` for closed-form SVD Ridge).
   final int iterations;
@@ -89,25 +149,30 @@ final class RegularizedRegressionResult with ToStringPrinter {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is RegularizedRegressionResult &&
+      other is RegularizedRegression &&
           alpha == other.alpha &&
           featureCount == other.featureCount &&
           observationCount == other.observationCount &&
           hasIntercept == other.hasIntercept &&
           intercept == other.intercept &&
           coefficients == other.coefficients &&
-          const ListEquality<double>().equals(cvScores, other.cvScores);
+          const ListEquality<double>().equals(
+            crossValidationScores,
+            other.crossValidationScores,
+          );
 
   @override
   int get hashCode => Object.hash(
-    RegularizedRegressionResult,
+    RegularizedRegression,
     alpha,
     featureCount,
     observationCount,
     hasIntercept,
     intercept,
     coefficients,
-    cvScores == null ? null : Object.hashAll(cvScores!),
+    crossValidationScores == null
+        ? null
+        : Object.hashAll(crossValidationScores!),
   );
 
   @override
@@ -116,24 +181,15 @@ final class RegularizedRegressionResult with ToStringPrinter {
     ..addValue(intercept, name: 'intercept')
     ..addValue(rSquared, name: 'rSquared')
     ..addValue(coefficients, name: 'coefficients')
-    ..addValue(cvMse, name: 'cvMse');
+    ..addValue(crossValidationMse, name: 'crossValidationMse');
 }
 
-/// Fits L2-regularized (Ridge) linear regression minimizing
-/// `||y - β₀ - X β||₂² + α ||β||₂²` via SVD.
-///
-/// When [alphas] is provided, selects the penalty with lowest k-fold
-/// cross-validation MSE across [cvFolds] contiguous folds while reusing fold
-/// SVDs across all candidate penalties.
-///
-/// Throws an [ArgumentError] if inputs are invalid, [alpha] or any candidate in
-/// [alphas] is negative or non-finite, or [cvFolds] is not in `[2, n]`.
-RegularizedRegressionResult fitRidge(
+RegularizedRegression _fitRidge(
   Matrix<num> x,
   Vector<num> y, {
   double alpha = 1.0,
   Iterable<double>? alphas,
-  int cvFolds = 5,
+  int crossValidationFolds = 5,
   bool intercept = true,
   bool standardize = false,
 }) {
@@ -141,14 +197,14 @@ RegularizedRegressionResult fitRidge(
   final candidates = _validatePenalties(alpha, alphas, allowZero: true);
 
   double chosenAlpha;
-  double? bestCvMse;
-  List<double>? cvScores;
+  double? bestCrossValidationMse;
+  List<double>? crossValidationScores;
 
   if (candidates == null) {
     chosenAlpha = alpha;
   } else {
-    _validateFolds(cvFolds, prepared.rows);
-    final folds = _splitFolds(prepared.rows, cvFolds);
+    _validateFolds(crossValidationFolds, prepared.rows);
+    final folds = _splitFolds(prepared.rows, crossValidationFolds);
     final mseSums = Float64List(candidates.length);
 
     for (final fold in folds) {
@@ -186,19 +242,19 @@ RegularizedRegressionResult fitRidge(
       }
     }
 
-    cvScores = List<double>.generate(
+    crossValidationScores = List<double>.generate(
       candidates.length,
       (i) => mseSums[i] / prepared.rows,
       growable: false,
     );
     var bestIdx = 0;
-    for (var i = 1; i < cvScores.length; i++) {
-      if (cvScores[i] < cvScores[bestIdx]) {
+    for (var i = 1; i < crossValidationScores.length; i++) {
+      if (crossValidationScores[i] < crossValidationScores[bestIdx]) {
         bestIdx = i;
       }
     }
     chosenAlpha = candidates[bestIdx];
-    bestCvMse = cvScores[bestIdx];
+    bestCrossValidationMse = crossValidationScores[bestIdx];
   }
 
   final fullPrep = _standardizeTrain(
@@ -225,29 +281,19 @@ RegularizedRegressionResult fitRidge(
     hasIntercept: intercept,
     intercept: fullFit.intercept,
     beta: fullFit.beta,
-    cvMse: bestCvMse,
-    cvScores: cvScores,
+    crossValidationMse: bestCrossValidationMse,
+    crossValidationScores: crossValidationScores,
     iterations: 1,
     converged: true,
   );
 }
 
-/// Fits L1-regularized (Lasso) linear regression minimizing
-/// `(1 / (2 n)) ||y - β₀ - X β||₂² + α ||β||₁` via cyclic coordinate descent.
-///
-/// When [alphas] is provided, selects the penalty with lowest k-fold
-/// cross-validation MSE across [cvFolds] contiguous folds using warm-started
-/// descending penalty paths.
-///
-/// Throws an [ArgumentError] if inputs are invalid, [alpha] or any candidate in
-/// [alphas] is negative or non-finite, [cvFolds] is not in `[2, n]`, or
-/// [maxIterations] / [tolerance] are invalid.
-RegularizedRegressionResult fitLasso(
+RegularizedRegression _fitLasso(
   Matrix<num> x,
   Vector<num> y, {
   double alpha = 1.0,
   Iterable<double>? alphas,
-  int cvFolds = 5,
+  int crossValidationFolds = 5,
   bool intercept = true,
   bool standardize = false,
   int maxIterations = 1000,
@@ -271,14 +317,14 @@ RegularizedRegressionResult fitLasso(
   final candidates = _validatePenalties(alpha, alphas, allowZero: true);
 
   double chosenAlpha;
-  double? bestCvMse;
-  List<double>? cvScores;
+  double? bestCrossValidationMse;
+  List<double>? crossValidationScores;
 
   if (candidates == null) {
     chosenAlpha = alpha;
   } else {
-    _validateFolds(cvFolds, prepared.rows);
-    final folds = _splitFolds(prepared.rows, cvFolds);
+    _validateFolds(crossValidationFolds, prepared.rows);
+    final folds = _splitFolds(prepared.rows, crossValidationFolds);
     final mseSums = Float64List(candidates.length);
     final descOrder = List<int>.generate(
       candidates.length,
@@ -323,19 +369,19 @@ RegularizedRegressionResult fitLasso(
       }
     }
 
-    cvScores = List<double>.generate(
+    crossValidationScores = List<double>.generate(
       candidates.length,
       (i) => mseSums[i] / prepared.rows,
       growable: false,
     );
     var bestIdx = 0;
-    for (var i = 1; i < cvScores.length; i++) {
-      if (cvScores[i] < cvScores[bestIdx]) {
+    for (var i = 1; i < crossValidationScores.length; i++) {
+      if (crossValidationScores[i] < crossValidationScores[bestIdx]) {
         bestIdx = i;
       }
     }
     chosenAlpha = candidates[bestIdx];
-    bestCvMse = cvScores[bestIdx];
+    bestCrossValidationMse = crossValidationScores[bestIdx];
   }
 
   final fullPrep = _standardizeTrain(
@@ -362,8 +408,8 @@ RegularizedRegressionResult fitLasso(
     hasIntercept: intercept,
     intercept: fullFit.intercept,
     beta: fullFit.beta,
-    cvMse: bestCvMse,
-    cvScores: cvScores,
+    crossValidationMse: bestCrossValidationMse,
+    crossValidationScores: crossValidationScores,
     iterations: fullFit.iterations,
     converged: fullFit.converged,
   );
@@ -439,12 +485,12 @@ List<double>? _validatePenalties(
   return list;
 }
 
-void _validateFolds(int cvFolds, int n) {
-  if (cvFolds < 2 || cvFolds > n) {
+void _validateFolds(int crossValidationFolds, int n) {
+  if (crossValidationFolds < 2 || crossValidationFolds > n) {
     throw ArgumentError.value(
-      cvFolds,
-      'cvFolds',
-      'cvFolds must satisfy 2 <= cvFolds <= observations ($n).',
+      crossValidationFolds,
+      'crossValidationFolds',
+      'crossValidationFolds must satisfy 2 <= crossValidationFolds <= observations ($n).',
     );
   }
 }
@@ -766,7 +812,7 @@ double _foldSquaredError(
   return sqErr;
 }
 
-RegularizedRegressionResult _buildResult({
+RegularizedRegression _buildResult({
   required double alpha,
   required Matrix<double> x,
   required Float64List y,
@@ -775,8 +821,8 @@ RegularizedRegressionResult _buildResult({
   required bool hasIntercept,
   required double intercept,
   required Float64List beta,
-  required double? cvMse,
-  required List<double>? cvScores,
+  required double? crossValidationMse,
+  required List<double>? crossValidationScores,
   required int iterations,
   required bool converged,
 }) {
@@ -810,7 +856,7 @@ RegularizedRegressionResult _buildResult({
   }
   final r2 = tss == 0.0 ? (sse == 0.0 ? 1.0 : 0.0) : (1.0 - sse / tss);
 
-  return RegularizedRegressionResult._(
+  return RegularizedRegression._(
     alpha: alpha,
     featureCount: cols,
     observationCount: rows,
@@ -820,8 +866,10 @@ RegularizedRegressionResult _buildResult({
     fittedValues: Vector<double>.fromList(fitted, type: DataType.float64),
     residuals: Vector<double>.fromList(resid, type: DataType.float64),
     rSquared: r2,
-    cvMse: cvMse,
-    cvScores: cvScores == null ? null : List<double>.unmodifiable(cvScores),
+    crossValidationMse: crossValidationMse,
+    crossValidationScores: crossValidationScores == null
+        ? null
+        : List<double>.unmodifiable(crossValidationScores),
     iterations: iterations,
     converged: converged,
   );

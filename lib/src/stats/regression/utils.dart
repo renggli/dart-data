@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../acceleration/blas/blas.dart';
 import '../../acceleration/lapack/lapack.dart';
 import '../../linear/matrix.dart';
 import '../../linear/vector.dart';
@@ -126,45 +127,54 @@ bool factorWellConditionedCholeskyUpper(
 /// Solves `(U^T * U) * x = b` given upper-triangular row-major Cholesky factor
 /// [u] of size `n x n` and right-hand side [b].
 Float64List solveCholeskyUpper(Float64List u, Float64List b, int n) {
-  final y = Float64List(n);
-  // Forward solve U^T * y = b.
-  for (var i = 0; i < n; i++) {
-    var sum = b[i];
-    for (var k = 0; k < i; k++) {
-      sum -= u[k * n + i] * y[k];
-    }
-    y[i] = sum / u[i * n + i];
-  }
-  // Backward solve U * x = y.
-  final x = Float64List(n);
-  for (var i = n - 1; i >= 0; i--) {
-    var sum = y[i];
-    final rowOff = i * n;
-    for (var k = i + 1; k < n; k++) {
-      sum -= u[rowOff + k] * x[k];
-    }
-    x[i] = sum / u[rowOff + i];
-  }
+  final x = Float64List.fromList(b.sublist(0, n));
+  if (n == 0) return x;
+  // Forward solve U^T * y = b, then backward solve U * x = y via BLAS dtrsv.
+  Blas.dtrsv(
+    uplo: MatrixTriangle.upper,
+    trans: BlasTranspose.transpose,
+    diag: MatrixDiagonal.nonUnit,
+    n: n,
+    a: u,
+    lda: n,
+    x: x,
+  );
+  Blas.dtrsv(
+    uplo: MatrixTriangle.upper,
+    trans: BlasTranspose.none,
+    diag: MatrixDiagonal.nonUnit,
+    n: n,
+    a: u,
+    lda: n,
+    x: x,
+  );
   return x;
 }
 
 /// Computes the diagonal entries of `(U^T * U)^{-1}` from an upper-triangular
 /// row-major Cholesky factor [u] of size `n x n`.
 Float64List choleskyUpperInverseDiagonal(Float64List u, int n) {
-  // Compute W = U^{-1} (upper triangular), then diag((U^T U)^{-1})_i = ||W[i, i:]||_2^2.
-  final w = Float64List(n * n);
-  for (var j = 0; j < n; j++) {
-    w[j * n + j] = 1.0 / u[j * n + j];
-    for (var i = j - 1; i >= 0; i--) {
-      var sum = 0.0;
-      final rowOff = i * n;
-      for (var k = i + 1; k <= j; k++) {
-        sum += u[rowOff + k] * w[k * n + j];
-      }
-      w[rowOff + j] = -sum / u[rowOff + i];
-    }
-  }
   final diag = Float64List(n);
+  if (n == 0) return diag;
+  // Compute W = U^{-1} via BLAS dtrsm (U * W = I), then
+  // diag((U^T U)^{-1})_i = ||W[i, i:]||_2^2.
+  final w = Float64List(n * n);
+  for (var i = 0; i < n; i++) {
+    w[i * n + i] = 1.0;
+  }
+  Blas.dtrsm(
+    side: BlasSide.left,
+    uplo: MatrixTriangle.upper,
+    transA: BlasTranspose.none,
+    diag: MatrixDiagonal.nonUnit,
+    m: n,
+    n: n,
+    alpha: 1.0,
+    a: u,
+    lda: n,
+    b: w,
+    ldb: n,
+  );
   for (var i = 0; i < n; i++) {
     var sumSq = 0.0;
     final rowOff = i * n;

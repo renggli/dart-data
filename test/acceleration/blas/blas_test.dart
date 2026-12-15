@@ -149,7 +149,7 @@ void main() {
       final x = Float64List.fromList([1.0, 1.0]);
       final y = Float64List(2);
       final ok = Blas.dgemv(
-        transA: cblasTrans,
+        transA: BlasTranspose.transpose,
         m: 2,
         n: 2,
         alpha: 1.0,
@@ -169,7 +169,7 @@ void main() {
       final x = Float64List.fromList([1.0, 1.0]);
       final y = Float64List(2);
       final ok = Blas.dgemv(
-        transA: cblasConjTrans,
+        transA: BlasTranspose.conjugateTranspose,
         m: 2,
         n: 2,
         alpha: 1.0,
@@ -229,9 +229,9 @@ void main() {
       final a = Float64List.fromList([2.0, 3.0, 0.0, 4.0]);
       final x = Float64List.fromList([1.0, 2.0]);
       final ok = Blas.dtrmv(
-        uplo: cblasUpper,
-        trans: cblasNoTrans,
-        diag: cblasNonUnit,
+        uplo: MatrixTriangle.upper,
+        trans: BlasTranspose.none,
+        diag: MatrixDiagonal.nonUnit,
         n: 2,
         a: a,
         lda: 2,
@@ -246,9 +246,9 @@ void main() {
       final a = Float32List.fromList([2.0, 3.0, 0.0, 4.0]);
       final x = Float32List.fromList([1.0, 2.0]);
       final ok = Blas.strmv(
-        uplo: cblasUpper,
-        trans: cblasNoTrans,
-        diag: cblasNonUnit,
+        uplo: MatrixTriangle.upper,
+        trans: BlasTranspose.none,
+        diag: MatrixDiagonal.nonUnit,
         n: 2,
         a: a,
         lda: 2,
@@ -264,7 +264,7 @@ void main() {
       final x = Float64List.fromList([1.0, 2.0]);
       final y = Float64List.fromList([3.0, 4.0]);
       final okUpper = Blas.dsyr2(
-        uplo: cblasUpper,
+        uplo: MatrixTriangle.upper,
         n: 2,
         alpha: 1.0,
         x: x,
@@ -280,7 +280,7 @@ void main() {
 
       final aLower = Float64List(4);
       final okLower = Blas.dsyr2(
-        uplo: cblasLower,
+        uplo: MatrixTriangle.lower,
         n: 2,
         alpha: 1.0,
         x: x,
@@ -326,7 +326,7 @@ void main() {
       final b = Float64List.fromList([5.0, 6.0, 7.0, 8.0]);
       final c = Float64List(4);
       final ok = Blas.dgemm(
-        transA: cblasTrans,
+        transA: BlasTranspose.transpose,
         m: 2,
         n: 2,
         k: 2,
@@ -351,7 +351,7 @@ void main() {
       final b = Float64List.fromList([5.0, 6.0, 7.0, 8.0]);
       final c = Float64List(4);
       final ok = Blas.dgemm(
-        transA: cblasConjTrans,
+        transA: BlasTranspose.conjugateTranspose,
         m: 2,
         n: 2,
         k: 2,
@@ -399,8 +399,8 @@ void main() {
       final a = Float64List.fromList([1.0, 2.0, 3.0, 4.0]);
       final c = Float64List(4);
       final ok = Blas.dsyrk(
-        uplo: cblasUpper,
-        trans: cblasNoTrans,
+        uplo: MatrixTriangle.upper,
+        trans: BlasTranspose.none,
         n: 2,
         k: 2,
         alpha: 1.0,
@@ -420,8 +420,8 @@ void main() {
       final a = Float32List.fromList([1.0, 2.0, 3.0, 4.0]);
       final c = Float32List(4);
       final ok = Blas.ssyrk(
-        uplo: cblasUpper,
-        trans: cblasNoTrans,
+        uplo: MatrixTriangle.upper,
+        trans: BlasTranspose.none,
         n: 2,
         k: 2,
         alpha: 1.0,
@@ -442,8 +442,8 @@ void main() {
       final b = Float64List.fromList([1.0, 2.0, 3.0, 4.0]);
       final c = Float64List(4);
       final ok = Blas.dsymm(
-        side: cblasLeft,
-        uplo: cblasUpper,
+        side: BlasSide.left,
+        uplo: MatrixTriangle.upper,
         m: 2,
         n: 2,
         alpha: 1.0,
@@ -467,8 +467,8 @@ void main() {
       final b = Float32List.fromList([1.0, 2.0, 3.0, 4.0]);
       final c = Float32List(4);
       final ok = Blas.ssymm(
-        side: cblasLeft,
-        uplo: cblasUpper,
+        side: BlasSide.left,
+        uplo: MatrixTriangle.upper,
         m: 2,
         n: 2,
         alpha: 1.0,
@@ -491,10 +491,10 @@ void main() {
       final a = Float64List.fromList([2.0, 3.0, 0.0, 4.0]);
       final b = Float64List.fromList([1.0, 2.0, 3.0, 4.0]);
       final ok = Blas.dtrmm(
-        side: cblasLeft,
-        uplo: cblasUpper,
-        transA: cblasNoTrans,
-        diag: cblasNonUnit,
+        side: BlasSide.left,
+        uplo: MatrixTriangle.upper,
+        transA: BlasTranspose.none,
+        diag: MatrixDiagonal.nonUnit,
         m: 2,
         n: 2,
         alpha: 1.0,
@@ -514,10 +514,10 @@ void main() {
       final a = Float32List.fromList([2.0, 3.0, 0.0, 4.0]);
       final b = Float32List.fromList([1.0, 2.0, 3.0, 4.0]);
       final ok = Blas.strmm(
-        side: cblasLeft,
-        uplo: cblasUpper,
-        transA: cblasNoTrans,
-        diag: cblasNonUnit,
+        side: BlasSide.left,
+        uplo: MatrixTriangle.upper,
+        transA: BlasTranspose.none,
+        diag: MatrixDiagonal.nonUnit,
         m: 2,
         n: 2,
         alpha: 1.0,
@@ -662,7 +662,7 @@ void main() {
 
         final yTrans = Float64List.fromList([10.0, 20.0]);
         final okGemvTrans = Blas.dgemv(
-          transA: cblasConjTrans,
+          transA: BlasTranspose.conjugateTranspose,
           m: 0,
           n: 2,
           a: Float64List(0),
@@ -813,10 +813,6 @@ void main() {
       final vec = Float64List(2);
       check(() => Blas.dgemv(m: 2, n: 2, a: mat, lda: 1, x: vec, y: vec))
           .throws<ArgumentError>();
-      check(
-        () =>
-            Blas.dgemv(transA: 999, m: 2, n: 2, a: mat, lda: 2, x: vec, y: vec),
-      ).throws<ArgumentError>();
       check(() => Blas.ddot(n: 2, x: vec, incX: 0, y: vec))
           .throws<ArgumentError>();
       check(
@@ -932,12 +928,12 @@ void main() {
       const m = 70;
       const n = 67;
       const k = 73;
-      for (final transA in [cblasNoTrans, cblasTrans]) {
-        for (final transB in [cblasNoTrans, cblasTrans]) {
-          final aRows = transA == cblasNoTrans ? m : k;
-          final aCols = transA == cblasNoTrans ? k : m;
-          final bRows = transB == cblasNoTrans ? k : n;
-          final bCols = transB == cblasNoTrans ? n : k;
+      for (final transA in [BlasTranspose.none, BlasTranspose.transpose]) {
+        for (final transB in [BlasTranspose.none, BlasTranspose.transpose]) {
+          final aRows = transA == BlasTranspose.none ? m : k;
+          final aCols = transA == BlasTranspose.none ? k : m;
+          final bRows = transB == BlasTranspose.none ? k : n;
+          final bCols = transB == BlasTranspose.none ? n : k;
           final a = Float32List.fromList(
             List<double>.generate(aRows * aCols, (i) => ((i % 7) + 1) * 0.25),
           );
@@ -945,7 +941,7 @@ void main() {
             List<double>.generate(bRows * bCols, (i) => ((i % 5) + 1) * 0.5),
           );
           final c = Float32List(m * n)..fillRange(0, m * n, 1.0);
-          final beta = transA == cblasNoTrans ? 0.0 : 2.0;
+          final beta = transA == BlasTranspose.none ? 0.0 : 2.0;
           check(
             Blas.sgemm(
               transA: transA,
@@ -965,8 +961,8 @@ void main() {
           ).isTrue;
           var ref00 = beta * 1.0;
           for (var p = 0; p < k; p++) {
-            final a0 = transA == cblasNoTrans ? a[p] : a[p * aCols];
-            final b0 = transB == cblasNoTrans ? b[p * bCols] : b[p];
+            final a0 = transA == BlasTranspose.none ? a[p] : a[p * aCols];
+            final b0 = transB == BlasTranspose.none ? b[p * bCols] : b[p];
             ref00 += a0 * b0;
           }
           check(c[0]).isCloseTo(ref00, 1e-3);
@@ -978,12 +974,12 @@ void main() {
       const m = 70;
       const n = 67;
       const k = 73;
-      for (final transA in [cblasNoTrans, cblasTrans]) {
-        for (final transB in [cblasNoTrans, cblasTrans]) {
-          final aRows = transA == cblasNoTrans ? m : k;
-          final aCols = transA == cblasNoTrans ? k : m;
-          final bRows = transB == cblasNoTrans ? k : n;
-          final bCols = transB == cblasNoTrans ? n : k;
+      for (final transA in [BlasTranspose.none, BlasTranspose.transpose]) {
+        for (final transB in [BlasTranspose.none, BlasTranspose.transpose]) {
+          final aRows = transA == BlasTranspose.none ? m : k;
+          final aCols = transA == BlasTranspose.none ? k : m;
+          final bRows = transB == BlasTranspose.none ? k : n;
+          final bCols = transB == BlasTranspose.none ? n : k;
           final a = Float64List.fromList(
             List<double>.generate(aRows * aCols, (i) => ((i % 7) + 1) * 0.25),
           );
@@ -1010,8 +1006,8 @@ void main() {
           ).isTrue;
           var ref00 = 2.0 * 1.0;
           for (var p = 0; p < k; p++) {
-            final a0 = transA == cblasNoTrans ? a[p] : a[p * aCols];
-            final b0 = transB == cblasNoTrans ? b[p * bCols] : b[p];
+            final a0 = transA == BlasTranspose.none ? a[p] : a[p * aCols];
+            final b0 = transB == BlasTranspose.none ? b[p * bCols] : b[p];
             ref00 += a0 * b0;
           }
           check(c[0]).isCloseTo(ref00, 1e-10);
@@ -1023,7 +1019,7 @@ void main() {
       final y32 = Float32List.fromList([2.0, 3.0]);
       check(
         Blas.sgemv(
-          transA: cblasTrans,
+          transA: BlasTranspose.transpose,
           m: 2,
           n: 2,
           alpha: 1.0,
@@ -1070,9 +1066,9 @@ void main() {
     accelerationTest('dtrmv/dtrsv and strmv/strsv invert each other', () {
       final a64 = Float64List.fromList([2.0, 3.0, 4.0, 5.0]);
       final a32 = Float32List.fromList(a64);
-      for (final uplo in [cblasUpper, cblasLower]) {
-        for (final trans in [cblasNoTrans, cblasTrans]) {
-          for (final diag in [cblasNonUnit, cblasUnit]) {
+      for (final uplo in [MatrixTriangle.upper, MatrixTriangle.lower]) {
+        for (final trans in [BlasTranspose.none, BlasTranspose.transpose]) {
+          for (final diag in [MatrixDiagonal.nonUnit, MatrixDiagonal.unit]) {
             final xd = Float64List.fromList([1.0, 2.0]);
             check(
               Blas.dtrmv(
@@ -1136,7 +1132,14 @@ void main() {
       final l64 = Float64List.fromList([2.0, 0.0, 3.0, 4.0]);
       final x64 = Float64List.fromList([11.0, 2.0]);
       check(
-        Blas.dtrsv(uplo: cblasLower, n: 2, a: l64, lda: 2, x: x64, incX: -1),
+        Blas.dtrsv(
+          uplo: MatrixTriangle.lower,
+          n: 2,
+          a: l64,
+          lda: 2,
+          x: x64,
+          incX: -1,
+        ),
       ).isTrue;
       check(x64[0]).isCloseTo(2.0, 1e-10);
       check(x64[1]).isCloseTo(1.0, 1e-10);
@@ -1144,7 +1147,7 @@ void main() {
       final x32 = Float32List.fromList([11.0, 2.0]);
       check(
         Blas.strsv(
-          uplo: cblasLower,
+          uplo: MatrixTriangle.lower,
           n: 2,
           a: Float32List.fromList(l64),
           lda: 2,
@@ -1159,10 +1162,10 @@ void main() {
     accelerationTest('dtrmm/dtrsm and strmm/strsm invert each other', () {
       final a64 = Float64List.fromList([2.0, 3.0, 4.0, 5.0]);
       final a32 = Float32List.fromList(a64);
-      for (final uplo in [cblasUpper, cblasLower]) {
-        for (final trans in [cblasNoTrans, cblasTrans]) {
-          for (final diag in [cblasNonUnit, cblasUnit]) {
-            for (final side in [cblasLeft, cblasRight]) {
+      for (final uplo in [MatrixTriangle.upper, MatrixTriangle.lower]) {
+        for (final trans in [BlasTranspose.none, BlasTranspose.transpose]) {
+          for (final diag in [MatrixDiagonal.nonUnit, MatrixDiagonal.unit]) {
+            for (final side in [BlasSide.left, BlasSide.right]) {
               final bd = Float64List.fromList([1.0, 2.0, 3.0, 4.0]);
               check(
                 Blas.dtrmm(
@@ -1265,7 +1268,7 @@ void main() {
       final syr2d = Float64List(4);
       check(
         Blas.dsyr2(
-          uplo: cblasLower,
+          uplo: MatrixTriangle.lower,
           n: 2,
           alpha: 2.0,
           x: Float64List.fromList([1.0, 2.0]),
@@ -1282,7 +1285,7 @@ void main() {
       final syr2f = Float32List(4);
       check(
         Blas.ssyr2(
-          uplo: cblasLower,
+          uplo: MatrixTriangle.lower,
           n: 2,
           alpha: 2.0,
           x: Float32List.fromList([1.0, 2.0]),
@@ -1300,8 +1303,8 @@ void main() {
     accelerationTest('dsyrk and ssyrk compute symmetric rank-k update', () {
       final mat2d = Float64List.fromList([2.0, 3.0, 4.0, 5.0]);
       final mat2f = Float32List.fromList(mat2d);
-      for (final uplo in [cblasUpper, cblasLower]) {
-        for (final trans in [cblasNoTrans, cblasTrans]) {
+      for (final uplo in [MatrixTriangle.upper, MatrixTriangle.lower]) {
+        for (final trans in [BlasTranspose.none, BlasTranspose.transpose]) {
           final cd = Float64List.fromList([1.0, 0.0, 0.0, 1.0]);
           check(
             Blas.dsyrk(
@@ -1370,10 +1373,10 @@ void main() {
         // Left: A * B = [2*1+3*3, 2*2+3*4; 3*1+5*3, 3*2+5*4] = [11, 16, 18, 26]
         // Right: B * A = [1*2+2*3, 1*3+2*5; 3*2+4*3, 3*3+4*5] = [8, 13, 18, 29]
         for (final (uplo, aMat) in [
-          (cblasUpper, aUpper),
-          (cblasLower, aLower),
+          (MatrixTriangle.upper, aUpper),
+          (MatrixTriangle.lower, aLower),
         ]) {
-          for (final side in [cblasLeft, cblasRight]) {
+          for (final side in [BlasSide.left, BlasSide.right]) {
             final c64 = Float64List(4)..fillRange(0, 4, 2.0);
             check(
               Blas.dsymm(
@@ -1391,7 +1394,7 @@ void main() {
                 ldc: 2,
               ),
             ).isTrue;
-            final expected = side == cblasLeft
+            final expected = side == BlasSide.left
                 ? [12.0, 17.0, 19.0, 27.0]
                 : [9.0, 14.0, 19.0, 30.0];
             for (var i = 0; i < 4; i++) {
@@ -1463,19 +1466,10 @@ void main() {
       final x64 = Float64List(2);
       final a32 = Float32List(4);
       final x32 = Float32List(2);
-      check(() => Blas.dtrsv(uplo: 999, n: 2, a: a64, lda: 2, x: x64))
-          .throws<ArgumentError>();
-      check(() => Blas.strsv(diag: 999, n: 2, a: a32, lda: 2, x: x32))
-          .throws<ArgumentError>();
       check(() => Blas.dtrsv(n: 2, a: a64, lda: 2, x: x64, incX: 0))
           .throws<ArgumentError>();
-      check(
-        () => Blas.dtrsm(side: 999, m: 2, n: 2, a: a64, lda: 2, b: a64, ldb: 2),
-      ).throws<ArgumentError>();
-      check(
-        () =>
-            Blas.strsm(transA: 999, m: 2, n: 2, a: a32, lda: 2, b: a32, ldb: 2),
-      ).throws<ArgumentError>();
+      check(() => Blas.strsv(n: 2, a: a32, lda: 2, x: x32, incX: 0))
+          .throws<ArgumentError>();
       check(
         () => Blas.dtrsm(m: 2, n: 2, a: Float64List(2), lda: 2, b: a64, ldb: 2),
       ).throws<RangeError>();
@@ -1521,59 +1515,73 @@ void main() {
       check(y[1].b).isCloseTo(1.0, 1e-12);
     });
 
-    accelerationTest('zgemv supports cblasTrans without conjugation', () {
-      final a = Float64ComplexList.fromList([
-        const Complex(1, 2),
-        const Complex(3, 4),
-        const Complex(5, 6),
-        const Complex(7, 8),
-      ]);
-      final x = Float64ComplexList.fromList([
-        const Complex(1, 0),
-        const Complex(0, 1),
-      ]);
-      final y = Float64ComplexList(2);
-      check(
-        Blas.zgemv(transA: cblasTrans, m: 2, n: 2, a: a, lda: 2, x: x, y: y),
-      ).isTrue;
-      // row 0 of A^T * x = (1+2i)*1 + (5+6i)*i = -5 + 7i
-      check(y[0].a).isCloseTo(-5.0, 1e-12);
-      check(y[0].b).isCloseTo(7.0, 1e-12);
-      // row 1 of A^T * x = (3+4i)*1 + (7+8i)*i = -5 + 11i
-      check(y[1].a).isCloseTo(-5.0, 1e-12);
-      check(y[1].b).isCloseTo(11.0, 1e-12);
-    });
+    accelerationTest(
+      'zgemv supports BlasTranspose.transpose without conjugation',
+      () {
+        final a = Float64ComplexList.fromList([
+          const Complex(1, 2),
+          const Complex(3, 4),
+          const Complex(5, 6),
+          const Complex(7, 8),
+        ]);
+        final x = Float64ComplexList.fromList([
+          const Complex(1, 0),
+          const Complex(0, 1),
+        ]);
+        final y = Float64ComplexList(2);
+        check(
+          Blas.zgemv(
+            transA: BlasTranspose.transpose,
+            m: 2,
+            n: 2,
+            a: a,
+            lda: 2,
+            x: x,
+            y: y,
+          ),
+        ).isTrue;
+        // row 0 of A^T * x = (1+2i)*1 + (5+6i)*i = -5 + 7i
+        check(y[0].a).isCloseTo(-5.0, 1e-12);
+        check(y[0].b).isCloseTo(7.0, 1e-12);
+        // row 1 of A^T * x = (3+4i)*1 + (7+8i)*i = -5 + 11i
+        check(y[1].a).isCloseTo(-5.0, 1e-12);
+        check(y[1].b).isCloseTo(11.0, 1e-12);
+      },
+    );
 
-    accelerationTest('zgemv supports cblasConjTrans with conjugation', () {
-      final a = Float64ComplexList.fromList([
-        const Complex(1, 2),
-        const Complex(3, 4),
-        const Complex(5, 6),
-        const Complex(7, 8),
-      ]);
-      final x = Float64ComplexList.fromList([
-        const Complex(1, 0),
-        const Complex(0, 1),
-      ]);
-      final y = Float64ComplexList(2);
-      check(
-        Blas.zgemv(
-          transA: cblasConjTrans,
-          m: 2,
-          n: 2,
-          a: a,
-          lda: 2,
-          x: x,
-          y: y,
-        ),
-      ).isTrue;
-      // row 0 of A^H * x = (1-2i)*1 + (5-6i)*i = 7 + 3i
-      check(y[0].a).isCloseTo(7.0, 1e-12);
-      check(y[0].b).isCloseTo(3.0, 1e-12);
-      // row 1 of A^H * x = (3-4i)*1 + (7-8i)*i = 11 + 3i
-      check(y[1].a).isCloseTo(11.0, 1e-12);
-      check(y[1].b).isCloseTo(3.0, 1e-12);
-    });
+    accelerationTest(
+      'zgemv supports BlasTranspose.conjugateTranspose with conjugation',
+      () {
+        final a = Float64ComplexList.fromList([
+          const Complex(1, 2),
+          const Complex(3, 4),
+          const Complex(5, 6),
+          const Complex(7, 8),
+        ]);
+        final x = Float64ComplexList.fromList([
+          const Complex(1, 0),
+          const Complex(0, 1),
+        ]);
+        final y = Float64ComplexList(2);
+        check(
+          Blas.zgemv(
+            transA: BlasTranspose.conjugateTranspose,
+            m: 2,
+            n: 2,
+            a: a,
+            lda: 2,
+            x: x,
+            y: y,
+          ),
+        ).isTrue;
+        // row 0 of A^H * x = (1-2i)*1 + (5-6i)*i = 7 + 3i
+        check(y[0].a).isCloseTo(7.0, 1e-12);
+        check(y[0].b).isCloseTo(3.0, 1e-12);
+        // row 1 of A^H * x = (3-4i)*1 + (7-8i)*i = 11 + 3i
+        check(y[1].a).isCloseTo(11.0, 1e-12);
+        check(y[1].b).isCloseTo(3.0, 1e-12);
+      },
+    );
 
     accelerationTest('zgemv handles negative strides and offsets', () {
       final a = Float64ComplexList.fromList([
@@ -1615,8 +1623,6 @@ void main() {
       final a = Float64ComplexList(4);
       final x = Float64ComplexList(2);
       final y = Float64ComplexList(2);
-      check(() => Blas.zgemv(transA: 999, m: 2, n: 2, a: a, lda: 2, x: x, y: y))
-          .throws<ArgumentError>();
       check(() => Blas.zgemv(m: 2, n: 2, a: a, lda: 2, x: x, incX: 0, y: y))
           .throws<ArgumentError>();
       check(
@@ -1690,8 +1696,8 @@ void main() {
         ]);
         check(
           Blas.zgemm(
-            transA: cblasConjTrans,
-            transB: cblasTrans,
+            transA: BlasTranspose.conjugateTranspose,
+            transB: BlasTranspose.transpose,
             m: 2,
             n: 2,
             k: 2,
@@ -1718,20 +1724,6 @@ void main() {
 
     test('zgemm validates arguments and bounds', () {
       final a = Float64ComplexList(4);
-      check(
-        () => Blas.zgemm(
-          transB: 999,
-          m: 2,
-          n: 2,
-          k: 2,
-          a: a,
-          lda: 2,
-          b: a,
-          ldb: 2,
-          c: a,
-          ldc: 2,
-        ),
-      ).throws<ArgumentError>();
       check(
         () => Blas.zgemm(
           m: 2,

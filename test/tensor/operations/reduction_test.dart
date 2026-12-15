@@ -54,9 +54,9 @@ void main() {
 
     test('prod, all, and any reductions', () {
       final t = Tensor<int>.fromIterable([1, 2, 3, 4], shape: [2, 2]);
-      check(t.prod().getValue([])).equals(24);
-      check(t.prod(axis: 0).toFlatList()).deepEquals([3, 8]);
-      check(t.prod(axis: 1, keepDims: true).shape).deepEquals([2, 1]);
+      check(t.product().getValue([])).equals(24);
+      check(t.product(axis: 0).toFlatList()).deepEquals([3, 8]);
+      check(t.product(axis: 1, keepDims: true).shape).deepEquals([2, 1]);
 
       final b = Tensor<bool>.fromObject([
         [true, false],
@@ -553,5 +553,151 @@ void main() {
         check(twoNans.sortIndices().toFlatList()).deepEquals([0, 1]);
       },
     );
+
+    test('sort matches double.compareTo on signed zeros and handles large introsort inputs', () {
+      final signedZeros = Tensor<double>.fromIterable([
+        0.0,
+        -1.0,
+        -0.0,
+        double.nan,
+        0.0,
+        -0.0,
+        1.0,
+      ]);
+
+      final asc = signedZeros.sort(ascending: true).toFlatList();
+      check(asc[0]).equals(-1.0);
+      check(asc[1] == 0.0 && asc[1].isNegative).isTrue;
+      check(asc[2] == 0.0 && asc[2].isNegative).isTrue;
+      check(asc[3] == 0.0 && !asc[3].isNegative).isTrue;
+      check(asc[4] == 0.0 && !asc[4].isNegative).isTrue;
+      check(asc[5]).equals(1.0);
+      check(asc[6].isNaN).isTrue;
+
+      final desc = signedZeros.sort(ascending: false).toFlatList();
+      check(desc[0]).equals(1.0);
+      check(desc[1] == 0.0 && !desc[1].isNegative).isTrue;
+      check(desc[2] == 0.0 && !desc[2].isNegative).isTrue;
+      check(desc[3] == 0.0 && desc[3].isNegative).isTrue;
+      check(desc[4] == 0.0 && desc[4].isNegative).isTrue;
+      check(desc[5]).equals(-1.0);
+      check(desc[6].isNaN).isTrue;
+
+      // Verify ascending/descending parity with sortIndices on signed zeros.
+      final idxAsc = signedZeros.sortIndices(ascending: true).toFlatList();
+      for (var i = 0; i < asc.length - 1; i++) {
+        final byIdx = signedZeros.getValue([idxAsc[i]]);
+        check(asc[i]).equals(byIdx);
+        check(asc[i].isNegative).equals(byIdx.isNegative);
+      }
+
+      // Large organ-pipe / sawtooth float & int tensors exercise introsort partitioning.
+      final largeFloats = Tensor<double>.fromIterable([
+        for (var i = 0; i < 256; i++) ((i * 73) % 31).toDouble() - 15.0,
+      ]);
+      final sortedFloats = largeFloats.sort().toFlatList();
+      for (var i = 1; i < sortedFloats.length; i++) {
+        check(sortedFloats[i - 1]).isLessOrEqual(sortedFloats[i]);
+      }
+
+      final largeInts = Tensor<int>.fromIterable([
+        for (var i = 0; i < 256; i++) (i * 97) % 29 - 14,
+      ]);
+      final sortedInts = largeInts.sort(ascending: false).toFlatList();
+      for (var i = 1; i < sortedInts.length; i++) {
+        check(sortedInts[i - 1]).isGreaterOrEqual(sortedInts[i]);
+      }
+    });
+
+    test('sort triggers heapsort fallback on adversarial median-of-3 killer input', () {
+      // Build McIlroy median-of-3 killer permutation of length 64 so introsort
+      // exhausts its 2 * bitLength depth limit and falls back to heapsort.
+      const n = 64;
+      final idx = List<int>.generate(n, (i) => i);
+      final vals = List<int>.filled(n, -1);
+      var nextVal = 0;
+      var candidate = -1;
+      int cmp(int i, int j) {
+        if (vals[i] == -1 && vals[j] == -1) {
+          if (i == candidate) {
+            vals[i] = nextVal++;
+          } else {
+            vals[j] = nextVal++;
+          }
+        }
+        if (vals[i] == -1) {
+          candidate = i;
+          return 1;
+        }
+        if (vals[j] == -1) {
+          candidate = j;
+          return -1;
+        }
+        return vals[i].compareTo(vals[j]);
+      }
+
+      int med3(int x, int y, int z) => cmp(x, y) < 0
+          ? (cmp(y, z) < 0 ? y : (cmp(x, z) < 0 ? z : x))
+          : (cmp(x, z) < 0 ? x : (cmp(y, z) < 0 ? z : y));
+      void simulate(int lo, int hi) {
+        while (hi - lo > 16) {
+          final mid = lo + ((hi - lo) >> 1);
+          final pivot = med3(idx[lo], idx[mid], idx[hi]);
+          var lt = lo;
+          var i = lo;
+          var gt = hi;
+          while (i <= gt) {
+            final c = cmp(idx[i], pivot);
+            if (c < 0) {
+              final tmp = idx[i];
+              idx[i] = idx[lt];
+              idx[lt] = tmp;
+              lt++;
+              i++;
+            } else if (c > 0) {
+              final tmp = idx[i];
+              idx[i] = idx[gt];
+              idx[gt] = tmp;
+              gt--;
+            } else {
+              i++;
+            }
+          }
+          if (lt - lo < hi - gt) {
+            if (lo < lt - 1) simulate(lo, lt - 1);
+            lo = gt + 1;
+          } else {
+            if (gt + 1 < hi) simulate(gt + 1, hi);
+            hi = lt - 1;
+          }
+        }
+      }
+
+      simulate(0, n - 1);
+      for (var i = 0; i < n; i++) {
+        if (vals[i] == -1) vals[i] = nextVal++;
+      }
+      final negVals = [for (final v in vals) n - 1 - v];
+
+      final floatAsc = Tensor<double>.fromIterable([
+        for (final v in vals) v.toDouble(),
+      ]).sort(ascending: true).toFlatList();
+      final floatDesc = Tensor<double>.fromIterable([
+        for (final v in negVals) v.toDouble(),
+      ]).sort(ascending: false).toFlatList();
+      final intAsc = Tensor<int>.fromIterable(vals)
+          .sort(ascending: true)
+          .toFlatList();
+      final intDesc = Tensor<int>.fromIterable(negVals)
+          .sort(ascending: false)
+          .toFlatList();
+
+      for (var i = 0; i < n; i++) {
+        check(floatAsc[i]).equals(i.toDouble());
+        check(floatDesc[i]).equals((n - 1 - i).toDouble());
+        check(intAsc[i]).equals(i);
+        check(intDesc[i]).equals(n - 1 - i);
+      }
+    });
   });
 }

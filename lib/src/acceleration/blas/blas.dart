@@ -9,6 +9,65 @@ import 'blas_stub.dart' if (dart.library.ffi) 'blas_native.dart';
 import 'blas_validation.dart';
 import 'cblas_constants.dart';
 
+/// Matrix transposition option for [Blas] operations.
+enum BlasTranspose {
+  /// No transposition (`A`).
+  none(cblasNoTrans),
+
+  /// Matrix transpose (`A^T`).
+  transpose(cblasTrans),
+
+  /// Conjugate transpose (`A^H`).
+  conjugateTranspose(cblasConjTrans);
+
+  new(this.cblasValue);
+
+  /// Underlying CBLAS integer constant value.
+  final int cblasValue;
+}
+
+/// Triangular matrix storage part for [Blas] and LAPACK operations.
+enum MatrixTriangle {
+  /// Upper triangular part.
+  upper(cblasUpper),
+
+  /// Lower triangular part.
+  lower(cblasLower);
+
+  new(this.cblasValue);
+
+  /// Underlying CBLAS integer constant value.
+  final int cblasValue;
+}
+
+/// Diagonal assumption for triangular [Blas] operations.
+enum MatrixDiagonal {
+  /// General (non-unit) diagonal entries stored in the matrix.
+  nonUnit(cblasNonUnit),
+
+  /// Unit diagonal (all diagonal entries assumed equal to 1).
+  unit(cblasUnit);
+
+  new(this.cblasValue);
+
+  /// Underlying CBLAS integer constant value.
+  final int cblasValue;
+}
+
+/// Side on which a symmetric or triangular matrix multiplies in Level-3 [Blas].
+enum BlasSide {
+  /// Multiply on the left (`A * X` or `op(A) * X = alpha * B`).
+  left(cblasLeft),
+
+  /// Multiply on the right (`X * A` or `X * op(A) = alpha * B`).
+  right(cblasRight);
+
+  new(this.cblasValue);
+
+  /// Underlying CBLAS integer constant value.
+  final int cblasValue;
+}
+
 /// Basic Linear Algebra Subprograms (BLAS) covering vector-vector (Level 1),
 /// matrix-vector (Level 2), and matrix-matrix (Level 3) routines.
 ///
@@ -311,7 +370,7 @@ abstract final class Blas {
   /// Computes matrix-vector product `y := alpha * op(A) * x + beta * y` for
   /// [Float64List].
   static bool dgemv({
-    int transA = cblasNoTrans,
+    BlasTranspose transA = BlasTranspose.none,
     required int m,
     required int n,
     double alpha = 1.0,
@@ -326,13 +385,12 @@ abstract final class Blas {
     int yOffset = 0,
     int incY = 1,
   }) {
-    checkBlasTrans(transA, 'transA');
     checkBlasInc(incX, 'incX');
     checkBlasInc(incY, 'incY');
     checkBlasOffset(aOffset, a.length, 'aOffset');
     checkBlasOffset(xOffset, x.length, 'xOffset');
     checkBlasOffset(yOffset, y.length, 'yOffset');
-    final isTransA = transA == cblasTrans || transA == cblasConjTrans;
+    final isTransA = transA != BlasTranspose.none;
     final lenY = isTransA ? n : m;
     final lenX = isTransA ? m : n;
     checkBlasMatrixLeadingDim(lda, 'lda', n);
@@ -344,7 +402,7 @@ abstract final class Blas {
       operation: 'dgemv',
       isAvailable: isAvailable,
       accelerate: () => BlasNative.dgemv(
-        transA: transA,
+        transA: transA.cblasValue,
         m: m,
         n: n,
         alpha: alpha,
@@ -360,7 +418,7 @@ abstract final class Blas {
         incY: incY,
       ),
       fallback: () => BlasDart.dgemv(
-        transA: transA,
+        transA: transA.cblasValue,
         m: m,
         n: n,
         alpha: alpha,
@@ -381,7 +439,7 @@ abstract final class Blas {
   /// Computes matrix-vector product `y := alpha * op(A) * x + beta * y` for
   /// [Float32List].
   static bool sgemv({
-    int transA = cblasNoTrans,
+    BlasTranspose transA = BlasTranspose.none,
     required int m,
     required int n,
     double alpha = 1.0,
@@ -396,13 +454,12 @@ abstract final class Blas {
     int yOffset = 0,
     int incY = 1,
   }) {
-    checkBlasTrans(transA, 'transA');
     checkBlasInc(incX, 'incX');
     checkBlasInc(incY, 'incY');
     checkBlasOffset(aOffset, a.length, 'aOffset');
     checkBlasOffset(xOffset, x.length, 'xOffset');
     checkBlasOffset(yOffset, y.length, 'yOffset');
-    final isTransA = transA == cblasTrans || transA == cblasConjTrans;
+    final isTransA = transA != BlasTranspose.none;
     final lenY = isTransA ? n : m;
     final lenX = isTransA ? m : n;
     checkBlasMatrixLeadingDim(lda, 'lda', n);
@@ -414,7 +471,7 @@ abstract final class Blas {
       operation: 'sgemv',
       isAvailable: isAvailable,
       accelerate: () => BlasNative.sgemv(
-        transA: transA,
+        transA: transA.cblasValue,
         m: m,
         n: n,
         alpha: alpha,
@@ -430,7 +487,7 @@ abstract final class Blas {
         incY: incY,
       ),
       fallback: () => BlasDart.sgemv(
-        transA: transA,
+        transA: transA.cblasValue,
         m: m,
         n: n,
         alpha: alpha,
@@ -451,7 +508,7 @@ abstract final class Blas {
   /// Performs symmetric rank-2 update `A := alpha * x * y^T + alpha * y * x^T + A`
   /// for [Float64List] and mirrors the updated triangle across the diagonal.
   static bool dsyr2({
-    int uplo = cblasUpper,
+    MatrixTriangle uplo = MatrixTriangle.upper,
     required int n,
     required double alpha,
     required Float64List x,
@@ -464,7 +521,6 @@ abstract final class Blas {
     int aOffset = 0,
     required int lda,
   }) {
-    checkBlasUplo(uplo, 'uplo');
     checkBlasInc(incX, 'incX');
     checkBlasInc(incY, 'incY');
     checkBlasOffset(aOffset, a.length, 'aOffset');
@@ -479,7 +535,7 @@ abstract final class Blas {
       operation: 'dsyr2',
       isAvailable: isAvailable,
       accelerate: () => BlasNative.dsyr2(
-        uplo: uplo,
+        uplo: uplo.cblasValue,
         n: n,
         alpha: alpha,
         x: x,
@@ -493,7 +549,7 @@ abstract final class Blas {
         lda: lda,
       ),
       fallback: () => BlasDart.dsyr2(
-        uplo: uplo,
+        uplo: uplo.cblasValue,
         n: n,
         alpha: alpha,
         x: x,
@@ -512,7 +568,7 @@ abstract final class Blas {
   /// Performs symmetric rank-2 update `A := alpha * x * y^T + alpha * y * x^T + A`
   /// for [Float32List] and mirrors the updated triangle across the diagonal.
   static bool ssyr2({
-    int uplo = cblasUpper,
+    MatrixTriangle uplo = MatrixTriangle.upper,
     required int n,
     required double alpha,
     required Float32List x,
@@ -525,7 +581,6 @@ abstract final class Blas {
     int aOffset = 0,
     required int lda,
   }) {
-    checkBlasUplo(uplo, 'uplo');
     checkBlasInc(incX, 'incX');
     checkBlasInc(incY, 'incY');
     checkBlasOffset(aOffset, a.length, 'aOffset');
@@ -540,7 +595,7 @@ abstract final class Blas {
       operation: 'ssyr2',
       isAvailable: isAvailable,
       accelerate: () => BlasNative.ssyr2(
-        uplo: uplo,
+        uplo: uplo.cblasValue,
         n: n,
         alpha: alpha,
         x: x,
@@ -554,7 +609,7 @@ abstract final class Blas {
         lda: lda,
       ),
       fallback: () => BlasDart.ssyr2(
-        uplo: uplo,
+        uplo: uplo.cblasValue,
         n: n,
         alpha: alpha,
         x: x,
@@ -573,9 +628,9 @@ abstract final class Blas {
   /// Computes triangular matrix-vector multiplication `x := op(A) * x` for
   /// [Float64List].
   static bool dtrmv({
-    int uplo = cblasUpper,
-    int trans = cblasNoTrans,
-    int diag = cblasNonUnit,
+    MatrixTriangle uplo = MatrixTriangle.upper,
+    BlasTranspose trans = BlasTranspose.none,
+    MatrixDiagonal diag = MatrixDiagonal.nonUnit,
     required int n,
     required Float64List a,
     int aOffset = 0,
@@ -584,9 +639,6 @@ abstract final class Blas {
     int xOffset = 0,
     int incX = 1,
   }) {
-    checkBlasUplo(uplo, 'uplo');
-    checkBlasTrans(trans, 'trans');
-    checkBlasDiag(diag, 'diag');
     checkBlasInc(incX, 'incX');
     checkBlasOffset(aOffset, a.length, 'aOffset');
     checkBlasOffset(xOffset, x.length, 'xOffset');
@@ -598,9 +650,9 @@ abstract final class Blas {
       operation: 'dtrmv',
       isAvailable: isAvailable,
       accelerate: () => BlasNative.dtrmv(
-        uplo: uplo,
-        trans: trans,
-        diag: diag,
+        uplo: uplo.cblasValue,
+        trans: trans.cblasValue,
+        diag: diag.cblasValue,
         n: n,
         a: a,
         aOffset: aOffset,
@@ -610,9 +662,9 @@ abstract final class Blas {
         incX: incX,
       ),
       fallback: () => BlasDart.dtrmv(
-        uplo: uplo,
-        trans: trans,
-        diag: diag,
+        uplo: uplo.cblasValue,
+        trans: trans.cblasValue,
+        diag: diag.cblasValue,
         n: n,
         a: a,
         aOffset: aOffset,
@@ -627,9 +679,9 @@ abstract final class Blas {
   /// Computes triangular matrix-vector multiplication `x := op(A) * x` for
   /// [Float32List].
   static bool strmv({
-    int uplo = cblasUpper,
-    int trans = cblasNoTrans,
-    int diag = cblasNonUnit,
+    MatrixTriangle uplo = MatrixTriangle.upper,
+    BlasTranspose trans = BlasTranspose.none,
+    MatrixDiagonal diag = MatrixDiagonal.nonUnit,
     required int n,
     required Float32List a,
     int aOffset = 0,
@@ -638,9 +690,6 @@ abstract final class Blas {
     int xOffset = 0,
     int incX = 1,
   }) {
-    checkBlasUplo(uplo, 'uplo');
-    checkBlasTrans(trans, 'trans');
-    checkBlasDiag(diag, 'diag');
     checkBlasInc(incX, 'incX');
     checkBlasOffset(aOffset, a.length, 'aOffset');
     checkBlasOffset(xOffset, x.length, 'xOffset');
@@ -652,9 +701,9 @@ abstract final class Blas {
       operation: 'strmv',
       isAvailable: isAvailable,
       accelerate: () => BlasNative.strmv(
-        uplo: uplo,
-        trans: trans,
-        diag: diag,
+        uplo: uplo.cblasValue,
+        trans: trans.cblasValue,
+        diag: diag.cblasValue,
         n: n,
         a: a,
         aOffset: aOffset,
@@ -664,9 +713,9 @@ abstract final class Blas {
         incX: incX,
       ),
       fallback: () => BlasDart.strmv(
-        uplo: uplo,
-        trans: trans,
-        diag: diag,
+        uplo: uplo.cblasValue,
+        trans: trans.cblasValue,
+        diag: diag.cblasValue,
         n: n,
         a: a,
         aOffset: aOffset,
@@ -681,9 +730,9 @@ abstract final class Blas {
   /// Solves the triangular linear system `op(A) * x = b` in-place for
   /// [Float64List].
   static bool dtrsv({
-    int uplo = cblasUpper,
-    int trans = cblasNoTrans,
-    int diag = cblasNonUnit,
+    MatrixTriangle uplo = MatrixTriangle.upper,
+    BlasTranspose trans = BlasTranspose.none,
+    MatrixDiagonal diag = MatrixDiagonal.nonUnit,
     required int n,
     required Float64List a,
     int aOffset = 0,
@@ -692,9 +741,6 @@ abstract final class Blas {
     int xOffset = 0,
     int incX = 1,
   }) {
-    checkBlasUplo(uplo, 'uplo');
-    checkBlasTrans(trans, 'trans');
-    checkBlasDiag(diag, 'diag');
     checkBlasInc(incX, 'incX');
     checkBlasOffset(aOffset, a.length, 'aOffset');
     checkBlasOffset(xOffset, x.length, 'xOffset');
@@ -706,9 +752,9 @@ abstract final class Blas {
       operation: 'dtrsv',
       isAvailable: isAvailable,
       accelerate: () => BlasNative.dtrsv(
-        uplo: uplo,
-        trans: trans,
-        diag: diag,
+        uplo: uplo.cblasValue,
+        trans: trans.cblasValue,
+        diag: diag.cblasValue,
         n: n,
         a: a,
         aOffset: aOffset,
@@ -718,9 +764,9 @@ abstract final class Blas {
         incX: incX,
       ),
       fallback: () => BlasDart.dtrsv(
-        uplo: uplo,
-        trans: trans,
-        diag: diag,
+        uplo: uplo.cblasValue,
+        trans: trans.cblasValue,
+        diag: diag.cblasValue,
         n: n,
         a: a,
         aOffset: aOffset,
@@ -735,9 +781,9 @@ abstract final class Blas {
   /// Solves the triangular linear system `op(A) * x = b` in-place for
   /// [Float32List].
   static bool strsv({
-    int uplo = cblasUpper,
-    int trans = cblasNoTrans,
-    int diag = cblasNonUnit,
+    MatrixTriangle uplo = MatrixTriangle.upper,
+    BlasTranspose trans = BlasTranspose.none,
+    MatrixDiagonal diag = MatrixDiagonal.nonUnit,
     required int n,
     required Float32List a,
     int aOffset = 0,
@@ -746,9 +792,6 @@ abstract final class Blas {
     int xOffset = 0,
     int incX = 1,
   }) {
-    checkBlasUplo(uplo, 'uplo');
-    checkBlasTrans(trans, 'trans');
-    checkBlasDiag(diag, 'diag');
     checkBlasInc(incX, 'incX');
     checkBlasOffset(aOffset, a.length, 'aOffset');
     checkBlasOffset(xOffset, x.length, 'xOffset');
@@ -760,9 +803,9 @@ abstract final class Blas {
       operation: 'strsv',
       isAvailable: isAvailable,
       accelerate: () => BlasNative.strsv(
-        uplo: uplo,
-        trans: trans,
-        diag: diag,
+        uplo: uplo.cblasValue,
+        trans: trans.cblasValue,
+        diag: diag.cblasValue,
         n: n,
         a: a,
         aOffset: aOffset,
@@ -772,9 +815,9 @@ abstract final class Blas {
         incX: incX,
       ),
       fallback: () => BlasDart.strsv(
-        uplo: uplo,
-        trans: trans,
-        diag: diag,
+        uplo: uplo.cblasValue,
+        trans: trans.cblasValue,
+        diag: diag.cblasValue,
         n: n,
         a: a,
         aOffset: aOffset,
@@ -791,8 +834,8 @@ abstract final class Blas {
   /// Computes general matrix multiplication `C := alpha * op(A) * op(B) + beta * C`
   /// for [Float64List].
   static bool dgemm({
-    int transA = cblasNoTrans,
-    int transB = cblasNoTrans,
+    BlasTranspose transA = BlasTranspose.none,
+    BlasTranspose transB = BlasTranspose.none,
     required int m,
     required int n,
     required int k,
@@ -808,15 +851,13 @@ abstract final class Blas {
     int cOffset = 0,
     required int ldc,
   }) {
-    checkBlasTrans(transA, 'transA');
-    checkBlasTrans(transB, 'transB');
     checkBlasOffset(aOffset, a.length, 'aOffset');
     checkBlasOffset(bOffset, b.length, 'bOffset');
     checkBlasOffset(cOffset, c.length, 'cOffset');
-    final aCols = transA == cblasNoTrans ? k : m;
-    final aRows = transA == cblasNoTrans ? m : k;
-    final bCols = transB == cblasNoTrans ? n : k;
-    final bRows = transB == cblasNoTrans ? k : n;
+    final aCols = transA == BlasTranspose.none ? k : m;
+    final aRows = transA == BlasTranspose.none ? m : k;
+    final bCols = transB == BlasTranspose.none ? n : k;
+    final bRows = transB == BlasTranspose.none ? k : n;
     checkBlasMatrixLeadingDim(lda, 'lda', aCols);
     checkBlasMatrixLeadingDim(ldb, 'ldb', bCols);
     checkBlasMatrixLeadingDim(ldc, 'ldc', n);
@@ -828,8 +869,8 @@ abstract final class Blas {
       operation: 'dgemm',
       isAvailable: isAvailable,
       accelerate: () => BlasNative.dgemm(
-        transA: transA,
-        transB: transB,
+        transA: transA.cblasValue,
+        transB: transB.cblasValue,
         m: m,
         n: n,
         k: k,
@@ -846,8 +887,8 @@ abstract final class Blas {
         ldc: ldc,
       ),
       fallback: () => BlasDart.dgemm(
-        transA: transA,
-        transB: transB,
+        transA: transA.cblasValue,
+        transB: transB.cblasValue,
         m: m,
         n: n,
         k: k,
@@ -869,8 +910,8 @@ abstract final class Blas {
   /// Computes general matrix multiplication `C := alpha * op(A) * op(B) + beta * C`
   /// for [Float32List].
   static bool sgemm({
-    int transA = cblasNoTrans,
-    int transB = cblasNoTrans,
+    BlasTranspose transA = BlasTranspose.none,
+    BlasTranspose transB = BlasTranspose.none,
     required int m,
     required int n,
     required int k,
@@ -886,15 +927,13 @@ abstract final class Blas {
     int cOffset = 0,
     required int ldc,
   }) {
-    checkBlasTrans(transA, 'transA');
-    checkBlasTrans(transB, 'transB');
     checkBlasOffset(aOffset, a.length, 'aOffset');
     checkBlasOffset(bOffset, b.length, 'bOffset');
     checkBlasOffset(cOffset, c.length, 'cOffset');
-    final aCols = transA == cblasNoTrans ? k : m;
-    final aRows = transA == cblasNoTrans ? m : k;
-    final bCols = transB == cblasNoTrans ? n : k;
-    final bRows = transB == cblasNoTrans ? k : n;
+    final aCols = transA == BlasTranspose.none ? k : m;
+    final aRows = transA == BlasTranspose.none ? m : k;
+    final bCols = transB == BlasTranspose.none ? n : k;
+    final bRows = transB == BlasTranspose.none ? k : n;
     checkBlasMatrixLeadingDim(lda, 'lda', aCols);
     checkBlasMatrixLeadingDim(ldb, 'ldb', bCols);
     checkBlasMatrixLeadingDim(ldc, 'ldc', n);
@@ -906,8 +945,8 @@ abstract final class Blas {
       operation: 'sgemm',
       isAvailable: isAvailable,
       accelerate: () => BlasNative.sgemm(
-        transA: transA,
-        transB: transB,
+        transA: transA.cblasValue,
+        transB: transB.cblasValue,
         m: m,
         n: n,
         k: k,
@@ -924,8 +963,8 @@ abstract final class Blas {
         ldc: ldc,
       ),
       fallback: () => BlasDart.sgemm(
-        transA: transA,
-        transB: transB,
+        transA: transA.cblasValue,
+        transB: transB.cblasValue,
         m: m,
         n: n,
         k: k,
@@ -948,8 +987,8 @@ abstract final class Blas {
   /// or `C := alpha * A^T * A + beta * C` for [Float64List] and mirrors the
   /// updated triangle across the diagonal.
   static bool dsyrk({
-    int uplo = cblasUpper,
-    int trans = cblasNoTrans,
+    MatrixTriangle uplo = MatrixTriangle.upper,
+    BlasTranspose trans = BlasTranspose.none,
     required int n,
     required int k,
     double alpha = 1.0,
@@ -961,12 +1000,10 @@ abstract final class Blas {
     int cOffset = 0,
     required int ldc,
   }) {
-    checkBlasUplo(uplo, 'uplo');
-    checkBlasTrans(trans, 'trans');
     checkBlasOffset(aOffset, a.length, 'aOffset');
     checkBlasOffset(cOffset, c.length, 'cOffset');
-    final aCols = trans == cblasNoTrans ? k : n;
-    final aRows = trans == cblasNoTrans ? n : k;
+    final aCols = trans == BlasTranspose.none ? k : n;
+    final aRows = trans == BlasTranspose.none ? n : k;
     checkBlasMatrixLeadingDim(lda, 'lda', aCols);
     checkBlasMatrixLeadingDim(ldc, 'ldc', n);
     checkBlasMatrixBounds(a.length, aRows, aCols, aOffset, lda, 'a');
@@ -976,8 +1013,8 @@ abstract final class Blas {
       operation: 'dsyrk',
       isAvailable: isAvailable,
       accelerate: () => BlasNative.dsyrk(
-        uplo: uplo,
-        trans: trans,
+        uplo: uplo.cblasValue,
+        trans: trans.cblasValue,
         n: n,
         k: k,
         alpha: alpha,
@@ -990,8 +1027,8 @@ abstract final class Blas {
         ldc: ldc,
       ),
       fallback: () => BlasDart.dsyrk(
-        uplo: uplo,
-        trans: trans,
+        uplo: uplo.cblasValue,
+        trans: trans.cblasValue,
         n: n,
         k: k,
         alpha: alpha,
@@ -1010,8 +1047,8 @@ abstract final class Blas {
   /// or `C := alpha * A^T * A + beta * C` for [Float32List] and mirrors the
   /// updated triangle across the diagonal.
   static bool ssyrk({
-    int uplo = cblasUpper,
-    int trans = cblasNoTrans,
+    MatrixTriangle uplo = MatrixTriangle.upper,
+    BlasTranspose trans = BlasTranspose.none,
     required int n,
     required int k,
     double alpha = 1.0,
@@ -1023,12 +1060,10 @@ abstract final class Blas {
     int cOffset = 0,
     required int ldc,
   }) {
-    checkBlasUplo(uplo, 'uplo');
-    checkBlasTrans(trans, 'trans');
     checkBlasOffset(aOffset, a.length, 'aOffset');
     checkBlasOffset(cOffset, c.length, 'cOffset');
-    final aCols = trans == cblasNoTrans ? k : n;
-    final aRows = trans == cblasNoTrans ? n : k;
+    final aCols = trans == BlasTranspose.none ? k : n;
+    final aRows = trans == BlasTranspose.none ? n : k;
     checkBlasMatrixLeadingDim(lda, 'lda', aCols);
     checkBlasMatrixLeadingDim(ldc, 'ldc', n);
     checkBlasMatrixBounds(a.length, aRows, aCols, aOffset, lda, 'a');
@@ -1038,8 +1073,8 @@ abstract final class Blas {
       operation: 'ssyrk',
       isAvailable: isAvailable,
       accelerate: () => BlasNative.ssyrk(
-        uplo: uplo,
-        trans: trans,
+        uplo: uplo.cblasValue,
+        trans: trans.cblasValue,
         n: n,
         k: k,
         alpha: alpha,
@@ -1052,8 +1087,8 @@ abstract final class Blas {
         ldc: ldc,
       ),
       fallback: () => BlasDart.ssyrk(
-        uplo: uplo,
-        trans: trans,
+        uplo: uplo.cblasValue,
+        trans: trans.cblasValue,
         n: n,
         k: k,
         alpha: alpha,
@@ -1071,8 +1106,8 @@ abstract final class Blas {
   /// Computes symmetric matrix multiplication `C := alpha * A * B + beta * C`
   /// or `C := alpha * B * A + beta * C` for [Float64List].
   static bool dsymm({
-    int side = cblasLeft,
-    int uplo = cblasUpper,
+    BlasSide side = BlasSide.left,
+    MatrixTriangle uplo = MatrixTriangle.upper,
     required int m,
     required int n,
     double alpha = 1.0,
@@ -1087,12 +1122,10 @@ abstract final class Blas {
     int cOffset = 0,
     required int ldc,
   }) {
-    checkBlasSide(side, 'side');
-    checkBlasUplo(uplo, 'uplo');
     checkBlasOffset(aOffset, a.length, 'aOffset');
     checkBlasOffset(bOffset, b.length, 'bOffset');
     checkBlasOffset(cOffset, c.length, 'cOffset');
-    final aDim = side == cblasLeft ? m : n;
+    final aDim = side == BlasSide.left ? m : n;
     checkBlasMatrixLeadingDim(lda, 'lda', aDim);
     checkBlasMatrixLeadingDim(ldb, 'ldb', n);
     checkBlasMatrixLeadingDim(ldc, 'ldc', n);
@@ -1104,8 +1137,8 @@ abstract final class Blas {
       operation: 'dsymm',
       isAvailable: isAvailable,
       accelerate: () => BlasNative.dsymm(
-        side: side,
-        uplo: uplo,
+        side: side.cblasValue,
+        uplo: uplo.cblasValue,
         m: m,
         n: n,
         alpha: alpha,
@@ -1121,8 +1154,8 @@ abstract final class Blas {
         ldc: ldc,
       ),
       fallback: () => BlasDart.dsymm(
-        side: side,
-        uplo: uplo,
+        side: side.cblasValue,
+        uplo: uplo.cblasValue,
         m: m,
         n: n,
         alpha: alpha,
@@ -1143,8 +1176,8 @@ abstract final class Blas {
   /// Computes symmetric matrix multiplication `C := alpha * A * B + beta * C`
   /// or `C := alpha * B * A + beta * C` for [Float32List].
   static bool ssymm({
-    int side = cblasLeft,
-    int uplo = cblasUpper,
+    BlasSide side = BlasSide.left,
+    MatrixTriangle uplo = MatrixTriangle.upper,
     required int m,
     required int n,
     double alpha = 1.0,
@@ -1159,12 +1192,10 @@ abstract final class Blas {
     int cOffset = 0,
     required int ldc,
   }) {
-    checkBlasSide(side, 'side');
-    checkBlasUplo(uplo, 'uplo');
     checkBlasOffset(aOffset, a.length, 'aOffset');
     checkBlasOffset(bOffset, b.length, 'bOffset');
     checkBlasOffset(cOffset, c.length, 'cOffset');
-    final aDim = side == cblasLeft ? m : n;
+    final aDim = side == BlasSide.left ? m : n;
     checkBlasMatrixLeadingDim(lda, 'lda', aDim);
     checkBlasMatrixLeadingDim(ldb, 'ldb', n);
     checkBlasMatrixLeadingDim(ldc, 'ldc', n);
@@ -1176,8 +1207,8 @@ abstract final class Blas {
       operation: 'ssymm',
       isAvailable: isAvailable,
       accelerate: () => BlasNative.ssymm(
-        side: side,
-        uplo: uplo,
+        side: side.cblasValue,
+        uplo: uplo.cblasValue,
         m: m,
         n: n,
         alpha: alpha,
@@ -1193,8 +1224,8 @@ abstract final class Blas {
         ldc: ldc,
       ),
       fallback: () => BlasDart.ssymm(
-        side: side,
-        uplo: uplo,
+        side: side.cblasValue,
+        uplo: uplo.cblasValue,
         m: m,
         n: n,
         alpha: alpha,
@@ -1215,10 +1246,10 @@ abstract final class Blas {
   /// Computes triangular matrix-matrix multiplication `B := alpha * op(A) * B`
   /// or `B := alpha * B * op(A)` in-place for [Float64List].
   static bool dtrmm({
-    int side = cblasLeft,
-    int uplo = cblasUpper,
-    int transA = cblasNoTrans,
-    int diag = cblasNonUnit,
+    BlasSide side = BlasSide.left,
+    MatrixTriangle uplo = MatrixTriangle.upper,
+    BlasTranspose transA = BlasTranspose.none,
+    MatrixDiagonal diag = MatrixDiagonal.nonUnit,
     required int m,
     required int n,
     double alpha = 1.0,
@@ -1229,13 +1260,9 @@ abstract final class Blas {
     int bOffset = 0,
     required int ldb,
   }) {
-    checkBlasSide(side, 'side');
-    checkBlasUplo(uplo, 'uplo');
-    checkBlasTrans(transA, 'transA');
-    checkBlasDiag(diag, 'diag');
     checkBlasOffset(aOffset, a.length, 'aOffset');
     checkBlasOffset(bOffset, b.length, 'bOffset');
-    final aDim = side == cblasLeft ? m : n;
+    final aDim = side == BlasSide.left ? m : n;
     checkBlasMatrixLeadingDim(lda, 'lda', aDim);
     checkBlasMatrixLeadingDim(ldb, 'ldb', n);
     checkBlasMatrixBounds(a.length, aDim, aDim, aOffset, lda, 'a');
@@ -1245,10 +1272,10 @@ abstract final class Blas {
       operation: 'dtrmm',
       isAvailable: isAvailable,
       accelerate: () => BlasNative.dtrmm(
-        side: side,
-        uplo: uplo,
-        transA: transA,
-        diag: diag,
+        side: side.cblasValue,
+        uplo: uplo.cblasValue,
+        transA: transA.cblasValue,
+        diag: diag.cblasValue,
         m: m,
         n: n,
         alpha: alpha,
@@ -1260,10 +1287,10 @@ abstract final class Blas {
         ldb: ldb,
       ),
       fallback: () => BlasDart.dtrmm(
-        side: side,
-        uplo: uplo,
-        transA: transA,
-        diag: diag,
+        side: side.cblasValue,
+        uplo: uplo.cblasValue,
+        transA: transA.cblasValue,
+        diag: diag.cblasValue,
         m: m,
         n: n,
         alpha: alpha,
@@ -1280,10 +1307,10 @@ abstract final class Blas {
   /// Computes triangular matrix-matrix multiplication `B := alpha * op(A) * B`
   /// or `B := alpha * B * op(A)` in-place for [Float32List].
   static bool strmm({
-    int side = cblasLeft,
-    int uplo = cblasUpper,
-    int transA = cblasNoTrans,
-    int diag = cblasNonUnit,
+    BlasSide side = BlasSide.left,
+    MatrixTriangle uplo = MatrixTriangle.upper,
+    BlasTranspose transA = BlasTranspose.none,
+    MatrixDiagonal diag = MatrixDiagonal.nonUnit,
     required int m,
     required int n,
     double alpha = 1.0,
@@ -1294,13 +1321,9 @@ abstract final class Blas {
     int bOffset = 0,
     required int ldb,
   }) {
-    checkBlasSide(side, 'side');
-    checkBlasUplo(uplo, 'uplo');
-    checkBlasTrans(transA, 'transA');
-    checkBlasDiag(diag, 'diag');
     checkBlasOffset(aOffset, a.length, 'aOffset');
     checkBlasOffset(bOffset, b.length, 'bOffset');
-    final aDim = side == cblasLeft ? m : n;
+    final aDim = side == BlasSide.left ? m : n;
     checkBlasMatrixLeadingDim(lda, 'lda', aDim);
     checkBlasMatrixLeadingDim(ldb, 'ldb', n);
     checkBlasMatrixBounds(a.length, aDim, aDim, aOffset, lda, 'a');
@@ -1310,10 +1333,10 @@ abstract final class Blas {
       operation: 'strmm',
       isAvailable: isAvailable,
       accelerate: () => BlasNative.strmm(
-        side: side,
-        uplo: uplo,
-        transA: transA,
-        diag: diag,
+        side: side.cblasValue,
+        uplo: uplo.cblasValue,
+        transA: transA.cblasValue,
+        diag: diag.cblasValue,
         m: m,
         n: n,
         alpha: alpha,
@@ -1325,10 +1348,10 @@ abstract final class Blas {
         ldb: ldb,
       ),
       fallback: () => BlasDart.strmm(
-        side: side,
-        uplo: uplo,
-        transA: transA,
-        diag: diag,
+        side: side.cblasValue,
+        uplo: uplo.cblasValue,
+        transA: transA.cblasValue,
+        diag: diag.cblasValue,
         m: m,
         n: n,
         alpha: alpha,
@@ -1345,10 +1368,10 @@ abstract final class Blas {
   /// Solves triangular matrix equations `op(A) * X = alpha * B` or
   /// `X * op(A) = alpha * B` in-place for [Float64List].
   static bool dtrsm({
-    int side = cblasLeft,
-    int uplo = cblasUpper,
-    int transA = cblasNoTrans,
-    int diag = cblasNonUnit,
+    BlasSide side = BlasSide.left,
+    MatrixTriangle uplo = MatrixTriangle.upper,
+    BlasTranspose transA = BlasTranspose.none,
+    MatrixDiagonal diag = MatrixDiagonal.nonUnit,
     required int m,
     required int n,
     double alpha = 1.0,
@@ -1359,13 +1382,9 @@ abstract final class Blas {
     int bOffset = 0,
     required int ldb,
   }) {
-    checkBlasSide(side, 'side');
-    checkBlasUplo(uplo, 'uplo');
-    checkBlasTrans(transA, 'transA');
-    checkBlasDiag(diag, 'diag');
     checkBlasOffset(aOffset, a.length, 'aOffset');
     checkBlasOffset(bOffset, b.length, 'bOffset');
-    final aDim = side == cblasLeft ? m : n;
+    final aDim = side == BlasSide.left ? m : n;
     checkBlasMatrixLeadingDim(lda, 'lda', aDim);
     checkBlasMatrixLeadingDim(ldb, 'ldb', n);
     checkBlasMatrixBounds(a.length, aDim, aDim, aOffset, lda, 'a');
@@ -1375,10 +1394,10 @@ abstract final class Blas {
       operation: 'dtrsm',
       isAvailable: isAvailable,
       accelerate: () => BlasNative.dtrsm(
-        side: side,
-        uplo: uplo,
-        transA: transA,
-        diag: diag,
+        side: side.cblasValue,
+        uplo: uplo.cblasValue,
+        transA: transA.cblasValue,
+        diag: diag.cblasValue,
         m: m,
         n: n,
         alpha: alpha,
@@ -1390,10 +1409,10 @@ abstract final class Blas {
         ldb: ldb,
       ),
       fallback: () => BlasDart.dtrsm(
-        side: side,
-        uplo: uplo,
-        transA: transA,
-        diag: diag,
+        side: side.cblasValue,
+        uplo: uplo.cblasValue,
+        transA: transA.cblasValue,
+        diag: diag.cblasValue,
         m: m,
         n: n,
         alpha: alpha,
@@ -1410,10 +1429,10 @@ abstract final class Blas {
   /// Solves triangular matrix equations `op(A) * X = alpha * B` or
   /// `X * op(A) = alpha * B` in-place for [Float32List].
   static bool strsm({
-    int side = cblasLeft,
-    int uplo = cblasUpper,
-    int transA = cblasNoTrans,
-    int diag = cblasNonUnit,
+    BlasSide side = BlasSide.left,
+    MatrixTriangle uplo = MatrixTriangle.upper,
+    BlasTranspose transA = BlasTranspose.none,
+    MatrixDiagonal diag = MatrixDiagonal.nonUnit,
     required int m,
     required int n,
     double alpha = 1.0,
@@ -1424,13 +1443,9 @@ abstract final class Blas {
     int bOffset = 0,
     required int ldb,
   }) {
-    checkBlasSide(side, 'side');
-    checkBlasUplo(uplo, 'uplo');
-    checkBlasTrans(transA, 'transA');
-    checkBlasDiag(diag, 'diag');
     checkBlasOffset(aOffset, a.length, 'aOffset');
     checkBlasOffset(bOffset, b.length, 'bOffset');
-    final aDim = side == cblasLeft ? m : n;
+    final aDim = side == BlasSide.left ? m : n;
     checkBlasMatrixLeadingDim(lda, 'lda', aDim);
     checkBlasMatrixLeadingDim(ldb, 'ldb', n);
     checkBlasMatrixBounds(a.length, aDim, aDim, aOffset, lda, 'a');
@@ -1440,10 +1455,10 @@ abstract final class Blas {
       operation: 'strsm',
       isAvailable: isAvailable,
       accelerate: () => BlasNative.strsm(
-        side: side,
-        uplo: uplo,
-        transA: transA,
-        diag: diag,
+        side: side.cblasValue,
+        uplo: uplo.cblasValue,
+        transA: transA.cblasValue,
+        diag: diag.cblasValue,
         m: m,
         n: n,
         alpha: alpha,
@@ -1455,10 +1470,10 @@ abstract final class Blas {
         ldb: ldb,
       ),
       fallback: () => BlasDart.strsm(
-        side: side,
-        uplo: uplo,
-        transA: transA,
-        diag: diag,
+        side: side.cblasValue,
+        uplo: uplo.cblasValue,
+        transA: transA.cblasValue,
+        diag: diag.cblasValue,
         m: m,
         n: n,
         alpha: alpha,
@@ -1476,10 +1491,10 @@ abstract final class Blas {
   /// for [Float64ComplexList] buffers.
   ///
   /// [aOffset], [lda], [xOffset], [incX], [yOffset], and [incY] are measured in
-  /// complex elements. Supports [cblasNoTrans], [cblasTrans], and
-  /// [cblasConjTrans] for [transA].
+  /// complex elements. Supports [BlasTranspose.none], [BlasTranspose.transpose],
+  /// and [BlasTranspose.conjugateTranspose] for [transA].
   static bool zgemv({
-    int transA = cblasNoTrans,
+    BlasTranspose transA = BlasTranspose.none,
     required int m,
     required int n,
     Complex alpha = Complex.one,
@@ -1494,13 +1509,12 @@ abstract final class Blas {
     int yOffset = 0,
     int incY = 1,
   }) {
-    checkBlasTrans(transA, 'transA');
     checkBlasInc(incX, 'incX');
     checkBlasInc(incY, 'incY');
     checkBlasOffset(aOffset, a.length, 'aOffset');
     checkBlasOffset(xOffset, x.length, 'xOffset');
     checkBlasOffset(yOffset, y.length, 'yOffset');
-    final isTransA = transA == cblasTrans || transA == cblasConjTrans;
+    final isTransA = transA != BlasTranspose.none;
     final lenY = isTransA ? n : m;
     final lenX = isTransA ? m : n;
     checkBlasMatrixLeadingDim(lda, 'lda', n);
@@ -1512,7 +1526,7 @@ abstract final class Blas {
       operation: 'zgemv',
       isAvailable: isAvailable && BlasNative.hasZgemv,
       accelerate: () => BlasNative.zgemv(
-        transA: transA,
+        transA: transA.cblasValue,
         m: m,
         n: n,
         alpha: alpha,
@@ -1528,7 +1542,7 @@ abstract final class Blas {
         incY: incY,
       ),
       fallback: () => BlasDart.zgemv(
-        transA: transA,
+        transA: transA.cblasValue,
         m: m,
         n: n,
         alpha: alpha,
@@ -1550,11 +1564,12 @@ abstract final class Blas {
   /// `C := alpha * op(A) * op(B) + beta * C` for [Float64ComplexList] buffers.
   ///
   /// Offsets and leading dimensions are measured in complex elements. Supports
-  /// [cblasNoTrans], [cblasTrans], and [cblasConjTrans] for [transA] and
+  /// [BlasTranspose.none], [BlasTranspose.transpose], and
+  /// [BlasTranspose.conjugateTranspose] for [transA] and
   /// [transB].
   static bool zgemm({
-    int transA = cblasNoTrans,
-    int transB = cblasNoTrans,
+    BlasTranspose transA = BlasTranspose.none,
+    BlasTranspose transB = BlasTranspose.none,
     required int m,
     required int n,
     required int k,
@@ -1570,15 +1585,13 @@ abstract final class Blas {
     int cOffset = 0,
     required int ldc,
   }) {
-    checkBlasTrans(transA, 'transA');
-    checkBlasTrans(transB, 'transB');
     checkBlasOffset(aOffset, a.length, 'aOffset');
     checkBlasOffset(bOffset, b.length, 'bOffset');
     checkBlasOffset(cOffset, c.length, 'cOffset');
-    final aCols = transA == cblasNoTrans ? k : m;
-    final aRows = transA == cblasNoTrans ? m : k;
-    final bCols = transB == cblasNoTrans ? n : k;
-    final bRows = transB == cblasNoTrans ? k : n;
+    final aCols = transA == BlasTranspose.none ? k : m;
+    final aRows = transA == BlasTranspose.none ? m : k;
+    final bCols = transB == BlasTranspose.none ? n : k;
+    final bRows = transB == BlasTranspose.none ? k : n;
     checkBlasMatrixLeadingDim(lda, 'lda', aCols);
     checkBlasMatrixLeadingDim(ldb, 'ldb', bCols);
     checkBlasMatrixLeadingDim(ldc, 'ldc', n);
@@ -1590,8 +1603,8 @@ abstract final class Blas {
       operation: 'zgemm',
       isAvailable: isAvailable && BlasNative.hasZgemm,
       accelerate: () => BlasNative.zgemm(
-        transA: transA,
-        transB: transB,
+        transA: transA.cblasValue,
+        transB: transB.cblasValue,
         m: m,
         n: n,
         k: k,
@@ -1608,8 +1621,8 @@ abstract final class Blas {
         ldc: ldc,
       ),
       fallback: () => BlasDart.zgemm(
-        transA: transA,
-        transB: transB,
+        transA: transA.cblasValue,
+        transB: transB.cblasValue,
         m: m,
         n: n,
         k: k,

@@ -6,7 +6,7 @@ import 'package:data/stats.dart';
 import 'package:test/scaffolding.dart';
 
 void main() {
-  group('fitGlm Gaussian family', () {
+  group('GeneralizedLinearModel.fit Gaussian family', () {
     test(
       'Gaussian GLM matches OrdinaryLeastSquares estimates and deviance',
       () {
@@ -20,7 +20,11 @@ void main() {
         final y = Vector<double>.fromList([5.1, 4.9, 10.2, 9.8, 15.1]);
 
         final ols = OrdinaryLeastSquares.fit(x, y);
-        final glm = fitGlm(x, y, family: GlmFamily.gaussian);
+        final glm = GeneralizedLinearModel.fit(
+          x,
+          y,
+          family: GlmFamily.gaussian,
+        );
 
         check(glm.family).equals(GlmFamily.gaussian);
         check(glm.converged).isTrue;
@@ -42,7 +46,7 @@ void main() {
     );
   });
 
-  group('fitGlm Binomial and Poisson families', () {
+  group('GeneralizedLinearModel.fit Binomial and Poisson families', () {
     test('Binomial logistic GLM solves MLE score equations and predicts', () {
       final x = Matrix<double>.fromRows([
         [-3.0],
@@ -57,7 +61,12 @@ void main() {
       // Non-separable binary dataset so finite unique MLE exists.
       final y = Vector<double>.fromList([0, 0, 0, 1, 0, 1, 1, 1]);
 
-      final glm = fitGlm(x, y, family: GlmFamily.binomial, maxIterations: 200);
+      final glm = GeneralizedLinearModel.fit(
+        x,
+        y,
+        family: GlmFamily.binomial,
+        maxIterations: 200,
+      );
       check(glm.converged).isTrue;
       check(glm.deviance).isLessThan(glm.nullDeviance);
       check(glm.coefficients[1]).isGreaterThan(1.0);
@@ -100,7 +109,7 @@ void main() {
         ]);
         final y = Vector<double>.fromList([1, 2, 4, 8, 16, 32]);
 
-        final glm = fitGlm(x, y, family: GlmFamily.poisson);
+        final glm = GeneralizedLinearModel.fit(x, y, family: GlmFamily.poisson);
         check(glm.converged).isTrue;
         // Exponential curve exp(x * ln 2) => intercept ~ 0, slope ~ ln 2
         check(glm.coefficients[0]).isCloseTo(0.0, 1e-10);
@@ -110,7 +119,12 @@ void main() {
         check(glm.aic).isCloseTo(-2.0 * glm.logLikelihood + 4.0, 1e-12);
 
         // Without intercept
-        final noInt = fitGlm(x, y, family: GlmFamily.poisson, intercept: false);
+        final noInt = GeneralizedLinearModel.fit(
+          x,
+          y,
+          family: GlmFamily.poisson,
+          intercept: false,
+        );
         check(noInt.converged).isTrue;
         check(noInt.coefficients.length).equals(1);
         check(noInt.coefficients[0]).isCloseTo(math.ln2, 1e-10);
@@ -118,7 +132,7 @@ void main() {
     );
   });
 
-  group('fitGlm edge cases and validation', () {
+  group('GeneralizedLinearModel.fit edge cases and validation', () {
     test('equality, toString, and validation errors', () {
       final x = Matrix<double>.fromRows([
         [1.0],
@@ -127,27 +141,39 @@ void main() {
         [4.0],
       ]);
       final y = Vector<double>.fromList([2.0, 4.0, 6.0, 8.0]);
-      final g1 = fitGlm(x, y, family: GlmFamily.gaussian);
-      final g2 = fitGlm(x, y, family: GlmFamily.gaussian);
+      final g1 = GeneralizedLinearModel.fit(x, y, family: GlmFamily.gaussian);
+      final g2 = GeneralizedLinearModel.fit(x, y, family: GlmFamily.gaussian);
       check(g1 == g2).isTrue;
       check(g1.hashCode).equals(g2.hashCode);
       check(g1.toString()).contains('gaussian');
       check(g1.deviance).isCloseTo(0.0, 1e-12);
       check(g1.logLikelihood).isGreaterThan(50.0);
 
-      check(() => fitGlm(x, y, family: GlmFamily.gaussian, maxIterations: 0))
-          .throws<ArgumentError>();
-      check(() => fitGlm(x, y, family: GlmFamily.gaussian, tolerance: 0.0))
-          .throws<ArgumentError>();
       check(
-        () => fitGlm(
+        () => GeneralizedLinearModel.fit(
+          x,
+          y,
+          family: GlmFamily.gaussian,
+          maxIterations: 0,
+        ),
+      ).throws<ArgumentError>();
+      check(
+        () => GeneralizedLinearModel.fit(
+          x,
+          y,
+          family: GlmFamily.gaussian,
+          tolerance: 0.0,
+        ),
+      ).throws<ArgumentError>();
+      check(
+        () => GeneralizedLinearModel.fit(
           x,
           Vector<double>.fromList([0.0, 0.5, 1.5, 1.0]),
           family: GlmFamily.binomial,
         ),
       ).throws<ArgumentError>();
       check(
-        () => fitGlm(
+        () => GeneralizedLinearModel.fit(
           x,
           Vector<double>.fromList([1.0, -1.0, 2.0, 3.0]),
           family: GlmFamily.poisson,
@@ -163,7 +189,11 @@ void main() {
           [2.0],
         ]);
         final satY = Vector<double>.fromList([3.0, 5.0]);
-        final sat = fitGlm(satX, satY, family: GlmFamily.gaussian);
+        final sat = GeneralizedLinearModel.fit(
+          satX,
+          satY,
+          family: GlmFamily.gaussian,
+        );
         check(sat.standardErrors[0].isNaN).isTrue;
         check(sat.zStatistics[0].isNaN).isTrue;
         check(sat.pValues[0].isNaN).isTrue;
@@ -176,7 +206,7 @@ void main() {
           [4.0, 0.0],
         ]);
         final exactY = Vector<double>.fromList([2.0, 4.0, 6.0, 8.0]);
-        final collinear = fitGlm(
+        final collinear = GeneralizedLinearModel.fit(
           zeroColX,
           exactY,
           family: GlmFamily.gaussian,
@@ -198,7 +228,7 @@ void main() {
           [4.0],
         ]);
         final spikyY = Vector<double>.fromList([0.0, 20.0, 0.0, 0.0, 80.0]);
-        final spiky = fitGlm(
+        final spiky = GeneralizedLinearModel.fit(
           spikyX,
           spikyY,
           family: GlmFamily.poisson,
@@ -219,7 +249,7 @@ void main() {
           [10.0, -1.0],
         ]);
         final y = Vector<double>.fromList([1.0, 0.0, 1.0, 0.0]);
-        final res = fitGlm(
+        final res = GeneralizedLinearModel.fit(
           x,
           y,
           family: GlmFamily.binomial,

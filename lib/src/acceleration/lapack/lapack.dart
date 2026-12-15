@@ -2,11 +2,43 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../../type/types/complex.dart';
+import '../blas/blas.dart';
 import '../blas/blas_validation.dart';
-import '../blas/cblas_constants.dart';
 import '../utils/dispatcher.dart';
 import 'lapack_dart.dart';
 import 'lapack_stub.dart' if (dart.library.ffi) 'lapack_native.dart';
+
+/// Singular vector computation mode for [Lapack.dgesvd] and [Lapack.sgesvd].
+enum SvdVectors {
+  /// Do not compute singular vectors (`'N'`).
+  none('N'),
+
+  /// Compute all singular vectors (`'A'`: `m x m` for `U`, `n x n` for `V^T`).
+  all('A'),
+
+  /// Compute economy/thin singular vectors (`'S'`: `min(m, n)` columns/rows).
+  economy('S');
+
+  new(this.lapackCode);
+
+  /// Single-character LAPACK job code.
+  final String lapackCode;
+}
+
+/// Eigenvector computation mode for [Lapack.dsyev], [Lapack.ssyev],
+/// [Lapack.dgeev], and [Lapack.zgeev].
+enum EigenVectors {
+  /// Compute eigenvalues only (`'N'`).
+  none('N'),
+
+  /// Compute both eigenvalues and eigenvectors (`'V'`).
+  compute('V');
+
+  new(this.lapackCode);
+
+  /// Single-character LAPACK job code.
+  final String lapackCode;
+}
 
 /// Linear Algebra Package (LAPACK) decomposition, factorization, and system
 /// solvers.
@@ -24,13 +56,12 @@ abstract final class Lapack {
   /// `false` if any referenced entry is non-finite or the matrix is not
   /// strictly positive definite.
   static bool dpotrf({
-    int uplo = cblasUpper,
+    MatrixTriangle uplo = MatrixTriangle.upper,
     required int n,
     required Float64List a,
     int aOffset = 0,
     required int lda,
   }) {
-    checkBlasUplo(uplo);
     if (n < 0) {
       throw ArgumentError.value(n, 'n', 'Matrix size must be non-negative');
     }
@@ -43,14 +74,19 @@ abstract final class Lapack {
       operation: 'dpotrf',
       isAvailable: LapackNative.hasDpotrf,
       accelerate: () => LapackNative.dpotrf(
-        uplo: uplo,
+        uplo: uplo.cblasValue,
         n: n,
         a: a,
         aOffset: aOffset,
         lda: lda,
       ),
-      fallback: () =>
-          LapackDart.dpotrf(uplo: uplo, n: n, a: a, aOffset: aOffset, lda: lda),
+      fallback: () => LapackDart.dpotrf(
+        uplo: uplo.cblasValue,
+        n: n,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+      ),
     );
   }
 
@@ -186,8 +222,8 @@ abstract final class Lapack {
   /// Computes all eigenvalues and, optionally, eigenvectors of a symmetric
   /// matrix for [Float64List].
   static bool dsyev({
-    String jobz = 'V',
-    int uplo = cblasUpper,
+    EigenVectors jobz = EigenVectors.compute,
+    MatrixTriangle uplo = MatrixTriangle.upper,
     required int n,
     required Float64List a,
     int aOffset = 0,
@@ -195,11 +231,6 @@ abstract final class Lapack {
     required Float64List w,
     int wOffset = 0,
   }) {
-    final normJobz = jobz.toUpperCase();
-    if (normJobz != 'V' && normJobz != 'N') {
-      throw ArgumentError.value(jobz, 'jobz', "Must be 'V' or 'N'");
-    }
-    checkBlasUplo(uplo);
     if (n < 0) {
       throw ArgumentError.value(n, 'n', 'Matrix size must be non-negative');
     }
@@ -214,8 +245,8 @@ abstract final class Lapack {
       operation: 'dsyev',
       isAvailable: LapackNative.hasDsyev,
       accelerate: () => LapackNative.dsyev(
-        jobz: jobz,
-        uplo: uplo,
+        jobz: jobz.lapackCode,
+        uplo: uplo.cblasValue,
         n: n,
         a: a,
         aOffset: aOffset,
@@ -224,8 +255,8 @@ abstract final class Lapack {
         wOffset: wOffset,
       ),
       fallback: () => LapackDart.dsyev(
-        jobz: jobz,
-        uplo: uplo,
+        jobz: jobz.lapackCode,
+        uplo: uplo.cblasValue,
         n: n,
         a: a,
         aOffset: aOffset,
@@ -239,8 +270,8 @@ abstract final class Lapack {
   /// Computes all eigenvalues and, optionally, eigenvectors of a symmetric
   /// matrix for [Float32List].
   static bool ssyev({
-    String jobz = 'V',
-    int uplo = cblasUpper,
+    EigenVectors jobz = EigenVectors.compute,
+    MatrixTriangle uplo = MatrixTriangle.upper,
     required int n,
     required Float32List a,
     int aOffset = 0,
@@ -248,11 +279,6 @@ abstract final class Lapack {
     required Float32List w,
     int wOffset = 0,
   }) {
-    final normJobz = jobz.toUpperCase();
-    if (normJobz != 'V' && normJobz != 'N') {
-      throw ArgumentError.value(jobz, 'jobz', "Must be 'V' or 'N'");
-    }
-    checkBlasUplo(uplo);
     if (n < 0) {
       throw ArgumentError.value(n, 'n', 'Matrix size must be non-negative');
     }
@@ -267,8 +293,8 @@ abstract final class Lapack {
       operation: 'ssyev',
       isAvailable: LapackNative.hasSsyev,
       accelerate: () => LapackNative.ssyev(
-        jobz: jobz,
-        uplo: uplo,
+        jobz: jobz.lapackCode,
+        uplo: uplo.cblasValue,
         n: n,
         a: a,
         aOffset: aOffset,
@@ -277,8 +303,8 @@ abstract final class Lapack {
         wOffset: wOffset,
       ),
       fallback: () => LapackDart.ssyev(
-        jobz: jobz,
-        uplo: uplo,
+        jobz: jobz.lapackCode,
+        uplo: uplo.cblasValue,
         n: n,
         a: a,
         aOffset: aOffset,
@@ -312,8 +338,8 @@ abstract final class Lapack {
   ///   `'S'`.
   /// - [ldvt]: Leading dimension of `V^T`, `ldvt >= max(1, n)`.
   static bool dgesvd({
-    String jobu = 'A',
-    String jobvt = 'A',
+    SvdVectors jobu = SvdVectors.all,
+    SvdVectors jobvt = SvdVectors.all,
     required int m,
     required int n,
     required Float64List a,
@@ -328,14 +354,6 @@ abstract final class Lapack {
     int vtOffset = 0,
     int? ldvt,
   }) {
-    final normJobu = jobu.toUpperCase();
-    if (normJobu != 'A' && normJobu != 'S' && normJobu != 'N') {
-      throw ArgumentError.value(jobu, 'jobu', "Must be 'A', 'S', or 'N'");
-    }
-    final normJobvt = jobvt.toUpperCase();
-    if (normJobvt != 'A' && normJobvt != 'S' && normJobvt != 'N') {
-      throw ArgumentError.value(jobvt, 'jobvt', "Must be 'A', 'S', or 'N'");
-    }
     if (m < 0) {
       throw ArgumentError.value(m, 'm', 'Matrix rows must be non-negative');
     }
@@ -349,18 +367,26 @@ abstract final class Lapack {
     checkBlasOffset(sOffset, s.length, 'sOffset');
     checkBlasVectorBounds(s.length, minMN, sOffset, 1, 's');
 
-    final uCols = normJobu == 'A' ? m : (normJobu == 'S' ? minMN : 0);
-    final effLdu = ldu ?? uCols;
-    if (normJobu != 'N') {
+    final uCols = switch (jobu) {
+      SvdVectors.all => m,
+      SvdVectors.economy => minMN,
+      SvdVectors.none => 0,
+    };
+    final effLdu = ldu ?? math.max(1, uCols);
+    if (jobu != SvdVectors.none) {
       if (u == null) throw ArgumentError.notNull('u');
       checkBlasOffset(uOffset, u.length, 'uOffset');
       checkBlasMatrixLeadingDim(effLdu, 'ldu', uCols);
       checkBlasMatrixBounds(u.length, m, uCols, uOffset, effLdu, 'u');
     }
 
-    final vtRows = normJobvt == 'A' ? n : (normJobvt == 'S' ? minMN : 0);
-    final effLdvt = ldvt ?? n;
-    if (normJobvt != 'N') {
+    final vtRows = switch (jobvt) {
+      SvdVectors.all => n,
+      SvdVectors.economy => minMN,
+      SvdVectors.none => 0,
+    };
+    final effLdvt = ldvt ?? math.max(1, n);
+    if (jobvt != SvdVectors.none) {
       if (vt == null) throw ArgumentError.notNull('vt');
       checkBlasOffset(vtOffset, vt.length, 'vtOffset');
       checkBlasMatrixLeadingDim(effLdvt, 'ldvt', n);
@@ -372,8 +398,8 @@ abstract final class Lapack {
       operation: 'dgesvd',
       isAvailable: LapackNative.hasDgesvd,
       accelerate: () => LapackNative.dgesvd(
-        jobu: normJobu,
-        jobvt: normJobvt,
+        jobu: jobu.lapackCode,
+        jobvt: jobvt.lapackCode,
         m: m,
         n: n,
         a: a,
@@ -389,8 +415,8 @@ abstract final class Lapack {
         ldvt: effLdvt,
       ),
       fallback: () => LapackDart.dgesvd(
-        jobu: normJobu,
-        jobvt: normJobvt,
+        jobu: jobu.lapackCode,
+        jobvt: jobvt.lapackCode,
         m: m,
         n: n,
         a: a,
@@ -635,8 +661,8 @@ abstract final class Lapack {
   /// Returns `false` if any input entry is non-finite or QR iteration fails to
   /// converge.
   static bool dgeev({
-    String jobvl = 'N',
-    String jobvr = 'V',
+    EigenVectors jobvl = EigenVectors.none,
+    EigenVectors jobvr = EigenVectors.compute,
     required int n,
     required Float64List a,
     int aOffset = 0,
@@ -652,14 +678,6 @@ abstract final class Lapack {
     int vrOffset = 0,
     int? ldvr,
   }) {
-    final normJobvl = jobvl.toUpperCase();
-    if (normJobvl != 'V' && normJobvl != 'N') {
-      throw ArgumentError.value(jobvl, 'jobvl', "Must be 'V' or 'N'");
-    }
-    final normJobvr = jobvr.toUpperCase();
-    if (normJobvr != 'V' && normJobvr != 'N') {
-      throw ArgumentError.value(jobvr, 'jobvr', "Must be 'V' or 'N'");
-    }
     if (n < 0) {
       throw ArgumentError.value(n, 'n', 'Matrix size must be non-negative');
     }
@@ -671,16 +689,16 @@ abstract final class Lapack {
     checkBlasOffset(wiOffset, wi.length, 'wiOffset');
     checkBlasVectorBounds(wi.length, n, wiOffset, 1, 'wi');
 
-    final effLdvl = ldvl ?? n;
-    if (normJobvl == 'V') {
+    final effLdvl = ldvl ?? math.max(1, n);
+    if (jobvl == EigenVectors.compute) {
       if (vl == null) throw ArgumentError.notNull('vl');
       checkBlasOffset(vlOffset, vl.length, 'vlOffset');
       checkBlasMatrixLeadingDim(effLdvl, 'ldvl', n);
       checkBlasMatrixBounds(vl.length, n, n, vlOffset, effLdvl, 'vl');
     }
 
-    final effLdvr = ldvr ?? n;
-    if (normJobvr == 'V') {
+    final effLdvr = ldvr ?? math.max(1, n);
+    if (jobvr == EigenVectors.compute) {
       if (vr == null) throw ArgumentError.notNull('vr');
       checkBlasOffset(vrOffset, vr.length, 'vrOffset');
       checkBlasMatrixLeadingDim(effLdvr, 'ldvr', n);
@@ -692,8 +710,8 @@ abstract final class Lapack {
       operation: 'dgeev',
       isAvailable: LapackNative.hasDgeev,
       accelerate: () => LapackNative.dgeev(
-        jobvl: normJobvl,
-        jobvr: normJobvr,
+        jobvl: jobvl.lapackCode,
+        jobvr: jobvr.lapackCode,
         n: n,
         a: a,
         aOffset: aOffset,
@@ -710,8 +728,8 @@ abstract final class Lapack {
         ldvr: effLdvr,
       ),
       fallback: () => LapackDart.dgeev(
-        jobvl: normJobvl,
-        jobvr: normJobvr,
+        jobvl: jobvl.lapackCode,
+        jobvr: jobvr.lapackCode,
         n: n,
         a: a,
         aOffset: aOffset,
@@ -738,13 +756,12 @@ abstract final class Lapack {
   /// `false` if any referenced entry is non-finite or the matrix is not
   /// strictly positive definite.
   static bool spotrf({
-    int uplo = cblasUpper,
+    MatrixTriangle uplo = MatrixTriangle.upper,
     required int n,
     required Float32List a,
     int aOffset = 0,
     required int lda,
   }) {
-    checkBlasUplo(uplo);
     if (n < 0) {
       throw ArgumentError.value(n, 'n', 'Matrix size must be non-negative');
     }
@@ -757,14 +774,19 @@ abstract final class Lapack {
       operation: 'spotrf',
       isAvailable: LapackNative.hasSpotrf,
       accelerate: () => LapackNative.spotrf(
-        uplo: uplo,
+        uplo: uplo.cblasValue,
         n: n,
         a: a,
         aOffset: aOffset,
         lda: lda,
       ),
-      fallback: () =>
-          LapackDart.spotrf(uplo: uplo, n: n, a: a, aOffset: aOffset, lda: lda),
+      fallback: () => LapackDart.spotrf(
+        uplo: uplo.cblasValue,
+        n: n,
+        a: a,
+        aOffset: aOffset,
+        lda: lda,
+      ),
     );
   }
 
@@ -957,8 +979,8 @@ abstract final class Lapack {
   /// [Float32List] buffers for `A`, singular values `s`, left singular vectors
   /// `u`, and right singular vectors `vt`.
   static bool sgesvd({
-    String jobu = 'A',
-    String jobvt = 'A',
+    SvdVectors jobu = SvdVectors.all,
+    SvdVectors jobvt = SvdVectors.all,
     required int m,
     required int n,
     required Float32List a,
@@ -973,14 +995,6 @@ abstract final class Lapack {
     int vtOffset = 0,
     int? ldvt,
   }) {
-    final normJobu = jobu.toUpperCase();
-    if (normJobu != 'A' && normJobu != 'S' && normJobu != 'N') {
-      throw ArgumentError.value(jobu, 'jobu', "Must be 'A', 'S', or 'N'");
-    }
-    final normJobvt = jobvt.toUpperCase();
-    if (normJobvt != 'A' && normJobvt != 'S' && normJobvt != 'N') {
-      throw ArgumentError.value(jobvt, 'jobvt', "Must be 'A', 'S', or 'N'");
-    }
     if (m < 0) {
       throw ArgumentError.value(m, 'm', 'Matrix rows must be non-negative');
     }
@@ -994,18 +1008,26 @@ abstract final class Lapack {
     checkBlasOffset(sOffset, s.length, 'sOffset');
     checkBlasVectorBounds(s.length, minMN, sOffset, 1, 's');
 
-    final uCols = normJobu == 'A' ? m : (normJobu == 'S' ? minMN : 0);
-    final effLdu = ldu ?? uCols;
-    if (normJobu != 'N') {
+    final uCols = switch (jobu) {
+      SvdVectors.all => m,
+      SvdVectors.economy => minMN,
+      SvdVectors.none => 0,
+    };
+    final effLdu = ldu ?? math.max(1, uCols);
+    if (jobu != SvdVectors.none) {
       if (u == null) throw ArgumentError.notNull('u');
       checkBlasOffset(uOffset, u.length, 'uOffset');
       checkBlasMatrixLeadingDim(effLdu, 'ldu', uCols);
       checkBlasMatrixBounds(u.length, m, uCols, uOffset, effLdu, 'u');
     }
 
-    final vtRows = normJobvt == 'A' ? n : (normJobvt == 'S' ? minMN : 0);
-    final effLdvt = ldvt ?? n;
-    if (normJobvt != 'N') {
+    final vtRows = switch (jobvt) {
+      SvdVectors.all => n,
+      SvdVectors.economy => minMN,
+      SvdVectors.none => 0,
+    };
+    final effLdvt = ldvt ?? math.max(1, n);
+    if (jobvt != SvdVectors.none) {
       if (vt == null) throw ArgumentError.notNull('vt');
       checkBlasOffset(vtOffset, vt.length, 'vtOffset');
       checkBlasMatrixLeadingDim(effLdvt, 'ldvt', n);
@@ -1017,8 +1039,8 @@ abstract final class Lapack {
       operation: 'sgesvd',
       isAvailable: LapackNative.hasSgesvd,
       accelerate: () => LapackNative.sgesvd(
-        jobu: normJobu,
-        jobvt: normJobvt,
+        jobu: jobu.lapackCode,
+        jobvt: jobvt.lapackCode,
         m: m,
         n: n,
         a: a,
@@ -1034,8 +1056,8 @@ abstract final class Lapack {
         ldvt: effLdvt,
       ),
       fallback: () => LapackDart.sgesvd(
-        jobu: normJobu,
-        jobvt: normJobvt,
+        jobu: jobu.lapackCode,
+        jobvt: jobvt.lapackCode,
         m: m,
         n: n,
         a: a,
@@ -1134,8 +1156,8 @@ abstract final class Lapack {
   /// columns of [vl]. Leaves [a] unmodified and returns `false` on non-finite
   /// input or non-convergence.
   static bool zgeev({
-    String jobvl = 'N',
-    String jobvr = 'N',
+    EigenVectors jobvl = EigenVectors.none,
+    EigenVectors jobvr = EigenVectors.none,
     required int n,
     required Float64ComplexList a,
     int aOffset = 0,
@@ -1149,14 +1171,6 @@ abstract final class Lapack {
     int vrOffset = 0,
     int? ldvr,
   }) {
-    final normJobvl = jobvl.toUpperCase();
-    if (normJobvl != 'V' && normJobvl != 'N') {
-      throw ArgumentError.value(jobvl, 'jobvl', "Must be 'V' or 'N'");
-    }
-    final normJobvr = jobvr.toUpperCase();
-    if (normJobvr != 'V' && normJobvr != 'N') {
-      throw ArgumentError.value(jobvr, 'jobvr', "Must be 'V' or 'N'");
-    }
     if (n < 0) {
       throw ArgumentError.value(n, 'n', 'Matrix size must be non-negative');
     }
@@ -1166,16 +1180,16 @@ abstract final class Lapack {
     checkBlasOffset(wOffset, w.length, 'wOffset');
     checkBlasVectorBounds(w.length, n, wOffset, 1, 'w');
 
-    final effLdvl = ldvl ?? n;
-    if (normJobvl == 'V') {
+    final effLdvl = ldvl ?? math.max(1, n);
+    if (jobvl == EigenVectors.compute) {
       if (vl == null) throw ArgumentError.notNull('vl');
       checkBlasOffset(vlOffset, vl.length, 'vlOffset');
       checkBlasMatrixLeadingDim(effLdvl, 'ldvl', n);
       checkBlasMatrixBounds(vl.length, n, n, vlOffset, effLdvl, 'vl');
     }
 
-    final effLdvr = ldvr ?? n;
-    if (normJobvr == 'V') {
+    final effLdvr = ldvr ?? math.max(1, n);
+    if (jobvr == EigenVectors.compute) {
       if (vr == null) throw ArgumentError.notNull('vr');
       checkBlasOffset(vrOffset, vr.length, 'vrOffset');
       checkBlasMatrixLeadingDim(effLdvr, 'ldvr', n);
@@ -1187,8 +1201,8 @@ abstract final class Lapack {
       operation: 'zgeev',
       isAvailable: LapackNative.hasZgeev,
       accelerate: () => LapackNative.zgeev(
-        jobvl: normJobvl,
-        jobvr: normJobvr,
+        jobvl: jobvl.lapackCode,
+        jobvr: jobvr.lapackCode,
         n: n,
         a: a,
         aOffset: aOffset,
@@ -1203,8 +1217,8 @@ abstract final class Lapack {
         ldvr: effLdvr,
       ),
       fallback: () => LapackDart.zgeev(
-        jobvl: normJobvl,
-        jobvr: normJobvr,
+        jobvl: jobvl.lapackCode,
+        jobvr: jobvr.lapackCode,
         n: n,
         a: a,
         aOffset: aOffset,

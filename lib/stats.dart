@@ -15,8 +15,8 @@
 ///   [weightedVariance], [weightedStandardDeviation], [pca], [movingAverage],
 ///   and [exponentialMovingAverage].
 /// - **Density Estimation & Time-Series Diagnostics**: [KernelDensity]
-///   ([KernelType.gaussian], [KernelType.epanechnikov]), [acf], [pacf], and
-///   [ljungBoxTest].
+///   ([KernelType.gaussian], [KernelType.epanechnikov]), [autocorrelation],
+///   [partialAutocorrelation], and [ljungBoxTest].
 /// - **Univariate Continuous Distributions**: [ContinuousDistribution] base
 ///   class, [NormalDistribution], [StudentDistribution], [FDistribution],
 ///   [ChiSquaredDistribution], [ExponentialDistribution], [GammaDistribution],
@@ -44,9 +44,8 @@
 ///   BCa confidence intervals) and [Jackknife].
 /// - **Regression & Statistical Modeling**: [OrdinaryLeastSquares] with full
 ///   parameter inference, leverage, confidence intervals, and VIF diagnostics;
-///   Generalized Linear Models ([fitGlm], [GlmFamily], [GlmResult]); and
-///   L2/L1 regularized regression ([fitRidge], [fitLasso],
-///   [RegularizedRegressionResult]).
+///   Generalized Linear Models ([GeneralizedLinearModel], [GlmFamily]); and
+///   L2/L1 regularized regression ([RegularizedRegression]).
 /// - **Distribution Infrastructure**: [Distribution] abstract contract and
 ///   [InvalidProbabilityError] validation error.
 ///

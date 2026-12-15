@@ -824,80 +824,31 @@ final class CsrMatrix<T> implements LinearOperator<T> {
       }
       final rPtrs = rowPointers;
       final cIdx = columnIndices;
-      if (values is Float64List) {
-        final dVals = values as Float64List;
-        if (upper) {
-          for (var i = n - 1; i >= 0; i--) {
-            final start = rPtrs[i];
-            final end = rPtrs[i + 1];
-            var sum = x[i];
-            var diag = unitDiagonal ? 1.0 : 0.0;
-            var hasDiag = unitDiagonal;
-            for (var p = start; p < end; p++) {
-              final col = cIdx[p];
-              if (col > i) {
-                sum -= dVals[p] * x[col];
-              } else if (!unitDiagonal && col == i) {
-                diag = dVals[p];
-                hasDiag = true;
-              }
-            }
-            if (!hasDiag || diag == 0.0) {
-              throw StateError(
-                'Zero or missing diagonal entry at row $i in sparse triangular solve.',
-              );
-            }
-            x[i] = unitDiagonal ? sum : sum / diag;
-          }
-        } else {
-          for (var i = 0; i < n; i++) {
-            final start = rPtrs[i];
-            final end = rPtrs[i + 1];
-            var sum = x[i];
-            var diag = unitDiagonal ? 1.0 : 0.0;
-            var hasDiag = unitDiagonal;
-            for (var p = start; p < end; p++) {
-              final col = cIdx[p];
-              if (col < i) {
-                sum -= dVals[p] * x[col];
-              } else if (!unitDiagonal && col == i) {
-                diag = dVals[p];
-                hasDiag = true;
-              }
-            }
-            if (!hasDiag || diag == 0.0) {
-              throw StateError(
-                'Zero or missing diagonal entry at row $i in sparse triangular solve.',
-              );
-            }
-            x[i] = unitDiagonal ? sum : sum / diag;
+      final dVals = values is Float64List
+          ? values as Float64List
+          : values as List<double>;
+      for (var step = 0; step < n; step++) {
+        final i = upper ? n - 1 - step : step;
+        final start = rPtrs[i];
+        final end = rPtrs[i + 1];
+        var sum = x[i];
+        var diag = unitDiagonal ? 1.0 : 0.0;
+        var hasDiag = unitDiagonal;
+        for (var p = start; p < end; p++) {
+          final col = cIdx[p];
+          if (upper ? col > i : col < i) {
+            sum -= dVals[p] * x[col];
+          } else if (!unitDiagonal && col == i) {
+            diag = dVals[p];
+            hasDiag = true;
           }
         }
-      } else {
-        final dVals = values as List<double>;
-        for (var step = 0; step < n; step++) {
-          final i = upper ? n - 1 - step : step;
-          final start = rPtrs[i];
-          final end = rPtrs[i + 1];
-          var sum = x[i];
-          var diag = unitDiagonal ? 1.0 : 0.0;
-          var hasDiag = unitDiagonal;
-          for (var p = start; p < end; p++) {
-            final col = cIdx[p];
-            if (upper ? col > i : col < i) {
-              sum -= dVals[p] * x[col];
-            } else if (!unitDiagonal && col == i) {
-              diag = dVals[p];
-              hasDiag = true;
-            }
-          }
-          if (!hasDiag || diag == 0.0) {
-            throw StateError(
-              'Zero or missing diagonal entry at row $i in sparse triangular solve.',
-            );
-          }
-          x[i] = unitDiagonal ? sum : sum / diag;
+        if (!hasDiag || diag == 0.0) {
+          throw StateError(
+            'Zero or missing diagonal entry at row $i in sparse triangular solve.',
+          );
         }
+        x[i] = unitDiagonal ? sum : sum / diag;
       }
       return res as Vector<T>;
     }

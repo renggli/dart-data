@@ -16,7 +16,7 @@ void main() {
         [6.0, 11.95],
       ], type: DataType.float64);
 
-      final model = pca(data, nComponents: 1);
+      final model = pca(data, componentCount: 1);
       check(model.components.rowCount).equals(1);
       check(model.components.columnCount).equals(2);
       check(model.singularValues.length).equals(1);
@@ -50,7 +50,7 @@ void main() {
           .isCloseTo(1.0, 1e-12);
 
       // Requesting all 4 components includes the null-space singular value 0.
-      final fullModel = pca(data, nComponents: 4);
+      final fullModel = pca(data, componentCount: 4);
       check(fullModel.components.rowCount).equals(4);
       check(fullModel.singularValues[3]).equals(0.0);
     });
@@ -64,7 +64,7 @@ void main() {
             : 2.0 * r.toDouble() + (r.isEven ? 0.1 : -0.1),
         type: DataType.float64,
       );
-      final model = pca(tall, nComponents: 2);
+      final model = pca(tall, componentCount: 2);
       check(model.explainedVarianceRatio[0]).isGreaterThan(0.999);
       check(model.cumulativeExplainedVarianceRatio[1]).isCloseTo(1.0, 1e-12);
       final recon = model.inverseTransform(model.transform(tall));
@@ -83,7 +83,7 @@ void main() {
         [500.0, 5.0],
       ], type: DataType.float64);
 
-      final model = pca(data, nComponents: 2, standardize: true);
+      final model = pca(data, componentCount: 2, standardize: true);
       check(model.standardize).isTrue;
       check(model.standardDeviation).isNotNull();
       check(model.explainedVarianceRatio[0]).isCloseTo(1.0, 1e-10);
@@ -101,7 +101,7 @@ void main() {
         [5.0, 5.0],
       ], type: DataType.float64);
 
-      final model = pca(data, nComponents: 2, standardize: true);
+      final model = pca(data, componentCount: 2, standardize: true);
       check(model.explainedVarianceRatio[0]).isCloseTo(1.0, 1e-10);
       check(model.explainedVarianceRatio[1]).isCloseTo(0.0, 1e-10);
     });
@@ -120,7 +120,7 @@ void main() {
   });
 
   group('pca validation, equality, and formatting', () {
-    test('rejects invalid sample/feature counts, nComponents, non-finite inputs, and wrong transform shapes', () {
+    test('rejects invalid sample/feature counts, componentCount, non-finite inputs, and wrong transform shapes', () {
       check(
         () => pca(
           Matrix<double>.fromRows(const [
@@ -144,10 +144,10 @@ void main() {
         [3.0, 4.0],
         [5.0, 6.0],
       ], type: DataType.float64);
-      check(() => pca(valid, nComponents: 0)).throws<RangeError>();
-      check(() => pca(valid, nComponents: 3)).throws<RangeError>();
+      check(() => pca(valid, componentCount: 0)).throws<RangeError>();
+      check(() => pca(valid, componentCount: 3)).throws<RangeError>();
 
-      final model = pca(valid, nComponents: 1);
+      final model = pca(valid, componentCount: 1);
       check(() => model.transform(Matrix<double>.filled(2, 3, 1.0)))
           .throws<ArgumentError>();
       check(() => model.inverseTransform(Matrix<double>.filled(2, 5, 1.0)))

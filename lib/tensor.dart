@@ -36,11 +36,12 @@
 ///   multiplication ([MatrixMultiplyTensorExtension.matrixMultiply]), unboxed [Float64Tensor]
 ///   math and reductions (`sumAll`, `meanAll`, `minAll`, `maxAll`, `varianceAll`,
 ///   `standardDeviationAll`, `norm`), axis reductions ([ReductionTensorExtension.sum],
-///   [ReductionTensorExtension.prod], [ReductionTensorExtension.mean],
+///   [ReductionTensorExtension.product], [ReductionTensorExtension.mean],
 ///   [ReductionTensorExtension.min], [ReductionTensorExtension.max],
 ///   [LogicalReductionTensorExtension.all],
 ///   [LogicalReductionTensorExtension.any]), cumulative scans (`cumulativeSum`,
-///   `cumulativeProduct`), and stable sorting (`sort`, `sortIndices`).
+///   `cumulativeProduct`), and sorting (`sort`, `sortIndices`, stable on
+///   indices and matching `double.compareTo` signed-zero/NaN ordering).
 ///
 /// ## Example
 ///

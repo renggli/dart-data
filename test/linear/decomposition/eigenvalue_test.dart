@@ -20,7 +20,7 @@ void main() {
       final vMat = eig.v;
 
       // For symmetric matrix, imaginary parts are 0
-      for (final im in eig.imagEigenvalues) {
+      for (final im in eig.imaginaryEigenvalues.values) {
         check(im).isCloseTo(0.0, 1e-9);
       }
 
@@ -211,7 +211,8 @@ void main() {
           [val, 1.0],
           [1.0, 2.0],
         ], type: DataType.float64);
-        check(nonFinite2.eigenvalue.realEigenvalues.any((x) => x.isNaN)).isTrue;
+        check(nonFinite2.eigenvalue.realEigenvalues.values.any((x) => x.isNaN))
+            .isTrue;
       }
     });
 
@@ -311,7 +312,7 @@ void main() {
         [0.0, 0.0, 2.0],
       ]);
       final eigJordan = jordanReal.eigenvalue;
-      check(eigJordan.realEigenvalues).deepEquals([2.0, 2.0, 2.0]);
+      check(eigJordan.realEigenvalues.values).deepEquals([2.0, 2.0, 2.0]);
 
       // Near-degenerate real eigenvalue with large coupling triggers normalization (eps * tVal^2 > 1)
       final scaleReal = Matrix<double>.fromRows([
@@ -360,8 +361,11 @@ void main() {
       final prevMode = AccelerationManager.mode;
       try {
         AccelerationManager.mode = AccelerationMode.dart;
-        check(overflowNonSym.eigenvalue.realEigenvalues.every((x) => x.isNaN))
-            .isTrue;
+        check(
+          overflowNonSym.eigenvalue.realEigenvalues.values.every(
+            (x) => x.isNaN,
+          ),
+        ).isTrue;
       } finally {
         AccelerationManager.mode = prevMode;
       }
@@ -408,13 +412,14 @@ void main() {
         check(eig.isHermitian).isFalse;
         check(eig.eigenvalues.length).equals(3);
         check(eig.realEigenvalues.length).equals(3);
-        check(eig.imagEigenvalues.length).equals(3);
+        check(eig.imaginaryEigenvalues.length).equals(3);
 
         final av = a * eig.v;
         final vd = eig.v * eig.d;
         for (var i = 0; i < 3; i++) {
           check(eig.realEigenvalues[i]).isCloseTo(eig.eigenvalues[i].a, 1e-12);
-          check(eig.imagEigenvalues[i]).isCloseTo(eig.eigenvalues[i].b, 1e-12);
+          check(eig.imaginaryEigenvalues[i])
+              .isCloseTo(eig.eigenvalues[i].b, 1e-12);
           for (var j = 0; j < 3; j++) {
             final diff = av.get(i, j) - vd.get(i, j);
             check(diff.a.abs()).isLessThan(1e-9);
@@ -437,7 +442,7 @@ void main() {
       final reals = eig.realEigenvalues.toList()..sort();
       check(reals[0]).isCloseTo(1.0, 1e-9);
       check(reals[1]).isCloseTo(3.0, 1e-9);
-      for (final im in eig.imagEigenvalues.values) {
+      for (final im in eig.imaginaryEigenvalues.values) {
         check(im.abs()).isLessThan(1e-9);
       }
 
@@ -485,7 +490,7 @@ void main() {
       check(eig.isHermitian).isTrue;
       check(eig.eigenvalues).isEmpty;
       check(eig.realEigenvalues.length).equals(0);
-      check(eig.imagEigenvalues.length).equals(0);
+      check(eig.imaginaryEigenvalues.length).equals(0);
       check(eig.v.rowCount).equals(0);
       check(eig.v.columnCount).equals(0);
       check(eig.d.rowCount).equals(0);
@@ -509,7 +514,7 @@ void main() {
         final eig = nonFinite.eigenvalue;
         check(eig.isHermitian).isFalse;
         check(eig.realEigenvalues[0].isNaN).isTrue;
-        check(eig.imagEigenvalues[0].isNaN).isTrue;
+        check(eig.imaginaryEigenvalues[0].isNaN).isTrue;
         check(eig.v.get(0, 0).a.isNaN).isTrue;
       }
     });

@@ -127,7 +127,7 @@ final class RationalFunction<T> {
       denominatorDegree,
       denominatorDegree,
     );
-    final fullSvd = fullMat.svd;
+    final fullSvd = fullMat.svd(fullMatrices: false);
     final fullS0 = fullSvd.s[0];
     final fullRankTol = 1e-12 * math.max(fullS0, scale);
 
@@ -159,7 +159,7 @@ final class RationalFunction<T> {
             denominatorDegree,
             effN,
           );
-          final subSvd = subMat.svd;
+          final subSvd = subMat.svd(fullMatrices: false);
           final subTol = 1e-12 * math.max(subSvd.s[0], scale);
           if (subSvd.s[effN - 1] <= subTol) continue;
           final subSol = subSvd.solveVector(bVec, tolerance: subTol);

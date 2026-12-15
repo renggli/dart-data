@@ -5,7 +5,6 @@ import 'package:meta/meta.dart';
 import 'package:more/printer.dart' show ObjectPrinter, ToStringPrinter;
 
 import '../../acceleration/blas/blas.dart';
-import '../../acceleration/blas/cblas_constants.dart';
 import '../../linear/decomposition/svd.dart';
 import '../../linear/matrix.dart';
 import '../../linear/vector.dart';
@@ -403,8 +402,8 @@ final class OrdinaryLeastSquares with ToStringPrinter {
     }
     final rMat = Float64List(m * m);
     Blas.dsyrk(
-      uplo: cblasUpper,
-      trans: cblasTrans,
+      uplo: MatrixTriangle.upper,
+      trans: BlasTranspose.transpose,
       n: m,
       k: n,
       alpha: 1.0,

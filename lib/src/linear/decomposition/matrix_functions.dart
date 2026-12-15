@@ -23,7 +23,7 @@ extension MatrixFunctionsExtension<T extends num> on Matrix<T> {
   /// Throws [ArgumentError] if this matrix is not square.
   ///
   /// ```dart
-  /// final a = Matrix<double>.diagonal([0.0, 1.0]);
+  /// final a = Matrix<double>.diagonal(Vector<double>.fromList([0.0, 1.0]));
   /// final e = a.expm(); // diag(1.0, e)
   /// ```
   Matrix<double> expm() {
@@ -552,8 +552,8 @@ double _denmanBeaversScale(
   LuDecomposition<double> luZ,
   int n,
 ) {
-  final uY = luY.upper;
-  final uZ = luZ.upper;
+  final uY = luY.u;
+  final uZ = luZ.u;
   var logAbsDet = 0.0;
   for (var i = 0; i < n; i++) {
     final dy = uY.getUnchecked(i, i).abs();

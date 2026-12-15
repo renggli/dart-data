@@ -45,9 +45,11 @@
 ///   probability distributions ([NormalDistribution], [StudentDistribution],
 ///   [WishartDistribution]), hypothesis testing ([oneSampleTTest],
 ///   [twoSampleTTest], [oneWayAnovaTest], [chiSquaredTest], [adjustPValues]),
-///   regression ([OrdinaryLeastSquares], [fitGlm], [fitRidge], [fitLasso]),
-///   nonparametric density estimation ([KernelDensity]), time-series diagnostics
-///   ([acf], [pacf], [ljungBoxTest]), and bootstrap resampling ([Bootstrap]).
+///   regression ([OrdinaryLeastSquares], [GeneralizedLinearModel],
+///   [RegularizedRegression]), nonparametric density estimation
+///   ([KernelDensity]), time-series diagnostics ([autocorrelation],
+///   [partialAutocorrelation], [ljungBoxTest]), and bootstrap resampling
+///   ([Bootstrap]).
 /// - **Type System** (`type.dart`): Algebraic fields ([Field]), data type
 ///   descriptors ([DataType]), and equality models ([Equality]).
 ///

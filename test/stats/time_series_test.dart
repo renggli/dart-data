@@ -15,7 +15,7 @@ void main() {
       // lag 1: (-2*-1 + -1*0 + 0*1 + 1*2)/10 = 0.4
       // lag 2: (-2*0 + -1*1 + 0*2)/10 = -0.1
       // lag 3: (-2*1 + -1*2)/10 = -0.4
-      final a = acf(s, maxLag: 3);
+      final a = autocorrelation(s, maxLag: 3);
       check(a.length).equals(4);
       check(a[0]).equals(1.0);
       check(a[1]).isCloseTo(0.4, 1e-12);
@@ -25,14 +25,14 @@ void main() {
       // PACF via Durbin-Levinson:
       // phi_11 = 0.4
       // phi_22 = (-0.1 - 0.4 * 0.4) / (1 - 0.16) = -0.26 / 0.84 = -13/42
-      final p = pacf(s, maxLag: 3);
+      final p = partialAutocorrelation(s, maxLag: 3);
       check(p.length).equals(4);
       check(p[0]).equals(1.0);
       check(p[1]).isCloseTo(0.4, 1e-12);
       check(p[2]).isCloseTo(-13.0 / 42.0, 1e-12);
 
       // Default maxLag = floor(10 * log10(n)) clamped to n - 1
-      final defaultA = acf(s);
+      final defaultA = autocorrelation(s);
       check(defaultA.length).equals(5);
     });
 
@@ -42,13 +42,13 @@ void main() {
         200,
         (t) => math.pow(-0.5, t % 12).toDouble(),
       );
-      final p = pacf(s, maxLag: 4);
+      final p = partialAutocorrelation(s, maxLag: 4);
       check(p[0]).equals(1.0);
       check(p[1]).isLessThan(-0.4);
       check(p[2].abs()).isLessThan(0.2);
 
       // Length-2 series (c0 = 2) covers pacf lag == 0 when maxLag == 0
-      final lagZero = pacf([1.0, 3.0], maxLag: 0);
+      final lagZero = partialAutocorrelation([1.0, 3.0], maxLag: 0);
       check(lagZero.toList()).deepEquals([1.0]);
     });
 
@@ -60,7 +60,7 @@ void main() {
           n,
           (t) => math.sin(0.2 * t) + 0.5 * math.cos(0.5 * t),
         );
-        final fast = acf(series, maxLag: 60);
+        final fast = autocorrelation(series, maxLag: 60);
         check(fast.length).equals(61);
         check(fast[0]).equals(1.0);
         // Verify lag 5 directly: sum c[t]*c[t+5] / c0
@@ -96,11 +96,13 @@ void main() {
       check(resWhite.pValue).isGreaterThan(0.05);
 
       // Validation errors
-      check(() => acf(const [])).throws<ArgumentError>();
-      check(() => acf([1.0, double.nan])).throws<ArgumentError>();
-      check(() => acf([2.0, 2.0, 2.0])).throws<ArgumentError>();
-      check(() => acf([1.0, 2.0, 3.0], maxLag: -1)).throws<RangeError>();
-      check(() => acf([1.0, 2.0, 3.0], maxLag: 3)).throws<RangeError>();
+      check(() => autocorrelation(const [])).throws<ArgumentError>();
+      check(() => autocorrelation([1.0, double.nan])).throws<ArgumentError>();
+      check(() => autocorrelation([2.0, 2.0, 2.0])).throws<ArgumentError>();
+      check(() => autocorrelation([1.0, 2.0, 3.0], maxLag: -1))
+          .throws<RangeError>();
+      check(() => autocorrelation([1.0, 2.0, 3.0], maxLag: 3))
+          .throws<RangeError>();
       check(() => ljungBoxTest([1.0, 2.0, 3.0], lags: 0))
           .throws<ArgumentError>();
       check(() => ljungBoxTest([1.0, 2.0, 3.0], lags: 3))

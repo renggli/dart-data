@@ -186,8 +186,8 @@ void main() {
       final s = Float64List(2);
 
       final ok = Lapack.dgesvd(
-        jobu: 'N',
-        jobvt: 'N',
+        jobu: SvdVectors.none,
+        jobvt: SvdVectors.none,
         m: 3,
         n: 2,
         a: a,
@@ -239,8 +239,8 @@ void main() {
       final vt = Float64List(2 * 2);
 
       final ok = Lapack.dgesvd(
-        jobu: 'S',
-        jobvt: 'S',
+        jobu: SvdVectors.economy,
+        jobvt: SvdVectors.economy,
         m: 4,
         n: 2,
         a: a,
@@ -279,8 +279,8 @@ void main() {
       final vt = Float64List(2 * 4);
 
       final ok = Lapack.dgesvd(
-        jobu: 'S',
-        jobvt: 'S',
+        jobu: SvdVectors.economy,
+        jobvt: SvdVectors.economy,
         m: 2,
         n: 4,
         a: a,
@@ -306,8 +306,8 @@ void main() {
       final s = Float64List(2);
       final u = Float64List(3 * 2);
       final ok = Lapack.dgesvd(
-        jobu: 'S',
-        jobvt: 'N',
+        jobu: SvdVectors.economy,
+        jobvt: SvdVectors.none,
         m: 3,
         n: 2,
         a: a,
@@ -352,8 +352,8 @@ void main() {
           a: empty64,
           lda: 1,
           s: empty64,
-          jobu: 'N',
-          jobvt: 'N',
+          jobu: SvdVectors.none,
+          jobvt: SvdVectors.none,
         ),
       ).isTrue;
     }, isSupported: Lapack.isAvailable);
@@ -363,8 +363,8 @@ void main() {
       final aExpected = Float64List.fromList(a);
       final s = Float64List(2);
       final ok = Lapack.dgesvd(
-        jobu: 'N',
-        jobvt: 'N',
+        jobu: SvdVectors.none,
+        jobvt: SvdVectors.none,
         m: 3,
         n: 2,
         a: a,
@@ -386,7 +386,8 @@ void main() {
 
     accelerationTest('Lapack returns false on NaN inputs', () {
       final nanMat1 = Float64List.fromList([double.nan, 0.0, 0.0, 1.0]);
-      check(Lapack.dpotrf(uplo: cblasUpper, n: 2, a: nanMat1, lda: 2)).isFalse;
+      check(Lapack.dpotrf(uplo: MatrixTriangle.upper, n: 2, a: nanMat1, lda: 2))
+          .isFalse;
       final nanMat2 = Float64List.fromList([double.nan, 0.0, 0.0, 1.0]);
       final b1 = Float64List.fromList([1.0, 1.0]);
       check(Lapack.dgesv(n: 2, nrhs: 1, a: nanMat2, lda: 2, b: b1, ldb: 1))
@@ -407,18 +408,27 @@ void main() {
       ).isFalse;
 
       final infPotrf = Float64List.fromList([4.0, 0.0, 0.0, double.infinity]);
-      check(Lapack.dpotrf(uplo: cblasUpper, n: 2, a: infPotrf, lda: 2)).isFalse;
+      check(
+        Lapack.dpotrf(uplo: MatrixTriangle.upper, n: 2, a: infPotrf, lda: 2),
+      ).isFalse;
       final infOffPotrf = Float64List.fromList([
         4.0,
         double.infinity,
         0.0,
         5.0,
       ]);
-      check(Lapack.dpotrf(uplo: cblasUpper, n: 2, a: infOffPotrf, lda: 2))
-          .isFalse;
+      check(
+        Lapack.dpotrf(uplo: MatrixTriangle.upper, n: 2, a: infOffPotrf, lda: 2),
+      ).isFalse;
       final singleInfPotrf = Float64List.fromList([double.infinity]);
-      check(Lapack.dpotrf(uplo: cblasUpper, n: 1, a: singleInfPotrf, lda: 1))
-          .isFalse;
+      check(
+        Lapack.dpotrf(
+          uplo: MatrixTriangle.upper,
+          n: 1,
+          a: singleInfPotrf,
+          lda: 1,
+        ),
+      ).isFalse;
 
       final nanSym1 = Float64List.fromList([double.nan]);
       final w1 = Float64List(1);
@@ -444,15 +454,17 @@ void main() {
           a: nanSvd,
           lda: 2,
           s: sSvd,
-          jobu: 'N',
-          jobvt: 'N',
+          jobu: SvdVectors.none,
+          jobvt: SvdVectors.none,
         ),
       ).isFalse;
     }, isSupported: Lapack.isAvailable);
 
     accelerationTest('dpotrf and dsyev ignore unreferenced triangle', () {
       final upperSpd = Float64List.fromList([4.0, 2.0, double.nan, 5.0]);
-      check(Lapack.dpotrf(uplo: cblasUpper, n: 2, a: upperSpd, lda: 2)).isTrue;
+      check(
+        Lapack.dpotrf(uplo: MatrixTriangle.upper, n: 2, a: upperSpd, lda: 2),
+      ).isTrue;
       check(upperSpd[0]).isCloseTo(2.0, 1e-10);
       check(upperSpd[1]).isCloseTo(1.0, 1e-10);
       check(upperSpd[3]).isCloseTo(2.0, 1e-10);
@@ -461,8 +473,8 @@ void main() {
       final wSym = Float64List(2);
       check(
         Lapack.dsyev(
-          jobz: 'V',
-          uplo: cblasLower,
+          jobz: EigenVectors.compute,
+          uplo: MatrixTriangle.lower,
           n: 2,
           a: lowerSym,
           lda: 2,
@@ -476,8 +488,8 @@ void main() {
       final wSym32 = Float32List(2);
       check(
         Lapack.ssyev(
-          jobz: 'N',
-          uplo: cblasLower,
+          jobz: EigenVectors.none,
+          uplo: MatrixTriangle.lower,
           n: 2,
           a: lowerSym32,
           lda: 2,
@@ -493,8 +505,15 @@ void main() {
       () {
         final zeroSym = Float64List(4);
         final wZero = Float64List(2);
-        check(Lapack.dsyev(jobz: 'N', n: 2, a: zeroSym, lda: 2, w: wZero))
-            .isTrue;
+        check(
+          Lapack.dsyev(
+            jobz: EigenVectors.none,
+            n: 2,
+            a: zeroSym,
+            lda: 2,
+            w: wZero,
+          ),
+        ).isTrue;
         check(wZero).deepEquals([0.0, 0.0]);
 
         final hugeSym = Float64List.fromList([1e200, 1e200, 1e200, 1e200]);
@@ -526,8 +545,8 @@ void main() {
         final sHuge = Float64List(2);
         check(
           Lapack.dgesvd(
-            jobu: 'N',
-            jobvt: 'N',
+            jobu: SvdVectors.none,
+            jobvt: SvdVectors.none,
             m: 2,
             n: 2,
             a: hugeSvd,
@@ -542,8 +561,8 @@ void main() {
         final sTiny = Float64List(2);
         check(
           Lapack.dgesvd(
-            jobu: 'N',
-            jobvt: 'N',
+            jobu: SvdVectors.none,
+            jobvt: SvdVectors.none,
             m: 2,
             n: 2,
             a: tinySvd,
@@ -580,8 +599,6 @@ void main() {
     test('Lapack routines validate bounds and argument constraints', () {
       final a = Float64List(4);
       final w = Float64List(2);
-      check(() => Lapack.dpotrf(uplo: 999, n: 2, a: a, lda: 2))
-          .throws<ArgumentError>();
       check(() => Lapack.dpotrf(n: 2, a: Float64List(2), lda: 2))
           .throws<RangeError>();
       check(() => Lapack.dpotrf(n: 0, a: a, aOffset: -1, lda: 1))
@@ -596,8 +613,6 @@ void main() {
           ldb: 1,
         ),
       ).throws<RangeError>();
-      check(() => Lapack.dsyev(jobz: 'X', n: 2, a: a, lda: 2, w: w))
-          .throws<ArgumentError>();
       check(() => Lapack.dsyev(n: 2, a: a, lda: 2, w: Float64List(1)))
           .throws<RangeError>();
       check(() => Lapack.dsyev(n: 0, a: a, lda: 1, w: w, wOffset: -1))
@@ -620,13 +635,7 @@ void main() {
           .throws<ArgumentError>();
       final af = Float32List(4);
       final wf = Float32List(2);
-      check(() => Lapack.ssyev(jobz: 'X', n: 2, a: af, lda: 2, w: wf))
-          .throws<ArgumentError>();
       check(() => Lapack.ssyev(n: -1, a: af, lda: 2, w: wf))
-          .throws<ArgumentError>();
-      check(() => Lapack.dgesvd(jobu: 'X', m: 2, n: 2, a: a, lda: 2, s: w))
-          .throws<ArgumentError>();
-      check(() => Lapack.dgesvd(jobvt: 'X', m: 2, n: 2, a: a, lda: 2, s: w))
           .throws<ArgumentError>();
       check(() => Lapack.dgesvd(m: -1, n: 2, a: a, lda: 2, s: w))
           .throws<ArgumentError>();
@@ -637,7 +646,15 @@ void main() {
       check(() => Lapack.dgesvd(m: 2, n: 2, a: a, lda: 2, s: Float64List(1)))
           .throws<RangeError>();
       check(
-        () => Lapack.dgesvd(m: 2, n: 2, a: a, lda: 2, s: w, jobu: 'A', u: null),
+        () => Lapack.dgesvd(
+          m: 2,
+          n: 2,
+          a: a,
+          lda: 2,
+          s: w,
+          jobu: SvdVectors.all,
+          u: null,
+        ),
       ).throws<ArgumentError>();
       check(
         () => Lapack.dgesvd(
@@ -646,8 +663,8 @@ void main() {
           a: a,
           lda: 2,
           s: w,
-          jobu: 'N',
-          jobvt: 'A',
+          jobu: SvdVectors.none,
+          jobvt: SvdVectors.all,
           vt: null,
         ),
       ).throws<ArgumentError>();
@@ -700,16 +717,28 @@ void main() {
     test('dgeev validates job flags, dimension, and eigenvector buffers', () {
       final a = Float64List(4);
       final w = Float64List(2);
-      check(() => Lapack.dgeev(jobvl: 'X', n: 2, a: a, lda: 2, wr: w, wi: w))
-          .throws<ArgumentError>();
-      check(() => Lapack.dgeev(jobvr: 'X', n: 2, a: a, lda: 2, wr: w, wi: w))
-          .throws<ArgumentError>();
       check(() => Lapack.dgeev(n: -1, a: a, lda: 2, wr: w, wi: w))
           .throws<ArgumentError>();
-      check(() => Lapack.dgeev(jobvl: 'V', n: 2, a: a, lda: 2, wr: w, wi: w))
-          .throws<ArgumentError>();
-      check(() => Lapack.dgeev(jobvr: 'V', n: 2, a: a, lda: 2, wr: w, wi: w))
-          .throws<ArgumentError>();
+      check(
+        () => Lapack.dgeev(
+          jobvl: EigenVectors.compute,
+          n: 2,
+          a: a,
+          lda: 2,
+          wr: w,
+          wi: w,
+        ),
+      ).throws<ArgumentError>();
+      check(
+        () => Lapack.dgeev(
+          jobvr: EigenVectors.compute,
+          n: 2,
+          a: a,
+          lda: 2,
+          wr: w,
+          wi: w,
+        ),
+      ).throws<ArgumentError>();
     });
   });
 
@@ -858,8 +887,8 @@ void main() {
         final vr = Float64List(9);
         check(
           Lapack.dgeev(
-            jobvl: 'V',
-            jobvr: 'V',
+            jobvl: EigenVectors.compute,
+            jobvr: EigenVectors.compute,
             n: 3,
             a: a,
             lda: 3,
@@ -934,7 +963,8 @@ void main() {
           99.0,
           98.0,
         ]);
-        check(Lapack.spotrf(uplo: cblasUpper, n: 3, a: a, lda: 3)).isTrue;
+        check(Lapack.spotrf(uplo: MatrixTriangle.upper, n: 3, a: a, lda: 3))
+            .isTrue;
         check(a[0]).isCloseTo(2.0, 1e-4);
         check(a[1]).isCloseTo(6.0, 1e-4);
         check(a[2]).isCloseTo(-8.0, 1e-4);
@@ -962,7 +992,8 @@ void main() {
           -43.0,
           98.0,
         ]);
-        check(Lapack.spotrf(uplo: cblasLower, n: 3, a: a, lda: 3)).isTrue;
+        check(Lapack.spotrf(uplo: MatrixTriangle.lower, n: 3, a: a, lda: 3))
+            .isTrue;
         check(a[0]).isCloseTo(2.0, 1e-4);
         check(a[3]).isCloseTo(6.0, 1e-4);
         check(a[4]).isCloseTo(1.0, 1e-4);
@@ -978,18 +1009,18 @@ void main() {
       'spotrf returns false on non-positive-definite matrix',
       () {
         final a = Float32List.fromList([1.0, 2.0, 2.0, 1.0]);
-        check(Lapack.spotrf(uplo: cblasUpper, n: 2, a: a, lda: 2)).isFalse;
+        check(Lapack.spotrf(uplo: MatrixTriangle.upper, n: 2, a: a, lda: 2))
+            .isFalse;
       },
       isSupported: Lapack.isAvailable,
     );
 
     test('spotrf validates uplo, n, and bounds', () {
       final a = Float32List(4);
-      check(() => Lapack.spotrf(uplo: 999, n: 2, a: a, lda: 2))
-          .throws<ArgumentError>();
-      check(() => Lapack.spotrf(uplo: cblasUpper, n: -1, a: a, lda: 2))
-          .throws<ArgumentError>();
-      check(() => Lapack.spotrf(uplo: cblasUpper, n: 2, a: a, lda: 1))
+      check(
+        () => Lapack.spotrf(uplo: MatrixTriangle.upper, n: -1, a: a, lda: 2),
+      ).throws<ArgumentError>();
+      check(() => Lapack.spotrf(uplo: MatrixTriangle.upper, n: 2, a: a, lda: 1))
           .throws<ArgumentError>();
     });
 
@@ -1120,8 +1151,8 @@ void main() {
         final vt = Float32List(2 * 2);
         check(
           Lapack.sgesvd(
-            jobu: 'S',
-            jobvt: 'S',
+            jobu: SvdVectors.economy,
+            jobvt: SvdVectors.economy,
             m: 3,
             n: 2,
             a: a,
@@ -1154,8 +1185,8 @@ void main() {
         final vt64 = Float64List(2 * 4)..fillRange(0, 8, sentinel64);
         check(
           Lapack.dgesvd(
-            jobu: 'S',
-            jobvt: 'S',
+            jobu: SvdVectors.economy,
+            jobvt: SvdVectors.economy,
             m: 3,
             n: 2,
             a: a64,
@@ -1183,8 +1214,8 @@ void main() {
         final vt32 = Float32List(2 * 4)..fillRange(0, 8, sentinel32);
         check(
           Lapack.sgesvd(
-            jobu: 'S',
-            jobvt: 'S',
+            jobu: SvdVectors.economy,
+            jobvt: SvdVectors.economy,
             m: 3,
             n: 2,
             a: a32,
@@ -1214,7 +1245,15 @@ void main() {
         final a = Float32List.fromList([3.0, 0.0, 0.0, 4.0]);
         final s = Float32List(2);
         check(
-          Lapack.sgesvd(jobu: 'N', jobvt: 'N', m: 2, n: 2, a: a, lda: 2, s: s),
+          Lapack.sgesvd(
+            jobu: SvdVectors.none,
+            jobvt: SvdVectors.none,
+            m: 2,
+            n: 2,
+            a: a,
+            lda: 2,
+            s: s,
+          ),
         ).isTrue;
         check(s[0]).isCloseTo(4.0, 1e-4);
         check(s[1]).isCloseTo(3.0, 1e-4);
@@ -1229,14 +1268,10 @@ void main() {
           .throws<ArgumentError>();
       check(() => Lapack.sgesvd(m: 2, n: -1, a: a, lda: 2, s: s))
           .throws<ArgumentError>();
-      check(() => Lapack.sgesvd(jobu: 'X', m: 2, n: 2, a: a, lda: 2, s: s))
-          .throws<ArgumentError>();
-      check(() => Lapack.sgesvd(jobvt: 'X', m: 2, n: 2, a: a, lda: 2, s: s))
-          .throws<ArgumentError>();
       check(
         () => Lapack.sgesvd(
-          jobu: 'A',
-          jobvt: 'N',
+          jobu: SvdVectors.all,
+          jobvt: SvdVectors.none,
           m: 2,
           n: 2,
           a: a,
@@ -1247,8 +1282,8 @@ void main() {
       ).throws<ArgumentError>();
       check(
         () => Lapack.sgesvd(
-          jobu: 'N',
-          jobvt: 'A',
+          jobu: SvdVectors.none,
+          jobvt: SvdVectors.all,
           m: 2,
           n: 2,
           a: a,
@@ -1342,8 +1377,8 @@ void main() {
       final vr = Float64ComplexList(9);
       check(
         Lapack.zgeev(
-          jobvl: 'V',
-          jobvr: 'V',
+          jobvl: EigenVectors.compute,
+          jobvr: EigenVectors.compute,
           n: 3,
           a: a,
           lda: 3,
@@ -1381,7 +1416,16 @@ void main() {
       ]);
       final w = Float64ComplexList(2);
       final vr = Float64ComplexList(4);
-      check(Lapack.zgeev(jobvr: 'V', n: 2, a: a, lda: 2, w: w, vr: vr)).isTrue;
+      check(
+        Lapack.zgeev(
+          jobvr: EigenVectors.compute,
+          n: 2,
+          a: a,
+          lda: 2,
+          w: w,
+          vr: vr,
+        ),
+      ).isTrue;
       final reals = [w[0].a.toDouble(), w[1].a.toDouble()]..sort();
       check(reals[0]).isCloseTo(1.0, 1e-10);
       check(reals[1]).isCloseTo(3.0, 1e-10);
@@ -1418,16 +1462,91 @@ void main() {
     test('zgeev validates job flags, n, and buffers', () {
       final a = Float64ComplexList(4);
       final w = Float64ComplexList(2);
-      check(() => Lapack.zgeev(jobvl: 'X', n: 2, a: a, lda: 2, w: w))
-          .throws<ArgumentError>();
-      check(() => Lapack.zgeev(jobvr: 'X', n: 2, a: a, lda: 2, w: w))
-          .throws<ArgumentError>();
       check(() => Lapack.zgeev(n: -1, a: a, lda: 2, w: w))
           .throws<ArgumentError>();
-      check(() => Lapack.zgeev(jobvl: 'V', n: 2, a: a, lda: 2, w: w, vl: null))
-          .throws<ArgumentError>();
-      check(() => Lapack.zgeev(jobvr: 'V', n: 2, a: a, lda: 2, w: w, vr: null))
-          .throws<ArgumentError>();
+      check(
+        () => Lapack.zgeev(
+          jobvl: EigenVectors.compute,
+          n: 2,
+          a: a,
+          lda: 2,
+          w: w,
+          vl: null,
+        ),
+      ).throws<ArgumentError>();
+      check(
+        () => Lapack.zgeev(
+          jobvr: EigenVectors.compute,
+          n: 2,
+          a: a,
+          lda: 2,
+          w: w,
+          vr: null,
+        ),
+      ).throws<ArgumentError>();
     });
+
+    accelerationTest('dgesvd, sgesvd, dgeev, and zgeev handle zero dimensions with default leading dimensions', () {
+      check(
+        Lapack.dgesvd(
+          m: 0,
+          n: 0,
+          a: Float64List(0),
+          lda: 1,
+          s: Float64List(0),
+          u: Float64List(0),
+          vt: Float64List(0),
+        ),
+      ).isTrue;
+      check(
+        Lapack.dgesvd(
+          jobu: SvdVectors.economy,
+          jobvt: SvdVectors.economy,
+          m: 3,
+          n: 0,
+          a: Float64List(0),
+          lda: 1,
+          s: Float64List(0),
+          u: Float64List(0),
+          vt: Float64List(0),
+        ),
+      ).isTrue;
+      check(
+        Lapack.sgesvd(
+          m: 0,
+          n: 0,
+          a: Float32List(0),
+          lda: 1,
+          s: Float32List(0),
+          u: Float32List(0),
+          vt: Float32List(0),
+        ),
+      ).isTrue;
+      check(
+        Lapack.dgeev(
+          jobvl: EigenVectors.compute,
+          jobvr: EigenVectors.compute,
+          n: 0,
+          a: Float64List(0),
+          lda: 1,
+          wr: Float64List(0),
+          wi: Float64List(0),
+          vl: Float64List(0),
+          vr: Float64List(0),
+        ),
+      ).isTrue;
+      check(
+        Lapack.zgeev(
+          jobvl: EigenVectors.compute,
+          jobvr: EigenVectors.compute,
+          n: 0,
+          a: Float64ComplexList(0),
+          lda: 1,
+          w: Float64ComplexList(0),
+          vl: Float64ComplexList(0),
+          vr: Float64ComplexList(0),
+        ),
+      ).isTrue;
+    }, isSupported: Lapack.isAvailable);
   });
 }

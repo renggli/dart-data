@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import '../../acceleration/blas/blas.dart';
-import '../../acceleration/blas/cblas_constants.dart';
 import '../../type/models/field.dart';
 import '../../type/types/complex.dart';
 import '../../type/utils/memory.dart';
@@ -262,7 +261,14 @@ extension MatrixMultiplyTensorExtension<T> on Tensor<T> {
     return result;
   }
 
-  static ({int transA, int lda, int transB, int ldb, int ldc})? _resolveBlas2D({
+  static ({
+    BlasTranspose transA,
+    int lda,
+    BlasTranspose transB,
+    int ldb,
+    int ldc,
+  })?
+  _resolveBlas2D({
     required int aRowStride,
     required int aColStride,
     required int bRowStride,
@@ -273,23 +279,23 @@ extension MatrixMultiplyTensorExtension<T> on Tensor<T> {
     required int innerDim,
     required int colsB,
   }) {
-    int? transA;
+    BlasTranspose? transA;
     int? lda;
     if (aColStride == 1 && (aRowStride >= innerDim || rowsA == 1)) {
-      transA = cblasNoTrans;
+      transA = BlasTranspose.none;
       lda = rowsA == 1 ? innerDim : (aRowStride > 0 ? aRowStride : 1);
     } else if (aRowStride == 1 && (aColStride >= rowsA || innerDim == 1)) {
-      transA = cblasTrans;
+      transA = BlasTranspose.transpose;
       lda = innerDim == 1 ? rowsA : (aColStride > 0 ? aColStride : 1);
     }
 
-    int? transB;
+    BlasTranspose? transB;
     int? ldb;
     if (bColStride == 1 && (bRowStride >= colsB || innerDim == 1)) {
-      transB = cblasNoTrans;
+      transB = BlasTranspose.none;
       ldb = innerDim == 1 ? colsB : (bRowStride > 0 ? bRowStride : 1);
     } else if (bRowStride == 1 && (bColStride >= innerDim || colsB == 1)) {
-      transB = cblasTrans;
+      transB = BlasTranspose.transpose;
       ldb = colsB == 1 ? innerDim : (bColStride > 0 ? bColStride : 1);
     }
 
@@ -318,51 +324,20 @@ extension MatrixMultiplyTensorExtension<T> on Tensor<T> {
     Field<T> field,
   ) {
     // Transparent hardware acceleration when contiguous or transposed row-major
-    int? transA;
-    int? lda;
-    if (tensorA.layout.strides[1] == 1 &&
-        (tensorA.layout.strides[0] >= innerDim || rowsA == 1)) {
-      transA = cblasNoTrans;
-      lda = rowsA == 1
-          ? innerDim
-          : (tensorA.layout.strides[0] > 0 ? tensorA.layout.strides[0] : 1);
-    } else if (tensorA.layout.strides[0] == 1 &&
-        (tensorA.layout.strides[1] >= rowsA || innerDim == 1)) {
-      transA = cblasTrans;
-      lda = innerDim == 1
-          ? rowsA
-          : (tensorA.layout.strides[1] > 0 ? tensorA.layout.strides[1] : 1);
-    }
+    final blas = _resolveBlas2D(
+      aRowStride: tensorA.layout.strides[0],
+      aColStride: tensorA.layout.strides[1],
+      bRowStride: tensorB.layout.strides[0],
+      bColStride: tensorB.layout.strides[1],
+      cRowStride: tensorC.layout.strides[0],
+      cColStride: tensorC.layout.strides[1],
+      rowsA: rowsA,
+      innerDim: innerDim,
+      colsB: colsB,
+    );
 
-    int? transB;
-    int? ldb;
-    if (tensorB.layout.strides[1] == 1 &&
-        (tensorB.layout.strides[0] >= colsB || innerDim == 1)) {
-      transB = cblasNoTrans;
-      ldb = innerDim == 1
-          ? colsB
-          : (tensorB.layout.strides[0] > 0 ? tensorB.layout.strides[0] : 1);
-    } else if (tensorB.layout.strides[0] == 1 &&
-        (tensorB.layout.strides[1] >= innerDim || colsB == 1)) {
-      transB = cblasTrans;
-      ldb = colsB == 1
-          ? innerDim
-          : (tensorB.layout.strides[1] > 0 ? tensorB.layout.strides[1] : 1);
-    }
-
-    int? ldc;
-    if (tensorC.layout.strides[1] == 1 &&
-        (tensorC.layout.strides[0] >= colsB || rowsA == 1)) {
-      ldc = rowsA == 1
-          ? colsB
-          : (tensorC.layout.strides[0] > 0 ? tensorC.layout.strides[0] : 1);
-    }
-
-    if (transA != null &&
-        lda != null &&
-        transB != null &&
-        ldb != null &&
-        ldc != null) {
+    if (blas != null) {
+      final (:transA, :lda, :transB, :ldb, :ldc) = blas;
       if (tensorA.data is Float64List &&
           tensorB.data is Float64List &&
           tensorC.data is Float64List) {

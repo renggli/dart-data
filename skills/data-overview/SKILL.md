@@ -16,7 +16,7 @@ Use targeted subsystem imports in production, Web, and Flutter code to minimize 
 | Linear Algebra | `package:data/linear.dart` | `Matrix`, `Vector`, `Float64Matrix`/`Vector`, decompositions, sparse & Krylov |
 | Polynomials | `package:data/polynomial.dart` | `Polynomial`, `RationalFunction.pade`, `ChebyshevSeries`, orthogonal families |
 | Numeric Analysis | `package:data/numeric.dart` | `solve`, `integrate`, `minimize`, `solveOde`, `fitNonlinear`, `rfft`, `sampleCurve` |
-| Statistics | `package:data/stats.dart` | 30 distributions, hypothesis tests, `OrdinaryLeastSquares`, `fitGlm`, `KernelDensity` |
+| Statistics | `package:data/stats.dart` | 30 distributions, hypothesis tests, `OrdinaryLeastSquares`, `GeneralizedLinearModel`, `KernelDensity` |
 | DataFrames | `package:data/dataframe.dart` | Columnar `DataFrame`, `Series`, joins, grouping, CSV/JSON/Arrow IPC & C Data |
 | Symbolic CAS | `package:data/symbolic.dart` | Exact `Expr` AST, calculus, solvers, LaTeX/MathML, bytecode VM evaluators |
 

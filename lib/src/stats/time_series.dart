@@ -18,7 +18,7 @@ import 'hypothesis/utils.dart';
 /// Throws an [ArgumentError] if [series] is empty, contains non-finite values,
 /// or has zero sample variance, or a [RangeError] if [maxLag] is negative or
 /// `>= series.length`.
-Vector<double> acf(Iterable<num> series, {int? maxLag}) {
+Vector<double> autocorrelation(Iterable<num> series, {int? maxLag}) {
   final values = _extractSeries(series);
   final n = values.length;
   final lag = _resolveMaxLag(n, maxLag);
@@ -26,11 +26,11 @@ Vector<double> acf(Iterable<num> series, {int? maxLag}) {
 }
 
 /// Computes the sample partial autocorrelation function (PACF) at lags
-/// `0 .. maxLag` using the Durbin-Levinson recursion on [acf].
+/// `0 .. maxLag` using the Durbin-Levinson recursion on [autocorrelation].
 ///
-/// Entry `0` is `1.0`. Throws the same validation errors as [acf].
-Vector<double> pacf(Iterable<num> series, {int? maxLag}) {
-  final acfVec = acf(series, maxLag: maxLag);
+/// Entry `0` is `1.0`. Throws the same validation errors as [autocorrelation].
+Vector<double> partialAutocorrelation(Iterable<num> series, {int? maxLag}) {
+  final acfVec = autocorrelation(series, maxLag: maxLag);
   final lag = acfVec.length - 1;
   if (lag == 0) {
     return Vector<double>.fromList(const [1.0], type: DataType.float64);

@@ -142,7 +142,13 @@ abstract final class LapackNative {
         final aSpan = (n - 1) * lda + n;
         return using((arena) {
           final aPtr = copyFloat64ToArena(arena, a, aOffset, aSpan);
-          final info = fn(cblasRowMajor, isUpper ? 85 : 76, n, aPtr, lda);
+          final info = fn(
+            cblasRowMajor,
+            isUpper ? _asciiUpper : _asciiLower,
+            n,
+            aPtr,
+            lda,
+          );
           if (info != 0) return false;
           for (var i = 0; i < n; i++) {
             final d = aPtr[i * lda + i];
@@ -155,7 +161,7 @@ abstract final class LapackNative {
       final aView = aOffset == 0 ? a : Float64List.sublistView(a, aOffset);
       final info = _lapackeDpotrf(
         cblasRowMajor,
-        isUpper ? 85 : 76,
+        isUpper ? _asciiUpper : _asciiLower,
         n,
         aView.address,
         lda,
@@ -465,7 +471,7 @@ abstract final class LapackNative {
           }
         }
 
-        final trans = arena<ffi.Uint8>()..value = 78; // 'N'
+        final trans = arena<ffi.Uint8>()..value = _asciiNoTrans;
         final mPtr = arena<ffi.Int32>()..value = m;
         final nPtr = arena<ffi.Int32>()..value = n;
         final nrhsPtr = arena<ffi.Int32>()..value = nrhs;
@@ -579,7 +585,7 @@ abstract final class LapackNative {
         final info = fn(
           cblasRowMajor,
           normJobz.codeUnitAt(0),
-          uplo == cblasUpper ? 85 : 76,
+          uplo == cblasUpper ? _asciiUpper : _asciiLower,
           n,
           aPtr,
           lda,
@@ -601,7 +607,7 @@ abstract final class LapackNative {
       if (ok == true) return true;
     }
 
-    if (_hasDsyevd && !_hasLapackeDsyev) {
+    if (_hasDsyevd && !_hasLapackeDsyevd) {
       final ok = using((arena) {
         final fn = useDynamicLookup ? _dynFortranDsyevd : _fortranDsyevd;
         if (fn == null) return null;
@@ -621,7 +627,7 @@ abstract final class LapackNative {
         }
         final jobzPtr = arena<ffi.Uint8>()..value = normJobz.codeUnitAt(0);
         final uploPtr = arena<ffi.Uint8>()
-          ..value = uplo == cblasUpper ? 85 : 76;
+          ..value = uplo == cblasUpper ? _asciiUpper : _asciiLower;
         final nPtr = arena<ffi.Int32>()..value = n;
         final ldaPtr = arena<ffi.Int32>()..value = n;
         final info = arena<ffi.Int32>();
@@ -697,7 +703,7 @@ abstract final class LapackNative {
           final info = fn(
             cblasRowMajor,
             normJobz.codeUnitAt(0),
-            uplo == cblasUpper ? 85 : 76,
+            uplo == cblasUpper ? _asciiUpper : _asciiLower,
             n,
             aPtr,
             lda,
@@ -722,7 +728,7 @@ abstract final class LapackNative {
       final info = _lapackeDsyev(
         cblasRowMajor,
         normJobz.codeUnitAt(0),
-        uplo == cblasUpper ? 85 : 76,
+        uplo == cblasUpper ? _asciiUpper : _asciiLower,
         n,
         aView.address,
         lda,
@@ -758,7 +764,7 @@ abstract final class LapackNative {
         }
         final jobzPtr = arena<ffi.Uint8>()..value = normJobz.codeUnitAt(0);
         final uploPtr = arena<ffi.Uint8>()
-          ..value = uplo == cblasUpper ? 85 : 76;
+          ..value = uplo == cblasUpper ? _asciiUpper : _asciiLower;
         final nPtr = arena<ffi.Int32>()..value = n;
         final ldaPtr = arena<ffi.Int32>()..value = n;
         final info = arena<ffi.Int32>();
@@ -844,7 +850,7 @@ abstract final class LapackNative {
           final info = fn(
             cblasRowMajor,
             normJobz.codeUnitAt(0),
-            uplo == cblasUpper ? 85 : 76,
+            uplo == cblasUpper ? _asciiUpper : _asciiLower,
             n,
             aPtr,
             lda,
@@ -869,7 +875,7 @@ abstract final class LapackNative {
       final info = _lapackeSsyev(
         cblasRowMajor,
         normJobz.codeUnitAt(0),
-        uplo == cblasUpper ? 85 : 76,
+        uplo == cblasUpper ? _asciiUpper : _asciiLower,
         n,
         aView.address,
         lda,
@@ -905,7 +911,7 @@ abstract final class LapackNative {
         }
         final jobzPtr = arena<ffi.Uint8>()..value = normJobz.codeUnitAt(0);
         final uploPtr = arena<ffi.Uint8>()
-          ..value = uplo == cblasUpper ? 85 : 76;
+          ..value = uplo == cblasUpper ? _asciiUpper : _asciiLower;
         final nPtr = arena<ffi.Int32>()..value = n;
         final ldaPtr = arena<ffi.Int32>()..value = n;
         final info = arena<ffi.Int32>();
@@ -1036,26 +1042,24 @@ abstract final class LapackNative {
               }
               copyFloat64FromArena(sPtr, s, sOffset, minMN);
               if (computeU) {
-                if (effLdu == uCols) {
-                  copyFloat64FromArena(uPtr, u!, uOffset, m * uCols);
-                } else {
-                  for (var i = 0; i < m; i++) {
-                    for (var j = 0; j < uCols; j++) {
-                      u![uOffset + i * effLdu + j] = uPtr[i * uCols + j];
-                    }
-                  }
-                }
+                _copyFloat64MatrixFromArena(
+                  uPtr,
+                  u!,
+                  uOffset,
+                  m,
+                  uCols,
+                  effLdu,
+                );
               }
               if (computeVt) {
-                if (effLdvt == n) {
-                  copyFloat64FromArena(vtPtr, vt!, vtOffset, vtRows * n);
-                } else {
-                  for (var i = 0; i < vtRows; i++) {
-                    for (var j = 0; j < n; j++) {
-                      vt![vtOffset + i * effLdvt + j] = vtPtr[i * n + j];
-                    }
-                  }
-                }
+                _copyFloat64MatrixFromArena(
+                  vtPtr,
+                  vt!,
+                  vtOffset,
+                  vtRows,
+                  n,
+                  effLdvt,
+                );
               }
               return true;
             }
@@ -1096,7 +1100,7 @@ abstract final class LapackNative {
         if (ok == true) return true;
       }
 
-      if (_hasDgesdd && !_hasLapackeDgesvd) {
+      if (_hasDgesdd && !_hasLapackeDgesdd) {
         final ok = using((arena) {
           final fn = useDynamicLookup ? _dynFortranDgesdd : _fortranDgesdd;
           if (fn == null) return null;
@@ -1166,8 +1170,8 @@ abstract final class LapackNative {
             for (var i = 0; i < minMN; i++) {
               final si = fS[i];
               if (si.isNaN || si.isInfinite) return false;
-              s[sOffset + i] = si;
             }
+            copyFloat64FromArena(fS, s, sOffset, minMN);
             if (computeU) {
               for (var i = 0; i < m; i++) {
                 for (var j = 0; j < uCols; j++) {
@@ -1228,26 +1232,17 @@ abstract final class LapackNative {
             }
             copyFloat64FromArena(sPtr, s, sOffset, minMN);
             if (computeU) {
-              if (effLdu == uCols) {
-                copyFloat64FromArena(uPtr, u!, uOffset, m * uCols);
-              } else {
-                for (var i = 0; i < m; i++) {
-                  for (var j = 0; j < uCols; j++) {
-                    u![uOffset + i * effLdu + j] = uPtr[i * uCols + j];
-                  }
-                }
-              }
+              _copyFloat64MatrixFromArena(uPtr, u!, uOffset, m, uCols, effLdu);
             }
             if (computeVt) {
-              if (effLdvt == n) {
-                copyFloat64FromArena(vtPtr, vt!, vtOffset, vtRows * n);
-              } else {
-                for (var i = 0; i < vtRows; i++) {
-                  for (var j = 0; j < n; j++) {
-                    vt![vtOffset + i * effLdvt + j] = vtPtr[i * n + j];
-                  }
-                }
-              }
+              _copyFloat64MatrixFromArena(
+                vtPtr,
+                vt!,
+                vtOffset,
+                vtRows,
+                n,
+                effLdvt,
+              );
             }
             return true;
           }
@@ -1359,8 +1354,8 @@ abstract final class LapackNative {
           for (var i = 0; i < minMN; i++) {
             final si = fS[i];
             if (si.isNaN || si.isInfinite) return false;
-            s[sOffset + i] = si;
           }
+          copyFloat64FromArena(fS, s, sOffset, minMN);
           if (computeU) {
             for (var i = 0; i < m; i++) {
               for (var j = 0; j < uCols; j++) {
@@ -1931,7 +1926,13 @@ abstract final class LapackNative {
         final aSpan = (n - 1) * lda + n;
         return using((arena) {
           final aPtr = copyFloat32ToArena(arena, a, aOffset, aSpan);
-          final info = fn(cblasRowMajor, isUpper ? 85 : 76, n, aPtr, lda);
+          final info = fn(
+            cblasRowMajor,
+            isUpper ? _asciiUpper : _asciiLower,
+            n,
+            aPtr,
+            lda,
+          );
           if (info != 0) return false;
           for (var i = 0; i < n; i++) {
             final d = aPtr[i * lda + i];
@@ -1944,7 +1945,7 @@ abstract final class LapackNative {
       final aView = aOffset == 0 ? a : Float32List.sublistView(a, aOffset);
       final info = _lapackeSpotrf(
         cblasRowMajor,
-        isUpper ? 85 : 76,
+        isUpper ? _asciiUpper : _asciiLower,
         n,
         aView.address,
         lda,
@@ -2350,7 +2351,7 @@ abstract final class LapackNative {
           }
         }
 
-        final trans = arena<ffi.Uint8>()..value = 78; // 'N'
+        final trans = arena<ffi.Uint8>()..value = _asciiNoTrans;
         final mPtr = arena<ffi.Int32>()..value = m;
         final nPtr = arena<ffi.Int32>()..value = n;
         final nrhsPtr = arena<ffi.Int32>()..value = nrhs;
@@ -2511,26 +2512,17 @@ abstract final class LapackNative {
             }
             copyFloat32FromArena(sPtr, s, sOffset, minMN);
             if (computeU) {
-              if (effLdu == uCols) {
-                copyFloat32FromArena(uPtr, u!, uOffset, m * uCols);
-              } else {
-                for (var i = 0; i < m; i++) {
-                  for (var j = 0; j < uCols; j++) {
-                    u![uOffset + i * effLdu + j] = uPtr[i * uCols + j];
-                  }
-                }
-              }
+              _copyFloat32MatrixFromArena(uPtr, u!, uOffset, m, uCols, effLdu);
             }
             if (computeVt) {
-              if (effLdvt == n) {
-                copyFloat32FromArena(vtPtr, vt!, vtOffset, vtRows * n);
-              } else {
-                for (var i = 0; i < vtRows; i++) {
-                  for (var j = 0; j < n; j++) {
-                    vt![vtOffset + i * effLdvt + j] = vtPtr[i * n + j];
-                  }
-                }
-              }
+              _copyFloat32MatrixFromArena(
+                vtPtr,
+                vt!,
+                vtOffset,
+                vtRows,
+                n,
+                effLdvt,
+              );
             }
             return true;
           }
@@ -2644,8 +2636,8 @@ abstract final class LapackNative {
           for (var i = 0; i < minMN; i++) {
             final si = fS[i];
             if (!si.isFinite) return false;
-            s[sOffset + i] = si;
           }
+          copyFloat32FromArena(fS, s, sOffset, minMN);
           if (computeU) {
             for (var i = 0; i < m; i++) {
               for (var j = 0; j < uCols; j++) {
@@ -4814,3 +4806,49 @@ external void _fortranZgeev(
   ffi.Pointer<ffi.Double> rwork,
   ffi.Pointer<ffi.Int32> info,
 );
+
+const int _asciiUpper = 0x55; // 'U'
+const int _asciiLower = 0x4C; // 'L'
+const int _asciiNoTrans = 0x4E; // 'N'
+
+void _copyFloat64MatrixFromArena(
+  ffi.Pointer<ffi.Double> src,
+  Float64List dst,
+  int dstOffset,
+  int rows,
+  int cols,
+  int ldd,
+) {
+  if (ldd == cols) {
+    copyFloat64FromArena(src, dst, dstOffset, rows * cols);
+  } else {
+    for (var i = 0; i < rows; i++) {
+      final dstRow = dstOffset + i * ldd;
+      final srcRow = i * cols;
+      for (var j = 0; j < cols; j++) {
+        dst[dstRow + j] = src[srcRow + j];
+      }
+    }
+  }
+}
+
+void _copyFloat32MatrixFromArena(
+  ffi.Pointer<ffi.Float> src,
+  Float32List dst,
+  int dstOffset,
+  int rows,
+  int cols,
+  int ldd,
+) {
+  if (ldd == cols) {
+    copyFloat32FromArena(src, dst, dstOffset, rows * cols);
+  } else {
+    for (var i = 0; i < rows; i++) {
+      final dstRow = dstOffset + i * ldd;
+      final srcRow = i * cols;
+      for (var j = 0; j < cols; j++) {
+        dst[dstRow + j] = src[srcRow + j];
+      }
+    }
+  }
+}

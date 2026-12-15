@@ -7,31 +7,6 @@ import 'package:test/scaffolding.dart';
 
 void main() {
   group('BLAS Validation', () {
-    test('checkBlasTrans accepts valid constants and throws on invalid', () {
-      checkBlasTrans(cblasNoTrans);
-      checkBlasTrans(cblasTrans);
-      checkBlasTrans(cblasConjTrans);
-      check(() => checkBlasTrans(999)).throws<ArgumentError>();
-    });
-
-    test('checkBlasUplo accepts valid constants and throws on invalid', () {
-      checkBlasUplo(cblasUpper);
-      checkBlasUplo(cblasLower);
-      check(() => checkBlasUplo(999)).throws<ArgumentError>();
-    });
-
-    test('checkBlasDiag accepts valid constants and throws on invalid', () {
-      checkBlasDiag(cblasNonUnit);
-      checkBlasDiag(cblasUnit);
-      check(() => checkBlasDiag(999)).throws<ArgumentError>();
-    });
-
-    test('checkBlasSide accepts valid constants and throws on invalid', () {
-      checkBlasSide(cblasLeft);
-      checkBlasSide(cblasRight);
-      check(() => checkBlasSide(999)).throws<ArgumentError>();
-    });
-
     test('checkBlasInc validates non-zero stride', () {
       checkBlasInc(1, 'incX');
       checkBlasInc(-2, 'incY');

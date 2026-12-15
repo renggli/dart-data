@@ -711,7 +711,7 @@ void main() {
         [3.0, 0.0],
         [0.0, 4.0],
       ]);
-      final svd = aSvd.svd;
+      final svd = aSvd.svd();
       check(svd.s[0]).isCloseTo(4.0, 1e-6);
       check(svd.s[1]).isCloseTo(3.0, 1e-6);
 
@@ -720,8 +720,8 @@ void main() {
         [0.0, 3.0],
       ]);
       final eig = aEig.eigenvalue;
-      check(eig.realEigenvalues).contains(2.0);
-      check(eig.realEigenvalues).contains(3.0);
+      check(eig.realEigenvalues.values).contains(2.0);
+      check(eig.realEigenvalues.values).contains(3.0);
     });
 
     test('solveTridiagonal doc example', () {
@@ -826,6 +826,77 @@ void main() {
       final roots = Expr.parse('x^2 - 4').solve('x');
       check(fn(0.0)).isCloseTo(1.0, 1e-12);
       check(roots.length).equals(2);
+    });
+
+    test('linear matrix functions, iterable, and indexing doc examples', () {
+      final diagMat = Matrix<double>.diagonal(
+        Vector<double>.fromList([0.0, 1.0]),
+      );
+      final expMat = diagMat.expm();
+      check(expMat.get(0, 0)).isCloseTo(1.0, 1e-12);
+      check(expMat.get(1, 1)).isCloseTo(math.e, 1e-12);
+
+      final intMat = Matrix<int>.fromRows([
+        [1, 2],
+        [3, 4],
+      ]);
+      final rowSums = [
+        for (final r in intMat.rows) r.values.fold(0, (a, b) => a + b),
+      ];
+      check(rowSums).deepEquals([3, 7]);
+
+      final m2 = Matrix<double>.identity(2);
+      check(m2[0][1]).equals(0.0);
+      m2[0][1] = 42.0;
+      check(m2[0][1]).equals(42.0);
+
+      final fm2 = Float64Matrix.identity(2);
+      check(fm2[0][1]).equals(0.0);
+      fm2[0][1] = 42.0;
+      check(fm2[0][1]).equals(42.0);
+    });
+
+    test('symbolic factor, compiler, matrix, and series doc examples', () {
+      const x = Variable('x');
+      final polyExpr = x * x - IntegerNumber.of(5) * x + IntegerNumber.of(6);
+      check(polyExpr.factor().expand().simplify()).equals(polyExpr.simplify());
+
+      final z = const Variable('x') + IntegerNumber.two * ComplexNumber.i;
+      final zVal = z.evaluateComplex(context: {'x': const Complex(3, 1)});
+      check(zVal.a).isCloseTo(3.0, 1e-12);
+      check(zVal.b).isCloseTo(3.0, 1e-12);
+
+      final symMat = Matrix<Expr>.fromRows([
+        [x * x, Fn.sin(x)],
+        [IntegerNumber.of(3) * x, Pow.of(Constant.e, x)],
+      ], type: exprDataType);
+      final dm = symMat.derivative('x');
+      check(dm[0][0]).equals((IntegerNumber.two * x).simplify());
+      check(dm[0][1]).equals(Fn.cos(x));
+      check(dm[1][0]).equals(IntegerNumber.of(3));
+      check(dm[1][1]).equals(Pow.of(Constant.e, x));
+
+      final p = Pow.of(
+        Constant.e,
+        x,
+      ).toPolynomial('x', order: 2, type: DataType.float64);
+      check(p[0]).isCloseTo(1.0, 1e-12);
+      check(p[1]).isCloseTo(1.0, 1e-12);
+      check(p[2]).isCloseTo(0.5, 1e-12);
+    });
+
+    test('multi_integration and DataType.nullableObject doc examples', () {
+      final area = integrate2D(
+        (x, y) => 1.0,
+        0.0,
+        1.0,
+        (x) => 0.0,
+        (x) => 1.0 - x * x,
+      );
+      check(area).isCloseTo(2.0 / 3.0, 1e-8);
+
+      final nullableStringType = DataType.nullableObject<String>();
+      check(nullableStringType.defaultValue).isNull;
     });
   });
 }

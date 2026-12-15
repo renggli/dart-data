@@ -209,8 +209,9 @@ extension type Float64Matrix._(Matrix<double> _matrix)
   ///
   /// This enables natural 2D indexing syntax `matrix[r][c]`:
   /// ```dart
-  /// final val = matrix[row][col];
-  /// matrix[row][col] = 42.0;
+  /// final matrix = Float64Matrix.identity(2);
+  /// final val = matrix[0][1]; // 0.0
+  /// matrix[0][1] = 42.0;
   /// ```
   @pragma('vm:prefer-inline')
   @redeclare
