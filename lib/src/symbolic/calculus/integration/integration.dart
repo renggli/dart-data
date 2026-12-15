@@ -130,18 +130,25 @@ bool markTranscendentalTowerAttempt(Expr node, String variable) =>
     _activeBudget?.triedTower.add((node, variable)) ?? true;
 
 /// Generates a fresh substitution variable name that neither equals
-/// [variable] nor collides with any free variable in [expr].
+/// [variable], collides with any free variable in [expr], nor appears in
+/// [exclude].
 String freshIntegrationVar(
   String prefix,
   Expr expr,
   String variable,
-  int depth,
-) {
+  int depth, {
+  Iterable<String> exclude = const <String>[],
+}) {
   final used = expr.freeVariables;
+  final excluded = exclude is Set<String> ? exclude : exclude.toSet();
   var idx = depth;
   while (true) {
     final candidate = '$prefix$idx';
-    if (candidate != variable && !used.contains(candidate)) return candidate;
+    if (candidate != variable &&
+        !used.contains(candidate) &&
+        !excluded.contains(candidate)) {
+      return candidate;
+    }
     idx++;
   }
 }
@@ -937,6 +944,7 @@ Expr? _tryRewriteGeneralExpBase(
       node,
       variable,
       depth * 10 + baseToPlaceholder.length,
+      exclude: baseToPlaceholder.values,
     );
     baseToPlaceholder[base] = name;
     return Variable(name);

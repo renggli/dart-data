@@ -12,6 +12,7 @@ import '../linear_form.dart';
 import 'definite.dart';
 import 'integration.dart';
 import 'integration_elementary.dart';
+import 'integration_helpers.dart';
 
 /// Attempts exponential substitution `u = e^(effSlope * x)` or `u = B^(alpha * x)`
 /// for rational or algebraic integrands whose variable dependence is confined
@@ -1444,35 +1445,20 @@ int? _integerLogBase(int value, int base) {
       }
     }
     // Detect expanded perfect power (c + d*x)^k raised to any constant exponent m.
-    final coeffs = extractPolynomialCoefficients(base, variable);
-    final deg = coeffs == null ? null : maxPolynomialDegree(coeffs);
-    if (coeffs != null && deg != null && deg >= 2 && deg <= 6) {
-      final lead = coeffs[deg]!;
-      final sub = coeffs[deg - 1] ?? IntegerNumber.zero;
-      final shift = (sub / (IntegerNumber.of(deg) * lead)).simplify(
+    if (matchPerfectPowerPolynomial(base, variable, assumptions: assumptions)
+        case (
+          :final lead,
+          linearBase: final lin,
+          :final shift,
+          degree: final deg,
+        )) {
+      final effExp = (IntegerNumber.of(deg) * exponent).simplify(
         assumptions: assumptions,
       );
-      final lin = (Variable(variable) + shift).simplify(
-        assumptions: assumptions,
-      );
-      final check = (base - lead * Pow.of(lin, IntegerNumber.of(deg)))
-          .expand()
-          .simplify(assumptions: assumptions);
-      if (check is Number && check.isZero) {
-        final effExp = (IntegerNumber.of(deg) * exponent).simplify(
-          assumptions: assumptions,
-        );
-        final scale = (exponent is IntegerNumber)
-            ? Pow.of(lead, exponent).simplify(assumptions: assumptions)
-            : (factor / Pow.of(lin, effExp)).simplify(assumptions: assumptions);
-        return (
-          scale: scale,
-          u: lin,
-          d: IntegerNumber.one,
-          c: shift,
-          m: effExp,
-        );
-      }
+      final scale = (exponent is IntegerNumber)
+          ? Pow.of(lead, exponent).simplify(assumptions: assumptions)
+          : (factor / Pow.of(lin, effExp)).simplify(assumptions: assumptions);
+      return (scale: scale, u: lin, d: IntegerNumber.one, c: shift, m: effExp);
     }
   }
   return null;
@@ -1519,27 +1505,8 @@ int? _integerLogBase(int value, int base) {
 }
 
 ({Expr c, Expr n})? _matchMonomialArg(Expr expr, String variable) {
-  final factors = expr is Mul ? expr.factors : [expr];
-  final consts = <Expr>[];
-  final vars = <Expr>[];
-  for (final f in factors) {
-    if (!f.dependsOn(variable)) {
-      consts.add(f);
-    } else {
-      vars.add(f);
-    }
-  }
-  if (vars.length != 1) return null;
-  final c = consts.isEmpty ? IntegerNumber.one : Mul.of(consts).simplify();
-  final vf = vars.first;
-  if (vf is Variable && vf.name == variable) {
-    return (c: c, n: IntegerNumber.one);
-  }
-  if (vf case Pow(base: Variable(:final name), :final exponent)
-      when name == variable && !exponent.dependsOn(variable)) {
-    return (c: c, n: exponent);
-  }
-  return null;
+  final matched = matchMonomialPower(expr, variable);
+  return matched == null ? null : (c: matched.coeff, n: matched.power);
 }
 
 Expr? _integrateExpUnitPower(

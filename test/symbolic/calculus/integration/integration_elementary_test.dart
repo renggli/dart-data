@@ -110,5 +110,75 @@ void main() {
         check(atLimit).isA<Integral>();
       },
     );
+
+    test(
+      'integrates polylog order 6 power products without depth cap failure',
+      () {
+        for (final src in const ['polylog(6, x)', 'x * polylog(6, x)']) {
+          final integrand = Expr.parse(src);
+          final antideriv = integrand.integrate('x');
+          check(antideriv.anyNode((n) => n is Integral)).isFalse;
+          const ctx = {'x': 0.4};
+          check(
+            (antideriv.derivative('x').evaluate(context: ctx) -
+                    integrand.evaluate(context: ctx))
+                .abs(),
+          ).isCloseTo(0.0, 1e-8);
+        }
+      },
+    );
+
+    test(
+      'antiDerivPolygamma rejects non-integer, negative, and complex orders',
+      () {
+        for (final badOrder in <Expr>[
+          IntegerNumber.of(-1),
+          FractionNumber.half,
+          const RealNumber(1.5),
+          const RealNumber(-2.0),
+          ComplexNumber.i,
+          Constant.pi,
+        ]) {
+          check(
+            antiDerivPolygamma(badOrder, x, 'x', assumptions: Assumptions.none),
+          ).isNull;
+        }
+
+        check(
+          antiDerivPolygamma(
+            IntegerNumber.zero,
+            x,
+            'x',
+            assumptions: Assumptions.none,
+          ),
+        ).equals(Fn.logGamma(x));
+        check(
+          antiDerivPolygamma(
+            const RealNumber(0.0),
+            x,
+            'x',
+            assumptions: Assumptions.none,
+          ),
+        ).equals(Fn.logGamma(x));
+        check(
+          antiDerivPolygamma(
+            IntegerNumber.two,
+            x,
+            'x',
+            assumptions: Assumptions.none,
+          ),
+        ).equals(Fn.polygamma(IntegerNumber.one, x));
+        check(
+          antiDerivPolygamma(
+            const Variable('n'),
+            x,
+            'x',
+            assumptions: Assumptions.none,
+          ),
+        ).equals(
+          Fn.polygamma(const Variable('n') - IntegerNumber.one, x).simplify(),
+        );
+      },
+    );
   });
 }

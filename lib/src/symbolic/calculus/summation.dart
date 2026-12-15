@@ -537,6 +537,7 @@ Expr? _solvePolynomialFactorialGosper(Map<int, Expr> pCoeffs, String variable) {
   }, variable);
 }
 
+/// Returns whether [expr] is a rational function of [variable].
 bool isRationalIn(Expr expr, String variable) {
   final (num, den) = splitNumeratorDenominator(expr);
   if (!den.dependsOn(variable)) return false;

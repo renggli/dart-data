@@ -9,6 +9,7 @@ import '../../poly/bridge.dart';
 import '../../poly/univariate.dart';
 import 'definite.dart';
 import 'integration.dart';
+import 'integration_helpers.dart';
 import 'radical.dart';
 
 /// Attempts algebraic rational-part ansatz and pseudo-elliptic substitution
@@ -141,26 +142,61 @@ Expr? tryEulerQuadraticRadicalSubstitution(
   }
   final branchUnits = <Expr>[];
   if (isSymbolicPositive(a)) {
-    transformed = _simplifyPositiveSqrtSquares(
-      transformed,
-      tName,
-      assumptions,
-    ).simplify(assumptions: assumptions);
+    final topFactors = transformed is Mul ? transformed.factors : [transformed];
+    final newFactors = <Expr>[];
+    var changed = false;
+    for (final factor in topFactors) {
+      if (factor is Pow) {
+        final rewrite = _rewritePerfectSquareSqrt(
+          factor,
+          tName,
+          assumptions,
+          allowUnprovenDenVar: true,
+        );
+        if (rewrite != null) {
+          changed = true;
+          if (!rewrite.exactSign) {
+            branchUnits.add(
+              (factor / rewrite.expr).simplify(assumptions: assumptions),
+            );
+          }
+          newFactors.add(rewrite.expr);
+          continue;
+        }
+      }
+      final simplified = _simplifyPositiveSqrtSquares(
+        factor,
+        tName,
+        assumptions,
+      );
+      if (!identical(simplified, factor)) changed = true;
+      newFactors.add(simplified);
+    }
+    if (changed) {
+      transformed = Mul.of(newFactors).simplify(assumptions: assumptions);
+    }
   } else {
     final topFactors = transformed is Mul ? transformed.factors : [transformed];
     final newFactors = <Expr>[];
     var changed = false;
-    for (final f in topFactors) {
-      if (f is Pow) {
-        final rew = _rewritePerfectSquareSqrt(f, tName, assumptions);
-        if (rew != null) {
+    for (final factor in topFactors) {
+      if (factor is Pow) {
+        final rewrite = _rewritePerfectSquareSqrt(
+          factor,
+          tName,
+          assumptions,
+          allowUnprovenDenVar: true,
+        );
+        if (rewrite != null) {
           changed = true;
-          branchUnits.add((f / rew).simplify(assumptions: assumptions));
-          newFactors.add(rew);
+          branchUnits.add(
+            (factor / rewrite.expr).simplify(assumptions: assumptions),
+          );
+          newFactors.add(rewrite.expr);
           continue;
         }
       }
-      newFactors.add(f);
+      newFactors.add(factor);
     }
     if (changed) {
       transformed = Mul.of(newFactors).simplify(assumptions: assumptions);
@@ -515,28 +551,31 @@ Expr? _tryPseudoEllipticSqrt(
     return null;
   }
 
-  final rDerivMap = _polyMapDeriv(rMap);
+  final polyRing = ExprPolyRing.simple(assumptions);
+  final rDerivMap = polyRing.derivative(rMap)!;
   final xVar = Variable(variable);
-  for (final s in const [-1, 1]) {
+  for (final sign in const [-1, 1]) {
     for (var k = 1; k <= 2; k++) {
-      // w = x^k * R^(s/2) => A = x^k, B = 1, Nw = 2*k*x^(k-1)*R + s*x^k*R'.
-      final aMap = <int, Expr>{k: IntegerNumber.one};
-      final a2Map = <int, Expr>{2 * k: IntegerNumber.one};
-      final nw = _polyMapAdd(
-        _polyMapScale(_polyMapShift(rMap, k - 1), IntegerNumber.of(2 * k)),
-        _polyMapScale(_polyMapShift(rDerivMap, k), IntegerNumber.of(s)),
-      );
-      final t0 = s == -1
-          ? _polyMapScale(_polyMapMul(pMap, rMap), IntegerNumber.two)
-          : _polyMapScale(pMap, IntegerNumber.two);
-      final t2 = s == -1
-          ? _polyMapScale(_polyMapMul(pMap, a2Map), IntegerNumber.two)
-          : _polyMapScale(
-              _polyMapMul(_polyMapMul(pMap, a2Map), rMap),
+      // w = x^k * R^(sign/2) => A = x^k, B = 1, Nw = 2*k*x^(k-1)*R + sign*x^k*R'.
+      final aSquared = <int, Expr>{2 * k: IntegerNumber.one};
+      final nw = polyRing.add(
+        polyRing.scale(polyRing.shift(rMap, k - 1), IntegerNumber.of(2 * k))!,
+        polyRing.scale(polyRing.shift(rDerivMap, k), IntegerNumber.of(sign))!,
+      )!;
+      final basis0 = sign == -1
+          ? polyRing.scale(polyRing.multiply(pMap, rMap)!, IntegerNumber.two)!
+          : polyRing.scale(pMap, IntegerNumber.two)!;
+      final basis2 = sign == -1
+          ? polyRing.scale(
+              polyRing.multiply(pMap, aSquared)!,
               IntegerNumber.two,
-            );
-      final rhs = _polyMapMul(qMap, nw);
-      if (_solveTwoScalarPolyMap(t0, t2, rhs, assumptions) case (
+            )!
+          : polyRing.scale(
+              polyRing.multiply(polyRing.multiply(pMap, aSquared)!, rMap)!,
+              IntegerNumber.two,
+            )!;
+      final rhs = polyRing.multiply(qMap, nw)!;
+      if (_solveTwoScalarPolyMap(basis0, basis2, rhs, assumptions) case (
         :final c0,
         :final c2,
       )) {
@@ -545,7 +584,7 @@ Expr? _tryPseudoEllipticSqrt(
           aExpr,
           IntegerNumber.one,
           rExpr,
-          s,
+          sign,
           assumptions,
         );
         final res = _emitAtanAtanhFromScalars(c0, c2, wExpr, assumptions);
@@ -553,7 +592,6 @@ Expr? _tryPseudoEllipticSqrt(
           return (scale * res).simplify(assumptions: assumptions);
         }
       }
-      if (aMap.isEmpty) break;
     }
   }
   return null;
@@ -618,65 +656,14 @@ Expr? _emitAtanAtanhFromScalars(
   if (maxDeg < 0) return null;
   RationalNumber coeff(PolyQ p, int d) =>
       d <= p.degree ? p.coeffs[d] : IntegerNumber.zero;
-
-  // Find two degrees with non-zero 2x2 determinant (or a single non-zero column).
-  var r1 = -1;
-  var r2 = -1;
-  RationalNumber det = IntegerNumber.zero;
-  for (var i = 0; i <= maxDeg; i++) {
-    final a1 = coeff(t0, i);
-    final b1 = coeff(t2, i);
-    if (a1.isZero && b1.isZero) {
-      if (!coeff(rhs, i).isZero) return null;
-      continue;
-    }
-    if (r1 == -1) {
-      r1 = i;
-      continue;
-    }
-    final d = coeff(
-      t0,
-      r1,
-    ).mulRational(b1).subRational(coeff(t2, r1).mulRational(a1));
-    if (!d.isZero) {
-      r2 = i;
-      det = d;
-      break;
-    }
-  }
-  if (r1 == -1) return null;
-
-  final RationalNumber c0;
-  final RationalNumber c2;
-  if (r2 != -1) {
-    final a1 = coeff(t0, r1);
-    final b1 = coeff(t2, r1);
-    final y1 = coeff(rhs, r1);
-    final a2 = coeff(t0, r2);
-    final b2 = coeff(t2, r2);
-    final y2 = coeff(rhs, r2);
-    c0 = y1.mulRational(b2).subRational(b1.mulRational(y2)).divRational(det);
-    c2 = a1.mulRational(y2).subRational(y1.mulRational(a2)).divRational(det);
-  } else {
-    final a1 = coeff(t0, r1);
-    final b1 = coeff(t2, r1);
-    final y1 = coeff(rhs, r1);
-    if (!a1.isZero) {
-      c0 = y1.divRational(a1);
-      c2 = IntegerNumber.zero;
-    } else {
-      c0 = IntegerNumber.zero;
-      c2 = y1.divRational(b1);
-    }
-  }
-
-  for (var i = 0; i <= maxDeg; i++) {
-    final lhs = c0
-        .mulRational(coeff(t0, i))
-        .addRational(c2.mulRational(coeff(t2, i)));
-    if (lhs != coeff(rhs, i)) return null;
-  }
-  return (c0: c0, c2: c2);
+  final solved = solveTwoScalarLinearSystem<int>(
+    [for (var i = 0; i <= maxDeg; i++) i],
+    (i) => coeff(t0, i),
+    (i) => coeff(t2, i),
+    (i) => coeff(rhs, i),
+    allowRankOne: true,
+  );
+  return solved == null ? null : (c0: solved.c0, c2: solved.c1);
 }
 
 ({Expr c0, Expr c2})? _solveTwoScalarPolyMap(
@@ -738,40 +725,6 @@ Expr? _emitAtanAtanhFromScalars(
     if (!(diff is Number && diff.isZero)) return null;
   }
   return (c0: c0, c2: c2);
-}
-
-Map<int, Expr> _polyMapDeriv(Map<int, Expr> p) => {
-  for (final MapEntry(key: deg, value: c) in p.entries)
-    if (deg >= 1) deg - 1: (IntegerNumber.of(deg) * c).simplify(),
-};
-
-Map<int, Expr> _polyMapShift(Map<int, Expr> p, int shift) => {
-  for (final MapEntry(key: deg, value: c) in p.entries)
-    if (deg + shift >= 0) deg + shift: c,
-};
-
-Map<int, Expr> _polyMapScale(Map<int, Expr> p, Expr s) => {
-  for (final MapEntry(key: deg, value: c) in p.entries) deg: (s * c).simplify(),
-};
-
-Map<int, Expr> _polyMapAdd(Map<int, Expr> a, Map<int, Expr> b) {
-  final res = Map<int, Expr>.of(a);
-  for (final MapEntry(key: deg, value: c) in b.entries) {
-    res[deg] = res.containsKey(deg) ? (res[deg]! + c).simplify() : c;
-  }
-  return res;
-}
-
-Map<int, Expr> _polyMapMul(Map<int, Expr> a, Map<int, Expr> b) {
-  final res = <int, Expr>{};
-  for (final MapEntry(key: d1, value: c1) in a.entries) {
-    for (final MapEntry(key: d2, value: c2) in b.entries) {
-      final d = d1 + d2;
-      final prod = (c1 * c2).simplify();
-      res[d] = res.containsKey(d) ? (res[d]! + prod).simplify() : prod;
-    }
-  }
-  return res;
 }
 
 ({RationalNumber scale, PolyQ root})? _polyExactSquareRoot(PolyQ poly) {
@@ -853,7 +806,13 @@ Expr _simplifyPositiveSqrtSquares(
   Expr walk(Expr e) {
     final mapped = e.mapChildren(walk);
     if (mapped is Pow) {
-      return _rewritePerfectSquareSqrt(mapped, tName, assumptions) ?? mapped;
+      final rewrite = _rewritePerfectSquareSqrt(
+        mapped,
+        tName,
+        assumptions,
+        allowUnprovenDenVar: false,
+      );
+      return rewrite?.expr ?? mapped;
     }
     return mapped;
   }
@@ -861,11 +820,36 @@ Expr _simplifyPositiveSqrtSquares(
   return walk(expr);
 }
 
-Expr? _rewritePerfectSquareSqrt(
-  Pow pow,
+bool _isPositiveForPositiveVar(
+  Expr expr,
   String tName,
   Assumptions assumptions,
 ) {
+  if (!expr.dependsOn(tName)) return isSymbolicPositive(expr);
+  if (expr is Variable) return expr.name == tName;
+  if (expr case Pow(:final base, :final exponent)) {
+    return _isPositiveForPositiveVar(base, tName, assumptions) &&
+        exponent is RealNumeric;
+  }
+  if (expr is Mul) {
+    return expr.factors.every(
+      (f) => _isPositiveForPositiveVar(f, tName, assumptions),
+    );
+  }
+  if (expr is Add) {
+    return expr.terms.every(
+      (t) => _isPositiveForPositiveVar(t, tName, assumptions),
+    );
+  }
+  return false;
+}
+
+({Expr expr, bool exactSign})? _rewritePerfectSquareSqrt(
+  Pow pow,
+  String tName,
+  Assumptions assumptions, {
+  required bool allowUnprovenDenVar,
+}) {
   final base = pow.base;
   final exponent = pow.exponent;
   final h = halfIntExponent(exponent);
@@ -905,13 +889,27 @@ Expr? _rewritePerfectSquareSqrt(
       : Mul.of(denVars).simplify(assumptions: assumptions);
   final constRatio = (c2 / denConst).simplify(assumptions: assumptions);
   if (denVar != IntegerNumber.one && isSymbolicPositive(constRatio)) {
-    return (Pow.of(lin, IntegerNumber.of(h)) *
-            Pow.of(constRatio, exponent) *
-            Pow.of(denVar, (-exponent).simplify()))
-        .simplify(assumptions: assumptions);
+    final denVarPositive = _isPositiveForPositiveVar(
+      denVar,
+      tName,
+      assumptions,
+    );
+    if (denVarPositive || allowUnprovenDenVar) {
+      return (
+        expr:
+            (Pow.of(lin, IntegerNumber.of(h)) *
+                    Pow.of(constRatio, exponent) *
+                    Pow.of(denVar, (-exponent).simplify()))
+                .simplify(assumptions: assumptions),
+        exactSign: denVarPositive,
+      );
+    }
   }
   final rest = (c2 / denP).simplify(assumptions: assumptions);
-  return (Pow.of(lin, IntegerNumber.of(h)) * Pow.of(rest, exponent)).simplify(
-    assumptions: assumptions,
+  return (
+    expr: (Pow.of(lin, IntegerNumber.of(h)) * Pow.of(rest, exponent)).simplify(
+      assumptions: assumptions,
+    ),
+    exactSign: true,
   );
 }

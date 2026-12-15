@@ -268,6 +268,11 @@ Expr? tryHypergeometricBinomial(
   if (alpha case IntegerNumber(:final value) when value <= BigInt.zero) {
     return null;
   }
+  if (alpha case RealNumber(:final value)
+      when !value.isFinite ||
+          (value <= 0.0 && value == value.truncateToDouble())) {
+    return null;
+  }
 
   final xVar = Variable(variable);
   final z = (-b * Pow.of(xVar, n) / a).simplify(assumptions: assumptions);
@@ -398,16 +403,29 @@ Expr? tryEllipticIntegral(
   }
 
   if (quads.length == 2) {
-    // Ensure quads[0] has half == -1.
-    final first = quads[0].half == -1 ? quads[0] : quads[1];
-    final second = quads[0].half == -1 ? quads[1] : quads[0];
+    // Ensure first has half == -1.
+    var first = quads[0].half == -1 ? quads[0] : quads[1];
+    var second = quads[0].half == -1 ? quads[1] : quads[0];
     if (first.half == -1 &&
         isSymbolicPositive(first.a) &&
         isSymbolicPositive(second.a) &&
         isSyntacticallyNegative(first.b) &&
         isSyntacticallyNegative(second.b)) {
-      final negB1 = (-first.b).simplify(assumptions: assumptions);
-      final negB2 = (-second.b).simplify(assumptions: assumptions);
+      var negB1 = (-first.b).simplify(assumptions: assumptions);
+      var negB2 = (-second.b).simplify(assumptions: assumptions);
+      if (second.half == -1) {
+        final diff = (negB2 * first.a - negB1 * second.a).simplify(
+          assumptions: assumptions,
+        );
+        if (isSymbolicPositive(diff)) {
+          final tmp = first;
+          first = second;
+          second = tmp;
+          final tmpB = negB1;
+          negB1 = negB2;
+          negB2 = tmpB;
+        }
+      }
       final p = Pow.of(
         negB1 / first.a,
         FractionNumber.half,

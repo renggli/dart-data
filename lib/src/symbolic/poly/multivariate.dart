@@ -2,10 +2,7 @@ import 'dart:math' as math;
 
 import 'package:collection/collection.dart' show ListEquality, MapEquality;
 
-import '../algebra/expand.dart';
-import '../algebra/factor/multivariate.dart';
 import '../algebra/simplify.dart';
-import '../algebra/term_accumulator.dart';
 import '../ast.dart';
 
 /// Represents a monomial exponent vector over an ordered list of variables.
@@ -243,7 +240,7 @@ class MultivariatePolynomial {
 
   /// Adds [other] polynomial to this polynomial.
   MultivariatePolynomial operator +(MultivariatePolynomial other) {
-    assert(const ListEquality<String>().equals(variables, other.variables));
+    _checkSameVariables(other);
     final newTerms = Map<Monomial, RationalNumber>.of(terms);
     for (final MapEntry(:key, :value) in other.terms.entries) {
       final cur = newTerms[key] ?? IntegerNumber.zero;
@@ -263,7 +260,7 @@ class MultivariatePolynomial {
 
   /// Subtracts [other] polynomial from this polynomial.
   MultivariatePolynomial operator -(MultivariatePolynomial other) {
-    assert(const ListEquality<String>().equals(variables, other.variables));
+    _checkSameVariables(other);
     final newTerms = Map<Monomial, RationalNumber>.of(terms);
     for (final MapEntry(:key, :value) in other.terms.entries) {
       final cur = newTerms[key] ?? IntegerNumber.zero;
@@ -319,7 +316,7 @@ class MultivariatePolynomial {
 
   /// Multiplies this polynomial by [other] polynomial.
   MultivariatePolynomial operator *(MultivariatePolynomial other) {
-    assert(const ListEquality<String>().equals(variables, other.variables));
+    _checkSameVariables(other);
     if (isZero || other.isZero) {
       return MultivariatePolynomial.zero(variables);
     }
@@ -357,6 +354,9 @@ class MultivariatePolynomial {
     List<MultivariatePolynomial> divisors, {
     MonomialOrder order = MonomialOrder.grevlex,
   }) {
+    for (final d in divisors) {
+      _checkSameVariables(d);
+    }
     if (isZero) return this;
     final divisorInfo =
         <({MultivariatePolynomial poly, Monomial lm, RationalNumber lc})>[];
@@ -425,6 +425,7 @@ class MultivariatePolynomial {
     MultivariatePolynomial divisor, {
     MonomialOrder order = MonomialOrder.grevlex,
   }) {
+    _checkSameVariables(divisor);
     if (divisor.isZero) return null;
     if (isZero) return this;
     if (divisor.terms.length == 1) {
@@ -478,9 +479,7 @@ class MultivariatePolynomial {
     MultivariatePolynomial g, {
     MonomialOrder order = MonomialOrder.grevlex,
   }) {
-    if (!const ListEquality<String>().equals(f.variables, g.variables)) {
-      throw ArgumentError('Polynomials must share the same variable ordering.');
-    }
+    f._checkSameVariables(g);
     if (f.isZero || g.isZero) {
       return MultivariatePolynomial.zero(f.variables);
     }
@@ -504,83 +503,129 @@ class MultivariatePolynomial {
   static MultivariatePolynomial? tryFromExpr(
     Expr expr,
     List<String> variables,
-  ) {
+  ) => _parseFromExpr(expr, variables, throwOnError: false);
+
+  /// Parses a symbolic [Expr] into a [MultivariatePolynomial] in [variables].
+  static MultivariatePolynomial fromExpr(Expr expr, List<String> variables) =>
+      _parseFromExpr(expr, variables, throwOnError: true)!;
+
+  static MultivariatePolynomial? _parseFromExpr(
+    Expr expr,
+    List<String> variables, {
+    required bool throwOnError,
+  }) {
     final varIndex = <String, int>{
       for (var i = 0; i < variables.length; i++) variables[i]: i,
     };
-    final expanded = expr.expand();
-    final termsList = <Expr>[];
-    collectAdditiveTerms(expanded, 1, termsList);
 
-    final termMap = <Monomial, RationalNumber>{};
-    for (final t in termsList) {
-      final (coeff, base) = decomposeTerm(t);
-      if (coeff is! RationalNumber) return null;
-      final powers = <String, int>{};
-      final residuals = <Expr>[];
-      collectVariablePowers(base, powers, residuals);
-      if (residuals.isNotEmpty) return null;
+    Never fail(String message) => throw ArgumentError(message);
 
-      final expList = List<int>.filled(variables.length, 0);
-      for (final MapEntry(:key, :value) in powers.entries) {
-        final idx = varIndex[key];
-        if (idx == null) return null;
-        expList[idx] = value;
-      }
-      final mon = Monomial(expList);
-      final prev = termMap[mon] ?? IntegerNumber.zero;
-      final sum = prev.addRational(coeff);
-      if (sum.isZero) {
-        termMap.remove(mon);
-      } else {
-        termMap[mon] = sum;
+    // Validate the AST structurally before multiplying or expanding powers,
+    // avoiding exponential blowup on non-polynomial expressions.
+    bool validate(Expr node) => switch (node) {
+      RationalNumber() => true,
+      Variable(:final name) =>
+        varIndex.containsKey(name)
+            ? true
+            : (throwOnError
+                  ? fail(
+                      'Unknown variable "$name" in polynomial expression "$expr"',
+                    )
+                  : false),
+      Add(:final terms) => terms.every(validate),
+      Mul(:final factors) => factors.every(validate),
+      Pow(:final base, exponent: IntegerNumber(asInt: final exp?))
+          when exp >= 0 =>
+        validate(base),
+      Pow(:final base, exponent: IntegerNumber(asInt: final exp?))
+          when exp < 0 && base.freeVariables.isEmpty =>
+        validate(base),
+      _ =>
+        throwOnError
+            ? fail(
+                'Expression "$expr" is not a polynomial with rational '
+                'coefficients in $variables (unsupported subexpression: $node)',
+              )
+            : false,
+    };
+
+    if (!validate(expr)) return null;
+
+    final zeroMon = Monomial.zero(variables.length);
+    final onePoly = MultivariatePolynomial(variables, {
+      zeroMon: IntegerNumber.one,
+    });
+
+    MultivariatePolynomial? build(Expr node) {
+      switch (node) {
+        case RationalNumber():
+          return node.isZero
+              ? MultivariatePolynomial.zero(variables)
+              : MultivariatePolynomial(variables, {zeroMon: node});
+        case Variable(:final name):
+          final exps = List<int>.filled(variables.length, 0);
+          exps[varIndex[name]!] = 1;
+          return MultivariatePolynomial(variables, {
+            Monomial(exps): IntegerNumber.one,
+          });
+        case Add(:final terms):
+          var acc = MultivariatePolynomial.zero(variables);
+          for (final term in terms) {
+            final built = build(term);
+            if (built == null) return null;
+            acc = acc + built;
+          }
+          return acc;
+        case Mul(:final factors):
+          var acc = onePoly;
+          for (final factor in factors) {
+            final built = build(factor);
+            if (built == null) return null;
+            acc = acc * built;
+            if (acc.isZero) return acc;
+          }
+          return acc;
+        case Pow(:final base, exponent: IntegerNumber(asInt: final exp?)):
+          final basePoly = build(base);
+          if (basePoly == null) return null;
+          if (exp == 0) return onePoly;
+          if (exp < 0) {
+            final c = basePoly.terms[zeroMon];
+            if (c == null || c.isZero || basePoly.terms.length != 1) {
+              if (throwOnError) {
+                fail(
+                  'Expression "$expr" is not a polynomial with rational '
+                  'coefficients in $variables (division by zero or non-constant '
+                  'denominator: $node)',
+                );
+              }
+              return null;
+            }
+            var factor = c.reciprocal();
+            var result = IntegerNumber.one as RationalNumber;
+            var e = -exp;
+            while (e > 0) {
+              if (e.isOdd) result = result.mulRational(factor);
+              e >>= 1;
+              if (e > 0) factor = factor.mulRational(factor);
+            }
+            return MultivariatePolynomial(variables, {zeroMon: result});
+          }
+          var result = onePoly;
+          var factor = basePoly;
+          var e = exp;
+          while (e > 0) {
+            if (e.isOdd) result = result * factor;
+            e >>= 1;
+            if (e > 0) factor = factor * factor;
+          }
+          return result;
+        default:
+          return null;
       }
     }
 
-    return MultivariatePolynomial(variables, termMap);
-  }
-
-  /// Parses a symbolic [Expr] into a [MultivariatePolynomial] in [variables].
-  static MultivariatePolynomial fromExpr(Expr expr, List<String> variables) {
-    final expanded = expr.expand();
-    final termsList = <Expr>[];
-    collectAdditiveTerms(expanded, 1, termsList);
-
-    final termMap = <Monomial, RationalNumber>{};
-    for (final t in termsList) {
-      final (coeff, base) = decomposeTerm(t);
-      if (coeff is! RationalNumber) {
-        throw ArgumentError(
-          'Expression "$expr" is not a polynomial with rational coefficients '
-          'in $variables (non-rational coefficient: $coeff)',
-        );
-      }
-      final powers = <String, int>{};
-      final residuals = <Expr>[];
-      collectVariablePowers(base, powers, residuals);
-      if (residuals case [final firstResidual, ...]) {
-        throw ArgumentError(
-          'Expression "$expr" is not a polynomial with rational coefficients '
-          'in $variables (non-polynomial or non-rational factor: $firstResidual)',
-        );
-      }
-
-      final expList = List<int>.filled(variables.length, 0);
-      for (final MapEntry(:key, :value) in powers.entries) {
-        final idx = variables.indexOf(key);
-        if (idx == -1) {
-          throw ArgumentError(
-            'Unknown variable "$key" in polynomial expression "$expr"',
-          );
-        }
-        expList[idx] = value;
-      }
-      final mon = Monomial(expList);
-      final prev = termMap[mon] ?? IntegerNumber.zero;
-      termMap[mon] = prev.addRational(coeff);
-    }
-
-    return MultivariatePolynomial(variables, termMap);
+    return build(expr);
   }
 
   /// Converts this multivariate polynomial back into a symbolic [Expr].
@@ -634,6 +679,12 @@ class MultivariatePolynomial {
 
   @override
   String toString() => toExpr().toString();
+
+  void _checkSameVariables(MultivariatePolynomial other) {
+    if (!const ListEquality<String>().equals(variables, other.variables)) {
+      throw ArgumentError('Polynomials must share the same variable ordering.');
+    }
+  }
 
   static Map<Monomial, RationalNumber> _cleanTerms(
     Map<Monomial, RationalNumber> map,

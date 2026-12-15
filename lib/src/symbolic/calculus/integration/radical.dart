@@ -11,37 +11,8 @@ import '../../oracle/sign.dart';
 import '../linear_form.dart';
 import 'definite.dart';
 import 'integration.dart';
+import 'integration_helpers.dart';
 import 'radical_binomial.dart';
-
-({Expr coeff, Expr power})? _matchMonomialBase(
-  Expr base,
-  String variable,
-  Assumptions assumptions,
-) {
-  final factors = base is Mul ? base.factors : [base];
-  final consts = <Expr>[];
-  var power = IntegerNumber.zero as Expr;
-  var hasVar = false;
-  for (final f in factors) {
-    if (!f.dependsOn(variable)) {
-      consts.add(f);
-    } else if (f case Variable(:final name) when name == variable) {
-      power = (power + IntegerNumber.one).simplify(assumptions: assumptions);
-      hasVar = true;
-    } else if (f case Pow(base: Variable(:final name), :final exponent)
-        when name == variable && !exponent.dependsOn(variable)) {
-      power = (power + exponent).simplify(assumptions: assumptions);
-      hasVar = true;
-    } else {
-      return null;
-    }
-  }
-  if (!hasVar || (power is Number && power.isZero)) return null;
-  final coeff = consts.isEmpty
-      ? IntegerNumber.one
-      : Mul.of(consts).simplify(assumptions: assumptions);
-  return (coeff: coeff, power: power);
-}
 
 /// Extracts common monomials `x^m` or perfect-square trinomials out of
 /// fractional-power radicands and delegates to [antiDerivative].
@@ -115,7 +86,11 @@ Expr? tryFactorRadicandPower(
 
       final coeffs = extractPolynomialCoefficients(base, variable);
       if (coeffs == null) {
-        final monoBase = _matchMonomialBase(base, variable, assumptions);
+        final monoBase = matchMonomialPower(
+          base,
+          variable,
+          assumptions: assumptions,
+        );
         if (monoBase != null &&
             !(monoBase.coeff == IntegerNumber.one &&
                 monoBase.power == IntegerNumber.one)) {
@@ -369,39 +344,33 @@ Expr? tryFactorRadicandPower(
           }
         }
         // General perfect-power polynomial radicand: (lead * (x + shift)^d)^(p/q)
-        final deg = maxPolynomialDegree(coeffs);
-        if (deg >= 2 && deg <= 6) {
-          final lead = coeffs[deg]!;
-          final sub = coeffs[deg - 1] ?? IntegerNumber.zero;
-          final shift = (sub / (IntegerNumber.of(deg) * lead)).simplify(
+        if (matchPerfectPowerPolynomial(
+              base,
+              variable,
+              assumptions: assumptions,
+              coefficients: coeffs,
+            )
+            case (
+              lead: _,
+              linearBase: final lin,
+              shift: _,
+              degree: final deg,
+            )) {
+          final newExp = (IntegerNumber.of(deg) * exp).simplify(
             assumptions: assumptions,
           );
-          final lin = (xVar + shift).simplify(assumptions: assumptions);
-          final check = (base - lead * Pow.of(lin, IntegerNumber.of(deg)))
-              .expand()
-              .simplify(assumptions: assumptions);
-          if (check is Number && check.isZero) {
-            final newExp = (IntegerNumber.of(deg) * exp).simplify(
+          final linPow = Pow.of(lin, newExp).simplify(assumptions: assumptions);
+          final rewritten = rebuild(i, linPow);
+          if (rewritten != expr) {
+            final res = antiDerivative(
+              rewritten,
+              variable,
+              depth: depth + 1,
               assumptions: assumptions,
             );
-            final linPow = Pow.of(
-              lin,
-              newExp,
-            ).simplify(assumptions: assumptions);
-            final rewritten = rebuild(i, linPow);
-            if (rewritten != expr) {
-              final res = antiDerivative(
-                rewritten,
-                variable,
-                depth: depth + 1,
-                assumptions: assumptions,
-              );
-              if (!hasUnevaluatedIntegral(res, variable)) {
-                final unit = (factor / linPow).simplify(
-                  assumptions: assumptions,
-                );
-                return (unit * res).simplify(assumptions: assumptions);
-              }
+            if (!hasUnevaluatedIntegral(res, variable)) {
+              final unit = (factor / linPow).simplify(assumptions: assumptions);
+              return (unit * res).simplify(assumptions: assumptions);
             }
           }
         }

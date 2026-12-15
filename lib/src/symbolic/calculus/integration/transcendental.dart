@@ -12,8 +12,9 @@ import '../differentiation.dart';
 import 'definite.dart';
 import 'integration.dart';
 import 'integration_elementary.dart';
+import 'integration_helpers.dart';
 
-typedef _Poly = Map<int, Expr>;
+typedef _Poly = ExprPoly;
 
 /// Attempts symbolic integration of transcendental rational expressions in a
 /// maximal `exp(...)` or `ln(...)` tower generator using Hermite reduction,
@@ -1562,220 +1563,56 @@ bool _isPolyCoeffZero(Expr expr, Assumptions assumptions) {
   return s.expand().simplify(assumptions: assumptions) == IntegerNumber.zero;
 }
 
-int _polyDeg(_Poly p) {
-  var maxDeg = -1;
-  for (final k in p.keys) {
-    if (k > maxDeg) maxDeg = k;
-  }
-  return maxDeg;
-}
+ExprPolyRing _towerPolyRing(Assumptions assumptions) => ExprPolyRing(
+  simplifyCoeff: (e) => _safeCancel(e, assumptions),
+  isZeroCoeff: (e) => _isPolyCoeffZero(e, assumptions),
+  isBudgetExhausted: isIntegrationBudgetExhausted,
+);
+
+int _polyDeg(_Poly p) =>
+    p.isEmpty ? -1 : p.keys.reduce((a, b) => a > b ? a : b);
 
 _Poly _polyTrim(_Poly p, Assumptions assumptions) => <int, Expr>{
   for (final MapEntry(key: k, value: v) in p.entries)
     if (!_isPolyCoeffZero(v, assumptions)) k: v,
 };
 
-_Poly? _polyCancelTrim(_Poly p, Assumptions assumptions) {
-  final res = <int, Expr>{};
-  for (final MapEntry(key: k, value: v) in p.entries) {
-    final c = _safeCancel(v, assumptions);
-    if (c == null) return null;
-    if (!_isPolyCoeffZero(c, assumptions)) {
-      res[k] = c;
-    }
-  }
-  return res;
-}
+_Poly? _polyCancelTrim(_Poly p, Assumptions assumptions) =>
+    _towerPolyRing(assumptions).trim(p);
 
-_Poly? _polyAdd(_Poly a, _Poly b, Assumptions assumptions) {
-  final res = Map<int, Expr>.from(a);
-  for (final MapEntry(key: k, value: v) in b.entries) {
-    final sum = _safeCancel((res[k] ?? IntegerNumber.zero) + v, assumptions);
-    if (sum == null) return null;
-    if (_isPolyCoeffZero(sum, assumptions)) {
-      res.remove(k);
-    } else {
-      res[k] = sum;
-    }
-  }
-  return res;
-}
+_Poly? _polyAdd(_Poly a, _Poly b, Assumptions assumptions) =>
+    _towerPolyRing(assumptions).add(a, b);
 
-_Poly? _polySub(_Poly a, _Poly b, Assumptions assumptions) {
-  final res = Map<int, Expr>.from(a);
-  for (final MapEntry(key: k, value: v) in b.entries) {
-    final diff = _safeCancel((res[k] ?? IntegerNumber.zero) - v, assumptions);
-    if (diff == null) return null;
-    if (_isPolyCoeffZero(diff, assumptions)) {
-      res.remove(k);
-    } else {
-      res[k] = diff;
-    }
-  }
-  return res;
-}
+_Poly? _polySub(_Poly a, _Poly b, Assumptions assumptions) =>
+    _towerPolyRing(assumptions).subtract(a, b);
 
-_Poly? _polyScale(_Poly a, Expr s, Assumptions assumptions) {
-  if (_isPolyCoeffZero(s, assumptions)) return const {};
-  final res = <int, Expr>{};
-  for (final MapEntry(key: k, value: v) in a.entries) {
-    final prod = _safeCancel(v * s, assumptions);
-    if (prod == null) return null;
-    if (!_isPolyCoeffZero(prod, assumptions)) {
-      res[k] = prod;
-    }
-  }
-  return res;
-}
+_Poly? _polyScale(_Poly a, Expr s, Assumptions assumptions) =>
+    _towerPolyRing(assumptions).scale(a, s);
 
-_Poly? _polyMul(_Poly a, _Poly b, Assumptions assumptions) {
-  if (a.isEmpty || b.isEmpty) return const {};
-  if (isIntegrationBudgetExhausted()) return null;
-  final raw = <int, Expr>{};
-  for (final MapEntry(key: da, value: va) in a.entries) {
-    for (final MapEntry(key: db, value: vb) in b.entries) {
-      final k = da + db;
-      raw[k] = (raw[k] ?? IntegerNumber.zero) + va * vb;
-    }
-  }
-  return _polyCancelTrim(raw, assumptions);
-}
+_Poly? _polyMul(_Poly a, _Poly b, Assumptions assumptions) =>
+    _towerPolyRing(assumptions).multiply(a, b);
 
-_Poly? _polyPow(_Poly a, int exp, Assumptions assumptions) {
-  if (exp == 0) return {0: IntegerNumber.one};
-  var res = <int, Expr>{0: IntegerNumber.one};
-  var cur = a;
-  var e = exp;
-  while (e > 0) {
-    if (isIntegrationBudgetExhausted()) return null;
-    if (e.isOdd) {
-      final nextRes = _polyMul(res, cur, assumptions);
-      if (nextRes == null) return null;
-      res = nextRes;
-    }
-    e >>= 1;
-    if (e > 0) {
-      final nextCur = _polyMul(cur, cur, assumptions);
-      if (nextCur == null) return null;
-      cur = nextCur;
-    }
-  }
-  return res;
-}
+_Poly? _polyPow(_Poly a, int exp, Assumptions assumptions) =>
+    _towerPolyRing(assumptions).power(a, exp);
 
-_Poly? _polyPartialDeriv(_Poly a, Assumptions assumptions) {
-  final res = <int, Expr>{};
-  for (final MapEntry(key: k, value: v) in a.entries) {
-    if (k > 0) {
-      final coeff = _safeCancel(IntegerNumber.of(k) * v, assumptions);
-      if (coeff == null) return null;
-      if (!_isPolyCoeffZero(coeff, assumptions)) {
-        res[k - 1] = coeff;
-      }
-    }
-  }
-  return res;
-}
+_Poly? _polyPartialDeriv(_Poly a, Assumptions assumptions) =>
+    _towerPolyRing(assumptions).derivative(a);
 
 ({_Poly q, _Poly r})? _polyDivRem(_Poly a, _Poly b, Assumptions assumptions) {
-  final db = _polyDeg(b);
-  if (db < 0) {
-    throw ArgumentError('Polynomial division by zero.'); // coverage:ignore-line
-  }
-  final lcB = b[db]!;
-  final rem = Map<int, Expr>.from(a);
-  final quot = <int, Expr>{};
-  var dr = _polyDeg(rem);
-  while (dr >= db) {
-    if (isIntegrationBudgetExhausted()) return null;
-    final shift = dr - db;
-    final coeff = _safeCancel(rem[dr]! / lcB, assumptions);
-    if (coeff == null) return null;
-    if (!_isPolyCoeffZero(coeff, assumptions)) {
-      quot[shift] = coeff;
-      for (final MapEntry(key: k, value: bv) in b.entries) {
-        if (isIntegrationBudgetExhausted()) return null;
-        final target = k + shift;
-        final updated = _safeCancel(
-          (rem[target] ?? IntegerNumber.zero) - coeff * bv,
-          assumptions,
-        );
-        if (updated == null) return null;
-        if (_isPolyCoeffZero(updated, assumptions)) {
-          rem.remove(target);
-        } else {
-          rem[target] = updated;
-        }
-      }
-    }
-    rem.remove(dr);
-    dr = _polyDeg(rem);
-  }
-  return (q: _polyTrim(quot, assumptions), r: _polyTrim(rem, assumptions));
+  final res = _towerPolyRing(assumptions).divRem(a, b, maxSteps: 64);
+  return res == null ? null : (q: res.quotient, r: res.remainder);
 }
 
-_Poly? _polyGcd(_Poly a, _Poly b, Assumptions assumptions) {
-  var x = a;
-  var y = b;
-  var steps = 0;
-  while (_polyDeg(y) >= 0) {
-    if (isIntegrationBudgetExhausted() || steps++ > 30) return null;
-    final div = _polyDivRem(x, y, assumptions);
-    if (div == null) return null;
-    final r = div.r;
-    for (final v in r.values) {
-      if (exceedsNodeBudget(v, 300)) return null;
-    }
-    x = y;
-    y = r;
-  }
-  final dx = _polyDeg(x);
-  if (dx < 0) return const {};
-  return _polyScale(x, IntegerNumber.one / x[dx]!, assumptions);
-}
+_Poly? _polyGcd(_Poly a, _Poly b, Assumptions assumptions) =>
+    _towerPolyRing(assumptions).gcd(a, b, maxSteps: 30);
 
 ({_Poly s, _Poly t, _Poly g})? _polyExtGcd(
   _Poly a,
   _Poly b,
   Assumptions assumptions,
 ) {
-  var oldR = a;
-  var r = b;
-  var oldS = <int, Expr>{0: IntegerNumber.one};
-  var s = const <int, Expr>{};
-  var oldT = const <int, Expr>{};
-  var t = <int, Expr>{0: IntegerNumber.one};
-  var steps = 0;
-  while (_polyDeg(r) >= 0) {
-    if (isIntegrationBudgetExhausted() || steps++ > 30) return null;
-    final div = _polyDivRem(oldR, r, assumptions);
-    if (div == null) return null;
-    final nextR = div.r;
-    final qs = _polyMul(div.q, s, assumptions);
-    final qt = _polyMul(div.q, t, assumptions);
-    if (qs == null || qt == null) return null;
-    final nextS = _polySub(oldS, qs, assumptions);
-    final nextT = _polySub(oldT, qt, assumptions);
-    if (nextS == null || nextT == null) return null;
-    for (final v in nextR.values) {
-      if (exceedsNodeBudget(v, 300)) return null;
-    }
-    oldR = r;
-    r = nextR;
-    oldS = s;
-    s = nextS;
-    oldT = t;
-    t = nextT;
-  }
-  final d = _polyDeg(oldR);
-  if (d < 0) return null;
-  final invLc = _safeCancel(IntegerNumber.one / oldR[d]!, assumptions);
-  if (invLc == null) return null;
-  final resS = _polyScale(oldS, invLc, assumptions);
-  final resT = _polyScale(oldT, invLc, assumptions);
-  final resG = _polyScale(oldR, invLc, assumptions);
-  if (resS == null || resT == null || resG == null) return null;
-  return (s: resS, t: resT, g: resG);
+  final res = _towerPolyRing(assumptions).extendedGcd(a, b, maxSteps: 30);
+  return res == null ? null : (s: res.s, t: res.t, g: res.gcd);
 }
 
 List<({int mult, _Poly factor})>? _squareFreeFactors(
@@ -1826,96 +1663,53 @@ List<({int mult, _Poly factor})>? _squareFreeFactors(
   return result;
 }
 
-Expr _polyEval(_Poly poly, Expr kernelExpr, Assumptions assumptions) {
-  if (poly.isEmpty) return IntegerNumber.zero;
-  final terms = <Expr>[
-    for (final MapEntry(key: k, value: c) in poly.entries)
-      if (k == 0)
-        c
-      else if (k == 1)
-        c * kernelExpr
-      else
-        c * Pow.of(kernelExpr, IntegerNumber.of(k)),
-  ];
-  return Add.of(terms).simplify(assumptions: assumptions);
-}
+Expr _polyEval(_Poly poly, Expr kernelExpr, Assumptions assumptions) =>
+    _towerPolyRing(assumptions)
+        .toExpr(poly, kernelExpr, assumptions: assumptions);
 
-final class _MultiPolyAbstractor {
-  new(this.variable, Set<String> usedVars) : _used = Set<String>.of(usedVars);
-
-  final String variable;
-  final Set<String> _used;
-  final Map<Expr, String> _atomToName = <Expr, String>{};
-  final Map<String, Expr> nameToAtom = <String, Expr>{};
-  final List<String> variables = <String>[];
-
-  String _fresh(Expr atom) {
-    final existing = _atomToName[atom];
-    if (existing != null) return existing;
-    var idx = _atomToName.length;
-    while (_used.contains('_mp$idx')) {
-      idx++;
-    }
-    final name = '_mp$idx';
-    _used.add(name);
-    _atomToName[atom] = name;
-    nameToAtom[name] = atom;
-    variables.add(name);
-    return name;
-  }
-
-  Expr abstract(Expr e) {
-    if (e is Number) return e;
-    if (e is Variable) {
-      if (!variables.contains(e.name)) variables.add(e.name);
-      return e;
-    }
-    if (e == Constant.e) return Variable(_fresh(Constant.e));
-    if (e case Pow(base: Constant.e, :final exponent)) {
-      if (exponent case IntegerNumber(asInt: final k?)
-          when k != 0 && k.abs() <= 24) {
-        final eVar = Variable(_fresh(Constant.e));
-        return k == 1 ? eVar : Pow.of(eVar, IntegerNumber.of(k));
-      }
-      if (exponent.dependsOn(variable)) {
-        final expFlat = exponent.expand().simplify();
-        final terms = expFlat is Add ? expFlat.terms : [expFlat];
-        final constTerms = <Expr>[];
-        final varTerms = <Expr>[];
-        for (final t in terms) {
-          if (t.dependsOn(variable)) {
-            varTerms.add(t);
-          } else {
-            constTerms.add(t);
+TranscendentalAtomAbstractor _createMultiPolyAbstractor(
+  String variable,
+  Set<String> usedVars,
+) => TranscendentalAtomAbstractor(
+  prefix: '_mp',
+  usedVars: usedVars,
+  variable: variable.isEmpty ? null : variable,
+  abstractVariableAtoms: true,
+  onVariableExpPower: variable.isEmpty
+      ? null
+      : (exponent, fresh, abstract) {
+          final expFlat = exponent.expand().simplify();
+          final terms = expFlat is Add ? expFlat.terms : [expFlat];
+          final constTerms = <Expr>[];
+          final varTerms = <Expr>[];
+          for (final t in terms) {
+            if (t.dependsOn(variable)) {
+              varTerms.add(t);
+            } else {
+              constTerms.add(t);
+            }
           }
-        }
-        if (varTerms.isNotEmpty) {
+          if (varTerms.isEmpty) return null;
           final varPart = varTerms.length == 1
               ? varTerms.first
               : Add.of(varTerms).simplify();
           final split = _splitExpExponent(varPart, variable);
-          if (split.primBase != null &&
-              split.scale != 0 &&
-              split.scale.abs() <= 12) {
-            final tName = _fresh(Pow.of(Constant.e, split.primBase!));
-            final tExpr = split.scale == 1
-                ? Variable(tName)
-                : Pow.of(Variable(tName), IntegerNumber.of(split.scale));
-            if (constTerms.isEmpty) return tExpr;
-            final cExpr = constTerms.length == 1
-                ? constTerms.first
-                : Add.of(constTerms).simplify();
-            final cPow = abstract(Pow.of(Constant.e, cExpr));
-            return cPow * tExpr;
+          if (split.primBase == null ||
+              split.scale == 0 ||
+              split.scale.abs() > 12) {
+            return null;
           }
-        }
-      }
-      return Variable(_fresh(e));
-    }
-    if (e is Call || e is Constant) return Variable(_fresh(e));
-    return e.mapChildren(abstract);
-  }
-}
+          final tName = fresh(Pow.of(Constant.e, split.primBase!));
+          final tExpr = split.scale == 1
+              ? Variable(tName)
+              : Pow.of(Variable(tName), IntegerNumber.of(split.scale));
+          if (constTerms.isEmpty) return tExpr;
+          final cExpr = constTerms.length == 1
+              ? constTerms.first
+              : Add.of(constTerms).simplify();
+          return abstract(Pow.of(Constant.e, cExpr)) * tExpr;
+        },
+);
 
 /// Fast `MultivariatePolynomial` check for `coeff * exp(exponent)` equal to
 /// `d/dx [ (a0 + a1 * x) * exp(exponent) ]` (covering constant `a0` and linear
@@ -1935,7 +1729,7 @@ Expr? _tryFastExpMultiPolyMatch(
     ...coeff.freeVariables,
     ...gPrime.freeVariables,
   };
-  final abs = _MultiPolyAbstractor(variable, used);
+  final abs = _createMultiPolyAbstractor(variable, used);
   final cAbs = abs
       .abstract(coeff)
       .together(assumptions: assumptions)
@@ -2003,53 +1797,15 @@ Expr? _tryFastExpMultiPolyMatch(
     ...t1.terms.keys,
     ...rhs.terms.keys,
   };
-  Monomial? m1;
-  Monomial? m2;
-  RationalNumber det = IntegerNumber.zero;
-  for (final m in allMons) {
-    final a = t0.terms[m] ?? IntegerNumber.zero;
-    final b = t1.terms[m] ?? IntegerNumber.zero;
-    if (a.isZero && b.isZero) {
-      if (!(rhs.terms[m] ?? IntegerNumber.zero).isZero) return null;
-      continue;
-    }
-    if (m1 == null) {
-      m1 = m;
-      continue;
-    }
-    final d = (t0.terms[m1] ?? IntegerNumber.zero)
-        .mulRational(b)
-        .subRational((t1.terms[m1] ?? IntegerNumber.zero).mulRational(a));
-    if (!d.isZero) {
-      m2 = m;
-      det = d;
-      break;
-    }
-  }
-  if (m1 == null || m2 == null) return null;
-
-  final a1 = t0.terms[m1] ?? IntegerNumber.zero;
-  final b1 = t1.terms[m1] ?? IntegerNumber.zero;
-  final y1 = rhs.terms[m1] ?? IntegerNumber.zero;
-  final a2 = t0.terms[m2] ?? IntegerNumber.zero;
-  final b2 = t1.terms[m2] ?? IntegerNumber.zero;
-  final y2 = rhs.terms[m2] ?? IntegerNumber.zero;
-  final c0 = y1
-      .mulRational(b2)
-      .subRational(b1.mulRational(y2))
-      .divRational(det);
-  final c1 = a1
-      .mulRational(y2)
-      .subRational(y1.mulRational(a2))
-      .divRational(det);
-
-  for (final m in allMons) {
-    final lhs = c0
-        .mulRational(t0.terms[m] ?? IntegerNumber.zero)
-        .addRational(c1.mulRational(t1.terms[m] ?? IntegerNumber.zero));
-    if (lhs != (rhs.terms[m] ?? IntegerNumber.zero)) return null;
-  }
-  return ((c0 + c1 * Variable(variable)) * Pow.of(Constant.e, exponent))
+  final solved = solveTwoScalarLinearSystem<Monomial>(
+    allMons,
+    (m) => t0.terms[m] ?? IntegerNumber.zero,
+    (m) => t1.terms[m] ?? IntegerNumber.zero,
+    (m) => rhs.terms[m] ?? IntegerNumber.zero,
+  );
+  if (solved == null) return null;
+  return ((solved.c0 + solved.c1 * Variable(variable)) *
+          Pow.of(Constant.e, exponent))
       .simplify(assumptions: assumptions);
 }
 
@@ -2062,7 +1818,7 @@ Expr? _tryFastMultiPolyCancel(
     return null;
   }
   final used = <String>{...rawNum.freeVariables, ...rawDen.freeVariables};
-  final abs = _MultiPolyAbstractor('', used);
+  final abs = _createMultiPolyAbstractor('', used);
   final nAbs = abs.abstract(rawNum);
   final dAbs = abs.abstract(rawDen);
   if (abs.variables.isEmpty || abs.variables.length > 5) return null;
@@ -2071,18 +1827,14 @@ Expr? _tryFastMultiPolyCancel(
   if (pNum == null || pDen == null || pDen.isZero) return null;
   if (pNum.isZero) return IntegerNumber.zero;
   if (pNum.tryDivideExact(pDen) case final q?) {
-    var out = q.toExpr();
-    for (final MapEntry(key: name, value: atom) in abs.nameToAtom.entries) {
-      out = out.substitute(name, atom);
-    }
-    return out.simplify(assumptions: assumptions);
+    return abs.restore(q.toExpr(), assumptions: assumptions);
   }
   return null;
 }
 
 bool _isMultiPolyZero(Expr expr) {
   if (exceedsNodeBudget(expr, 250)) return false;
-  final abs = _MultiPolyAbstractor('', expr.freeVariables);
+  final abs = _createMultiPolyAbstractor('', expr.freeVariables);
   final eAbs = abs.abstract(expr);
   if (abs.variables.isEmpty || abs.variables.length > 5) return false;
   final p = MultivariatePolynomial.tryFromExpr(eAbs, abs.variables);

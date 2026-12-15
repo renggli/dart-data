@@ -380,5 +380,15 @@ void main() {
             .integrate('x'),
       ).isA<Integral>();
     });
+
+    test('guards degenerate exponential base in c / (a + b * B^(k*x))', () {
+      // Unsimplified 1 / (2 + 1^x) must not divide by ln(1) = 0.
+      final raw =
+          IntegerNumber.one /
+          (IntegerNumber.two + Pow.of(IntegerNumber.one, const Variable('x')));
+      final anti = raw.integrate('x');
+      check(anti)
+          .equals((const Variable('x') / IntegerNumber.of(3)).simplify());
+    });
   });
 }

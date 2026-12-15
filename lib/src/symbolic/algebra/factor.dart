@@ -28,7 +28,7 @@ extension FactorExtension on Expr {
   ///
   /// ```dart
   /// final x = Variable('x');
-  /// final expr = x * x - const IntegerNumber.of(5) * x + const IntegerNumber.of(6);
+  /// final expr = x * x - IntegerNumber.of(5) * x + IntegerNumber.of(6);
   /// print(expr.factor()); // (-3 + x) * (-2 + x)
   /// ```
   Expr factor({Assumptions assumptions = Assumptions.none}) =>

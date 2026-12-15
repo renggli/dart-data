@@ -1008,5 +1008,24 @@ void main() {
 
       check(Expr.parse('polygamma(-2, x)').integrate('x')).isA<Integral>();
     });
+
+    test('avoids placeholder variable collision when rewriting multiple general exponential bases', () {
+      final integrand = Expr.parse('1 / (2^x + 3^x + _lnB0)');
+      final antideriv = integrand.integrate('x');
+      if (!antideriv.anyNode((n) => n is Integral)) {
+        const ctx = {'x': 0.5, '_lnB0': 1.7};
+        check(
+          (antideriv.derivative('x').evaluate(context: ctx) -
+                  integrand.evaluate(context: ctx))
+              .abs(),
+        ).isCloseTo(0.0, 1e-7);
+      } else {
+        // Unevaluated integral must retain both distinct bases 2^x and 3^x
+        // and never conflate them with _lnB0.
+        check(antideriv.freeVariables).contains('_lnB0');
+        check(antideriv.toString()).contains('2');
+        check(antideriv.toString()).contains('3');
+      }
+    });
   });
 }

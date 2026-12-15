@@ -245,5 +245,53 @@ void main() {
               .integrate('x');
       check(realBadExp.anyNode((n) => n is Integral)).isFalse;
     });
+
+    test('rejects RealNumber non-positive integer gamma poles in tryHypergeometricBinomial', () {
+      final integrand = Expr.parse('x^(-1.5) * (1 + x^0.5)^(-0.5)');
+      check(
+        tryHypergeometricBinomial(
+          integrand,
+          'x',
+          assumptions: Assumptions.none,
+        ),
+      ).isNull;
+      final antideriv = integrand.integrate('x');
+      if (!antideriv.anyNode((n) => n is Integral)) {
+        final val = antideriv.evaluate(context: {'x': 2.0});
+        check(val.isFinite).isTrue;
+      }
+    });
+
+    test(
+      'orders Form 2 elliptic factors so Legendre modulus satisfies k <= 1',
+      () {
+        for (final src in const [
+          '1 / sqrt((2 - x^2) * (3 - 5*x^2))',
+          '1 / sqrt((3 - 5*x^2) * (2 - x^2))',
+        ]) {
+          final integrand = Expr.parse(src);
+          final antideriv = integrand.integrate('x');
+          check(antideriv.anyNode((n) => n is Integral)).isFalse;
+          Call? ellipticCall;
+          antideriv.anyNode((n) {
+            if (n is Call && n.id == FunctionId.ellipticF) {
+              ellipticCall = n;
+              return true;
+            }
+            return false;
+          });
+          check(ellipticCall).isNotNull();
+          final kVal = ellipticCall!.args[1].evaluate();
+          check(kVal).isGreaterThan(0.0);
+          check(kVal).isLessOrEqual(1.0);
+          final pt = {'x': 0.4};
+          check(
+            (antideriv.derivative('x').evaluate(context: pt) -
+                    integrand.evaluate(context: pt))
+                .abs(),
+          ).isCloseTo(0.0, 1e-8);
+        }
+      },
+    );
   });
 }

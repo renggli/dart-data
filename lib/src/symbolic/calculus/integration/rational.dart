@@ -260,7 +260,7 @@ Expr? tryAntiDerivDiv(
           variable,
         );
         if (varFactors case [Pow(:final base, :final exponent)]
-            when !base.dependsOn(variable)) {
+            when !base.dependsOn(variable) && isValidExponentialBase(base)) {
           if (exponent.matchLinear(variable) case (:final a, b: _)) {
             final lnBase = base == Constant.e
                 ? IntegerNumber.one

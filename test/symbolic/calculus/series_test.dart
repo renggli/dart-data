@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:checks/checks.dart';
 import 'package:data/symbolic.dart';
+import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
 
 void main() {
@@ -462,7 +463,7 @@ void main() {
           IntegerNumber.of(1) +
           (IntegerNumber.of(2) * x) +
           (IntegerNumber.of(3) * x.pow(IntegerNumber.of(2)));
-      final poly = expr.toPolynomial<double>('x', order: 2);
+      final poly = expr.toPolynomial('x', order: 2, type: DataType.float64);
 
       check(poly.degree).equals(2);
       check(poly[0]).isCloseTo(1.0, 1e-9);
@@ -473,7 +474,7 @@ void main() {
     test('Taylor expansion of exp(x) around 0.0', () {
       const x = Variable('x');
       final expr = Pow.of(Constant.e, x);
-      final poly = expr.toPolynomial<double>('x', order: 4);
+      final poly = expr.toPolynomial('x', order: 4, type: DataType.float64);
 
       check(poly.degree).equals(4);
       check(poly[0]).isCloseTo(1.0, 1e-9); // 1/0!
@@ -488,7 +489,8 @@ void main() {
 
     test('Taylor expansion of sin(x) and cos(x) around 0.0', () {
       const x = Variable('x');
-      final sinPoly = Fn.sin(x).toPolynomial<double>('x', order: 5);
+      final sinPoly = Fn.sin(x)
+          .toPolynomial('x', order: 5, type: DataType.float64);
       // sin(x) = x - x^3/6 + x^5/120
       check(sinPoly[0]).isCloseTo(0.0, 1e-9);
       check(sinPoly[1]).isCloseTo(1.0, 1e-9);
@@ -497,7 +499,8 @@ void main() {
       check(sinPoly[4]).isCloseTo(0.0, 1e-9);
       check(sinPoly[5]).isCloseTo(1.0 / 120.0, 1e-9);
 
-      final cosPoly = Fn.cos(x).toPolynomial<double>('x', order: 4);
+      final cosPoly = Fn.cos(x)
+          .toPolynomial('x', order: 4, type: DataType.float64);
       // cos(x) = 1 - x^2/2 + x^4/24
       check(cosPoly[0]).isCloseTo(1.0, 1e-9);
       check(cosPoly[1]).isCloseTo(0.0, 1e-9);
@@ -510,7 +513,12 @@ void main() {
       const x = Variable('x');
       // f(x) = (x - 2)^3 = x^3 - 6x^2 + 12x - 8
       final expr = (x - IntegerNumber.of(2)).pow(IntegerNumber.of(3));
-      final poly = expr.toPolynomial<double>('x', point: 2.0, order: 3);
+      final poly = expr.toPolynomial(
+        'x',
+        point: 2.0,
+        order: 3,
+        type: DataType.float64,
+      );
 
       check(poly.degree).equals(3);
       check(poly[0]).isCloseTo(-8.0, 1e-9);
@@ -525,14 +533,17 @@ void main() {
 
     test('negative order returns zero polynomial', () {
       const x = Variable('x');
-      final poly = Pow.of(Constant.e, x).toPolynomial<double>('x', order: -1);
+      final poly = Pow.of(
+        Constant.e,
+        x,
+      ).toPolynomial('x', order: -1, type: DataType.float64);
       check(poly.degree).equals(-1);
     });
 
-    test('handles removable singularities and symbolic Expr coefficients via toPowerSeries', () {
+    test('handles removable singularities, Fraction, int, and Expr types', () {
       const x = Variable('x');
       final sinc = Fn.sin(x) / x;
-      final poly = sinc.toPolynomial<double>('x', order: 4);
+      final poly = sinc.toPolynomial('x', order: 4, type: DataType.float64);
       check(poly.degree).equals(4);
       check(poly[0]).isCloseTo(1.0, 1e-12);
       check(poly[1]).isCloseTo(0.0, 1e-12);
@@ -540,30 +551,53 @@ void main() {
       check(poly[3]).isCloseTo(0.0, 1e-12);
       check(poly[4]).isCloseTo(1.0 / 120.0, 1e-12);
 
-      final symPoly = sinc.toPolynomial<Expr>(
-        'x',
-        order: 2,
-        type: exprDataType,
-      );
+      final symPoly = sinc.toPolynomial('x', order: 2, type: exprDataType);
       check(symPoly[0]).equals(IntegerNumber.one);
       check(symPoly[1]).equals(IntegerNumber.zero);
       check(symPoly[2]).equals(RationalNumber(-1, 6));
 
-      check(() => (IntegerNumber.one / x).toPolynomial<double>('x', order: 2))
-          .throws<UnsupportedError>();
+      final fracPoly = sinc.toPolynomial(
+        'x',
+        order: 2,
+        type: DataType.fraction,
+      );
+      check(fracPoly[0]).equals(Fraction(1));
+      check(fracPoly[1]).equals(Fraction(0));
+      check(fracPoly[2]).equals(Fraction(-1, 6));
 
-      // toPolynomial<double> with non-Number constant coefficients (Constant.pi) around 0 and 1
-      final piPoly0 = (Constant.pi * x).toPolynomial<double>('x', order: 1);
+      final intPoly = (IntegerNumber.one + IntegerNumber.two * x).toPolynomial(
+        'x',
+        order: 1,
+        type: DataType.int32,
+      );
+      check(intPoly[0]).equals(1);
+      check(intPoly[1]).equals(2);
+
+      check(
+        () => (IntegerNumber.one / x).toPolynomial(
+          'x',
+          order: 2,
+          type: DataType.float64,
+        ),
+      ).throws<UnsupportedError>();
+
+      // toPolynomial with non-Number constant coefficients (Constant.pi) around 0 and 1
+      final piPoly0 = (Constant.pi * x).toPolynomial(
+        'x',
+        order: 1,
+        type: DataType.float64,
+      );
       check(piPoly0[1]).isCloseTo(3.141592653589793, 1e-12);
-      final piPoly1 = (Constant.pi * x).toPolynomial<double>(
+      final piPoly1 = (Constant.pi * x).toPolynomial(
         'x',
         point: 1.0,
         order: 1,
+        type: DataType.float64,
       );
       check(piPoly1[1]).isCloseTo(3.141592653589793, 1e-12);
 
       // toPolynomial<Expr> around non-zero point = 1
-      final symPoly1 = (x + IntegerNumber.one).toPolynomial<Expr>(
+      final symPoly1 = (x + IntegerNumber.one).toPolynomial(
         'x',
         point: 1,
         order: 1,
@@ -571,6 +605,41 @@ void main() {
       );
       check(symPoly1[0]).equals(IntegerNumber.one);
       check(symPoly1[1]).equals(IntegerNumber.one);
+    });
+
+    test('converts complex and BigInt series without real-conversion errors or precision loss', () {
+      final expI = Pow.of(
+        Constant.e,
+        ComplexNumber.i * x,
+      ).toPolynomial('x', order: 3, type: DataType.complex);
+      check(expI[0].a).isCloseTo(1.0, 1e-12);
+      check(expI[0].b).isCloseTo(0.0, 1e-12);
+      check(expI[1].a).isCloseTo(0.0, 1e-12);
+      check(expI[1].b).isCloseTo(1.0, 1e-12);
+      check(expI[2].a).isCloseTo(-0.5, 1e-12);
+      check(expI[2].b).isCloseTo(0.0, 1e-12);
+      check(expI[3].a).isCloseTo(0.0, 1e-12);
+      check(expI[3].b).isCloseTo(-1.0 / 6.0, 1e-12);
+
+      final complexShifted = (x + ComplexNumber.i).toPolynomial(
+        'x',
+        point: 1,
+        order: 1,
+        type: DataType.complex,
+      );
+      check(complexShifted[0].a).isCloseTo(0.0, 1e-12);
+      check(complexShifted[0].b).isCloseTo(1.0, 1e-12);
+      check(complexShifted[1].a).isCloseTo(1.0, 1e-12);
+      check(complexShifted[1].b).isCloseTo(0.0, 1e-12);
+
+      final huge = (BigInt.one << 80) + BigInt.from(7);
+      final bigPoly = (IntegerNumber(huge) + x).toPolynomial(
+        'x',
+        order: 1,
+        type: DataType.bigInt,
+      );
+      check(bigPoly[0]).equals(huge);
+      check(bigPoly[1]).equals(BigInt.one);
     });
 
     test('expands special integral and elliptic functions', () {

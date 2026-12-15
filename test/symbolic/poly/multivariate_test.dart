@@ -213,5 +213,31 @@ void main() {
       check(MultivariatePolynomial.tryFromExpr(Expr.parse('x + z'), vars))
           .isNull;
     });
+
+    test('enforces variable ordering across arithmetic, reduce, and tryDivideExact', () {
+      final pxy = MultivariatePolynomial.fromExpr(Expr.parse('x + y'), [
+        'x',
+        'y',
+      ]);
+      final pyx = MultivariatePolynomial.fromExpr(Expr.parse('x + y'), [
+        'y',
+        'x',
+      ]);
+      check(() => pxy + pyx).throws<ArgumentError>();
+      check(() => pxy - pyx).throws<ArgumentError>();
+      check(() => pxy * pyx).throws<ArgumentError>();
+      check(() => pxy.reduce([pyx])).throws<ArgumentError>();
+      check(() => pxy.tryDivideExact(pyx)).throws<ArgumentError>();
+    });
+
+    test('tryFromExpr rejects high-degree non-polynomial without premature expansion', () {
+      final huge =
+          Pow.of(
+            const Variable('x') + const Variable('y'),
+            IntegerNumber.of(80),
+          ) +
+          Fn.sin(const Variable('x'));
+      check(MultivariatePolynomial.tryFromExpr(huge, const ['x', 'y'])).isNull;
+    });
   });
 }

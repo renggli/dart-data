@@ -1,7 +1,12 @@
 import 'dart:math' as math;
 
+import 'package:more/number.dart' show Fraction;
+
 import '../../polynomial/polynomial.dart';
 import '../../type/data_type.dart';
+import '../../type/types/bigint.dart';
+import '../../type/types/complex.dart';
+import '../../type/types/fraction.dart';
 import '../algebra/simplify.dart';
 import '../assumptions.dart';
 import '../ast.dart';
@@ -69,19 +74,22 @@ extension SeriesExtension on Expr {
   ///
   /// ```dart
   /// final x = Variable('x');
-  /// final p = Pow.of(Constant.e, x).toPolynomial('x', order: 2);
+  /// final p = Pow.of(Constant.e, x).toPolynomial(
+  ///   'x',
+  ///   order: 2,
+  ///   type: DataType.float64,
+  /// );
   /// // coefficients: [1.0, 1.0, 0.5]
   /// ```
   Polynomial<T> toPolynomial<T>(
     String variable, {
+    required DataType<T> type,
     num point = 0,
     int order = 5,
-    DataType<T>? type,
   }) {
-    final effectiveType = (type ?? DataType.float64) as DataType<T>;
-    final field = effectiveType.field;
+    final field = type.field;
     if (order < 0) {
-      return Polynomial<T>.zero(type: effectiveType);
+      return Polynomial<T>.zero(type: type);
     }
     final around = point.toDouble();
     final pointExpr = Expr.wrap(point);
@@ -91,43 +99,52 @@ extension SeriesExtension on Expr {
         'Cannot convert Laurent series with pole to Polynomial',
       );
     }
+
+    T convertCoefficient(Expr cExpr) {
+      if (type is ExprDataType) {
+        return type.cast(cExpr);
+      }
+      if (type is ComplexDataType) {
+        return type.cast(cExpr.evaluateComplex());
+      }
+      if (type is BigIntDataType && cExpr is IntegerNumber) {
+        return type.cast(cExpr.value);
+      }
+      if (type is FractionDataType &&
+          cExpr is RationalNumber &&
+          cExpr.numerator.isValidInt &&
+          cExpr.denominator.isValidInt) {
+        return type.cast(
+          Fraction(cExpr.numerator.toInt(), cExpr.denominator.toInt()),
+        );
+      }
+      final val = cExpr is Number ? cExpr.toDouble() : cExpr.evaluate();
+      return type.cast(val);
+    }
+
     if (around == 0.0) {
       final coeffs = List<T>.filled(order + 1, field.additiveIdentity);
       for (var k = 0; k <= order; k++) {
         final cExpr = ps.coefficients[k];
         if (cExpr != null) {
-          if (cExpr is T) {
-            coeffs[k] = effectiveType.cast(cExpr);
-          } else {
-            final val = cExpr is Number ? cExpr.toDouble() : cExpr.evaluate();
-            coeffs[k] = effectiveType.cast(val);
-          }
+          coeffs[k] = convertCoefficient(cExpr);
         }
       }
-      return Polynomial<T>.fromCoefficients(coeffs, type: effectiveType);
+      return Polynomial<T>.fromCoefficients(coeffs, type: type);
     } else {
-      var result = Polynomial<T>.zero(type: effectiveType);
-      final negCenter = (-pointExpr).simplify();
-      final negCenterTerm = negCenter is T
-          ? effectiveType.cast(negCenter)
-          : effectiveType.cast(-around);
+      var result = Polynomial<T>.zero(type: type);
+      final negCenterTerm = convertCoefficient((-pointExpr).simplify());
       final xMinusA = Polynomial<T>.fromCoefficients([
         negCenterTerm,
         field.multiplicativeIdentity,
-      ], type: effectiveType);
+      ], type: type);
       var currentPower = Polynomial<T>.fromCoefficients([
         field.multiplicativeIdentity,
-      ], type: effectiveType);
+      ], type: type);
       for (var k = 0; k <= order; k++) {
         final cExpr = ps.coefficients[k];
         if (cExpr != null) {
-          final T coeff;
-          if (cExpr is T) {
-            coeff = effectiveType.cast(cExpr);
-          } else {
-            final val = cExpr is Number ? cExpr.toDouble() : cExpr.evaluate();
-            coeff = effectiveType.cast(val);
-          }
+          final coeff = convertCoefficient(cExpr);
           if (coeff != field.additiveIdentity) {
             result = result + currentPower.scale(coeff);
           }
@@ -539,6 +556,8 @@ final class PowerSeries {
   static bool isZero(Expr expr) => isZeroExpr(expr);
 }
 
+/// Recursively expands [expr] into a formal [PowerSeries] in [variable] around
+/// [point] up to [order] under [assumptions].
 PowerSeries expandToPowerSeries(
   Expr expr,
   String variable,
@@ -805,6 +824,8 @@ PowerSeries expandToPowerSeries(
   ),
 };
 
+/// Validates that [u] has no pole (`poleOrder == 0`), throwing
+/// [UnsupportedError] naming [functionName] if an essential singularity arises.
 void checkNoPole(PowerSeries u, String functionName) {
   if (u.valuation < 0) {
     throw UnsupportedError(
@@ -912,6 +933,7 @@ PowerSeries _expandBinaryMul(
   return boostedLeft * boostedRight;
 }
 
+/// Expands `exp(arg)` into a formal [PowerSeries] in [variable] around [point].
 PowerSeries expandExp(
   Expr inner,
   String variable,
@@ -923,6 +945,7 @@ PowerSeries expandExp(
   return expandExpFromSeries(u);
 }
 
+/// Computes the formal power series `exp(u)` from an inner [PowerSeries] [u].
 PowerSeries expandExpFromSeries(PowerSeries u) {
   checkNoPole(u, 'exp');
   final u0 = u.constantTerm;

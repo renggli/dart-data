@@ -291,7 +291,7 @@ extension SymbolicMatrixExtension on Matrix<Expr> {
   /// final x = Variable('x');
   /// final m = Matrix<Expr>.fromRows([
   ///   [x * x, Fn.sin(x)],
-  ///   [IntegerNumber.of(3) * x, Pow(Constant.e, x)],
+  ///   [IntegerNumber.of(3) * x, Pow.of(Constant.e, x)],
   /// ], type: exprDataType);
   /// final dm = m.derivative('x');
   /// // dm[0][0] == 2*x, dm[0][1] == Fn.cos(x)

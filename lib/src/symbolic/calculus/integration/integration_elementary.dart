@@ -10,8 +10,10 @@ import '../limit.dart';
 import '../linear_form.dart';
 import 'definite.dart';
 import 'integration.dart';
+import 'integration_helpers.dart';
 import 'integration_power_mul.dart';
 
+/// Integrates `sin(inner)` with respect to [variable].
 Expr? antiDerivSin(Expr inner, String variable) {
   if (inner.matchLinear(variable) case (:final a, b: _)) {
     return (-Fn.cos(inner) / a).simplify();
@@ -30,6 +32,7 @@ Expr? antiDerivSin(Expr inner, String variable) {
   return null;
 }
 
+/// Integrates `cos(inner)` with respect to [variable].
 Expr? antiDerivCos(Expr inner, String variable) {
   if (inner.matchLinear(variable) case (:final a, b: _)) {
     return (Fn.sin(inner) / a).simplify();
@@ -45,6 +48,7 @@ Expr? antiDerivCos(Expr inner, String variable) {
   return null;
 }
 
+/// Matches a scaled square `c * u(x)^2` and returns the base `sqrt(c) * u(x)`.
 Expr? matchScaledSquare(Expr expr, String variable) {
   final coeffs = extractPolynomialCoefficients(expr, variable);
   if (coeffs == null || maxPolynomialDegree(coeffs) != 2) return null;
@@ -90,6 +94,7 @@ Expr logAntiderivative(Expr u, Assumptions assumptions) {
       : Fn.ln(Fn.abs(u));
 }
 
+/// Integrates `tan(inner)` with respect to [variable].
 Expr? antiDerivTan(
   Expr inner,
   String variable, {
@@ -107,6 +112,7 @@ Expr? _matchReciprocalLinear(Expr inner, String variable) {
   return prod.dependsOn(variable) ? null : prod;
 }
 
+/// Integrates `asin(inner)` with respect to [variable].
 Expr? antiDerivAsin(Expr inner, String variable) {
   if (inner.matchLinear(variable) case (:final a, b: _)) {
     return ((inner * Fn.asin(inner) +
@@ -134,6 +140,7 @@ Expr? antiDerivAsin(Expr inner, String variable) {
   return null;
 }
 
+/// Integrates `acos(inner)` with respect to [variable].
 Expr? antiDerivAcos(Expr inner, String variable) {
   if (inner.matchLinear(variable) case (:final a, b: _)) {
     return ((inner * Fn.acos(inner) -
@@ -161,6 +168,7 @@ Expr? antiDerivAcos(Expr inner, String variable) {
   return null;
 }
 
+/// Integrates `atan(inner)` with respect to [variable].
 Expr? antiDerivAtan(Expr inner, String variable) {
   if (inner.matchLinear(variable) case (:final a, b: _)) {
     return ((inner * Fn.atan(inner) -
@@ -197,24 +205,28 @@ Expr? antiDerivAtan(Expr inner, String variable) {
   return null;
 }
 
+/// Integrates `sinh(inner)` with respect to [variable].
 Expr? antiDerivSinh(Expr inner, String variable) =>
     switch (inner.matchLinear(variable)) {
       (:final a, b: _) => (Fn.cosh(inner) / a).simplify(),
       null => null,
     };
 
+/// Integrates `cosh(inner)` with respect to [variable].
 Expr? antiDerivCosh(Expr inner, String variable) =>
     switch (inner.matchLinear(variable)) {
       (:final a, b: _) => (Fn.sinh(inner) / a).simplify(),
       null => null,
     };
 
+/// Integrates `tanh(inner)` with respect to [variable].
 Expr? antiDerivTanh(Expr inner, String variable) =>
     switch (inner.matchLinear(variable)) {
       (:final a, b: _) => (Fn.ln(Fn.cosh(inner)) / a).simplify(),
       null => null,
     };
 
+/// Integrates `abs(inner)` with respect to [variable].
 Expr? antiDerivAbs(Expr inner, String variable) =>
     switch (inner.matchLinear(variable)) {
       (:final a, b: _) =>
@@ -222,6 +234,7 @@ Expr? antiDerivAbs(Expr inner, String variable) =>
       null => null,
     };
 
+/// Integrates `ln(inner)` with respect to [variable].
 Expr? antiDerivLn(
   Expr inner,
   String variable, {
@@ -373,6 +386,7 @@ Expr? antiDerivLn(
   return null;
 }
 
+/// Integrates `lambertW(inner)` (branch [branch]) with respect to [variable].
 Expr? antiDerivLambertW(Expr inner, int branch, String variable) {
   final wExpr = branch == 0
       ? Fn.lambertW(inner)
@@ -385,6 +399,7 @@ Expr? antiDerivLambertW(Expr inner, int branch, String variable) {
   };
 }
 
+/// Integrates `erf(inner)` with respect to [variable].
 Expr? antiDerivErf(Expr inner, String variable) =>
     switch (inner.matchLinear(variable)) {
       (:final a, b: _) =>
@@ -396,6 +411,7 @@ Expr? antiDerivErf(Expr inner, String variable) =>
       null => null,
     };
 
+/// Integrates `erfc(inner)` with respect to [variable].
 Expr? antiDerivErfc(Expr inner, String variable) =>
     switch (inner.matchLinear(variable)) {
       (:final a, b: _) =>
@@ -407,6 +423,7 @@ Expr? antiDerivErfc(Expr inner, String variable) =>
       null => null,
     };
 
+/// Integrates `erfi(inner)` with respect to [variable].
 Expr? antiDerivErfi(Expr inner, String variable) =>
     switch (inner.matchLinear(variable)) {
       (:final a, b: _) =>
@@ -418,6 +435,7 @@ Expr? antiDerivErfi(Expr inner, String variable) =>
       null => null,
     };
 
+/// Integrates `fresnelS(inner)` with respect to [variable].
 Expr? antiDerivFresnelS(Expr inner, String variable) =>
     switch (inner.matchLinear(variable)) {
       (:final a, b: _) =>
@@ -433,6 +451,7 @@ Expr? antiDerivFresnelS(Expr inner, String variable) =>
       null => null,
     };
 
+/// Integrates `fresnelC(inner)` with respect to [variable].
 Expr? antiDerivFresnelC(Expr inner, String variable) =>
     switch (inner.matchLinear(variable)) {
       (:final a, b: _) =>
@@ -448,6 +467,7 @@ Expr? antiDerivFresnelC(Expr inner, String variable) =>
       null => null,
     };
 
+/// Integrates `expIntegralEi(inner)` with respect to [variable].
 Expr? antiDerivExpIntegralEi(Expr inner, String variable) =>
     switch (inner.matchLinear(variable)) {
       (:final a, b: _) =>
@@ -455,6 +475,7 @@ Expr? antiDerivExpIntegralEi(Expr inner, String variable) =>
       null => null,
     };
 
+/// Integrates `logIntegralLi(inner)` with respect to [variable].
 Expr? antiDerivLogIntegralLi(Expr inner, String variable) =>
     switch (inner.matchLinear(variable)) {
       (:final a, b: _) =>
@@ -463,30 +484,35 @@ Expr? antiDerivLogIntegralLi(Expr inner, String variable) =>
       null => null,
     };
 
+/// Integrates `sinIntegralSi(inner)` with respect to [variable].
 Expr? antiDerivSinIntegralSi(Expr inner, String variable) => switch (inner
     .matchLinear(variable)) {
   (:final a, b: _) => ((inner * Fn.si(inner) + Fn.cos(inner)) / a).simplify(),
   null => null,
 };
 
+/// Integrates `cosIntegralCi(inner)` with respect to [variable].
 Expr? antiDerivCosIntegralCi(Expr inner, String variable) => switch (inner
     .matchLinear(variable)) {
   (:final a, b: _) => ((inner * Fn.ci(inner) - Fn.sin(inner)) / a).simplify(),
   null => null,
 };
 
+/// Integrates `sinhIntegralShi(inner)` with respect to [variable].
 Expr? antiDerivSinhIntegralShi(Expr inner, String variable) => switch (inner
     .matchLinear(variable)) {
   (:final a, b: _) => ((inner * Fn.shi(inner) - Fn.cosh(inner)) / a).simplify(),
   null => null,
 };
 
+/// Integrates `coshIntegralChi(inner)` with respect to [variable].
 Expr? antiDerivCoshIntegralChi(Expr inner, String variable) => switch (inner
     .matchLinear(variable)) {
   (:final a, b: _) => ((inner * Fn.chi(inner) - Fn.sinh(inner)) / a).simplify(),
   null => null,
 };
 
+/// Integrates `asinh(inner)` with respect to [variable].
 Expr? antiDerivAsinh(Expr inner, String variable) {
   if (inner.matchLinear(variable) case (:final a, b: _)) {
     return ((inner * Fn.asinh(inner) -
@@ -514,6 +540,7 @@ Expr? antiDerivAsinh(Expr inner, String variable) {
   return null;
 }
 
+/// Integrates `acosh(inner)` with respect to [variable].
 Expr? antiDerivAcosh(Expr inner, String variable) {
   if (inner.matchLinear(variable) case (:final a, b: _)) {
     return ((inner * Fn.acosh(inner) -
@@ -534,6 +561,7 @@ Expr? antiDerivAcosh(Expr inner, String variable) {
   return null;
 }
 
+/// Integrates `atanh(inner)` with respect to [variable].
 Expr? antiDerivAtanh(Expr inner, String variable) {
   if (inner.matchLinear(variable) case (:final a, b: _)) {
     return ((inner * Fn.atanh(inner) +
@@ -615,9 +643,19 @@ Expr? antiDerivPolygamma(
   required Assumptions assumptions,
 }) {
   if (order.dependsOn(variable)) return null;
-  if (order is RealNumeric && order.isNegative) return null;
+  final isZeroOrder = switch (order) {
+    IntegerNumber(:final value) =>
+      value < BigInt.zero ? null : value == BigInt.zero,
+    RealNumber(:final value) =>
+      (!value.isFinite || value < 0.0 || value != value.truncateToDouble())
+          ? null
+          : value == 0.0,
+    Number() => null,
+    _ => order.freeVariables.isEmpty ? null : false,
+  };
+  if (isZeroOrder == null) return null;
   if (inner.matchLinear(variable) case (:final a, b: _)) {
-    if (order is Number && order.isZero) {
+    if (isZeroOrder) {
       return (Fn.logGamma(inner) / a).simplify(assumptions: assumptions);
     }
     final prevOrder = (order - IntegerNumber.one).simplify(
@@ -693,9 +731,9 @@ Expr? tryPolylogPowerProduct(
   if (order.dependsOn(variable)) return null;
 
   // Match arg = c * u^r where u = slope * x + shift (typically u = x).
-  final argMatch = _matchScaledLinearPower(arg, variable);
+  final argMatch = matchScaledLinearPower(arg, variable);
   if (argMatch == null) return null;
-  final (:c, :u, :slope, :r) = argMatch;
+  final (scale: c, linearBase: u, :slope, exponent: r) = argMatch;
   if (r is Number && r.isZero) return null;
 
   // Match product of otherVarFactors as branchScale * u^m.
@@ -772,7 +810,7 @@ Expr? tryPolylogPowerProduct(
       lowerExpr,
       variable,
       assumptions: assumptions,
-      depth: depth + 1,
+      depth: depth,
     );
     if (lowerInt == null) return null;
     return (branchScale * (v * polylogCall - (r / mPlus1) * lowerInt)).simplify(
@@ -783,38 +821,8 @@ Expr? tryPolylogPowerProduct(
   return null;
 }
 
-({Expr c, Expr u, Expr slope, Expr r})? _matchScaledLinearPower(
-  Expr expr,
-  String variable,
-) {
-  final factors = expr is Mul ? expr.factors : [expr];
-  final consts = <Expr>[];
-  final vars = <Expr>[];
-  for (final f in factors) {
-    if (!f.dependsOn(variable)) {
-      consts.add(f);
-    } else {
-      vars.add(f);
-    }
-  }
-  if (vars.length != 1) return null;
-  final vf = vars.first;
-  final Expr u;
-  final Expr r;
-  if (vf case Pow(:final base, :final exponent)
-      when !exponent.dependsOn(variable)) {
-    u = base;
-    r = exponent;
-  } else {
-    u = vf;
-    r = IntegerNumber.one;
-  }
-  final lin = u.matchLinear(variable);
-  if (lin == null) return null;
-  final c = consts.isEmpty ? IntegerNumber.one : Mul.of(consts).simplify();
-  return (c: c, u: u, slope: lin.a, r: r);
-}
-
+/// Integrates a [Piecewise] expression branch-by-branch with respect to
+/// [variable], enforcing continuity across adjacent branch boundaries.
 Expr antiDerivPiecewise(
   Piecewise expr,
   String variable, {

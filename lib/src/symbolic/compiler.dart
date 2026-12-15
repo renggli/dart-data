@@ -32,7 +32,7 @@ extension CompilerExtension on Expr {
   /// missing from [context].
   ///
   /// ```dart
-  /// final z = const Variable('x') + 2 * i;
+  /// final z = const Variable('x') + IntegerNumber.two * ComplexNumber.i;
   /// final val = z.evaluateComplex(context: {'x': const Complex(3, 1)}); // Complex(3, 3)
   /// ```
   Complex evaluateComplex({Map<String, Complex> context = const {}}) =>

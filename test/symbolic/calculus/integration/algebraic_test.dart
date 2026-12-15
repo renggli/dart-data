@@ -119,5 +119,38 @@ void main() {
         ).isCloseTo(0.0, 1e-7);
       }
     });
+
+    test('preserves branch sign when Euler denominator changes sign on the real axis', () {
+      final integrand = Expr.parse('sqrt((1 + sqrt(1 + x^2)) / (x - 10))');
+      final antideriv = integrand.integrate('x');
+      check(antideriv.anyNode((n) => n is Integral)).isFalse;
+      final deriv = antideriv.derivative('x');
+      for (final xVal in const [-5.0, 0.5, 5.0, 15.0]) {
+        final ctx = {'x': Complex(xVal)};
+        final expected = integrand.evaluateComplex(context: ctx);
+        final actual = deriv.evaluateComplex(context: ctx);
+        check((actual - expected).abs()).isCloseTo(0.0, 1e-6);
+      }
+    });
+
+    test('handles nested additive Euler radical with sign-changing denominator safely', () {
+      final integrand = Expr.parse(
+        '1 / (1 + sqrt((1 + sqrt(1 + x^2)) / (x - 10)))',
+      );
+      final antideriv = integrand.integrate('x');
+      if (!antideriv.anyNode((n) => n is Integral)) {
+        final deriv = antideriv.derivative('x');
+        for (final xVal in const [0.5, 15.0]) {
+          final ctx = {'x': Complex(xVal)};
+          check(
+            (deriv.evaluateComplex(context: ctx) -
+                    integrand.evaluateComplex(context: ctx))
+                .abs(),
+          ).isCloseTo(0.0, 1e-6);
+        }
+      } else {
+        check(antideriv).isA<Integral>();
+      }
+    });
   });
 }

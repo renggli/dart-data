@@ -805,6 +805,7 @@ Expr _deduceLimitFromLaurentLeading(
   };
 }
 
+/// Returns whether [expr] is everywhere continuous with respect to [variable].
 bool isEverywhereContinuous(Expr expr, String variable) => switch (expr) {
   Number() || Constant() || Variable() => true,
   Add(:final terms) => terms.every((t) => isEverywhereContinuous(t, variable)),
@@ -839,6 +840,7 @@ bool isEverywhereContinuous(Expr expr, String variable) => switch (expr) {
   _ => false,
 };
 
+/// Returns whether [expr] represents a well-defined finite symbolic value.
 bool isWellDefinedFinite(Expr expr) {
   if (expr == Constant.infinity || expr == Constant.undefined) return false;
   if (isNegativeInfinity(expr)) return false;
@@ -883,6 +885,7 @@ bool _isSymbolicFinite(Expr expr) => switch (expr) {
   _ => false,
 };
 
+/// Returns the sign of [expr] (`1`, `-1`, or `0` if zero/undetermined).
 int getSign(Expr expr, [Assumptions assumptions = Assumptions.none]) {
   final oracleSign = DomainOracle(assumptions).signOf(expr);
   switch (oracleSign) {
@@ -916,6 +919,8 @@ int getSign(Expr expr, [Assumptions assumptions = Assumptions.none]) {
   return 0;
 }
 
+/// Determines the asymptotic sign (`1`, `-1`, or `0`) of [expr] as [variable]
+/// tends to `+infinity`.
 int asymptoticSignAtInfinity(
   Expr expr,
   String variable, [
@@ -979,6 +984,7 @@ int asymptoticSignAtInfinity(
   return agreedSign;
 }
 
+/// Returns whether [expr] represents `+infinity`.
 bool isPositiveInfinity(Expr expr) => switch (expr) {
   Constant.infinity => true,
   Mul(factors: [final RealNumeric a, final b]) ||
@@ -988,6 +994,7 @@ bool isPositiveInfinity(Expr expr) => switch (expr) {
   _ => false,
 };
 
+/// Returns whether [expr] represents `-infinity`.
 bool isNegativeInfinity(Expr expr) => switch (expr) {
   Mul(factors: [final RealNumeric a, final b]) ||
   Mul(
@@ -996,6 +1003,8 @@ bool isNegativeInfinity(Expr expr) => switch (expr) {
   _ => false,
 };
 
+/// Generates a fresh limit variable name starting from [base] that does not
+/// collide with free variables in [expr] or [point].
 String freshLimitVar(String base, Expr expr, [Expr? point]) {
   final used = <String>{...expr.freeVariables, ...?point?.freeVariables};
   if (!used.contains(base)) return base;
