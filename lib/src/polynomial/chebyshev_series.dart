@@ -509,19 +509,12 @@ final class ChebyshevSeries {
     }
     Fft.fft(buffer: buf, inverse: true);
 
-    var last = outDeg;
-    while (last > 0 && 2.0 * data[2 * last] == 0.0) {
-      last--;
+    final res = Float64List(outDeg + 1);
+    res[0] = data[0];
+    for (var k = 1; k <= outDeg; k++) {
+      res[k] = 2.0 * data[2 * k];
     }
-    if (last == 0 && data[0] == 0.0) {
-      return ChebyshevSeries._(const <double>[], a, b);
-    }
-    final res = Float64List(last + 1);
-    res[0] = _normalizeZero(data[0]);
-    for (var k = 1; k <= last; k++) {
-      res[k] = _normalizeZero(2.0 * data[2 * k]);
-    }
-    return ChebyshevSeries._(res.asUnmodifiableView(), a, b);
+    return ChebyshevSeries.fromCoefficients(res, a: a, b: b);
   }
 
   void _checkSameDomain(ChebyshevSeries other) {

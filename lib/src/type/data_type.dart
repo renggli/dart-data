@@ -41,7 +41,7 @@ abstract base class DataType<T> {
   /// Return a nullable object type [T] with the optional [defaultValue].
   ///
   /// ```dart
-  /// final personType = DataType.nullableObject<Person?>();
+  /// final nullableStringType = DataType.nullableObject<String>();
   /// ```
   static ObjectDataType<T?> nullableObject<T>({T? defaultValue}) =>
       ObjectDataType<T?>(defaultValue);

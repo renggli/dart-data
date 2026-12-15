@@ -284,5 +284,23 @@ void main() {
       check(s.tryFillNull('x')!.toList()).deepEquals(['a', 'x']);
       check(s.tryFillNull(123)).isNull;
     });
+
+    test('permute reorders non-null and nullable strings for Int32List and List<int>', () {
+      final nonNull = StringSeries.fromList('s', ['alpha', '', '🚀', 'omega']);
+      final idxTyped = Int32List.fromList([3, 1, 2, 0, 2]);
+      final idxPlain = <int>[3, 1, 2, 0, 2];
+
+      final permutedTyped = nonNull.permute(idxTyped) as StringSeries;
+      final permutedPlain = nonNull.permute(idxPlain) as StringSeries;
+      check(permutedTyped.toList())
+          .deepEquals(['omega', '', '🚀', 'alpha', '🚀']);
+      check(permutedPlain.toList()).deepEquals(permutedTyped.toList());
+      check(permutedTyped.hasNulls).isFalse;
+
+      final nullable = StringSeries.fromList('n', ['first', null, 'third']);
+      final nullPerm = nullable.permute(<int>[2, 1, 0, 1]) as StringSeries;
+      check(nullPerm.toList()).deepEquals(['third', null, 'first', null]);
+      check(nullPerm.nullCount).equals(2);
+    });
   });
 }

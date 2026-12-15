@@ -416,8 +416,8 @@ void main() {
         final vr = Float64List(4);
         check(
           Lapack.dgeev(
-            jobvl: 'V',
-            jobvr: 'V',
+            jobvl: EigenVectors.compute,
+            jobvr: EigenVectors.compute,
             n: 2,
             a: evA,
             lda: 2,
@@ -573,8 +573,16 @@ void main() {
         ]);
         final w = Float64ComplexList(2);
         final vr = Float64ComplexList(4);
-        check(Lapack.zgeev(jobvr: 'V', n: 2, a: a, lda: 2, w: w, vr: vr))
-            .isTrue;
+        check(
+          Lapack.zgeev(
+            jobvr: EigenVectors.compute,
+            n: 2,
+            a: a,
+            lda: 2,
+            w: w,
+            vr: vr,
+          ),
+        ).isTrue;
         check(w[0].b.abs()).isCloseTo(0.0, 1e-10);
       });
     });

@@ -124,40 +124,38 @@ List<ffi.DynamicLibrary> _openLibraries(List<String> names) {
           _posixDlopen(str.cast(), rtldFlags);
         });
       }
-    } catch (_) {
-      // Dynamic library probing: ignore missing candidate libraries.
+    } on ArgumentError {
+      // Dynamic library candidate not found on this platform.
+    } on UnsupportedError {
+      // Dynamic library loading unsupported on this platform.
     }
   }
   return libs;
 }
 
 List<ffi.DynamicLibrary> _loadBlasLibraries() {
-  try {
-    if (Platform.isMacOS || Platform.isIOS) {
-      return _openLibraries(const [
-        '/System/Library/Frameworks/Accelerate.framework/Accelerate',
-        'libBLAS.dylib',
-        'liblapack.dylib',
-      ]);
-    } else if (Platform.isLinux || Platform.isAndroid) {
-      return _openLibraries(const [
-        'libopenblas.so.0',
-        'libopenblas.so',
-        'liblapacke.so.3',
-        'liblapacke.so',
-        'libblas.so.3',
-        'liblapack.so.3',
-      ]);
-    } else if (Platform.isWindows) {
-      return _openLibraries(const [
-        'openblas.dll',
-        'libopenblas.dll',
-        'liblapacke.dll',
-        'lapack.dll',
-      ]);
-    }
-  } catch (_) {
-    // Dynamic library candidate probing: catch failed opens across search paths.
+  if (Platform.isMacOS || Platform.isIOS) {
+    return _openLibraries(const [
+      '/System/Library/Frameworks/Accelerate.framework/Accelerate',
+      'libBLAS.dylib',
+      'liblapack.dylib',
+    ]);
+  } else if (Platform.isLinux || Platform.isAndroid) {
+    return _openLibraries(const [
+      'libopenblas.so.0',
+      'libopenblas.so',
+      'liblapacke.so.3',
+      'liblapacke.so',
+      'libblas.so.3',
+      'liblapack.so.3',
+    ]);
+  } else if (Platform.isWindows) {
+    return _openLibraries(const [
+      'openblas.dll',
+      'libopenblas.dll',
+      'liblapacke.dll',
+      'lapack.dll',
+    ]);
   }
   return <ffi.DynamicLibrary>[];
 }
@@ -170,21 +168,17 @@ List<ffi.DynamicLibrary> _loadVdspLibraries() {
 }
 
 List<ffi.DynamicLibrary> _loadFftLibraries() {
-  try {
-    if (Platform.isMacOS || Platform.isIOS) {
-      return _openLibraries(const [
-        '/System/Library/Frameworks/Accelerate.framework/Accelerate',
-        '/opt/homebrew/lib/libfftw3.dylib',
-        '/usr/local/lib/libfftw3.dylib',
-        'libfftw3.dylib',
-      ]);
-    } else if (Platform.isLinux || Platform.isAndroid) {
-      return _openLibraries(const ['libfftw3.so.3', 'libfftw3.so']);
-    } else if (Platform.isWindows) {
-      return _openLibraries(const ['libfftw3-3.dll', 'fftw3.dll']);
-    }
-  } catch (_) {
-    // Dynamic library candidate probing: catch failed opens across search paths.
+  if (Platform.isMacOS || Platform.isIOS) {
+    return _openLibraries(const [
+      '/System/Library/Frameworks/Accelerate.framework/Accelerate',
+      '/opt/homebrew/lib/libfftw3.dylib',
+      '/usr/local/lib/libfftw3.dylib',
+      'libfftw3.dylib',
+    ]);
+  } else if (Platform.isLinux || Platform.isAndroid) {
+    return _openLibraries(const ['libfftw3.so.3', 'libfftw3.so']);
+  } else if (Platform.isWindows) {
+    return _openLibraries(const ['libfftw3-3.dll', 'fftw3.dll']);
   }
   return <ffi.DynamicLibrary>[];
 }

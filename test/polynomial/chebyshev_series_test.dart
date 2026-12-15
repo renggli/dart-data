@@ -379,5 +379,12 @@ void main() {
       check(a.toString()).contains('ChebyshevSeries');
       check(a.toString()).contains('[0.25, 1.5]');
     });
+
+    test('FFT multiplication rejects overflowing non-finite coefficients', () {
+      final huge = ChebyshevSeries.fromCoefficients(
+        List<double>.filled(40, 1e200),
+      );
+      check(() => huge * huge).throws<ArgumentError>();
+    });
   });
 }

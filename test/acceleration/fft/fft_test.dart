@@ -181,5 +181,63 @@ void main() {
       },
       isSupported: Fft.isAvailable,
     );
+
+    accelerationTest('1D and 2D large power-of-2 (8192) and repeated prime-length FFT round-trip cleanly', () {
+      // Large power-of-2 exercises split-complex vDSP fallback on Apple platforms.
+      const bigN = 8192;
+      final buf1d = Float64ComplexList(bigN);
+      for (var i = 0; i < bigN; i++) {
+        buf1d[i] = Complex((i % 13) - 6.0, ((i * 5) % 11) - 5.0);
+      }
+      final orig1d = Float64List.fromList(buf1d.data);
+      Fft.fft(buffer: buf1d);
+      Fft.fft(buffer: buf1d, inverse: true);
+      for (var i = 0; i < bigN; i += 257) {
+        check(buf1d[i].a).isCloseTo(orig1d[2 * i], 1e-8);
+        check(buf1d[i].b).isCloseTo(orig1d[2 * i + 1], 1e-8);
+      }
+
+      // 2D FFT with large power-of-2 column dimension (row split-complex path).
+      const rows = 2;
+      final buf2d = Float64ComplexList(rows * bigN);
+      for (var i = 0; i < rows * bigN; i++) {
+        buf2d[i] = Complex((i % 7).toDouble(), ((i * 3) % 5).toDouble());
+      }
+      final orig2d = Float64List.fromList(buf2d.data);
+      Fft.fft2(buffer: buf2d, rows: rows, cols: bigN);
+      Fft.fft2(buffer: buf2d, rows: rows, cols: bigN, inverse: true);
+      for (var i = 0; i < rows * bigN; i += 521) {
+        check(buf2d[i].a).isCloseTo(orig2d[2 * i], 1e-8);
+        check(buf2d[i].b).isCloseTo(orig2d[2 * i + 1], 1e-8);
+      }
+
+      // 2D FFT with large power-of-2 row dimension (column split-complex path).
+      const cols = 2;
+      final buf2dTall = Float64ComplexList(bigN * cols);
+      for (var i = 0; i < bigN * cols; i++) {
+        buf2dTall[i] = Complex(((i * 5) % 9).toDouble(), (i % 4).toDouble());
+      }
+      final orig2dTall = Float64List.fromList(buf2dTall.data);
+      Fft.fft2(buffer: buf2dTall, rows: bigN, cols: cols);
+      Fft.fft2(buffer: buf2dTall, rows: bigN, cols: cols, inverse: true);
+      for (var i = 0; i < bigN * cols; i += 521) {
+        check(buf2dTall[i].a).isCloseTo(orig2dTall[2 * i], 1e-8);
+        check(buf2dTall[i].b).isCloseTo(orig2dTall[2 * i + 1], 1e-8);
+      }
+
+      // Repeated prime-length FFT exercises cached unsupported vDSP setup lookup.
+      for (var trial = 0; trial < 3; trial++) {
+        final primeBuf = Float64ComplexList.fromList([
+          for (var i = 0; i < 17; i++) Complex(i.toDouble(), -i * 0.5),
+        ]);
+        final origPrime = Float64List.fromList(primeBuf.data);
+        Fft.fft(buffer: primeBuf);
+        Fft.fft(buffer: primeBuf, inverse: true);
+        for (var i = 0; i < 17; i++) {
+          check(primeBuf[i].a).isCloseTo(origPrime[2 * i], 1e-9);
+          check(primeBuf[i].b).isCloseTo(origPrime[2 * i + 1], 1e-9);
+        }
+      }
+    }, isSupported: Fft.isAvailable);
   });
 }

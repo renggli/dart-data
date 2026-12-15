@@ -17,13 +17,13 @@ import 'integration.dart';
 /// non-convergence unless [onWarning] is supplied.
 ///
 /// ```dart
-/// // Area of the unit quarter disk: int_0^1 int_0^{sqrt(1 - x^2)} 1 dy dx = pi / 4
+/// // Area under the parabola y = 1 - x^2 on [0, 1]: int_0^1 int_0^{1-x^2} 1 dy dx = 2 / 3
 /// final area = integrate2D(
 ///   (x, y) => 1.0,
 ///   0.0,
 ///   1.0,
 ///   (x) => 0.0,
-///   (x) => math.sqrt(math.max(0.0, 1.0 - x * x)),
+///   (x) => 1.0 - x * x,
 /// );
 /// ```
 double integrate2D(

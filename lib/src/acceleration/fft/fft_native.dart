@@ -74,9 +74,7 @@ abstract final class FftNative {
       inverse ? _vDspDftInverse : _vDspDftForward,
       _vDspDftInterleavedComplextoComplex,
     );
-    if (created != ffi.nullptr) {
-      cache[n] = created;
-    }
+    cache[n] = created;
     return created;
   }
 
@@ -148,11 +146,11 @@ abstract final class FftNative {
           _vdspDftInterleavedExecuteD(setup, aligned.address, aligned.address);
           data.setRange(0, totalFloats, aligned);
         }
-      } else if (_hasFftw) {
-        return _fft1dFftw(buffer: buffer, length: length, inverse: inverse);
       } else if ((length & (length - 1)) == 0 &&
           _fft1dVdspSplitComplex(data, _log2(length), inverse)) {
         // Handled by native vDSP split-complex radix-2 FFT.
+      } else if (_hasFftw) {
+        return _fft1dFftw(buffer: buffer, length: length, inverse: inverse);
       } else {
         return false;
       }
@@ -224,20 +222,47 @@ abstract final class FftNative {
     final total = rows * cols;
     if (buffer.length < total) return false;
 
-    final setupCols = (cols != 1 && cols != 2 && cols != 4)
+    final rawSetupCols = (cols != 1 && cols != 2 && cols != 4)
         ? _getVdspSetup(cols, inverse)
         : null;
-    final setupRows = (rows != 1 && rows != 2 && rows != 4)
+    final setupCols = (rawSetupCols != null && rawSetupCols != ffi.nullptr)
+        ? rawSetupCols
+        : null;
+    final colsLog2 = (cols > 4 && setupCols == null && (cols & (cols - 1)) == 0)
+        ? _log2(cols)
+        : 0;
+
+    final rawSetupRows = (rows != 1 && rows != 2 && rows != 4)
         ? _getVdspSetup(rows, inverse)
         : null;
-    if ((cols != 1 &&
-            cols != 2 &&
-            cols != 4 &&
-            (setupCols == null || setupCols == ffi.nullptr)) ||
-        (rows != 1 &&
-            rows != 2 &&
-            rows != 4 &&
-            (setupRows == null || setupRows == ffi.nullptr))) {
+    final setupRows = (rawSetupRows != null && rawSetupRows != ffi.nullptr)
+        ? rawSetupRows
+        : null;
+    final rowsLog2 = (rows > 4 && setupRows == null && (rows & (rows - 1)) == 0)
+        ? _log2(rows)
+        : 0;
+
+    // Acquire a single shared split-complex setup sized for max(colsLog2, rowsLog2)
+    // so requesting the row setup can never destroy the column setup.
+    final maxSplitLog2 = colsLog2 > rowsLog2 ? colsLog2 : rowsLog2;
+    final splitSetup = maxSplitLog2 > 0 ? _getVdspFftSetup(maxSplitLog2) : null;
+    final splitColsSetup = colsLog2 > 0 ? splitSetup : null;
+    final splitRowsSetup = rowsLog2 > 0 ? splitSetup : null;
+
+    final colsSupported =
+        cols == 1 ||
+        cols == 2 ||
+        cols == 4 ||
+        setupCols != null ||
+        splitColsSetup != null;
+    final rowsSupported =
+        rows == 1 ||
+        rows == 2 ||
+        rows == 4 ||
+        setupRows != null ||
+        splitRowsSetup != null;
+
+    if (!colsSupported || !rowsSupported) {
       if (_hasFftw) {
         return _fft2dFftw(
           buffer: buffer,
@@ -251,6 +276,7 @@ abstract final class FftNative {
 
     final data = buffer.data;
     final rowStride = cols << 1;
+    final direction = inverse ? _vDspDftInverse : _vDspDftForward;
 
     // 1. In-place 1D row transforms directly on contiguous row slices
     if (cols == 2 || cols == 4) {
@@ -286,36 +312,82 @@ abstract final class FftNative {
           data.setRange(rowOffset, rowOffset + rowStride, rowBuffer);
         }
       }
+    } else if (splitColsSetup != null) {
+      using((arena) {
+        final splitPtr = arena<_DspDoubleSplitComplex>();
+        splitPtr.ref.realp = arena<ffi.Double>(cols);
+        splitPtr.ref.imagp = arena<ffi.Double>(cols);
+        var rowOffset = 0;
+        for (var r = 0; r < rows; r++, rowOffset += rowStride) {
+          final rowSlice = Float64List.sublistView(
+            data,
+            rowOffset,
+            rowOffset + rowStride,
+          );
+          _vdspCtozD(rowSlice.address, 2, splitPtr, 1, cols);
+          _vdspFftZipD(splitColsSetup, splitPtr, 1, colsLog2, direction);
+          _vdspZtocD(splitPtr, 1, rowSlice.address, 2, cols);
+        }
+      });
     }
 
     // 2. In-place 1D column transforms with pointer stepping
     if (rows > 1) {
       final colBuffer = Float64List(rows << 1);
-      for (var c = 0; c < cols; c++) {
-        var srcIdx = c << 1;
-        var colIdx = 0;
-        for (var r = 0; r < rows; r++) {
-          colBuffer[colIdx] = data[srcIdx];
-          colBuffer[colIdx + 1] = data[srcIdx + 1];
-          colIdx += 2;
-          srcIdx += rowStride;
-        }
-        if (rows == 2 || rows == 4) {
-          _butterfly2or4(colBuffer, 0, rows, inverse);
-        } else if (setupRows != null) {
-          _vdspDftInterleavedExecuteD(
-            setupRows,
-            colBuffer.address,
-            colBuffer.address,
-          );
-        }
-        var dstIdx = c << 1;
-        colIdx = 0;
-        for (var r = 0; r < rows; r++) {
-          data[dstIdx] = colBuffer[colIdx];
-          data[dstIdx + 1] = colBuffer[colIdx + 1];
-          colIdx += 2;
-          dstIdx += rowStride;
+      if (splitRowsSetup != null) {
+        using((arena) {
+          final splitPtr = arena<_DspDoubleSplitComplex>();
+          splitPtr.ref.realp = arena<ffi.Double>(rows);
+          splitPtr.ref.imagp = arena<ffi.Double>(rows);
+          for (var c = 0; c < cols; c++) {
+            var srcIdx = c << 1;
+            var colIdx = 0;
+            for (var r = 0; r < rows; r++) {
+              colBuffer[colIdx] = data[srcIdx];
+              colBuffer[colIdx + 1] = data[srcIdx + 1];
+              colIdx += 2;
+              srcIdx += rowStride;
+            }
+            _vdspCtozD(colBuffer.address, 2, splitPtr, 1, rows);
+            _vdspFftZipD(splitRowsSetup, splitPtr, 1, rowsLog2, direction);
+            _vdspZtocD(splitPtr, 1, colBuffer.address, 2, rows);
+            var dstIdx = c << 1;
+            colIdx = 0;
+            for (var r = 0; r < rows; r++) {
+              data[dstIdx] = colBuffer[colIdx];
+              data[dstIdx + 1] = colBuffer[colIdx + 1];
+              colIdx += 2;
+              dstIdx += rowStride;
+            }
+          }
+        });
+      } else {
+        for (var c = 0; c < cols; c++) {
+          var srcIdx = c << 1;
+          var colIdx = 0;
+          for (var r = 0; r < rows; r++) {
+            colBuffer[colIdx] = data[srcIdx];
+            colBuffer[colIdx + 1] = data[srcIdx + 1];
+            colIdx += 2;
+            srcIdx += rowStride;
+          }
+          if (rows == 2 || rows == 4) {
+            _butterfly2or4(colBuffer, 0, rows, inverse);
+          } else if (setupRows != null) {
+            _vdspDftInterleavedExecuteD(
+              setupRows,
+              colBuffer.address,
+              colBuffer.address,
+            );
+          }
+          var dstIdx = c << 1;
+          colIdx = 0;
+          for (var r = 0; r < rows; r++) {
+            data[dstIdx] = colBuffer[colIdx];
+            data[dstIdx + 1] = colBuffer[colIdx + 1];
+            colIdx += 2;
+            dstIdx += rowStride;
+          }
         }
       }
     }

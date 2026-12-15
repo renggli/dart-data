@@ -258,41 +258,21 @@ final class StringSeries extends Series<String> {
     final count = indices.length;
     if (!hasNulls) {
       var totalBytes = 0;
-      if (indices is Int32List) {
-        for (var i = 0; i < count; i++) {
-          final oldIdx = indices[i];
-          totalBytes += offsets[oldIdx + 1] - offsets[oldIdx];
-        }
-      } else {
-        for (var i = 0; i < count; i++) {
-          final oldIdx = indices[i];
-          totalBytes += offsets[oldIdx + 1] - offsets[oldIdx];
-        }
+      for (var i = 0; i < count; i++) {
+        final oldIdx = indices[i];
+        totalBytes += offsets[oldIdx + 1] - offsets[oldIdx];
       }
       final newBytes = Uint8List(totalBytes);
       final newOffsets = Uint32List(count + 1);
       var curOffset = 0;
-      if (indices is Int32List) {
-        for (var i = 0; i < count; i++) {
-          newOffsets[i] = curOffset;
-          final oldIdx = indices[i];
-          final start = offsets[oldIdx];
-          final len = offsets[oldIdx + 1] - start;
-          if (len > 0) {
-            newBytes.setRange(curOffset, curOffset + len, bytes, start);
-            curOffset += len;
-          }
-        }
-      } else {
-        for (var i = 0; i < count; i++) {
-          newOffsets[i] = curOffset;
-          final oldIdx = indices[i];
-          final start = offsets[oldIdx];
-          final len = offsets[oldIdx + 1] - start;
-          if (len > 0) {
-            newBytes.setRange(curOffset, curOffset + len, bytes, start);
-            curOffset += len;
-          }
+      for (var i = 0; i < count; i++) {
+        newOffsets[i] = curOffset;
+        final oldIdx = indices[i];
+        final start = offsets[oldIdx];
+        final len = offsets[oldIdx + 1] - start;
+        if (len > 0) {
+          newBytes.setRange(curOffset, curOffset + len, bytes, start);
+          curOffset += len;
         }
       }
       newOffsets[count] = curOffset;
