@@ -224,7 +224,8 @@ abstract final class CsvStream {
         } else {
           rawVals.add(val);
           if (canBeInt) {
-            final parsed = int.tryParse(trimmed);
+            // The radix keeps text such as `0x1A` from being read as a number.
+            final parsed = int.tryParse(trimmed, radix: 10);
             if (parsed == null) {
               canBeInt = false;
             } else if (parsed < -0x80000000 || parsed > 0x7FFFFFFF) {

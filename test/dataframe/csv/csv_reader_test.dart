@@ -156,6 +156,12 @@ void main() {
       check(df['code'].type).equals(DataType.string);
     });
 
+    test('keeps hexadecimal-looking text as strings', () {
+      final df = DataFrame.fromCsv('id,address\n1,0x1A\n2,0xff');
+      check(df['address'].toList()).deepEquals(['0x1A', '0xff']);
+      check(df['address'].type).equals(DataType.string);
+    });
+
     test('throws ArgumentError on empty separator', () {
       check(() => CsvReader.parse('a,b\n1,2', separator: ''))
           .throws<ArgumentError>();
