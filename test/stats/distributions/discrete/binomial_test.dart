@@ -15,6 +15,12 @@ void main() {
       check(skewed.inverseSurvival(0)).equals(72);
     });
 
+    test('inverse survival of 0 is the upper bound', () {
+      // The upper tail underflows to zero well below the upper bound.
+      check(BinomialDistribution(1000, 0.1).inverseSurvival(0)).equals(1000);
+      check(BinomialDistribution(5, 0.0).inverseSurvival(0)).equals(5);
+    });
+
     test('parameters, bounds, and moments', () {
       check(dist.n).equals(10);
       check(dist.p).equals(0.5);

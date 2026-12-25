@@ -113,14 +113,12 @@ abstract base class DiscreteDistribution extends Distribution<int> {
     if (probability >= 0.5) {
       return inverseCumulativeProbability(1.0 - probability);
     }
-    if (probability == 0 && isUpperBoundOpen) {
+    if (probability == 0) {
       return upperBound;
     }
 
     var k0 = 0;
-    if (probability == 0) {
-      k0 = upperBound;
-    } else if (mean.isFinite && variance.isFinite && variance > 0) {
+    if (mean.isFinite && variance.isFinite && variance > 0) {
       final z = const NormalDistribution.standard().inverseSurvival(
         probability,
       );
