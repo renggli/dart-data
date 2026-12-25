@@ -80,6 +80,14 @@ void main() {
       check(dist.inverseSurvival(0.9)).equals(0);
       check(dist.inverseSurvival(0.75)).equals(1);
       check(dist.inverseSurvival(0.0)).equals(3);
+
+      final tinyTail = CategoricalDistribution(const [0.5, 0.5, 1e-20]);
+      check(tinyTail.inverseCumulativeProbability(1.0)).equals(2);
+      check(tinyTail.inverseSurvival(0.0)).equals(2);
+
+      final zeroTail = CategoricalDistribution(const [1.0, 0.0]);
+      check(zeroTail.inverseCumulativeProbability(1.0)).equals(1);
+      check(zeroTail.inverseSurvival(0.0)).equals(1);
     });
   });
 

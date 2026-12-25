@@ -97,6 +97,16 @@ void main() {
           .throws<InvalidProbabilityError>();
       check(() => dist.inverseSurvival(1.1)).throws<InvalidProbabilityError>();
     });
+
+    test('quantile of 1 and inverse survival of 0 return upperBound', () {
+      final medium = HypergeometricDistribution(200, 100, 100);
+      check(medium.inverseCumulativeProbability(1)).equals(100);
+      check(medium.inverseSurvival(0)).equals(100);
+
+      final large = HypergeometricDistribution(2000, 1000, 1000);
+      check(large.inverseCumulativeProbability(1)).equals(1000);
+      check(large.inverseSurvival(0)).equals(1000);
+    });
   });
 
   group('HypergeometricDistribution sampling, fitting, and validation', () {

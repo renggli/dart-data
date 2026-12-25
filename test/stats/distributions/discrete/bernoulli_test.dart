@@ -84,6 +84,18 @@ void main() {
           .throws<InvalidProbabilityError>();
       check(() => dist.inverseSurvival(1.1)).throws<InvalidProbabilityError>();
     });
+
+    test(
+      'boundary quantiles return support bounds for extreme and degenerate p',
+      () {
+        for (final d in [BernoulliDistribution(1e-20), zero, one]) {
+          check(d.inverseCumulativeProbability(0.0)).equals(0);
+          check(d.inverseCumulativeProbability(1.0)).equals(1);
+          check(d.inverseSurvival(1.0)).equals(0);
+          check(d.inverseSurvival(0.0)).equals(1);
+        }
+      },
+    );
   });
 
   group('BernoulliDistribution sampling, fitting, and validation', () {

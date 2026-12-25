@@ -8,19 +8,6 @@ void main() {
   final dist = BinomialDistribution(10, 0.5);
 
   group('BinomialDistribution moments and bounds', () {
-    test('quantile of 1 is the upper bound', () {
-      // The tail above 64 is too small to show in the cumulative sum.
-      final skewed = BinomialDistribution(72, 0.457);
-      check(skewed.inverseCumulativeProbability(1)).equals(72);
-      check(skewed.inverseSurvival(0)).equals(72);
-    });
-
-    test('inverse survival of 0 is the upper bound', () {
-      // The upper tail underflows to zero well below the upper bound.
-      check(BinomialDistribution(1000, 0.1).inverseSurvival(0)).equals(1000);
-      check(BinomialDistribution(5, 0.0).inverseSurvival(0)).equals(5);
-    });
-
     test('parameters, bounds, and moments', () {
       check(dist.n).equals(10);
       check(dist.p).equals(0.5);
@@ -92,6 +79,22 @@ void main() {
       check(() => dist.inverseCumulativeProbability(-0.1))
           .throws<InvalidProbabilityError>();
       check(() => dist.inverseSurvival(1.1)).throws<InvalidProbabilityError>();
+    });
+
+    test('quantile of 1 and inverse survival of 0 return upperBound', () {
+      // incompleteBeta hits 1.0 within the 1e-14 tolerance well before 72.
+      final skewed = BinomialDistribution(72, 0.457);
+      check(skewed.inverseCumulativeProbability(1)).equals(72);
+      check(skewed.inverseSurvival(0)).equals(72);
+
+      // The upper tail underflows to zero well below the upper bound.
+      final underflowing = BinomialDistribution(1000, 0.1);
+      check(underflowing.inverseCumulativeProbability(1)).equals(1000);
+      check(underflowing.inverseSurvival(0)).equals(1000);
+
+      final degenerate = BinomialDistribution(5, 0.0);
+      check(degenerate.inverseCumulativeProbability(1)).equals(5);
+      check(degenerate.inverseSurvival(0)).equals(5);
     });
   });
 

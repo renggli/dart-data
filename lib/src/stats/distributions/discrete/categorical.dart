@@ -238,6 +238,7 @@ final class CategoricalDistribution extends DiscreteDistribution {
   int inverseCumulativeProbability(num probability) {
     InvalidProbabilityError.check(probability);
     if (probability == 0) return 0;
+    if (probability == 1) return upperBound;
     final p = probability.toDouble();
     var low = 0;
     var high = upperBound;

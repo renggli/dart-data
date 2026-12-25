@@ -203,6 +203,57 @@ final class _ShiftedBoundsDiscrete extends DiscreteDistribution {
   int sample({math.Random? random}) => min;
 }
 
+final class _UnderflowingTailDiscrete extends DiscreteDistribution {
+  const new();
+
+  @override
+  int get lowerBound => 0;
+
+  @override
+  bool get isLowerBoundOpen => false;
+
+  @override
+  int get upperBound => 100;
+
+  @override
+  bool get isUpperBoundOpen => false;
+
+  @override
+  double get mean => 20.0;
+
+  @override
+  double get median => 25.0;
+
+  @override
+  double get mode => 25.0;
+
+  @override
+  double get variance => 10.0;
+
+  @override
+  double get skewness => 0.0;
+
+  @override
+  double get excessKurtosis => 0.0;
+
+  @override
+  double cumulativeProbability(int k) {
+    if (k < 0) return 0.0;
+    if (k >= 50) return 1.0;
+    return (k + 1) / 51.0;
+  }
+
+  @override
+  double survival(int k) {
+    if (k < 0) return 1.0;
+    if (k >= 50) return 0.0;
+    return 1.0 - (k + 1) / 51.0;
+  }
+
+  @override
+  int sample({math.Random? random}) => 0;
+}
+
 void main() {
   group('DiscreteDistribution defaults and bounds', () {
     test('defaults bounds to safeMin and safeMax', () {
@@ -263,6 +314,14 @@ void main() {
         check(negLarge.inverseSurvival(0.25)).equals(-250001);
       },
     );
+
+    test(
+      'returns closed upperBound for probability 1 even when tail vanishes',
+      () {
+        const dist = _UnderflowingTailDiscrete();
+        check(dist.inverseCumulativeProbability(1.0)).equals(100);
+      },
+    );
   });
 
   group('DiscreteDistribution inverseSurvival', () {
@@ -287,5 +346,13 @@ void main() {
       const large = _LargeRangeDiscrete();
       check(large.inverseSurvival(0.1)).equals(900000);
     });
+
+    test(
+      'returns closed upperBound for probability 0 even when tail vanishes',
+      () {
+        const dist = _UnderflowingTailDiscrete();
+        check(dist.inverseSurvival(0.0)).equals(100);
+      },
+    );
   });
 }
