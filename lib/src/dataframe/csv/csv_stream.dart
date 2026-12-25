@@ -289,7 +289,7 @@ abstract final class CsvStream {
         );
       } else if (resolvedType.isInteger) {
         final intVals = rawVals
-            .map((v) => v != null ? int.parse(v.trim()) : null)
+            .map((v) => v != null ? int.parse(v.trim(), radix: 10) : null)
             .toList(growable: false);
         columns.add(
           TypedSeries<int>.fromList(

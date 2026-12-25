@@ -227,7 +227,7 @@ abstract final class DataFrameJsonDecoder {
         for (final k in val.keys) {
           final strK = k.toString();
           orderedStringRowKeys.add(strK);
-          final parsed = int.tryParse(strK);
+          final parsed = int.tryParse(strK, radix: 10);
           if (parsed == null || parsed < 0) {
             allMapsHaveIntegerKeys = false;
           } else {
@@ -291,7 +291,7 @@ abstract final class DataFrameJsonDecoder {
         } else {
           for (var r = 0; r < rowCount; r++) {
             final k = r < rowKeysList.length ? rowKeysList[r] : null;
-            final parsedK = k != null ? int.tryParse(k) : null;
+            final parsedK = k != null ? int.tryParse(k, radix: 10) : null;
             final raw = k != null
                 ? (colVal[k] ?? (parsedK != null ? colVal[parsedK] : null))
                 : null;

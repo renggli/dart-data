@@ -113,6 +113,34 @@ void main() {
       check(df['a'].toList()).deepEquals([1, null, 3]);
       check(df['b'].toList()).deepEquals([2, null, 4]);
     });
+
+    test('parses CSV with explicit columnTypes', () {
+      const csv = 'id,code\n01,007\n02,042';
+      final df = DataFrame.fromCsv(csv, columnTypes: {'code': DataType.string});
+      check(df['id'].toList()).deepEquals([1, 2]);
+      check(df['code'].toList()).deepEquals(['007', '042']);
+      check(df['code'].type).equals(DataType.string);
+    });
+
+    test('keeps hexadecimal-looking text as strings', () {
+      final df = DataFrame.fromCsv(
+        'id,address,mixed\n'
+        '1,0x1A,1\n'
+        '2,0xff,0x1A\n'
+        '3,0X1A,2\n'
+        '4,-0x1A,0XFF',
+      );
+      check(df['address'].toList())
+          .deepEquals(['0x1A', '0xff', '0X1A', '-0x1A']);
+      check(df['address'].type).equals(DataType.string);
+      check(df['mixed'].toList()).deepEquals(['1', '0x1A', '2', '0XFF']);
+      check(df['mixed'].type).equals(DataType.string);
+    });
+
+    test('throws ArgumentError on empty separator', () {
+      check(() => CsvReader.parse('a,b\n1,2', separator: ''))
+          .throws<ArgumentError>();
+    });
   });
 
   group('CsvReader TSV parsing', () {
@@ -146,25 +174,6 @@ void main() {
       check(df.rowCount).equals(2);
       check(df['a'].toList()).deepEquals(['quoted\tfield', 'tab\tinside']);
       check(df['b'].toList()).deepEquals(['plain\tfield', '123']);
-    });
-
-    test('parses CSV with explicit columnTypes', () {
-      const csv = 'id,code\n01,007\n02,042';
-      final df = DataFrame.fromCsv(csv, columnTypes: {'code': DataType.string});
-      check(df['id'].toList()).deepEquals([1, 2]);
-      check(df['code'].toList()).deepEquals(['007', '042']);
-      check(df['code'].type).equals(DataType.string);
-    });
-
-    test('keeps hexadecimal-looking text as strings', () {
-      final df = DataFrame.fromCsv('id,address\n1,0x1A\n2,0xff');
-      check(df['address'].toList()).deepEquals(['0x1A', '0xff']);
-      check(df['address'].type).equals(DataType.string);
-    });
-
-    test('throws ArgumentError on empty separator', () {
-      check(() => CsvReader.parse('a,b\n1,2', separator: ''))
-          .throws<ArgumentError>();
     });
   });
 }

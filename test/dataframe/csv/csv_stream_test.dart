@@ -399,5 +399,27 @@ void main() {
       check(inferredChunks[1]['x'].type).equals(DataType.int32);
       check(inferredChunks[1]['x'].toList()).deepEquals([null]);
     });
+
+    test(
+      'keeps hexadecimal-looking fields as strings and widens across chunks',
+      () async {
+        const csv = 'id,address\n1,0x1A\n2,-0xFF\n';
+        final df = await CsvStream.readStream(Stream.value(csv));
+        check(df['id'].type).equals(DataType.int32);
+        check(df['address'].type).equals(DataType.string);
+        check(df['address'].toList()).deepEquals(['0x1A', '-0xFF']);
+
+        const chunkedCsv = 'code\n1\n0x1A\n';
+        final chunks = await CsvStream.readChunks(
+          Stream.value(chunkedCsv),
+          chunkSize: 1,
+        ).toList();
+        check(chunks.length).equals(2);
+        check(chunks[0]['code'].type).equals(DataType.int32);
+        check(chunks[0]['code'].toList()).deepEquals([1]);
+        check(chunks[1]['code'].type).equals(DataType.string);
+        check(chunks[1]['code'].toList()).deepEquals(['0x1A']);
+      },
+    );
   });
 }

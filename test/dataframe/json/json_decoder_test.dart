@@ -311,5 +311,22 @@ void main() {
       check(df['b'].type).equals(DataType.int32);
       check(df['b'].toList()).deepEquals([10, 20]);
     });
+
+    test('treats hexadecimal string keys in columns orient as labels', () {
+      final zeroBased = DataFrame.fromJson(
+        '{"a": {"0x00": 10, "0x01": 20}, "b": {"0x00": 30, "0x01": 40}}',
+        orient: JsonOrient.columns,
+      );
+      check(zeroBased.rowCount).equals(2);
+      check(zeroBased['a'].toList()).deepEquals([10, 20]);
+      check(zeroBased['b'].toList()).deepEquals([30, 40]);
+
+      final nonZero = DataFrame.fromJson(
+        '{"a": {"0x10": 10, "0x11": 20}}',
+        orient: JsonOrient.columns,
+      );
+      check(nonZero.rowCount).equals(2);
+      check(nonZero['a'].toList()).deepEquals([10, 20]);
+    });
   });
 }
