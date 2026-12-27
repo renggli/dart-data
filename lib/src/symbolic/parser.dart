@@ -507,11 +507,13 @@ final class ExprSyntax {
   static Parser<String> _buildIdentifierTokenParser() {
     final symbol = anyOf(_mathSymbols);
     final identifierStart = <Parser<String>>[
+      // ignore: petitparser_tools/unmerged_character_choice
       whitespace(),
       digit(),
       symbol,
     ].toChoiceParser().neg(message: 'identifier expected');
     final identifierCont = <Parser<String>>[
+      // ignore: petitparser_tools/unmerged_character_choice
       whitespace(),
       symbol,
     ].toChoiceParser().neg();

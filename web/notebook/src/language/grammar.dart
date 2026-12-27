@@ -97,20 +97,20 @@ final class CalcGrammar {
     // Parameter definition in `f(x, [a = 1], {scale: 2}) := body`
     final optParam = seq2(ident, seq2(_trim(char('=')), exprParser).optional())
         .skip(before: _trim(char('[')), after: _trim(char(']')))
-        .map(
-          (pair) => ParamDef(
-            pair.$1,
+        .map2(
+          (pair1, pair2) => ParamDef(
+            pair1,
             isOptionalPositional: true,
-            defaultExpr: pair.$2?.$2,
+            defaultExpr: pair2?.$2,
           ),
         );
 
     final namedParam =
         seq2(ident, seq2(_trim(char(':')), exprParser).optional())
             .skip(before: _trim(char('{')), after: _trim(char('}')))
-            .map(
-              (pair) =>
-                  ParamDef(pair.$1, isNamed: true, defaultExpr: pair.$2?.$2),
+            .map2(
+              (pair1, pair2) =>
+                  ParamDef(pair1, isNamed: true, defaultExpr: pair2?.$2),
             );
 
     final reqParam = ident.map(ParamDef.new);
@@ -430,7 +430,7 @@ final class CalcGrammar {
       digit().plusString(),
       seq2<String, void>(
         char('.'),
-        char('.').not() & digit().starString(),
+        seq2(char('.').not(), digit().starString()),
       ).optional(),
     );
     final leadingFrac = seq2<String, String>(char('.'), digit().plusString());
