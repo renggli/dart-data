@@ -350,7 +350,10 @@ final class MathCellView {
           ..innerHTML = val.toMathMl(display: true).toJS;
         _outputSlot.append(mathEl);
 
-        final approx = val.approxSummary(digits: env.settings.digits);
+        final approx = val.approxSummary(
+          digits: env.settings.digits,
+          polar: env.settings.complexDisplay == ComplexDisplayMode.polar,
+        );
         if (approx != null) {
           final sub = (web.document.createElement('div') as web.HTMLDivElement)
             ..className = 'nb-output-approx'

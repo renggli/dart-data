@@ -19,7 +19,6 @@ final class NotebookSettings {
     this.complexDisplay = ComplexDisplayMode.rectangular,
     this.domain = VariableDomain.complex,
     this.variableDomains = const {},
-    this.theme = 'dark',
     this.timeoutMs = 5000,
   });
 
@@ -46,7 +45,6 @@ final class NotebookSettings {
             orElse: () => VariableDomain.complex,
           ),
       },
-      theme: json['theme'] as String? ?? 'dark',
       timeoutMs: (json['timeoutMs'] as num?)?.toInt() ?? 5000,
     );
   }
@@ -58,7 +56,6 @@ final class NotebookSettings {
   final ComplexDisplayMode complexDisplay;
   final VariableDomain domain;
   final Map<String, VariableDomain> variableDomains;
-  final String theme;
   final int timeoutMs;
 
   Assumptions toAssumptions() =>
@@ -72,7 +69,6 @@ final class NotebookSettings {
     ComplexDisplayMode? complexDisplay,
     VariableDomain? domain,
     Map<String, VariableDomain>? variableDomains,
-    String? theme,
     int? timeoutMs,
   }) => NotebookSettings(
     autoSimplify: autoSimplify ?? this.autoSimplify,
@@ -83,7 +79,6 @@ final class NotebookSettings {
     complexDisplay: complexDisplay ?? this.complexDisplay,
     domain: domain ?? this.domain,
     variableDomains: variableDomains ?? this.variableDomains,
-    theme: theme ?? this.theme,
     timeoutMs: timeoutMs ?? this.timeoutMs,
   );
 
@@ -97,7 +92,6 @@ final class NotebookSettings {
     'variableDomains': {
       for (final entry in variableDomains.entries) entry.key: entry.value.name,
     },
-    'theme': theme,
     'timeoutMs': timeoutMs,
   };
 }

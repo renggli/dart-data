@@ -73,7 +73,6 @@ final class MathCell extends NotebookCell {
     this.referencedSymbols = const {},
     Map<String, Object?>? controlValues,
     this.stale = false,
-    this.collapsed = false,
     this.preserveForm = false,
   }) : assignedSymbols = assignedSymbols ?? {?assignedSymbol},
        definedFunctions = definedFunctions ?? {?definedFunction},
@@ -108,7 +107,6 @@ final class MathCell extends NotebookCell {
       },
       controlValues: Map<String, Object?>.of(rawControls),
       stale: json['stale'] as bool? ?? false,
-      collapsed: json['collapsed'] as bool? ?? false,
       preserveForm: json['preserveForm'] as bool? ?? false,
     );
   }
@@ -121,7 +119,6 @@ final class MathCell extends NotebookCell {
   Set<String> referencedSymbols;
   Map<String, Object?> controlValues;
   bool stale;
-  bool collapsed;
   bool preserveForm;
 
   String? get assignedSymbol => assignedSymbols.firstOrNull;
@@ -144,7 +141,6 @@ final class MathCell extends NotebookCell {
     'referencedSymbols': referencedSymbols.toList(),
     if (controlValues.isNotEmpty) 'controlValues': controlValues,
     'stale': stale,
-    'collapsed': collapsed,
     'preserveForm': preserveForm,
   };
 }

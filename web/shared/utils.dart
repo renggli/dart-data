@@ -26,8 +26,8 @@ void copyToClipboard(String text) {
   clipboard.writeText(text);
 }
 
-/// Shows a non-intrusive floating toast notifying that [text] was copied.
-void showCopyToast(String text) {
+/// Shows a non-intrusive floating status toast.
+void showToast(String message) {
   var toast = _copyToast;
   if (toast == null) {
     toast = web.document.createElement('div') as web.HTMLDivElement;
@@ -37,14 +37,19 @@ void showCopyToast(String text) {
     _copyToast = toast;
   }
 
-  final preview = text.length > 36 ? '${text.substring(0, 36)}…' : text;
-  toast.textContent = '✓ Copied: $preview';
+  toast.textContent = message;
   toast.classList.add('show');
 
   _copyToastTimer?.cancel();
   _copyToastTimer = Timer(const Duration(milliseconds: 1600), () {
     toast?.classList.remove('show');
   });
+}
+
+/// Shows a non-intrusive floating toast notifying that [text] was copied.
+void showCopyToast(String text) {
+  final preview = text.length > 36 ? '${text.substring(0, 36)}…' : text;
+  showToast('✓ Copied: $preview');
 }
 
 /// Sets text on an [element] with full title tooltip for hover and data-copy.

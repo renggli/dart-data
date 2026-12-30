@@ -408,7 +408,14 @@ final class NotebookApp {
   }
 
   void _wireHeader() {
-    _busyBadge = web.document.getElementById('nb-busy')! as web.HTMLSpanElement;
+    _busyBadge = web.document.getElementById('nb-busy')! as web.HTMLSpanElement
+      ..title = 'Click to cancel computation'
+      ..setAttribute('role', 'button')
+      ..onclick = ((web.MouseEvent _) {
+        if (!_client.isBusy) return;
+        _client.cancel();
+        showToast('Evaluation cancelled');
+      }).toJS;
     web.document.getElementById('nb-palette-btn')
       ?..innerHTML = NbIcons.commandPalette.toJS
       ..addEventListener('click', ((web.Event _) => _palette.open()).toJS);
@@ -468,7 +475,7 @@ final class NotebookApp {
     }
     _busyBadge.style.display = 'inline-flex';
     _busyBadge.textContent =
-        'Computing (${(elapsedMs / 1000).toStringAsFixed(1)}s)...';
+        'Computing (${(elapsedMs / 1000).toStringAsFixed(1)}s) · Cancel';
   }
 
   void _onStateUpdated({bool liveControl = false}) {

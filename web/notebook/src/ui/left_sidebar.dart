@@ -543,10 +543,25 @@ final class LeftSidebar {
       },
     );
 
+    final timeoutInput =
+        (web.document.createElement('input') as web.HTMLInputElement)
+          ..type = 'number'
+          ..className = 'custom-number-input'
+          ..min = '1'
+          ..max = '60'
+          ..value = '${(settings.timeoutMs / 1000).round().clamp(1, 60)}';
+    timeoutInput.onchange = ((web.Event _) {
+      final secs = (int.tryParse(timeoutInput.value) ?? 5).clamp(1, 60);
+      client.updateSettings(
+        client.env.settings.copyWith(timeoutMs: secs * 1000),
+      );
+    }).toJS;
+
     list
       ..append(_settingRow('Default domain', domDropdown))
       ..append(_settingRow('Approx digits', digitsInput))
       ..append(_settingRow('Complex display', complexDropdown))
+      ..append(_settingRow('Timeout (s)', timeoutInput))
       ..append(
         _toggleRow(
           'Auto-simplify expressions',

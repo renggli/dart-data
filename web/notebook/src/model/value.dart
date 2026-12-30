@@ -24,7 +24,7 @@ sealed class CalcValue {
   String toLatex();
 
   /// Formatted numeric approximation summary when applicable, or `null`.
-  String? approxSummary({int digits = 10}) => null;
+  String? approxSummary({int digits = 10, bool polar = false}) => null;
 
   @override
   String toString() => toCanonicalText();
@@ -55,7 +55,7 @@ final class ExprValue extends CalcValue {
   String toLatex() => expr.toLatex();
 
   @override
-  String? approxSummary({int digits = 10}) {
+  String? approxSummary({int digits = 10, bool polar = false}) {
     if (!isExact) return null;
     if (expr is IntegerNumber || expr is Relational) return null;
     if (expr.freeVariables.isNotEmpty) return null;
@@ -75,6 +75,11 @@ final class ExprValue extends CalcValue {
       final re = approx.real.toDouble();
       final im = approx.imaginary.toDouble();
       if (re.isNaN || im.isNaN) return null;
+      if (polar && im.abs() >= 1e-12) {
+        final r = math.sqrt(re * re + im * im);
+        final theta = math.atan2(im, re);
+        return '${formatRealDigits(r, digits)} ∠ ${formatRealDigits(theta, digits)} rad';
+      }
       return _formatComplexDigits(re, im, digits);
     }
     return null;

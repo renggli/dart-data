@@ -5,6 +5,7 @@ import 'package:test/scaffolding.dart';
 import '../../../web/notebook/src/engine/commands.dart';
 import '../../../web/notebook/src/engine/evaluator.dart';
 import '../../../web/notebook/src/engine/math_examples.dart';
+import '../../../web/notebook/src/model/environment.dart';
 import '../../../web/notebook/src/model/serialization.dart';
 import '../../../web/notebook/src/model/value.dart';
 
@@ -187,6 +188,30 @@ void main() {
           .equals(ExprValue(IntegerNumber.of(32)));
       check(eval.evaluate('norm([3, 4])').value)
           .equals(ExprValue(IntegerNumber.of(5)));
+    });
+
+    test('formats complex expressions in polar mode when configured', () {
+      final env = Environment(
+        settings: const NotebookSettings(
+          complexDisplay: ComplexDisplayMode.polar,
+        ),
+      );
+      final eval = NotebookEvaluator(env: env);
+
+      final z1 = eval.evaluate('1 + i').value as ExprValue;
+      check(z1.expr.toString()).equals('sqrt(2) * exp(1/4 * i * pi)');
+      final approxPolar = z1.approxSummary(digits: 5, polar: true);
+      check(approxPolar).isNotNull().contains('∠');
+      check(approxPolar!).contains('rad');
+
+      final z2 = eval.evaluate('3 + 4*i').value as ExprValue;
+      check(z2.expr.toString()).equals('5 * exp(i * atan(4/3))');
+
+      final z3 = eval.evaluate('i').value as ExprValue;
+      check(z3.expr.toString()).equals('exp(1/2 * i * pi)');
+
+      final realExpr = eval.evaluate('x^2 + 1').value as ExprValue;
+      check(realExpr.expr.toString()).equals(Expr.parse('1 + x^2').toString());
     });
 
     test('evaluates user functions with optional and named defaults', () {

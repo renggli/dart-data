@@ -28,6 +28,12 @@ body.nb-resizing-plot * {
   background: var(--accent-blue-tint);
   padding: 3px 8px;
   border-radius: 999px;
+  cursor: pointer;
+}
+
+.nb-busy-badge:hover {
+  background: var(--accent-blue);
+  color: #fff;
 }
 
 /* ==========================================================================

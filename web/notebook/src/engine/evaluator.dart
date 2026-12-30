@@ -119,6 +119,9 @@ final class NotebookEvaluator implements EvaluatorContext {
           val.expr is! Relational) {
         val = ExprValue(val.expr.simplify(assumptions: assumptions));
       }
+      if (!forceApprox && !env.settings.approxMode && !preserveForm) {
+        val = _applyComplexDisplay(val);
+      }
 
       return EvalResult(
         value: val,
@@ -408,6 +411,16 @@ final class NotebookEvaluator implements EvaluatorContext {
     } on UnsupportedError catch (e) {
       return ErrorValue(e.message ?? '$e', source: trimmed);
     }
+  }
+
+  CalcValue _applyComplexDisplay(CalcValue val) {
+    if (env.settings.complexDisplay != ComplexDisplayMode.polar) return val;
+    if (val is ExprValue &&
+        val.expr is! Relational &&
+        val.expr.anyNode((n) => n is ComplexNumber)) {
+      return ExprValue(val.expr.toPolar(assumptions: assumptions));
+    }
+    return val;
   }
 
   CalcValue _evalNode(
