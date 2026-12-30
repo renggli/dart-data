@@ -14,9 +14,6 @@ import 'highlighter.dart';
 final class MarkdownRenderer {
   const new _();
 
-  static final RegExp _bareIdentRe = RegExp(r'^[a-zA-Z_]\w*$');
-  static const Set<String> _builtinConstants = {'pi', 'e', 'i', 'infinity'};
-
   static String renderToHtml(
     String source,
     NotebookDocument doc, {
@@ -93,51 +90,30 @@ final class MarkdownRenderer {
     MdLink(:final label, :final url) =>
       '<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${_renderInlines(label, doc, registry, precomputed)}</a>',
     MdInlineMath(:final exprText) => _renderMathMl(exprText, display: false),
-    MdInterpolation(:final target, :final resultId, :final symbol) =>
-      _renderInterpolation(
-        target,
-        resultId,
-        symbol,
-        doc,
-        registry,
-        precomputed,
-      ),
+    MdInterpolation(:final target) => _renderInterpolation(
+      target,
+      doc,
+      registry,
+      precomputed,
+    ),
   };
 
   static String _renderInterpolation(
     String target,
-    int? resultId,
-    String? symbol,
     NotebookDocument doc,
     CommandRegistry? registry,
     Map<String, CalcValue>? precomputed,
   ) {
-    CalcValue? val;
-    if (precomputed != null) {
-      val = precomputed[target];
-      if (val is ErrorValue) {
-        return '<span class="nb-interp nb-interp-missing" title="${escapeHtml(val.message)}">{{${escapeHtml(target)}}}</span>';
-      }
-    } else if (resultId != null) {
-      val = doc.lookupResult(resultId);
-    } else if (symbol != null && doc.env.variables.containsKey(symbol)) {
-      val = doc.env.variables[symbol];
-    } else if (_bareIdentRe.hasMatch(target) &&
-        !_builtinConstants.contains(target)) {
-      val = null;
-    } else {
-      final evaluator = NotebookEvaluator(
-        env: doc.env.clone(),
-        registry: registry,
-      );
-      final res = evaluator.evaluate(target, lookupResult: doc.lookupResult);
-      if (res.value is ErrorValue) {
-        final err = res.value as ErrorValue;
-        return '<span class="nb-interp nb-interp-missing" title="${escapeHtml(err.message)}">{{${escapeHtml(target)}}}</span>';
-      }
-      val = res.value;
+    final val = precomputed != null
+        ? precomputed[target]
+        : NotebookEvaluator.evaluateInterpolation(
+            target,
+            doc,
+            registry: registry,
+          );
+    if (val is ErrorValue) {
+      return '<span class="nb-interp nb-interp-missing" title="${escapeHtml(val.message)}">{{${escapeHtml(target)}}}</span>';
     }
-
     if (val == null) {
       return '<span class="nb-interp nb-interp-missing" title="Unresolved: ${escapeHtml(target)}">{{${escapeHtml(target)}}}</span>';
     }
@@ -145,7 +121,7 @@ final class MarkdownRenderer {
   }
 
   static String _renderMathMl(String exprText, {required bool display}) {
-    final parsed = Expr.tryParse(exprText);
+    final parsed = MarkdownParser.parseMathSnippet(exprText);
     if (parsed != null) {
       return parsed.toMathMl(display: display);
     }

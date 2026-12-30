@@ -5,6 +5,7 @@ import '../language/ast.dart';
 import '../language/grammar.dart';
 import '../language/signature.dart';
 import '../model/environment.dart';
+import '../model/notebook.dart';
 import '../model/value.dart';
 import 'commands.dart';
 
@@ -51,6 +52,35 @@ final class NotebookEvaluator implements EvaluatorContext {
 
   @override
   Assumptions get assumptions => env.settings.toAssumptions();
+
+  /// Evaluates a Markdown `{{target}}` interpolation against [doc] without
+  /// mutating `doc.env`. Returns `null` when [target] is an unresolved `r[n]`
+  /// reference or unbound bare identifier.
+  static CalcValue? evaluateInterpolation(
+    String target,
+    NotebookDocument doc, {
+    CommandRegistry? registry,
+  }) {
+    final rMatch = _resultRefRe.firstMatch(target);
+    if (rMatch != null) {
+      return doc.lookupResult(int.parse(rMatch.group(1)!));
+    }
+    if (doc.env.variables.containsKey(target)) {
+      return doc.env.variables[target];
+    }
+    if (_bareIdentRe.hasMatch(target) && !_builtinConstants.contains(target)) {
+      return null;
+    }
+    final evaluator = NotebookEvaluator(
+      env: doc.env.clone(),
+      registry: registry,
+    );
+    return evaluator.evaluate(target, lookupResult: doc.lookupResult).value;
+  }
+
+  static final RegExp _bareIdentRe = RegExp(r'^[a-zA-Z_]\w*$');
+  static final RegExp _resultRefRe = RegExp(r'^r\[(\d+)\]$');
+  static const Set<String> _builtinConstants = {'pi', 'e', 'i', 'infinity'};
 
   /// Evaluates [source] and returns an [EvalResult].
   ///

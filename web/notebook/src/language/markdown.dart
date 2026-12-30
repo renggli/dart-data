@@ -1,3 +1,4 @@
+import 'package:data/symbolic.dart';
 import 'package:meta/meta.dart';
 import 'package:petitparser/petitparser.dart';
 
@@ -130,6 +131,61 @@ final class MarkdownParser {
   static final RegExp _resultRefRe = RegExp(r'^r\[(\d+)\]$');
   static final RegExp _embeddedResultRefRe = RegExp(r'\br\[(\d+)\]');
   static final RegExp _identRe = RegExp(r'\b[a-zA-Z_]\w*\b');
+  static final ExprSyntax _latexSyntax = ExprSyntax(
+    implicitMultiplication: true,
+  );
+  static const Map<String, String> _latexOperators = {
+    'cdot': '*',
+    'times': '*',
+    'div': '/',
+    'le': '<=',
+    'leq': '<=',
+    'ge': '>=',
+    'geq': '>=',
+    'ne': '!=',
+    'neq': '!=',
+    'infty': 'infinity',
+    'pi': 'pi',
+  };
+  static const Set<String> _latexFunctions = {
+    'arcsin',
+    'arccos',
+    'arctan',
+    'sinh',
+    'cosh',
+    'tanh',
+    'sin',
+    'cos',
+    'tan',
+    'sec',
+    'csc',
+    'cot',
+    'ln',
+    'log',
+    'exp',
+    'abs',
+  };
+  static const Set<String> _ignoredCommands = {
+    'left',
+    'right',
+    'quad',
+    'qquad',
+    'displaystyle',
+  };
+
+  /// Parses an inline or display math snippet written in either canonical
+  /// `Expr` syntax or common LaTeX notation (`\frac`, `\sqrt`, Greek letters,
+  /// `\sin`, `^{...}`, `\left`/`\right`).
+  static Expr? parseMathSnippet(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    final direct = Expr.tryParse(trimmed);
+    if (direct != null) return direct;
+    if (!trimmed.contains(r'\') && !trimmed.contains('{')) {
+      return _latexSyntax.tryParse(trimmed);
+    }
+    return _latexSyntax.tryParse(_normalizeLatex(trimmed));
+  }
 
   /// Extracts unique trimmed `{{...}}` interpolation target strings from a
   /// Markdown source string.
@@ -458,5 +514,146 @@ final class MarkdownParser {
     if (s.startsWith('|')) s = s.substring(1);
     if (s.endsWith('|')) s = s.substring(0, s.length - 1);
     return [for (final cell in s.split('|')) cell.trim()];
+  }
+
+  static ({String content, int next})? _readBraceGroup(String s, int start) {
+    var i = start;
+    while (i < s.length && s[i] == ' ') {
+      i++;
+    }
+    if (i >= s.length || s[i] != '{') return null;
+    var depth = 0;
+    final bodyStart = i + 1;
+    while (i < s.length) {
+      final ch = s[i];
+      if (ch == '{') {
+        depth++;
+      } else if (ch == '}') {
+        depth--;
+        if (depth == 0) {
+          return (content: s.substring(bodyStart, i), next: i + 1);
+        }
+      }
+      i++;
+    }
+    return null;
+  }
+
+  static ({String content, int next})? _readBracketGroup(String s, int start) {
+    var i = start;
+    while (i < s.length && s[i] == ' ') {
+      i++;
+    }
+    if (i >= s.length || s[i] != '[') return null;
+    var depth = 0;
+    final bodyStart = i + 1;
+    while (i < s.length) {
+      final ch = s[i];
+      if (ch == '[') {
+        depth++;
+      } else if (ch == ']') {
+        depth--;
+        if (depth == 0) {
+          return (content: s.substring(bodyStart, i), next: i + 1);
+        }
+      }
+      i++;
+    }
+    return null;
+  }
+
+  static String _normalizeLatex(String input) {
+    final out = StringBuffer();
+    var i = 0;
+    while (i < input.length) {
+      final ch = input[i];
+      if (ch == r'\') {
+        if (i + 1 >= input.length) break;
+        final nextCh = input[i + 1];
+        if (!RegExp('[a-zA-Z]').hasMatch(nextCh)) {
+          // Skip spacing commands like \, \; \! or emit literal delimiter.
+          if (nextCh == '{' || nextCh == '}') {
+            out.write(nextCh == '{' ? '(' : ')');
+          } else if (nextCh != ',' && nextCh != ';' && nextCh != '!') {
+            out.write(' ');
+          }
+          i += 2;
+          continue;
+        }
+        var end = i + 1;
+        while (end < input.length && RegExp('[a-zA-Z]').hasMatch(input[end])) {
+          end++;
+        }
+        final cmd = input.substring(i + 1, end);
+        if (_ignoredCommands.contains(cmd)) {
+          i = end;
+          continue;
+        }
+        if (cmd == 'frac' || cmd == 'dfrac' || cmd == 'tfrac') {
+          final num = _readBraceGroup(input, end);
+          final den = num != null ? _readBraceGroup(input, num.next) : null;
+          if (num != null && den != null) {
+            out.write(
+              '((${_normalizeLatex(num.content)})/(${_normalizeLatex(den.content)}))',
+            );
+            i = den.next;
+            continue;
+          }
+        }
+        if (cmd == 'sqrt') {
+          final opt = _readBracketGroup(input, end);
+          final argStart = opt?.next ?? end;
+          final arg = _readBraceGroup(input, argStart);
+          if (arg != null) {
+            final inner = _normalizeLatex(arg.content);
+            if (opt != null) {
+              out.write('(($inner)^(1/(${_normalizeLatex(opt.content)})))');
+            } else {
+              out.write('sqrt($inner)');
+            }
+            i = arg.next;
+            continue;
+          }
+        }
+        if (cmd == 'mathrm' || cmd == 'text') {
+          final arg = _readBraceGroup(input, end);
+          if (arg != null) {
+            out.write(_normalizeLatex(arg.content));
+            i = arg.next;
+            continue;
+          }
+        }
+        if (_latexOperators[cmd] case final op?) {
+          out.write(' $op ');
+          i = end;
+          continue;
+        }
+        if (_latexFunctions.contains(cmd)) {
+          out.write(cmd);
+          if (end < input.length &&
+              RegExp('[a-zA-Z0-9]').hasMatch(input[end])) {
+            out.write(' ');
+          }
+          i = end;
+          continue;
+        }
+        // Remaining Greek/symbol identifiers (e.g. \alpha, \theta, \Delta).
+        out.write(cmd);
+        if (end < input.length && RegExp('[a-zA-Z0-9]').hasMatch(input[end])) {
+          out.write(' ');
+        }
+        i = end;
+        continue;
+      }
+      if (ch == '{') {
+        out.write('(');
+      } else if (ch == '}') {
+        out.write(')');
+      } else {
+        out.write(ch);
+      }
+      i++;
+    }
+    return out.toString();
   }
 }

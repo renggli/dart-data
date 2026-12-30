@@ -339,10 +339,6 @@ final class WorkerDispatcher {
     _refreshMarkdownCells();
   }
 
-  static final RegExp _bareIdentRe = RegExp(r'^[a-zA-Z_]\w*$');
-  static final RegExp _resultRefRe = RegExp(r'^r\[(\d+)\]$');
-  static const Set<String> _builtinConstants = {'pi', 'e', 'i', 'infinity'};
-
   void _refreshMarkdownCells() {
     for (final c in document.cells) {
       if (c is MarkdownCell) {
@@ -357,27 +353,12 @@ final class WorkerDispatcher {
       ..stale = false;
     final next = <String, CalcValue>{};
     for (final target in MarkdownParser.extractInterpolations(cell.source)) {
-      final rMatch = _resultRefRe.firstMatch(target);
-      if (rMatch != null) {
-        final id = int.parse(rMatch.group(1)!);
-        final resolved = document.lookupResult(id);
-        if (resolved != null) next[target] = resolved;
-      } else if (document.env.variables.containsKey(target)) {
-        next[target] = document.env.variables[target]!;
-      } else if (_bareIdentRe.hasMatch(target) &&
-          !_builtinConstants.contains(target)) {
-        continue;
-      } else {
-        final evaluator = NotebookEvaluator(
-          env: document.env.clone(),
-          registry: _evaluator.registry,
-        );
-        final res = evaluator.evaluate(
-          target,
-          lookupResult: document.lookupResult,
-        );
-        next[target] = res.value;
-      }
+      final val = NotebookEvaluator.evaluateInterpolation(
+        target,
+        document,
+        registry: _evaluator.registry,
+      );
+      if (val != null) next[target] = val;
     }
     cell.interpolatedValues = next;
   }

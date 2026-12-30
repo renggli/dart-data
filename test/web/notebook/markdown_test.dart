@@ -181,5 +181,32 @@ diff(sin(x), x)
         escapeHtml('<script>"a" & \'b\'</script>'),
       ).equals('&lt;script&gt;&quot;a&quot; &amp; &#39;b&#39;&lt;/script&gt;');
     });
+
+    test(
+      'parses and renders common LaTeX snippets to MathML without fallback',
+      () {
+        const snippets = [
+          r'\frac{a + b}{2}',
+          r'\sqrt{x^2 + 1}',
+          r'\sqrt[3]{x}',
+          r'\sin(\pi x)',
+          r'e^{i \pi} + 1 = 0',
+          r'\left(\frac{1}{2}\right)^2',
+        ];
+        for (final snippet in snippets) {
+          final parsed = MarkdownParser.parseMathSnippet(snippet);
+          check(parsed, because: 'Failed to parse $snippet').isNotNull();
+          final html = MarkdownRenderer.renderToHtml(
+            '\$$snippet\$',
+            NotebookDocument(),
+          );
+          check(html, because: 'Fallback for $snippet').contains('<math');
+          check(
+            html.contains('nb-math-fallback'),
+            because: 'Unexpected fallback for $snippet: $html',
+          ).isFalse;
+        }
+      },
+    );
   });
 }

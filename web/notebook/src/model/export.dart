@@ -176,6 +176,7 @@ ${body.toString().trimRight()}
     }(),
     MdHorizontalRule() => r'\hrulefill',
     MdDisplayMath(:final exprText) => () {
+      if (exprText.contains(r'\')) return '\\[\n$exprText\n\\]';
       final parsed = Expr.tryParse(exprText);
       return '\\[\n${parsed != null ? parsed.toLatex() : exprText}\n\\]';
     }(),
@@ -202,6 +203,7 @@ ${body.toString().trimRight()}
     MdLink(:final label, :final url) =>
       '\\href{${_escapeLatex(url)}}{${_inlinesToLatex(label, doc, interpolated)}}',
     MdInlineMath(:final exprText) => () {
+      if (exprText.contains(r'\')) return '\$$exprText\$';
       final parsed = Expr.tryParse(exprText);
       return '\$${parsed != null ? parsed.toLatex() : exprText}\$';
     }(),
