@@ -150,15 +150,23 @@ final class RightSidebar {
       (
         title: 'Reactive Cells & Controls',
         desc:
-            'Bind variables with :=, reference outputs via r[1] or r[-1], and '
-            'add slider(...) or input(...) controls that update downstream '
-            'cells and plots live.',
+            'Bind variables with :=, index vectors/tables via v[0] or '
+            "df['col'], reference outputs via r[1], and add slider(...), "
+            'input(...), toggle(...), or select(...) controls.',
       ),
       (
-        title: 'Interactive Plots',
+        title: 'Interactive & Data Plots',
         desc:
-            'Plot 2D curves, parametric paths, 3D surfaces, heatmaps, vector '
-            'fields, ODE phase portraits, and complex domain colorings.',
+            'Plot 2D/3D surfaces, polar curves, scatter plots, histograms, '
+            'log-scale axes, heatmaps, vector fields, ODEs (with radau5), '
+            'and complex domain colorings.',
+      ),
+      (
+        title: 'Linear Algebra, Stats & DataFrames',
+        desc:
+            'Run svd/qr/lu/cholesky/expm, fft/ifft, mean/std/corr/ttest/ols, '
+            'and import CSV/TSV files into DataFrame tables with describe, '
+            'sortby, and groupby.',
       ),
       (
         title: 'Markdown & Live Math',
@@ -167,10 +175,10 @@ final class RightSidebar {
             'equations, and live {{r[1]}} or {{var}} interpolations.',
       ),
       (
-        title: 'Local Files & Sharing',
+        title: 'Local Files, Sharing & Export',
         desc:
-            'Notebooks auto-save in your browser and can be imported/exported '
-            'as portable .md files or shared via URL.',
+            'Notebooks auto-save locally, share via compact #nb= Markdown '
+            'URLs, and export to .md, .json, standalone .html, or .tex.',
       ),
     ];
     for (final cap in capabilities) {
@@ -195,6 +203,8 @@ final class RightSidebar {
     const shortcuts = [
       (keys: ['Shift', 'Enter'], desc: 'Evaluate active cell'),
       (keys: ['Alt', 'Enter'], desc: 'Evaluate numerically'),
+      (keys: ['Alt', '↑ / ↓'], desc: 'Previous / next cell'),
+      (keys: ['Cmd/Ctrl', 'F'], desc: 'Find & replace in cells'),
       (keys: ['Cmd/Ctrl', 'K'], desc: 'Open command palette'),
       (keys: ['Cmd/Ctrl', 'Z'], desc: 'Undo last edit'),
       (keys: ['Cmd/Ctrl', 'Shift', 'Z'], desc: 'Redo edit'),

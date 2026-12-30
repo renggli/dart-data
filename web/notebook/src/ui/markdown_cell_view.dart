@@ -128,7 +128,15 @@ final class MarkdownCellView {
 
     final bracket = (web.document.createElement('div') as web.HTMLDivElement)
       ..className = 'nb-cell-bracket'
-      ..setAttribute('aria-hidden', 'true');
+      ..draggable = true
+      ..title = 'Drag to reorder cell';
+    bracket.ondragstart = ((web.DragEvent e) {
+      e.dataTransfer?.setData('text/plain', cell.uid);
+      root.classList.add('dragging');
+    }).toJS;
+    bracket.ondragend = ((web.DragEvent _) {
+      root.classList.remove('dragging');
+    }).toJS;
 
     root
       ..append(row)

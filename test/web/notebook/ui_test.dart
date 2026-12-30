@@ -12,6 +12,7 @@ import '../../../web/notebook/src/model/environment.dart';
 import '../../../web/notebook/src/model/notebook.dart';
 import '../../../web/notebook/src/model/value.dart';
 import '../../../web/notebook/src/ui/control_view.dart';
+import '../../../web/notebook/src/ui/find_bar.dart';
 import '../../../web/notebook/src/ui/markdown_cell_view.dart';
 import '../../../web/notebook/src/ui/math_cell_view.dart';
 import '../../../web/notebook/src/ui/persistence.dart';
@@ -275,6 +276,38 @@ void main() {
       NotebookPersistence.deleteFile(entry.id);
       check(NotebookPersistence.findFile(entry.id)).isNull;
       web.window.localStorage.clear();
+    });
+  });
+
+  group('FindBar', () {
+    test('finds and replaces matches across cells', () async {
+      final doc = NotebookDocument();
+      final c1 = doc.insertMathCell('alpha := 1');
+      final c2 = doc.insertMarkdownCell('Use Alpha here.');
+      String? selected;
+
+      final bar = FindBar(
+        getCells: () => doc.cells,
+        onSelectCell: (uid) => selected = uid,
+        onReplaceCell: (cell, nextSource) async => cell.source = nextSource,
+      );
+      bar.open();
+      final inputs = bar.root.querySelectorAll('input.nb-find-input');
+      final findInput = inputs.item(0)! as web.HTMLInputElement;
+      final replaceInput = inputs.item(1)! as web.HTMLInputElement;
+
+      findInput.value = 'alpha';
+      bar.refreshMatches(navigate: true);
+      check(bar.matchedUids).deepEquals([c1.uid, c2.uid]);
+      check(selected).equals(c1.uid);
+
+      replaceInput.value = 'beta';
+      await bar.replaceAll();
+      check(c1.source).equals('beta := 1');
+      check(c2.source).equals('Use beta here.');
+      check(bar.matchedUids).isEmpty;
+      bar.close();
+      check(bar.isOpen).isFalse;
     });
   });
 }

@@ -915,15 +915,32 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
   position: absolute;
   top: 6px;
   bottom: 6px;
-  right: 4px;
-  width: 6px;
+  right: 2px;
+  width: 10px;
   border-right: 1.5px solid var(--border-color);
   border-top: 1.5px solid var(--border-color);
   border-bottom: 1.5px solid var(--border-color);
   border-radius: 0 2px 2px 0;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: grab;
   opacity: 0.45;
   transition: border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.nb-cell-bracket:active {
+  cursor: grabbing;
+}
+
+.nb-cell.dragging {
+  opacity: 0.45;
+}
+
+.nb-cell.drag-over-top {
+  box-shadow: inset 0 2px 0 var(--accent-blue);
+}
+
+.nb-cell.drag-over-bottom {
+  box-shadow: inset 0 -2px 0 var(--accent-blue);
 }
 
 .nb-cell:hover .nb-cell-bracket {
@@ -1866,4 +1883,40 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
   font-size: 11px;
   color: var(--text-muted);
   background: var(--bg-secondary);
+}
+
+.nb-find-bar {
+  position: fixed;
+  top: 60px;
+  right: 18px;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+.nb-find-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nb-find-input {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  padding: 5px 8px;
+}
+
+.nb-find-count {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
 }

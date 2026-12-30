@@ -301,6 +301,7 @@ final class NotebookView {
             mdView.setEditing(isActive);
           }
           root.append(mdView.root);
+          _attachDropTarget(mdView.root, cell.uid);
 
         case MathCell():
           var mathView = _mathViews[cell.uid];
@@ -399,6 +400,7 @@ final class NotebookView {
             mathView.setFocused(isActive);
           }
           root.append(mathView.root);
+          _attachDropTarget(mathView.root, cell.uid);
       }
 
       if (i + 1 < doc.cells.length) {
@@ -422,6 +424,40 @@ final class NotebookView {
         web.window.scrollTo(0.toJS, scrollTop);
       }
     }
+  }
+
+  void _attachDropTarget(web.HTMLDivElement cellEl, String targetUid) {
+    cellEl.ondragover = ((web.DragEvent e) {
+      e.preventDefault();
+      final rect = cellEl.getBoundingClientRect();
+      final before = e.clientY < rect.top + rect.height * 0.5;
+      cellEl.classList
+        ..toggle('drag-over-top', before)
+        ..toggle('drag-over-bottom', !before);
+    }).toJS;
+    cellEl.ondragleave = ((web.DragEvent _) {
+      cellEl.classList
+        ..remove('drag-over-top')
+        ..remove('drag-over-bottom');
+    }).toJS;
+    cellEl.ondrop = ((web.DragEvent e) {
+      e.preventDefault();
+      final rect = cellEl.getBoundingClientRect();
+      final before = e.clientY < rect.top + rect.height * 0.5;
+      cellEl.classList
+        ..remove('drag-over-top')
+        ..remove('drag-over-bottom');
+      final fromUid = e.dataTransfer?.getData('text/plain') ?? '';
+      if (fromUid.isEmpty || fromUid == targetUid) return;
+      final fromIdx = client.document.indexOfUid(fromUid);
+      final targetIdx = client.document.indexOfUid(targetUid);
+      if (fromIdx < 0 || targetIdx < 0) return;
+      var dest = before ? targetIdx : targetIdx + 1;
+      if (fromIdx < dest) dest--;
+      if (dest != fromIdx) {
+        unawaited(client.moveCell(fromUid, dest));
+      }
+    }).toJS;
   }
 
   void _attachOutsideClickBlur() {

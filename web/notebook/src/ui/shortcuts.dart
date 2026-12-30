@@ -8,6 +8,7 @@ final class NotebookShortcuts {
 
   static void attach({
     required void Function() onOpenPalette,
+    required void Function() onFind,
     required void Function() onUndo,
     required void Function() onRedo,
     required void Function() onNewMathCell,
@@ -24,6 +25,11 @@ final class NotebookShortcuts {
       if (e.altKey && !mod && e.key == 'ArrowDown') {
         e.preventDefault();
         onNextCell();
+        return;
+      }
+      if (mod && e.key.toLowerCase() == 'f') {
+        e.preventDefault();
+        onFind();
         return;
       }
       if (mod && e.key.toLowerCase() == 'k') {

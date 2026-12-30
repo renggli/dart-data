@@ -7,7 +7,9 @@ import 'package:web/web.dart' as web;
 import '../../../shared/utils.dart';
 import '../model/examples.dart';
 import '../model/export.dart';
+import '../model/notebook.dart';
 import '../worker/engine_client.dart';
+import 'find_bar.dart';
 import 'help.dart';
 import 'icons.dart';
 import 'left_sidebar.dart';
@@ -31,6 +33,7 @@ final class NotebookApp {
   late final EngineClient _client;
   late final NotebookView _notebookView;
   late final CommandPalette _palette;
+  late final FindBar _findBar;
   late final LeftSidebar _leftSidebar;
   late final RightSidebar _rightSidebar;
 
@@ -61,6 +64,15 @@ final class NotebookApp {
       onInsert: (snippet) async {
         final uid = await _client.evalCell(snippet);
         _notebookView.focusCell(uid);
+      },
+    );
+
+    _findBar = FindBar(
+      getCells: () => _client.document.cells,
+      onSelectCell: _notebookView.scrollToAndFocusCell,
+      onReplaceCell: (cell, nextSource) => switch (cell) {
+        MathCell() => _client.evalCell(nextSource, uid: cell.uid),
+        MarkdownCell() => _client.updateMarkdown(cell.uid, nextSource),
       },
     );
 
@@ -167,6 +179,7 @@ final class NotebookApp {
     web.document.getElementById('nb-right-sidebar')?.append(_rightSidebar.root);
     web.document.getElementById('notebook-mount')?.append(_notebookView.root);
     web.document.body?.append(_palette.backdrop);
+    web.document.body?.append(_findBar.root);
 
     final examples = await _loadExamples();
     _notebookView.setExamples(examples);
@@ -192,6 +205,7 @@ final class NotebookApp {
 
     NotebookShortcuts.attach(
       onOpenPalette: _palette.open,
+      onFind: _findBar.open,
       onUndo: () => _client.undo(),
       onRedo: () => _client.redo(),
       onNewMathCell: () async {
@@ -312,6 +326,14 @@ final class NotebookApp {
       description: 'Create a blank notebook with example gallery.',
       category: 'Files',
       onRun: _createNewNotebook,
+    ),
+    PaletteAction(
+      id: 'find-replace',
+      label: 'Find & Replace',
+      description: 'Search and replace text across all cells.',
+      category: 'Edit',
+      shortcut: '⌘F',
+      onRun: _findBar.open,
     ),
     PaletteAction(
       id: 'undo',
