@@ -364,7 +364,11 @@ Scene2D _reconstructScene2D(PlotValue plot) {
           mode: CurveRenderMode.scatter,
         ),
       ],
-      xAxis: AxisConfig(label: plot.variable),
+      xAxis: AxisConfig(
+        label: plot.variable,
+        scale: plot.logX ? AxisScale.log10 : AxisScale.linear,
+      ),
+      yAxis: AxisConfig(scale: plot.logY ? AxisScale.log10 : AxisScale.linear),
       showGrid: plot.showGrid,
     );
   }
@@ -448,8 +452,17 @@ Scene2D _reconstructScene2D(PlotValue plot) {
 
   return Scene2D(
     datasets: datasets,
-    xAxis: AxisConfig(label: plot.variable, min: plot.minX, max: plot.maxX),
-    yAxis: AxisConfig(min: plot.minY, max: plot.maxY),
+    xAxis: AxisConfig(
+      label: plot.variable,
+      min: plot.minX,
+      max: plot.maxX,
+      scale: plot.logX ? AxisScale.log10 : AxisScale.linear,
+    ),
+    yAxis: AxisConfig(
+      min: plot.minY,
+      max: plot.maxY,
+      scale: plot.logY ? AxisScale.log10 : AxisScale.linear,
+    ),
     showGrid: plot.showGrid,
   );
 }

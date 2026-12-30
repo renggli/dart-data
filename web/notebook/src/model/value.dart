@@ -417,6 +417,8 @@ final class PlotValue extends CalcValue {
     this.xs,
     this.ys,
     this.bins,
+    this.logX = false,
+    this.logY = false,
   });
 
   final List<Expr> expressions;
@@ -442,6 +444,8 @@ final class PlotValue extends CalcValue {
   final List<double>? xs;
   final List<double>? ys;
   final int? bins;
+  final bool logX;
+  final bool logY;
 
   bool get isParametric => plotKind == PlotKind.parametric2d;
   bool get isComplex =>
@@ -539,6 +543,8 @@ final class PlotValue extends CalcValue {
           title == other.title &&
           height == other.height &&
           bins == other.bins &&
+          logX == other.logX &&
+          logY == other.logY &&
           const ListEquality<Expr>().equals(expressions, other.expressions) &&
           const ListEquality<double>().equals(xs, other.xs) &&
           const ListEquality<double>().equals(ys, other.ys));
@@ -567,6 +573,8 @@ final class PlotValue extends CalcValue {
     Object.hash(
       height,
       bins,
+      logX,
+      logY,
       Object.hashAll(expressions),
       xs == null ? null : Object.hashAll(xs!),
       ys == null ? null : Object.hashAll(ys!),

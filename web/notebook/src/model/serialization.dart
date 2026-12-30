@@ -70,6 +70,8 @@ Map<String, Object?> valueToJson(CalcValue value) => switch (value) {
     :final xs,
     :final ys,
     :final bins,
+    :final logX,
+    :final logY,
   ) =>
     {
       'type': 'plot',
@@ -96,6 +98,8 @@ Map<String, Object?> valueToJson(CalcValue value) => switch (value) {
       'xs': ?xs,
       'ys': ?ys,
       'bins': ?bins,
+      if (logX) 'logX': true,
+      if (logY) 'logY': true,
     },
   InfoValue(:final message, :final title) => {
     'type': 'info',
@@ -266,6 +270,8 @@ CalcValue valueFromJson(Map<String, Object?> json) {
             ?.map((e) => (e! as num).toDouble())
             .toList(),
         bins: (json['bins'] as num?)?.toInt(),
+        logX: json['logX'] as bool? ?? false,
+        logY: json['logY'] as bool? ?? false,
       );
     case 'info':
       return InfoValue(

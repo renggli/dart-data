@@ -374,6 +374,25 @@ void main() {
       check(hist.plotKind).equals(PlotKind.histogram2d);
       check(hist.bins).equals(4);
       check(valueFromJson(valueToJson(hist)) as PlotValue).equals(hist);
+
+      final logPlot =
+          eval.evaluate("plot(exp(x), x, x: 0..5, yscale: 'log')").value
+              as PlotValue;
+      check(logPlot.logX).isFalse;
+      check(logPlot.logY).isTrue;
+      check(valueFromJson(valueToJson(logPlot)) as PlotValue).equals(logPlot);
+
+      final logScatter =
+          eval
+                  .evaluate(
+                    "scatter([1, 10, 100], [1, 100, 10000], xscale: 'log', yscale: 'log')",
+                  )
+                  .value
+              as PlotValue;
+      check(logScatter.logX).isTrue;
+      check(logScatter.logY).isTrue;
+      check(valueFromJson(valueToJson(logScatter)) as PlotValue)
+          .equals(logScatter);
     });
 
     test('creates toggle and select controls with JSON round-trips', () {

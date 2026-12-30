@@ -122,23 +122,39 @@ final class Renderer2D extends GraphRenderer {
   @override
   void zoomBy(double factor) {
     _cancelRefinement();
-    final cx = 0.5 * (_viewBounds.xMin + _viewBounds.xMax);
-    final cy = 0.5 * (_viewBounds.yMin + _viewBounds.yMax);
-    final halfW = 0.5 * _viewBounds.xSpan * factor;
-    final halfH = 0.5 * _viewBounds.ySpan * factor;
+    final (uMin, uMax) = _axisRange(
+      _viewBounds.xMin,
+      _viewBounds.xMax,
+      _scene.xAxis.scale,
+    );
+    final (vMin, vMax) = _axisRange(
+      _viewBounds.yMin,
+      _viewBounds.yMax,
+      _scene.yAxis.scale,
+    );
+    final cu = 0.5 * (uMin + uMax);
+    final cv = 0.5 * (vMin + vMax);
+    final halfW = 0.5 * (uMax - uMin) * factor;
+    final halfH = 0.5 * (vMax - vMin) * factor;
     double? y2Min;
     double? y2Max;
     if (_viewBounds.y2Min != null && _viewBounds.y2Max != null) {
-      final cy2 = 0.5 * (_viewBounds.y2Min! + _viewBounds.y2Max!);
-      final halfH2 = 0.5 * _viewBounds.y2Span! * factor;
-      y2Min = cy2 - halfH2;
-      y2Max = cy2 + halfH2;
+      final y2Scale = _scene.y2Axis?.scale ?? AxisScale.linear;
+      final (v2Min, v2Max) = _axisRange(
+        _viewBounds.y2Min!,
+        _viewBounds.y2Max!,
+        y2Scale,
+      );
+      final cv2 = 0.5 * (v2Min + v2Max);
+      final halfH2 = 0.5 * (v2Max - v2Min) * factor;
+      y2Min = _fromAxis(cv2 - halfH2, y2Scale);
+      y2Max = _fromAxis(cv2 + halfH2, y2Scale);
     }
     _viewBounds = Bounds2D(
-      xMin: cx - halfW,
-      xMax: cx + halfW,
-      yMin: cy - halfH,
-      yMax: cy + halfH,
+      xMin: _fromAxis(cu - halfW, _scene.xAxis.scale),
+      xMax: _fromAxis(cu + halfW, _scene.xAxis.scale),
+      yMin: _fromAxis(cv - halfH, _scene.yAxis.scale),
+      yMax: _fromAxis(cv + halfH, _scene.yAxis.scale),
       y2Min: y2Min,
       y2Max: y2Max,
     );
@@ -544,12 +560,14 @@ void main() {
       _viewBounds.xMax,
       6,
       isInteger: _scene.xAxis.isInteger,
+      scale: _scene.xAxis.scale,
     );
     final yTicks = _computeTicks(
       _viewBounds.yMin,
       _viewBounds.yMax,
       5,
       isInteger: _scene.yAxis.isInteger,
+      scale: _scene.yAxis.scale,
     );
 
     if (_scene.showGrid) {
@@ -557,6 +575,7 @@ void main() {
       ctx.lineWidth = 1.0;
       for (final x in xTicks) {
         final px = _dataToPxX(x, plot);
+        if (!px.isFinite) continue;
         ctx.beginPath();
         ctx.moveTo(px, plot.top);
         ctx.lineTo(px, plot.top + plot.height);
@@ -564,6 +583,7 @@ void main() {
       }
       for (final y in yTicks) {
         final py = _dataToPxY(y, plot, YAxisSide.left);
+        if (!py.isFinite) continue;
         ctx.beginPath();
         ctx.moveTo(plot.left, py);
         ctx.lineTo(plot.left + plot.width, py);
@@ -573,14 +593,18 @@ void main() {
 
     ctx.strokeStyle = _theme.axisColor.toJS;
     ctx.lineWidth = 1.25;
-    if (_viewBounds.xMin < 0 && _viewBounds.xMax > 0) {
+    if (_scene.xAxis.scale == AxisScale.linear &&
+        _viewBounds.xMin < 0 &&
+        _viewBounds.xMax > 0) {
       final px = _dataToPxX(0, plot);
       ctx.beginPath();
       ctx.moveTo(px, plot.top);
       ctx.lineTo(px, plot.top + plot.height);
       ctx.stroke();
     }
-    if (_viewBounds.yMin < 0 && _viewBounds.yMax > 0) {
+    if (_scene.yAxis.scale == AxisScale.linear &&
+        _viewBounds.yMin < 0 &&
+        _viewBounds.yMax > 0) {
       final py = _dataToPxY(0, plot, YAxisSide.left);
       ctx.beginPath();
       ctx.moveTo(plot.left, py);
@@ -631,8 +655,12 @@ void main() {
     ctx.textBaseline = 'top';
     for (final x in xTicks) {
       final px = _dataToPxX(x, plot);
+      if (!px.isFinite) continue;
+      final prec = _scene.xAxis.scale == AxisScale.log10
+          ? _logTickPrecision(x)
+          : xTickPrec;
       ctx.fillText(
-        formatGraphNumber(x, precision: xTickPrec),
+        formatGraphNumber(x, precision: prec),
         px,
         plot.top + plot.height + 5,
       );
@@ -643,26 +671,32 @@ void main() {
     ctx.textBaseline = 'middle';
     for (final y in yTicks) {
       final py = _dataToPxY(y, plot, YAxisSide.left);
-      ctx.fillText(
-        formatGraphNumber(y, precision: yTickPrec),
-        plot.left - 6,
-        py,
-      );
+      if (!py.isFinite) continue;
+      final prec = _scene.yAxis.scale == AxisScale.log10
+          ? _logTickPrecision(y)
+          : yTickPrec;
+      ctx.fillText(formatGraphNumber(y, precision: prec), plot.left - 6, py);
     }
 
     if (_viewBounds.y2Min != null && _viewBounds.y2Max != null) {
+      final y2Scale = _scene.y2Axis?.scale ?? AxisScale.linear;
       final y2Ticks = _computeTicks(
         _viewBounds.y2Min!,
         _viewBounds.y2Max!,
         5,
         isInteger: _scene.y2Axis?.isInteger ?? false,
+        scale: y2Scale,
       );
       final y2TickPrec = _tickPrecision(y2Ticks);
       ctx.textAlign = 'left';
       for (final y2 in y2Ticks) {
         final py = _dataToPxY(y2, plot, YAxisSide.right);
+        if (!py.isFinite) continue;
+        final prec = y2Scale == AxisScale.log10
+            ? _logTickPrecision(y2)
+            : y2TickPrec;
         ctx.fillText(
-          formatGraphNumber(y2, precision: y2TickPrec),
+          formatGraphNumber(y2, precision: prec),
           plot.left + plot.width + 6,
           py,
         );
@@ -903,12 +937,12 @@ void main() {
           for (var i = 0; i < n; i++) {
             final x = ds.xs[i];
             final y = ds.ys[i];
-            if (!x.isFinite || !y.isFinite) {
+            final px = _dataToPxX(x, plot);
+            final py = _dataToPxY(y, plot, ds.yAxis);
+            if (!px.isFinite || !py.isFinite) {
               drawing = false;
               continue;
             }
-            final px = _dataToPxX(x, plot);
-            final py = _dataToPxY(y, plot, ds.yAxis);
             if (!drawing) {
               ctx.moveTo(px, py);
               drawing = true;
@@ -924,12 +958,12 @@ void main() {
           for (var i = 0; i < n; i++) {
             final x = ds.xs[i];
             final y = ds.ys[i];
-            if (!x.isFinite || !y.isFinite) {
+            final px = _dataToPxX(x, plot);
+            final py = _dataToPxY(y, plot, ds.yAxis);
+            if (!px.isFinite || !py.isFinite) {
               started = false;
               continue;
             }
-            final px = _dataToPxX(x, plot);
-            final py = _dataToPxY(y, plot, ds.yAxis);
             if (!started) {
               ctx.moveTo(px, py);
               started = true;
@@ -941,13 +975,13 @@ void main() {
           }
           ctx.stroke();
         case CurveRenderMode.stem:
-          final basePy = _dataToPxY(0, plot, ds.yAxis);
+          final basePy = _dataToPxY(0, plot, ds.yAxis).isFinite
+              ? _dataToPxY(0, plot, ds.yAxis)
+              : plot.top + plot.height;
           for (var i = 0; i < n; i++) {
-            final x = ds.xs[i];
-            final y = ds.ys[i];
-            if (!x.isFinite || !y.isFinite) continue;
-            final px = _dataToPxX(x, plot);
-            final py = _dataToPxY(y, plot, ds.yAxis);
+            final px = _dataToPxX(ds.xs[i], plot);
+            final py = _dataToPxY(ds.ys[i], plot, ds.yAxis);
+            if (!px.isFinite || !py.isFinite) continue;
             ctx.beginPath();
             ctx.moveTo(px, basePy);
             ctx.lineTo(px, py);
@@ -957,14 +991,14 @@ void main() {
             ctx.fill();
           }
         case CurveRenderMode.histogram:
-          final basePy = _dataToPxY(0, plot, ds.yAxis);
+          final basePy = _dataToPxY(0, plot, ds.yAxis).isFinite
+              ? _dataToPxY(0, plot, ds.yAxis)
+              : plot.top + plot.height;
           ctx.globalAlpha = 0.75;
           for (var i = 0; i < n; i++) {
-            final x = ds.xs[i];
-            final y = ds.ys[i];
-            if (!x.isFinite || !y.isFinite) continue;
-            final px = _dataToPxX(x, plot);
-            final py = _dataToPxY(y, plot, ds.yAxis);
+            final px = _dataToPxX(ds.xs[i], plot);
+            final py = _dataToPxY(ds.ys[i], plot, ds.yAxis);
+            if (!px.isFinite || !py.isFinite) continue;
             final nextPx = i + 1 < n
                 ? _dataToPxX(ds.xs[i + 1], plot)
                 : px + (i > 0 ? px - _dataToPxX(ds.xs[i - 1], plot) : 10.0);
@@ -978,11 +1012,9 @@ void main() {
           }
         case CurveRenderMode.scatter:
           for (var i = 0; i < n; i++) {
-            final x = ds.xs[i];
-            final y = ds.ys[i];
-            if (!x.isFinite || !y.isFinite) continue;
-            final px = _dataToPxX(x, plot);
-            final py = _dataToPxY(y, plot, ds.yAxis);
+            final px = _dataToPxX(ds.xs[i], plot);
+            final py = _dataToPxY(ds.ys[i], plot, ds.yAxis);
+            if (!px.isFinite || !py.isFinite) continue;
             ctx.beginPath();
             ctx.arc(px, py, math.max(2.5, ds.width + 0.8), 0, math.pi * 2);
             ctx.fill();
@@ -1137,17 +1169,28 @@ void main() {
     ctx.restore();
   }
 
-  double _dataToPxX(double x, _PlotRect plot) =>
-      plot.left + ((x - _viewBounds.xMin) / _viewBounds.xSpan) * plot.width;
+  double _dataToPxX(double x, _PlotRect plot) {
+    final scale = _scene.xAxis.scale;
+    final u = _toAxis(x, scale);
+    if (!u.isFinite) return double.nan;
+    final (uMin, uMax) = _axisRange(_viewBounds.xMin, _viewBounds.xMax, scale);
+    return plot.left + ((u - uMin) / (uMax - uMin)) * plot.width;
+  }
 
   double _dataToPxY(double y, _PlotRect plot, YAxisSide side) {
-    final minY = side == YAxisSide.right
+    final scale = side == YAxisSide.right
+        ? (_scene.y2Axis?.scale ?? AxisScale.linear)
+        : _scene.yAxis.scale;
+    final v = _toAxis(y, scale);
+    if (!v.isFinite) return double.nan;
+    final rawMin = side == YAxisSide.right
         ? (_viewBounds.y2Min ?? _viewBounds.yMin)
         : _viewBounds.yMin;
-    final spanY = side == YAxisSide.right
-        ? (_viewBounds.y2Span ?? _viewBounds.ySpan)
-        : _viewBounds.ySpan;
-    return plot.top + plot.height - ((y - minY) / spanY) * plot.height;
+    final rawMax = side == YAxisSide.right
+        ? (_viewBounds.y2Max ?? _viewBounds.yMax)
+        : _viewBounds.yMax;
+    final (vMin, vMax) = _axisRange(rawMin, rawMax, scale);
+    return plot.top + plot.height - ((v - vMin) / (vMax - vMin)) * plot.height;
   }
 
   double _dataToNdcX(double x, _PlotRect plot) {
@@ -1164,20 +1207,39 @@ void main() {
     if (_scene.initialBounds != null && _scene.initialBounds!.isValid) {
       return b;
     }
-    final padX = b.xSpan * 0.05;
-    final padY = b.ySpan * 0.08;
+    double padMin(double minV, double maxV, AxisScale scale) {
+      if (scale == AxisScale.log10) {
+        final safeMax = maxV > 0 ? maxV : 10.0;
+        final safeMin = minV > 0 ? minV : math.max(1e-6, safeMax * 1e-6);
+        return safeMin * 0.9;
+      }
+      return minV - (maxV - minV) * 0.05;
+    }
+
+    double padMax(double minV, double maxV, AxisScale scale) {
+      if (scale == AxisScale.log10) {
+        final safeMax = maxV > 0 ? maxV : 10.0;
+        return safeMax * 1.1;
+      }
+      return maxV + (maxV - minV) * 0.05;
+    }
+
+    final xMin = _scene.xAxis.min ?? padMin(b.xMin, b.xMax, _scene.xAxis.scale);
+    final xMax = _scene.xAxis.max ?? padMax(b.xMin, b.xMax, _scene.xAxis.scale);
+    final yMin = _scene.yAxis.min ?? padMin(b.yMin, b.yMax, _scene.yAxis.scale);
+    final yMax = _scene.yAxis.max ?? padMax(b.yMin, b.yMax, _scene.yAxis.scale);
     var y2Min = b.y2Min;
     var y2Max = b.y2Max;
     if (y2Min != null && y2Max != null) {
-      final padY2 = (y2Max - y2Min) * 0.08;
-      if (_scene.y2Axis?.min == null) y2Min -= padY2;
-      if (_scene.y2Axis?.max == null) y2Max += padY2;
+      final y2Scale = _scene.y2Axis?.scale ?? AxisScale.linear;
+      if (_scene.y2Axis?.min == null) y2Min = padMin(y2Min, y2Max, y2Scale);
+      if (_scene.y2Axis?.max == null) y2Max = padMax(b.y2Min!, y2Max, y2Scale);
     }
     return Bounds2D(
-      xMin: _scene.xAxis.min ?? (b.xMin - padX),
-      xMax: _scene.xAxis.max ?? (b.xMax + padX),
-      yMin: _scene.yAxis.min ?? (b.yMin - padY),
-      yMax: _scene.yAxis.max ?? (b.yMax + padY),
+      xMin: xMin,
+      xMax: xMax,
+      yMin: yMin,
+      yMax: yMax,
       y2Min: y2Min,
       y2Max: y2Max,
     );
@@ -1219,21 +1281,34 @@ void main() {
       final plot = _plotRect();
       if (_dragging && _dragStartBounds != null) {
         final start = _dragStartBounds!;
-        final dx = (e.offsetX - _dragStartX) / plot.width * start.xSpan;
-        final dy = (e.offsetY - _dragStartY) / plot.height * start.ySpan;
+        final (suMin, suMax) = _axisRange(
+          start.xMin,
+          start.xMax,
+          _scene.xAxis.scale,
+        );
+        final (svMin, svMax) = _axisRange(
+          start.yMin,
+          start.yMax,
+          _scene.yAxis.scale,
+        );
+        final du = (e.offsetX - _dragStartX) / plot.width * (suMax - suMin);
+        final dv = (e.offsetY - _dragStartY) / plot.height * (svMax - svMin);
         var y2Min = start.y2Min;
         var y2Max = start.y2Max;
         if (y2Min != null && y2Max != null) {
-          final dy2 = (e.offsetY - _dragStartY) / plot.height * (y2Max - y2Min);
-          y2Min += dy2;
-          y2Max += dy2;
+          final y2Scale = _scene.y2Axis?.scale ?? AxisScale.linear;
+          final (sv2Min, sv2Max) = _axisRange(y2Min, y2Max, y2Scale);
+          final dv2 =
+              (e.offsetY - _dragStartY) / plot.height * (sv2Max - sv2Min);
+          y2Min = _fromAxis(sv2Min + dv2, y2Scale);
+          y2Max = _fromAxis(sv2Max + dv2, y2Scale);
         }
         _cancelRefinement();
         _viewBounds = Bounds2D(
-          xMin: start.xMin - dx,
-          xMax: start.xMax - dx,
-          yMin: start.yMin + dy,
-          yMax: start.yMax + dy,
+          xMin: _fromAxis(suMin - du, _scene.xAxis.scale),
+          xMax: _fromAxis(suMax - du, _scene.xAxis.scale),
+          yMin: _fromAxis(svMin + dv, _scene.yAxis.scale),
+          yMax: _fromAxis(svMax + dv, _scene.yAxis.scale),
           y2Min: y2Min,
           y2Max: y2Max,
         );
@@ -1258,17 +1333,36 @@ void main() {
         return;
       }
 
-      final x =
-          _viewBounds.xMin +
-          ((e.offsetX - plot.left) / plot.width) * _viewBounds.xSpan;
-      final y =
-          _viewBounds.yMax -
-          ((e.offsetY - plot.top) / plot.height) * _viewBounds.ySpan;
+      final (uMin, uMax) = _axisRange(
+        _viewBounds.xMin,
+        _viewBounds.xMax,
+        _scene.xAxis.scale,
+      );
+      final (vMin, vMax) = _axisRange(
+        _viewBounds.yMin,
+        _viewBounds.yMax,
+        _scene.yAxis.scale,
+      );
+      final x = _fromAxis(
+        uMin + ((e.offsetX - plot.left) / plot.width) * (uMax - uMin),
+        _scene.xAxis.scale,
+      );
+      final y = _fromAxis(
+        vMax - ((e.offsetY - plot.top) / plot.height) * (vMax - vMin),
+        _scene.yAxis.scale,
+      );
       double? y2;
       if (_viewBounds.y2Min != null && _viewBounds.y2Max != null) {
-        y2 =
-            _viewBounds.y2Max! -
-            ((e.offsetY - plot.top) / plot.height) * _viewBounds.y2Span!;
+        final y2Scale = _scene.y2Axis?.scale ?? AxisScale.linear;
+        final (v2Min, v2Max) = _axisRange(
+          _viewBounds.y2Min!,
+          _viewBounds.y2Max!,
+          y2Scale,
+        );
+        y2 = _fromAxis(
+          v2Max - ((e.offsetY - plot.top) / plot.height) * (v2Max - v2Min),
+          y2Scale,
+        );
       }
       _probe = Probe2D(x: x, y: y, y2: y2);
       onProbeChanged?.call(_probe);
@@ -1305,26 +1399,38 @@ void main() {
       final fx = ((e.offsetX - plot.left) / plot.width).clamp(0.0, 1.0);
       final fy = ((e.offsetY - plot.top) / plot.height).clamp(0.0, 1.0);
 
-      final anchorX = _viewBounds.xMin + fx * _viewBounds.xSpan;
-      final anchorY = _viewBounds.yMax - fy * _viewBounds.ySpan;
+      final (uMin, uMax) = _axisRange(
+        _viewBounds.xMin,
+        _viewBounds.xMax,
+        _scene.xAxis.scale,
+      );
+      final (vMin, vMax) = _axisRange(
+        _viewBounds.yMin,
+        _viewBounds.yMax,
+        _scene.yAxis.scale,
+      );
+      final anchorU = uMin + fx * (uMax - uMin);
+      final anchorV = vMax - fy * (vMax - vMin);
 
-      final newXSpan = _viewBounds.xSpan * factor;
-      final newYSpan = _viewBounds.ySpan * factor;
+      final newUSpan = (uMax - uMin) * factor;
+      final newVSpan = (vMax - vMin) * factor;
 
       var y2Min = _viewBounds.y2Min;
       var y2Max = _viewBounds.y2Max;
       if (y2Min != null && y2Max != null) {
-        final anchorY2 = y2Max - fy * (y2Max - y2Min);
-        final newY2Span = (y2Max - y2Min) * factor;
-        y2Min = anchorY2 - (1.0 - fy) * newY2Span;
-        y2Max = anchorY2 + fy * newY2Span;
+        final y2Scale = _scene.y2Axis?.scale ?? AxisScale.linear;
+        final (v2Min, v2Max) = _axisRange(y2Min, y2Max, y2Scale);
+        final anchorV2 = v2Max - fy * (v2Max - v2Min);
+        final newV2Span = (v2Max - v2Min) * factor;
+        y2Min = _fromAxis(anchorV2 - (1.0 - fy) * newV2Span, y2Scale);
+        y2Max = _fromAxis(anchorV2 + fy * newV2Span, y2Scale);
       }
 
       _viewBounds = Bounds2D(
-        xMin: anchorX - fx * newXSpan,
-        xMax: anchorX + (1.0 - fx) * newXSpan,
-        yMin: anchorY - (1.0 - fy) * newYSpan,
-        yMax: anchorY + fy * newYSpan,
+        xMin: _fromAxis(anchorU - fx * newUSpan, _scene.xAxis.scale),
+        xMax: _fromAxis(anchorU + (1.0 - fx) * newUSpan, _scene.xAxis.scale),
+        yMin: _fromAxis(anchorV - (1.0 - fy) * newVSpan, _scene.yAxis.scale),
+        yMax: _fromAxis(anchorV + fy * newVSpan, _scene.yAxis.scale),
         y2Min: y2Min,
         y2Max: y2Max,
       );
@@ -1372,6 +1478,31 @@ class _TextureEntry {
   final int rows;
 }
 
+double _toAxis(double value, AxisScale scale) => switch (scale) {
+  AxisScale.linear => value,
+  AxisScale.log10 => value > 0 ? math.log(value) / math.ln10 : double.nan,
+};
+
+double _fromAxis(double axisValue, AxisScale scale) => switch (scale) {
+  AxisScale.linear => axisValue,
+  AxisScale.log10 => math.pow(10.0, axisValue).toDouble(),
+};
+
+(double, double) _axisRange(double minVal, double maxVal, AxisScale scale) {
+  if (scale == AxisScale.linear) return (minVal, maxVal);
+  final safeMax = maxVal > 0 ? maxVal : 10.0;
+  final safeMin = minVal > 0 ? minVal : math.max(1e-6, safeMax * 1e-6);
+  final lo = math.log(safeMin) / math.ln10;
+  final hi = math.log(safeMax) / math.ln10;
+  return hi > lo ? (lo, hi) : (lo - 0.5, lo + 0.5);
+}
+
+int _logTickPrecision(double value) {
+  if (value <= 0 || !value.isFinite) return 0;
+  if (value >= 1.0) return 0;
+  return (-(math.log(value) / math.ln10).floor()).clamp(0, 6);
+}
+
 int _tickPrecision(List<double> ticks) {
   if (ticks.length < 2) return 0;
   final step = (ticks[1] - ticks[0]).abs();
@@ -1385,9 +1516,35 @@ List<double> _computeTicks(
   double maxVal,
   int targetCount, {
   bool isInteger = false,
+  AxisScale scale = AxisScale.linear,
 }) {
   if (!minVal.isFinite || !maxVal.isFinite || maxVal <= minVal) {
     return const <double>[];
+  }
+  if (scale == AxisScale.log10) {
+    final (uMin, uMax) = _axisRange(minVal, maxVal, scale);
+    final eMin = uMin.floor();
+    final eMax = uMax.ceil();
+    final decades = eMax - eMin;
+    final step = decades > 10 ? (decades / 6).ceil() : 1;
+    final ticks = <double>[];
+    for (var e = eMin; e <= eMax; e += step) {
+      final base = math.pow(10.0, e).toDouble();
+      if (base >= minVal * (1 - 1e-9) && base <= maxVal * (1 + 1e-9)) {
+        ticks.add(base);
+      }
+      if (decades < 3) {
+        for (final mult in const [2.0, 5.0]) {
+          final v = mult * base;
+          if (v >= minVal * (1 - 1e-9) && v <= maxVal * (1 + 1e-9)) {
+            ticks.add(v);
+          }
+        }
+      }
+      if (ticks.length > 32) break;
+    }
+    ticks.sort();
+    return ticks;
   }
   final span = maxVal - minVal;
   final rawStep = span / math.max(1, targetCount);

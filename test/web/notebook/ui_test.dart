@@ -116,6 +116,19 @@ void main() {
           xs: [1, 2, 2, 3, 4, 5],
           bins: 4,
         ),
+        const PlotValue(
+          expressions: [],
+          variable: 'x',
+          minX: 1,
+          maxX: 100,
+          minY: 1,
+          maxY: 10000,
+          plotKind: PlotKind.scatter2d,
+          xs: [1, 10, 100],
+          ys: [1, 100, 10000],
+          logX: true,
+          logY: true,
+        ),
       ];
 
       for (final p in plots) {
