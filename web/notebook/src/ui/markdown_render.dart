@@ -21,40 +21,44 @@ final class MarkdownRenderer {
     String source,
     NotebookDocument doc, {
     CommandRegistry? registry,
+    Map<String, CalcValue>? precomputed,
   }) {
     final blocks = MarkdownParser.parseBlocks(source);
     if (blocks.isEmpty) {
       return '<p class="nb-md-empty">Empty text cell — click to write Markdown or \$math\$.</p>';
     }
-    return [for (final b in blocks) _renderBlock(b, doc, registry)].join('\n');
+    return [for (final b in blocks) _renderBlock(b, doc, registry, precomputed)]
+        .join('\n');
   }
 
   static String _renderBlock(
     MdBlock block,
     NotebookDocument doc,
     CommandRegistry? registry,
+    Map<String, CalcValue>? precomputed,
   ) => switch (block) {
     MdHeading(:final level, :final inlines) =>
-      '<h$level>${_renderInlines(inlines, doc, registry)}</h$level>',
+      '<h$level>${_renderInlines(inlines, doc, registry, precomputed)}</h$level>',
     MdParagraph(:final inlines) =>
-      '<p>${_renderInlines(inlines, doc, registry)}</p>',
+      '<p>${_renderInlines(inlines, doc, registry, precomputed)}</p>',
     MdCodeBlock(:final language, :final code) =>
       language == 'math'
           ? '<pre class="nb-md-code"><code>${SyntaxHighlighter.highlightMathHtml(code, registry: registry, env: doc.env)}</code></pre>'
           : '<pre class="nb-md-code"><code>${escapeHtml(code)}</code></pre>',
     MdBlockquote(:final blocks) =>
-      '<blockquote>${[for (final b in blocks) _renderBlock(b, doc, registry)].join('\n')}</blockquote>',
+      '<blockquote>${[for (final b in blocks) _renderBlock(b, doc, registry, precomputed)].join('\n')}</blockquote>',
     MdUnorderedList(:final items) =>
-      '<ul>${[for (final item in items) '<li>${_renderInlines(item, doc, registry)}</li>'].join()}</ul>',
+      '<ul>${[for (final item in items) '<li>${_renderInlines(item, doc, registry, precomputed)}</li>'].join()}</ul>',
     MdOrderedList(:final items, :final start) =>
-      '<ol start="$start">${[for (final item in items) '<li>${_renderInlines(item, doc, registry)}</li>'].join()}</ol>',
+      '<ol start="$start">${[for (final item in items) '<li>${_renderInlines(item, doc, registry, precomputed)}</li>'].join()}</ol>',
     MdTable(:final headers, :final rows) => () {
       final th = [
-        for (final h in headers) '<th>${_renderInlines(h, doc, registry)}</th>',
+        for (final h in headers)
+          '<th>${_renderInlines(h, doc, registry, precomputed)}</th>',
       ].join();
       final trs = [
         for (final r in rows)
-          '<tr>${[for (final cell in r) '<td>${_renderInlines(cell, doc, registry)}</td>'].join()}</tr>',
+          '<tr>${[for (final cell in r) '<td>${_renderInlines(cell, doc, registry, precomputed)}</td>'].join()}</tr>',
       ].join();
       return '<table><thead><tr>$th</tr></thead><tbody>$trs</tbody></table>';
     }(),
@@ -67,26 +71,37 @@ final class MarkdownRenderer {
     List<MdInline> inlines,
     NotebookDocument doc,
     CommandRegistry? registry,
-  ) => [for (final i in inlines) _renderInline(i, doc, registry)].join();
+    Map<String, CalcValue>? precomputed,
+  ) =>
+      [for (final i in inlines) _renderInline(i, doc, registry, precomputed)]
+          .join();
 
   static String _renderInline(
     MdInline inline,
     NotebookDocument doc,
     CommandRegistry? registry,
+    Map<String, CalcValue>? precomputed,
   ) => switch (inline) {
     MdText(:final text) => escapeHtml(text),
     MdBold(:final children) =>
-      '<strong>${_renderInlines(children, doc, registry)}</strong>',
+      '<strong>${_renderInlines(children, doc, registry, precomputed)}</strong>',
     MdItalic(:final children) =>
-      '<em>${_renderInlines(children, doc, registry)}</em>',
+      '<em>${_renderInlines(children, doc, registry, precomputed)}</em>',
     MdStrike(:final children) =>
-      '<del>${_renderInlines(children, doc, registry)}</del>',
+      '<del>${_renderInlines(children, doc, registry, precomputed)}</del>',
     MdCodeSpan(:final code) => '<code>${escapeHtml(code)}</code>',
     MdLink(:final label, :final url) =>
-      '<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${_renderInlines(label, doc, registry)}</a>',
+      '<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${_renderInlines(label, doc, registry, precomputed)}</a>',
     MdInlineMath(:final exprText) => _renderMathMl(exprText, display: false),
     MdInterpolation(:final target, :final resultId, :final symbol) =>
-      _renderInterpolation(target, resultId, symbol, doc, registry),
+      _renderInterpolation(
+        target,
+        resultId,
+        symbol,
+        doc,
+        registry,
+        precomputed,
+      ),
   };
 
   static String _renderInterpolation(
@@ -95,9 +110,15 @@ final class MarkdownRenderer {
     String? symbol,
     NotebookDocument doc,
     CommandRegistry? registry,
+    Map<String, CalcValue>? precomputed,
   ) {
     CalcValue? val;
-    if (resultId != null) {
+    if (precomputed != null) {
+      val = precomputed[target];
+      if (val is ErrorValue) {
+        return '<span class="nb-interp nb-interp-missing" title="${escapeHtml(val.message)}">{{${escapeHtml(target)}}}</span>';
+      }
+    } else if (resultId != null) {
       val = doc.lookupResult(resultId);
     } else if (symbol != null && doc.env.variables.containsKey(symbol)) {
       val = doc.env.variables[symbol];

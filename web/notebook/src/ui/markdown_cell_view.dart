@@ -95,6 +95,7 @@ final class MarkdownCellView {
       cell.source,
       document,
       registry: registry,
+      precomputed: cell.interpolatedValues,
     );
     if (_renderedSource == cell.source && _renderedHtml == nextHtml) {
       return;
@@ -157,6 +158,7 @@ final class MarkdownCellView {
         cell.source,
         document,
         registry: registry,
+        precomputed: cell.interpolatedValues,
       );
       _mountProse(html);
     }

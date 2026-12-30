@@ -1,4 +1,5 @@
 import '../engine/evaluator.dart';
+import '../language/markdown.dart';
 import '../model/environment.dart';
 import '../model/notebook.dart';
 import '../model/value.dart';
@@ -338,14 +339,47 @@ final class WorkerDispatcher {
     _refreshMarkdownCells();
   }
 
+  static final RegExp _bareIdentRe = RegExp(r'^[a-zA-Z_]\w*$');
+  static final RegExp _resultRefRe = RegExp(r'^r\[(\d+)\]$');
+  static const Set<String> _builtinConstants = {'pi', 'e', 'i', 'infinity'};
+
   void _refreshMarkdownCells() {
     for (final c in document.cells) {
       if (c is MarkdownCell) {
-        c
-          ..refreshReferences()
-          ..stale = false;
+        _refreshMarkdownCell(c);
       }
     }
+  }
+
+  void _refreshMarkdownCell(MarkdownCell cell) {
+    cell
+      ..refreshReferences()
+      ..stale = false;
+    final next = <String, CalcValue>{};
+    for (final target in MarkdownParser.extractInterpolations(cell.source)) {
+      final rMatch = _resultRefRe.firstMatch(target);
+      if (rMatch != null) {
+        final id = int.parse(rMatch.group(1)!);
+        final resolved = document.lookupResult(id);
+        if (resolved != null) next[target] = resolved;
+      } else if (document.env.variables.containsKey(target)) {
+        next[target] = document.env.variables[target]!;
+      } else if (_bareIdentRe.hasMatch(target) &&
+          !_builtinConstants.contains(target)) {
+        continue;
+      } else {
+        final evaluator = NotebookEvaluator(
+          env: document.env.clone(),
+          registry: _evaluator.registry,
+        );
+        final res = evaluator.evaluate(
+          target,
+          lookupResult: document.lookupResult,
+        );
+        next[target] = res.value;
+      }
+    }
+    cell.interpolatedValues = next;
   }
 
   Map<String, Object?> _handleInsertMarkdown(Map<String, Object?> req) {
@@ -353,6 +387,7 @@ final class WorkerDispatcher {
     final source = req['source'] as String? ?? '';
     final index = (req['index'] as num?)?.toInt();
     final cell = document.insertMarkdownCell(source, index: index);
+    _refreshMarkdownCell(cell);
     return {'insertedUid': cell.uid, ..._snapshotPayload()};
   }
 
@@ -362,10 +397,8 @@ final class WorkerDispatcher {
     final source = req['source']! as String;
     final cell = document.cellByUid(uid);
     if (cell is MarkdownCell) {
-      cell
-        ..source = source
-        ..stale = false
-        ..refreshReferences();
+      cell.source = source;
+      _refreshMarkdownCell(cell);
     }
     return _snapshotPayload();
   }
@@ -483,6 +516,8 @@ final class WorkerDispatcher {
       _propagateDependents(
         extraChangedSymbols: {...removedSymbols, ...removedFunctions},
       );
+    } else if (converted is MarkdownCell) {
+      _refreshMarkdownCell(converted);
     }
     return {'convertedUid': converted?.uid, ..._snapshotPayload()};
   }
@@ -512,12 +547,9 @@ final class WorkerDispatcher {
         } else {
           _evaluateMathCell(cell);
         }
-      } else if (cell is MarkdownCell) {
-        cell
-          ..refreshReferences()
-          ..stale = false;
       }
     }
+    _refreshMarkdownCells();
     return _snapshotPayload();
   }
 

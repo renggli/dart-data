@@ -131,6 +131,12 @@ final class MarkdownParser {
   static final RegExp _embeddedResultRefRe = RegExp(r'\br\[(\d+)\]');
   static final RegExp _identRe = RegExp(r'\b[a-zA-Z_]\w*\b');
 
+  /// Extracts unique trimmed `{{...}}` interpolation target strings from a
+  /// Markdown source string.
+  static Set<String> extractInterpolations(String source) => {
+    for (final m in _interpRe.allMatches(source)) m.group(1)!.trim(),
+  };
+
   /// Extracts `r[n]` result IDs and identifier symbol names referenced inside
   /// `{{...}}` interpolations in a Markdown source string.
   static ({Set<int> results, Set<String> symbols}) extractReferences(

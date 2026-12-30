@@ -311,5 +311,56 @@ void main() {
             .equals('cos(x)');
       },
     );
+
+    test('precomputes Markdown interpolations inside worker', () {
+      final dispatcher = WorkerDispatcher();
+      final aUid =
+          dispatcher.handle({
+                'id': 1,
+                'type': 'evalCell',
+                'source': 'k := 3',
+              })['evaluatedUid']!
+              as String;
+      final mdUid =
+          dispatcher.handle({
+                'id': 2,
+                'type': 'insertMarkdown',
+                'source': 'k={{k}}, next={{2 * k + 1}}, ref={{r[1]}}, bad={{unknown}}',
+              })['insertedUid']!
+              as String;
+
+      final md = dispatcher.document.cellByUid(mdUid)! as MarkdownCell;
+      check(md.interpolatedValues['k']?.toCanonicalText()).equals('3');
+      check(md.interpolatedValues['2 * k + 1']?.toCanonicalText()).equals('7');
+      check(md.interpolatedValues['r[1]']?.toCanonicalText()).equals('3');
+      check(md.interpolatedValues.containsKey('unknown')).isFalse;
+
+      // Updating upstream cell refreshes cached interpolations automatically
+      dispatcher.handle({
+        'id': 3,
+        'type': 'evalCell',
+        'uid': aUid,
+        'source': 'k := 10',
+      });
+      check(md.interpolatedValues['k']?.toCanonicalText()).equals('10');
+      check(md.interpolatedValues['2 * k + 1']?.toCanonicalText()).equals('21');
+
+      // Updating markdown source refreshes cache
+      dispatcher.handle({
+        'id': 4,
+        'type': 'updateMarkdown',
+        'uid': mdUid,
+        'source': 'Squared: {{k^2}}',
+      });
+      check(md.interpolatedValues.keys.toList()).deepEquals(['k^2']);
+      check(md.interpolatedValues['k^2']?.toCanonicalText()).equals('100');
+
+      // Serialization round-trips cached interpolatedValues
+      final restored = NotebookDocument()
+        ..loadFromJson(dispatcher.document.toJson());
+      final restoredMd = restored.cellByUid(mdUid)! as MarkdownCell;
+      check(restoredMd.interpolatedValues['k^2']?.toCanonicalText())
+          .equals('100');
+    });
   });
 }

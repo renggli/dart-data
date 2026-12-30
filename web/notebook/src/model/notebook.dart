@@ -20,25 +20,35 @@ final class MarkdownCell extends NotebookCell {
     required super.source,
     this.referencedResults = const {},
     this.referencedSymbols = const {},
+    Map<String, CalcValue>? interpolatedValues,
     this.stale = false,
-  });
+  }) : interpolatedValues = interpolatedValues ?? {};
 
-  factory fromJson(Map<String, Object?> json) => MarkdownCell(
-    uid: json['uid']! as String,
-    source: json['source']! as String,
-    referencedResults: {
-      for (final r in json['referencedResults'] as List<Object?>? ?? const [])
-        (r! as num).toInt(),
-    },
-    referencedSymbols: {
-      for (final s in json['referencedSymbols'] as List<Object?>? ?? const [])
-        s! as String,
-    },
-    stale: json['stale'] as bool? ?? false,
-  );
+  factory fromJson(Map<String, Object?> json) {
+    final rawInterp =
+        json['interpolatedValues'] as Map<String, Object?>? ?? const {};
+    return MarkdownCell(
+      uid: json['uid']! as String,
+      source: json['source']! as String,
+      referencedResults: {
+        for (final r in json['referencedResults'] as List<Object?>? ?? const [])
+          (r! as num).toInt(),
+      },
+      referencedSymbols: {
+        for (final s in json['referencedSymbols'] as List<Object?>? ?? const [])
+          s! as String,
+      },
+      interpolatedValues: {
+        for (final entry in rawInterp.entries)
+          entry.key: valueFromJson(entry.value! as Map<String, Object?>),
+      },
+      stale: json['stale'] as bool? ?? false,
+    );
+  }
 
   Set<int> referencedResults;
   Set<String> referencedSymbols;
+  Map<String, CalcValue> interpolatedValues;
   bool stale;
 
   void refreshReferences() {
@@ -54,6 +64,11 @@ final class MarkdownCell extends NotebookCell {
     'source': source,
     'referencedResults': referencedResults.toList(),
     'referencedSymbols': referencedSymbols.toList(),
+    if (interpolatedValues.isNotEmpty)
+      'interpolatedValues': {
+        for (final entry in interpolatedValues.entries)
+          entry.key: valueToJson(entry.value),
+      },
     'stale': stale,
   };
 }
