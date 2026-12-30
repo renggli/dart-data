@@ -25,8 +25,11 @@ final class NotebookApp {
       onBusyStateChanged: _onBusyChanged,
       onStateUpdated: _onStateUpdated,
     );
-    _init();
+    ready = _init();
   }
+
+  /// Completes once initial views, storage hydration, and shortcuts are wired.
+  late final Future<void> ready;
 
   static const String _rightOpenKey = 'data_notebook_right_open';
 
@@ -44,7 +47,6 @@ final class NotebookApp {
 
   String? _activeFileId;
   bool _suppressAutoSave = false;
-  bool _storageWarned = false;
   Timer? _saveDebounceTimer;
 
   bool get _isRightOpen =>
@@ -55,16 +57,6 @@ final class NotebookApp {
       _client,
       onFocusChanged: () => _leftSidebar.render(),
       onLoadExample: _loadExampleIntoCurrentOrNew,
-    );
-
-    _palette = CommandPalette(
-      registry: _client.registry,
-      env: _client.env,
-      actions: _buildPaletteActions(),
-      onInsert: (snippet) async {
-        final uid = await _client.evalCell(snippet);
-        _notebookView.focusCell(uid);
-      },
     );
 
     _findBar = FindBar(
@@ -172,6 +164,16 @@ final class NotebookApp {
       },
     );
 
+    _palette = CommandPalette(
+      registry: _client.registry,
+      env: _client.env,
+      actions: _buildPaletteActions(),
+      onInsert: (snippet) async {
+        final uid = await _client.evalCell(snippet);
+        _notebookView.focusCell(uid);
+      },
+    );
+
     _wireHeader();
     _initSidebars();
 
@@ -185,6 +187,7 @@ final class NotebookApp {
     _notebookView.setExamples(examples);
 
     // Load persisted notebook, shared Markdown URL, or bootstrap initial file
+    await NotebookPersistence.init();
     final initial = NotebookPersistence.loadInitial();
     if (initial.sharedMarkdown != null && initial.entry != null) {
       _activeFileId = initial.entry!.id;
@@ -333,7 +336,7 @@ final class NotebookApp {
       description: 'Search and replace text across all cells.',
       category: 'Edit',
       shortcut: '⌘F',
-      onRun: _findBar.open,
+      onRun: () => _findBar.open(),
     ),
     PaletteAction(
       id: 'undo',
@@ -495,19 +498,9 @@ final class NotebookApp {
       _suppressAutoSave = false;
     }
     if (_activeFileId != null) {
-      _saveActiveFile(_activeFileId!);
+      NotebookPersistence.saveFile(_activeFileId!, _client.document);
     }
     _leftSidebar.render();
-  }
-
-  void _saveActiveFile(String fileId) {
-    final ok = NotebookPersistence.saveFile(fileId, _client.document);
-    if (ok) {
-      _storageWarned = false;
-    } else if (!_storageWarned) {
-      _storageWarned = true;
-      showToast('Storage quota exceeded — export notebook to avoid data loss');
-    }
   }
 
   String _downloadBaseName() {
@@ -604,11 +597,11 @@ final class NotebookApp {
       if (liveControl) {
         _saveDebounceTimer = Timer(const Duration(milliseconds: 400), () {
           if (_activeFileId == fileId) {
-            _saveActiveFile(fileId);
+            NotebookPersistence.saveFile(fileId, _client.document);
           }
         });
       } else {
-        _saveActiveFile(fileId);
+        NotebookPersistence.saveFile(fileId, _client.document);
       }
     }
     _notebookView.render();

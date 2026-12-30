@@ -11,6 +11,7 @@ import '../../../web/notebook/src/engine/commands.dart';
 import '../../../web/notebook/src/model/environment.dart';
 import '../../../web/notebook/src/model/notebook.dart';
 import '../../../web/notebook/src/model/value.dart';
+import '../../../web/notebook/src/ui/app.dart';
 import '../../../web/notebook/src/ui/control_view.dart';
 import '../../../web/notebook/src/ui/find_bar.dart';
 import '../../../web/notebook/src/ui/markdown_cell_view.dart';
@@ -259,11 +260,12 @@ void main() {
   });
 
   group('NotebookPersistence', () {
-    test('creates, saves, renames, deletes, and builds compact share URLs', () {
-      web.window.localStorage.clear();
+    test('creates, saves, renames, reloads from IndexedDB, deletes, and builds compact share URLs', () async {
+      await NotebookPersistence.init();
+      await NotebookPersistence.clearAll();
       final entry = NotebookPersistence.createFile(name: 'Demo');
       final doc = NotebookDocument()..insertMathCell('2 + 3');
-      check(NotebookPersistence.saveFile(entry.id, doc)).isTrue;
+      NotebookPersistence.saveFile(entry.id, doc);
 
       NotebookPersistence.renameFile(entry.id, 'Renamed');
       check(NotebookPersistence.findFile(entry.id)?.name).equals('Renamed');
@@ -273,9 +275,18 @@ void main() {
       check(Uri.decodeComponent(shareUrl.split('#nb=').last))
           .equals('```math\n2 + 3\n```');
 
+      await NotebookPersistence.flush();
+      await NotebookPersistence.init();
+      final reloaded = NotebookPersistence.findFile(entry.id);
+      check(reloaded).isNotNull();
+      check(reloaded!.name).equals('Renamed');
+      check(reloaded.cellCount).equals(1);
+      check(NotebookPersistence.activeFileId()).equals(entry.id);
+
       NotebookPersistence.deleteFile(entry.id);
+      await NotebookPersistence.flush();
       check(NotebookPersistence.findFile(entry.id)).isNull;
-      web.window.localStorage.clear();
+      await NotebookPersistence.clearAll();
     });
   });
 
@@ -309,5 +320,47 @@ void main() {
       bar.close();
       check(bar.isOpen).isFalse;
     });
+  });
+
+  group('NotebookApp', () {
+    test(
+      'initializes without late-initialization errors and mounts UI',
+      () async {
+        await NotebookPersistence.init();
+        await NotebookPersistence.clearAll();
+
+        final mounted = <web.Element>[];
+        web.Element mount(String tag, String id) {
+          final el = web.document.createElement(tag)..id = id;
+          web.document.body!.append(el);
+          mounted.add(el);
+          return el;
+        }
+
+        mount('span', 'nb-busy');
+        mount('button', 'nb-palette-btn');
+        mount('button', 'nb-undo');
+        mount('button', 'nb-redo');
+        mount('button', 'nb-help-btn');
+        final left = mount('aside', 'nb-left-sidebar');
+        final right = mount('aside', 'nb-right-sidebar');
+        final main = mount('div', 'notebook-mount');
+
+        try {
+          final app = NotebookApp();
+          await app.ready;
+          check(left.children.length).isGreaterThan(0);
+          check(right.children.length).isGreaterThan(0);
+          check(main.children.length).isGreaterThan(0);
+        } finally {
+          for (final el in mounted) {
+            el.remove();
+          }
+          web.document.querySelector('.nb-palette-backdrop')?.remove();
+          web.document.querySelector('.nb-find-bar')?.remove();
+          await NotebookPersistence.clearAll();
+        }
+      },
+    );
   });
 }

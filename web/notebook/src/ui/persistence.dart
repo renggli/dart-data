@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:js_interop';
 
 import 'package:web/web.dart' as web;
 
@@ -35,102 +37,139 @@ final class StoredNotebookEntry {
   };
 }
 
-/// Multi-document `localStorage` store and URL-hash sharing helpers.
+/// Multi-document IndexedDB notebook store and URL-hash sharing helpers.
+///
+/// Hydrates an in-memory cache via [init] so synchronous UI reads stay fast
+/// while mutations persist asynchronously to IndexedDB.
 final class NotebookPersistence {
   const new _();
 
-  static const String _filesKey = 'data_notebook_files_v2';
-  static const String _activeKey = 'data_notebook_active_v2';
+  static const String _dbName = 'data_notebook_db';
+  static const int _dbVersion = 1;
+  static const String _filesStore = 'files';
+  static const String _metaStore = 'meta';
+  static const String _activeKey = 'active';
   static const String _hashPrefix = '#nb=';
 
-  static List<StoredNotebookEntry> listFiles() {
-    try {
-      final raw = web.window.localStorage.getItem(_filesKey);
-      if (raw == null || raw.isEmpty) return [];
-      final list = jsonDecode(raw) as List<Object?>;
-      return [
-        for (final item in list)
-          if (item is Map)
-            StoredNotebookEntry.fromJson(item.cast<String, Object?>()),
-      ];
-    } on Object {
-      return [];
-    }
-  }
+  static final List<StoredNotebookEntry> _files = [];
+  static String? _activeId;
+  static web.IDBDatabase? _db;
+  static Future<void> _pendingWrite = Future<void>.value();
 
-  static bool _writeFiles(List<StoredNotebookEntry> entries) {
+  /// Opens IndexedDB and hydrates the in-memory notebook cache.
+  static Future<void> init() async {
+    await _pendingWrite;
+    _db?.close();
+    _db = null;
+    _files.clear();
+    _activeId = null;
+
     try {
-      web.window.localStorage.setItem(
-        _filesKey,
-        jsonEncode([for (final e in entries) e.toJson()]),
+      final db = await _openDatabase();
+      _db = db;
+      final tx = db.transaction(
+        [_filesStore.toJS, _metaStore.toJS].toJS,
+        'readonly',
       );
-      return true;
+      final rawFiles = await _awaitRequest(
+        tx.objectStore(_filesStore).getAll(),
+      );
+      if (rawFiles != null) {
+        final list = (rawFiles as JSArray<JSAny?>).toDart;
+        for (final item in list) {
+          if (item == null) continue;
+          final rawJson = (item as JSString).toDart;
+          final map = (jsonDecode(rawJson) as Map).cast<String, Object?>();
+          _files.add(StoredNotebookEntry.fromJson(map));
+        }
+        _files.sort((a, b) => b.updatedAtMs.compareTo(a.updatedAtMs));
+      }
+      final rawActive = await _awaitRequest(
+        tx.objectStore(_metaStore).get(_activeKey.toJS),
+      );
+      if (rawActive != null) {
+        _activeId = (rawActive as JSString).toDart;
+      }
     } on Object {
-      return false;
+      // If IndexedDB cannot be opened in this environment, keep working in memory.
     }
   }
 
-  static String? activeFileId() {
-    try {
-      return web.window.localStorage.getItem(_activeKey);
-    } on Object {
-      return null;
-    }
+  /// Waits for all queued IndexedDB write transactions to finish.
+  static Future<void> flush() => _pendingWrite;
+
+  /// Clears all persisted notebooks from memory and IndexedDB.
+  static Future<void> clearAll() async {
+    _files.clear();
+    _activeId = null;
+    _enqueueWrite((tx) {
+      tx.objectStore(_filesStore).clear();
+      tx.objectStore(_metaStore).clear();
+    });
+    await _pendingWrite;
   }
+
+  static List<StoredNotebookEntry> listFiles() =>
+      List<StoredNotebookEntry>.of(_files);
+
+  static String? activeFileId() => _activeId;
 
   static void setActiveFileId(String id) {
-    try {
-      web.window.localStorage.setItem(_activeKey, id);
-    } on Object {
-      // Ignore storage errors
-    }
+    _activeId = id;
+    _enqueueWrite((tx) {
+      tx.objectStore(_metaStore).put(id.toJS, _activeKey.toJS);
+    });
   }
 
   static StoredNotebookEntry createFile({
     required String name,
     Map<String, Object?>? snapshot,
   }) {
-    final files = listFiles();
-    final id = 'nb-${DateTime.now().microsecondsSinceEpoch}';
+    final id = _nextId();
     final entry = StoredNotebookEntry(
       id: id,
-      name: _dedupeName(name, files),
+      name: _dedupeName(name, _files),
       updatedAtMs: DateTime.now().millisecondsSinceEpoch,
       snapshot: snapshot ?? NotebookDocument().toJson(),
     );
-    files.insert(0, entry);
-    _writeFiles(files);
-    setActiveFileId(id);
+    _files.insert(0, entry);
+    _activeId = id;
+    final encoded = jsonEncode(entry.toJson()).toJS;
+    _enqueueWrite((tx) {
+      tx.objectStore(_filesStore).put(encoded, id.toJS);
+      tx.objectStore(_metaStore).put(id.toJS, _activeKey.toJS);
+    });
     return entry;
   }
 
-  static bool saveFile(String id, NotebookDocument doc) {
-    final files = listFiles();
-    final idx = files.indexWhere((f) => f.id == id);
+  static void saveFile(String id, NotebookDocument doc) {
+    final idx = _files.indexWhere((f) => f.id == id);
     final snap = doc.toJson();
     final now = DateTime.now().millisecondsSinceEpoch;
-    final bool ok;
+    final StoredNotebookEntry entry;
     if (idx >= 0) {
-      files[idx]
+      entry = _files[idx]
         ..updatedAtMs = now
         ..snapshot = snap;
-      ok = _writeFiles(files);
     } else {
-      final entry = StoredNotebookEntry(
+      entry = StoredNotebookEntry(
         id: id,
-        name: _dedupeName('Untitled Notebook', files),
+        name: _dedupeName('Untitled Notebook', _files),
         updatedAtMs: now,
         snapshot: snap,
       );
-      files.insert(0, entry);
-      ok = _writeFiles(files);
+      _files.insert(0, entry);
     }
-    setActiveFileId(id);
-    return ok;
+    _activeId = id;
+    final encoded = jsonEncode(entry.toJson()).toJS;
+    _enqueueWrite((tx) {
+      tx.objectStore(_filesStore).put(encoded, id.toJS);
+      tx.objectStore(_metaStore).put(id.toJS, _activeKey.toJS);
+    });
   }
 
   static StoredNotebookEntry? findFile(String id) {
-    for (final f in listFiles()) {
+    for (final f in _files) {
       if (f.id == id) return f;
     }
     return null;
@@ -139,34 +178,46 @@ final class NotebookPersistence {
   static void renameFile(String id, String newName) {
     final trimmed = newName.trim();
     if (trimmed.isEmpty) return;
-    final files = listFiles();
-    final idx = files.indexWhere((f) => f.id == id);
-    if (idx < 0) return;
-    files[idx].name = trimmed;
-    _writeFiles(files);
+    final entry = findFile(id);
+    if (entry == null) return;
+    entry.name = trimmed;
+    final encoded = jsonEncode(entry.toJson()).toJS;
+    _enqueueWrite((tx) {
+      tx.objectStore(_filesStore).put(encoded, id.toJS);
+    });
   }
 
   static StoredNotebookEntry deleteFile(String id) {
-    final files = listFiles()..removeWhere((f) => f.id == id);
-    if (files.isEmpty) {
+    _files.removeWhere((f) => f.id == id);
+    StoredNotebookEntry? created;
+    if (_files.isEmpty) {
       final fallback = StoredNotebookEntry(
-        id: 'nb-${DateTime.now().microsecondsSinceEpoch}',
+        id: _nextId(),
         name: 'Untitled Notebook',
         updatedAtMs: DateTime.now().millisecondsSinceEpoch,
         snapshot: NotebookDocument().toJson(),
       );
-      files.add(fallback);
-      _writeFiles(files);
-      setActiveFileId(fallback.id);
-      return fallback;
+      _files.add(fallback);
+      created = fallback;
     }
-    _writeFiles(files);
-    final active = activeFileId();
-    final next = files.firstWhere(
-      (f) => f.id == active,
-      orElse: () => files.first,
+    final next = _files.firstWhere(
+      (f) => f.id == _activeId,
+      orElse: () => _files.first,
     );
-    setActiveFileId(next.id);
+    _activeId = next.id;
+    final encodedFallback = created != null
+        ? jsonEncode(created.toJson()).toJS
+        : null;
+    final fallbackId = created?.id;
+    final nextId = next.id;
+    _enqueueWrite((tx) {
+      final store = tx.objectStore(_filesStore);
+      store.delete(id.toJS);
+      if (encodedFallback != null && fallbackId != null) {
+        store.put(encodedFallback, fallbackId.toJS);
+      }
+      tx.objectStore(_metaStore).put(nextId.toJS, _activeKey.toJS);
+    });
     return next;
   }
 
@@ -190,14 +241,12 @@ final class NotebookPersistence {
         // Fall through to local files
       }
     }
-    final files = listFiles();
-    if (files.isEmpty) {
+    if (_files.isEmpty) {
       return (entry: null, fromShareUrl: false, sharedMarkdown: null);
     }
-    final activeId = activeFileId();
-    final active = files.firstWhere(
-      (f) => f.id == activeId,
-      orElse: () => files.first,
+    final active = _files.firstWhere(
+      (f) => f.id == _activeId,
+      orElse: () => _files.first,
     );
     setActiveFileId(active.id);
     return (entry: active, fromShareUrl: false, sharedMarkdown: null);
@@ -207,6 +256,88 @@ final class NotebookPersistence {
     final encoded = Uri.encodeComponent(doc.toMarkdown());
     final base = web.window.location.href.split('#').first;
     return '$base$_hashPrefix$encoded';
+  }
+
+  static Future<web.IDBDatabase> _openDatabase() {
+    final completer = Completer<web.IDBDatabase>();
+    final req = web.window.indexedDB.open(_dbName, _dbVersion);
+    req.onupgradeneeded = ((web.IDBVersionChangeEvent _) {
+      final db = req.result! as web.IDBDatabase;
+      if (!db.objectStoreNames.contains(_filesStore)) {
+        db.createObjectStore(_filesStore);
+      }
+      if (!db.objectStoreNames.contains(_metaStore)) {
+        db.createObjectStore(_metaStore);
+      }
+    }).toJS;
+    req.onsuccess = ((web.Event _) {
+      if (!completer.isCompleted) {
+        completer.complete(req.result! as web.IDBDatabase);
+      }
+    }).toJS;
+    req.onerror = ((web.Event _) {
+      if (!completer.isCompleted) {
+        completer.completeError(
+          StateError(req.error?.message ?? 'Failed to open IndexedDB'),
+        );
+      }
+    }).toJS;
+    return completer.future;
+  }
+
+  static Future<JSAny?> _awaitRequest(web.IDBRequest req) {
+    final completer = Completer<JSAny?>();
+    req.onsuccess = ((web.Event _) {
+      if (!completer.isCompleted) {
+        completer.complete(req.result);
+      }
+    }).toJS;
+    req.onerror = ((web.Event _) {
+      if (!completer.isCompleted) {
+        completer.completeError(
+          StateError(req.error?.message ?? 'IndexedDB request failed'),
+        );
+      }
+    }).toJS;
+    return completer.future;
+  }
+
+  static void _enqueueWrite(void Function(web.IDBTransaction tx) action) {
+    _pendingWrite = _pendingWrite.then((_) async {
+      final db = _db;
+      if (db == null) return;
+      final completer = Completer<void>();
+      try {
+        final tx = db.transaction(
+          [_filesStore.toJS, _metaStore.toJS].toJS,
+          'readwrite',
+        );
+        tx.oncomplete = ((web.Event _) {
+          if (!completer.isCompleted) completer.complete();
+        }).toJS;
+        tx.onerror = ((web.Event _) {
+          if (!completer.isCompleted) completer.complete();
+        }).toJS;
+        tx.onabort = ((web.Event _) {
+          if (!completer.isCompleted) completer.complete();
+        }).toJS;
+        action(tx);
+      } on Object {
+        if (!completer.isCompleted) completer.complete();
+      }
+      await completer.future;
+    });
+  }
+
+  static String _nextId() {
+    final base = 'nb-${DateTime.now().microsecondsSinceEpoch}';
+    final ids = {for (final f in _files) f.id};
+    if (!ids.contains(base)) return base;
+    var suffix = 2;
+    while (ids.contains('$base-$suffix')) {
+      suffix++;
+    }
+    return '$base-$suffix';
   }
 
   static String _dedupeName(String base, List<StoredNotebookEntry> existing) {
