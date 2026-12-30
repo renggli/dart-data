@@ -88,10 +88,6 @@
   gap: 8px;
 }
 
-.domain-dropdown-menu[hidden] {
-  display: none !important;
-}
-
 .domain-dropdown-header {
   display: flex;
   align-items: center;

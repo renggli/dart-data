@@ -1141,10 +1141,6 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
   height: 24px;
 }
 
-.nb-ctrl-reset[hidden] {
-  display: none !important;
-}
-
 .nb-ctrl-slider-wrap {
   display: flex;
   align-items: center;

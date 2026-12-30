@@ -302,7 +302,9 @@ void main() {
         onSelectCell: (uid) => selected = uid,
         onReplaceCell: (cell, nextSource) async => cell.source = nextSource,
       );
+      check(bar.root.hasAttribute('hidden')).isTrue;
       bar.open();
+      check(bar.root.hasAttribute('hidden')).isFalse;
       final inputs = bar.root.querySelectorAll('input.nb-find-input');
       final findInput = inputs.item(0)! as web.HTMLInputElement;
       final replaceInput = inputs.item(1)! as web.HTMLInputElement;
@@ -319,6 +321,7 @@ void main() {
       check(bar.matchedUids).isEmpty;
       bar.close();
       check(bar.isOpen).isFalse;
+      check(bar.root.hasAttribute('hidden')).isTrue;
     });
   });
 
@@ -352,6 +355,9 @@ void main() {
           check(left.children.length).isGreaterThan(0);
           check(right.children.length).isGreaterThan(0);
           check(main.children.length).isGreaterThan(0);
+          final findBar = web.document.querySelector('.nb-find-bar');
+          check(findBar).isNotNull();
+          check(findBar!.hasAttribute('hidden')).isTrue;
         } finally {
           for (final el in mounted) {
             el.remove();

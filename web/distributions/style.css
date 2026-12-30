@@ -53,12 +53,6 @@
   color: #fff;
 }
 
-.attributes-list[hidden],
-#univariate-eval-panel[hidden],
-#multivariate-eval-panel[hidden] {
-  display: none;
-}
-
 .sampler-card {
   display: flex;
   flex-direction: column;

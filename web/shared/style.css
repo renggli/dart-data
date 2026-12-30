@@ -76,6 +76,10 @@
   padding: 0;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 math {
   line-height: normal;
 }
@@ -977,10 +981,6 @@ body.sidebar-collapsed .main-content {
   transition: opacity 0.15s ease;
 }
 
-.parse-error-popup[hidden] {
-  display: none !important;
-}
-
 .parse-error-caret {
   position: absolute;
   top: -5px;
@@ -1203,10 +1203,6 @@ body.sidebar-collapsed .main-content {
   border: 1px solid var(--border-color);
 }
 
-.segmented-control[hidden] {
-  display: none !important;
-}
-
 .segmented-btn {
   display: inline-flex;
   align-items: center;
@@ -1249,10 +1245,6 @@ body.sidebar-collapsed .main-content {
   display: flex;
   flex-direction: column;
   gap: 2px;
-}
-
-.dropdown-menu[hidden] {
-  display: none !important;
 }
 
 .dropdown-menu-item {
@@ -1642,10 +1634,6 @@ body.sidebar-collapsed .main-content {
   display: flex;
   flex-direction: column;
   gap: 2px;
-}
-
-.graph-context-menu[hidden] {
-  display: none;
 }
 
 .graph-menu-item {
