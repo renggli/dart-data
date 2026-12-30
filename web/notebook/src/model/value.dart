@@ -383,6 +383,8 @@ enum PlotKind {
   ode2d,
   vectorField2d,
   heatmap2d,
+  scatter2d,
+  histogram2d,
   surface3d,
   complex3d,
   vectorField3d,
@@ -411,6 +413,9 @@ final class PlotValue extends CalcValue {
     this.zVariable,
     this.gridSize = 48,
     this.height,
+    this.xs,
+    this.ys,
+    this.bins,
   });
 
   final List<Expr> expressions;
@@ -433,6 +438,9 @@ final class PlotValue extends CalcValue {
   final String? zVariable;
   final int gridSize;
   final double? height;
+  final List<double>? xs;
+  final List<double>? ys;
+  final int? bins;
 
   bool get isParametric => plotKind == PlotKind.parametric2d;
   bool get isComplex =>
@@ -473,6 +481,10 @@ final class PlotValue extends CalcValue {
         return 'vectorfield(${expressions[0]}, ${expressions[1]}, $variable, ${yVariable ?? 'y'}, x: ${fmtBound(minX)}..${fmtBound(maxX)}, y: ${fmtBound(y0)}..${fmtBound(y1)})';
       case PlotKind.heatmap2d when expressions.isNotEmpty:
         return 'heatmap(${expressions.first}, $variable, ${yVariable ?? 'y'}, x: ${fmtBound(minX)}..${fmtBound(maxX)}, y: ${fmtBound(y0)}..${fmtBound(y1)})';
+      case PlotKind.scatter2d when xs != null && ys != null:
+        return 'scatter([${xs!.map(fmtBound).join(', ')}], [${ys!.map(fmtBound).join(', ')}])';
+      case PlotKind.histogram2d when xs != null:
+        return 'histogram([${xs!.map(fmtBound).join(', ')}], bins: ${bins ?? 15})';
       case PlotKind.ode2d when expressions.isNotEmpty:
         return 'ode(${expressions.first}, ${yVariable ?? 'y'}, $variable, y0: ${fmtBound(odeY0 ?? 1.0)}, t: ${fmtBound(minX)}..${fmtBound(maxX)})';
       default:
@@ -525,7 +537,10 @@ final class PlotValue extends CalcValue {
           gridSize == other.gridSize &&
           title == other.title &&
           height == other.height &&
-          const ListEquality<Expr>().equals(expressions, other.expressions));
+          bins == other.bins &&
+          const ListEquality<Expr>().equals(expressions, other.expressions) &&
+          const ListEquality<double>().equals(xs, other.xs) &&
+          const ListEquality<double>().equals(ys, other.ys));
 
   @override
   int get hashCode => Object.hash(
@@ -548,7 +563,13 @@ final class PlotValue extends CalcValue {
     showContours,
     gridSize,
     title,
-    Object.hash(height, Object.hashAll(expressions)),
+    Object.hash(
+      height,
+      bins,
+      Object.hashAll(expressions),
+      xs == null ? null : Object.hashAll(xs!),
+      ys == null ? null : Object.hashAll(ys!),
+    ),
   );
 }
 

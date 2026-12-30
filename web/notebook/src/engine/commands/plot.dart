@@ -38,6 +38,8 @@ void _validatePlot(
         expr.toVectorFunction([xVar, yVar ?? 'y']);
       case PlotKind.vectorField3d:
         expr.toVectorFunction([xVar, yVar ?? 'y', zVar ?? 'z']);
+      case PlotKind.scatter2d || PlotKind.histogram2d:
+        break;
     }
   }
 }
@@ -588,6 +590,148 @@ final List<Command> plotCommands = [
         title: args.stringOrNull('title'),
         plotKind: PlotKind.vectorField3d,
         gridSize: grid,
+        height: _parsePlotHeight(args),
+      );
+    },
+  ),
+  Command(
+    name: 'polarplot',
+    category: CommandCategory.plot,
+    signature: const FunctionSignature(
+      positional: [
+        ParamSpec.positional('rExpr'),
+        ParamSpec.optional('var', type: ParamType.symbol),
+      ],
+      named: [
+        ParamSpec.named(
+          't',
+          type: ParamType.range,
+          defaultValue: NumericRange(0.0, 6.283185307179586),
+        ),
+        ParamSpec.named('title', type: ParamType.string),
+        ParamSpec.named('height', type: ParamType.number),
+        ParamSpec.named('grid', type: ParamType.boolean, defaultValue: true),
+      ],
+    ),
+    doc: 'Plots a polar curve `r = f(theta)`.',
+    examples: ['polarplot(1 + cos(theta), theta, t: 0..2*pi)'],
+    run: (args, _) {
+      final rExpr = args.expr('rExpr');
+      final thetaVar = args.symbolOrNull('var') ?? inferVariable(rExpr);
+      final tRange = args.numericRange('t');
+      final theta = Variable(thetaVar);
+      final xExpr = rExpr * Fn.cos(theta);
+      final yExpr = rExpr * Fn.sin(theta);
+      _validatePlot(
+        [xExpr, yExpr],
+        {thetaVar},
+        kind: PlotKind.parametric2d,
+        xVar: thetaVar,
+      );
+      return PlotValue(
+        expressions: [xExpr, yExpr],
+        variable: thetaVar,
+        minX: -1.0,
+        maxX: 1.0,
+        minY: -1.0,
+        maxY: 1.0,
+        minT: tRange.start,
+        maxT: tRange.end,
+        title: args.stringOrNull('title'),
+        showGrid: args.boolVal('grid', fallback: true),
+        plotKind: PlotKind.parametric2d,
+        height: _parsePlotHeight(args),
+      );
+    },
+  ),
+  Command(
+    name: 'scatter',
+    category: CommandCategory.plot,
+    signature: const FunctionSignature(
+      positional: [
+        ParamSpec.positional('xs', type: ParamType.any),
+        ParamSpec.positional('ys', type: ParamType.any),
+      ],
+      named: [
+        ParamSpec.named('title', type: ParamType.string),
+        ParamSpec.named('height', type: ParamType.number),
+        ParamSpec.named('grid', type: ParamType.boolean, defaultValue: true),
+      ],
+    ),
+    doc: 'Plots a 2D scatter plot of `(xs[i], ys[i])` points.',
+    examples: ['scatter([1, 2, 3, 4], [1, 4, 9, 16])'],
+    run: (args, _) {
+      final xs = valueToDoubleList(args.raw('xs')! as CalcValue);
+      final ys = valueToDoubleList(args.raw('ys')! as CalcValue);
+      if (xs.length != ys.length || xs.isEmpty) {
+        throw const ArgumentBindingException(
+          'scatter() requires non-empty xs and ys of equal length',
+        );
+      }
+      var xMin = xs.first;
+      var xMax = xs.first;
+      var yMin = ys.first;
+      var yMax = ys.first;
+      for (var i = 1; i < xs.length; i++) {
+        if (xs[i] < xMin) xMin = xs[i];
+        if (xs[i] > xMax) xMax = xs[i];
+        if (ys[i] < yMin) yMin = ys[i];
+        if (ys[i] > yMax) yMax = ys[i];
+      }
+      return PlotValue(
+        expressions: const [],
+        variable: 'x',
+        minX: xMin,
+        maxX: xMax,
+        minY: yMin,
+        maxY: yMax,
+        title: args.stringOrNull('title'),
+        showGrid: args.boolVal('grid', fallback: true),
+        plotKind: PlotKind.scatter2d,
+        xs: xs,
+        ys: ys,
+        height: _parsePlotHeight(args),
+      );
+    },
+  ),
+  Command(
+    name: 'histogram',
+    category: CommandCategory.plot,
+    signature: const FunctionSignature(
+      positional: [ParamSpec.positional('data', type: ParamType.any)],
+      named: [
+        ParamSpec.named('bins', type: ParamType.integer, defaultValue: 15),
+        ParamSpec.named('title', type: ParamType.string),
+        ParamSpec.named('height', type: ParamType.number),
+        ParamSpec.named('grid', type: ParamType.boolean, defaultValue: true),
+      ],
+    ),
+    doc: 'Plots a frequency histogram of a numeric vector or list.',
+    examples: ['histogram([1, 2, 2, 3, 3, 3, 4, 5], bins: 5)'],
+    run: (args, _) {
+      final data = valueToDoubleList(args.raw('data')! as CalcValue);
+      if (data.isEmpty) {
+        throw const ArgumentBindingException(
+          'histogram() requires a non-empty data sequence',
+        );
+      }
+      final bins = args.intVal('bins').clamp(1, 200);
+      var dMin = data.first;
+      var dMax = data.first;
+      for (final v in data) {
+        if (v < dMin) dMin = v;
+        if (v > dMax) dMax = v;
+      }
+      return PlotValue(
+        expressions: const [],
+        variable: 'x',
+        minX: dMin,
+        maxX: dMax,
+        title: args.stringOrNull('title'),
+        showGrid: args.boolVal('grid', fallback: true),
+        plotKind: PlotKind.histogram2d,
+        xs: data,
+        bins: bins,
         height: _parsePlotHeight(args),
       );
     },

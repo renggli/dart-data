@@ -255,4 +255,75 @@ final List<Command> numericCommands = [
       return ExprValue(RealNumber.fromDouble(val));
     },
   ),
+  Command(
+    name: 'fft',
+    category: CommandCategory.numeric,
+    signature: const FunctionSignature(
+      positional: [ParamSpec.positional('data', type: ParamType.any)],
+    ),
+    doc: 'Computes the 1D discrete Fourier transform of a numeric vector.',
+    examples: ['fft([1, 0, -1, 0])'],
+    run: (args, _) => _runFft(args.raw('data')! as CalcValue, inverse: false),
+  ),
+  Command(
+    name: 'ifft',
+    category: CommandCategory.numeric,
+    signature: const FunctionSignature(
+      positional: [ParamSpec.positional('data', type: ParamType.any)],
+    ),
+    doc: 'Computes the 1D inverse discrete Fourier transform of a numeric vector.',
+    examples: ['ifft(fft([1, 2, 3, 4]))'],
+    run: (args, _) => _runFft(args.raw('data')! as CalcValue, inverse: true),
+  ),
 ];
+
+VectorValue _runFft(CalcValue value, {required bool inverse}) {
+  final exprs = switch (value) {
+    VectorValue(:final vector) => [
+      for (var i = 0; i < vector.length; i++) vector.getUnchecked(i),
+    ],
+    ListValue(:final elements) => [
+      for (final el in elements)
+        if (el case ExprValue(:final expr))
+          expr
+        else
+          throw ArgumentBindingException(
+            'FFT entries must be numeric expressions, got ${el.kind}',
+          ),
+    ],
+    _ => throw ArgumentBindingException(
+      'FFT expects a vector or list, got ${value.kind}',
+    ),
+  };
+  final buffer = <Complex>[
+    for (final e in exprs)
+      switch (e.approximate()) {
+        RealNumber(:final value) => Complex(value, 0.0),
+        IntegerNumber(:final value) => Complex(value.toDouble(), 0.0),
+        FractionNumber(:final numerator, :final denominator) => Complex(
+          numerator.toDouble() / denominator.toDouble(),
+          0.0,
+        ),
+        ComplexNumber(:final real, :final imaginary) => Complex(
+          real.toDouble(),
+          imaginary.toDouble(),
+        ),
+        _ => throw ArgumentBindingException(
+          'FFT entry must evaluate to a real or complex number, got $e',
+        ),
+      },
+  ];
+  fft(buffer, inverse: inverse);
+  return VectorValue(
+    Vector<Expr>.generate(buffer.length, (i) {
+      final c = buffer[i];
+      final re = c.a.toDouble();
+      final im = c.b.toDouble();
+      if (!re.isFinite || !im.isFinite) {
+        return Constant.undefined;
+      }
+      if (im.abs() < 1e-12) return RealNumber(re);
+      return ComplexNumber.of(RealNumber(re), RealNumber(im));
+    }, type: exprDataType),
+  );
+}

@@ -12,6 +12,7 @@ import 'commands/numbers.dart';
 import 'commands/numeric.dart';
 import 'commands/plot.dart';
 import 'commands/session.dart';
+import 'commands/stats.dart';
 
 /// Category of a notebook command for grouping in help and autocomplete.
 enum CommandCategory {
@@ -20,6 +21,7 @@ enum CommandCategory {
   plot('Plotting'),
   interactive('Interactive'),
   numeric('Numeric'),
+  stats('Statistics'),
   linear('Linear Algebra'),
   complex('Complex'),
   numbers('Numbers'),
@@ -73,6 +75,7 @@ final class CommandRegistry {
       ...plotCommands,
       ...interactiveCommands,
       ...numericCommands,
+      ...statsCommands,
       ...linearCommands,
       ...complexCommands,
       ...numbersCommands,

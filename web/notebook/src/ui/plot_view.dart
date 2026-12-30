@@ -351,6 +351,67 @@ Scene2D _reconstructScene2D(PlotValue plot) {
     );
   }
 
+  if (plot.plotKind == PlotKind.scatter2d &&
+      plot.xs != null &&
+      plot.ys != null) {
+    return Scene2D(
+      datasets: [
+        Function2DDataset(
+          id: 'sc0',
+          label: plot.title ?? 'Points',
+          xs: plot.xs!,
+          ys: plot.ys!,
+          color: defaultGraphPalette[0],
+          mode: CurveRenderMode.scatter,
+        ),
+      ],
+      xAxis: AxisConfig(label: plot.variable),
+      showGrid: plot.showGrid,
+    );
+  }
+
+  if (plot.plotKind == PlotKind.histogram2d && plot.xs != null) {
+    final values = plot.xs!.where((v) => v.isFinite).toList();
+    if (values.isEmpty) {
+      return Scene2D(datasets: const [], showGrid: plot.showGrid);
+    }
+    var lo = values.first;
+    var hi = values.first;
+    for (final v in values) {
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+    if (lo == hi) {
+      lo -= 0.5;
+      hi += 0.5;
+    }
+    final binCount = (plot.bins ?? 15).clamp(1, 200);
+    final width = (hi - lo) / binCount;
+    final counts = List<int>.filled(binCount, 0);
+    for (final v in values) {
+      final idx = ((v - lo) / width).floor().clamp(0, binCount - 1);
+      counts[idx]++;
+    }
+    final centers = [for (var i = 0; i < binCount; i++) lo + (i + 0.5) * width];
+    final heights = [for (final c in counts) c.toDouble()];
+    return Scene2D(
+      datasets: [
+        Function2DDataset(
+          id: 'hist0',
+          label: plot.title ?? 'Count',
+          xs: centers,
+          ys: heights,
+          color: defaultGraphPalette[0],
+          mode: CurveRenderMode.histogram,
+          fill: AreaFill(color: defaultGraphPalette[0]),
+        ),
+      ],
+      xAxis: AxisConfig(label: plot.variable),
+      yAxis: const AxisConfig(label: 'Count'),
+      showGrid: plot.showGrid,
+    );
+  }
+
   if (plot.plotKind == PlotKind.ode2d && plot.expressions.isNotEmpty) {
     final rhs = plot.expressions.first;
     final tVar = plot.variable;

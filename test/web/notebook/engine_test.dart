@@ -246,6 +246,128 @@ void main() {
       check((ls.vector[4] as RealNumber).value).equals(1.0);
     });
 
+    test(
+      'evaluates numeric linear algebra decompositions and matrix functions',
+      () {
+        final eval = NotebookEvaluator();
+        final svdRes =
+            eval.evaluate('svd([[1, 2], [3, 4]])').value as ListValue;
+        check(svdRes.elements.length).equals(3);
+        check(svdRes.elements[0]).isA<MatrixValue>();
+        check(svdRes.elements[1]).isA<VectorValue>();
+        check(svdRes.elements[2]).isA<MatrixValue>();
+
+        final qrRes = eval.evaluate('qr([[1, 2], [3, 4]])').value as ListValue;
+        check(qrRes.elements.length).equals(2);
+
+        final luRes = eval.evaluate('lu([[2, 1], [4, 3]])').value as ListValue;
+        check(luRes.elements.length).equals(3);
+
+        check(eval.evaluate('cholesky([[4, 2], [2, 3]])').value)
+            .isA<MatrixValue>();
+        check(eval.evaluate('pinv([[1, 2], [3, 4], [5, 6]])').value)
+            .isA<MatrixValue>();
+
+        final condVal =
+            eval.evaluate('cond([[1, 0], [0, 2]])').value as ExprValue;
+        check(((condVal.expr as RealNumber).value - 2.0).abs() < 1e-10).isTrue;
+
+        final expmVal =
+            eval.evaluate('expm([[0, 0], [0, 1]])').value as MatrixValue;
+        check((expmVal.matrix.getUnchecked(0, 0) as RealNumber).value)
+            .equals(1.0);
+        check(
+          ((expmVal.matrix.getUnchecked(1, 1) as RealNumber).value -
+                      2.718281828459045)
+                  .abs() <
+              1e-10,
+        ).isTrue;
+
+        final sqrtmVal =
+            eval.evaluate('sqrtm([[4, 0], [0, 9]])').value as MatrixValue;
+        check(
+          ((sqrtmVal.matrix.getUnchecked(0, 0) as RealNumber).value - 2.0)
+                  .abs() <
+              1e-10,
+        ).isTrue;
+        check(
+          ((sqrtmVal.matrix.getUnchecked(1, 1) as RealNumber).value - 3.0)
+                  .abs() <
+              1e-10,
+        ).isTrue;
+
+        final logmVal =
+            eval.evaluate('logm([[1, 0], [0, e]])').value as MatrixValue;
+        check(
+          ((logmVal.matrix.getUnchecked(1, 1) as RealNumber).value - 1.0)
+                  .abs() <
+              1e-10,
+        ).isTrue;
+      },
+    );
+
+    test('evaluates FFT round-trip and statistics commands', () {
+      final eval = NotebookEvaluator();
+      final inv = eval.evaluate('ifft(fft([1, 2, 3, 4]))').value as VectorValue;
+      check(inv.vector.length).equals(4);
+      check(((inv.vector[0] as RealNumber).value - 1.0).abs() < 1e-10).isTrue;
+      check(((inv.vector[3] as RealNumber).value - 4.0).abs() < 1e-10).isTrue;
+
+      check(
+        ((eval.evaluate('mean([1, 2, 3, 4, 5])').value as ExprValue).expr
+                as RealNumber)
+            .value,
+      ).equals(3.0);
+      check(
+        ((eval.evaluate('median([1, 10, 2, 4, 5])').value as ExprValue).expr
+                as RealNumber)
+            .value,
+      ).equals(4.0);
+      check(
+        ((eval.evaluate('std([2, 2, 2, 2])').value as ExprValue).expr
+                as RealNumber)
+            .value,
+      ).equals(0.0);
+      check(
+        ((eval.evaluate('corr([1, 2, 3], [2, 4, 6])').value as ExprValue).expr
+                    as RealNumber)
+                .value -
+            1.0,
+      ).isLessThan(1e-12);
+
+      final tt =
+          eval.evaluate('ttest([1, 2, 3], [4, 5, 6])').value as ListValue;
+      check(tt.elements.length).equals(2);
+
+      final beta =
+          eval.evaluate('ols([[1], [2], [3], [4]], [3, 5, 7, 9])').value
+              as VectorValue;
+      check(((beta.vector[0] as RealNumber).value - 1.0).abs() < 1e-10).isTrue;
+      check(((beta.vector[1] as RealNumber).value - 2.0).abs() < 1e-10).isTrue;
+    });
+
+    test('builds polarplot, scatter, and histogram with JSON round-trips', () {
+      final eval = NotebookEvaluator();
+      final pp =
+          eval.evaluate('polarplot(1 + cos(t), t, t: 0..2*pi)').value
+              as PlotValue;
+      check(pp.plotKind).equals(PlotKind.parametric2d);
+      check(pp.expressions.length).equals(2);
+
+      final sc =
+          eval.evaluate("scatter([1, 2, 3], [2, 4, 6], title: 'Fit')").value
+              as PlotValue;
+      check(sc.plotKind).equals(PlotKind.scatter2d);
+      check(valueFromJson(valueToJson(sc)) as PlotValue).equals(sc);
+
+      final hist =
+          eval.evaluate('histogram([1, 2, 2, 3, 4], bins: 4)').value
+              as PlotValue;
+      check(hist.plotKind).equals(PlotKind.histogram2d);
+      check(hist.bins).equals(4);
+      check(valueFromJson(valueToJson(hist)) as PlotValue).equals(hist);
+    });
+
     test('evaluates user functions with optional and named defaults', () {
       final eval = NotebookEvaluator();
       eval.evaluate('wave(x, [amp = 1], {freq: 2}) := amp * sin(freq * x)');

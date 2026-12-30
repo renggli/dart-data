@@ -66,6 +66,9 @@ Map<String, Object?> valueToJson(CalcValue value) => switch (value) {
     :final zVariable,
     :final gridSize,
     :final height,
+    :final xs,
+    :final ys,
+    :final bins,
   ) =>
     {
       'type': 'plot',
@@ -89,6 +92,9 @@ Map<String, Object?> valueToJson(CalcValue value) => switch (value) {
       'zVariable': ?zVariable,
       'gridSize': gridSize,
       'height': ?height,
+      'xs': ?xs,
+      'ys': ?ys,
+      'bins': ?bins,
     },
   InfoValue(:final message, :final title) => {
     'type': 'info',
@@ -216,6 +222,13 @@ CalcValue valueFromJson(Map<String, Object?> json) {
         zVariable: json['zVariable'] as String?,
         gridSize: (json['gridSize'] as num?)?.toInt() ?? 48,
         height: (json['height'] as num?)?.toDouble(),
+        xs: (json['xs'] as List<Object?>?)
+            ?.map((e) => (e! as num).toDouble())
+            .toList(),
+        ys: (json['ys'] as List<Object?>?)
+            ?.map((e) => (e! as num).toDouble())
+            .toList(),
+        bins: (json['bins'] as num?)?.toInt(),
       );
     case 'info':
       return InfoValue(
