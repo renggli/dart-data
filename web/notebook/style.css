@@ -1204,18 +1204,7 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
 
 .nb-ctrl-select {
   width: 100%;
-  padding: 6px 10px;
   font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--text-primary);
-  background: var(--bg-primary);
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  outline: none;
-}
-
-.nb-ctrl-select:focus {
-  border-color: var(--accent-blue);
 }
 
 .nb-ctrl-error {

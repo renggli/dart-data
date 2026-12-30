@@ -183,7 +183,16 @@ void main() {
       check(cv.root.querySelector('input[type="range"]')).isNotNull();
       check(cv.root.querySelector('input[type="text"]')).isNotNull();
       check(cv.root.querySelector('input[type="checkbox"]')).isNotNull();
-      check(cv.root.querySelector('select.nb-ctrl-select')).isNotNull();
+      final selectEl = cv.root.querySelector('select.nb-ctrl-select');
+      check(selectEl).isNotNull();
+      check(selectEl!.classList.contains('custom-select')).isTrue;
+      final resetButtons = cv.root.querySelectorAll('button.nb-ctrl-reset');
+      check(resetButtons.length).equals(4);
+      for (var i = 0; i < resetButtons.length; i++) {
+        final btn = resetButtons.item(i)! as web.HTMLButtonElement;
+        check(btn.hasAttribute('hidden')).isFalse;
+        check(btn.disabled).isTrue;
+      }
 
       const updated = ControlGroupValue([
         SliderValue(
@@ -214,6 +223,10 @@ void main() {
 
       check(cv.tryUpdateInPlace(updated, digits: 6)).isTrue;
       check(identical(cv.root.children.item(0), firstRow)).isTrue;
+      check((resetButtons.item(0)! as web.HTMLButtonElement).disabled).isFalse;
+      check((resetButtons.item(1)! as web.HTMLButtonElement).disabled).isTrue;
+      check((resetButtons.item(2)! as web.HTMLButtonElement).disabled).isFalse;
+      check((resetButtons.item(3)! as web.HTMLButtonElement).disabled).isFalse;
       check(
         (cv.root.querySelector('input[type="checkbox"]')!
                 as web.HTMLInputElement)

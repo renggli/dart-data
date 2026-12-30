@@ -4,7 +4,6 @@ import 'dart:math' as math;
 
 import 'package:web/web.dart' as web;
 
-import '../../../shared/utils.dart';
 import '../model/value.dart';
 import 'icons.dart';
 
@@ -230,7 +229,7 @@ final class _SliderEntry implements _ControlEntry {
   void _syncResetVisibility() {
     final tol = 1e-9 * math.max(1.0, (_current.max - _current.min).abs());
     final atDefault = (_current.value - _current.defaultValue).abs() <= tol;
-    setHidden(_resetBtn, atDefault);
+    _resetBtn.disabled = atDefault;
   }
 
   @override
@@ -372,7 +371,7 @@ final class _InputEntry implements _ControlEntry {
   }
 
   void _syncResetVisibility() {
-    setHidden(_resetBtn, _current.source == _current.defaultSource);
+    _resetBtn.disabled = _current.source == _current.defaultSource;
   }
 
   @override
@@ -466,7 +465,7 @@ final class _ToggleEntry implements _ControlEntry {
   late final web.HTMLButtonElement _resetBtn;
 
   void _syncResetVisibility() =>
-      setHidden(_resetBtn, _current.value == _current.defaultValue);
+      _resetBtn.disabled = _current.value == _current.defaultValue;
 
   @override
   bool canUpdateFrom(ControlValue next) =>
@@ -511,7 +510,7 @@ final class _SelectEntry implements _ControlEntry {
       ..append(_resetBtn);
 
     _select = (web.document.createElement('select') as web.HTMLSelectElement)
-      ..className = 'nb-ctrl-select'
+      ..className = 'custom-select nb-ctrl-select'
       ..setAttribute('aria-label', _labelEl.textContent ?? 'Select');
     for (var i = 0; i < initial.options.length; i++) {
       final opt =
@@ -551,7 +550,7 @@ final class _SelectEntry implements _ControlEntry {
   late final web.HTMLButtonElement _resetBtn;
 
   void _syncResetVisibility() =>
-      setHidden(_resetBtn, _current.selectedIndex == _current.defaultIndex);
+      _resetBtn.disabled = _current.selectedIndex == _current.defaultIndex;
 
   @override
   bool canUpdateFrom(ControlValue next) {
