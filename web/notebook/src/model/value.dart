@@ -390,21 +390,20 @@ final class PlotValue extends CalcValue {
     required this.variable,
     required this.minX,
     required this.maxX,
-    required this.minY,
-    required this.maxY,
-    this.isParametric = false,
-    this.isComplex = false,
-    this.isOde = false,
+    this.minY,
+    this.maxY,
+    this.minZ,
+    this.maxZ,
     this.minT,
     this.maxT,
     this.odeY0,
     this.odeMethod,
     this.title,
     this.showGrid = true,
-    this.showMarkers = true,
     this.showContours = true,
     this.plotKind = PlotKind.function2d,
     this.yVariable,
+    this.zVariable,
     this.gridSize = 48,
     this.height,
   });
@@ -413,23 +412,27 @@ final class PlotValue extends CalcValue {
   final String variable;
   final double minX;
   final double maxX;
-  final double minY;
-  final double maxY;
-  final bool isParametric;
-  final bool isComplex;
-  final bool isOde;
+  final double? minY;
+  final double? maxY;
+  final double? minZ;
+  final double? maxZ;
   final double? minT;
   final double? maxT;
   final double? odeY0;
   final String? odeMethod;
   final String? title;
   final bool showGrid;
-  final bool showMarkers;
   final bool showContours;
   final PlotKind plotKind;
   final String? yVariable;
+  final String? zVariable;
   final int gridSize;
   final double? height;
+
+  bool get isParametric => plotKind == PlotKind.parametric2d;
+  bool get isComplex =>
+      plotKind == PlotKind.complex2d || plotKind == PlotKind.complex3d;
+  bool get isOde => plotKind == PlotKind.ode2d;
 
   bool get is3d =>
       plotKind == PlotKind.surface3d ||
@@ -444,26 +447,38 @@ final class PlotValue extends CalcValue {
 
   @override
   String toCanonicalText() {
-    if (plotKind == PlotKind.complex3d && expressions.isNotEmpty) {
-      return 'plotcomplex3d(${expressions.first}, $variable, re: ${fmtBound(minX)}..${fmtBound(maxX)}, im: ${fmtBound(minY)}..${fmtBound(maxY)})';
+    final y0 = minY ?? -3.0;
+    final y1 = maxY ?? 3.0;
+    switch (plotKind) {
+      case PlotKind.complex3d when expressions.isNotEmpty:
+        return 'plotcomplex3d(${expressions.first}, $variable, re: ${fmtBound(minX)}..${fmtBound(maxX)}, im: ${fmtBound(y0)}..${fmtBound(y1)})';
+      case PlotKind.surface3d when expressions.isNotEmpty:
+        return 'plot3d(${expressions.first}, $variable, ${yVariable ?? 'y'}, x: ${fmtBound(minX)}..${fmtBound(maxX)}, y: ${fmtBound(y0)}..${fmtBound(y1)})';
+      case PlotKind.vectorField3d when expressions.length >= 3:
+        final z0 = minZ ?? minX;
+        final z1 = maxZ ?? maxX;
+        return 'vectorfield3d(${expressions[0]}, ${expressions[1]}, ${expressions[2]}, $variable, ${yVariable ?? 'y'}, ${zVariable ?? 'z'}, x: ${fmtBound(minX)}..${fmtBound(maxX)}, y: ${fmtBound(y0)}..${fmtBound(y1)}, z: ${fmtBound(z0)}..${fmtBound(z1)})';
+      case PlotKind.complex2d when expressions.isNotEmpty:
+        return 'plotcomplex(${expressions.first}, $variable, re: ${fmtBound(minX)}..${fmtBound(maxX)}, im: ${fmtBound(y0)}..${fmtBound(y1)})';
+      case PlotKind.parametric2d when expressions.length >= 2:
+        final t0 = minT ?? minX;
+        final t1 = maxT ?? maxX;
+        return 'parametric(${expressions[0]}, ${expressions[1]}, $variable, t: ${fmtBound(t0)}..${fmtBound(t1)})';
+      case PlotKind.vectorField2d when expressions.length >= 2:
+        return 'vectorfield(${expressions[0]}, ${expressions[1]}, $variable, ${yVariable ?? 'y'}, x: ${fmtBound(minX)}..${fmtBound(maxX)}, y: ${fmtBound(y0)}..${fmtBound(y1)})';
+      case PlotKind.heatmap2d when expressions.isNotEmpty:
+        return 'heatmap(${expressions.first}, $variable, ${yVariable ?? 'y'}, x: ${fmtBound(minX)}..${fmtBound(maxX)}, y: ${fmtBound(y0)}..${fmtBound(y1)})';
+      case PlotKind.ode2d when expressions.isNotEmpty:
+        return 'ode(${expressions.first}, ${yVariable ?? 'y'}, $variable, y0: ${fmtBound(odeY0 ?? 1.0)}, t: ${fmtBound(minX)}..${fmtBound(maxX)})';
+      default:
+        final yArg = minY != null && maxY != null
+            ? ', y: ${fmtBound(minY!)}..${fmtBound(maxY!)}'
+            : '';
+        if (expressions.length == 1) {
+          return 'plot(${expressions.first}, $variable, x: ${fmtBound(minX)}..${fmtBound(maxX)}$yArg)';
+        }
+        return 'plot([${expressions.join(', ')}], $variable, x: ${fmtBound(minX)}..${fmtBound(maxX)}$yArg)';
     }
-    if (plotKind == PlotKind.surface3d && expressions.isNotEmpty) {
-      return 'plot3d(${expressions.first}, $variable, ${yVariable ?? 'y'}, x: ${fmtBound(minX)}..${fmtBound(maxX)}, y: ${fmtBound(minY)}..${fmtBound(maxY)})';
-    }
-    if ((plotKind == PlotKind.complex2d || isComplex) &&
-        expressions.isNotEmpty) {
-      return 'plotcomplex(${expressions.first}, $variable, re: ${fmtBound(minX)}..${fmtBound(maxX)}, im: ${fmtBound(minY)}..${fmtBound(maxY)})';
-    }
-    if ((plotKind == PlotKind.parametric2d || isParametric) &&
-        expressions.length >= 2) {
-      final t0 = minT ?? minX;
-      final t1 = maxT ?? maxX;
-      return 'parametric(${expressions[0]}, ${expressions[1]}, $variable, t: ${fmtBound(t0)}..${fmtBound(t1)})';
-    }
-    if (expressions.length == 1) {
-      return 'plot(${expressions.first}, $variable, x: ${fmtBound(minX)}..${fmtBound(maxX)})';
-    }
-    return 'plot([${expressions.join(', ')}], $variable, x: ${fmtBound(minX)}..${fmtBound(maxX)})';
   }
 
   @override
@@ -489,18 +504,20 @@ final class PlotValue extends CalcValue {
           plotKind == other.plotKind &&
           variable == other.variable &&
           yVariable == other.yVariable &&
+          zVariable == other.zVariable &&
           minX == other.minX &&
           maxX == other.maxX &&
           minY == other.minY &&
           maxY == other.maxY &&
+          minZ == other.minZ &&
+          maxZ == other.maxZ &&
           minT == other.minT &&
           maxT == other.maxT &&
           odeY0 == other.odeY0 &&
           odeMethod == other.odeMethod &&
+          showGrid == other.showGrid &&
+          showContours == other.showContours &&
           gridSize == other.gridSize &&
-          isParametric == other.isParametric &&
-          isComplex == other.isComplex &&
-          is3d == other.is3d &&
           title == other.title &&
           height == other.height &&
           const ListEquality<Expr>().equals(expressions, other.expressions));
@@ -511,21 +528,22 @@ final class PlotValue extends CalcValue {
     plotKind,
     variable,
     yVariable,
+    zVariable,
     minX,
     maxX,
     minY,
     maxY,
+    minZ,
+    maxZ,
     minT,
     maxT,
     odeY0,
     odeMethod,
+    showGrid,
+    showContours,
     gridSize,
-    isParametric,
-    isComplex,
-    is3d,
     title,
-    height,
-    Object.hashAll(expressions),
+    Object.hash(height, Object.hashAll(expressions)),
   );
 }
 

@@ -150,6 +150,8 @@ final class PlotView {
 }
 
 Scene3D? _reconstructScene3D(PlotValue plot) {
+  final yMin = plot.minY ?? -3.0;
+  final yMax = plot.maxY ?? 3.0;
   switch (plot.plotKind) {
     case PlotKind.surface3d:
       if (plot.expressions.isEmpty) return null;
@@ -168,8 +170,8 @@ Scene3D? _reconstructScene3D(PlotValue plot) {
             fn: (x, y) => fn(Vector.fromList([x, y])),
             xMin: plot.minX,
             xMax: plot.maxX,
-            yMin: plot.minY,
-            yMax: plot.maxY,
+            yMin: yMin,
+            yMax: yMax,
             nx: grid,
             ny: grid,
           ),
@@ -195,8 +197,8 @@ Scene3D? _reconstructScene3D(PlotValue plot) {
             },
             xMin: plot.minX,
             xMax: plot.maxX,
-            yMin: plot.minY,
-            yMax: plot.maxY,
+            yMin: yMin,
+            yMax: yMax,
             nx: grid,
             ny: grid,
             colormap: Colormap.plasma,
@@ -210,7 +212,7 @@ Scene3D? _reconstructScene3D(PlotValue plot) {
       if (plot.expressions.length < 3) return null;
       final xVar = plot.variable;
       final yVar = plot.yVariable ?? 'y';
-      const zVar = 'z';
+      final zVar = plot.zVariable ?? 'z';
       final vxFn = plot.expressions[0].toVectorFunction([xVar, yVar, zVar]);
       final vyFn = plot.expressions[1].toVectorFunction([xVar, yVar, zVar]);
       final vzFn = plot.expressions[2].toVectorFunction([xVar, yVar, zVar]);
@@ -228,10 +230,10 @@ Scene3D? _reconstructScene3D(PlotValue plot) {
             ),
             xMin: plot.minX,
             xMax: plot.maxX,
-            yMin: plot.minY,
-            yMax: plot.maxY,
-            zMin: plot.minX,
-            zMax: plot.maxX,
+            yMin: yMin,
+            yMax: yMax,
+            zMin: plot.minZ ?? plot.minX,
+            zMax: plot.maxZ ?? plot.maxX,
             nx: grid,
             ny: grid,
             nz: grid,
@@ -239,7 +241,7 @@ Scene3D? _reconstructScene3D(PlotValue plot) {
         ],
         xAxis: AxisConfig(label: xVar),
         yAxis: AxisConfig(label: yVar),
-        zAxis: const AxisConfig(label: zVar),
+        zAxis: AxisConfig(label: zVar),
       );
     default:
       return null;
@@ -247,8 +249,10 @@ Scene3D? _reconstructScene3D(PlotValue plot) {
 }
 
 Scene2D _reconstructScene2D(PlotValue plot) {
-  if ((plot.plotKind == PlotKind.complex2d || plot.isComplex) &&
-      plot.expressions.isNotEmpty) {
+  final yMin = plot.minY ?? -3.0;
+  final yMax = plot.maxY ?? 3.0;
+
+  if (plot.plotKind == PlotKind.complex2d && plot.expressions.isNotEmpty) {
     final expr = plot.expressions.first;
     final fn = expr.toComplexFunction1D(plot.variable);
     final ds = sampleComplexDomainGrid(
@@ -261,9 +265,10 @@ Scene2D _reconstructScene2D(PlotValue plot) {
       domain: Bounds2D(
         xMin: plot.minX,
         xMax: plot.maxX,
-        yMin: plot.minY,
-        yMax: plot.maxY,
+        yMin: yMin,
+        yMax: yMax,
       ),
+      showContours: plot.showContours,
       lazy: true,
     );
     return Scene2D(
@@ -271,6 +276,7 @@ Scene2D _reconstructScene2D(PlotValue plot) {
       xAxis: const AxisConfig(label: 'Re(z)'),
       yAxis: const AxisConfig(label: 'Im(z)'),
       equalAspect: true,
+      showGrid: plot.showGrid,
     );
   }
 
@@ -286,7 +292,7 @@ Scene2D _reconstructScene2D(PlotValue plot) {
       color: defaultGraphPalette[0],
       samples: 720,
     );
-    return Scene2D(datasets: [ds], equalAspect: true);
+    return Scene2D(datasets: [ds], equalAspect: true, showGrid: plot.showGrid);
   }
 
   if (plot.plotKind == PlotKind.vectorField2d && plot.expressions.length >= 2) {
@@ -303,8 +309,8 @@ Scene2D _reconstructScene2D(PlotValue plot) {
       domain: Bounds2D(
         xMin: plot.minX,
         xMax: plot.maxX,
-        yMin: plot.minY,
-        yMax: plot.maxY,
+        yMin: yMin,
+        yMax: yMax,
       ),
       cols: grid,
       rows: grid,
@@ -314,6 +320,7 @@ Scene2D _reconstructScene2D(PlotValue plot) {
       xAxis: AxisConfig(label: xVar),
       yAxis: AxisConfig(label: yVar),
       equalAspect: true,
+      showGrid: plot.showGrid,
     );
   }
 
@@ -329,8 +336,8 @@ Scene2D _reconstructScene2D(PlotValue plot) {
       domain: Bounds2D(
         xMin: plot.minX,
         xMax: plot.maxX,
-        yMin: plot.minY,
-        yMax: plot.maxY,
+        yMin: yMin,
+        yMax: yMax,
       ),
       cols: grid,
       rows: grid,
@@ -340,6 +347,7 @@ Scene2D _reconstructScene2D(PlotValue plot) {
       datasets: [ds],
       xAxis: AxisConfig(label: xVar),
       yAxis: AxisConfig(label: yVar),
+      showGrid: plot.showGrid,
     );
   }
 
@@ -351,6 +359,7 @@ Scene2D _reconstructScene2D(PlotValue plot) {
     final method = switch (plot.odeMethod) {
       'rk4' => OdeMethod.rk4,
       'bdf2' => OdeMethod.bdf2,
+      'radau5' => OdeMethod.radau5,
       _ => OdeMethod.dormandPrince45,
     };
     const sampleCount = 400;
@@ -384,6 +393,7 @@ Scene2D _reconstructScene2D(PlotValue plot) {
       ],
       xAxis: AxisConfig(label: tVar),
       yAxis: AxisConfig(label: yVar),
+      showGrid: plot.showGrid,
     );
   }
 
@@ -405,7 +415,8 @@ Scene2D _reconstructScene2D(PlotValue plot) {
 
   return Scene2D(
     datasets: datasets,
-    xAxis: AxisConfig(label: plot.variable),
-    equalAspect: plot.isParametric,
+    xAxis: AxisConfig(label: plot.variable, min: plot.minX, max: plot.maxX),
+    yAxis: AxisConfig(min: plot.minY, max: plot.maxY),
+    showGrid: plot.showGrid,
   );
 }

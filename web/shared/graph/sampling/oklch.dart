@@ -30,7 +30,11 @@ import '../model/style.dart';
 }
 
 /// Computes an RGBA pixel for complex output `(re, im)` using Wegert phase-modulus shading.
-({int r, int g, int b, int a}) sampleDomainColoringRgba(double re, double im) {
+({int r, int g, int b, int a}) sampleDomainColoringRgba(
+  double re,
+  double im, {
+  bool showContours = true,
+}) {
   if (!re.isFinite || !im.isFinite) {
     return (r: 255, g: 255, b: 255, a: 255);
   }
@@ -39,9 +43,14 @@ import '../model/style.dart';
     return (r: 0, g: 0, b: 0, a: 255);
   }
   final arg = math.atan2(im, re);
-  final logMag = math.log(mag) / math.ln2;
-  final frac = logMag - logMag.floorToDouble();
-  final contour = 0.85 + 0.15 * frac;
+  final double contour;
+  if (showContours) {
+    final logMag = math.log(mag) / math.ln2;
+    final frac = logMag - logMag.floorToDouble();
+    contour = 0.85 + 0.15 * frac;
+  } else {
+    contour = 1.0;
+  }
   final baseL = (0.15 + 0.7 * (1.0 - 1.0 / (1.0 + math.sqrt(mag)))).clamp(
     0.05,
     0.95,
@@ -62,6 +71,7 @@ Field2DDataset sampleComplexDomainGrid({
   required Bounds2D domain,
   int cols = 480,
   int rows = 320,
+  bool showContours = true,
   bool lazy = false,
 }) {
   Field2DSample evalAt(double x, double y) {
@@ -83,6 +93,7 @@ Field2DDataset sampleComplexDomainGrid({
         domain: nextDomain,
         cols: cols ?? 480,
         rows: rows ?? 320,
+        showContours: showContours,
       );
 
   if (lazy) {
@@ -112,7 +123,11 @@ Field2DDataset sampleComplexDomainGrid({
     for (var col = 0; col < safeCols; col++) {
       final x = domain.xMin + (col / (safeCols - 1)) * domain.xSpan;
       final z = fn(x, y);
-      final rgba = sampleDomainColoringRgba(z.re, z.im);
+      final rgba = sampleDomainColoringRgba(
+        z.re,
+        z.im,
+        showContours: showContours,
+      );
       final base = (row * safeCols + col) * 4;
       pixels[base] = rgba.r;
       pixels[base + 1] = rgba.g;

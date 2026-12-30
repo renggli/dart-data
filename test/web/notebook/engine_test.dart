@@ -63,6 +63,17 @@ void main() {
       check(r).isA<RangeValue>();
       check((r as RangeValue).toCanonicalText()).equals('-2..2');
 
+      final p2dAuto =
+          eval.evaluate('plot(sin(x), x, x: -pi..pi, grid: false)').value
+              as PlotValue;
+      check(p2dAuto.minY).isNull;
+      check(p2dAuto.maxY).isNull;
+      check(p2dAuto.showGrid).isFalse;
+      final roundTripAuto = valueFromJson(valueToJson(p2dAuto)) as PlotValue;
+      check(roundTripAuto.minY).isNull;
+      check(roundTripAuto.maxY).isNull;
+      check(roundTripAuto.showGrid).isFalse;
+
       final p2d = eval
           .evaluate("plot(sin(x), x, x: -pi..pi, y: rng, title: 'Wave')")
           .value;
@@ -72,6 +83,8 @@ void main() {
       check(p2d.minY).equals(-2.0);
       check(p2d.maxY).equals(2.0);
       check(p2d.expressions.length).equals(1);
+      final roundTrip2d = valueFromJson(valueToJson(p2d)) as PlotValue;
+      check(roundTrip2d).equals(p2d);
 
       final pParam = eval
           .evaluate('parametric(cos(t), sin(t), t, t: 0..6.28)')
@@ -101,6 +114,8 @@ void main() {
       check(pC.minX).equals(-2.0);
       check(pC.maxX).equals(2.0);
       check(pC.showContours).isFalse;
+      final roundTripC = valueFromJson(valueToJson(pC)) as PlotValue;
+      check(roundTripC.showContours).isFalse;
 
       final pOde = eval
           .evaluate("ode(-y, y, t, y0: 1, t: 0..2, method: 'rk4')")
@@ -109,6 +124,12 @@ void main() {
       check(pOde.odeMethod).equals('rk4');
       final roundTripOde = valueFromJson(valueToJson(pOde)) as PlotValue;
       check(roundTripOde.odeMethod).equals('rk4');
+
+      final pOdeStiff = eval
+          .evaluate("ode(-10*y, y, t, y0: 1, t: 0..2, method: 'radau5')")
+          .value;
+      check((pOdeStiff as PlotValue).isOde).isTrue;
+      check(pOdeStiff.odeMethod).equals('radau5');
 
       final pVf = eval
           .evaluate('vectorfield(-y, x, x, y, x: -3..3, y: -3..3, grid: 6)')
@@ -124,10 +145,16 @@ void main() {
 
       final pVf3 = eval
           .evaluate(
-            'vectorfield3d(-y, x, z, x, y, z, x: -2..2, y: -2..2, grid: 3)',
+            'vectorfield3d(-y, x, w, x, y, w, x: -2..2, y: -1..1, z: -4..5, grid: 3)',
           )
           .value;
       check((pVf3 as PlotValue).is3d).isTrue;
+      check(pVf3.zVariable).equals('w');
+      check(pVf3.minZ).equals(-4.0);
+      check(pVf3.maxZ).equals(5.0);
+      final roundTripVf3 = valueFromJson(valueToJson(pVf3)) as PlotValue;
+      check(roundTripVf3).equals(pVf3);
+      check(roundTripVf3.toCanonicalText()).contains('z: -4..5');
     });
 
     test('evaluates nintegrate, nsolve, nminimize, and nderivative', () {

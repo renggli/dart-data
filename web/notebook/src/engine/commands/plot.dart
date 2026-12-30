@@ -80,7 +80,6 @@ final List<Command> plotCommands = [
         ParamSpec.named('y', type: ParamType.range),
         ParamSpec.named('title', type: ParamType.string),
         ParamSpec.named('height', type: ParamType.number),
-        ParamSpec.named('markers', type: ParamType.boolean, defaultValue: true),
         ParamSpec.named('grid', type: ParamType.boolean, defaultValue: true),
       ],
     ),
@@ -107,10 +106,9 @@ final List<Command> plotCommands = [
         variable: v,
         minX: xRange.start,
         maxX: xRange.end,
-        minY: yRange?.start ?? -5.0,
-        maxY: yRange?.end ?? 5.0,
+        minY: yRange?.start,
+        maxY: yRange?.end,
         title: args.stringOrNull('title'),
-        showMarkers: args.boolVal('markers', fallback: true),
         showGrid: args.boolVal('grid', fallback: true),
         height: _parsePlotHeight(args),
       );
@@ -157,7 +155,6 @@ final List<Command> plotCommands = [
         maxX: 1.0,
         minY: -1.0,
         maxY: 1.0,
-        isParametric: true,
         minT: tRange.start,
         maxT: tRange.end,
         title: args.stringOrNull('title'),
@@ -277,7 +274,6 @@ final List<Command> plotCommands = [
         maxX: reRange.end,
         minY: imRange.start,
         maxY: imRange.end,
-        isComplex: true,
         showContours: args.boolVal('contours', fallback: true),
         title: args.stringOrNull('title'),
         plotKind: PlotKind.complex2d,
@@ -326,7 +322,6 @@ final List<Command> plotCommands = [
         maxX: reRange.end,
         minY: imRange.start,
         maxY: imRange.end,
-        isComplex: true,
         title: args.stringOrNull('title'),
         plotKind: PlotKind.complex3d,
         gridSize: grid,
@@ -354,7 +349,7 @@ final List<Command> plotCommands = [
           'method',
           type: ParamType.string,
           defaultValue: 'dormandPrince45',
-          enumValues: ['dormandPrince45', 'rk4', 'bdf2'],
+          enumValues: ['dormandPrince45', 'rk4', 'bdf2', 'radau5'],
         ),
         ParamSpec.named('title', type: ParamType.string),
         ParamSpec.named('height', type: ParamType.number),
@@ -387,11 +382,8 @@ final List<Command> plotCommands = [
         yVariable: yVar,
         minX: tRange.start,
         maxX: tRange.end,
-        minY: y0 - 1.0,
-        maxY: y0 + 1.0,
         odeY0: y0,
         odeMethod: method,
-        isOde: true,
         showGrid: args.boolVal('grid', fallback: true),
         title: args.stringOrNull('title'),
         plotKind: PlotKind.ode2d,
@@ -548,39 +540,51 @@ final List<Command> plotCommands = [
           type: ParamType.range,
           defaultValue: NumericRange(-2.0, 2.0),
         ),
+        ParamSpec.named(
+          'z',
+          type: ParamType.range,
+          defaultValue: NumericRange(-2.0, 2.0),
+        ),
         ParamSpec.named('grid', type: ParamType.integer, defaultValue: 6),
         ParamSpec.named('title', type: ParamType.string),
         ParamSpec.named('height', type: ParamType.number),
       ],
     ),
     doc: 'Plots a 3D vector field `(vx, vy, vz)`.',
-    examples: ['vectorfield3d(-y, x, z, x, y, z, x: -2..2, y: -2..2)'],
+    examples: [
+      'vectorfield3d(-y, x, z, x, y, z, x: -2..2, y: -2..2, z: -2..2)',
+    ],
     run: (args, _) {
       final vxExpr = args.expr('vxExpr');
       final vyExpr = args.expr('vyExpr');
       final vzExpr = args.expr('vzExpr');
       final xVar = args.symbolOrNull('xVar') ?? 'x';
       final yVar = args.symbolOrNull('yVar') ?? 'y';
+      final zVar = args.symbolOrNull('zVar') ?? 'z';
       final xRange = args.numericRange('x');
       final yRange = args.numericRange('y');
+      final zRange = args.numericRange('z');
       final grid = args.intVal('grid').clamp(3, 10);
       _validatePlot(
         [vxExpr, vyExpr, vzExpr],
-        {xVar, yVar, args.symbolOrNull('zVar') ?? 'z'},
+        {xVar, yVar, zVar},
         kind: PlotKind.vectorField3d,
         xVar: xVar,
         yVar: yVar,
-        zVar: args.symbolOrNull('zVar') ?? 'z',
+        zVar: zVar,
       );
 
       return PlotValue(
         expressions: [vxExpr, vyExpr, vzExpr],
         variable: xVar,
         yVariable: yVar,
+        zVariable: zVar,
         minX: xRange.start,
         maxX: xRange.end,
         minY: yRange.start,
         maxY: yRange.end,
+        minZ: zRange.start,
+        maxZ: zRange.end,
         title: args.stringOrNull('title'),
         plotKind: PlotKind.vectorField3d,
         gridSize: grid,

@@ -299,6 +299,7 @@ final class Renderer2D extends GraphRenderer {
         y2Axis: _scene.y2Axis,
         initialBounds: _scene.initialBounds,
         equalAspect: _scene.equalAspect,
+        showGrid: _scene.showGrid,
         references: _scene.references,
       );
       if (texturesDirty) _syncTextures();
@@ -551,21 +552,23 @@ void main() {
       isInteger: _scene.yAxis.isInteger,
     );
 
-    ctx.strokeStyle = _theme.gridColor.toJS;
-    ctx.lineWidth = 1.0;
-    for (final x in xTicks) {
-      final px = _dataToPxX(x, plot);
-      ctx.beginPath();
-      ctx.moveTo(px, plot.top);
-      ctx.lineTo(px, plot.top + plot.height);
-      ctx.stroke();
-    }
-    for (final y in yTicks) {
-      final py = _dataToPxY(y, plot, YAxisSide.left);
-      ctx.beginPath();
-      ctx.moveTo(plot.left, py);
-      ctx.lineTo(plot.left + plot.width, py);
-      ctx.stroke();
+    if (_scene.showGrid) {
+      ctx.strokeStyle = _theme.gridColor.toJS;
+      ctx.lineWidth = 1.0;
+      for (final x in xTicks) {
+        final px = _dataToPxX(x, plot);
+        ctx.beginPath();
+        ctx.moveTo(px, plot.top);
+        ctx.lineTo(px, plot.top + plot.height);
+        ctx.stroke();
+      }
+      for (final y in yTicks) {
+        final py = _dataToPxY(y, plot, YAxisSide.left);
+        ctx.beginPath();
+        ctx.moveTo(plot.left, py);
+        ctx.lineTo(plot.left + plot.width, py);
+        ctx.stroke();
+      }
     }
 
     ctx.strokeStyle = _theme.axisColor.toJS;

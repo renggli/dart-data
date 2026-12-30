@@ -513,6 +513,7 @@ class Scene2D {
     this.y2Axis,
     this.initialBounds,
     this.equalAspect = false,
+    this.showGrid = true,
     this.references = const <ReferenceLine>[],
   });
 
@@ -533,6 +534,9 @@ class Scene2D {
 
   /// Whether X and Y scales should preserve 1:1 aspect ratio.
   final bool equalAspect;
+
+  /// Whether background grid lines are rendered.
+  final bool showGrid;
 
   /// Scene-level reference lines.
   final List<ReferenceLine> references;
