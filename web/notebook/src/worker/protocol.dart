@@ -371,11 +371,67 @@ final class WorkerDispatcher {
   }
 
   Map<String, Object?> _handleMoveCell(Map<String, Object?> req) {
-    _pushUndo();
     final uid = req['uid']! as String;
     final newIndex = (req['newIndex']! as num).toInt();
+    final prevIndex = document.indexOfUid(uid);
+    if (prevIndex < 0) return _snapshotPayload();
+    final target = newIndex.clamp(0, document.cells.length - 1);
+    if (prevIndex == target) return _snapshotPayload();
+
+    _pushUndo();
     document.moveCell(uid, newIndex);
+    final moved = document.cellByUid(uid);
+    if (moved is MathCell) {
+      final touchedSymbols = <String>{
+        ...moved.assignedSymbols,
+        ...moved.definedFunctions,
+        ...moved.referencedSymbols,
+      };
+      _recomputeAffectedInOrder(
+        touchedSymbols: touchedSymbols,
+        touchedResults: {moved.id},
+      );
+    } else {
+      _refreshMarkdownCells();
+    }
     return _snapshotPayload();
+  }
+
+  /// Re-evaluates math cells affected by [touchedSymbols] or [touchedResults]
+  /// in document order so shadowed definitions resolve to the nearest preceding
+  /// cell while preserving unrelated bindings.
+  void _recomputeAffectedInOrder({
+    required Set<String> touchedSymbols,
+    required Set<int> touchedResults,
+  }) {
+    final dirtySymbols = Set<String>.of(touchedSymbols);
+    final dirtyResults = Set<int>.of(touchedResults);
+    if (dirtySymbols.isEmpty && dirtyResults.isEmpty) {
+      _refreshMarkdownCells();
+      return;
+    }
+
+    for (final cell in document.cells) {
+      if (cell is! MathCell) continue;
+      final definesDirty =
+          cell.assignedSymbols.any(dirtySymbols.contains) ||
+          cell.definedFunctions.any(dirtySymbols.contains);
+      final readsDirty =
+          cell.referencedSymbols.any(dirtySymbols.contains) ||
+          cell.referencedResults.any(dirtyResults.contains);
+      if (!definesDirty && !readsDirty) continue;
+
+      if (cell.source.trim().isNotEmpty) {
+        _evaluateMathCell(cell);
+      } else {
+        cell.stale = false;
+      }
+      dirtyResults.add(cell.id);
+      dirtySymbols.addAll(cell.assignedSymbols);
+      dirtySymbols.addAll(cell.definedFunctions);
+    }
+
+    _refreshMarkdownCells();
   }
 
   Map<String, Object?> _handleDeleteCell(Map<String, Object?> req) {
@@ -501,9 +557,40 @@ final class WorkerDispatcher {
 
   Map<String, Object?> _handleUpdateSettings(Map<String, Object?> req) {
     _pushUndo();
+    final prev = document.env.settings;
     final raw = req['settings']! as Map<String, Object?>;
-    document.env.settings = NotebookSettings.fromJson(raw);
+    final next = NotebookSettings.fromJson(raw);
+    document.env.settings = next;
+
+    final evalChanged =
+        prev.domain != next.domain ||
+        !_sameMap(prev.variableDomains, next.variableDomains) ||
+        prev.autoSimplify != next.autoSimplify ||
+        prev.approxMode != next.approxMode ||
+        prev.implicitMultiplication != next.implicitMultiplication ||
+        prev.complexDisplay != next.complexDisplay;
+    if (evalChanged) {
+      for (final cell in document.cells) {
+        if (cell is MathCell && cell.source.trim().isNotEmpty) {
+          cell.stale = true;
+        } else if (cell is MarkdownCell &&
+            (cell.referencedResults.isNotEmpty ||
+                cell.referencedSymbols.isNotEmpty)) {
+          cell.stale = true;
+        }
+      }
+    }
     return _snapshotPayload();
+  }
+
+  static bool _sameMap(Map<Object?, Object?> a, Map<Object?, Object?> b) {
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if (!b.containsKey(entry.key) || b[entry.key] != entry.value) {
+        return false;
+      }
+    }
+    return true;
   }
 
   Map<String, Object?> _handleClearSession() {

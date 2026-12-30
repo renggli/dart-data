@@ -1,6 +1,8 @@
 import 'package:checks/checks.dart';
+import 'package:data/symbolic.dart';
 import 'package:test/scaffolding.dart';
 
+import '../../../web/notebook/src/model/environment.dart';
 import '../../../web/notebook/src/model/notebook.dart';
 import '../../../web/notebook/src/model/value.dart';
 import '../../../web/notebook/src/worker/protocol.dart';
@@ -184,5 +186,73 @@ void main() {
       final exported = dispatcher.handle({'id': 2, 'type': 'exportMarkdown'});
       check(exported['markdown']! as String).contains('```math\n2 + 3\n```');
     });
+
+    test('recomputes shadowed definitions when cells are moved', () {
+      final dispatcher = WorkerDispatcher();
+      dispatcher.handle({'id': 1, 'type': 'evalCell', 'source': 'a := 1'});
+      final c2 =
+          dispatcher.handle({
+                'id': 2,
+                'type': 'evalCell',
+                'source': 'a := 2',
+              })['evaluatedUid']!
+              as String;
+      dispatcher.handle({'id': 3, 'type': 'evalCell', 'source': 'a + 10'});
+      check(dispatcher.document.mathCellById(3)?.value.toString()).equals('12');
+
+      // Moving `a := 2` above `a := 1` makes `a := 1` the nearest preceding def
+      dispatcher.handle({
+        'id': 4,
+        'type': 'moveCell',
+        'uid': c2,
+        'newIndex': 0,
+      });
+      check(dispatcher.document.mathCellById(3)?.value.toString()).equals('11');
+    });
+
+    test(
+      'marks cells stale only for evaluation-affecting settings changes',
+      () {
+        final dispatcher = WorkerDispatcher();
+        dispatcher.handle({'id': 1, 'type': 'evalCell', 'source': 'sqrt(x^2)'});
+        dispatcher.handle({
+          'id': 2,
+          'type': 'insertMarkdown',
+          'source': 'Value: {{r[1]}}',
+        });
+        final m1 = dispatcher.document.mathCellById(1)!;
+        final md = dispatcher.document.cells[1] as MarkdownCell;
+        check(m1.stale).isFalse;
+        check(md.stale).isFalse;
+
+        // Display-only settings do not mark cells stale
+        dispatcher.handle({
+          'id': 3,
+          'type': 'updateSettings',
+          'settings': const NotebookSettings(
+            digits: 6,
+            timeoutMs: 10000,
+          ).toJson(),
+        });
+        check(m1.stale).isFalse;
+        check(md.stale).isFalse;
+
+        // Evaluation-affecting setting marks cells stale
+        dispatcher.handle({
+          'id': 4,
+          'type': 'updateSettings',
+          'settings': const NotebookSettings(domain: VariableDomain.positive)
+              .toJson(),
+        });
+        check(m1.stale).isTrue;
+        check(md.stale).isTrue;
+
+        // Recomputing stale cells applies the new setting
+        dispatcher.handle({'id': 5, 'type': 'recomputeStale'});
+        check(m1.stale).isFalse;
+        check(md.stale).isFalse;
+        check(m1.value.toString()).equals('x');
+      },
+    );
   });
 }
