@@ -28,8 +28,9 @@ extension OdeExtension on Expr {
   /// Formally, this solves first-order linear ODEs:
   /// `dy/dx + P(x) * y = Q(x)`
   /// using the integrating factor `mu(x) = exp(integrate(P(x), x))`, as
-  /// well as separable ODEs `dy/dx = f(x) * g(y)` and constant-coefficient
-  /// linear ODEs up to order 6.
+  /// well as Bernoulli, exact, and separable first-order ODEs,
+  /// constant-coefficient linear ODEs up to order 6, and Euler-Cauchy
+  /// equidimensional ODEs.
   ///
   /// Optionally accepts initial value conditions at [at]:
   /// `[y(at)]` for first-order ODEs, or `[y(at), y'(at), ...]` for higher-order
@@ -162,45 +163,72 @@ Expr _solveOde(
       final anti = yPrime.integrate(independent, assumptions: assumptions);
       ySol = (anti + Variable(constant)).simplify(assumptions: assumptions);
     } else {
-      // Case 2: First-order linear ODE: y' = a(x) * y + b(x) <=> y' - a(x)*y = b(x)
+      // Case 2: First-order linear ODE: y' = a(x) * y + b(x)
       final lin = yPrime.matchLinear(dependent);
       if (lin != null &&
           !lin.a.dependsOn(dependent) &&
           !lin.b.dependsOn(dependent)) {
-        final p = (-lin.a).simplify(assumptions: assumptions);
-        final q = lin.b.simplify(assumptions: assumptions);
-        final pInt = p.integrate(independent, assumptions: assumptions);
-        final mu = Pow.of(Constant.e, pInt).simplify(assumptions: assumptions);
-        final muQ = (mu * q).simplify(assumptions: assumptions);
-        final muQInt = muQ.integrate(independent, assumptions: assumptions);
-        ySol = ((muQInt + Variable(constant)) / mu).simplify(
+        ySol = _solveFirstOrderLinear(
+          lin.a,
+          lin.b,
+          independent: independent,
+          constant: constant,
           assumptions: assumptions,
         );
       } else {
-        // Case 3: Separable ODE: y' = F(x) * G(y)
-        final factored = yPrime.factor(assumptions: assumptions);
-        final separated = _separateVariables(factored, independent, dependent);
-        if (separated case (:final fx, :final gy)) {
-          final invG = (IntegerNumber.one / gy).simplify(
-            assumptions: assumptions,
-          );
-          final iY = invG.integrate(dependent, assumptions: assumptions);
-          final iX = fx.integrate(independent, assumptions: assumptions);
-          final sepEq = (iY - iX - Variable(constant)).simplify(
-            assumptions: assumptions,
-          );
-          final roots = sepEq.solve(dependent, assumptions: assumptions);
-          if (roots.isNotEmpty) {
-            ySol = roots.first.simplify(assumptions: assumptions);
-          } else {
-            throw UnsupportedError(
-              'Could not algebraically invert separable ODE integral for $dependent.',
-            );
-          }
+        // Case 3: Bernoulli ODE: y' = a(x) * y + b(x) * y^n
+        final bernoulli = _tryBernoulliOde(
+          yPrime,
+          independent: independent,
+          dependent: dependent,
+          constant: constant,
+          assumptions: assumptions,
+        );
+        if (bernoulli != null) {
+          ySol = bernoulli;
         } else {
-          throw UnsupportedError(
-            'Unsupported ODE form. Only first-order linear and separable ODEs are currently supported.',
+          // Case 4: Separable ODE: y' = F(x) * G(y)
+          final factored = yPrime.factor(assumptions: assumptions);
+          final separated = _separateVariables(
+            factored,
+            independent,
+            dependent,
           );
+          if (separated case (:final fx, :final gy)) {
+            final invG = (IntegerNumber.one / gy).simplify(
+              assumptions: assumptions,
+            );
+            final iY = invG.integrate(dependent, assumptions: assumptions);
+            final iX = fx.integrate(independent, assumptions: assumptions);
+            final sepEq = (iY - iX - Variable(constant)).simplify(
+              assumptions: assumptions,
+            );
+            final roots = sepEq.solve(dependent, assumptions: assumptions);
+            if (roots.isNotEmpty) {
+              ySol = roots.first.simplify(assumptions: assumptions);
+            } else {
+              throw UnsupportedError(
+                'Could not algebraically invert separable ODE integral for $dependent.',
+              );
+            }
+          } else {
+            // Case 5: Exact ODE: M(x, y) + N(x, y) * y' = 0
+            final exact = _tryExactOde(
+              normalized,
+              sentinel,
+              independent: independent,
+              dependent: dependent,
+              constant: constant,
+              assumptions: assumptions,
+            );
+            if (exact != null) {
+              ySol = exact;
+            } else {
+              throw UnsupportedError(
+                'Unsupported ODE form. Only first-order linear, Bernoulli, separable, and exact ODEs are currently supported.',
+              );
+            }
+          }
         }
       }
     }
@@ -301,11 +329,7 @@ Expr _applyInitialConditions(
       }
       nextPending.add(icEq);
     }
-    if (!progress) {
-      pending = nextPending;
-    } else {
-      pending = nextPending;
-    }
+    pending = nextPending;
   }
 
   if (pending.isEmpty) return result;
@@ -496,10 +520,27 @@ Expr _tryNthOrderLinearOde(
   bool hasForbiddenVar(Expr e) => e.dependsOn(independent) || hasDepVar(e);
 
   if ((coeffs[order] is Number && (coeffs[order] as Number).isZero) ||
-      coeffs.any(hasForbiddenVar) ||
       hasDepVar(d)) {
     throw UnsupportedError(
-      'Only linear ODEs with constant coefficients are supported.',
+      'Only linear ODEs with constant or Euler-Cauchy coefficients are supported.',
+    );
+  }
+  if (coeffs.any(hasForbiddenVar)) {
+    if (!coeffs.any(hasDepVar)) {
+      final ec = _tryEulerCauchyOde(
+        coeffs,
+        d,
+        order: order,
+        dependent: dependent,
+        independent: independent,
+        constant: constant,
+        usedVars: usedVars,
+        assumptions: assumptions,
+      );
+      if (ec != null) return ec;
+    }
+    throw UnsupportedError(
+      'Only linear ODEs with constant or Euler-Cauchy coefficients are supported.',
     );
   }
 
@@ -527,6 +568,245 @@ Expr _tryNthOrderLinearOde(
     assumptions: assumptions,
   );
   return (yh + yp).simplify(assumptions: assumptions);
+}
+
+Expr _solveFirstOrderLinear(
+  Expr a,
+  Expr b, {
+  required String independent,
+  required String constant,
+  required Assumptions assumptions,
+}) {
+  final p = (-a).simplify(assumptions: assumptions);
+  final q = b.simplify(assumptions: assumptions);
+  final pInt = p.integrate(independent, assumptions: assumptions);
+  final mu = Pow.of(Constant.e, pInt).simplify(assumptions: assumptions);
+  final muQ = (mu * q).simplify(assumptions: assumptions);
+  final muQInt = muQ.integrate(independent, assumptions: assumptions);
+  return ((muQInt + Variable(constant)) / mu).simplify(
+    assumptions: assumptions,
+  );
+}
+
+Expr? _tryBernoulliOde(
+  Expr yPrime, {
+  required String independent,
+  required String dependent,
+  required String constant,
+  required Assumptions assumptions,
+}) {
+  final expanded = yPrime
+      .expand(assumptions: assumptions)
+      .simplify(assumptions: assumptions);
+  final terms = expanded is Add ? expanded.terms : <Expr>[expanded];
+
+  Expr a = IntegerNumber.zero;
+  Expr b = IntegerNumber.zero;
+  Expr? powerN;
+
+  for (final term in terms) {
+    final factors = term is Mul ? term.factors : <Expr>[term];
+    final depFactors = <Expr>[];
+    final otherFactors = <Expr>[];
+    for (final f in factors) {
+      if (f.dependsOn(dependent)) {
+        depFactors.add(f);
+      } else {
+        otherFactors.add(f);
+      }
+    }
+    if (depFactors.isEmpty) return null;
+
+    Expr exp = IntegerNumber.zero;
+    for (final df in depFactors) {
+      if (df case Variable(name: final n) when n == dependent) {
+        exp = exp + IntegerNumber.one;
+      } else if (df case Pow(base: Variable(name: final n), exponent: final e)
+          when n == dependent &&
+              !e.dependsOn(dependent) &&
+              !e.dependsOn(independent)) {
+        exp = exp + e;
+      } else {
+        return null;
+      }
+    }
+    exp = exp.simplify(assumptions: assumptions);
+    if (isZeroExpr(exp)) return null;
+
+    final coeff = otherFactors.isEmpty
+        ? IntegerNumber.one
+        : Mul.of(otherFactors).simplify(assumptions: assumptions);
+
+    if (exp == IntegerNumber.one) {
+      a = a + coeff;
+    } else if (powerN == null || powerN == exp) {
+      powerN = exp;
+      b = b + coeff;
+    } else {
+      return null;
+    }
+  }
+
+  if (powerN == null) return null;
+  b = b.simplify(assumptions: assumptions);
+  if (isZeroExpr(b)) return null;
+
+  final oneMinusN = (IntegerNumber.one - powerN).simplify(
+    assumptions: assumptions,
+  );
+  if (isZeroExpr(oneMinusN)) return null;
+
+  final uSol = _solveFirstOrderLinear(
+    (oneMinusN * a).simplify(assumptions: assumptions),
+    (oneMinusN * b).simplify(assumptions: assumptions),
+    independent: independent,
+    constant: constant,
+    assumptions: assumptions,
+  );
+  return Pow.of(
+    uSol,
+    (IntegerNumber.one / oneMinusN).simplify(assumptions: assumptions),
+  ).simplify(assumptions: assumptions);
+}
+
+Expr? _tryExactOde(
+  Expr normalized,
+  String sentinel, {
+  required String independent,
+  required String dependent,
+  required String constant,
+  required Assumptions assumptions,
+}) {
+  final lin = normalized.matchLinear(sentinel);
+  if (lin == null) return null;
+  final nExpr = lin.a.simplify(assumptions: assumptions);
+  final mExpr = lin.b.simplify(assumptions: assumptions);
+  if (isZeroExpr(nExpr) ||
+      nExpr.dependsOn(sentinel) ||
+      mExpr.dependsOn(sentinel)) {
+    return null;
+  }
+
+  final dMdy = mExpr.derivative(dependent, assumptions: assumptions);
+  final dNdx = nExpr.derivative(independent, assumptions: assumptions);
+  if (!isZeroExpr(
+    (dMdy - dNdx)
+        .expand(assumptions: assumptions)
+        .simplify(assumptions: assumptions),
+  )) {
+    return null;
+  }
+
+  final phi1 = mExpr.integrate(independent, assumptions: assumptions);
+  if (phi1.anyNode((n) => n is Integral)) return null;
+
+  final remY = (nExpr - phi1.derivative(dependent, assumptions: assumptions))
+      .expand(assumptions: assumptions)
+      .simplify(assumptions: assumptions);
+  if (remY.dependsOn(independent)) return null;
+
+  final hY = remY.integrate(dependent, assumptions: assumptions);
+  if (hY.anyNode((n) => n is Integral)) return null;
+
+  final phi = (phi1 + hY - Variable(constant)).simplify(
+    assumptions: assumptions,
+  );
+  final roots = phi.solve(dependent, assumptions: assumptions);
+  if (roots.isEmpty) return null;
+  return roots.first.simplify(assumptions: assumptions);
+}
+
+Expr? _tryEulerCauchyOde(
+  List<Expr> coeffs,
+  Expr d, {
+  required int order,
+  required String dependent,
+  required String independent,
+  required String constant,
+  required Set<String> usedVars,
+  required Assumptions assumptions,
+}) {
+  final xVar = Variable(independent);
+  final constCoeffs = List<Expr>.filled(order + 1, IntegerNumber.zero);
+
+  for (var k = 0; k <= order; k++) {
+    final ck = (coeffs[k] / Pow.of(xVar, IntegerNumber.of(k))).simplify(
+      assumptions: assumptions,
+    );
+    if (ck.dependsOn(independent) || ck.dependsOn(dependent)) {
+      return null;
+    }
+    constCoeffs[k] = ck;
+  }
+
+  // Convert ∑ c_k x^k y^(k) into constant-coefficient ∑ b_m y^(m)(t) via
+  // falling factorials x^k d^k/dx^k = D(D - 1)...(D - k + 1), x = exp(t).
+  final bCoeffs = List<Expr>.filled(order + 1, IntegerNumber.zero);
+  for (var k = 0; k <= order; k++) {
+    final ck = constCoeffs[k];
+    if (isZeroExpr(ck)) continue;
+    var poly = <Expr>[IntegerNumber.one];
+    for (var j = 0; j < k; j++) {
+      final next = List<Expr>.filled(poly.length + 1, IntegerNumber.zero);
+      final negJ = IntegerNumber.of(-j);
+      for (var m = 0; m < poly.length; m++) {
+        next[m] = next[m] + poly[m] * negJ;
+        next[m + 1] = next[m + 1] + poly[m];
+      }
+      poly = next;
+    }
+    for (var m = 0; m < poly.length; m++) {
+      bCoeffs[m] = (bCoeffs[m] + ck * poly[m]).simplify(
+        assumptions: assumptions,
+      );
+    }
+  }
+  if (isZeroExpr(bCoeffs[order])) return null;
+
+  final tName = _freshOdeVar({...usedVars, independent, dependent}, '_ecT');
+  final tVar = Variable(tName);
+
+  final yhT = _buildHomogeneousSolution(
+    bCoeffs,
+    order: order,
+    independent: tName,
+    constant: constant,
+    usedVars: usedVars,
+    assumptions: assumptions,
+  );
+
+  final rhs = (-d)
+      .expand(assumptions: assumptions)
+      .simplify(assumptions: assumptions);
+  var solT = yhT;
+  if (!isZeroExpr(rhs)) {
+    final rhsT = rhs
+        .substitute(independent, Pow.of(Constant.e, tVar))
+        .simplify(assumptions: assumptions);
+    final ypT = _particularSolutionNthOrder(
+      bCoeffs,
+      rhsT,
+      tName,
+      usedVars: usedVars,
+      assumptions: assumptions,
+    );
+    solT = yhT + ypT;
+  }
+
+  Expr replaceT(Expr e) {
+    if (e case Pow(base: Constant.e, :final exponent)) {
+      final lin = exponent.matchLinear(tName);
+      if (lin != null && isZeroExpr(lin.b)) {
+        return Pow.of(xVar, lin.a.simplify(assumptions: assumptions));
+      }
+    }
+    if (e case Variable(name: final n) when n == tName) {
+      return Fn.ln(xVar);
+    }
+    return e.mapChildren(replaceT);
+  }
+
+  return replaceT(solT).simplify(assumptions: assumptions);
 }
 
 Expr _buildHomogeneousSolution(

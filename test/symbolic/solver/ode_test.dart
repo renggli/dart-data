@@ -679,4 +679,130 @@ void main() {
       ).equals(IntegerNumber.zero);
     });
   });
+
+  group('Bernoulli, exact, and Euler-Cauchy ODEs', () {
+    const x = Variable('x');
+    const y = Variable('y');
+    final dy = Derivative(y, 'x');
+    final d2y = Derivative(y, 'x', order: 2);
+
+    test('solves Bernoulli ODE y\' + y = x * y^2', () {
+      final sol = (dy + y - x * y.pow(2)).solveOde(
+        dependent: 'y',
+        independent: 'x',
+      );
+      final residual = (sol.derivative('x') + sol - x * sol.pow(2))
+          .cancel()
+          .expand()
+          .simplify();
+      check(residual).equals(IntegerNumber.zero);
+    });
+
+    test('solves Bernoulli ODE y\' - y/x = y^2 with initial condition', () {
+      final posX = Assumptions.none.withPositive('x');
+      final sol = (dy - y / x - y.pow(2)).solveOde(
+        dependent: 'y',
+        independent: 'x',
+        at: 1,
+        initialValues: [1],
+        assumptions: posX,
+      );
+      final residual =
+          (sol.derivative('x', assumptions: posX) - sol / x - sol.pow(2))
+              .cancel(assumptions: posX)
+              .expand(assumptions: posX)
+              .simplify(assumptions: posX);
+      check(residual).equals(IntegerNumber.zero);
+      check(sol.substitute('x', IntegerNumber.one).simplify(assumptions: posX))
+          .equals(IntegerNumber.one);
+    });
+
+    test('solves exact ODE (2*x*y + 1) + (x^2 + 2*y)*y\' = 0', () {
+      final ode =
+          (IntegerNumber.two * x * y + IntegerNumber.one) +
+          (x.pow(2) + IntegerNumber.two * y) * dy;
+      final sol = ode.solveOde(dependent: 'y', independent: 'x');
+      final residual =
+          ((IntegerNumber.two * x * sol + IntegerNumber.one) +
+                  (x.pow(2) + IntegerNumber.two * sol) * sol.derivative('x'))
+              .expand()
+              .simplify();
+      check(residual).equals(IntegerNumber.zero);
+    });
+
+    test('solves exact ODE (2*x + y) + (x + 2*y)*y\' = 0', () {
+      final ode =
+          (IntegerNumber.two * x + y) + (x + IntegerNumber.two * y) * dy;
+      final sol = ode.solveOde(dependent: 'y', independent: 'x');
+      final residual =
+          ((IntegerNumber.two * x + sol) +
+                  (x + IntegerNumber.two * sol) * sol.derivative('x'))
+              .expand()
+              .simplify();
+      check(residual).equals(IntegerNumber.zero);
+    });
+
+    test('solves Euler-Cauchy ODE with distinct real roots', () {
+      final ode =
+          x.pow(2) * d2y - IntegerNumber.two * x * dy + IntegerNumber.two * y;
+      final sol = ode.solveOde(dependent: 'y', independent: 'x');
+      final residual =
+          (x.pow(2) * sol.derivative('x', order: 2) -
+                  IntegerNumber.two * x * sol.derivative('x') +
+                  IntegerNumber.two * sol)
+              .expand()
+              .simplify();
+      check(residual).equals(IntegerNumber.zero);
+    });
+
+    test('solves Euler-Cauchy ODE with repeated root', () {
+      final ode = x.pow(2) * d2y - x * dy + y;
+      final sol = ode.solveOde(dependent: 'y', independent: 'x');
+      final residual =
+          (x.pow(2) * sol.derivative('x', order: 2) -
+                  x * sol.derivative('x') +
+                  sol)
+              .expand()
+              .simplify();
+      check(residual).equals(IntegerNumber.zero);
+    });
+
+    test('solves Euler-Cauchy ODE with complex roots', () {
+      final ode = x.pow(2) * d2y + x * dy + y;
+      final sol = ode.solveOde(dependent: 'y', independent: 'x');
+      final residual =
+          (x.pow(2) * sol.derivative('x', order: 2) +
+                  x * sol.derivative('x') +
+                  sol)
+              .expand()
+              .simplify();
+      check(residual).equals(IntegerNumber.zero);
+    });
+
+    test('solves non-homogeneous Euler-Cauchy ODE with initial conditions', () {
+      final ode =
+          x.pow(2) * d2y -
+          IntegerNumber.two * x * dy +
+          IntegerNumber.two * y -
+          x.pow(3);
+      final sol = ode.solveOde(
+        dependent: 'y',
+        independent: 'x',
+        at: 1,
+        initialValues: [0, 1],
+      );
+      final residual =
+          (x.pow(2) * sol.derivative('x', order: 2) -
+                  IntegerNumber.two * x * sol.derivative('x') +
+                  IntegerNumber.two * sol -
+                  x.pow(3))
+              .expand()
+              .simplify();
+      check(residual).equals(IntegerNumber.zero);
+      check(sol.substitute('x', IntegerNumber.one).simplify())
+          .equals(IntegerNumber.zero);
+      check(sol.derivative('x').substitute('x', IntegerNumber.one).simplify())
+          .equals(IntegerNumber.one);
+    });
+  });
 }
