@@ -8,14 +8,14 @@ import '../../../shared/utils.dart';
 import '../model/value.dart';
 import 'icons.dart';
 
-/// Interactive control panel rendering one or more [SliderValue] and
-/// [InputValue] controls inside a notebook cell output.
+/// Interactive control panel rendering one or more [ControlValue] controls
+/// inside a notebook cell output.
 ///
-/// Supports [tryUpdateInPlace] so live slider drags and formula editing
-/// preserve pointer capture and cursor focus across automatic reactive updates.
+/// Supports [tryUpdateInPlace] so live control interactions preserve pointer
+/// capture and cursor focus across automatic reactive updates.
 final class ControlView {
-  /// Builds interactive control widgets for [initialValue] (`SliderValue`,
-  /// `InputValue`, or `ControlGroupValue`).
+  /// Builds interactive control widgets for [initialValue] (`ControlValue` or
+  /// `ControlGroupValue`).
   new(CalcValue initialValue, {required this.digits, required this.onChanged}) {
     root = (web.document.createElement('div') as web.HTMLDivElement)
       ..className = 'nb-ctrl-group'
@@ -69,6 +69,8 @@ final class ControlView {
           onChanged: onChanged,
         ),
         InputValue() => _InputEntry(ctrl, onChanged: onChanged),
+        ToggleValue() => _ToggleEntry(ctrl, onChanged: onChanged),
+        SelectValue() => _SelectEntry(ctrl, onChanged: onChanged),
       };
       _entries.add(entry);
       root.append(entry.row);
@@ -76,7 +78,7 @@ final class ControlView {
   }
 
   static List<ControlValue>? _extractControls(CalcValue val) => switch (val) {
-    SliderValue() || InputValue() => [val as ControlValue],
+    ControlValue() => [val],
     ControlGroupValue(:final controls) => controls,
     _ => null,
   };
@@ -396,4 +398,186 @@ final class _InputEntry implements _ControlEntry {
     _debounceTimer?.cancel();
     _debounceTimer = null;
   }
+}
+
+final class _ToggleEntry implements _ControlEntry {
+  new(ToggleValue initial, {required this.onChanged}) : _current = initial {
+    row = (web.document.createElement('div') as web.HTMLDivElement)
+      ..className = 'nb-ctrl-row nb-ctrl-toggle-row';
+
+    final labelWrap =
+        (web.document.createElement('label') as web.HTMLLabelElement)
+          ..className = 'nb-ctrl-toggle-label';
+
+    _labelEl = (web.document.createElement('span') as web.HTMLSpanElement)
+      ..className = 'nb-ctrl-label'
+      ..textContent = initial.label ?? initial.symbol ?? initial.key;
+
+    _checkbox = (web.document.createElement('input') as web.HTMLInputElement)
+      ..type = 'checkbox'
+      ..className = 'toggle-input'
+      ..checked = initial.value
+      ..setAttribute('aria-label', _labelEl.textContent ?? 'Toggle');
+
+    final track = (web.document.createElement('span') as web.HTMLSpanElement)
+      ..className = 'toggle-track';
+    final switchWrap =
+        (web.document.createElement('span') as web.HTMLSpanElement)
+          ..className = 'toggle-switch'
+          ..append(_checkbox)
+          ..append(track);
+
+    labelWrap
+      ..append(_labelEl)
+      ..append(switchWrap);
+
+    _resetBtn = (web.document.createElement('button') as web.HTMLButtonElement)
+      ..type = 'button'
+      ..className = 'icon-btn nb-ctrl-reset'
+      ..title = 'Reset to default (${initial.defaultValue})'
+      ..setAttribute('aria-label', 'Reset toggle')
+      ..innerHTML = NbIcons.undo.toJS;
+
+    row
+      ..append(labelWrap)
+      ..append(_resetBtn);
+
+    _syncResetVisibility();
+
+    _checkbox.onchange = ((web.Event _) {
+      onChanged(_current.key, _checkbox.checked, recordUndo: true);
+    }).toJS;
+
+    _resetBtn.onclick = ((web.MouseEvent e) {
+      e.stopPropagation();
+      _checkbox.checked = _current.defaultValue;
+      onChanged(_current.key, _current.defaultValue, recordUndo: true);
+    }).toJS;
+  }
+
+  final void Function(String key, Object? value, {required bool recordUndo})
+  onChanged;
+  ToggleValue _current;
+
+  @override
+  late final web.HTMLDivElement row;
+  late final web.HTMLSpanElement _labelEl;
+  late final web.HTMLInputElement _checkbox;
+  late final web.HTMLButtonElement _resetBtn;
+
+  void _syncResetVisibility() =>
+      setHidden(_resetBtn, _current.value == _current.defaultValue);
+
+  @override
+  bool canUpdateFrom(ControlValue next) =>
+      next is ToggleValue &&
+      next.key == _current.key &&
+      next.defaultValue == _current.defaultValue;
+
+  @override
+  void updateFrom(ControlValue next, {required int digits}) {
+    final t = next as ToggleValue;
+    _current = t;
+    _labelEl.textContent = t.label ?? t.symbol ?? t.key;
+    _checkbox.checked = t.value;
+    _syncResetVisibility();
+  }
+
+  @override
+  void dispose() {}
+}
+
+final class _SelectEntry implements _ControlEntry {
+  new(SelectValue initial, {required this.onChanged}) : _current = initial {
+    row = (web.document.createElement('div') as web.HTMLDivElement)
+      ..className = 'nb-ctrl-row nb-ctrl-select-row';
+
+    final header = (web.document.createElement('div') as web.HTMLDivElement)
+      ..className = 'nb-ctrl-header';
+
+    _labelEl = (web.document.createElement('span') as web.HTMLSpanElement)
+      ..className = 'nb-ctrl-label'
+      ..textContent = initial.label ?? initial.symbol ?? initial.key;
+
+    _resetBtn = (web.document.createElement('button') as web.HTMLButtonElement)
+      ..type = 'button'
+      ..className = 'icon-btn nb-ctrl-reset'
+      ..title = 'Reset to default'
+      ..setAttribute('aria-label', 'Reset selection')
+      ..innerHTML = NbIcons.undo.toJS;
+
+    header
+      ..append(_labelEl)
+      ..append(_resetBtn);
+
+    _select = (web.document.createElement('select') as web.HTMLSelectElement)
+      ..className = 'nb-ctrl-select'
+      ..setAttribute('aria-label', _labelEl.textContent ?? 'Select');
+    for (var i = 0; i < initial.options.length; i++) {
+      final opt =
+          (web.document.createElement('option') as web.HTMLOptionElement)
+            ..value = '$i'
+            ..textContent = initial.options[i].toCanonicalText()
+            ..selected = i == initial.selectedIndex;
+      _select.append(opt);
+    }
+
+    row
+      ..append(header)
+      ..append(_select);
+
+    _syncResetVisibility();
+
+    _select.onchange = ((web.Event _) {
+      final idx = int.tryParse(_select.value) ?? 0;
+      onChanged(_current.key, idx, recordUndo: true);
+    }).toJS;
+
+    _resetBtn.onclick = ((web.MouseEvent e) {
+      e.stopPropagation();
+      _select.value = '${_current.defaultIndex}';
+      onChanged(_current.key, _current.defaultIndex, recordUndo: true);
+    }).toJS;
+  }
+
+  final void Function(String key, Object? value, {required bool recordUndo})
+  onChanged;
+  SelectValue _current;
+
+  @override
+  late final web.HTMLDivElement row;
+  late final web.HTMLSpanElement _labelEl;
+  late final web.HTMLSelectElement _select;
+  late final web.HTMLButtonElement _resetBtn;
+
+  void _syncResetVisibility() =>
+      setHidden(_resetBtn, _current.selectedIndex == _current.defaultIndex);
+
+  @override
+  bool canUpdateFrom(ControlValue next) {
+    if (next is! SelectValue ||
+        next.key != _current.key ||
+        next.defaultIndex != _current.defaultIndex ||
+        next.options.length != _current.options.length) {
+      return false;
+    }
+    for (var i = 0; i < next.options.length; i++) {
+      if (next.options[i] != _current.options[i]) return false;
+    }
+    return true;
+  }
+
+  @override
+  void updateFrom(ControlValue next, {required int digits}) {
+    final s = next as SelectValue;
+    _current = s;
+    _labelEl.textContent = s.label ?? s.symbol ?? s.key;
+    if (web.document.activeElement != _select) {
+      _select.value = '${s.selectedIndex}';
+    }
+    _syncResetVisibility();
+  }
+
+  @override
+  void dispose() {}
 }

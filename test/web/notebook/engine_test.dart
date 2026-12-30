@@ -368,6 +368,29 @@ void main() {
       check(valueFromJson(valueToJson(hist)) as PlotValue).equals(hist);
     });
 
+    test('creates toggle and select controls with JSON round-trips', () {
+      final eval = NotebookEvaluator();
+      final tog =
+          eval.evaluate("flag := toggle(true, label: 'enabled')").value
+              as ToggleValue;
+      check(tog.value).isTrue;
+      check(tog.defaultValue).isTrue;
+      check(tog.label).equals('enabled');
+      check(valueFromJson(valueToJson(tog)) as ToggleValue).equals(tog);
+
+      final sel =
+          eval
+                  .evaluate(
+                    "fn := select([sin(x), cos(x), x^2], default: 1, label: 'curve')",
+                  )
+                  .value
+              as SelectValue;
+      check(sel.selectedIndex).equals(1);
+      check(sel.defaultIndex).equals(1);
+      check(sel.unwrapped.toCanonicalText()).equals('cos(x)');
+      check(valueFromJson(valueToJson(sel)) as SelectValue).equals(sel);
+    });
+
     test('evaluates user functions with optional and named defaults', () {
       final eval = NotebookEvaluator();
       eval.evaluate('wave(x, [amp = 1], {freq: 2}) := amp * sin(freq * x)');

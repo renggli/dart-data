@@ -139,6 +139,38 @@ Map<String, Object?> valueToJson(CalcValue value) => switch (value) {
       'source': source,
       'evaluated': valueToJson(evaluated),
     },
+  ToggleValue(
+    :final key,
+    :final symbol,
+    :final label,
+    :final defaultValue,
+    :final value,
+  ) =>
+    {
+      'type': 'toggle',
+      'key': key,
+      'symbol': ?symbol,
+      'label': ?label,
+      'defaultValue': defaultValue,
+      'value': value,
+    },
+  SelectValue(
+    :final key,
+    :final symbol,
+    :final label,
+    :final options,
+    :final defaultIndex,
+    :final selectedIndex,
+  ) =>
+    {
+      'type': 'select',
+      'key': key,
+      'symbol': ?symbol,
+      'label': ?label,
+      'options': [for (final opt in options) valueToJson(opt)],
+      'defaultIndex': defaultIndex,
+      'selectedIndex': selectedIndex,
+    },
   ControlGroupValue(:final controls) => {
     'type': 'controls',
     'controls': [for (final c in controls) valueToJson(c)],
@@ -254,6 +286,27 @@ CalcValue valueFromJson(Map<String, Object?> json) {
         defaultSource: json['defaultSource']! as String,
         source: json['source']! as String,
         evaluated: valueFromJson(json['evaluated']! as Map<String, Object?>),
+      );
+    case 'toggle':
+      return ToggleValue(
+        key: json['key'] as String? ?? '',
+        symbol: json['symbol'] as String?,
+        label: json['label'] as String?,
+        defaultValue: json['defaultValue']! as bool,
+        value: json['value']! as bool,
+      );
+    case 'select':
+      final opts = [
+        for (final o in json['options']! as List<Object?>)
+          valueFromJson(o! as Map<String, Object?>),
+      ];
+      return SelectValue(
+        key: json['key'] as String? ?? '',
+        symbol: json['symbol'] as String?,
+        label: json['label'] as String?,
+        options: opts,
+        defaultIndex: (json['defaultIndex']! as num).toInt(),
+        selectedIndex: (json['selectedIndex']! as num).toInt(),
       );
     case 'controls':
       return ControlGroupValue([

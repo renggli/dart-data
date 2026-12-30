@@ -754,6 +754,140 @@ final class InputValue extends ControlValue {
   );
 }
 
+/// Interactive boolean toggle control (`toggle([default = false], label: ...)`).
+final class ToggleValue extends ControlValue {
+  const new({
+    required super.key,
+    required this.defaultValue,
+    required this.value,
+    super.symbol,
+    super.label,
+  });
+
+  final bool defaultValue;
+  final bool value;
+
+  @override
+  String get kind => 'toggle';
+
+  @override
+  bool get isExact => true;
+
+  @override
+  CalcValue get unwrapped => BoolValue(value);
+
+  ToggleValue copyWith({
+    String? key,
+    String? symbol,
+    String? label,
+    bool? value,
+  }) => ToggleValue(
+    key: key ?? this.key,
+    symbol: symbol ?? this.symbol,
+    label: label ?? this.label,
+    defaultValue: defaultValue,
+    value: value ?? this.value,
+  );
+
+  @override
+  String toCanonicalText() => unwrapped.toCanonicalText();
+
+  @override
+  String toMathMl({bool display = false, bool root = true}) =>
+      unwrapped.toMathMl(display: display, root: root);
+
+  @override
+  String toLatex() => unwrapped.toLatex();
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ToggleValue &&
+          key == other.key &&
+          symbol == other.symbol &&
+          label == other.label &&
+          defaultValue == other.defaultValue &&
+          value == other.value);
+
+  @override
+  int get hashCode =>
+      Object.hash(ToggleValue, key, symbol, label, defaultValue, value);
+}
+
+/// Interactive dropdown selection control (`select(options, default: ..., label: ...)`).
+final class SelectValue extends ControlValue {
+  const new({
+    required super.key,
+    required this.options,
+    required this.defaultIndex,
+    required this.selectedIndex,
+    super.symbol,
+    super.label,
+  });
+
+  final List<CalcValue> options;
+  final int defaultIndex;
+  final int selectedIndex;
+
+  @override
+  String get kind => 'select';
+
+  @override
+  bool get isExact => unwrapped.isExact;
+
+  @override
+  CalcValue get unwrapped => options[selectedIndex];
+
+  SelectValue copyWith({
+    String? key,
+    String? symbol,
+    String? label,
+    int? selectedIndex,
+  }) => SelectValue(
+    key: key ?? this.key,
+    symbol: symbol ?? this.symbol,
+    label: label ?? this.label,
+    options: options,
+    defaultIndex: defaultIndex,
+    selectedIndex: (selectedIndex ?? this.selectedIndex).clamp(
+      0,
+      options.length - 1,
+    ),
+  );
+
+  @override
+  String toCanonicalText() => unwrapped.toCanonicalText();
+
+  @override
+  String toMathMl({bool display = false, bool root = true}) =>
+      unwrapped.toMathMl(display: display, root: root);
+
+  @override
+  String toLatex() => unwrapped.toLatex();
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SelectValue &&
+          key == other.key &&
+          symbol == other.symbol &&
+          label == other.label &&
+          defaultIndex == other.defaultIndex &&
+          selectedIndex == other.selectedIndex &&
+          const ListEquality<CalcValue>().equals(options, other.options));
+
+  @override
+  int get hashCode => Object.hash(
+    SelectValue,
+    key,
+    symbol,
+    label,
+    defaultIndex,
+    selectedIndex,
+    Object.hashAll(options),
+  );
+}
+
 /// Multiple interactive controls produced by statements within a single cell.
 final class ControlGroupValue extends CalcValue {
   const new(this.controls);

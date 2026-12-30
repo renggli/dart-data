@@ -85,8 +85,7 @@ final class NotebookEvaluator implements EvaluatorContext {
         );
       }
       return switch (raw) {
-        SliderValue(:final unwrapped) => unwrapped,
-        InputValue(:final unwrapped) => unwrapped,
+        ControlValue(:final unwrapped) => unwrapped,
         ControlGroupValue(:final controls) when controls.isNotEmpty =>
           controls.last.unwrapped,
         _ => raw,
@@ -355,6 +354,24 @@ final class NotebookEvaluator implements EvaluatorContext {
           key: key,
           symbol: symbol,
           label: raw.label ?? symbol ?? key,
+        );
+      case ToggleValue():
+        final nextVal = overrideVal is bool ? overrideVal : raw.value;
+        return raw.copyWith(
+          key: key,
+          symbol: symbol,
+          label: raw.label ?? symbol ?? key,
+          value: nextVal,
+        );
+      case SelectValue():
+        final nextIdx = overrideVal is num
+            ? overrideVal.toInt().clamp(0, raw.options.length - 1)
+            : raw.selectedIndex;
+        return raw.copyWith(
+          key: key,
+          symbol: symbol,
+          label: raw.label ?? symbol ?? key,
+          selectedIndex: nextIdx,
         );
     }
   }

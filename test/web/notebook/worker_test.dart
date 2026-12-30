@@ -254,5 +254,62 @@ void main() {
         check(m1.value.toString()).equals('x');
       },
     );
+
+    test(
+      'updates toggle and select controls with live propagation and undo',
+      () {
+        final dispatcher = WorkerDispatcher();
+        final togUid =
+            dispatcher.handle({
+                  'id': 1,
+                  'type': 'evalCell',
+                  'source': 'show := toggle(false)',
+                })['evaluatedUid']!
+                as String;
+        final selUid =
+            dispatcher.handle({
+                  'id': 2,
+                  'type': 'evalCell',
+                  'source': 'fn := select([sin(x), cos(x)])',
+                })['evaluatedUid']!
+                as String;
+        dispatcher.handle({
+          'id': 3,
+          'type': 'evalCell',
+          'source': 'diff(fn, x)',
+        });
+        check(dispatcher.document.mathCellById(3)?.value.toString())
+            .equals('cos(x)');
+
+        dispatcher.handle({
+          'id': 4,
+          'type': 'updateControl',
+          'uid': selUid,
+          'key': 'fn',
+          'value': 1,
+          'recordUndo': true,
+        });
+        check(dispatcher.document.mathCellById(3)?.value.toString())
+            .equals('-sin(x)');
+
+        dispatcher.handle({
+          'id': 5,
+          'type': 'updateControl',
+          'uid': togUid,
+          'key': 'show',
+          'value': true,
+          'recordUndo': true,
+        });
+        check((dispatcher.document.mathCellById(1)?.value as ToggleValue).value)
+            .isTrue;
+
+        dispatcher.handle({'id': 6, 'type': 'undo'});
+        check((dispatcher.document.mathCellById(1)?.value as ToggleValue).value)
+            .isFalse;
+        dispatcher.handle({'id': 7, 'type': 'undo'});
+        check(dispatcher.document.mathCellById(3)?.value.toString())
+            .equals('cos(x)');
+      },
+    );
   });
 }

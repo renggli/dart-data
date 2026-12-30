@@ -312,7 +312,7 @@ final class MathCellView {
           _outputSlot.append(err);
         }
 
-      case SliderValue() || InputValue() || ControlGroupValue():
+      case ControlValue() || ControlGroupValue():
         final cv = ControlView(
           val,
           digits: env.settings.digits,

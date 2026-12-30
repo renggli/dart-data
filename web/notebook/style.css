@@ -1171,6 +1171,36 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
   font-size: 14px;
 }
 
+.nb-ctrl-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.nb-ctrl-toggle-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.nb-ctrl-select {
+  width: 100%;
+  padding: 6px 10px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  outline: none;
+}
+
+.nb-ctrl-select:focus {
+  border-color: var(--accent-blue);
+}
+
 .nb-ctrl-error {
   font-size: 12px;
   color: var(--accent-red);

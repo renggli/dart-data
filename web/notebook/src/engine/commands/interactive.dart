@@ -72,8 +72,7 @@ final List<Command> interactiveCommands = [
         defaultEval = ExprValue(IntegerNumber.zero);
       } else if (rawDefault is CalcValue) {
         defaultEval = switch (rawDefault) {
-          SliderValue(:final unwrapped) => unwrapped,
-          InputValue(:final unwrapped) => unwrapped,
+          ControlValue(:final unwrapped) => unwrapped,
           ControlGroupValue() => ExprValue(IntegerNumber.zero),
           _ => rawDefault,
         };
@@ -92,6 +91,93 @@ final List<Command> interactiveCommands = [
         defaultSource: defaultSrc,
         source: defaultSrc,
         evaluated: simplified,
+        label: args.stringOrNull('label'),
+      );
+    },
+  ),
+  Command(
+    name: 'toggle',
+    category: CommandCategory.interactive,
+    signature: const FunctionSignature(
+      positional: [
+        ParamSpec.optional(
+          'default',
+          type: ParamType.boolean,
+          defaultValue: false,
+        ),
+      ],
+      named: [ParamSpec.named('label', type: ParamType.string)],
+    ),
+    doc: 'Creates an interactive boolean toggle switch whose value updates dependent cells live.',
+    examples: ["show := toggle(true, label: 'show grid')"],
+    run: (args, _) {
+      final def = args.boolVal('default', fallback: false);
+      return ToggleValue(
+        key: '',
+        defaultValue: def,
+        value: def,
+        label: args.stringOrNull('label'),
+      );
+    },
+  ),
+  Command(
+    name: 'select',
+    category: CommandCategory.interactive,
+    signature: const FunctionSignature(
+      positional: [ParamSpec.positional('options', type: ParamType.any)],
+      named: [
+        ParamSpec.named('default', type: ParamType.any),
+        ParamSpec.named('label', type: ParamType.string),
+      ],
+    ),
+    doc: 'Creates an interactive dropdown selector over a vector or list of options.',
+    examples: [
+      "fn := select([sin(x), cos(x), exp(-x^2)], label: 'function')",
+      "method := select(['rk4', 'bdf2', 'radau5'], default: 2, label: 'solver')",
+    ],
+    run: (args, _) {
+      final rawOpts = args.raw('options');
+      final List<CalcValue> opts;
+      if (rawOpts is VectorValue) {
+        opts = [
+          for (var i = 0; i < rawOpts.vector.length; i++)
+            ExprValue(rawOpts.vector.getUnchecked(i)),
+        ];
+      } else if (rawOpts is ListValue) {
+        opts = [
+          for (final el in rawOpts.elements)
+            if (el case ControlValue(:final unwrapped)) unwrapped else el,
+        ];
+      } else {
+        throw const ArgumentBindingException(
+          'select() expects a non-empty vector or list of options',
+        );
+      }
+      if (opts.isEmpty) {
+        throw const ArgumentBindingException(
+          'select() requires at least one option',
+        );
+      }
+
+      var defaultIndex = 0;
+      final rawDef = args.raw('default');
+      if (rawDef is ExprValue) {
+        if (rawDef.expr case IntegerNumber(asInt: final idx?)) {
+          defaultIndex = idx.clamp(0, opts.length - 1);
+        } else {
+          final match = opts.indexOf(rawDef);
+          if (match >= 0) defaultIndex = match;
+        }
+      } else if (rawDef is CalcValue) {
+        final match = opts.indexOf(rawDef);
+        if (match >= 0) defaultIndex = match;
+      }
+
+      return SelectValue(
+        key: '',
+        options: opts,
+        defaultIndex: defaultIndex,
+        selectedIndex: defaultIndex,
         label: args.stringOrNull('label'),
       );
     },
