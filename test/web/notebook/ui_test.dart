@@ -222,7 +222,7 @@ void main() {
       ]);
 
       check(cv.tryUpdateInPlace(updated, digits: 6)).isTrue;
-      check(identical(cv.root.children.item(0), firstRow)).isTrue;
+      check(cv.root.children.item(0)).equals(firstRow);
       check((resetButtons.item(0)! as web.HTMLButtonElement).disabled).isFalse;
       check((resetButtons.item(1)! as web.HTMLButtonElement).disabled).isTrue;
       check((resetButtons.item(2)! as web.HTMLButtonElement).disabled).isFalse;
@@ -336,7 +336,7 @@ void main() {
         for (final partial in ['a', 'al', 'alpha']) {
           findInput.value = partial;
           bar.refreshMatches(navigate: true);
-          check(identical(web.document.activeElement, findInput)).isTrue;
+          check(web.document.activeElement).equals(findInput);
         }
 
         check(bar.matchedUids).deepEquals([c1.uid, c2.uid]);
@@ -350,7 +350,7 @@ void main() {
         check(view.root.querySelectorAll('mark.nb-find-mark').length).equals(2);
 
         bar.step(1);
-        check(identical(web.document.activeElement, findInput)).isTrue;
+        check(web.document.activeElement).equals(findInput);
         check(
           view.root
               .querySelector('[data-uid="${c2.uid}"]')
