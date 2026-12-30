@@ -16,8 +16,10 @@ import '../../../web/notebook/src/ui/control_view.dart';
 import '../../../web/notebook/src/ui/find_bar.dart';
 import '../../../web/notebook/src/ui/markdown_cell_view.dart';
 import '../../../web/notebook/src/ui/math_cell_view.dart';
+import '../../../web/notebook/src/ui/notebook_view.dart';
 import '../../../web/notebook/src/ui/persistence.dart';
 import '../../../web/notebook/src/ui/plot_view.dart';
+import '../../../web/notebook/src/worker/engine_client.dart';
 
 void main() {
   final registry = CommandRegistry();
@@ -291,37 +293,74 @@ void main() {
   });
 
   group('FindBar', () {
-    test('finds and replaces matches across cells', () async {
-      final doc = NotebookDocument();
-      final c1 = doc.insertMathCell('alpha := 1');
-      final c2 = doc.insertMarkdownCell('Use Alpha here.');
-      String? selected;
+    test('keeps input focus while typing, highlights matches, replaces, and clears on close', () async {
+      final client = EngineClient();
+      final c1 = client.document.insertMathCell('alpha := 1');
+      final c2 = client.document.insertMarkdownCell('Use Alpha here.');
+      final view = NotebookView(client);
 
       final bar = FindBar(
-        getCells: () => doc.cells,
-        onSelectCell: (uid) => selected = uid,
-        onReplaceCell: (cell, nextSource) async => cell.source = nextSource,
+        getCells: () => client.document.cells,
+        onHighlightMatches: view.highlightSearchMatches,
+        onReplaceCell: (cell, nextSource) async {
+          cell.source = nextSource;
+          view.render();
+        },
       );
-      check(bar.root.hasAttribute('hidden')).isTrue;
-      bar.open();
-      check(bar.root.hasAttribute('hidden')).isFalse;
-      final inputs = bar.root.querySelectorAll('input.nb-find-input');
-      final findInput = inputs.item(0)! as web.HTMLInputElement;
-      final replaceInput = inputs.item(1)! as web.HTMLInputElement;
 
-      findInput.value = 'alpha';
-      bar.refreshMatches(navigate: true);
-      check(bar.matchedUids).deepEquals([c1.uid, c2.uid]);
-      check(selected).equals(c1.uid);
+      web.document.body!.append(view.root);
+      web.document.body!.append(bar.root);
 
-      replaceInput.value = 'beta';
-      await bar.replaceAll();
-      check(c1.source).equals('beta := 1');
-      check(c2.source).equals('Use beta here.');
-      check(bar.matchedUids).isEmpty;
-      bar.close();
-      check(bar.isOpen).isFalse;
-      check(bar.root.hasAttribute('hidden')).isTrue;
+      try {
+        check(bar.root.hasAttribute('hidden')).isTrue;
+        bar.open();
+        check(bar.root.hasAttribute('hidden')).isFalse;
+
+        final inputs = bar.root.querySelectorAll('input.nb-find-input');
+        final findInput = inputs.item(0)! as web.HTMLInputElement;
+        final replaceInput = inputs.item(1)! as web.HTMLInputElement;
+
+        for (final partial in ['a', 'al', 'alpha']) {
+          findInput.value = partial;
+          bar.refreshMatches(navigate: true);
+          check(identical(web.document.activeElement, findInput)).isTrue;
+        }
+
+        check(bar.matchedUids).deepEquals([c1.uid, c2.uid]);
+        check(view.root.querySelectorAll('.nb-find-match').length).equals(2);
+        check(
+          view.root
+              .querySelector('[data-uid="${c1.uid}"]')
+              ?.classList
+              .contains('nb-find-active'),
+        ).equals(true);
+        check(view.root.querySelectorAll('mark.nb-find-mark').length).equals(2);
+
+        bar.step(1);
+        check(identical(web.document.activeElement, findInput)).isTrue;
+        check(
+          view.root
+              .querySelector('[data-uid="${c2.uid}"]')
+              ?.classList
+              .contains('nb-find-active'),
+        ).equals(true);
+
+        replaceInput.value = 'beta';
+        await bar.replaceAll();
+        check(c1.source).equals('beta := 1');
+        check(c2.source).equals('Use beta here.');
+        check(bar.matchedUids).isEmpty;
+        check(view.root.querySelectorAll('mark.nb-find-mark').length).equals(0);
+
+        bar.close();
+        check(bar.isOpen).isFalse;
+        check(bar.root.hasAttribute('hidden')).isTrue;
+        check(view.root.querySelectorAll('.nb-find-match').length).equals(0);
+        check(view.root.querySelectorAll('.nb-find-active').length).equals(0);
+      } finally {
+        view.root.remove();
+        bar.root.remove();
+      }
     });
   });
 

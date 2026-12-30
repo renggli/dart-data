@@ -35,8 +35,24 @@ final class NotebookView {
   final Map<String, MathCellView> _mathViews = {};
   final Map<String, MarkdownCellView> _mdViews = {};
   final Map<String, double> _plotHeights = {};
+  String _searchQuery = '';
+  Set<String> _searchMatchedUids = const {};
+  String? _searchActiveUid;
 
   String? get focusedUid => _focusedUid;
+
+  /// Highlights matching cells and text occurrences for Find & Replace and
+  /// scrolls [activeUid] into view without stealing keyboard focus.
+  void highlightSearchMatches({
+    required String query,
+    required Set<String> matchedUids,
+    required String? activeUid,
+  }) {
+    _searchQuery = query;
+    _searchMatchedUids = matchedUids;
+    _searchActiveUid = activeUid;
+    _applySearchHighlights(scrollToActive: true);
+  }
 
   /// Updates the curated examples displayed on the empty-notebook view.
   void setExamples(List<NotebookExample> examples) {
@@ -178,6 +194,7 @@ final class NotebookView {
           _mdViews[focusEditorUid]?.focusEditor(moveToEnd: moveToEnd);
         }
       }
+      _applySearchHighlights(scrollToActive: false);
       return;
     }
 
@@ -424,6 +441,7 @@ final class NotebookView {
         web.window.scrollTo(0.toJS, scrollTop);
       }
     }
+    _applySearchHighlights(scrollToActive: false);
   }
 
   void _attachDropTarget(web.HTMLDivElement cellEl, String targetUid) {
@@ -471,6 +489,7 @@ final class NotebookView {
         // Keep focus when clicking inside a cell, modal, drawer, header, or sidebar
         if (el.closest('.nb-cell') != null ||
             el.closest('.nb-ctrl-group') != null ||
+            el.closest('.nb-find-bar') != null ||
             el.closest('.nb-modal') != null ||
             el.closest('.nb-right-sidebar') != null ||
             el.closest('.app-header') != null ||
@@ -627,5 +646,145 @@ final class NotebookView {
     box.append(examplesSection);
 
     return box;
+  }
+
+  static const Set<String> _skipHighlightTags = {
+    'MATH',
+    'TEXTAREA',
+    'INPUT',
+    'SCRIPT',
+    'STYLE',
+    'SVG',
+    'CANVAS',
+  };
+
+  void _applySearchHighlights({required bool scrollToActive}) {
+    // Unwrap any previously injected highlight marks cleanly.
+    final marks = root.querySelectorAll('mark.nb-find-mark');
+    for (var i = marks.length - 1; i >= 0; i--) {
+      final mark = marks.item(i);
+      if (mark == null) continue;
+      final parent = mark.parentNode;
+      if (parent == null) continue;
+      while (mark.firstChild != null) {
+        parent.insertBefore(mark.firstChild!, mark);
+      }
+      parent.removeChild(mark);
+      parent.normalize();
+    }
+
+    final query = _searchQuery;
+    void applyToCell(String uid, web.Element cellEl, String containerSelector) {
+      final isMatch = _searchMatchedUids.contains(uid);
+      final isActive = uid == _searchActiveUid;
+      cellEl.classList.toggle('nb-find-match', isMatch);
+      cellEl.classList.toggle('nb-find-active', isActive);
+      if (query.isNotEmpty && isMatch) {
+        final container = cellEl.querySelector(containerSelector);
+        if (container != null) {
+          _highlightTextMatches(container, query, isActive: isActive);
+        }
+      }
+    }
+
+    for (final entry in _mathViews.entries) {
+      applyToCell(entry.key, entry.value.root, '.nb-math-code-rest');
+    }
+    for (final entry in _mdViews.entries) {
+      applyToCell(entry.key, entry.value.root, '.nb-md-prose');
+    }
+
+    if (scrollToActive && _searchActiveUid != null) {
+      final target =
+          _mathViews[_searchActiveUid!]?.root ??
+          _mdViews[_searchActiveUid!]?.root;
+      target?.scrollIntoView();
+    }
+  }
+
+  void _highlightTextMatches(
+    web.Element container,
+    String query, {
+    required bool isActive,
+  }) {
+    final textNodes = <web.Text>[];
+    void collect(web.Node node) {
+      if (node.nodeType == web.Node.TEXT_NODE) {
+        textNodes.add(node as web.Text);
+        return;
+      }
+      if (node.nodeType != web.Node.ELEMENT_NODE) return;
+      final el = node as web.Element;
+      if (_skipHighlightTags.contains(el.tagName.toUpperCase())) return;
+      final children = el.childNodes;
+      for (var i = 0; i < children.length; i++) {
+        final child = children.item(i);
+        if (child != null) collect(child);
+      }
+    }
+
+    collect(container);
+    if (textNodes.isEmpty) return;
+
+    final starts = <int>[];
+    final buf = StringBuffer();
+    for (final node in textNodes) {
+      starts.add(buf.length);
+      buf.write(node.data);
+    }
+    final fullLower = buf.toString().toLowerCase();
+    final queryLower = query.toLowerCase();
+    if (queryLower.isEmpty) return;
+
+    final ranges = <({int start, int end})>[];
+    var searchFrom = 0;
+    while (searchFrom <= fullLower.length - queryLower.length) {
+      final idx = fullLower.indexOf(queryLower, searchFrom);
+      if (idx < 0) break;
+      ranges.add((start: idx, end: idx + queryLower.length));
+      searchFrom = idx + queryLower.length;
+    }
+    if (ranges.isEmpty) return;
+
+    final markClass = isActive
+        ? 'nb-find-mark nb-find-mark-active'
+        : 'nb-find-mark';
+    for (var i = textNodes.length - 1; i >= 0; i--) {
+      final node = textNodes[i];
+      final nodeStart = starts[i];
+      final text = node.data;
+      final nodeEnd = nodeStart + text.length;
+      final parent = node.parentNode;
+      if (parent == null) continue;
+
+      final local = <({int start, int end})>[];
+      for (final r in ranges) {
+        if (r.end <= nodeStart || r.start >= nodeEnd) continue;
+        local.add((
+          start: (r.start - nodeStart).clamp(0, text.length),
+          end: (r.end - nodeStart).clamp(0, text.length),
+        ));
+      }
+      if (local.isEmpty) continue;
+
+      final frag = web.document.createDocumentFragment();
+      var cursor = 0;
+      for (final r in local) {
+        if (r.start > cursor) {
+          frag.append(
+            web.document.createTextNode(text.substring(cursor, r.start)),
+          );
+        }
+        final mark = (web.document.createElement('mark') as web.HTMLElement)
+          ..className = markClass
+          ..textContent = text.substring(r.start, r.end);
+        frag.append(mark);
+        cursor = r.end;
+      }
+      if (cursor < text.length) {
+        frag.append(web.document.createTextNode(text.substring(cursor)));
+      }
+      parent.replaceChild(frag, node);
+    }
   }
 }

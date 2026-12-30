@@ -10,14 +10,19 @@ import 'icons.dart';
 final class FindBar {
   new({
     required this.getCells,
-    required this.onSelectCell,
+    required this.onHighlightMatches,
     required this.onReplaceCell,
   }) {
     _buildDom();
   }
 
   final List<NotebookCell> Function() getCells;
-  final void Function(String uid) onSelectCell;
+  final void Function({
+    required String query,
+    required Set<String> matchedUids,
+    required String? activeUid,
+  })
+  onHighlightMatches;
   final Future<void> Function(NotebookCell cell, String nextSource)
   onReplaceCell;
 
@@ -39,12 +44,13 @@ final class FindBar {
     _findInput
       ..focus()
       ..select();
-    refreshMatches(navigate: false);
+    refreshMatches(navigate: true);
   }
 
   void close() {
     _isOpen = false;
     setHidden(root, true);
+    _emitHighlight();
   }
 
   /// Recomputes matching cell UIDs for the current query.
@@ -61,15 +67,14 @@ final class FindBar {
     if (_matches.isEmpty) {
       _matchIndex = -1;
       _countEl.textContent = query.isEmpty ? '' : '0 matches';
+      _emitHighlight();
       return;
     }
     if (_matchIndex < 0 || _matchIndex >= _matches.length) {
       _matchIndex = 0;
     }
     _countEl.textContent = '${_matchIndex + 1} / ${_matches.length}';
-    if (navigate) {
-      onSelectCell(_matches[_matchIndex]);
-    }
+    _emitHighlight();
   }
 
   void step(int delta) {
@@ -79,7 +84,18 @@ final class FindBar {
     }
     _matchIndex = (_matchIndex + delta + _matches.length) % _matches.length;
     _countEl.textContent = '${_matchIndex + 1} / ${_matches.length}';
-    onSelectCell(_matches[_matchIndex]);
+    _emitHighlight();
+  }
+
+  void _emitHighlight() {
+    final activeUid = _matchIndex >= 0 && _matchIndex < _matches.length
+        ? _matches[_matchIndex]
+        : null;
+    onHighlightMatches(
+      query: _isOpen ? _findInput.value : '',
+      matchedUids: _isOpen ? _matches.toSet() : const {},
+      activeUid: _isOpen ? activeUid : null,
+    );
   }
 
   Future<void> replaceCurrent() async {

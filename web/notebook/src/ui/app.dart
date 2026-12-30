@@ -61,7 +61,7 @@ final class NotebookApp {
 
     _findBar = FindBar(
       getCells: () => _client.document.cells,
-      onSelectCell: _notebookView.scrollToAndFocusCell,
+      onHighlightMatches: _notebookView.highlightSearchMatches,
       onReplaceCell: (cell, nextSource) => switch (cell) {
         MathCell() => _client.evalCell(nextSource, uid: cell.uid),
         MarkdownCell() => _client.updateMarkdown(cell.uid, nextSource),

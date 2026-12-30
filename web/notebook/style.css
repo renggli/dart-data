@@ -1916,3 +1916,24 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
   color: var(--text-muted);
   white-space: nowrap;
 }
+
+.nb-cell.nb-find-match {
+  background: var(--accent-amber-tint);
+  border-radius: 8px;
+}
+
+.nb-cell.nb-find-active {
+  box-shadow: 0 0 0 1.5px var(--accent-amber);
+}
+
+mark.nb-find-mark {
+  background: rgba(251, 191, 36, 0.32);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+mark.nb-find-mark-active {
+  background: rgba(251, 191, 36, 0.65);
+  outline: 1px solid var(--accent-amber);
+}
