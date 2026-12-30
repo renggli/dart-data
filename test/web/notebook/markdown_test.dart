@@ -86,7 +86,7 @@ diff(sin(x), x)
       () {
         final rawJson = File('web/notebook/examples.json').readAsStringSync();
         final examples = NotebookExample.parseJson(rawJson);
-        check(examples.length).equals(11);
+        check(examples.length).equals(14);
         for (final example in examples) {
           final doc = NotebookDocument()..loadFromMarkdown(example.markdown);
           final evaluator = NotebookEvaluator(env: doc.env);
