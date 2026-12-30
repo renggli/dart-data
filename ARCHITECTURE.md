@@ -473,8 +473,8 @@ This document describes the achieved architecture across all subsystems of `pack
     - `convolve`: 1D discrete signal convolution supporting `ConvolutionMode.full`, `ConvolutionMode.same`, and `ConvolutionMode.valid`.
     - `correlate`: 1D discrete cross-correlation supporting `ConvolutionMode.valid` (default), `ConvolutionMode.full`, and `ConvolutionMode.same`.
   - Real spectral transforms, windows, STFT & filters in `lib/src/numeric/signal/`:
-    - `spectral.dart`: `rfft` / `irfft` (Hermitian half-spectrum packing built over `Fft.fft`), `window` (`WindowType.{rectangular, hann, hamming, blackman, kaiser}` with periodic/symmetric modes and `besselI` from `package:data/special.dart`), `dct` / `idct` (`type: 1..4`, orthonormal & unnormalized `O(n log n)` via `Fft.fft`), and `stft` / `istft` overlap-add synthesis.
-    - `filter.dart`: `filterSignal` (causal Direct Form II Transposed FIR/IIR recurrence) and `filterZeroPhase` (zero-phase forward-backward IIR/FIR filtering with odd-reflected boundary padding and steady-state initial state solved via `LuDecomposition`).
+    - `spectral.dart`: `rfft` / `irfft` (Hermitian half-spectrum packing built over `Fft.fft`), `window` (`WindowType.{rectangular, hann, hamming, blackman, kaiser}` with periodic/symmetric modes and `besselI` from `package:data/special.dart`), `dct` / `idct` (`type: 1..4`, orthonormal & unnormalized `O(n log n)` via `Fft.fft`), `stft` / `istft` overlap-add synthesis, and `welchPsd` (`PowerSpectrum`) Welch averaged periodogram PSD estimation.
+    - `filter.dart`: `filterSignal` (causal Direct Form II Transposed FIR/IIR recurrence), `filterZeroPhase` (zero-phase forward-backward IIR/FIR filtering with odd-reflected boundary padding and steady-state initial state solved via `LuDecomposition`), `designButterworth` (bilinear-transformed analog Butterworth IIR returning `FilterCoefficients`), and `designFir` (linear-phase windowed-sinc FIR design) parameterized by `FilterType`.
 
 ### 6.5 Stable Interpolation & Curve Fitting
 
@@ -679,6 +679,8 @@ This document describes the achieved architecture across all subsystems of `pack
     - Evaluates finite and infinite limits using direct substitution, `expandSeriesForLimit` (`PowerSeries` fast path with `PuiseuxSeries` branch-point fallback), Gruntz MRV rewriting, Squeeze Theorem bounds, and `DomainOracle` constant sign resolution.
   - `SummationExtension on Expr` (`lib/src/symbolic/calculus/summation.dart`, `summation_infinite.dart`, `product.dart`):
     - Concrete/closed-form finite and infinite sums and products (`Faulhaber`, Gosper polynomial-geometric/factorial recurrences, telescoping, zeta/eta/beta/polylog families, Wallis, Euler sine/cosine/sinh/cosh, Viete dyadic cosine) integrated with `DomainOracle` bounds/sign queries.
+  - `LaplaceTransformExtension on Expr` (`lib/src/symbolic/calculus/laplace.dart`):
+    - Unilateral `laplaceTransform` (linearity, powers, exponentials, trig/hyperbolic, frequency shift, frequency differentiation, definite-integral fallback returning unevaluated `Integral` when unsolvable) and `inverseLaplaceTransform` (partial fractions via `apart`, linear poles, distinct/repeated quadratic denominators, repeated complex-conjugate quadratics, and `Piecewise` time-shift steps).
 
 ### 9.4 Modular Algebraic Simplification, Cost-Guided Normalization & Rewriting
 
@@ -702,6 +704,7 @@ This document describes the achieved architecture across all subsystems of `pack
 - **Reasoning**: Analytical resolution of algebraic equations, polynomial roots, differential equations, and simultaneous linear and nonlinear polynomial systems.
 - **Implementation & Constraints**:
   - Univariate `Expr.solve(variable, {assumptions = Assumptions.none})` (`lib/src/symbolic/solver/univariate.dart`, `polynomial.dart`, `transcendental.dart`, `trigonometric.dart`, `transcendental_helpers.dart`): solves linear, rational, quadratic/cubic/quartic/cyclotomic/biquadratic polynomials, `factorPolyQ` factored equations, invertible trig/hyperbolic/transcendental/LambertW forms, and filters solutions via `DomainOracle`.
+  - Univariate inequalities (`lib/src/symbolic/solver/inequality.dart`): `InequalitySolverExtension.solveInequality` solves real-valued `Relational` expressions (`<`, `<=`, `>`, `>=`, `==`, `!=`) into minimal disjoint `List<VariableBounds>` intervals, supporting parametric linear signs, polynomial/rational pole exclusion, `abs`/`ln`/even-root domain boundaries, and intersection with existing `Assumptions` bounds.
   - Simultaneous systems (`lib/src/symbolic/solver/system.dart`, `polynomial_system.dart`, `resultant.dart`, `buchberger.dart`, `fglm.dart`): clears rational denominators, tracks pole exclusions, uses exact `PolyQ.resultant` for univariate polynomial pairs and Bareiss determinants for bivariate symbolic elimination, and handles general polynomial ideals via Buchberger Gröbner basis + FGLM lexicographic conversion.
   - Ordinary differential equations (`lib/src/symbolic/solver/ode.dart`): `Expr.solveOde` solves first-order and constant-coefficient linear ODEs up to order 6 expressed with first-class `Derivative` and `Relational` nodes.
 

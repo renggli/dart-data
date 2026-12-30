@@ -23,7 +23,9 @@
 ///   unevaluated [Integral] or `RootSum` nodes when no closed form exists),
 ///   Gruntz/L'Hôpital [LimitExtension.limit], Taylor/Puiseux [SeriesExtension.series]
 ///   and [PuiseuxSeriesExtension.toPuiseuxSeries], and closed-form
-///   [SummationExtension.sum] / `product`.
+///   [SummationExtension.sum] / `product`, and
+///   [LaplaceTransformExtension.laplaceTransform] /
+///   [LaplaceTransformExtension.inverseLaplaceTransform].
 /// - **Multivariable & Symbolic Linear Algebra**: [MultivariableExtension]
 ///   computes `gradient`, `hessian`, and [MultivariableIterableExtension.jacobian]
 ///   over `Vector<Expr>` and `Matrix<Expr>` using [ExprField] / [ExprDataType];
@@ -60,6 +62,7 @@
 /// @docImport 'src/symbolic/ast.dart';
 /// @docImport 'src/symbolic/calculus/differentiation.dart' show DifferentiationExtension;
 /// @docImport 'src/symbolic/calculus/integration/integration.dart' show IntegrationExtension;
+/// @docImport 'src/symbolic/calculus/laplace.dart' show LaplaceTransformExtension;
 /// @docImport 'src/symbolic/calculus/limit.dart' show LimitExtension;
 /// @docImport 'src/symbolic/calculus/multivariable.dart' show MultivariableExtension, MultivariableIterableExtension;
 /// @docImport 'src/symbolic/calculus/puiseux_series.dart' show PuiseuxSeriesExtension;
@@ -127,6 +130,7 @@ export 'src/symbolic/calculus/differentiation.dart'
     show DifferentiationExtension;
 export 'src/symbolic/calculus/integration/integration.dart'
     show IntegrationBound, IntegrationExtension;
+export 'src/symbolic/calculus/laplace.dart' show LaplaceTransformExtension;
 export 'src/symbolic/calculus/limit.dart' show LimitExtension;
 export 'src/symbolic/calculus/multivariable.dart'
     show MultivariableExtension, MultivariableIterableExtension;
