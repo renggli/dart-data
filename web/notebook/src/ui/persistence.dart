@@ -58,14 +58,15 @@ final class NotebookPersistence {
     }
   }
 
-  static void _writeFiles(List<StoredNotebookEntry> entries) {
+  static bool _writeFiles(List<StoredNotebookEntry> entries) {
     try {
       web.window.localStorage.setItem(
         _filesKey,
         jsonEncode([for (final e in entries) e.toJson()]),
       );
+      return true;
     } on Object {
-      // Ignore storage quota errors
+      return false;
     }
   }
 
@@ -103,16 +104,17 @@ final class NotebookPersistence {
     return entry;
   }
 
-  static void saveFile(String id, NotebookDocument doc) {
+  static bool saveFile(String id, NotebookDocument doc) {
     final files = listFiles();
     final idx = files.indexWhere((f) => f.id == id);
     final snap = doc.toJson();
     final now = DateTime.now().millisecondsSinceEpoch;
+    final bool ok;
     if (idx >= 0) {
       files[idx]
         ..updatedAtMs = now
         ..snapshot = snap;
-      _writeFiles(files);
+      ok = _writeFiles(files);
     } else {
       final entry = StoredNotebookEntry(
         id: id,
@@ -121,9 +123,10 @@ final class NotebookPersistence {
         snapshot: snap,
       );
       files.insert(0, entry);
-      _writeFiles(files);
+      ok = _writeFiles(files);
     }
     setActiveFileId(id);
+    return ok;
   }
 
   static StoredNotebookEntry? findFile(String id) {
@@ -167,24 +170,29 @@ final class NotebookPersistence {
     return next;
   }
 
-  /// Resolves a share URL (`#nb=...`) if present, or restores the active file
-  /// from local storage. Returns `null` when starting completely fresh.
-  static ({StoredNotebookEntry? entry, bool fromShareUrl}) loadInitial() {
+  /// Resolves a compact Markdown share URL (`#nb=...`) if present, or restores
+  /// the active file from local storage. Returns a `null` entry when starting
+  /// completely fresh.
+  static ({
+    StoredNotebookEntry? entry,
+    bool fromShareUrl,
+    String? sharedMarkdown,
+  })
+  loadInitial() {
     final hash = web.window.location.hash;
     if (hash.startsWith(_hashPrefix)) {
       try {
         final encoded = hash.substring(_hashPrefix.length);
-        final jsonStr = Uri.decodeComponent(encoded);
-        final snap = (jsonDecode(jsonStr) as Map).cast<String, Object?>();
-        final entry = createFile(name: 'Shared Notebook', snapshot: snap);
-        return (entry: entry, fromShareUrl: true);
+        final markdown = Uri.decodeComponent(encoded);
+        final entry = createFile(name: 'Shared Notebook');
+        return (entry: entry, fromShareUrl: true, sharedMarkdown: markdown);
       } on Object {
         // Fall through to local files
       }
     }
     final files = listFiles();
     if (files.isEmpty) {
-      return (entry: null, fromShareUrl: false);
+      return (entry: null, fromShareUrl: false, sharedMarkdown: null);
     }
     final activeId = activeFileId();
     final active = files.firstWhere(
@@ -192,11 +200,11 @@ final class NotebookPersistence {
       orElse: () => files.first,
     );
     setActiveFileId(active.id);
-    return (entry: active, fromShareUrl: false);
+    return (entry: active, fromShareUrl: false, sharedMarkdown: null);
   }
 
   static String buildShareUrl(NotebookDocument doc) {
-    final encoded = Uri.encodeComponent(jsonEncode(doc.toJson()));
+    final encoded = Uri.encodeComponent(doc.toMarkdown());
     final base = web.window.location.href.split('#').first;
     return '$base$_hashPrefix$encoded';
   }

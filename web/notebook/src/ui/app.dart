@@ -40,6 +40,7 @@ final class NotebookApp {
 
   String? _activeFileId;
   bool _suppressAutoSave = false;
+  bool _storageWarned = false;
   Timer? _saveDebounceTimer;
 
   bool get _isRightOpen =>
@@ -151,9 +152,14 @@ final class NotebookApp {
     final examples = await _loadExamples();
     _notebookView.setExamples(examples);
 
-    // Load persisted notebook or bootstrap initial file
+    // Load persisted notebook, shared Markdown URL, or bootstrap initial file
     final initial = NotebookPersistence.loadInitial();
-    if (initial.entry != null) {
+    if (initial.sharedMarkdown != null && initial.entry != null) {
+      _activeFileId = initial.entry!.id;
+      await _client.importMarkdown(initial.sharedMarkdown!);
+      final base = web.window.location.href.split('#').first;
+      web.window.history.replaceState(null, '', base);
+    } else if (initial.entry != null) {
       _activeFileId = initial.entry!.id;
       await _loadSnapshot(initial.entry!.snapshot);
     } else if (examples.isNotEmpty) {
@@ -214,10 +220,22 @@ final class NotebookApp {
     downloadFile('$name.md', md, 'text/markdown');
   }
 
+  void _exportJson() {
+    final json = jsonEncode(_client.document.toJson());
+    final name = _downloadBaseName();
+    downloadFile('$name.json', json, 'application/json');
+  }
+
   void _copyShareUrl() {
     final url = NotebookPersistence.buildShareUrl(_client.document);
     copyToClipboard(url);
-    showCopyToast('Share link');
+    if (url.length > 8000) {
+      showToast(
+        'Share link copied (${url.length} chars — may exceed URL limits)',
+      );
+    } else {
+      showCopyToast('Share link');
+    }
   }
 
   List<PaletteAction> _buildPaletteActions() => [
@@ -293,6 +311,13 @@ final class NotebookApp {
       description: 'Download the active notebook as portable Markdown.',
       category: 'Files',
       onRun: _exportMarkdown,
+    ),
+    PaletteAction(
+      id: 'export-json',
+      label: 'Export Snapshot (.json)',
+      description: 'Download the active notebook with evaluated outputs.',
+      category: 'Files',
+      onRun: _exportJson,
     ),
     PaletteAction(
       id: 'copy-share-link',
@@ -388,9 +413,19 @@ final class NotebookApp {
       _suppressAutoSave = false;
     }
     if (_activeFileId != null) {
-      NotebookPersistence.saveFile(_activeFileId!, _client.document);
+      _saveActiveFile(_activeFileId!);
     }
     _leftSidebar.render();
+  }
+
+  void _saveActiveFile(String fileId) {
+    final ok = NotebookPersistence.saveFile(fileId, _client.document);
+    if (ok) {
+      _storageWarned = false;
+    } else if (!_storageWarned) {
+      _storageWarned = true;
+      showToast('Storage quota exceeded — export notebook to avoid data loss');
+    }
   }
 
   String _downloadBaseName() {
@@ -487,11 +522,11 @@ final class NotebookApp {
       if (liveControl) {
         _saveDebounceTimer = Timer(const Duration(milliseconds: 400), () {
           if (_activeFileId == fileId) {
-            NotebookPersistence.saveFile(fileId, _client.document);
+            _saveActiveFile(fileId);
           }
         });
       } else {
-        NotebookPersistence.saveFile(fileId, _client.document);
+        _saveActiveFile(fileId);
       }
     }
     _notebookView.render();
