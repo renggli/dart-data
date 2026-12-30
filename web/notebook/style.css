@@ -1097,7 +1097,10 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
 .nb-ctrl-group {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  overflow: hidden;
 }
 
 .nb-ctrl-row {
@@ -1105,9 +1108,10 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
   flex-direction: column;
   gap: 6px;
   padding: 10px 12px;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
+}
+
+.nb-ctrl-row + .nb-ctrl-row {
+  border-top: 1px solid var(--border-color);
 }
 
 .nb-ctrl-header {
