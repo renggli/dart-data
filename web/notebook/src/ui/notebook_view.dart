@@ -62,6 +62,16 @@ final class NotebookView {
     }
   }
 
+  /// Scrolls the notebook viewport back to the top.
+  void scrollToTop() {
+    final scroller = root.closest('.nb-main') as web.HTMLElement?;
+    if (scroller != null) {
+      scroller.scrollTop = 0;
+    } else {
+      web.window.scrollTo(0.toJS, 0);
+    }
+  }
+
   /// Scrolls to [uid] and focuses it for editing.
   void scrollToAndFocusCell(String uid) {
     focusCell(uid);

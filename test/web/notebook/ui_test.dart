@@ -364,6 +364,29 @@ void main() {
     });
   });
 
+  group('NotebookView scrolling', () {
+    test('scrollToTop resets .nb-main scrollTop to 0', () {
+      final scroller = (web.document.createElement('main') as web.HTMLElement)
+        ..className = 'nb-main'
+        ..style.height = '120px'
+        ..style.overflowY = 'auto';
+      final client = EngineClient();
+      for (var i = 0; i < 8; i++) {
+        client.document.insertMarkdownCell('Line $i\n\nParagraph text here.');
+      }
+      final view = NotebookView(client);
+      scroller.append(view.root);
+      web.document.body!.append(scroller);
+      try {
+        scroller.scrollTop = 200;
+        view.scrollToTop();
+        check(scroller.scrollTop).equals(0);
+      } finally {
+        scroller.remove();
+      }
+    });
+  });
+
   group('NotebookApp', () {
     test(
       'initializes without late-initialization errors and mounts UI',

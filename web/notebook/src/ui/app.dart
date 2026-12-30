@@ -119,17 +119,21 @@ final class NotebookApp {
           name: baseName.isEmpty ? 'Imported Notebook' : baseName,
         );
         _activeFileId = entry.id;
-        _notebookView.focusCell(null);
+        _notebookView
+          ..focusCell(null)
+          ..scrollToTop();
         if (lower.endsWith('.json')) {
           try {
             final snap = (jsonDecode(content) as Map).cast<String, Object?>();
             await _client.loadSnapshot(snap);
+            _notebookView.scrollToTop();
             return;
           } on Object {
             // Fall through to markdown import
           }
         }
         await _client.importMarkdown(content);
+        _notebookView.scrollToTop();
       },
       onExportMarkdown: _exportMarkdown,
       onCopyShareUrl: _copyShareUrl,
@@ -191,6 +195,7 @@ final class NotebookApp {
     final initial = NotebookPersistence.loadInitial();
     if (initial.sharedMarkdown != null && initial.entry != null) {
       _activeFileId = initial.entry!.id;
+      _notebookView.scrollToTop();
       await _client.importMarkdown(initial.sharedMarkdown!);
       final base = web.window.location.href.split('#').first;
       web.window.history.replaceState(null, '', base);
@@ -200,6 +205,7 @@ final class NotebookApp {
     } else if (examples.isNotEmpty) {
       final entry = NotebookPersistence.createFile(name: examples.first.title);
       _activeFileId = entry.id;
+      _notebookView.scrollToTop();
       await _client.importMarkdown(examples.first.markdown);
     } else {
       final entry = NotebookPersistence.createFile(name: 'Untitled Notebook');
@@ -219,7 +225,9 @@ final class NotebookApp {
       onNextCell: () => _notebookView.focusAdjacentCell(1),
     );
 
-    _notebookView.render();
+    _notebookView
+      ..render()
+      ..scrollToTop();
     _leftSidebar.render();
   }
 
@@ -248,8 +256,11 @@ final class NotebookApp {
       final entry = NotebookPersistence.createFile(name: ex.title);
       _activeFileId = entry.id;
     }
-    _notebookView.focusCell(null);
+    _notebookView
+      ..focusCell(null)
+      ..scrollToTop();
     await _client.importMarkdown(ex.markdown);
+    _notebookView.scrollToTop();
   }
 
   Future<void> _exportMarkdown() async {
@@ -491,6 +502,7 @@ final class NotebookApp {
   ];
 
   Future<void> _loadSnapshot(Map<String, Object?> snapshot) async {
+    _notebookView.scrollToTop();
     _suppressAutoSave = true;
     try {
       await _client.loadSnapshot(snapshot);
@@ -500,6 +512,7 @@ final class NotebookApp {
     if (_activeFileId != null) {
       NotebookPersistence.saveFile(_activeFileId!, _client.document);
     }
+    _notebookView.scrollToTop();
     _leftSidebar.render();
   }
 

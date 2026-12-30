@@ -1139,6 +1139,7 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
 .nb-ctrl-reset {
   width: 24px;
   height: 24px;
+  flex-shrink: 0;
 }
 
 .nb-ctrl-slider-wrap {
@@ -1185,7 +1186,7 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
 }
 
 .nb-ctrl-toggle-row {
-  display: flex;
+  flex-direction: row;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -1194,6 +1195,9 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
 .nb-ctrl-toggle-label {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  flex: 1;
+  min-width: 0;
   gap: 10px;
   cursor: pointer;
 }
