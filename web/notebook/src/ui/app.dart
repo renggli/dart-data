@@ -197,6 +197,8 @@ final class NotebookApp {
         final uid = await _client.evalCell('');
         _notebookView.focusCell(uid);
       },
+      onPrevCell: () => _notebookView.focusAdjacentCell(-1),
+      onNextCell: () => _notebookView.focusAdjacentCell(1),
     );
 
     _notebookView.render();

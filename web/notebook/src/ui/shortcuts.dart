@@ -11,9 +11,21 @@ final class NotebookShortcuts {
     required void Function() onUndo,
     required void Function() onRedo,
     required void Function() onNewMathCell,
+    required void Function() onPrevCell,
+    required void Function() onNextCell,
   }) {
     web.window.onkeydown = ((web.KeyboardEvent e) {
       final mod = e.ctrlKey || e.metaKey;
+      if (e.altKey && !mod && e.key == 'ArrowUp') {
+        e.preventDefault();
+        onPrevCell();
+        return;
+      }
+      if (e.altKey && !mod && e.key == 'ArrowDown') {
+        e.preventDefault();
+        onNextCell();
+        return;
+      }
       if (mod && e.key.toLowerCase() == 'k') {
         e.preventDefault();
         onOpenPalette();

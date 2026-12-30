@@ -1,0 +1,267 @@
+@TestOn('browser')
+library;
+
+import 'package:checks/checks.dart';
+import 'package:data/dataframe.dart';
+import 'package:data/symbolic.dart';
+import 'package:test/scaffolding.dart';
+import 'package:web/web.dart' as web;
+
+import '../../../web/notebook/src/engine/commands.dart';
+import '../../../web/notebook/src/model/environment.dart';
+import '../../../web/notebook/src/model/notebook.dart';
+import '../../../web/notebook/src/model/value.dart';
+import '../../../web/notebook/src/ui/control_view.dart';
+import '../../../web/notebook/src/ui/markdown_cell_view.dart';
+import '../../../web/notebook/src/ui/math_cell_view.dart';
+import '../../../web/notebook/src/ui/persistence.dart';
+import '../../../web/notebook/src/ui/plot_view.dart';
+
+void main() {
+  final registry = CommandRegistry();
+
+  MathCellView buildMathView(MathCell cell, Environment env) => MathCellView(
+    cell: cell,
+    env: env,
+    registry: registry,
+    isFocused: false,
+    onFocus: () {},
+    onRun: (_, {required advance, required approx}) {},
+    onControlChanged: (_, _, {required recordUndo}) {},
+    onInsertFollowUp: (_) {},
+    onInsertMathBelow: () {},
+    onInsertTextBelow: () {},
+    onMoveUp: () {},
+    onMoveDown: () {},
+    onDuplicate: () {},
+    onConvertToText: () {},
+    onDelete: () {},
+    onBlurExit: () {},
+  );
+
+  group('MathCellView', () {
+    test('renders MathML, ErrorValue, and TableValue DOM', () {
+      final env = Environment();
+
+      final exprCell = MathCell(
+        uid: 'm1',
+        source: 'x^2 + 1',
+        id: 1,
+        value: ExprValue(Expr.parse('x^2 + 1')),
+      );
+      final exprView = buildMathView(exprCell, env);
+      check(exprView.root.querySelector('.nb-output-math math')).isNotNull();
+      exprView.dispose();
+
+      final errCell = MathCell(
+        uid: 'm2',
+        source: 'bad(',
+        id: 2,
+        value: const ErrorValue(
+          'Syntax error',
+          suggestion: 'Close parenthesis',
+        ),
+      );
+      final errView = buildMathView(errCell, env);
+      final errEl = errView.root.querySelector('.nb-output-error');
+      check(errEl).isNotNull();
+      check(errEl!.textContent).isNotNull().contains('Syntax error');
+      errView.dispose();
+
+      final df = DataFrame.fromColumns({
+        'dept': ['Eng', 'Sales'],
+        'salary': [120.0, 90.0],
+      });
+      final tableCell = MathCell(
+        uid: 'm3',
+        source: 'df',
+        id: 3,
+        value: TableValue(df),
+      );
+      final tableView = buildMathView(tableCell, env);
+      check(tableView.root.querySelectorAll('.nb-table th').length).equals(2);
+      check(tableView.root.querySelectorAll('.nb-table tbody tr').length)
+          .equals(2);
+      check(tableView.root.querySelector('.nb-table-meta')?.textContent)
+          .equals('2 rows × 2 cols');
+      tableView.dispose();
+    });
+
+    test('renders PlotView for function2d, scatter2d, and histogram2d', () {
+      final plots = [
+        PlotValue(
+          expressions: [Expr.parse('sin(x)')],
+          variable: 'x',
+          minX: -3.14,
+          maxX: 3.14,
+          showGrid: false,
+        ),
+        const PlotValue(
+          expressions: [],
+          variable: 'x',
+          minX: 1,
+          maxX: 3,
+          minY: 2,
+          maxY: 6,
+          plotKind: PlotKind.scatter2d,
+          xs: [1, 2, 3],
+          ys: [2, 4, 6],
+        ),
+        const PlotValue(
+          expressions: [],
+          variable: 'x',
+          minX: 1,
+          maxX: 5,
+          plotKind: PlotKind.histogram2d,
+          xs: [1, 2, 2, 3, 4, 5],
+          bins: 4,
+        ),
+      ];
+
+      for (final p in plots) {
+        final pv = PlotView(p);
+        web.document.body?.append(pv.root);
+        check(pv.root.querySelector('.graph-root')).isNotNull();
+        pv.root.remove();
+        pv.dispose();
+      }
+    });
+  });
+
+  group('ControlView', () {
+    test('renders slider, input, toggle, and select and updates in place', () {
+      const initial = ControlGroupValue([
+        SliderValue(
+          key: 'a',
+          min: 0,
+          max: 10,
+          step: 1,
+          defaultValue: 2,
+          value: 2,
+          label: 'a',
+        ),
+        InputValue(
+          key: 'b',
+          defaultSource: 'pi',
+          source: 'pi',
+          evaluated: ExprValue(Constant.pi),
+          label: 'b',
+        ),
+        ToggleValue(key: 'c', defaultValue: false, value: false, label: 'c'),
+        SelectValue(
+          key: 'd',
+          options: [StringValue('rk4'), StringValue('radau5')],
+          defaultIndex: 0,
+          selectedIndex: 0,
+          label: 'd',
+        ),
+      ]);
+
+      final cv = ControlView(
+        initial,
+        digits: 6,
+        onChanged: (_, _, {required recordUndo}) {},
+      );
+      final firstRow = cv.root.children.item(0);
+      check(cv.root.querySelector('input[type="range"]')).isNotNull();
+      check(cv.root.querySelector('input[type="text"]')).isNotNull();
+      check(cv.root.querySelector('input[type="checkbox"]')).isNotNull();
+      check(cv.root.querySelector('select.nb-ctrl-select')).isNotNull();
+
+      const updated = ControlGroupValue([
+        SliderValue(
+          key: 'a',
+          min: 0,
+          max: 10,
+          step: 1,
+          defaultValue: 2,
+          value: 5,
+          label: 'a',
+        ),
+        InputValue(
+          key: 'b',
+          defaultSource: 'pi',
+          source: 'pi',
+          evaluated: ExprValue(Constant.pi),
+          label: 'b',
+        ),
+        ToggleValue(key: 'c', defaultValue: false, value: true, label: 'c'),
+        SelectValue(
+          key: 'd',
+          options: [StringValue('rk4'), StringValue('radau5')],
+          defaultIndex: 0,
+          selectedIndex: 1,
+          label: 'd',
+        ),
+      ]);
+
+      check(cv.tryUpdateInPlace(updated, digits: 6)).isTrue;
+      check(identical(cv.root.children.item(0), firstRow)).isTrue;
+      check(
+        (cv.root.querySelector('input[type="checkbox"]')!
+                as web.HTMLInputElement)
+            .checked,
+      ).isTrue;
+      check(
+        (cv.root.querySelector('select.nb-ctrl-select')!
+                as web.HTMLSelectElement)
+            .value,
+      ).equals('1');
+      cv.dispose();
+    });
+  });
+
+  group('MarkdownCellView', () {
+    test('renders precomputed worker interpolations without local eval', () {
+      final doc = NotebookDocument();
+      final cell = MarkdownCell(
+        uid: 'md1',
+        source: '# Title\n\nAnswer is {{x}} and missing {{nope}}.',
+        interpolatedValues: {'x': ExprValue(IntegerNumber.of(42))},
+      )..refreshReferences();
+
+      final view = MarkdownCellView(
+        cell: cell,
+        document: doc,
+        registry: registry,
+        isEditing: false,
+        onStartEdit: () {},
+        onCommit: (_, {required advance}) {},
+        onInsertMathBelow: () {},
+        onInsertTextBelow: () {},
+        onMoveUp: () {},
+        onMoveDown: () {},
+        onDuplicate: () {},
+        onConvertToMath: () {},
+        onDelete: () {},
+      );
+      check(view.root.querySelector('h1')?.textContent).equals('Title');
+      check(view.root.querySelector('.nb-interp math mn')?.textContent)
+          .equals('42');
+      check(view.root.querySelector('.nb-interp-missing')?.textContent)
+          .equals('{{nope}}');
+      view.dispose();
+    });
+  });
+
+  group('NotebookPersistence', () {
+    test('creates, saves, renames, deletes, and builds compact share URLs', () {
+      web.window.localStorage.clear();
+      final entry = NotebookPersistence.createFile(name: 'Demo');
+      final doc = NotebookDocument()..insertMathCell('2 + 3');
+      check(NotebookPersistence.saveFile(entry.id, doc)).isTrue;
+
+      NotebookPersistence.renameFile(entry.id, 'Renamed');
+      check(NotebookPersistence.findFile(entry.id)?.name).equals('Renamed');
+
+      final shareUrl = NotebookPersistence.buildShareUrl(doc);
+      check(shareUrl).contains('#nb=');
+      check(Uri.decodeComponent(shareUrl.split('#nb=').last))
+          .equals('```math\n2 + 3\n```');
+
+      NotebookPersistence.deleteFile(entry.id);
+      check(NotebookPersistence.findFile(entry.id)).isNull;
+      web.window.localStorage.clear();
+    });
+  });
+}

@@ -53,6 +53,23 @@ final class NotebookView {
     el?.scrollIntoView();
   }
 
+  /// Moves focus to the adjacent cell by [delta] (`-1` previous, `+1` next),
+  /// scrolling it into view.
+  void focusAdjacentCell(int delta) {
+    final cells = client.document.cells;
+    if (cells.isEmpty) return;
+    final currentIdx = _focusedUid == null
+        ? -1
+        : client.document.indexOfUid(_focusedUid!);
+    final int nextIdx;
+    if (currentIdx < 0) {
+      nextIdx = delta >= 0 ? 0 : cells.length - 1;
+    } else {
+      nextIdx = (currentIdx + delta).clamp(0, cells.length - 1);
+    }
+    scrollToAndFocusCell(cells[nextIdx].uid);
+  }
+
   /// Switches focus to [uid] in-place without rebuilding the document DOM or
   /// recreating WebGL plots. Any unsaved Markdown draft on the previously
   /// focused cell is committed automatically.
@@ -258,6 +275,17 @@ final class NotebookView {
                   await client.moveCell(cell.uid, idx + 1);
                 }
               },
+              onDuplicate: () async {
+                final idx = client.document.indexOfUid(cell.uid);
+                final insertAt = idx >= 0
+                    ? idx + 1
+                    : client.document.cells.length;
+                final nextUid = await client.insertMarkdown(
+                  cell.source,
+                  index: insertAt,
+                );
+                focusCell(nextUid);
+              },
               onConvertToMath: () async {
                 final nextUid = await client.convertCell(cell.uid);
                 focusCell(nextUid);
@@ -342,6 +370,17 @@ final class NotebookView {
                 if (idx >= 0 && idx + 1 < client.document.cells.length) {
                   await client.moveCell(cell.uid, idx + 1);
                 }
+              },
+              onDuplicate: () async {
+                final idx = client.document.indexOfUid(cell.uid);
+                final insertAt = idx >= 0
+                    ? idx + 1
+                    : client.document.cells.length;
+                final nextUid = await client.evalCell(
+                  cell.source,
+                  index: insertAt,
+                );
+                focusCell(nextUid);
               },
               onConvertToText: () async {
                 final nextUid = await client.convertCell(cell.uid);

@@ -26,6 +26,7 @@ final class MarkdownCellView {
     required this.onInsertTextBelow,
     required this.onMoveUp,
     required this.onMoveDown,
+    required this.onDuplicate,
     required this.onConvertToMath,
     required this.onDelete,
   }) {
@@ -43,6 +44,7 @@ final class MarkdownCellView {
   final void Function() onInsertTextBelow;
   final void Function() onMoveUp;
   final void Function() onMoveDown;
+  final void Function() onDuplicate;
   final void Function() onConvertToMath;
   final void Function() onDelete;
 
@@ -211,6 +213,7 @@ final class MarkdownCellView {
         const CellMenuDivider(),
         CellMenuAction('Move up', NbIcons.arrowUp, onMoveUp),
         CellMenuAction('Move down', NbIcons.arrowDown, onMoveDown),
+        CellMenuAction('Duplicate cell', NbIcons.copy, onDuplicate),
         CellMenuAction('Convert to Math', NbIcons.play, onConvertToMath),
         const CellMenuDivider(),
         CellMenuAction('Delete cell', NbIcons.trash, onDelete, danger: true),

@@ -36,6 +36,7 @@ final class MathCellView {
     required this.onInsertTextBelow,
     required this.onMoveUp,
     required this.onMoveDown,
+    required this.onDuplicate,
     required this.onConvertToText,
     required this.onDelete,
     required this.onBlurExit,
@@ -66,6 +67,7 @@ final class MathCellView {
   final void Function() onInsertTextBelow;
   final void Function() onMoveUp;
   final void Function() onMoveDown;
+  final void Function() onDuplicate;
   final void Function() onConvertToText;
   final void Function() onDelete;
   final void Function() onBlurExit;
@@ -510,6 +512,7 @@ final class MathCellView {
           const CellMenuDivider(),
           CellMenuAction('Move up', NbIcons.arrowUp, onMoveUp),
           CellMenuAction('Move down', NbIcons.arrowDown, onMoveDown),
+          CellMenuAction('Duplicate cell', NbIcons.copy, onDuplicate),
           CellMenuAction('Convert to Text', NbIcons.fileText, onConvertToText),
           const CellMenuDivider(),
           CellMenuAction('Delete cell', NbIcons.trash, onDelete, danger: true),
