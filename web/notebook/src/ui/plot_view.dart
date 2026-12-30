@@ -2,7 +2,6 @@ import 'dart:js_interop';
 import 'dart:math' as math;
 
 import 'package:data/linear.dart';
-import 'package:data/numeric.dart';
 import 'package:data/symbolic.dart';
 import 'package:data/type.dart';
 import 'package:web/web.dart' as web;
@@ -412,43 +411,16 @@ Scene2D _reconstructScene2D(PlotValue plot) {
     );
   }
 
-  if (plot.plotKind == PlotKind.ode2d && plot.expressions.isNotEmpty) {
-    final rhs = plot.expressions.first;
+  if (plot.plotKind == PlotKind.ode2d && plot.xs != null && plot.ys != null) {
     final tVar = plot.variable;
     final yVar = plot.yVariable ?? 'y';
-    final f = rhs.toVectorFunction([tVar, yVar]);
-    final method = switch (plot.odeMethod) {
-      'rk4' => OdeMethod.rk4,
-      'bdf2' => OdeMethod.bdf2,
-      'radau5' => OdeMethod.radau5,
-      _ => OdeMethod.dormandPrince45,
-    };
-    const sampleCount = 400;
-    final span = plot.maxX - plot.minX;
-    final tEval = span == 0.0
-        ? null
-        : [
-            for (var i = 0; i < sampleCount; i++)
-              plot.minX + span * (i / (sampleCount - 1)),
-          ];
-    final sol = solveOde(
-      f: (double t, Vector<double> y) => Vector.fromList([
-        f(Vector.fromList([t, y[0]])),
-      ]),
-      t0: plot.minX,
-      tEnd: plot.maxX,
-      y0: Vector.fromList([plot.odeY0 ?? 1.0]),
-      method: method,
-      maxStep: math.max(1e-6, span.abs() / 100),
-      tEval: tEval,
-    );
     return Scene2D(
       datasets: [
         Function2DDataset(
           id: 'ode0',
           label: '$yVar($tVar)',
-          xs: sol.t,
-          ys: [for (final row in sol.y) row[0]],
+          xs: plot.xs!,
+          ys: plot.ys!,
           color: defaultGraphPalette[0],
         ),
       ],

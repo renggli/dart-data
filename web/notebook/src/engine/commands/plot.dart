@@ -1,3 +1,7 @@
+import 'dart:math' as math;
+
+import 'package:data/linear.dart';
+import 'package:data/numeric.dart';
 import 'package:data/symbolic.dart';
 
 import '../../language/signature.dart';
@@ -378,6 +382,33 @@ final List<Command> plotCommands = [
         yVar: yVar,
       );
 
+      final f = rhs.toVectorFunction([tVar, yVar]);
+      final odeMethod = switch (method) {
+        'rk4' => OdeMethod.rk4,
+        'bdf2' => OdeMethod.bdf2,
+        'radau5' => OdeMethod.radau5,
+        _ => OdeMethod.dormandPrince45,
+      };
+      const sampleCount = 400;
+      final span = tRange.end - tRange.start;
+      final tEval = span == 0.0
+          ? null
+          : [
+              for (var i = 0; i < sampleCount; i++)
+                tRange.start + span * (i / (sampleCount - 1)),
+            ];
+      final sol = solveOde(
+        f: (double t, Vector<double> y) => Vector.fromList([
+          f(Vector.fromList([t, y[0]])),
+        ]),
+        t0: tRange.start,
+        tEnd: tRange.end,
+        y0: Vector.fromList([y0]),
+        method: odeMethod,
+        maxStep: math.max(1e-6, span.abs() / 100),
+        tEval: tEval,
+      );
+
       return PlotValue(
         expressions: [rhs],
         variable: tVar,
@@ -386,6 +417,8 @@ final List<Command> plotCommands = [
         maxX: tRange.end,
         odeY0: y0,
         odeMethod: method,
+        xs: sol.t,
+        ys: [for (final row in sol.y) row[0]],
         showGrid: args.boolVal('grid', fallback: true),
         title: args.stringOrNull('title'),
         plotKind: PlotKind.ode2d,

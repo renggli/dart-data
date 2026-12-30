@@ -123,14 +123,22 @@ void main() {
           .value;
       check((pOde as PlotValue).isOde).isTrue;
       check(pOde.odeMethod).equals('rk4');
+      check(pOde.xs).isNotNull().length.equals(400);
+      check(pOde.ys).isNotNull().length.equals(400);
+      check((pOde.ys!.last - 0.1353352832366127).abs() < 1e-4).isTrue;
       final roundTripOde = valueFromJson(valueToJson(pOde)) as PlotValue;
       check(roundTripOde.odeMethod).equals('rk4');
+      check(roundTripOde.xs?.length).equals(400);
+      check(roundTripOde.ys?.length).equals(400);
 
       final pOdeStiff = eval
           .evaluate("ode(-10*y, y, t, y0: 1, t: 0..2, method: 'radau5')")
           .value;
       check((pOdeStiff as PlotValue).isOde).isTrue;
       check(pOdeStiff.odeMethod).equals('radau5');
+      check(pOdeStiff.xs).isNotNull().length.equals(400);
+      check(pOdeStiff.ys).isNotNull().length.equals(400);
+      check((pOdeStiff.ys!.last - 2.061153622438558e-9).abs() < 1e-5).isTrue;
 
       final pVf = eval
           .evaluate('vectorfield(-y, x, x, y, x: -3..3, y: -3..3, grid: 6)')
