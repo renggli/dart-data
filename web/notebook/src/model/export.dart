@@ -1,0 +1,228 @@
+import 'dart:math' as math;
+
+import 'package:data/symbolic.dart';
+
+import '../../../shared/html.dart';
+import '../engine/commands.dart';
+import '../language/markdown.dart';
+import '../ui/markdown_render.dart';
+import 'notebook.dart';
+import 'value.dart';
+
+/// Pure-Dart standalone document exporter for [NotebookDocument] (HTML and
+/// LaTeX).
+abstract final class NotebookExporter {
+  /// Renders [doc] as a self-contained HTML5 document with embedded print CSS
+  /// and native MathML.
+  static String toHtml(
+    NotebookDocument doc, {
+    String title = 'Notebook',
+    CommandRegistry? registry,
+  }) {
+    final safeTitle = escapeHtml(title);
+    final body = StringBuffer();
+
+    for (final cell in doc.cells) {
+      switch (cell) {
+        case MarkdownCell(:final source, :final interpolatedValues):
+          final rendered = MarkdownRenderer.renderToHtml(
+            source,
+            doc,
+            registry: registry,
+            precomputed: interpolatedValues.isEmpty ? null : interpolatedValues,
+          );
+          body.writeln('<section class="cell-md">$rendered</section>');
+        case MathCell(:final id, :final source, :final value):
+          body.writeln('<section class="cell-math">');
+          body.writeln(
+            '<pre class="input"><span class="id">r[$id]</span><code>${escapeHtml(source)}</code></pre>',
+          );
+          if (value != null && !(value is InfoValue && value.message.isEmpty)) {
+            body.writeln('<div class="output">${_htmlOutput(value)}</div>');
+          }
+          body.writeln('</section>');
+      }
+    }
+
+    return '''<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>$safeTitle</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; line-height: 1.6; max-width: 820px; margin: 2rem auto; padding: 0 1.25rem; color: #18181b; background: #fff; }
+    h1, h2, h3 { line-height: 1.25; margin-top: 1.6em; }
+    .cell-md { margin: 1rem 0; }
+    .cell-math { margin: 1.25rem 0; border-left: 3px solid #e4e4e7; padding-left: 1rem; }
+    pre.input { background: #f4f4f5; padding: 0.65rem 0.9rem; border-radius: 6px; overflow-x: auto; font-size: 0.9rem; }
+    pre.input .id { color: #64748b; margin-right: 0.75rem; user-select: none; }
+    .output { margin-top: 0.5rem; overflow-x: auto; }
+    .output-error { color: #b91c1c; background: #fef2f2; padding: 0.5rem 0.75rem; border-radius: 6px; }
+    .output-info { background: #f8fafc; padding: 0.5rem 0.75rem; border-radius: 6px; font-size: 0.9rem; }
+    .output-plot { color: #475569; font-style: italic; font-size: 0.9rem; }
+    table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+    th, td { border: 1px solid #e4e4e7; padding: 0.4rem 0.65rem; text-align: left; }
+    th { background: #f4f4f5; font-weight: 600; }
+    @media print { body { max-width: none; margin: 0; } .cell-math { break-inside: avoid; } }
+  </style>
+</head>
+<body>
+${body.toString().trimRight()}
+</body>
+</html>
+''';
+  }
+
+  /// Exports [doc] as a compilable LaTeX `article` document.
+  static String toLatex(NotebookDocument doc, {String title = 'Notebook'}) {
+    final buf = StringBuffer()
+      ..writeln(r'\documentclass{article}')
+      ..writeln(r'\usepackage{amsmath,amssymb,hyperref}')
+      ..writeln('\\title{${_escapeLatex(title)}}')
+      ..writeln(r'\date{}')
+      ..writeln(r'\begin{document}')
+      ..writeln(r'\maketitle')
+      ..writeln();
+
+    for (final cell in doc.cells) {
+      switch (cell) {
+        case MarkdownCell(:final source, :final interpolatedValues):
+          for (final block in MarkdownParser.parseBlocks(source)) {
+            buf
+              ..writeln(_blockToLatex(block, doc, interpolatedValues))
+              ..writeln();
+          }
+        case MathCell(:final id, :final source, :final value):
+          buf
+            ..writeln('% r[$id]')
+            ..writeln(r'\begin{verbatim}')
+            ..writeln(source.trim())
+            ..writeln(r'\end{verbatim}');
+          if (value != null &&
+              value is! PlotValue &&
+              value is! ErrorValue &&
+              !(value is InfoValue && value.message.isEmpty)) {
+            buf
+              ..writeln(r'\[')
+              ..writeln(value.toLatex())
+              ..writeln(r'\]');
+          } else if (value is PlotValue) {
+            buf.writeln('\\textit{Plot: }\\verb|${value.toCanonicalText()}|');
+          } else if (value is ErrorValue) {
+            buf.writeln('\\textit{Error: ${_escapeLatex(value.message)}}');
+          }
+          buf.writeln();
+      }
+    }
+
+    buf.writeln(r'\end{document}');
+    return buf.toString();
+  }
+
+  static String _htmlOutput(CalcValue value) => switch (value) {
+    ErrorValue(:final message) =>
+      '<pre class="output-error">${escapeHtml(message)}</pre>',
+    InfoValue(:final message, :final title) =>
+      '<pre class="output-info">${title != null && title.isNotEmpty ? '<strong>${escapeHtml(title)}</strong>\n' : ''}${escapeHtml(message)}</pre>',
+    PlotValue() =>
+      '<div class="output-plot">Plot: <code>${escapeHtml(value.toCanonicalText())}</code></div>',
+    TableValue(:final dataFrame) => () {
+      final maxRows = math.min(dataFrame.rowCount, 50);
+      final headers = [
+        for (final c in dataFrame.columns) '<th>${escapeHtml(c.name)}</th>',
+      ].join();
+      final rows = [
+        for (var r = 0; r < maxRows; r++)
+          '<tr>${[for (final c in dataFrame.columns) '<td>${escapeHtml('${c[r] ?? 'null'}')}</td>'].join()}</tr>',
+      ].join('\n');
+      return '<table><thead><tr>$headers</tr></thead><tbody>\n$rows\n</tbody></table>';
+    }(),
+    _ => value.toMathMl(display: true),
+  };
+
+  static String _blockToLatex(
+    MdBlock block,
+    NotebookDocument doc,
+    Map<String, CalcValue> interpolated,
+  ) => switch (block) {
+    MdHeading(:final level, :final inlines) => () {
+      final cmd = switch (level) {
+        1 => 'section',
+        2 => 'subsection',
+        _ => 'subsubsection',
+      };
+      return '\\$cmd{${_inlinesToLatex(inlines, doc, interpolated)}}';
+    }(),
+    MdParagraph(:final inlines) => _inlinesToLatex(inlines, doc, interpolated),
+    MdCodeBlock(:final code) => '\\begin{verbatim}\n$code\n\\end{verbatim}',
+    MdBlockquote(:final blocks) =>
+      '\\begin{quote}\n${[for (final b in blocks) _blockToLatex(b, doc, interpolated)].join('\n\n')}\n\\end{quote}',
+    MdUnorderedList(:final items) =>
+      '\\begin{itemize}\n${[for (final item in items) '\\item ${_inlinesToLatex(item, doc, interpolated)}'].join('\n')}\n\\end{itemize}',
+    MdOrderedList(:final items) =>
+      '\\begin{enumerate}\n${[for (final item in items) '\\item ${_inlinesToLatex(item, doc, interpolated)}'].join('\n')}\n\\end{enumerate}',
+    MdTable(:final headers, :final rows) => () {
+      final align = List.filled(headers.length, 'l').join(' ');
+      final head = [
+        for (final h in headers) _inlinesToLatex(h, doc, interpolated),
+      ].join(' & ');
+      final body = [
+        for (final r in rows)
+          [for (final cell in r) _inlinesToLatex(cell, doc, interpolated)]
+              .join(' & '),
+      ].join(' \\\\\n');
+      return '\\begin{tabular}{$align}\n$head \\\\ \\hline\n$body\n\\end{tabular}';
+    }(),
+    MdHorizontalRule() => r'\hrulefill',
+    MdDisplayMath(:final exprText) => () {
+      final parsed = Expr.tryParse(exprText);
+      return '\\[\n${parsed != null ? parsed.toLatex() : exprText}\n\\]';
+    }(),
+  };
+
+  static String _inlinesToLatex(
+    List<MdInline> inlines,
+    NotebookDocument doc,
+    Map<String, CalcValue> interpolated,
+  ) => [for (final i in inlines) _inlineToLatex(i, doc, interpolated)].join();
+
+  static String _inlineToLatex(
+    MdInline inline,
+    NotebookDocument doc,
+    Map<String, CalcValue> interpolated,
+  ) => switch (inline) {
+    MdText(:final text) => _escapeLatex(text),
+    MdBold(:final children) =>
+      '\\textbf{${_inlinesToLatex(children, doc, interpolated)}}',
+    MdItalic(:final children) =>
+      '\\emph{${_inlinesToLatex(children, doc, interpolated)}}',
+    MdStrike(:final children) => _inlinesToLatex(children, doc, interpolated),
+    MdCodeSpan(:final code) => '\\texttt{${_escapeLatex(code)}}',
+    MdLink(:final label, :final url) =>
+      '\\href{${_escapeLatex(url)}}{${_inlinesToLatex(label, doc, interpolated)}}',
+    MdInlineMath(:final exprText) => () {
+      final parsed = Expr.tryParse(exprText);
+      return '\$${parsed != null ? parsed.toLatex() : exprText}\$';
+    }(),
+    MdInterpolation(:final target, :final resultId, :final symbol) => () {
+      final val =
+          interpolated[target] ??
+          (resultId != null
+              ? doc.lookupResult(resultId)
+              : (symbol != null ? doc.env.variables[symbol] : null));
+      if (val == null || val is ErrorValue) return _escapeLatex('{{$target}}');
+      return '\$${val.toLatex()}\$';
+    }(),
+  };
+
+  static String _escapeLatex(String text) => text
+      .replaceAll(r'\', r'\textbackslash{}')
+      .replaceAll('{', r'\{')
+      .replaceAll('}', r'\}')
+      .replaceAll('#', r'\#')
+      .replaceAll(r'$', r'\$')
+      .replaceAll('%', r'\%')
+      .replaceAll('&', r'\&')
+      .replaceAll('_', r'\_');
+}

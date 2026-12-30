@@ -6,6 +6,7 @@ import 'package:web/web.dart' as web;
 
 import '../../../shared/utils.dart';
 import '../model/examples.dart';
+import '../model/export.dart';
 import '../worker/engine_client.dart';
 import 'help.dart';
 import 'icons.dart';
@@ -246,6 +247,31 @@ final class NotebookApp {
     downloadFile('$name.json', json, 'application/json');
   }
 
+  void _exportHtml() {
+    final html = NotebookExporter.toHtml(
+      _client.document,
+      title: _activeFileName(),
+      registry: _client.registry,
+    );
+    downloadFile('${_downloadBaseName()}.html', html, 'text/html');
+  }
+
+  void _exportLatex() {
+    final tex = NotebookExporter.toLatex(
+      _client.document,
+      title: _activeFileName(),
+    );
+    downloadFile('${_downloadBaseName()}.tex', tex, 'application/x-tex');
+  }
+
+  String _activeFileName() {
+    if (_activeFileId != null) {
+      final entry = NotebookPersistence.findFile(_activeFileId!);
+      if (entry != null && entry.name.trim().isNotEmpty) return entry.name;
+    }
+    return 'Notebook';
+  }
+
   void _copyShareUrl() {
     final url = NotebookPersistence.buildShareUrl(_client.document);
     copyToClipboard(url);
@@ -338,6 +364,20 @@ final class NotebookApp {
       description: 'Download the active notebook with evaluated outputs.',
       category: 'Files',
       onRun: _exportJson,
+    ),
+    PaletteAction(
+      id: 'export-html',
+      label: 'Export HTML (.html)',
+      description: 'Download a standalone printable HTML document.',
+      category: 'Files',
+      onRun: _exportHtml,
+    ),
+    PaletteAction(
+      id: 'export-latex',
+      label: 'Export LaTeX (.tex)',
+      description: 'Download a compilable LaTeX article document.',
+      category: 'Files',
+      onRun: _exportLatex,
     ),
     PaletteAction(
       id: 'copy-share-link',
