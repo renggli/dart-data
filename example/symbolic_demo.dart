@@ -68,11 +68,19 @@ void main() {
     '   Curl:       ∇ × F = ${vectorField.curl(['x', 'y', 'z'])}\n',
   );
 
-  // 4. Equation & System Solving
-  stdout.writeln('4. Equation & System Solving');
+  // 4. Equation, Inequality & System Solving
+  stdout.writeln('4. Equation, Inequality & System Solving');
   final quad = x.pow(2) - (x * 5) + 6;
   final roots = quad.solve('x');
   stdout.writeln('   Roots of x^2 - 5x + 6 = 0: $roots');
+
+  final quadIneq = (Expr.parse('x^2 - 4 < 0') as Relational).solveInequality(
+    'x',
+  );
+  final ratIneq = (Expr.parse('(x - 1) / (x + 2) >= 0') as Relational)
+      .solveInequality('x');
+  stdout.writeln('   x^2 - 4 < 0:         $quadIneq');
+  stdout.writeln('   (x - 1)/(x + 2) >= 0: $ratIneq');
 
   // 2x2 polynomial system
   final sysEq1 = x + y - 10;
@@ -97,10 +105,33 @@ void main() {
     initialValues: [5],
   );
   stdout.writeln('   Particular solution with y(0) = 5:');
-  stdout.writeln('      y(x) = $ivpSol\n');
+  stdout.writeln('      y(x) = $ivpSol');
 
-  // 6. Fast Compiled Numeric Closure
-  stdout.writeln('6. Fast Compiled Numeric Closure');
+  // Euler-Cauchy & Bernoulli ODEs
+  final eulerCauchy = (x.pow(2) * Derivative(y, 'x', order: 2) - y * 2)
+      .solveOde(dependent: 'y', independent: 'x');
+  final bernoulli = (dy - y / x - y.pow(2)).solveOde(
+    dependent: 'y',
+    independent: 'x',
+    assumptions: Assumptions.none.withPositive('x'),
+  );
+  stdout.writeln('   Euler-Cauchy x^2 y" - 2y = 0: $eulerCauchy');
+  stdout.writeln('   Bernoulli y\' - y/x = y^2:     $bernoulli\n');
+
+  // 6. Laplace & Inverse Laplace Transforms
+  stdout.writeln('6. Laplace & Inverse Laplace Transforms');
+  final fwdLaplace = Expr.parse('exp(-2 * t) * sin(3 * t)')
+      .laplaceTransform('t', 's');
+  final invLaplace = Expr.parse('(2 * s + 3) / (s^2 + 3 * s + 2)')
+      .inverseLaplaceTransform('s', 't');
+  final shiftedLaplace = Expr.parse('exp(-2 * s) / s')
+      .inverseLaplaceTransform('s', 't');
+  stdout.writeln('   L{exp(-2t) sin(3t)} = $fwdLaplace');
+  stdout.writeln('   L^-1{(2s+3)/(s^2+3s+2)} = $invLaplace');
+  stdout.writeln('   L^-1{exp(-2s)/s} = $shiftedLaplace\n');
+
+  // 7. Fast Compiled Numeric Closure
+  stdout.writeln('7. Fast Compiled Numeric Closure');
   final exprToCompile = x.pow(2) + (x * 3) + 1;
   final compiledFn = exprToCompile.toFunction1D('x');
   stdout.writeln('   Compiled f(x) = x^2 + 3x + 1 to native closure:');

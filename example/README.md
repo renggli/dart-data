@@ -61,6 +61,19 @@ Demonstrates modern numerical computing algorithms:
 dart run example/numeric_demo.dart
 ```
 
+### Signal Processing & Spectral Analysis Demo (`example/signal_demo.dart`)
+
+Demonstrates real-valued spectral transforms, digital filter design, and power spectral density estimation:
+
+- **Real FFT & Orthonormal DCT**: `rfft`/`irfft` and `dct`/`idct` (type 2) round-trip reconstruction.
+- **Short-Time Fourier Transform**: `stft`/`istft` overlap-add synthesis with `WindowType.hann`.
+- **Digital Filter Design & Zero-Phase Filtering**: `designButterworth` IIR, linear-phase windowed-sinc `designFir`, and `filterZeroPhase` separation of a two-tone sinusoid.
+- **Welch Power Spectral Density**: `welchPsd` peak frequency detection and Parseval integrated power verification.
+
+```bash
+dart run example/signal_demo.dart
+```
+
 ### Statistics & Analysis Demo (`example/stats_demo.dart`)
 
 Demonstrates statistical analysis and probability workflows:
@@ -96,7 +109,8 @@ Demonstrates exact symbolic computation and Computer Algebra System workflows:
 - **Exact Arithmetic & Simplification**: Radical extraction, polynomial expansion, and exact integer/rational factorization.
 - **Analytical Calculus**: Arbitrary-order derivatives, indefinite and definite integration, symbolic limits, and Maclaurin/Taylor power series.
 - **Multivariable Vector Calculus**: Symbolic gradient, Hessian, Laplacian, divergence, and curl over `Vector<Expr>` and `Matrix<Expr>`.
-- **Equation, System & ODE Solving**: Univariate root solving, multivariate polynomial systems, and symbolic ordinary differential equations (including initial value problems).
+- **Equation, Inequality & System Solving**: Univariate root solving, real inequality solving (`solveInequality`), multivariate polynomial systems, and symbolic ordinary differential equations (first-order linear, IVP, Bernoulli, and Euler-Cauchy).
+- **Laplace Transforms**: Forward (`laplaceTransform`) and inverse (`inverseLaplaceTransform`) transforms including partial fractions and `Piecewise` time-shift steps.
 - **Bytecode Compilation**: Compiling symbolic expressions via `toFunction1D` for high-speed numeric evaluation.
 
 ```bash
