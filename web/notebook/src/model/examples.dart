@@ -7,22 +7,25 @@ final class NotebookExample {
     required this.category,
     required this.title,
     required this.description,
-    required this.markdown,
+    required this.file,
   });
 
-  factory fromJson(Map<String, Object?> json) => NotebookExample(
-    id: json['id'] as String? ?? '',
-    category: json['category'] as String? ?? 'Notebook',
-    title: json['title'] as String? ?? 'Untitled Example',
-    description: json['description'] as String? ?? '',
-    markdown: json['markdown'] as String? ?? '',
-  );
+  factory fromJson(Map<String, Object?> json) {
+    final id = json['id'] as String? ?? '';
+    return NotebookExample(
+      id: id,
+      category: json['category'] as String? ?? 'Notebook',
+      title: json['title'] as String? ?? 'Untitled Example',
+      description: json['description'] as String? ?? '',
+      file: json['file'] as String? ?? 'examples/$id.md',
+    );
+  }
 
   final String id;
   final String category;
   final String title;
   final String description;
-  final String markdown;
+  final String file;
 
   /// Decodes a JSON array string into a list of [NotebookExample] entries.
   static List<NotebookExample> parseJson(String raw) {

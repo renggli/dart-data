@@ -87,8 +87,24 @@ diff(sin(x), x)
         final rawJson = File('web/notebook/examples.json').readAsStringSync();
         final examples = NotebookExample.parseJson(rawJson);
         check(examples.length).equals(14);
+        final referencedFiles = <String>{
+          for (final example in examples) 'web/notebook/${example.file}',
+        };
+        final actualFiles = Directory('web/notebook/examples')
+            .listSync()
+            .whereType<File>()
+            .map((f) => f.path.replaceAll(r'\', '/'))
+            .where((p) => p.endsWith('.md'))
+            .toSet();
+        check(actualFiles).unorderedEquals(referencedFiles);
         for (final example in examples) {
-          final doc = NotebookDocument()..loadFromMarkdown(example.markdown);
+          final mdFile = File('web/notebook/${example.file}');
+          check(
+            mdFile.existsSync(),
+            because: 'Missing example file ${example.file}',
+          ).isTrue;
+          final markdown = mdFile.readAsStringSync();
+          final doc = NotebookDocument()..loadFromMarkdown(markdown);
           final evaluator = NotebookEvaluator(env: doc.env);
           for (final cell in doc.cells) {
             switch (cell) {

@@ -203,10 +203,18 @@ final class NotebookApp {
       _activeFileId = initial.entry!.id;
       await _loadSnapshot(initial.entry!.snapshot);
     } else if (examples.isNotEmpty) {
-      final entry = NotebookPersistence.createFile(name: examples.first.title);
-      _activeFileId = entry.id;
-      _notebookView.scrollToTop();
-      await _client.importMarkdown(examples.first.markdown);
+      final firstMd = await _fetchExampleMarkdown(examples.first);
+      if (firstMd != null) {
+        final entry = NotebookPersistence.createFile(
+          name: examples.first.title,
+        );
+        _activeFileId = entry.id;
+        _notebookView.scrollToTop();
+        await _client.importMarkdown(firstMd);
+      } else {
+        final entry = NotebookPersistence.createFile(name: 'Untitled Notebook');
+        _activeFileId = entry.id;
+      }
     } else {
       final entry = NotebookPersistence.createFile(name: 'Untitled Notebook');
       _activeFileId = entry.id;
@@ -242,6 +250,16 @@ final class NotebookApp {
     }
   }
 
+  Future<String?> _fetchExampleMarkdown(NotebookExample ex) async {
+    try {
+      final response = await web.window.fetch(ex.file.toJS).toDart;
+      if (!response.ok) return null;
+      return (await response.text().toDart).toDart;
+    } on Object {
+      return null;
+    }
+  }
+
   Future<void> _createNewNotebook() async {
     final entry = NotebookPersistence.createFile(name: 'Untitled Notebook');
     _activeFileId = entry.id;
@@ -250,6 +268,11 @@ final class NotebookApp {
   }
 
   Future<void> _loadExampleIntoCurrentOrNew(NotebookExample ex) async {
+    final md = await _fetchExampleMarkdown(ex);
+    if (md == null) {
+      showToast('Could not load example notebook');
+      return;
+    }
     if (_activeFileId != null) {
       NotebookPersistence.renameFile(_activeFileId!, ex.title);
     } else {
@@ -259,7 +282,7 @@ final class NotebookApp {
     _notebookView
       ..focusCell(null)
       ..scrollToTop();
-    await _client.importMarkdown(ex.markdown);
+    await _client.importMarkdown(md);
     _notebookView.scrollToTop();
   }
 
