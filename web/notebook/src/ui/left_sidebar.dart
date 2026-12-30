@@ -119,7 +119,7 @@ final class LeftSidebar {
 
     _importInput = (web.document.createElement('input') as web.HTMLInputElement)
       ..type = 'file'
-      ..accept = '.md,.markdown,.json,.txt'
+      ..accept = '.md,.markdown,.json,.csv,.tsv,.txt'
       ..style.display = 'none';
     _importInput.onchange = ((web.Event _) {
       final files = _importInput.files;
@@ -207,10 +207,15 @@ final class LeftSidebar {
         }, primary: true),
       )
       ..append(
-        _miniActionBtn('Import .md or .json', NbIcons.upload, 'Import', () {
-          _importInput.value = '';
-          _importInput.click();
-        }),
+        _miniActionBtn(
+          'Import .md, .json, or .csv',
+          NbIcons.upload,
+          'Import',
+          () {
+            _importInput.value = '';
+            _importInput.click();
+          },
+        ),
       )
       ..append(
         _miniActionBtn('Export Markdown (.md)', NbIcons.download, 'Export', () {

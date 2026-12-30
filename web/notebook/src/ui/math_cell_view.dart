@@ -321,6 +321,53 @@ final class MathCellView {
         _controlView = cv;
         _outputSlot.append(cv.root);
 
+      case TableValue(:final dataFrame):
+        final wrap = (web.document.createElement('div') as web.HTMLDivElement)
+          ..className = 'nb-table-wrap';
+        final table =
+            (web.document.createElement('table') as web.HTMLTableElement)
+              ..className = 'nb-table';
+        final thead =
+            web.document.createElement('thead') as web.HTMLTableSectionElement;
+        final headRow =
+            web.document.createElement('tr') as web.HTMLTableRowElement;
+        for (final col in dataFrame.columns) {
+          final th =
+              (web.document.createElement('th') as web.HTMLTableCellElement)
+                ..textContent = col.name
+                ..title = '${col.name} (${col.type.name})';
+          headRow.append(th);
+        }
+        thead.append(headRow);
+        table.append(thead);
+
+        final tbody =
+            web.document.createElement('tbody') as web.HTMLTableSectionElement;
+        final maxRows = dataFrame.rowCount > 50 ? 50 : dataFrame.rowCount;
+        for (var r = 0; r < maxRows; r++) {
+          final tr =
+              web.document.createElement('tr') as web.HTMLTableRowElement;
+          for (final col in dataFrame.columns) {
+            final cellVal = col[r];
+            final td =
+                (web.document.createElement('td') as web.HTMLTableCellElement)
+                  ..textContent = cellVal == null ? 'null' : '$cellVal';
+            if (cellVal == null) td.classList.add('nb-table-null');
+            tr.append(td);
+          }
+          tbody.append(tr);
+        }
+        table.append(tbody);
+        wrap.append(table);
+
+        final meta = (web.document.createElement('div') as web.HTMLDivElement)
+          ..className = 'nb-table-meta'
+          ..textContent = dataFrame.rowCount > maxRows
+              ? 'Showing $maxRows of ${dataFrame.rowCount} rows × ${dataFrame.columnCount} cols'
+              : '${dataFrame.rowCount} rows × ${dataFrame.columnCount} cols';
+        wrap.append(meta);
+        _outputSlot.append(wrap);
+
       case ErrorValue(:final message, :final suggestion):
         final err = (web.document.createElement('div') as web.HTMLDivElement)
           ..className = 'nb-output-error'

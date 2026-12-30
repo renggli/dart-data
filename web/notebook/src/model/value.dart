@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
+import 'package:data/dataframe.dart';
 import 'package:data/linear.dart';
 import 'package:data/symbolic.dart';
 
@@ -918,6 +919,68 @@ final class ControlGroupValue extends CalcValue {
 
   @override
   int get hashCode => Object.hash(ControlGroupValue, Object.hashAll(controls));
+}
+
+/// Tabular DataFrame value wrapping [DataFrame].
+final class TableValue extends CalcValue {
+  const new(this.dataFrame);
+
+  final DataFrame dataFrame;
+
+  @override
+  String get kind => 'table';
+
+  @override
+  bool get isExact => false;
+
+  @override
+  String toCanonicalText() => dataFrame.toString();
+
+  @override
+  String toMathMl({bool display = false, bool root = true}) {
+    final cols = dataFrame.columns;
+    final previewRows = math.min(dataFrame.rowCount, 10);
+    final headerCells = [
+      for (final c in cols) '<mtd><mtext>${_escapeXml(c.name)}</mtext></mtd>',
+    ].join();
+    final bodyRows = [
+      for (var r = 0; r < previewRows; r++)
+        '<mtr>${[for (final c in cols) '<mtd><mtext>${_escapeXml('${c[r] ?? 'null'}')}</mtext></mtd>'].join()}</mtr>',
+    ].join();
+    final table = '<mtable><mtr>$headerCells</mtr>$bodyRows</mtable>';
+    if (!root) return table;
+    final attr = display ? ' display="block"' : '';
+    return '<math$attr>$table</math>';
+  }
+
+  @override
+  String toLatex() {
+    final cols = dataFrame.columns;
+    final previewRows = math.min(dataFrame.rowCount, 10);
+    final align = List.filled(cols.length, 'l').join(' ');
+    final header = [for (final c in cols) '\\text{${_escapeLatexText(c.name)}}']
+        .join(' & ');
+    final rows = [
+      for (var r = 0; r < previewRows; r++)
+        [
+          for (final c in cols)
+            '\\text{${_escapeLatexText('${c[r] ?? 'null'}')}}',
+        ].join(' & '),
+    ].join(' \\\\ ');
+    return '\\begin{array}{$align} $header \\\\ \\hline $rows \\end{array}';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! TableValue) return false;
+    return dataFrame.toJson(orient: JsonOrient.split) ==
+        other.dataFrame.toJson(orient: JsonOrient.split);
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(TableValue, dataFrame.toJson(orient: JsonOrient.split));
 }
 
 /// Informational text message value.

@@ -391,6 +391,50 @@ void main() {
       check(valueFromJson(valueToJson(sel)) as SelectValue).equals(sel);
     });
 
+    test('supports DataFrame TableValue, CSV import, indexing, and commands', () {
+      final eval = NotebookEvaluator();
+      final dfVal =
+          eval
+                  .evaluate(
+                    "df := fromcsv('dept,x,y\\nEng,1,2\\nEng,3,6\\nSales,2,4')",
+                  )
+                  .value
+              as TableValue;
+      check(dfVal.dataFrame.rowCount).equals(3);
+      check(dfVal.dataFrame.columnCount).equals(3);
+      check(valueFromJson(valueToJson(dfVal)) as TableValue).equals(dfVal);
+
+      check(eval.evaluate('length(df)').value)
+          .equals(ExprValue(IntegerNumber.of(3)));
+      check(eval.evaluate("df['x']").value).isA<VectorValue>();
+      check(eval.evaluate("mean(df['x'])").value)
+          .equals(const ExprValue(RealNumber(2.0)));
+      check(eval.evaluate('df[0]').value).isA<ListValue>();
+      check(eval.evaluate("scatter(df['x'], df['y'])").value).isA<PlotValue>();
+
+      check(eval.evaluate('describe(df)').value).isA<TableValue>();
+      check(
+        (eval.evaluate('head(df, 2)').value as TableValue).dataFrame.rowCount,
+      ).equals(2);
+      check(
+        (eval.evaluate('tail(df, 1)').value as TableValue).dataFrame.rowCount,
+      ).equals(1);
+
+      final sorted =
+          eval.evaluate("sortby(df, 'x', descending: true)").value
+              as TableValue;
+      check(sorted.dataFrame['x'][0]).equals(3);
+
+      final grouped =
+          eval.evaluate("groupby(df, 'dept', agg: 'mean')").value as TableValue;
+      check(grouped.dataFrame.rowCount).equals(2);
+
+      final tbl =
+          eval.evaluate("table(['a', 'b'], [[1, 2], [3, 4]])").value
+              as TableValue;
+      check(tbl.dataFrame.rowCount).equals(2);
+    });
+
     test('evaluates user functions with optional and named defaults', () {
       final eval = NotebookEvaluator();
       eval.evaluate('wave(x, [amp = 1], {freq: 2}) := amp * sin(freq * x)');

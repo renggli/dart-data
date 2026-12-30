@@ -1822,3 +1822,48 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
     opacity: 1;
   }
 }
+
+.nb-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-primary);
+}
+
+.nb-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.nb-table th,
+.nb-table td {
+  padding: 6px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+
+.nb-table th {
+  font-weight: 600;
+  color: var(--text-primary);
+  background: var(--bg-secondary);
+}
+
+.nb-table td {
+  color: var(--text-secondary);
+}
+
+.nb-table td.nb-table-null {
+  opacity: 0.5;
+  font-style: italic;
+}
+
+.nb-table-meta {
+  padding: 4px 10px;
+  font-size: 11px;
+  color: var(--text-muted);
+  background: var(--bg-secondary);
+}

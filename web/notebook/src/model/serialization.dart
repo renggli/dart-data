@@ -1,3 +1,4 @@
+import 'package:data/dataframe.dart';
 import 'package:data/linear.dart';
 import 'package:data/symbolic.dart';
 
@@ -100,6 +101,10 @@ Map<String, Object?> valueToJson(CalcValue value) => switch (value) {
     'type': 'info',
     'message': message,
     'title': ?title,
+  },
+  TableValue(:final dataFrame) => {
+    'type': 'table',
+    'data': dataFrame.toJson(orient: JsonOrient.split),
   },
   SliderValue(
     :final key,
@@ -266,6 +271,10 @@ CalcValue valueFromJson(Map<String, Object?> json) {
       return InfoValue(
         json['message']! as String,
         title: json['title'] as String?,
+      );
+    case 'table':
+      return TableValue(
+        DataFrame.fromJson(json['data']! as String, orient: JsonOrient.split),
       );
     case 'slider':
       return SliderValue(

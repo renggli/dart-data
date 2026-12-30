@@ -91,13 +91,31 @@ final class NotebookApp {
         }
       },
       onImportFile: (filename, content) async {
+        final lower = filename.toLowerCase();
         final baseName = filename.replaceFirst(RegExp(r'\.[^.]+$'), '');
+        if (lower.endsWith('.csv') || lower.endsWith('.tsv')) {
+          final rawVar = baseName
+              .replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '_')
+              .replaceFirst(RegExp(r'^[0-9]+'), '');
+          final varName = rawVar.isEmpty ? 'data' : rawVar;
+          final escaped = content
+              .replaceAll(r'\', r'\\')
+              .replaceAll("'", r"\'")
+              .replaceAll('\r\n', r'\n')
+              .replaceAll('\n', r'\n');
+          final sepArg = lower.endsWith('.tsv') ? r", separator: '\t'" : '';
+          final uid = await _client.evalCell(
+            "$varName := fromcsv('$escaped'$sepArg)",
+          );
+          _notebookView.focusCell(uid);
+          return;
+        }
         final entry = NotebookPersistence.createFile(
           name: baseName.isEmpty ? 'Imported Notebook' : baseName,
         );
         _activeFileId = entry.id;
         _notebookView.focusCell(null);
-        if (filename.toLowerCase().endsWith('.json')) {
+        if (lower.endsWith('.json')) {
           try {
             final snap = (jsonDecode(content) as Map).cast<String, Object?>();
             await _client.loadSnapshot(snap);

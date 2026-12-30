@@ -614,7 +614,7 @@ final class NotebookEvaluator implements EvaluatorContext {
           localScope: localScope,
           boundSymbols: boundSymbols,
         );
-        final resolved = <int>[];
+        final resolved = <Object>[];
         for (final idxNode in indices) {
           final iv = _evalNode(
             idxNode,
@@ -626,9 +626,11 @@ final class NotebookEvaluator implements EvaluatorContext {
           );
           if (iv case ExprValue(expr: IntegerNumber(asInt: final i?))) {
             resolved.add(i);
+          } else if (iv case StringValue(:final value)) {
+            resolved.add(value);
           } else {
             throw ArgumentBindingException(
-              'Index must be an integer, got ${iv.toCanonicalText()}',
+              'Index must be an integer or column name string, got ${iv.toCanonicalText()}',
               offset: idxNode.offset,
             );
           }
@@ -944,7 +946,7 @@ final class NotebookEvaluator implements EvaluatorContext {
     );
   }
 
-  CalcValue _evalIndex(CalcValue target, List<int> indices, int offset) {
+  CalcValue _evalIndex(CalcValue target, List<Object> rawIndices, int offset) {
     int normalize(int raw, int length, String kind) {
       final idx = raw < 0 ? raw + length : raw;
       if (idx < 0 || idx >= length) {
@@ -955,6 +957,68 @@ final class NotebookEvaluator implements EvaluatorContext {
       }
       return idx;
     }
+
+    CalcValue cellToCalc(Object? raw) => switch (raw) {
+      null => const InfoValue('null'),
+      final int v => ExprValue(IntegerNumber.of(v)),
+      final double v => ExprValue(RealNumber.fromDouble(v)),
+      final bool v => BoolValue(v),
+      final String v => StringValue(v),
+      _ => StringValue('$raw'),
+    };
+
+    if (target is TableValue) {
+      final df = target.dataFrame;
+      if (rawIndices.length != 1) {
+        throw ArgumentBindingException(
+          'Table indexing expects 1 index (column name or row index), got ${rawIndices.length}',
+          offset: offset,
+        );
+      }
+      final key = rawIndices[0];
+      if (key is String) {
+        if (!df.containsColumn(key)) {
+          throw ArgumentBindingException(
+            "Unknown table column '$key'",
+            offset: offset,
+          );
+        }
+        final col = df[key];
+        final values = [for (var i = 0; i < col.length; i++) col[i]];
+        final allNonNullNum =
+            values.isNotEmpty && values.every((v) => v is num);
+        if (allNonNullNum) {
+          return VectorValue(
+            Vector<Expr>.generate(values.length, (i) {
+              final v = values[i]! as num;
+              return v is int
+                  ? IntegerNumber.of(v)
+                  : RealNumber.fromDouble(v.toDouble());
+            }, type: exprDataType),
+          );
+        }
+        return ListValue([for (final v in values) cellToCalc(v)]);
+      }
+      if (key is int) {
+        final r = normalize(key, df.rowCount, 'table row');
+        return ListValue([for (final col in df.columns) cellToCalc(col[r])]);
+      }
+      throw ArgumentBindingException(
+        'Table index must be a column name string or integer row index',
+        offset: offset,
+      );
+    }
+
+    final indices = <int>[
+      for (final idx in rawIndices)
+        if (idx is int)
+          idx
+        else
+          throw ArgumentBindingException(
+            "String index '$idx' is only supported on tables",
+            offset: offset,
+          ),
+    ];
 
     switch (target) {
       case VectorValue(:final vector):

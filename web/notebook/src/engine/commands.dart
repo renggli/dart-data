@@ -6,6 +6,7 @@ import '../model/value.dart';
 import 'commands/algebra.dart';
 import 'commands/calculus.dart';
 import 'commands/complex.dart';
+import 'commands/data.dart';
 import 'commands/interactive.dart';
 import 'commands/linear.dart';
 import 'commands/numbers.dart';
@@ -22,6 +23,7 @@ enum CommandCategory {
   interactive('Interactive'),
   numeric('Numeric'),
   stats('Statistics'),
+  data('Data'),
   linear('Linear Algebra'),
   complex('Complex'),
   numbers('Numbers'),
@@ -76,6 +78,7 @@ final class CommandRegistry {
       ...interactiveCommands,
       ...numericCommands,
       ...statsCommands,
+      ...dataCommands,
       ...linearCommands,
       ...complexCommands,
       ...numbersCommands,

@@ -198,6 +198,7 @@ final List<Command> numbersCommands = [
         ListValue(:final elements) => elements.length,
         MatrixValue(:final matrix) => matrix.rowCount,
         StringValue(:final value) => value.length,
+        TableValue(:final dataFrame) => dataFrame.rowCount,
         _ => throw ArgumentBindingException(
           "length() does not support value of type '${raw is CalcValue ? raw.kind : raw.runtimeType}'",
         ),
