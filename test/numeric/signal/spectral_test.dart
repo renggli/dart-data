@@ -285,4 +285,77 @@ void main() {
       ).throws<ArgumentError>();
     });
   });
+
+  group('welchPsd', () {
+    accelerationTest(
+      'locates pure sinusoid peak and satisfies Parseval power theorem',
+      () {
+        const fs = 128.0;
+        const n = 512;
+        const freq = 16.0;
+        const amp = 2.0;
+        final sig = Float64List.fromList([
+          for (var i = 0; i < n; i++)
+            amp * math.sin(2.0 * math.pi * freq * i / fs),
+        ]);
+
+        final psd = welchPsd(sig, sampleRate: fs, segmentLength: 128);
+        check(psd.frequencies.length).equals(65);
+        check(psd.power.length).equals(65);
+
+        var peakIdx = 0;
+        var totalPower = 0.0;
+        final df = psd.frequencies[1] - psd.frequencies[0];
+        for (var k = 0; k < psd.power.length; k++) {
+          if (psd.power[k] > psd.power[peakIdx]) peakIdx = k;
+          totalPower += psd.power[k] * df;
+        }
+        check(psd.frequencies[peakIdx]).isCloseTo(freq, 1e-12);
+        // Expected average power of A*sin(...) is A^2 / 2 = 2.0.
+        check(totalPower).isCloseTo(0.5 * amp * amp, 1e-2);
+      },
+      isSupported: Fft.isAvailable,
+    );
+
+    accelerationTest('single rectangular segment matches raw periodogram', () {
+      const fs = 16.0;
+      final sig = Float64List.fromList([
+        1.0,
+        -2.0,
+        3.0,
+        0.5,
+        -1.5,
+        2.0,
+        0.0,
+        -3.0,
+      ]);
+      final psd = welchPsd(
+        sig,
+        sampleRate: fs,
+        segmentLength: sig.length,
+        overlap: 0,
+        windowType: WindowType.rectangular,
+        detrendMean: false,
+      );
+      final spec = rfft(sig);
+      for (var k = 0; k < psd.power.length; k++) {
+        final magSq = spec[k].a * spec[k].a + spec[k].b * spec[k].b;
+        final doubled = (k > 0 && k < psd.power.length - 1) ? 2.0 : 1.0;
+        check(psd.power[k])
+            .isCloseTo(doubled * magSq / (fs * sig.length), 1e-12);
+      }
+    }, isSupported: Fft.isAvailable);
+
+    test('validates arguments', () {
+      final sig = Float64List(16);
+      check(() => welchPsd(Float64List(0))).throws<ArgumentError>();
+      check(() => welchPsd(sig, sampleRate: 0.0)).throws<ArgumentError>();
+      check(() => welchPsd(sig, segmentLength: 0)).throws<ArgumentError>();
+      check(() => welchPsd(sig, segmentLength: 32)).throws<ArgumentError>();
+      check(() => welchPsd(sig, segmentLength: 8, overlap: -1))
+          .throws<ArgumentError>();
+      check(() => welchPsd(sig, segmentLength: 8, overlap: 8))
+          .throws<ArgumentError>();
+    });
+  });
 }

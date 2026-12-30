@@ -1,10 +1,244 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:more/number.dart';
+
 import '../../linear/decomposition/lu.dart';
 import '../../linear/matrix.dart';
 import '../../linear/vector.dart';
 import '../../type/data_type.dart';
+import 'spectral.dart';
+
+/// Frequency-response shape for digital filter design.
+enum FilterType {
+  /// Passes frequencies below the cutoff frequency.
+  lowPass,
+
+  /// Passes frequencies above the cutoff frequency.
+  highPass,
+
+  /// Passes frequencies between the lower and upper cutoff frequencies.
+  bandPass,
+
+  /// Attenuates frequencies between the lower and upper cutoff frequencies.
+  bandStop,
+}
+
+/// Transfer-function numerator [b] and denominator [a] coefficients for a
+/// digital filter compatible with [filterSignal] and [filterZeroPhase].
+final class FilterCoefficients {
+  /// Creates a digital filter coefficient pair normalized so `a[0] == 1.0`.
+  const new(this.b, this.a);
+
+  /// Feed-forward (numerator) coefficients.
+  final Float64List b;
+
+  /// Feedback (denominator) coefficients.
+  final Float64List a;
+}
+
+/// Designs a digital Butterworth IIR filter of the given [order] using the
+/// bilinear z-transform with frequency pre-warping.
+///
+/// [cutoff] (and [highCutoff] for [FilterType.bandPass] /
+/// [FilterType.bandStop]) are specified in the same frequency units as
+/// [sampleRate] (default `2.0`, so normalized cutoff lies in `(0, 1)`).
+///
+/// The resulting [FilterCoefficients] have maximally flat passband magnitude,
+/// unit gain at the passband reference frequency, and `-3 dB` (`1 / sqrt(2)`)
+/// magnitude at the cutoff edge(s).
+///
+/// Throws [ArgumentError] if [order], [sampleRate], [cutoff], or [highCutoff]
+/// is invalid for [type].
+FilterCoefficients designButterworth(
+  int order, {
+  required double cutoff,
+  double? highCutoff,
+  FilterType type = FilterType.lowPass,
+  double sampleRate = 2.0,
+}) {
+  if (order < 1) {
+    throw ArgumentError.value(order, 'order', 'Filter order must be >= 1.');
+  }
+  _validateFilterCutoffs(
+    cutoff: cutoff,
+    highCutoff: highCutoff,
+    type: type,
+    sampleRate: sampleRate,
+  );
+
+  // Analog Butterworth prototype poles in the open left half-plane.
+  final protoPoles = <Complex>[
+    for (var k = 0; k < order; k++)
+      () {
+        final theta = math.pi * (2 * k + order + 1) / (2 * order);
+        return Complex(math.cos(theta), math.sin(theta));
+      }(),
+  ];
+
+  // Pre-warped analog angular frequencies (bilinear scaling c = 2).
+  final w1 = 2.0 * math.tan(math.pi * cutoff / sampleRate);
+  final w2 = highCutoff == null
+      ? 0.0
+      : 2.0 * math.tan(math.pi * highCutoff / sampleRate);
+
+  final analogPoles = <Complex>[];
+  final analogZeros = <Complex>[];
+  double refOmega;
+
+  switch (type) {
+    case FilterType.lowPass:
+      for (final p in protoPoles) {
+        analogPoles.add(Complex(p.a * w1, p.b * w1));
+      }
+      refOmega = 0.0;
+    case FilterType.highPass:
+      for (final p in protoPoles) {
+        analogPoles.add(Complex(w1, 0.0) / p);
+        analogZeros.add(Complex.zero);
+      }
+      refOmega = math.pi;
+    case FilterType.bandPass:
+      final w0 = math.sqrt(w1 * w2);
+      final bw = w2 - w1;
+      final fourW0Sq = Complex(4.0 * w0 * w0, 0.0);
+      for (final p in protoPoles) {
+        final bTerm = Complex(p.a * bw, p.b * bw);
+        final disc = (bTerm * bTerm - fourW0Sq).sqrt();
+        analogPoles
+          ..add((bTerm + disc) / const Complex(2.0, 0.0))
+          ..add((bTerm - disc) / const Complex(2.0, 0.0));
+        analogZeros.add(Complex.zero);
+      }
+      refOmega = 2.0 * math.atan(w0 / 2.0);
+    case FilterType.bandStop:
+      final w0 = math.sqrt(w1 * w2);
+      final bw = w2 - w1;
+      final fourW0Sq = Complex(4.0 * w0 * w0, 0.0);
+      for (final p in protoPoles) {
+        final bTerm = Complex(bw, 0.0) / p;
+        final disc = (bTerm * bTerm - fourW0Sq).sqrt();
+        analogPoles
+          ..add((bTerm + disc) / const Complex(2.0, 0.0))
+          ..add((bTerm - disc) / const Complex(2.0, 0.0));
+        analogZeros
+          ..add(Complex(0.0, w0))
+          ..add(Complex(0.0, -w0));
+      }
+      refOmega = 0.0;
+  }
+
+  // Bilinear z-transform: z = (2 + s) / (2 - s).
+  const two = Complex(2.0, 0.0);
+  final digitalPoles = <Complex>[
+    for (final s in analogPoles) (two + s) / (two - s),
+  ];
+  final digitalZeros = <Complex>[
+    for (final s in analogZeros) (two + s) / (two - s),
+  ];
+  while (digitalZeros.length < digitalPoles.length) {
+    digitalZeros.add(const Complex(-1.0, 0.0));
+  }
+
+  final b = _expandRoots(digitalZeros);
+  final a = _expandRoots(digitalPoles);
+  final refMag = _evalMagnitude(b, a, refOmega);
+  if (refMag > 0.0 && refMag.isFinite) {
+    final inv = 1.0 / refMag;
+    for (var i = 0; i < b.length; i++) {
+      b[i] *= inv;
+    }
+  }
+  return FilterCoefficients(b, a);
+}
+
+/// Designs a linear-phase windowed-sinc FIR filter with [numTaps] taps.
+///
+/// [cutoff] (and [highCutoff] for [FilterType.bandPass] /
+/// [FilterType.bandStop]) are specified in the same frequency units as
+/// [sampleRate] (default `2.0`, so normalized cutoff lies in `(0, 1)`).
+///
+/// High-pass and band-stop filters require an odd [numTaps] because even-length
+/// Type II symmetric FIR filters always vanish at the Nyquist frequency.
+///
+/// Throws [ArgumentError] if any parameter is invalid for [type].
+Float64List designFir(
+  int numTaps, {
+  required double cutoff,
+  double? highCutoff,
+  FilterType type = FilterType.lowPass,
+  double sampleRate = 2.0,
+  WindowType windowType = WindowType.hamming,
+  double beta = 14.0,
+}) {
+  if (numTaps < 1) {
+    throw ArgumentError.value(numTaps, 'numTaps', 'numTaps must be >= 1.');
+  }
+  if ((type == FilterType.highPass || type == FilterType.bandStop) &&
+      numTaps.isEven) {
+    throw ArgumentError.value(
+      numTaps,
+      'numTaps',
+      'High-pass and band-stop FIR filters require an odd numTaps.',
+    );
+  }
+  _validateFilterCutoffs(
+    cutoff: cutoff,
+    highCutoff: highCutoff,
+    type: type,
+    sampleRate: sampleRate,
+  );
+
+  final win = window(windowType, numTaps, periodic: false, beta: beta);
+  final fc1 = cutoff / sampleRate;
+  final fc2 = highCutoff == null ? 0.0 : highCutoff / sampleRate;
+  final unitA = Float64List.fromList([1.0]);
+
+  switch (type) {
+    case FilterType.lowPass:
+      return _normalizedLowPassFir(numTaps, fc1, win);
+    case FilterType.highPass:
+      final lp = _normalizedLowPassFir(numTaps, fc1, win);
+      final h = Float64List(numTaps);
+      for (var i = 0; i < numTaps; i++) {
+        h[i] = -lp[i];
+      }
+      h[numTaps ~/ 2] += 1.0;
+      return h;
+    case FilterType.bandPass:
+      final lp1 = _idealLowPassFir(numTaps, fc1, win);
+      final lp2 = _idealLowPassFir(numTaps, fc2, win);
+      final h = Float64List(numTaps);
+      for (var i = 0; i < numTaps; i++) {
+        h[i] = lp2[i] - lp1[i];
+      }
+      final refOmega = math.pi * (fc1 + fc2);
+      final mag = _evalMagnitude(h, unitA, refOmega);
+      if (mag > 0.0 && mag.isFinite) {
+        final inv = 1.0 / mag;
+        for (var i = 0; i < numTaps; i++) {
+          h[i] *= inv;
+        }
+      }
+      return h;
+    case FilterType.bandStop:
+      final lp1 = _normalizedLowPassFir(numTaps, fc1, win);
+      final lp2 = _normalizedLowPassFir(numTaps, fc2, win);
+      final h = Float64List(numTaps);
+      for (var i = 0; i < numTaps; i++) {
+        h[i] = lp1[i] - lp2[i];
+      }
+      h[numTaps ~/ 2] += 1.0;
+      final mag = _evalMagnitude(h, unitA, 0.0);
+      if (mag > 0.0 && mag.isFinite) {
+        final inv = 1.0 / mag;
+        for (var i = 0; i < numTaps; i++) {
+          h[i] *= inv;
+        }
+      }
+      return h;
+  }
+}
 
 /// Applies a causal linear digital FIR or IIR difference filter
 /// `a[0]*y[n] = sum b[i]*x[n - i] - sum_{j >= 1} a[j]*y[n - j]` to signal [x].
@@ -193,4 +427,106 @@ Float64List _steadyStateInit(Float64List b, Float64List a, int order) {
     for (var i = 0; i < order; i++)
       if (sol.getUnchecked(i).isFinite) sol.getUnchecked(i) else 0.0,
   ]);
+}
+
+void _validateFilterCutoffs({
+  required double cutoff,
+  required double? highCutoff,
+  required FilterType type,
+  required double sampleRate,
+}) {
+  if (!sampleRate.isFinite || sampleRate <= 0.0) {
+    throw ArgumentError.value(
+      sampleRate,
+      'sampleRate',
+      'sampleRate must be positive and finite.',
+    );
+  }
+  final nyquist = sampleRate / 2.0;
+  if (!cutoff.isFinite || cutoff <= 0.0 || cutoff >= nyquist) {
+    throw ArgumentError.value(
+      cutoff,
+      'cutoff',
+      'cutoff must be strictly between 0 and sampleRate / 2 ($nyquist).',
+    );
+  }
+  final isBand = type == FilterType.bandPass || type == FilterType.bandStop;
+  if (isBand) {
+    if (highCutoff == null ||
+        !highCutoff.isFinite ||
+        highCutoff <= cutoff ||
+        highCutoff >= nyquist) {
+      throw ArgumentError.value(
+        highCutoff,
+        'highCutoff',
+        'highCutoff must be strictly between cutoff ($cutoff) and sampleRate / 2 ($nyquist).',
+      );
+    }
+  } else if (highCutoff != null) {
+    throw ArgumentError.value(
+      highCutoff,
+      'highCutoff',
+      'highCutoff must be null for $type filters.',
+    );
+  }
+}
+
+Float64List _expandRoots(List<Complex> roots) {
+  var coeffs = <Complex>[Complex.one];
+  for (final r in roots) {
+    final next = List<Complex>.filled(coeffs.length + 1, Complex.zero);
+    for (var i = 0; i < coeffs.length; i++) {
+      next[i] += coeffs[i];
+      next[i + 1] -= coeffs[i] * r;
+    }
+    coeffs = next;
+  }
+  return Float64List.fromList([for (final c in coeffs) c.a.toDouble()]);
+}
+
+double _evalMagnitude(Float64List b, Float64List a, double omega) {
+  var bRe = 0.0;
+  var bIm = 0.0;
+  for (var i = 0; i < b.length; i++) {
+    final angle = -omega * i;
+    bRe += b[i] * math.cos(angle);
+    bIm += b[i] * math.sin(angle);
+  }
+  var aRe = 0.0;
+  var aIm = 0.0;
+  for (var i = 0; i < a.length; i++) {
+    final angle = -omega * i;
+    aRe += a[i] * math.cos(angle);
+    aIm += a[i] * math.sin(angle);
+  }
+  final den = math.sqrt(aRe * aRe + aIm * aIm);
+  return den == 0.0 ? 0.0 : math.sqrt(bRe * bRe + bIm * bIm) / den;
+}
+
+Float64List _idealLowPassFir(int numTaps, double fcNorm, Float64List win) {
+  final alpha = (numTaps - 1) / 2.0;
+  final h = Float64List(numTaps);
+  for (var i = 0; i < numTaps; i++) {
+    final x = i - alpha;
+    final sinc = x == 0.0
+        ? 2.0 * fcNorm
+        : math.sin(2.0 * math.pi * fcNorm * x) / (math.pi * x);
+    h[i] = sinc * win[i];
+  }
+  return h;
+}
+
+Float64List _normalizedLowPassFir(int numTaps, double fcNorm, Float64List win) {
+  final h = _idealLowPassFir(numTaps, fcNorm, win);
+  var sum = 0.0;
+  for (var i = 0; i < numTaps; i++) {
+    sum += h[i];
+  }
+  if (sum != 0.0 && sum.isFinite) {
+    final inv = 1.0 / sum;
+    for (var i = 0; i < numTaps; i++) {
+      h[i] *= inv;
+    }
+  }
+  return h;
 }

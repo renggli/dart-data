@@ -37,9 +37,11 @@
 /// - **FFT & Signal Processing**: Complex 1D/2D transforms ([fft], [fft2]),
 ///   real-to-complex half-spectrum ([rfft], [irfft]), spectral windows ([window],
 ///   [WindowType]), discrete cosine transforms ([dct], [idct]), short-time
-///   Fourier transforms ([stft], [istft]), convolution/correlation ([convolve],
-///   [correlate], [ConvolutionMode]), and FIR/IIR filtering ([filterSignal],
-///   [filterZeroPhase]).
+///   Fourier transforms ([stft], [istft]), Welch PSD estimation ([welchPsd],
+///   [PowerSpectrum]), convolution/correlation ([convolve], [correlate],
+///   [ConvolutionMode]), digital filter design ([designButterworth],
+///   [designFir], [FilterCoefficients], [FilterType]), and FIR/IIR filtering
+///   ([filterSignal], [filterZeroPhase]).
 ///
 /// ## Example
 ///

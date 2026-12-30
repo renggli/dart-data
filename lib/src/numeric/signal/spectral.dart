@@ -473,6 +473,117 @@ Float64List istft(
   return result;
 }
 
+/// One-sided frequency grid and power spectral density estimate from [welchPsd].
+typedef PowerSpectrum = ({Float64List frequencies, Float64List power});
+
+/// Estimates the one-sided power spectral density (PSD) of a real [signal]
+/// using Welch's averaged modified periodogram method.
+///
+/// Splits [signal] into overlapping segments of length [segmentLength]
+/// (default `min(256, signal.length)`), optionally removes each segment mean
+/// when [detrendMean] is `true`, multiplies by a periodic [windowType] window,
+/// and averages the squared [rfft] magnitudes normalized by
+/// `sampleRate * sum(w[i]^2)`.
+///
+/// Interior one-sided frequency bins are doubled (excluding DC and Nyquist for
+/// even [segmentLength]) so integrating `power` over frequency matches signal
+/// power via Parseval's theorem.
+///
+/// Throws [ArgumentError] if [signal] is empty or any parameter is invalid.
+PowerSpectrum welchPsd(
+  Float64List signal, {
+  double sampleRate = 1.0,
+  int? segmentLength,
+  int? overlap,
+  WindowType windowType = WindowType.hann,
+  bool detrendMean = true,
+  double beta = 14.0,
+}) {
+  if (signal.isEmpty) {
+    throw ArgumentError.value(
+      signal.length,
+      'signal.length',
+      'Signal cannot be empty.',
+    );
+  }
+  if (!sampleRate.isFinite || sampleRate <= 0.0) {
+    throw ArgumentError.value(
+      sampleRate,
+      'sampleRate',
+      'sampleRate must be positive and finite.',
+    );
+  }
+  final nperseg = segmentLength ?? math.min(256, signal.length);
+  if (nperseg < 1 || nperseg > signal.length) {
+    throw ArgumentError.value(
+      nperseg,
+      'segmentLength',
+      'segmentLength must be between 1 and signal.length (${signal.length}).',
+    );
+  }
+  final noverlap = overlap ?? (nperseg ~/ 2);
+  if (noverlap < 0 || noverlap >= nperseg) {
+    throw ArgumentError.value(
+      noverlap,
+      'overlap',
+      'overlap must be between 0 and segmentLength - 1 (${nperseg - 1}).',
+    );
+  }
+
+  final win = window(windowType, nperseg, periodic: true, beta: beta);
+  var winEnergy = 0.0;
+  for (var i = 0; i < nperseg; i++) {
+    winEnergy += win[i] * win[i];
+  }
+  if (winEnergy <= 0.0 || !winEnergy.isFinite) {
+    throw ArgumentError('Window energy must be positive and finite.');
+  }
+
+  final step = nperseg - noverlap;
+  final segCount = 1 + (signal.length - nperseg) ~/ step;
+  final bins = nperseg ~/ 2 + 1;
+  final psd = Float64List(bins);
+  final segBuf = Float64List(nperseg);
+
+  for (var s = 0; s < segCount; s++) {
+    final start = s * step;
+    var mean = 0.0;
+    if (detrendMean) {
+      for (var i = 0; i < nperseg; i++) {
+        mean += signal[start + i];
+      }
+      mean /= nperseg;
+    }
+    for (var i = 0; i < nperseg; i++) {
+      segBuf[i] = (signal[start + i] - mean) * win[i];
+    }
+    final spec = rfft(segBuf);
+    final sData = spec.data;
+    for (var k = 0; k < bins; k++) {
+      final re = sData[2 * k];
+      final im = sData[2 * k + 1];
+      psd[k] += re * re + im * im;
+    }
+  }
+
+  final scale = 1.0 / (segCount * sampleRate * winEnergy);
+  final lastDoubled = nperseg.isEven ? bins - 1 : bins;
+  for (var k = 0; k < bins; k++) {
+    var factor = scale;
+    if (k >= 1 && k < lastDoubled) {
+      factor *= 2.0;
+    }
+    psd[k] *= factor;
+  }
+
+  final frequencies = Float64List(bins);
+  final df = sampleRate / nperseg;
+  for (var k = 0; k < bins; k++) {
+    frequencies[k] = k * df;
+  }
+  return (frequencies: frequencies, power: psd);
+}
+
 Float64List _dct1(Float64List x, {required bool ortho}) {
   final n = x.length;
   final m = 2 * (n - 1);
