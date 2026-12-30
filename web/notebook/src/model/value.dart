@@ -300,8 +300,8 @@ final class RangeValue extends CalcValue {
   /// endpoint does not evaluate to a real number (or infinity when
   /// [allowInfinite] is `true`).
   ({double start, double end})? toNumericBounds({bool allowInfinite = false}) {
-    final s = _exprToDouble(start, allowInfinite: allowInfinite);
-    final e = _exprToDouble(end, allowInfinite: allowInfinite);
+    final s = exprToDouble(start, allowInfinite: allowInfinite);
+    final e = exprToDouble(end, allowInfinite: allowInfinite);
     if (s == null || e == null) return null;
     return (start: s, end: e);
   }
@@ -871,7 +871,10 @@ String _formatComplexDigits(double re, double im, int digits) {
 
 bool _containsRealNumber(Expr expr) => expr.anyNode((n) => n is RealNumber);
 
-double? _exprToDouble(Expr expr, {bool allowInfinite = false}) {
+/// Evaluates [expr] to a real `double`, or returns `null` if it does not
+/// approximate to a finite real number (or infinity when [allowInfinite] is
+/// `true`).
+double? exprToDouble(Expr expr, {bool allowInfinite = false}) {
   if (expr == Constant.infinity) {
     return allowInfinite ? double.infinity : null;
   }
@@ -893,6 +896,28 @@ double? _exprToDouble(Expr expr, {bool allowInfinite = false}) {
       numerator.toDouble() / denominator.toDouble(),
     _ => null,
   };
+}
+
+/// Converts a [VectorValue] or [ListValue] of real scalar expressions into a
+/// `List<double>`, throwing [ArgumentError] on non-numeric entries.
+List<double> valueToDoubleList(CalcValue value) {
+  final exprs = switch (value) {
+    VectorValue(:final vector) => [
+      for (var i = 0; i < vector.length; i++) vector.getUnchecked(i),
+    ],
+    ListValue(:final elements) => [
+      for (final el in elements)
+        if (el case ExprValue(:final expr))
+          expr
+        else
+          throw ArgumentError('Expected numeric expression, got ${el.kind}.'),
+    ],
+    _ => throw ArgumentError('Expected vector or list, got ${value.kind}.'),
+  };
+  return [
+    for (final e in exprs)
+      exprToDouble(e) ?? (throw ArgumentError('Expected real number, got $e.')),
+  ];
 }
 
 String _escapeXml(String text) => text

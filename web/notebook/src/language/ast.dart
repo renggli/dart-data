@@ -218,6 +218,17 @@ final class PostfixOpNode extends CalcNode {
   String toString() => '$operand$op';
 }
 
+/// Postfix indexing operation (`target[i]` or `target[r, c]`).
+final class IndexNode extends CalcNode {
+  const new(this.target, this.indices, int offset) : super(offset);
+
+  final CalcNode target;
+  final List<CalcNode> indices;
+
+  @override
+  String toString() => '$target[${indices.join(', ')}]';
+}
+
 /// Infix binary operation (`+`, `-`, `*`, `/`, `^`, `=`, `<`, `<=`, `>`, `>=`, `!=`).
 final class BinaryOpNode extends CalcNode {
   const new(this.op, this.left, this.right, int offset) : super(offset);

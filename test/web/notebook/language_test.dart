@@ -122,6 +122,30 @@ void main() {
       check(bin.op).equals('+');
     });
 
+    test('parses postfix indexing while preserving result references', () {
+      final vIdx = (grammar.parse('v[0]') as EvalStatement).node as IndexNode;
+      check(vIdx.target).isA<SymbolNode>();
+      check(vIdx.indices.length).equals(1);
+
+      final vNeg = (grammar.parse('v[-1]') as EvalStatement).node as IndexNode;
+      check(vNeg.indices.length).equals(1);
+
+      final mIdx =
+          (grammar.parse('M[0, 1]') as EvalStatement).node as IndexNode;
+      check(mIdx.indices.length).equals(2);
+
+      final rNested =
+          (grammar.parse('r[1][0]') as EvalStatement).node as IndexNode;
+      check(rNested.target).isA<ResultRefNode>();
+
+      final callIdx =
+          (grammar.parse('solve(x^2 - 1, x)[0]') as EvalStatement).node
+              as IndexNode;
+      check(callIdx.target).isA<CallNode>();
+
+      check(linter(grammar.parser)).isEmpty;
+    });
+
     test('parsers are free of linter defects', () {
       check(linter(CalcGrammar().parser)).isEmpty;
       check(linter(CalcGrammar(implicitMultiplication: false).parser)).isEmpty;

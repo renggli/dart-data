@@ -344,6 +344,13 @@ final class CalcGrammar {
           ExprLeafNode(IntegerNumber.of(4), a.offset),
           a.offset,
         ),
+      )
+      ..postfix(
+        builder.loopback
+            .plusSeparated(_trim(char(',')))
+            .map((list) => list.elements)
+            .skip(before: char('['), after: _htrim(char(']'))),
+        (target, indices) => IndexNode(target, indices, target.offset),
       );
 
     // Prefix √

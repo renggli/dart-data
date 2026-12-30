@@ -214,6 +214,38 @@ void main() {
       check(realExpr.expr.toString()).equals(Expr.parse('1 + x^2').toString());
     });
 
+    test('supports 0-based postfix indexing, length, and linspace', () {
+      final eval = NotebookEvaluator();
+      eval.evaluate('v := [10, 20, 30]');
+      check(eval.evaluate('v[0]').value)
+          .equals(ExprValue(IntegerNumber.of(10)));
+      check(eval.evaluate('v[-1]').value)
+          .equals(ExprValue(IntegerNumber.of(30)));
+      check(eval.evaluate('v[3]').value).isA<ErrorValue>();
+      check(eval.evaluate('length(v)').value)
+          .equals(ExprValue(IntegerNumber.of(3)));
+
+      eval.evaluate('M := [[1, 2], [3, 4]]');
+      check(eval.evaluate('M[1, 0]').value)
+          .equals(ExprValue(IntegerNumber.of(3)));
+      check(eval.evaluate('M[-1, -1]').value)
+          .equals(ExprValue(IntegerNumber.of(4)));
+      check(eval.evaluate('M[0]').value).isA<VectorValue>();
+      check(eval.evaluate('M[0][1]').value)
+          .equals(ExprValue(IntegerNumber.two));
+      check(eval.evaluate('length(M)').value)
+          .equals(ExprValue(IntegerNumber.two));
+
+      check(eval.evaluate("length('abc')").value)
+          .equals(ExprValue(IntegerNumber.of(3)));
+      check(eval.evaluate('solve(x^2 - 1 = 0, x)[0]').value).isA<ExprValue>();
+
+      final ls = eval.evaluate('linspace(0..1, 5)').value as VectorValue;
+      check(ls.vector.length).equals(5);
+      check((ls.vector[0] as RealNumber).value).equals(0.0);
+      check((ls.vector[4] as RealNumber).value).equals(1.0);
+    });
+
     test('evaluates user functions with optional and named defaults', () {
       final eval = NotebookEvaluator();
       eval.evaluate('wave(x, [amp = 1], {freq: 2}) := amp * sin(freq * x)');

@@ -177,21 +177,13 @@ final List<Command> numericCommands = [
           'variables (${vars.length}), and initial guess (${guessExprs.length})',
         );
       }
-      final guessVals = <double>[];
-      for (final g in guessExprs) {
-        final approx = g.approximate();
-        final double v;
-        if (approx is RealNumber) {
-          v = approx.value;
-        } else if (approx is IntegerNumber) {
-          v = approx.value.toDouble();
-        } else {
-          throw const ArgumentBindingException(
-            'Initial guess coordinates must evaluate to real numbers',
-          );
-        }
-        guessVals.add(v);
-      }
+      final guessVals = <double>[
+        for (final g in guessExprs)
+          exprToDouble(g) ??
+              (throw const ArgumentBindingException(
+                'Initial guess coordinates must evaluate to real numbers',
+              )),
+      ];
       final fns = [
         for (final raw in rawEqs)
           (raw is Relational && raw.op == RelationalOp.equal
@@ -247,16 +239,11 @@ final List<Command> numericCommands = [
         v = inferVariable(expr);
         final rawAt = args.raw('varOrAt');
         if (rawAt is ExprValue) {
-          final approx = rawAt.expr.approximate();
-          if (approx is RealNumber) {
-            at = approx.value;
-          } else if (approx is IntegerNumber) {
-            at = approx.value.toDouble();
-          } else {
-            throw const ArgumentBindingException(
-              'nderivative evaluation point must be a real number',
-            );
-          }
+          at =
+              exprToDouble(rawAt.expr) ??
+              (throw const ArgumentBindingException(
+                'nderivative evaluation point must be a real number',
+              ));
         } else {
           throw const ArgumentBindingException(
             'nderivative evaluation point must be a real number',

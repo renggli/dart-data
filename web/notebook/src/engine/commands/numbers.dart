@@ -1,3 +1,5 @@
+import 'package:data/linear.dart';
+import 'package:data/numeric.dart';
 import 'package:data/symbolic.dart';
 
 import '../../language/signature.dart';
@@ -180,6 +182,55 @@ final List<Command> numbersCommands = [
     run: (args, ctx) => ExprValue(
       Fn.sign(args.expr('x')).simplify(assumptions: ctx.assumptions),
     ),
+  ),
+  Command(
+    name: 'length',
+    category: CommandCategory.numbers,
+    signature: const FunctionSignature(
+      positional: [ParamSpec.positional('x', type: ParamType.any)],
+    ),
+    doc: 'Returns the element count of a vector, list, string, or matrix row count.',
+    examples: ['length([1, 2, 3])', 'length([[1, 2], [3, 4]])'],
+    run: (args, _) {
+      final raw = args.raw('x');
+      final len = switch (raw) {
+        VectorValue(:final vector) => vector.length,
+        ListValue(:final elements) => elements.length,
+        MatrixValue(:final matrix) => matrix.rowCount,
+        StringValue(:final value) => value.length,
+        _ => throw ArgumentBindingException(
+          "length() does not support value of type '${raw is CalcValue ? raw.kind : raw.runtimeType}'",
+        ),
+      };
+      return ExprValue(IntegerNumber.of(len));
+    },
+  ),
+  Command(
+    name: 'linspace',
+    category: CommandCategory.numbers,
+    signature: const FunctionSignature(
+      positional: [
+        ParamSpec.positional('range', type: ParamType.range),
+        ParamSpec.optional('n', type: ParamType.integer, defaultValue: 50),
+      ],
+    ),
+    doc: 'Generates evenly spaced numbers over `start..end`.',
+    examples: ['linspace(0..1, 5)', 'linspace(-pi..pi, 11)'],
+    run: (args, _) {
+      final range = args.numericRange('range', requireOrdered: false);
+      final n = args.intVal('n');
+      if (n < 1) {
+        throw const ArgumentBindingException('linspace count n must be >= 1');
+      }
+      final vals = linearSpaced(range.start, range.end, count: n);
+      return VectorValue(
+        Vector<Expr>.generate(
+          vals.length,
+          (i) => RealNumber.fromDouble(vals[i]),
+          type: exprDataType,
+        ),
+      );
+    },
   ),
 ];
 

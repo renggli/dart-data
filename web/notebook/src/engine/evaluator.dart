@@ -588,6 +588,36 @@ final class NotebookEvaluator implements EvaluatorContext {
           boundSymbols: boundSymbols,
         );
 
+      case IndexNode(:final target, :final indices, :final offset):
+        final targetVal = _evalNode(
+          target,
+          resolveRef: resolveRef,
+          referencedSymbols: referencedSymbols,
+          onPreserveForm: onPreserveForm,
+          localScope: localScope,
+          boundSymbols: boundSymbols,
+        );
+        final resolved = <int>[];
+        for (final idxNode in indices) {
+          final iv = _evalNode(
+            idxNode,
+            resolveRef: resolveRef,
+            referencedSymbols: referencedSymbols,
+            onPreserveForm: onPreserveForm,
+            localScope: localScope,
+            boundSymbols: boundSymbols,
+          );
+          if (iv case ExprValue(expr: IntegerNumber(asInt: final i?))) {
+            resolved.add(i);
+          } else {
+            throw ArgumentBindingException(
+              'Index must be an integer, got ${iv.toCanonicalText()}',
+              offset: idxNode.offset,
+            );
+          }
+        }
+        return _evalIndex(targetVal, resolved, offset);
+
       case RangeNode(:final start, :final end):
         final sv = _evalNode(
           start,
@@ -895,5 +925,73 @@ final class NotebookEvaluator implements EvaluatorContext {
       "Cannot apply '$op' to '${lv.kind}' and '${rv.kind}'",
       offset: offset,
     );
+  }
+
+  CalcValue _evalIndex(CalcValue target, List<int> indices, int offset) {
+    int normalize(int raw, int length, String kind) {
+      final idx = raw < 0 ? raw + length : raw;
+      if (idx < 0 || idx >= length) {
+        throw ArgumentBindingException(
+          'Index $raw out of bounds for $kind of length $length',
+          offset: offset,
+        );
+      }
+      return idx;
+    }
+
+    switch (target) {
+      case VectorValue(:final vector):
+        if (indices.length != 1) {
+          throw ArgumentBindingException(
+            'Vector indexing expects 1 index, got ${indices.length}',
+            offset: offset,
+          );
+        }
+        return ExprValue(
+          vector.getUnchecked(normalize(indices[0], vector.length, 'vector')),
+        );
+      case ListValue(:final elements):
+        if (indices.length != 1) {
+          throw ArgumentBindingException(
+            'List indexing expects 1 index, got ${indices.length}',
+            offset: offset,
+          );
+        }
+        return elements[normalize(indices[0], elements.length, 'list')];
+      case MatrixValue(:final matrix):
+        if (indices.length == 1) {
+          final r = normalize(indices[0], matrix.rowCount, 'matrix row');
+          return VectorValue(
+            Vector<Expr>.generate(
+              matrix.columnCount,
+              (c) => matrix.getUnchecked(r, c),
+              type: exprDataType,
+            ),
+          );
+        }
+        if (indices.length == 2) {
+          final r = normalize(indices[0], matrix.rowCount, 'matrix row');
+          final c = normalize(indices[1], matrix.columnCount, 'matrix column');
+          return ExprValue(matrix.getUnchecked(r, c));
+        }
+        throw ArgumentBindingException(
+          'Matrix indexing expects 1 or 2 indices, got ${indices.length}',
+          offset: offset,
+        );
+      case StringValue(:final value):
+        if (indices.length != 1) {
+          throw ArgumentBindingException(
+            'String indexing expects 1 index, got ${indices.length}',
+            offset: offset,
+          );
+        }
+        final i = normalize(indices[0], value.length, 'string');
+        return StringValue(value[i]);
+      default:
+        throw ArgumentBindingException(
+          "Cannot index value of type '${target.kind}'",
+          offset: offset,
+        );
+    }
   }
 }
