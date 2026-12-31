@@ -14,6 +14,10 @@ enum OptimizationMethod {
 
   /// Limited-memory BFGS (L-BFGS) algorithm for high-dimensional problems.
   lbfgs,
+
+  /// Stochastic global optimization via Differential Evolution (with local
+  /// L-BFGS-B polish inside finite box bounds).
+  differentialEvolution,
 }
 
 /// Result of a numerical optimization.

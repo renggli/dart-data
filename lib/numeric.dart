@@ -15,12 +15,15 @@
 /// - **Numerical Integration & Cubature**: [integrate] with [IntegrationMethod]
 ///   ([IntegrationMethod.gaussKronrod], [IntegrationMethod.simpson]),
 ///   2-dimensional [integrate2D], and adaptive N-dimensional [integrateN].
-/// - **Optimization & Linear Programming**: [minimize] with
+/// - **Optimization & Linear/Quadratic Programming**: [minimize] with
 ///   [OptimizationMethod] ([OptimizationMethod.nelderMead],
 ///   [OptimizationMethod.bfgs], [OptimizationMethod.lbfgs] with native active-set
-///   L-BFGS-B for [BoxBound]s, [OptimizationMethod.brent]), general inequality/
-///   equality constraints, and [solveLinearProgram] (revised simplex returning
-///   [LinearProgramResult] and [LinearProgramStatus]).
+///   L-BFGS-B for [BoxBound]s, [OptimizationMethod.brent],
+///   [OptimizationMethod.differentialEvolution] global optimization), general
+///   inequality/equality constraints, [solveLinearProgram] (revised simplex
+///   returning [LinearProgramResult] and [LinearProgramStatus]), and
+///   [solveQuadraticProgram] (active-set convex QP returning
+///   [QuadraticProgramResult] and [QuadraticProgramStatus]).
 /// - **Curve Fitting & Regression**: [curveFit] and [CurveModels] for
 ///   non-linear models, [leastSquares], [linearRegression],
 ///   [polynomialRegression], [multipleLinearRegression], and [fitNonlinear].
@@ -82,6 +85,7 @@
 /// @docImport 'src/numeric/optimization/linear_program.dart';
 /// @docImport 'src/numeric/optimization/minimize.dart';
 /// @docImport 'src/numeric/optimization/optimization_types.dart';
+/// @docImport 'src/numeric/optimization/quadratic_program.dart';
 /// @docImport 'src/numeric/root_finding/root_method.dart';
 /// @docImport 'src/numeric/root_finding/solve.dart';
 /// @docImport 'src/numeric/root_finding/solve_system.dart';
@@ -114,6 +118,7 @@ export 'src/numeric/ode/solve_ode.dart';
 export 'src/numeric/optimization/linear_program.dart';
 export 'src/numeric/optimization/minimize.dart';
 export 'src/numeric/optimization/optimization_types.dart';
+export 'src/numeric/optimization/quadratic_program.dart';
 export 'src/numeric/root_finding/root_method.dart';
 export 'src/numeric/root_finding/solve.dart';
 export 'src/numeric/root_finding/solve_system.dart';
