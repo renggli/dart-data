@@ -249,5 +249,52 @@ void main() {
       check(decEmpty.rowCount).equals(0);
       check(decEmpty.column('empty_s')).isA<StructSeries>();
     });
+
+    test('supports structural equality and hashCode across nested structs', () {
+      final a = StructSeries.fromRecords('outer', [
+        {
+          'a': 1,
+          'inner': {'x': 10.0, 'y': 'hi'},
+        },
+        null,
+        {
+          'a': null,
+          'inner': {'x': double.nan, 'y': null},
+        },
+      ]);
+      final b = StructSeries.fromRecords('outer', [
+        {
+          'a': 1,
+          'inner': {'x': 10.0, 'y': 'hi'},
+        },
+        null,
+        {
+          'a': null,
+          'inner': {'x': double.nan, 'y': null},
+        },
+      ]);
+      final diff = StructSeries.fromRecords('outer', [
+        {
+          'a': 2,
+          'inner': {'x': 10.0, 'y': 'hi'},
+        },
+        null,
+        {
+          'a': null,
+          'inner': {'x': double.nan, 'y': null},
+        },
+      ]);
+
+      check(a == b).isTrue;
+      check(a.hashCode).equals(b.hashCode);
+      check(a == diff).isFalse;
+
+      // Full DataFrame equality after Arrow IPC round-trip.
+      final df = DataFrame([a]);
+      final rt = DataFrame.fromArrowIpc(
+        df.toArrowIpc(compression: ArrowCompression.zstd),
+      );
+      check(rt == df).isTrue;
+    });
   });
 }

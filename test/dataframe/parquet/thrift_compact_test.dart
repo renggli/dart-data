@@ -123,6 +123,29 @@ void main() {
       check(trailing).equals(1234);
     });
 
+    test(
+      'round-trips large unsigned varints and extreme 32-bit signed integers',
+      () {
+        final w = ThriftCompactWriter();
+        final vals = [0, 1, 127, 128, 0x7FFFFFFF, 0xFFFFFFFF, 1000000000000];
+        for (final v in vals) {
+          w.writeVarUint(v);
+        }
+        final i32s = [0, -1, 1, -2147483648, 2147483647, -65536, 65535];
+        for (final v in i32s) {
+          w.writeZigZagVarInt32(v);
+        }
+
+        final r = ThriftCompactReader(w.toBytes());
+        for (final v in vals) {
+          check(r.readVarUint()).equals(v);
+        }
+        for (final v in i32s) {
+          check(r.readZigZagVarInt32()).equals(v);
+        }
+      },
+    );
+
     test('throws FormatException on truncated input', () {
       final r = ThriftCompactReader(Uint8List(0));
       check(r.readByte).throws<FormatException>();

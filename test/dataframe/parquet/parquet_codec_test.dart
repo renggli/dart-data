@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:checks/checks.dart';
 import 'package:data/dataframe.dart';
+import 'package:data/src/dataframe/parquet/thrift_compact.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
 
@@ -168,6 +169,227 @@ void main() {
       ).setUint32(0, 999999, Endian.little);
       check(() => DataFrame.fromParquet(badFooterLen))
           .throws<FormatException>();
+    });
+
+    test('encodes DateTime LogicalType as Parquet TIMESTAMP (field ID 8, not TIME 7)', () {
+      final df = DataFrame([
+        DateTimeSeries.fromList('ts', [DateTime.utc(2026, 6, 15, 12, 30, 0)]),
+      ]);
+      final bytes = df.toParquet();
+      final footerLen = ByteData.sublistView(
+        bytes,
+        bytes.length - 8,
+        bytes.length - 4,
+      ).getUint32(0, Endian.little);
+      final footerStart = bytes.length - 8 - footerLen;
+      final r = ThriftCompactReader(
+        bytes,
+        offset: footerStart,
+        end: bytes.length - 8,
+      );
+      int? logicalTypeUnionFieldId;
+      r.readStruct((fieldId, _) {
+        if (fieldId == 2) {
+          final hdr = r.readListHeader();
+          for (var i = 0; i < hdr.length; i++) {
+            r.readStruct((sId, _) {
+              if (sId == 10) {
+                r.readStruct((ltId, _) {
+                  logicalTypeUnionFieldId = ltId;
+                  return false;
+                });
+                return true;
+              }
+              return false;
+            });
+          }
+          return true;
+        }
+        return false;
+      });
+      check(logicalTypeUnionFieldId).equals(8);
+      final decoded = DataFrame.fromParquet(bytes);
+      check(decoded['ts'][0]).equals(DateTime.utc(2026, 6, 15, 12, 30, 0));
+    });
+
+    test('rejects nested or repeated Parquet schemas cleanly', () {
+      final w = ThriftCompactWriter()..beginStruct();
+      w.writeI32Field(1, 2);
+      w.writeListField(2, ThriftType.struct, 2, () {
+        w.beginStruct();
+        w.writeStringField(4, 'schema');
+        w.writeI32Field(5, 1);
+        w.endStruct();
+
+        w.beginStruct();
+        w.writeI32Field(1, 1); // INT32
+        w.writeI32Field(3, 2); // REPEATED
+        w.writeStringField(4, 'items');
+        w.endStruct();
+      });
+      w.writeI64Field(3, 0);
+      w.writeListField(4, ThriftType.struct, 0, () {});
+      w.endStruct();
+
+      final footer = w.toBytes();
+      final out = BytesBuilder()
+        ..add([0x50, 0x41, 0x52, 0x31])
+        ..add(footer);
+      final lenBuf = Uint8List(4);
+      ByteData.sublistView(lenBuf).setUint32(0, footer.length, Endian.little);
+      out
+        ..add(lenBuf)
+        ..add([0x50, 0x41, 0x52, 0x31]);
+
+      check(() => DataFrame.fromParquet(out.toBytes()))
+          .throws<UnsupportedError>();
+    });
+
+    test('decodes column chunk mixing RLE_DICTIONARY and PLAIN fallback pages', () {
+      // Build a valid Parquet file with one string column whose single RowGroup
+      // has DICTIONARY_PAGE ["alpha", "beta"], DATA_PAGE (RLE_DICTIONARY) with
+      // ["alpha", null], and DATA_PAGE (PLAIN fallback) with ["gamma"].
+      Uint8List plainStrings(List<String> ss) {
+        final b = BytesBuilder();
+        final lenBuf = Uint8List(4);
+        for (final s in ss) {
+          final bytes = s.codeUnits;
+          ByteData.sublistView(lenBuf)
+              .setUint32(0, bytes.length, Endian.little);
+          b
+            ..add(Uint8List.fromList(lenBuf))
+            ..add(bytes);
+        }
+        return b.takeBytes();
+      }
+
+      final file = BytesBuilder()..add([0x50, 0x41, 0x52, 0x31]);
+      var off = 4;
+
+      // 1. Dictionary page at offset 4
+      final dictOffset = off;
+      final dictBody = plainStrings(['alpha', 'beta']);
+      final dw = ThriftCompactWriter()..beginStruct();
+      dw.writeI32Field(1, 2);
+      dw.writeI32Field(2, dictBody.length);
+      dw.writeI32Field(3, dictBody.length);
+      dw.writeStructField(7, () {
+        dw.writeI32Field(1, 2);
+        dw.writeI32Field(2, 0);
+      });
+      dw.endStruct();
+      final dictHdrBytes = dw.toBytes();
+      file
+        ..add(dictHdrBytes)
+        ..add(dictBody);
+      off += dictHdrBytes.length + dictBody.length;
+
+      // 2. Data page 1 (RLE_DICTIONARY): 2 values [alpha, null]
+      // def levels = [1, 0]: bit-packed 1 group of 8 (header=3), 1 byte 0x01
+      final dataOffset = off;
+      final p1Body = BytesBuilder()
+        ..add([2, 0, 0, 0]) // def_len = 2
+        ..add([3, 1]) // bit-packed [1, 0, 0...]
+        ..addByte(1) // bitWidth = 1
+        ..add([2, 0]); // RLE run of length 1, value 0 ("alpha")
+      final p1Bytes = p1Body.takeBytes();
+      final p1w = ThriftCompactWriter()..beginStruct();
+      p1w.writeI32Field(1, 0); // DATA_PAGE
+      p1w.writeI32Field(2, p1Bytes.length);
+      p1w.writeI32Field(3, p1Bytes.length);
+      p1w.writeStructField(5, () {
+        p1w.writeI32Field(1, 2);
+        p1w.writeI32Field(2, 8); // RLE_DICTIONARY
+        p1w.writeI32Field(3, 3);
+        p1w.writeI32Field(4, 3);
+      });
+      p1w.endStruct();
+      final p1Hdr = p1w.toBytes();
+      file
+        ..add(p1Hdr)
+        ..add(p1Bytes);
+      off += p1Hdr.length + p1Bytes.length;
+
+      // 3. Data page 2 (PLAIN fallback): 1 value ["gamma"]
+      final p2Body = BytesBuilder()
+        ..add([2, 0, 0, 0]) // def_len = 2
+        ..add([2, 1]) // RLE run of length 1, value 1 (non-null)
+        ..add(plainStrings(['gamma']));
+      final p2Bytes = p2Body.takeBytes();
+      final p2w = ThriftCompactWriter()..beginStruct();
+      p2w.writeI32Field(1, 0); // DATA_PAGE
+      p2w.writeI32Field(2, p2Bytes.length);
+      p2w.writeI32Field(3, p2Bytes.length);
+      p2w.writeStructField(5, () {
+        p2w.writeI32Field(1, 1);
+        p2w.writeI32Field(2, 0); // PLAIN
+        p2w.writeI32Field(3, 3);
+        p2w.writeI32Field(4, 3);
+      });
+      p2w.endStruct();
+      final p2Hdr = p2w.toBytes();
+      file
+        ..add(p2Hdr)
+        ..add(p2Bytes);
+      off += p2Hdr.length + p2Bytes.length;
+
+      final totalSize = off - dictOffset;
+
+      // Footer
+      final fw = ThriftCompactWriter()..beginStruct();
+      fw.writeI32Field(1, 2);
+      fw.writeListField(2, ThriftType.struct, 2, () {
+        fw.beginStruct();
+        fw.writeStringField(4, 'schema');
+        fw.writeI32Field(5, 1);
+        fw.endStruct();
+
+        fw.beginStruct();
+        fw.writeI32Field(1, 6); // BYTE_ARRAY
+        fw.writeI32Field(3, 1); // OPTIONAL
+        fw.writeStringField(4, 's');
+        fw.writeI32Field(6, 0); // UTF8
+        fw.endStruct();
+      });
+      fw.writeI64Field(3, 3);
+      fw.writeListField(4, ThriftType.struct, 1, () {
+        fw.beginStruct();
+        fw.writeListField(1, ThriftType.struct, 1, () {
+          fw.beginStruct();
+          fw.writeI64Field(2, dictOffset);
+          fw.writeStructField(3, () {
+            fw.writeI32Field(1, 6);
+            fw.writeListField(2, ThriftType.i32, 2, () {
+              fw.writeZigZagVarInt32(8);
+              fw.writeZigZagVarInt32(0);
+            });
+            fw.writeListField(3, ThriftType.binary, 1, () {
+              fw.writeString('s');
+            });
+            fw.writeI32Field(4, 0);
+            fw.writeI64Field(5, 3);
+            fw.writeI64Field(6, totalSize);
+            fw.writeI64Field(7, totalSize);
+            fw.writeI64Field(9, dataOffset);
+            fw.writeI64Field(11, dictOffset);
+          });
+          fw.endStruct();
+        });
+        fw.writeI64Field(2, totalSize);
+        fw.writeI64Field(3, 3);
+        fw.endStruct();
+      });
+      fw.endStruct();
+      final footer = fw.toBytes();
+      final lenBuf = Uint8List(4);
+      ByteData.sublistView(lenBuf).setUint32(0, footer.length, Endian.little);
+      file
+        ..add(footer)
+        ..add(lenBuf)
+        ..add([0x50, 0x41, 0x52, 0x31]);
+
+      final decoded = DataFrame.fromParquet(file.takeBytes());
+      check(decoded['s'].toList()).deepEquals(['alpha', null, 'gamma']);
     });
   });
 }

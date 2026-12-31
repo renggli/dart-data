@@ -395,6 +395,52 @@ final class StructSeries extends Series<Map<String, Object?>> {
   @override
   double? quantile(double p) => null;
 
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! StructSeries) return false;
+    if (name != other.name ||
+        length != other.length ||
+        nullCount != other.nullCount ||
+        fields.length != other.fields.length) {
+      return false;
+    }
+    for (var f = 0; f < fields.length; f++) {
+      if (fields[f].name != other.fields[f].name) return false;
+    }
+    for (var i = 0; i < length; i++) {
+      final aNull = isNull(i);
+      final bNull = other.isNull(i);
+      if (aNull != bNull) return false;
+      if (aNull) continue;
+      for (var f = 0; f < fields.length; f++) {
+        if (!_structElemEquals(fields[f], other.fields[f], i)) return false;
+      }
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode {
+    var hash = Object.hash(
+      StructSeries,
+      name,
+      length,
+      nullCount,
+      Object.hashAll([for (final f in fields) f.name]),
+    );
+    for (var i = 0; i < length; i++) {
+      if (isNull(i)) {
+        hash = Object.hash(hash, null);
+      } else {
+        for (final f in fields) {
+          hash = Object.hash(hash, _structElemHash(f, i));
+        }
+      }
+    }
+    return hash;
+  }
+
   bool _sameFieldNames(StructSeries other) {
     if (fields.length != other.fields.length) return false;
     for (var i = 0; i < fields.length; i++) {
@@ -402,6 +448,39 @@ final class StructSeries extends Series<Map<String, Object?>> {
     }
     return true;
   }
+}
+
+bool _structElemEquals(Series<Object?> a, Series<Object?> b, int index) {
+  final aNull = a.isNull(index);
+  final bNull = b.isNull(index);
+  if (aNull && bNull) return true;
+  if (aNull || bNull) return false;
+  if (a is StructSeries && b is StructSeries) {
+    if (a.fields.length != b.fields.length) return false;
+    for (var f = 0; f < a.fields.length; f++) {
+      if (a.fields[f].name != b.fields[f].name) return false;
+      if (!_structElemEquals(a.fields[f], b.fields[f], index)) return false;
+    }
+    return true;
+  }
+  final va = a[index];
+  final vb = b[index];
+  if (va is num && vb is num && va.isNaN && vb.isNaN) return true;
+  return va == vb;
+}
+
+int _structElemHash(Series<Object?> s, int index) {
+  if (s.isNull(index)) return 0;
+  if (s is StructSeries) {
+    var h = s.fields.length;
+    for (final f in s.fields) {
+      h = Object.hash(h, f.name, _structElemHash(f, index));
+    }
+    return h;
+  }
+  final v = s[index];
+  if (v is num && v.isNaN) return 0x7ff80000;
+  return v.hashCode;
 }
 
 Series<Object?> _propagateNulls(

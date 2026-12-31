@@ -1,5 +1,7 @@
+import '../type/data_type.dart';
 import 'dataframe.dart';
 import 'series.dart';
+import 'struct_series.dart';
 import 'tuple_key.dart';
 
 /// Supported relational database join types.
@@ -270,10 +272,30 @@ extension JoinDataFrameExtension on DataFrame {
       }
     }
 
+    final leftKeyCol = column(on);
+    final rightKeyCol = other.column(effectiveRightOn);
+    final leftKind = _asofKeyKind(leftKeyCol);
+    final rightKind = _asofKeyKind(rightKeyCol);
+    if (leftKind != null && rightKind != null && leftKind != rightKind) {
+      throw ArgumentError(
+        'Incompatible as-of key types between "$on" (${leftKeyCol.type}) '
+        'and "$effectiveRightOn" (${rightKeyCol.type}).',
+      );
+    }
+    final effectiveKind = leftKind ?? rightKind;
+
     final double? tolNumeric;
     if (tolerance == null) {
       tolNumeric = null;
     } else if (tolerance is num) {
+      if (effectiveKind == _AsofKeyKind.dateTime ||
+          effectiveKind == _AsofKeyKind.duration) {
+        throw ArgumentError.value(
+          tolerance,
+          'tolerance',
+          'Temporal as-of keys require a Duration tolerance.',
+        );
+      }
       final d = tolerance.toDouble();
       if (!d.isFinite || d < 0.0) {
         throw ArgumentError.value(
@@ -284,6 +306,13 @@ extension JoinDataFrameExtension on DataFrame {
       }
       tolNumeric = d;
     } else if (tolerance is Duration) {
+      if (effectiveKind == _AsofKeyKind.numeric) {
+        throw ArgumentError.value(
+          tolerance,
+          'tolerance',
+          'Numeric as-of keys require a numeric tolerance, not Duration.',
+        );
+      }
       if (tolerance.isNegative) {
         throw ArgumentError.value(
           tolerance,
@@ -300,8 +329,6 @@ extension JoinDataFrameExtension on DataFrame {
       );
     }
 
-    final leftKeyCol = column(on);
-    final rightKeyCol = other.column(effectiveRightOn);
     final leftByExtractor = byCols.isEmpty
         ? null
         : RowKeyExtractor([for (final c in byCols) column(c)]);
@@ -385,14 +412,58 @@ extension JoinDataFrameExtension on DataFrame {
       final outName = disambiguate(col);
       usedNames.add(outName);
       final rightCol = other.column(col);
-      final vals = <Object?>[
-        for (var l = 0; l < rowCount; l++)
-          if (matchedRight[l] case final rIdx?) rightCol[rIdx] else null,
-      ];
-      outputColumns.add(Series.fromList(outName, vals, type: rightCol.type));
+      if (rightCol is StructSeries) {
+        final records = <Map<String, Object?>?>[
+          for (var l = 0; l < rowCount; l++)
+            if (matchedRight[l] case final rIdx?) rightCol[rIdx] else null,
+        ];
+        outputColumns.add(
+          StructSeries.fromRecords(
+            outName,
+            records,
+            fieldNames: rightCol.fieldNames,
+          ),
+        );
+      } else {
+        final vals = <Object?>[
+          for (var l = 0; l < rowCount; l++)
+            if (matchedRight[l] case final rIdx?) rightCol[rIdx] else null,
+        ];
+        outputColumns.add(Series.fromList(outName, vals, type: rightCol.type));
+      }
     }
     return DataFrame(outputColumns);
   }
+}
+
+enum _AsofKeyKind { numeric, dateTime, duration }
+
+_AsofKeyKind? _asofKeyKind(Series<Object?> col) {
+  final dt = col.type;
+  if (dt == DataType.dateTime) return _AsofKeyKind.dateTime;
+  if (dt == DataType.duration) return _AsofKeyKind.duration;
+  if (dt == DataType.float64 ||
+      dt == DataType.float32 ||
+      dt == DataType.int64 ||
+      dt == DataType.int32 ||
+      dt == DataType.int16 ||
+      dt == DataType.int8 ||
+      dt == DataType.uint64 ||
+      dt == DataType.uint32 ||
+      dt == DataType.uint16 ||
+      dt == DataType.uint8 ||
+      dt == DataType.numeric) {
+    return _AsofKeyKind.numeric;
+  }
+  for (var i = 0; i < col.length; i++) {
+    final v = col[i];
+    if (v == null) continue;
+    if (v is num) return _AsofKeyKind.numeric;
+    if (v is DateTime) return _AsofKeyKind.dateTime;
+    if (v is Duration) return _AsofKeyKind.duration;
+    return null;
+  }
+  return null;
 }
 
 double? _asofKeyToDouble(Object? value) {

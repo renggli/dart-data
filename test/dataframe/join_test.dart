@@ -979,6 +979,49 @@ void main() {
       final merged = left.asofJoin(right, on: 't');
       check(merged['v'].toList()).deepEquals(['a', null, 'c']);
     });
+
+    test(
+      'validates key/tolerance domain compatibility and preserves StructSeries',
+      () {
+        final numDf = DataFrame.fromColumns({
+          't': [1, 2],
+          'v': [10, 20],
+        });
+        final t0 = DateTime.utc(2025, 1, 1);
+        final dtDf = DataFrame.fromColumns({
+          't': [t0, t0.add(const Duration(seconds: 5))],
+          'v': [1, 2],
+        });
+
+        check(() => numDf.asofJoin(dtDf, on: 't')).throws<ArgumentError>();
+        check(
+          () => numDf.asofJoin(
+            numDf,
+            on: 't',
+            tolerance: const Duration(seconds: 1),
+          ),
+        ).throws<ArgumentError>();
+        check(() => dtDf.asofJoin(dtDf, on: 't', tolerance: 5))
+            .throws<ArgumentError>();
+
+        final rightWithStruct = DataFrame([
+          Series<int>.fromList('t', [1, 3]),
+          StructSeries.fromRecords('meta', [
+            {'bid': 10.0, 'ask': 10.5},
+            {'bid': 11.0, 'ask': 11.5},
+          ]),
+        ]);
+        final left = DataFrame.fromColumns({
+          't': [0, 2, 4],
+        });
+        final joined = left.asofJoin(rightWithStruct, on: 't');
+        check(joined['meta']).isA<StructSeries>();
+        final metaCol = joined['meta'] as StructSeries;
+        check(metaCol[0]).isNull;
+        check(metaCol[1]).isNotNull().deepEquals({'bid': 10.0, 'ask': 10.5});
+        check(metaCol[2]).isNotNull().deepEquals({'bid': 11.0, 'ask': 11.5});
+      },
+    );
   });
 }
 

@@ -153,7 +153,7 @@ final class ThriftCompactWriter {
   /// Writes a zigzag-encoded 32-bit signed integer.
   void writeZigZagVarInt32(int value) {
     final v32 = value.toSigned(32);
-    final zz = ((v32 << 1) ^ (v32 >> 31)) & 0xFFFFFFFF;
+    final zz = v32 < 0 ? ((-v32) * 2 - 1) : (v32 * 2);
     writeVarUint(zz);
   }
 
@@ -236,11 +236,13 @@ final class ThriftCompactReader {
   /// Reads an unsigned LEB128 varint (as `int`, safe up to 53 bits).
   int readVarUint() {
     var result = 0;
+    var multiplier = 1;
     var shift = 0;
     while (true) {
       final b = readByte();
-      result += (b & 0x7F) * (1 << shift);
+      result += (b & 0x7F) * multiplier;
       if ((b & 0x80) == 0) return result;
+      multiplier *= 128;
       shift += 7;
       if (shift > 56) {
         throw const FormatException('Thrift varint exceeds 64-bit bounds.');
@@ -251,7 +253,8 @@ final class ThriftCompactReader {
   /// Reads a zigzag-encoded signed 32-bit integer.
   int readZigZagVarInt32() {
     final zz = readVarUint();
-    return ((zz >>> 1) ^ -(zz & 1)).toSigned(32);
+    final decoded = (zz & 1) == 1 ? -((zz ~/ 2) + 1) : (zz ~/ 2);
+    return decoded.toSigned(32);
   }
 
   /// Reads a zigzag-encoded signed 64-bit integer (portable across VM/JS/Wasm).

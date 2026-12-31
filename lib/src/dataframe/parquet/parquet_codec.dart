@@ -439,7 +439,7 @@ final class _ParquetWriter {
           });
         } else if (spec.isTimestampMicros) {
           w.writeStructField(10, () {
-            w.writeStructField(7, () {
+            w.writeStructField(8, () {
               w.writeBoolField(1, true); // isAdjustedToUTC
               w.writeStructField(2, () {
                 w.writeStructField(2, () {}); // MICROS
@@ -917,11 +917,19 @@ final class _ParquetReader {
       }
     }
 
-    // Leaf columns are schema elements after the root with physicalType != null.
-    final leafCols = <_ParsedSchemaElem>[
-      for (var i = 1; i < schema.length; i++)
-        if (schema[i].physicalType != null) schema[i],
-    ];
+    // Validate flat schema (reject nested structs / repeated lists cleanly).
+    final leafCols = <_ParsedSchemaElem>[];
+    for (var i = 1; i < schema.length; i++) {
+      final elem = schema[i];
+      if (elem.numChildren != null || elem.repetitionType == 2) {
+        throw UnsupportedError(
+          'Nested or repeated Parquet column "${elem.name}" is not supported.',
+        );
+      }
+      if (elem.physicalType != null) {
+        leafCols.add(elem);
+      }
+    }
     if (leafCols.isEmpty) {
       return DataFrame(const []);
     }
@@ -949,9 +957,27 @@ final class _ParquetReader {
           isDuration: durationCols.contains(leaf.name),
           isOrderedCategorical: orderedCatCols.contains(leaf.name),
         );
-        combined = combined == null
-            ? colChunkSeries
-            : combined.concat(colChunkSeries);
+        if (combined == null) {
+          combined = colChunkSeries;
+        } else if (combined is CategoricalSeries &&
+            colChunkSeries is! CategoricalSeries) {
+          combined = Series<Object?>.fromList(
+            combined.name,
+            combined.toList(),
+            type: DataType.string,
+          ).concat(colChunkSeries);
+        } else if (combined is! CategoricalSeries &&
+            colChunkSeries is CategoricalSeries) {
+          combined = combined.concat(
+            Series<Object?>.fromList(
+              colChunkSeries.name,
+              colChunkSeries.toList(),
+              type: DataType.string,
+            ),
+          );
+        } else {
+          combined = combined.concat(colChunkSeries);
+        }
       }
       outSeries.add(
         combined ?? _emptySeriesForLeaf(leaf, durationCols: durationCols),
@@ -987,7 +1013,7 @@ final class _ParquetReader {
                 elem.isUtf8Logical = true;
                 r.readStruct((_, _) => false);
                 return true;
-              case 7: // TIMESTAMP
+              case 8: // TIMESTAMP
                 r.readStruct((tsId, _) {
                   if (tsId == 2) {
                     r.readStruct((uId, _) {
@@ -1118,9 +1144,10 @@ final class _ParquetReader {
 
     List<Object?>? dictionary;
     final allDefLevels = <int>[];
-    final allPlainValues = <Object?>[];
+    final allNonNullValues = <Object?>[];
     final allDictCodes = <int>[];
     var usedDictEncoding = false;
+    var allPagesDict = true;
 
     while (valuesRead < totalValues && pos < chunkEnd) {
       final phReader = ThriftCompactReader(_bytes, offset: pos, end: chunkEnd);
@@ -1284,6 +1311,11 @@ final class _ParquetReader {
           }
           usedDictEncoding = true;
           if (nonNullCount > 0) {
+            if (valOffset >= valBytes.length) {
+              throw const FormatException(
+                'Truncated Parquet dictionary bit-width.',
+              );
+            }
             final bitWidth = valBytes[valOffset++];
             final indices = bitWidth == 0
                 ? List<int>.filled(nonNullCount, 0)
@@ -1292,10 +1324,31 @@ final class _ParquetReader {
                     bitWidth,
                     nonNullCount,
                   );
-            allDictCodes.addAll(indices);
+            for (final code in indices) {
+              if (code < 0 || code >= dictionary.length) {
+                throw FormatException(
+                  'Parquet dictionary index $code out of range '
+                  '(dictionary size ${dictionary.length}) in "${leaf.name}".',
+                );
+              }
+            }
+            if (allPagesDict && isUtf8) {
+              allDictCodes.addAll(indices);
+            } else {
+              for (final code in indices) {
+                allNonNullValues.add(dictionary[code]);
+              }
+            }
           }
         } else if (dphEncoding == _encPlain) {
-          allPlainValues.addAll(
+          if (allPagesDict && allDictCodes.isNotEmpty && dictionary != null) {
+            for (final code in allDictCodes) {
+              allNonNullValues.add(dictionary[code]);
+            }
+            allDictCodes.clear();
+          }
+          allPagesDict = false;
+          allNonNullValues.addAll(
             _decodePlainValues(
               valBytes,
               valOffset,
@@ -1315,7 +1368,7 @@ final class _ParquetReader {
       }
     }
 
-    if (usedDictEncoding && dictionary != null && isUtf8) {
+    if (allPagesDict && usedDictEncoding && dictionary != null && isUtf8) {
       final cats = [for (final d in dictionary) d! as String];
       final codes = Uint32List(allDefLevels.length);
       ValidityMask? mask;
@@ -1337,15 +1390,10 @@ final class _ParquetReader {
       );
     }
 
-    // Materialize full value list (resolving dictionary if non-string).
-    final nonNullValues = usedDictEncoding && dictionary != null
-        ? [for (final code in allDictCodes) dictionary[code]]
-        : allPlainValues;
-
     return _buildSeriesFromValues(
       leaf,
       allDefLevels,
-      nonNullValues,
+      allNonNullValues,
       isDuration: isDuration,
     );
   }
@@ -1624,12 +1672,16 @@ Uint8List _rleBitPackEncode(List<int> values, int bitWidth) {
       // Accumulate bit-packed groups of 8 values until a long RLE run appears.
       final start = i;
       while (i < n) {
-        var nextRun = 1;
-        while (i + nextRun < n && values[i + nextRun] == values[i]) {
-          nextRun++;
-        }
-        if (nextRun >= 8 && ((i - start) & 7) == 0 && i > start) {
-          break;
+        if (i > start && ((i - start) & 7) == 0) {
+          var nextRun = 1;
+          while (i + nextRun < n &&
+              nextRun < 8 &&
+              values[i + nextRun] == values[i]) {
+            nextRun++;
+          }
+          if (nextRun >= 8) {
+            break;
+          }
         }
         i++;
       }
@@ -1641,13 +1693,20 @@ Uint8List _rleBitPackEncode(List<int> values, int bitWidth) {
       var bitBuf = 0;
       var bitCount = 0;
       for (var j = 0; j < totalPackedValues; j++) {
-        final val = (start + j < i) ? values[start + j] : 0;
-        bitBuf |= (val & ((1 << bitWidth) - 1)) << bitCount;
-        bitCount += bitWidth;
-        while (bitCount >= 8) {
-          out.addByte(bitBuf & 0xFF);
-          bitBuf >>>= 8;
-          bitCount -= 8;
+        var val = (start + j < i) ? values[start + j] : 0;
+        var rem = bitWidth;
+        while (rem > 0) {
+          final take = rem > 16 ? 16 : rem;
+          final partMask = (1 << take) - 1;
+          bitBuf |= (val & partMask) << bitCount;
+          bitCount += take;
+          val >>>= take;
+          rem -= take;
+          while (bitCount >= 8) {
+            out.addByte(bitBuf & 0xFF);
+            bitBuf >>>= 8;
+            bitCount -= 8;
+          }
         }
       }
       if (bitCount > 0) {
@@ -1660,38 +1719,51 @@ Uint8List _rleBitPackEncode(List<int> values, int bitWidth) {
 }
 
 List<int> _rleBitPackDecode(Uint8List bytes, int bitWidth, int expectedCount) {
+  if (bitWidth < 0 || bitWidth > 32) {
+    throw FormatException('Invalid Parquet RLE/bit-pack bit width: $bitWidth.');
+  }
   final out = List<int>.filled(expectedCount, 0);
+  if (expectedCount == 0) return out;
   var outIdx = 0;
   var pos = 0;
   final byteWidth = (bitWidth + 7) >> 3;
-  final mask = bitWidth == 32 ? 0xFFFFFFFF : ((1 << bitWidth) - 1);
 
   while (outIdx < expectedCount) {
     if (pos >= bytes.length) {
       throw const FormatException('Truncated Parquet RLE/bit-packed stream.');
     }
-    // Read unsigned varint header
+    // Read unsigned varint header (portable up to 32-bit header).
     var header = 0;
+    var multiplier = 1;
     var shift = 0;
     while (true) {
       if (pos >= bytes.length) {
         throw const FormatException('Truncated Parquet RLE header varint.');
       }
       final b = bytes[pos++];
-      header |= (b & 0x7F) << shift;
+      header += (b & 0x7F) * multiplier;
       if ((b & 0x80) == 0) break;
+      multiplier *= 128;
       shift += 7;
+      if (shift > 35) {
+        throw const FormatException('Parquet RLE header varint overflow.');
+      }
     }
 
     if ((header & 1) == 0) {
       // RLE run
-      final runLen = header >>> 1;
+      final runLen = header ~/ 2;
+      if (runLen <= 0) {
+        throw const FormatException('Invalid zero-length Parquet RLE run.');
+      }
       if (pos + byteWidth > bytes.length) {
         throw const FormatException('Truncated Parquet RLE value.');
       }
       var val = 0;
+      var byteMul = 1;
       for (var b = 0; b < byteWidth; b++) {
-        val |= bytes[pos++] << (8 * b);
+        val += bytes[pos++] * byteMul;
+        byteMul *= 256;
       }
       final take = (outIdx + runLen <= expectedCount)
           ? runLen
@@ -1700,8 +1772,13 @@ List<int> _rleBitPackDecode(Uint8List bytes, int bitWidth, int expectedCount) {
         out[outIdx++] = val;
       }
     } else {
-      // Bit-packed run of (header >>> 1) * 8 values
-      final groups = header >>> 1;
+      // Bit-packed run of (header ~/ 2) * 8 values
+      final groups = header ~/ 2;
+      if (groups <= 0) {
+        throw const FormatException(
+          'Invalid zero-length Parquet bit-packed run.',
+        );
+      }
       final totalVals = groups * 8;
       final totalBytes = groups * bitWidth;
       if (pos + totalBytes > bytes.length) {
@@ -1711,13 +1788,22 @@ List<int> _rleBitPackDecode(Uint8List bytes, int bitWidth, int expectedCount) {
       var bitCount = 0;
       var p = pos;
       for (var k = 0; k < totalVals; k++) {
-        while (bitCount < bitWidth) {
-          bitBuf |= bytes[p++] << bitCount;
-          bitCount += 8;
+        var val = 0;
+        var valMul = 1;
+        var rem = bitWidth;
+        while (rem > 0) {
+          final take = rem > 16 ? 16 : rem;
+          while (bitCount < take) {
+            bitBuf |= bytes[p++] << bitCount;
+            bitCount += 8;
+          }
+          final partMask = (1 << take) - 1;
+          val += (bitBuf & partMask) * valMul;
+          bitBuf >>>= take;
+          bitCount -= take;
+          valMul *= 1 << take;
+          rem -= take;
         }
-        final val = bitBuf & mask;
-        bitBuf >>>= bitWidth;
-        bitCount -= bitWidth;
         if (outIdx < expectedCount) {
           out[outIdx++] = val;
         }
