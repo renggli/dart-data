@@ -379,5 +379,78 @@ a + 1
         check(svg).contains('<circle cx=');
       },
     );
+
+    test('builds composable multi-layer 2D plots with y2Axis, fill, markers, references, and SVG parity', () {
+      final eval = NotebookEvaluator();
+      eval.evaluate('d := NormalDistribution(0, 1)');
+      eval.evaluate('draws := sample(d, 200, seed: 42)');
+      final layered =
+          eval
+                  .evaluate(
+                    "plot([layer(draws, mode: 'histogram', density: true, bins: 15, label: 'Sample'), layer(d, label: 'PDF', fill: true), layer(d, curve: 'cdf', label: 'CDF', axis: 'right', dashed: true), layer(d, curve: 'survival', label: 'Survival', axis: 'right', visible: false), markers([[0, 0.3989]], label: 'Peak'), vline(0, label: 'Mean'), hline(0.2, label: 'Ref')], title: 'Normal Multi-Layer')",
+                  )
+                  .value
+              as PlotValue;
+      check(layered.plotKind).equals(PlotKind.layered2d);
+      check(valueFromJson(valueToJson(layered))).equals(layered);
+
+      final scene = buildPlotScene2D(layered);
+      check(scene.y2Axis).isNotNull();
+      check(scene.datasets.length).equals(5);
+      final survDs = scene.datasets[3] as Function2DDataset;
+      check(survDs.visible).isFalse;
+      final hostDs = scene.datasets.first as Function2DDataset;
+      check(hostDs.references.length).equals(2);
+
+      final svg = renderPlotToSvg(layered);
+      check(svg).contains('Normal Multi-Layer');
+      check(svg).contains('stroke-dasharray=');
+      check(svg).contains('Mean');
+      check(svg).contains('fill-opacity=');
+    });
+
+    test(
+      'auto-splits complex 1D plots into Re/Im and clamps pole spikes robustly',
+      () {
+        final eval = NotebookEvaluator();
+        final complexPlot =
+            eval.evaluate('plot(exp(i*x), x, x: -pi..pi)').value as PlotValue;
+        final cScene = buildPlotScene2D(complexPlot);
+        check(cScene.datasets.length).equals(2);
+        check(cScene.datasets[0].label).startsWith('Re(');
+        check(cScene.datasets[1].label).startsWith('Im(');
+
+        final tanPlot =
+            eval.evaluate('plot(tan(x), x, x: -3..3)').value as PlotValue;
+        final tanScene = buildPlotScene2D(tanPlot);
+        check(tanScene.yAxis.min).isNotNull();
+        check(tanScene.yAxis.max).isNotNull();
+        check(tanScene.yAxis.max! < 50.0).isTrue;
+      },
+    );
+
+    test('plots all 5 multivariate distribution families directly as 2D heatmaps and 3D surfaces', () {
+      final eval = NotebookEvaluator();
+      final cases = [
+        'MultivariateNormalDistribution([0, 0], [[1, 0.5], [0.5, 1]])',
+        'MultivariateStudentDistribution([0, 0], [[1, 0.4], [0.4, 1]], 5)',
+        'DirichletDistribution([2, 3, 5])',
+        'MultinomialDistribution(8, [0.2, 0.3, 0.5])',
+        'WishartDistribution([[2, 0.5], [0.5, 1]], 6)',
+      ];
+      for (final expr in cases) {
+        final hm = eval.evaluate('heatmap($expr, grid: 16)').value as PlotValue;
+        check(hm.plotKind).equals(PlotKind.heatmap2d);
+        check(hm.distribution).isNotNull();
+        check(valueFromJson(valueToJson(hm))).equals(hm);
+        final svg2 = renderPlotToSvg(hm);
+        check(svg2, because: expr).startsWith('<svg ');
+
+        final s3 = eval.evaluate('plot3d($expr, grid: 16)').value as PlotValue;
+        check(s3.plotKind).equals(PlotKind.surface3d);
+        final scene3 = buildPlotScene3D(s3, maxGrid: 16);
+        check(scene3, because: expr).isNotNull();
+      }
+    });
   });
 }

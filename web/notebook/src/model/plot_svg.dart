@@ -13,6 +13,7 @@ import '../../../shared/graph/sampling/oklch.dart';
 import '../../../shared/graph/sampling/sampler_2d.dart';
 import '../../../shared/graph/sampling/sampler_3d.dart';
 import '../../../shared/html.dart';
+import '../engine/commands/distributions.dart';
 import 'value.dart';
 
 /// Print-friendly high-contrast curve palette for light-background SVG export.
@@ -34,6 +35,32 @@ Scene3D? buildPlotScene3D(PlotValue plot, {int? maxGrid}) {
   final yMax = plot.maxY ?? 3.0;
   switch (plot.plotKind) {
     case PlotKind.surface3d:
+      if (plot.distribution != null) {
+        final field = buildMultivariateDistributionField(
+          plot.distribution!,
+          xRange: (start: plot.minX, end: plot.maxX),
+          yRange: (start: yMin, end: yMax),
+        );
+        final grid = math.min(plot.gridSize.clamp(16, 128), maxGrid ?? 128);
+        return Scene3D(
+          datasets: [
+            sampleSurface3D(
+              id: 's0',
+              label: plot.title ?? plot.distribution!.displayName,
+              fn: field.fn,
+              xMin: field.minX,
+              xMax: field.maxX,
+              yMin: field.minY,
+              yMax: field.maxY,
+              nx: grid,
+              ny: grid,
+            ),
+          ],
+          xAxis: AxisConfig(label: field.xLabel),
+          yAxis: AxisConfig(label: field.yLabel),
+          zAxis: AxisConfig(label: field.zLabel),
+        );
+      }
       if (plot.expressions.isEmpty) return null;
       final expr = plot.expressions.first;
       final xVar = plot.variable;
@@ -217,6 +244,40 @@ Scene2D buildPlotScene2D(
     );
   }
 
+  if (plot.plotKind == PlotKind.heatmap2d && plot.distribution != null) {
+    final field = buildMultivariateDistributionField(
+      plot.distribution!,
+      xRange: (start: plot.minX, end: plot.maxX),
+      yRange: (start: yMin, end: yMax),
+    );
+    final grid = lazyFields
+        ? plot.gridSize.clamp(16, 200)
+        : math.min(
+            plot.gridSize.clamp(16, 200),
+            math.max(fieldCols, fieldRows),
+          );
+    final ds = sampleScalarField2D(
+      id: 'hm2d',
+      label: plot.title ?? plot.distribution!.displayName,
+      fn: field.fn,
+      domain: Bounds2D(
+        xMin: field.minX,
+        xMax: field.maxX,
+        yMin: field.minY,
+        yMax: field.maxY,
+      ),
+      cols: lazyFields ? grid : fieldCols,
+      rows: lazyFields ? grid : fieldRows,
+      lazy: lazyFields,
+    );
+    return Scene2D(
+      datasets: [ds],
+      xAxis: AxisConfig(label: field.xLabel),
+      yAxis: AxisConfig(label: field.yLabel),
+      showGrid: plot.showGrid,
+    );
+  }
+
   if (plot.plotKind == PlotKind.heatmap2d && plot.expressions.isNotEmpty) {
     final xVar = plot.variable;
     final yVar = plot.yVariable ?? 'y';
@@ -310,12 +371,13 @@ Scene2D buildPlotScene2D(
       counts[idx]++;
     }
     final centers = [for (var i = 0; i < binCount; i++) lo + (i + 0.5) * width];
-    final heights = [for (final c in counts) c.toDouble()];
+    final scale = plot.density ? 1.0 / (values.length * width) : 1.0;
+    final heights = [for (final c in counts) c.toDouble() * scale];
     return Scene2D(
       datasets: [
         Function2DDataset(
           id: 'hist0',
-          label: plot.title ?? 'Count',
+          label: plot.title ?? (plot.density ? 'Density' : 'Count'),
           xs: centers,
           ys: heights,
           color: palette[0],
@@ -324,9 +386,13 @@ Scene2D buildPlotScene2D(
         ),
       ],
       xAxis: AxisConfig(label: plot.variable),
-      yAxis: const AxisConfig(label: 'Count'),
+      yAxis: AxisConfig(label: plot.density ? 'Density' : 'Count'),
       showGrid: plot.showGrid,
     );
+  }
+
+  if (plot.plotKind == PlotKind.layered2d) {
+    return _buildLayeredScene2D(plot, palette: palette);
   }
 
   if (plot.plotKind == PlotKind.ode2d && plot.xs != null && plot.ys != null) {
@@ -349,20 +415,26 @@ Scene2D buildPlotScene2D(
   }
 
   final datasets = <Dataset2D>[];
+  var colorIdx = 0;
   for (var i = 0; i < plot.expressions.length; i++) {
     final expr = plot.expressions[i];
-    final fn = expr.toFunction1D(plot.variable);
-    datasets.add(
-      sampleFunction2D(
-        id: 'f$i',
-        label: expr.toString(),
-        fn: fn,
-        xMin: plot.minX,
-        xMax: plot.maxX,
-        color: palette[i % palette.length],
-      ),
+    final added = _sampleExpressionDatasets(
+      idPrefix: 'f$i',
+      expr: expr,
+      variable: plot.variable,
+      label: expr.toString(),
+      xMin: plot.minX,
+      xMax: plot.maxX,
+      primaryColor: palette[colorIdx % palette.length],
+      imagColor: palette[(colorIdx + 1) % palette.length],
     );
+    colorIdx += added.length;
+    datasets.addAll(added);
   }
+
+  final robustY = (plot.minY == null || plot.maxY == null)
+      ? _computeRobustYBounds(datasets, plot.minX, plot.maxX)
+      : null;
 
   return Scene2D(
     datasets: datasets,
@@ -373,12 +445,435 @@ Scene2D buildPlotScene2D(
       scale: plot.logX ? AxisScale.log10 : AxisScale.linear,
     ),
     yAxis: AxisConfig(
-      min: plot.minY,
-      max: plot.maxY,
+      label: plot.yLabel ?? '',
+      min: plot.minY ?? robustY?.min,
+      max: plot.maxY ?? robustY?.max,
       scale: plot.logY ? AxisScale.log10 : AxisScale.linear,
     ),
     showGrid: plot.showGrid,
   );
+}
+
+Scene2D _buildLayeredScene2D(PlotValue plot, {required List<String> palette}) {
+  final datasets = <Dataset2D>[];
+  final references = <ReferenceLine>[];
+  var hasY2 = false;
+  var allDiscrete = true;
+  var anyPoints = false;
+  var colorIdx = 0;
+
+  for (var i = 0; i < plot.layers.length; i++) {
+    final layer = plot.layers[i];
+    if (layer.kind == PlotLayerKind.vline ||
+        layer.kind == PlotLayerKind.hline) {
+      final v = layer.refValue;
+      if (v != null && v.isFinite) {
+        references.add(
+          ReferenceLine(
+            value: v,
+            isVertical: layer.kind == PlotLayerKind.vline,
+            label: layer.label,
+            color: layer.color ?? '#94a3b8',
+            dashed: layer.dashed,
+          ),
+        );
+      }
+      continue;
+    }
+
+    final yAxisSide = layer.yAxis == 'right' ? YAxisSide.right : YAxisSide.left;
+    if (yAxisSide == YAxisSide.right) hasY2 = true;
+    final color = layer.color ?? palette[colorIdx % palette.length];
+    final imagColor = palette[(colorIdx + 1) % palette.length];
+    colorIdx++;
+
+    if (layer.kind == PlotLayerKind.curve && layer.expr != null) {
+      allDiscrete = false;
+      final added = _sampleExpressionDatasets(
+        idPrefix: 'l$i',
+        expr: layer.expr!,
+        variable: plot.variable,
+        label: layer.label ?? layer.expr!.toString(),
+        xMin: plot.minX,
+        xMax: plot.maxX,
+        primaryColor: color,
+        imagColor: imagColor,
+        visible: layer.visible,
+        dashed: layer.dashed,
+        width: layer.width,
+        yAxis: yAxisSide,
+        fill: layer.fill
+            ? AreaFill(
+                color: color,
+                opacity: layer.fillOpacity,
+                baseline: layer.fillBaseline,
+              )
+            : null,
+        mode: _parseCurveMode(layer.mode),
+      );
+      if (added.length > 1) colorIdx++;
+      datasets.addAll(added);
+      continue;
+    }
+
+    if (layer.kind == PlotLayerKind.markers) {
+      final xs = layer.xs ?? const <double>[];
+      final ys = layer.ys ?? const <double>[];
+      final labels = layer.markerLabels;
+      final pts = <PointMarker>[
+        for (var j = 0; j < math.min(xs.length, ys.length); j++)
+          PointMarker(
+            x: xs[j],
+            y: ys[j],
+            label: labels != null && j < labels.length ? labels[j] : null,
+            color: color,
+          ),
+      ];
+      if (pts.isEmpty) continue;
+      datasets.add(
+        Function2DDataset(
+          id: 'm$i',
+          label: layer.label ?? 'Points',
+          xs: xs,
+          ys: ys,
+          color: color,
+          visible: layer.visible,
+          yAxis: yAxisSide,
+          mode: CurveRenderMode.scatter,
+          markers: pts,
+        ),
+      );
+      continue;
+    }
+
+    if (layer.kind == PlotLayerKind.points && layer.xs != null) {
+      anyPoints = true;
+      if (!layer.isIntegerX) allDiscrete = false;
+      if (layer.mode == 'histogram' && layer.ys == null) {
+        final values = layer.xs!.where((v) => v.isFinite).toList();
+        if (values.isEmpty) continue;
+        var lo = values.first;
+        var hi = values.first;
+        for (final v in values) {
+          if (v < lo) lo = v;
+          if (v > hi) hi = v;
+        }
+        if (lo == hi) {
+          lo -= 0.5;
+          hi += 0.5;
+        }
+        final binCount = (layer.bins ?? 20).clamp(1, 200);
+        final width = (hi - lo) / binCount;
+        final counts = List<int>.filled(binCount, 0);
+        for (final v in values) {
+          final idx = ((v - lo) / width).floor().clamp(0, binCount - 1);
+          counts[idx]++;
+        }
+        final scale = layer.density ? 1.0 / (values.length * width) : 1.0;
+        final centers = [
+          for (var b = 0; b < binCount; b++) lo + (b + 0.5) * width,
+        ];
+        final heights = [for (final c in counts) c.toDouble() * scale];
+        datasets.add(
+          Function2DDataset(
+            id: 'l$i',
+            label: layer.label ?? (layer.density ? 'Density' : 'Histogram'),
+            xs: centers,
+            ys: heights,
+            color: color,
+            visible: layer.visible,
+            yAxis: yAxisSide,
+            mode: CurveRenderMode.histogram,
+            fill: AreaFill(color: color, opacity: layer.fillOpacity),
+          ),
+        );
+      } else if (layer.ys != null) {
+        final mode = _parseCurveMode(layer.mode);
+        datasets.add(
+          Function2DDataset(
+            id: 'l$i',
+            label: layer.label ?? 'Series $i',
+            xs: layer.xs!,
+            ys: layer.ys!,
+            color: color,
+            visible: layer.visible,
+            yAxis: yAxisSide,
+            width: layer.width,
+            dashed: layer.dashed,
+            mode: mode,
+            fill: layer.fill
+                ? AreaFill(
+                    color: color,
+                    opacity: layer.fillOpacity,
+                    baseline: layer.fillBaseline,
+                  )
+                : null,
+          ),
+        );
+      }
+    }
+  }
+
+  // Attach reference lines to the first Function2DDataset (or create a host).
+  if (references.isNotEmpty) {
+    final hostIdx = datasets.indexWhere((d) => d is Function2DDataset);
+    if (hostIdx >= 0) {
+      final host = datasets[hostIdx] as Function2DDataset;
+      datasets[hostIdx] = Function2DDataset(
+        id: host.id,
+        label: host.label,
+        xs: host.xs,
+        ys: host.ys,
+        color: host.color,
+        visible: host.visible,
+        yAxis: host.yAxis,
+        width: host.width,
+        dashed: host.dashed,
+        mode: host.mode,
+        fill: host.fill,
+        markers: host.markers,
+        references: [...host.references, ...references],
+        evaluator: host.evaluator,
+        markerSampler: host.markerSampler,
+        referenceSampler: host.referenceSampler,
+      );
+    } else {
+      datasets.add(
+        Function2DDataset(
+          id: 'refs',
+          label: 'Reference',
+          xs: const [],
+          ys: const [],
+          color: '#94a3b8',
+          references: references,
+        ),
+      );
+    }
+  }
+
+  final robustY = (plot.minY == null || plot.maxY == null)
+      ? _computeRobustYBounds(datasets, plot.minX, plot.maxX)
+      : null;
+
+  AxisConfig? y2Axis;
+  if (hasY2) {
+    var y2Min = double.infinity;
+    var y2Max = double.negativeInfinity;
+    for (final d in datasets) {
+      if (d is Function2DDataset && d.yAxis == YAxisSide.right) {
+        for (final y in d.ys) {
+          if (!y.isFinite) continue;
+          if (y < y2Min) y2Min = y;
+          if (y > y2Max) y2Max = y;
+        }
+      }
+    }
+    final isProbLike = y2Min >= -0.05 && y2Max <= 1.05;
+    y2Axis = AxisConfig(
+      label: plot.y2Label ?? (isProbLike ? 'Probability' : 'y₂'),
+      min: isProbLike ? 0.0 : null,
+      max: isProbLike ? 1.0 : null,
+    );
+  }
+
+  return Scene2D(
+    datasets: datasets,
+    xAxis: AxisConfig(
+      label: plot.variable,
+      min: plot.minX,
+      max: plot.maxX,
+      isInteger: anyPoints && allDiscrete,
+      scale: plot.logX ? AxisScale.log10 : AxisScale.linear,
+    ),
+    yAxis: AxisConfig(
+      label: plot.yLabel ?? '',
+      min: plot.minY ?? robustY?.min,
+      max: plot.maxY ?? robustY?.max,
+      scale: plot.logY ? AxisScale.log10 : AxisScale.linear,
+    ),
+    y2Axis: y2Axis,
+    showGrid: plot.showGrid,
+  );
+}
+
+CurveRenderMode _parseCurveMode(String mode) => switch (mode) {
+  'step' => CurveRenderMode.step,
+  'stem' => CurveRenderMode.stem,
+  'histogram' => CurveRenderMode.histogram,
+  'scatter' => CurveRenderMode.scatter,
+  _ => CurveRenderMode.continuous,
+};
+
+List<Function2DDataset> _sampleExpressionDatasets({
+  required String idPrefix,
+  required Expr expr,
+  required String variable,
+  required String label,
+  required double xMin,
+  required double xMax,
+  required String primaryColor,
+  required String imagColor,
+  bool visible = true,
+  bool dashed = false,
+  double width = 2.0,
+  YAxisSide yAxis = YAxisSide.left,
+  AreaFill? fill,
+  CurveRenderMode mode = CurveRenderMode.continuous,
+}) {
+  var needsComplex = expr.anyNode((n) => n is ComplexNumber);
+  double Function(double)? realFn;
+  if (!needsComplex) {
+    try {
+      realFn = expr.toFunction1D(variable);
+    } on Object {
+      needsComplex = true;
+    }
+  }
+  Complex Function(Complex)? complexFn;
+  if (!needsComplex && realFn != null) {
+    // Probe for NaN regions where complex evaluation yields non-zero Im(f)
+    // (e.g. sqrt(x) or ln(x) for x < 0).
+    var sawNan = false;
+    const probes = 25;
+    for (var i = 0; i <= probes; i++) {
+      final x = xMin + (xMax - xMin) * (i / probes);
+      final y = realFn(x);
+      if (y.isNaN) {
+        sawNan = true;
+        break;
+      }
+    }
+    if (sawNan) {
+      try {
+        final cFn = expr.toComplexFunction1D(variable);
+        for (var i = 0; i <= probes; i++) {
+          final x = xMin + (xMax - xMin) * (i / probes);
+          final w = cFn(Complex(x, 0));
+          if (w.b.isFinite && w.b.abs() > 1e-7) {
+            needsComplex = true;
+            complexFn = cFn;
+            break;
+          }
+        }
+      } on Object {
+        // Stay with real evaluator.
+      }
+    }
+  }
+
+  if (needsComplex) {
+    complexFn ??= expr.toComplexFunction1D(variable);
+    final cFn = complexFn;
+    final reDs = sampleFunction2D(
+      id: '${idPrefix}_re',
+      label: 'Re($label)',
+      fn: (x) => cFn(Complex(x, 0)).a.toDouble(),
+      xMin: xMin,
+      xMax: xMax,
+      color: primaryColor,
+      visible: visible,
+      dashed: dashed,
+      width: width,
+      yAxis: yAxis,
+      fill: fill,
+    );
+    final imDs = sampleFunction2D(
+      id: '${idPrefix}_im',
+      label: 'Im($label)',
+      fn: (x) => cFn(Complex(x, 0)).b.toDouble(),
+      xMin: xMin,
+      xMax: xMax,
+      color: imagColor,
+      visible: visible,
+      dashed: true,
+      width: width,
+      yAxis: yAxis,
+    );
+    return [reDs, imDs];
+  }
+
+  final ds = sampleFunction2D(
+    id: idPrefix,
+    label: label,
+    fn: realFn!,
+    xMin: xMin,
+    xMax: xMax,
+    color: primaryColor,
+    visible: visible,
+    dashed: dashed,
+    width: width,
+    yAxis: yAxis,
+    fill: fill,
+  );
+  if (mode == CurveRenderMode.continuous) return [ds];
+  return [
+    Function2DDataset(
+      id: ds.id,
+      label: ds.label,
+      xs: ds.xs,
+      ys: ds.ys,
+      color: ds.color,
+      visible: ds.visible,
+      yAxis: ds.yAxis,
+      width: ds.width,
+      dashed: ds.dashed,
+      mode: mode,
+      fill: ds.fill,
+      evaluator: ds.evaluator,
+    ),
+  ];
+}
+
+/// Computes percentile-clamped Y bounds when curves exhibit extreme pole spikes
+/// (e.g. `tan(x)` or `1/x`), returning `null` for smooth well-behaved curves.
+({double min, double max})? _computeRobustYBounds(
+  List<Dataset2D> datasets,
+  double xMin,
+  double xMax,
+) {
+  final uniformYs = <double>[];
+  var rawMin = double.infinity;
+  var rawMax = double.negativeInfinity;
+  for (final d in datasets) {
+    if (d is! Function2DDataset ||
+        !d.visible ||
+        d.yAxis != YAxisSide.left ||
+        d.mode == CurveRenderMode.histogram ||
+        d.mode == CurveRenderMode.stem) {
+      continue;
+    }
+    for (final y in d.ys) {
+      if (!y.isFinite) continue;
+      if (y < rawMin) rawMin = y;
+      if (y > rawMax) rawMax = y;
+    }
+    if (d.evaluator != null && xMax > xMin) {
+      const n = 100;
+      for (var i = 0; i <= n; i++) {
+        final y = d.evaluator!(xMin + (xMax - xMin) * (i / n));
+        if (y.isFinite) uniformYs.add(y);
+      }
+    } else {
+      for (final y in d.ys) {
+        if (y.isFinite) uniformYs.add(y);
+      }
+    }
+  }
+  if (uniformYs.length < 20 || !rawMin.isFinite || !rawMax.isFinite) {
+    return null;
+  }
+  uniformYs.sort();
+  final fullSpan = rawMax - rawMin;
+  if (fullSpan <= 0) return null;
+
+  final p25 = uniformYs[(uniformYs.length * 0.25).floor()];
+  final p75 = uniformYs[((uniformYs.length - 1) * 0.75).ceil()];
+  final iqr = p75 - p25;
+  if (iqr <= 1e-9) return null;
+  if (fullSpan <= iqr * 8.0) return null;
+
+  final pad = iqr * 3.0;
+  return (min: math.max(rawMin, p25 - pad), max: math.min(rawMax, p75 + pad));
 }
 
 /// Renders [plot] into a self-contained pure-vector `<svg>` string suitable for
@@ -417,11 +912,18 @@ String _renderScene2DToSvg(
   String clipIdPrefix,
 ) {
   final hasTitle = title != null && title.isNotEmpty;
+  final visibleDatasets = [
+    for (final d in scene.datasets)
+      if (d.visible) d,
+  ];
+  final hasY2 =
+      scene.y2Axis != null &&
+      visibleDatasets.any((d) => d.yAxis == YAxisSide.right);
   final showLegend =
-      scene.datasets.length > 1 &&
-      scene.datasets.every((d) => d is Function2DDataset);
+      visibleDatasets.length > 1 &&
+      visibleDatasets.every((d) => d is Function2DDataset);
   const padLeft = 58.0;
-  const padRight = 20.0;
+  final padRight = hasY2 ? 56.0 : 20.0;
   final padTop = (hasTitle ? 34.0 : 16.0) + (showLegend ? 20.0 : 0.0);
   final padBottom = scene.xAxis.label.isNotEmpty ? 44.0 : 32.0;
   final plotW = math.max(40.0, width - padLeft - padRight);
@@ -430,6 +932,9 @@ String _renderScene2DToSvg(
   var bounds = _computePaddedBounds2D(scene, plotW, plotH);
   final xLog = scene.xAxis.scale == AxisScale.log10;
   final yLog = scene.yAxis.scale == AxisScale.log10;
+  final y2Min = scene.y2Axis?.min ?? bounds.y2Min ?? 0.0;
+  final y2Max = scene.y2Axis?.max ?? bounds.y2Max ?? 1.0;
+  final y2Span = math.max(1e-12, y2Max - y2Min);
 
   if (xLog && bounds.xMin <= 0) {
     bounds = bounds.copyWith(xMin: 1e-6, xMax: math.max(1.0, bounds.xMax));
@@ -459,6 +964,8 @@ String _renderScene2DToSvg(
     }
     return padTop + plotH - ((y - bounds.yMin) / bounds.ySpan) * plotH;
   }
+
+  double mapY2(double y) => padTop + plotH - ((y - y2Min) / y2Span) * plotH;
 
   final clipId = '$clipIdPrefix-${scene.hashCode & 0x7fffffff}';
   final buf = StringBuffer()
@@ -492,13 +999,14 @@ String _renderScene2DToSvg(
   if (showLegend) {
     final legendY = hasTitle ? 42.0 : 22.0;
     var cursorX = padLeft;
-    for (final ds in scene.datasets) {
+    for (final ds in visibleDatasets) {
       if (ds is! Function2DDataset) continue;
+      final dashAttr = ds.dashed ? ' stroke-dasharray="5 3"' : '';
       buf
         ..writeln(
           '  <line x1="${_f(cursorX)}" y1="${_f(legendY - 4)}" '
           'x2="${_f(cursorX + 16)}" y2="${_f(legendY - 4)}" '
-          'stroke="${ds.color}" stroke-width="2.5"/>',
+          'stroke="${ds.color}" stroke-width="2.5"$dashAttr/>',
         )
         ..writeln(
           '  <text x="${_f(cursorX + 21)}" y="${_f(legendY)}" '
@@ -569,16 +1077,20 @@ String _renderScene2DToSvg(
   }
 
   // Foreground datasets (curves, scatter, histogram, parametric, vector fields).
-  for (final ds in scene.datasets) {
+  for (final ds in visibleDatasets) {
     switch (ds) {
       case Function2DDataset():
+        final yMapper = ds.yAxis == YAxisSide.right ? mapY2 : mapY;
         _writeFunction2DSvg(
           buf,
           ds,
           mapX,
-          mapY,
+          yMapper,
           xLog: xLog,
-          yLog: yLog,
+          yLog: ds.yAxis == YAxisSide.right ? false : yLog,
+          plotLeft: padLeft,
+          plotRight: padLeft + plotW,
+          plotTop: padTop,
           plotBottom: padTop + plotH,
           bounds: bounds,
         );
@@ -648,6 +1160,42 @@ String _renderScene2DToSvg(
     );
   }
 
+  // Y2 ticks and labels (right axis).
+  if (hasY2) {
+    final y2Ticks = computeNiceTicks(
+      y2Min,
+      y2Max,
+      5,
+      scale: AxisScale.linear,
+      maxTicks: 20,
+      includeLogSubticks: false,
+    );
+    for (final ty in y2Ticks) {
+      final py = mapY2(ty);
+      if (py < padTop - 1 || py > padTop + plotH + 1) continue;
+      buf
+        ..writeln(
+          '  <line x1="${_f(padLeft + plotW)}" y1="${_f(py)}" x2="${_f(padLeft + plotW + 5)}" y2="${_f(py)}" '
+          'stroke="#71717a" stroke-width="1"/>',
+        )
+        ..writeln(
+          '  <text x="${_f(padLeft + plotW + 8)}" y="${_f(py + 3.5)}" text-anchor="start" '
+          'font-family="system-ui, -apple-system, sans-serif" font-size="11" '
+          'fill="#52525b">${escapeHtml(formatGraphNumber(ty))}</text>',
+        );
+    }
+    if (scene.y2Axis!.label.isNotEmpty) {
+      final cy = padTop + plotH / 2;
+      final rx = width - 12;
+      buf.writeln(
+        '  <text x="${_f(rx)}" y="${_f(cy)}" text-anchor="middle" '
+        'transform="rotate(90 ${_f(rx)} ${_f(cy)})" '
+        'font-family="system-ui, -apple-system, sans-serif" font-size="12" '
+        'fill="#3f3f46">${escapeHtml(scene.y2Axis!.label)}</text>',
+      );
+    }
+  }
+
   buf.writeln('</svg>');
   return buf.toString();
 }
@@ -659,109 +1207,204 @@ void _writeFunction2DSvg(
   double Function(double) mapY, {
   required bool xLog,
   required bool yLog,
+  required double plotLeft,
+  required double plotRight,
+  required double plotTop,
   required double plotBottom,
   required Bounds2D bounds,
 }) {
-  final n = math.min(ds.xs.length, ds.ys.length);
-  if (n == 0) return;
-
-  if (ds.mode == CurveRenderMode.scatter) {
-    for (var i = 0; i < n; i++) {
-      final x = ds.xs[i];
-      final y = ds.ys[i];
-      if (!x.isFinite || !y.isFinite) continue;
-      if ((xLog && x <= 0) || (yLog && y <= 0)) continue;
-      buf.writeln(
-        '    <circle cx="${_f(mapX(x))}" cy="${_f(mapY(y))}" r="3.5" '
-        'fill="${ds.color}" fill-opacity="0.85" stroke="#ffffff" stroke-width="0.8"/>',
-      );
-    }
-    return;
-  }
-
-  if (ds.mode == CurveRenderMode.stem) {
-    final yBase = math.min(plotBottom, mapY(0.0));
-    for (var i = 0; i < n; i++) {
-      final x = ds.xs[i];
-      final y = ds.ys[i];
-      if (!x.isFinite || !y.isFinite) continue;
-      if ((xLog && x <= 0) || (yLog && y <= 0)) continue;
-      final px = mapX(x);
-      final py = mapY(y);
-      buf
-        ..writeln(
-          '    <line x1="${_f(px)}" y1="${_f(yBase)}" x2="${_f(px)}" y2="${_f(py)}" '
-          'stroke="${ds.color}" stroke-width="${_f(ds.width)}" stroke-linecap="round"/>',
-        )
-        ..writeln(
-          '    <circle cx="${_f(px)}" cy="${_f(py)}" r="3.6" '
-          'fill="${ds.color}" stroke="#ffffff" stroke-width="0.9"/>',
+  // Reference lines (vertical / horizontal rules)
+  for (final ref in ds.references) {
+    if (!ref.value.isFinite) continue;
+    final dashAttr = ref.dashed ? ' stroke-dasharray="5 4"' : '';
+    if (ref.isVertical) {
+      final px = mapX(ref.value);
+      if (px.isFinite) {
+        buf.writeln(
+          '    <line x1="${_f(px)}" y1="${_f(plotTop)}" x2="${_f(px)}" y2="${_f(plotBottom)}" '
+          'stroke="${ref.color}" stroke-width="1.3"$dashAttr/>',
         );
+        if (ref.label != null && ref.label!.isNotEmpty) {
+          buf.writeln(
+            '    <text x="${_f(px + 4)}" y="${_f(plotTop + 12)}" '
+            'font-family="system-ui, -apple-system, sans-serif" font-size="10" '
+            'fill="${ref.color}">${escapeHtml(ref.label!)}</text>',
+          );
+        }
+      }
+    } else {
+      final py = mapY(ref.value);
+      if (py.isFinite) {
+        buf.writeln(
+          '    <line x1="${_f(plotLeft)}" y1="${_f(py)}" x2="${_f(plotRight)}" y2="${_f(py)}" '
+          'stroke="${ref.color}" stroke-width="1.3"$dashAttr/>',
+        );
+        if (ref.label != null && ref.label!.isNotEmpty) {
+          buf.writeln(
+            '    <text x="${_f(plotRight - 4)}" y="${_f(py - 4)}" text-anchor="end" '
+            'font-family="system-ui, -apple-system, sans-serif" font-size="10" '
+            'fill="${ref.color}">${escapeHtml(ref.label!)}</text>',
+          );
+        }
+      }
     }
-    return;
   }
 
-  if (ds.mode == CurveRenderMode.histogram) {
-    final spacing = n >= 2
-        ? (ds.xs[1] - ds.xs[0]).abs()
-        : math.max(1e-6, bounds.xSpan / math.max(1, n));
-    final yBase = math.min(plotBottom, mapY(0.0));
-    for (var i = 0; i < n; i++) {
-      final x = ds.xs[i];
-      final y = ds.ys[i];
-      if (!x.isFinite || !y.isFinite) continue;
-      final x0 = mapX(x - spacing * 0.48);
-      final x1 = mapX(x + spacing * 0.48);
-      final py = mapY(y);
-      final top = math.min(py, yBase);
-      final barH = (yBase - py).abs();
+  final n = math.min(ds.xs.length, ds.ys.length);
+  if (n > 0) {
+    if (ds.mode == CurveRenderMode.scatter) {
+      for (var i = 0; i < n; i++) {
+        final x = ds.xs[i];
+        final y = ds.ys[i];
+        if (!x.isFinite || !y.isFinite) continue;
+        if ((xLog && x <= 0) || (yLog && y <= 0)) continue;
+        buf.writeln(
+          '    <circle cx="${_f(mapX(x))}" cy="${_f(mapY(y))}" r="3.5" '
+          'fill="${ds.color}" fill-opacity="0.85" stroke="#ffffff" stroke-width="0.8"/>',
+        );
+      }
+    } else if (ds.mode == CurveRenderMode.stem) {
+      final yBase = math.min(plotBottom, mapY(0.0));
+      for (var i = 0; i < n; i++) {
+        final x = ds.xs[i];
+        final y = ds.ys[i];
+        if (!x.isFinite || !y.isFinite) continue;
+        if ((xLog && x <= 0) || (yLog && y <= 0)) continue;
+        final px = mapX(x);
+        final py = mapY(y);
+        buf
+          ..writeln(
+            '    <line x1="${_f(px)}" y1="${_f(yBase)}" x2="${_f(px)}" y2="${_f(py)}" '
+            'stroke="${ds.color}" stroke-width="${_f(ds.width)}" stroke-linecap="round"/>',
+          )
+          ..writeln(
+            '    <circle cx="${_f(px)}" cy="${_f(py)}" r="3.6" '
+            'fill="${ds.color}" stroke="#ffffff" stroke-width="0.9"/>',
+          );
+      }
+    } else if (ds.mode == CurveRenderMode.histogram) {
+      final spacing = n >= 2
+          ? (ds.xs[1] - ds.xs[0]).abs()
+          : math.max(1e-6, bounds.xSpan / math.max(1, n));
+      final yBase = math.min(plotBottom, mapY(0.0));
+      for (var i = 0; i < n; i++) {
+        final x = ds.xs[i];
+        final y = ds.ys[i];
+        if (!x.isFinite || !y.isFinite) continue;
+        final x0 = mapX(x - spacing * 0.48);
+        final x1 = mapX(x + spacing * 0.48);
+        final py = mapY(y);
+        final top = math.min(py, yBase);
+        final barH = (yBase - py).abs();
+        final opacity = ds.fill?.opacity ?? 0.35;
+        buf.writeln(
+          '    <rect x="${_f(x0)}" y="${_f(top)}" width="${_f(math.max(1.0, x1 - x0))}" '
+          'height="${_f(barH)}" fill="${ds.color}" fill-opacity="${_f(opacity)}" '
+          'stroke="${ds.color}" stroke-width="1.2"/>',
+        );
+      }
+    } else {
+      // Continuous or step curve path (+ optional AreaFill)
+      final isStep = ds.mode == CurveRenderMode.step;
+      final path = StringBuffer();
+      final fillPath = ds.fill != null ? StringBuffer() : null;
+      final fillBaseY = ds.fill != null ? mapY(ds.fill!.baseline) : plotBottom;
+      var open = false;
+      double? prevPx;
+      double? prevPy;
+      double? segStartPx;
+      const jumpLimit = 400.0;
+
+      void closeFillSegment() {
+        if (fillPath != null && open && segStartPx != null && prevPx != null) {
+          fillPath.write(
+            ' L${_f(prevPx)} ${_f(fillBaseY)} L${_f(segStartPx)} ${_f(fillBaseY)} Z',
+          );
+        }
+      }
+
+      for (var i = 0; i < n; i++) {
+        final x = ds.xs[i];
+        final y = ds.ys[i];
+        if (!x.isFinite ||
+            !y.isFinite ||
+            (xLog && x <= 0) ||
+            (yLog && y <= 0)) {
+          closeFillSegment();
+          open = false;
+          prevPx = null;
+          prevPy = null;
+          segStartPx = null;
+          continue;
+        }
+        final px = mapX(x);
+        final py = mapY(y);
+        if (!px.isFinite || !py.isFinite) {
+          closeFillSegment();
+          open = false;
+          prevPx = null;
+          prevPy = null;
+          segStartPx = null;
+          continue;
+        }
+        if (open &&
+            !isStep &&
+            prevPy != null &&
+            (py - prevPy).abs() > jumpLimit) {
+          closeFillSegment();
+          open = false;
+        }
+        if (!open) {
+          path.write('M${_f(px)} ${_f(py)}');
+          fillPath?.write('M${_f(px)} ${_f(py)}');
+          segStartPx = px;
+          open = true;
+        } else if (isStep && prevPy != null) {
+          path.write(' L${_f(px)} ${_f(prevPy)} L${_f(px)} ${_f(py)}');
+          fillPath?.write(' L${_f(px)} ${_f(prevPy)} L${_f(px)} ${_f(py)}');
+        } else {
+          path.write(' L${_f(px)} ${_f(py)}');
+          fillPath?.write(' L${_f(px)} ${_f(py)}');
+        }
+        prevPx = px;
+        prevPy = py;
+      }
+      closeFillSegment();
+
+      if (fillPath != null && fillPath.isNotEmpty) {
+        buf.writeln(
+          '    <path d="$fillPath" fill="${ds.fill!.color}" '
+          'fill-opacity="${_f(ds.fill!.opacity)}" stroke="none"/>',
+        );
+      }
+      if (path.isNotEmpty) {
+        final dashAttr = ds.dashed ? ' stroke-dasharray="6 4"' : '';
+        buf.writeln(
+          '    <path d="$path" fill="none" stroke="${ds.color}" '
+          'stroke-width="${_f(ds.width)}" stroke-linejoin="round" '
+          'stroke-linecap="round"$dashAttr/>',
+        );
+      }
+    }
+  }
+
+  // Annotated point markers
+  for (final m in ds.markers) {
+    if (!m.x.isFinite || !m.y.isFinite) continue;
+    final px = mapX(m.x);
+    final py = mapY(m.y);
+    final mc = m.color ?? ds.color;
+    buf.writeln(
+      '    <circle cx="${_f(px)}" cy="${_f(py)}" r="${_f(m.radius)}" '
+      'fill="$mc" stroke="#ffffff" stroke-width="1.2"/>',
+    );
+    if (m.label != null && m.label!.isNotEmpty) {
       buf.writeln(
-        '    <rect x="${_f(x0)}" y="${_f(top)}" width="${_f(math.max(1.0, x1 - x0))}" '
-        'height="${_f(barH)}" fill="${ds.color}" fill-opacity="0.35" '
-        'stroke="${ds.color}" stroke-width="1.2"/>',
+        '    <text x="${_f(px + m.radius + 3)}" y="${_f(py - 3)}" '
+        'font-family="system-ui, -apple-system, sans-serif" font-size="10" '
+        'fill="$mc">${escapeHtml(m.label!)}</text>',
       );
     }
-    return;
-  }
-
-  // Continuous / step curve path.
-  final path = StringBuffer();
-  var open = false;
-  double? prevPy;
-  final jumpLimit = (bounds.ySpan > 0 ? 400.0 : 400.0);
-  for (var i = 0; i < n; i++) {
-    final x = ds.xs[i];
-    final y = ds.ys[i];
-    if (!x.isFinite || !y.isFinite || (xLog && x <= 0) || (yLog && y <= 0)) {
-      open = false;
-      prevPy = null;
-      continue;
-    }
-    final px = mapX(x);
-    final py = mapY(y);
-    if (!px.isFinite || !py.isFinite) {
-      open = false;
-      prevPy = null;
-      continue;
-    }
-    if (open && prevPy != null && (py - prevPy).abs() > jumpLimit) {
-      open = false;
-    }
-    if (!open) {
-      path.write('M${_f(px)} ${_f(py)}');
-      open = true;
-    } else {
-      path.write(' L${_f(px)} ${_f(py)}');
-    }
-    prevPy = py;
-  }
-  if (path.isNotEmpty) {
-    final dashAttr = ds.dashed ? ' stroke-dasharray="6 4"' : '';
-    buf.writeln(
-      '    <path d="$path" fill="none" stroke="${ds.color}" '
-      'stroke-width="${_f(ds.width)}" stroke-linejoin="round" '
-      'stroke-linecap="round"$dashAttr/>',
-    );
   }
 }
 

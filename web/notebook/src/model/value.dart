@@ -502,9 +502,152 @@ enum PlotKind {
   scatter2d,
   stem2d,
   histogram2d,
+  layered2d,
   surface3d,
   complex3d,
   vectorField3d,
+}
+
+/// Kind of composable layer inside a multi-layer 2D [PlotValue].
+enum PlotLayerKind { curve, points, markers, vline, hline }
+
+/// Serializable specification for a single composable 2D plot layer.
+final class PlotLayer {
+  const new({
+    required this.kind,
+    this.expr,
+    this.distribution,
+    this.distributionCurve = 'pdf',
+    this.xs,
+    this.ys,
+    this.markerLabels,
+    this.refValue,
+    this.label,
+    this.color,
+    this.mode = 'continuous',
+    this.dashed = false,
+    this.fill = false,
+    this.fillOpacity = 0.2,
+    this.fillBaseline = 0.0,
+    this.yAxis = 'left',
+    this.visible = true,
+    this.width = 2.0,
+    this.bins,
+    this.density = false,
+    this.isIntegerX = false,
+  });
+
+  final PlotLayerKind kind;
+  final Expr? expr;
+  final DistributionValue? distribution;
+  final String distributionCurve;
+  final List<double>? xs;
+  final List<double>? ys;
+  final List<String?>? markerLabels;
+  final double? refValue;
+  final String? label;
+  final String? color;
+  final String mode;
+  final bool dashed;
+  final bool fill;
+  final double fillOpacity;
+  final double fillBaseline;
+  final String yAxis;
+  final bool visible;
+  final double width;
+  final int? bins;
+  final bool density;
+  final bool isIntegerX;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PlotLayer &&
+          kind == other.kind &&
+          expr == other.expr &&
+          distribution == other.distribution &&
+          distributionCurve == other.distributionCurve &&
+          refValue == other.refValue &&
+          label == other.label &&
+          color == other.color &&
+          mode == other.mode &&
+          dashed == other.dashed &&
+          fill == other.fill &&
+          fillOpacity == other.fillOpacity &&
+          fillBaseline == other.fillBaseline &&
+          yAxis == other.yAxis &&
+          visible == other.visible &&
+          width == other.width &&
+          bins == other.bins &&
+          density == other.density &&
+          isIntegerX == other.isIntegerX &&
+          const ListEquality<double>().equals(xs, other.xs) &&
+          const ListEquality<double>().equals(ys, other.ys) &&
+          const ListEquality<String?>().equals(
+            markerLabels,
+            other.markerLabels,
+          ));
+
+  @override
+  int get hashCode => Object.hash(
+    PlotLayer,
+    kind,
+    expr,
+    distribution,
+    distributionCurve,
+    refValue,
+    label,
+    color,
+    mode,
+    dashed,
+    fill,
+    fillOpacity,
+    fillBaseline,
+    yAxis,
+    visible,
+    width,
+    bins,
+    density,
+    isIntegerX,
+    Object.hash(
+      xs == null ? null : Object.hashAll(xs!),
+      ys == null ? null : Object.hashAll(ys!),
+      markerLabels == null ? null : Object.hashAll(markerLabels!),
+    ),
+  );
+}
+
+/// First-class composable plot layer value produced by `layer(...)`,
+/// `markers(...)`, `vline(...)`, and `hline(...)`.
+final class PlotLayerValue extends CalcValue {
+  const new(this.layer);
+
+  final PlotLayer layer;
+
+  @override
+  String get kind => 'plot_layer';
+
+  @override
+  bool get isExact => false;
+
+  @override
+  String toCanonicalText() =>
+      'layer(${layer.label ?? layer.expr?.toString() ?? layer.kind.name})';
+
+  @override
+  String toMathMl({bool display = false, bool root = true}) =>
+      _textMathMl(toCanonicalText(), display: display, root: root);
+
+  @override
+  String toLatex() => '\\text{${_escapeLatexText(toCanonicalText())}}';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PlotLayerValue && layer == other.layer);
+
+  @override
+  int get hashCode => Object.hash(PlotLayerValue, layer);
 }
 
 /// Interactive 2D, 3D, or complex domain-coloring plot value.
@@ -533,8 +676,13 @@ final class PlotValue extends CalcValue {
     this.xs,
     this.ys,
     this.bins,
+    this.density = false,
     this.logX = false,
     this.logY = false,
+    this.yLabel,
+    this.y2Label,
+    this.layers = const [],
+    this.distribution,
   });
 
   final List<Expr> expressions;
@@ -560,8 +708,13 @@ final class PlotValue extends CalcValue {
   final List<double>? xs;
   final List<double>? ys;
   final int? bins;
+  final bool density;
   final bool logX;
   final bool logY;
+  final String? yLabel;
+  final String? y2Label;
+  final List<PlotLayer> layers;
+  final DistributionValue? distribution;
 
   bool get isParametric => plotKind == PlotKind.parametric2d;
   bool get isComplex =>
@@ -586,6 +739,8 @@ final class PlotValue extends CalcValue {
     switch (plotKind) {
       case PlotKind.complex3d when expressions.isNotEmpty:
         return 'plotcomplex3d(${expressions.first}, $variable, re: ${fmtBound(minX)}..${fmtBound(maxX)}, im: ${fmtBound(y0)}..${fmtBound(y1)})';
+      case PlotKind.surface3d when distribution != null:
+        return 'plot3d(${distribution!.toCanonicalText()})';
       case PlotKind.surface3d when expressions.isNotEmpty:
         return 'plot3d(${expressions.first}, $variable, ${yVariable ?? 'y'}, x: ${fmtBound(minX)}..${fmtBound(maxX)}, y: ${fmtBound(y0)}..${fmtBound(y1)})';
       case PlotKind.vectorField3d when expressions.length >= 3:
@@ -600,8 +755,12 @@ final class PlotValue extends CalcValue {
         return 'parametric(${expressions[0]}, ${expressions[1]}, $variable, t: ${fmtBound(t0)}..${fmtBound(t1)})';
       case PlotKind.vectorField2d when expressions.length >= 2:
         return 'vectorfield(${expressions[0]}, ${expressions[1]}, $variable, ${yVariable ?? 'y'}, x: ${fmtBound(minX)}..${fmtBound(maxX)}, y: ${fmtBound(y0)}..${fmtBound(y1)})';
+      case PlotKind.heatmap2d when distribution != null:
+        return 'heatmap(${distribution!.toCanonicalText()})';
       case PlotKind.heatmap2d when expressions.isNotEmpty:
         return 'heatmap(${expressions.first}, $variable, ${yVariable ?? 'y'}, x: ${fmtBound(minX)}..${fmtBound(maxX)}, y: ${fmtBound(y0)}..${fmtBound(y1)})';
+      case PlotKind.layered2d:
+        return 'plot([${layers.map((l) => l.label ?? l.expr?.toString() ?? l.kind.name).join(', ')}])';
       case PlotKind.scatter2d when xs != null && ys != null:
         return 'scatter([${xs!.map(fmtBound).join(', ')}], [${ys!.map(fmtBound).join(', ')}])';
       case PlotKind.stem2d when xs != null && ys != null:
@@ -659,8 +818,13 @@ final class PlotValue extends CalcValue {
           title == other.title &&
           height == other.height &&
           bins == other.bins &&
+          density == other.density &&
           logX == other.logX &&
           logY == other.logY &&
+          yLabel == other.yLabel &&
+          y2Label == other.y2Label &&
+          distribution == other.distribution &&
+          const ListEquality<PlotLayer>().equals(layers, other.layers) &&
           const ListEquality<Expr>().equals(expressions, other.expressions) &&
           const ListEquality<double>().equals(xs, other.xs) &&
           const ListEquality<double>().equals(ys, other.ys));
@@ -689,8 +853,13 @@ final class PlotValue extends CalcValue {
     Object.hash(
       height,
       bins,
+      density,
       logX,
       logY,
+      yLabel,
+      y2Label,
+      distribution,
+      Object.hashAll(layers),
       Object.hashAll(expressions),
       xs == null ? null : Object.hashAll(xs!),
       ys == null ? null : Object.hashAll(ys!),

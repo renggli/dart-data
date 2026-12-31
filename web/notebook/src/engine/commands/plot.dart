@@ -26,6 +26,8 @@ final List<Command> plotCommands = [
         ),
         ParamSpec.named('y', type: ParamType.range),
         ParamSpec.named('title', type: ParamType.string),
+        ParamSpec.named('ylabel', type: ParamType.string),
+        ParamSpec.named('y2label', type: ParamType.string),
         ParamSpec.named('height', type: ParamType.number),
         ParamSpec.named('grid', type: ParamType.boolean, defaultValue: true),
         ParamSpec.named(
@@ -42,7 +44,7 @@ final List<Command> plotCommands = [
         ),
       ],
     ),
-    doc: 'Plots one or more expressions or univariate probability distributions over a 1D interval.',
+    doc: 'Plots expressions, composable plot layers, or univariate/multivariate probability distributions.',
     examples: [
       'plot(sin(x), x, x: -pi..pi)',
       "plot([sin(x), cos(x)], x, x: 0..2*pi, y: -1.5..1.5, title: 'Trig')",
@@ -51,7 +53,7 @@ final List<Command> plotCommands = [
     chipLabel: 'Plot',
     appliesTo: (v) =>
         (v is ExprValue && v.expr.freeVariables.length <= 1) ||
-        (v is DistributionValue && v.family != DistributionFamily.multivariate),
+        v is DistributionValue,
     buildChipCall: (input, v) {
       if (v is DistributionValue) return 'plot($input)';
       final vName = inferVariable((v as ExprValue).expr);
@@ -63,6 +65,30 @@ final List<Command> plotCommands = [
           ? args.numericRange('x')
           : null;
       final yRange = args.numericRangeOrNull('y');
+
+      if (rawTarget is DistributionValue &&
+          rawTarget.family == DistributionFamily.multivariate) {
+        return _buildMultivariateDistPlot(
+          rawTarget,
+          args,
+          kind: PlotKind.heatmap2d,
+          explicitX: explicitX,
+          explicitY: yRange,
+        );
+      }
+
+      if (rawTarget is PlotLayerValue ||
+          (rawTarget is ListValue &&
+              rawTarget.elements.any(
+                (e) => e is PlotLayerValue || e is PlotValue,
+              ))) {
+        return _buildLayeredPlot(
+          rawTarget,
+          args,
+          explicitX: explicitX,
+          yRange: yRange,
+        );
+      }
 
       if (rawTarget is DistributionValue ||
           (rawTarget is ListValue &&
@@ -89,6 +115,8 @@ final List<Command> plotCommands = [
         minY: yRange?.start,
         maxY: yRange?.end,
         title: args.stringOrNull('title'),
+        yLabel: args.stringOrNull('ylabel'),
+        y2Label: args.stringOrNull('y2label'),
         showGrid: args.boolVal('grid', fallback: true),
         logX: args.stringVal('xscale') == 'log',
         logY: args.stringVal('yscale') == 'log',
@@ -130,7 +158,7 @@ final List<Command> plotCommands = [
     category: CommandCategory.plot,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr'),
+        ParamSpec.positional('expr', type: ParamType.any),
         ParamSpec.optional('xVar', type: ParamType.symbol),
         ParamSpec.optional('yVar', type: ParamType.symbol),
       ],
@@ -150,18 +178,41 @@ final List<Command> plotCommands = [
         ParamSpec.named('height', type: ParamType.number),
       ],
     ),
-    doc: 'Plots a 3D surface `z = f(x, y)`.',
+    doc: 'Plots a 3D surface `z = f(x, y)` or a 3D multivariate distribution density.',
     examples: ['plot3d(sin(x) * cos(y), x, y, x: -pi..pi, y: -pi..pi)'],
-    appliesTo: (v) => v is ExprValue && v.expr.freeVariables.length == 2,
+    appliesTo: (v) =>
+        (v is ExprValue && v.expr.freeVariables.length == 2) ||
+        (v is DistributionValue && v.family == DistributionFamily.multivariate),
     chipLabel: 'Plot 3D',
     buildChipCall: (input, _) => 'plot3d($input)',
-    run: (args, _) => _buildGrid2DPlot(
-      args,
-      [args.expr('expr')],
-      kind: PlotKind.surface3d,
-      minGrid: 12,
-      maxGrid: 128,
-    ),
+    run: (args, _) {
+      final raw = args.raw('expr')! as CalcValue;
+      if (raw is DistributionValue) {
+        return _buildMultivariateDistPlot(
+          raw,
+          args,
+          kind: PlotKind.surface3d,
+          explicitX: args.raw('x') is RangeValue
+              ? args.numericRange('x')
+              : null,
+          explicitY: args.raw('y') is RangeValue
+              ? args.numericRange('y')
+              : null,
+        );
+      }
+      if (raw is! ExprValue) {
+        throw ArgumentBindingException(
+          'plot3d() expects a 2-variable expression or multivariate distribution (got ${raw.kind})',
+        );
+      }
+      return _buildGrid2DPlot(
+        args,
+        [raw.expr],
+        kind: PlotKind.surface3d,
+        minGrid: 12,
+        maxGrid: 128,
+      );
+    },
   ),
   Command(
     name: 'plotcomplex',
@@ -394,7 +445,7 @@ final List<Command> plotCommands = [
     category: CommandCategory.plot,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr'),
+        ParamSpec.positional('expr', type: ParamType.any),
         ParamSpec.optional('xVar', type: ParamType.symbol),
         ParamSpec.optional('yVar', type: ParamType.symbol),
       ],
@@ -414,15 +465,36 @@ final List<Command> plotCommands = [
         ParamSpec.named('height', type: ParamType.number),
       ],
     ),
-    doc: 'Plots a 2D scalar heatmap `z = f(x, y)`.',
+    doc: 'Plots a 2D scalar heatmap `z = f(x, y)` or a multivariate distribution density heatmap.',
     examples: ['heatmap(sin(x)*cos(y), x, y, x: -pi..pi, y: -pi..pi)'],
-    run: (args, _) => _buildGrid2DPlot(
-      args,
-      [args.expr('expr')],
-      kind: PlotKind.heatmap2d,
-      minGrid: 16,
-      maxGrid: 200,
-    ),
+    run: (args, _) {
+      final raw = args.raw('expr')! as CalcValue;
+      if (raw is DistributionValue) {
+        return _buildMultivariateDistPlot(
+          raw,
+          args,
+          kind: PlotKind.heatmap2d,
+          explicitX: args.raw('x') is RangeValue
+              ? args.numericRange('x')
+              : null,
+          explicitY: args.raw('y') is RangeValue
+              ? args.numericRange('y')
+              : null,
+        );
+      }
+      if (raw is! ExprValue) {
+        throw ArgumentBindingException(
+          'heatmap() expects a 2-variable expression or multivariate distribution (got ${raw.kind})',
+        );
+      }
+      return _buildGrid2DPlot(
+        args,
+        [raw.expr],
+        kind: PlotKind.heatmap2d,
+        minGrid: 16,
+        maxGrid: 200,
+      );
+    },
   ),
   Command(
     name: 'vectorfield3d',
@@ -648,13 +720,21 @@ final List<Command> plotCommands = [
       positional: [ParamSpec.positional('data', type: ParamType.any)],
       named: [
         ParamSpec.named('bins', type: ParamType.integer, defaultValue: 15),
+        ParamSpec.named(
+          'density',
+          type: ParamType.boolean,
+          defaultValue: false,
+        ),
         ParamSpec.named('title', type: ParamType.string),
         ParamSpec.named('height', type: ParamType.number),
         ParamSpec.named('grid', type: ParamType.boolean, defaultValue: true),
       ],
     ),
-    doc: 'Plots a frequency histogram of a numeric vector or list.',
-    examples: ['histogram([1, 2, 2, 3, 3, 3, 4, 5], bins: 5)'],
+    doc: 'Plots a frequency or probability density histogram of a numeric vector or list.',
+    examples: [
+      'histogram([1, 2, 2, 3, 3, 3, 4, 5], bins: 5)',
+      'histogram([1, 2, 2, 3, 3, 3, 4, 5], bins: 5, density: true)',
+    ],
     run: (args, _) {
       final data = valueToDoubleList(args.raw('data')! as CalcValue);
       if (data.isEmpty) {
@@ -663,6 +743,7 @@ final List<Command> plotCommands = [
         );
       }
       final bins = args.intVal('bins').clamp(1, 200);
+      final density = args.boolVal('density', fallback: false);
       var dMin = data.first;
       var dMax = data.first;
       for (final v in data) {
@@ -679,7 +760,295 @@ final List<Command> plotCommands = [
         plotKind: PlotKind.histogram2d,
         xs: data,
         bins: bins,
+        density: density,
         height: _parsePlotHeight(args),
+      );
+    },
+  ),
+  Command(
+    name: 'layer',
+    category: CommandCategory.plot,
+    signature: const FunctionSignature(
+      positional: [ParamSpec.positional('target', type: ParamType.any)],
+      named: [
+        ParamSpec.named('label', type: ParamType.string),
+        ParamSpec.named('color', type: ParamType.string),
+        ParamSpec.named(
+          'mode',
+          type: ParamType.string,
+          enumValues: ['continuous', 'step', 'stem', 'histogram', 'scatter'],
+        ),
+        ParamSpec.named(
+          'curve',
+          type: ParamType.string,
+          defaultValue: 'pdf',
+          enumValues: ['pdf', 'cdf', 'survival', 'logpdf', 'hazard'],
+        ),
+        ParamSpec.named('dashed', type: ParamType.boolean, defaultValue: false),
+        ParamSpec.named('fill', type: ParamType.boolean, defaultValue: false),
+        ParamSpec.named(
+          'fillOpacity',
+          type: ParamType.number,
+          defaultValue: 0.2,
+        ),
+        ParamSpec.named(
+          'axis',
+          type: ParamType.string,
+          defaultValue: 'left',
+          enumValues: ['left', 'right'],
+        ),
+        ParamSpec.named('visible', type: ParamType.boolean, defaultValue: true),
+        ParamSpec.named('width', type: ParamType.number, defaultValue: 2.0),
+        ParamSpec.named('bins', type: ParamType.integer, defaultValue: 20),
+        ParamSpec.named('density', type: ParamType.boolean, defaultValue: true),
+      ],
+    ),
+    doc: 'Creates a composable 2D plot layer from an expression, distribution, or sample vector for use inside `plot([...])`.',
+    examples: [
+      "plot([layer(sin(x), label: 'sin(x)', fill: true), layer(cos(x), label: 'cos(x)', dashed: true, visible: false)], x, x: -pi..pi)",
+    ],
+    run: (args, _) {
+      final raw = args.raw('target')! as CalcValue;
+      final label = args.stringOrNull('label');
+      final color = args.stringOrNull('color');
+      final explicitMode = args.stringOrNull('mode');
+      final curve = args.stringVal('curve');
+      final dashed = args.boolVal('dashed', fallback: false);
+      final fill = args.boolVal('fill', fallback: false);
+      final fillOpacity = args.doubleVal('fillOpacity').clamp(0.0, 1.0);
+      final yAxis = args.stringVal('axis');
+      final visible = args.boolVal('visible', fallback: true);
+      final width = args.doubleVal('width').clamp(0.5, 8.0);
+      final bins = args.intVal('bins').clamp(1, 200);
+      final density = args.boolVal('density', fallback: true);
+
+      if (raw is ExprValue) {
+        return PlotLayerValue(
+          PlotLayer(
+            kind: PlotLayerKind.curve,
+            expr: raw.expr,
+            label: label ?? raw.expr.toString(),
+            color: color,
+            mode: explicitMode ?? 'continuous',
+            dashed: dashed,
+            fill: fill,
+            fillOpacity: fillOpacity,
+            yAxis: yAxis,
+            visible: visible,
+            width: width,
+          ),
+        );
+      }
+      if (raw is DistributionValue) {
+        return PlotLayerValue(
+          PlotLayer(
+            kind: PlotLayerKind.curve,
+            distribution: raw,
+            distributionCurve: curve,
+            label: label ?? '${raw.displayName} ($curve)',
+            color: color,
+            mode: explicitMode ?? 'auto',
+            dashed: dashed,
+            fill: fill,
+            fillOpacity: fillOpacity,
+            yAxis: yAxis,
+            visible: visible,
+            width: width,
+          ),
+        );
+      }
+      if (raw is VectorValue || raw is ListValue) {
+        final data = valueToDoubleList(raw);
+        return PlotLayerValue(
+          PlotLayer(
+            kind: PlotLayerKind.points,
+            xs: data,
+            label: label ?? (density ? 'Empirical Density' : 'Histogram'),
+            color: color,
+            mode: explicitMode ?? 'histogram',
+            dashed: dashed,
+            fill: true,
+            fillOpacity: fillOpacity,
+            yAxis: yAxis,
+            visible: visible,
+            width: width,
+            bins: bins,
+            density: density,
+          ),
+        );
+      }
+      throw ArgumentBindingException(
+        'layer() expects an expression, distribution, or numeric sample vector (got ${raw.kind})',
+      );
+    },
+  ),
+  Command(
+    name: 'markers',
+    category: CommandCategory.plot,
+    signature: const FunctionSignature(
+      positional: [
+        ParamSpec.positional('points', type: ParamType.any),
+        ParamSpec.optional('ys', type: ParamType.any),
+      ],
+      named: [
+        ParamSpec.named('label', type: ParamType.string),
+        ParamSpec.named('color', type: ParamType.string),
+        ParamSpec.named('visible', type: ParamType.boolean, defaultValue: true),
+      ],
+    ),
+    doc: 'Creates an annotated point-marker layer from `[[x, y], ...]` pairs, `(xs, ys)` vectors, or `extrema(...)` output for use inside `plot([...])`.',
+    examples: [
+      "plot([x^2 - 1, markers([[-1, 0], [1, 0]], label: 'Roots')], x, x: -3..3)",
+    ],
+    run: (args, _) {
+      final rawPts = args.raw('points')! as CalcValue;
+      final rawYs = args.raw('ys');
+      final xs = <double>[];
+      final ys = <double>[];
+      final labels = <String?>[];
+      if (rawYs != null) {
+        final xList = valueToDoubleList(rawPts);
+        final yList = valueToDoubleList(rawYs as CalcValue);
+        final n = math.min(xList.length, yList.length);
+        for (var i = 0; i < n; i++) {
+          if (xList[i].isFinite && yList[i].isFinite) {
+            xs.add(xList[i]);
+            ys.add(yList[i]);
+            labels.add(null);
+          }
+        }
+      } else if (rawPts is MatrixValue && rawPts.matrix.columnCount >= 2) {
+        for (var r = 0; r < rawPts.matrix.rowCount; r++) {
+          final x = exprToDouble(rawPts.matrix.getUnchecked(r, 0));
+          final y = exprToDouble(rawPts.matrix.getUnchecked(r, 1));
+          if (x != null && y != null && x.isFinite && y.isFinite) {
+            xs.add(x);
+            ys.add(y);
+            labels.add(null);
+          }
+        }
+      } else if (rawPts is ListValue) {
+        for (final el in rawPts.elements) {
+          if (el is ListValue && el.elements.length >= 2) {
+            final hasTag =
+                el.elements[0] is StringValue && el.elements.length >= 3;
+            final xVal = hasTag ? el.elements[1] : el.elements[0];
+            final yVal = hasTag ? el.elements[2] : el.elements[1];
+            final x = xVal is ExprValue ? exprToDouble(xVal.expr) : null;
+            final y = yVal is ExprValue ? exprToDouble(yVal.expr) : null;
+            if (x != null && y != null && x.isFinite && y.isFinite) {
+              xs.add(x);
+              ys.add(y);
+              labels.add(hasTag ? (el.elements[0] as StringValue).value : null);
+            }
+          } else if (el is VectorValue && el.vector.length >= 2) {
+            final x = exprToDouble(el.vector.getUnchecked(0));
+            final y = exprToDouble(el.vector.getUnchecked(1));
+            if (x != null && y != null && x.isFinite && y.isFinite) {
+              xs.add(x);
+              ys.add(y);
+              labels.add(null);
+            }
+          } else if (el is ExprValue) {
+            final x = exprToDouble(el.expr);
+            if (x != null && x.isFinite) {
+              xs.add(x);
+              ys.add(0.0);
+              labels.add(null);
+            }
+          }
+        }
+      } else if (rawPts is VectorValue) {
+        if (rawPts.vector.length == 2) {
+          final x = exprToDouble(rawPts.vector.getUnchecked(0));
+          final y = exprToDouble(rawPts.vector.getUnchecked(1));
+          if (x != null && y != null && x.isFinite && y.isFinite) {
+            xs.add(x);
+            ys.add(y);
+            labels.add(null);
+          }
+        } else {
+          for (var i = 0; i < rawPts.vector.length; i++) {
+            final x = exprToDouble(rawPts.vector.getUnchecked(i));
+            if (x != null && x.isFinite) {
+              xs.add(x);
+              ys.add(0.0);
+              labels.add(null);
+            }
+          }
+        }
+      } else if (rawPts is ExprValue) {
+        final x = exprToDouble(rawPts.expr);
+        if (x != null && x.isFinite) {
+          xs.add(x);
+          ys.add(0.0);
+          labels.add(null);
+        }
+      }
+      return PlotLayerValue(
+        PlotLayer(
+          kind: PlotLayerKind.markers,
+          xs: xs,
+          ys: ys,
+          markerLabels: labels,
+          label: args.stringOrNull('label') ?? 'Points',
+          color: args.stringOrNull('color'),
+          visible: args.boolVal('visible', fallback: true),
+        ),
+      );
+    },
+  ),
+  Command(
+    name: 'vline',
+    category: CommandCategory.plot,
+    signature: const FunctionSignature(
+      positional: [ParamSpec.positional('x', type: ParamType.any)],
+      named: [
+        ParamSpec.named('label', type: ParamType.string),
+        ParamSpec.named('color', type: ParamType.string),
+        ParamSpec.named('dashed', type: ParamType.boolean, defaultValue: true),
+      ],
+    ),
+    doc: 'Creates a vertical reference line `x = value` for use inside `plot([...])`.',
+    examples: ["plot([sin(x), vline(pi/2, label: 'π/2')], x, x: 0..pi)"],
+    run: (args, _) {
+      final raw = args.raw('x')! as CalcValue;
+      final val = raw is ExprValue ? exprToDouble(raw.expr) : null;
+      return PlotLayerValue(
+        PlotLayer(
+          kind: PlotLayerKind.vline,
+          refValue: val,
+          label: args.stringOrNull('label'),
+          color: args.stringOrNull('color'),
+          dashed: args.boolVal('dashed', fallback: true),
+        ),
+      );
+    },
+  ),
+  Command(
+    name: 'hline',
+    category: CommandCategory.plot,
+    signature: const FunctionSignature(
+      positional: [ParamSpec.positional('y', type: ParamType.any)],
+      named: [
+        ParamSpec.named('label', type: ParamType.string),
+        ParamSpec.named('color', type: ParamType.string),
+        ParamSpec.named('dashed', type: ParamType.boolean, defaultValue: true),
+      ],
+    ),
+    doc: 'Creates a horizontal reference line `y = value` for use inside `plot([...])`.',
+    examples: ["plot([exp(-x), hline(0.5, label: 'half')], x, x: 0..4)"],
+    run: (args, _) {
+      final raw = args.raw('y')! as CalcValue;
+      final val = raw is ExprValue ? exprToDouble(raw.expr) : null;
+      return PlotLayerValue(
+        PlotLayer(
+          kind: PlotLayerKind.hline,
+          refValue: val,
+          label: args.stringOrNull('label'),
+          color: args.stringOrNull('color'),
+          dashed: args.boolVal('dashed', fallback: true),
+        ),
       );
     },
   ),
@@ -766,8 +1135,12 @@ void _validatePlot(
   }
   for (final expr in exprs) {
     switch (kind) {
-      case PlotKind.function2d || PlotKind.parametric2d:
-        expr.toFunction1D(xVar);
+      case PlotKind.function2d || PlotKind.parametric2d || PlotKind.layered2d:
+        try {
+          expr.toFunction1D(xVar);
+        } on Object {
+          expr.toComplexFunction1D(xVar);
+        }
       case PlotKind.complex2d || PlotKind.complex3d:
         expr.toComplexFunction1D(xVar);
       case PlotKind.surface3d ||
@@ -908,9 +1281,216 @@ PlotValue _plotDistributions(
     minY: yRange?.start,
     maxY: yRange?.end,
     title: args.stringOrNull('title'),
+    yLabel: args.stringOrNull('ylabel'),
+    y2Label: args.stringOrNull('y2label'),
     showGrid: args.boolVal('grid', fallback: true),
     logX: args.stringVal('xscale') == 'log',
     logY: args.stringVal('yscale') == 'log',
     height: _parsePlotHeight(args),
+  );
+}
+
+PlotValue _buildMultivariateDistPlot(
+  DistributionValue dist,
+  BoundArgs args, {
+  required PlotKind kind,
+  ({double start, double end})? explicitX,
+  ({double start, double end})? explicitY,
+}) {
+  final field = buildMultivariateDistributionField(
+    dist,
+    xRange: explicitX,
+    yRange: explicitY,
+  );
+  final grid = args.has('grid') && args.raw('grid') is ExprValue
+      ? args.intVal('grid').clamp(16, 128)
+      : (kind == PlotKind.surface3d ? 44 : 64);
+  return PlotValue(
+    expressions: const [],
+    variable: field.xLabel,
+    yVariable: field.yLabel,
+    minX: field.minX,
+    maxX: field.maxX,
+    minY: field.minY,
+    maxY: field.maxY,
+    title: args.stringOrNull('title') ?? dist.toCanonicalText(),
+    plotKind: kind,
+    gridSize: grid,
+    height: _parsePlotHeight(args),
+    distribution: dist,
+  );
+}
+
+PlotValue _buildLayeredPlot(
+  CalcValue rawTarget,
+  BoundArgs args, {
+  ({double start, double end})? explicitX,
+  ({double start, double end})? yRange,
+}) {
+  final items = rawTarget is ListValue ? rawTarget.elements : [rawTarget];
+  final explicitVar = args.symbolOrNull('var');
+  var inferredVar = explicitVar;
+  final rawLayers = <PlotLayer>[];
+
+  for (final item in items) {
+    if (item is PlotLayerValue) {
+      if (inferredVar == null &&
+          item.layer.expr != null &&
+          item.layer.expr!.freeVariables.isNotEmpty) {
+        inferredVar = inferVariable(item.layer.expr!);
+      }
+      rawLayers.add(item.layer);
+    } else if (item is ExprValue) {
+      inferredVar ??= inferVariable(item.expr);
+      rawLayers.add(
+        PlotLayer(
+          kind: PlotLayerKind.curve,
+          expr: item.expr,
+          label: item.expr.toString(),
+        ),
+      );
+    } else if (item is DistributionValue) {
+      rawLayers.add(
+        PlotLayer(
+          kind: PlotLayerKind.curve,
+          distribution: item,
+          label: item.displayName,
+          mode: 'auto',
+        ),
+      );
+    } else if (item is PlotValue) {
+      if (item.plotKind == PlotKind.histogram2d && item.xs != null) {
+        rawLayers.add(
+          PlotLayer(
+            kind: PlotLayerKind.points,
+            xs: item.xs,
+            label: item.title ?? (item.density ? 'Density' : 'Histogram'),
+            mode: 'histogram',
+            fill: true,
+            bins: item.bins ?? 15,
+            density: item.density,
+          ),
+        );
+      } else if ((item.plotKind == PlotKind.scatter2d ||
+              item.plotKind == PlotKind.stem2d) &&
+          item.xs != null &&
+          item.ys != null) {
+        rawLayers.add(
+          PlotLayer(
+            kind: PlotLayerKind.points,
+            xs: item.xs,
+            ys: item.ys,
+            label: item.title ?? 'Points',
+            mode: item.plotKind == PlotKind.stem2d ? 'stem' : 'scatter',
+          ),
+        );
+      } else {
+        for (final e in item.expressions) {
+          inferredVar ??= item.variable;
+          rawLayers.add(
+            PlotLayer(kind: PlotLayerKind.curve, expr: e, label: e.toString()),
+          );
+        }
+      }
+    } else if (item is StringValue && item.value.isEmpty) {
+      // Allow conditional empty string placeholders in layered lists.
+      continue;
+    } else {
+      throw ArgumentBindingException(
+        'Unsupported plot layer element of type ${item.kind}',
+      );
+    }
+  }
+
+  final v = inferredVar ?? 'x';
+  double? autoMinX;
+  double? autoMaxX;
+  final resolvedLayers = <PlotLayer>[];
+
+  // First pass: find natural X bounds from distributions or point layers
+  for (final l in rawLayers) {
+    if (l.distribution != null) {
+      final sampled = sampleDistributionCurve(
+        l.distribution!,
+        curve: l.distributionCurve,
+        explicitRange: explicitX,
+      );
+      autoMinX = autoMinX == null
+          ? sampled.minX
+          : math.min(autoMinX, sampled.minX);
+      autoMaxX = autoMaxX == null
+          ? sampled.maxX
+          : math.max(autoMaxX, sampled.maxX);
+    } else if (l.kind == PlotLayerKind.points &&
+        l.xs != null &&
+        l.xs!.isNotEmpty) {
+      for (final x in l.xs!) {
+        if (!x.isFinite) continue;
+        autoMinX = autoMinX == null ? x : math.min(autoMinX, x);
+        autoMaxX = autoMaxX == null ? x : math.max(autoMaxX, x);
+      }
+    }
+  }
+
+  final minX = explicitX?.start ?? autoMinX ?? -10.0;
+  final maxX = explicitX?.end ?? autoMaxX ?? 10.0;
+  final finalRange = (start: minX, end: maxX > minX ? maxX : minX + 1.0);
+
+  // Second pass: resolve distribution curve layers over the unified X range
+  // and validate symbolic curve expressions.
+  final exprsToValidate = <Expr>[];
+  for (final l in rawLayers) {
+    if (l.distribution != null) {
+      final sampled = sampleDistributionCurve(
+        l.distribution!,
+        curve: l.distributionCurve,
+        explicitRange: finalRange,
+      );
+      resolvedLayers.add(
+        PlotLayer(
+          kind: PlotLayerKind.points,
+          xs: sampled.xs,
+          ys: sampled.ys,
+          label: l.label,
+          color: l.color,
+          mode: l.mode == 'auto' ? sampled.defaultMode : l.mode,
+          dashed: l.dashed,
+          fill: l.fill,
+          fillOpacity: l.fillOpacity,
+          fillBaseline: l.fillBaseline,
+          yAxis: l.yAxis,
+          visible: l.visible,
+          width: l.width,
+          isIntegerX: sampled.isDiscrete,
+        ),
+      );
+    } else {
+      if (l.kind == PlotLayerKind.curve && l.expr != null) {
+        exprsToValidate.add(l.expr!);
+      }
+      resolvedLayers.add(l);
+    }
+  }
+
+  if (exprsToValidate.isNotEmpty) {
+    _validatePlot(exprsToValidate, {v}, kind: PlotKind.layered2d, xVar: v);
+  }
+
+  return PlotValue(
+    expressions: exprsToValidate,
+    variable: v,
+    minX: finalRange.start,
+    maxX: finalRange.end,
+    minY: yRange?.start,
+    maxY: yRange?.end,
+    title: args.stringOrNull('title'),
+    yLabel: args.stringOrNull('ylabel'),
+    y2Label: args.stringOrNull('y2label'),
+    showGrid: args.boolVal('grid', fallback: true),
+    plotKind: PlotKind.layered2d,
+    logX: args.stringVal('xscale') == 'log',
+    logY: args.stringVal('yscale') == 'log',
+    height: _parsePlotHeight(args),
+    layers: resolvedLayers,
   );
 }

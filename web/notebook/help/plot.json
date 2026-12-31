@@ -10,6 +10,8 @@
       { "name": "x", "kind": "named", "required": false, "type": "range", "default": "-10..10", "description": "Horizontal viewing domain `xmin..xmax` (auto-selected from quantiles for distributions if omitted)." },
       { "name": "y", "kind": "named", "required": false, "type": "range", "description": "Optional explicit vertical range `ymin..ymax`." },
       { "name": "title", "kind": "named", "required": false, "type": "string", "description": "Optional plot title displayed above the canvas." },
+      { "name": "ylabel", "kind": "named", "required": false, "type": "string", "description": "Optional left Y-axis label." },
+      { "name": "y2label", "kind": "named", "required": false, "type": "string", "description": "Optional right Y-axis label when secondary-axis layers are present." },
       { "name": "height", "kind": "named", "required": false, "type": "number", "description": "Plot height in CSS pixels (clamped to 160..900)." },
       { "name": "grid", "kind": "named", "required": false, "type": "boolean", "default": "true", "description": "Whether to draw background coordinate gridlines." },
       { "name": "xscale", "kind": "named", "required": false, "type": "string", "default": "linear", "values": ["linear", "log"], "description": "Horizontal axis scale ('linear' or 'log')." },
@@ -48,7 +50,7 @@
     "description": "Renders an interactive WebGL 3D height-colored surface over a rectangular (x, y) grid with orbit/zoom camera controls.",
     "returns": "Interactive 3D surface `PlotValue`.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Height expression f(x, y)." },
+      { "name": "expr", "kind": "positional", "required": true, "type": "any", "description": "Height expression f(x, y) or multivariate probability distribution." },
       { "name": "xVar", "kind": "positional", "required": false, "type": "symbol", "description": "First horizontal variable (defaults to `x`)." },
       { "name": "yVar", "kind": "positional", "required": false, "type": "symbol", "description": "Second horizontal variable (defaults to `y`)." },
       { "name": "x", "kind": "named", "required": false, "type": "range", "default": "-3..3", "description": "Domain range along xVar." },
@@ -150,7 +152,7 @@
     "description": "Maps scalar field values over a 2D (x, y) grid to a continuous perceptually uniform color scale.",
     "returns": "Interactive 2D heatmap `PlotValue`.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Scalar field expression f(x, y)." },
+      { "name": "expr", "kind": "positional", "required": true, "type": "any", "description": "Scalar field expression f(x, y) or multivariate probability distribution." },
       { "name": "xVar", "kind": "positional", "required": false, "type": "symbol", "description": "Horizontal coordinate variable (defaults to `x`)." },
       { "name": "yVar", "kind": "positional", "required": false, "type": "symbol", "description": "Vertical coordinate variable (defaults to `y`)." },
       { "name": "x", "kind": "named", "required": false, "type": "range", "default": "-3..3", "description": "Horizontal domain range." },
@@ -233,14 +235,89 @@
     "parameters": [
       { "name": "data", "kind": "positional", "required": true, "type": "any", "description": "Non-empty numeric vector or list of observations." },
       { "name": "bins", "kind": "named", "required": false, "type": "integer", "default": "15", "description": "Number of histogram bins (clamped to 1..200)." },
+      { "name": "density", "kind": "named", "required": false, "type": "boolean", "default": "false", "description": "When `true`, normalizes bar heights to a probability density (total area = 1)." },
       { "name": "title", "kind": "named", "required": false, "type": "string", "description": "Optional plot title." },
       { "name": "height", "kind": "named", "required": false, "type": "number", "description": "Plot height in CSS pixels." },
       { "name": "grid", "kind": "named", "required": false, "type": "boolean", "default": "true", "description": "Whether to show background gridlines." }
     ],
     "examples": [
       { "code": "histogram([1, 2, 2, 3, 3, 3, 4, 5], bins: 5)", "explanation": "Plots a 5-bin frequency histogram." },
-      { "code": "histogram(sample(NormalDistribution(0, 1), 200, seed: 42), bins: 15)", "explanation": "Visualizes 200 random draws from a standard normal distribution." }
+      { "code": "histogram(sample(NormalDistribution(0, 1), 200, seed: 42), bins: 15, density: true)", "explanation": "Visualizes 200 random draws normalized as an empirical density." }
     ],
-    "related": ["scatter", "sample", "plot", "mean"]
+    "related": ["scatter", "sample", "plot", "layer", "mean"]
+  },
+  {
+    "name": "layer",
+    "summary": "Creates a composable 2D plot layer for multi-layer plot([...]) visualizations.",
+    "description": "Configures styling, rendering mode (`continuous`, `step`, `stem`, `histogram`, `scatter`), area fill, dashed line, right secondary axis (`axis: 'right'`), distribution curve selector (`pdf`, `cdf`, `survival`, `logpdf`, `hazard`), and initial legend visibility (`visible: false`).",
+    "returns": "Composable `PlotLayerValue`.",
+    "parameters": [
+      { "name": "target", "kind": "positional", "required": true, "type": "any", "description": "Expression, univariate distribution, or numeric sample vector." },
+      { "name": "label", "kind": "named", "required": false, "type": "string", "description": "Legend label for this layer." },
+      { "name": "color", "kind": "named", "required": false, "type": "string", "description": "Optional CSS color override." },
+      { "name": "mode", "kind": "named", "required": false, "type": "string", "values": ["continuous", "step", "stem", "histogram", "scatter"], "description": "Rendering style override." },
+      { "name": "curve", "kind": "named", "required": false, "type": "string", "default": "pdf", "values": ["pdf", "cdf", "survival", "logpdf", "hazard"], "description": "Distribution function to plot when `target` is a distribution." },
+      { "name": "dashed", "kind": "named", "required": false, "type": "boolean", "default": "false", "description": "Render curve with a dashed stroke." },
+      { "name": "fill", "kind": "named", "required": false, "type": "boolean", "default": "false", "description": "Fill area between the curve and zero baseline." },
+      { "name": "fillOpacity", "kind": "named", "required": false, "type": "number", "default": "0.2", "description": "Opacity of the shaded area fill in 0..1." },
+      { "name": "axis", "kind": "named", "required": false, "type": "string", "default": "left", "values": ["left", "right"], "description": "Vertical axis binding (`'left'` or `'right'`)." },
+      { "name": "visible", "kind": "named", "required": false, "type": "boolean", "default": "true", "description": "Initial legend toggle visibility." },
+      { "name": "width", "kind": "named", "required": false, "type": "number", "default": "2.0", "description": "Stroke width in pixels." },
+      { "name": "bins", "kind": "named", "required": false, "type": "integer", "default": "20", "description": "Bin count when `target` is a sample vector." },
+      { "name": "density", "kind": "named", "required": false, "type": "boolean", "default": "true", "description": "Normalize histogram layers to density when `true`." }
+    ],
+    "examples": [
+      { "code": "plot([layer(NormalDistribution(0, 1), label: 'PDF', fill: true), layer(NormalDistribution(0, 1), curve: 'cdf', label: 'CDF', axis: 'right', dashed: true)])", "explanation": "Overlays a shaded Gaussian PDF on the left axis and its CDF on the right axis." }
+    ],
+    "related": ["plot", "markers", "vline", "hline"]
+  },
+  {
+    "name": "markers",
+    "summary": "Creates an annotated point-marker layer for multi-layer plot([...]) visualizations.",
+    "description": "Displays highlighted point markers from `[[x, y], ...]` pairs, `(xs, ys)` vectors, root lists `[x1, x2, ...]`, or `extrema(...)` outputs.",
+    "returns": "Composable `PlotLayerValue`.",
+    "parameters": [
+      { "name": "points", "kind": "positional", "required": true, "type": "any", "description": "List of `[x, y]` pairs, `extrema(...)` triples, 1D root list, or x-vector." },
+      { "name": "ys", "kind": "positional", "required": false, "type": "any", "description": "Optional y-coordinate vector when `points` is an x-vector." },
+      { "name": "label", "kind": "named", "required": false, "type": "string", "description": "Legend label for the marker set." },
+      { "name": "color", "kind": "named", "required": false, "type": "string", "description": "Optional CSS color override." },
+      { "name": "visible", "kind": "named", "required": false, "type": "boolean", "default": "true", "description": "Initial legend toggle visibility." }
+    ],
+    "examples": [
+      { "code": "plot([x^2 - 1, markers([[-1, 0], [1, 0]], label: 'Roots')], x, x: -3..3)", "explanation": "Highlights the roots of x^2 - 1 on the curve." }
+    ],
+    "related": ["plot", "layer", "extrema", "vline"]
+  },
+  {
+    "name": "vline",
+    "summary": "Creates a vertical reference line x = value for multi-layer plot([...]) visualizations.",
+    "description": "Draws a vertical dashed or solid reference line with an optional label (such as a distribution mean, median, or evaluation point x₀).",
+    "returns": "Composable `PlotLayerValue`.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "any", "description": "Horizontal coordinate value." },
+      { "name": "label", "kind": "named", "required": false, "type": "string", "description": "Optional label drawn beside the line." },
+      { "name": "color", "kind": "named", "required": false, "type": "string", "description": "Optional CSS stroke color." },
+      { "name": "dashed", "kind": "named", "required": false, "type": "boolean", "default": "true", "description": "Whether the reference line is dashed." }
+    ],
+    "examples": [
+      { "code": "plot([sin(x), vline(pi/2, label: 'π/2')], x, x: 0..pi)", "explanation": "Marks the peak of sin(x) at x = π/2." }
+    ],
+    "related": ["hline", "plot", "layer", "markers"]
+  },
+  {
+    "name": "hline",
+    "summary": "Creates a horizontal reference line y = value for multi-layer plot([...]) visualizations.",
+    "description": "Draws a horizontal dashed or solid reference line with an optional label.",
+    "returns": "Composable `PlotLayerValue`.",
+    "parameters": [
+      { "name": "y", "kind": "positional", "required": true, "type": "any", "description": "Vertical coordinate value." },
+      { "name": "label", "kind": "named", "required": false, "type": "string", "description": "Optional label drawn beside the line." },
+      { "name": "color", "kind": "named", "required": false, "type": "string", "description": "Optional CSS stroke color." },
+      { "name": "dashed", "kind": "named", "required": false, "type": "boolean", "default": "true", "description": "Whether the reference line is dashed." }
+    ],
+    "examples": [
+      { "code": "plot([exp(-x), hline(0.5, label: 'half')], x, x: 0..4)", "explanation": "Marks the y = 0.5 threshold on an exponential decay curve." }
+    ],
+    "related": ["vline", "plot", "layer", "markers"]
   }
 ]

@@ -17,6 +17,7 @@ Function2DDataset sampleFunction2D({
   int baseSamples = 256,
   int maxDepth = 5,
   double width = 2.0,
+  bool visible = true,
   bool dashed = false,
   CurveRenderMode mode = CurveRenderMode.continuous,
   YAxisSide yAxis = YAxisSide.left,
@@ -94,6 +95,7 @@ Function2DDataset sampleFunction2D({
     xs: Float64List.fromList(xs),
     ys: Float64List.fromList(ys),
     color: color,
+    visible: visible,
     width: width,
     dashed: dashed,
     mode: mode,
@@ -117,6 +119,7 @@ Parametric2DDataset sampleParametric2D({
   required String color,
   int samples = 360,
   double width = 2.0,
+  bool visible = true,
   bool dashed = false,
 }) {
   final count = math.max(8, samples);
@@ -145,6 +148,7 @@ Parametric2DDataset sampleParametric2D({
     xs: xs,
     ys: ys,
     color: color,
+    visible: visible,
     width: width,
     dashed: dashed,
   );

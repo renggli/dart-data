@@ -68,8 +68,13 @@ Map<String, Object?> valueToJson(CalcValue value) => switch (value) {
     :final xs,
     :final ys,
     :final bins,
+    :final density,
     :final logX,
     :final logY,
+    :final yLabel,
+    :final y2Label,
+    :final layers,
+    :final distribution,
   ) =>
     {
       'type': 'plot',
@@ -96,9 +101,19 @@ Map<String, Object?> valueToJson(CalcValue value) => switch (value) {
       'xs': ?xs,
       'ys': ?ys,
       'bins': ?bins,
+      if (density) 'density': true,
       if (logX) 'logX': true,
       if (logY) 'logY': true,
+      'yLabel': ?yLabel,
+      'y2Label': ?y2Label,
+      if (layers.isNotEmpty)
+        'layers': [for (final l in layers) _plotLayerToJson(l)],
+      if (distribution != null) 'distribution': valueToJson(distribution),
     },
+  PlotLayerValue(:final layer) => {
+    'type': 'plot_layer',
+    'layer': _plotLayerToJson(layer),
+  },
   InfoValue(:final message, :final title) => {
     'type': 'info',
     'message': message,
@@ -347,8 +362,24 @@ CalcValue valueFromJson(Map<String, Object?> json) {
             ?.map((e) => (e! as num).toDouble())
             .toList(),
         bins: (json['bins'] as num?)?.toInt(),
+        density: json['density'] as bool? ?? false,
         logX: json['logX'] as bool? ?? false,
         logY: json['logY'] as bool? ?? false,
+        yLabel: json['yLabel'] as String?,
+        y2Label: json['y2Label'] as String?,
+        layers: [
+          for (final l in json['layers'] as List<Object?>? ?? const [])
+            _plotLayerFromJson((l! as Map).cast<String, Object?>()),
+        ],
+        distribution: json['distribution'] == null
+            ? null
+            : valueFromJson(
+                (json['distribution']! as Map).cast<String, Object?>(),
+              ) as DistributionValue,
+      );
+    case 'plot_layer':
+      return PlotLayerValue(
+        _plotLayerFromJson((json['layer']! as Map).cast<String, Object?>()),
       );
     case 'info':
       return InfoValue(
@@ -444,6 +475,63 @@ CalcValue valueFromJson(Map<String, Object?> json) {
 }
 
 const int _kMaxSafeInt = 9007199254740991;
+
+Map<String, Object?> _plotLayerToJson(PlotLayer l) => {
+  'kind': l.kind.name,
+  if (l.expr != null) 'expr': l.expr.toString(),
+  if (l.distribution != null) 'distribution': valueToJson(l.distribution!),
+  if (l.distributionCurve != 'pdf') 'distributionCurve': l.distributionCurve,
+  'xs': ?l.xs,
+  'ys': ?l.ys,
+  'markerLabels': ?l.markerLabels,
+  'refValue': ?l.refValue,
+  'label': ?l.label,
+  'color': ?l.color,
+  if (l.mode != 'continuous') 'mode': l.mode,
+  if (l.dashed) 'dashed': true,
+  if (l.fill) 'fill': true,
+  if (l.fillOpacity != 0.2) 'fillOpacity': l.fillOpacity,
+  if (l.fillBaseline != 0.0) 'fillBaseline': l.fillBaseline,
+  if (l.yAxis != 'left') 'yAxis': l.yAxis,
+  if (!l.visible) 'visible': false,
+  if (l.width != 2.0) 'width': l.width,
+  'bins': ?l.bins,
+  if (l.density) 'density': true,
+  if (l.isIntegerX) 'isIntegerX': true,
+};
+
+PlotLayer _plotLayerFromJson(Map<String, Object?> json) => PlotLayer(
+  kind: PlotLayerKind.values.byName(json['kind']! as String),
+  expr: json['expr'] == null ? null : Expr.parse(json['expr']! as String),
+  distribution: json['distribution'] == null
+      ? null
+      : valueFromJson((json['distribution']! as Map).cast<String, Object?>())
+            as DistributionValue,
+  distributionCurve: json['distributionCurve'] as String? ?? 'pdf',
+  xs: (json['xs'] as List<Object?>?)
+      ?.map((e) => (e! as num).toDouble())
+      .toList(),
+  ys: (json['ys'] as List<Object?>?)
+      ?.map((e) => (e! as num).toDouble())
+      .toList(),
+  markerLabels: (json['markerLabels'] as List<Object?>?)
+      ?.map((e) => e as String?)
+      .toList(),
+  refValue: (json['refValue'] as num?)?.toDouble(),
+  label: json['label'] as String?,
+  color: json['color'] as String?,
+  mode: json['mode'] as String? ?? 'continuous',
+  dashed: json['dashed'] as bool? ?? false,
+  fill: json['fill'] as bool? ?? false,
+  fillOpacity: (json['fillOpacity'] as num?)?.toDouble() ?? 0.2,
+  fillBaseline: (json['fillBaseline'] as num?)?.toDouble() ?? 0.0,
+  yAxis: json['yAxis'] as String? ?? 'left',
+  visible: json['visible'] as bool? ?? true,
+  width: (json['width'] as num?)?.toDouble() ?? 2.0,
+  bins: (json['bins'] as num?)?.toInt(),
+  density: json['density'] as bool? ?? false,
+  isIntegerX: json['isIntegerX'] as bool? ?? false,
+);
 
 Map<String, Object?> _vectorToJson(Vector<Expr> vector) {
   final n = vector.length;

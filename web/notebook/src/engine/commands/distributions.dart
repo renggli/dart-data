@@ -950,6 +950,309 @@ buildDistributionPlotSpec(
   );
 }
 
+/// Evaluates a univariate [dist] curve (`'pdf'`, `'cdf'`, `'survival'`,
+/// `'logpdf'`, or `'hazard'`) numerically over [explicitRange] or its default
+/// plotting window.
+({
+  List<double> xs,
+  List<double> ys,
+  double minX,
+  double maxX,
+  bool isDiscrete,
+  String defaultMode,
+})
+sampleDistributionCurve(
+  DistributionValue dist, {
+  String curve = 'pdf',
+  ({double start, double end})? explicitRange,
+  int samples = 240,
+}) {
+  if (dist.family == DistributionFamily.multivariate) {
+    throw ArgumentBindingException(
+      '1D curve layer($curve) requires a univariate distribution (got ${dist.displayName})',
+    );
+  }
+  if (_hasSymbolicParams(dist)) {
+    throw ArgumentBindingException(
+      'Cannot plot ${dist.displayName} with symbolic parameters; supply numeric parameters first.',
+    );
+  }
+  final concrete = _instantiateUnivariate(dist);
+  final bounds = explicitRange ?? _defaultPlotBounds(concrete);
+
+  double evalAt(double x) {
+    if (concrete is ContinuousDistribution) {
+      return switch (curve) {
+        'cdf' => concrete.cumulativeProbability(x),
+        'survival' => concrete.survival(x),
+        'logpdf' => concrete.logProbability(x),
+        'hazard' => () {
+          final s = concrete.survival(x);
+          if (s <= 1e-15) return double.nan;
+          return concrete.probability(x) / s;
+        }(),
+        _ => concrete.probability(x),
+      };
+    }
+    if (concrete is DiscreteDistribution) {
+      final k = x.round();
+      return switch (curve) {
+        'cdf' => concrete.cumulativeProbability(k),
+        'survival' => concrete.survival(k),
+        'logpdf' => concrete.logProbability(k),
+        'hazard' => () {
+          final s = concrete.survival(k);
+          if (s <= 1e-15) return double.nan;
+          return concrete.probability(k) / s;
+        }(),
+        _ => concrete.probability(k),
+      };
+    }
+    return double.nan;
+  }
+
+  if (concrete is DegenerateDistribution) {
+    final k = concrete.k;
+    if (curve == 'cdf' || curve == 'survival') {
+      final lo = bounds.start;
+      final hi = bounds.end;
+      final xs = <double>[lo, k - 1e-6, k, hi];
+      final ys = curve == 'cdf'
+          ? <double>[0.0, 0.0, 1.0, 1.0]
+          : <double>[1.0, 1.0, 0.0, 0.0];
+      return (
+        xs: xs,
+        ys: ys,
+        minX: lo,
+        maxX: hi,
+        isDiscrete: false,
+        defaultMode: 'step',
+      );
+    }
+    return (
+      xs: [k],
+      ys: [if (curve == 'logpdf') 0.0 else 1.0],
+      minX: bounds.start,
+      maxX: bounds.end,
+      isDiscrete: true,
+      defaultMode: 'stem',
+    );
+  }
+
+  if (concrete is DiscreteDistribution) {
+    final rangeLo = bounds.start.floor();
+    final rangeHi = bounds.end.ceil();
+    var lo = math.max(concrete.lowerBound, rangeLo);
+    var hi = math.min(concrete.upperBound, rangeHi);
+    if (lo > hi) {
+      lo = rangeLo;
+      hi = math.max(rangeLo, rangeHi);
+    }
+    final span = hi - lo;
+    final step = span > 200 ? (span / 200).ceil() : 1;
+    final xs = <double>[];
+    final ys = <double>[];
+    for (var k = lo; k <= hi; k += step) {
+      final y = evalAt(k.toDouble());
+      xs.add(k.toDouble());
+      ys.add(y.isFinite ? y : double.nan);
+    }
+    final isStep = curve == 'cdf' || curve == 'survival';
+    return (
+      xs: xs,
+      ys: ys,
+      minX: lo.toDouble() - 0.5,
+      maxX: hi.toDouble() + 0.5,
+      isDiscrete: true,
+      defaultMode: isStep ? 'step' : 'stem',
+    );
+  }
+
+  final n = samples.clamp(32, 800);
+  final lo = bounds.start;
+  final hi = bounds.end;
+  final span = hi - lo;
+  final xs = <double>[];
+  final ys = <double>[];
+  for (var i = 0; i <= n; i++) {
+    final x = lo + span * (i / n);
+    final y = evalAt(x);
+    xs.add(x);
+    ys.add(y.isFinite ? y : double.nan);
+  }
+  return (
+    xs: xs,
+    ys: ys,
+    minX: lo,
+    maxX: hi,
+    isDiscrete: false,
+    defaultMode: 'continuous',
+  );
+}
+
+/// Builds a 2D scalar density field for any of the 5 multivariate
+/// distributions (bivariate Normal/Student-t, 3D Dirichlet simplex,
+/// 3-category Multinomial simplex, or 2×2 Wishart diagonal slice).
+({
+  double Function(double x, double y) fn,
+  double minX,
+  double maxX,
+  double minY,
+  double maxY,
+  String xLabel,
+  String yLabel,
+  String zLabel,
+})
+buildMultivariateDistributionField(
+  DistributionValue dist, {
+  ({double start, double end})? xRange,
+  ({double start, double end})? yRange,
+}) {
+  if (dist.family != DistributionFamily.multivariate) {
+    throw ArgumentBindingException(
+      'Expected a multivariate distribution (got ${dist.displayName})',
+    );
+  }
+  if (_hasSymbolicParams(dist)) {
+    throw ArgumentBindingException(
+      'Cannot plot ${dist.displayName} with symbolic parameters; supply numeric parameters first.',
+    );
+  }
+  final concrete = _instantiateDistribution(dist);
+
+  if (concrete is MultivariateNormalDistribution ||
+      concrete is MultivariateStudentDistribution) {
+    final mv = concrete as MultivariateDistribution<double>;
+    if (mv.dimensions != 2) {
+      throw ArgumentBindingException(
+        'Direct 2D/3D plotting requires a 2D ${dist.displayName} (got dimension ${mv.dimensions})',
+      );
+    }
+    final m = mv.mean;
+    final cov = mv.covariance;
+    final s0 = cov.getUnchecked(0, 0).isFinite && cov.getUnchecked(0, 0) > 0
+        ? math.sqrt(cov.getUnchecked(0, 0))
+        : 1.0;
+    final s1 = cov.getUnchecked(1, 1).isFinite && cov.getUnchecked(1, 1) > 0
+        ? math.sqrt(cov.getUnchecked(1, 1))
+        : 1.0;
+    final m0 = m.getUnchecked(0).isFinite ? m.getUnchecked(0) : 0.0;
+    final m1 = m.getUnchecked(1).isFinite ? m.getUnchecked(1) : 0.0;
+    return (
+      fn: (x, y) {
+        final v = mv.probability(
+          Vector<double>.fromList([x, y], type: DataType.float64),
+        );
+        return v.isFinite ? v : double.nan;
+      },
+      minX: xRange?.start ?? (m0 - 3.5 * s0),
+      maxX: xRange?.end ?? (m0 + 3.5 * s0),
+      minY: yRange?.start ?? (m1 - 3.5 * s1),
+      maxY: yRange?.end ?? (m1 + 3.5 * s1),
+      xLabel: 'x₁',
+      yLabel: 'x₂',
+      zLabel: 'f(x₁, x₂)',
+    );
+  }
+
+  if (concrete is DirichletDistribution) {
+    if (concrete.dimensions != 3) {
+      throw ArgumentBindingException(
+        'Direct 2-simplex plotting requires a 3-component DirichletDistribution (got dimension ${concrete.dimensions})',
+      );
+    }
+    return (
+      fn: (x, y) {
+        final z = 1.0 - x - y;
+        if (x <= 1e-4 || y <= 1e-4 || z <= 1e-4) return double.nan;
+        final v = concrete.probability(
+          Vector<double>.fromList([x, y, z], type: DataType.float64),
+        );
+        return v.isFinite ? v : double.nan;
+      },
+      minX: xRange?.start ?? 0.0,
+      maxX: xRange?.end ?? 1.0,
+      minY: yRange?.start ?? 0.0,
+      maxY: yRange?.end ?? 1.0,
+      xLabel: 'x₁',
+      yLabel: 'x₂',
+      zLabel: 'f(x₁, x₂, 1−x₁−x₂)',
+    );
+  }
+
+  if (concrete is MultinomialDistribution) {
+    if (concrete.dimensions != 3) {
+      throw ArgumentBindingException(
+        'Direct 2-simplex plotting requires a 3-category MultinomialDistribution (got dimension ${concrete.dimensions})',
+      );
+    }
+    final n = concrete.trials;
+    return (
+      fn: (x, y) {
+        final k1 = x.round();
+        final k2 = y.round();
+        final k3 = n - k1 - k2;
+        if (k1 < 0 || k2 < 0 || k3 < 0) return double.nan;
+        final v = concrete.probability(
+          Vector<int>.fromList([k1, k2, k3], type: DataType.int32),
+        );
+        return v.isFinite ? v : double.nan;
+      },
+      minX: xRange?.start ?? 0.0,
+      maxX: xRange?.end ?? n.toDouble(),
+      minY: yRange?.start ?? 0.0,
+      maxY: yRange?.end ?? n.toDouble(),
+      xLabel: 'k₁',
+      yLabel: 'k₂',
+      zLabel: 'P(k₁, k₂, n−k₁−k₂)',
+    );
+  }
+
+  if (concrete is WishartDistribution) {
+    final scale = concrete.scale;
+    if (scale.rowCount != 2) {
+      throw ArgumentBindingException(
+        'Direct 2D diagonal-slice plotting requires a 2×2 WishartDistribution (got ${scale.rowCount}×${scale.columnCount})',
+      );
+    }
+    final v11 = scale.getUnchecked(0, 0);
+    final v22 = scale.getUnchecked(1, 1);
+    final v12 = scale.getUnchecked(0, 1);
+    final rho = (v11 > 0 && v22 > 0)
+        ? (v12 / math.sqrt(v11 * v22)).clamp(-0.95, 0.95)
+        : 0.0;
+    final meanMat = concrete.mean;
+    final varMat = concrete.variance;
+    final m11 = meanMat.getUnchecked(0, 0);
+    final m22 = meanMat.getUnchecked(1, 1);
+    final s11 = math.sqrt(math.max(1e-6, varMat.getUnchecked(0, 0)));
+    final s22 = math.sqrt(math.max(1e-6, varMat.getUnchecked(1, 1)));
+    return (
+      fn: (w11, w22) {
+        if (w11 <= 1e-4 || w22 <= 1e-4) return double.nan;
+        final w12 = rho * math.sqrt(w11 * w22);
+        final w = Matrix<double>.fromRows([
+          [w11, w12],
+          [w12, w22],
+        ], type: DataType.float64);
+        final v = concrete.probability(w);
+        return v.isFinite ? v : double.nan;
+      },
+      minX: xRange?.start ?? 0.1,
+      maxX: xRange?.end ?? math.max(2.0, m11 + 3.2 * s11),
+      minY: yRange?.start ?? 0.1,
+      maxY: yRange?.end ?? math.max(2.0, m22 + 3.2 * s22),
+      xLabel: 'W₁₁',
+      yLabel: 'W₂₂',
+      zLabel: 'f(W)',
+    );
+  }
+
+  throw ArgumentBindingException(
+    'Direct multivariate plotting is not supported for ${dist.displayName}',
+  );
+}
+
 // -----------------------------------------------------------------------------
 // Evaluation of pdf, logpdf, cdf, survival, mode, skewness, kurtosis, sample, fit
 // -----------------------------------------------------------------------------
