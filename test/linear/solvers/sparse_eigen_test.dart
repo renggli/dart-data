@@ -220,6 +220,29 @@ void main() {
       }
     });
 
+    test('handles minimal subspaceSize without index errors', () {
+      final a = Matrix<double>.generate(
+        10,
+        10,
+        (r, c) => r == c ? (r + 1.0) : (c == r + 1 ? 0.5 : 0.0),
+        type: DataType.float64,
+      );
+      final eigRes = eigs(a, k: 1, subspaceSize: 2);
+      check(eigRes.converged).isTrue;
+      check(eigRes.eigenvalues.first.a).isCloseTo(10.0, 1e-6);
+
+      final sym = Matrix<double>.diagonal(
+        Vector<double>.fromList([1.0, 2.0, 3.0, 4.0, 5.0, 6.0]),
+      );
+      final symRes = eigs(sym, k: 1, symmetric: true, subspaceSize: 2);
+      check(symRes.converged).isTrue;
+      check(symRes.eigenvalues.first.a).isCloseTo(6.0, 1e-8);
+
+      final svdRes = svds(a, k: 1, subspaceSize: 2);
+      check(svdRes.converged).isTrue;
+      check(svdRes.s[0]).isCloseTo(a.svd().s[0], 1e-6);
+    });
+
     test('validates arguments', () {
       final a = Matrix<double>.filled(4, 6, 1.0, type: DataType.float64);
       check(() => svds(a, k: 0)).throws<ArgumentError>();

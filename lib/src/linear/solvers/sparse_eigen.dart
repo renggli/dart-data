@@ -142,7 +142,7 @@ SparseEigenResult eigs(
   }
 
   final m = subspaceSize ?? math.min(n, math.max(2 * k + 4, 20));
-  final effM = m.clamp(math.min(n, k + 1), n).toInt();
+  final effM = m.clamp(math.min(n, math.max(k + 2, 3)), n).toInt();
 
   if (symmetric) {
     return _lanczosSymmetric(
@@ -223,7 +223,7 @@ TruncatedSvdResult svds(
   }
 
   final workDim = (subspaceSize ?? math.min(minDim, math.max(2 * k + 4, 20)))
-      .clamp(math.min(minDim, k + 1), minDim)
+      .clamp(math.min(minDim, math.max(k + 2, 3)), minDim)
       .toInt();
   return _irlba(
     a,
@@ -371,8 +371,11 @@ SparseEigenResult _lanczosSymmetric(
     }
 
     // Thick-restart keeping p = min(activeSize - 2, max(k + 2, activeSize ~/ 2))
-    // Ritz vectors.
-    final p = math.min(activeSize - 2, math.max(k + 2, activeSize ~/ 2));
+    // Ritz vectors (at least 1).
+    final p = math.max(
+      1,
+      math.min(activeSize - 2, math.max(k + 2, activeSize ~/ 2)),
+    );
     final newBasis = List<Float64List>.generate(p + 1, (_) => Float64List(n));
     for (var j = 0; j < p; j++) {
       final col = order[j];
@@ -606,7 +609,10 @@ SparseEigenResult _arnoldiGeneral(
 
     // Implicitly Restarted Arnoldi (IRA): apply shifts for unwanted Ritz values
     // keeping p desired directions (never splitting a complex conjugate pair).
-    var p = math.min(activeSize - 2, math.max(k + 2, activeSize ~/ 2));
+    var p = math.max(
+      1,
+      math.min(activeSize - 2, math.max(k + 2, activeSize ~/ 2)),
+    );
     if (p > 0 && p < activeSize) {
       final lastKept = vals[order[p - 1]];
       final firstDrop = vals[order[p]];
@@ -616,7 +622,7 @@ SparseEigenResult _arnoldiGeneral(
         p = math.min(activeSize - 1, p + 1);
       }
     }
-    if (p >= activeSize) p = activeSize - 1;
+    if (p >= activeSize) p = math.max(1, activeSize - 1);
 
     final shifts = [for (var i = p; i < activeSize; i++) vals[order[i]]];
     final qAccum = _applyImplicitArnoldiShifts(activeSize, m, h, shifts);
@@ -650,27 +656,34 @@ SparseEigenResult _arnoldiGeneral(
       fNext[i] += qLast * f[i];
     }
 
-    // Reorthogonalize new basis & residual for long-run stability.
-    for (var col = 0; col < p; col++) {
-      basis[col].setAll(0, newBasis[col]);
-    }
-    _reorthogonalize(fNext, basis, p);
+    // Reorthogonalize residual against newBasis before committing basis updates
+    // so an early invariant-subspace break preserves `basis` matching
+    // `lastRitzVecs`.
+    _reorthogonalize(fNext, newBasis, p);
     final fNorm = _norm2(fNext);
+    final Float64List nextDir;
+    final double nextSubdiag;
     if (fNorm <= 1e-14) {
-      final fresh = _orthogonalRandom(basis, p, n, iter * 1013 + p);
+      final fresh = _orthogonalRandom(newBasis, p, n, iter * 1013 + p);
       if (fresh == null) {
         converged = true;
         break;
       }
-      basis[p].setAll(0, fresh);
-      h[p * m + p - 1] = 0.0;
+      nextDir = fresh;
+      nextSubdiag = 0.0;
     } else {
       final invF = 1.0 / fNorm;
+      nextDir = Float64List(n);
       for (var i = 0; i < n; i++) {
-        basis[p][i] = fNext[i] * invF;
+        nextDir[i] = fNext[i] * invF;
       }
-      h[p * m + p - 1] = fNorm;
+      nextSubdiag = fNorm;
     }
+    for (var col = 0; col < p; col++) {
+      basis[col].setAll(0, newBasis[col]);
+    }
+    basis[p].setAll(0, nextDir);
+    h[p * m + p - 1] = nextSubdiag;
     // Zero columns p..m-1 of H before resuming Arnoldi.
     for (var row = 0; row < m; row++) {
       for (var col = p; col < m; col++) {
@@ -1041,8 +1054,11 @@ TruncatedSvdResult _irlba(
       break;
     }
 
-    // Thick-restart keeping top p singular triplets.
-    final p = math.min(activeSize - 2, math.max(k + 2, activeSize ~/ 2));
+    // Thick-restart keeping top p singular triplets (at least 1).
+    final p = math.max(
+      1,
+      math.min(activeSize - 2, math.max(k + 2, activeSize ~/ 2)),
+    );
     final newU = List<Float64List>.generate(p, (_) => Float64List(rows));
     final newV = List<Float64List>.generate(p + 1, (_) => Float64List(cols));
     for (var j = 0; j < p; j++) {

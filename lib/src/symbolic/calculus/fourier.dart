@@ -427,17 +427,27 @@ Expr? _fourierPiecewise(
   final wVar = Variable(freqVar);
   final tVar = Variable(timeVar);
 
-  // Case A: causal t >= 0 or t > 0 with exp(-a * t) (a > 0).
+  // Split constant (time-independent) factor from branch expression so scaled
+  // causal/anti-causal exponentials (e.g. `2*pi * exp(-a*t)`) match cleanly.
+  final (branchConst, branchDep) = _splitConstAndDependent(
+    expr,
+    timeVar,
+    assumptions,
+  );
+
+  // Case A: causal t >= 0 or t > 0 with c * exp(-a * t + b) (a > 0).
   if ((relation.op == RelationalOp.greaterEqual ||
           relation.op == RelationalOp.greaterThan) &&
       relation.left == tVar &&
       _isZero(relation.right)) {
-    if (expr case Pow(base: final b, exponent: final exp)
+    if (branchDep case Pow(base: final b, exponent: final exp)
         when b == Constant.e) {
       if (exp.matchLinear(timeVar) case (:final a, :final b)) {
         final decay = (-a).simplify(assumptions: assumptions);
         if (_isPositive(decay, oracle)) {
-          final scale = _isZero(b) ? IntegerNumber.one : Pow.of(Constant.e, b);
+          final scale = _isZero(b)
+              ? branchConst
+              : branchConst * Pow.of(Constant.e, b);
           return (scale / (decay + ComplexNumber.i * wVar)).simplify(
             assumptions: assumptions,
           );
@@ -446,16 +456,18 @@ Expr? _fourierPiecewise(
     }
   }
 
-  // Case B: anti-causal t <= 0 or t < 0 with exp(a * t) (a > 0).
+  // Case B: anti-causal t <= 0 or t < 0 with c * exp(a * t + b) (a > 0).
   if ((relation.op == RelationalOp.lessEqual ||
           relation.op == RelationalOp.lessThan) &&
       relation.left == tVar &&
       _isZero(relation.right)) {
-    if (expr case Pow(base: final b, exponent: final exp)
+    if (branchDep case Pow(base: final b, exponent: final exp)
         when b == Constant.e) {
       if (exp.matchLinear(timeVar) case (:final a, :final b)) {
         if (_isPositive(a, oracle)) {
-          final scale = _isZero(b) ? IntegerNumber.one : Pow.of(Constant.e, b);
+          final scale = _isZero(b)
+              ? branchConst
+              : branchConst * Pow.of(Constant.e, b);
           return (scale / (a - ComplexNumber.i * wVar)).simplify(
             assumptions: assumptions,
           );
@@ -796,6 +808,34 @@ Expr? _fourierQuadraticPole(
     b: b.simplify(assumptions: assumptions),
     c: c.simplify(assumptions: assumptions),
   );
+}
+
+(Expr, Expr) _splitConstAndDependent(
+  Expr expr,
+  String variable,
+  Assumptions assumptions,
+) {
+  if (!expr.dependsOn(variable)) return (expr, IntegerNumber.one);
+  if (expr is Mul) {
+    final constFactors = <Expr>[];
+    final depFactors = <Expr>[];
+    for (final f in expr.factors) {
+      if (f.dependsOn(variable)) {
+        depFactors.add(f);
+      } else {
+        constFactors.add(f);
+      }
+    }
+    if (constFactors.isNotEmpty) {
+      return (
+        Mul.of(constFactors).simplify(assumptions: assumptions),
+        depFactors.isEmpty
+            ? IntegerNumber.one
+            : Mul.of(depFactors).simplify(assumptions: assumptions),
+      );
+    }
+  }
+  return (IntegerNumber.one, expr);
 }
 
 bool _isPositive(Expr expr, DomainOracle oracle) =>

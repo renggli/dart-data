@@ -677,7 +677,7 @@ _SolverResult _bdf2({
       if (!resNorm.isFinite) break;
       final newtonTol =
           0.1 * (absoluteTolerance + relativeTolerance * y1.norm());
-      if (resNorm < newtonTol) {
+      if (massMatrix == null && resNorm < newtonTol) {
         stepConverged = true;
         break;
       }
@@ -718,7 +718,14 @@ _SolverResult _bdf2({
     }
 
     final f1Final = f(t1, y1);
-    final errorVec = (f1Final - f0)..scaleInPlace(0.5 * step.abs());
+    var errorVec = (f1Final - f0)..scaleInPlace(0.5 * step.abs());
+    if (massMatrix != null && mat != null) {
+      try {
+        errorVec = mat.solveVector(errorVec);
+      } on StateError {
+        // Keep raw residual estimate if factorization is singular.
+      }
+    }
     var maxErrorRatio = 0.0;
     for (var i = 0; i < dim; i++) {
       final y1i = y1.getUnchecked(i);
@@ -739,13 +746,17 @@ _SolverResult _bdf2({
 
     if (maxErrorRatio <= 1.0) {
       if (events.isNotEmpty || recordDense) {
+        final slope0 = massMatrix != null
+            ? (y1 - y0).scale(1.0 / (t1 - currentTime))
+            : f0;
+        final slope1 = massMatrix != null ? slope0 : f1Final;
         final seg = CubicHermiteSegment(
           currentTime,
           t1,
           y0.copy(),
           y1.copy(),
-          f0,
-          f1Final,
+          slope0,
+          slope1,
         );
         if (events.isNotEmpty) {
           final scan = detectStepEvents(
@@ -875,7 +886,7 @@ _SolverResult _bdf2({
       if (!resNorm.isFinite) break;
       final newtonTol =
           0.1 * (absoluteTolerance + relativeTolerance * yNext.norm());
-      if (resNorm < newtonTol) {
+      if (massMatrix == null && resNorm < newtonTol) {
         stepConverged = true;
         break;
       }
@@ -918,7 +929,14 @@ _SolverResult _bdf2({
 
     final fNextFinal = f(tNext, yNext);
     final d2f = fNextFinal - fN.scale(1.0 + omega) + fPrev.scale(omega);
-    final errorVec = d2f..scaleInPlace((2.0 / 9.0) * step.abs());
+    var errorVec = d2f..scaleInPlace((2.0 / 9.0) * step.abs());
+    if (massMatrix != null && cachedMat != null) {
+      try {
+        errorVec = cachedMat.solveVector(errorVec);
+      } on StateError {
+        // Keep raw estimate if factorization is singular.
+      }
+    }
 
     var maxErrorRatio = 0.0;
     for (var i = 0; i < dim; i++) {
@@ -940,13 +958,17 @@ _SolverResult _bdf2({
 
     if (maxErrorRatio <= 1.0) {
       if (events.isNotEmpty || recordDense) {
+        final slopeN = massMatrix != null
+            ? (yNext - yN).scale(1.0 / (tNext - currentTime))
+            : fN;
+        final slopeNext = massMatrix != null ? slopeN : fNextFinal;
         final seg = CubicHermiteSegment(
           currentTime,
           tNext,
           yN.copy(),
           yNext.copy(),
-          fN,
-          fNextFinal,
+          slopeN,
+          slopeNext,
         );
         if (events.isNotEmpty) {
           final scan = detectStepEvents(

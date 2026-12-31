@@ -179,4 +179,34 @@ void main() {
       ).throws<ArgumentError>();
     });
   });
+
+  group('solveQuadraticProgram positive-semidefinite edge cases', () {
+    test('solves unconstrained PSD QP when c lies in range(Q)', () {
+      final res = solveQuadraticProgram(
+        q: Matrix<double>.fromRows([
+          [2.0, 0.0],
+          [0.0, 0.0],
+        ]),
+        c: Vector<double>.fromList([-4.0, 0.0]),
+      );
+      check(res.status).equals(QuadraticProgramStatus.optimal);
+      check(res.x![0]).isCloseTo(2.0, 1e-9);
+      check(res.x![1]).isCloseTo(0.0, 1e-9);
+      check(res.objectiveValue!).isCloseTo(-4.0, 1e-9);
+    });
+
+    test(
+      'detects unbounded unconstrained PSD QP when c is outside range(Q)',
+      () {
+        final res = solveQuadraticProgram(
+          q: Matrix<double>.fromRows([
+            [2.0, 0.0],
+            [0.0, 0.0],
+          ]),
+          c: Vector<double>.fromList([-4.0, -1.0]),
+        );
+        check(res.status).equals(QuadraticProgramStatus.unbounded);
+      },
+    );
+  });
 }

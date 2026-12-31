@@ -83,7 +83,7 @@ final class BvpSolution {
 ///
 /// ```dart
 /// // Solve y'' + y = 0 with y(0) = 0, y(pi / 2) = 1 => y(x) = sin(x).
-/// final mesh = linearSpaced(0.0, math.pi / 2, 6);
+/// final mesh = linearSpaced(0.0, math.pi / 2, count: 6).toList();
 /// final guess = [for (var i = 0; i < mesh.length; i++) Vector.fromList([0.5, 0.5])];
 /// final sol = solveBvp(
 ///   f: (x, y) => Vector.fromList([y[1], -y[0]]),

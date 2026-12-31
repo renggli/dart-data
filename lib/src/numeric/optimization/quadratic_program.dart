@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../../linear/decomposition/lu.dart';
+import '../../linear/decomposition/svd.dart';
 import '../../linear/matrix.dart';
 import '../../linear/vector.dart';
 import '../../type/data_type.dart';
@@ -238,13 +239,40 @@ QuadraticProgramResult solveQuadraticProgram({
   // Fast path: unconstrained QP.
   if (eqRows.isEmpty && ineqRows.isEmpty) {
     final lu = LuDecomposition<double>(qSym);
-    if (!lu.isNonsingular) {
-      return const QuadraticProgramResult(
-        status: QuadraticProgramStatus.unbounded,
-        iterations: 1,
-      );
+    final Vector<double> xOpt;
+    if (lu.isNonsingular) {
+      xOpt = lu.solveVector(c.scale(-1.0));
+    } else {
+      // Positive-semidefinite Q: finite minimum exists iff Q * x = -c is
+      // consistent (c in range(Q)).
+      final svd = SingularValueDecomposition(qSym);
+      final s = svd.s;
+      final sMax = s.length > 0 ? s.getUnchecked(0).abs() : 0.0;
+      final cutoff = sMax * 1e-12;
+      final u = svd.u;
+      final v = svd.v;
+      final xBuf = List<double>.filled(n, 0.0);
+      for (var k = 0; k < s.length; k++) {
+        final sk = s.getUnchecked(k);
+        if (sk.abs() <= cutoff) continue;
+        var utNegC = 0.0;
+        for (var i = 0; i < n; i++) {
+          utNegC -= u.getUnchecked(i, k) * c.getUnchecked(i);
+        }
+        final coeff = utNegC / sk;
+        for (var i = 0; i < n; i++) {
+          xBuf[i] += coeff * v.getUnchecked(i, k);
+        }
+      }
+      xOpt = Vector<double>.fromList(xBuf, type: DataType.float64);
+      final residual = (qSym.apply(xOpt) + c).norm();
+      if (residual > tolerance * (1.0 + c.norm())) {
+        return const QuadraticProgramResult(
+          status: QuadraticProgramStatus.unbounded,
+          iterations: 1,
+        );
+      }
     }
-    final xOpt = lu.solveVector(c.scale(-1.0));
     return QuadraticProgramResult(
       status: QuadraticProgramStatus.optimal,
       x: xOpt,
@@ -413,7 +441,7 @@ QuadraticProgramResult solveQuadraticProgram({
     }
 
     x = x + p.scale(alpha);
-    if (blockingIdx >= 0 && alpha < 1.0) {
+    if (blockingIdx >= 0 && (alpha < 1.0 || pQp <= tolerance)) {
       final basis = <List<double>>[
         for (final idx in activeEqIndices) eqRows[idx],
         for (final idx in activeIneq) ineqRows[idx],

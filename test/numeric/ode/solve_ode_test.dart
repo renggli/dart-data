@@ -739,5 +739,42 @@ void main() {
         ),
       ).throws<ArgumentError>();
     });
+
+    test('solves stiff Robertson index-1 DAE with both radau5 and bdf2', () {
+      final m = Matrix<double>.fromRows([
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [0.0, 0.0, 0.0],
+      ]);
+      Vector<double> robertson(double t, Vector<double> y) {
+        final y1 = y[0], y2 = y[1], y3 = y[2];
+        return Vector<double>.fromList([
+          -0.04 * y1 + 1e4 * y2 * y3,
+          0.04 * y1 - 1e4 * y2 * y3 - 3e7 * y2 * y2,
+          y1 + y2 + y3 - 1.0,
+        ], type: DataType.float64);
+      }
+
+      for (final method in const [OdeMethod.radau5, OdeMethod.bdf2]) {
+        final sol = solveOde(
+          f: robertson,
+          t0: 0.0,
+          tEnd: 1.0,
+          y0: Vector<double>.fromList([1.0, 0.0, 0.0], type: DataType.float64),
+          method: method,
+          massMatrix: m,
+          relativeTolerance: 1e-6,
+          absoluteTolerance: 1e-9,
+          maxSteps: 5000,
+        );
+        check(sol.converged, because: '$method').isTrue;
+        check(sol.t.last, because: '$method tEnd').isCloseTo(1.0, 1e-12);
+        check(sol.last[0], because: '$method y1').isCloseTo(0.96646, 2e-4);
+        check(
+          sol.last[0] + sol.last[1] + sol.last[2] - 1.0,
+          because: '$method algebraic invariant',
+        ).isCloseTo(0.0, 1e-6);
+      }
+    });
   });
 }

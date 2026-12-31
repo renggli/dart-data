@@ -194,6 +194,19 @@ Follow-up prose.
       check(html).contains('<circle cx=');
       check(html).contains('<polygon points=');
       check(html.contains('Plot: <code>')).isFalse;
+
+      // Duplicate plots must receive distinct deterministic clipPath IDs.
+      final dupDoc = NotebookDocument();
+      final p = eval.evaluate('plot(sin(x), x, x: 0..pi)').value as PlotValue;
+      dupDoc.insertMathCell('plot(sin(x), x, x: 0..pi)').value = p;
+      dupDoc.insertMathCell('plot(sin(x), x, x: 0..pi)').value = p;
+      final dupHtml = NotebookExporter.toHtml(dupDoc, title: 'Dup');
+      final clipIds = RegExp(r'clipPath id="([^"]+)"')
+          .allMatches(dupHtml)
+          .map((m) => m.group(1)!)
+          .toList();
+      check(clipIds.length).equals(2);
+      check(clipIds.toSet().length).equals(2);
     });
   });
 }

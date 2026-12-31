@@ -39,7 +39,9 @@ abstract final class NotebookExporter {
             '<pre class="input"><span class="id">r[$id]</span><code>${escapeHtml(source)}</code></pre>',
           );
           if (value != null && !(value is InfoValue && value.message.isEmpty)) {
-            body.writeln('<div class="output">${_htmlOutput(value)}</div>');
+            body.writeln(
+              '<div class="output">${_htmlOutput(value, clipIdPrefix: 'nb-plot-r$id')}</div>',
+            );
           }
           body.writeln('</section>');
       }
@@ -122,13 +124,16 @@ ${body.toString().trimRight()}
     return buf.toString();
   }
 
-  static String _htmlOutput(CalcValue value) => switch (value) {
+  static String _htmlOutput(
+    CalcValue value, {
+    String clipIdPrefix = 'nb-plot',
+  }) => switch (value) {
     ErrorValue(:final message) =>
       '<pre class="output-error">${escapeHtml(message)}</pre>',
     InfoValue(:final message, :final title) =>
       '<pre class="output-info">${title != null && title.isNotEmpty ? '<strong>${escapeHtml(title)}</strong>\n' : ''}${escapeHtml(message)}</pre>',
     PlotValue() =>
-      '<figure class="output-plot">${renderPlotToSvg(value)}</figure>',
+      '<figure class="output-plot">${renderPlotToSvg(value, clipIdPrefix: clipIdPrefix)}</figure>',
     TableValue(:final dataFrame) => () {
       final maxRows = math.min(dataFrame.rowCount, 50);
       final headers = [

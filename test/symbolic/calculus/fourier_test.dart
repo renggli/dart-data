@@ -131,6 +131,14 @@ void main() {
       final pw = invOnePole as Piecewise;
       check((pw.branches.single.expr - Expr.parse('exp(-2 * t)')).simplify())
           .equals(IntegerNumber.zero);
+
+      // Round-trip FT -> IFT of 1/(2 - i*t) and 1/(2 + i*t) (scaled Piecewise).
+      for (final src in const ['1 / (2 - i * t)', '1 / (2 + i * t)']) {
+        final orig = Expr.parse(src);
+        final ft = orig.fourierTransform('t', 'w');
+        final rt = ft.inverseFourierTransform('w', 't');
+        check((rt - orig).simplify(), because: src).equals(IntegerNumber.zero);
+      }
     });
   });
 }
