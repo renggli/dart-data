@@ -892,6 +892,7 @@ final class IntegerNumber extends RationalNumber {
   int? get asInt => _big == null ? _small : null;
 
   /// Formats this integer without allocating a [BigInt] when in safe range.
+  @internal
   String formatText() => _big == null ? '$_small' : '$_big';
 
   @override
@@ -979,6 +980,7 @@ final class FractionNumber extends RationalNumber {
   bool get isHalf => _bigDen == null && _smallNum == 1 && _smallDen == 2;
 
   /// Formats this fraction as `p/q` without allocating [BigInt]s when safe.
+  @internal
   String formatText() =>
       _bigDen == null ? '$_smallNum/$_smallDen' : '$_bigNum/$_bigDen';
 

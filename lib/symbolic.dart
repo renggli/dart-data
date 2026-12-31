@@ -108,6 +108,7 @@ export 'src/symbolic/ast.dart'
         FunctionDerivativeRule,
         FunctionLatexFormatter,
         FunctionMathMlFormatter,
+        FunctionSpecInternalExtension,
         FunctionTextFormatter,
         OptionalBinaryFunctionSpec,
         RealBinaryEval,

@@ -177,7 +177,7 @@ typedef FunctionMathMlFormatter = String Function(
 /// Descriptor and callable constructor for a symbolic or built-in function.
 sealed class FunctionSpec {
   /// Base const constructor for function descriptors.
-  const new({
+  const new _({
     required this.id,
     required this.name,
     this.params = const ['x'],
@@ -188,10 +188,10 @@ sealed class FunctionSpec {
     this.maxArity = 1,
     this.latexName,
     this.mathMlName,
-    this.derivativeRule,
-    this.customText,
-    this.customLatex,
-    this.customMathMl,
+    this._derivativeRule,
+    this._customText,
+    this._customLatex,
+    this._customMathMl,
   });
 
   /// Creates an uninterpreted symbolic function descriptor `name(args...)`.
@@ -229,16 +229,16 @@ sealed class FunctionSpec {
 
   /// Exact symbolic differentiation rule (`null` falls back to unevaluated
   /// [Derivative]).
-  final FunctionDerivativeRule? derivativeRule;
+  final FunctionDerivativeRule? _derivativeRule;
 
   /// Optional custom plain-text formatter.
-  final FunctionTextFormatter? customText;
+  final FunctionTextFormatter? _customText;
 
   /// Optional custom LaTeX formatter.
-  final FunctionLatexFormatter? customLatex;
+  final FunctionLatexFormatter? _customLatex;
 
   /// Optional custom MathML formatter.
-  final FunctionMathMlFormatter? customMathMl;
+  final FunctionMathMlFormatter? _customMathMl;
 
   /// Whether this function belongs to special, discrete, or uninterpreted
   /// classes rather than elementary analytic functions.
@@ -264,6 +264,13 @@ sealed class FunctionSpec {
     }
     return Call(this, args);
   }
+}
+
+/// Package-internal differentiation and formatting hooks for [FunctionSpec].
+extension FunctionSpecInternalExtension on FunctionSpec {
+  /// Exact symbolic differentiation rule (`null` falls back to unevaluated
+  /// [Derivative]).
+  FunctionDerivativeRule? get derivativeRule => _derivativeRule;
 
   /// Formats a [Call] with [args] to plain text.
   String formatText(
@@ -271,7 +278,7 @@ sealed class FunctionSpec {
     int decimalPlaces,
     TextChildFormatter formatChild,
   ) {
-    if (customText case final custom?) {
+    if (_customText case final custom?) {
       return custom(args, decimalPlaces, formatChild);
     }
     return '$name(${args.map((a) => formatChild(a, 0, decimalPlaces)).join(', ')})';
@@ -284,7 +291,12 @@ sealed class FunctionSpec {
     RichChildFormatter formatChild,
     RichChildFormatter formatPowBase,
   ) {
-    if (customLatex case final custom?) {
+    if (this is SymbolicFunctionSpec) {
+      final escaped = name.replaceAll('_', r'\_');
+      final op = escaped.length == 1 ? escaped : '\\operatorname{$escaped}';
+      return '$op(${args.map((a) => formatChild(a, decimalPlaces)).join(', ')})';
+    }
+    if (_customLatex case final custom?) {
       return custom(args, decimalPlaces, formatChild, formatPowBase);
     }
     final op = latexName ?? '\\operatorname{$name}';
@@ -298,7 +310,7 @@ sealed class FunctionSpec {
     RichChildFormatter formatChild,
     RichChildFormatter formatPowBase,
   ) {
-    if (customMathMl case final custom?) {
+    if (_customMathMl case final custom?) {
       return custom(args, decimalPlaces, formatChild, formatPowBase);
     }
     final mi = mathMlName ?? name;
@@ -328,7 +340,7 @@ final class UnaryFunctionSpec extends FunctionSpec {
     super.customText,
     super.customLatex,
     super.customMathMl,
-  }) : super(minArity: 1, maxArity: 1);
+  }) : super._(minArity: 1, maxArity: 1);
 
   /// Real-valued scalar evaluator.
   final RealUnaryEval evalReal;
@@ -367,7 +379,7 @@ final class BinaryFunctionSpec extends FunctionSpec {
     super.customText,
     super.customLatex,
     super.customMathMl,
-  }) : super(minArity: 2, maxArity: 2);
+  }) : super._(minArity: 2, maxArity: 2);
 
   /// Real-valued scalar evaluator.
   final RealBinaryEval evalReal;
@@ -404,7 +416,7 @@ final class OptionalBinaryFunctionSpec extends FunctionSpec {
     super.customText,
     super.customLatex,
     super.customMathMl,
-  }) : super(minArity: 1, maxArity: 2);
+  }) : super._(minArity: 1, maxArity: 2);
 
   /// Real-valued scalar evaluator.
   final RealVariadicEval evalReal;
@@ -441,7 +453,7 @@ final class TernaryFunctionSpec extends FunctionSpec {
     super.customText,
     super.customLatex,
     super.customMathMl,
-  }) : super(minArity: 3, maxArity: 3);
+  }) : super._(minArity: 3, maxArity: 3);
 
   /// Real-valued scalar evaluator.
   final RealTernaryEval evalReal;
@@ -480,7 +492,7 @@ final class VariadicFunctionSpec extends FunctionSpec {
     super.customText,
     super.customLatex,
     super.customMathMl,
-  });
+  }) : super._();
 
   /// Real-valued n-ary evaluator.
   final RealVariadicEval evalReal;
@@ -502,7 +514,7 @@ final class VariadicFunctionSpec extends FunctionSpec {
 final class SymbolicFunctionSpec extends FunctionSpec {
   /// Creates an uninterpreted symbolic function descriptor with [name].
   const new(String name)
-    : super(
+    : super._(
         id: FunctionId.symbolic,
         name: name,
         params: const ['...'],
@@ -522,18 +534,6 @@ final class SymbolicFunctionSpec extends FunctionSpec {
   @override
   Complex evaluateComplex(List<Complex> args) =>
       throw UnsupportedError('Cannot numerically evaluate symbolic $name');
-
-  @override
-  String formatLatex(
-    List<Expr> args,
-    int decimalPlaces,
-    RichChildFormatter formatChild,
-    RichChildFormatter formatPowBase,
-  ) {
-    final escaped = name.replaceAll('_', r'\_');
-    final op = escaped.length == 1 ? escaped : '\\operatorname{$escaped}';
-    return '$op(${args.map((a) => formatChild(a, decimalPlaces)).join(', ')})';
-  }
 
   @override
   bool operator ==(Object other) =>

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:checks/checks.dart';
+import 'package:data/src/symbolic/ast.dart' show FunctionSpecInternalExtension;
 import 'package:data/src/symbolic/functions/special_specs.dart';
 import 'package:data/symbolic.dart';
 import 'package:more/number.dart' show Complex;
