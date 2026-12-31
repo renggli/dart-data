@@ -6,11 +6,10 @@ import '../type/data_type.dart';
 import 'bitmask.dart';
 import 'series.dart';
 
-/// Base columnar series storing 64-bit microsecond temporal values alongside an
-/// optional [ValidityMask].
-abstract base class _MicrosTemporalSeries<T extends Comparable<Object>>
-    extends Series<T> {
-  new({required this.name, required this.microseconds, this.mask})
+/// Sealed base columnar series storing 64-bit microsecond temporal values
+/// alongside an optional [ValidityMask].
+sealed class TemporalSeries<T extends Comparable<Object>> extends Series<T> {
+  new _({required this.name, required this.microseconds, this.mask})
     : length = microseconds.length {
     final m = mask;
     if (m != null && m.length != microseconds.length) {
@@ -202,9 +201,10 @@ abstract base class _MicrosTemporalSeries<T extends Comparable<Object>>
 ///
 /// Input timestamps are normalized to UTC and stored in a compact microsecond
 /// buffer with an optional [ValidityMask] bitmask for nulls.
-final class DateTimeSeries extends _MicrosTemporalSeries<DateTime> {
+final class DateTimeSeries extends TemporalSeries<DateTime> {
   /// Constructs a [DateTimeSeries] from raw epoch [microseconds] storage.
-  new({required super.name, required super.microseconds, super.mask});
+  new({required super.name, required super.microseconds, super.mask})
+    : super._();
 
   /// Constructs a [DateTimeSeries] from nullable [DateTime] values.
   factory fromList(String name, Iterable<DateTime?> list) {
@@ -268,9 +268,10 @@ final class DateTimeSeries extends _MicrosTemporalSeries<DateTime> {
 }
 
 /// Columnar series of [Duration] values stored as 64-bit microsecond integers.
-final class DurationSeries extends _MicrosTemporalSeries<Duration> {
+final class DurationSeries extends TemporalSeries<Duration> {
   /// Constructs a [DurationSeries] from raw [microseconds] storage.
-  new({required super.name, required super.microseconds, super.mask});
+  new({required super.name, required super.microseconds, super.mask})
+    : super._();
 
   /// Constructs a [DurationSeries] from nullable [Duration] values.
   factory fromList(String name, Iterable<Duration?> list) {

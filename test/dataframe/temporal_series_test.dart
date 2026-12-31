@@ -301,5 +301,19 @@ void main() {
       ]);
       check((objDur * 2)[0]).equals(const Duration(seconds: 8));
     });
+
+    test('supports exhaustive switching over sealed TemporalSeries', () {
+      String describe(TemporalSeries<Comparable<Object>> s) => switch (s) {
+        DateTimeSeries() => 'dateTime:${s.length}',
+        DurationSeries() => 'duration:${s.length}',
+      };
+
+      final dt = DateTimeSeries.fromList('ts', [DateTime.utc(2026, 1, 1)]);
+      final dur = DurationSeries.fromList('d', [const Duration(seconds: 1)]);
+      check(dt).isA<TemporalSeries<DateTime>>();
+      check(dur).isA<TemporalSeries<Duration>>();
+      check(describe(dt)).equals('dateTime:1');
+      check(describe(dur)).equals('duration:1');
+    });
   });
 }
