@@ -595,6 +595,15 @@ final class MarkdownParser {
           final num = _readBraceGroup(input, end);
           final den = num != null ? _readBraceGroup(input, num.next) : null;
           if (num != null && den != null) {
+            final deriv = _tryNormalizeLeibnizDerivative(
+              num.content,
+              den.content,
+            );
+            if (deriv != null) {
+              out.write(deriv);
+              i = den.next;
+              continue;
+            }
             out.write(
               '((${_normalizeLatex(num.content)})/(${_normalizeLatex(den.content)}))',
             );
@@ -960,5 +969,34 @@ final class MarkdownParser {
     final body = parseMathSnippet(rest.substring(limits.next).trim());
     if (point == null || body == null) return null;
     return Limit(body, varName, point, direction: direction);
+  }
+
+  static String? _tryNormalizeLeibnizDerivative(String numRaw, String denRaw) {
+    final num = numRaw.replaceAll(r'\mathrm{d}', 'd').trim();
+    final den = denRaw.replaceAll(r'\mathrm{d}', 'd').trim();
+    final denMatch = RegExp(r'^d\s*([a-zA-Z])(?:\^\{?([1-9]\d*)\}?)?$')
+        .firstMatch(den);
+    if (denMatch == null) return null;
+    final varName = denMatch.group(1)!;
+    final order = denMatch.group(2) == null ? 1 : int.parse(denMatch.group(2)!);
+    final String targetRaw;
+    if (order == 1) {
+      final numMatch = RegExp(
+        r'^d(?:\s+([a-zA-Z\\(].*)|([a-zA-Z](?:\([^)]*\))?))$',
+      ).firstMatch(num);
+      if (numMatch == null) return null;
+      targetRaw = (numMatch.group(1) ?? numMatch.group(2))!.trim();
+    } else {
+      final numMatch = RegExp(r'^d\^\{?([1-9]\d*)\}?\s*([a-zA-Z\\(].*)$')
+          .firstMatch(num);
+      if (numMatch == null) return null;
+      if (int.parse(numMatch.group(1)!) != order) return null;
+      targetRaw = numMatch.group(2)!.trim();
+    }
+    if (targetRaw.isEmpty) return null;
+    final target = _normalizeLatex(targetRaw);
+    return order == 1
+        ? 'diff($target, $varName)'
+        : 'diff($target, $varName, $order)';
   }
 }

@@ -58,7 +58,7 @@ String _toMathMl(Expr expr, int decimalPlaces) => switch (expr) {
   ),
   Call(:final spec, :final args) =>
     spec is SymbolicFunctionSpec
-        ? '<mrow><mi>${_escapeXml(spec.name)}</mi><mo>(</mo>${args.map((a) => _toMathMl(a, decimalPlaces)).join('<mo>,</mo>')}<mo>)</mo></mrow>'
+        ? '<mrow>${_formatVariableMathMl(spec.name)}<mo>(</mo>${args.map((a) => _toMathMl(a, decimalPlaces)).join('<mo>,</mo>')}<mo>)</mo></mrow>'
         : spec.formatMathMl(args, decimalPlaces, _toMathMl, _formatPowBase),
   OrderTerm(:final variable, :final order, :final point) =>
     _formatOrderTermMathMl(variable, order, point, decimalPlaces),

@@ -436,6 +436,14 @@ void main() {
         check(OrderTerm('x_1', 2).toMathMl(root: false)).equals(
           '<mrow><mi>O</mi><mo>(</mo><msup><msub><mi>x</mi><mn>1</mn></msub><mn>2</mn></msup><mo>)</mo></mrow>',
         );
+        check(Expr.parse('S_N(x)').toMathMl(root: false)).equals(
+          '<mrow><msub><mi>S</mi><mi>N</mi></msub><mo>(</mo><mi>x</mi><mo>)</mo></mrow>',
+        );
+        check(Expr.parse('f_1(x)').toMathMl(root: false)).equals(
+          '<mrow><msub><mi>f</mi><mn>1</mn></msub><mo>(</mo><mi>x</mi><mo>)</mo></mrow>',
+        );
+        check(Expr.parse('phi(x)').toMathMl(root: false))
+            .equals('<mrow><mi>φ</mi><mo>(</mo><mi>x</mi><mo>)</mo></mrow>');
       },
     );
 

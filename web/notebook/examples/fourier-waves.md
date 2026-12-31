@@ -84,7 +84,11 @@ The dominant positive-frequency component sits at bin `2` with value {{spec[2]}}
 
 ## Digital Filtering & Power Spectral Density
 
-Design a 2nd-order low-pass Butterworth IIR filter (`butterworth`) and a 9-tap windowed-sinc FIR filter (`fir`), apply causal and zero-phase `filter` passes, and estimate the one-sided Welch power spectral density (`psd`):
+Combine a slow `±1` wave with a `±0.5` high-frequency Nyquist ripple across `16` samples, design a 2nd-order low-pass Butterworth IIR filter (`butterworth`) and a 9-tap windowed-sinc FIR filter (`fir`), apply zero-phase and causal `filter` passes to strip the ripple, and inspect both spectral peaks via Welch power spectral density (`psd`):
+
+```math
+noisy := [1.5, 0.5, 1.5, 0.5, 1.5, 0.5, 1.5, 0.5, -0.5, -1.5, -0.5, -1.5, -0.5, -1.5, -0.5, -1.5]
+```
 
 ```math
 bw := butterworth(2, 0.25)
@@ -95,13 +99,13 @@ h := fir(9, 0.3, window: 'hamming')
 ```
 
 ```math
-filter(bw, signal, zeroPhase: true)
+filter(bw, noisy, zeroPhase: true)
 ```
 
 ```math
-filter(h, signal)
+filter(h, noisy)
 ```
 
 ```math
-psd(signal, sampleRate: 8)
+psd(noisy, sampleRate: 16, segmentLength: 8)
 ```

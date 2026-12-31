@@ -105,7 +105,8 @@ void main() {
 
   // 7. Convex Quadratic Programming & Global Optimization
   stdout.writeln('7. Quadratic Programming & Global Optimization');
-  // Minimize (x - 2)^2 + (y - 2)^2 subject to x + y <= 2, x >= 0, y >= 0.
+  // Minimize 1/2 x^T Q x + c^T x = x^2 + y^2 - 4x - 4y (= (x - 2)^2 + (y - 2)^2 - 8)
+  // subject to x + y <= 2, x >= 0, y >= 0 (optimum x = [1, 1], obj = -6).
   final qp = solveQuadraticProgram(
     q: Matrix<double>.fromRows([
       [2.0, 0.0],

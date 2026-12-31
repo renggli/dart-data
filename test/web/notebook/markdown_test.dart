@@ -8,6 +8,7 @@ import 'package:test/scaffolding.dart';
 import '../../../web/notebook/src/engine/evaluator.dart';
 import '../../../web/notebook/src/language/markdown.dart';
 import '../../../web/notebook/src/model/examples.dart';
+import '../../../web/notebook/src/model/export.dart';
 import '../../../web/notebook/src/model/notebook.dart';
 import '../../../web/notebook/src/model/value.dart';
 import '../../../web/notebook/src/ui/markdown_render.dart';
@@ -195,7 +196,33 @@ diff(sin(x), x)
                   html.contains('nb-interp-missing'),
                   because: '${example.id} missing interp: ${cell.source}',
                 ).isFalse;
+                check(
+                  RegExp(r'<mi>[a-zA-Z]+_[a-zA-Z0-9]+</mi>').hasMatch(html),
+                  because: '${example.id} unsubscripted <mi> in: $html',
+                ).isFalse;
+                check(
+                  RegExp(
+                    r'<mi>(alpha|beta|gamma|delta|epsilon|theta|lambda|mu|sigma|omega|phi|psi|tau)</mi>',
+                  ).hasMatch(html),
+                  because: '${example.id} unconverted Greek <mi> in: $html',
+                ).isFalse;
+                check(
+                  html.contains('<mi>dx</mi>') ||
+                      html.contains('<mi>dy</mi>') ||
+                      html.contains('<mi>dt</mi>'),
+                  because: '${example.id} unparsed differential <mi> in: $html',
+                ).isFalse;
             }
+          }
+          final exportedHtml = NotebookExporter.toHtml(doc);
+          final hasPlot = doc.cells.any(
+            (c) => c is MathCell && c.value is PlotValue,
+          );
+          if (hasPlot) {
+            check(
+              exportedHtml,
+              because: '${example.id} standalone HTML export should inline SVG',
+            ).contains('<svg ');
           }
         }
       },
@@ -229,6 +256,9 @@ diff(sin(x), x)
         r'\lim_{x \to 0^+} \frac{1}{x}',
         r'\begin{cases} -x & x < 0 \\ x & x \ge 0 \end{cases}',
         r'f(x) = \begin{cases} 0 & \text{if } x < 0 \\ 1 & \text{otherwise} \end{cases}',
+        r'\frac{dy}{dt}',
+        r'\frac{d^2 f}{dx^2} > 0',
+        r'\frac{d^2 y}{dt^2} + \omega^2 y = 0',
       ];
       for (final snippet in snippets) {
         final parsed = MarkdownParser.parseMathSnippet(snippet);
@@ -251,6 +281,21 @@ diff(sin(x), x)
           r'\begin{cases} -x & x < 0 \\ x & \text{otherwise} \end{cases}',
         ),
       ).isA<Piecewise>();
+      check(MarkdownParser.parseMathSnippet(r'\frac{dy}{dt}'))
+          .equals(Derivative(const Variable('y'), 't'));
+      check(MarkdownParser.parseMathSnippet(r'\frac{d^2 f}{dx^2} > 0')).equals(
+        Relational(
+          RelationalOp.greaterThan,
+          Derivative(const Variable('f'), 'x', order: 2),
+          IntegerNumber.zero,
+        ),
+      );
+      check(MarkdownParser.parseMathSnippet(r'\frac{d_1}{d_2}') is Derivative)
+          .isFalse;
+      check(MarkdownParser.parseMathSnippet(r'\frac{data}{day}') is Derivative)
+          .isFalse;
+      check(MarkdownParser.parseMathSnippet(r'\frac{d + 1}{dx}') is Derivative)
+          .isFalse;
     });
   });
 }
