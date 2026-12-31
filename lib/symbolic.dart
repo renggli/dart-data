@@ -33,8 +33,9 @@
 ///   and symbolic eigenvalues.
 /// - **Equations, Systems & Differential Equations**: Exact and Gröbner-basis
 ///   [SolverExtension.solve], [SystemSolverExtension.solve],
-///   [InequalitySolverExtension.solveInequality], and first/second-order
-///   [OdeExtension.solveOde].
+///   [InequalitySolverExtension.solveInequality], [OdeExtension.solveOde], and
+///   coupled linear ODE systems ([OdeSystemMatrixExtension],
+///   [OdeSystemIterableExtension]).
 /// - **Typesetting & Bytecode VM Compilation**: Publication-quality
 ///   [LatexExtension.toLatex] and [MathMlExtension.toMathMl] rendering, plus
 ///   fast compiled real and complex evaluators via [CompilerExtension.toFunction1D]
@@ -75,6 +76,7 @@
 /// @docImport 'src/symbolic/parser.dart' show ExprSyntax;
 /// @docImport 'src/symbolic/solver/inequality.dart' show InequalitySolverExtension;
 /// @docImport 'src/symbolic/solver/ode.dart' show OdeExtension;
+/// @docImport 'src/symbolic/solver/ode_system.dart' show OdeSystemIterableExtension, OdeSystemMatrixExtension;
 /// @docImport 'src/symbolic/solver/system.dart' show SystemSolverExtension;
 /// @docImport 'src/symbolic/solver/univariate.dart' show SolverExtension;
 /// @docImport 'src/symbolic/textualization/latex.dart' show LatexExtension;
@@ -147,6 +149,8 @@ export 'src/symbolic/linear/matrix.dart'
 export 'src/symbolic/parser.dart' show ExprFunctionInfo, ExprSyntax;
 export 'src/symbolic/solver/inequality.dart' show InequalitySolverExtension;
 export 'src/symbolic/solver/ode.dart' show OdeExtension;
+export 'src/symbolic/solver/ode_system.dart'
+    show OdeSystemIterableExtension, OdeSystemMatrixExtension;
 export 'src/symbolic/solver/polynomial_system.dart' show PolynomialSystemMethod;
 export 'src/symbolic/solver/system.dart' show SystemSolverExtension;
 export 'src/symbolic/solver/univariate.dart' show SolverExtension;
