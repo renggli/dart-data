@@ -248,7 +248,7 @@ final List<Command> calculusCommands = [
       final range = args.range('range');
       return ExprValue(
         expr
-            .sum(v, range.start, range.end)
+            .sum(v, range.start, range.end, assumptions: ctx.assumptions)
             .simplify(assumptions: ctx.assumptions),
       );
     },

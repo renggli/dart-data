@@ -362,5 +362,52 @@ void main() {
       check(restoredMd.interpolatedValues['k^2']?.toCanonicalText())
           .equals('100');
     });
+
+    test('tracks cell-owned assume() and cleans up on edit or delete', () {
+      final d = WorkerDispatcher();
+      final rDom = d.handle({
+        'id': 1,
+        'type': 'evalCell',
+        'source': "dom := select(['unknown', 'positive'], default: 0)",
+      });
+      final domUid = rDom['evaluatedUid']! as String;
+      final rAssume = d.handle({
+        'id': 2,
+        'type': 'evalCell',
+        'source': 'assume(x, dom)',
+      });
+      final assumeUid = rAssume['evaluatedUid']! as String;
+      final rExpr = d.handle({
+        'id': 3,
+        'type': 'evalCell',
+        'source': 'y := sqrt(x^2)',
+      });
+      final exprUid = rExpr['evaluatedUid']! as String;
+
+      check(
+        (d.document.cellByUid(exprUid)! as MathCell).value?.toCanonicalText(),
+      ).equals('sqrt(x ^ 2)');
+
+      // Switching select control to 'positive' propagates through assume(x, dom)
+      d.handle({
+        'id': 4,
+        'type': 'updateControl',
+        'uid': domUid,
+        'key': 'dom',
+        'value': 1,
+      });
+      check(d.document.env.settings.variableDomains['x'])
+          .equals(VariableDomain.positive);
+      check(
+        (d.document.cellByUid(exprUid)! as MathCell).value?.toCanonicalText(),
+      ).equals('x');
+
+      // Deleting the assume cell cleans up the variable domain and recomputes
+      d.handle({'id': 5, 'type': 'deleteCell', 'uid': assumeUid});
+      check(d.document.env.settings.variableDomains.containsKey('x')).isFalse;
+      check(
+        (d.document.cellByUid(exprUid)! as MathCell).value?.toCanonicalText(),
+      ).equals('sqrt(x ^ 2)');
+    });
   });
 }

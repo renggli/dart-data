@@ -41,6 +41,7 @@ abstract interface class EvaluatorContext {
   Environment get env;
   Assumptions get assumptions;
   CommandRegistry get registry;
+  void recordAssumption(String variable, VariableDomain domain);
 }
 
 /// Declarative definition of a notebook command.

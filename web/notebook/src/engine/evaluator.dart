@@ -17,6 +17,7 @@ final class EvalResult {
     String? assignedSymbol,
     Set<String>? definedFunctions,
     String? definedFunction,
+    this.assumedDomains = const {},
     this.preserveForm = false,
     this.referencedResults = const {},
     this.referencedSymbols = const {},
@@ -26,6 +27,7 @@ final class EvalResult {
   final CalcValue value;
   final Set<String> assignedSymbols;
   final Set<String> definedFunctions;
+  final Map<String, VariableDomain> assumedDomains;
   final bool preserveForm;
   final Set<int> referencedResults;
   final Set<String> referencedSymbols;
@@ -52,6 +54,16 @@ final class NotebookEvaluator implements EvaluatorContext {
 
   @override
   Assumptions get assumptions => env.settings.toAssumptions();
+
+  Map<String, VariableDomain>? _activeAssumedDomains;
+
+  @override
+  void recordAssumption(String variable, VariableDomain domain) {
+    final next = Map<String, VariableDomain>.of(env.settings.variableDomains)
+      ..[variable] = domain;
+    env.settings = env.settings.copyWith(variableDomains: next);
+    _activeAssumedDomains?[variable] = domain;
+  }
 
   /// Evaluates a Markdown `{{target}}` interpolation against [doc] without
   /// mutating `doc.env`. Returns `null` when [target] is an unresolved `r[n]`
@@ -100,6 +112,7 @@ final class NotebookEvaluator implements EvaluatorContext {
 
     final referencedResults = <int>{};
     final referencedSymbols = <String>{};
+    final assumedDomains = <String, VariableDomain>{};
     var preserveForm = false;
 
     CalcValue resolveRef(int index, int offset) {
@@ -126,6 +139,8 @@ final class NotebookEvaluator implements EvaluatorContext {
       implicitMultiplication: env.settings.implicitMultiplication,
     );
 
+    final prevAssumedDomains = _activeAssumedDomains;
+    _activeAssumedDomains = assumedDomains;
     try {
       final stmt = grammar.parse(trimmed);
       var controlCounter = 0;
@@ -156,6 +171,7 @@ final class NotebookEvaluator implements EvaluatorContext {
         value: val,
         assignedSymbols: result.assignedSymbols,
         definedFunctions: result.definedFunctions,
+        assumedDomains: assumedDomains,
         preserveForm: preserveForm,
         referencedResults: referencedResults,
         referencedSymbols: referencedSymbols,
@@ -168,6 +184,7 @@ final class NotebookEvaluator implements EvaluatorContext {
           suggestion: e.suggestion,
           source: trimmed,
         ),
+        assumedDomains: assumedDomains,
         referencedResults: referencedResults,
         referencedSymbols: referencedSymbols,
       );
@@ -179,33 +196,40 @@ final class NotebookEvaluator implements EvaluatorContext {
           suggestion: e.suggestion,
           source: trimmed,
         ),
+        assumedDomains: assumedDomains,
         referencedResults: referencedResults,
         referencedSymbols: referencedSymbols,
       );
     } on FormatException catch (e) {
       return EvalResult(
         value: ErrorValue(e.message, offset: e.offset, source: trimmed),
+        assumedDomains: assumedDomains,
         referencedResults: referencedResults,
         referencedSymbols: referencedSymbols,
       );
     } on ArgumentError catch (e) {
       return EvalResult(
         value: ErrorValue('${e.message ?? e}', source: trimmed),
+        assumedDomains: assumedDomains,
         referencedResults: referencedResults,
         referencedSymbols: referencedSymbols,
       );
     } on StateError catch (e) {
       return EvalResult(
         value: ErrorValue(e.message, source: trimmed),
+        assumedDomains: assumedDomains,
         referencedResults: referencedResults,
         referencedSymbols: referencedSymbols,
       );
     } on UnsupportedError catch (e) {
       return EvalResult(
         value: ErrorValue(e.message ?? '$e', source: trimmed),
+        assumedDomains: assumedDomains,
         referencedResults: referencedResults,
         referencedSymbols: referencedSymbols,
       );
+    } finally {
+      _activeAssumedDomains = prevAssumedDomains;
     }
   }
 

@@ -1,3 +1,5 @@
+import 'package:data/symbolic.dart';
+
 import '../language/markdown.dart';
 import 'environment.dart';
 import 'serialization.dart';
@@ -84,6 +86,7 @@ final class MathCell extends NotebookCell {
     String? assignedSymbol,
     Set<String>? definedFunctions,
     String? definedFunction,
+    Map<String, VariableDomain>? assumedDomains,
     this.referencedResults = const {},
     this.referencedSymbols = const {},
     Map<String, Object?>? controlValues,
@@ -91,6 +94,7 @@ final class MathCell extends NotebookCell {
     this.preserveForm = false,
   }) : assignedSymbols = assignedSymbols ?? {?assignedSymbol},
        definedFunctions = definedFunctions ?? {?definedFunction},
+       assumedDomains = assumedDomains ?? {},
        controlValues = controlValues ?? {};
 
   factory fromJson(Map<String, Object?> json) {
@@ -99,6 +103,8 @@ final class MathCell extends NotebookCell {
     final singleAssigned = json['assignedSymbol'] as String?;
     final rawDefined = json['definedFunctions'] as List<Object?>?;
     final singleDefined = json['definedFunction'] as String?;
+    final rawAssumed =
+        json['assumedDomains'] as Map<String, Object?>? ?? const {};
     final rawControls =
         json['controlValues'] as Map<String, Object?>? ?? const {};
     return MathCell(
@@ -112,6 +118,13 @@ final class MathCell extends NotebookCell {
       definedFunctions: rawDefined != null
           ? {for (final f in rawDefined) f! as String}
           : {?singleDefined},
+      assumedDomains: {
+        for (final entry in rawAssumed.entries)
+          entry.key: VariableDomain.values.firstWhere(
+            (d) => d.name == entry.value,
+            orElse: () => VariableDomain.unknown,
+          ),
+      },
       referencedResults: {
         for (final r in json['referencedResults'] as List<Object?>? ?? const [])
           (r! as num).toInt(),
@@ -130,6 +143,7 @@ final class MathCell extends NotebookCell {
   CalcValue? value;
   Set<String> assignedSymbols;
   Set<String> definedFunctions;
+  Map<String, VariableDomain> assumedDomains;
   Set<int> referencedResults;
   Set<String> referencedSymbols;
   Map<String, Object?> controlValues;
@@ -152,6 +166,10 @@ final class MathCell extends NotebookCell {
     if (assignedSymbols.isNotEmpty) 'assignedSymbols': assignedSymbols.toList(),
     if (definedFunctions.isNotEmpty)
       'definedFunctions': definedFunctions.toList(),
+    if (assumedDomains.isNotEmpty)
+      'assumedDomains': {
+        for (final entry in assumedDomains.entries) entry.key: entry.value.name,
+      },
     'referencedResults': referencedResults.toList(),
     'referencedSymbols': referencedSymbols.toList(),
     if (controlValues.isNotEmpty) 'controlValues': controlValues,

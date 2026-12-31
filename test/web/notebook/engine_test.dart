@@ -1443,5 +1443,31 @@ void main() {
       check(val).isA<ErrorValue>();
       check((val as ErrorValue).message).contains('noSuchCommandOrFn');
     });
+
+    test(
+      'forwards variable assumptions across algebra and calculus commands',
+      () {
+        final eval = NotebookEvaluator();
+        eval.evaluate("assume(x, 'positive')");
+        check(eval.evaluate('subs(sqrt(y^2), y = x)').value.toCanonicalText())
+            .equals('x');
+        check(
+          eval.evaluate('expand(sqrt(x^2) * (x + 1))').value.toCanonicalText(),
+        ).equals('x + x ^ 2');
+        check(
+          eval
+              .evaluate('cancel((sqrt(x^2) * x - x)/(x - 1))')
+              .value
+              .toCanonicalText(),
+        ).equals('x');
+        check(
+          eval
+              .evaluate('trigsimplify(sin(x)^2 + cos(x)^2)')
+              .value
+              .toCanonicalText(),
+        ).equals('1');
+        check(eval.evaluate('sum(k, k, 1..n)').value).isA<ExprValue>();
+      },
+    );
   });
 }

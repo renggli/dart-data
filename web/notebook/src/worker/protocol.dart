@@ -1,3 +1,5 @@
+import 'package:data/symbolic.dart';
+
 import '../engine/evaluator.dart';
 import '../language/markdown.dart';
 import '../model/environment.dart';
@@ -84,7 +86,10 @@ final class WorkerDispatcher {
       cell = document.insertMathCell(source, index: index);
     }
 
-    _evaluateMathCell(cell, forceApprox: forceApprox);
+    final assumptionsChanged = _evaluateMathCell(
+      cell,
+      forceApprox: forceApprox,
+    );
 
     removedSymbols = removedSymbols.difference(cell.assignedSymbols);
     removedFunctions = removedFunctions.difference(cell.definedFunctions);
@@ -93,6 +98,7 @@ final class WorkerDispatcher {
     _propagateDependents(
       origin: cell,
       extraChangedSymbols: {...removedSymbols, ...removedFunctions},
+      assumptionsChanged: assumptionsChanged,
     );
     return {'evaluatedUid': cell.uid, ..._snapshotPayload()};
   }
@@ -114,12 +120,17 @@ final class WorkerDispatcher {
       cell.controlValues[key] = value;
     }
 
-    _evaluateMathCell(cell);
-    _propagateDependents(origin: cell);
+    final assumptionsChanged = _evaluateMathCell(cell);
+    _propagateDependents(origin: cell, assumptionsChanged: assumptionsChanged);
     return _snapshotPayload();
   }
 
-  void _evaluateMathCell(MathCell cell, {bool forceApprox = false}) {
+  bool _evaluateMathCell(MathCell cell, {bool forceApprox = false}) {
+    final prevDomains = Map<String, VariableDomain>.of(
+      document.env.settings.variableDomains,
+    );
+    final prevCellAssumed = Map<String, VariableDomain>.of(cell.assumedDomains);
+
     final res = _evaluator.evaluate(
       cell.source,
       lookupResult: document.lookupResult,
@@ -132,12 +143,46 @@ final class WorkerDispatcher {
       ..value = res.value
       ..assignedSymbols = res.assignedSymbols
       ..definedFunctions = res.definedFunctions
+      ..assumedDomains = res.assumedDomains
       ..preserveForm = res.preserveForm
       ..referencedResults = res.referencedResults
       ..referencedSymbols = res.referencedSymbols
       ..stale = false;
 
     _pruneControlOverrides(cell);
+
+    final removedVars = {
+      for (final k in prevCellAssumed.keys)
+        if (!cell.assumedDomains.containsKey(k)) k,
+    };
+    final touchedVars = {...removedVars, ...cell.assumedDomains.keys};
+    if (touchedVars.isNotEmpty) {
+      _syncCellAssumptions(touchedVars: touchedVars);
+    }
+    return !_sameMap(prevDomains, document.env.settings.variableDomains);
+  }
+
+  bool _syncCellAssumptions({required Set<String> touchedVars}) {
+    if (touchedVars.isEmpty) return false;
+    final prevDomains = document.env.settings.variableDomains;
+    final nextDomains = Map<String, VariableDomain>.of(prevDomains);
+    for (final v in touchedVars) {
+      nextDomains.remove(v);
+    }
+    for (final c in document.cells) {
+      if (c is MathCell && c.assumedDomains.isNotEmpty) {
+        for (final entry in c.assumedDomains.entries) {
+          if (touchedVars.contains(entry.key)) {
+            nextDomains[entry.key] = entry.value;
+          }
+        }
+      }
+    }
+    if (_sameMap(prevDomains, nextDomains)) return false;
+    document.env.settings = document.env.settings.copyWith(
+      variableDomains: nextDomains,
+    );
+    return true;
   }
 
   void _pruneControlOverrides(MathCell cell) {
@@ -184,6 +229,7 @@ final class WorkerDispatcher {
   void _propagateDependents({
     MathCell? origin,
     Set<String> extraChangedSymbols = const {},
+    bool assumptionsChanged = false,
   }) {
     final mathCells = <MathCell>[
       for (final c in document.cells)
@@ -274,6 +320,12 @@ final class WorkerDispatcher {
         }
       }
     }
+    if (assumptionsChanged) {
+      final startIdx = origin == null ? 0 : (idxByUid[origin.uid]! + 1);
+      for (var i = startIdx; i < mathCells.length; i++) {
+        enqueue(mathCells[i].uid);
+      }
+    }
 
     for (var head = 0; head < bfs.length; head++) {
       final cur = bfs[head];
@@ -303,12 +355,19 @@ final class WorkerDispatcher {
     ]..sort((a, b) => idxByUid[a]!.compareTo(idxByUid[b]!));
 
     final visited = <String>{};
+    int? minAssumeChangedIdx;
     while (ready.isNotEmpty) {
       final uid = ready.removeAt(0);
       visited.add(uid);
       final cell = cellByUid[uid]!;
       if (cell.source.trim().isNotEmpty) {
-        _evaluateMathCell(cell);
+        final cellAssumedChanged = _evaluateMathCell(cell);
+        if (cellAssumedChanged) {
+          final idx = idxByUid[uid]!;
+          if (minAssumeChangedIdx == null || idx < minAssumeChangedIdx) {
+            minAssumeChangedIdx = idx;
+          }
+        }
       } else {
         cell.stale = false;
       }
@@ -333,6 +392,20 @@ final class WorkerDispatcher {
         ..stale = false;
       for (final sym in cell.assignedSymbols) {
         document.env.variables[sym] = cell.value!;
+      }
+    }
+
+    // If any propagated cell updated assumptions (e.g. `assume(x, dom)`),
+    // re-evaluate downstream math cells in document order under the new
+    // assumptions.
+    if (minAssumeChangedIdx != null) {
+      for (var i = minAssumeChangedIdx + 1; i < mathCells.length; i++) {
+        final cell = mathCells[i];
+        if (cell.source.trim().isNotEmpty) {
+          _evaluateMathCell(cell);
+        } else {
+          cell.stale = false;
+        }
       }
     }
 
@@ -396,15 +469,22 @@ final class WorkerDispatcher {
     document.moveCell(uid, newIndex);
     final moved = document.cellByUid(uid);
     if (moved is MathCell) {
+      final assumptionsChanged = moved.assumedDomains.isNotEmpty
+          ? _syncCellAssumptions(touchedVars: moved.assumedDomains.keys.toSet())
+          : false;
       final touchedSymbols = <String>{
         ...moved.assignedSymbols,
         ...moved.definedFunctions,
         ...moved.referencedSymbols,
       };
-      _recomputeAffectedInOrder(
-        touchedSymbols: touchedSymbols,
-        touchedResults: {moved.id},
-      );
+      if (assumptionsChanged) {
+        _propagateDependents(assumptionsChanged: true);
+      } else {
+        _recomputeAffectedInOrder(
+          touchedSymbols: touchedSymbols,
+          touchedResults: {moved.id},
+        );
+      }
     } else {
       _refreshMarkdownCells();
     }
@@ -458,9 +538,15 @@ final class WorkerDispatcher {
     final removedFunctions = removed is MathCell
         ? Set<String>.of(removed.definedFunctions)
         : const <String>{};
+    final removedAssumed = removed is MathCell
+        ? Set<String>.of(removed.assumedDomains.keys)
+        : const <String>{};
 
     document.deleteCell(uid);
     _removeOrphanedBindings(removedSymbols, removedFunctions);
+    final assumptionsChanged = _syncCellAssumptions(
+      touchedVars: removedAssumed,
+    );
 
     if (removed is MathCell) {
       final affected = <String>{...removedSymbols, ...removedFunctions};
@@ -472,7 +558,10 @@ final class WorkerDispatcher {
           affected.addAll(c.definedFunctions);
         }
       }
-      _propagateDependents(extraChangedSymbols: affected);
+      _propagateDependents(
+        extraChangedSymbols: affected,
+        assumptionsChanged: assumptionsChanged,
+      );
     }
     return _snapshotPayload();
   }
@@ -487,15 +576,25 @@ final class WorkerDispatcher {
     final removedFunctions = existing is MathCell
         ? Set<String>.of(existing.definedFunctions)
         : const <String>{};
+    final removedAssumed = existing is MathCell
+        ? Set<String>.of(existing.assumedDomains.keys)
+        : const <String>{};
 
     final converted = document.convertCellType(uid);
     if (converted is MathCell && converted.source.trim().isNotEmpty) {
-      _evaluateMathCell(converted);
-      _propagateDependents(origin: converted);
+      final assumptionsChanged = _evaluateMathCell(converted);
+      _propagateDependents(
+        origin: converted,
+        assumptionsChanged: assumptionsChanged,
+      );
     } else if (existing is MathCell) {
       _removeOrphanedBindings(removedSymbols, removedFunctions);
+      final assumptionsChanged = _syncCellAssumptions(
+        touchedVars: removedAssumed,
+      );
       _propagateDependents(
         extraChangedSymbols: {...removedSymbols, ...removedFunctions},
+        assumptionsChanged: assumptionsChanged,
       );
     } else if (converted is MarkdownCell) {
       _refreshMarkdownCell(converted);

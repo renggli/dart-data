@@ -54,7 +54,8 @@ final List<Command> algebraCommands = [
     chipLabel: 'Expand',
     appliesTo: (v) => v is ExprValue,
     buildChipCall: (input, _) => 'expand($input)',
-    run: (args, _) => ExprValue(args.expr('expr').expand()),
+    run: (args, ctx) =>
+        ExprValue(args.expr('expr').expand(assumptions: ctx.assumptions)),
   ),
   Command(
     name: 'factor',
@@ -68,7 +69,8 @@ final List<Command> algebraCommands = [
     chipLabel: 'Factor',
     appliesTo: (v) => v is ExprValue,
     buildChipCall: (input, _) => 'factor($input)',
-    run: (args, _) => ExprValue(args.expr('expr').factor()),
+    run: (args, ctx) =>
+        ExprValue(args.expr('expr').factor(assumptions: ctx.assumptions)),
   ),
   Command(
     name: 'solve',
@@ -125,7 +127,7 @@ final List<Command> algebraCommands = [
     ),
     doc: 'Substitutes variables using `var = value` equations.',
     examples: ['subs(x^2 + y, x = 3, y = 1)'],
-    run: (args, _) {
+    run: (args, ctx) {
       var expr = args.expr('expr');
       for (final item in args.rest) {
         if (item is Relational && item.op == RelationalOp.equal) {
@@ -138,7 +140,7 @@ final List<Command> algebraCommands = [
           'subs replacements must have the form variable = value',
         );
       }
-      return ExprValue(expr.simplify());
+      return ExprValue(expr.simplify(assumptions: ctx.assumptions));
     },
   ),
   Command(
@@ -154,10 +156,10 @@ final List<Command> algebraCommands = [
         'Computes the partial fraction decomposition of a rational expression.',
     examples: ['apart(1 / (x^2 - 1), x)'],
     preserveForm: true,
-    run: (args, _) {
+    run: (args, ctx) {
       final expr = args.expr('expr');
       final v = inferVariable(expr, args.symbolOrNull('var'));
-      return ExprValue(expr.apart(v));
+      return ExprValue(expr.apart(v, assumptions: ctx.assumptions));
     },
   ),
   Command(
@@ -169,7 +171,8 @@ final List<Command> algebraCommands = [
     doc: 'Combines sums of fractions over a common denominator.',
     examples: ['together(1/x + 1/(x + 1))'],
     preserveForm: true,
-    run: (args, _) => ExprValue(args.expr('expr').together()),
+    run: (args, ctx) =>
+        ExprValue(args.expr('expr').together(assumptions: ctx.assumptions)),
   ),
   Command(
     name: 'cancel',
@@ -179,7 +182,8 @@ final List<Command> algebraCommands = [
     ),
     doc: 'Cancels common polynomial factors in numerator and denominator.',
     examples: ['cancel((x^2 - 4)/(x - 2))'],
-    run: (args, _) => ExprValue(args.expr('expr').cancel()),
+    run: (args, ctx) =>
+        ExprValue(args.expr('expr').cancel(assumptions: ctx.assumptions)),
   ),
   Command(
     name: 'collect',
@@ -193,7 +197,11 @@ final List<Command> algebraCommands = [
     doc: 'Collects terms by powers of a variable.',
     examples: ['collect(a*x^2 + b*x + c*x^2, x)'],
     preserveForm: true,
-    run: (args, _) => ExprValue(args.expr('expr').collect(args.symbol('var'))),
+    run: (args, ctx) => ExprValue(
+      args
+          .expr('expr')
+          .collect(args.symbol('var'), assumptions: ctx.assumptions),
+    ),
   ),
   Command(
     name: 'numer',
@@ -224,7 +232,8 @@ final List<Command> algebraCommands = [
     doc: 'Expands trigonometric functions of sums and multiples.',
     examples: ['trigexpand(sin(2*x))'],
     preserveForm: true,
-    run: (args, _) => ExprValue(args.expr('expr').expandTrig()),
+    run: (args, ctx) =>
+        ExprValue(args.expr('expr').expandTrig(assumptions: ctx.assumptions)),
   ),
   Command(
     name: 'trigsimplify',
@@ -234,7 +243,8 @@ final List<Command> algebraCommands = [
     ),
     doc: 'Simplifies trigonometric expressions using Pythagorean and angle identities.',
     examples: ['trigsimplify(sin(x)^2 + cos(x)^2)'],
-    run: (args, _) => ExprValue(args.expr('expr').simplifyTrig()),
+    run: (args, ctx) =>
+        ExprValue(args.expr('expr').simplifyTrig(assumptions: ctx.assumptions)),
   ),
   Command(
     name: 'rewrite',

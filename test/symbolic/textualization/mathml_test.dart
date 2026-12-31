@@ -433,6 +433,8 @@ void main() {
             .equals('<msub><mi>β</mi><mi>i</mi></msub>');
         check(const Variable('Omega').toMathMl(root: false))
             .equals('<mi>Ω</mi>');
+        check(const Variable('nabla').toMathMl(root: false))
+            .equals('<mi>∇</mi>');
         check(OrderTerm('x_1', 2).toMathMl(root: false)).equals(
           '<mrow><mi>O</mi><mo>(</mo><msup><msub><mi>x</mi><mn>1</mn></msub><mn>2</mn></msup><mo>)</mo></mrow>',
         );

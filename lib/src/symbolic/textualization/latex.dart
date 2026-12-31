@@ -244,6 +244,7 @@ const _greekLetters = <String>{
   'Phi',
   'Psi',
   'Omega',
+  'nabla',
 };
 
 String _escapeLatexIdent(String name) => name

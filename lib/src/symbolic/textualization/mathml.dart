@@ -324,6 +324,7 @@ const _greekLetters = <String, String>{
   'Phi': 'Φ',
   'Psi': 'Ψ',
   'Omega': 'Ω',
+  'nabla': '∇',
 };
 
 String _formatVariableMathMl(String name) {

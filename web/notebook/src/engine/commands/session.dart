@@ -91,10 +91,7 @@ final List<Command> sessionCommands = [
       final v = args.symbol('var');
       final domStr = args.stringVal('domain');
       final dom = parseDomainName(domStr);
-      final next = Map<String, VariableDomain>.of(
-        ctx.env.settings.variableDomains,
-      )..[v] = dom;
-      ctx.env.settings = ctx.env.settings.copyWith(variableDomains: next);
+      ctx.recordAssumption(v, dom);
       return InfoValue('Assumed $v is $domStr.');
     },
   ),

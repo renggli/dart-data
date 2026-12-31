@@ -243,6 +243,7 @@ void main() {
       check(const Variable('alpha_0').toLatex()).equals(r'\alpha_{0}');
       check(const Variable('x_1').toLatex()).equals('x_{1}');
       check(const Variable('x_alpha').toLatex()).equals(r'x_{\alpha}');
+      check(const Variable('nabla').toLatex()).equals(r'\nabla');
       check(Mul.raw([const Variable('x')]).toLatex()).equals('x');
       check(
         Add.canonical([
