@@ -19,11 +19,11 @@ Map<String, Object?> valueToJson(CalcValue value) => switch (value) {
   SeriesValue(:final series) => {
     'type': 'series',
     'variable': series.variable,
-    'point': series.point.toString(),
-    'order': series.order.toString(),
+    'point': _exprToJson(series.point),
+    'order': _exprToJson(series.order),
     'coefficients': {
       for (final entry in series.coefficients.entries)
-        entry.key.toString(): entry.value.toString(),
+        entry.key.toString(): _exprToJson(entry.value),
     },
   },
   RangeValue(:final start, :final end) => {
@@ -80,15 +80,15 @@ Map<String, Object?> valueToJson(CalcValue value) => switch (value) {
       'type': 'plot',
       'expressions': [for (final e in expressions) e.toString()],
       'variable': variable,
-      'minX': minX,
-      'maxX': maxX,
-      'minY': ?minY,
-      'maxY': ?maxY,
-      'minZ': ?minZ,
-      'maxZ': ?maxZ,
-      'minT': ?minT,
-      'maxT': ?maxT,
-      'odeY0': ?odeY0,
+      'minX': _finiteOrFallback(minX, -10.0),
+      'maxX': _finiteOrFallback(maxX, 10.0),
+      'minY': ?_finiteOrNull(minY),
+      'maxY': ?_finiteOrNull(maxY),
+      'minZ': ?_finiteOrNull(minZ),
+      'maxZ': ?_finiteOrNull(maxZ),
+      'minT': ?_finiteOrNull(minT),
+      'maxT': ?_finiteOrNull(maxT),
+      'odeY0': ?_finiteOrNull(odeY0),
       'odeMethod': ?odeMethod,
       'title': ?title,
       'showGrid': showGrid,
@@ -97,9 +97,9 @@ Map<String, Object?> valueToJson(CalcValue value) => switch (value) {
       'yVariable': ?yVariable,
       'zVariable': ?zVariable,
       'gridSize': gridSize,
-      'height': ?height,
-      'xs': ?xs,
-      'ys': ?ys,
+      'height': ?_finiteOrNull(height),
+      if (xs != null) 'xs': _encodeDoubleList(xs),
+      if (ys != null) 'ys': _encodeDoubleList(ys),
       'bins': ?bins,
       if (density) 'density': true,
       if (logX) 'logX': true,
@@ -291,20 +291,12 @@ CalcValue valueFromJson(Map<String, Object?> json) {
       ]);
     case 'series':
       final variable = json['variable']! as String;
-      final point = Expr.parse(json['point']! as String);
-      final rawOrder = json['order'];
-      final RationalNumber order;
-      if (rawOrder is num) {
-        order = IntegerNumber.of(rawOrder.toInt());
-      } else {
-        order = Expr.parse(rawOrder! as String) as RationalNumber;
-      }
+      final point = _exprFromJson(json['point']);
+      final order = _rationalFromJson(json['order']);
       final rawCoeffs = json['coefficients']! as Map<String, Object?>;
       final coeffs = <RationalNumber, Expr>{
         for (final entry in rawCoeffs.entries)
-          Expr.parse(entry.key) as RationalNumber: Expr.parse(
-            entry.value! as String,
-          ),
+          _rationalFromJson(entry.key): _exprFromJson(entry.value),
       };
       return SeriesValue(PuiseuxSeries(variable, point, coeffs, order));
     case 'range':
@@ -355,12 +347,8 @@ CalcValue valueFromJson(Map<String, Object?> json) {
         zVariable: json['zVariable'] as String?,
         gridSize: (json['gridSize'] as num?)?.toInt() ?? 48,
         height: (json['height'] as num?)?.toDouble(),
-        xs: (json['xs'] as List<Object?>?)
-            ?.map((e) => (e! as num).toDouble())
-            .toList(),
-        ys: (json['ys'] as List<Object?>?)
-            ?.map((e) => (e! as num).toDouble())
-            .toList(),
+        xs: _decodeDoubleList(json['xs'] as List<Object?>?),
+        ys: _decodeDoubleList(json['ys'] as List<Object?>?),
         bins: (json['bins'] as num?)?.toInt(),
         density: json['density'] as bool? ?? false,
         logX: json['logX'] as bool? ?? false,
@@ -481,10 +469,10 @@ Map<String, Object?> _plotLayerToJson(PlotLayer l) => {
   if (l.expr != null) 'expr': l.expr.toString(),
   if (l.distribution != null) 'distribution': valueToJson(l.distribution!),
   if (l.distributionCurve != 'pdf') 'distributionCurve': l.distributionCurve,
-  'xs': ?l.xs,
-  'ys': ?l.ys,
+  if (l.xs != null) 'xs': _encodeDoubleList(l.xs!),
+  if (l.ys != null) 'ys': _encodeDoubleList(l.ys!),
   'markerLabels': ?l.markerLabels,
-  'refValue': ?l.refValue,
+  'refValue': ?_finiteOrNull(l.refValue),
   'label': ?l.label,
   'color': ?l.color,
   if (l.mode != 'continuous') 'mode': l.mode,
@@ -508,12 +496,8 @@ PlotLayer _plotLayerFromJson(Map<String, Object?> json) => PlotLayer(
       : valueFromJson((json['distribution']! as Map).cast<String, Object?>())
             as DistributionValue,
   distributionCurve: json['distributionCurve'] as String? ?? 'pdf',
-  xs: (json['xs'] as List<Object?>?)
-      ?.map((e) => (e! as num).toDouble())
-      .toList(),
-  ys: (json['ys'] as List<Object?>?)
-      ?.map((e) => (e! as num).toDouble())
-      .toList(),
+  xs: _decodeDoubleList(json['xs'] as List<Object?>?),
+  ys: _decodeDoubleList(json['ys'] as List<Object?>?),
   markerLabels: (json['markerLabels'] as List<Object?>?)
       ?.map((e) => e as String?)
       .toList(),
@@ -681,3 +665,29 @@ Expr _exprFromJson(Object? raw) {
   }
   throw FormatException('Invalid serialized expression: $raw');
 }
+
+RationalNumber _rationalFromJson(Object? raw) {
+  final expr = _exprFromJson(raw);
+  if (expr is RationalNumber) return expr;
+  final simplified = expr.simplify();
+  if (simplified is RationalNumber) return simplified;
+  throw FormatException('Expected rational number, got: $raw');
+}
+
+double _finiteOrFallback(double value, double fallback) =>
+    value.isFinite ? value : fallback;
+
+double? _finiteOrNull(double? value) =>
+    value != null && value.isFinite ? value : null;
+
+List<double?> _encodeDoubleList(List<double> values) => [
+  for (final v in values)
+    if (v.isFinite) v else null,
+];
+
+List<double>? _decodeDoubleList(List<Object?>? raw) => raw == null
+    ? null
+    : [
+        for (final e in raw)
+          if (e == null) double.nan else (e as num).toDouble(),
+      ];

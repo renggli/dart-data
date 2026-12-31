@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:checks/checks.dart';
 import 'package:data/dataframe.dart';
 import 'package:data/linear.dart';
@@ -574,6 +576,153 @@ Comparison prose.
       check(tex).contains(r'\title{Interactive Explorer}');
       check(tex).contains(r'\subsection*{Summary}');
       check(tex).contains(r'\subsection*{Compare}');
+    });
+
+    test('round-trips YAML frontmatter escapes and tilde literals', () {
+      const md = r'''---
+title: "LaTeX \\nabla \\neq \"quoted\" \\t"
+catalog:
+  - title: "Tilde ~ and \\nu"
+    controls: { f: "\\nabla", raw: "~" }
+---
+
+Body.
+''';
+      final doc = NotebookDocument()..loadFromMarkdown(md);
+      check(doc.frontmatter.title).equals(r'LaTeX \nabla \neq "quoted" \t');
+      check(doc.catalog.single.title).equals(r'Tilde ~ and \nu');
+      check(doc.catalog.single.controls['f']).equals(r'\nabla');
+      check(doc.catalog.single.controls['raw']).equals('~');
+
+      final exported = doc.toMarkdown();
+      final reparsed = NotebookDocument()..loadFromMarkdown(exported);
+      check(reparsed.frontmatter.title).equals(doc.frontmatter.title);
+      check(reparsed.catalog.single.title).equals(doc.catalog.single.title);
+      check(reparsed.catalog.single.controls['f']).equals(r'\nabla');
+      check(reparsed.catalog.single.controls['raw']).equals('~');
+    });
+
+    test('encodes non-finite plot coordinates safely through jsonEncode', () {
+      const plot = PlotValue(
+        expressions: [],
+        variable: 'x',
+        minX: 0.0,
+        maxX: 1.0,
+        plotKind: PlotKind.layered2d,
+        layers: [
+          PlotLayer(
+            kind: PlotLayerKind.points,
+            xs: [0.0, 0.5, 1.0],
+            ys: [double.nan, 1.25, double.infinity],
+            label: 'Beta(0.1, 0.1)',
+          ),
+          PlotLayer(
+            kind: PlotLayerKind.vline,
+            refValue: double.nan,
+            label: 'Undefined mean',
+          ),
+        ],
+      );
+      final encoded = jsonEncode(valueToJson(plot));
+      final decoded = valueFromJson(
+        (jsonDecode(encoded) as Map).cast<String, Object?>(),
+      ) as PlotValue;
+      check(decoded.layers.first.ys![0].isNaN).isTrue;
+      check(decoded.layers.first.ys![1]).equals(1.25);
+      check(decoded.layers.first.ys![2].isNaN).isTrue;
+      check(decoded.layers[1].refValue).isNull;
+    });
+
+    test(
+      'round-trips Puiseux SeriesValue with fractional and negative exponents',
+      () {
+        final ps = PuiseuxSeries('x', IntegerNumber.zero, {
+          IntegerNumber.of(-2): IntegerNumber.one,
+          RationalNumber.of(BigInt.from(-1), BigInt.from(3)): IntegerNumber.two,
+          RationalNumber.of(BigInt.from(4), BigInt.from(3)):
+              IntegerNumber.negativeOne,
+        }, RationalNumber.of(BigInt.from(10), BigInt.from(3)));
+        final encoded = jsonEncode(valueToJson(SeriesValue(ps)));
+        final decoded = valueFromJson(
+          (jsonDecode(encoded) as Map).cast<String, Object?>(),
+        ) as SeriesValue;
+        check(decoded.series.order).equals(ps.order);
+        check(decoded.series.coefficients.length).equals(3);
+        check(decoded.series.coefficients[IntegerNumber.of(-2)])
+            .equals(IntegerNumber.one);
+      },
+    );
+
+    test(
+      'keeps distribution X bounds when paired with heavy-tailed samples',
+      () {
+        final ev = NotebookEvaluator();
+        final plot =
+            ev
+                    .evaluate(
+                      'd := CauchyDistribution(0, 1); '
+                      's := sample(d, 300, seed: 42); '
+                      "plot([layer(s, mode: 'histogram', density: true), layer(d)], x)",
+                    )
+                    .value
+                as PlotValue;
+        check(plot.minX).isCloseTo(-6.0, 1e-6);
+        check(plot.maxX).isCloseTo(6.0, 1e-6);
+      },
+    );
+
+    test(
+      'aligns discrete empirical histogram bars with PMF and integer X-ticks',
+      () {
+        final ev = NotebookEvaluator();
+        final plot =
+            ev
+                    .evaluate(
+                      'd := BernoulliDistribution(0.5); '
+                      's := sample(d, 300, seed: 42); '
+                      "plot([layer(s, mode: 'histogram', density: true, bins: 24), layer(d)], x)",
+                    )
+                    .value
+                as PlotValue;
+        final scene = buildPlotScene2D(plot);
+        check(scene.xAxis.isInteger).isTrue;
+        final hist = scene.datasets.first as Function2DDataset;
+        check(hist.bounds!.yMax).isLessOrEqual(1.0);
+        check(hist.bounds!.yMax).isGreaterThan(0.3);
+      },
+    );
+
+    test('skips non-compilable secondary layers and hidden reference lines cleanly', () {
+      final plot = PlotValue(
+        expressions: [Expr.parse('sin(x)')],
+        variable: 'x',
+        minX: -3.0,
+        maxX: 3.0,
+        plotKind: PlotKind.layered2d,
+        layers: [
+          PlotLayer(
+            kind: PlotLayerKind.curve,
+            expr: Expr.parse('sin(x)'),
+            label: 'sin(x)',
+          ),
+          PlotLayer(
+            kind: PlotLayerKind.curve,
+            expr: Call.symbolic('unknownOpaqueFn', [const Variable('x')]),
+            label: 'Opaque',
+          ),
+          const PlotLayer(
+            kind: PlotLayerKind.vline,
+            refValue: 1.0,
+            label: 'Hidden ref',
+            visible: false,
+          ),
+        ],
+      );
+      final scene = buildPlotScene2D(plot);
+      check(scene.datasets.length).equals(1);
+      final host = scene.datasets.first as Function2DDataset;
+      check(host.references).isEmpty;
+      check(renderPlotToSvg(plot)).contains('<svg');
     });
   });
 }

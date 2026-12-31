@@ -956,12 +956,33 @@ final class NotebookDocument {
 
   static String _unquoteYaml(String raw) {
     if (raw.length >= 2 && raw.startsWith('"') && raw.endsWith('"')) {
-      return raw
-          .substring(1, raw.length - 1)
-          .replaceAll(r'\"', '"')
-          .replaceAll(r'\n', '\n')
-          .replaceAll(r'\t', '\t')
-          .replaceAll(r'\\', r'\');
+      final inner = raw.substring(1, raw.length - 1);
+      final buf = StringBuffer();
+      for (var i = 0; i < inner.length; i++) {
+        final ch = inner[i];
+        if (ch == r'\' && i + 1 < inner.length) {
+          final next = inner[++i];
+          switch (next) {
+            case '"':
+              buf.write('"');
+            case r'\':
+              buf.write(r'\');
+            case 'n':
+              buf.write('\n');
+            case 't':
+              buf.write('\t');
+            case 'r':
+              buf.write('\r');
+            default:
+              buf
+                ..write(r'\')
+                ..write(next);
+          }
+        } else {
+          buf.write(ch);
+        }
+      }
+      return buf.toString();
     }
     if (raw.length >= 2 && raw.startsWith("'") && raw.endsWith("'")) {
       return raw.substring(1, raw.length - 1).replaceAll("''", "'");
@@ -991,6 +1012,9 @@ final class NotebookDocument {
         s.contains(':') ||
         s.contains('#') ||
         s.contains('\n') ||
+        s.contains('\r') ||
+        s.contains('\t') ||
+        s.contains(r'\') ||
         s.contains('"') ||
         s.contains("'") ||
         s.startsWith('{') ||
@@ -999,12 +1023,15 @@ final class NotebookDocument {
         s == 'true' ||
         s == 'false' ||
         s == 'null' ||
+        s == '~' ||
         num.tryParse(s) != null;
     if (!needsQuote) return s;
     final escaped = s
         .replaceAll(r'\', r'\\')
         .replaceAll('"', r'\"')
-        .replaceAll('\n', r'\n');
+        .replaceAll('\n', r'\n')
+        .replaceAll('\r', r'\r')
+        .replaceAll('\t', r'\t');
     return '"$escaped"';
   }
 

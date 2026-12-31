@@ -466,6 +466,7 @@ Scene2D _buildLayeredScene2D(PlotValue plot, {required List<String> palette}) {
     final layer = plot.layers[i];
     if (layer.kind == PlotLayerKind.vline ||
         layer.kind == PlotLayerKind.hline) {
+      if (!layer.visible) continue;
       final v = layer.refValue;
       if (v != null && v.isFinite) {
         references.add(
@@ -563,31 +564,69 @@ Scene2D _buildLayeredScene2D(PlotValue plot, {required List<String> palette}) {
           if (v < lo) lo = v;
           if (v > hi) hi = v;
         }
-        if (hasRefCurve && plot.minX < plot.maxX) {
-          if (lo < plot.minX) lo = plot.minX;
-          if (hi > plot.maxX) hi = plot.maxX;
-          if (lo >= hi) {
-            lo = plot.minX;
-            hi = plot.maxX;
-          }
-        }
+        final List<double> centers;
+        final List<double> heights;
         if (lo == hi) {
-          lo -= 0.5;
-          hi += 0.5;
+          // Single-point / degenerate sample: emit one unit-width bar so
+          // density = 1.0 aligns with a degenerate point mass.
+          centers = [lo];
+          heights = [if (layer.density) 1.0 else values.length.toDouble()];
+        } else if (layer.isIntegerX) {
+          // Discrete integer-valued sample: bin on integer grid so density
+          // equals empirical probability mass count / N aligned with PMF stems.
+          var kLo = lo.floor();
+          var kHi = hi.ceil();
+          if (hasRefCurve && plot.minX < plot.maxX) {
+            final boundLo = plot.minX.ceil();
+            final boundHi = plot.maxX.floor();
+            if (kLo < boundLo) kLo = boundLo;
+            if (kHi > boundHi) kHi = boundHi;
+            if (kLo > kHi) {
+              kLo = boundLo;
+              kHi = math.max(boundLo, boundHi);
+            }
+          }
+          final span = kHi - kLo + 1;
+          final intStep = span > 200 ? (span / 200).ceil() : 1;
+          final binCount = ((span + intStep - 1) ~/ intStep).clamp(1, 200);
+          final counts = List<int>.filled(binCount, 0);
+          for (final v in values) {
+            final k = v.round();
+            if (k < kLo || k > kHi) continue;
+            final idx = ((k - kLo) ~/ intStep).clamp(0, binCount - 1);
+            counts[idx]++;
+          }
+          final scale = layer.density ? 1.0 / (values.length * intStep) : 1.0;
+          centers = [
+            for (var b = 0; b < binCount; b++)
+              kLo + b * intStep + 0.5 * (intStep - 1),
+          ];
+          heights = [for (final c in counts) c.toDouble() * scale];
+        } else {
+          if (hasRefCurve && plot.minX < plot.maxX) {
+            if (lo < plot.minX) lo = plot.minX;
+            if (hi > plot.maxX) hi = plot.maxX;
+            if (lo >= hi) {
+              lo = plot.minX;
+              hi = plot.maxX;
+            }
+          }
+          if (lo == hi) {
+            lo -= 0.5;
+            hi += 0.5;
+          }
+          final binCount = (layer.bins ?? 20).clamp(1, 200);
+          final width = (hi - lo) / binCount;
+          final counts = List<int>.filled(binCount, 0);
+          for (final v in values) {
+            if (v < lo || v > hi) continue;
+            final idx = ((v - lo) / width).floor().clamp(0, binCount - 1);
+            counts[idx]++;
+          }
+          final scale = layer.density ? 1.0 / (values.length * width) : 1.0;
+          centers = [for (var b = 0; b < binCount; b++) lo + (b + 0.5) * width];
+          heights = [for (final c in counts) c.toDouble() * scale];
         }
-        final binCount = (layer.bins ?? 20).clamp(1, 200);
-        final width = (hi - lo) / binCount;
-        final counts = List<int>.filled(binCount, 0);
-        for (final v in values) {
-          if (v < lo || v > hi) continue;
-          final idx = ((v - lo) / width).floor().clamp(0, binCount - 1);
-          counts[idx]++;
-        }
-        final scale = layer.density ? 1.0 / (values.length * width) : 1.0;
-        final centers = [
-          for (var b = 0; b < binCount; b++) lo + (b + 0.5) * width,
-        ];
-        final heights = [for (final c in counts) c.toDouble() * scale];
         datasets.add(
           Function2DDataset(
             id: 'l$i',
@@ -674,8 +713,9 @@ Scene2D _buildLayeredScene2D(PlotValue plot, {required List<String> palette}) {
     }
   }
 
-  final robustY = (plot.minY == null || plot.maxY == null)
-      ? _computeRobustYBounds(datasets, plot.minX, plot.maxX)
+  final autoY = (plot.minY == null || plot.maxY == null)
+      ? (_computeRobustYBounds(datasets, plot.minX, plot.maxX) ??
+            _computeCleanYBounds(datasets))
       : null;
 
   AxisConfig? y2Axis;
@@ -710,8 +750,8 @@ Scene2D _buildLayeredScene2D(PlotValue plot, {required List<String> palette}) {
     ),
     yAxis: AxisConfig(
       label: plot.yLabel ?? '',
-      min: plot.minY ?? robustY?.min,
-      max: plot.maxY ?? robustY?.max,
+      min: plot.minY ?? autoY?.min,
+      max: plot.maxY ?? autoY?.max,
       scale: plot.logY ? AxisScale.log10 : AxisScale.linear,
     ),
     y2Axis: y2Axis,
@@ -785,7 +825,13 @@ List<Function2DDataset> _sampleExpressionDatasets({
   }
 
   if (needsComplex) {
-    complexFn ??= expr.toComplexFunction1D(variable);
+    if (complexFn == null) {
+      try {
+        complexFn = expr.toComplexFunction1D(variable);
+      } on Object {
+        return const [];
+      }
+    }
     final cFn = complexFn;
     final reDs = sampleFunction2D(
       id: '${idPrefix}_re',
@@ -889,14 +935,50 @@ List<Function2DDataset> _sampleExpressionDatasets({
   final fullSpan = rawMax - rawMin;
   if (fullSpan <= 0) return null;
 
-  final p25 = uniformYs[(uniformYs.length * 0.25).floor()];
-  final p75 = uniformYs[((uniformYs.length - 1) * 0.75).ceil()];
-  final iqr = p75 - p25;
-  if (iqr <= 1e-9) return null;
-  if (fullSpan <= iqr * 8.0) return null;
+  final p05 = uniformYs[(uniformYs.length * 0.05).floor()];
+  final p95 = uniformYs[((uniformYs.length - 1) * 0.95).ceil()];
+  final coreSpan = p95 - p05;
+  if (coreSpan <= 1e-9) return null;
+  if (fullSpan <= coreSpan * 4.0) return null;
 
-  final pad = iqr * 3.0;
-  return (min: math.max(rawMin, p25 - pad), max: math.min(rawMax, p75 + pad));
+  final pad = coreSpan * 1.25;
+  final lo = rawMin >= 0.0 ? 0.0 : math.max(rawMin, p05 - pad);
+  final hi = math.min(rawMax, p95 + pad);
+  return (min: lo, max: hi);
+}
+
+/// Computes tight finite Y bounds across visible left-axis datasets so
+/// single-point marker layers do not inject `±0.5` artificial padding onto
+/// probability plots (e.g. Binomial PMF `[0, 0.25]`).
+({double min, double max})? _computeCleanYBounds(List<Dataset2D> datasets) {
+  var yMin = double.infinity;
+  var yMax = double.negativeInfinity;
+  var hasNonNegativeBase = false;
+  for (final d in datasets) {
+    if (d is! Function2DDataset || !d.visible || d.yAxis != YAxisSide.left) {
+      continue;
+    }
+    if (d.mode == CurveRenderMode.histogram || d.mode == CurveRenderMode.stem) {
+      hasNonNegativeBase = true;
+    }
+    for (final y in d.ys) {
+      if (!y.isFinite) continue;
+      if (y < yMin) yMin = y;
+      if (y > yMax) yMax = y;
+    }
+  }
+  if (!yMin.isFinite || !yMax.isFinite) return null;
+  if (hasNonNegativeBase && yMin >= 0.0) {
+    yMin = 0.0;
+  }
+  if (yMin == yMax) {
+    final pad = yMax == 0.0 ? 1.0 : yMax.abs() * 0.2;
+    return (
+      min: hasNonNegativeBase && yMin >= 0.0 ? 0.0 : yMin - pad,
+      max: yMax + pad,
+    );
+  }
+  return (min: yMin, max: yMax);
 }
 
 /// Renders [plot] into a self-contained pure-vector `<svg>` string suitable for

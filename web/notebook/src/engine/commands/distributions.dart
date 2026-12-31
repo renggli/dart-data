@@ -1130,14 +1130,30 @@ buildMultivariateDistributionField(
     }
     final m = mv.mean;
     final cov = mv.covariance;
-    final s0 = cov.getUnchecked(0, 0).isFinite && cov.getUnchecked(0, 0) > 0
-        ? math.sqrt(cov.getUnchecked(0, 0))
-        : 1.0;
-    final s1 = cov.getUnchecked(1, 1).isFinite && cov.getUnchecked(1, 1) > 0
-        ? math.sqrt(cov.getUnchecked(1, 1))
-        : 1.0;
-    final m0 = m.getUnchecked(0).isFinite ? m.getUnchecked(0) : 0.0;
-    final m1 = m.getUnchecked(1).isFinite ? m.getUnchecked(1) : 0.0;
+    final fallbackLoc = concrete is MultivariateStudentDistribution
+        ? concrete.location
+        : null;
+    final fallbackShape = concrete is MultivariateStudentDistribution
+        ? concrete.shape
+        : null;
+    final c0 = cov.getUnchecked(0, 0);
+    final c1 = cov.getUnchecked(1, 1);
+    final s0 = c0.isFinite && c0 > 0
+        ? math.sqrt(c0)
+        : (fallbackShape != null && fallbackShape.getUnchecked(0, 0) > 0
+              ? math.sqrt(fallbackShape.getUnchecked(0, 0))
+              : 1.0);
+    final s1 = c1.isFinite && c1 > 0
+        ? math.sqrt(c1)
+        : (fallbackShape != null && fallbackShape.getUnchecked(1, 1) > 0
+              ? math.sqrt(fallbackShape.getUnchecked(1, 1))
+              : 1.0);
+    final m0 = m.getUnchecked(0).isFinite
+        ? m.getUnchecked(0)
+        : (fallbackLoc?.getUnchecked(0) ?? 0.0);
+    final m1 = m.getUnchecked(1).isFinite
+        ? m.getUnchecked(1)
+        : (fallbackLoc?.getUnchecked(1) ?? 0.0);
     return (
       fn: (x, y) {
         final v = mv.probability(
@@ -2911,9 +2927,21 @@ Expr _guardContinuousSupport(DistributionValue d, Expr pdfExpr, Expr xVar) {
     return (start: lo, end: math.max(lo + 1.0, hi));
   }
 
-  final qLo = d.inverseCumulativeProbability(0.002).toDouble();
-  final qHi = d.inverseCumulativeProbability(0.998).toDouble();
+  var qLo = d.inverseCumulativeProbability(0.002).toDouble();
+  var qHi = d.inverseCumulativeProbability(0.998).toDouble();
   if (qLo.isFinite && qHi.isFinite && qHi > qLo) {
+    // Clamp extreme heavy-tailed quantiles (e.g. Student-t(0.5), F(1, 1),
+    // InverseGamma(0.1, 2)) against median ± 8·IQR so the bulk of the density
+    // remains legible instead of collapsing to a 1-pixel spike.
+    final q25 = d.inverseCumulativeProbability(0.25).toDouble();
+    final q50 = d.inverseCumulativeProbability(0.5).toDouble();
+    final q75 = d.inverseCumulativeProbability(0.75).toDouble();
+    if (q25.isFinite && q50.isFinite && q75.isFinite && q75 > q25) {
+      final iqr = q75 - q25;
+      final maxTail = 8.0 * iqr;
+      if (q50 - qLo > maxTail) qLo = q50 - maxTail;
+      if (qHi - q50 > maxTail) qHi = q50 + maxTail;
+    }
     final pad = 0.05 * (qHi - qLo);
     final lo = d.lowerBound.toDouble().isFinite
         ? math.max(d.lowerBound.toDouble(), qLo - pad)

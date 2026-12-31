@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:checks/checks.dart';
@@ -528,6 +529,14 @@ diff(sin(x), x)
                 }
               }
             }
+            // Verify JSON transport round-trip at control boundaries (catching
+            // non-finite JSON values and parser round-trip regressions).
+            final encoded = jsonEncode(doc.toJson());
+            final restored = NotebookDocument()
+              ..loadFromJson(
+                (jsonDecode(encoded) as Map).cast<String, Object?>(),
+              );
+            check(restored.cells.length).equals(doc.cells.length);
           }
 
           double snapStep(SliderValue s, double target) {
@@ -725,6 +734,14 @@ diff(sin(x), x)
                 }
               }
             }
+            // Verify JSON transport round-trip at control boundaries (catching
+            // non-finite JSON values and parser round-trip regressions).
+            final encoded = jsonEncode(doc.toJson());
+            final restored = NotebookDocument()
+              ..loadFromJson(
+                (jsonDecode(encoded) as Map).cast<String, Object?>(),
+              );
+            check(restored.cells.length).equals(doc.cells.length);
           }
 
           verifyPass('default', (_) => const {});
@@ -771,6 +788,11 @@ diff(sin(x), x)
             'markdown': markdown,
           });
           check(impRes['ok']).equals(true);
+          final mirror = NotebookDocument()
+            ..loadFromJson(
+              ((jsonDecode(jsonEncode(impRes)) as Map)['snapshot']! as Map)
+                  .cast<String, Object?>(),
+            );
           final catalog = List<NotebookCatalogItem>.of(
             dispatcher.document.catalog,
           );
@@ -793,7 +815,13 @@ diff(sin(x), x)
               res['ok'],
               because: '$relPath [catalog:${item.title}]: ${res['error']}',
             ).equals(true);
-            for (final cell in dispatcher.document.cells) {
+            // Round-trip worker delta response through real JSON encoding.
+            final decodedRes = (jsonDecode(jsonEncode(res)) as Map)
+                .cast<String, Object?>();
+            if (decodedRes['delta'] case final Map<Object?, Object?> deltaMap) {
+              mirror.applyDelta(deltaMap.cast<String, Object?>());
+            }
+            for (final cell in mirror.cells) {
               if (cell is MathCell) {
                 check(
                   cell.value is ErrorValue,

@@ -1407,7 +1407,11 @@ PlotValue _buildLayeredPlot(
   double? autoMaxX;
   final resolvedLayers = <PlotLayer>[];
 
-  // First pass: find natural X bounds from distributions or point layers
+  // First pass: find natural X bounds. Prefer distribution layers over raw
+  // sample points so heavy-tailed empirical outliers (e.g. Cauchy, Pareto) do
+  // not blow up the plot domain.
+  final hasDistributionLayer = rawLayers.any((l) => l.distribution != null);
+  var hasDiscreteDistribution = false;
   for (final l in rawLayers) {
     if (l.distribution != null) {
       final sampled = sampleDistributionCurve(
@@ -1415,13 +1419,15 @@ PlotValue _buildLayeredPlot(
         curve: l.distributionCurve,
         explicitRange: explicitX,
       );
+      if (sampled.isDiscrete) hasDiscreteDistribution = true;
       autoMinX = autoMinX == null
           ? sampled.minX
           : math.min(autoMinX, sampled.minX);
       autoMaxX = autoMaxX == null
           ? sampled.maxX
           : math.max(autoMaxX, sampled.maxX);
-    } else if (l.kind == PlotLayerKind.points &&
+    } else if (!hasDistributionLayer &&
+        l.kind == PlotLayerKind.points &&
         l.xs != null &&
         l.xs!.isNotEmpty) {
       for (final x in l.xs!) {
@@ -1465,6 +1471,36 @@ PlotValue _buildLayeredPlot(
           width: l.width,
           isIntegerX: sampled.isDiscrete,
         ),
+      );
+    } else if (hasDiscreteDistribution &&
+        l.kind == PlotLayerKind.points &&
+        l.mode == 'histogram' &&
+        l.ys == null &&
+        l.xs != null &&
+        !l.isIntegerX) {
+      final allInt = l.xs!
+          .where((x) => x.isFinite)
+          .every((x) => (x - x.roundToDouble()).abs() < 1e-9);
+      resolvedLayers.add(
+        allInt
+            ? PlotLayer(
+                kind: l.kind,
+                xs: l.xs,
+                label: l.label,
+                color: l.color,
+                mode: l.mode,
+                dashed: l.dashed,
+                fill: l.fill,
+                fillOpacity: l.fillOpacity,
+                fillBaseline: l.fillBaseline,
+                yAxis: l.yAxis,
+                visible: l.visible,
+                width: l.width,
+                bins: l.bins,
+                density: l.density,
+                isIntegerX: true,
+              )
+            : l,
       );
     } else if (l.kind == PlotLayerKind.curve && l.expr != null) {
       sawCurveLayer = true;
