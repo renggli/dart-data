@@ -10,6 +10,7 @@ import 'package:web/web.dart' as web;
 
 import '../../../web/notebook/src/engine/commands.dart';
 import '../../../web/notebook/src/model/environment.dart';
+import '../../../web/notebook/src/model/help_docs.dart';
 import '../../../web/notebook/src/model/notebook.dart';
 import '../../../web/notebook/src/model/value.dart';
 import '../../../web/notebook/src/ui/app.dart';
@@ -859,6 +860,124 @@ void main() {
         check(textBtns.length).isGreaterThan(0);
         (textBtns.item(textBtns.length - 1)! as web.HTMLButtonElement).click();
         check(insertedText).isNotNull();
+      } finally {
+        sidebar.root.remove();
+      }
+    });
+
+    test('RightSidebar renders HelpCatalog category chips, expandable details cards, parameters, and related jumps', () {
+      String? insertedMath;
+      final catalog = HelpCatalog(
+        categories: const [
+          HelpCategoryMeta(
+            id: 'calculus',
+            label: 'Calculus',
+            file: 'help/calculus.json',
+            description: 'Calculus commands',
+          ),
+          HelpCategoryMeta(
+            id: 'distributions',
+            label: 'Distributions',
+            file: 'help/distributions.json',
+            description: 'Probability distributions',
+          ),
+        ],
+        entries: const [
+          HelpEntryDoc(
+            name: 'integrate',
+            category: 'calculus',
+            summary: 'Symbolic integral.',
+            description: 'Computes `integrate(expr, x)` symbolically.',
+            returns: 'Symbolic `Expr`.',
+            parameters: [
+              HelpParamDoc(
+                name: 'expr',
+                kind: 'positional',
+                required: true,
+                type: 'expr',
+                description: 'Integrand expression.',
+              ),
+            ],
+            examples: [
+              HelpExampleDoc(
+                code: 'integrate(x^2, x)',
+                explanation: 'Antiderivative of x^2.',
+              ),
+            ],
+            related: ['NormalDistribution'],
+          ),
+          HelpEntryDoc(
+            name: 'NormalDistribution',
+            category: 'distributions',
+            summary: 'Gaussian distribution.',
+            description: 'Creates a normal distribution.',
+            returns: '`DistributionValue`.',
+            parameters: [
+              HelpParamDoc(
+                name: 'mean',
+                kind: 'positional',
+                required: false,
+                type: 'expr',
+                description: 'Location μ.',
+              ),
+            ],
+            examples: [
+              HelpExampleDoc(
+                code: 'NormalDistribution(0, 1)',
+                explanation: 'Standard normal.',
+              ),
+            ],
+            related: ['integrate'],
+          ),
+        ],
+      );
+
+      final sidebar = RightSidebar(
+        registry: registry,
+        env: Environment(),
+        catalog: catalog,
+        onInsertMathExample: (ex) => insertedMath = ex,
+        onInsertTextExample: (_) {},
+        onMobileExampleInserted: () {},
+      );
+      web.document.body!.append(sidebar.root);
+      try {
+        sidebar.setTab(RightSidebarTab.math);
+        final chips = sidebar.root.querySelectorAll('.nb-ref-chip');
+        check(chips.length).equals(3); // All, Calculus, Distributions
+
+        // Filter to Distributions only
+        final distChip = chips.item(2)! as web.HTMLButtonElement;
+        distChip.click();
+        check(distChip.getAttribute('aria-pressed')).equals('true');
+        final visibleCards = sidebar.root.querySelectorAll(
+          'details.nb-help-card[data-help-name]',
+        );
+        check(visibleCards.length).equals(1);
+        final distCard = visibleCards.item(0)! as web.HTMLDetailsElement;
+        check(distCard.getAttribute('data-help-name'))
+            .equals('NormalDistribution');
+
+        // Parameters, returns, and explained example exist inside <details>
+        check(distCard.querySelector('.nb-help-param-name')?.textContent)
+            .equals('mean');
+        check(distCard.querySelector('.nb-help-ex-caption')?.textContent)
+            .equals('Standard normal.');
+        (distCard.querySelector('.nb-help-ex-btn')! as web.HTMLButtonElement)
+            .click();
+        check(insertedMath).equals('NormalDistribution(0, 1)');
+
+        // Clicking related chip jumps to and opens `integrate` card
+        final relChip =
+            distCard.querySelector('.nb-help-related-chip')!
+                as web.HTMLButtonElement;
+        relChip.click();
+        final intCard =
+            sidebar.root.querySelector(
+                  'details.nb-help-card[data-help-name="integrate"]',
+                )!
+                as web.HTMLDetailsElement;
+        check(intCard.open).isTrue;
       } finally {
         sidebar.root.remove();
       }

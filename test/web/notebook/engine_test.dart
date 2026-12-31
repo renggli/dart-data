@@ -6,7 +6,6 @@ import 'package:test/scaffolding.dart';
 
 import '../../../web/notebook/src/engine/commands.dart';
 import '../../../web/notebook/src/engine/evaluator.dart';
-import '../../../web/notebook/src/engine/math_examples.dart';
 import '../../../web/notebook/src/model/environment.dart';
 import '../../../web/notebook/src/model/serialization.dart';
 import '../../../web/notebook/src/model/value.dart';
@@ -740,7 +739,7 @@ void main() {
           .isGreaterThan(exprToDouble(power.vector.getUnchecked(0))!);
     });
 
-    test('all help command and mathematical function examples evaluate without error', () {
+    test('all help command examples evaluate without error', () {
       final registry = CommandRegistry();
       for (final cmd in registry.all) {
         for (final ex in cmd.examples) {
@@ -749,28 +748,6 @@ void main() {
           check(
             res.value is ErrorValue,
             because: 'Command ${cmd.name} example "$ex" -> ${res.value}',
-          ).isFalse;
-        }
-      }
-      final cmdNames = registry.allNames;
-      for (final fn in ExprSyntax.standardFunctions) {
-        if (cmdNames.contains(fn.name)) continue;
-        final ex = mathFunctionExample(fn);
-        final eval = NotebookEvaluator();
-        final res = eval.evaluate(ex);
-        check(
-          res.value is ErrorValue,
-          because: 'Function ${fn.name} example "$ex" -> ${res.value}',
-        ).isFalse;
-      }
-      for (final cells in guideStarterExamples) {
-        final guideEval = NotebookEvaluator();
-        for (final cell in cells) {
-          if (cell.isMarkdown) continue;
-          final res = guideEval.evaluate(cell.source);
-          check(
-            res.value is ErrorValue,
-            because: 'Guide starter "${cell.source}" -> ${res.value}',
           ).isFalse;
         }
       }

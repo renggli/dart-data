@@ -7,6 +7,7 @@ import 'package:web/web.dart' as web;
 import '../../../shared/utils.dart';
 import '../model/examples.dart';
 import '../model/export.dart';
+import '../model/help_docs.dart';
 import '../model/notebook.dart';
 import '../worker/engine_client.dart';
 import 'find_bar.dart';
@@ -186,6 +187,7 @@ final class NotebookApp {
 
     final examples = await _loadExamples();
     _notebookView.setExamples(examples);
+    unawaited(_loadHelpCatalog());
 
     // Load persisted notebook, shared Markdown URL, or bootstrap initial file
     await NotebookPersistence.init();
@@ -257,6 +259,53 @@ final class NotebookApp {
       return (await response.text().toDart).toDart;
     } on Object {
       return null;
+    }
+  }
+
+  Future<void> _loadHelpCatalog() async {
+    Future<String?> fetchText(String path) async {
+      try {
+        final response = await web.window.fetch(path.toJS).toDart;
+        if (!response.ok) return null;
+        return (await response.text().toDart).toDart;
+      } on Object {
+        return null;
+      }
+    }
+
+    try {
+      final rawIndex = await fetchText('help/index.json');
+      if (rawIndex == null) return;
+      final index = HelpIndex.parseJson(rawIndex);
+
+      final catFutures = [
+        for (final cat in index.categories)
+          fetchText(cat.file).then(
+            (raw) => raw == null
+                ? const <HelpEntryDoc>[]
+                : HelpEntryDoc.parseListJson(raw, category: cat.id),
+          ),
+      ];
+      final guideFuture = fetchText(index.guideFile)
+          .then((raw) => raw == null ? null : GuideDoc.parseJson(raw));
+      final textFuture = fetchText(index.textFile)
+          .then((raw) => raw == null ? null : TextGuideDoc.parseJson(raw));
+
+      final catLists = await Future.wait(catFutures);
+      final guide = await guideFuture;
+      final textGuide = await textFuture;
+      final entries = [for (final list in catLists) ...list];
+
+      _rightSidebar.setCatalog(
+        HelpCatalog(
+          categories: index.categories,
+          entries: entries,
+          guide: guide,
+          textGuide: textGuide,
+        ),
+      );
+    } on Object {
+      // Keep built-in fallback reference when offline or served without help/.
     }
   }
 

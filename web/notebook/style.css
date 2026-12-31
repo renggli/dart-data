@@ -52,7 +52,7 @@ body.nb-resizing-plot * {
   position: fixed;
   right: 0;
   top: 52px;
-  width: 340px;
+  width: 400px;
   height: calc(100vh - 52px);
   background-color: var(--bg-secondary);
   border-left: 1px solid var(--border-color);
@@ -476,10 +476,10 @@ body.nb-body.nb-right-open .nb-right-sidebar {
   word-break: break-word;
 }
 
-/* Right Reference Tabs (Text & Math) */
+/* Right Reference Tabs (Guide, Math & Text) */
 .nb-ref-pane {
-  padding: 16px;
-  gap: 24px;
+  padding: 14px 16px;
+  gap: 16px;
 }
 
 .nb-ref-search {
@@ -498,27 +498,264 @@ body.nb-body.nb-right-open .nb-right-sidebar {
   border-color: var(--accent-blue);
 }
 
+.nb-ref-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.nb-ref-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.nb-ref-chip:hover {
+  border-color: var(--accent-blue);
+  color: var(--text-primary);
+}
+
+.nb-ref-chip.active {
+  background: var(--accent-blue-tint);
+  border-color: var(--accent-blue);
+  color: var(--accent-blue);
+  font-weight: 600;
+}
+
 .nb-ref-sections {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
 }
 
 .nb-help-section {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
 }
 
 .nb-help-section h4 {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.07em;
-  color: var(--text-primary);
-  padding-bottom: 6px;
+  color: var(--text-muted);
+  padding-bottom: 5px;
   border-bottom: 1px solid var(--border-color);
   margin: 0;
+}
+
+/* Expandable <details>/<summary> reference cards */
+.nb-help-card {
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-primary);
+  transition: border-color 0.15s ease;
+}
+
+.nb-help-card[open] {
+  border-color: color-mix(in srgb, var(--accent-blue) 45%, var(--border-color));
+}
+
+.nb-help-card-summary {
+  list-style: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 8px 10px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.nb-help-card-summary::-webkit-details-marker {
+  display: none;
+}
+
+.nb-help-card-summary::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-top: 6px;
+  flex-shrink: 0;
+  border-right: 1.6px solid var(--text-muted);
+  border-bottom: 1.6px solid var(--text-muted);
+  transform: rotate(-45deg);
+}
+
+.nb-help-card[open] > .nb-help-card-summary::before {
+  transform: rotate(45deg);
+  border-color: var(--accent-blue);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nb-help-card-summary::before {
+    transition: transform 0.18s ease, border-color 0.15s ease;
+  }
+
+  .nb-help-card::details-content {
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    contain: layout;
+    transition: block-size 0.2s ease, content-visibility 0.2s ease;
+    transition-behavior: allow-discrete;
+  }
+
+  .nb-help-card:not([open])::details-content {
+    block-size: 0;
+  }
+}
+
+.nb-help-card-summary:hover .nb-help-fn-name {
+  color: var(--accent-blue);
+}
+
+.nb-help-card-header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.nb-help-card-summary-doc {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.nb-help-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 11px 11px 23px;
+  border-top: 1px solid color-mix(in srgb, var(--border-color) 65%, transparent);
+}
+
+.nb-help-subblock {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.nb-help-subhead {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.nb-help-params {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.nb-help-param-term {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+
+.nb-help-param-name {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  background: var(--bg-secondary);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.nb-help-param-meta {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  background: var(--bg-tertiary);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.nb-help-param-desc {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.42;
+  color: var(--text-secondary);
+}
+
+.nb-help-param-desc code,
+.nb-help-doc code,
+.nb-help-ex-caption code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  background: var(--bg-tertiary);
+  padding: 0 4px;
+  border-radius: 3px;
+}
+
+.nb-help-param-values {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.nb-help-returns {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.nb-help-ex-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.nb-help-ex-caption {
+  font-size: 11.5px;
+  line-height: 1.38;
+  color: var(--text-secondary);
+  padding-left: 2px;
+}
+
+.nb-help-starter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nb-help-related {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.nb-help-related-chip {
+  padding: 2px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--accent-blue);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.nb-help-related-chip:hover {
+  border-color: var(--accent-blue);
+  background: var(--accent-blue-tint);
 }
 
 .nb-ref-kv {
@@ -678,6 +915,9 @@ body.nb-body.nb-right-open .nb-right-sidebar {
 .nb-select-trigger:focus-visible,
 .nb-empty-example-card:focus-visible,
 .nb-chip:focus-visible,
+.nb-ref-chip:focus-visible,
+.nb-help-card-summary:focus-visible,
+.nb-help-related-chip:focus-visible,
 .nb-help-ex-btn:focus-visible,
 .nb-insert-btn:focus-visible,
 .nb-stale-btn:focus-visible,
@@ -738,26 +978,30 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
 
 @media (min-width: 1181px) {
   body.nb-body.nb-right-open .main-content.nb-main {
-    margin-right: 340px;
-    max-width: calc(100vw - 320px - 340px);
+    margin-right: 400px;
+    max-width: calc(100vw - 320px - 400px);
   }
 
   body.nb-body.sidebar-collapsed.nb-right-open .main-content.nb-main {
     margin-left: 0;
-    margin-right: 340px;
-    max-width: calc(100vw - 340px);
+    margin-right: 400px;
+    max-width: calc(100vw - 400px);
   }
 }
 
 @media (min-width: 768px) and (max-width: 1180px) {
+  .nb-right-sidebar {
+    width: 360px;
+  }
+
   body.nb-body.nb-right-open .nb-right-sidebar {
     box-shadow: var(--panel-shadow);
   }
 
   body.nb-body.sidebar-collapsed.nb-right-open .main-content.nb-main {
     margin-left: 0;
-    margin-right: 340px;
-    max-width: calc(100vw - 340px);
+    margin-right: 360px;
+    max-width: calc(100vw - 360px);
   }
 }
 

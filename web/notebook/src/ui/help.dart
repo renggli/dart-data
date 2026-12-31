@@ -6,8 +6,8 @@ import 'package:web/web.dart' as web;
 
 import '../../../shared/html.dart';
 import '../engine/commands.dart';
-import '../engine/math_examples.dart';
 import '../model/environment.dart';
+import '../model/help_docs.dart';
 import 'highlighter.dart';
 import 'icons.dart';
 import 'ui_helpers.dart';
@@ -16,11 +16,14 @@ import 'ui_helpers.dart';
 enum RightSidebarTab { guide, math, text }
 
 /// Docked right reference sidebar with three tabs (`Guide` overview & keyboard
-/// shortcuts, `Math` syntax & function reference, and `Text` Markdown/MathML
-/// guide).
+/// shortcuts, `Math` searchable reference with category chips and expandable
+/// `<details>`/`<summary>` cards, and `Text` Markdown/Links/MathML guide).
 ///
-/// Stays open persistently on desktop and becomes a full-screen panel on
-/// mobile, closing on mobile when inserting examples.
+/// Rich documentation is loaded externally from `help/*.json` into a
+/// [HelpCatalog] so detailed parameter specs and examples do not bloat the
+/// compiled application bundle. Before external docs arrive (or offline), the
+/// sidebar falls back gracefully to lightweight metadata from [CommandRegistry]
+/// and [ExprSyntax.standardFunctions].
 final class RightSidebar {
   new({
     required this.registry,
@@ -28,7 +31,9 @@ final class RightSidebar {
     required this.onInsertMathExample,
     required this.onInsertTextExample,
     required this.onMobileExampleInserted,
+    HelpCatalog? catalog,
   }) {
+    _catalog = catalog;
     _buildDom();
   }
 
@@ -43,10 +48,23 @@ final class RightSidebar {
   late final web.HTMLDivElement _textPane;
   late final web.HTMLDivElement _mathPane;
   late final web.HTMLInputElement _mathSearch;
+  late final web.HTMLDivElement _categoryBar;
   late final web.HTMLDivElement _mathSections;
 
   final Map<RightSidebarTab, web.HTMLButtonElement> _tabButtons = {};
   RightSidebarTab _activeTab = RightSidebarTab.guide;
+  HelpCatalog? _catalog;
+  String? _selectedCategory;
+
+  /// Updates the loaded external [HelpCatalog] and re-renders all reference
+  /// tabs in place.
+  void setCatalog(HelpCatalog catalog) {
+    _catalog = catalog;
+    _renderGuidePane();
+    _renderTextPane();
+    _renderCategoryChips();
+    _renderMathSections(_mathSearch.value);
+  }
 
   void setTab(RightSidebarTab tab) {
     _activeTab = tab;
@@ -55,6 +73,34 @@ final class RightSidebar {
       RightSidebarTab.math: _mathPane,
       RightSidebarTab.text: _textPane,
     });
+  }
+
+  /// Opens the `Math` tab, filters/reveals the reference card for [name],
+  /// expands its `<details>` disclosure, and scrolls it into view.
+  void focusEntry(String name) {
+    setTab(RightSidebarTab.math);
+    _selectedCategory = null;
+    _mathSearch.value = '';
+    _updateCategoryChipStates();
+    _renderMathSections('');
+
+    final cards = _mathSections.querySelectorAll('details.nb-help-card');
+    for (var i = 0; i < cards.length; i++) {
+      final node = cards.item(i);
+      if (node == null || !node.isA<web.HTMLDetailsElement>()) continue;
+      final card = node as web.HTMLDetailsElement;
+      if (card.getAttribute('data-help-name') == name) {
+        card.open = true;
+        card.scrollIntoView();
+        card.classList.remove('nb-anchor-flash');
+        card.getBoundingClientRect();
+        card.classList.add('nb-anchor-flash');
+        Timer(const Duration(milliseconds: 1200), () {
+          card.classList.remove('nb-anchor-flash');
+        });
+        return;
+      }
+    }
   }
 
   void _buildDom() {
@@ -72,9 +118,14 @@ final class RightSidebar {
 
     header.append(tabs);
 
-    _guidePane = _buildGuidePane();
+    _guidePane = createDiv(className: 'nb-sidebar-pane nb-ref-pane')
+      ..setAttribute('role', 'tabpanel');
     _mathPane = _buildMathPane();
-    _textPane = _buildTextPane();
+    _textPane = createDiv(className: 'nb-sidebar-pane nb-ref-pane')
+      ..setAttribute('role', 'tabpanel');
+
+    _renderGuidePane();
+    _renderTextPane();
 
     root
       ..append(header)
@@ -98,89 +149,62 @@ final class RightSidebar {
     onSelect: setTab,
   );
 
-  web.HTMLDivElement _buildGuidePane() {
-    final pane = createDiv(className: 'nb-sidebar-pane nb-ref-pane')
-      ..setAttribute('role', 'tabpanel');
+  // ---------------------------------------------------------------------------
+  // Guide Tab
+  // ---------------------------------------------------------------------------
+
+  void _renderGuidePane() {
+    _guidePane.replaceChildren(<JSAny>[].toJS);
+    final guide = _catalog?.guide;
 
     final aboutSec = _buildSection('Symbolic Notebook');
     aboutSec.append(
       createDiv(className: 'nb-help-item')
         ..innerHTML =
-            '<div class="nb-help-doc">'
-                    'An interactive, reactive mathematics notebook powered by '
-                    '<code>package:data</code>. Everything runs locally in your '
-                    'browser — combine live symbolic computation, interactive '
-                    'plots, and Markdown prose in one document.'
-                    '</div>'
+            '<div class="nb-help-doc">${_formatInlineCode(guide?.intro ?? 'An interactive, reactive mathematics notebook powered by `package:data`. Combine live symbolic computation, probability distributions, interactive plots, and linked Markdown prose in one document.')}</div>'
                 .toJS,
     );
-    pane.append(aboutSec);
+    _guidePane.append(aboutSec);
+
+    final capabilities =
+        guide?.capabilities ??
+        const [
+          (
+            title: 'Symbolic Algebra & Calculus',
+            description: 'Simplify, factor, differentiate, integrate, expand Taylor series, and solve algebraic or differential equations.',
+          ),
+          (
+            title: 'Probability Distributions',
+            description: 'Construct continuous, discrete, and multivariate distributions and compose pdf/cdf with diff, integrate, limit, plot, sample, and fit.',
+          ),
+          (
+            title: 'Reactive Cells & Interactive Plots',
+            description: 'Bind variables with :=, add slider/input/toggle/select controls, and plot 2D/3D surfaces, vector fields, ODEs, and domain colorings.',
+          ),
+        ];
 
     final capSec = _buildSection('What You Can Do');
-    const capabilities = [
-      (
-        title: 'Symbolic Algebra & Calculus',
-        desc:
-            'Simplify, factor, differentiate, integrate, expand Taylor series, '
-            'and solve algebraic or differential equations.',
-      ),
-      (
-        title: 'Reactive Cells & Controls',
-        desc:
-            'Bind variables with :=, index vectors/tables via v[0] or '
-            "df['col'], reference outputs via r[1], and add slider(...), "
-            'input(...), toggle(...), or select(...) controls.',
-      ),
-      (
-        title: 'Interactive & Data Plots',
-        desc:
-            'Plot 2D/3D surfaces, polar curves, scatter plots, histograms, '
-            'log-scale axes, heatmaps, vector fields, ODEs (with radau5), '
-            'and complex domain colorings.',
-      ),
-      (
-        title: 'Linear Algebra, Stats & DataFrames',
-        desc:
-            'Run svd/qr/lu/cholesky/expm, fft/ifft, mean/std/corr/ttest/ols, '
-            'and import CSV/TSV files into DataFrame tables with describe, '
-            'sortby, and groupby.',
-      ),
-      (
-        title: 'Markdown & Live Math',
-        desc:
-            'Mix formatted text with inline \$...\$ math, display \$\$...\$\$ '
-            'equations, and live {{r[1]}} or {{var}} interpolations.',
-      ),
-      (
-        title: 'Local Files, Sharing & Export',
-        desc:
-            'Notebooks auto-save locally, share via compact #nb= Markdown '
-            'URLs, and export to .md, .json, standalone .html, or .tex.',
-      ),
-    ];
     for (final cap in capabilities) {
       capSec.append(
         createDiv(className: 'nb-help-item')
           ..innerHTML =
               '<div class="nb-help-item-title">${escapeHtml(cap.title)}</div>'
-                      '<div class="nb-help-doc">${escapeHtml(cap.desc)}</div>'
+                      '<div class="nb-help-doc">${_formatInlineCode(cap.description)}</div>'
                   .toJS,
       );
     }
-    pane.append(capSec);
+    _guidePane.append(capSec);
+
+    final shortcuts =
+        guide?.shortcuts ??
+        const [
+          (keys: ['Shift', 'Enter'], description: 'Evaluate active cell'),
+          (keys: ['Alt', 'Enter'], description: 'Evaluate numerically'),
+          (keys: ['Cmd/Ctrl', 'K'], description: 'Open command palette'),
+          (keys: ['Cmd/Ctrl', 'F'], description: 'Find & replace in cells'),
+        ];
 
     final shortcutsSec = _buildSection('Keyboard Shortcuts');
-    const shortcuts = [
-      (keys: ['Shift', 'Enter'], desc: 'Evaluate active cell'),
-      (keys: ['Alt', 'Enter'], desc: 'Evaluate numerically'),
-      (keys: ['Alt', '↑ / ↓'], desc: 'Previous / next cell'),
-      (keys: ['Alt', 'Shift', '↑ / ↓'], desc: 'Move active cell up / down'),
-      (keys: ['Cmd/Ctrl', 'F'], desc: 'Find & replace in cells'),
-      (keys: ['Cmd/Ctrl', 'K'], desc: 'Open command palette'),
-      (keys: ['Cmd/Ctrl', 'Z'], desc: 'Undo last edit'),
-      (keys: ['Cmd/Ctrl', 'Shift', 'Z'], desc: 'Redo edit'),
-      (keys: ['Cmd/Ctrl', 'Shift', 'M'], desc: 'Insert new math cell'),
-    ];
     final scList = createDiv(className: 'nb-shortcut-list');
     for (final sc in shortcuts) {
       final keyHtml = [
@@ -189,179 +213,87 @@ final class RightSidebar {
       scList.append(
         createDiv(className: 'nb-shortcut-row')
           ..innerHTML =
-              '<span>${escapeHtml(sc.desc)}</span>'
+              '<span>${escapeHtml(sc.description)}</span>'
                       '<span class="nb-shortcut-keys">$keyHtml</span>'
                   .toJS,
       );
     }
     shortcutsSec.append(scList);
-    pane.append(shortcutsSec);
+    _guidePane.append(shortcutsSec);
 
-    final startSec = _buildSection('Try It');
-    final exRow = createDiv(className: 'nb-help-examples');
-    for (final cells in guideStarterExamples) {
-      final previewHtml = [
-        for (final cell in cells)
-          if (cell.isMarkdown)
-            SyntaxHighlighter.highlightMarkdownHtml(cell.source)
-          else
-            SyntaxHighlighter.highlightMathHtml(
-              cell.source,
-              registry: registry,
-              env: env,
-            ),
-      ].join('\n');
-      final btn =
-          createButton(
-              className: 'nb-help-ex-btn',
-              title: 'Insert and run example',
-            )
-            ..innerHTML = '<code>$previewHtml</code>'.toJS
-            ..onclick = ((web.MouseEvent _) {
-              unawaited(() async {
-                for (final cell in cells) {
-                  if (cell.isMarkdown) {
-                    await onInsertTextExample(cell.source);
-                  } else {
-                    await onInsertMathExample(cell.source);
+    final starters = guide?.starters;
+    if (starters != null && starters.isNotEmpty) {
+      final startSec = _buildSection('Try It');
+      final exRow = createDiv(className: 'nb-help-examples');
+      for (final starter in starters) {
+        final wrap = createDiv(className: 'nb-help-starter')
+          ..append(
+            createDiv(className: 'nb-help-item-title', text: starter.title),
+          )
+          ..append(
+            createDiv(className: 'nb-help-doc', text: starter.description),
+          );
+        final previewHtml = [
+          for (final cell in starter.cells)
+            if (cell.isMarkdown)
+              SyntaxHighlighter.highlightMarkdownHtml(cell.source)
+            else
+              SyntaxHighlighter.highlightMathHtml(
+                cell.source,
+                registry: registry,
+                env: env,
+              ),
+        ].join('\n');
+        final btn =
+            createButton(
+                className: 'nb-help-ex-btn',
+                title: 'Insert and run example',
+              )
+              ..innerHTML = '<code>$previewHtml</code>'.toJS
+              ..onclick = ((web.MouseEvent _) {
+                unawaited(() async {
+                  for (final cell in starter.cells) {
+                    if (cell.isMarkdown) {
+                      await onInsertTextExample(cell.source);
+                    } else {
+                      await onInsertMathExample(cell.source);
+                    }
                   }
-                }
-                onMobileExampleInserted();
-              }());
-            }).toJS;
-      exRow.append(btn);
+                  onMobileExampleInserted();
+                }());
+              }).toJS;
+        wrap.append(btn);
+        exRow.append(wrap);
+      }
+      startSec.append(exRow);
+      _guidePane.append(startSec);
     }
-    startSec.append(exRow);
-    pane.append(startSec);
-
-    return pane;
   }
 
-  web.HTMLDivElement _buildTextPane() {
-    final pane = createDiv(className: 'nb-sidebar-pane nb-ref-pane')
-      ..setAttribute('role', 'tabpanel');
+  // ---------------------------------------------------------------------------
+  // Text Tab
+  // ---------------------------------------------------------------------------
 
-    final mathSec = _buildSection('Math & Live Interpolation');
-    const interpolationEntries = [
-      (
-        title: 'Inline Math',
-        syntax: r'$sin(x)^2 + cos(x)^2 = 1$',
-        desc: 'Inline static MathML parsed using symbolic syntax.',
-      ),
-      (
-        title: 'Display Math',
-        syntax: r'$$integrate(exp(-x^2), x)$$',
-        desc: 'Centered display MathML block parsed using symbolic syntax.',
-      ),
-      (
-        title: 'Live Cell Output',
-        syntax: '{{r[1]}}',
-        desc: 'Inserts the evaluated output of cell r[n] and marks prose stale if updated.',
-      ),
-      (
-        title: 'Live Expression Interpolation',
-        syntax: '{{2 * alpha + 1}} or {{diff(f(x), x)}}',
-        desc:
-            'Evaluates any live notebook expression, command, variable, or '
-            'cell reference ({{r[1]}}) inline and updates automatically.',
-      ),
-    ];
-    for (final entry in interpolationEntries) {
-      final item = createDiv(className: 'nb-help-item')
-        ..innerHTML =
-            '<div class="nb-help-item-title">${escapeHtml(entry.title)}</div>'
-                    '<div class="nb-help-doc">${escapeHtml(entry.desc)}</div>'
-                    '<div class="nb-ref-inline-code"><code>${escapeHtml(entry.syntax)}</code></div>'
-                .toJS;
-      mathSec.append(item);
-    }
-    final mathExBtn =
-        createButton(
-            className: 'nb-help-ex-btn',
-            title: 'Insert math prose example',
-          )
-          ..innerHTML =
-              '<code>${escapeHtml(r'''The derivative is $diff(f(x), x)$, and cell `r[1]` evaluates to {{r[1]}}.
-
-$$integrate(x^2, x) = x^3 / 3$$''')}</code>'
-                  .toJS
-          ..onclick = ((web.MouseEvent _) {
-            onInsertTextExample(r'''The derivative is $diff(f(x), x)$, and cell `r[1]` evaluates to {{r[1]}}.
-
-$$integrate(x^2, x) = x^3 / 3$$''');
-            onMobileExampleInserted();
-          }).toJS;
-    mathSec.append(mathExBtn);
-    pane.append(mathSec);
-
+  void _renderTextPane() {
+    _textPane.replaceChildren(<JSAny>[].toJS);
     final sections =
-        <
-          ({
-            String title,
-            List<({String title, String syntax, String desc, String snippet})>
-            items,
-          })
-        >[
-          (
-            title: 'Structure & Headings',
+        _catalog?.textGuide?.sections ??
+        const [
+          TextGuideSectionDoc(
+            title: 'Links & Live Math',
             items: [
-              (
-                title: 'Headings',
-                syntax: '# Heading 1\n## Heading 2\n### Heading 3',
-                desc: 'Section titles (also listed in the Structure tab).',
-                snippet: '## Section Overview\n\nWrite concise notes alongside calculations.',
+              TextGuideItemDoc(
+                title: 'Internal & External Links',
+                syntax: '[Section](#heading) · [Cell 1](#r1) · [Web](https://example.com)',
+                description: 'Jump smoothly to headings or math cells inside the notebook, or open external URLs in a new tab.',
+                snippet:
+                    'See [Overview](#overview) or [Dart](https://dart.dev).',
               ),
-              (
-                title: 'Blockquote',
-                syntax: '> Quoted note or theorem',
-                desc: 'Highlighted callout paragraph.',
-                snippet: "> **Note:** Use `assume(x, 'positive')` to simplify radicals.",
-              ),
-              (
-                title: 'Horizontal Rule',
-                syntax: '---',
-                desc: 'Horizontal section divider.',
-                snippet: '---',
-              ),
-            ],
-          ),
-          (
-            title: 'Inline Formatting & Links',
-            items: [
-              (
-                title: 'Emphasis & Inline Code',
-                syntax: '**bold**, *italic*, ~~strike~~, `code`',
-                desc: 'Typographic emphasis and monospace inline code.',
-                snippet: 'Compute the **exact** result using `simplify(x)` or *numerical* fallback.',
-              ),
-              (
-                title: 'Hyperlinks',
-                syntax: '[Label](https://example.com)',
-                desc: 'External link inside text paragraphs.',
-                snippet: 'See [Effective Dart](https://dart.dev/effective-dart) for style conventions.',
-              ),
-            ],
-          ),
-          (
-            title: 'Lists, Tables & Code',
-            items: [
-              (
-                title: 'Ordered & Bullet Lists',
-                syntax: '- Bullet item\n1. Numbered item',
-                desc: 'Unordered and ordered lists.',
-                snippet: '1. Define \$f(x)\$\n2. Differentiate with `diff(f(x), x)`\n3. Plot over `-pi..pi`',
-              ),
-              (
-                title: 'Tables',
-                syntax: '| Method | Order |\n| --- | --- |\n| RK4 | 4 |',
-                desc: 'Pipe-delimited Markdown tables.',
-                snippet: '| Method | Convergence | Domain |\n| --- | --- | --- |\n| Bisection | Linear | Bracketed |\n| Brent | Superlinear | Bracketed |',
-              ),
-              (
-                title: 'Math Code Block',
-                syntax: '```math\nsin(x)^2 + cos(x)^2\n```',
-                desc: 'Fenced math block (used when importing or exporting .md notebooks).',
-                snippet: '```math\ntaylor(sin(x), x, order: 7)\n```',
+              TextGuideItemDoc(
+                title: 'Inline Math & Live Interpolation',
+                syntax: r'$sin(x)^2 + cos(x)^2 = 1$ · {{r[1]}}',
+                description: 'Render inline MathML and embed live evaluated expressions.',
+                snippet: r'By Pythagoras, $sin(x)^2 + cos(x)^2 = 1$, and cell 1 is {{r[1]}}.',
               ),
             ],
           ),
@@ -373,7 +305,7 @@ $$integrate(x^2, x) = x^3 / 3$$''');
         final row = createDiv(className: 'nb-help-item')
           ..innerHTML =
               '<div class="nb-help-item-title">${escapeHtml(item.title)}</div>'
-                      '<div class="nb-help-doc">${escapeHtml(item.desc)}</div>'
+                      '<div class="nb-help-doc">${_formatInlineCode(item.description)}</div>'
                   .toJS;
         final btn =
             createButton(className: 'nb-help-ex-btn', title: 'Insert example')
@@ -385,11 +317,13 @@ $$integrate(x^2, x) = x^3 / 3$$''');
         row.append(btn);
         secEl.append(row);
       }
-      pane.append(secEl);
+      _textPane.append(secEl);
     }
-
-    return pane;
   }
+
+  // ---------------------------------------------------------------------------
+  // Math Reference Tab (Search + Category Chips + <details>/<summary> Cards)
+  // ---------------------------------------------------------------------------
 
   web.HTMLDivElement _buildMathPane() {
     final pane = createDiv(className: 'nb-sidebar-pane nb-ref-pane')
@@ -397,194 +331,346 @@ $$integrate(x^2, x) = x^3 / 3$$''');
 
     _mathSearch = createInput(type: 'search', className: 'nb-ref-search')
       ..setAttribute('aria-label', 'Filter commands and functions')
-      ..placeholder = 'Filter commands & functions...';
+      ..placeholder = 'Filter functions, parameters, or topics...';
     _mathSearch.oninput = ((web.Event _) {
       _renderMathSections(_mathSearch.value);
     }).toJS;
+
+    _categoryBar = createDiv(className: 'nb-ref-chips')
+      ..setAttribute('role', 'group')
+      ..setAttribute('aria-label', 'Filter by category');
 
     _mathSections = createDiv(className: 'nb-ref-sections');
 
     pane
       ..append(_mathSearch)
+      ..append(_categoryBar)
       ..append(_mathSections);
 
+    _renderCategoryChips();
     _renderMathSections('');
     return pane;
+  }
+
+  void _renderCategoryChips() {
+    _categoryBar.replaceChildren(<JSAny>[].toJS);
+
+    final categories = _catalog != null
+        ? [for (final c in _catalog!.categories) (id: c.id, label: c.label)]
+        : [
+            for (final c in CommandCategory.values)
+              (id: c.name, label: c.label),
+          ];
+
+    web.HTMLButtonElement makeChip(String? id, String label) {
+      final isActive = _selectedCategory == id;
+      final btn =
+          createButton(
+              className: isActive ? 'nb-ref-chip active' : 'nb-ref-chip',
+              text: label,
+            )
+            ..setAttribute('data-cat-id', id ?? '')
+            ..setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      btn.onclick = ((web.MouseEvent _) {
+        _selectedCategory = id;
+        _updateCategoryChipStates();
+        _renderMathSections(_mathSearch.value);
+      }).toJS;
+      return btn;
+    }
+
+    _categoryBar.append(makeChip(null, 'All'));
+    for (final cat in categories) {
+      _categoryBar.append(makeChip(cat.id, cat.label));
+    }
+  }
+
+  void _updateCategoryChipStates() {
+    final targetId = _selectedCategory ?? '';
+    final chips = _categoryBar.querySelectorAll('.nb-ref-chip');
+    for (var i = 0; i < chips.length; i++) {
+      final node = chips.item(i);
+      if (node == null || !node.isA<web.HTMLElement>()) continue;
+      final btn = node as web.HTMLElement;
+      final isActive = (btn.getAttribute('data-cat-id') ?? '') == targetId;
+      btn
+        ..classList.toggle('active', isActive)
+        ..setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    }
   }
 
   void _renderMathSections(String query) {
     final q = query.trim().toLowerCase();
     _mathSections.replaceChildren(<JSAny>[].toJS);
 
-    if (q.isEmpty) {
-      final syntaxSec = _buildSection('Syntax');
-      const syntaxItems = [
-        (code: 'a := expr', desc: 'Bind a variable (use = inside equations).'),
-        (
-          code: 'f(x, [a = 1], {k: 2}) := ...',
-          desc: 'Define a function with optional or named parameters.',
-        ),
-        (
-          code: 'start..end',
-          desc: 'First-class range value (such as 0..pi or re: -2..2).',
-        ),
-        (code: '[1, 2, 3]', desc: 'Vector literal.'),
-        (code: '[[a, b], [c, d]]', desc: 'Matrix literal (row-major).'),
-        (code: 'r[1]', desc: 'Reference output of cell 1 (absolute).'),
-        (code: 'r[-1]', desc: 'Reference output of previous cell (relative).'),
-        (code: 'pi, e, i, infinity', desc: 'Built-in mathematical constants.'),
-        (code: '// comment', desc: 'Single-line comment.'),
-      ];
-      for (final entry in syntaxItems) {
-        syntaxSec.append(
-          createDiv(className: 'nb-ref-kv')
-            ..innerHTML =
-                '<code>${escapeHtml(entry.code)}</code>'
-                        '<span>${escapeHtml(entry.desc)}</span>'
-                    .toJS,
-        );
-      }
-      _mathSections.append(syntaxSec);
+    if (q.isEmpty && _selectedCategory == null) {
+      _mathSections.append(_buildSyntaxCard());
     }
 
-    final grouped = groupFilteredCommands(registry.all, q);
+    final catalog = _catalog;
+    if (catalog != null) {
+      _renderCatalogEntries(catalog, q);
+      return;
+    }
+    _renderFallbackEntries(q);
+  }
 
-    for (final entry in grouped.entries) {
-      entry.value.sort(
-        (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-      );
-      final sec = _buildSection(entry.key.label);
+  web.HTMLElement _buildSyntaxCard() {
+    final details =
+        (web.document.createElement('details') as web.HTMLDetailsElement)
+          ..className = 'nb-help-card nb-help-syntax-card';
+    final summary = (web.document.createElement('summary') as web.HTMLElement)
+      ..className = 'nb-help-card-summary'
+      ..innerHTML =
+          '<span class="nb-help-card-header">'
+                  '<span class="nb-help-fn-name">Notebook Syntax</span>'
+                  '<span class="nb-help-card-summary-doc">Assignments, ranges, vectors, matrices, cell refs, constants</span>'
+                  '</span>'
+              .toJS;
 
-      for (final cmd in entry.value) {
-        final item = createDiv(className: 'nb-help-item');
-        final fullSig = cmd.signature.format(cmd.name);
-        final paramsPart = fullSig.startsWith(cmd.name)
-            ? fullSig.substring(cmd.name.length)
-            : '';
-        final sigEl = createDiv(className: 'nb-help-sig')
+    final body = createDiv(className: 'nb-help-card-body');
+    const syntaxItems = [
+      (code: 'a := expr', desc: 'Bind a variable (use = inside equations).'),
+      (
+        code: 'f(x, [a = 1], {k: 2}) := ...',
+        desc: 'Define a function with optional or named parameters.',
+      ),
+      (
+        code: 'start..end',
+        desc: 'First-class range value (such as 0..pi or re: -2..2).',
+      ),
+      (code: '[1, 2, 3]', desc: 'Vector literal (index with v[0]).'),
+      (code: '[[a, b], [c, d]]', desc: 'Matrix literal (row-major).'),
+      (code: 'r[1], r[-1]', desc: 'Reference cell 1 or previous cell output.'),
+      (code: 'pi, e, i, infinity', desc: 'Built-in mathematical constants.'),
+      (code: '// comment', desc: 'Single-line comment.'),
+    ];
+    for (final entry in syntaxItems) {
+      body.append(
+        createDiv(className: 'nb-ref-kv')
           ..innerHTML =
-              '<span class="nb-help-fn-name">${escapeHtml(cmd.name)}</span>'
-                      '<span class="nb-help-fn-params">${escapeHtml(paramsPart)}</span>'
-                  .toJS;
-        final docEl = createDiv(className: 'nb-help-doc', text: cmd.doc);
-        item
-          ..append(sigEl)
-          ..append(docEl);
+              '<code>${escapeHtml(entry.code)}</code>'
+                      '<span>${escapeHtml(entry.desc)}</span>'
+                  .toJS,
+      );
+    }
+    details
+      ..append(summary)
+      ..append(body);
+    return details;
+  }
 
-        if (cmd.examples.isNotEmpty) {
-          final exRow = createDiv(className: 'nb-help-examples');
-          for (final ex in cmd.examples) {
-            final exBtn =
-                createButton(
-                    className: 'nb-help-ex-btn',
-                    title: 'Insert and run example',
-                  )
-                  ..innerHTML =
-                      '<code>${SyntaxHighlighter.highlightMathHtml(ex, registry: registry, env: env)}</code>'
-                          .toJS;
-            exBtn.onclick = ((web.MouseEvent _) {
-              onInsertMathExample(ex);
-              onMobileExampleInserted();
-            }).toJS;
-            exRow.append(exBtn);
-          }
-          item.append(exRow);
-        }
-        sec.append(item);
+  void _renderCatalogEntries(HelpCatalog catalog, String query) {
+    final matching = catalog.search(query, categoryId: _selectedCategory);
+    if (matching.isEmpty) {
+      _mathSections.append(
+        createDiv(
+          className: 'nb-outline-empty',
+          text: 'No matching commands or functions.',
+        ),
+      );
+      return;
+    }
+
+    final byCat = <String, List<HelpEntryDoc>>{};
+    for (final entry in matching) {
+      byCat.putIfAbsent(entry.category, () => []).add(entry);
+    }
+
+    final autoExpandSingle = query.isNotEmpty && matching.length <= 3;
+
+    for (final cat in catalog.categories) {
+      final list = byCat[cat.id];
+      if (list == null || list.isEmpty) continue;
+      list.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
+      final sec = _buildSection(cat.label);
+      for (final entry in list) {
+        sec.append(_buildRichEntryCard(entry, open: autoExpandSingle));
       }
       _mathSections.append(sec);
     }
+  }
 
-    final cmdNames = registry.allNames;
-    const groupOrder = [
-      'Powers & Logarithms',
-      'Trigonometric Functions',
-      'Hyperbolic Functions',
-      'Orthogonal Polynomials',
-      'Error & Integral Functions',
-      'Special Functions',
-      'Symbolic Constructs',
-    ];
-    const integralSpecialNames = {
-      'erf',
-      'erfc',
-      'erfi',
-      'fresnelS',
-      'fresnelC',
-      'Ei',
-      'expIntegralE',
-      'li',
-      'Si',
-      'Ci',
-      'Shi',
-      'Chi',
-    };
-    String fnGroupFor(ExprFunctionInfo fn) {
-      if (integralSpecialNames.contains(fn.name)) {
-        return 'Error & Integral Functions';
+  web.HTMLDetailsElement _buildRichEntryCard(
+    HelpEntryDoc entry, {
+    bool open = false,
+  }) {
+    final details =
+        (web.document.createElement('details') as web.HTMLDetailsElement)
+          ..className = 'nb-help-card'
+          ..setAttribute('data-help-name', entry.name);
+    if (open) details.open = true;
+
+    final fullSig = entry.formatSignature();
+    final paramsPart = fullSig.startsWith(entry.name)
+        ? fullSig.substring(entry.name.length)
+        : '';
+
+    final summary = (web.document.createElement('summary') as web.HTMLElement)
+      ..className = 'nb-help-card-summary'
+      ..innerHTML =
+          '<span class="nb-help-card-header">'
+                  '<span class="nb-help-sig">'
+                  '<span class="nb-help-fn-name">${escapeHtml(entry.name)}</span>'
+                  '<span class="nb-help-fn-params">${escapeHtml(paramsPart)}</span>'
+                  '</span>'
+                  '<span class="nb-help-card-summary-doc">${escapeHtml(entry.summary)}</span>'
+                  '</span>'
+              .toJS;
+
+    final body = createDiv(className: 'nb-help-card-body');
+
+    body.append(
+      createDiv(className: 'nb-help-doc')
+        ..innerHTML = _formatInlineCode(entry.description).toJS,
+    );
+
+    if (entry.parameters.isNotEmpty) {
+      final paramsWrap = createDiv(className: 'nb-help-subblock')
+        ..append(createDiv(className: 'nb-help-subhead', text: 'Parameters'));
+      final dl = createElement('dl', className: 'nb-help-params');
+      for (final p in entry.parameters) {
+        final dt = createElement('dt', className: 'nb-help-param-term');
+        final badgeParts = <String>[
+          '<code class="nb-help-param-name">${escapeHtml(p.kind == 'variadic' ? '...${p.name}' : (p.kind == 'named' ? '${p.name}:' : p.name))}</code>',
+          '<span class="nb-help-param-meta">${escapeHtml(p.type)}</span>',
+          if (p.kind == 'named')
+            '<span class="nb-help-param-meta">named</span>',
+          if (!p.required && p.kind != 'variadic')
+            '<span class="nb-help-param-meta">optional</span>',
+          if (p.defaultValue != null)
+            '<span class="nb-help-param-meta">default: ${escapeHtml(p.defaultValue!)}</span>',
+        ];
+        dt.innerHTML = badgeParts.join(' ').toJS;
+
+        final dd = createElement('dd', className: 'nb-help-param-desc');
+        final descBuf = StringBuffer(_formatInlineCode(p.description));
+        if (p.enumValues.isNotEmpty) {
+          final opts = p.enumValues
+              .map((v) => "<code>'${escapeHtml(v)}'</code>")
+              .join(', ');
+          descBuf.write(
+            ' <span class="nb-help-param-values">Options: $opts</span>',
+          );
+        }
+        dd.innerHTML = descBuf.toString().toJS;
+
+        dl
+          ..append(dt)
+          ..append(dd);
       }
-      return switch (fn.category) {
-        'elementary' => 'Powers & Logarithms',
-        'trig' => 'Trigonometric Functions',
-        'hyperbolic' => 'Hyperbolic Functions',
-        'orthogonal' => 'Orthogonal Polynomials',
-        'special' => 'Special Functions',
-        _ => 'Symbolic Constructs',
-      };
+      paramsWrap.append(dl);
+      body.append(paramsWrap);
     }
 
-    final fnGroups =
-        <String, List<({String name, String params, String doc, String ex})>>{};
-    for (final fn in ExprSyntax.standardFunctions) {
-      if (cmdNames.contains(fn.name)) continue;
-      final groupLabel = fnGroupFor(fn);
-      if (q.isNotEmpty &&
-          !fn.name.toLowerCase().contains(q) &&
-          !fn.doc.toLowerCase().contains(q) &&
-          !groupLabel.toLowerCase().contains(q)) {
-        continue;
-      }
-      final params = '(${fn.params.join(', ')})';
-      fnGroups.putIfAbsent(groupLabel, () => []).add((
-        name: fn.name,
-        params: params,
-        doc: fn.doc,
-        ex: mathFunctionExample(fn),
-      ));
+    if (entry.returns.isNotEmpty) {
+      final retWrap = createDiv(className: 'nb-help-returns')
+        ..innerHTML =
+            '<span class="nb-help-subhead">Returns</span> '
+                    '<span class="nb-help-doc">${_formatInlineCode(entry.returns)}</span>'
+                .toJS;
+      body.append(retWrap);
     }
 
-    for (final groupLabel in groupOrder) {
-      final items = fnGroups[groupLabel];
-      if (items == null || items.isEmpty) continue;
-      items.sort(
-        (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-      );
-      final sec = _buildSection(groupLabel);
-      for (final fn in items) {
-        final item = createDiv(className: 'nb-help-item')
-          ..innerHTML =
-              '<div class="nb-help-sig">'
-                      '<span class="nb-help-fn-name">${escapeHtml(fn.name)}</span>'
-                      '<span class="nb-help-fn-params">${escapeHtml(fn.params)}</span>'
-                      '</div>'
-                      '<div class="nb-help-doc">${escapeHtml(fn.doc)}</div>'
-                  .toJS;
-        final exRow = createDiv(className: 'nb-help-examples');
+    if (entry.examples.isNotEmpty) {
+      final exWrap = createDiv(className: 'nb-help-subblock')
+        ..append(createDiv(className: 'nb-help-subhead', text: 'Examples'));
+      final exList = createDiv(className: 'nb-help-examples');
+      for (final ex in entry.examples) {
+        final exItem = createDiv(className: 'nb-help-ex-item');
         final exBtn =
             createButton(
                 className: 'nb-help-ex-btn',
                 title: 'Insert and run example',
               )
               ..innerHTML =
-                  '<code>${SyntaxHighlighter.highlightMathHtml(fn.ex, registry: registry, env: env)}</code>'
+                  '<code>${SyntaxHighlighter.highlightMathHtml(ex.code, registry: registry, env: env)}</code>'
                       .toJS;
         exBtn.onclick = ((web.MouseEvent _) {
-          onInsertMathExample(fn.ex);
+          onInsertMathExample(ex.code);
           onMobileExampleInserted();
         }).toJS;
-        exRow.append(exBtn);
-        item.append(exRow);
-        sec.append(item);
+        exItem
+          ..append(exBtn)
+          ..append(
+            createDiv(className: 'nb-help-ex-caption')
+              ..innerHTML = _formatInlineCode(ex.explanation).toJS,
+          );
+        exList.append(exItem);
+      }
+      exWrap.append(exList);
+      body.append(exWrap);
+    }
+
+    if (entry.related.isNotEmpty) {
+      final relWrap = createDiv(className: 'nb-help-subblock')
+        ..append(createDiv(className: 'nb-help-subhead', text: 'Related'));
+      final relRow = createDiv(className: 'nb-help-related');
+      for (final rel in entry.related) {
+        final chip = createButton(
+          className: 'nb-help-related-chip',
+          text: rel,
+          title: 'Jump to $rel',
+        );
+        chip.onclick = ((web.MouseEvent _) => focusEntry(rel)).toJS;
+        relRow.append(chip);
+      }
+      relWrap.append(relRow);
+      body.append(relWrap);
+    }
+
+    details
+      ..append(summary)
+      ..append(body);
+    return details;
+  }
+
+  void _renderFallbackEntries(String q) {
+    final grouped = groupFilteredCommands(registry.all, q);
+    for (final entry in grouped.entries) {
+      if (_selectedCategory != null && entry.key.name != _selectedCategory) {
+        continue;
+      }
+      entry.value.sort(
+        (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+      );
+      final sec = _buildSection(entry.key.label);
+      for (final cmd in entry.value) {
+        final fallbackDoc = HelpEntryDoc(
+          name: cmd.name,
+          category: cmd.category.name,
+          summary: cmd.doc,
+          description: cmd.doc,
+          returns: '',
+          parameters: [
+            for (final p in cmd.signature.positional)
+              HelpParamDoc(
+                name: p.name,
+                kind: 'positional',
+                required: p.isRequired,
+                type: p.type.name,
+                description: p.doc.isEmpty ? 'Positional argument.' : p.doc,
+                enumValues: p.enumValues ?? const [],
+              ),
+            for (final n in cmd.signature.named)
+              HelpParamDoc(
+                name: n.name,
+                kind: 'named',
+                required: n.isRequired,
+                type: n.type.name,
+                defaultValue: n.defaultValue?.toString(),
+                description: n.doc.isEmpty ? 'Named option.' : n.doc,
+                enumValues: n.enumValues ?? const [],
+              ),
+          ],
+          examples: [
+            for (final ex in cmd.examples)
+              HelpExampleDoc(code: ex, explanation: ''),
+          ],
+          related: const [],
+        );
+        sec.append(_buildRichEntryCard(fallbackDoc));
       }
       _mathSections.append(sec);
     }
@@ -602,4 +688,14 @@ $$integrate(x^2, x) = x^3 / 3$$''');
   web.HTMLElement _buildSection(String title) =>
       createElement('section', className: 'nb-help-section')
         ..append(createElement('h4', text: title));
+
+  /// Escapes HTML while converting inline backtick spans `` `code` `` into
+  /// `<code>` elements.
+  static String _formatInlineCode(String raw) {
+    final escaped = escapeHtml(raw);
+    return escaped.replaceAllMapped(
+      RegExp(r'`([^`]+)`'),
+      (m) => '<code>${m.group(1)!}</code>',
+    );
+  }
 }
