@@ -15,8 +15,6 @@ web/
 .DS_Store
 .github/
 .idea/
-.packages
-.pub/
 .vscode/
 *.dart.js
 *.dart.js.deps

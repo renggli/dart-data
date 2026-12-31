@@ -19,7 +19,7 @@ Import `package:data/symbolic.dart` for exact multivariate symbolic `Expr` trees
 - **Algebra**: `.simplify()`, `.expand()`, `.factor()`, `.apart('x')`, `.together()`, `.cancel()`, `.expandTrig()`, `.simplifyTrig()`.
 - **Calculus & Transforms**: `.derivative('x', order: 1)`, `.integrate('x', from: ..., to: ...)` (returns an unevaluated `Integral` AST node rather than throwing when non-elementary), `.limit('x', 0)`, `.series('x', order: 5)`, `.toPuiseuxSeries('x')`, `.sum('k', ...)`, `.product('k', ...)`, `.laplaceTransform('t', 's')`, `.inverseLaplaceTransform('s', 't')`, `.fourierTransform('t', 'w')`, and `.inverseFourierTransform('w', 't')`.
 - **Multivariable & Matrices**: `.gradient(['x', 'y'])`, `.hessian(...)`, `exprs.jacobian(...)` returning `Vector<Expr>` and `Matrix<Expr>`, plus `ExprField` / `ExprDataType`.
-- **Solvers**: `.solve('x')` (returns expressions or `RootSum`), `solveInequality(rel, 'x')`, `[eq1, eq2].solve(['x', 'y'])` (Gröbner basis / nonlinear systems), `.solveOde('y', 'x')`, and coupled linear ODE systems `a.expm('t')` / `a.solveOdeSystem(independent: 't')`.
+- **Solvers**: `.solve('x')` (returns expressions or `RootSum`), `rel.solveInequality('x')`, `[eq1, eq2].solve(['x', 'y'])` (Gröbner basis / nonlinear systems), `.solveOde('y', 'x')`, and coupled linear ODE systems `a.expm('t')` / `a.solveOdeSystem(independent: 't')`.
 - **Typesetting & Compilation**: `.toLatex()`, `.toMathMl()`, and fast bytecode VM compilation via `.toFunction1D('x')`, `.toComplexFunction1D('z')`, and `.toVectorFunction(['x', 'y'])`.
 
 ```dart

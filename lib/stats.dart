@@ -45,7 +45,7 @@
 /// - **Regression & Statistical Modeling**: [OrdinaryLeastSquares] with full
 ///   parameter inference, leverage, confidence intervals, and VIF diagnostics;
 ///   Generalized Linear Models ([GeneralizedLinearModel], [GlmFamily]); and
-///   L2/L1 regularized regression ([RegularizedRegression]).
+///   L2/L1/Elastic Net regularized regression ([RegularizedRegression]).
 /// - **Distribution Infrastructure**: [Distribution] abstract contract and
 ///   [InvalidProbabilityError] validation error.
 ///

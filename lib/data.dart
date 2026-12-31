@@ -16,12 +16,16 @@
 ///   ([einsum]).
 /// - **Linear Algebra** (`linear.dart`): Vectors ([Vector]), matrices
 ///   ([Matrix]), zero-copy tensor views ([TensorLinearViewExtension]), iterative
-///   solvers ([solveIterative]), and matrix factorizations ([LuDecomposition],
-///   [QrDecomposition], [CholeskyDecomposition], [SingularValueDecomposition],
-///   [EigenvalueDecomposition]).
+///   solvers ([solveIterative]), matrix-free sparse eigensolvers ([eigs],
+///   [svds]), and matrix factorizations ([LuDecomposition], [QrDecomposition],
+///   [CholeskyDecomposition], [SingularValueDecomposition],
+///   [EigenvalueDecomposition], [SchurDecomposition],
+///   [GeneralizedEigenvalueDecomposition]).
 /// - **DataFrames** (`dataframe.dart`): Apache Arrow-aligned columnar tabular
-///   data engine with zero-allocation slicing, relational hash joins, and
-///   grouping ([DataFrame], [Series], [GroupBy]).
+///   data engine with zero-allocation slicing, relational hash and `asofJoin`
+///   joins, nested [StructSeries], grouping ([DataFrame], [Series], [GroupBy]),
+///   Arrow IPC/C Data interoperability, and pure-Dart Apache Parquet I/O
+///   ([ParquetCodec]).
 /// - **Acceleration** (`acceleration.dart`): Transparent routing to native
 ///   BLAS/LAPACK/vDSP via FFI ([AccelerationManager]) and 128-bit SIMD vector
 ///   instructions.

@@ -11,16 +11,18 @@
 ///
 /// - **Columnar Series Hierarchy**: Specialized unboxed typed series
 ///   ([TypedSeries]), Arrow UTF-8 strings ([StringSeries]), packed booleans
-///   ([BoolSeries]), temporal series ([DateTimeSeries], [DurationSeries]),
-///   dictionary-encoded categoricals ([CategoricalSeries]), composite nested
-///   records ([StructSeries]), and general objects ([ObjectSeries]).
+///   ([BoolSeries]), temporal series ([TemporalSeries], [DateTimeSeries],
+///   [DurationSeries]), dictionary-encoded categoricals ([CategoricalSeries]),
+///   composite nested records ([StructSeries]), and general objects
+///   ([ObjectSeries]).
 /// - **Vectorized Operations, Filtering & Windowing**: Eager arithmetic,
 ///   comparisons, shifts, ranks, Kleene 3-valued boolean logic, zero-allocation
 ///   [DataFrame.filter], multi-column [DataFrame.withColumns],
 ///   [DataFrame.explode], and [RollingSeries]/[ExpandingSeries] aggregations.
 /// - **Relational Joins**: Inner, left, right, and full outer joins
-///   ([JoinType]) using hash or sort-merge execution ([JoinMethod]) powered by
-///   collision-free composite keys.
+///   ([JoinType]) using hash or sort-merge execution ([JoinMethod]), plus
+///   ordered nearest-key `asofJoin` ([AsofDirection]), powered by collision-free
+///   composite keys.
 /// - **Group-by & Aggregations**: Grouping rows by one or more keys and
 ///   aggregating with numerically stable Welford variance ([Aggregation.variance]), median
 ///   ([Aggregation.median]), mean ([Aggregation.mean]), sum ([Aggregation.sum]), min ([Aggregation.min]), and
