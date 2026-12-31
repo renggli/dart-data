@@ -501,23 +501,12 @@ VectorValue _float64ToVector(Float64List values) => VectorValue(
 );
 
 VectorValue _runFft(CalcValue value, {required bool inverse}) {
-  final exprs = switch (value) {
-    VectorValue(:final vector) => [
-      for (var i = 0; i < vector.length; i++) vector.getUnchecked(i),
-    ],
-    ListValue(:final elements) => [
-      for (final el in elements)
-        if (el case ExprValue(:final expr))
-          expr
-        else
-          throw ArgumentBindingException(
-            'FFT entries must be numeric expressions, got ${el.kind}',
-          ),
-    ],
-    _ => throw ArgumentBindingException(
-      'FFT expects a vector or list, got ${value.kind}',
-    ),
-  };
+  final List<Expr> exprs;
+  try {
+    exprs = valueToExprList(value);
+  } on ArgumentError catch (e) {
+    throw ArgumentBindingException('FFT: ${e.message}');
+  }
   final buffer = <Complex>[
     for (final e in exprs)
       switch (e.approximate()) {

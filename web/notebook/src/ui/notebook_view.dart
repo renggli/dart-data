@@ -277,65 +277,19 @@ final class NotebookView {
               onCommit: (src, {required bool advance}) async {
                 await client.updateMarkdown(cell.uid, src);
                 if (advance) {
-                  final idx = client.document.indexOfUid(cell.uid);
-                  if (idx >= 0 && idx + 1 < client.document.cells.length) {
-                    focusCell(client.document.cells[idx + 1].uid);
-                  } else {
-                    final nextUid = await client.evalCell('');
-                    focusCell(nextUid);
-                  }
+                  await _advanceFocusAfter(cell.uid);
                 } else {
                   focusCell(null);
                 }
               },
-              onInsertMathBelow: () async {
-                final idx = client.document.indexOfUid(cell.uid);
-                final insertAt = idx >= 0
-                    ? idx + 1
-                    : client.document.cells.length;
-                final nextUid = await client.evalCell('', index: insertAt);
-                focusCell(nextUid);
-              },
-              onInsertTextBelow: () async {
-                final idx = client.document.indexOfUid(cell.uid);
-                final insertAt = idx >= 0
-                    ? idx + 1
-                    : client.document.cells.length;
-                final nextUid = await client.insertMarkdown(
-                  '',
-                  index: insertAt,
-                );
-                focusCell(nextUid);
-              },
-              onMoveUp: () async {
-                final idx = client.document.indexOfUid(cell.uid);
-                if (idx > 0) await client.moveCell(cell.uid, idx - 1);
-              },
-              onMoveDown: () async {
-                final idx = client.document.indexOfUid(cell.uid);
-                if (idx >= 0 && idx + 1 < client.document.cells.length) {
-                  await client.moveCell(cell.uid, idx + 1);
-                }
-              },
-              onDuplicate: () async {
-                final idx = client.document.indexOfUid(cell.uid);
-                final insertAt = idx >= 0
-                    ? idx + 1
-                    : client.document.cells.length;
-                final nextUid = await client.insertMarkdown(
-                  cell.source,
-                  index: insertAt,
-                );
-                focusCell(nextUid);
-              },
-              onConvertToMath: () async {
-                final nextUid = await client.convertCell(cell.uid);
-                focusCell(nextUid);
-              },
-              onDelete: () async {
-                _focusedUid = null;
-                await client.deleteCell(cell.uid);
-              },
+              onInsertMathBelow: () => _insertBelow(cell.uid, isMath: true),
+              onInsertTextBelow: () => _insertBelow(cell.uid, isMath: false),
+              onMoveUp: () => _moveCellBy(cell.uid, -1),
+              onMoveDown: () => _moveCellBy(cell.uid, 1),
+              onDuplicate: () =>
+                  _insertBelow(cell.uid, isMath: false, source: cell.source),
+              onConvertToMath: () => _convertCell(cell.uid),
+              onDelete: () => _deleteCell(cell.uid),
             );
             _mdViews[cell.uid] = mdView;
           } else {
@@ -364,75 +318,23 @@ final class NotebookView {
                       forceApprox: approx,
                     );
                     if (advance) {
-                      final idx = client.document.indexOfUid(cell.uid);
-                      if (idx >= 0 && idx + 1 < client.document.cells.length) {
-                        focusCell(client.document.cells[idx + 1].uid);
-                      } else {
-                        final nextUid = await client.evalCell('');
-                        focusCell(nextUid);
-                      }
+                      await _advanceFocusAfter(cell.uid);
                     } else {
                       focusCell(cell.uid);
                     }
                   },
               onControlChanged: (key, value, {required recordUndo}) => client
                   .updateControl(cell.uid, key, value, recordUndo: recordUndo),
-              onInsertFollowUp: (call) async {
-                final idx = client.document.indexOfUid(cell.uid);
-                final insertAt = idx >= 0
-                    ? idx + 1
-                    : client.document.cells.length;
-                final nextUid = await client.evalCell(call, index: insertAt);
-                focusCell(nextUid);
-              },
-              onInsertMathBelow: () async {
-                final idx = client.document.indexOfUid(cell.uid);
-                final insertAt = idx >= 0
-                    ? idx + 1
-                    : client.document.cells.length;
-                final nextUid = await client.evalCell('', index: insertAt);
-                focusCell(nextUid);
-              },
-              onInsertTextBelow: () async {
-                final idx = client.document.indexOfUid(cell.uid);
-                final insertAt = idx >= 0
-                    ? idx + 1
-                    : client.document.cells.length;
-                final nextUid = await client.insertMarkdown(
-                  '',
-                  index: insertAt,
-                );
-                focusCell(nextUid);
-              },
-              onMoveUp: () async {
-                final idx = client.document.indexOfUid(cell.uid);
-                if (idx > 0) await client.moveCell(cell.uid, idx - 1);
-              },
-              onMoveDown: () async {
-                final idx = client.document.indexOfUid(cell.uid);
-                if (idx >= 0 && idx + 1 < client.document.cells.length) {
-                  await client.moveCell(cell.uid, idx + 1);
-                }
-              },
-              onDuplicate: () async {
-                final idx = client.document.indexOfUid(cell.uid);
-                final insertAt = idx >= 0
-                    ? idx + 1
-                    : client.document.cells.length;
-                final nextUid = await client.evalCell(
-                  cell.source,
-                  index: insertAt,
-                );
-                focusCell(nextUid);
-              },
-              onConvertToText: () async {
-                final nextUid = await client.convertCell(cell.uid);
-                focusCell(nextUid);
-              },
-              onDelete: () async {
-                _focusedUid = null;
-                await client.deleteCell(cell.uid);
-              },
+              onInsertFollowUp: (call) =>
+                  _insertBelow(cell.uid, isMath: true, source: call),
+              onInsertMathBelow: () => _insertBelow(cell.uid, isMath: true),
+              onInsertTextBelow: () => _insertBelow(cell.uid, isMath: false),
+              onMoveUp: () => _moveCellBy(cell.uid, -1),
+              onMoveDown: () => _moveCellBy(cell.uid, 1),
+              onDuplicate: () =>
+                  _insertBelow(cell.uid, isMath: true, source: cell.source),
+              onConvertToText: () => _convertCell(cell.uid),
+              onDelete: () => _deleteCell(cell.uid),
               onBlurExit: () => focusCell(null),
             );
             _mathViews[cell.uid] = mathView;
@@ -467,6 +369,47 @@ final class NotebookView {
       }
     }
     _applySearchHighlights(scrollToActive: false);
+  }
+
+  Future<void> _advanceFocusAfter(String uid) async {
+    final idx = client.document.indexOfUid(uid);
+    if (idx >= 0 && idx + 1 < client.document.cells.length) {
+      focusCell(client.document.cells[idx + 1].uid);
+    } else {
+      final nextUid = await client.evalCell('');
+      focusCell(nextUid);
+    }
+  }
+
+  Future<void> _insertBelow(
+    String uid, {
+    required bool isMath,
+    String source = '',
+  }) async {
+    final idx = client.document.indexOfUid(uid);
+    final insertAt = idx >= 0 ? idx + 1 : client.document.cells.length;
+    final nextUid = isMath
+        ? await client.evalCell(source, index: insertAt)
+        : await client.insertMarkdown(source, index: insertAt);
+    focusCell(nextUid);
+  }
+
+  Future<void> _moveCellBy(String uid, int delta) async {
+    final idx = client.document.indexOfUid(uid);
+    final dest = idx + delta;
+    if (idx >= 0 && dest >= 0 && dest < client.document.cells.length) {
+      await client.moveCell(uid, dest);
+    }
+  }
+
+  Future<void> _convertCell(String uid) async {
+    final nextUid = await client.convertCell(uid);
+    focusCell(nextUid);
+  }
+
+  Future<void> _deleteCell(String uid) async {
+    _focusedUid = null;
+    await client.deleteCell(uid);
   }
 
   void _attachDropTarget(web.HTMLDivElement cellEl, String targetUid) {
@@ -528,13 +471,7 @@ final class NotebookView {
     );
   }
 
-  web.HTMLDivElement _buildInsertDivider(int index) {
-    final div = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-insert-divider';
-
-    final actions = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-insert-actions';
-
+  void _appendAddCellButtons(web.HTMLElement target, int index) {
     final addMath =
         (web.document.createElement('button') as web.HTMLButtonElement)
           ..type = 'button'
@@ -559,10 +496,19 @@ final class NotebookView {
       focusCell(uid);
     }).toJS;
 
-    actions
+    target
       ..append(addMath)
       ..append(sep)
       ..append(addText);
+  }
+
+  web.HTMLDivElement _buildInsertDivider(int index) {
+    final div = (web.document.createElement('div') as web.HTMLDivElement)
+      ..className = 'nb-insert-divider';
+
+    final actions = (web.document.createElement('div') as web.HTMLDivElement)
+      ..className = 'nb-insert-actions';
+    _appendAddCellButtons(actions, index);
     div.append(actions);
     return div;
   }
@@ -570,35 +516,7 @@ final class NotebookView {
   web.HTMLDivElement _buildBottomAddBar(int index) {
     final bar = (web.document.createElement('div') as web.HTMLDivElement)
       ..className = 'nb-bottom-add';
-
-    final addMath =
-        (web.document.createElement('button') as web.HTMLButtonElement)
-          ..type = 'button'
-          ..className = 'nb-insert-btn'
-          ..textContent = '+ Math';
-    addMath.onclick = ((web.MouseEvent _) async {
-      final uid = await client.evalCell('', index: index);
-      focusCell(uid);
-    }).toJS;
-
-    final sep = (web.document.createElement('span') as web.HTMLSpanElement)
-      ..className = 'nb-insert-sep'
-      ..textContent = '·';
-
-    final addText =
-        (web.document.createElement('button') as web.HTMLButtonElement)
-          ..type = 'button'
-          ..className = 'nb-insert-btn'
-          ..textContent = '+ Text';
-    addText.onclick = ((web.MouseEvent _) async {
-      final uid = await client.insertMarkdown('', index: index);
-      focusCell(uid);
-    }).toJS;
-
-    bar
-      ..append(addMath)
-      ..append(sep)
-      ..append(addText);
+    _appendAddCellButtons(bar, index);
     return bar;
   }
 

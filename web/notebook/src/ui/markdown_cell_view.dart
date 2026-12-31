@@ -8,6 +8,7 @@ import 'cell_menu.dart';
 import 'code_editor.dart';
 import 'icons.dart';
 import 'markdown_render.dart';
+import 'ui_helpers.dart';
 
 /// Document-first view for a [MarkdownCell]: pure prose + MathML at rest,
 /// revealing an inline [CodeEditor] while editing and a compact Mathematica-
@@ -126,21 +127,9 @@ final class MarkdownCellView {
       ..append(_contentSlot)
       ..append(controls);
 
-    final bracket = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-cell-bracket'
-      ..draggable = true
-      ..title = 'Drag to reorder cell';
-    bracket.ondragstart = ((web.DragEvent e) {
-      e.dataTransfer?.setData('text/plain', cell.uid);
-      root.classList.add('dragging');
-    }).toJS;
-    bracket.ondragend = ((web.DragEvent _) {
-      root.classList.remove('dragging');
-    }).toJS;
-
     root
       ..append(row)
-      ..append(bracket);
+      ..append(buildCellBracket(cell.uid, root));
 
     _rebuildContentSlot();
   }

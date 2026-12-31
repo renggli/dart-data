@@ -7,6 +7,7 @@ import '../../../shared/html.dart';
 import '../engine/commands.dart';
 import '../model/environment.dart';
 import 'icons.dart';
+import 'ui_helpers.dart';
 
 /// Filter category in [CommandPalette].
 enum PaletteCategory {
@@ -226,16 +227,7 @@ final class CommandPalette {
     }
 
     if (includeCommands) {
-      final grouped = <CommandCategory, List<Command>>{};
-      for (final cmd in registry.all) {
-        if (q.isNotEmpty &&
-            !cmd.name.toLowerCase().contains(q) &&
-            !cmd.doc.toLowerCase().contains(q) &&
-            !cmd.category.label.toLowerCase().contains(q)) {
-          continue;
-        }
-        grouped.putIfAbsent(cmd.category, () => []).add(cmd);
-      }
+      final grouped = groupFilteredCommands(registry.all, q);
       for (final entry in grouped.entries) {
         _appendHeading(entry.key.label, '${entry.value.length}');
         for (final cmd in entry.value) {

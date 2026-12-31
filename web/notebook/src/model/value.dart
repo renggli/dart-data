@@ -110,12 +110,8 @@ final class StringValue extends CalcValue {
   String toCanonicalText() => "'${value.replaceAll("'", "\\'")}'";
 
   @override
-  String toMathMl({bool display = false, bool root = true}) {
-    final escaped = _escapeXml(value);
-    if (!root) return '<mtext>$escaped</mtext>';
-    final attr = display ? ' display="block"' : '';
-    return '<math$attr><mtext>$escaped</mtext></math>';
-  }
+  String toMathMl({bool display = false, bool root = true}) =>
+      _textMathMl(value, display: display, root: root);
 
   @override
   String toLatex() => '\\text{${_escapeLatexText(value)}}';
@@ -144,12 +140,11 @@ final class BoolValue extends CalcValue {
   String toCanonicalText() => value ? 'true' : 'false';
 
   @override
-  String toMathMl({bool display = false, bool root = true}) {
-    final inner = '<mi>${value ? 'true' : 'false'}</mi>';
-    if (!root) return inner;
-    final attr = display ? ' display="block"' : '';
-    return '<math$attr>$inner</math>';
-  }
+  String toMathMl({bool display = false, bool root = true}) => _wrapMathMl(
+    '<mi>${value ? 'true' : 'false'}</mi>',
+    display: display,
+    root: root,
+  );
 
   @override
   String toLatex() => '\\text{${value ? 'true' : 'false'}}';
@@ -264,10 +259,11 @@ final class ListValue extends CalcValue {
     final inner = elements
         .map((e) => e.toMathMl(root: false))
         .join('<mo>,</mo>');
-    final wrapped = '<mrow><mo>[</mo>$inner<mo>]</mo></mrow>';
-    if (!root) return wrapped;
-    final attr = display ? ' display="block"' : '';
-    return '<math$attr>$wrapped</math>';
+    return _wrapMathMl(
+      '<mrow><mo>[</mo>$inner<mo>]</mo></mrow>',
+      display: display,
+      root: root,
+    );
   }
 
   @override
@@ -311,13 +307,11 @@ final class RangeValue extends CalcValue {
   String toCanonicalText() => '$start..$end';
 
   @override
-  String toMathMl({bool display = false, bool root = true}) {
-    final inner =
-        '<mrow>${start.toMathMl(root: false)}<mo>..</mo>${end.toMathMl(root: false)}</mrow>';
-    if (!root) return inner;
-    final attr = display ? ' display="block"' : '';
-    return '<math$attr>$inner</math>';
-  }
+  String toMathMl({bool display = false, bool root = true}) => _wrapMathMl(
+    '<mrow>${start.toMathMl(root: false)}<mo>..</mo>${end.toMathMl(root: false)}</mrow>',
+    display: display,
+    root: root,
+  );
 
   @override
   String toLatex() => '${start.toLatex()} \\mathbin{..} ${end.toLatex()}';
@@ -365,9 +359,7 @@ final class IntervalSetValue extends CalcValue {
       inner =
           '<mrow>${intervals.map(_formatIntervalMathMl).join('<mo>&#x2228;</mo>')}</mrow>';
     }
-    if (!root) return inner;
-    final attr = display ? ' display="block"' : '';
-    return '<math$attr>$inner</math>';
+    return _wrapMathMl(inner, display: display, root: root);
   }
 
   @override
@@ -630,9 +622,7 @@ final class PlotValue extends CalcValue {
     final inner = expressions
         .map((e) => e.toMathMl(root: false))
         .join('<mo>,</mo><mspace width="0.4em"/>');
-    if (!root) return '<mrow>$inner</mrow>';
-    final attr = display ? ' display="block"' : '';
-    return '<math$attr><mrow>$inner</mrow></math>';
+    return _wrapMathMl('<mrow>$inner</mrow>', display: display, root: root);
   }
 
   @override
@@ -1078,9 +1068,7 @@ final class TableValue extends CalcValue {
         '<mtr>${[for (final c in cols) '<mtd><mtext>${_escapeXml('${c[r] ?? 'null'}')}</mtext></mtd>'].join()}</mtr>',
     ].join();
     final table = '<mtable><mtr>$headerCells</mtr>$bodyRows</mtable>';
-    if (!root) return table;
-    final attr = display ? ' display="block"' : '';
-    return '<math$attr>$table</math>';
+    return _wrapMathMl(table, display: display, root: root);
   }
 
   @override
@@ -1130,12 +1118,8 @@ final class InfoValue extends CalcValue {
   String toCanonicalText() => message;
 
   @override
-  String toMathMl({bool display = false, bool root = true}) {
-    final escaped = _escapeXml(message);
-    if (!root) return '<mtext>$escaped</mtext>';
-    final attr = display ? ' display="block"' : '';
-    return '<math$attr><mtext>$escaped</mtext></math>';
-  }
+  String toMathMl({bool display = false, bool root = true}) =>
+      _textMathMl(message, display: display, root: root);
 
   @override
   String toLatex() => '\\text{${_escapeLatexText(message)}}';
@@ -1168,12 +1152,8 @@ final class ErrorValue extends CalcValue {
   String toCanonicalText() => message;
 
   @override
-  String toMathMl({bool display = false, bool root = true}) {
-    final escaped = _escapeXml(message);
-    if (!root) return '<mtext>$escaped</mtext>';
-    final attr = display ? ' display="block"' : '';
-    return '<math$attr><mtext>$escaped</mtext></math>';
-  }
+  String toMathMl({bool display = false, bool root = true}) =>
+      _textMathMl(message, display: display, root: root);
 
   @override
   String toLatex() => '\\text{${_escapeLatexText(message)}}';
@@ -1246,27 +1226,42 @@ double? exprToDouble(Expr expr, {bool allowInfinite = false}) {
   };
 }
 
+/// Extracts the scalar [Expr] sequence from a [VectorValue] or [ListValue],
+/// throwing [ArgumentError] if [value] is another kind or contains non-scalar
+/// entries.
+List<Expr> valueToExprList(CalcValue value) => switch (value) {
+  VectorValue(:final vector) => [
+    for (var i = 0; i < vector.length; i++) vector.getUnchecked(i),
+  ],
+  ListValue(:final elements) => [
+    for (final el in elements)
+      if (el case ExprValue(:final expr))
+        expr
+      else
+        throw ArgumentError('Expected numeric expression, got ${el.kind}.'),
+  ],
+  _ => throw ArgumentError('Expected vector or list, got ${value.kind}.'),
+};
+
 /// Converts a [VectorValue] or [ListValue] of real scalar expressions into a
 /// `List<double>`, throwing [ArgumentError] on non-numeric entries.
-List<double> valueToDoubleList(CalcValue value) {
-  final exprs = switch (value) {
-    VectorValue(:final vector) => [
-      for (var i = 0; i < vector.length; i++) vector.getUnchecked(i),
-    ],
-    ListValue(:final elements) => [
-      for (final el in elements)
-        if (el case ExprValue(:final expr))
-          expr
-        else
-          throw ArgumentError('Expected numeric expression, got ${el.kind}.'),
-    ],
-    _ => throw ArgumentError('Expected vector or list, got ${value.kind}.'),
-  };
-  return [
-    for (final e in exprs)
-      exprToDouble(e) ?? (throw ArgumentError('Expected real number, got $e.')),
-  ];
+List<double> valueToDoubleList(CalcValue value) => [
+  for (final e in valueToExprList(value))
+    exprToDouble(e) ?? (throw ArgumentError('Expected real number, got $e.')),
+];
+
+String _wrapMathMl(String inner, {required bool display, required bool root}) {
+  if (!root) return inner;
+  final attr = display ? ' display="block"' : '';
+  return '<math$attr>$inner</math>';
 }
+
+String _textMathMl(String text, {required bool display, required bool root}) =>
+    _wrapMathMl(
+      '<mtext>${_escapeXml(text)}</mtext>',
+      display: display,
+      root: root,
+    );
 
 String _escapeXml(String text) => text
     .replaceAll('&', '&amp;')

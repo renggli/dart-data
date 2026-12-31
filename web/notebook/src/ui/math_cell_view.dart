@@ -14,6 +14,7 @@ import 'control_view.dart';
 import 'highlighter.dart';
 import 'icons.dart';
 import 'plot_view.dart';
+import 'ui_helpers.dart';
 
 /// Document-first view for a [MathCell]: clean syntax-highlighted input +
 /// rendered MathML/Plot output at rest; inline [CodeEditor], minimal top-right
@@ -219,24 +220,12 @@ final class MathCellView {
     _chipsSlot = (web.document.createElement('div') as web.HTMLDivElement)
       ..className = 'nb-chips-slot';
 
-    final bracket = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-cell-bracket'
-      ..draggable = true
-      ..title = 'Drag to reorder cell';
-    bracket.ondragstart = ((web.DragEvent e) {
-      e.dataTransfer?.setData('text/plain', cell.uid);
-      root.classList.add('dragging');
-    }).toJS;
-    bracket.ondragend = ((web.DragEvent _) {
-      root.classList.remove('dragging');
-    }).toJS;
-
     root
       ..append(_badge)
       ..append(row)
       ..append(_outputSlot)
       ..append(_chipsSlot)
-      ..append(bracket);
+      ..append(buildCellBracket(cell.uid, root));
 
     _rebuildInputSlot();
     _rebuildOutputSlot();

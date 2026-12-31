@@ -10,6 +10,7 @@ import '../engine/math_examples.dart';
 import '../model/environment.dart';
 import 'highlighter.dart';
 import 'icons.dart';
+import 'ui_helpers.dart';
 
 /// Active tab of [RightSidebar].
 enum RightSidebarTab { guide, math, text }
@@ -49,15 +50,11 @@ final class RightSidebar {
 
   void setTab(RightSidebarTab tab) {
     _activeTab = tab;
-    for (final entry in _tabButtons.entries) {
-      final isSel = entry.key == tab;
-      entry.value
-        ..classList.toggle('active', isSel)
-        ..setAttribute('aria-selected', isSel ? 'true' : 'false');
-    }
-    _guidePane.style.display = tab == RightSidebarTab.guide ? 'flex' : 'none';
-    _mathPane.style.display = tab == RightSidebarTab.math ? 'flex' : 'none';
-    _textPane.style.display = tab == RightSidebarTab.text ? 'flex' : 'none';
+    activateSidebarTab(tab, _tabButtons, {
+      RightSidebarTab.guide: _guidePane,
+      RightSidebarTab.math: _mathPane,
+      RightSidebarTab.text: _textPane,
+    });
   }
 
   void _buildDom() {
@@ -95,19 +92,14 @@ final class RightSidebar {
     RightSidebarTab tab,
     String label,
     String iconSvg,
-  ) {
-    final isSel = tab == _activeTab;
-    final btn = (web.document.createElement('button') as web.HTMLButtonElement)
-      ..type = 'button'
-      ..className = isSel ? 'segmented-btn active' : 'segmented-btn'
-      ..setAttribute('role', 'tab')
-      ..setAttribute('aria-selected', isSel ? 'true' : 'false')
-      ..innerHTML =
-          '<span class="nb-tab-icon">$iconSvg</span><span>$label</span>'.toJS;
-    btn.onclick = ((web.MouseEvent _) => setTab(tab)).toJS;
-    _tabButtons[tab] = btn;
-    return btn;
-  }
+  ) => buildSidebarTabButton(
+    tab: tab,
+    isSelected: tab == _activeTab,
+    label: label,
+    iconSvg: iconSvg,
+    buttons: _tabButtons,
+    onSelect: setTab,
+  );
 
   web.HTMLDivElement _buildGuidePane() {
     final pane = (web.document.createElement('div') as web.HTMLDivElement)
@@ -512,16 +504,7 @@ $$integrate(x^2, x) = x^3 / 3$$''');
       _mathSections.append(syntaxSec);
     }
 
-    final grouped = <CommandCategory, List<Command>>{};
-    for (final cmd in registry.all) {
-      if (q.isNotEmpty &&
-          !cmd.name.toLowerCase().contains(q) &&
-          !cmd.doc.toLowerCase().contains(q) &&
-          !cmd.category.label.toLowerCase().contains(q)) {
-        continue;
-      }
-      grouped.putIfAbsent(cmd.category, () => []).add(cmd);
-    }
+    final grouped = groupFilteredCommands(registry.all, q);
 
     for (final entry in grouped.entries) {
       entry.value.sort(

@@ -10,6 +10,7 @@ import '../model/value.dart';
 import '../worker/engine_client.dart';
 import 'icons.dart';
 import 'persistence.dart';
+import 'ui_helpers.dart';
 
 /// Active tab of [LeftSidebar].
 enum LeftSidebarTab { files, structure, settings }
@@ -68,19 +69,11 @@ final class LeftSidebar {
   void setTab(LeftSidebarTab tab) {
     _closeDropdowns();
     _activeTab = tab;
-    for (final entry in _tabButtons.entries) {
-      final isSel = entry.key == tab;
-      entry.value
-        ..classList.toggle('active', isSel)
-        ..setAttribute('aria-selected', isSel ? 'true' : 'false');
-    }
-    _filesPane.style.display = tab == LeftSidebarTab.files ? 'flex' : 'none';
-    _structurePane.style.display = tab == LeftSidebarTab.structure
-        ? 'flex'
-        : 'none';
-    _settingsPane.style.display = tab == LeftSidebarTab.settings
-        ? 'flex'
-        : 'none';
+    activateSidebarTab(tab, _tabButtons, {
+      LeftSidebarTab.files: _filesPane,
+      LeftSidebarTab.structure: _structurePane,
+      LeftSidebarTab.settings: _settingsPane,
+    });
     render();
   }
 
@@ -179,19 +172,14 @@ final class LeftSidebar {
     LeftSidebarTab tab,
     String label,
     String iconSvg,
-  ) {
-    final isSel = tab == _activeTab;
-    final btn = (web.document.createElement('button') as web.HTMLButtonElement)
-      ..type = 'button'
-      ..className = isSel ? 'segmented-btn active' : 'segmented-btn'
-      ..setAttribute('role', 'tab')
-      ..setAttribute('aria-selected', isSel ? 'true' : 'false')
-      ..innerHTML =
-          '<span class="nb-tab-icon">$iconSvg</span><span>$label</span>'.toJS;
-    btn.onclick = ((web.MouseEvent _) => setTab(tab)).toJS;
-    _tabButtons[tab] = btn;
-    return btn;
-  }
+  ) => buildSidebarTabButton(
+    tab: tab,
+    isSelected: tab == _activeTab,
+    label: label,
+    iconSvg: iconSvg,
+    buttons: _tabButtons,
+    onSelect: setTab,
+  );
 
   void _renderFiles() {
     _filesPane.replaceChildren(<JSAny>[].toJS);
