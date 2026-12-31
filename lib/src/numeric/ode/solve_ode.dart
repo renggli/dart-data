@@ -327,8 +327,12 @@ _SolverResult _rk4({
         k1,
         f1,
       );
-      final scan = recordStepEvents(
+      final scan = _recordHermiteStepEvents(
         segment: seg,
+        tStart: currentTime,
+        yStart: y,
+        fStart: k1,
+        f: f,
         events: events,
         prevValues: eventValues,
         direction: direction,
@@ -336,14 +340,6 @@ _SolverResult _rk4({
         segments: segments,
         tList: tList,
         yList: yList,
-        buildTerminalSegment: (tTerm, yTerm) => CubicHermiteSegment(
-          currentTime,
-          tTerm,
-          y.copy(),
-          yTerm.copy(),
-          k1,
-          f(tTerm, yTerm),
-        ),
       );
       eventValues = scan.nextValues;
       if (scan.terminated) {
@@ -360,32 +356,15 @@ _SolverResult _rk4({
     yList.add(y.copy());
   }
 
-  final dense = recordDense
-      ? OdeDenseOutput(
-          segments!.isNotEmpty
-              ? segments
-              : [
-                  CubicHermiteSegment(
-                    t0,
-                    t0,
-                    y0.copy(),
-                    y0.copy(),
-                    y0.scale(0.0),
-                    y0.scale(0.0),
-                  ),
-                ],
-        )
-      : null;
-  final converged = terminated || (tEnd - currentTime).abs() <= timeTol;
-  return (
-    solution: OdeSolution.dense(
-      tList,
-      yList,
-      dense?.evaluate,
-      events: occurrences,
-      converged: converged,
-    ),
-    denseOutput: dense,
+  return _buildSolverResult(
+    t0: t0,
+    y0: y0,
+    tList: tList,
+    yList: yList,
+    segments: segments,
+    occurrences: occurrences,
+    recordDense: recordDense,
+    converged: terminated || (tEnd - currentTime).abs() <= timeTol,
   );
 }
 
@@ -519,8 +498,12 @@ _SolverResult _rk45({
       }
 
       if (seg != null) {
-        final scan = recordStepEvents(
+        final scan = _recordHermiteStepEvents(
           segment: seg,
+          tStart: currentTime,
+          yStart: y,
+          fStart: k1,
+          f: f,
           events: events,
           prevValues: eventValues,
           direction: direction,
@@ -528,14 +511,6 @@ _SolverResult _rk45({
           segments: segments,
           tList: tList,
           yList: yList,
-          buildTerminalSegment: (tTerm, yTerm) => CubicHermiteSegment(
-            currentTime,
-            tTerm,
-            y.copy(),
-            yTerm.copy(),
-            k1,
-            f(tTerm, yTerm),
-          ),
         );
         eventValues = scan.nextValues;
         if (scan.terminated) {
@@ -565,32 +540,15 @@ _SolverResult _rk45({
         math.min(maxStep, math.max(lowerStepBound, (step * factor).abs()));
   }
 
-  final dense = recordDense
-      ? OdeDenseOutput(
-          segments!.isNotEmpty
-              ? segments
-              : [
-                  CubicHermiteSegment(
-                    t0,
-                    t0,
-                    y0.copy(),
-                    y0.copy(),
-                    y0.scale(0.0),
-                    y0.scale(0.0),
-                  ),
-                ],
-        )
-      : null;
-  final converged = terminated || (tEnd - currentTime).abs() <= timeTol;
-  return (
-    solution: OdeSolution.dense(
-      tList,
-      yList,
-      dense?.evaluate,
-      events: occurrences,
-      converged: converged,
-    ),
-    denseOutput: dense,
+  return _buildSolverResult(
+    t0: t0,
+    y0: y0,
+    tList: tList,
+    yList: yList,
+    segments: segments,
+    occurrences: occurrences,
+    recordDense: recordDense,
+    converged: terminated || (tEnd - currentTime).abs() <= timeTol,
   );
 }
 
@@ -739,8 +697,12 @@ _SolverResult _bdf2({
           slope0,
           slope1,
         );
-        final scan = recordStepEvents(
+        final scan = _recordHermiteStepEvents(
           segment: seg,
+          tStart: currentTime,
+          yStart: y0,
+          fStart: f0,
+          f: f,
           events: events,
           prevValues: eventValues,
           direction: direction,
@@ -748,14 +710,6 @@ _SolverResult _bdf2({
           segments: segments,
           tList: tList,
           yList: yList,
-          buildTerminalSegment: (tTerm, yTerm) => CubicHermiteSegment(
-            currentTime,
-            tTerm,
-            y0.copy(),
-            yTerm.copy(),
-            f0,
-            f(tTerm, yTerm),
-          ),
         );
         eventValues = scan.nextValues;
         if (scan.terminated) {
@@ -941,8 +895,12 @@ _SolverResult _bdf2({
           slopeN,
           slopeNext,
         );
-        final scan = recordStepEvents(
+        final scan = _recordHermiteStepEvents(
           segment: seg,
+          tStart: currentTime,
+          yStart: yN,
+          fStart: fN,
+          f: f,
           events: events,
           prevValues: eventValues,
           direction: direction,
@@ -950,14 +908,6 @@ _SolverResult _bdf2({
           segments: segments,
           tList: tList,
           yList: yList,
-          buildTerminalSegment: (tTerm, yTerm) => CubicHermiteSegment(
-            currentTime,
-            tTerm,
-            yN.copy(),
-            yTerm.copy(),
-            fN,
-            f(tTerm, yTerm),
-          ),
         );
         eventValues = scan.nextValues;
         if (scan.terminated) {
@@ -988,6 +938,61 @@ _SolverResult _bdf2({
         math.min(maxStep, math.max(lowerStepBound, step.abs() * factor));
   }
 
+  final reachedEnd = terminated || (tEnd - currentTime).abs() <= timeTol;
+  return _buildSolverResult(
+    t0: t0,
+    y0: y0,
+    tList: tList,
+    yList: yList,
+    segments: segments,
+    occurrences: occurrences,
+    recordDense: recordDense,
+    converged: reachedEnd && allStepsConverged,
+  );
+}
+
+StepEventScanResult _recordHermiteStepEvents({
+  required DenseSegment segment,
+  required double tStart,
+  required Vector<double> yStart,
+  required Vector<double> fStart,
+  required Vector<double> Function(double t, Vector<double> y) f,
+  required List<OdeEvent> events,
+  required List<double> prevValues,
+  required double direction,
+  required List<OdeEventOccurrence> occurrences,
+  required List<DenseSegment>? segments,
+  required List<double> tList,
+  required List<Vector<double>> yList,
+}) => recordStepEvents(
+  segment: segment,
+  events: events,
+  prevValues: prevValues,
+  direction: direction,
+  occurrences: occurrences,
+  segments: segments,
+  tList: tList,
+  yList: yList,
+  buildTerminalSegment: (tTerm, yTerm) => CubicHermiteSegment(
+    tStart,
+    tTerm,
+    yStart.copy(),
+    yTerm.copy(),
+    fStart,
+    f(tTerm, yTerm),
+  ),
+);
+
+_SolverResult _buildSolverResult({
+  required double t0,
+  required Vector<double> y0,
+  required List<double> tList,
+  required List<Vector<double>> yList,
+  required List<DenseSegment>? segments,
+  required List<OdeEventOccurrence> occurrences,
+  required bool recordDense,
+  required bool converged,
+}) {
   final dense = recordDense
       ? OdeDenseOutput(
           segments!.isNotEmpty
@@ -1004,14 +1009,13 @@ _SolverResult _bdf2({
                 ],
         )
       : null;
-  final reachedEnd = terminated || (tEnd - currentTime).abs() <= timeTol;
   return (
     solution: OdeSolution.dense(
       tList,
       yList,
       dense?.evaluate,
       events: occurrences,
-      converged: reachedEnd && allStepsConverged,
+      converged: converged,
     ),
     denseOutput: dense,
   );
