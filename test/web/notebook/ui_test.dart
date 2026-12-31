@@ -1470,5 +1470,118 @@ void main() {
       view.dispose();
       groupedView.dispose();
     });
+
+    test('NotebookView mounts layout directives, switches tabs in-place, pins cells, and protects prose in App View', () async {
+      final client = EngineClient();
+      await client.importMarkdown('''
+---
+title: Layout Test
+mode: app
+width: wide
+---
+
+```math hide pin
+a := slider(2, min: 0, max: 5)
+```
+
+:::tabs
+
+:::tab First
+:::grid 2
+:::card Alpha
+Value is {{a}}.
+:::
+:::card Beta
+:::details More
+```math
+a^2
+```
+:::
+:::
+:::
+:::
+
+:::tab Second
+Second tab body.
+:::
+
+:::
+''');
+      final view = NotebookView(client);
+      web.document.body!.append(view.root);
+      try {
+        check(
+          NotebookPersistence.extractNotebookTitle(
+            '---\ntitle: Frontmatter Title\n---\n# Heading',
+            fallback: 'Fallback',
+          ),
+        ).equals('Frontmatter Title');
+
+        // Pinned math cell gets nb-cell-pinned class
+        final pinned = view.root.querySelector('.nb-cell-pinned');
+        check(pinned).isNotNull();
+
+        // Layout directives render grid, cards, details, and tabs
+        check(view.root.querySelectorAll('.nb-layout-grid').length).equals(1);
+        check(view.root.querySelectorAll('.nb-layout-card').length).equals(2);
+        check(view.root.querySelectorAll('.nb-layout-details').length)
+            .equals(1);
+        final tabBtns = view.root.querySelectorAll('.nb-layout-tab-btn');
+        final tabPanels = view.root.querySelectorAll('.nb-layout-tab-panel');
+        check(tabBtns.length).equals(2);
+        check(tabPanels.length).equals(2);
+        check(
+          (tabPanels.item(0)! as web.HTMLElement).classList.contains(
+            'nb-layout-tab-hidden',
+          ),
+        ).isFalse;
+        check(
+          (tabPanels.item(1)! as web.HTMLElement).classList.contains(
+            'nb-layout-tab-hidden',
+          ),
+        ).isTrue;
+
+        // Clicking second tab reveals second panel and hides first
+        (tabBtns.item(1)! as web.HTMLButtonElement).click();
+        check(
+          (tabPanels.item(0)! as web.HTMLElement).classList.contains(
+            'nb-layout-tab-hidden',
+          ),
+        ).isTrue;
+        check(
+          (tabPanels.item(1)! as web.HTMLElement).classList.contains(
+            'nb-layout-tab-hidden',
+          ),
+        ).isFalse;
+
+        // Updating a control preserves layout DOM & active tab in-place
+        final tabsElBefore = view.root.querySelector('.nb-layout-tabs');
+        await client.updateControls([
+          (uid: client.document.cells.first.uid, key: 'a', value: 4),
+        ]);
+        view.render();
+        check(
+          identical(tabsElBefore, view.root.querySelector('.nb-layout-tabs')),
+        ).isTrue;
+        check(
+          (tabPanels.item(1)! as web.HTMLElement).classList.contains(
+            'nb-layout-tab-hidden',
+          ),
+        ).isFalse;
+
+        // In App View, clicking Markdown prose does NOT open raw editor
+        web.document.body!.classList.add('nb-app-mode');
+        try {
+          final prose =
+              view.root.querySelector('.nb-md-prose')! as web.HTMLElement;
+          prose.click();
+          check(view.focusedUid).isNull;
+        } finally {
+          web.document.body!.classList.remove('nb-app-mode');
+        }
+      } finally {
+        view.root.remove();
+      }
+    });
   });
 }

@@ -135,6 +135,7 @@ final class MathCellView {
     root.classList.toggle('stale', cell.stale);
     root.classList.toggle('nb-hide-input', cell.hideInput);
     root.classList.toggle('nb-cell-silent', cell.silent);
+    root.classList.toggle('nb-cell-pinned', cell.pinned);
     _staleBtn.style.display = cell.stale ? 'inline-flex' : 'none';
     _badge
       ..textContent = 'r[${cell.id}]'
@@ -198,6 +199,7 @@ final class MathCellView {
       if (cell.stale) 'stale',
       if (cell.hideInput) 'nb-hide-input',
       if (cell.silent) 'nb-cell-silent',
+      if (cell.pinned) 'nb-cell-pinned',
     ];
     root = createDiv(className: classes.join(' '))
       ..id = 'r${cell.id}'

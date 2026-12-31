@@ -203,6 +203,9 @@ final class MarkdownCellView {
           return;
         }
       }
+      if (web.document.body?.classList.contains('nb-app-mode') ?? false) {
+        return;
+      }
       onStartEdit();
     }).toJS;
     _contentSlot.append(prose);

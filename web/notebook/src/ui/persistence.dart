@@ -299,15 +299,42 @@ final class NotebookPersistence {
     return raw;
   }
 
-  /// Extracts the first top-level `# Heading` title from [markdown], ignoring
-  /// lines inside fenced code blocks.
+  /// Extracts the title from YAML frontmatter (`title: ...`) or the first
+  /// top-level `# Heading` in [markdown], ignoring lines inside fenced code
+  /// blocks.
   static String extractNotebookTitle(
     String markdown, {
     required String fallback,
   }) {
+    final lines = markdown.replaceAll('\r\n', '\n').split('\n');
+    var start = 0;
+    if (lines.isNotEmpty && lines[0].trim() == '---') {
+      var endIdx = -1;
+      for (var j = 1; j < lines.length; j++) {
+        if (lines[j].trim() == '---') {
+          endIdx = j;
+          break;
+        }
+      }
+      if (endIdx > 0) {
+        for (var j = 1; j < endIdx; j++) {
+          final t = lines[j].trim();
+          if (t.startsWith('title:')) {
+            var val = t.substring(6).trim();
+            if (val.length >= 2 &&
+                ((val.startsWith('"') && val.endsWith('"')) ||
+                    (val.startsWith("'") && val.endsWith("'")))) {
+              val = val.substring(1, val.length - 1);
+            }
+            if (val.isNotEmpty) return val;
+          }
+        }
+        start = endIdx + 1;
+      }
+    }
     var inFence = false;
-    for (final line in markdown.split('\n')) {
-      final trimmed = line.trim();
+    for (var i = start; i < lines.length; i++) {
+      final trimmed = lines[i].trim();
       if (_fenceRe.hasMatch(trimmed)) {
         inFence = !inFence;
         continue;

@@ -40,12 +40,14 @@ final class NotebookApp {
   late final RightSidebar _rightSidebar;
 
   late final web.HTMLSpanElement _busyBadge;
+  web.HTMLButtonElement? _modeToggleBtn;
   late final web.HTMLButtonElement _undoBtn;
   late final web.HTMLButtonElement _redoBtn;
   late final web.HTMLButtonElement _helpBtn;
 
   String? _activeFileId;
   String? _ephemeralTitle;
+  bool _appMode = false;
   bool _suppressAutoSave = false;
   Timer? _saveDebounceTimer;
 
@@ -128,6 +130,7 @@ final class NotebookApp {
           try {
             final snap = (jsonDecode(content) as Map).cast<String, Object?>();
             await _client.loadSnapshot(snap);
+            _applyDocumentFrontmatter();
             _notebookView.scrollToTop();
             return;
           } on Object {
@@ -135,6 +138,7 @@ final class NotebookApp {
           }
         }
         await _client.importMarkdown(content);
+        _applyDocumentFrontmatter();
         _notebookView.scrollToTop();
       },
       onExportMarkdown: _exportMarkdown,
@@ -204,6 +208,7 @@ final class NotebookApp {
       _activeFileId = initial.entry!.id;
       _notebookView.scrollToTop();
       await _client.importMarkdown(initial.sharedMarkdown!);
+      _applyDocumentFrontmatter();
       final base = web.window.location.href.split('#').first;
       web.window.history.replaceState(null, '', base);
       loadedFromOpenPath = true;
@@ -226,6 +231,7 @@ final class NotebookApp {
         _ephemeralTitle = title;
         _notebookView.scrollToTop();
         await _client.importMarkdown(md);
+        _applyDocumentFrontmatter();
         loadedFromOpenPath = true;
       } else {
         showToast('Could not load notebook');
@@ -244,6 +250,7 @@ final class NotebookApp {
           _activeFileId = entry.id;
           _notebookView.scrollToTop();
           await _client.importMarkdown(firstMd);
+          _applyDocumentFrontmatter();
         } else {
           final entry = NotebookPersistence.createFile(
             name: 'Untitled Notebook',
@@ -396,6 +403,7 @@ final class NotebookApp {
       ..focusCell(null)
       ..scrollToTop();
     await _client.importMarkdown(md);
+    _applyDocumentFrontmatter();
     _notebookView.scrollToTop();
   }
 
@@ -624,6 +632,14 @@ final class NotebookApp {
       },
     ),
     PaletteAction(
+      id: 'toggle-app-mode',
+      label: 'Toggle App View / Edit Notebook',
+      description:
+          'Switch between clean interactive App View and Notebook Editor.',
+      category: 'View',
+      onRun: () => _setAppMode(!_appMode),
+    ),
+    PaletteAction(
       id: 'toggle-help',
       label: 'Toggle Reference Sidebar',
       description: 'Show or hide the right Math & Text sidebar.',
@@ -653,8 +669,54 @@ final class NotebookApp {
     if (_activeFileId != null) {
       NotebookPersistence.saveFile(_activeFileId!, _client.document);
     }
+    _applyDocumentFrontmatter();
     _notebookView.scrollToTop();
     _leftSidebar.render();
+  }
+
+  void _setAppMode(bool appMode) {
+    _appMode = appMode;
+    if (appMode) {
+      _notebookView.focusCell(null);
+    }
+    web.document.body?.classList.toggle('nb-app-mode', appMode);
+    _modeToggleBtn
+      ?..textContent = appMode ? 'Edit Notebook' : 'App View'
+      ..classList.toggle('active', appMode)
+      ..setAttribute('aria-pressed', appMode ? 'true' : 'false');
+    Timer(const Duration(milliseconds: 60), () {
+      web.window.dispatchEvent(web.Event('resize'));
+    });
+  }
+
+  void _applyDocumentFrontmatter() {
+    final doc = _client.document;
+    final fm = doc.frontmatter;
+    _setAppMode(fm.mode == NotebookMode.app);
+    web.document.body?.classList.toggle(
+      'nb-wide-layout',
+      fm.width == NotebookWidth.wide,
+    );
+    switch (fm.sidebar) {
+      case NotebookSidebarMode.closed:
+        setSidebarCollapsed(true, persist: false);
+      case NotebookSidebarMode.catalog:
+        if (doc.catalog.isNotEmpty) {
+          _leftSidebar.setTab(LeftSidebarTab.catalog);
+          if (!isMobileViewport()) setSidebarCollapsed(false, persist: false);
+        }
+      case NotebookSidebarMode.files:
+        _leftSidebar.setTab(LeftSidebarTab.files);
+        if (!isMobileViewport()) setSidebarCollapsed(false, persist: false);
+      case NotebookSidebarMode.structure:
+        _leftSidebar.setTab(LeftSidebarTab.structure);
+        if (!isMobileViewport()) setSidebarCollapsed(false, persist: false);
+      case NotebookSidebarMode.settings:
+        _leftSidebar.setTab(LeftSidebarTab.settings);
+        if (!isMobileViewport()) setSidebarCollapsed(false, persist: false);
+      case null:
+        break;
+    }
   }
 
   String _downloadBaseName() {
@@ -676,6 +738,10 @@ final class NotebookApp {
         _client.cancel();
         showToast('Evaluation cancelled');
       }).toJS;
+    _modeToggleBtn =
+        (web.document.getElementById('nb-mode-toggle')
+              as web.HTMLButtonElement?)
+          ?..onclick = ((web.MouseEvent _) => _setAppMode(!_appMode)).toJS;
     web.document.getElementById('nb-palette-btn')
       ?..innerHTML = NbIcons.commandPalette.toJS
       ..addEventListener('click', ((web.Event _) => _palette.open()).toJS);

@@ -452,5 +452,128 @@ a + 1
         check(scene3, because: expr).isNotNull();
       }
     });
+
+    test('round-trips YAML frontmatter, catalog, pin modifier, and Markdown layout directives across Markdown, JSON, and export', () {
+      const md = '''
+---
+title: Interactive Explorer
+mode: app
+width: wide
+sidebar: catalog
+catalog:
+  - title: Normal
+    group: Continuous
+    formula: "N(μ, σ)"
+    description: Gaussian bell curve
+    controls:
+      fam: normal
+      p1: 0
+      p2: 1.5
+      flag: true
+  - title: Inline Controls
+    controls: { fam: gamma, p1: 2 }
+---
+
+```math hide pin
+x := slider(1, min: 0, max: 5)
+```
+
+:::tabs
+
+:::tab Explore
+
+:::grid 2
+
+:::card Summary
+Value is {{x}}.
+:::
+
+:::card Details
+:::details Extra
+```math
+x^2
+```
+:::
+:::
+
+:::
+
+:::
+
+:::tab Compare
+Comparison prose.
+:::
+
+:::
+''';
+      final doc = NotebookDocument()..loadFromMarkdown(md);
+      check(doc.frontmatter.title).equals('Interactive Explorer');
+      check(doc.frontmatter.mode).equals(NotebookMode.app);
+      check(doc.frontmatter.width).equals(NotebookWidth.wide);
+      check(doc.frontmatter.sidebar).equals(NotebookSidebarMode.catalog);
+      check(doc.catalog.length).equals(2);
+      check(doc.catalog[0].title).equals('Normal');
+      check(doc.catalog[0].group).equals('Continuous');
+      check(doc.catalog[0].formula).equals('N(μ, σ)');
+      check(doc.catalog[0].controls['p2']).equals(1.5);
+      check(doc.catalog[0].controls['flag']).equals(true);
+      check(doc.catalog[1].controls['fam']).equals('gamma');
+      check(doc.catalog[1].controls['p1']).equals(2);
+
+      final firstMath = doc.cells.first as MathCell;
+      check(firstMath.hideInput).isTrue;
+      check(firstMath.pinned).isTrue;
+
+      // Verify layout paths on nested cells
+      final summaryCell = doc.cells.firstWhere(
+        (c) => c.source.contains('Value is'),
+      );
+      check(summaryCell.layoutPath.map((l) => l.kind).toList())
+          .deepEquals(['tabs', 'tab', 'grid', 'card']);
+      check(summaryCell.layoutPath[1].arg).equals('Explore');
+      check(summaryCell.layoutPath[2].arg).equals('2');
+      check(summaryCell.layoutPath[3].arg).equals('Summary');
+
+      final detailsMath = doc.cells.firstWhere((c) => c.source == 'x^2');
+      check(detailsMath.layoutPath.map((l) => l.kind).toList())
+          .deepEquals(['tabs', 'tab', 'grid', 'card', 'details']);
+
+      // Markdown round-trip preserves frontmatter, catalog, pin, and directives
+      final exportedMd = doc.toMarkdown();
+      check(exportedMd).contains('mode: app');
+      check(exportedMd).contains('width: wide');
+      check(exportedMd).contains('sidebar: catalog');
+      check(exportedMd).contains('```math hide pin');
+      check(exportedMd).contains(':::tabs');
+      check(exportedMd).contains(':::grid 2');
+      check(exportedMd).contains(':::card Summary');
+      check(exportedMd).contains(':::details Extra');
+
+      final reparsed = NotebookDocument()..loadFromMarkdown(exportedMd);
+      check(reparsed.frontmatter).equals(doc.frontmatter);
+      check(reparsed.catalog.length).equals(2);
+      check((reparsed.cells.first as MathCell).pinned).isTrue;
+      check(reparsed.cells.length).equals(doc.cells.length);
+
+      // JSON round-trip preserves frontmatter and layoutPath
+      final restored = NotebookDocument()..loadFromJson(doc.toJson());
+      check(restored.frontmatter).equals(doc.frontmatter);
+      check(restored.cells.length).equals(doc.cells.length);
+      check(restored.cells[1].layoutPath.map((l) => l.kind).toList())
+          .deepEquals(['tabs', 'tab', 'grid', 'card']);
+
+      // HTML & LaTeX export render layout containers cleanly
+      final html = NotebookExporter.toHtml(doc);
+      check(html).contains('<title>Interactive Explorer</title>');
+      check(html).contains('class="nb-layout-grid"');
+      check(html).contains('class="nb-layout-card-title">Summary</header>');
+      check(html).contains('<details class="nb-layout-details"');
+      check(html).contains('class="nb-layout-tab-heading">Compare</h3>');
+
+      final tex = NotebookExporter.toLatex(doc);
+      check(tex).contains(r'\title{Interactive Explorer}');
+      check(tex).contains(r'\subsection*{Summary}');
+      check(tex).contains(r'\subsection*{Compare}');
+    });
   });
 }
