@@ -51,15 +51,16 @@
   },
   {
     "name": "help",
-    "summary": "Displays documentation for a command or lists all commands.",
-    "description": "Prints inline usage, signature, description, and examples for a single command, or lists all available commands grouped by category.",
+    "summary": "Displays documentation for a command or built-in function, or lists all available names.",
+    "description": "Prints inline usage, signature, description, and examples for a single notebook command or built-in symbolic function, or lists all available commands and functions grouped by category.",
     "returns": "Formatted reference text (`InfoValue`).",
     "parameters": [
-      { "name": "command", "kind": "positional", "required": false, "type": "string", "description": "Optional command name to inspect (lists all commands when omitted)." }
+      { "name": "name", "kind": "positional", "required": false, "type": "string", "description": "Optional command or built-in function name to inspect (lists all commands and functions when omitted)." }
     ],
     "examples": [
-      { "code": "help()", "explanation": "Lists all notebook commands grouped by category." },
-      { "code": "help('integrate')", "explanation": "Shows the signature and quick examples for integrate." }
+      { "code": "help()", "explanation": "Lists all notebook commands and built-in symbolic functions." },
+      { "code": "help('integrate')", "explanation": "Shows the signature and quick examples for integrate." },
+      { "code": "help('besselJ')", "explanation": "Shows the signature and description for the built-in Bessel function besselJ." }
     ],
     "related": ["vars", "assume"]
   }

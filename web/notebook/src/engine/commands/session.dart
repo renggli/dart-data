@@ -102,24 +102,31 @@ final List<Command> sessionCommands = [
     name: 'help',
     category: CommandCategory.session,
     signature: const FunctionSignature(
-      positional: [ParamSpec.optional('command', type: ParamType.string)],
+      positional: [ParamSpec.optional('name', type: ParamType.string)],
     ),
-    doc: 'Displays documentation for a command or lists all commands.',
-    examples: ['help()', "help('integrate')"],
+    doc: 'Displays documentation for a command or built-in function, or lists all available names.',
+    examples: ['help()', "help('integrate')", "help('sin')"],
     run: (args, ctx) {
-      final name = args.stringOrNull('command');
+      final name = args.stringOrNull('name');
       if (name != null) {
         final cmd = ctx.registry.lookup(name);
-        if (cmd == null) {
-          return ErrorValue("Unknown command '$name'");
+        if (cmd != null) {
+          final buf = StringBuffer()
+            ..writeln(cmd.signature.format(cmd.name))
+            ..writeln(cmd.doc);
+          if (cmd.examples.isNotEmpty) {
+            buf.writeln('Examples: ${cmd.examples.join(' | ')}');
+          }
+          return InfoValue(buf.toString().trimRight(), title: cmd.name);
         }
-        final buf = StringBuffer()
-          ..writeln(cmd.signature.format(cmd.name))
-          ..writeln(cmd.doc);
-        if (cmd.examples.isNotEmpty) {
-          buf.writeln('Examples: ${cmd.examples.join(' | ')}');
+        final fn = _standardFunctionsByName[name];
+        if (fn != null) {
+          final buf = StringBuffer()
+            ..writeln('${fn.name}(${fn.params.join(', ')})')
+            ..writeln(fn.doc);
+          return InfoValue(buf.toString().trimRight(), title: fn.name);
         }
-        return InfoValue(buf.toString().trimRight(), title: cmd.name);
+        return ErrorValue("Unknown command or function '$name'");
       }
       final grouped = <CommandCategory, List<String>>{};
       for (final cmd in ctx.registry.all) {
@@ -129,7 +136,22 @@ final List<Command> sessionCommands = [
       for (final entry in grouped.entries) {
         buf.writeln('${entry.key.label}: ${entry.value.join(', ')}');
       }
-      return InfoValue(buf.toString().trimRight(), title: 'Commands');
+      final commandNames = ctx.registry.allNames;
+      final builtinFunctions = [
+        for (final fn in ExprSyntax.standardFunctions)
+          if (!commandNames.contains(fn.name)) fn.name,
+      ];
+      if (builtinFunctions.isNotEmpty) {
+        buf.writeln('Functions: ${builtinFunctions.join(', ')}');
+      }
+      return InfoValue(
+        buf.toString().trimRight(),
+        title: 'Commands & Functions',
+      );
     },
   ),
 ];
+
+final Map<String, ExprFunctionInfo> _standardFunctionsByName = {
+  for (final fn in ExprSyntax.standardFunctions) fn.name: fn,
+};

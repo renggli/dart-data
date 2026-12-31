@@ -1286,4 +1286,67 @@ void main() {
       ).contains('piecewise');
     });
   });
+
+  group('Session commands', () {
+    test('help() lists commands and built-in symbolic functions', () {
+      final eval = NotebookEvaluator();
+      final val = eval.evaluate('help()').value;
+      check(val).isA<InfoValue>();
+      final info = val as InfoValue;
+      check(info.title).equals('Commands & Functions');
+      check(info.message).contains('Algebra:');
+      check(info.message).contains('Distributions:');
+      check(info.message).contains('Functions:');
+      check(info.message).contains('sin');
+      check(info.message).contains('besselJ');
+    });
+
+    test(
+      'help(name) resolves notebook commands with signature and examples',
+      () {
+        final eval = NotebookEvaluator();
+        final val = eval.evaluate("help('integrate')").value;
+        check(val).isA<InfoValue>();
+        final info = val as InfoValue;
+        check(info.title).equals('integrate');
+        check(info.message).contains('integrate(');
+        check(info.message).contains('Examples:');
+
+        final distVal = eval.evaluate("help('NormalDistribution')").value;
+        check(distVal).isA<InfoValue>();
+        final distInfo = distVal as InfoValue;
+        check(distInfo.title).equals('NormalDistribution');
+        check(distInfo.message).contains('NormalDistribution(');
+      },
+    );
+
+    test('help(name) resolves built-in symbolic functions', () {
+      final eval = NotebookEvaluator();
+
+      final sinVal = eval.evaluate("help('sin')").value;
+      check(sinVal).isA<InfoValue>();
+      final sinInfo = sinVal as InfoValue;
+      check(sinInfo.title).equals('sin');
+      check(sinInfo.message).contains('sin(x)');
+
+      final besselVal = eval.evaluate("help('besselJ')").value;
+      check(besselVal).isA<InfoValue>();
+      final besselInfo = besselVal as InfoValue;
+      check(besselInfo.title).equals('besselJ');
+      check(besselInfo.message).contains('besselJ(n, z)');
+
+      final piecewiseVal = eval.evaluate("help('piecewise')").value;
+      check(piecewiseVal).isA<InfoValue>();
+      final piecewiseInfo = piecewiseVal as InfoValue;
+      check(piecewiseInfo.title).equals('piecewise');
+      check(piecewiseInfo.message).contains('piecewise(');
+    });
+
+    test('help(name) returns ErrorValue for unknown names', () {
+      final eval = NotebookEvaluator();
+      final val = eval.evaluate("help('noSuchCommandOrFn')").value;
+      check(val).isA<ErrorValue>();
+      check((val as ErrorValue).message).contains('noSuchCommandOrFn');
+    });
+  });
 }
