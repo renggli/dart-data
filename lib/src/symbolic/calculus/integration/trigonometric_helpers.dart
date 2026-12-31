@@ -176,6 +176,14 @@ Expr? reduceTrigPower(Expr factor, String variable) {
   return (aSin: aSin, bCos: bCos, cConst: cConst, inner: inner);
 }
 
+/// Scans [node] for a single shared affine inner argument `a * x + b` across
+/// `sin`, `cos`, and `tan` subexpressions in [variable], returning `null` if
+/// multiple distinct inner arguments or non-trigonometric [variable]
+/// dependencies appear.
+///
+/// When [requireTan] is `true`, at least one `tan` call must be present. When
+/// [requireIntegerPow] is `true`, non-integer constant exponents on
+/// trigonometric factors are rejected.
 Expr? collectAffineTrigInner(
   Expr node,
   String variable, {

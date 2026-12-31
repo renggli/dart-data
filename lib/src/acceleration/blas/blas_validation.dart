@@ -129,7 +129,7 @@ void mirrorSymmetricFloat(
   }
 }
 
-/// Fills an `rows x cols` row-major [Float64List] matrix block with zeros.
+/// Fills a `rows x cols` row-major [Float64List] matrix block with zeros.
 void zeroMatrix64(Float64List c, int offset, int rows, int cols, int ld) {
   for (var i = 0; i < rows; i++) {
     final row = offset + i * ld;
@@ -137,7 +137,7 @@ void zeroMatrix64(Float64List c, int offset, int rows, int cols, int ld) {
   }
 }
 
-/// Fills an `rows x cols` row-major [Float32List] matrix block with zeros.
+/// Fills a `rows x cols` row-major [Float32List] matrix block with zeros.
 void zeroMatrix32(Float32List c, int offset, int rows, int cols, int ld) {
   for (var i = 0; i < rows; i++) {
     final row = offset + i * ld;
@@ -145,7 +145,7 @@ void zeroMatrix32(Float32List c, int offset, int rows, int cols, int ld) {
   }
 }
 
-/// Scales an `rows x cols` row-major [Float64List] matrix block by [scale],
+/// Scales a `rows x cols` row-major [Float64List] matrix block by [scale],
 /// zeroing when `scale == 0.0` and leaving entries untouched when `scale == 1.0`.
 void scaleMatrix64(
   Float64List c,
@@ -167,7 +167,7 @@ void scaleMatrix64(
   }
 }
 
-/// Scales an `rows x cols` row-major [Float32List] matrix block by [scale],
+/// Scales a `rows x cols` row-major [Float32List] matrix block by [scale],
 /// zeroing when `scale == 0.0` and leaving entries untouched when `scale == 1.0`.
 void scaleMatrix32(
   Float32List c,
