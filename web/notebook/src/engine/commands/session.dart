@@ -107,8 +107,8 @@ final List<Command> sessionCommands = [
     doc: 'Displays documentation for a command or built-in function, or lists all available names.',
     examples: ['help()', "help('integrate')", "help('sin')"],
     run: (args, ctx) {
-      final name = args.stringOrNull('name');
-      if (name != null) {
+      final name = args.stringOrNull('name')?.trim();
+      if (name != null && name.isNotEmpty) {
         final cmd = ctx.registry.lookup(name);
         if (cmd != null) {
           final buf = StringBuffer()

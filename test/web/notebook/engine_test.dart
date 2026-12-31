@@ -7,6 +7,7 @@ import 'package:test/scaffolding.dart';
 import '../../../web/notebook/src/engine/commands.dart';
 import '../../../web/notebook/src/engine/evaluator.dart';
 import '../../../web/notebook/src/model/environment.dart';
+import '../../../web/notebook/src/model/plot_svg.dart';
 import '../../../web/notebook/src/model/serialization.dart';
 import '../../../web/notebook/src/model/value.dart';
 
@@ -1284,11 +1285,27 @@ void main() {
             .value
             .toCanonicalText(),
       ).contains('piecewise');
+
+      // Explicit range outside a discrete distribution's support still yields
+      // valid zero-PMF scatter samples and finite bounds/SVG.
+      final pOut =
+          eval.evaluate('plot(BinomialDistribution(10, 0.4), x: 20..30)').value
+              as PlotValue;
+      check(pOut.plotKind).equals(PlotKind.scatter2d);
+      check(pOut.xs).isNotNull().isNotEmpty;
+      check(pOut.ys).isNotNull().isNotEmpty;
+      for (final y in pOut.ys!) {
+        check(y).equals(0.0);
+      }
+      check(pOut.minX).isLessOrEqual(pOut.maxX);
+      final scene = buildPlotScene2D(pOut);
+      check(scene.datasets.first.bounds).isNotNull();
+      check(renderPlotToSvg(pOut)).contains('<svg ');
     });
   });
 
   group('Session commands', () {
-    test('help() lists commands and built-in symbolic functions', () {
+    test('help() lists commands and built-in symbolic functions without duplicates', () {
       final eval = NotebookEvaluator();
       final val = eval.evaluate('help()').value;
       check(val).isA<InfoValue>();
@@ -1299,31 +1316,39 @@ void main() {
       check(info.message).contains('Functions:');
       check(info.message).contains('sin');
       check(info.message).contains('besselJ');
+
+      final allListed = [
+        for (final line in info.message.split('\n'))
+          ...line.split(': ').last.split(', '),
+      ];
+      check(allListed.toSet().length).equals(allListed.length);
+
+      // Blank string falls back to listing all commands and functions
+      check(eval.evaluate("help('')").value).equals(info);
     });
 
-    test(
-      'help(name) resolves notebook commands with signature and examples',
-      () {
-        final eval = NotebookEvaluator();
-        final val = eval.evaluate("help('integrate')").value;
+    test('help(name) prefers command documentation for overlapping command/function names', () {
+      final eval = NotebookEvaluator();
+      for (final name in ['integrate', 'diff', 'limit', 'sum', 'product']) {
+        final val = eval.evaluate("help('$name')").value;
         check(val).isA<InfoValue>();
         final info = val as InfoValue;
-        check(info.title).equals('integrate');
-        check(info.message).contains('integrate(');
+        check(info.title).equals(name);
+        check(info.message).contains('$name(');
         check(info.message).contains('Examples:');
+      }
 
-        final distVal = eval.evaluate("help('NormalDistribution')").value;
-        check(distVal).isA<InfoValue>();
-        final distInfo = distVal as InfoValue;
-        check(distInfo.title).equals('NormalDistribution');
-        check(distInfo.message).contains('NormalDistribution(');
-      },
-    );
+      final distVal = eval.evaluate("help('NormalDistribution')").value;
+      check(distVal).isA<InfoValue>();
+      final distInfo = distVal as InfoValue;
+      check(distInfo.title).equals('NormalDistribution');
+      check(distInfo.message).contains('NormalDistribution(');
+    });
 
     test('help(name) resolves built-in symbolic functions', () {
       final eval = NotebookEvaluator();
 
-      final sinVal = eval.evaluate("help('sin')").value;
+      final sinVal = eval.evaluate("help(' sin ')").value;
       check(sinVal).isA<InfoValue>();
       final sinInfo = sinVal as InfoValue;
       check(sinInfo.title).equals('sin');

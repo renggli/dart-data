@@ -941,8 +941,14 @@ buildDistributionPlotSpec(
   }
 
   if (concrete is DiscreteDistribution) {
-    final lo = math.max(concrete.lowerBound, bounds.start.floor());
-    final hi = math.min(concrete.upperBound, bounds.end.ceil());
+    final rangeLo = bounds.start.floor();
+    final rangeHi = bounds.end.ceil();
+    var lo = math.max(concrete.lowerBound, rangeLo);
+    var hi = math.min(concrete.upperBound, rangeHi);
+    if (lo > hi) {
+      lo = rangeLo;
+      hi = math.max(rangeLo, rangeHi);
+    }
     final span = hi - lo;
     final step = span > 200 ? (span / 200).ceil() : 1;
     final xs = <double>[];
