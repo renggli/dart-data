@@ -1,6 +1,7 @@
 import 'package:checks/checks.dart';
 import 'package:data/linear.dart';
 import 'package:data/type.dart';
+import 'package:test/scaffolding.dart';
 
 /// Generates coordinate entries for the 5-point 2D Poisson Laplacian on a
 /// `grid × grid` mesh.
@@ -88,4 +89,88 @@ void verifyComplexAdjointOperator(
   final vHA = op.applyConjugateTranspose(v);
   check(vtA[0]).equals(const Complex(-5, 7));
   check(vHA[0]).equals(const Complex(7, 3));
+}
+
+/// Registers standard sparse matrix algebra tests (`transposed`,
+/// `conjugateTranspose`, `scale`, unary negation, addition/subtraction, and
+/// dimension mismatch validation) for a sparse matrix format [M].
+void registerSparseAlgebraTests<M extends LinearOperator<double>, CM>({
+  required M Function(int rows, int cols, List<(int, int, double)> entries)
+  fromDoubleEntries,
+  required CM Function(int rows, int cols, List<(int, int, Complex)> entries)
+  fromComplexEntries,
+  required double Function(M m, int r, int c) getDouble,
+  required Complex Function(CM m, int r, int c) getComplex,
+  required int Function(M m) nonZeroCount,
+  required M Function(M m) transpose,
+  required CM Function(CM m) conjugateTranspose,
+  required M Function(M m, double factor) scale,
+  required M Function(M m) negate,
+  required M Function(M a, M b) add,
+  required M Function(M a, M b) subtract,
+}) {
+  final a = fromDoubleEntries(2, 3, const [
+    (0, 0, 1.0),
+    (0, 2, 2.0),
+    (1, 1, 3.0),
+  ]);
+  final b = fromDoubleEntries(2, 3, const [
+    (0, 0, 10.0),
+    (1, 1, -3.0),
+    (1, 2, 5.0),
+  ]);
+
+  test('transposed', () {
+    final at = transpose(a);
+    check(at.rowCount).equals(3);
+    check(at.columnCount).equals(2);
+    check(getDouble(at, 0, 0)).equals(1.0);
+    check(getDouble(at, 2, 0)).equals(2.0);
+    check(getDouble(at, 1, 1)).equals(3.0);
+    check(transpose(at) == a).isTrue;
+  });
+
+  test('conjugateTranspose', () {
+    final c = fromComplexEntries(2, 2, const [(0, 1, Complex(2.0, -3.0))]);
+    final adj = conjugateTranspose(c);
+    check(getComplex(adj, 1, 0)).equals(const Complex(2.0, 3.0));
+  });
+
+  test('scale', () {
+    final scaled = scale(a, 2.0);
+    check(getDouble(scaled, 0, 0)).equals(2.0);
+    check(getDouble(scaled, 0, 2)).equals(4.0);
+    check(getDouble(scaled, 1, 1)).equals(6.0);
+
+    final zeroScaled = scale(a, 0.0);
+    check(nonZeroCount(zeroScaled)).equals(0);
+    check(getDouble(zeroScaled, 0, 0)).equals(0.0);
+  });
+
+  test('unary negation', () {
+    final neg = negate(a);
+    check(getDouble(neg, 0, 0)).equals(-1.0);
+    check(getDouble(neg, 0, 2)).equals(-2.0);
+    check(getDouble(neg, 1, 1)).equals(-3.0);
+    check(negate(neg) == a).isTrue;
+  });
+
+  test('addition and subtraction', () {
+    final sum = add(a, b);
+    check(sum.rowCount).equals(2);
+    check(sum.columnCount).equals(3);
+    check(getDouble(sum, 0, 0)).equals(11.0);
+    check(getDouble(sum, 1, 1)).equals(0.0);
+    check(getDouble(sum, 1, 2)).equals(5.0);
+
+    final diff = subtract(a, b);
+    check(getDouble(diff, 0, 0)).equals(-9.0);
+    check(getDouble(diff, 1, 1)).equals(6.0);
+  });
+
+  test('dimension mismatch throws ArgumentError', () {
+    final badDim = fromDoubleEntries(3, 2, const []);
+    check(() => add(a, badDim)).throws<ArgumentError>();
+    check(() => subtract(a, badDim)).throws<ArgumentError>();
+  });
 }

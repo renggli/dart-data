@@ -214,53 +214,20 @@ void main() {
       (1, 2, 5.0),
     ]).toCsc();
 
-    test('transposed', () {
-      final at = a.transposed;
-      check(at.rowCount).equals(3);
-      check(at.columnCount).equals(2);
-      check(at.get(0, 0)).equals(1.0);
-      check(at.get(2, 0)).equals(2.0);
-      check(at.get(1, 1)).equals(3.0);
-      check(at.transposed == a).isTrue;
-    });
-
-    test('scale', () {
-      final scaled = a.scale(2.0);
-      check(scaled.get(0, 0)).equals(2.0);
-      check(scaled.get(0, 2)).equals(4.0);
-      check(scaled.get(1, 1)).equals(6.0);
-
-      final zeroScaled = a.scale(0.0);
-      check(zeroScaled.nonZeroCount).equals(0);
-      check(zeroScaled.get(0, 0)).equals(0.0);
-    });
-
-    test('unary negation', () {
-      final neg = -a;
-      check(neg.get(0, 0)).equals(-1.0);
-      check(neg.get(0, 2)).equals(-2.0);
-      check(neg.get(1, 1)).equals(-3.0);
-      check((-neg) == a).isTrue;
-    });
-
-    test('addition and subtraction', () {
-      final sum = a + b;
-      check(sum.rowCount).equals(2);
-      check(sum.columnCount).equals(3);
-      check(sum.get(0, 0)).equals(11.0);
-      check(sum.get(1, 1)).equals(0.0);
-      check(sum.get(1, 2)).equals(5.0);
-
-      final diff = a - b;
-      check(diff.get(0, 0)).equals(-9.0);
-      check(diff.get(1, 1)).equals(6.0);
-    });
-
-    test('dimension mismatch throws ArgumentError', () {
-      final badDim = CooMatrix<double>.fromEntries(3, 2, []).toCsc();
-      check(() => a + badDim).throws<ArgumentError>();
-      check(() => a - badDim).throws<ArgumentError>();
-    });
+    registerSparseAlgebraTests<CscMatrix<double>, CscMatrix<Complex>>(
+      fromDoubleEntries: CscMatrix<double>.fromEntries,
+      fromComplexEntries: (r, c, e) =>
+          CscMatrix<Complex>.fromEntries(r, c, e, type: DataType.complex),
+      getDouble: (m, r, c) => m.get(r, c),
+      getComplex: (m, r, c) => m.get(r, c),
+      nonZeroCount: (m) => m.nonZeroCount,
+      transpose: (m) => m.transposed,
+      conjugateTranspose: (m) => m.conjugateTranspose,
+      scale: (m, f) => m.scale(f),
+      negate: (m) => -m,
+      add: (x, y) => x + y,
+      subtract: (x, y) => x - y,
+    );
 
     test('equality and hashCode', () {
       final a2 = CooMatrix<double>.fromEntries(2, 3, [
@@ -361,12 +328,6 @@ void main() {
       );
       check(dZero == iNonZero).isFalse;
       check(dZero.toCsr().nonZeroCount).equals(0);
-
-      final cCsc = CscMatrix<Complex>.fromEntries(2, 2, const [
-        (0, 1, Complex(1.0, 2.0)),
-      ], type: DataType.complex);
-      final adj = cCsc.conjugateTranspose;
-      check(adj.get(1, 0)).equals(const Complex(1.0, -2.0));
 
       final infCsc = CscMatrix<double>.fromEntries(2, 1, const [
         (0, 0, 2.0),
