@@ -163,13 +163,15 @@ late web.HTMLElement valSymD3f;
 late web.HTMLElement valSymDfAtX0;
 late web.HTMLElement valTangentEq;
 
-// Card 5: Integration
+// Card 6: Integration & Transforms
 late web.HTMLInputElement inputIntA;
 late web.HTMLInputElement inputIntB;
 late web.HTMLElement valSymAntideriv;
 late web.HTMLElement valIntDefinite;
 late web.HTMLElement valIntHalfInf;
 late web.HTMLElement valIntFullInf;
+late web.HTMLElement valIntLaplace;
+late web.HTMLElement valIntFourier;
 
 // Card 6: Series, Sums & Products
 late web.HTMLInputElement sliderTaylorOrder;
@@ -189,8 +191,10 @@ late web.HTMLElement valEvalLimDir;
 late web.HTMLElement valEvalLimPosInf;
 late web.HTMLElement valEvalLimNegInf;
 
-// Card 8: Equations, Roots & Extrema
+// Card 10: Equations, Roots & Extrema
 late web.HTMLElement valRootsExact;
+late web.HTMLElement lblPositiveIntervals;
+late web.HTMLElement valPositiveIntervals;
 late web.HTMLElement valCriticalExact;
 late web.HTMLElement valInflectionExact;
 late web.HTMLElement valExtremaMin;
@@ -369,6 +373,10 @@ void initDom() {
       web.document.querySelector('#val-int-half-inf') as web.HTMLElement;
   valIntFullInf =
       web.document.querySelector('#val-int-full-inf') as web.HTMLElement;
+  valIntLaplace =
+      web.document.querySelector('#val-int-laplace') as web.HTMLElement;
+  valIntFourier =
+      web.document.querySelector('#val-int-fourier') as web.HTMLElement;
 
   // Card 6
   sliderTaylorOrder = web.document.querySelector(
@@ -404,6 +412,10 @@ void initDom() {
   // Card 8
   valRootsExact =
       web.document.querySelector('#val-roots-exact') as web.HTMLElement;
+  lblPositiveIntervals =
+      web.document.querySelector('#lbl-positive-intervals') as web.HTMLElement;
+  valPositiveIntervals =
+      web.document.querySelector('#val-positive-intervals') as web.HTMLElement;
   valCriticalExact =
       web.document.querySelector('#val-critical-exact') as web.HTMLElement;
   valInflectionExact =
@@ -1071,6 +1083,18 @@ void updateAll() {
         )
         .simplify(assumptions: assumptions),
   );
+  final laplaceVar = activeVar == 's' ? 'u' : 's';
+  _trySetExpr(
+    valIntLaplace,
+    () =>
+        expr!.laplaceTransform(activeVar, laplaceVar, assumptions: assumptions),
+  );
+  final fourierVar = activeVar == 'omega' ? 'xi' : 'omega';
+  _trySetExpr(
+    valIntFourier,
+    () =>
+        expr!.fourierTransform(activeVar, fourierVar, assumptions: assumptions),
+  );
 
   // Card 6: Summations & Products
   _trySetExpr(
@@ -1173,6 +1197,8 @@ void clearTelemetry() {
     valIntDefinite,
     valIntHalfInf,
     valIntFullInf,
+    valIntLaplace,
+    valIntFourier,
     valFormalSeries,
     taylorPolynomialStr,
     valSymSum,
@@ -1184,6 +1210,7 @@ void clearTelemetry() {
     valEvalLimPosInf,
     valEvalLimNegInf,
     valRootsExact,
+    valPositiveIntervals,
     valCriticalExact,
     valInflectionExact,
     valExtremaMin,
@@ -1652,15 +1679,11 @@ void updateMultivariableTelemetry() {
       if (solutions.isEmpty) {
         setAttrValue(valMvStationary, 'None found');
       } else {
-        final formatted = solutions
-            .map((sol) {
-              final entries = sol.entries
-                  .map((e) => '${e.key} = ${e.value.format()}')
-                  .join(', ');
-              return '($entries)';
-            })
-            .join('; ');
-        setAttrValue(valMvStationary, formatted);
+        final plainText = formatStationaryPointsText(solutions);
+        valMvStationary.title = plainText;
+        valMvStationary.setAttribute('data-copy', plainText);
+        valMvStationary.innerHTML = formatStationaryPointsMathMl(solutions)
+            .toJS;
       }
     } catch (_) {
       setAttrValue(valMvStationary, 'Underdetermined');
@@ -1691,6 +1714,33 @@ void detectRootsAndExtrema() {
     }
   } catch (_) {}
   setAttrExprList(valRootsExact, exactSolutions, emptyText: 'None found');
+
+  // 1b. Inequality solution set (Solution Set for Relational, else f(x) > 0)
+  try {
+    final Relational inequality;
+    if (expr is Relational) {
+      lblPositiveIntervals.textContent = 'Solution Set';
+      inequality = expr;
+    } else {
+      lblPositiveIntervals.innerHTML = 'Positive <math><mrow><mi>f</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo><mo>&gt;</mo><mn>0</mn></mrow></math>'
+          .toJS;
+      inequality = Relational.greaterThan(expr, IntegerNumber.zero);
+    }
+    final intervals = inequality.solveInequality(
+      activeVar,
+      assumptions: assumptions,
+    );
+    final plainText = formatIntervalSetText(intervals);
+    valPositiveIntervals.title = plainText;
+    valPositiveIntervals.setAttribute('data-copy', plainText);
+    valPositiveIntervals.innerHTML = formatIntervalSetMathMl(intervals).toJS;
+  } on UnsupportedError {
+    setAttrValue(valPositiveIntervals, 'Undefined');
+  } on ArgumentError {
+    setAttrValue(valPositiveIntervals, 'Undefined');
+  } on StateError {
+    setAttrValue(valPositiveIntervals, 'Undefined');
+  }
 
   for (final s in exactSolutions) {
     try {
@@ -1948,7 +1998,7 @@ void drawCharts() {
         tol: tol,
       );
       for (final rx in foundRoots) {
-        result.add(PointMarker(x: rx, y: 0.0, color: '#ef4444', radius: 4.5));
+        result.add(PointMarker(x: rx, y: 0.0, color: '#10b981', radius: 4.5));
       }
     }
 
@@ -1976,7 +2026,7 @@ void drawCharts() {
       if (showMin) {
         for (final pt in foundMin) {
           result.add(
-            PointMarker(x: pt.x, y: pt.y, color: '#10b981', radius: 4.5),
+            PointMarker(x: pt.x, y: pt.y, color: '#06b6d4', radius: 4.5),
           );
         }
       }
@@ -2018,9 +2068,9 @@ void drawCharts() {
           fn: (x) => (x >= plotA && x <= plotB) ? realFn(x) : double.nan,
           xMin: minX,
           xMax: maxX,
-          color: '#3b82f6',
+          color: '#10b981',
           width: 0.5,
-          fill: const AreaFill(color: '#3b82f6', opacity: 0.22),
+          fill: const AreaFill(color: '#10b981', opacity: 0.22),
         ),
       );
     }
@@ -2113,7 +2163,7 @@ void drawCharts() {
           fn: (x) => y0 + slope * (x - ptX),
           xMin: minX,
           xMax: maxX,
-          color: '#22c55e',
+          color: '#94a3b8',
           dashed: true,
         ),
       );

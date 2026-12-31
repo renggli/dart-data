@@ -57,6 +57,85 @@ enum VariableAssumption {
 bool containsImaginary(Expr expr) =>
     expr.anyNode((node) => node is ComplexNumber && !node.isReal);
 
+/// Formats a list of disjoint real [VariableBounds] intervals as plain text.
+String formatIntervalSetText(List<VariableBounds> intervals) {
+  if (intervals.isEmpty) return '∅';
+  return intervals
+      .map((b) {
+        final lo = b.lower;
+        final hi = b.upper;
+        if (lo != null &&
+            hi != null &&
+            lo == hi &&
+            b.lowerInclusive &&
+            b.upperInclusive) {
+          return '{${lo.format()}}';
+        }
+        final lBracket = (lo != null && b.lowerInclusive) ? '[' : '(';
+        final rBracket = (hi != null && b.upperInclusive) ? ']' : ')';
+        final loText = lo?.format() ?? '-∞';
+        final hiText = hi?.format() ?? '∞';
+        return '$lBracket$loText, $hiText$rBracket';
+      })
+      .join(' ∪ ');
+}
+
+/// Formats a list of disjoint real [VariableBounds] intervals as MathML.
+String formatIntervalSetMathMl(List<VariableBounds> intervals) {
+  if (intervals.isEmpty) return '<math><mo>&#x2205;</mo></math>';
+  final parts = [
+    for (final b in intervals)
+      () {
+        final lo = b.lower;
+        final hi = b.upper;
+        if (lo != null &&
+            hi != null &&
+            lo == hi &&
+            b.lowerInclusive &&
+            b.upperInclusive) {
+          return '<mrow><mo>{</mo>${lo.toMathMl(root: false)}<mo>}</mo></mrow>';
+        }
+        final lBracket = (lo != null && b.lowerInclusive) ? '[' : '(';
+        final rBracket = (hi != null && b.upperInclusive) ? ']' : ')';
+        final loMl = lo != null
+            ? lo.toMathMl(root: false)
+            : '<mrow><mo>&#x2212;</mo><mi>&#x221E;</mi></mrow>';
+        final hiMl = hi != null
+            ? hi.toMathMl(root: false)
+            : '<mi>&#x221E;</mi>';
+        return '<mrow><mo>$lBracket</mo>$loMl<mo>,</mo><mspace width="0.2em"/>$hiMl<mo>$rBracket</mo></mrow>';
+      }(),
+  ];
+  if (parts.length == 1) return '<math>${parts.single}</math>';
+  return '<math><mrow>${parts.join('<mo>&#x222A;</mo>')}</mrow></math>';
+}
+
+/// Formats multivariable stationary-point solutions as plain text.
+String formatStationaryPointsText(List<Map<String, Expr>> solutions) =>
+    solutions
+        .map((sol) {
+          final entries = sol.entries
+              .map((e) => '${e.key} = ${e.value.format()}')
+              .join(', ');
+          return '($entries)';
+        })
+        .join('; ');
+
+/// Formats multivariable stationary-point solutions as MathML.
+String formatStationaryPointsMathMl(List<Map<String, Expr>> solutions) {
+  final groups = [
+    for (final sol in solutions)
+      () {
+        final entries = [
+          for (final e in sol.entries)
+            '${Variable(e.key).toMathMl(root: false)}<mo>=</mo>${e.value.toMathMl(root: false)}',
+        ].join('<mo>,</mo><mspace width="0.33em"/>');
+        return '<mrow><mo>(</mo>$entries<mo>)</mo></mrow>';
+      }(),
+  ];
+  return '<math><mrow>${groups.join('<mo>;</mo><mspace width="0.5em"/>')}</mrow></math>';
+}
+
 /// Builds an immutable [Assumptions] context from per-variable
 /// [variableAssumptions] and comma-separated relational constraints
 /// [relationsRaw] (e.g. `x > 0, x < pi, x > y`).

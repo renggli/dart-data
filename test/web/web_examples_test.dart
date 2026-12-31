@@ -250,6 +250,26 @@ void main() {
                 .toString()
                 .isNotEmpty,
           ).isTrue;
+          check(
+            expr
+                .laplaceTransform('x', 's', assumptions: assumptions)
+                .toString()
+                .isNotEmpty,
+          ).isTrue;
+          check(
+            expr
+                .fourierTransform('x', 'omega', assumptions: assumptions)
+                .toString()
+                .isNotEmpty,
+          ).isTrue;
+          try {
+            Relational.greaterThan(
+              expr,
+              IntegerNumber.zero,
+            ).solveInequality('x', assumptions: assumptions);
+          } on UnsupportedError {
+            // Non-algebraic inequalities without closed-form intervals.
+          }
 
           // 4. Series, Sums, Products & Limits
           final x0Expr = _parsePresetBound(preset.defaultPointX);

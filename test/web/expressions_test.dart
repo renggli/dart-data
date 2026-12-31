@@ -131,4 +131,60 @@ void main() {
       check(res.assumptions.boundsOf('x').upperInclusive).isTrue;
     });
   });
+
+  group('MathML and text formatting helpers', () {
+    test(
+      'formats empty, point, bounded, half-bounded, and union intervals',
+      () {
+        check(formatIntervalSetText(const [])).equals('∅');
+        check(formatIntervalSetMathMl(const []))
+            .equals('<math><mo>&#x2205;</mo></math>');
+
+        final point = VariableBounds(
+          lower: IntegerNumber.two,
+          lowerInclusive: true,
+          upper: IntegerNumber.two,
+          upperInclusive: true,
+        );
+        check(formatIntervalSetText([point])).equals('{2}');
+        check(formatIntervalSetMathMl([point]))
+            .contains('<mo>{</mo><mn>2</mn><mo>}</mo>');
+
+        final intervals = (Expr.parse(
+          '(x - 1) * (x - 2) * (x + 2) > 0',
+        ) as Relational).solveInequality('x');
+        check(formatIntervalSetText(intervals)).equals('(-2, 1) ∪ (2, ∞)');
+        final ml = formatIntervalSetMathMl(intervals);
+        check(ml).contains('<mo>&#x222A;</mo>');
+        check(ml).contains('<mi>&#x221E;</mi>');
+
+        final closed = VariableBounds(
+          lower: IntegerNumber.negativeOne,
+          lowerInclusive: true,
+          upper: IntegerNumber.one,
+          upperInclusive: true,
+        );
+        check(formatIntervalSetText([closed])).equals('[-1, 1]');
+        check(formatIntervalSetMathMl([closed])).contains('<mo>[</mo>');
+        check(formatIntervalSetMathMl([closed])).contains('<mo>]</mo>');
+        check(formatIntervalSetText([VariableBounds.unbounded]))
+            .equals('(-∞, ∞)');
+        check(formatIntervalSetMathMl([VariableBounds.unbounded]))
+            .contains('<mo>&#x2212;</mo><mi>&#x221E;</mi>');
+      },
+    );
+
+    test('formats stationary points as text and MathML', () {
+      final solutions = [
+        {'x': IntegerNumber.zero, 'y': IntegerNumber.zero},
+        {'x': IntegerNumber.one, 'y': FractionNumber(BigInt.one, BigInt.two)},
+      ];
+      check(formatStationaryPointsText(solutions))
+          .equals('(x = 0, y = 0); (x = 1, y = 1/2)');
+      final ml = formatStationaryPointsMathMl(solutions);
+      check(ml).contains('<mi>x</mi><mo>=</mo><mn>0</mn>');
+      check(ml).contains('<mfrac><mn>1</mn><mn>2</mn></mfrac>');
+      check(ml).contains('<mo>;</mo>');
+    });
+  });
 }
