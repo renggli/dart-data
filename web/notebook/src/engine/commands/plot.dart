@@ -536,7 +536,7 @@ final List<Command> plotCommands = [
     signature: const FunctionSignature(
       positional: [
         ParamSpec.positional('xs', type: ParamType.any),
-        ParamSpec.positional('ys', type: ParamType.any),
+        ParamSpec.optional('ys', type: ParamType.any),
       ],
       named: [
         ParamSpec.named('title', type: ParamType.string),
@@ -556,11 +556,58 @@ final List<Command> plotCommands = [
         ),
       ],
     ),
-    doc: 'Plots a 2D scatter plot of `(xs[i], ys[i])` points.',
+    doc: 'Plots a 2D scatter plot of `(xs[i], ys[i])` points or a list/matrix of 2D point vectors.',
     examples: ['scatter([1, 2, 3, 4], [1, 4, 9, 16])'],
     run: (args, _) {
-      final xs = valueToDoubleList(args.raw('xs')! as CalcValue);
-      final ys = valueToDoubleList(args.raw('ys')! as CalcValue);
+      final rawXs = args.raw('xs')! as CalcValue;
+      final rawYs = args.raw('ys');
+      final List<double> xs;
+      final List<double> ys;
+      if (rawYs == null) {
+        if (rawXs is ListValue &&
+            rawXs.elements.isNotEmpty &&
+            rawXs.elements.every(
+              (e) => e is VectorValue && e.vector.length >= 2,
+            )) {
+          xs = <double>[];
+          ys = <double>[];
+          for (final el in rawXs.elements) {
+            final v = (el as VectorValue).vector;
+            final x = exprToDouble(v.getUnchecked(0));
+            final y = exprToDouble(v.getUnchecked(1));
+            if (x == null || y == null) {
+              throw const ArgumentBindingException(
+                'scatter() point coordinates must be real numbers',
+              );
+            }
+            xs.add(x);
+            ys.add(y);
+          }
+        } else if (rawXs is MatrixValue &&
+            rawXs.matrix.rowCount > 0 &&
+            rawXs.matrix.columnCount >= 2) {
+          xs = <double>[];
+          ys = <double>[];
+          for (var r = 0; r < rawXs.matrix.rowCount; r++) {
+            final x = exprToDouble(rawXs.matrix.getUnchecked(r, 0));
+            final y = exprToDouble(rawXs.matrix.getUnchecked(r, 1));
+            if (x == null || y == null) {
+              throw const ArgumentBindingException(
+                'scatter() matrix entries must be real numbers',
+              );
+            }
+            xs.add(x);
+            ys.add(y);
+          }
+        } else {
+          throw const ArgumentBindingException(
+            'scatter() expects either (xs, ys) vectors or a list/matrix of 2D points',
+          );
+        }
+      } else {
+        xs = valueToDoubleList(rawXs);
+        ys = valueToDoubleList(rawYs as CalcValue);
+      }
       if (xs.length != ys.length || xs.isEmpty) {
         throw const ArgumentBindingException(
           'scatter() requires non-empty xs and ys of equal length',

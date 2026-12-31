@@ -20,7 +20,7 @@ Map<String, Object?> valueToJson(CalcValue value) => switch (value) {
     'type': 'series',
     'variable': series.variable,
     'point': series.point.toString(),
-    'order': series.order,
+    'order': series.order.toString(),
     'coefficients': {
       for (final entry in series.coefficients.entries)
         entry.key.toString(): entry.value.toString(),
@@ -277,13 +277,21 @@ CalcValue valueFromJson(Map<String, Object?> json) {
     case 'series':
       final variable = json['variable']! as String;
       final point = Expr.parse(json['point']! as String);
-      final order = (json['order']! as num).toInt();
+      final rawOrder = json['order'];
+      final RationalNumber order;
+      if (rawOrder is num) {
+        order = IntegerNumber.of(rawOrder.toInt());
+      } else {
+        order = Expr.parse(rawOrder! as String) as RationalNumber;
+      }
       final rawCoeffs = json['coefficients']! as Map<String, Object?>;
-      final coeffs = <int, Expr>{
+      final coeffs = <RationalNumber, Expr>{
         for (final entry in rawCoeffs.entries)
-          int.parse(entry.key): Expr.parse(entry.value! as String),
+          Expr.parse(entry.key) as RationalNumber: Expr.parse(
+            entry.value! as String,
+          ),
       };
-      return SeriesValue(PowerSeries(variable, point, coeffs, order));
+      return SeriesValue(PuiseuxSeries(variable, point, coeffs, order));
     case 'range':
       return RangeValue(
         Expr.parse(json['start']! as String),

@@ -212,8 +212,8 @@
     "description": "Displays discrete paired numerical observations as markers with optional logarithmic horizontal or vertical axes.",
     "returns": "Interactive 2D scatter `PlotValue`.",
     "parameters": [
-      { "name": "xs", "kind": "positional", "required": true, "type": "any", "description": "Numeric vector or list of x-coordinates." },
-      { "name": "ys", "kind": "positional", "required": true, "type": "any", "description": "Numeric vector or list of y-coordinates matching length of xs." },
+      { "name": "xs", "kind": "positional", "required": true, "type": "any", "description": "Numeric vector of x-coordinates, or a list/matrix of 2D point vectors when `ys` is omitted." },
+      { "name": "ys", "kind": "positional", "required": false, "type": "any", "description": "Optional numeric vector of y-coordinates matching length of xs." },
       { "name": "title", "kind": "named", "required": false, "type": "string", "description": "Optional plot title." },
       { "name": "height", "kind": "named", "required": false, "type": "number", "description": "Plot height in CSS pixels." },
       { "name": "grid", "kind": "named", "required": false, "type": "boolean", "default": "true", "description": "Whether to show background gridlines." },

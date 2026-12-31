@@ -81,4 +81,24 @@ final List<Command> complexCommands = [
       return ExprValue(expr.simplify(assumptions: ctx.assumptions));
     },
   ),
+  Command(
+    name: 'torect',
+    category: CommandCategory.complex,
+    signature: const FunctionSignature(positional: [ParamSpec.positional('z')]),
+    doc: 'Rewrites a complex expression into rectangular form a + b*i.',
+    examples: ['torect(exp(i*pi/4))', 'torect((1 + i)^3)'],
+    preserveForm: true,
+    run: (args, ctx) =>
+        ExprValue(args.expr('z').toRectangular(assumptions: ctx.assumptions)),
+  ),
+  Command(
+    name: 'topolar',
+    category: CommandCategory.complex,
+    signature: const FunctionSignature(positional: [ParamSpec.positional('z')]),
+    doc: 'Rewrites a complex expression into polar exponential form r * exp(i * theta).',
+    examples: ['topolar(1 + i)', 'topolar(3 + 4*i)'],
+    preserveForm: true,
+    run: (args, ctx) =>
+        ExprValue(args.expr('z').toPolar(assumptions: ctx.assumptions)),
+  ),
 ];

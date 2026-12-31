@@ -1588,5 +1588,99 @@ void main() {
               as ButtonValue;
       check(btnClicked.value).equals(45);
     });
+
+    test('evaluates fourier, Puiseux series, torect/topolar, freevars, extrema, inspection, and multivariate stats', () {
+      final eval = NotebookEvaluator();
+
+      // Fourier & inverse Fourier
+      check(eval.evaluate('fourier(exp(-t^2), t, w)').value.toCanonicalText())
+          .contains('sqrt(pi)');
+      check(eval.evaluate('ifourier(exp(-w^2 / 4), w, t)').value)
+          .isA<ExprValue>();
+
+      // Puiseux series (fractional exponent) + JSON round-trip
+      final ps =
+          eval.evaluate('series(sqrt(x) * exp(x), x, order: 3)').value
+              as SeriesValue;
+      check(ps.toCanonicalText()).contains('1/2');
+      check(valueFromJson(valueToJson(ps))).equals(ps);
+      final tp = eval.evaluate('taylor(sqrt(x) * exp(x), x, order: 3)').value;
+      check(tp).isA<ExprValue>();
+
+      // Complex rewriting
+      check(eval.evaluate('torect(exp(i*pi/4))').value).isA<ExprValue>();
+      check(eval.evaluate('topolar(1 + i)').value.toCanonicalText())
+          .contains('sqrt(2)');
+
+      // freevars
+      final fv = eval.evaluate('freevars(z + x^2 + y + pi)').value as ListValue;
+      check(fv.elements).deepEquals([
+        const StringValue('x'),
+        const StringValue('y'),
+        const StringValue('z'),
+      ]);
+
+      // extrema (symbolic & filtered)
+      final exAll = eval.evaluate('extrema(x^3 - 3*x, x)').value as ListValue;
+      check(exAll.elements.length).equals(2);
+      final exMin =
+          eval.evaluate("extrema(x^3 - 3*x, x, kind: 'min')").value
+              as ListValue;
+      check(exMin.elements.length).equals(1);
+      final minPair = exMin.elements.first as ListValue;
+      check(minPair.elements[0]).equals(ExprValue(IntegerNumber.one));
+      check(minPair.elements[1]).equals(ExprValue(IntegerNumber.of(-2)));
+
+      // latex, mathml, format, bytecode
+      check(eval.evaluate('latex(x^2)').value)
+          .equals(const StringValue('{x}^{2}'));
+      check((eval.evaluate('mathml(x^2)').value as StringValue).value)
+          .contains('<msup>');
+      check(eval.evaluate('format(x^2)').value)
+          .equals(const StringValue('x ^ 2'));
+      final bc =
+          eval.evaluate('bytecode(sin(x)^2 + cos(x)^2, [x])').value
+              as InfoValue;
+      check(bc.title).equals('Bytecode VM');
+      check(bc.message).contains('Registers:');
+
+      // Distribution support, invsurvival, mahalanobis
+      check(eval.evaluate('support(BetaDistribution(2, 5))').value)
+          .equals(RangeValue(IntegerNumber.zero, IntegerNumber.one));
+      check(eval.evaluate('support(BinomialDistribution(10, 0.4))').value)
+          .equals(RangeValue(IntegerNumber.zero, IntegerNumber.of(10)));
+      check(
+        (eval.evaluate('support(DirichletDistribution([2, 3, 5]))').value
+                as StringValue)
+            .value,
+      ).contains('simplex');
+      final invS =
+          eval.evaluate('invsurvival(NormalDistribution(0, 1), 0.025)').value
+              as ExprValue;
+      check(((invS.expr as RealNumber).value - 1.95996398).abs() < 1e-4).isTrue;
+      final maha =
+          eval
+                  .evaluate(
+                    'mahalanobis(MultivariateNormalDistribution([0, 0], [[1, 0], [0, 1]]), [3, 4])',
+                  )
+                  .value
+              as ExprValue;
+      check(((maha.expr as RealNumber).value - 5.0).abs() < 1e-9).isTrue;
+
+      // Multivariate samples in mean, std, cov, scatter
+      eval.evaluate(
+        'pts := sample(MultivariateNormalDistribution([1, -2], [[1, 0.5], [0.5, 2]]), 40, seed: 7)',
+      );
+      final mvMean = eval.evaluate('mean(pts)').value as VectorValue;
+      check(mvMean.vector.length).equals(2);
+      final mvStd = eval.evaluate('std(pts)').value as VectorValue;
+      check(mvStd.vector.length).equals(2);
+      final mvCov = eval.evaluate('cov(pts)').value as MatrixValue;
+      check(mvCov.matrix.rowCount).equals(2);
+      check(mvCov.matrix.columnCount).equals(2);
+      final mvScatter = eval.evaluate('scatter(pts)').value as PlotValue;
+      check(mvScatter.plotKind).equals(PlotKind.scatter2d);
+      check(mvScatter.xs?.length).equals(40);
+    });
   });
 }

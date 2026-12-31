@@ -457,11 +457,12 @@ final class NumericRange {
       '${PlotValue.fmtBound(start)}..${PlotValue.fmtBound(end)}';
 }
 
-/// Truncated power series value wrapping [PowerSeries].
+/// Truncated formal series value wrapping [PuiseuxSeries] (power, Laurent,
+/// and fractional Puiseux expansions).
 final class SeriesValue extends CalcValue {
   const new(this.series);
 
-  final PowerSeries series;
+  final PuiseuxSeries series;
 
   Expr get exprWithOrder => series.toExpr();
 
@@ -476,7 +477,7 @@ final class SeriesValue extends CalcValue {
 
   @override
   String toMathMl({bool display = false, bool root = true}) =>
-      series.toMathMl(display: display, root: root);
+      exprWithOrder.toMathMl(display: display, root: root);
 
   @override
   String toLatex() => exprWithOrder.toLatex();

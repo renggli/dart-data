@@ -140,6 +140,68 @@ final List<Command> sessionCommands = [
     run: (_, _) => throw StateError('try() is evaluated lazily'),
   ),
   Command(
+    name: 'latex',
+    category: CommandCategory.session,
+    signature: const FunctionSignature(
+      positional: [ParamSpec.positional('value', type: ParamType.any)],
+    ),
+    doc: 'Returns the LaTeX string representation of any notebook value.',
+    examples: ['latex(integrate(sin(x), x))', 'latex([[1, 2], [3, 4]])'],
+    run: (args, _) => StringValue((args.raw('value')! as CalcValue).toLatex()),
+  ),
+  Command(
+    name: 'mathml',
+    category: CommandCategory.session,
+    signature: const FunctionSignature(
+      positional: [ParamSpec.positional('value', type: ParamType.any)],
+    ),
+    doc: 'Returns the W3C MathML markup string of any notebook value.',
+    examples: ['mathml(x^2 / (x + 1))'],
+    run: (args, _) =>
+        StringValue((args.raw('value')! as CalcValue).toMathMl(display: false)),
+  ),
+  Command(
+    name: 'format',
+    category: CommandCategory.session,
+    signature: const FunctionSignature(
+      positional: [ParamSpec.positional('value', type: ParamType.any)],
+    ),
+    doc: 'Returns the canonical plain-text string representation of any notebook value.',
+    examples: ['format((x + 1)^2)'],
+    run: (args, _) =>
+        StringValue((args.raw('value')! as CalcValue).toCanonicalText()),
+  ),
+  Command(
+    name: 'bytecode',
+    category: CommandCategory.session,
+    signature: const FunctionSignature(
+      positional: [
+        ParamSpec.positional('expr'),
+        ParamSpec.optional('vars', type: ParamType.symbolList),
+      ],
+    ),
+    doc: 'Compiles an expression to the flat-register bytecode VM and returns its disassembly.',
+    examples: ['bytecode(sin(x)^2 + cos(x)^2, [x])', 'bytecode(x^2 + y^2)'],
+    run: (args, ctx) {
+      final expr = args.expr('expr');
+      final vars = args.has('vars')
+          ? args.symbolList('vars')
+          : (expr.freeVariables.toList()..sort());
+      final vm = expr.toBytecode(variables: vars, assumptions: ctx.assumptions);
+      final buf = StringBuffer()
+        ..writeln(
+          'Registers: ${vm.registerCount} · Instructions: ${vm.instructionCount} '
+          '· Constants: ${vm.constCount} · Shared (CSE): ${vm.sharedCount}',
+        )
+        ..writeln('Variables: [${vm.variables.join(', ')}]')
+        ..writeln();
+      for (final line in vm.disassemble()) {
+        buf.writeln(line);
+      }
+      return InfoValue(buf.toString().trimRight(), title: 'Bytecode VM');
+    },
+  ),
+  Command(
     name: 'help',
     category: CommandCategory.session,
     signature: const FunctionSignature(

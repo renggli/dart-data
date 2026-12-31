@@ -719,6 +719,149 @@ CalcValue evalDistributionCov(DistributionValue dist, EvaluatorContext ctx) {
   );
 }
 
+/// Returns the support range of a univariate distribution or a domain summary
+/// for multivariate distributions.
+CalcValue evalDistributionSupport(DistributionValue dist) {
+  if (dist.family == DistributionFamily.multivariate) {
+    return switch (dist.distribution) {
+      DistributionKind.multivariateNormal ||
+      DistributionKind.multivariateStudent => StringValue(
+        'ℝ^${(dist.params[0] as VectorValue).vector.length}',
+      ),
+      DistributionKind.dirichlet => StringValue(
+        'Δ^${(dist.params[0] as VectorValue).vector.length - 1} simplex',
+      ),
+      DistributionKind.multinomial => StringValue(
+        'ℕ₀^${(dist.params[1] as VectorValue).vector.length} (sum = ${dist.params[0].toCanonicalText()})',
+      ),
+      DistributionKind.wishart => StringValue(
+        'SPD(${(dist.params[0] as MatrixValue).matrix.rowCount}×${(dist.params[0] as MatrixValue).matrix.rowCount})',
+      ),
+      _ => StringValue(dist.displayName),
+    };
+  }
+  final concrete = _instantiateUnivariate(dist);
+  if (concrete is ContinuousDistribution) {
+    Expr boundExpr(double v) {
+      if (v.isInfinite) {
+        return v.isNegative ? -Constant.infinity : Constant.infinity;
+      }
+      if (v == v.roundToDouble() && v.abs() < 1e12) {
+        return IntegerNumber.of(v.round());
+      }
+      return RealNumber.fromDouble(v);
+    }
+
+    return RangeValue(
+      boundExpr(concrete.lowerBound),
+      boundExpr(concrete.upperBound),
+    );
+  }
+  if (concrete is DiscreteDistribution) {
+    final lo = concrete.lowerBound <= DataType.integer.safeMin
+        ? -Constant.infinity
+        : IntegerNumber.of(concrete.lowerBound);
+    final hi = concrete.upperBound >= DataType.integer.safeMax
+        ? Constant.infinity
+        : IntegerNumber.of(concrete.upperBound);
+    return RangeValue(lo, hi);
+  }
+  throw ArgumentBindingException(
+    'Cannot determine support for ${dist.displayName}',
+  );
+}
+
+/// Computes the inverse survival function (upper quantile `S⁻¹(p) = Q(1 - p)`)
+/// of a univariate distribution [dist] at probability [p] ∈ \[0, 1\].
+CalcValue evalDistributionInvSurvival(
+  DistributionValue dist,
+  Expr p,
+  EvaluatorContext ctx,
+) {
+  if (dist.family == DistributionFamily.multivariate) {
+    throw ArgumentBindingException(
+      'invsurvival() is only defined for univariate distributions (got ${dist.displayName})',
+    );
+  }
+  final hasSym = _hasSymbolicParams(dist) || p.freeVariables.isNotEmpty;
+  final pNum = hasSym
+      ? exprToDouble(p)
+      : _requireRealDouble(p, 'invsurvival() probability p');
+  if (pNum != null && (pNum < 0.0 || pNum > 1.0)) {
+    throw ArgumentBindingException('Probability p must be in [0, 1] (got $p)');
+  }
+  final sym = _symbolicQuantile(dist, IntegerNumber.one - p);
+  final useSymbolic =
+      sym != null &&
+      (hasSym ||
+          (dist.isExact && !_isRealExpr(p) && pNum != 0.0 && pNum != 1.0));
+  if (useSymbolic) {
+    return ExprValue(sym.simplify(assumptions: ctx.assumptions));
+  }
+  if (hasSym) {
+    throw ArgumentBindingException(
+      'No symbolic closed-form inverse survival for ${dist.displayName}; supply numeric parameters and probability.',
+    );
+  }
+  final concrete = _instantiateUnivariate(dist);
+  final pv = pNum!;
+  return switch (concrete) {
+    final ContinuousDistribution d => ExprValue(
+      _doubleToExpr(d.inverseSurvival(pv)),
+    ),
+    final DiscreteDistribution d => ExprValue(
+      IntegerNumber.of(d.inverseSurvival(pv)),
+    ),
+    _ => throw ArgumentBindingException(
+      'Cannot compute inverse survival for ${dist.displayName}',
+    ),
+  };
+}
+
+/// Computes the Mahalanobis distance `sqrt((x - μ)ᵀ Σ⁻¹ (x - μ))` for a
+/// multivariate Normal or Student-t distribution at vector [xVal].
+CalcValue evalDistributionMahalanobis(DistributionValue dist, CalcValue xVal) {
+  if (dist.distribution != DistributionKind.multivariateNormal &&
+      dist.distribution != DistributionKind.multivariateStudent) {
+    throw ArgumentBindingException(
+      'mahalanobis() requires MultivariateNormalDistribution or MultivariateStudentDistribution (got ${dist.displayName})',
+    );
+  }
+  final x = valueToDoubleList(xVal);
+  final mu = valueToDoubleList(dist.params[0]);
+  if (x.length != mu.length) {
+    throw ArgumentBindingException(
+      'mahalanobis() vector length (${x.length}) must match distribution dimension (${mu.length})',
+    );
+  }
+  final sigmaExpr = (dist.params[1] as MatrixValue).matrix;
+  final d = mu.length;
+  final sigma = Matrix<double>.generate(d, d, (r, c) {
+    final e = sigmaExpr.getUnchecked(r, c);
+    return exprToDouble(e) ??
+        (throw ArgumentBindingException(
+          'mahalanobis() requires numeric covariance/scale matrix entries (got $e)',
+        ));
+  }, type: DataType.float64);
+  final rhs = Matrix<double>.generate(
+    d,
+    1,
+    (r, _) => x[r] - mu[r],
+    type: DataType.float64,
+  );
+  final sol = sigma.solve(rhs);
+  var quad = 0.0;
+  for (var i = 0; i < d; i++) {
+    quad += (x[i] - mu[i]) * sol.getUnchecked(i, 0);
+  }
+  if (!quad.isFinite || quad < -1e-9) {
+    throw const ArgumentBindingException(
+      'mahalanobis() requires a positive-definite covariance/scale matrix',
+    );
+  }
+  return ExprValue(RealNumber.fromDouble(math.sqrt(math.max(0.0, quad))));
+}
+
 /// Builds a plottable 2D representation (either a support-guarded PDF [Expr]
 /// for continuous distributions, or discrete PMF points `(xs, ys)` for
 /// discrete distributions) together with an automatic viewing window.

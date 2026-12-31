@@ -23,6 +23,17 @@ final List<Command> statsCommands = [
     run: (args, ctx) {
       final raw = args.raw('data')! as CalcValue;
       if (raw is DistributionValue) return evalDistributionMean(raw, ctx);
+      final mv = _tryExtractMultivariateSample(raw);
+      if (mv != null) {
+        final d = mv.first.length;
+        return VectorValue(
+          Vector<Expr>.generate(
+            d,
+            (j) => RealNumber.fromDouble(mean([for (final row in mv) row[j]])),
+            type: exprDataType,
+          ),
+        );
+      }
       return ExprValue(RealNumber.fromDouble(mean(valueToDoubleList(raw))));
     },
   ),
@@ -70,12 +81,23 @@ final List<Command> statsCommands = [
     run: (args, ctx) {
       final raw = args.raw('data')! as CalcValue;
       if (raw is DistributionValue) return evalDistributionVariance(raw, ctx);
+      final pop = args.boolVal('population', fallback: false);
+      final mv = _tryExtractMultivariateSample(raw);
+      if (mv != null) {
+        final d = mv.first.length;
+        return VectorValue(
+          Vector<Expr>.generate(
+            d,
+            (j) => RealNumber.fromDouble(
+              variance([for (final row in mv) row[j]], population: pop),
+            ),
+            type: exprDataType,
+          ),
+        );
+      }
       return ExprValue(
         RealNumber.fromDouble(
-          variance(
-            valueToDoubleList(raw),
-            population: args.boolVal('population', fallback: false),
-          ),
+          variance(valueToDoubleList(raw), population: pop),
         ),
       );
     },
@@ -98,12 +120,25 @@ final List<Command> statsCommands = [
     run: (args, ctx) {
       final raw = args.raw('data')! as CalcValue;
       if (raw is DistributionValue) return evalDistributionStd(raw, ctx);
+      final pop = args.boolVal('population', fallback: false);
+      final mv = _tryExtractMultivariateSample(raw);
+      if (mv != null) {
+        final d = mv.first.length;
+        return VectorValue(
+          Vector<Expr>.generate(
+            d,
+            (j) => RealNumber.fromDouble(
+              standardDeviation([
+                for (final row in mv) row[j],
+              ], population: pop),
+            ),
+            type: exprDataType,
+          ),
+        );
+      }
       return ExprValue(
         RealNumber.fromDouble(
-          standardDeviation(
-            valueToDoubleList(raw),
-            population: args.boolVal('population', fallback: false),
-          ),
+          standardDeviation(valueToDoubleList(raw), population: pop),
         ),
       );
     },
@@ -183,12 +218,30 @@ final List<Command> statsCommands = [
     run: (args, ctx) {
       final rawX = args.raw('x')! as CalcValue;
       final rawY = args.raw('y');
+      final pop = args.boolVal('population', fallback: false);
       if (rawX is DistributionValue && rawY == null) {
         return evalDistributionCov(rawX, ctx);
       }
       if (rawY == null) {
+        final mv = _tryExtractMultivariateSample(rawX);
+        if (mv != null) {
+          final d = mv.first.length;
+          final cols = [
+            for (var j = 0; j < d; j++) [for (final row in mv) row[j]],
+          ];
+          return MatrixValue(
+            Matrix<Expr>.generate(
+              d,
+              d,
+              (r, c) => RealNumber.fromDouble(
+                covariance(cols[r], cols[c], population: pop),
+              ),
+              type: exprDataType,
+            ),
+          );
+        }
         throw const ArgumentBindingException(
-          'cov() expects either two sample vectors (x, y) or a multivariate distribution.',
+          'cov() expects two sample vectors (x, y), a multivariate sample matrix/list, or a multivariate distribution.',
         );
       }
       return ExprValue(
@@ -196,7 +249,7 @@ final List<Command> statsCommands = [
           covariance(
             valueToDoubleList(rawX),
             valueToDoubleList(rawY as CalcValue),
-            population: args.boolVal('population', fallback: false),
+            population: pop,
           ),
         ),
       );
@@ -493,4 +546,92 @@ final List<Command> statsCommands = [
       r: args.doubleOrNull('r'),
     ),
   ),
+  Command(
+    name: 'support',
+    category: CommandCategory.stats,
+    signature: const FunctionSignature(
+      positional: [ParamSpec.positional('dist', type: ParamType.distribution)],
+    ),
+    doc: 'Returns the support interval (or domain summary for multivariate distributions) of a distribution.',
+    examples: [
+      'support(BetaDistribution(2, 5))',
+      'support(BinomialDistribution(10, 0.4))',
+      'support(NormalDistribution(0, 1))',
+    ],
+    run: (args, _) => evalDistributionSupport(args.distribution('dist')),
+  ),
+  Command(
+    name: 'invsurvival',
+    category: CommandCategory.stats,
+    signature: const FunctionSignature(
+      positional: [
+        ParamSpec.positional('dist', type: ParamType.distribution),
+        ParamSpec.positional('p', type: ParamType.expr),
+      ],
+    ),
+    doc: 'Computes the inverse survival function S⁻¹(p) = Q(1 - p) of a univariate distribution at p ∈ [0, 1].',
+    examples: [
+      'invsurvival(NormalDistribution(0, 1), 0.025)',
+      'invsurvival(ExponentialDistribution(2), 0.1)',
+    ],
+    run: (args, ctx) => evalDistributionInvSurvival(
+      args.distribution('dist'),
+      args.expr('p'),
+      ctx,
+    ),
+  ),
+  Command(
+    name: 'mahalanobis',
+    category: CommandCategory.stats,
+    signature: const FunctionSignature(
+      positional: [
+        ParamSpec.positional('dist', type: ParamType.distribution),
+        ParamSpec.positional('x', type: ParamType.any),
+      ],
+    ),
+    doc: 'Computes the Mahalanobis distance sqrt((x - μ)ᵀ Σ⁻¹ (x - μ)) for a multivariate Normal or Student-t distribution.',
+    examples: [
+      'mahalanobis(MultivariateNormalDistribution([0, 0], [[1, 0.5], [0.5, 1]]), [1, -1])',
+    ],
+    run: (args, _) => evalDistributionMahalanobis(
+      args.distribution('dist'),
+      args.raw('x')! as CalcValue,
+    ),
+  ),
 ];
+
+List<List<double>>? _tryExtractMultivariateSample(CalcValue val) {
+  if (val case ListValue(:final elements)
+      when elements.isNotEmpty && elements.every((e) => e is VectorValue)) {
+    final d = (elements.first as VectorValue).vector.length;
+    if (d == 0) return null;
+    final rows = <List<double>>[];
+    for (final el in elements) {
+      final v = (el as VectorValue).vector;
+      if (v.length != d) return null;
+      final row = <double>[];
+      for (var j = 0; j < d; j++) {
+        final numVal = exprToDouble(v.getUnchecked(j));
+        if (numVal == null) return null;
+        row.add(numVal);
+      }
+      rows.add(row);
+    }
+    return rows;
+  }
+  if (val case MatrixValue(:final matrix)
+      when matrix.rowCount > 0 && matrix.columnCount > 0) {
+    final rows = <List<double>>[];
+    for (var r = 0; r < matrix.rowCount; r++) {
+      final row = <double>[];
+      for (var c = 0; c < matrix.columnCount; c++) {
+        final numVal = exprToDouble(matrix.getUnchecked(r, c));
+        if (numVal == null) return null;
+        row.add(numVal);
+      }
+      rows.add(row);
+    }
+    return rows;
+  }
+  return null;
+}

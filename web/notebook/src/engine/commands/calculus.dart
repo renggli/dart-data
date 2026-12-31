@@ -1,3 +1,4 @@
+import 'package:data/numeric.dart' as num_lib;
 import 'package:data/symbolic.dart';
 
 import '../../language/signature.dart';
@@ -155,15 +156,25 @@ final List<Command> calculusCommands = [
       final v = inferVariable(expr, args.symbolOrNull('var'));
       final at = args.exprOrNull('at') ?? IntegerNumber.zero;
       final order = args.intVal('order');
-      return ExprValue(
-        expr.series(
+      try {
+        return ExprValue(
+          expr.series(
+            v,
+            point: at,
+            order: order,
+            includeOrder: false,
+            assumptions: ctx.assumptions,
+          ),
+        );
+      } on Object {
+        final ps = expr.toPuiseuxSeries(
           v,
           point: at,
           order: order,
-          includeOrder: false,
           assumptions: ctx.assumptions,
-        ),
-      );
+        );
+        return ExprValue(ps.toExpr(includeOrder: false));
+      }
     },
   ),
   Command(
@@ -179,21 +190,37 @@ final List<Command> calculusCommands = [
         ParamSpec.named('order', type: ParamType.integer, defaultValue: 5),
       ],
     ),
-    doc: 'Computes a formal PowerSeries expansion with asymptotic O-term.',
-    examples: ['series(exp(x), x, order: 5)'],
+    doc: 'Computes a formal power, Laurent, or Puiseux series expansion with asymptotic O-term.',
+    examples: [
+      'series(exp(x), x, order: 5)',
+      'series(sqrt(x) * exp(x), x, order: 3)',
+    ],
     run: (args, ctx) {
       final expr = args.expr('expr');
       final v = inferVariable(expr, args.symbolOrNull('var'));
       final at = args.exprOrNull('at') ?? IntegerNumber.zero;
       final order = args.intVal('order');
-      return SeriesValue(
-        expr.toPowerSeries(
-          v,
-          point: at,
-          order: order,
-          assumptions: ctx.assumptions,
-        ),
-      );
+      try {
+        return SeriesValue(
+          expr.toPuiseuxSeries(
+            v,
+            point: at,
+            order: order,
+            assumptions: ctx.assumptions,
+          ),
+        );
+      } on Object {
+        return SeriesValue(
+          PuiseuxSeries.fromPowerSeries(
+            expr.toPowerSeries(
+              v,
+              point: at,
+              order: order,
+              assumptions: ctx.assumptions,
+            ),
+          ),
+        );
+      }
     },
   ),
   Command(
@@ -384,6 +411,92 @@ final List<Command> calculusCommands = [
     },
   ),
   Command(
+    name: 'fourier',
+    category: CommandCategory.calculus,
+    signature: const FunctionSignature(
+      positional: [
+        ParamSpec.positional('expr'),
+        ParamSpec.optional('t', type: ParamType.symbol),
+        ParamSpec.optional('w', type: ParamType.symbol),
+      ],
+    ),
+    doc: 'Computes the continuous Fourier transform F{f(t)}(w).',
+    examples: ['fourier(exp(-t^2), t, w)', 'fourier(exp(-2*abs(t)), t, w)'],
+    run: (args, ctx) {
+      final expr = args.expr('expr');
+      final vars = expr.freeVariables;
+      final t =
+          args.symbolOrNull('t') ??
+          (vars.isEmpty || vars.contains('t') ? 't' : inferVariable(expr));
+      final w = args.symbolOrNull('w') ?? (t == 'w' ? 'u' : 'w');
+      return ExprValue(
+        expr.fourierTransform(t, w, assumptions: ctx.assumptions),
+      );
+    },
+  ),
+  Command(
+    name: 'ifourier',
+    category: CommandCategory.calculus,
+    signature: const FunctionSignature(
+      positional: [
+        ParamSpec.positional('expr'),
+        ParamSpec.optional('w', type: ParamType.symbol),
+        ParamSpec.optional('t', type: ParamType.symbol),
+      ],
+    ),
+    doc: 'Computes the inverse continuous Fourier transform F⁻¹{F(w)}(t).',
+    examples: ['ifourier(exp(-w^2 / 4), w, t)'],
+    run: (args, ctx) {
+      final expr = args.expr('expr');
+      final vars = expr.freeVariables;
+      final w =
+          args.symbolOrNull('w') ??
+          (vars.isEmpty || vars.contains('w') ? 'w' : inferVariable(expr));
+      final t = args.symbolOrNull('t') ?? (w == 't' ? 'u' : 't');
+      return ExprValue(
+        expr.inverseFourierTransform(w, t, assumptions: ctx.assumptions),
+      );
+    },
+  ),
+  Command(
+    name: 'extrema',
+    category: CommandCategory.calculus,
+    signature: const FunctionSignature(
+      positional: [
+        ParamSpec.positional('expr'),
+        ParamSpec.optional('var', type: ParamType.symbol),
+      ],
+      named: [
+        ParamSpec.named(
+          'range',
+          type: ParamType.range,
+          defaultValue: NumericRange(-10.0, 10.0),
+        ),
+        ParamSpec.named(
+          'kind',
+          type: ParamType.string,
+          defaultValue: 'all',
+          enumValues: ['all', 'min', 'max'],
+        ),
+      ],
+    ),
+    doc: 'Finds and classifies local minima and maxima of a univariate expression.',
+    examples: ['extrema(x^3 - 3*x, x)', "extrema(x^4 - 4*x^2, x, kind: 'min')"],
+    run: (args, ctx) {
+      final expr = args.expr('expr');
+      final v = inferVariable(expr, args.symbolOrNull('var'));
+      final kind = args.stringVal('kind');
+      final range = args.numericRange('range');
+      return _computeExtrema(
+        expr,
+        v,
+        range: range,
+        kind: kind,
+        assumptions: ctx.assumptions,
+      );
+    },
+  ),
+  Command(
     name: 'gradient',
     category: CommandCategory.calculus,
     signature: const FunctionSignature(
@@ -491,3 +604,133 @@ final List<Command> calculusCommands = [
     },
   ),
 ];
+
+CalcValue _computeExtrema(
+  Expr expr,
+  String v, {
+  required ({double start, double end}) range,
+  required String kind,
+  required Assumptions assumptions,
+}) {
+  final df = expr
+      .derivative(v, assumptions: assumptions)
+      .simplify(assumptions: assumptions);
+  final d2f = df
+      .derivative(v, assumptions: assumptions)
+      .simplify(assumptions: assumptions);
+
+  final results = <({String cls, Expr x, Expr y, double? xNum})>[];
+  final seenNumeric = <double>[];
+
+  bool isDup(double? xNum) {
+    if (xNum == null) return false;
+    return seenNumeric.any((prev) => (prev - xNum).abs() < 1e-5);
+  }
+
+  void classifyCandidate(Expr xExpr) {
+    final xNum = exprToDouble(xExpr);
+    if (xNum != null && (!xNum.isFinite || isDup(xNum))) return;
+    final yExpr = expr.substitute(v, xExpr).simplify(assumptions: assumptions);
+    final d2Expr = d2f.substitute(v, xExpr).simplify(assumptions: assumptions);
+    final d2Num = exprToDouble(d2Expr);
+    String? cls;
+    if (d2Num != null && d2Num.isFinite) {
+      if (d2Num > 1e-9) {
+        cls = 'min';
+      } else if (d2Num < -1e-9) {
+        cls = 'max';
+      }
+    }
+    if (cls == null && xNum != null && expr.freeVariables.length <= 1) {
+      // Fallback sign-change test of df around xNum.
+      try {
+        final dfFn = df.toFunction1D(v);
+        const h = 1e-4;
+        final left = dfFn(xNum - h);
+        final right = dfFn(xNum + h);
+        if (left.isFinite && right.isFinite) {
+          if (left < 0 && right > 0) {
+            cls = 'min';
+          } else if (left > 0 && right < 0) {
+            cls = 'max';
+          }
+        }
+      } on Object {
+        // Ignore non-numeric fallback failure.
+      }
+    }
+    if (cls == null) return;
+    if (xNum != null) seenNumeric.add(xNum);
+    results.add((cls: cls, x: xExpr, y: yExpr, xNum: xNum));
+  }
+
+  // 1. Symbolic critical points
+  try {
+    final sols = df.solve(v, assumptions: assumptions);
+    for (final s in sols) {
+      if (s.anyNode((n) => n is ComplexNumber)) continue;
+      classifyCandidate(s);
+    }
+  } on Object {
+    // Fall through to numeric search.
+  }
+
+  // 2. Numeric bracketed root search fallback when symbolic produced none
+  if (results.isEmpty && expr.freeVariables.difference({v}).isEmpty) {
+    try {
+      final fFn = expr.toFunction1D(v);
+      final dfFn = df.toFunction1D(v);
+      final d2fFn = d2f.toFunction1D(v);
+      const steps = 120;
+      final step = (range.end - range.start) / steps;
+      var prevX = range.start;
+      var prevY = dfFn(prevX);
+      for (var i = 1; i <= steps; i++) {
+        final curX = range.start + i * step;
+        final curY = dfFn(curX);
+        if (prevY.isFinite &&
+            curY.isFinite &&
+            ((prevY < 0 && curY > 0) || (prevY > 0 && curY < 0))) {
+          final root = num_lib.solve(dfFn, prevX, b: curX);
+          if (root.isFinite && !isDup(root)) {
+            final yVal = fFn(root);
+            if (yVal.isFinite) {
+              final d2 = d2fFn(root);
+              final cls = d2.isFinite && d2.abs() > 1e-8
+                  ? (d2 > 0 ? 'min' : 'max')
+                  : (prevY < 0 ? 'min' : 'max');
+              seenNumeric.add(root);
+              results.add((
+                cls: cls,
+                x: RealNumber.fromDouble(root),
+                y: RealNumber.fromDouble(yVal),
+                xNum: root,
+              ));
+            }
+          }
+        }
+        prevX = curX;
+        prevY = curY;
+      }
+    } on Object {
+      // No numeric extrema found.
+    }
+  }
+
+  results.sort((a, b) {
+    final ax = a.xNum ?? double.infinity;
+    final bx = b.xNum ?? double.infinity;
+    return ax.compareTo(bx);
+  });
+
+  if (kind == 'min' || kind == 'max') {
+    return ListValue([
+      for (final r in results)
+        if (r.cls == kind) ListValue([ExprValue(r.x), ExprValue(r.y)]),
+    ]);
+  }
+  return ListValue([
+    for (final r in results)
+      ListValue([StringValue(r.cls), ExprValue(r.x), ExprValue(r.y)]),
+  ]);
+}

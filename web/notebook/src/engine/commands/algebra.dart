@@ -363,4 +363,17 @@ final List<Command> algebraCommands = [
       );
     },
   ),
+  Command(
+    name: 'freevars',
+    category: CommandCategory.algebra,
+    signature: const FunctionSignature(
+      positional: [ParamSpec.positional('expr')],
+    ),
+    doc: 'Returns the sorted list of free variable names in an expression.',
+    examples: ['freevars(x^2 + y*z)', 'freevars(sin(t) + pi)'],
+    run: (args, _) {
+      final vars = args.expr('expr').freeVariables.toList()..sort();
+      return ListValue([for (final v in vars) StringValue(v)]);
+    },
+  ),
 ];

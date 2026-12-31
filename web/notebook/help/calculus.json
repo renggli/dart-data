@@ -297,5 +297,52 @@
       { "code": "curl([-y, x, 0], [x, y, z])", "explanation": "Computes the curl of a uniform rotation field, yielding [0, 0, 2]." }
     ],
     "related": ["divergence", "vectorfield3d", "cross"]
+  },
+  {
+    "name": "fourier",
+    "summary": "Computes the continuous Fourier transform F{f(t)}(w).",
+    "description": "Transforms a time-domain expression `f(t)` into frequency-domain `F(w) = ∫_{-∞}^{∞} f(t) exp(-i w t) dt`.",
+    "returns": "Frequency-domain symbolic expression.",
+    "parameters": [
+      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Time-domain expression f(t)." },
+      { "name": "t", "kind": "positional", "required": false, "type": "symbol", "description": "Time variable (defaults to `t` or inferred variable)." },
+      { "name": "w", "kind": "positional", "required": false, "type": "symbol", "description": "Frequency variable (defaults to `w`)." }
+    ],
+    "examples": [
+      { "code": "fourier(exp(-t^2), t, w)", "explanation": "Computes the Gaussian Fourier transform sqrt(pi) * exp(-w^2 / 4)." }
+    ],
+    "related": ["ifourier", "laplace", "integrate"]
+  },
+  {
+    "name": "ifourier",
+    "summary": "Computes the inverse continuous Fourier transform F⁻¹{F(w)}(t).",
+    "description": "Inverts a frequency-domain expression `F(w)` back into time-domain `f(t) = (1 / 2π) ∫_{-∞}^{∞} F(w) exp(i w t) dw`.",
+    "returns": "Time-domain symbolic expression.",
+    "parameters": [
+      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Frequency-domain expression F(w)." },
+      { "name": "w", "kind": "positional", "required": false, "type": "symbol", "description": "Frequency variable (defaults to `w` or inferred variable)." },
+      { "name": "t", "kind": "positional", "required": false, "type": "symbol", "description": "Time variable (defaults to `t`)." }
+    ],
+    "examples": [
+      { "code": "ifourier(exp(-w^2 / 4), w, t)", "explanation": "Inverts the Gaussian spectrum back to time domain." }
+    ],
+    "related": ["fourier", "ilaplace"]
+  },
+  {
+    "name": "extrema",
+    "summary": "Finds and classifies local minima and maxima of a univariate expression.",
+    "description": "Solves `df/dx = 0` symbolically (with numeric bracketed root fallback over `range`) and classifies each real critical point via the second-derivative or sign-change test. Returns `[['min'|'max', x, y], ...]` for `kind: 'all'` or `[[x, y], ...]` for `kind: 'min'` / `'max'`.",
+    "returns": "List of classified extrema points.",
+    "parameters": [
+      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Univariate expression to analyze." },
+      { "name": "var", "kind": "positional", "required": false, "type": "symbol", "description": "Differentiation variable (inferred when omitted)." },
+      { "name": "range", "kind": "named", "required": false, "type": "range", "default": "-10..10", "description": "Search interval for numeric fallback." },
+      { "name": "kind", "kind": "named", "required": false, "type": "string", "default": "all", "values": ["all", "min", "max"], "description": "Filter by `'all'`, `'min'`, or `'max'`." }
+    ],
+    "examples": [
+      { "code": "extrema(x^3 - 3*x, x)", "explanation": "Finds local maximum at (-1, 2) and local minimum at (1, -2)." },
+      { "code": "extrema(x^4 - 4*x^2, x, kind: 'min')", "explanation": "Returns only the local minima [x, y] pairs." }
+    ],
+    "related": ["diff", "solve", "nminimize"]
   }
 ]

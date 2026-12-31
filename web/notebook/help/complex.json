@@ -92,5 +92,31 @@
       { "code": "rect(sqrt(2), pi/4)", "explanation": "Converts polar (sqrt(2), pi/4) back to 1 + i." }
     ],
     "related": ["polar", "re", "im"]
+  },
+  {
+    "name": "torect",
+    "summary": "Rewrites a complex expression into rectangular form a + b*i.",
+    "description": "Applies symbolic complex expansion and Euler's formula to rewrite `z` explicitly into Cartesian `a + b*i` form.",
+    "returns": "Complex expression in rectangular form.",
+    "parameters": [
+      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Complex expression to rewrite." }
+    ],
+    "examples": [
+      { "code": "torect(exp(i*pi/4))", "explanation": "Rewrites exp(i*pi/4) as sqrt(2)/2 + i*sqrt(2)/2." }
+    ],
+    "related": ["topolar", "rect", "re", "im"]
+  },
+  {
+    "name": "topolar",
+    "summary": "Rewrites a complex expression into polar exponential form r * exp(i * theta).",
+    "description": "Rewrites a complex expression into symbolic modulus-argument exponential form `r * exp(i * theta)`.",
+    "returns": "Complex expression in polar exponential form.",
+    "parameters": [
+      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Complex expression to rewrite." }
+    ],
+    "examples": [
+      { "code": "topolar(1 + i)", "explanation": "Rewrites 1 + i as sqrt(2) * exp(i*pi/4)." }
+    ],
+    "related": ["torect", "polar", "abs", "arg"]
   }
 ]

@@ -242,5 +242,19 @@
       { "code": "rootsum(t^3 + t + 1, t, t * ln(x - t))", "explanation": "Represents a logarithmic antiderivative term over cubic roots." }
     ],
     "related": ["solve", "integrate", "sum"]
+  },
+  {
+    "name": "freevars",
+    "summary": "Returns the sorted list of free variable names in an expression.",
+    "description": "Collects every unbound symbolic variable appearing in `expr` (excluding named mathematical constants like `pi`, `e`, and `i`) and returns them alphabetically as a list of strings.",
+    "returns": "Sorted `List` of variable name strings.",
+    "parameters": [
+      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Symbolic expression to inspect." }
+    ],
+    "examples": [
+      { "code": "freevars(x^2 + y*z)", "explanation": "Returns ['x', 'y', 'z']." },
+      { "code": "freevars(sin(t) + pi)", "explanation": "Returns ['t']." }
+    ],
+    "related": ["length", "gradient", "subs"]
   }
 ]

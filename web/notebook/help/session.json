@@ -110,5 +110,58 @@
       { "code": "try(inv([[1, 1], [1, 1]]), 'singular')", "explanation": "Returns 'singular' instead of an error for a singular matrix." }
     ],
     "related": ["if", "match"]
+  },
+  {
+    "name": "latex",
+    "summary": "Returns the LaTeX string representation of any notebook value.",
+    "description": "Serializes a symbolic expression, matrix, vector, series, or distribution to LaTeX markup as a string value.",
+    "returns": "LaTeX markup string (`StringValue`).",
+    "parameters": [
+      { "name": "value", "kind": "positional", "required": true, "type": "any", "description": "Notebook value to serialize." }
+    ],
+    "examples": [
+      { "code": "latex(integrate(sin(x), x))", "explanation": "Returns '-\\cos(x)'." }
+    ],
+    "related": ["mathml", "format"]
+  },
+  {
+    "name": "mathml",
+    "summary": "Returns the W3C MathML markup string of any notebook value.",
+    "description": "Serializes any notebook value to W3C MathML XML markup as a string value.",
+    "returns": "MathML XML string (`StringValue`).",
+    "parameters": [
+      { "name": "value", "kind": "positional", "required": true, "type": "any", "description": "Notebook value to serialize." }
+    ],
+    "examples": [
+      { "code": "mathml(x^2 / (x + 1))", "explanation": "Returns the `<math>...</math>` representation." }
+    ],
+    "related": ["latex", "format"]
+  },
+  {
+    "name": "format",
+    "summary": "Returns the canonical plain-text string representation of any notebook value.",
+    "description": "Formats any notebook value using its canonical parser-round-trippable plain-text syntax.",
+    "returns": "Canonical plain-text string (`StringValue`).",
+    "parameters": [
+      { "name": "value", "kind": "positional", "required": true, "type": "any", "description": "Notebook value to format." }
+    ],
+    "examples": [
+      { "code": "format((x + 1)^2)", "explanation": "Returns the canonical text representation of the expression." }
+    ],
+    "related": ["latex", "mathml"]
+  },
+  {
+    "name": "bytecode",
+    "summary": "Compiles an expression to the flat-register bytecode VM and returns its disassembly.",
+    "description": "Runs the symbolic CSE bytecode compiler on `expr` and displays register count, instruction count, constant pool, shared CSE count, and 3-address instruction listing.",
+    "returns": "Formatted VM disassembly (`InfoValue`).",
+    "parameters": [
+      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Symbolic expression to compile." },
+      { "name": "vars", "kind": "positional", "required": false, "type": "symbolList", "description": "Optional explicit variable ordering (defaults to sorted free variables)." }
+    ],
+    "examples": [
+      { "code": "bytecode(sin(x)^2 + cos(x)^2, [x])", "explanation": "Displays the compiled bytecode register program for the expression." }
+    ],
+    "related": ["freevars", "simplify"]
   }
 ]

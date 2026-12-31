@@ -275,5 +275,47 @@
       { "code": "fit('ExponentialDistribution', [0.5, 1.2, 0.8, 2.1, 0.4])", "explanation": "Estimates the exponential rate λ = 1 / sample mean." }
     ],
     "related": ["sample", "NormalDistribution", "ExponentialDistribution", "histogram"]
+  },
+  {
+    "name": "support",
+    "summary": "Returns the support interval (or domain summary) of a probability distribution.",
+    "description": "Computes the closed/open domain range `lower..upper` for continuous and discrete distributions, or a symbolic domain summary (`ℝ^d`, simplex, SPD) for multivariate distributions.",
+    "returns": "`RangeValue` for univariate distributions, `StringValue` for multivariate distributions.",
+    "parameters": [
+      { "name": "dist", "kind": "positional", "required": true, "type": "distribution", "description": "Probability distribution to inspect." }
+    ],
+    "examples": [
+      { "code": "support(BetaDistribution(2, 5))", "explanation": "Returns 0..1." },
+      { "code": "support(BinomialDistribution(10, 0.4))", "explanation": "Returns 0..10." }
+    ],
+    "related": ["quantile", "cdf", "pdf"]
+  },
+  {
+    "name": "invsurvival",
+    "summary": "Computes the inverse survival function S⁻¹(p) = Q(1 - p) of a univariate distribution.",
+    "description": "Evaluates the upper-tail quantile x such that P(X > x) = p directly without catastrophic cancellation near p → 0.",
+    "returns": "Upper-tail quantile expression.",
+    "parameters": [
+      { "name": "dist", "kind": "positional", "required": true, "type": "distribution", "description": "Univariate probability distribution." },
+      { "name": "p", "kind": "positional", "required": true, "type": "expr", "description": "Upper-tail probability p ∈ [0, 1]." }
+    ],
+    "examples": [
+      { "code": "invsurvival(NormalDistribution(0, 1), 0.025)", "explanation": "Returns the 97.5% upper critical value ≈ 1.96." }
+    ],
+    "related": ["survival", "quantile", "cdf"]
+  },
+  {
+    "name": "mahalanobis",
+    "summary": "Computes the Mahalanobis distance for a multivariate Normal or Student-t distribution.",
+    "description": "Evaluates d_M(x) = sqrt((x - μ)ᵀ Σ⁻¹ (x - μ)) measuring standardized distance from the distribution center accounting for covariance structure.",
+    "returns": "Non-negative real distance (`ExprValue`).",
+    "parameters": [
+      { "name": "dist", "kind": "positional", "required": true, "type": "distribution", "description": "Multivariate Normal or Student-t distribution." },
+      { "name": "x", "kind": "positional", "required": true, "type": "any", "description": "Evaluation point vector matching the distribution dimension." }
+    ],
+    "examples": [
+      { "code": "mahalanobis(MultivariateNormalDistribution([0, 0], [[1, 0.5], [0.5, 1]]), [1, -1])", "explanation": "Computes the Mahalanobis distance of [1, -1] from the bivariate normal origin." }
+    ],
+    "related": ["MultivariateNormalDistribution", "MultivariateStudentDistribution", "cov"]
   }
 ]
