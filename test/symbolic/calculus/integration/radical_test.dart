@@ -261,6 +261,48 @@ void main() {
         Expr.parse('(4 * sin(x)^2)^(-3/2)'),
         points: const [0.3, 0.8, 2.0, 4.0],
       );
+      verifyAntiderivative(
+        Expr.parse('(4 / cos(x)^2)^(3/2)'),
+        points: const [0.3, 0.8, 2.0, 4.0],
+      );
+      verifyAntiderivative(
+        Expr.parse('(1 / sin(x)^2)^(3/2)'),
+        points: const [0.3, 0.8, 2.0, 4.0],
+      );
+      verifyAntiderivative(
+        Expr.parse('(sinh(x)^2)^(3/2)'),
+        points: const [-0.8, 0.3, 0.8],
+      );
+      verifyAntiderivative(
+        Expr.parse('(sinh(x)^2)^(-3/2)'),
+        points: const [-0.8, 0.3, 0.8],
+      );
+      verifyAntiderivative(
+        Expr.parse('(cosh(x)^2)^(3/2)'),
+        points: const [-0.8, 0.3, 0.8],
+      );
+      verifyAntiderivative(
+        Expr.parse('(cosh(x)^2)^(-3/2)'),
+        points: const [-0.8, 0.3, 0.8],
+      );
+
+      // Definite integral stays exact on sign-constant intervals and preserves
+      // symmetry across sign changes.
+      final defPos = Expr.parse('(sin(x)^2)^(3/2)')
+          .integrate('x', from: Expr.parse('1/5'), to: Expr.parse('1'));
+      final defNeg = Expr.parse('(sin(x)^2)^(3/2)')
+          .integrate('x', from: Expr.parse('-1'), to: Expr.parse('-1/5'));
+      check(defPos.anyNode((n) => n is Integral)).isFalse;
+      check(defNeg.anyNode((n) => n is Integral)).isFalse;
+      check(defPos.evaluate()).isCloseTo(defNeg.evaluate(), 1e-12);
+
+      final defCosh = Expr.parse('(cosh(x)^2)^(3/2)')
+          .integrate('x', from: Expr.parse('-1'), to: Expr.parse('1'));
+      check(defCosh.anyNode((n) => n is Integral)).isFalse;
+      check(defCosh.evaluate()).isCloseTo(
+        Expr.parse('4/3 * sinh(1) + 2/3 * sinh(1) * cosh(1)^2').evaluate(),
+        1e-12,
+      );
     });
 
     test('pulls branch-exact monomial powers (c * x^r)^p cleanly', () {

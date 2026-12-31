@@ -47,10 +47,9 @@ Expr? tryFactorRadicandPower(
                 ]
               : [base];
           if (varPart.length == 1) {
-            if (varPart.first case Pow(
-              base: final f,
-              exponent: IntegerNumber(asInt: 2),
-            )) {
+            if (varPart.first
+                case Pow(base: final f, exponent: IntegerNumber(asInt: final p))
+                when p == 2 || p == -2) {
               final isLinearTrigOrHyp = switch (f) {
                 Call(:final id, args: [final expr])
                     when id == FunctionId.sin ||
@@ -65,7 +64,7 @@ Expr? tryFactorRadicandPower(
               if (isLinearTrigOrHyp) {
                 final fPowK = Pow.of(
                   f,
-                  IntegerNumber.of(k),
+                  IntegerNumber.of(p == 2 ? k : -k),
                 ).simplify(assumptions: assumptions);
                 final scaleFactor = (factor / fPowK).simplify(
                   assumptions: assumptions,
