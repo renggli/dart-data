@@ -89,7 +89,7 @@ sigma := slider(0..1, default: 0.5, step: 0.01, label: 'real part σ')
 ```
 
 ```math
-parametric(re(zeta(sigma + i*t)), im(zeta(sigma + i*t)), t, t: 0..34, title: 'ζ(σ + it) Critical-Strip Spiral (t: 0..34)')
+parametric(re(zeta(sigma + i*t)), im(zeta(sigma + i*t)), t, t: 0..34, title: 'ζ(σ + it) Critical-Strip Spiral (t: 0..34)', height: 600)
 ```
 
 Plotting $re(zeta(sigma + i*t))$, $im(zeta(sigma + i*t))$, and $abs(zeta(sigma + i*t))$ against $t$ pinpoints the simultaneous zero crossings at $t$ ≈ 14.135, 21.022, 25.011, and 30.425 when $sigma = 0.5$:
@@ -103,7 +103,7 @@ plot([re(zeta(sigma + i*t)), im(zeta(sigma + i*t)), abs(zeta(sigma + i*t))], t, 
 In OKLCH domain coloring, zeros appear as rainbow phase vortices converging on black points (such as the trivial zeros at negative even integers and the first three non-trivial zeros along `Re(z) = 1/2`), while the pole at $z = 1$ flares white:
 
 ```math
-plotcomplex(zeta(z), z, re: -6..4, im: -26..26, title: 'Complex Domain Coloring of ζ(z)')
+plotcomplex(zeta(z), z, re: -6..4, im: -26..26, title: 'Complex Domain Coloring of ζ(z)', height: 600)
 ```
 
 Verify the first two non-trivial zeros numerically:
