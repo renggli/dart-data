@@ -31,9 +31,11 @@
 /// - [SingularValueDecomposition] (`A = U * Sigma * V^T`): Low-rank
 ///   approximations, pseudo-inverses, and orthonormal
 ///   [SingularValueDecomposition.nullSpace].
-/// - [EigenvalueDecomposition] and [ComplexEigenvalueDecomposition]
-///   (`A * V = V * Lambda`): Eigenvalues and eigenvectors of real and complex
-///   square matrices.
+/// - [EigenvalueDecomposition], [ComplexEigenvalueDecomposition],
+///   [SchurDecomposition] (`A = Q * T * Q^T`), and
+///   [GeneralizedEigenvalueDecomposition] (`A * v = lambda * B * v`):
+///   Eigenvalues, Schur forms, and eigenvectors of real, complex, and
+///   generalized matrix pencils.
 /// - Matrix functions ([MatrixFunctionsExtension]): Computes matrix exponential
 ///   `expm`, principal square root `sqrtm`, and principal logarithm `logm`.
 /// - Matrix norms ([MatrixNormExtension]): Induced L1, L2, L-infinity,
@@ -73,10 +75,12 @@
 ///
 /// @docImport 'src/linear/decomposition/cholesky.dart';
 /// @docImport 'src/linear/decomposition/eigenvalue.dart';
+/// @docImport 'src/linear/decomposition/generalized_eigenvalue.dart';
 /// @docImport 'src/linear/decomposition/lu.dart';
 /// @docImport 'src/linear/decomposition/matrix_functions.dart';
 /// @docImport 'src/linear/decomposition/norm.dart';
 /// @docImport 'src/linear/decomposition/qr.dart';
+/// @docImport 'src/linear/decomposition/schur.dart';
 /// @docImport 'src/linear/decomposition/svd.dart';
 /// @docImport 'src/linear/float32_matrix.dart';
 /// @docImport 'src/linear/float32_vector.dart';
@@ -106,10 +110,12 @@ export 'src/linear/decomposition/eigenvalue.dart'
         ComplexEigenvalueMatrixExtension,
         EigenvalueDecomposition,
         EigenvalueMatrixExtension;
+export 'src/linear/decomposition/generalized_eigenvalue.dart';
 export 'src/linear/decomposition/lu.dart';
 export 'src/linear/decomposition/matrix_functions.dart';
 export 'src/linear/decomposition/norm.dart';
 export 'src/linear/decomposition/qr.dart';
+export 'src/linear/decomposition/schur.dart';
 export 'src/linear/decomposition/svd.dart';
 export 'src/linear/float32_matrix.dart';
 export 'src/linear/float32_vector.dart';
