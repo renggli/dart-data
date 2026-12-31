@@ -31,9 +31,11 @@
 ///   JSON serialization ([DataFrame.fromJson], [DataFrame.toJson]) supporting
 ///   [JsonOrient.records], [JsonOrient.split], [JsonOrient.columns], and
 ///   [JsonOrient.array] orientations, Apache Arrow IPC stream and file format
-///   serialization with optional LZ4 Frame compression ([ArrowIpc],
+///   serialization with optional LZ4 Frame or Zstandard compression ([ArrowIpc],
 ///   [ArrowFormat], [ArrowCompression], [DataFrame.toArrowIpc],
-///   [DataFrame.fromArrowIpc]), and zero-copy Apache Arrow C Data interoperability
+///   [DataFrame.fromArrowIpc]), Apache Parquet I/O ([ParquetCodec],
+///   [ParquetCompression], [DataFrame.toParquet], [DataFrame.fromParquet]),
+///   and zero-copy Apache Arrow C Data interoperability
 ///   ([DataFrame.exportTo], [DataFrame.importFrom], [Series.exportTo],
 ///   [Series.importFrom]).
 ///
@@ -63,6 +65,7 @@
 /// @docImport 'src/dataframe/groupby.dart';
 /// @docImport 'src/dataframe/join.dart';
 /// @docImport 'src/dataframe/json/json_orient.dart';
+/// @docImport 'src/dataframe/parquet/parquet_codec.dart';
 /// @docImport 'src/dataframe/series.dart';
 /// @docImport 'src/dataframe/string_series.dart';
 /// @docImport 'src/dataframe/struct_series.dart';
@@ -87,6 +90,8 @@ export 'src/dataframe/groupby.dart';
 export 'src/dataframe/join.dart';
 export 'src/dataframe/json/json_orient.dart';
 export 'src/dataframe/json/json_stream.dart';
+export 'src/dataframe/parquet/parquet_codec.dart'
+    show ParquetCodec, ParquetCompression;
 export 'src/dataframe/series.dart';
 export 'src/dataframe/series_operations.dart';
 export 'src/dataframe/string_series.dart';

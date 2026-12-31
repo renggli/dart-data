@@ -14,6 +14,7 @@ import 'json/json_decoder.dart';
 import 'json/json_encoder.dart';
 import 'json/json_orient.dart';
 import 'numeric_stats.dart';
+import 'parquet/parquet_codec.dart';
 import 'series.dart';
 import 'string_series.dart';
 import 'tuple_key.dart';
@@ -144,6 +145,9 @@ final class DataFrame {
   /// Constructs a [DataFrame] by decoding an Apache Arrow IPC stream byte
   /// buffer.
   factory fromArrowIpc(Uint8List bytes) => ArrowIpc.decode(bytes);
+
+  /// Constructs a [DataFrame] by decoding an Apache Parquet byte buffer.
+  factory fromParquet(Uint8List bytes) => ParquetCodec.decode(bytes);
 
   new _(List<Series<Object?>> list)
     : _columns = List<Series<Object?>>.unmodifiable(list),
@@ -1067,6 +1071,17 @@ final class DataFrame {
     ArrowFormat format = ArrowFormat.stream,
     ArrowCompression compression = ArrowCompression.none,
   }) => ArrowIpc.encode(this, format: format, compression: compression);
+
+  /// Serializes this [DataFrame] to Apache Parquet byte format using the
+  /// selected [compression] and [rowGroupSize].
+  Uint8List toParquet({
+    ParquetCompression compression = ParquetCompression.uncompressed,
+    int rowGroupSize = 65536,
+  }) => ParquetCodec.encode(
+    this,
+    compression: compression,
+    rowGroupSize: rowGroupSize,
+  );
 
   /// Exports this [DataFrame] to Apache Arrow C Data structures.
   ///
