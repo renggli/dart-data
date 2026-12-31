@@ -134,6 +134,36 @@ diff(sin(x), x)
       check(interp.resultId).equals(1);
     });
 
+    test('preserves escaped pipes inside Markdown table cells', () {
+      const md = r'''
+| Command | Signature | Notes |
+|---|---|---|
+| `plot` | `plot(expr \| [e1, e2], x)` | a \| b |
+| `split` | x \\| y |
+| `tail` | | a \|
+''';
+      final table = MarkdownParser.parseBlocks(md).whereType<MdTable>().single;
+      check(table.headers.length).equals(3);
+      check(table.rows.length).equals(3);
+
+      check(table.rows[0].length).equals(3);
+      final sigSpan = table.rows[0][1].single as MdCodeSpan;
+      check(sigSpan.code).equals('plot(expr | [e1, e2], x)');
+      check((table.rows[0][2].single as MdText).text).equals('a | b');
+
+      final html = MarkdownRenderer.renderToHtml(md, NotebookDocument());
+      check(html).contains('<code>plot(expr | [e1, e2], x)</code>');
+      check(html).contains('<td>a | b</td>');
+
+      check(table.rows[1].length).equals(3);
+      check((table.rows[1][1].single as MdText).text).equals(r'x \');
+      check((table.rows[1][2].single as MdText).text).equals('y');
+
+      check(table.rows[2].length).equals(3);
+      check(table.rows[2][1]).isEmpty;
+      check((table.rows[2][2].single as MdText).text).equals('a |');
+    });
+
     test('extracts result and symbol references', () {
       final refs = MarkdownParser.extractReferences(
         'Value {{r[2]}} and {{alpha}} plus {{2 * beta + r[5]}}.',
@@ -328,6 +358,17 @@ diff(sin(x), x)
                   ).isFalse;
                 }
                 final html = MarkdownRenderer.renderToHtml(cell.source, doc);
+                for (final block in MarkdownParser.parseBlocks(cell.source)) {
+                  if (block is MdTable) {
+                    for (final row in block.rows) {
+                      check(
+                        row.length,
+                        because:
+                            '${example.id}: table row has ${row.length} columns, expected ${block.headers.length}',
+                      ).equals(block.headers.length);
+                    }
+                  }
+                }
                 for (final target in MarkdownParser.extractInterpolations(
                   cell.source,
                 )) {

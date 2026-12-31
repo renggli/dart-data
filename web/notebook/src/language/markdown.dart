@@ -514,8 +514,41 @@ final class MarkdownParser {
   static List<String> _splitTableRow(String line) {
     var s = line.trim();
     if (s.startsWith('|')) s = s.substring(1);
-    if (s.endsWith('|')) s = s.substring(0, s.length - 1);
-    return [for (final cell in s.split('|')) cell.trim()];
+    if (s.endsWith('|')) {
+      var backslashes = 0;
+      for (var j = s.length - 2; j >= 0 && s[j] == r'\'; j--) {
+        backslashes++;
+      }
+      if (backslashes.isEven) {
+        s = s.substring(0, s.length - 1);
+      }
+    }
+    final cells = <String>[];
+    final buf = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      final ch = s[i];
+      if (ch == r'\' && i + 1 < s.length) {
+        final next = s[i + 1];
+        if (next == '|') {
+          buf.write('|');
+          i++;
+          continue;
+        }
+        if (next == r'\') {
+          buf.write(r'\\');
+          i++;
+          continue;
+        }
+      }
+      if (ch == '|') {
+        cells.add(buf.toString().trim());
+        buf.clear();
+      } else {
+        buf.write(ch);
+      }
+    }
+    cells.add(buf.toString().trim());
+    return cells;
   }
 
   static ({String content, int next})? _readBraceGroup(String s, int start) {
