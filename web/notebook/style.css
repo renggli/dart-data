@@ -1224,8 +1224,7 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
   cursor: text;
 }
 
-.nb-md-prose math,
-.nb-interp math {
+.nb-md-prose math {
   vertical-align: middle;
 }
 
@@ -1298,16 +1297,37 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
 }
 
 .nb-interp {
-  background: var(--accent-blue-tint);
-  padding: 1px 4px;
-  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  line-height: normal;
+  vertical-align: middle;
+  background: rgba(96, 165, 250, 0.07);
+  border: 1px solid rgba(96, 165, 250, 0.14);
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+
+[data-theme="light"] .nb-interp {
+  background: rgba(37, 99, 235, 0.045);
+  border-color: rgba(37, 99, 235, 0.11);
+}
+
+.nb-interp:has(mtable, mfrac, munderover, munder, mover) {
+  padding: 4px 7px;
+  margin: 2px 1px;
+  border-radius: 6px;
 }
 
 .nb-interp-missing {
   background: var(--accent-red-tint);
+  border-color: rgba(248, 113, 113, 0.28);
   color: var(--accent-red);
   font-family: var(--font-mono);
   font-size: 12px;
+}
+
+[data-theme="light"] .nb-interp-missing {
+  border-color: rgba(220, 38, 38, 0.24);
 }
 
 /* Inline CodeEditor */

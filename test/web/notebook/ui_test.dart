@@ -3,6 +3,7 @@ library;
 
 import 'package:checks/checks.dart';
 import 'package:data/dataframe.dart';
+import 'package:data/linear.dart';
 import 'package:data/symbolic.dart';
 import 'package:test/scaffolding.dart';
 import 'package:web/web.dart' as web;
@@ -270,6 +271,44 @@ void main() {
           .equals('42');
       check(view.root.querySelector('.nb-interp-missing')?.textContent)
           .equals('{{nope}}');
+      view.dispose();
+    });
+
+    test('renders matrix and fraction interpolations inside .nb-interp', () {
+      final doc = NotebookDocument();
+      final inv = Matrix<Expr>.fromRows([
+        [
+          FractionNumber(BigInt.from(1), BigInt.from(3)),
+          FractionNumber(BigInt.from(-1), BigInt.from(3)),
+        ],
+        [
+          FractionNumber(BigInt.from(-1), BigInt.from(3)),
+          FractionNumber(BigInt.from(5), BigInt.from(6)),
+        ],
+      ], type: ExprDataType.instance);
+      final cell = MarkdownCell(
+        uid: 'md2',
+        source: 'The inverse is {{inv}}.',
+        interpolatedValues: {'inv': MatrixValue(inv)},
+      )..refreshReferences();
+
+      final view = MarkdownCellView(
+        cell: cell,
+        document: doc,
+        registry: registry,
+        isEditing: false,
+        onStartEdit: () {},
+        onCommit: (_, {required advance}) {},
+        onInsertMathBelow: () {},
+        onInsertTextBelow: () {},
+        onMoveUp: () {},
+        onMoveDown: () {},
+        onDuplicate: () {},
+        onConvertToMath: () {},
+        onDelete: () {},
+      );
+      check(view.root.querySelector('.nb-interp > math mtable')).isNotNull();
+      check(view.root.querySelector('.nb-interp > math mfrac')).isNotNull();
       view.dispose();
     });
   });

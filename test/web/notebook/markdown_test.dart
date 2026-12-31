@@ -676,5 +676,21 @@ diff(sin(x), x)
       check(MarkdownParser.parseMathSnippet(r'\frac{d + 1}{dx}') is Derivative)
           .isFalse;
     });
+
+    test(
+      'inline interpolation highlight styles enclose tall MathML in CSS and HTML export',
+      testOn: 'vm',
+      () {
+        final css = File('web/notebook/style.css').readAsStringSync();
+        check(css).contains('.nb-interp {');
+        check(css).contains('display: inline-flex;');
+        check(css).contains('.nb-interp:has(mtable, mfrac');
+
+        final html = NotebookExporter.toHtml(NotebookDocument());
+        check(html).contains('.nb-interp {');
+        check(html).contains('display: inline-flex;');
+        check(html).contains('.nb-interp:has(mtable, mfrac');
+      },
+    );
   });
 }
