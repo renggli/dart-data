@@ -8,66 +8,6 @@ import '../../language/signature.dart';
 import '../../model/value.dart';
 import '../commands.dart';
 
-void _validatePlot(
-  List<Expr> exprs,
-  Set<String> allowedVars, {
-  required PlotKind kind,
-  required String xVar,
-  String? yVar,
-  String? zVar,
-}) {
-  final unbound = <String>{};
-  for (final expr in exprs) {
-    unbound.addAll(expr.freeVariables.difference(allowedVars));
-  }
-  if (unbound.isNotEmpty) {
-    final sorted = unbound.toList()..sort();
-    final quoted = sorted.map((v) => "'$v'").join(', ');
-    final noun = sorted.length == 1 ? 'variable' : 'variables';
-    final pronoun = sorted.length == 1 ? 'it' : 'them';
-    throw ArgumentBindingException(
-      'Unbound $noun $quoted in plot expression. Define $pronoun first.',
-    );
-  }
-  for (final expr in exprs) {
-    switch (kind) {
-      case PlotKind.function2d || PlotKind.parametric2d:
-        expr.toFunction1D(xVar);
-      case PlotKind.complex2d || PlotKind.complex3d:
-        expr.toComplexFunction1D(xVar);
-      case PlotKind.surface3d ||
-          PlotKind.heatmap2d ||
-          PlotKind.vectorField2d ||
-          PlotKind.ode2d:
-        expr.toVectorFunction([xVar, yVar ?? 'y']);
-      case PlotKind.vectorField3d:
-        expr.toVectorFunction([xVar, yVar ?? 'y', zVar ?? 'z']);
-      case PlotKind.scatter2d || PlotKind.histogram2d:
-        break;
-    }
-  }
-}
-
-({String xVar, String yVar}) _inferVars2D(
-  Set<String> vars, {
-  String? explicitX,
-  String? explicitY,
-}) {
-  if (explicitX != null && explicitY != null) {
-    return (xVar: explicitX, yVar: explicitY);
-  }
-  final remaining = vars.toList()..sort();
-  final xVar =
-      explicitX ?? (vars.contains('x') ? 'x' : remaining.firstOrNull ?? 'x');
-  remaining.remove(xVar);
-  final yVar =
-      explicitY ?? (vars.contains('y') ? 'y' : remaining.firstOrNull ?? 'y');
-  return (xVar: xVar, yVar: yVar);
-}
-
-double? _parsePlotHeight(BoundArgs args) =>
-    args.doubleOrNull('height')?.clamp(160.0, 900.0);
-
 final List<Command> plotCommands = [
   Command(
     name: 'plot',
@@ -160,28 +100,7 @@ final List<Command> plotCommands = [
       final xExpr = args.expr('xExpr');
       final yExpr = args.expr('yExpr');
       final tVar = args.symbolOrNull('var') ?? inferVariable(xExpr);
-      final tRange = args.numericRange('t');
-      _validatePlot(
-        [xExpr, yExpr],
-        {tVar},
-        kind: PlotKind.parametric2d,
-        xVar: tVar,
-      );
-
-      return PlotValue(
-        expressions: [xExpr, yExpr],
-        variable: tVar,
-        minX: -1.0,
-        maxX: 1.0,
-        minY: -1.0,
-        maxY: 1.0,
-        minT: tRange.start,
-        maxT: tRange.end,
-        title: args.stringOrNull('title'),
-        showGrid: args.boolVal('grid', fallback: true),
-        plotKind: PlotKind.parametric2d,
-        height: _parsePlotHeight(args),
-      );
+      return _buildParametric2DPlot(args, [xExpr, yExpr], tVar);
     },
   ),
   Command(
@@ -214,40 +133,13 @@ final List<Command> plotCommands = [
     appliesTo: (v) => v is ExprValue && v.expr.freeVariables.length == 2,
     chipLabel: 'Plot 3D',
     buildChipCall: (input, _) => 'plot3d($input)',
-    run: (args, _) {
-      final expr = args.expr('expr');
-      final inferred = _inferVars2D(
-        expr.freeVariables,
-        explicitX: args.symbolOrNull('xVar'),
-        explicitY: args.symbolOrNull('yVar'),
-      );
-      final xVar = inferred.xVar;
-      final yVar = inferred.yVar;
-      final xRange = args.numericRange('x');
-      final yRange = args.numericRange('y');
-      final grid = args.intVal('grid').clamp(12, 128);
-      _validatePlot(
-        [expr],
-        {xVar, yVar},
-        kind: PlotKind.surface3d,
-        xVar: xVar,
-        yVar: yVar,
-      );
-
-      return PlotValue(
-        expressions: [expr],
-        variable: xVar,
-        yVariable: yVar,
-        minX: xRange.start,
-        maxX: xRange.end,
-        minY: yRange.start,
-        maxY: yRange.end,
-        title: args.stringOrNull('title'),
-        plotKind: PlotKind.surface3d,
-        gridSize: grid,
-        height: _parsePlotHeight(args),
-      );
-    },
+    run: (args, _) => _buildGrid2DPlot(
+      args,
+      [args.expr('expr')],
+      kind: PlotKind.surface3d,
+      minGrid: 12,
+      maxGrid: 128,
+    ),
   ),
   Command(
     name: 'plotcomplex',
@@ -467,41 +359,13 @@ final List<Command> plotCommands = [
     ),
     doc: 'Plots a 2D vector field `(u(x, y), v(x, y))`.',
     examples: ['vectorfield(-y, x, x, y, x: -3..3, y: -3..3)'],
-    run: (args, _) {
-      final uExpr = args.expr('uExpr');
-      final vExpr = args.expr('vExpr');
-      final inferred = _inferVars2D(
-        {...uExpr.freeVariables, ...vExpr.freeVariables},
-        explicitX: args.symbolOrNull('xVar'),
-        explicitY: args.symbolOrNull('yVar'),
-      );
-      final xVar = inferred.xVar;
-      final yVar = inferred.yVar;
-      final xRange = args.numericRange('x');
-      final yRange = args.numericRange('y');
-      final grid = args.intVal('grid').clamp(4, 32);
-      _validatePlot(
-        [uExpr, vExpr],
-        {xVar, yVar},
-        kind: PlotKind.vectorField2d,
-        xVar: xVar,
-        yVar: yVar,
-      );
-
-      return PlotValue(
-        expressions: [uExpr, vExpr],
-        variable: xVar,
-        yVariable: yVar,
-        minX: xRange.start,
-        maxX: xRange.end,
-        minY: yRange.start,
-        maxY: yRange.end,
-        title: args.stringOrNull('title'),
-        plotKind: PlotKind.vectorField2d,
-        gridSize: grid,
-        height: _parsePlotHeight(args),
-      );
-    },
+    run: (args, _) => _buildGrid2DPlot(
+      args,
+      [args.expr('uExpr'), args.expr('vExpr')],
+      kind: PlotKind.vectorField2d,
+      minGrid: 4,
+      maxGrid: 32,
+    ),
   ),
   Command(
     name: 'heatmap',
@@ -530,40 +394,13 @@ final List<Command> plotCommands = [
     ),
     doc: 'Plots a 2D scalar heatmap `z = f(x, y)`.',
     examples: ['heatmap(sin(x)*cos(y), x, y, x: -pi..pi, y: -pi..pi)'],
-    run: (args, _) {
-      final expr = args.expr('expr');
-      final inferred = _inferVars2D(
-        expr.freeVariables,
-        explicitX: args.symbolOrNull('xVar'),
-        explicitY: args.symbolOrNull('yVar'),
-      );
-      final xVar = inferred.xVar;
-      final yVar = inferred.yVar;
-      final xRange = args.numericRange('x');
-      final yRange = args.numericRange('y');
-      final grid = args.intVal('grid').clamp(16, 200);
-      _validatePlot(
-        [expr],
-        {xVar, yVar},
-        kind: PlotKind.heatmap2d,
-        xVar: xVar,
-        yVar: yVar,
-      );
-
-      return PlotValue(
-        expressions: [expr],
-        variable: xVar,
-        yVariable: yVar,
-        minX: xRange.start,
-        maxX: xRange.end,
-        minY: yRange.start,
-        maxY: yRange.end,
-        title: args.stringOrNull('title'),
-        plotKind: PlotKind.heatmap2d,
-        gridSize: grid,
-        height: _parsePlotHeight(args),
-      );
-    },
+    run: (args, _) => _buildGrid2DPlot(
+      args,
+      [args.expr('expr')],
+      kind: PlotKind.heatmap2d,
+      minGrid: 16,
+      maxGrid: 200,
+    ),
   ),
   Command(
     name: 'vectorfield3d',
@@ -664,30 +501,11 @@ final List<Command> plotCommands = [
     run: (args, _) {
       final rExpr = args.expr('rExpr');
       final thetaVar = args.symbolOrNull('var') ?? inferVariable(rExpr);
-      final tRange = args.numericRange('t');
       final theta = Variable(thetaVar);
-      final xExpr = rExpr * Fn.cos(theta);
-      final yExpr = rExpr * Fn.sin(theta);
-      _validatePlot(
-        [xExpr, yExpr],
-        {thetaVar},
-        kind: PlotKind.parametric2d,
-        xVar: thetaVar,
-      );
-      return PlotValue(
-        expressions: [xExpr, yExpr],
-        variable: thetaVar,
-        minX: -1.0,
-        maxX: 1.0,
-        minY: -1.0,
-        maxY: 1.0,
-        minT: tRange.start,
-        maxT: tRange.end,
-        title: args.stringOrNull('title'),
-        showGrid: args.boolVal('grid', fallback: true),
-        plotKind: PlotKind.parametric2d,
-        height: _parsePlotHeight(args),
-      );
+      return _buildParametric2DPlot(args, [
+        rExpr * Fn.cos(theta),
+        rExpr * Fn.sin(theta),
+      ], thetaVar);
     },
   ),
   Command(
@@ -797,3 +615,121 @@ final List<Command> plotCommands = [
     },
   ),
 ];
+
+PlotValue _buildGrid2DPlot(
+  BoundArgs args,
+  List<Expr> exprs, {
+  required PlotKind kind,
+  required int minGrid,
+  required int maxGrid,
+}) {
+  final freeVars = <String>{for (final e in exprs) ...e.freeVariables};
+  final inferred = _inferVars2D(
+    freeVars,
+    explicitX: args.symbolOrNull('xVar'),
+    explicitY: args.symbolOrNull('yVar'),
+  );
+  final xVar = inferred.xVar;
+  final yVar = inferred.yVar;
+  final xRange = args.numericRange('x');
+  final yRange = args.numericRange('y');
+  final grid = args.intVal('grid').clamp(minGrid, maxGrid);
+  _validatePlot(exprs, {xVar, yVar}, kind: kind, xVar: xVar, yVar: yVar);
+
+  return PlotValue(
+    expressions: exprs,
+    variable: xVar,
+    yVariable: yVar,
+    minX: xRange.start,
+    maxX: xRange.end,
+    minY: yRange.start,
+    maxY: yRange.end,
+    title: args.stringOrNull('title'),
+    plotKind: kind,
+    gridSize: grid,
+    height: _parsePlotHeight(args),
+  );
+}
+
+PlotValue _buildParametric2DPlot(
+  BoundArgs args,
+  List<Expr> exprs,
+  String tVar,
+) {
+  final tRange = args.numericRange('t');
+  _validatePlot(exprs, {tVar}, kind: PlotKind.parametric2d, xVar: tVar);
+  return PlotValue(
+    expressions: exprs,
+    variable: tVar,
+    minX: -1.0,
+    maxX: 1.0,
+    minY: -1.0,
+    maxY: 1.0,
+    minT: tRange.start,
+    maxT: tRange.end,
+    title: args.stringOrNull('title'),
+    showGrid: args.boolVal('grid', fallback: true),
+    plotKind: PlotKind.parametric2d,
+    height: _parsePlotHeight(args),
+  );
+}
+
+void _validatePlot(
+  List<Expr> exprs,
+  Set<String> allowedVars, {
+  required PlotKind kind,
+  required String xVar,
+  String? yVar,
+  String? zVar,
+}) {
+  final unbound = <String>{};
+  for (final expr in exprs) {
+    unbound.addAll(expr.freeVariables.difference(allowedVars));
+  }
+  if (unbound.isNotEmpty) {
+    final sorted = unbound.toList()..sort();
+    final quoted = sorted.map((v) => "'$v'").join(', ');
+    final noun = sorted.length == 1 ? 'variable' : 'variables';
+    final pronoun = sorted.length == 1 ? 'it' : 'them';
+    throw ArgumentBindingException(
+      'Unbound $noun $quoted in plot expression. Define $pronoun first.',
+    );
+  }
+  for (final expr in exprs) {
+    switch (kind) {
+      case PlotKind.function2d || PlotKind.parametric2d:
+        expr.toFunction1D(xVar);
+      case PlotKind.complex2d || PlotKind.complex3d:
+        expr.toComplexFunction1D(xVar);
+      case PlotKind.surface3d ||
+          PlotKind.heatmap2d ||
+          PlotKind.vectorField2d ||
+          PlotKind.ode2d:
+        expr.toVectorFunction([xVar, yVar ?? 'y']);
+      case PlotKind.vectorField3d:
+        expr.toVectorFunction([xVar, yVar ?? 'y', zVar ?? 'z']);
+      case PlotKind.scatter2d || PlotKind.histogram2d:
+        break;
+    }
+  }
+}
+
+({String xVar, String yVar}) _inferVars2D(
+  Set<String> vars, {
+  String? explicitX,
+  String? explicitY,
+}) {
+  if (explicitX != null && explicitY != null) {
+    return (xVar: explicitX, yVar: explicitY);
+  }
+  final remaining = vars.toList()..sort();
+  final xVar =
+      explicitX ?? (vars.contains('x') ? 'x' : remaining.firstOrNull ?? 'x');
+  remaining.remove(xVar);
+  final yVar =
+      explicitY ?? (vars.contains('y') ? 'y' : remaining.firstOrNull ?? 'y');
+  return (xVar: xVar, yVar: yVar);
+}
+
+double? _parsePlotHeight(BoundArgs args) =>
+    args.doubleOrNull('height')?.clamp(160.0, 900.0);
