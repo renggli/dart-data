@@ -1027,5 +1027,32 @@ void main() {
         check(antideriv.toString()).contains('3');
       }
     });
+    test('integrates quadratic Fresnel, harmonic trig powers, symbolic log powers, and nested radicals', () {
+      for (final (source, env) in const [
+        ('sin(x^2 + 2 * x + 3)', {'x': 0.5}),
+        ('cos(2 * x^2 - x + 1)', {'x': 0.5}),
+        ('sin(x) / sqrt(1 + x)', {'x': 0.6}),
+        ('1 / (cos(x) + sin(x))^6', {'x': 0.3}),
+        ('ln(x)^(-1 - n)', {'x': 2.5, 'n': 0.4}),
+        ('x / (4 - x^2 + sqrt(4 - x^2))', {'x': 0.7}),
+        ('x / sqrt(1 + x^2 + (1 + x^2)^(3/2))', {'x': 0.7}),
+      ]) {
+        final integrand = Expr.parse(source);
+        final antideriv = integrand.integrate('x');
+        check(
+          antideriv.anyNode((n) => n is Integral),
+          because: 'Expected closed form for $source, got $antideriv',
+        ).isFalse;
+        final cEnv = {
+          for (final MapEntry(:key, :value) in env.entries) key: Complex(value),
+        };
+        check(
+          (antideriv.derivative('x').evaluateComplex(context: cEnv) -
+                  integrand.evaluateComplex(context: cEnv))
+              .abs(),
+          because: 'Derivative check failed for $source -> $antideriv',
+        ).isCloseTo(0.0, 1e-7);
+      }
+    });
   });
 }

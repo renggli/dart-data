@@ -644,6 +644,26 @@ Expr? tryUSubstitution(
   if (_hasDiscontinuousOperator(expr, variable)) return null;
   final candidates = <Expr>{};
   _collectUCandidates(expr, variable, candidates);
+  if (_findTranscendental(expr, variable) != null) {
+    // Also consider u = sqrt(a*x + b) when paired with transcendental functions
+    // such as sin(x) / sqrt(1 + x).
+    void collectLinearSqrt(Expr n) {
+      if (n
+          case Pow(
+            base: final rBase,
+            exponent: FractionNumber(denominator: final q),
+          )
+          when q == BigInt.two && rBase.matchLinear(variable) != null) {
+        candidates.add(Pow.of(rBase, FractionNumber.half));
+      }
+      n.mapChildren((c) {
+        collectLinearSqrt(c);
+        return c;
+      });
+    }
+
+    collectLinearSqrt(expr);
+  }
   if (candidates.isEmpty) return null;
 
   final isLargeExpr = exceedsNodeBudget(expr, 400);
@@ -1128,6 +1148,28 @@ void _collectUCandidates(Expr node, String variable, Set<Expr> out) {
             out.add((base / xVar).simplify());
             out.add((base / (xVar * xVar)).simplify());
           }
+          // Nested linear/pure-quadratic radical inside an Add (e.g.
+          // 4 - x^2 + sqrt(4 - x^2) or 1 + x^2 + (1 + x^2)^(3/2)):
+          if (base is Add) {
+            for (final t in base.terms) {
+              if (t
+                  case Pow(
+                    base: final rBase,
+                    exponent: FractionNumber(denominator: final q),
+                  )
+                  when q == BigInt.two && rBase.dependsOn(variable)) {
+                final c = extractPolynomialCoefficients(rBase, variable);
+                if (c != null) {
+                  final deg = maxPolynomialDegree(c);
+                  if (deg == 1 ||
+                      (deg == 2 &&
+                          (c[1] == null || c[1] == IntegerNumber.zero))) {
+                    out.add(Pow.of(rBase, FractionNumber.half));
+                  }
+                }
+              }
+            }
+          }
         }
         if (base case Variable(:final name) when name == variable) {
           if (exponent case IntegerNumber(asInt: final m?)
@@ -1217,6 +1259,37 @@ Expr _replaceUCandidate(
 ) {
   if (node == candidate) return uVar;
   if (candidate case Pow(base: final cBase, exponent: final cExp)) {
+    if (cExp case FractionNumber(numerator: final p, denominator: final q)
+        when p == BigInt.one &&
+            q.isValidInt &&
+            q.toInt() >= 2 &&
+            q.toInt() <= 4) {
+      final qInt = q.toInt();
+      final uPowQ = Pow.of(uVar, IntegerNumber.of(qInt));
+      if (node == cBase) {
+        return uPowQ;
+      }
+      if (node is Variable && node.name == variable) {
+        if (cBase.matchLinear(variable) case (:final a, :final b)) {
+          return ((uPowQ - b) / a).simplify();
+        }
+      }
+      if (node
+          case Pow(
+            base: Variable(:final name),
+            exponent: IntegerNumber(asInt: 2),
+          )
+          when name == variable) {
+        final coeffs = extractPolynomialCoefficients(cBase, variable);
+        if (coeffs != null &&
+            maxPolynomialDegree(coeffs) == 2 &&
+            (coeffs[1] == null || coeffs[1] == IntegerNumber.zero)) {
+          final a = coeffs[2]!;
+          final b = coeffs[0] ?? IntegerNumber.zero;
+          return ((uPowQ - b) / a).simplify();
+        }
+      }
+    }
     if (node case Pow(base: final nBase, exponent: final nExp)) {
       if (nBase == cBase) {
         final ratio = (nExp / cExp).simplify();

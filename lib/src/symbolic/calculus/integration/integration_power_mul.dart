@@ -311,6 +311,45 @@ Expr antiDerivPow(
             );
           }
         }
+        // Symbolic or fractional power of ln(a*x + b):
+        // int ln(a*x + b)^p dx = (1/a) * (ln(a*x+b) / (-ln(a*x+b)))^p * upperGamma(p + 1, -ln(a*x+b)).
+        if (aConst is Number &&
+            aConst.isZero &&
+            bConst == IntegerNumber.one &&
+            nExp == IntegerNumber.one &&
+            exponent is! IntegerNumber) {
+          final negLog = (-base).simplify(assumptions: assumptions);
+          final pPlus1 = (exponent + IntegerNumber.one).simplify(
+            assumptions: assumptions,
+          );
+          return (Pow.of(base, exponent) *
+                  Fn.upperGamma(pPlus1, negLog) /
+                  (linSlope * Pow.of(negLog, exponent)))
+              .simplify(assumptions: assumptions);
+        }
+      }
+    }
+    // Harmonic combination: (c1 * cos(u) + c2 * sin(u))^k = R^k * cos(u - phi)^k.
+    if (depth < 2 &&
+        exponent is IntegerNumber &&
+        base is Add &&
+        base.terms.length == 2) {
+      if (_tryHarmonicCombination(base, variable, assumptions) case (
+        :final amplitude,
+        :final angle,
+        :final phase,
+      )) {
+        final rewritten =
+            (Pow.of(amplitude, exponent) *
+                    Pow.of(Fn.cos((angle - phase).simplify()), exponent))
+                .simplify(assumptions: assumptions);
+        final res = antiDerivative(
+          rewritten,
+          variable,
+          assumptions: assumptions,
+          depth: depth + 1,
+        );
+        if (!hasUnevaluatedIntegral(res, variable)) return res;
       }
     }
     // Powers 2..3 of inverse trig/hyperbolic functions: asin(ax+b)^2, acos(ax+b)^3, ...
@@ -986,6 +1025,26 @@ Expr antiDerivMul(
     }
   }
 
+  // 4b. Combine paired square-root factors: A^(±1/2) * B^(±1/2) -> (A * B)^(±1/2)
+  // when A and B are linear or pure-even quadratic polynomials (e.g.
+  // sqrt(1 + x^2) * sqrt(1 - x^2) -> sqrt(1 - x^4)).
+  if (depth < 2) {
+    final mergedRad = _tryMergePairedSqrtFactors(
+      varFactors,
+      variable,
+      assumptions,
+    );
+    if (mergedRad != null) {
+      final mergedRes = antiDerivative(
+        mergedRad,
+        variable,
+        assumptions: assumptions,
+        depth: depth + 1,
+      );
+      if (!hasUnevaluatedIntegral(mergedRes, variable)) return mergedRes;
+    }
+  }
+
   // 5. Distributive expansion across additions:
   for (var i = 0; i < varFactors.length; i++) {
     if (varFactors[i] case Add(:final terms)) {
@@ -1098,7 +1157,11 @@ Expr? tryAdditiveProductRule(
     if (e.dependsOn(variable)) candidates.add(e);
   }
 
+  final xVar = Variable(variable);
+  addCandidate(xVar);
+
   for (final term in terms) {
+    addCandidate((xVar * term).simplify(assumptions: assumptions));
     final factors = term is Mul ? term.factors : [term];
     for (final f in factors) {
       addCandidate(f);
@@ -1112,11 +1175,19 @@ Expr? tryAdditiveProductRule(
         if (asInt < -1) {
           addCandidate(Pow.of(base, IntegerNumber.of(asInt + 1)));
         }
+      } else if (f case Pow(:final base, :final exponent)
+          when base.dependsOn(variable) && !exponent.dependsOn(variable)) {
+        final raised = Pow.of(
+          base,
+          (exponent + IntegerNumber.one).simplify(assumptions: assumptions),
+        );
+        addCandidate(raised);
+        addCandidate((xVar * raised).simplify(assumptions: assumptions));
       }
     }
   }
 
-  final candList = candidates.take(8).toList();
+  final candList = candidates.take(16).toList();
   for (final c in candList) {
     if (consumeIntegrationWork()) return null;
     final rawDiff = (c.derivative(variable, assumptions: assumptions) - expr)
@@ -1874,6 +1945,106 @@ Expr? _integrateLinBasePowTimesAffineLog(
     );
   }
 
+  return null;
+}
+
+({Expr amplitude, Expr angle, Expr phase})? _tryHarmonicCombination(
+  Add sum,
+  String variable,
+  Assumptions assumptions,
+) {
+  if (sum.terms.length != 2) return null;
+  Expr? cosCoeff;
+  Expr? sinCoeff;
+  Expr? angle;
+  for (final term in sum.terms) {
+    final factors = term is Mul ? term.factors : [term];
+    Call? trig;
+    final rest = <Expr>[];
+    for (final f in factors) {
+      if (trig == null &&
+          f is Call &&
+          (f.id == FunctionId.cos || f.id == FunctionId.sin)) {
+        trig = f;
+      } else {
+        if (f.dependsOn(variable)) return null;
+        rest.add(f);
+      }
+    }
+    if (trig == null) return null;
+    final arg = trig.args.first;
+    if (arg.matchLinear(variable) == null) return null;
+    if (angle == null) {
+      angle = arg;
+    } else if (angle != arg) {
+      return null;
+    }
+    final coeff = rest.isEmpty
+        ? IntegerNumber.one
+        : Mul.of(rest).simplify(assumptions: assumptions);
+    if (coeff.hasComplex) return null;
+    if (trig.id == FunctionId.cos) {
+      if (cosCoeff != null) return null;
+      cosCoeff = coeff;
+    } else {
+      if (sinCoeff != null) return null;
+      sinCoeff = coeff;
+    }
+  }
+  if (cosCoeff == null || sinCoeff == null || angle == null) return null;
+  final amplitude = Pow.of(
+    (Pow.of(cosCoeff, IntegerNumber.two) + Pow.of(sinCoeff, IntegerNumber.two))
+        .simplify(assumptions: assumptions),
+    FractionNumber.half,
+  ).simplify(assumptions: assumptions);
+  final phase = Fn.atan2(sinCoeff, cosCoeff).simplify(assumptions: assumptions);
+  return (amplitude: amplitude, angle: angle, phase: phase);
+}
+
+Expr? _tryMergePairedSqrtFactors(
+  List<Expr> varFactors,
+  String variable,
+  Assumptions assumptions,
+) {
+  final sqrtIndices = <int>[];
+  for (var i = 0; i < varFactors.length; i++) {
+    if (varFactors[i] case Pow(:final base, :final exponent)
+        when base.dependsOn(variable) &&
+            (exponent == FractionNumber.half ||
+                exponent == FractionNumber.negativeHalf)) {
+      final coeffs = extractPolynomialCoefficients(base, variable);
+      if (coeffs != null) {
+        final deg = maxPolynomialDegree(coeffs);
+        if (deg == 1 ||
+            (deg == 2 &&
+                (coeffs[1] == null || coeffs[1] == IntegerNumber.zero))) {
+          sqrtIndices.add(i);
+        }
+      }
+    }
+  }
+  if (sqrtIndices.length < 2) return null;
+  for (var aIdx = 0; aIdx < sqrtIndices.length; aIdx++) {
+    for (var bIdx = aIdx + 1; bIdx < sqrtIndices.length; bIdx++) {
+      final i = sqrtIndices[aIdx];
+      final j = sqrtIndices[bIdx];
+      final pi = varFactors[i] as Pow;
+      final pj = varFactors[j] as Pow;
+      if (pi.exponent != pj.exponent) continue;
+      final prodBase = (pi.base * pj.base)
+          .expand(assumptions: assumptions)
+          .simplify(assumptions: assumptions);
+      final combined = Pow.of(prodBase, pi.exponent);
+      final rest = <Expr>[
+        combined,
+        for (var k = 0; k < varFactors.length; k++)
+          if (k != i && k != j) varFactors[k],
+      ];
+      return (rest.length == 1 ? rest.first : Mul.of(rest)).simplify(
+        assumptions: assumptions,
+      );
+    }
+  }
   return null;
 }
 

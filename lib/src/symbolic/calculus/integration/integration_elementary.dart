@@ -18,16 +18,26 @@ Expr? antiDerivSin(Expr inner, String variable) {
   if (inner.matchLinear(variable) case (:final a, b: _)) {
     return (-Fn.cos(inner) / a).simplify();
   }
-  if (matchScaledSquare(inner, variable) case final a?) {
+  if (_matchQuadraticArgs(inner, variable) case (
+    :final a,
+    :final b,
+    :final c,
+  )) {
+    final shift = (b / (IntegerNumber.two * a)).simplify();
+    final phi = (c - b * b / (IntegerNumber.of(4) * a)).simplify();
+    final u = (Variable(variable) + shift).simplify();
     final absA = isNegativeConstant(a) ? (-a).simplify() : a;
     final sign = isNegativeConstant(a)
         ? IntegerNumber.negativeOne
         : IntegerNumber.one;
     final twoA = (IntegerNumber.two * absA).simplify();
     final scale = Pow.of(Constant.pi / twoA, FractionNumber.half);
-    final arg =
-        Pow.of(twoA / Constant.pi, FractionNumber.half) * Variable(variable);
-    return (sign * scale * Fn.fresnelS(arg)).simplify();
+    final arg = (Pow.of(twoA / Constant.pi, FractionNumber.half) * u)
+        .simplify();
+    final sPart = (sign * scale * Fn.fresnelS(arg)).simplify();
+    if (phi is Number && phi.isZero) return sPart;
+    final cPart = (scale * Fn.fresnelC(arg)).simplify();
+    return (Fn.cos(phi) * sPart + Fn.sin(phi) * cPart).simplify();
   }
   return null;
 }
@@ -37,15 +47,40 @@ Expr? antiDerivCos(Expr inner, String variable) {
   if (inner.matchLinear(variable) case (:final a, b: _)) {
     return (Fn.sin(inner) / a).simplify();
   }
-  if (matchScaledSquare(inner, variable) case final a?) {
+  if (_matchQuadraticArgs(inner, variable) case (
+    :final a,
+    :final b,
+    :final c,
+  )) {
+    final shift = (b / (IntegerNumber.two * a)).simplify();
+    final phi = (c - b * b / (IntegerNumber.of(4) * a)).simplify();
+    final u = (Variable(variable) + shift).simplify();
     final absA = isNegativeConstant(a) ? (-a).simplify() : a;
+    final sign = isNegativeConstant(a)
+        ? IntegerNumber.negativeOne
+        : IntegerNumber.one;
     final twoA = (IntegerNumber.two * absA).simplify();
     final scale = Pow.of(Constant.pi / twoA, FractionNumber.half);
-    final arg =
-        Pow.of(twoA / Constant.pi, FractionNumber.half) * Variable(variable);
-    return (scale * Fn.fresnelC(arg)).simplify();
+    final arg = (Pow.of(twoA / Constant.pi, FractionNumber.half) * u)
+        .simplify();
+    final cPart = (scale * Fn.fresnelC(arg)).simplify();
+    if (phi is Number && phi.isZero) return cPart;
+    final sPart = (sign * scale * Fn.fresnelS(arg)).simplify();
+    return (Fn.cos(phi) * cPart - Fn.sin(phi) * sPart).simplify();
   }
   return null;
+}
+
+({Expr a, Expr b, Expr c})? _matchQuadraticArgs(Expr expr, String variable) {
+  final coeffs = extractPolynomialCoefficients(expr, variable);
+  if (coeffs == null || maxPolynomialDegree(coeffs) != 2) return null;
+  final a = coeffs[2];
+  if (a == null || (a is Number && a.isZero)) return null;
+  return (
+    a: a,
+    b: coeffs[1] ?? IntegerNumber.zero,
+    c: coeffs[0] ?? IntegerNumber.zero,
+  );
 }
 
 /// Matches a scaled square `c * u(x)^2` and returns the base `sqrt(c) * u(x)`.

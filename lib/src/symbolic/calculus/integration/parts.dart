@@ -37,10 +37,11 @@ Expr? tryIntegrationByParts(
     }
   }
 
-  // Inverse trig / inverse hyperbolic IBP: u = f(g(x)), a + b*f(g(x)), or powered 2..3
+  // Inverse trig / inverse hyperbolic / log IBP: u = f(g(x)), a + b*f(g(x)), or powered 2..3
   bool isInvFn(Expr n) =>
       n is Call &&
       const {
+        FunctionId.ln,
         FunctionId.asin,
         FunctionId.acos,
         FunctionId.atan,
