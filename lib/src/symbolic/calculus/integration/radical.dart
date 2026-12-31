@@ -39,11 +39,13 @@ Expr? tryFactorRadicandPower(
             exponent is! IntegerNumber) {
       if (exponent is FractionNumber) {
         final k = halfIntExponent(exponent);
-        if (k != null && k.isOdd && k.abs() <= 9 && base is Mul) {
-          final varPart = [
-            for (final f in base.factors)
-              if (f.dependsOn(variable)) f,
-          ];
+        if (k != null && k.isOdd && k.abs() <= 9) {
+          final varPart = base is Mul
+              ? [
+                  for (final f in base.factors)
+                    if (f.dependsOn(variable)) f,
+                ]
+              : [base];
           if (varPart.length == 1) {
             if (varPart.first case Pow(
               base: final f,
