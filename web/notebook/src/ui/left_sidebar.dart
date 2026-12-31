@@ -354,13 +354,13 @@ final class LeftSidebar {
       ..className = 'nb-structure-actions';
     addRow
       ..append(
-        _miniActionBtn('Add Math cell', NbIcons.plus, 'Math Cell', () {
+        _miniActionBtn('Add Math cell', NbIcons.math, 'Math Cell', () {
           onInsertMathCell();
           onTerminalAction();
         }, primary: true),
       )
       ..append(
-        _miniActionBtn('Add Text cell', NbIcons.fileText, 'Text Cell', () {
+        _miniActionBtn('Add Text cell', NbIcons.text, 'Text Cell', () {
           onInsertTextCell();
           onTerminalAction();
         }),

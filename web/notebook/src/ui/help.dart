@@ -73,8 +73,8 @@ final class RightSidebar {
 
     tabs
       ..append(_buildTabButton(RightSidebarTab.guide, 'Guide', NbIcons.help))
-      ..append(_buildTabButton(RightSidebarTab.text, 'Text', NbIcons.fileText))
-      ..append(_buildTabButton(RightSidebarTab.math, 'Math', NbIcons.bookOpen));
+      ..append(_buildTabButton(RightSidebarTab.text, 'Text', NbIcons.text))
+      ..append(_buildTabButton(RightSidebarTab.math, 'Math', NbIcons.math));
 
     header.append(tabs);
 

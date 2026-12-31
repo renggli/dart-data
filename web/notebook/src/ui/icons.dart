@@ -34,10 +34,10 @@ final class NbIcons {
       '<svg viewBox="0 0 16 16"><path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><circle cx="2.8" cy="4" r="0.8"/><circle cx="2.8" cy="8" r="0.8"/><circle cx="2.8" cy="12" r="0.8"/></svg>';
   static const String sliders =
       '<svg viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/><circle cx="5.5" cy="4.5" r="1.4" fill="currentColor"/><circle cx="10.5" cy="8" r="1.4" fill="currentColor"/><circle cx="6.5" cy="11.5" r="1.4" fill="currentColor"/></svg>';
-  static const String bookOpen =
-      '<svg viewBox="0 0 16 16"><path d="M8 4v9.5M8 4C6.5 3 4 2.8 2 3.3v9.5c2-.5 4.5-.3 6 .7M8 4c1.5-1 4-1.2 6-.7v9.5c-2-.5-4.5-.3-6 .7"/></svg>';
-  static const String fileText =
-      '<svg viewBox="0 0 16 16"><path d="M4 2h5.5L13 5.5V14H4z"/><path d="M9.5 2v3.5H13M6 8.5h5M6 11h3.5"/></svg>';
+  static const String math =
+      '<svg viewBox="0 0 16 16"><path d="M12.5 3.5H4l4.5 4.5L4 12.5h8.5"/></svg>';
+  static const String text =
+      '<svg viewBox="0 0 16 16"><path d="M3.5 4.5V3.5h9v1M8 3.5v9M6 12.5h4"/></svg>';
   static const String plus =
       '<svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>';
   static const String pencil =
