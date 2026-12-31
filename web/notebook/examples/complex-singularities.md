@@ -1,8 +1,42 @@
 # Zeros, Poles & Essential Singularities
 
-In complex analysis, a meromorphic function $f(z)$ is completely characterized by where it vanishes (**zeros**) and where it blows up (**poles**). Under OKLCH domain coloring, phase angle $arg(f(z))$ maps to hue and modulus $abs(f(z))$ maps to lightness — turning every zero into a dark point surrounded by a counterclockwise rainbow cycle, and every pole into a bright white flare surrounded by a clockwise cycle.
+A complex function $w = f(z)$ maps a 2D input plane ($z = x + iy$) to a 2D output plane, so a complete graph would require four dimensions. **Domain coloring** displays the entire 2D output at each point $z$ using color:
 
-## 1. Fundamental Theorem of Algebra & Conjugate Roots
+- **Hue (color wheel)** encodes the phase angle $arg(f(z))$ on a perceptually uniform color wheel, so brightness reflects magnitude alone rather than making yellow look brighter than blue.
+- **Brightness (lightness)** encodes the magnitude $abs(f(z))$, darkening smoothly to **black** at $0$ (zeros) and brightening toward **white** as $abs(f(z))$ grows toward `∞` (poles).
+- **Contour rings** (`contours: true`) mark every power-of-2 doubling in magnitude (`|f(z)| = …, 1/4, 1/2, 1, 2, 4, …`), providing a logarithmic elevation scale.
+- **Winding direction** distinguishes zeros from poles: tracing a small counterclockwise loop around a **zero** of multiplicity $k$ cycles through all hues $k$ times counterclockwise, whereas looping around a **pole** of order $k$ cycles through all hues $k$ times in the **opposite (clockwise)** direction.
+
+## 1. Reading Domain Coloring: Color Key & Monomials
+
+Before analyzing complicated functions, plot the identity map $f(z) = z$. Because every output equals its own input position, this graph serves as the exact color legend for every domain-coloring plot in the notebook:
+
+```math
+showKeyContours := toggle(true, label: 'power-of-2 contours')
+```
+
+```math
+plotcomplex(z, z, re: -3..3, im: -3..3, contours: showKeyContours, title: 'Color Key: Identity Map f(z) = z', height: 480)
+```
+
+Read the four compass directions directly off the color wheel: positive real values (`+1`, angle `0`) are warm magenta-red, positive imaginary values (`+i`, angle `+π/2`) are yellow-green, negative real values (`−1`, angle `±π`) are cyan-teal, and negative imaginary values (`−i`, angle `−π/2`) are blue-violet. The origin $z = 0$ is pure black, brightness rises outward, and the concentric sawtooth rings sit at radii `|z| = 1/2, 1, 2` (toggle contours off to see smooth phase and modulus shading alone).
+
+Now switch between monomial zeros ($z^k$) and poles ($1/z^k$) directly above the plot to see multiplicity and winding direction in action:
+
+```math
+monomial := select([z, z^2, z^3, 1 / z, 1 / z^2], default: 1, label: 'monomial f(z)')
+```
+
+```math
+plotcomplex(monomial, z, re: -2.5..2.5, im: -2.5..2.5, title: 'Zeros (zᵏ) vs. Poles (1 / zᵏ)', height: 480)
+```
+
+Compare how the patterns change:
+
+- For `z^2` and `z^3`, the full rainbow repeats $2$ and $3$ times counterclockwise around the black zero at $0$, and the power-of-2 contour rings pack closer together as the modulus grows faster.
+- For `1 / z` and `1 / z^2`, brightness inverts — the origin erupts into a bright **white** pole fading outward toward dark infinity — and the rainbow winds **clockwise**.
+
+## 2. Fundamental Theorem of Algebra & Conjugate Roots
 
 Every non-constant polynomial factors completely over the complex numbers. Define $p(z) = z^4 + 4$, solve $p(z) = 0$ for its four complex roots, and verify its factorization over real quadratics (Sophie Germain's identity):
 
@@ -24,7 +58,7 @@ polar(1 + i)
 
 The four roots sit at the vertices of a square {{roots}}, with real quadratic factorization {{factored}} and polar form of $1 + i$ equal to {{polar(1 + i)}}.
 
-## 2. Interactive Zero–Pole Topology
+## 3. Interactive Zero–Pole Topology
 
 Consider the rational function $w(z) = \frac{z^n - 1}{z^2 + 1}$, which places $n$ simple zeros symmetrically at the $n$-th roots of unity on the unit circle $abs(z) = 1$ and two fixed simple poles at $i$ and $-i$. Sweep $n$ or toggle iso-modulus contour rings directly above the domain coloring:
 
@@ -39,7 +73,7 @@ plotcomplex((z^n - 1) / (z^2 + 1), z, re: -2.5..2.5, im: -2.5..2.5, contours: sh
 
 Watch what happens when $n = 4$: two of the four zeros land directly on top of the poles at `±i`, canceling them out and leaving only two zeros at `±1`!
 
-## 3. 3D Analytic Modulus Landscape
+## 4. 3D Analytic Modulus Landscape
 
 In three dimensions, simple poles erupt into vertical chimneys of height $abs(f(z))$. Sweep the pole order $m$ of $f(z) = \frac{1}{z^m - 1}$ directly above the 3D landscape to watch $m$ evenly spaced chimneys arrange themselves around the unit circle:
 
@@ -51,7 +85,7 @@ m := slider(2..6, default: 3, step: 1, label: 'pole order m')
 plotcomplex3d(1 / (z^m - 1), z, re: -2..2, im: -2..2, title: '3D Analytic Landscape |1 / (zᵐ − 1)|', height: 420)
 ```
 
-## 4. Essential Singularities & Picard's Great Theorem
+## 5. Essential Singularities & Picard's Great Theorem
 
 Unlike a pole of finite order where $abs(f(z))$ grows cleanly to infinity from every direction, the function $exp(1 / z)$ has an **essential singularity** at $z = 0$: approaching from the positive real axis shoots to `+∞` (white), approaching from the negative real axis collapses to $0$ (black), and along the imaginary axis it oscillates infinitely fast around $abs(w) = 1$. By Picard's Great Theorem, every punctured neighborhood of $z = 0$ assumes every complex value (except $0$) infinitely many times:
 
@@ -59,7 +93,7 @@ Unlike a pole of finite order where $abs(f(z))$ grows cleanly to infinity from e
 plotcomplex(exp(1 / z), z, re: -1.5..1.5, im: -1.5..1.5, title: 'Essential Singularity exp(1/z)', height: 550)
 ```
 
-## 5. Multi-Valued Branch Cuts
+## 6. Multi-Valued Branch Cuts
 
 The complex logarithm $ln(z) = ln(abs(z)) + i * arg(z)$ is inherently multi-valued because looping once around the origin increases $arg(z)$ by $2 * pi$. Choosing the principal branch `-π < arg(z) ≤ π` introduces a sharp **branch cut** discontinuity along the negative real axis, clearly visible as a seam in the color field:
 

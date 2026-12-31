@@ -100,7 +100,7 @@ plot([re(zeta(sigma + i*t)), im(zeta(sigma + i*t)), abs(zeta(sigma + i*t))], t, 
 
 ## 5. Complex Plane & The Critical Strip
 
-In OKLCH domain coloring, zeros appear as rainbow phase vortices converging on black points (such as the trivial zeros at negative even integers and the first three non-trivial zeros along `Re(z) = 1/2`), while the pole at $z = 1$ flares white:
+In domain coloring (where hue encodes phase angle $arg(\zeta(z))$, brightness encodes modulus $abs(\zeta(z))$, and contour rings mark powers of $2$), zeros appear as counterclockwise rainbow phase vortices converging on black points — such as the trivial zeros at negative even integers and the first three non-trivial zeros along `Re(z) = 1/2` — while the pole at $z = 1$ flares bright white:
 
 ```math
 plotcomplex(zeta(z), z, re: -6..4, im: -26..26, title: 'Complex Domain Coloring of ζ(z)', height: 600)

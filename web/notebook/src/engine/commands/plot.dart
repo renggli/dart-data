@@ -277,8 +277,7 @@ final List<Command> plotCommands = [
         ParamSpec.named('height', type: ParamType.number),
       ],
     ),
-    doc:
-        'Renders a 2D OKLCH domain-coloring plot of a complex function `f(z)`.',
+    doc: 'Renders a 2D domain-coloring plot of a complex function `f(z)` (hue = phase angle, brightness = modulus, contours = powers of 2).',
     examples: ['plotcomplex((z^2 - 1)/(z + 2), z, re: -3..3, im: -3..3)'],
     run: (args, _) {
       final expr = args.expr('expr');

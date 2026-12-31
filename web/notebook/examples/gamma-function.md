@@ -75,7 +75,7 @@ plot(abs(ln(gamma(x + 1)) - (x * ln(x) - x + 1/2 * ln(2 * pi * x))), x, x: 1..12
 
 ## 4. Complex Plane: Simple Poles & Zero-Free Continuation
 
-Across the complex plane, $gamma(z)$ has simple poles at every non-positive integer `z = 0, -1, -2, -3, ...` (visible as bright white flares in OKLCH domain coloring) and **never vanishes anywhere** — so not a single black phase vortex appears in the entire plane:
+Across the complex plane, $gamma(z)$ has simple poles at every non-positive integer `z = 0, -1, -2, -3, ...` (visible as bright white flares in domain coloring, where hue shows phase angle and brightness shows magnitude) and **never vanishes anywhere** — so not a single black phase vortex appears in the entire plane:
 
 ```math
 plotcomplex(gamma(z), z, re: -4.5..4.5, im: -4..4, title: 'Complex Domain Coloring of Γ(z)', height: 550)

@@ -167,7 +167,7 @@ diff(sin(x), x)
       () {
         final rawJson = File('web/notebook/examples.json').readAsStringSync();
         final examples = NotebookExample.parseJson(rawJson);
-        check(examples.length).equals(25);
+        check(examples.length).equals(26);
         for (final example in examples) {
           check(
             example.description.contains(r'$'),

@@ -31,7 +31,7 @@
     "id": "complex-singularities",
     "category": "Complex Analysis",
     "title": "Zeros, Poles & Essential Singularities",
-    "description": "Complex polynomial factorization, interactive zero-pole topology with contour toggles, 3D pole chimneys, essential singularities, and logarithmic branch cuts.",
+    "description": "Visual domain-coloring color key and monomial guide, complex polynomial factorization, interactive zero-pole topology, 3D pole chimneys, essential singularities, and logarithmic branch cuts.",
     "file": "examples/complex-singularities.md"
   },
   {
@@ -173,5 +173,12 @@
     "title": "Rolling Circles: Epicycloids & Spirographs",
     "description": "Interactive k-cusped epicycloids and hypocycloids, pen-offset spirograph hypotrochoids, and exact vs. numerical arc length of the 4-cusp astroid.",
     "file": "examples/roulettes-epicycloids.md"
+  },
+  {
+    "id": "plotting-guide",
+    "category": "Visualization",
+    "title": "Plotting & Visualization Guide",
+    "description": "Hands-on tour of all 12 plotting commands covering 1D curves, log axes, parametric and polar plots, scatter and histogram data views, ODEs, 2D/3D vector fields, heatmaps, surfaces, complex domain coloring, interactive controls, and SVG export.",
+    "file": "examples/plotting-guide.md"
   }
 ]
