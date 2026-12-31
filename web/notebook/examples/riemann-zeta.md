@@ -121,5 +121,5 @@ zeta(0.5 + 21.0220396388*i)
 Finally, view the modulus landscape $abs(zeta(z))$ colored by phase angle across the pole and critical strip:
 
 ```math
-plotcomplex3d(zeta(z), z, re: -3..3, im: -16..16, title: 'Analytic Landscape |ζ(z)|')
+plotcomplex3d(zeta(z), z, re: -3..3, im: -16..16, title: 'Analytic Landscape |ζ(z)|', height: 400)
 ```
