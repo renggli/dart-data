@@ -1679,6 +1679,115 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
   font-family: var(--font-mono);
 }
 
+.nb-ctrl-segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+}
+
+.nb-ctrl-seg-btn {
+  flex: 1 1 auto;
+  padding: 4px 10px;
+  border: none;
+  border-radius: calc(var(--radius-md) - 2px);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.nb-ctrl-seg-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.nb-ctrl-seg-btn.active {
+  background: var(--accent-primary);
+  color: #ffffff;
+}
+
+.nb-ctrl-button-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nb-ctrl-btn-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nb-ctrl-btn-count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+}
+
+.nb-catalog-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nb-catalog-search {
+  width: 100%;
+  font-size: 12.5px;
+}
+
+.nb-catalog-group {
+  margin-top: 8px;
+}
+
+.nb-catalog-group:first-child {
+  margin-top: 0;
+}
+
+.nb-catalog-item {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.nb-catalog-info {
+  width: 100%;
+  min-width: 0;
+}
+
+.nb-catalog-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nb-catalog-formula,
+.nb-catalog-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nb-catalog-desc {
+  font-family: inherit;
+}
+
 .nb-ctrl-error {
   font-size: 12px;
   color: var(--accent-red);

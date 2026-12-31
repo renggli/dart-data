@@ -530,7 +530,7 @@ diff(sin(x), x)
               SliderValue(:final key, :final min) => {key: min},
               ToggleValue(:final key) => {key: false},
               SelectValue(:final key) => {key: 0},
-              InputValue() => const {},
+              InputValue() || ButtonValue() => const {},
             },
           );
           runWithOverrides(
@@ -540,6 +540,9 @@ diff(sin(x), x)
               ToggleValue(:final key) => {key: true},
               SelectValue(:final key, :final options) => {
                 key: options.length - 1,
+              },
+              ButtonValue(:final key, :final value, :final step) => {
+                key: value + step,
               },
               InputValue() => const {},
             },
@@ -554,7 +557,7 @@ diff(sin(x), x)
               SelectValue(:final key, :final options) => {
                 key: options.length ~/ 2,
               },
-              InputValue() => const {},
+              InputValue() || ButtonValue() => const {},
             },
           );
           runWithOverrides(
@@ -566,7 +569,7 @@ diff(sin(x), x)
               SelectValue(:final key, :final options) => {
                 key: options.length > 1 ? 1 : 0,
               },
-              InputValue() => const {},
+              InputValue() || ButtonValue() => const {},
             },
           );
           // Sweep every remaining select option index (up to 6).
@@ -720,7 +723,7 @@ diff(sin(x), x)
               SliderValue(:final key, :final min) => {key: min},
               ToggleValue(:final key) => {key: false},
               SelectValue(:final key) => {key: 0},
-              InputValue() => const {},
+              InputValue() || ButtonValue() => const {},
             },
           );
           verifyPass(
@@ -730,6 +733,9 @@ diff(sin(x), x)
               ToggleValue(:final key) => {key: true},
               SelectValue(:final key, :final options) => {
                 key: options.length - 1,
+              },
+              ButtonValue(:final key, :final value, :final step) => {
+                key: value + step,
               },
               InputValue() => const {},
             },

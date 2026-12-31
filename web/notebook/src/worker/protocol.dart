@@ -30,6 +30,7 @@ final class WorkerDispatcher {
       final payload = switch (type) {
         'evalCell' => _handleEvalCell(request),
         'updateControl' => _handleUpdateControl(request),
+        'updateControls' => _handleUpdateControls(request),
         'insertMarkdown' => _handleInsertMarkdown(request),
         'updateMarkdown' => _handleUpdateMarkdown(request),
         'moveCell' => _handleMoveCell(request),
@@ -123,6 +124,77 @@ final class WorkerDispatcher {
     final assumptionsChanged = _evaluateMathCell(cell);
     _propagateDependents(origin: cell, assumptionsChanged: assumptionsChanged);
     return _snapshotPayload();
+  }
+
+  Map<String, Object?> _handleUpdateControls(Map<String, Object?> req) {
+    final recordUndo = req['recordUndo'] as bool? ?? true;
+    if (recordUndo) {
+      _pushUndo();
+    }
+    final rawUpdates = req['updates'] as List<Object?>? ?? const [];
+    if (rawUpdates.isEmpty) return _snapshotPayload();
+
+    final touchedCells = <MathCell>{};
+    for (final raw in rawUpdates) {
+      final map = (raw! as Map).cast<String, Object?>();
+      final uid = map['uid'] as String?;
+      final key = map['key']! as String;
+      final value = map['value'];
+      MathCell? target;
+      if (uid != null) {
+        final cell = document.cellByUid(uid);
+        if (cell is MathCell) target = cell;
+      } else {
+        target = _findControlCellByKey(key);
+      }
+      if (target == null) continue;
+      if (value == null) {
+        target.controlValues.remove(key);
+      } else {
+        target.controlValues[key] = value;
+      }
+      touchedCells.add(target);
+    }
+
+    if (touchedCells.isEmpty) return _snapshotPayload();
+
+    // Evaluate all touched cells in document order, then propagate once.
+    final orderedTouched = <MathCell>[
+      for (final c in document.cells)
+        if (c is MathCell && touchedCells.contains(c)) c,
+    ];
+    var anyAssumptionsChanged = false;
+    final extraChangedSymbols = <String>{};
+    final extraChangedResults = <int>{};
+    for (final cell in orderedTouched) {
+      final changed = _evaluateMathCell(cell);
+      if (changed) anyAssumptionsChanged = true;
+      extraChangedResults.add(cell.id);
+      extraChangedSymbols
+        ..addAll(cell.assignedSymbols)
+        ..addAll(cell.definedFunctions);
+    }
+    _propagateDependents(
+      origins: orderedTouched,
+      extraChangedSymbols: extraChangedSymbols,
+      extraChangedResults: extraChangedResults,
+      assumptionsChanged: anyAssumptionsChanged,
+    );
+    return _snapshotPayload();
+  }
+
+  MathCell? _findControlCellByKey(String key) {
+    for (final c in document.cells) {
+      if (c is! MathCell) continue;
+      final v = c.value;
+      if (v is ControlValue && (v.key == key || v.symbol == key)) return c;
+      if (v is ControlGroupValue &&
+          v.controls.any((ctrl) => ctrl.key == key || ctrl.symbol == key)) {
+        return c;
+      }
+      if (c.assignedSymbols.contains(key)) return c;
+    }
+    return null;
   }
 
   bool _evaluateMathCell(MathCell cell, {bool forceApprox = false}) {
@@ -228,18 +300,21 @@ final class WorkerDispatcher {
   /// order, flagging circular dependencies cleanly with [ErrorValue].
   void _propagateDependents({
     MathCell? origin,
+    List<MathCell> origins = const [],
     Set<String> extraChangedSymbols = const {},
     Set<int> extraChangedResults = const {},
     bool assumptionsChanged = false,
   }) {
+    final originList = <MathCell>[?origin, ...origins];
+    final originUids = {for (final o in originList) o.uid};
     final changedResults = <int>{
       ...extraChangedResults,
-      if (origin != null) origin.id,
+      for (final o in originList) o.id,
     };
     final changedSymbols = <String>{
       ...extraChangedSymbols,
-      if (origin != null) ...origin.assignedSymbols,
-      if (origin != null) ...origin.definedFunctions,
+      for (final o in originList) ...o.assignedSymbols,
+      for (final o in originList) ...o.definedFunctions,
     };
 
     final mathCells = <MathCell>[
@@ -285,14 +360,14 @@ final class WorkerDispatcher {
       for (final c in mathCells) c.uid: <String>{},
     };
 
-    var originSelfCycle = false;
+    final selfCycleOrigins = <String>{};
     for (var i = 0; i < mathCells.length; i++) {
       final v = mathCells[i];
       for (final resId in v.referencedResults) {
         final u = byId[resId];
         if (u == null) continue;
         if (u.uid == v.uid) {
-          if (origin != null && v.uid == origin.uid) originSelfCycle = true;
+          if (originUids.contains(v.uid)) selfCycleOrigins.add(v.uid);
           continue;
         }
         depsOf[v.uid]!.add(u.uid);
@@ -300,14 +375,7 @@ final class WorkerDispatcher {
       }
       for (final sym in v.referencedSymbols) {
         final u = definingCell(sym, i);
-        if (u == null) {
-          if ((v.value is ControlValue || v.value is ControlGroupValue) &&
-              (v.assignedSymbols.contains(sym) ||
-                  v.definedFunctions.contains(sym))) {
-            if (origin != null && v.uid == origin.uid) originSelfCycle = true;
-          }
-          continue;
-        }
+        if (u == null) continue;
         depsOf[v.uid]!.add(u.uid);
         consumersOf[u.uid]!.add(v.uid);
       }
@@ -320,25 +388,35 @@ final class WorkerDispatcher {
       if (reachable.add(uid)) bfs.add(uid);
     }
 
-    if (originSelfCycle && origin != null) {
-      enqueue(origin.uid);
+    for (final uid in selfCycleOrigins) {
+      enqueue(uid);
     }
-    if (origin != null) {
-      for (final nextUid in consumersOf[origin.uid]!) {
-        enqueue(nextUid);
+    for (final o in originList) {
+      for (final nextUid in consumersOf[o.uid]!) {
+        if (!originUids.contains(nextUid)) {
+          enqueue(nextUid);
+        }
       }
     }
     if (extraChangedSymbols.isNotEmpty) {
       for (final c in mathCells) {
-        if (c.referencedSymbols.any(extraChangedSymbols.contains)) {
+        if (!originUids.contains(c.uid) &&
+            c.referencedSymbols.any(extraChangedSymbols.contains)) {
           enqueue(c.uid);
         }
       }
     }
     if (assumptionsChanged) {
-      final startIdx = origin == null ? 0 : (idxByUid[origin.uid]! + 1);
+      final startIdx = originList.isEmpty
+          ? 0
+          : originList
+                    .map((o) => idxByUid[o.uid]!)
+                    .reduce((a, b) => a < b ? a : b) +
+                1;
       for (var i = startIdx; i < mathCells.length; i++) {
-        enqueue(mathCells[i].uid);
+        if (!originUids.contains(mathCells[i].uid)) {
+          enqueue(mathCells[i].uid);
+        }
       }
     }
 

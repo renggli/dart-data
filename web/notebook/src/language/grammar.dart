@@ -244,7 +244,10 @@ final class CalcGrammar {
             ExprSyntax.identifierTokenParser.token(),
           ).map2((_, tok) => tok),
           argList
-              .skip(before: _trim(char('(')), after: _trim(char(')')))
+              .skip(
+                before: seq3(_hSpace, char('('), _anyTrivia),
+                after: seq2(_anyTrivia, char(')')),
+              )
               .optional(),
         ).map2((nameTok, args) {
           final name = nameTok.value;
@@ -288,7 +291,10 @@ final class CalcGrammar {
     // Vector or Matrix literal
     final bracketLiteral = builder.loopback
         .starSeparated(_trim(char(',')))
-        .skip(before: _trim(char('[')), after: _trim(char(']')))
+        .skip(
+          before: seq3(_hSpace, char('['), _anyTrivia),
+          after: seq2(_anyTrivia, char(']')),
+        )
         .token()
         .map((tok) {
           final elements = tok.value.elements;
@@ -391,11 +397,12 @@ final class CalcGrammar {
       ..left(_htrim(char('/')), (a, _, b) => BinaryOpNode('/', a, b, a.offset));
     if (implicitMultiplication) {
       mulGroup.left(
-        <Parser<Object>>[
+        <Parser<void>>[
           string('..'),
           anyOf('+-*/^)=<>!,;:]\r\n'),
           _logicalKeyword,
-        ].toChoiceParser().trim().not(),
+          endOfInput(),
+        ].toChoiceParser().skip(before: _hSpace).not(),
         (a, _, b) => BinaryOpNode('*', a, b, a.offset),
       );
     }

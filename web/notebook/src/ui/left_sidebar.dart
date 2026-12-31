@@ -13,7 +13,7 @@ import 'persistence.dart';
 import 'ui_helpers.dart';
 
 /// Active tab of [LeftSidebar].
-enum LeftSidebarTab { files, structure, settings }
+enum LeftSidebarTab { files, structure, catalog, settings }
 
 /// Tabbed left sidebar providing local file management, document structure
 /// navigation, and evaluation settings.
@@ -57,6 +57,9 @@ final class LeftSidebar {
   late final web.HTMLDivElement root;
   late final web.HTMLDivElement _filesPane;
   late final web.HTMLDivElement _structurePane;
+  late final web.HTMLDivElement _catalogPane;
+  late final web.HTMLInputElement _catalogSearch;
+  late final web.HTMLDivElement _catalogList;
   late final web.HTMLDivElement _settingsPane;
   late final web.HTMLInputElement _importInput;
 
@@ -64,6 +67,8 @@ final class LeftSidebar {
   final int _instanceId = ++_nextInstanceId;
   LeftSidebarTab _activeTab = LeftSidebarTab.files;
   String? _renamingFileId;
+  String _catalogQuery = '';
+  String? _activeCatalogTitle;
 
   static int _nextInstanceId = 0;
 
@@ -75,17 +80,29 @@ final class LeftSidebar {
     activateSidebarTab(tab, _tabButtons, {
       LeftSidebarTab.files: _filesPane,
       LeftSidebarTab.structure: _structurePane,
+      LeftSidebarTab.catalog: _catalogPane,
       LeftSidebarTab.settings: _settingsPane,
     });
     render();
   }
 
   void render() {
+    final hasCatalog = client.document.catalog.isNotEmpty;
+    final catalogBtn = _tabButtons[LeftSidebarTab.catalog];
+    if (catalogBtn != null) {
+      setHidden(catalogBtn, !hasCatalog);
+    }
+    if (!hasCatalog && _activeTab == LeftSidebarTab.catalog) {
+      setTab(LeftSidebarTab.files);
+      return;
+    }
     switch (_activeTab) {
       case LeftSidebarTab.files:
         _renderFiles();
       case LeftSidebarTab.structure:
         _renderStructure();
+      case LeftSidebarTab.catalog:
+        _renderCatalog();
       case LeftSidebarTab.settings:
         _renderSettings();
     }
@@ -99,14 +116,33 @@ final class LeftSidebar {
     final tabs = createDiv(className: 'segmented-control nb-tabs-group')
       ..setAttribute('role', 'tablist');
 
+    final filesTabBtn = _buildTabButton(
+      LeftSidebarTab.files,
+      'Files',
+      NbIcons.files,
+    );
+    final structureTabBtn = _buildTabButton(
+      LeftSidebarTab.structure,
+      'Structure',
+      NbIcons.list,
+    );
+    final catalogTabBtn = _buildTabButton(
+      LeftSidebarTab.catalog,
+      'Catalog',
+      NbIcons.grid,
+    );
+    setHidden(catalogTabBtn, client.document.catalog.isEmpty);
+    final settingsTabBtn = _buildTabButton(
+      LeftSidebarTab.settings,
+      'Settings',
+      NbIcons.sliders,
+    );
+
     tabs
-      ..append(_buildTabButton(LeftSidebarTab.files, 'Files', NbIcons.files))
-      ..append(
-        _buildTabButton(LeftSidebarTab.structure, 'Structure', NbIcons.list),
-      )
-      ..append(
-        _buildTabButton(LeftSidebarTab.settings, 'Settings', NbIcons.sliders),
-      );
+      ..append(filesTabBtn)
+      ..append(structureTabBtn)
+      ..append(catalogTabBtn)
+      ..append(settingsTabBtn);
 
     header.append(tabs);
 
@@ -135,6 +171,26 @@ final class LeftSidebar {
       ..id = _panelId(LeftSidebarTab.structure)
       ..setAttribute('role', 'tabpanel')
       ..setAttribute('aria-labelledby', _tabId(LeftSidebarTab.structure));
+
+    _catalogSearch =
+        createInput(
+            type: 'search',
+            className: 'custom-text-input nb-catalog-search',
+          )
+          ..placeholder = 'Filter presets...'
+          ..setAttribute('aria-label', 'Filter presets');
+    _catalogSearch.oninput = ((web.Event _) {
+      _catalogQuery = _catalogSearch.value.trim().toLowerCase();
+      _renderCatalog();
+    }).toJS;
+    _catalogList = createDiv(className: 'nb-pane-list nb-catalog-list');
+    _catalogPane = createDiv(className: 'nb-sidebar-pane nb-catalog-pane')
+      ..id = _panelId(LeftSidebarTab.catalog)
+      ..setAttribute('role', 'tabpanel')
+      ..setAttribute('aria-labelledby', _tabId(LeftSidebarTab.catalog))
+      ..append(_catalogSearch)
+      ..append(_catalogList);
+
     _settingsPane = createDiv(className: 'nb-sidebar-pane')
       ..id = _panelId(LeftSidebarTab.settings)
       ..setAttribute('role', 'tabpanel')
@@ -145,6 +201,7 @@ final class LeftSidebar {
       ..append(_importInput)
       ..append(_filesPane)
       ..append(_structurePane)
+      ..append(_catalogPane)
       ..append(_settingsPane);
 
     web.document.addEventListener(
@@ -501,6 +558,82 @@ final class LeftSidebar {
     }).toJS;
     wrap.append(delBtn);
     return wrap;
+  }
+
+  void _renderCatalog() {
+    _catalogList.replaceChildren(<JSAny>[].toJS);
+    final items = client.document.catalog;
+    if (items.isEmpty) {
+      _catalogList.append(
+        createDiv(
+          className: 'nb-outline-empty',
+          text: 'No presets defined for this notebook.',
+        ),
+      );
+      return;
+    }
+
+    final query = _catalogQuery;
+    final grouped = <String, List<NotebookCatalogItem>>{};
+    for (final item in items) {
+      if (query.isNotEmpty) {
+        final hay =
+            '${item.title} ${item.group} ${item.formula ?? ''} ${item.description ?? ''}'
+                .toLowerCase();
+        if (!hay.contains(query)) continue;
+      }
+      grouped.putIfAbsent(item.group, () => []).add(item);
+    }
+
+    if (grouped.isEmpty) {
+      _catalogList.append(
+        createDiv(
+          className: 'nb-outline-empty',
+          text: 'No presets match "$query".',
+        ),
+      );
+      return;
+    }
+
+    for (final entry in grouped.entries) {
+      _catalogList.append(
+        createDiv(
+          className: 'nb-pane-heading nb-catalog-group',
+          text: entry.key,
+        ),
+      );
+      for (final item in entry.value) {
+        final isActive = _activeCatalogTitle == item.title;
+        final row = createDiv(
+          className: isActive
+              ? 'sidebar-item nb-catalog-item active'
+              : 'sidebar-item nb-catalog-item',
+        );
+        final info = createDiv(className: 'nb-catalog-info')
+          ..append(createDiv(className: 'nb-catalog-title', text: item.title));
+        if (item.formula != null && item.formula!.isNotEmpty) {
+          info.append(
+            createDiv(className: 'nb-catalog-formula', text: item.formula),
+          );
+        } else if (item.description != null && item.description!.isNotEmpty) {
+          info.append(
+            createDiv(className: 'nb-catalog-desc', text: item.description),
+          );
+        }
+        row
+          ..append(info)
+          ..onclick = ((web.MouseEvent _) {
+            _activeCatalogTitle = item.title;
+            client.updateControls([
+              for (final e in item.controls.entries)
+                (uid: null, key: e.key, value: e.value),
+            ]);
+            _renderCatalog();
+            onTerminalAction();
+          }).toJS;
+        _catalogList.append(row);
+      }
+    }
   }
 
   void _renderSettings() {

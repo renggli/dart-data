@@ -175,6 +175,9 @@ Map<String, Object?> valueToJson(CalcValue value) => switch (value) {
     :final options,
     :final defaultIndex,
     :final selectedIndex,
+    :final labels,
+    :final groups,
+    :final style,
   ) =>
     {
       'type': 'select',
@@ -184,6 +187,26 @@ Map<String, Object?> valueToJson(CalcValue value) => switch (value) {
       'options': [for (final opt in options) valueToJson(opt)],
       'defaultIndex': defaultIndex,
       'selectedIndex': selectedIndex,
+      'labels': ?labels,
+      'groups': ?groups,
+      if (style != 'dropdown') 'style': style,
+    },
+  ButtonValue(
+    :final key,
+    :final symbol,
+    :final label,
+    :final defaultValue,
+    :final value,
+    :final step,
+  ) =>
+    {
+      'type': 'button',
+      'key': key,
+      'symbol': ?symbol,
+      'label': ?label,
+      'defaultValue': defaultValue,
+      'value': value,
+      if (step != 1) 'step': step,
     },
   ControlGroupValue(:final controls) => {
     'type': 'controls',
@@ -378,6 +401,22 @@ CalcValue valueFromJson(Map<String, Object?> json) {
         options: opts,
         defaultIndex: (json['defaultIndex']! as num).toInt(),
         selectedIndex: (json['selectedIndex']! as num).toInt(),
+        labels: (json['labels'] as List<Object?>?)
+            ?.map((e) => e! as String)
+            .toList(),
+        groups: (json['groups'] as List<Object?>?)
+            ?.map((e) => e! as String)
+            .toList(),
+        style: json['style'] as String? ?? 'dropdown',
+      );
+    case 'button':
+      return ButtonValue(
+        key: json['key'] as String? ?? '',
+        symbol: json['symbol'] as String?,
+        label: json['label'] as String?,
+        defaultValue: (json['defaultValue']! as num).toInt(),
+        value: (json['value']! as num).toInt(),
+        step: (json['step'] as num?)?.toInt() ?? 1,
       );
     case 'controls':
       return ControlGroupValue([

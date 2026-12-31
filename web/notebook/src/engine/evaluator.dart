@@ -421,14 +421,33 @@ final class NotebookEvaluator implements EvaluatorContext {
           value: nextVal,
         );
       case SelectValue():
-        final nextIdx = overrideVal is num
-            ? overrideVal.toInt().clamp(0, raw.options.length - 1)
-            : raw.selectedIndex;
+        var nextIdx = raw.selectedIndex;
+        if (overrideVal is num) {
+          nextIdx = overrideVal.toInt().clamp(0, raw.options.length - 1);
+        } else if (overrideVal is String) {
+          for (var i = 0; i < raw.options.length; i++) {
+            final opt = raw.options[i];
+            if ((opt is StringValue && opt.value == overrideVal) ||
+                opt.toCanonicalText() == overrideVal ||
+                raw.labelAt(i) == overrideVal) {
+              nextIdx = i;
+              break;
+            }
+          }
+        }
         return raw.copyWith(
           key: key,
           symbol: symbol,
           label: raw.label ?? symbol ?? key,
           selectedIndex: nextIdx,
+        );
+      case ButtonValue():
+        final nextVal = overrideVal is num ? overrideVal.toInt() : raw.value;
+        return raw.copyWith(
+          key: key,
+          symbol: symbol,
+          label: raw.label ?? symbol ?? key,
+          value: nextVal,
         );
     }
   }

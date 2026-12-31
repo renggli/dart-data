@@ -266,6 +266,16 @@ final class EngineClient {
     }
   }
 
+  Future<void> updateControls(
+    List<({String? uid, String key, Object? value})> updates, {
+    bool recordUndo = true,
+  }) => _request('updateControls', {
+    'recordUndo': recordUndo,
+    'updates': [
+      for (final u in updates) {'uid': ?u.uid, 'key': u.key, 'value': u.value},
+    ],
+  });
+
   Future<String?> insertMarkdown(String source, {int? index}) async {
     final res = await _request('insertMarkdown', {
       'source': source,

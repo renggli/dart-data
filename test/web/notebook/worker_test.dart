@@ -448,5 +448,64 @@ void main() {
       // Unrelated MarkdownCell was skipped (retains identical cached map)
       check(identical(mdB.interpolatedValues, originalBMap)).isTrue;
     });
+
+    test(
+      'handles intra-cell dependent sliders and atomic updateControls batch',
+      () {
+        final d = WorkerDispatcher();
+        final rCtrl = d.handle({
+          'id': 1,
+          'type': 'evalCell',
+          'source': 'lo := slider(0..5, default: 1, step: 1)\nhi := slider(lo..10, default: 6, step: 1)',
+        });
+        final ctrlUid = rCtrl['evaluatedUid']! as String;
+        final rFam = d.handle({
+          'id': 2,
+          'type': 'evalCell',
+          'source': "fam := select(['normal', 'beta'], default: 0)",
+        });
+        final famUid = rFam['evaluatedUid']! as String;
+        final rOut = d.handle({
+          'id': 3,
+          'type': 'evalCell',
+          'source': 'span := hi - lo',
+        });
+        final outUid = rOut['evaluatedUid']! as String;
+
+        // Intra-cell dependency must not trigger false circular error
+        final ctrlCell = d.document.cellByUid(ctrlUid)! as MathCell;
+        check(ctrlCell.value).isA<ControlGroupValue>();
+        check(
+          (d.document.cellByUid(outUid)! as MathCell).value?.toCanonicalText(),
+        ).equals('5');
+
+        // Atomic batch update by symbol key (including string select match)
+        d.handle({
+          'id': 4,
+          'type': 'updateControls',
+          'recordUndo': true,
+          'updates': [
+            {'key': 'lo', 'value': 3},
+            {'key': 'hi', 'value': 9},
+            {'key': 'fam', 'value': 'beta'},
+          ],
+        });
+        check(
+          (d.document.cellByUid(outUid)! as MathCell).value?.toCanonicalText(),
+        ).equals('6');
+        final famVal =
+            (d.document.cellByUid(famUid)! as MathCell).value! as SelectValue;
+        check(famVal.selectedIndex).equals(1);
+
+        // Single undo reverts entire atomic batch
+        d.handle({'id': 5, 'type': 'undo'});
+        check(
+          (d.document.cellByUid(outUid)! as MathCell).value?.toCanonicalText(),
+        ).equals('5');
+        final undoneFam =
+            (d.document.cellByUid(famUid)! as MathCell).value! as SelectValue;
+        check(undoneFam.selectedIndex).equals(0);
+      },
+    );
   });
 }

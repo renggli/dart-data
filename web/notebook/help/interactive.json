@@ -48,18 +48,36 @@
   },
   {
     "name": "select",
-    "summary": "Creates an interactive dropdown selector over a vector or list of options.",
-    "description": "Renders a native dropdown allowing the user to pick among symbolic expressions, strings, or numbers while updating dependent cells automatically.",
+    "summary": "Creates an interactive dropdown or segmented selector over a vector or list of options.",
+    "description": "Renders a dropdown (with optional `<optgroup>` grouping and custom display labels) or a segmented radio bar (`style: 'segmented'`) allowing the user to pick among symbolic expressions, strings, or numbers while updating dependent cells automatically.",
     "returns": "Interactive `SelectValue` control exposing the selected option.",
     "parameters": [
       { "name": "options", "kind": "positional", "required": true, "type": "any", "description": "Non-empty vector or list of selectable values." },
-      { "name": "default", "kind": "named", "required": false, "type": "any", "description": "Initial 0-based index or matching option value (defaults to 0)." },
-      { "name": "label", "kind": "named", "required": false, "type": "string", "description": "Display label shown beside the dropdown." }
+      { "name": "default", "kind": "named", "required": false, "type": "any", "description": "Initial 0-based index or matching option value/label (defaults to 0)." },
+      { "name": "label", "kind": "named", "required": false, "type": "string", "description": "Display label shown beside the selector." },
+      { "name": "labels", "kind": "named", "required": false, "type": "any", "description": "Optional list of display labels matching `options`." },
+      { "name": "groups", "kind": "named", "required": false, "type": "any", "description": "Optional list of group headers for `<optgroup>` sections in dropdown mode." },
+      { "name": "style", "kind": "named", "required": false, "type": "string", "default": "dropdown", "values": ["dropdown", "segmented"], "description": "Visual presentation: `'dropdown'` or `'segmented'`." }
     ],
     "examples": [
       { "code": "fn := select([sin(x), cos(x), exp(-x^2)], label: 'function')", "explanation": "Lets the user switch between candidate expressions to plot or integrate." },
-      { "code": "method := select(['rk4', 'bdf2', 'radau5'], default: 2, label: 'solver')", "explanation": "Selects an ODE solver method defaulting to 'radau5' (index 2)." }
+      { "code": "method := select(['rk4', 'bdf2', 'radau5'], default: 2, label: 'solver', style: 'segmented')", "explanation": "Renders a segmented selector defaulting to 'radau5'." }
     ],
-    "related": ["slider", "input", "toggle", "ode"]
+    "related": ["slider", "input", "toggle", "button", "ode"]
+  },
+  {
+    "name": "button",
+    "summary": "Creates an interactive action button producing a reproducible integer counter.",
+    "description": "Renders a button control bound to an integer counter starting at `initial` (default `0`) and incrementing by `step` (default `1`) on each click. Useful for deterministic resampling seeds and step-based interactive actions.",
+    "returns": "Interactive `ButtonValue` control exposing its current integer counter.",
+    "parameters": [
+      { "name": "label", "kind": "positional", "required": false, "type": "string", "description": "Button label text." },
+      { "name": "initial", "kind": "named", "required": false, "type": "integer", "default": "0", "description": "Initial counter value before any clicks." },
+      { "name": "step", "kind": "named", "required": false, "type": "integer", "default": "1", "description": "Amount added to the counter on each click." }
+    ],
+    "examples": [
+      { "code": "seed := button('Resample', initial: 42)", "explanation": "Starts at 42 and increments deterministically on each click." }
+    ],
+    "related": ["slider", "toggle", "select"]
   }
 ]

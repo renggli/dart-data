@@ -908,7 +908,7 @@ void main() {
         try {
           check(sidebar.activeTab).equals(LeftSidebarTab.files);
           final tabs = sidebar.root.querySelectorAll('[role="tab"]');
-          check(tabs.length).equals(3);
+          check(tabs.length).equals(4);
           for (var i = 0; i < tabs.length; i++) {
             final tab = tabs.item(i)! as web.HTMLButtonElement;
             final panelId = tab.getAttribute('aria-controls');
@@ -917,6 +917,22 @@ void main() {
             check(panel).isNotNull();
             check(panel!.getAttribute('aria-labelledby')).equals(tab.id);
           }
+
+          // Catalog tab becomes visible when catalog items exist
+          client.document.catalog.add(
+            const NotebookCatalogItem(
+              title: 'Sine Wave',
+              group: 'Trig',
+              formula: 'sin(x)',
+              controls: {'x': 1},
+            ),
+          );
+          sidebar
+            ..render()
+            ..setTab(LeftSidebarTab.catalog);
+          check(sidebar.activeTab).equals(LeftSidebarTab.catalog);
+          check(sidebar.root.querySelector('.nb-catalog-title')?.textContent)
+              .equals('Sine Wave');
 
           sidebar.setTab(LeftSidebarTab.structure);
           check(sidebar.activeTab).equals(LeftSidebarTab.structure);
@@ -980,7 +996,7 @@ void main() {
               .equals('${domainLabel.id} ${domainValue.id}');
 
           // Keyboard navigation across sidebar tabs updates roving tabindex.
-          final settingsTab = tabs.item(2)! as web.HTMLButtonElement;
+          final settingsTab = tabs.item(3)! as web.HTMLButtonElement;
           check(settingsTab.tabIndex).equals(0);
           check((tabs.item(0)! as web.HTMLButtonElement).tabIndex).equals(-1);
           settingsTab.dispatchEvent(
@@ -1340,6 +1356,119 @@ void main() {
       } finally {
         web.window.onkeydown = null;
       }
+    });
+  });
+
+  group('Dynamic ControlView and Catalog sidebar', () {
+    test('reconciles dynamic slider bounds, segmented/grouped select, and button in place', () {
+      String? lastKey;
+      Object? lastVal;
+      final view = ControlView(
+        const ControlGroupValue([
+          SliderValue(
+            key: 'p1',
+            min: 0,
+            max: 10,
+            step: 0.5,
+            defaultValue: 2,
+            value: 2,
+            label: 'alpha',
+          ),
+          SelectValue(
+            key: 'mode',
+            options: [StringValue('a'), StringValue('b')],
+            labels: ['Alpha', 'Beta'],
+            style: 'segmented',
+            defaultIndex: 0,
+            selectedIndex: 0,
+            label: 'Mode',
+          ),
+          ButtonValue(
+            key: 'seed',
+            defaultValue: 1,
+            value: 1,
+            step: 1,
+            label: 'Resample',
+          ),
+        ]),
+        digits: 6,
+        onChanged: (k, v, {required recordUndo}) {
+          lastKey = k;
+          lastVal = v;
+        },
+      );
+
+      final rangeBefore =
+          view.root.querySelector('input[type="range"]')!
+              as web.HTMLInputElement;
+      check(rangeBefore.min).equals('0');
+      check(rangeBefore.max).equals('10');
+
+      // Updating bounds/label in-place preserves the exact range DOM element
+      final updated = view.tryUpdateInPlace(
+        const ControlGroupValue([
+          SliderValue(
+            key: 'p1',
+            min: -5,
+            max: 5,
+            step: 0.1,
+            defaultValue: 0,
+            value: 0,
+            label: 'mu',
+          ),
+          SelectValue(
+            key: 'mode',
+            options: [StringValue('a'), StringValue('b')],
+            labels: ['Alpha', 'Beta'],
+            style: 'segmented',
+            defaultIndex: 0,
+            selectedIndex: 1,
+            label: 'Mode',
+          ),
+          ButtonValue(
+            key: 'seed',
+            defaultValue: 1,
+            value: 2,
+            step: 1,
+            label: 'Resample',
+          ),
+        ]),
+        digits: 6,
+      );
+      check(updated).isTrue;
+      final rangeAfter =
+          view.root.querySelector('input[type="range"]')!
+              as web.HTMLInputElement;
+      check(identical(rangeBefore, rangeAfter)).isTrue;
+      check(rangeAfter.min).equals('-5');
+      check(rangeAfter.max).equals('5');
+      check(view.root.querySelector('.nb-ctrl-label')!.textContent)
+          .equals('mu');
+
+      // Button click increments counter by step
+      final btn =
+          view.root.querySelector('.nb-ctrl-action-btn')!
+              as web.HTMLButtonElement;
+      btn.click();
+      check(lastKey).equals('seed');
+      check(lastVal).equals(3);
+
+      // Grouped select renders <optgroup>
+      final groupedView = ControlView(
+        const SelectValue(
+          key: 'fam',
+          options: [StringValue('norm'), StringValue('binom')],
+          labels: ['Normal', 'Binomial'],
+          groups: ['Continuous', 'Discrete'],
+          defaultIndex: 0,
+          selectedIndex: 0,
+        ),
+        digits: 6,
+        onChanged: (_, _, {required recordUndo}) {},
+      );
+      check(groupedView.root.querySelectorAll('optgroup').length).equals(2);
+      view.dispose();
+      groupedView.dispose();
     });
   });
 }

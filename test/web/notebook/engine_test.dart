@@ -1538,5 +1538,55 @@ void main() {
       check(eval.evaluate('try(det([[1, 2], [3, 4]]), 0)').value)
           .equals(ExprValue(IntegerNumber.of(-2)));
     });
+
+    test('supports labeled/grouped/segmented select and button controls', () {
+      final eval = NotebookEvaluator();
+      final sel =
+          eval
+                  .evaluate(
+                    "fam := select(['normal', 'beta'], default: 'beta', labels: ['Normal', 'Beta'], groups: ['Continuous', 'Continuous'], style: 'segmented', label: 'Family')",
+                  )
+                  .value
+              as SelectValue;
+      check(sel.selectedIndex).equals(1);
+      check(sel.labelAt(0)).equals('Normal');
+      check(sel.groups).isNotNull().deepEquals(['Continuous', 'Continuous']);
+      check(sel.style).equals('segmented');
+
+      final selRoundTrip = valueFromJson(valueToJson(sel)) as SelectValue;
+      check(selRoundTrip).equals(sel);
+
+      // String override matches option value or label
+      final selOver =
+          eval
+                  .evaluate(
+                    "fam := select(['normal', 'beta'], labels: ['Normal', 'Beta'])",
+                    controlOverrides: {'fam': 'Beta'},
+                  )
+                  .value
+              as SelectValue;
+      check(selOver.selectedIndex).equals(1);
+
+      final btn =
+          eval
+                  .evaluate("seed := button('Resample', initial: 42, step: 3)")
+                  .value
+              as ButtonValue;
+      check(btn.value).equals(42);
+      check(btn.defaultValue).equals(42);
+      check(btn.step).equals(3);
+      check(btn.unwrapped).equals(ExprValue(IntegerNumber.of(42)));
+      check(valueFromJson(valueToJson(btn))).equals(btn);
+
+      final btnClicked =
+          eval
+                  .evaluate(
+                    "seed := button('Resample', initial: 42, step: 3)",
+                    controlOverrides: {'seed': 45},
+                  )
+                  .value
+              as ButtonValue;
+      check(btnClicked.value).equals(45);
+    });
   });
 }

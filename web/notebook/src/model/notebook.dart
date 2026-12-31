@@ -186,21 +186,59 @@ final class MathCell extends NotebookCell {
   };
 }
 
+/// Preset catalog item displayed in the left sidebar `Catalog` tab.
+final class NotebookCatalogItem {
+  const new({
+    required this.title,
+    this.group = 'Presets',
+    this.formula,
+    this.description,
+    this.controls = const {},
+  });
+
+  factory fromJson(Map<String, Object?> json) => NotebookCatalogItem(
+    title: json['title']! as String,
+    group: json['group'] as String? ?? 'Presets',
+    formula: json['formula'] as String?,
+    description: json['description'] as String?,
+    controls: Map<String, Object?>.of(
+      json['controls'] as Map<String, Object?>? ?? const {},
+    ),
+  );
+
+  final String title;
+  final String group;
+  final String? formula;
+  final String? description;
+  final Map<String, Object?> controls;
+
+  Map<String, Object?> toJson() => {
+    'title': title,
+    'group': group,
+    'formula': ?formula,
+    'description': ?description,
+    'controls': controls,
+  };
+}
+
 /// Ordered heterogeneous notebook document managing cells, result IDs,
 /// dependency staleness, and JSON/Markdown serialization.
 final class NotebookDocument {
   new({
     List<NotebookCell>? cells,
     Environment? env,
+    List<NotebookCatalogItem>? catalog,
     this._nextMathId = 1,
     this._nextUid = 1,
     Map<int, CalcValue>? tombstones,
   }) : cells = cells ?? [],
        env = env ?? Environment(),
+       catalog = catalog ?? [],
        _tombstones = tombstones ?? {};
 
   final List<NotebookCell> cells;
   final Environment env;
+  final List<NotebookCatalogItem> catalog;
   int _nextMathId;
   int _nextUid;
   final Map<int, CalcValue> _tombstones;
@@ -469,11 +507,14 @@ final class NotebookDocument {
       },
       'env': env.toJson(omitVariables: varRefs.keys.toSet()),
       if (varRefs.isNotEmpty) 'varRefs': varRefs,
+      if (catalog.isNotEmpty)
+        'catalog': [for (final item in catalog) item.toJson()],
     };
   }
 
   void loadFromJson(Map<String, Object?> json) {
     cells.clear();
+    catalog.clear();
     _tombstones.clear();
     _nextMathId = (json['nextMathId'] as num?)?.toInt() ?? 1;
     _nextUid = (json['nextUid'] as num?)?.toInt() ?? 1;
@@ -516,6 +557,15 @@ final class NotebookDocument {
           final v = cell.value!;
           env.variables[entry.key] = v is ControlValue ? v.unwrapped : v;
         }
+      }
+    }
+
+    final rawCatalog = json['catalog'] as List<Object?>?;
+    if (rawCatalog != null) {
+      for (final item in rawCatalog) {
+        catalog.add(
+          NotebookCatalogItem.fromJson((item! as Map).cast<String, Object?>()),
+        );
       }
     }
   }

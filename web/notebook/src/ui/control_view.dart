@@ -11,8 +11,9 @@ import 'ui_helpers.dart';
 /// Interactive control panel rendering one or more [ControlValue] controls
 /// inside a notebook cell output.
 ///
-/// Supports [tryUpdateInPlace] so live control interactions preserve pointer
-/// capture and cursor focus across automatic reactive updates.
+/// Supports per-entry [tryUpdateInPlace] reconciliation so live control
+/// interactions and dynamic slider bounds preserve pointer capture and focus
+/// across reactive updates.
 final class ControlView {
   /// Builds interactive control widgets for [initialValue] (`ControlValue` or
   /// `ControlGroupValue`).
@@ -43,38 +44,82 @@ final class ControlView {
     _entries.clear();
   }
 
-  /// Updates existing DOM controls in-place when [nextValue] has the exact same
-  /// control structure, returning `false` if a full rebuild is required.
+  /// Reconciles existing DOM controls per-entry by key and compatible kind,
+  /// updating slider bounds/labels and select options in-place without
+  /// destroying active inputs. Returns `false` only when [nextValue] is not a
+  /// control or control group.
   bool tryUpdateInPlace(CalcValue nextValue, {required int digits}) {
     this.digits = digits;
     final list = _extractControls(nextValue);
-    if (list == null || list.length != _entries.length) return false;
-    for (var i = 0; i < list.length; i++) {
-      if (!_entries[i].canUpdateFrom(list[i])) return false;
+    if (list == null) return false;
+
+    final byKey = <String, _ControlEntry>{for (final e in _entries) e.key: e};
+    final nextEntries = <_ControlEntry>[];
+    final reusedKeys = <String>{};
+
+    for (final ctrl in list) {
+      final existing = byKey[ctrl.key];
+      if (existing != null &&
+          !reusedKeys.contains(ctrl.key) &&
+          existing.canUpdateFrom(ctrl)) {
+        existing.updateFrom(ctrl, digits: digits);
+        nextEntries.add(existing);
+        reusedKeys.add(ctrl.key);
+      } else {
+        nextEntries.add(_createEntry(ctrl));
+      }
     }
-    for (var i = 0; i < list.length; i++) {
-      _entries[i].updateFrom(list[i], digits: digits);
+
+    for (final old in _entries) {
+      if (!reusedKeys.contains(old.key)) {
+        old.dispose();
+        old.row.remove();
+      }
     }
+
+    // Reorder / insert children minimally so existing nodes keep focus/capture.
+    for (var i = 0; i < nextEntries.length; i++) {
+      final desired = nextEntries[i].row;
+      final currentAtI = i < root.children.length
+          ? root.children.item(i)
+          : null;
+      if (currentAtI != desired) {
+        if (currentAtI != null) {
+          root.insertBefore(desired, currentAtI);
+        } else {
+          root.append(desired);
+        }
+      }
+    }
+
+    _entries
+      ..clear()
+      ..addAll(nextEntries);
+    _syncGroupClass();
     return true;
   }
 
   void _mountAll(CalcValue value) {
     final list = _extractControls(value) ?? const <ControlValue>[];
     for (final ctrl in list) {
-      final entry = switch (ctrl) {
-        SliderValue() => _SliderEntry(
-          ctrl,
-          digits: digits,
-          onChanged: onChanged,
-        ),
-        InputValue() => _InputEntry(ctrl, onChanged: onChanged),
-        ToggleValue() => _ToggleEntry(ctrl, onChanged: onChanged),
-        SelectValue() => _SelectEntry(ctrl, onChanged: onChanged),
-      };
+      final entry = _createEntry(ctrl);
       _entries.add(entry);
       root.append(entry.row);
     }
+    _syncGroupClass();
   }
+
+  void _syncGroupClass() {
+    root.classList.toggle('nb-ctrl-group-multi', _entries.length >= 2);
+  }
+
+  _ControlEntry _createEntry(ControlValue ctrl) => switch (ctrl) {
+    SliderValue() => _SliderEntry(ctrl, digits: digits, onChanged: onChanged),
+    InputValue() => _InputEntry(ctrl, onChanged: onChanged),
+    ToggleValue() => _ToggleEntry(ctrl, onChanged: onChanged),
+    SelectValue() => _SelectEntry(ctrl, onChanged: onChanged),
+    ButtonValue() => _ButtonEntry(ctrl, onChanged: onChanged),
+  };
 
   static List<ControlValue>? _extractControls(CalcValue val) => switch (val) {
     ControlValue() => [val],
@@ -84,6 +129,7 @@ final class ControlView {
 }
 
 sealed class _ControlEntry {
+  String get key;
   web.HTMLDivElement get row;
   bool canUpdateFrom(ControlValue next);
   void updateFrom(ControlValue next, {required int digits});
@@ -130,7 +176,7 @@ final class _SliderEntry implements _ControlEntry {
 
     final sliderWrap = createDiv(className: 'nb-ctrl-slider-wrap');
 
-    final minEl = createSpan(
+    _minEl = createSpan(
       className: 'nb-ctrl-bound',
       text: PlotValue.fmtBound(initial.min),
     );
@@ -143,15 +189,15 @@ final class _SliderEntry implements _ControlEntry {
           ..value = '${initial.value}'
           ..setAttribute('aria-label', _labelEl.textContent ?? 'Slider');
 
-    final maxEl = createSpan(
+    _maxEl = createSpan(
       className: 'nb-ctrl-bound',
       text: PlotValue.fmtBound(initial.max),
     );
 
     sliderWrap
-      ..append(minEl)
+      ..append(_minEl)
       ..append(_rangeInput)
-      ..append(maxEl);
+      ..append(_maxEl);
 
     row
       ..append(header)
@@ -202,8 +248,13 @@ final class _SliderEntry implements _ControlEntry {
   double? _queuedValue;
 
   @override
+  String get key => _current.key;
+
+  @override
   late final web.HTMLDivElement row;
   late final web.HTMLSpanElement _labelEl;
+  late final web.HTMLSpanElement _minEl;
+  late final web.HTMLSpanElement _maxEl;
   late final web.HTMLInputElement _rangeInput;
   late final web.HTMLInputElement _numberInput;
   late final web.HTMLButtonElement _resetBtn;
@@ -231,23 +282,39 @@ final class _SliderEntry implements _ControlEntry {
 
   @override
   bool canUpdateFrom(ControlValue next) =>
-      next is SliderValue &&
-      next.key == _current.key &&
-      next.min == _current.min &&
-      next.max == _current.max &&
-      next.step == _current.step &&
-      next.defaultValue == _current.defaultValue;
+      next is SliderValue && next.key == _current.key;
 
   @override
   void updateFrom(ControlValue next, {required int digits}) {
     final s = next as SliderValue;
+    final boundsChanged =
+        s.min != _current.min ||
+        s.max != _current.max ||
+        s.step != _current.step;
     _current = s;
     _lastDigits = digits;
-    _labelEl.textContent = s.label ?? s.symbol ?? s.key;
-    if (web.document.activeElement != _rangeInput) {
+    final labelText = s.label ?? s.symbol ?? s.key;
+    _labelEl.textContent = labelText;
+    _rangeInput.setAttribute('aria-label', labelText);
+    _numberInput.setAttribute('aria-label', '$labelText numeric value');
+    _resetBtn.title = 'Reset to default (${s.defaultValue})';
+
+    if (boundsChanged) {
+      _minEl.textContent = PlotValue.fmtBound(s.min);
+      _maxEl.textContent = PlotValue.fmtBound(s.max);
+      _rangeInput
+        ..min = '${s.min}'
+        ..max = '${s.max}'
+        ..step = '${s.step}';
+      _numberInput
+        ..min = '${s.min}'
+        ..max = '${s.max}'
+        ..step = '${s.step}';
+    }
+    if (boundsChanged || web.document.activeElement != _rangeInput) {
       _rangeInput.value = '${s.value}';
     }
-    if (web.document.activeElement != _numberInput) {
+    if (boundsChanged || web.document.activeElement != _numberInput) {
       _numberInput.value = formatRealDigits(s.value, digits);
     }
     _syncResetVisibility();
@@ -340,6 +407,9 @@ final class _InputEntry implements _ControlEntry {
   Timer? _debounceTimer;
 
   @override
+  String get key => _current.key;
+
+  @override
   late final web.HTMLDivElement row;
   late final web.HTMLSpanElement _labelEl;
   late final web.HTMLInputElement _textInput;
@@ -367,15 +437,14 @@ final class _InputEntry implements _ControlEntry {
 
   @override
   bool canUpdateFrom(ControlValue next) =>
-      next is InputValue &&
-      next.key == _current.key &&
-      next.defaultSource == _current.defaultSource;
+      next is InputValue && next.key == _current.key;
 
   @override
   void updateFrom(ControlValue next, {required int digits}) {
     final inp = next as InputValue;
     _current = inp;
     _labelEl.textContent = inp.label ?? inp.symbol ?? inp.key;
+    _resetBtn.title = 'Reset to default (${inp.defaultSource})';
     if (web.document.activeElement != _textInput) {
       _textInput.value = inp.source;
     }
@@ -441,6 +510,9 @@ final class _ToggleEntry implements _ControlEntry {
   ToggleValue _current;
 
   @override
+  String get key => _current.key;
+
+  @override
   late final web.HTMLDivElement row;
   late final web.HTMLSpanElement _labelEl;
   late final web.HTMLInputElement _checkbox;
@@ -451,9 +523,7 @@ final class _ToggleEntry implements _ControlEntry {
 
   @override
   bool canUpdateFrom(ControlValue next) =>
-      next is ToggleValue &&
-      next.key == _current.key &&
-      next.defaultValue == _current.defaultValue;
+      next is ToggleValue && next.key == _current.key;
 
   @override
   void updateFrom(ControlValue next, {required int digits}) {
@@ -461,6 +531,7 @@ final class _ToggleEntry implements _ControlEntry {
     _current = t;
     _labelEl.textContent = t.label ?? t.symbol ?? t.key;
     _checkbox.checked = t.value;
+    _resetBtn.title = 'Reset to default (${t.defaultValue})';
     _syncResetVisibility();
   }
 
@@ -488,32 +559,31 @@ final class _SelectEntry implements _ControlEntry {
       ..append(_labelEl)
       ..append(_resetBtn);
 
-    _select = (web.document.createElement('select') as web.HTMLSelectElement)
-      ..className = 'custom-select nb-ctrl-select'
-      ..setAttribute('aria-label', _labelEl.textContent ?? 'Select');
-    for (var i = 0; i < initial.options.length; i++) {
-      final opt =
-          (web.document.createElement('option') as web.HTMLOptionElement)
-            ..value = '$i'
-            ..textContent = initial.options[i].toCanonicalText()
-            ..selected = i == initial.selectedIndex;
-      _select.append(opt);
-    }
+    row.append(header);
 
-    row
-      ..append(header)
-      ..append(_select);
+    if (initial.style == 'segmented') {
+      _segmented = createDiv(className: 'nb-ctrl-segmented')
+        ..setAttribute('role', 'radiogroup')
+        ..setAttribute('aria-label', _labelEl.textContent ?? 'Select');
+      _populateSegmented(initial);
+      row.append(_segmented!);
+    } else {
+      _select = (web.document.createElement('select') as web.HTMLSelectElement)
+        ..className = 'custom-select nb-ctrl-select'
+        ..setAttribute('aria-label', _labelEl.textContent ?? 'Select');
+      _populateSelect(initial);
+      _select!.onchange = ((web.Event _) {
+        final idx = int.tryParse(_select!.value) ?? 0;
+        onChanged(_current.key, idx, recordUndo: true);
+      }).toJS;
+      row.append(_select!);
+    }
 
     _syncResetVisibility();
 
-    _select.onchange = ((web.Event _) {
-      final idx = int.tryParse(_select.value) ?? 0;
-      onChanged(_current.key, idx, recordUndo: true);
-    }).toJS;
-
     _resetBtn.onclick = ((web.MouseEvent e) {
       e.stopPropagation();
-      _select.value = '${_current.defaultIndex}';
+      _select?.value = '${_current.defaultIndex}';
       onChanged(_current.key, _current.defaultIndex, recordUndo: true);
     }).toJS;
   }
@@ -523,36 +593,192 @@ final class _SelectEntry implements _ControlEntry {
   SelectValue _current;
 
   @override
+  String get key => _current.key;
+
+  @override
   late final web.HTMLDivElement row;
   late final web.HTMLSpanElement _labelEl;
-  late final web.HTMLSelectElement _select;
+  web.HTMLSelectElement? _select;
+  web.HTMLDivElement? _segmented;
   late final web.HTMLButtonElement _resetBtn;
+
+  void _populateSelect(SelectValue s) {
+    final sel = _select!;
+    sel.replaceChildren(<JSAny>[].toJS);
+    final groups = s.groups;
+    if (groups == null || groups.length != s.options.length) {
+      for (var i = 0; i < s.options.length; i++) {
+        sel.append(_buildOption(s, i));
+      }
+      return;
+    }
+    final groupEls = <String, web.HTMLOptGroupElement>{};
+    for (var i = 0; i < s.options.length; i++) {
+      final groupName = groups[i].trim();
+      final opt = _buildOption(s, i);
+      if (groupName.isEmpty) {
+        sel.append(opt);
+      } else {
+        final og = groupEls.putIfAbsent(groupName, () {
+          final el = (web.document.createElement(
+            'optgroup',
+          ) as web.HTMLOptGroupElement)..label = groupName;
+          sel.append(el);
+          return el;
+        });
+        og.append(opt);
+      }
+    }
+  }
+
+  web.HTMLOptionElement _buildOption(SelectValue s, int i) =>
+      (web.document.createElement('option') as web.HTMLOptionElement)
+        ..value = '$i'
+        ..textContent = s.labelAt(i)
+        ..selected = i == s.selectedIndex;
+
+  void _populateSegmented(SelectValue s) {
+    final bar = _segmented!;
+    bar.replaceChildren(<JSAny>[].toJS);
+    for (var i = 0; i < s.options.length; i++) {
+      final isSel = i == s.selectedIndex;
+      final btn =
+          createButton(
+              className: isSel ? 'nb-ctrl-seg-btn active' : 'nb-ctrl-seg-btn',
+              text: s.labelAt(i),
+            )
+            ..setAttribute('role', 'radio')
+            ..setAttribute('aria-checked', isSel ? 'true' : 'false');
+      final idx = i;
+      btn.onclick = ((web.MouseEvent e) {
+        e.stopPropagation();
+        if (idx != _current.selectedIndex) {
+          onChanged(_current.key, idx, recordUndo: true);
+        }
+      }).toJS;
+      bar.append(btn);
+    }
+  }
 
   void _syncResetVisibility() =>
       _resetBtn.disabled = _current.selectedIndex == _current.defaultIndex;
 
-  @override
-  bool canUpdateFrom(ControlValue next) {
-    if (next is! SelectValue ||
-        next.key != _current.key ||
-        next.defaultIndex != _current.defaultIndex ||
-        next.options.length != _current.options.length) {
-      return false;
-    }
-    for (var i = 0; i < next.options.length; i++) {
-      if (next.options[i] != _current.options[i]) return false;
+  bool _sameStructure(SelectValue a, SelectValue b) {
+    if (a.options.length != b.options.length) return false;
+    for (var i = 0; i < a.options.length; i++) {
+      if (a.labelAt(i) != b.labelAt(i)) return false;
+      final ga = a.groups != null && i < a.groups!.length ? a.groups![i] : '';
+      final gb = b.groups != null && i < b.groups!.length ? b.groups![i] : '';
+      if (ga != gb) return false;
     }
     return true;
   }
 
   @override
+  bool canUpdateFrom(ControlValue next) =>
+      next is SelectValue &&
+      next.key == _current.key &&
+      next.style == _current.style;
+
+  @override
   void updateFrom(ControlValue next, {required int digits}) {
     final s = next as SelectValue;
+    final optionsChanged = !_sameStructure(_current, s);
     _current = s;
     _labelEl.textContent = s.label ?? s.symbol ?? s.key;
-    if (web.document.activeElement != _select) {
-      _select.value = '${s.selectedIndex}';
+    if (_segmented != null) {
+      if (optionsChanged) {
+        _populateSegmented(s);
+      } else {
+        for (var i = 0; i < _segmented!.children.length; i++) {
+          final el = _segmented!.children.item(i)! as web.HTMLElement;
+          final active = i == s.selectedIndex;
+          el
+            ..classList.toggle('active', active)
+            ..setAttribute('aria-checked', active ? 'true' : 'false');
+        }
+      }
+    } else if (_select != null) {
+      if (optionsChanged) {
+        _populateSelect(s);
+      }
+      if (optionsChanged || web.document.activeElement != _select) {
+        _select!.value = '${s.selectedIndex}';
+      }
     }
+    _syncResetVisibility();
+  }
+
+  @override
+  void dispose() {}
+}
+
+final class _ButtonEntry implements _ControlEntry {
+  new(ButtonValue initial, {required this.onChanged}) : _current = initial {
+    row = createDiv(className: 'nb-ctrl-row nb-ctrl-button-row');
+
+    _button = createButton(
+      className: 'nb-tool-btn nb-ctrl-action-btn',
+      text: initial.label ?? initial.symbol ?? initial.key,
+    );
+    _badge = createSpan(
+      className: 'nb-ctrl-btn-count',
+      text: '${initial.value}',
+    );
+
+    _resetBtn = _buildResetButton(
+      title: 'Reset to initial (${initial.defaultValue})',
+      ariaLabel: 'Reset button counter',
+    );
+
+    final main = createDiv(className: 'nb-ctrl-btn-main')
+      ..append(_button)
+      ..append(_badge);
+
+    row
+      ..append(main)
+      ..append(_resetBtn);
+
+    _syncResetVisibility();
+
+    _button.onclick = ((web.MouseEvent e) {
+      e.stopPropagation();
+      onChanged(_current.key, _current.value + _current.step, recordUndo: true);
+    }).toJS;
+
+    _resetBtn.onclick = ((web.MouseEvent e) {
+      e.stopPropagation();
+      onChanged(_current.key, _current.defaultValue, recordUndo: true);
+    }).toJS;
+  }
+
+  final void Function(String key, Object? value, {required bool recordUndo})
+  onChanged;
+  ButtonValue _current;
+
+  @override
+  String get key => _current.key;
+
+  @override
+  late final web.HTMLDivElement row;
+  late final web.HTMLButtonElement _button;
+  late final web.HTMLSpanElement _badge;
+  late final web.HTMLButtonElement _resetBtn;
+
+  void _syncResetVisibility() =>
+      _resetBtn.disabled = _current.value == _current.defaultValue;
+
+  @override
+  bool canUpdateFrom(ControlValue next) =>
+      next is ButtonValue && next.key == _current.key;
+
+  @override
+  void updateFrom(ControlValue next, {required int digits}) {
+    final b = next as ButtonValue;
+    _current = b;
+    _button.textContent = b.label ?? b.symbol ?? b.key;
+    _badge.textContent = '${b.value}';
+    _resetBtn.title = 'Reset to initial (${b.defaultValue})';
     _syncResetVisibility();
   }
 

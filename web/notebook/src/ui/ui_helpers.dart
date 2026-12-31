@@ -2,6 +2,7 @@ import 'dart:js_interop';
 
 import 'package:web/web.dart' as web;
 
+import '../../../shared/utils.dart';
 import '../engine/commands.dart';
 
 /// Creates an [web.HTMLDivElement], optionally setting [className] and [text].
@@ -99,7 +100,10 @@ web.HTMLButtonElement buildSidebarTabButton<T>({
   if (panelId != null) btn.setAttribute('aria-controls', panelId);
   btn.onclick = ((web.MouseEvent _) => onSelect(tab)).toJS;
   btn.onkeydown = ((web.KeyboardEvent e) {
-    final entries = buttons.entries.toList(growable: false);
+    final entries = [
+      for (final entry in buttons.entries)
+        if (!isHidden(entry.value)) entry,
+    ];
     if (entries.length <= 1) return;
     final currentIndex = entries.indexWhere((entry) => entry.key == tab);
     if (currentIndex < 0) return;

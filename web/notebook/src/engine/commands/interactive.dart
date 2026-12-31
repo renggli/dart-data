@@ -138,12 +138,20 @@ final List<Command> interactiveCommands = [
       named: [
         ParamSpec.named('default', type: ParamType.any),
         ParamSpec.named('label', type: ParamType.string),
+        ParamSpec.named('labels', type: ParamType.any),
+        ParamSpec.named('groups', type: ParamType.any),
+        ParamSpec.named(
+          'style',
+          type: ParamType.string,
+          defaultValue: 'dropdown',
+          enumValues: ['dropdown', 'segmented'],
+        ),
       ],
     ),
-    doc: 'Creates an interactive dropdown selector over a vector or list of options.',
+    doc: 'Creates an interactive dropdown or segmented selector over a vector or list of options.',
     examples: [
       "fn := select([sin(x), cos(x), exp(-x^2)], label: 'function')",
-      "method := select(['rk4', 'bdf2', 'radau5'], default: 2, label: 'solver')",
+      "method := select(['rk4', 'bdf2', 'radau5'], default: 2, label: 'solver', style: 'segmented')",
     ],
     run: (args, _) {
       final rawOpts = args.raw('options');
@@ -169,6 +177,32 @@ final List<Command> interactiveCommands = [
         );
       }
 
+      List<String>? parseStringList(String paramName) {
+        final raw = args.raw(paramName);
+        if (raw == null) return null;
+        if (raw is! ListValue) {
+          throw ArgumentBindingException(
+            "select() '$paramName' must be a list of strings",
+          );
+        }
+        if (raw.elements.length != opts.length) {
+          throw ArgumentBindingException(
+            "select() '$paramName' length (${raw.elements.length}) must match options length (${opts.length})",
+          );
+        }
+        return [
+          for (final el in raw.elements)
+            if (el case StringValue(:final value))
+              value
+            else
+              el.toCanonicalText(),
+        ];
+      }
+
+      final labels = parseStringList('labels');
+      final groups = parseStringList('groups');
+      final style = args.stringVal('style');
+
       var defaultIndex = 0;
       final rawDef = args.raw('default');
       if (rawDef is ExprValue) {
@@ -180,7 +214,12 @@ final List<Command> interactiveCommands = [
         }
       } else if (rawDef is CalcValue) {
         final match = opts.indexOf(rawDef);
-        if (match >= 0) defaultIndex = match;
+        if (match >= 0) {
+          defaultIndex = match;
+        } else if (rawDef is StringValue && labels != null) {
+          final labelMatch = labels.indexOf(rawDef.value);
+          if (labelMatch >= 0) defaultIndex = labelMatch;
+        }
       }
 
       return SelectValue(
@@ -188,6 +227,36 @@ final List<Command> interactiveCommands = [
         options: opts,
         defaultIndex: defaultIndex,
         selectedIndex: defaultIndex,
+        labels: labels,
+        groups: groups,
+        style: style,
+        label: args.stringOrNull('label'),
+      );
+    },
+  ),
+  Command(
+    name: 'button',
+    category: CommandCategory.interactive,
+    signature: const FunctionSignature(
+      positional: [ParamSpec.optional('label', type: ParamType.string)],
+      named: [
+        ParamSpec.named('initial', type: ParamType.integer, defaultValue: 0),
+        ParamSpec.named('step', type: ParamType.integer, defaultValue: 1),
+      ],
+    ),
+    doc: 'Creates an interactive action button producing a reproducible integer counter that increments on each click.',
+    examples: [
+      "seed := button('Resample', initial: 42)",
+      "clicks := button('Add 10', initial: 0, step: 10)",
+    ],
+    run: (args, _) {
+      final initial = args.intVal('initial');
+      final step = args.intVal('step');
+      return ButtonValue(
+        key: '',
+        defaultValue: initial,
+        value: initial,
+        step: step,
         label: args.stringOrNull('label'),
       );
     },
