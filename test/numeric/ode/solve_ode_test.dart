@@ -633,4 +633,111 @@ void main() {
       check(bdf2LaterEvent.at(1.0)[0]).isCloseTo(1.0, 1e-6);
     });
   });
+
+  group('solveOde massMatrix and index-1 DAE', () {
+    test(
+      'solves nonsingular mass-matrix ODE across explicit and implicit methods',
+      () {
+        // M * y' = f(t, y) with M = [[2, 1], [1, 3]], true solution y = [e^-t, e^(-2t)].
+        final m = Matrix<double>.fromRows([
+          [2.0, 1.0],
+          [1.0, 3.0],
+        ]);
+        Vector<double> rhs(double t, Vector<double> y) =>
+            Vector<double>.fromList([
+              -2.0 * y[0] - 2.0 * y[1],
+              -y[0] - 6.0 * y[1],
+            ], type: DataType.float64);
+        final y0 = Vector<double>.fromList([1.0, 1.0], type: DataType.float64);
+
+        for (final method in OdeMethod.values) {
+          final sol = solveOde(
+            f: rhs,
+            t0: 0.0,
+            tEnd: 1.0,
+            y0: y0,
+            method: method,
+            massMatrix: m,
+            stepSize: 0.01,
+            relativeTolerance: 1e-7,
+            absoluteTolerance: 1e-9,
+          );
+          check(sol.converged, because: '$method').isTrue;
+          check(
+            sol.last[0],
+            because: '$method y0',
+          ).isCloseTo(math.exp(-1.0), 1e-4);
+          check(
+            sol.last[1],
+            because: '$method y1',
+          ).isCloseTo(math.exp(-2.0), 1e-4);
+        }
+      },
+    );
+
+    test('solves singular mass-matrix index-1 DAE with radau5 and bdf2', () {
+      // Index-1 DAE:
+      //   y0' = -y0 + y1
+      //   0   = y0^2 + y1 - 2   (algebraic constraint: y1 = 2 - y0^2)
+      // At t = 0: y0 = 1, y1 = 1 (consistent initial state).
+      final m = Matrix<double>.fromRows([
+        [1.0, 0.0],
+        [0.0, 0.0],
+      ]);
+      Vector<double> daeRhs(double t, Vector<double> y) =>
+          Vector<double>.fromList([
+            -y[0] + y[1],
+            y[0] * y[0] + y[1] - 2.0,
+          ], type: DataType.float64);
+      final y0 = Vector<double>.fromList([1.0, 1.0], type: DataType.float64);
+
+      // Reference scalar ODE y0' = -y0 + (2 - y0^2).
+      final ref = solveOde(
+        f: (t, y) => Vector<double>.fromList([
+          -y[0] + 2.0 - y[0] * y[0],
+        ], type: DataType.float64),
+        t0: 0.0,
+        tEnd: 1.5,
+        y0: Vector<double>.fromList([1.0], type: DataType.float64),
+        relativeTolerance: 1e-10,
+        absoluteTolerance: 1e-12,
+      );
+      final exactY0 = ref.last[0];
+      final exactY1 = 2.0 - exactY0 * exactY0;
+
+      for (final method in const [OdeMethod.radau5, OdeMethod.bdf2]) {
+        final sol = solveOde(
+          f: daeRhs,
+          t0: 0.0,
+          tEnd: 1.5,
+          y0: y0,
+          method: method,
+          massMatrix: m,
+          stepSize: 0.02,
+          relativeTolerance: 1e-7,
+          absoluteTolerance: 1e-9,
+        );
+        check(sol.converged, because: '$method').isTrue;
+        check(sol.last[0], because: '$method y0').isCloseTo(exactY0, 1e-4);
+        check(sol.last[1], because: '$method y1').isCloseTo(exactY1, 1e-4);
+        // Algebraic invariant holds along trajectory.
+        check(
+          sol.last[0] * sol.last[0] + sol.last[1] - 2.0,
+          because: '$method constraint',
+        ).isCloseTo(0.0, 1e-6);
+      }
+
+      // Singular massMatrix rejects explicit methods.
+      check(
+        () => solveOde(
+          f: daeRhs,
+          t0: 0.0,
+          tEnd: 1.0,
+          y0: y0,
+          method: OdeMethod.dormandPrince45,
+          massMatrix: m,
+        ),
+      ).throws<ArgumentError>();
+    });
+  });
 }

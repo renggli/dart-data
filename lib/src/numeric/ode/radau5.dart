@@ -27,6 +27,7 @@ Radau5RawResult solveRadau5({
   required double timeTol,
   required bool recordDense,
   Matrix<double> Function(double t, Vector<double> y)? jacobian,
+  Matrix<double>? massMatrix,
   List<OdeEvent> events = const [],
 }) {
   final tList = <double>[t0];
@@ -95,7 +96,9 @@ Radau5RawResult solveRadau5({
         final tStage = currentTime + c[s] * step;
         return prevSegment.evaluate(tStage) - y;
       }
-      return f0.scale(c[s] * step);
+      return massMatrix != null
+          ? Vector<double>.filled(dim, 0.0, type: DataType.float64)
+          : f0.scale(c[s] * step);
     });
 
     final needJac = cachedJac == null;
@@ -120,11 +123,15 @@ Radau5RawResult solveRadau5({
           final coef = -step * a[s][j];
           for (var r = 0; r < dim; r++) {
             for (var col = 0; col < dim; col++) {
-              final id = (s == j && r == col) ? 1.0 : 0.0;
+              final massEntry = s == j
+                  ? (massMatrix != null
+                        ? massMatrix.getUnchecked(r, col)
+                        : (r == col ? 1.0 : 0.0))
+                  : 0.0;
               sysMat.setUnchecked(
                 s * dim + r,
                 j * dim + col,
-                id + coef * cachedJac.getUnchecked(r, col),
+                massEntry + coef * cachedJac.getUnchecked(r, col),
               );
             }
           }
@@ -132,8 +139,10 @@ Radau5RawResult solveRadau5({
       }
       cachedStageLu = LuDecomposition<double>(sysMat);
       final errMat = Matrix<double>.generate(dim, dim, (r, col) {
-        final id = r == col ? 1.0 : 0.0;
-        return id - step * gamma * cachedJac!.getUnchecked(r, col);
+        final massEntry = massMatrix != null
+            ? massMatrix.getUnchecked(r, col)
+            : (r == col ? 1.0 : 0.0);
+        return massEntry - step * gamma * cachedJac!.getUnchecked(r, col);
       }, type: DataType.float64);
       cachedErrLu = LuDecomposition<double>(errMat);
       luStep = step;
@@ -169,12 +178,13 @@ Radau5RawResult solveRadau5({
       final rhs = Vector<double>.filled(3 * dim, 0.0, type: DataType.float64);
       var finiteRhs = true;
       for (var s = 0; s < 3; s++) {
+        final mz = massMatrix != null ? massMatrix.apply(z[s]) : z[s];
         for (var i = 0; i < dim; i++) {
           final sumAf =
               a[s][0] * fStages[0].getUnchecked(i) +
               a[s][1] * fStages[1].getUnchecked(i) +
               a[s][2] * fStages[2].getUnchecked(i);
-          final val = step * sumAf - z[s].getUnchecked(i);
+          final val = step * sumAf - mz.getUnchecked(i);
           if (!val.isFinite) {
             finiteRhs = false;
             break;
@@ -233,11 +243,13 @@ Radau5RawResult solveRadau5({
       continue;
     }
 
-    // Embedded L-stable error estimate: E * err = gamma*h*f0 + e1*z1 + e2*z2 + e3*z3
-    final errRhs = (f0.scale(gamma * step))
-      ..addScaled(z[0], e1)
+    // Embedded L-stable error estimate:
+    // (M - gamma*h*J) * err = gamma*h*f0 + M * (e1*z1 + e2*z2 + e3*z3).
+    final zComb = (z[0].scale(e1))
       ..addScaled(z[1], e2)
       ..addScaled(z[2], e3);
+    final errRhs = (f0.scale(gamma * step))
+      ..addScaled(massMatrix != null ? massMatrix.apply(zComb) : zComb, 1.0);
     final errVec = cachedErrLu.solveVector(errRhs);
 
     final yNext = y + z[2];

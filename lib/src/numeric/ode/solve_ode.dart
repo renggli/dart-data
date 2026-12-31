@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../../linear/decomposition/lu.dart';
 import '../../linear/matrix.dart';
 import '../../linear/vector.dart';
 import '../../type/data_type.dart';
@@ -27,6 +28,10 @@ import 'radau5.dart';
 ///   optionally halt integration at terminal events.
 /// - Pass [jacobian] to supply analytical Jacobians for implicit solvers
 ///   ([OdeMethod.bdf2], [OdeMethod.radau5]).
+/// - Pass [massMatrix] `M` to solve mass-matrix ODEs and index-1 DAEs
+///   `M * dy/dt = f(t, y)`. Singular mass matrices (algebraic constraints) are
+///   supported directly by implicit methods ([OdeMethod.radau5] and
+///   [OdeMethod.bdf2]).
 /// - Pass [tEval] to sample the solution at requested time coordinates.
 OdeSolution solveOde({
   required Vector<double> Function(double t, Vector<double> y) f,
@@ -44,6 +49,7 @@ OdeSolution solveOde({
   bool denseOutput = false,
   List<OdeEvent> events = const [],
   Matrix<double> Function(double t, Vector<double> y)? jacobian,
+  Matrix<double>? massMatrix,
 }) {
   if (!t0.isFinite) {
     throw ArgumentError.value(t0, 't0', 'Must be finite');
@@ -101,6 +107,22 @@ OdeSolution solveOde({
     );
   }
 
+  if (massMatrix != null) {
+    final dim = y0.length;
+    if (massMatrix.rowCount != dim || massMatrix.columnCount != dim) {
+      throw ArgumentError(
+        'massMatrix must be $dim x $dim, got ${massMatrix.rowCount} x ${massMatrix.columnCount}.',
+      );
+    }
+    for (var r = 0; r < dim; r++) {
+      for (var c = 0; c < dim; c++) {
+        if (!massMatrix.getUnchecked(r, c).isFinite) {
+          throw ArgumentError('massMatrix entries must be finite.');
+        }
+      }
+    }
+  }
+
   final timeSpan = (tEnd - t0).abs();
   final timeTol = timeSpan == 0.0
       ? 0.0
@@ -110,9 +132,21 @@ OdeSolution solveOde({
         );
   final needSegments = denseOutput || tEval != null;
 
+  var effF = f;
+  if (massMatrix != null &&
+      (method == OdeMethod.rk4 || method == OdeMethod.dormandPrince45)) {
+    final lu = LuDecomposition<double>(massMatrix);
+    if (!lu.isNonsingular) {
+      throw ArgumentError(
+        'Singular massMatrix (DAE) requires an implicit OdeMethod (radau5 or bdf2).',
+      );
+    }
+    effF = (t, y) => lu.solveVector(f(t, y));
+  }
+
   final raw = switch (method) {
     OdeMethod.rk4 => _rk4(
-      f: f,
+      f: effF,
       t0: t0,
       tEnd: tEnd,
       y0: y0,
@@ -123,7 +157,7 @@ OdeSolution solveOde({
       events: events,
     ),
     OdeMethod.dormandPrince45 => _rk45(
-      f: f,
+      f: effF,
       t0: t0,
       tEnd: tEnd,
       y0: y0,
@@ -151,6 +185,7 @@ OdeSolution solveOde({
       timeTol: timeTol,
       recordDense: needSegments,
       jacobian: jacobian,
+      massMatrix: massMatrix,
       events: events,
     ),
     OdeMethod.radau5 => solveRadau5(
@@ -167,6 +202,7 @@ OdeSolution solveOde({
       timeTol: timeTol,
       recordDense: needSegments,
       jacobian: jacobian,
+      massMatrix: massMatrix,
       events: events,
     ),
   };
@@ -592,6 +628,7 @@ _SolverResult _bdf2({
   required bool recordDense,
   required List<OdeEvent> events,
   Matrix<double> Function(double t, Vector<double> y)? jacobian,
+  Matrix<double>? massMatrix,
   int maxNewtonIters = 20,
 }) {
   final tList = <double>[t0];
@@ -626,14 +663,16 @@ _SolverResult _bdf2({
     }
     final t1 = truncated ? tEnd : currentTime + step;
     final f0 = f(currentTime, y0);
-    var y1 = y0 + f0.scale(step);
-    final gamma = step * 0.5;
+    var y1 = massMatrix != null ? y0.copy() : y0 + f0.scale(step);
+    final gamma = massMatrix != null ? step : step * 0.5;
 
     var stepConverged = false;
     Matrix<double>? mat;
     for (var iter = 0; iter < maxNewtonIters; iter++) {
       final f1 = f(t1, y1);
-      final residual = y1 - y0 - (f0 + f1).scale(gamma);
+      final residual = massMatrix != null
+          ? massMatrix.apply(y1 - y0) - f1.scale(gamma)
+          : y1 - y0 - (f0 + f1).scale(gamma);
       final resNorm = residual.norm();
       if (!resNorm.isFinite) break;
       final newtonTol =
@@ -648,8 +687,10 @@ _SolverResult _bdf2({
             jacobian?.call(t1, y1) ??
             calculus.jacobian((v) => f(t1, v), y1, step: 1e-6);
         mat = Matrix<double>.generate(dim, dim, (r, c) {
-          final id = r == c ? 1.0 : 0.0;
-          return id - gamma * jac.getUnchecked(r, c);
+          final mEntry = massMatrix != null
+              ? massMatrix.getUnchecked(r, c)
+              : (r == c ? 1.0 : 0.0);
+          return mEntry - gamma * jac.getUnchecked(r, c);
         }, type: DataType.float64);
       }
 
@@ -816,16 +857,20 @@ _SolverResult _bdf2({
           calculus.jacobian((v) => f(tNext, v), yPredictor, step: 1e-6);
       cachedGamma = gamma;
       cachedMat = Matrix<double>.generate(dim, dim, (r, c) {
-        final id = r == c ? 1.0 : 0.0;
-        return id - gamma * jac.getUnchecked(r, c);
+        final mEntry = massMatrix != null
+            ? massMatrix.getUnchecked(r, c)
+            : (r == c ? 1.0 : 0.0);
+        return mEntry - gamma * jac.getUnchecked(r, c);
       }, type: DataType.float64);
     }
 
     var stepConverged = false;
     for (var iter = 0; iter < maxNewtonIters; iter++) {
       final fNext = f(tNext, yNext);
+      final stateDiff = yNext - yN.scale(alpha) + yPrev.scale(beta);
       final residual =
-          yNext - yN.scale(alpha) + yPrev.scale(beta) - fNext.scale(gamma);
+          (massMatrix != null ? massMatrix.apply(stateDiff) : stateDiff) -
+          fNext.scale(gamma);
       final resNorm = residual.norm();
       if (!resNorm.isFinite) break;
       final newtonTol =
@@ -840,8 +885,10 @@ _SolverResult _bdf2({
             jacobian?.call(tNext, yNext) ??
             calculus.jacobian((v) => f(tNext, v), yNext, step: 1e-6);
         cachedMat = Matrix<double>.generate(dim, dim, (r, c) {
-          final id = r == c ? 1.0 : 0.0;
-          return id - gamma * jac.getUnchecked(r, c);
+          final mEntry = massMatrix != null
+              ? massMatrix.getUnchecked(r, c)
+              : (r == c ? 1.0 : 0.0);
+          return mEntry - gamma * jac.getUnchecked(r, c);
         }, type: DataType.float64);
       }
 

@@ -29,8 +29,10 @@
 ///   coordinate grids and discontinuity-aware adaptive curve samples.
 /// - **Differential Equations**: [solveOde] with [OdeMethod]
 ///   ([OdeMethod.dormandPrince45], [OdeMethod.rk4], [OdeMethod.bdf2],
-///   [OdeMethod.radau5]), root-finding [OdeEvent]s ([OdeEventOccurrence]), and
-///   continuous dense evaluation (`OdeSolution.at`).
+///   [OdeMethod.radau5]), mass-matrix / index-1 DAE support (`M * y' = f(t, y)`),
+///   root-finding [OdeEvent]s ([OdeEventOccurrence]), continuous dense
+///   evaluation (`OdeSolution.at`), and two-point boundary-value solver
+///   [solveBvp] ([BvpSolution]).
 /// - **Interpolation**: 1D linear ([LinearInterpolation]), cubic spline
 ///   ([CubicSpline]), monotonic cubic ([PchipInterpolation]), and 2D bilinear
 ///   ([BilinearInterpolation]) / bicubic ([BicubicInterpolation]).
@@ -75,6 +77,7 @@
 /// @docImport 'src/numeric/interpolation/pchip.dart';
 /// @docImport 'src/numeric/ode/ode_event.dart';
 /// @docImport 'src/numeric/ode/ode_method.dart';
+/// @docImport 'src/numeric/ode/solve_bvp.dart';
 /// @docImport 'src/numeric/ode/solve_ode.dart';
 /// @docImport 'src/numeric/optimization/linear_program.dart';
 /// @docImport 'src/numeric/optimization/minimize.dart';
@@ -106,6 +109,7 @@ export 'src/numeric/interpolation/step.dart';
 export 'src/numeric/ode/ode_event.dart';
 export 'src/numeric/ode/ode_method.dart';
 export 'src/numeric/ode/ode_solution.dart';
+export 'src/numeric/ode/solve_bvp.dart';
 export 'src/numeric/ode/solve_ode.dart';
 export 'src/numeric/optimization/linear_program.dart';
 export 'src/numeric/optimization/minimize.dart';
