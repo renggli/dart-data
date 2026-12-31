@@ -1,0 +1,136 @@
+import 'package:checks/checks.dart';
+import 'package:data/symbolic.dart';
+import 'package:test/scaffolding.dart';
+
+void main() {
+  group('FourierTransformExtension.fourierTransform', () {
+    test('transforms Gaussians and shifted Gaussians', () {
+      final f1 = Expr.parse('exp(-t^2)');
+      final fw1 = f1.fourierTransform('t', 'w');
+      check((fw1 - Expr.parse('sqrt(pi) * exp(-w^2 / 4)')).simplify())
+          .equals(IntegerNumber.zero);
+
+      const posA = Assumptions(domains: {'a': VariableDomain.positive});
+      final f2 = Expr.parse('exp(-a * t^2)');
+      final fw2 = f2.fourierTransform('t', 'w', assumptions: posA);
+      check(
+        (fw2 - Expr.parse('sqrt(pi / a) * exp(-w^2 / (4 * a))')).simplify(
+          assumptions: posA,
+        ),
+      ).equals(IntegerNumber.zero);
+    });
+
+    test('transforms bilateral decaying exponentials and Lorentzians', () {
+      const posA = Assumptions(domains: {'a': VariableDomain.positive});
+
+      final expAbs = Expr.parse('exp(-a * abs(t))');
+      final fExpAbs = expAbs.fourierTransform('t', 'w', assumptions: posA);
+      check(
+        (fExpAbs - Expr.parse('2 * a / (a^2 + w^2)')).simplify(
+          assumptions: posA,
+        ),
+      ).equals(IntegerNumber.zero);
+
+      final lorentz = Expr.parse('1 / (a^2 + t^2)');
+      final fLorentz = lorentz.fourierTransform('t', 'w', assumptions: posA);
+      check(
+        (fLorentz - Expr.parse('pi / a * exp(-a * abs(w))')).simplify(
+          assumptions: posA,
+        ),
+      ).equals(IntegerNumber.zero);
+    });
+
+    test(
+      'handles frequency modulation, cosine modulation, and t^n weighting',
+      () {
+        final modulated = Expr.parse('exp(i * 3 * t) * exp(-t^2)');
+        final fMod = modulated.fourierTransform('t', 'w');
+        check(
+          (fMod - Expr.parse('sqrt(pi) * exp(-(w - 3)^2 / 4)'))
+              .expand()
+              .simplify(),
+        ).equals(IntegerNumber.zero);
+
+        final cosMod = Expr.parse('cos(2 * t) * exp(-abs(t))');
+        final fCos = cosMod.fourierTransform('t', 'w');
+        final expectedCos = Expr.parse(
+          '1 / (1 + (w - 2)^2) + 1 / (1 + (w + 2)^2)',
+        );
+        check((fCos - expectedCos).together().simplify())
+            .equals(IntegerNumber.zero);
+
+        final tGauss = Expr.parse('t * exp(-t^2)');
+        final fTGauss = tGauss.fourierTransform('t', 'w');
+        check(
+          (fTGauss - Expr.parse('-i * w * sqrt(pi) / 2 * exp(-w^2 / 4)'))
+              .simplify(),
+        ).equals(IntegerNumber.zero);
+      },
+    );
+
+    test('transforms rectangular pulse, sinc, and causal exponential', () {
+      const t = Variable('t');
+      final rect = Piecewise([
+        (
+          relation: Relational.lessEqual(Fn.abs(t), IntegerNumber.of(2)),
+          expr: IntegerNumber.one,
+        ),
+      ], otherwise: IntegerNumber.zero);
+      final fRect = rect.fourierTransform('t', 'w');
+      check((fRect - Expr.parse('2 * sin(2 * w) / w')).simplify())
+          .equals(IntegerNumber.zero);
+
+      final sinc = Expr.parse('sin(3 * t) / t');
+      final fSinc = sinc.fourierTransform('t', 'w');
+      check(fSinc).isA<Piecewise>();
+      final pw = fSinc as Piecewise;
+      check(pw.branches.single.expr).equals(Constant.pi);
+
+      final causal = Piecewise([
+        (
+          relation: Relational.greaterEqual(t, IntegerNumber.zero),
+          expr: Expr.parse('exp(-2 * t)'),
+        ),
+      ], otherwise: IntegerNumber.zero);
+      final fCausal = causal.fourierTransform('t', 'w');
+      check((fCausal - Expr.parse('1 / (2 + i * w)')).simplify())
+          .equals(IntegerNumber.zero);
+    });
+
+    test('returns unevaluated Integral when no closed form is known', () {
+      final unknown = Fn.symbolic('g', [const Variable('t')]);
+      final res = unknown.fourierTransform('t', 'w');
+      check(res).isA<Integral>();
+    });
+
+    test('throws ArgumentError when time and frequency variables collide', () {
+      check(() => Expr.parse('exp(-t^2)').fourierTransform('t', 't'))
+          .throws<ArgumentError>();
+      check(() => Expr.parse('exp(-w^2)').inverseFourierTransform('w', 'w'))
+          .throws<ArgumentError>();
+    });
+  });
+
+  group('FourierTransformExtension.inverseFourierTransform', () {
+    test('inverts Gaussian, Lorentzian, and causal frequency responses', () {
+      final g = Expr.parse('sqrt(pi) * exp(-w^2 / 4)');
+      final invG = g.inverseFourierTransform('w', 't');
+      check((invG - Expr.parse('exp(-t^2)')).simplify())
+          .equals(IntegerNumber.zero);
+
+      const posA = Assumptions(domains: {'a': VariableDomain.positive});
+      final lor = Expr.parse('2 * a / (a^2 + w^2)');
+      final invLor = lor.inverseFourierTransform('w', 't', assumptions: posA);
+      check(
+        (invLor - Expr.parse('exp(-a * abs(t))')).simplify(assumptions: posA),
+      ).equals(IntegerNumber.zero);
+
+      final onePole = Expr.parse('1 / (2 + i * w)');
+      final invOnePole = onePole.inverseFourierTransform('w', 't');
+      check(invOnePole).isA<Piecewise>();
+      final pw = invOnePole as Piecewise;
+      check((pw.branches.single.expr - Expr.parse('exp(-2 * t)')).simplify())
+          .equals(IntegerNumber.zero);
+    });
+  });
+}

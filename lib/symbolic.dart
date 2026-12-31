@@ -25,7 +25,9 @@
 ///   and [PuiseuxSeriesExtension.toPuiseuxSeries], and closed-form
 ///   [SummationExtension.sum] / `product`, and
 ///   [LaplaceTransformExtension.laplaceTransform] /
-///   [LaplaceTransformExtension.inverseLaplaceTransform].
+///   [LaplaceTransformExtension.inverseLaplaceTransform], and
+///   [FourierTransformExtension.fourierTransform] /
+///   [FourierTransformExtension.inverseFourierTransform].
 /// - **Multivariable & Symbolic Linear Algebra**: [MultivariableExtension]
 ///   computes `gradient`, `hessian`, and [MultivariableIterableExtension.jacobian]
 ///   over `Vector<Expr>` and `Matrix<Expr>` using [ExprField] / [ExprDataType];
@@ -62,6 +64,7 @@
 /// @docImport 'src/symbolic/assumptions.dart' show Assumptions, VariableBounds;
 /// @docImport 'src/symbolic/ast.dart';
 /// @docImport 'src/symbolic/calculus/differentiation.dart' show DifferentiationExtension;
+/// @docImport 'src/symbolic/calculus/fourier.dart' show FourierTransformExtension;
 /// @docImport 'src/symbolic/calculus/integration/integration.dart' show IntegrationExtension;
 /// @docImport 'src/symbolic/calculus/laplace.dart' show LaplaceTransformExtension;
 /// @docImport 'src/symbolic/calculus/limit.dart' show LimitExtension;
@@ -130,6 +133,7 @@ export 'src/symbolic/ast.dart'
         realScalarValue;
 export 'src/symbolic/calculus/differentiation.dart'
     show DifferentiationExtension;
+export 'src/symbolic/calculus/fourier.dart' show FourierTransformExtension;
 export 'src/symbolic/calculus/integration/integration.dart'
     show IntegrationBound, IntegrationExtension;
 export 'src/symbolic/calculus/laplace.dart' show LaplaceTransformExtension;
