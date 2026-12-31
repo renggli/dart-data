@@ -50,4 +50,15 @@ void main() {
       check(math.pow(zeroANegB.cs, 2) + math.pow(zeroANegB.sn, 2)).equals(1.0);
     });
   });
+
+  group('intGcd', () {
+    test('computes non-negative greatest common divisor', () {
+      check(intGcd(48, 18)).equals(6);
+      check(intGcd(-48, 18)).equals(6);
+      check(intGcd(48, -18)).equals(6);
+      check(intGcd(0, 5)).equals(5);
+      check(intGcd(5, 0)).equals(5);
+      check(intGcd(0, 0)).equals(0);
+    });
+  });
 }

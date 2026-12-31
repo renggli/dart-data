@@ -1,5 +1,6 @@
 import 'package:more/number.dart';
 
+import '../../shared/types.dart';
 import '../data_type.dart';
 import '../types/object.dart';
 
@@ -22,7 +23,7 @@ DataType<T> fromInstance<T>(T instance) {
 DataType<T> fromIterable<T>(Iterable<T> iterable) {
   if (T == int) return DataType.integer as DataType<T>;
   if (T == double) return DataType.float as DataType<T>;
-  if (_isGeneralType<T>()) {
+  if (isGeneralType<T>()) {
     var hasNull = _isNullableType<T>();
     DataType<Object?>? candidate;
     for (final element in iterable) {
@@ -51,12 +52,7 @@ DataType<T> fromIterable<T>(Iterable<T> iterable) {
   return fromType<T>();
 }
 
-bool _isGeneralType<T>() =>
-    T == Object || T == dynamic || _typeOf<T>() == _typeOf<Object?>();
-
 bool _isNullableType<T>() => T != dynamic && null is T;
-
-Type _typeOf<T>() => T;
 
 typedef _NullableInt = int?;
 typedef _NullableDouble = double?;

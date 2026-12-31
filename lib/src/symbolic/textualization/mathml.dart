@@ -30,6 +30,12 @@ extension PowerSeriesMathMlExtension on PowerSeries {
           .toMathMl(display: display, root: root, decimalPlaces: decimalPlaces);
 }
 
+const _mathMlParens = ParenFormatter(
+  render: _toMathMl,
+  open: '<mrow><mo>(</mo>',
+  close: '<mo>)</mo></mrow>',
+);
+
 String _toMathMl(Expr expr, int decimalPlaces) => switch (expr) {
   Variable(:final name) => _formatVariableMathMl(name),
   Constant(:final name, :final mathMl) =>
@@ -59,7 +65,12 @@ String _toMathMl(Expr expr, int decimalPlaces) => switch (expr) {
   Call(:final spec, :final args) =>
     spec is SymbolicFunctionSpec
         ? '<mrow>${_formatVariableMathMl(spec.name)}<mo>(</mo>${args.map((a) => _toMathMl(a, decimalPlaces)).join('<mo>,</mo>')}<mo>)</mo></mrow>'
-        : spec.formatMathMl(args, decimalPlaces, _toMathMl, _formatPowBase),
+        : spec.formatMathMl(
+            args,
+            decimalPlaces,
+            _toMathMl,
+            _mathMlParens.powBase,
+          ),
   OrderTerm(:final variable, :final order, :final point) =>
     _formatOrderTermMathMl(variable, order, point, decimalPlaces),
   Relational(:final op, :final left, :final right) =>
@@ -71,7 +82,7 @@ String _toMathMl(Expr expr, int decimalPlaces) => switch (expr) {
         '</mtable></mrow>',
   Integral(:final integrand, :final variable, :final lower, :final upper) => () {
     final vMathMl = _formatVariableMathMl(variable);
-    final body = _formatMulRight(integrand, decimalPlaces);
+    final body = _mathMlParens.mulRight(integrand, decimalPlaces);
     return lower != null && upper != null
         ? '<mrow><msubsup><mo>&#x222B;</mo>${_toMathMl(lower, decimalPlaces)}${_toMathMl(upper, decimalPlaces)}</msubsup>$body<mspace width="thinmathspace"/><mi>d</mi>$vMathMl</mrow>'
         : '<mrow><mo>&#x222B;</mo>$body<mspace width="thinmathspace"/><mi>d</mi>$vMathMl</mrow>';
@@ -81,7 +92,8 @@ String _toMathMl(Expr expr, int decimalPlaces) => switch (expr) {
     final diffOp = order == 1
         ? '<mfrac><mi>d</mi><mrow><mi>d</mi>$vMathMl</mrow></mfrac>'
         : '<mfrac><msup><mi>d</mi><mn>$order</mn></msup><mrow><mi>d</mi><msup>$vMathMl<mn>$order</mn></msup></mrow></mfrac>';
-    final base = '<mrow>$diffOp${_formatMulRight(expr, decimalPlaces)}</mrow>';
+    final base =
+        '<mrow>$diffOp${_mathMlParens.mulRight(expr, decimalPlaces)}</mrow>';
     if (point != null) {
       return '<mrow><msub><mrow>$base<mo>|</mo></mrow><mrow>$vMathMl<mo>=</mo>${_toMathMl(point, decimalPlaces)}</mrow></msub></mrow>';
     }
@@ -96,14 +108,14 @@ String _toMathMl(Expr expr, int decimalPlaces) => switch (expr) {
       LimitDirection.fromBelow =>
         '<msup>${_toMathMl(point, decimalPlaces)}<mo>&#x2212;</mo></msup>',
     };
-    return '<mrow><munder><mo movablelimits="false">lim</mo><mrow>$vMathMl<mo>&#x2192;</mo>$ptMathMl</mrow></munder>${_formatMulRight(expr, decimalPlaces)}</mrow>';
+    return '<mrow><munder><mo movablelimits="false">lim</mo><mrow>$vMathMl<mo>&#x2192;</mo>$ptMathMl</mrow></munder>${_mathMlParens.mulRight(expr, decimalPlaces)}</mrow>';
   }(),
   Sum(:final expr, :final variable, :final lower, :final upper) =>
-    '<mrow><munderover><mo movablelimits="false">&#x2211;</mo><mrow>${_formatVariableMathMl(variable)}<mo>=</mo>${_toMathMl(lower, decimalPlaces)}</mrow>${_toMathMl(upper, decimalPlaces)}</munderover>${_formatMulRight(expr, decimalPlaces)}</mrow>',
+    '<mrow><munderover><mo movablelimits="false">&#x2211;</mo><mrow>${_formatVariableMathMl(variable)}<mo>=</mo>${_toMathMl(lower, decimalPlaces)}</mrow>${_toMathMl(upper, decimalPlaces)}</munderover>${_mathMlParens.mulRight(expr, decimalPlaces)}</mrow>',
   Product(:final expr, :final variable, :final lower, :final upper) =>
-    '<mrow><munderover><mo movablelimits="false">&#x220F;</mo><mrow>${_formatVariableMathMl(variable)}<mo>=</mo>${_toMathMl(lower, decimalPlaces)}</mrow>${_toMathMl(upper, decimalPlaces)}</munderover>${_formatMulRight(expr, decimalPlaces)}</mrow>',
+    '<mrow><munderover><mo movablelimits="false">&#x220F;</mo><mrow>${_formatVariableMathMl(variable)}<mo>=</mo>${_toMathMl(lower, decimalPlaces)}</mrow>${_toMathMl(upper, decimalPlaces)}</munderover>${_mathMlParens.mulRight(expr, decimalPlaces)}</mrow>',
   RootSum(:final polynomial, :final variable, :final body) =>
-    '<mrow><munder><mo movablelimits="false">&#x2211;</mo><mrow>${_formatVariableMathMl(variable)}<mo>:</mo>${_toMathMl(polynomial, decimalPlaces)}<mo>=</mo><mn>0</mn></mrow></munder>${_formatMulRight(body, decimalPlaces)}</mrow>',
+    '<mrow><munder><mo movablelimits="false">&#x2211;</mo><mrow>${_formatVariableMathMl(variable)}<mo>:</mo>${_toMathMl(polynomial, decimalPlaces)}<mo>=</mo><mn>0</mn></mrow></munder>${_mathMlParens.mulRight(body, decimalPlaces)}</mrow>',
 };
 
 String _formatComplexMathMl(ComplexNumber c, int decimalPlaces) {
@@ -145,7 +157,7 @@ String _formatAddMathMl(List<Expr> terms, int decimalPlaces) {
         if (stripLeadingNegative(term) case final stripped?) {
           buffer
             ..write('<mo>&#x2212;</mo>')
-            ..write(_formatSubRight(stripped, decimalPlaces));
+            ..write(_mathMlParens.subRight(stripped, decimalPlaces));
         } else {
           buffer
             ..write('<mo>+</mo>')
@@ -197,7 +209,7 @@ String _formatMulProductMathMl(List<Expr> factors, int decimalPlaces) {
         [final single] => single,
         _ => Mul.raw(rest),
       };
-      return '<mrow><mo form="prefix">&#x2212;</mo>${_formatNegOperand(operand, decimalPlaces)}</mrow>';
+      return '<mrow><mo form="prefix">&#x2212;</mo>${_mathMlParens.negOperand(operand, decimalPlaces)}</mrow>';
     default:
       final buffer = StringBuffer('<mrow>');
       var firstFactor = factors.first;
@@ -205,7 +217,7 @@ String _formatMulProductMathMl(List<Expr> factors, int decimalPlaces) {
         buffer.write('<mo form="prefix">&#x2212;</mo>');
         firstFactor = n.neg();
       }
-      buffer.write(_formatMulLeft(firstFactor, decimalPlaces));
+      buffer.write(_mathMlParens.mulLeft(firstFactor, decimalPlaces));
 
       for (var i = 1; i < factors.length; i++) {
         final prev = i == 1 ? firstFactor : factors[i - 1];
@@ -213,7 +225,7 @@ String _formatMulProductMathMl(List<Expr> factors, int decimalPlaces) {
         final sep = canOmitMulDot(prev, curr) ? '' : '<mo>&#x22c5;</mo>';
         buffer
           ..write(sep)
-          ..write(_formatMulRight(curr, decimalPlaces));
+          ..write(_mathMlParens.mulRight(curr, decimalPlaces));
       }
       buffer.write('</mrow>');
       return buffer.toString();
@@ -240,7 +252,7 @@ String _formatOrderTermMathMl(
   final stripped = stripLeadingNegative(point);
   final diff = stripped != null
       ? '<mrow>$varMl<mo>+</mo>${_toMathMl(stripped, decimalPlaces)}</mrow>'
-      : '<mrow>$varMl<mo>&#x2212;</mo>${_formatSubRight(point, decimalPlaces)}</mrow>';
+      : '<mrow>$varMl<mo>&#x2212;</mo>${_mathMlParens.subRight(point, decimalPlaces)}</mrow>';
   if (order == 1) {
     return '<mrow><mi>O</mi><mo>(</mo>$diff<mo>)</mo></mrow>';
   }
@@ -269,31 +281,8 @@ String _formatPow(Expr base, Expr exponent, int decimalPlaces) {
   )) {
     return '<mrow><msup><mi>$name</mi>${_toMathMl(exponent, decimalPlaces)}</msup><mo>(</mo>${_toMathMl(argument, decimalPlaces)}<mo>)</mo></mrow>';
   }
-  return '<msup>${_formatPowBase(base, decimalPlaces)}${_toMathMl(exponent, decimalPlaces)}</msup>';
+  return '<msup>${_mathMlParens.powBase(base, decimalPlaces)}${_toMathMl(exponent, decimalPlaces)}</msup>';
 }
-
-String _formatSubRight(Expr right, int decimalPlaces) =>
-    needsSubRightParens(right)
-    ? '<mrow><mo>(</mo>${_toMathMl(right, decimalPlaces)}<mo>)</mo></mrow>'
-    : _toMathMl(right, decimalPlaces);
-
-String _formatMulLeft(Expr left, int decimalPlaces) => needsMulLeftParens(left)
-    ? '<mrow><mo>(</mo>${_toMathMl(left, decimalPlaces)}<mo>)</mo></mrow>'
-    : _toMathMl(left, decimalPlaces);
-
-String _formatMulRight(Expr right, int decimalPlaces) =>
-    needsMulRightParens(right)
-    ? '<mrow><mo>(</mo>${_toMathMl(right, decimalPlaces)}<mo>)</mo></mrow>'
-    : _toMathMl(right, decimalPlaces);
-
-String _formatPowBase(Expr base, int decimalPlaces) => needsPowBaseParens(base)
-    ? '<mrow><mo>(</mo>${_toMathMl(base, decimalPlaces)}<mo>)</mo></mrow>'
-    : _toMathMl(base, decimalPlaces);
-
-String _formatNegOperand(Expr expr, int decimalPlaces) =>
-    needsNegOperandParens(expr)
-    ? '<mrow><mo>(</mo>${_toMathMl(expr, decimalPlaces)}<mo>)</mo></mrow>'
-    : _toMathMl(expr, decimalPlaces);
 
 String _escapeXml(String text) => text
     .replaceAll('&', '&amp;')

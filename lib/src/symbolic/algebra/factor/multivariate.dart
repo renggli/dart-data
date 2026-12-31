@@ -499,17 +499,11 @@ Expr? _factorQuadraticInVar(
     factorExpr(a, assumptions: assumptions),
   ]);
   final result = cancelFactoredFraction(prod, fourA);
-  if (result == Constant.undefined || _hasNegativePowerFactor(result)) {
+  if (result == Constant.undefined || hasNegativePowerFactor(result)) {
     return null;
   }
   return result;
 }
-
-bool _hasNegativePowerFactor(Expr expr) => switch (expr) {
-  Pow(exponent: RealNumeric(isNegative: true)) => true,
-  Mul(:final factors) => factors.any(_hasNegativePowerFactor),
-  _ => false,
-};
 
 Expr? _factorHomogeneousBivariate(
   Expr expanded,

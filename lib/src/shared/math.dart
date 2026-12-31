@@ -23,3 +23,16 @@ double hypot(double a, double b) {
   final r = hypot(a, b);
   return (cs: a / r, sn: b / r);
 }
+
+/// Computes the non-negative greatest common divisor of two integers [a] and
+/// [b] using the Euclidean algorithm.
+int intGcd(int a, int b) {
+  var x = a < 0 ? -a : a;
+  var y = b < 0 ? -b : b;
+  while (y != 0) {
+    final t = x % y;
+    x = y;
+    y = t;
+  }
+  return x;
+}

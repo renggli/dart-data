@@ -696,7 +696,12 @@ Expr? tryRationalTrigSubstitution(
       }
     }
     if (!isIntegrationBudgetExhausted()) {
-      final tanInner = _findSingleLinearTanInner(expr, variable);
+      final tanInner = collectAffineTrigInner(
+        expr,
+        variable,
+        requireTan: true,
+        requireIntegerPow: false,
+      );
       if (tanInner != null) {
         final kTan = tanInner.matchLinear(variable)!.a;
         final tName = freshIntegrationVar('_rt', expr, variable, depth);
@@ -1137,53 +1142,6 @@ Expr? tryHyperbolicRationalSubstitution(
   return wInt
       .substitute(wName, Pow.of(Constant.e, inner))
       .simplify(assumptions: assumptions);
-}
-
-Expr? _findSingleLinearTanInner(Expr expr, String variable) {
-  Expr? found;
-  var hasTan = false;
-  var valid = true;
-  void scan(Expr n) {
-    if (!valid || !n.dependsOn(variable)) return;
-    switch (n) {
-      case Call(id: FunctionId.tan, args: [final expr]):
-        if (expr.matchLinear(variable) == null) {
-          valid = false;
-          return;
-        }
-        hasTan = true;
-        if (found == null) {
-          found = expr;
-        } else if (found != expr) {
-          valid = false;
-        }
-      case Call(id: FunctionId.sin || FunctionId.cos, args: [final expr]):
-        if (expr.matchLinear(variable) == null) {
-          valid = false;
-          return;
-        }
-        if (found == null) {
-          found = expr;
-        } else if (found != expr) {
-          valid = false;
-        }
-      case Add(:final terms):
-        for (final t in terms) {
-          scan(t);
-        }
-      case Mul(:final factors):
-        for (final f in factors) {
-          scan(f);
-        }
-      case Pow(:final base, :final exponent) when !exponent.dependsOn(variable):
-        scan(base);
-      default:
-        valid = false;
-    }
-  }
-
-  scan(expr);
-  return (valid && hasTan) ? found : null;
 }
 
 ({Expr scale, int sinhExp, int coshExp, Expr? inner})? _extractHypPowers(

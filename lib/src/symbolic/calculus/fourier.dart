@@ -8,6 +8,7 @@ import '../functions/fn.dart';
 import '../oracle/domain_oracle.dart';
 import '../oracle/zero_equivalence.dart';
 import 'differentiation.dart';
+import 'integration/definite.dart';
 import 'integration/integration.dart';
 import 'linear_form.dart';
 
@@ -75,7 +76,8 @@ Expr _fourierTransform(
   final realAssumptions = assumptions.withReal(timeVar).withReal(freqVar);
   final node = expr.simplify(assumptions: realAssumptions);
   final direct = _fourierCore(node, timeVar, freqVar, realAssumptions);
-  if (direct != null && !_hasUnevaluatedIntegral(direct, timeVar)) {
+  if (direct != null &&
+      !hasUnevaluatedIntegral(direct, timeVar, includeDefinite: true)) {
     return direct.simplify(assumptions: realAssumptions);
   }
 
@@ -89,7 +91,7 @@ Expr _fourierTransform(
     to: Constant.infinity,
     assumptions: realAssumptions,
   );
-  if (!_hasUnevaluatedIntegral(integrated, timeVar)) {
+  if (!hasUnevaluatedIntegral(integrated, timeVar, includeDefinite: true)) {
     return integrated.simplify(assumptions: realAssumptions);
   }
   return Integral(
@@ -116,7 +118,8 @@ Expr _inverseFourierTransform(
   final tempVar = '__ft_dual_${timeVar}_$freqVar';
   final dualAssumptions = realAssumptions.withReal(tempVar);
   final direct = _fourierCore(node, freqVar, tempVar, dualAssumptions);
-  if (direct != null && !_hasUnevaluatedIntegral(direct, freqVar)) {
+  if (direct != null &&
+      !hasUnevaluatedIntegral(direct, freqVar, includeDefinite: true)) {
     final tVar = Variable(timeVar);
     final substituted = direct.substitute(tempVar, -tVar);
     final factor = IntegerNumber.one / (IntegerNumber.two * Constant.pi);
@@ -164,32 +167,18 @@ Expr? _fourierCore(
 
   // Linearity over Add.
   if (node case Add(:final terms)) {
-    final mapped = <Expr>[];
-    for (final term in terms) {
-      final ft = _fourierCore(
-        term,
-        timeVar,
-        freqVar,
-        assumptions,
-        depth: depth + 1,
-      );
-      if (ft == null) return null;
-      mapped.add(ft);
-    }
-    return Add.of(mapped).simplify(assumptions: assumptions);
+    return transformAddLinearity(
+      terms,
+      (term) =>
+          _fourierCore(term, timeVar, freqVar, assumptions, depth: depth + 1),
+      assumptions: assumptions,
+    );
   }
 
   // Pull out constant factors independent of timeVar.
   if (node case Mul(:final factors)) {
-    final constFactors = <Expr>[];
-    final varFactors = <Expr>[];
-    for (final f in factors) {
-      if (f.dependsOn(timeVar)) {
-        varFactors.add(f);
-      } else {
-        constFactors.add(f);
-      }
-    }
+    final (constants: constFactors, dependent: varFactors) =
+        splitIndependentFactors(factors, timeVar);
     if (constFactors.isNotEmpty && varFactors.isNotEmpty) {
       final inner = _fourierCore(
         Mul.of(varFactors).simplify(assumptions: assumptions),
@@ -842,9 +831,6 @@ bool _isPositive(Expr expr, DomainOracle oracle) =>
     oracle.signOf(expr) == Sign.positive;
 
 bool _isZero(Expr expr) => expr is Number && expr.isZero;
-
-bool _hasUnevaluatedIntegral(Expr expr, String variable) =>
-    expr.anyNode((n) => n is Integral && n.variable == variable);
 
 Relational _normalizeNegatedRelation(Relational rel, Variable tVar) {
   if (rel.left == -tVar && _isZero(rel.right)) {

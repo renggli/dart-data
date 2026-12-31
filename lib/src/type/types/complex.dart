@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:more/number.dart';
 
+import '../../shared/math.dart';
 import '../models/equality.dart';
 import '../models/field.dart';
 import 'typed.dart';
@@ -128,23 +129,24 @@ final class ComplexField extends ExtendedField<Complex> {
   Complex abs(Complex a) => Complex(norm(a));
 
   @override
-  double norm(Complex a) {
-    final absA = a.a.abs().toDouble();
-    final absB = a.b.abs().toDouble();
-    if (absA.isInfinite || absB.isInfinite) return double.infinity;
-    if (absA.isNaN || absB.isNaN) return double.nan;
-    if (absA == 0.0 && absB == 0.0) return 0.0;
-    if (absA >= absB) {
-      final r = absB / absA;
-      return absA * math.sqrt(1.0 + r * r);
-    } else {
-      final r = absA / absB;
-      return absB * math.sqrt(1.0 + r * r);
-    }
-  }
+  double norm(Complex a) => hypot(a.a.toDouble(), a.b.toDouble());
 
   @override
-  Complex sqrt(Complex a) => a.sqrt();
+  Complex sqrt(Complex a) {
+    final u = a.a.toDouble();
+    final v = a.b.toDouble();
+    if (u.isNaN || v.isNaN) return Complex.nan;
+    if (u == 0.0 && v == 0.0) return Complex.zero;
+    final r = hypot(u, v);
+    if (u >= 0.0) {
+      final re = math.sqrt(0.5 * (r + u));
+      final im = re == 0.0 ? 0.0 : v / (2.0 * re);
+      return Complex(re, im);
+    }
+    final im = (v >= 0.0 ? 1.0 : -1.0) * math.sqrt(0.5 * (r - u));
+    final re = v / (2.0 * im);
+    return Complex(re, im);
+  }
 
   @override
   Complex exp(Complex a) => a.exp();

@@ -706,8 +706,18 @@ Expr wrapLnWithAbs(Expr expr, Assumptions assumptions) {
 }
 
 /// Returns `true` if [expr] contains an unevaluated [Integral] node in [variable].
-bool hasUnevaluatedIntegral(Expr expr, String variable) => expr.anyNode(
-  (e) => e is Integral && !e.isDefinite && e.variable == variable,
+///
+/// By default only checks indefinite integrals; set [includeDefinite] to `true`
+/// to also match definite unevaluated integrals.
+bool hasUnevaluatedIntegral(
+  Expr expr,
+  String variable, {
+  bool includeDefinite = false,
+}) => expr.anyNode(
+  (e) =>
+      e is Integral &&
+      (includeDefinite || !e.isDefinite) &&
+      e.variable == variable,
 );
 
 /// Checks whether [function] is an odd function over symmetric bounds [-a, a]
@@ -1580,9 +1590,40 @@ Expr? _tryReciprocalSymmetry(
     assumptions: assumptions,
     antiDerivative: antiDerivative,
   );
-  return res.anyNode((n) => n is Integral && n.variable == variable)
+  return hasUnevaluatedIntegral(res, variable, includeDefinite: true)
       ? null
       : res;
+}
+
+({Expr fromExpr, Expr toExpr, double numFrom, double numTo, bool flipped})?
+_orderFiniteBounds(Expr fromExpr, Expr toExpr, int depth) {
+  if (depth >= 3 || isInfiniteBound(fromExpr) || isInfiniteBound(toExpr)) {
+    return null;
+  }
+  final numFrom = evaluateBoundNumeric(fromExpr);
+  final numTo = evaluateBoundNumeric(toExpr);
+  if (numFrom == null ||
+      numTo == null ||
+      !numFrom.isFinite ||
+      !numTo.isFinite) {
+    return null;
+  }
+  if (numFrom > numTo) {
+    return (
+      fromExpr: toExpr,
+      toExpr: fromExpr,
+      numFrom: numTo,
+      numTo: numFrom,
+      flipped: true,
+    );
+  }
+  return (
+    fromExpr: fromExpr,
+    toExpr: toExpr,
+    numFrom: numFrom,
+    numTo: numTo,
+    flipped: false,
+  );
 }
 
 Expr? _tryFloorCeilDefinite(
@@ -1599,23 +1640,14 @@ Expr? _tryFloorCeilDefinite(
   antiDerivative,
   int depth = 0,
 }) {
-  if (depth >= 3 || isInfiniteBound(fromExpr) || isInfiniteBound(toExpr)) {
-    return null;
-  }
-  final numFrom = evaluateBoundNumeric(fromExpr);
-  final numTo = evaluateBoundNumeric(toExpr);
-  if (numFrom == null ||
-      numTo == null ||
-      !numFrom.isFinite ||
-      !numTo.isFinite) {
-    return null;
-  }
-  if (numFrom > numTo) {
+  final bounds = _orderFiniteBounds(fromExpr, toExpr, depth);
+  if (bounds == null) return null;
+  if (bounds.flipped) {
     final flipped = _tryFloorCeilDefinite(
       function,
       variable,
-      toExpr,
-      fromExpr,
+      bounds.fromExpr,
+      bounds.toExpr,
       assumptions: assumptions,
       antiDerivative: antiDerivative,
       depth: depth,
@@ -1624,6 +1656,8 @@ Expr? _tryFloorCeilDefinite(
         ? (-flipped).simplify(assumptions: assumptions)
         : null;
   }
+  final numFrom = bounds.numFrom;
+  final numTo = bounds.numTo;
 
   final xVar = Variable(variable);
   var allSimpleVar = true;
@@ -1870,23 +1904,14 @@ Expr? _tryPiecewiseAbsMinMax(
   antiDerivative,
   int depth = 0,
 }) {
-  if (depth >= 3 || isInfiniteBound(fromExpr) || isInfiniteBound(toExpr)) {
-    return null;
-  }
-  final numFrom = evaluateBoundNumeric(fromExpr);
-  final numTo = evaluateBoundNumeric(toExpr);
-  if (numFrom == null ||
-      numTo == null ||
-      !numFrom.isFinite ||
-      !numTo.isFinite) {
-    return null;
-  }
-  if (numFrom > numTo) {
+  final bounds = _orderFiniteBounds(fromExpr, toExpr, depth);
+  if (bounds == null) return null;
+  if (bounds.flipped) {
     final flipped = _tryPiecewiseAbsMinMax(
       function,
       variable,
-      toExpr,
-      fromExpr,
+      bounds.fromExpr,
+      bounds.toExpr,
       assumptions: assumptions,
       antiDerivative: antiDerivative,
       depth: depth,
@@ -1895,6 +1920,8 @@ Expr? _tryPiecewiseAbsMinMax(
         ? (-flipped).simplify(assumptions: assumptions)
         : null;
   }
+  final numFrom = bounds.numFrom;
+  final numTo = bounds.numTo;
 
   // Fast exact antiderivative for standalone c * |sin(a*x + b)| or c * |cos(a*x + b)|
   {

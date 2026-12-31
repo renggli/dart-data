@@ -1,3 +1,4 @@
+import '../../../shared/math.dart';
 import '../../algebra/expand.dart';
 import '../../algebra/helpers.dart';
 import '../../algebra/rational.dart';
@@ -195,7 +196,7 @@ List<_TowerKernel> _selectMaximalKernels(Expr expr, String variable) {
     if (validGcd && exps.isNotEmpty) {
       var g = exps.first;
       for (var i = 1; i < exps.length; i++) {
-        g = _intGcd(g, exps[i]);
+        g = intGcd(g, exps[i]);
       }
       if (g > 1) {
         gen = (IntegerNumber.of(g) * prim).simplify();
@@ -1435,17 +1436,6 @@ Expr? _substituteLnKernel(
   }
 
   return replace(node).simplify(assumptions: assumptions);
-}
-
-int _intGcd(int a, int b) {
-  var x = a.abs();
-  var y = b.abs();
-  while (y != 0) {
-    final t = x % y;
-    x = y;
-    y = t;
-  }
-  return x == 0 ? 1 : x;
 }
 
 // ---------------------------------------------------------------------------

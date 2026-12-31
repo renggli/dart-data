@@ -6,6 +6,7 @@ import 'package:meta/meta.dart';
 import 'package:more/math.dart';
 import 'package:more/number.dart' show Complex, Fraction;
 
+import '../shared/math.dart';
 import 'algebra/simplify.dart';
 import 'calculus/differentiation.dart';
 import 'calculus/linear_form.dart';

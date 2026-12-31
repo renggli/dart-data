@@ -8,6 +8,7 @@ import '../functions/fn.dart';
 import '../oracle/domain_oracle.dart';
 import '../oracle/zero_equivalence.dart';
 import 'differentiation.dart';
+import 'integration/definite.dart';
 import 'integration/integration.dart';
 import 'linear_form.dart';
 
@@ -69,7 +70,8 @@ Expr _laplaceTransform(
   final tAssumptions = assumptions.withPositive(timeVar);
   final node = expr.simplify(assumptions: tAssumptions);
   final direct = _laplaceCore(node, timeVar, freqVar, tAssumptions);
-  if (direct != null && !_hasUnevaluatedIntegral(direct, timeVar)) {
+  if (direct != null &&
+      !hasUnevaluatedIntegral(direct, timeVar, includeDefinite: true)) {
     return direct.simplify(assumptions: assumptions);
   }
 
@@ -84,7 +86,7 @@ Expr _laplaceTransform(
     to: Constant.infinity,
     assumptions: assumptions.withPositive(freqVar),
   );
-  if (!_hasUnevaluatedIntegral(integrated, timeVar)) {
+  if (!hasUnevaluatedIntegral(integrated, timeVar, includeDefinite: true)) {
     return integrated.simplify(assumptions: assumptions);
   }
   return Integral(
@@ -112,32 +114,18 @@ Expr? _laplaceCore(
 
   // Linearity over Add.
   if (node case Add(:final terms)) {
-    final mapped = <Expr>[];
-    for (final term in terms) {
-      final lt = _laplaceCore(
-        term,
-        timeVar,
-        freqVar,
-        assumptions,
-        depth: depth + 1,
-      );
-      if (lt == null) return null;
-      mapped.add(lt);
-    }
-    return Add.of(mapped).simplify(assumptions: assumptions);
+    return transformAddLinearity(
+      terms,
+      (term) =>
+          _laplaceCore(term, timeVar, freqVar, assumptions, depth: depth + 1),
+      assumptions: assumptions,
+    );
   }
 
   // Factor out constants independent of t.
   if (node case Mul(:final factors)) {
-    final constFactors = <Expr>[];
-    final varFactors = <Expr>[];
-    for (final f in factors) {
-      if (f.dependsOn(timeVar)) {
-        varFactors.add(f);
-      } else {
-        constFactors.add(f);
-      }
-    }
+    final (constants: constFactors, dependent: varFactors) =
+        splitIndependentFactors(factors, timeVar);
     if (constFactors.isNotEmpty) {
       final inner = varFactors.length == 1
           ? varFactors.first
@@ -668,6 +656,3 @@ Expr _factorialExpr(int n) {
   }
   return IntegerNumber(result);
 }
-
-bool _hasUnevaluatedIntegral(Expr expr, String variable) =>
-    expr.anyNode((n) => n is Integral && n.variable == variable);

@@ -1,3 +1,4 @@
+import '../../shared/types.dart';
 import '../data_type.dart';
 
 /// Data type descriptor for generic Dart objects ([Object]).
@@ -15,7 +16,7 @@ final class ObjectDataType<T> extends DataType<T> {
   }
 
   @override
-  String get name => _isGeneralType<T>() ? 'object' : 'object<$T>';
+  String get name => isGeneralType<T>() ? 'object' : 'object<$T>';
 
   @override
   bool get isNullable => null is T;
@@ -25,7 +26,6 @@ final class ObjectDataType<T> extends DataType<T> {
       ? this as ObjectDataType<T?>
       : ObjectDataType<T?>(_defaultValue);
 
-  @override
   @override
   T cast(Object? value) => value is T
       ? value
@@ -39,8 +39,3 @@ final class ObjectDataType<T> extends DataType<T> {
       identical(this, other) ||
       (other is ObjectDataType<T> && _defaultValue == other._defaultValue);
 }
-
-Type _typeOf<T>() => T;
-
-bool _isGeneralType<T>() =>
-    T == dynamic || T == Object || _typeOf<T>() == _typeOf<Object?>();

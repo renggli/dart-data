@@ -84,6 +84,27 @@ Expr? tryFactorRadicandPower(
         }
       }
 
+      Expr? tryPullPower(Expr basePower) {
+        final pulledExp = (basePower * exponent).simplify(
+          assumptions: assumptions,
+        );
+        final pulled = Pow.of(
+          xVar,
+          pulledExp,
+        ).simplify(assumptions: assumptions);
+        final rewritten = rebuild(i, pulled);
+        if (rewritten == expr) return null;
+        final res = antiDerivative(
+          rewritten,
+          variable,
+          depth: depth + 1,
+          assumptions: assumptions,
+        );
+        if (hasUnevaluatedIntegral(res, variable)) return null;
+        final unit = (factor / pulled).simplify(assumptions: assumptions);
+        return (unit * res).simplify(assumptions: assumptions);
+      }
+
       final coeffs = extractPolynomialCoefficients(base, variable);
       if (coeffs == null) {
         final monoBase = matchMonomialPower(
@@ -94,26 +115,8 @@ Expr? tryFactorRadicandPower(
         if (monoBase != null &&
             !(monoBase.coeff == IntegerNumber.one &&
                 monoBase.power == IntegerNumber.one)) {
-          final pulledExp = (monoBase.power * exponent).simplify(
-            assumptions: assumptions,
-          );
-          final pulled = Pow.of(
-            xVar,
-            pulledExp,
-          ).simplify(assumptions: assumptions);
-          final rewritten = rebuild(i, pulled);
-          if (rewritten != expr) {
-            final res = antiDerivative(
-              rewritten,
-              variable,
-              depth: depth + 1,
-              assumptions: assumptions,
-            );
-            if (!hasUnevaluatedIntegral(res, variable)) {
-              final unit = (factor / pulled).simplify(assumptions: assumptions);
-              return (unit * res).simplify(assumptions: assumptions);
-            }
-          }
+          final pulledRes = tryPullPower(monoBase.power);
+          if (pulledRes != null) return pulledRes;
         }
         final negPoly = _extractNegLaurentShift(base, variable, assumptions);
         if (negPoly != null) {
@@ -153,26 +156,8 @@ Expr? tryFactorRadicandPower(
         final deg = entry.key;
         final coeff = entry.value;
         if (deg >= 1 && !(coeff == IntegerNumber.one && deg == 1)) {
-          final pulledExp = (IntegerNumber.of(deg) * exponent).simplify(
-            assumptions: assumptions,
-          );
-          final pulled = Pow.of(
-            xVar,
-            pulledExp,
-          ).simplify(assumptions: assumptions);
-          final rewritten = rebuild(i, pulled);
-          if (rewritten != expr) {
-            final res = antiDerivative(
-              rewritten,
-              variable,
-              depth: depth + 1,
-              assumptions: assumptions,
-            );
-            if (!hasUnevaluatedIntegral(res, variable)) {
-              final unit = (factor / pulled).simplify(assumptions: assumptions);
-              return (unit * res).simplify(assumptions: assumptions);
-            }
-          }
+          final pulledRes = tryPullPower(IntegerNumber.of(deg));
+          if (pulledRes != null) return pulledRes;
         }
         continue;
       }

@@ -472,7 +472,7 @@ sealed class RationalNumber extends RealNumeric {
         den = -den;
       }
       if (den == 1) return IntegerNumber.of(num);
-      final g = _intGcd(num, den);
+      final g = intGcd(num, den);
       if (g != 1) {
         num ~/= g;
         den ~/= g;
@@ -644,7 +644,7 @@ sealed class RationalNumber extends RealNumeric {
           bn >= -_mulSafeBound &&
           bn <= _mulSafeBound &&
           bd <= _mulSafeBound) {
-        final div = _intGcd(ad, bd);
+        final div = intGcd(ad, bd);
         if (div == 1) {
           final num = an * bd + bn * ad;
           return num == 0
@@ -656,7 +656,7 @@ sealed class RationalNumber extends RealNumeric {
         final adDiv = ad ~/ div;
         final num = an * bdDiv + bn * adDiv;
         if (num == 0) return IntegerNumber.zero;
-        final red = _intGcd(num, div);
+        final red = intGcd(num, div);
         return _fromSafeInts(num ~/ red, adDiv * (bd ~/ red));
       }
     }
@@ -724,8 +724,8 @@ sealed class RationalNumber extends RealNumeric {
           bn >= -_mulSafeBound &&
           bn <= _mulSafeBound &&
           bd <= _mulSafeBound) {
-        final first = _intGcd(an, bd);
-        final second = _intGcd(bn, ad);
+        final first = intGcd(an, bd);
+        final second = intGcd(bn, ad);
         return _fromSafeInts(
           (an ~/ first) * (bn ~/ second),
           (ad ~/ second) * (bd ~/ first),
@@ -1193,17 +1193,6 @@ const int _mulSafeBound = 67108863;
 final BigInt _posMaxSafeBig = BigInt.parse('9007199254740991');
 final BigInt _negMaxSafeBig = -_posMaxSafeBig;
 
-int _intGcd(int a, int b) {
-  var x = a < 0 ? -a : a;
-  var y = b < 0 ? -b : b;
-  while (y != 0) {
-    final t = x % y;
-    x = y;
-    y = t;
-  }
-  return x;
-}
-
 BigInt _bigIntGcd(BigInt a, BigInt b) {
   var x = a.isNegative ? -a : a;
   var y = b.isNegative ? -b : b;
@@ -1221,7 +1210,7 @@ BigInt _bigIntGcd(BigInt a, BigInt b) {
     if (x == BigInt.zero) return y;
   }
   if (y.bitLength <= 53) {
-    return BigInt.from(_intGcd(y.toInt(), x.toInt()));
+    return BigInt.from(intGcd(y.toInt(), x.toInt()));
   }
   return y.gcd(x);
 }

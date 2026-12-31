@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:meta/meta.dart';
 
 import '../acceleration/vforce/vforce.dart';
+import '../shared/types.dart';
 import '../type/data_type.dart';
 import '../type/types/datetime.dart';
 import '../type/types/duration.dart';
@@ -116,7 +117,7 @@ abstract base class Series<T> {
       }
     }
     if (T == int ||
-        T == _typeOf<int?>() ||
+        T == typeOf<int?>() ||
         list is List<int> ||
         list is List<int?>) {
       final intList = list
@@ -130,7 +131,7 @@ abstract base class Series<T> {
           .toList(growable: false);
       return TypedSeries<int>.fromList(name, intList) as Series<T>;
     } else if (T == double ||
-        T == _typeOf<double?>() ||
+        T == typeOf<double?>() ||
         list is List<double> ||
         list is List<double?>) {
       final dblList = list
@@ -144,7 +145,7 @@ abstract base class Series<T> {
           .toList(growable: false);
       return TypedSeries<double>.fromList(name, dblList) as Series<T>;
     } else if (T == String ||
-        T == _typeOf<String?>() ||
+        T == typeOf<String?>() ||
         list is List<String> ||
         list is List<String?> ||
         (firstNonNull is String &&
@@ -158,7 +159,7 @@ abstract base class Series<T> {
           .toList(growable: false);
       return StringSeries.fromList(name, strList) as Series<T>;
     } else if (T == bool ||
-        T == _typeOf<bool?>() ||
+        T == typeOf<bool?>() ||
         list is List<bool> ||
         list is List<bool?> ||
         (firstNonNull is bool && list.every((e) => e == null || e is bool))) {
@@ -171,7 +172,7 @@ abstract base class Series<T> {
           .toList(growable: false);
       return BoolSeries.fromList(name, boolList) as Series<T>;
     } else if (T == DateTime ||
-        T == _typeOf<DateTime?>() ||
+        T == typeOf<DateTime?>() ||
         list is List<DateTime> ||
         list is List<DateTime?> ||
         (firstNonNull is DateTime &&
@@ -187,7 +188,7 @@ abstract base class Series<T> {
           .toList(growable: false);
       return DateTimeSeries.fromList(name, dtList) as Series<T>;
     } else if (T == Duration ||
-        T == _typeOf<Duration?>() ||
+        T == typeOf<Duration?>() ||
         list is List<Duration> ||
         list is List<Duration?> ||
         (firstNonNull is Duration &&
@@ -1488,5 +1489,3 @@ BoolSeries compareSeriesEquality<T>(
   }
   return BoolSeries(name: left.name, data: outData, mask: outMask);
 }
-
-Type _typeOf<X>() => X;

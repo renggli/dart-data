@@ -725,30 +725,15 @@ Expr? tryFactoredBinomialPowersDenominator(
   required Assumptions assumptions,
 }) {
   if (depth >= 2) return null;
-  final factors = right is Mul ? right.factors : [right];
-  var scale = IntegerNumber.one as Expr;
-  var r = 0;
+  final (:scale, power: r, :rest) = _splitScaleAndVariablePower(
+    right,
+    variable,
+    assumptions: assumptions,
+  );
   int? commonK;
   final binomPowers = <Expr, int>{};
 
-  for (final f in factors) {
-    if (!f.dependsOn(variable)) {
-      scale = (scale * f).simplify(assumptions: assumptions);
-      continue;
-    }
-    if (f is Variable && f.name == variable) {
-      r += 1;
-      continue;
-    }
-    if (f
-        case Pow(
-          base: Variable(:final name),
-          exponent: IntegerNumber(:final asInt?),
-        )
-        when name == variable && asInt >= 1 && asInt <= 24) {
-      r += asInt;
-      continue;
-    }
+  for (final f in rest) {
     final Expr bBase;
     final int bExp;
     if (f case Pow(:final base, exponent: IntegerNumber(asInt: final exp?))
@@ -967,34 +952,13 @@ Expr? tryMonomialTimesPolyDenominator(
   required Assumptions assumptions,
 }) {
   if (depth >= 4) return null;
-  final factors = right is Mul ? right.factors : [right];
-  var scale = IntegerNumber.one as Expr;
-  var r = 0;
-  Expr? qExpr;
-
-  for (final f in factors) {
-    if (!f.dependsOn(variable)) {
-      scale = (scale * f).simplify(assumptions: assumptions);
-      continue;
-    }
-    if (f is Variable && f.name == variable) {
-      r += 1;
-      continue;
-    }
-    if (f
-        case Pow(
-          base: Variable(:final name),
-          exponent: IntegerNumber(:final asInt?),
-        )
-        when name == variable && asInt >= 1 && asInt <= 24) {
-      r += asInt;
-      continue;
-    }
-    if (qExpr != null) return null;
-    qExpr = f;
-  }
-
-  if (r < 1 || qExpr == null) return null;
+  final (:scale, power: r, :rest) = _splitScaleAndVariablePower(
+    right,
+    variable,
+    assumptions: assumptions,
+  );
+  if (r < 1 || rest.length != 1) return null;
+  final qExpr = rest.first;
   final qCoeffs = extractPolynomialCoefficients(
     qExpr.expand().simplify(assumptions: assumptions),
     variable,
@@ -1435,4 +1399,36 @@ Expr? tryBinomialPowerOstrogradsky(
     assumptions: assumptions,
   );
   return (c * (term1 + term2)).simplify(assumptions: assumptions);
+}
+
+({Expr scale, int power, List<Expr> rest}) _splitScaleAndVariablePower(
+  Expr expr,
+  String variable, {
+  required Assumptions assumptions,
+}) {
+  final factors = expr is Mul ? expr.factors : [expr];
+  var scale = IntegerNumber.one as Expr;
+  var power = 0;
+  final rest = <Expr>[];
+  for (final f in factors) {
+    if (!f.dependsOn(variable)) {
+      scale = (scale * f).simplify(assumptions: assumptions);
+      continue;
+    }
+    if (f is Variable && f.name == variable) {
+      power += 1;
+      continue;
+    }
+    if (f
+        case Pow(
+          base: Variable(:final name),
+          exponent: IntegerNumber(:final asInt?),
+        )
+        when name == variable && asInt >= 1 && asInt <= 24) {
+      power += asInt;
+      continue;
+    }
+    rest.add(f);
+  }
+  return (scale: scale, power: power, rest: rest);
 }

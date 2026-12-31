@@ -5,6 +5,7 @@ import 'package:more/number.dart' show Complex;
 import '../linear/decomposition/eigenvalue.dart';
 import '../linear/matrix.dart';
 import '../type/data_type.dart';
+import '../type/types/complex.dart';
 import 'impl/compressed_polynomial.dart';
 import 'impl/dense_polynomial.dart';
 import 'impl/formatting.dart';
@@ -860,34 +861,10 @@ abstract base class Polynomial<T> {
       math.max(z.a.toDouble().abs(), z.b.toDouble().abs());
 
   static Complex _complexDiv(Complex numVal, Complex denVal) {
-    final scale = math.max(
-      _complexMaxComponent(numVal),
-      _complexMaxComponent(denVal),
-    );
-    if (scale == 0.0) return Complex.zero;
-    final n = Complex(numVal.a.toDouble() / scale, numVal.b.toDouble() / scale);
-    final d = Complex(denVal.a.toDouble() / scale, denVal.b.toDouble() / scale);
-    final denom = d.a * d.a + d.b * d.b;
-    final re = _normalizeZeroDouble((n.a * d.a + n.b * d.b) / denom);
-    final im = _normalizeZeroDouble((n.b * d.a - n.a * d.b) / denom);
-    return Complex(re, im);
+    if (denVal.a == 0.0 && denVal.b == 0.0) return Complex.zero;
+    return _normalizeComplexZero(const ComplexField().div(numVal, denVal));
   }
 
-  static Complex _complexSqrt(Complex z) {
-    final u = z.a.toDouble();
-    final v = z.b.toDouble();
-    if (u == 0.0 && v == 0.0) return Complex.zero;
-    final m = math.max(u.abs(), v.abs());
-    final su = u / m;
-    final sv = v / m;
-    final r = m * math.sqrt(su * su + sv * sv);
-    if (u >= 0.0) {
-      final re = math.sqrt(0.5 * (r + u));
-      final im = re == 0.0 ? 0.0 : _normalizeZeroDouble(v / (2.0 * re));
-      return Complex(re, im);
-    }
-    final im = (v >= 0.0 ? 1.0 : -1.0) * math.sqrt(0.5 * (r - u));
-    final re = _normalizeZeroDouble(v / (2.0 * im));
-    return Complex(re, im);
-  }
+  static Complex _complexSqrt(Complex z) =>
+      _normalizeComplexZero(const ComplexField().sqrt(z));
 }

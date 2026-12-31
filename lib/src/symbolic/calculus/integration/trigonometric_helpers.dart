@@ -176,8 +176,14 @@ Expr? reduceTrigPower(Expr factor, String variable) {
   return (aSin: aSin, bCos: bCos, cConst: cConst, inner: inner);
 }
 
-Expr? collectAffineTrigInner(Expr node, String variable) {
+Expr? collectAffineTrigInner(
+  Expr node,
+  String variable, {
+  bool requireTan = false,
+  bool requireIntegerPow = true,
+}) {
   Expr? found;
+  var hasTan = false;
   var valid = true;
   void scan(Expr n) {
     if (!valid || !n.dependsOn(variable)) return;
@@ -190,6 +196,7 @@ Expr? collectAffineTrigInner(Expr node, String variable) {
           valid = false;
           return;
         }
+        if (n.id == FunctionId.tan) hasTan = true;
         if (found == null) {
           found = expr;
         } else if (found != expr) {
@@ -204,7 +211,8 @@ Expr? collectAffineTrigInner(Expr node, String variable) {
           scan(f);
         }
       case Pow(:final base, :final exponent)
-          when exponent is IntegerNumber && !exponent.dependsOn(variable):
+          when !exponent.dependsOn(variable) &&
+              (!requireIntegerPow || exponent is IntegerNumber):
         scan(base);
       default:
         valid = false;
@@ -212,7 +220,7 @@ Expr? collectAffineTrigInner(Expr node, String variable) {
   }
 
   scan(node);
-  return valid ? found : null;
+  return (valid && (!requireTan || hasTan)) ? found : null;
 }
 
 Expr replaceTrigWithWeierstrass(Expr node, Expr inner, Variable tVar) {

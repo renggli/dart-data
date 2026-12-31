@@ -7,6 +7,8 @@ extension LatexExtension on Expr {
   String toLatex({int decimalPlaces = 4}) => _toLatex(this, decimalPlaces);
 }
 
+const _latexParens = ParenFormatter(render: _toLatex, open: '(', close: ')');
+
 String _toLatex(Expr expr, int decimalPlaces) => switch (expr) {
   Variable(:final name) => _formatVariableLatex(name),
   Constant(:final latex) => latex,
@@ -28,7 +30,7 @@ String _toLatex(Expr expr, int decimalPlaces) => switch (expr) {
     args,
     decimalPlaces,
     _toLatex,
-    _formatPowBase,
+    _latexParens.powBase,
   ),
   OrderTerm(:final variable, :final order, :final point) =>
     _formatOrderTermLatex(variable, order, point, decimalPlaces),
@@ -40,14 +42,14 @@ String _toLatex(Expr expr, int decimalPlaces) => switch (expr) {
         ' \\end{cases}',
   Integral(:final integrand, :final variable, :final lower, :final upper) => () {
     final varLatex = _formatVariableLatex(variable);
-    final body = _formatMulRight(integrand, decimalPlaces);
+    final body = _latexParens.mulRight(integrand, decimalPlaces);
     return lower != null && upper != null
         ? '\\int_{${_toLatex(lower, decimalPlaces)}}^{${_toLatex(upper, decimalPlaces)}} $body \\, \\mathrm{d}$varLatex'
         : '\\int $body \\, \\mathrm{d}$varLatex';
   }(),
   Derivative(:final expr, :final variable, :final order, :final point) => () {
     final varLatex = _formatVariableLatex(variable);
-    final body = _formatMulRight(expr, decimalPlaces);
+    final body = _latexParens.mulRight(expr, decimalPlaces);
     return point != null
         ? (order == 1
               ? '\\left. \\frac{d}{d$varLatex} $body \\right|_{$varLatex = ${_toLatex(point, decimalPlaces)}}'
@@ -63,14 +65,14 @@ String _toLatex(Expr expr, int decimalPlaces) => switch (expr) {
       LimitDirection.fromAbove => '^+',
       LimitDirection.fromBelow => '^-',
     };
-    return '\\lim_{$varLatex \\to ${_toLatex(point, decimalPlaces)}$dirSuffix} ${_formatMulRight(expr, decimalPlaces)}';
+    return '\\lim_{$varLatex \\to ${_toLatex(point, decimalPlaces)}$dirSuffix} ${_latexParens.mulRight(expr, decimalPlaces)}';
   }(),
   Sum(:final expr, :final variable, :final lower, :final upper) =>
-    '\\sum_{${_formatVariableLatex(variable)}=${_toLatex(lower, decimalPlaces)}}^{${_toLatex(upper, decimalPlaces)}} ${_formatMulRight(expr, decimalPlaces)}',
+    '\\sum_{${_formatVariableLatex(variable)}=${_toLatex(lower, decimalPlaces)}}^{${_toLatex(upper, decimalPlaces)}} ${_latexParens.mulRight(expr, decimalPlaces)}',
   Product(:final expr, :final variable, :final lower, :final upper) =>
-    '\\prod_{${_formatVariableLatex(variable)}=${_toLatex(lower, decimalPlaces)}}^{${_toLatex(upper, decimalPlaces)}} ${_formatMulRight(expr, decimalPlaces)}',
+    '\\prod_{${_formatVariableLatex(variable)}=${_toLatex(lower, decimalPlaces)}}^{${_toLatex(upper, decimalPlaces)}} ${_latexParens.mulRight(expr, decimalPlaces)}',
   RootSum(:final polynomial, :final variable, :final body) =>
-    '\\sum_{${_formatVariableLatex(variable)} : ${_toLatex(polynomial, decimalPlaces)} = 0} ${_formatMulRight(body, decimalPlaces)}',
+    '\\sum_{${_formatVariableLatex(variable)} : ${_toLatex(polynomial, decimalPlaces)} = 0} ${_latexParens.mulRight(body, decimalPlaces)}',
 };
 
 String _formatComplexLatex(ComplexNumber c, int decimalPlaces) {
@@ -101,7 +103,7 @@ String _formatAddLatex(List<Expr> terms, int decimalPlaces) {
       for (var i = 1; i < terms.length; i++) {
         final term = terms[i];
         if (stripLeadingNegative(term) case final stripped?) {
-          buffer.write(' - ${_formatSubRight(stripped, decimalPlaces)}');
+          buffer.write(' - ${_latexParens.subRight(stripped, decimalPlaces)}');
         } else {
           buffer.write(' + ${_formatAddTerm(term, decimalPlaces)}');
         }
@@ -148,14 +150,16 @@ String _formatMulProductLatex(List<Expr> factors, int decimalPlaces) {
         [final single] => single,
         _ => Mul.raw(rest),
       };
-      return '-${_formatNegOperand(operand, decimalPlaces)}';
+      return '-${_latexParens.negOperand(operand, decimalPlaces)}';
     default:
-      final buffer = StringBuffer(_formatMulLeft(factors.first, decimalPlaces));
+      final buffer = StringBuffer(
+        _latexParens.mulLeft(factors.first, decimalPlaces),
+      );
       for (var i = 1; i < factors.length; i++) {
         final prev = factors[i - 1];
         final curr = factors[i];
         final sep = canOmitMulDot(prev, curr) ? ' ' : r' \cdot ';
-        buffer.write('$sep${_formatMulRight(curr, decimalPlaces)}');
+        buffer.write('$sep${_latexParens.mulRight(curr, decimalPlaces)}');
       }
       return buffer.toString();
   }
@@ -177,7 +181,7 @@ String _formatOrderTermLatex(
   final stripped = stripLeadingNegative(point);
   final diff = stripped != null
       ? '$varStr + ${_toLatex(stripped, decimalPlaces)}'
-      : '$varStr - ${_formatSubRight(point, decimalPlaces)}';
+      : '$varStr - ${_latexParens.subRight(point, decimalPlaces)}';
   if (order == 1) return 'O($diff)';
   return 'O(($diff)^{$order})';
 }
@@ -204,22 +208,8 @@ String _formatPow(Expr base, Expr exponent, int decimalPlaces) {
   )) {
     return '$latexCmd^{${_toLatex(exponent, decimalPlaces)}}(${_toLatex(argument, decimalPlaces)})';
   }
-  return '{${_formatPowBase(base, decimalPlaces)}}^{${_toLatex(exponent, decimalPlaces)}}';
+  return '{${_latexParens.powBase(base, decimalPlaces)}}^{${_toLatex(exponent, decimalPlaces)}}';
 }
-
-String _formatSubRight(Expr right, int decimalPlaces) =>
-    needsSubRightParens(right)
-    ? '(${_toLatex(right, decimalPlaces)})'
-    : _toLatex(right, decimalPlaces);
-
-String _formatMulLeft(Expr left, int decimalPlaces) => needsMulLeftParens(left)
-    ? '(${_toLatex(left, decimalPlaces)})'
-    : _toLatex(left, decimalPlaces);
-
-String _formatMulRight(Expr right, int decimalPlaces) =>
-    needsMulRightParens(right)
-    ? '(${_toLatex(right, decimalPlaces)})'
-    : _toLatex(right, decimalPlaces);
 
 const _greekLetters = <String>{
   'alpha',
@@ -281,12 +271,3 @@ String _formatVariableLatex(String name) {
   }
   return _greekLetters.contains(name) ? '\\$name' : _escapeLatexIdent(name);
 }
-
-String _formatPowBase(Expr base, int decimalPlaces) => needsPowBaseParens(base)
-    ? '(${_toLatex(base, decimalPlaces)})'
-    : _toLatex(base, decimalPlaces);
-
-String _formatNegOperand(Expr expr, int decimalPlaces) =>
-    needsNegOperandParens(expr)
-    ? '(${_toLatex(expr, decimalPlaces)})'
-    : _toLatex(expr, decimalPlaces);

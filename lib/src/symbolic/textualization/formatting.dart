@@ -201,6 +201,48 @@ bool needsNegOperandParens(Expr expr) => switch (expr) {
   _ => false,
 };
 
+/// Wraps rendered expressions in target-specific parentheses ([open]/[close])
+/// according to operator precedence rules.
+final class ParenFormatter {
+  /// Creates a [ParenFormatter] delegating to [render] with delimiters
+  /// [open] and [close].
+  const new({required this.render, required this.open, required this.close});
+
+  /// Underlying expression renderer.
+  final String Function(Expr, int) render;
+
+  /// Opening parenthesis markup.
+  final String open;
+
+  /// Closing parenthesis markup.
+  final String close;
+
+  String _wrap(Expr expr, int decimalPlaces, bool Function(Expr) needs) {
+    final text = render(expr, decimalPlaces);
+    return needs(expr) ? '$open$text$close' : text;
+  }
+
+  /// Formats the right-hand operand of a subtraction.
+  String subRight(Expr right, int decimalPlaces) =>
+      _wrap(right, decimalPlaces, needsSubRightParens);
+
+  /// Formats the left-hand factor of a product.
+  String mulLeft(Expr left, int decimalPlaces) =>
+      _wrap(left, decimalPlaces, needsMulLeftParens);
+
+  /// Formats a trailing factor of a product or binder body.
+  String mulRight(Expr right, int decimalPlaces) =>
+      _wrap(right, decimalPlaces, needsMulRightParens);
+
+  /// Formats the base of a power expression.
+  String powBase(Expr base, int decimalPlaces) =>
+      _wrap(base, decimalPlaces, needsPowBaseParens);
+
+  /// Formats the operand of a unary negation.
+  String negOperand(Expr expr, int decimalPlaces) =>
+      _wrap(expr, decimalPlaces, needsNegOperandParens);
+}
+
 /// Formats a finite floating-point [value] to [decimalPlaces], trimming
 /// redundant trailing zeros while preserving at least one decimal digit for
 /// integer-valued doubles (e.g. `2.0`).

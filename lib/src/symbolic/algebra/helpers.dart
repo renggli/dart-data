@@ -190,3 +190,45 @@ bool _needsExpansion(Expr expr) => expr.anyNode(
     _ => false,
   },
 );
+
+/// Returns `true` if [expr] is a negative-exponent power or a product
+/// containing one.
+bool hasNegativePowerFactor(Expr expr) => switch (expr) {
+  Pow(exponent: RealNumeric(isNegative: true)) => true,
+  Mul(:final factors) => factors.any(hasNegativePowerFactor),
+  _ => false,
+};
+
+/// Splits multiplicative [factors] into those independent of [variable]
+/// (`constants`) and those depending on [variable] (`dependent`).
+({List<Expr> constants, List<Expr> dependent}) splitIndependentFactors(
+  List<Expr> factors,
+  String variable,
+) {
+  final constants = <Expr>[];
+  final dependent = <Expr>[];
+  for (final f in factors) {
+    if (f.dependsOn(variable)) {
+      dependent.add(f);
+    } else {
+      constants.add(f);
+    }
+  }
+  return (constants: constants, dependent: dependent);
+}
+
+/// Applies a linear transform [transformTerm] term-by-term across [terms],
+/// returning `null` if any term fails to transform.
+Expr? transformAddLinearity(
+  List<Expr> terms,
+  Expr? Function(Expr term) transformTerm, {
+  required Assumptions assumptions,
+}) {
+  final mapped = <Expr>[];
+  for (final term in terms) {
+    final transformed = transformTerm(term);
+    if (transformed == null) return null;
+    mapped.add(transformed);
+  }
+  return Add.of(mapped).simplify(assumptions: assumptions);
+}

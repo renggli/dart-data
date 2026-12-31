@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../../assumptions.dart';
 import '../../ast.dart';
 import '../../oracle/sign.dart';
+import '../helpers.dart';
 import '../term_accumulator.dart';
 import 'additive.dart';
 import 'power.dart';
@@ -459,7 +460,7 @@ Expr? _tryDistributeExactDivision(
         assumptions: assumptions,
         distributeBudget: 0,
       );
-      if (_hasNegativePowerFactor(divTerm)) return null;
+      if (hasNegativePowerFactor(divTerm)) return null;
       dividedTerms.add(divTerm);
     }
     return simplifyAdd(dividedTerms, assumptions: assumptions);
@@ -507,12 +508,6 @@ Expr? _tryDistributeExactDivision(
 
   return null;
 }
-
-bool _hasNegativePowerFactor(Expr expr) => switch (expr) {
-  Pow(exponent: RealNumeric(isNegative: true)) => true,
-  Mul(:final factors) => factors.any(_hasNegativePowerFactor),
-  _ => false,
-};
 
 Expr? _multiplyWithOrderTerm(
   OrderTerm orderTerm,
