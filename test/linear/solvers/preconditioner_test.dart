@@ -1,35 +1,15 @@
 import 'package:checks/checks.dart';
 import 'package:data/linear.dart';
-import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
 
-class _DiagOperator implements LinearOperator<double> {
-  const new(this.diag);
+import '../test_utils.dart';
 
-  final List<double> diag;
-
-  @override
-  int get rowCount => diag.length;
-
-  @override
-  int get columnCount => diag.length;
-
-  @override
-  DataType<double> get type => DataType.float64;
-
-  @override
-  Vector<double> apply(Vector<double> x) =>
-      Vector<double>.generate(diag.length, (i) => diag[i] * x[i]);
-
-  @override
-  Vector<double> applyTranspose(Vector<double> x) => apply(x);
-
-  @override
-  Vector<double> applyConjugateTranspose(Vector<double> x) => apply(x);
-
-  @override
-  LinearOperator<double> matrixMultiply(LinearOperator<double> other) => other;
-}
+LinearOperator<double> _diagOperator(List<double> diag) =>
+    FunctionLinearOperator(
+      rowCount: diag.length,
+      columnCount: diag.length,
+      apply: (x) => Vector<double>.generate(diag.length, (i) => diag[i] * x[i]),
+    );
 
 void main() {
   group('JacobiPreconditioner', () {
@@ -46,7 +26,7 @@ void main() {
         CsrMatrix<double>.fromDense(dense),
         CscMatrix<double>.fromDense(dense),
         CooMatrix<double>.fromDense(dense),
-        const _DiagOperator([4.0, 5.0]),
+        _diagOperator(const [4.0, 5.0]),
       ]) {
         final pre = JacobiPreconditioner(op);
         check(pre.apply(x).toList()).deepEquals(expected);
@@ -220,7 +200,7 @@ void main() {
             .deepEquals(icCoo.apply(rhs).toList());
         check(
           () => IncompleteCholeskyPreconditioner.fromOperator(
-            const _DiagOperator([1.0, 2.0]),
+            _diagOperator(const [1.0, 2.0]),
           ),
         ).throws<UnsupportedError>();
       },

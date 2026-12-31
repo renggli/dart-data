@@ -5,23 +5,10 @@ import 'package:data/symbolic.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
 
+import 'test_utils.dart';
+
 void main() {
   const x = Variable('x');
-
-  void verifyIndefinite(
-    Expr expr, {
-    Map<String, double> env = const {'x': 0.5},
-    Assumptions assumptions = Assumptions.none,
-    double tol = 1e-7,
-  }) {
-    final anti = expr.integrate('x', assumptions: assumptions);
-    check(anti.anyNode((n) => n is Integral)).isFalse;
-    check(
-      (anti.derivative('x').evaluate(context: env) -
-              expr.evaluate(context: env))
-          .abs(),
-    ).isCloseTo(0.0, tol);
-  }
 
   group('Power and product integration', () {
     test('integrates squared scaled trig and higher tanh powers', () {

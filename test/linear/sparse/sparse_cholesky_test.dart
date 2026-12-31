@@ -2,24 +2,10 @@ import 'package:checks/checks.dart';
 import 'package:data/linear.dart';
 import 'package:test/scaffolding.dart';
 
+import '../test_utils.dart';
+
 void main() {
   group('SparseCholesky', () {
-    CscMatrix<double> poisson2d(int grid) {
-      final n = grid * grid;
-      final entries = <(int, int, double)>[];
-      for (var r = 0; r < grid; r++) {
-        for (var c = 0; c < grid; c++) {
-          final id = r * grid + c;
-          entries.add((id, id, 4.0));
-          if (r > 0) entries.add((id, (r - 1) * grid + c, -1.0));
-          if (r + 1 < grid) entries.add((id, (r + 1) * grid + c, -1.0));
-          if (c > 0) entries.add((id, r * grid + (c - 1), -1.0));
-          if (c + 1 < grid) entries.add((id, r * grid + (c + 1), -1.0));
-        }
-      }
-      return CscMatrix<double>.fromEntries(n, n, entries);
-    }
-
     test(
       'factors SPD matrix with L * D * L^T == P * A * P^T across all orderings',
       () {
@@ -63,7 +49,7 @@ void main() {
     test(
       'solves 2D Poisson Laplacian (n = 400) via CsrMatrix and matrix RHS',
       () {
-        final a = poisson2d(20).toCsr();
+        final a = poisson2dCsc(20).toCsr();
         final chol = a.sparseCholesky(ordering: SparseOrdering.amd);
         final bMat = Matrix<double>.generate(
           400,

@@ -3,79 +3,68 @@ import 'package:data/src/symbolic/calculus/integration/transcendental.dart';
 import 'package:data/symbolic.dart';
 import 'package:test/scaffolding.dart';
 
+import 'test_utils.dart';
+
 void main() {
-  void verifyIndefinite(
+  void verifySource(
     String source, {
     Map<String, double> env = const {'x': 1.7},
-  }) {
-    final integrand = Expr.parse(source);
-    final antideriv = integrand.integrate('x');
-    check(antideriv.anyNode((n) => n is Integral)).isFalse;
-    final deriv = antideriv.derivative('x');
-    check(deriv.evaluate(context: env))
-        .isCloseTo(integrand.evaluate(context: env), 1e-7);
-  }
+  }) => verifyIndefinite(Expr.parse(source), env: env);
 
   group('Transcendental tower integration', () {
     test('reduces multiple factors in exponential tower by Hermite', () {
-      verifyIndefinite(
+      verifySource(
         '(-x - 1) * exp(x) / (4 * exp(x)^2 * x^2 + 8 * exp(x) * x + 4)',
         env: const {'x': 0.8},
       );
-      verifyIndefinite(
+      verifySource(
         '(-x + 1) * exp(x) / (exp(x)^2 + 2 * exp(x) * x + x^2)',
         env: const {'x': 0.8},
       );
     });
 
     test('reduces multiple factors in logarithmic tower by Hermite', () {
-      verifyIndefinite(
+      verifySource(
         '(1296 * ln(x) - 1296) / (ln(x)^2 + 216 * x * ln(x) + 11664 * x^2)',
         env: const {'x': 2.5},
       );
-      verifyIndefinite(
+      verifySource(
         '(ln(x) - 2) / (ln(x)^2 + (2 * x - 2) * ln(x) + x^2 - 2 * x + 1)',
         env: const {'x': 2.5},
       );
     });
 
     test('integrates logarithmic derivatives and linear tower quotients', () {
-      verifyIndefinite(
+      verifySource(
         '(-x * ln(x) + 3 * x - 1) / (x * ln(x) - 3 * x)',
         env: const {'x': 2.3},
       );
-      verifyIndefinite(
+      verifySource(
         '((-2 * x^2 + x + 1) * ln(5 * x) + 4 * x - 1) / (x * ln(5 * x) - 2)',
         env: const {'x': 2.3},
       );
-      verifyIndefinite(
-        '(x + 1) * ln(x) / (x * ln(x) - 1)',
-        env: const {'x': 2.3},
-      );
-      verifyIndefinite(
+      verifySource('(x + 1) * ln(x) / (x * ln(x) - 1)', env: const {'x': 2.3});
+      verifySource(
         '((x^5 + 4 * x^4 + 4 * x) * ln(x) + x^4 + 4) / ((x^5 + 4 * x) * ln(x))',
         env: const {'x': 2.1},
       );
     });
 
     test('solves Risch exponential ODE for rational and nested exponents', () {
-      verifyIndefinite(
+      verifySource(
         '(700 * x^2 + 3050 * x - 275) * exp(x)^2 / (196 * x^2 + 140 * x + 25)',
         env: const {'x': 0.7},
       );
-      verifyIndefinite(
-        '(-2 * x^2 + 1) * exp(x^2) / x^2',
-        env: const {'x': 0.8},
-      );
-      verifyIndefinite(
+      verifySource('(-2 * x^2 + 1) * exp(x^2) / x^2', env: const {'x': 0.8});
+      verifySource(
         '(x^6 + x^4 - x^2 - 1) * exp(x + 1 / x) / x^4',
         env: const {'x': 1.3},
       );
-      verifyIndefinite('(2 * ln(x) + 1) * exp(ln(x)^2)', env: const {'x': 1.7});
+      verifySource('(2 * ln(x) + 1) * exp(ln(x)^2)', env: const {'x': 1.7});
     });
 
     test('integrates self-power expressions via exponential tower', () {
-      verifyIndefinite('x^(x^2 + 1) * (1 + 2 * ln(x))', env: const {'x': 1.4});
+      verifySource('x^(x^2 + 1) * (1 + 2 * ln(x))', env: const {'x': 1.4});
     });
 
     test('terminates within budget on high-degree and large-coefficient cases', () {
@@ -133,7 +122,7 @@ void main() {
         ('x^ln(x) * (2 * ln(x) / x)', {'x': 1.7}),
         ('x^x * (ln(x)^2 + ln(x) + 1 / x)', {'x': 1.4}),
       ]) {
-        verifyIndefinite(source, env: env);
+        verifySource(source, env: env);
       }
 
       final expOdePoly = tryExpRischOde(
@@ -203,7 +192,7 @@ void main() {
           {'x': 0.4},
         ),
       ]) {
-        verifyIndefinite(source, env: env);
+        verifySource(source, env: env);
       }
     });
   });

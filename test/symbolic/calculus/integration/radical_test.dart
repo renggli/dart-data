@@ -4,36 +4,19 @@ import 'package:data/symbolic.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
 
-void main() {
-  void verifyAntiderivative(
-    Expr f, {
-    List<double> points = const [0.4, 0.7, 1.3],
-  }) {
-    final antideriv = f.integrate('x');
-    check(antideriv).isNotA<Integral>();
-    final diff = antideriv.derivative('x');
-    for (final pt in points) {
-      check(diff.evaluate(context: {'x': pt}))
-          .isCloseTo(f.evaluate(context: {'x': pt}), 1e-8);
-    }
-  }
+import 'test_utils.dart';
 
+void main() {
   group('Parametric and completed-square quadratic radicals', () {
     void verifyParametric(
       String source, {
       Map<String, double> params = const {'a': 2.3, 'b': 1.7, 'c': 3.1},
       List<double> points = const [0.3, 0.7, 1.1],
-    }) {
-      final f = Expr.parse(source);
-      final antideriv = f.integrate('x');
-      check(antideriv).isNotA<Integral>();
-      final diff = antideriv.derivative('x');
-      for (final pt in points) {
-        final env = {...params, 'x': pt};
-        check(diff.evaluate(context: env))
-            .isCloseTo(f.evaluate(context: env), 1e-8);
-      }
-    }
+    }) => verifyAntiderivative(
+      Expr.parse(source),
+      params: params,
+      points: points,
+    );
 
     test('integrates parametric quadratic denominators and radicals', () {
       verifyParametric('1 / (a^2 + x^2)');

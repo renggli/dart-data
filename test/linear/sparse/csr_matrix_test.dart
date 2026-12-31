@@ -3,6 +3,8 @@ import 'package:data/linear.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
 
+import '../test_utils.dart';
+
 void main() {
   group('CsrMatrix construction and conversions', () {
     test('fromDense, toCoo, and toDense roundtrip', () {
@@ -186,7 +188,15 @@ void main() {
         [0.0, 3.0],
       ]);
       final csrA = CooMatrix.fromDense(denseA).toCsr();
-      final customOp = _CustomScaleOperator(2, 2, DataType.float64, 5.0);
+      final customOp = FunctionLinearOperator(
+        rowCount: 2,
+        columnCount: 2,
+        apply: (x) => Vector<double>.generate(
+          2,
+          (i) => x[i] * 5.0,
+          type: DataType.float64,
+        ),
+      );
 
       final res = csrA.matrixMultiply(customOp);
       check(res).isA<Matrix<double>>();
@@ -197,20 +207,9 @@ void main() {
     });
 
     test('complex applyTranspose vs applyConjugateTranspose', () {
-      final dense = Matrix<Complex>.fromRows([
-        [const Complex(1, 2), const Complex(3, 4)],
-        [const Complex(5, 6), const Complex(7, 8)],
-      ], type: DataType.complex);
-      final csr = CooMatrix<Complex>.fromDense(dense).toCsr();
-      final v = Vector<Complex>.fromList([
-        const Complex(1, 0),
-        const Complex(0, 1),
-      ], type: DataType.complex);
-
-      final vtA = csr.applyTranspose(v);
-      final vHA = csr.applyConjugateTranspose(v);
-      check(vtA[0]).equals(const Complex(-5, 7));
-      check(vHA[0]).equals(const Complex(7, 3));
+      verifyComplexAdjointOperator(
+        (dense) => CooMatrix<Complex>.fromDense(dense).toCsr(),
+      );
     });
   });
 
@@ -643,33 +642,4 @@ void main() {
       },
     );
   });
-}
-
-class _CustomScaleOperator implements LinearOperator<double> {
-  new(this.rowCount, this.columnCount, this.type, this.scale);
-
-  @override
-  final int rowCount;
-
-  @override
-  final int columnCount;
-
-  @override
-  final DataType<double> type;
-
-  final double scale;
-
-  @override
-  Vector<double> apply(Vector<double> x) =>
-      Vector<double>.generate(rowCount, (i) => x[i] * scale, type: type);
-
-  @override
-  Vector<double> applyTranspose(Vector<double> x) => apply(x);
-
-  @override
-  Vector<double> applyConjugateTranspose(Vector<double> x) => apply(x);
-
-  @override
-  LinearOperator<double> matrixMultiply(LinearOperator<double> other) =>
-      throw UnimplementedError();
 }

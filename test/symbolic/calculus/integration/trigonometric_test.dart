@@ -4,20 +4,9 @@ import 'package:data/symbolic.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
 
-void main() {
-  void verifyAntiderivative(
-    Expr f, {
-    List<double> points = const [0.4, 0.7, 1.3],
-  }) {
-    final antideriv = f.integrate('x');
-    check(antideriv).isNotA<Integral>();
-    final diff = antideriv.derivative('x');
-    for (final pt in points) {
-      check(diff.evaluate(context: {'x': pt}))
-          .isCloseTo(f.evaluate(context: {'x': pt}), 1e-8);
-    }
-  }
+import 'test_utils.dart';
 
+void main() {
   group('Trigonometric powers, quotients, and Weierstrass substitution', () {
     test('integrates tan, cot, csch, and sech powers', () {
       verifyAntiderivative(

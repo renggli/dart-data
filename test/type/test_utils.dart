@@ -264,3 +264,10 @@ void checkFieldOperations<T>(
     });
   });
 }
+
+extension ComplexSubjectChecks on Subject<Complex> {
+  void isCloseTo(Complex other, double delta) {
+    has('real', (c) => c.a).isCloseTo(other.a, delta);
+    has('imaginary', (c) => c.b).isCloseTo(other.b, delta);
+  }
+}

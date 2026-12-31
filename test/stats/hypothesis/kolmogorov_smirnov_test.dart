@@ -4,6 +4,8 @@ import 'package:checks/checks.dart';
 import 'package:data/stats.dart';
 import 'package:test/scaffolding.dart';
 
+import '../distributions/test_utils.dart';
+
 void main() {
   group('kolmogorovSmirnovTest', () {
     test('evaluates two-sided and one-sided alternatives against continuous distributions', () {
@@ -108,10 +110,16 @@ void main() {
         ], normal);
         check(nanRes.statistic.isNaN).isTrue;
         check(nanRes.pValue.isNaN).isTrue;
-        final nanCdfRes = kolmogorovSmirnovTest(const [
-          1.0,
-          2.0,
-        ], const _NanCdfDistribution());
+        final nanCdfRes = kolmogorovSmirnovTest(
+          const [1.0, 2.0],
+          const StubContinuousDistribution(
+            mean: double.nan,
+            mode: double.nan,
+            variance: double.nan,
+            skewness: double.nan,
+            excessKurtosis: double.nan,
+          ),
+        );
         check(nanCdfRes.statistic.isNaN).isTrue;
         check(nanCdfRes.pValue.isNaN).isTrue;
       },
@@ -212,35 +220,4 @@ void main() {
       ).throws<ArgumentError>();
     });
   });
-}
-
-final class _NanCdfDistribution extends ContinuousDistribution {
-  const new();
-
-  @override
-  double get mean => double.nan;
-
-  @override
-  double get mode => double.nan;
-
-  @override
-  double get variance => double.nan;
-
-  @override
-  double get skewness => double.nan;
-
-  @override
-  double get excessKurtosis => double.nan;
-
-  @override
-  double probability(double x) => double.nan;
-
-  @override
-  double cumulativeProbability(double x) => double.nan;
-
-  @override
-  double inverseCumulativeProbability(num probability) => double.nan;
-
-  @override
-  double sample({math.Random? random}) => double.nan;
 }

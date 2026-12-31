@@ -4,43 +4,19 @@ import 'package:checks/checks.dart';
 import 'package:data/stats.dart';
 import 'package:test/scaffolding.dart';
 
-final class _MinimalContinuousDistribution extends ContinuousDistribution {
-  const new();
-
-  @override
-  double get mean => 0.0;
-
-  @override
-  double get mode => 0.0;
-
-  @override
-  double get variance => 1.0;
-
-  @override
-  double get skewness => 0.0;
-
-  @override
-  double get excessKurtosis => 0.0;
-
-  @override
-  double probability(double x) => 1.0 / (math.pi * (1.0 + x * x));
-
-  @override
-  double cumulativeProbability(double x) => 0.5 + math.atan(x) / math.pi;
-
-  @override
-  double inverseCumulativeProbability(num probability) {
-    InvalidProbabilityError.check(probability);
-    return math.tan(math.pi * (probability - 0.5));
-  }
-
-  @override
-  double sample({math.Random? random}) =>
-      inverseCumulativeProbability((random ?? math.Random()).nextDouble());
-}
+import 'test_utils.dart';
 
 void main() {
-  const distribution = _MinimalContinuousDistribution();
+  final distribution = StubContinuousDistribution(
+    pdf: (x) => 1.0 / (math.pi * (1.0 + x * x)),
+    cdf: (x) => 0.5 + math.atan(x) / math.pi,
+    invCdf: (probability) {
+      InvalidProbabilityError.check(probability);
+      return math.tan(math.pi * (probability - 0.5));
+    },
+    sampleFn: ({random}) =>
+        math.tan(math.pi * ((random ?? math.Random()).nextDouble() - 0.5)),
+  );
 
   group('ContinuousDistribution defaults', () {
     test('defaults bounds to open (-infinity, +infinity)', () {

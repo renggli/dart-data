@@ -32,10 +32,7 @@ void main() {
         'active': [true, false, true],
       });
 
-      final outArray = calloc<ArrowArray>();
-      final outSchema = calloc<ArrowSchema>();
-
-      try {
+      _withArrowCData((outSchema, outArray) {
         df.exportTo(outSchema: outSchema, outArray: outArray);
 
         check(outSchema.ref.format.toDartString()).equals('+s');
@@ -80,19 +77,7 @@ void main() {
         // Producer release should have been called and pointers cleared to nullptr
         check(outSchema.ref.release).equals(ffi.nullptr);
         check(outArray.ref.release).equals(ffi.nullptr);
-      } finally {
-        if (outSchema.ref.release != ffi.nullptr) {
-          outSchema.ref.release
-              .asFunction<void Function(ffi.Pointer<ArrowSchema>)>()(outSchema);
-        }
-        if (outArray.ref.release != ffi.nullptr) {
-          outArray.ref.release
-              .asFunction<void Function(ffi.Pointer<ArrowArray>)>()(outArray);
-        }
-
-        calloc.free(outSchema);
-        calloc.free(outArray);
-      }
+      });
     });
 
     test('Series export and import round-trip', () {
@@ -103,10 +88,7 @@ void main() {
         'Python',
       ]);
 
-      final outArray = calloc<ArrowArray>();
-      final outSchema = calloc<ArrowSchema>();
-
-      try {
+      _withArrowCData((outSchema, outArray) {
         series.exportTo(outSchema: outSchema, outArray: outArray);
 
         check(outSchema.ref.format.toDartString()).equals('u');
@@ -121,18 +103,7 @@ void main() {
 
         check(outSchema.ref.release).equals(ffi.nullptr);
         check(outArray.ref.release).equals(ffi.nullptr);
-      } finally {
-        if (outSchema.ref.release != ffi.nullptr) {
-          outSchema.ref.release
-              .asFunction<void Function(ffi.Pointer<ArrowSchema>)>()(outSchema);
-        }
-        if (outArray.ref.release != ffi.nullptr) {
-          outArray.ref.release
-              .asFunction<void Function(ffi.Pointer<ArrowArray>)>()(outArray);
-        }
-        calloc.free(outSchema);
-        calloc.free(outArray);
-      }
+      });
     });
 
     test('exports Series with DataType.numeric and non-TypedData list', () {
@@ -141,9 +112,7 @@ void main() {
         data: <num>[1, 2.5, 0, 42],
         type: DataType.numeric,
       );
-      final outArray = calloc<ArrowArray>();
-      final outSchema = calloc<ArrowSchema>();
-      try {
+      _withArrowCData((outSchema, outArray) {
         numSeries.exportTo(outSchema: outSchema, outArray: outArray);
         check(outSchema.ref.format.toDartString()).equals('g');
         check(outArray.ref.length).equals(4);
@@ -152,18 +121,7 @@ void main() {
         check(imported.name).equals('x');
         check(imported.length).equals(4);
         check(imported.toList()).deepEquals([1.0, 2.5, 0.0, 42.0]);
-      } finally {
-        if (outSchema.ref.release != ffi.nullptr) {
-          outSchema.ref.release
-              .asFunction<void Function(ffi.Pointer<ArrowSchema>)>()(outSchema);
-        }
-        if (outArray.ref.release != ffi.nullptr) {
-          outArray.ref.release
-              .asFunction<void Function(ffi.Pointer<ArrowArray>)>()(outArray);
-        }
-        calloc.free(outSchema);
-        calloc.free(outArray);
-      }
+      });
 
       final regularListSeries = TypedSeries<double>(
         name: 'y',
@@ -171,9 +129,7 @@ void main() {
         type: DataType.float64,
         mask: ValidityMask(3)..setNull(2),
       );
-      final outArrayY = calloc<ArrowArray>();
-      final outSchemaY = calloc<ArrowSchema>();
-      try {
+      _withArrowCData((outSchemaY, outArrayY) {
         regularListSeries.exportTo(outSchema: outSchemaY, outArray: outArrayY);
         check(outSchemaY.ref.format.toDartString()).equals('g');
         check(outArrayY.ref.length).equals(3);
@@ -186,44 +142,26 @@ void main() {
         check(imported.name).equals('y');
         check(imported.length).equals(3);
         check(imported.toList()).deepEquals([10.0, 20.0, null]);
-      } finally {
-        if (outSchemaY.ref.release != ffi.nullptr) {
-          outSchemaY.ref.release
-              .asFunction<void Function(ffi.Pointer<ArrowSchema>)>()(
-            outSchemaY,
-          );
-        }
-        if (outArrayY.ref.release != ffi.nullptr) {
-          outArrayY.ref.release
-              .asFunction<void Function(ffi.Pointer<ArrowArray>)>()(outArrayY);
-        }
-        calloc.free(outSchemaY);
-        calloc.free(outArrayY);
-      }
+      });
     });
 
     test('Throws StateError on already released structures', () {
-      final outArray = calloc<ArrowArray>();
-      final outSchema = calloc<ArrowSchema>();
+      _withArrowCData((outSchema, outArray) {
+        final series = Series<int>.fromList('nums', [1, 2, 3]);
+        series.exportTo(outSchema: outSchema, outArray: outArray);
 
-      final series = Series<int>.fromList('nums', [1, 2, 3]);
-      series.exportTo(outSchema: outSchema, outArray: outArray);
+        // Release explicitly
+        outSchema.ref.release
+            .asFunction<void Function(ffi.Pointer<ArrowSchema>)>()(outSchema);
+        outArray.ref.release
+            .asFunction<void Function(ffi.Pointer<ArrowArray>)>()(outArray);
 
-      // Release explicitly
-      outSchema.ref.release
-          .asFunction<void Function(ffi.Pointer<ArrowSchema>)>()(outSchema);
-      outArray.ref.release.asFunction<void Function(ffi.Pointer<ArrowArray>)>()(
-        outArray,
-      );
+        check(() => Series.importFrom(schema: outSchema, array: outArray))
+            .throws<StateError>();
 
-      check(() => Series.importFrom(schema: outSchema, array: outArray))
-          .throws<StateError>();
-
-      check(() => DataFrame.importFrom(schema: outSchema, array: outArray))
-          .throws<StateError>();
-
-      calloc.free(outSchema);
-      calloc.free(outArray);
+        check(() => DataFrame.importFrom(schema: outSchema, array: outArray))
+            .throws<StateError>();
+      });
     });
 
     test('Round-trips all primitive integer and float series types', () {
@@ -251,9 +189,7 @@ void main() {
       ];
 
       for (final (series, expectedFormat) in types) {
-        final outArray = calloc<ArrowArray>();
-        final outSchema = calloc<ArrowSchema>();
-        try {
+        _withArrowCData((outSchema, outArray) {
           series.exportTo(outSchema: outSchema, outArray: outArray);
           check(outSchema.ref.format.toDartString()).equals(expectedFormat);
           final imported = Series.importFrom(
@@ -266,20 +202,7 @@ void main() {
           } else {
             check(imported.toList()).deepEquals(series.toList());
           }
-        } finally {
-          if (outSchema.ref.release != ffi.nullptr) {
-            outSchema.ref.release
-                .asFunction<void Function(ffi.Pointer<ArrowSchema>)>()(
-              outSchema,
-            );
-          }
-          if (outArray.ref.release != ffi.nullptr) {
-            outArray.ref.release
-                .asFunction<void Function(ffi.Pointer<ArrowArray>)>()(outArray);
-          }
-          calloc.free(outSchema);
-          calloc.free(outArray);
-        }
+        });
       }
     });
 
@@ -482,10 +405,7 @@ void main() {
         'str': ['a', 'b', 'c', 'd', 'e'],
       });
 
-      final outArray = calloc<ArrowArray>();
-      final outSchema = calloc<ArrowSchema>();
-
-      try {
+      _withArrowCData((outSchema, outArray) {
         df.exportTo(outSchema: outSchema, outArray: outArray);
 
         // Slice the parent struct array
@@ -500,18 +420,7 @@ void main() {
         check(imported.rowCount).equals(3);
         check(imported['val'].toList()).deepEquals([20, 30, 40]);
         check(imported['str'].toList()).deepEquals(['b', 'c', 'd']);
-      } finally {
-        if (outSchema.ref.release != ffi.nullptr) {
-          outSchema.ref.release
-              .asFunction<void Function(ffi.Pointer<ArrowSchema>)>()(outSchema);
-        }
-        if (outArray.ref.release != ffi.nullptr) {
-          outArray.ref.release
-              .asFunction<void Function(ffi.Pointer<ArrowArray>)>()(outArray);
-        }
-        calloc.free(outSchema);
-        calloc.free(outArray);
-      }
+      });
     });
 
     test('Imports DataFrame with parent struct validity bitmap', () {
@@ -520,11 +429,8 @@ void main() {
         'str': ['a', 'b', 'c', 'd'],
       });
 
-      final outArray = calloc<ArrowArray>();
-      final outSchema = calloc<ArrowSchema>();
       final maskPtr = calloc<ffi.Uint8>(1);
-
-      try {
+      _withArrowCData((outSchema, outArray) {
         df.exportTo(outSchema: outSchema, outArray: outArray);
 
         // Set row 2 as null in parent struct mask (0b1011 = 11)
@@ -540,18 +446,7 @@ void main() {
         check(imported.rowCount).equals(4);
         check(imported['val'].toList()).deepEquals([10, 20, null, 40]);
         check(imported['str'].toList()).deepEquals(['a', 'b', null, 'd']);
-      } finally {
-        if (outSchema.ref.release != ffi.nullptr) {
-          outSchema.ref.release
-              .asFunction<void Function(ffi.Pointer<ArrowSchema>)>()(outSchema);
-        }
-        if (outArray.ref.release != ffi.nullptr) {
-          outArray.ref.release
-              .asFunction<void Function(ffi.Pointer<ArrowArray>)>()(outArray);
-        }
-        calloc.free(outSchema);
-        calloc.free(outArray);
-      }
+      });
     });
 
     test('imports Series with unaligned buffer pointer', () {
@@ -926,3 +821,26 @@ final _mockReleaseArrayPtr =
     ffi.Pointer.fromFunction<ffi.Void Function(ffi.Pointer<ArrowArray>)>(
       _mockReleaseArray,
     );
+
+T _withArrowCData<T>(
+  T Function(ffi.Pointer<ArrowSchema> schema, ffi.Pointer<ArrowArray> array)
+  body,
+) {
+  final outSchema = calloc<ArrowSchema>();
+  final outArray = calloc<ArrowArray>();
+  try {
+    return body(outSchema, outArray);
+  } finally {
+    if (outSchema.ref.release != ffi.nullptr) {
+      outSchema.ref.release
+          .asFunction<void Function(ffi.Pointer<ArrowSchema>)>()(outSchema);
+    }
+    if (outArray.ref.release != ffi.nullptr) {
+      outArray.ref.release.asFunction<void Function(ffi.Pointer<ArrowArray>)>()(
+        outArray,
+      );
+    }
+    calloc.free(outSchema);
+    calloc.free(outArray);
+  }
+}

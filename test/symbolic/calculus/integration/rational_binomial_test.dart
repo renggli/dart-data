@@ -4,35 +4,9 @@ import 'package:data/symbolic.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
 
-void main() {
-  void verifyNoIntegralAndDerivative(
-    String source, {
-    required Map<String, Object> realEnv,
-    Map<String, Object>? complexEnv,
-    double tolerance = 1e-8,
-  }) {
-    final integrand = Expr.parse(source);
-    final antideriv = integrand.integrate('x');
-    check(antideriv.anyNode((n) => n is Integral)).isFalse;
-    final deriv = antideriv.derivative('x');
-    final realMap = realEnv.map((k, v) => MapEntry(k, (v as num).toDouble()));
-    check(
-      (deriv.evaluate(context: realMap) - integrand.evaluate(context: realMap))
-          .abs(),
-    ).isCloseTo(0.0, tolerance);
-    if (complexEnv != null) {
-      final cMap = complexEnv.map(
-        (k, v) =>
-            MapEntry(k, v is Complex ? v : Complex((v as num).toDouble())),
-      );
-      check(
-        (deriv.evaluateComplex(context: cMap) -
-                integrand.evaluateComplex(context: cMap))
-            .abs(),
-      ).isCloseTo(0.0, tolerance);
-    }
-  }
+import 'test_utils.dart';
 
+void main() {
   group('High-degree linear and multi-factor denominators', () {
     test('integrates high-power linear denominator ratio', () {
       verifyNoIntegralAndDerivative(

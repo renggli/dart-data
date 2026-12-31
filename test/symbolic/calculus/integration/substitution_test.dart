@@ -4,22 +4,11 @@ import 'package:data/symbolic.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
 
+import 'test_utils.dart';
+
 void main() {
   const x = Variable('x');
   const y = Variable('y');
-
-  void verifyAntiderivative(
-    Expr f, {
-    List<double> points = const [0.4, 0.7, 1.3],
-  }) {
-    final antideriv = f.integrate('x');
-    check(antideriv).isNotA<Integral>();
-    final diff = antideriv.derivative('x');
-    for (final pt in points) {
-      check(diff.evaluate(context: {'x': pt}))
-          .isCloseTo(f.evaluate(context: {'x': pt}), 1e-8);
-    }
-  }
 
   group('Chain-rule substitution and integration by parts', () {
     test('integrates products via chain-rule u-substitution', () {

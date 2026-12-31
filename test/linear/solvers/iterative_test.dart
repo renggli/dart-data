@@ -3,6 +3,8 @@ import 'package:data/linear.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
 
+import '../test_utils.dart';
+
 void main() {
   group('Conjugate Gradient', () {
     test('symmetric positive-definite system', () {
@@ -376,26 +378,10 @@ void main() {
   });
 
   group('Preconditioned CG & GMRES', () {
-    CsrMatrix<double> poisson2d(int grid) {
-      final n = grid * grid;
-      final entries = <(int, int, double)>[];
-      for (var r = 0; r < grid; r++) {
-        for (var c = 0; c < grid; c++) {
-          final id = r * grid + c;
-          entries.add((id, id, 4.0));
-          if (r > 0) entries.add((id, (r - 1) * grid + c, -1.0));
-          if (r + 1 < grid) entries.add((id, (r + 1) * grid + c, -1.0));
-          if (c > 0) entries.add((id, r * grid + (c - 1), -1.0));
-          if (c + 1 < grid) entries.add((id, r * grid + (c + 1), -1.0));
-        }
-      }
-      return CsrMatrix<double>.fromEntries(n, n, entries);
-    }
-
     test(
       'IC(0) and SSOR preconditioners accelerate CG on 2D Poisson system',
       () {
-        final a = poisson2d(16); // n = 256
+        final a = poisson2dCsr(16); // n = 256
         final b = Vector<double>.filled(256, 1.0);
         final ic = IncompleteCholeskyPreconditioner(a);
 

@@ -3,6 +3,8 @@ import 'package:data/linear.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
 
+import '../test_utils.dart';
+
 void main() {
   group('CooMatrix construction and conversions', () {
     test('fromDense and conversions', () {
@@ -101,20 +103,7 @@ void main() {
     });
 
     test('complex applyTranspose vs applyConjugateTranspose', () {
-      final dense = Matrix<Complex>.fromRows([
-        [const Complex(1, 2), const Complex(3, 4)],
-        [const Complex(5, 6), const Complex(7, 8)],
-      ], type: DataType.complex);
-      final coo = CooMatrix<Complex>.fromDense(dense);
-      final v = Vector<Complex>.fromList([
-        const Complex(1, 0),
-        const Complex(0, 1),
-      ], type: DataType.complex);
-
-      final vtA = coo.applyTranspose(v);
-      final vHA = coo.applyConjugateTranspose(v);
-      check(vtA[0]).equals(const Complex(-5, 7));
-      check(vHA[0]).equals(const Complex(7, 3));
+      verifyComplexAdjointOperator(CooMatrix<Complex>.fromDense);
     });
   });
 

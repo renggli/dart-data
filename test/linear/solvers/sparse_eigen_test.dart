@@ -5,45 +5,25 @@ import 'package:data/linear.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
 
+import '../test_utils.dart';
+
 /// Matrix-free 1D discrete Laplacian operator `-u_{i-1} + 2 u_i - u_{i+1}`.
-final class _LaplacianOperator implements LinearOperator<double> {
-  const new(this.n);
-
-  final int n;
-
-  @override
-  int get rowCount => n;
-
-  @override
-  int get columnCount => n;
-
-  @override
-  DataType<double> get type => DataType.float64;
-
-  @override
-  Vector<double> apply(Vector<double> x) => Vector<double>.generate(n, (i) {
+LinearOperator<double> _laplacianOperator(int n) => FunctionLinearOperator(
+  rowCount: n,
+  columnCount: n,
+  apply: (x) => Vector<double>.generate(n, (i) {
     var val = 2.0 * x.getUnchecked(i);
     if (i > 0) val -= x.getUnchecked(i - 1);
     if (i + 1 < n) val -= x.getUnchecked(i + 1);
     return val;
-  }, type: DataType.float64);
-
-  @override
-  Vector<double> applyTranspose(Vector<double> x) => apply(x);
-
-  @override
-  Vector<double> applyConjugateTranspose(Vector<double> x) => apply(x);
-
-  @override
-  LinearOperator<double> matrixMultiply(LinearOperator<double> other) =>
-      throw UnsupportedError('Not needed');
-}
+  }, type: DataType.float64),
+);
 
 void main() {
   group('eigs', () {
     test('computes largest and smallest eigenvalues of matrix-free symmetric Laplacian', () {
       const n = 30;
-      const op = _LaplacianOperator(n);
+      final op = _laplacianOperator(n);
       // Exact eigenvalues: 2 - 2*cos(j*pi/(n+1)) for j = 1..n.
       final exact = [
         for (var j = 1; j <= n; j++)

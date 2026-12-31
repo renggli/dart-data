@@ -5,24 +5,10 @@ import 'package:data/linear.dart';
 import 'package:data/src/linear/sparse/ordering.dart';
 import 'package:test/scaffolding.dart';
 
+import '../test_utils.dart';
+
 void main() {
   group('Sparse Orderings', () {
-    CscMatrix<double> poisson2d(int grid) {
-      final n = grid * grid;
-      final entries = <(int, int, double)>[];
-      for (var r = 0; r < grid; r++) {
-        for (var c = 0; c < grid; c++) {
-          final id = r * grid + c;
-          entries.add((id, id, 4.0));
-          if (r > 0) entries.add((id, (r - 1) * grid + c, -1.0));
-          if (r + 1 < grid) entries.add((id, (r + 1) * grid + c, -1.0));
-          if (c > 0) entries.add((id, r * grid + (c - 1), -1.0));
-          if (c + 1 < grid) entries.add((id, r * grid + (c + 1), -1.0));
-        }
-      }
-      return CscMatrix<double>.fromEntries(n, n, entries);
-    }
-
     int bandwidth(CscMatrix<double> m) {
       var bw = 0;
       for (var c = 0; c < m.columnCount; c++) {
@@ -61,7 +47,7 @@ void main() {
     });
 
     test('RCM reduces bandwidth on arrow/star and Poisson matrices', () {
-      final a = poisson2d(10);
+      final a = poisson2dCsc(10);
       final p = rcmOrder(a);
       check(p.toSet().length).equals(100);
       // Random scramble has large bandwidth; RCM brings it back down <= grid + 1.

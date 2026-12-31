@@ -6,30 +6,9 @@ import 'package:data/symbolic.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
 
-void main() {
-  void verifyNoIntegralAndDerivative(
-    String source, {
-    required Map<String, double> realEnv,
-    Map<String, Complex>? complexEnv,
-    double tolerance = 1e-7,
-  }) {
-    final integrand = Expr.parse(source);
-    final antideriv = integrand.integrate('x');
-    check(antideriv.anyNode((n) => n is Integral)).isFalse;
-    final deriv = antideriv.derivative('x');
-    check(
-      (deriv.evaluate(context: realEnv) - integrand.evaluate(context: realEnv))
-          .abs(),
-    ).isCloseTo(0.0, tolerance);
-    if (complexEnv != null) {
-      check(
-        (deriv.evaluateComplex(context: complexEnv) -
-                integrand.evaluateComplex(context: complexEnv))
-            .abs(),
-      ).isCloseTo(0.0, tolerance);
-    }
-  }
+import 'test_utils.dart';
 
+void main() {
   group('Quadratic radicals with negative integer powers', () {
     test('integrates sqrt(b*x + c*x^2) / x^6', () {
       verifyNoIntegralAndDerivative(

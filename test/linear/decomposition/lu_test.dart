@@ -6,13 +6,6 @@ import 'package:test/scaffolding.dart';
 
 import '../../test_utils.dart';
 
-extension on Subject<Complex> {
-  void isCloseTo(Complex other, double delta) {
-    has('real', (c) => c.a).isCloseTo(other.a, delta);
-    has('imaginary', (c) => c.b).isCloseTo(other.b, delta);
-  }
-}
-
 void main() {
   group('LU Decomposition', () {
     test('square matrix decomposition P * A = L * U', () {
