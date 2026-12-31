@@ -170,5 +170,77 @@ void main() {
             .throws<ArgumentError>();
       },
     );
+
+    test('Elastic Net blends L1 sparsity and L2 shrinkage and matches Lasso at l1Ratio=1', () {
+      // Correlated features x0, x1 plus irrelevant noise feature x2.
+      final x = Matrix<double>.fromRows([
+        [1.0, 1.02, 0.3],
+        [2.0, 1.98, -0.5],
+        [3.0, 3.01, 0.8],
+        [4.0, 3.99, -0.2],
+        [5.0, 5.03, 0.4],
+        [6.0, 5.97, -0.6],
+        [7.0, 7.01, 0.1],
+        [8.0, 8.00, 0.5],
+        [9.0, 8.99, -0.4],
+      ]);
+      final y = Vector<double>.fromList([
+        3.0,
+        5.1,
+        6.9,
+        9.0,
+        11.1,
+        12.9,
+        15.0,
+        17.1,
+        18.9,
+      ]);
+
+      final en = RegularizedRegression.fitElasticNet(
+        x,
+        y,
+        alpha: 0.2,
+        l1Ratio: 0.5,
+        standardize: true,
+      );
+      check(en.converged).isTrue;
+      check(en.l1Ratio).equals(0.5);
+      // Grouping effect on correlated predictors: both x0 and x1 stay active,
+      // while irrelevant x2 shrinks strongly toward zero.
+      check(en.coefficients[0]).isGreaterThan(0.5);
+      check(en.coefficients[1]).isGreaterThan(0.5);
+      check(en.coefficients[2].abs()).isLessThan(0.2);
+
+      // l1Ratio == 1.0 reproduces Lasso identically.
+      final lasso = RegularizedRegression.fitLasso(x, y, alpha: 0.15);
+      final enAsLasso = RegularizedRegression.fitElasticNet(
+        x,
+        y,
+        alpha: 0.15,
+        l1Ratio: 1.0,
+      );
+      check(enAsLasso.intercept).isCloseTo(lasso.intercept, 1e-10);
+      for (var j = 0; j < 3; j++) {
+        check(enAsLasso.coefficients[j])
+            .isCloseTo(lasso.coefficients[j], 1e-10);
+      }
+
+      // Cross-validated alpha selection.
+      final cv = RegularizedRegression.fitElasticNet(
+        x,
+        y,
+        l1Ratio: 0.5,
+        alphas: const [1e-4, 0.5, 5.0],
+        crossValidationFolds: 3,
+      );
+      check(cv.alpha).equals(1e-4);
+      check(cv.crossValidationScores!.length).equals(3);
+
+      // Validation errors on l1Ratio.
+      check(() => RegularizedRegression.fitElasticNet(x, y, l1Ratio: -0.1))
+          .throws<ArgumentError>();
+      check(() => RegularizedRegression.fitElasticNet(x, y, l1Ratio: 1.1))
+          .throws<ArgumentError>();
+    });
   });
 }

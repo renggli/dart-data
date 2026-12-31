@@ -15,8 +15,7 @@ import '../../type/data_type.dart';
 import '../distributions/continuous/normal.dart';
 import 'utils.dart';
 
-/// Supported exponential-dispersion families with canonical link functions for
-/// Generalized Linear Models.
+/// Supported exponential-dispersion families for Generalized Linear Models.
 enum GlmFamily {
   /// Gaussian distribution with identity link `g(μ) = μ`.
   gaussian,
@@ -28,6 +27,15 @@ enum GlmFamily {
   /// Poisson distribution with log link `g(μ) = log(μ)` for non-negative
   /// responses.
   poisson,
+
+  /// Gamma distribution with log link `g(μ) = log(μ)` and quadratic variance
+  /// `V(μ) = μ²` for strictly positive continuous responses (`y > 0`).
+  gamma,
+
+  /// Negative Binomial (NB2) distribution with log link `g(μ) = log(μ)` and
+  /// overdispersed variance `V(μ) = μ + α * μ²` for non-negative count
+  /// responses (`y >= 0`).
+  negativeBinomial,
 }
 
 /// Fitted Generalized Linear Model (GLM) with parameter inference,
@@ -47,14 +55,19 @@ final class GeneralizedLinearModel with ToStringPrinter {
   /// Fits a Generalized Linear Model of [y] on [x] for the specified [family]
   /// using damped Iteratively Reweighted Least Squares (IRLS).
   ///
+  /// For [GlmFamily.negativeBinomial], [dispersion] specifies the NB2
+  /// overdispersion parameter `α > 0` in `Var(Y) = μ + α * μ²` (default `1.0`).
+  ///
   /// Throws an [ArgumentError] if inputs are empty, mismatched, non-finite,
   /// underdetermined, violate domain constraints (`[0, 1]` for binomial, `>= 0`
-  /// for poisson), or if [maxIterations] / [tolerance] are invalid.
+  /// for poisson and negativeBinomial, `> 0` for gamma), or if [dispersion],
+  /// [maxIterations], or [tolerance] are invalid.
   factory fit(
     Matrix<num> x,
     Vector<num> y, {
     required GlmFamily family,
     bool intercept = true,
+    double dispersion = 1.0,
     int maxIterations = 100,
     double tolerance = 1e-10,
   }) => _fitGlm(
@@ -62,6 +75,7 @@ final class GeneralizedLinearModel with ToStringPrinter {
     y,
     family: family,
     intercept: intercept,
+    nbAlpha: dispersion,
     maxIterations: maxIterations,
     tolerance: tolerance,
   );
@@ -188,9 +202,17 @@ GeneralizedLinearModel _fitGlm(
   Vector<num> y, {
   required GlmFamily family,
   bool intercept = true,
+  double nbAlpha = 1.0,
   int maxIterations = 100,
   double tolerance = 1e-10,
 }) {
+  if (!nbAlpha.isFinite || nbAlpha <= 0.0) {
+    throw ArgumentError.value(
+      nbAlpha,
+      'dispersion',
+      'Negative binomial dispersion must be finite and strictly positive.',
+    );
+  }
   if (maxIterations <= 0) {
     throw ArgumentError.value(
       maxIterations,
@@ -226,11 +248,19 @@ GeneralizedLinearModel _fitGlm(
         'Binomial GLM responses must lie in [0, 1].',
       );
     }
-    if (family == GlmFamily.poisson && yi < 0.0) {
+    if ((family == GlmFamily.poisson || family == GlmFamily.negativeBinomial) &&
+        yi < 0.0) {
       throw ArgumentError.value(
         yi,
         'y[$i]',
-        'Poisson GLM responses must be non-negative.',
+        '${family.name} GLM responses must be non-negative.',
+      );
+    }
+    if (family == GlmFamily.gamma && yi <= 0.0) {
+      throw ArgumentError.value(
+        yi,
+        'y[$i]',
+        'Gamma GLM responses must be strictly positive.',
       );
     }
     ySum += yi;
@@ -250,16 +280,19 @@ GeneralizedLinearModel _fitGlm(
         final initMu = (yi + 0.5) / 2.0;
         mu[i] = initMu;
         eta[i] = math.log(initMu / (1.0 - initMu));
-      case GlmFamily.poisson:
+      case GlmFamily.poisson || GlmFamily.negativeBinomial:
         final initMu = yi + 0.1;
         mu[i] = initMu;
         eta[i] = math.log(initMu);
+      case GlmFamily.gamma:
+        mu[i] = yi;
+        eta[i] = math.log(yi);
     }
   }
 
   var beta = Float64List(p);
   var prevDev = double.infinity;
-  var curDev = _deviance(family, yVals, mu);
+  var curDev = _deviance(family, yVals, mu, nbAlpha);
   var converged = false;
   var iterations = 0;
   final designData = design.tensor.data as Float64List;
@@ -272,9 +305,9 @@ GeneralizedLinearModel _fitGlm(
     iterations = iter;
     for (var i = 0; i < n; i++) {
       final mui = mu[i];
-      final v = _variance(family, mui);
-      final sqrtW = math.sqrt(v);
-      final z = eta[i] + (yVals[i] - mui) / v;
+      final w = _irlsWeight(family, mui, nbAlpha);
+      final sqrtW = math.sqrt(w);
+      final z = eta[i] + (yVals[i] - mui) * _linkDerivative(family, mui);
       weightedZ[i] = sqrtW * z;
       final rowOff = i * p;
       for (var j = 0; j < p; j++) {
@@ -330,7 +363,7 @@ GeneralizedLinearModel _fitGlm(
     }
 
     _updateEtaMu(design, nextBeta, family, eta, mu);
-    var nextDev = _deviance(family, yVals, mu);
+    var nextDev = _deviance(family, yVals, mu, nbAlpha);
 
     if (iter > 1 && nextDev > curDev + 1e-10 * math.max(1.0, curDev)) {
       final damped = Float64List(p);
@@ -339,7 +372,7 @@ GeneralizedLinearModel _fitGlm(
           damped[j] = 0.5 * (beta[j] + nextBeta[j]);
         }
         _updateEtaMu(design, damped, family, eta, mu);
-        final dampedDev = _deviance(family, yVals, mu);
+        final dampedDev = _deviance(family, yVals, mu, nbAlpha);
         nextBeta = Float64List.fromList(damped);
         nextDev = dampedDev;
         if (nextDev <= curDev + 1e-10 * math.max(1.0, curDev)) {
@@ -371,7 +404,7 @@ GeneralizedLinearModel _fitGlm(
 
   // Recompute final weighted Fisher information at converged parameters.
   for (var i = 0; i < n; i++) {
-    final sqrtW = math.sqrt(_variance(family, mu[i]));
+    final sqrtW = math.sqrt(_irlsWeight(family, mu[i], nbAlpha));
     final rowOff = i * p;
     for (var j = 0; j < p; j++) {
       weightedXBuf[rowOff + j] = sqrtW * designData[rowOff + j];
@@ -441,6 +474,13 @@ GeneralizedLinearModel _fitGlm(
   final double dispersion;
   if (family == GlmFamily.gaussian) {
     dispersion = dfResid > 0 ? sse / dfResid : double.nan;
+  } else if (family == GlmFamily.gamma) {
+    var pearson = 0.0;
+    for (var i = 0; i < n; i++) {
+      final rel = (yVals[i] - mu[i]) / math.max(mu[i], 1e-15);
+      pearson += rel * rel;
+    }
+    dispersion = dfResid > 0 ? pearson / dfResid : double.nan;
   } else {
     dispersion = 1.0;
   }
@@ -473,7 +513,7 @@ GeneralizedLinearModel _fitGlm(
 
   final nullMean = intercept ? ySum / n : _linkInverse(family, 0.0);
   final muNull = Float64List(n)..fillRange(0, n, nullMean);
-  final nullDev = _deviance(family, yVals, muNull);
+  final nullDev = _deviance(family, yVals, muNull, nbAlpha);
 
   final double logLik;
   final double aic;
@@ -502,6 +542,45 @@ GeneralizedLinearModel _fitGlm(
         final yi = yVals[i];
         final mui = math.max(mu[i], 1e-15);
         ll += yi * math.log(mui) - mui - logGamma(yi + 1.0);
+      }
+      logLik = ll;
+      aic = -2.0 * ll + 2.0 * p;
+    case GlmFamily.gamma:
+      final phi = dispersion.isFinite && dispersion > 0.0
+          ? dispersion
+          : (curDev > 0.0 ? curDev / n : 0.0);
+      if (phi == 0.0) {
+        logLik = double.infinity;
+        aic = double.negativeInfinity;
+      } else {
+        final shape = 1.0 / phi;
+        final lgShape = logGamma(shape);
+        var ll = 0.0;
+        for (var i = 0; i < n; i++) {
+          final yi = yVals[i];
+          final mui = math.max(mu[i], 1e-15);
+          ll +=
+              shape * math.log(shape * yi / mui) -
+              shape * yi / mui -
+              math.log(yi) -
+              lgShape;
+        }
+        logLik = ll;
+        aic = -2.0 * ll + 2.0 * (p + 1);
+      }
+    case GlmFamily.negativeBinomial:
+      final r = 1.0 / nbAlpha;
+      final lgR = logGamma(r);
+      var ll = 0.0;
+      for (var i = 0; i < n; i++) {
+        final yi = yVals[i];
+        final mui = math.max(mu[i], 1e-15);
+        ll +=
+            logGamma(yi + r) -
+            lgR -
+            logGamma(yi + 1.0) +
+            r * math.log(r / (r + mui)) +
+            yi * math.log(mui / (r + mui));
       }
       logLik = ll;
       aic = -2.0 * ll + 2.0 * p;
@@ -560,12 +639,26 @@ double _linkInverse(GlmFamily family, double eta) {
       }
       final e = math.exp(clamped);
       return e / (1.0 + e);
-    case GlmFamily.poisson:
+    case GlmFamily.poisson || GlmFamily.gamma || GlmFamily.negativeBinomial:
       return math.exp(eta.clamp(-30.0, 30.0));
   }
 }
 
-double _variance(GlmFamily family, double mu) {
+/// Derivative `d(eta)/d(mu)` of the link function.
+double _linkDerivative(GlmFamily family, double mu) {
+  switch (family) {
+    case GlmFamily.gaussian:
+      return 1.0;
+    case GlmFamily.binomial:
+      final clamped = mu.clamp(1e-12, 1.0 - 1e-12);
+      return 1.0 / (clamped * (1.0 - clamped));
+    case GlmFamily.poisson || GlmFamily.gamma || GlmFamily.negativeBinomial:
+      return 1.0 / math.max(mu, 1e-12);
+  }
+}
+
+/// IRLS working weight `(d(mu)/d(eta))^2 / V(mu)`.
+double _irlsWeight(GlmFamily family, double mu, double nbAlpha) {
   switch (family) {
     case GlmFamily.gaussian:
       return 1.0;
@@ -574,10 +667,20 @@ double _variance(GlmFamily family, double mu) {
       return clamped * (1.0 - clamped);
     case GlmFamily.poisson:
       return math.max(mu, 1e-12);
+    case GlmFamily.gamma:
+      return 1.0;
+    case GlmFamily.negativeBinomial:
+      final m = math.max(mu, 1e-12);
+      return m / (1.0 + nbAlpha * m);
   }
 }
 
-double _deviance(GlmFamily family, Float64List y, Float64List mu) {
+double _deviance(
+  GlmFamily family,
+  Float64List y,
+  Float64List mu,
+  double nbAlpha,
+) {
   var dev = 0.0;
   switch (family) {
     case GlmFamily.gaussian:
@@ -600,6 +703,22 @@ double _deviance(GlmFamily family, Float64List y, Float64List mu) {
         final mui = math.max(mu[i], 1e-15);
         if (yi > 0.0) dev += yi * math.log(yi / mui);
         dev -= yi - mui;
+      }
+      return 2.0 * math.max(0.0, dev);
+    case GlmFamily.gamma:
+      for (var i = 0; i < y.length; i++) {
+        final yi = y[i];
+        final mui = math.max(mu[i], 1e-15);
+        dev += (yi - mui) / mui - math.log(yi / mui);
+      }
+      return 2.0 * math.max(0.0, dev);
+    case GlmFamily.negativeBinomial:
+      final r = 1.0 / nbAlpha;
+      for (var i = 0; i < y.length; i++) {
+        final yi = y[i];
+        final mui = math.max(mu[i], 1e-15);
+        if (yi > 0.0) dev += yi * math.log(yi / mui);
+        dev -= (yi + r) * math.log((yi + r) / (mui + r));
       }
       return 2.0 * math.max(0.0, dev);
   }

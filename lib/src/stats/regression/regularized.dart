@@ -11,8 +11,8 @@ import '../../linear/vector.dart';
 import '../../type/data_type.dart';
 import 'utils.dart';
 
-/// Fitted regularized linear regression model (Ridge or Lasso), with optional
-/// k-fold cross-validation metrics and out-of-sample prediction.
+/// Fitted regularized linear regression model (Ridge, Lasso, or Elastic Net),
+/// with optional k-fold cross-validation metrics and out-of-sample prediction.
 @immutable
 final class RegularizedRegression with ToStringPrinter {
   /// Fits L2-regularized (Ridge) linear regression minimizing
@@ -75,8 +75,46 @@ final class RegularizedRegression with ToStringPrinter {
     tolerance: tolerance,
   );
 
+  /// Fits Elastic Net linear regression minimizing
+  /// `(1 / (2 n)) ||y - β₀ - X β||₂² + α * l1Ratio * ||β||₁ + 0.5 * α * (1 - l1Ratio) * ||β||₂²`
+  /// via cyclic coordinate descent.
+  ///
+  /// [l1Ratio] blends L1 (Lasso) and L2 (Ridge) penalties in `[0, 1]`,
+  /// defaulting to `0.5` (`1.0` equals Lasso; `0.0` yields pure L2 shrinkage).
+  /// When [alphas] is provided, selects the penalty with lowest k-fold
+  /// cross-validation MSE across [crossValidationFolds] contiguous folds using
+  /// warm-started descending penalty paths.
+  ///
+  /// Throws an [ArgumentError] if inputs are invalid, [l1Ratio] is outside
+  /// `[0, 1]`, [alpha] or any candidate in [alphas] is negative or non-finite,
+  /// or [crossValidationFolds] / [maxIterations] / [tolerance] are invalid.
+  factory fitElasticNet(
+    Matrix<num> x,
+    Vector<num> y, {
+    double alpha = 1.0,
+    double l1Ratio = 0.5,
+    Iterable<double>? alphas,
+    int crossValidationFolds = 5,
+    bool intercept = true,
+    bool standardize = false,
+    int maxIterations = 1000,
+    double tolerance = 1e-8,
+  }) => _fitCoordinateDescent(
+    x,
+    y,
+    alpha: alpha,
+    l1Ratio: l1Ratio,
+    alphas: alphas,
+    crossValidationFolds: crossValidationFolds,
+    intercept: intercept,
+    standardize: standardize,
+    maxIterations: maxIterations,
+    tolerance: tolerance,
+  );
+
   const new _({
     required this.alpha,
+    required this.l1Ratio,
     required this.featureCount,
     required this.observationCount,
     required this.hasIntercept,
@@ -93,6 +131,10 @@ final class RegularizedRegression with ToStringPrinter {
 
   /// Selected regularization penalty strength.
   final double alpha;
+
+  /// L1 mixing ratio in `[0, 1]` (`0.0` for Ridge, `1.0` for Lasso, and the
+  /// configured blend ratio for Elastic Net).
+  final double l1Ratio;
 
   /// Number of predictor features in `x`.
   final int featureCount;
@@ -151,6 +193,7 @@ final class RegularizedRegression with ToStringPrinter {
       identical(this, other) ||
       other is RegularizedRegression &&
           alpha == other.alpha &&
+          l1Ratio == other.l1Ratio &&
           featureCount == other.featureCount &&
           observationCount == other.observationCount &&
           hasIntercept == other.hasIntercept &&
@@ -165,6 +208,7 @@ final class RegularizedRegression with ToStringPrinter {
   int get hashCode => Object.hash(
     RegularizedRegression,
     alpha,
+    l1Ratio,
     featureCount,
     observationCount,
     hasIntercept,
@@ -178,6 +222,7 @@ final class RegularizedRegression with ToStringPrinter {
   @override
   ObjectPrinter get toStringPrinter => super.toStringPrinter
     ..addValue(alpha, name: 'alpha')
+    ..addValue(l1Ratio, name: 'l1Ratio')
     ..addValue(intercept, name: 'intercept')
     ..addValue(rSquared, name: 'rSquared')
     ..addValue(coefficients, name: 'coefficients')
@@ -274,6 +319,7 @@ RegularizedRegression _fitRidge(
   );
   return _buildResult(
     alpha: chosenAlpha,
+    l1Ratio: 0.0,
     x: prepared.x,
     y: prepared.y,
     rows: prepared.rows,
@@ -298,7 +344,38 @@ RegularizedRegression _fitLasso(
   bool standardize = false,
   int maxIterations = 1000,
   double tolerance = 1e-8,
+}) => _fitCoordinateDescent(
+  x,
+  y,
+  alpha: alpha,
+  l1Ratio: 1.0,
+  alphas: alphas,
+  crossValidationFolds: crossValidationFolds,
+  intercept: intercept,
+  standardize: standardize,
+  maxIterations: maxIterations,
+  tolerance: tolerance,
+);
+
+RegularizedRegression _fitCoordinateDescent(
+  Matrix<num> x,
+  Vector<num> y, {
+  required double alpha,
+  required double l1Ratio,
+  Iterable<double>? alphas,
+  int crossValidationFolds = 5,
+  bool intercept = true,
+  bool standardize = false,
+  int maxIterations = 1000,
+  double tolerance = 1e-8,
 }) {
+  if (!l1Ratio.isFinite || l1Ratio < 0.0 || l1Ratio > 1.0) {
+    throw ArgumentError.value(
+      l1Ratio,
+      'l1Ratio',
+      'l1Ratio must be finite and lie in [0, 1].',
+    );
+  }
   if (maxIterations <= 0) {
     throw ArgumentError.value(
       maxIterations,
@@ -350,9 +427,10 @@ RegularizedRegression _fitLasso(
       );
       final warmBetaS = Float64List(prepared.cols);
       for (final idx in descOrder) {
-        final fit = _solveLassoCoordinateDescent(
+        final fit = _solveElasticNetCoordinateDescent(
           trainPrep,
           candidates[idx],
+          l1Ratio: l1Ratio,
           intercept: intercept,
           maxIterations: maxIterations,
           tolerance: tolerance,
@@ -392,15 +470,17 @@ RegularizedRegression _fitLasso(
     intercept: intercept,
     standardize: standardize,
   );
-  final fullFit = _solveLassoCoordinateDescent(
+  final fullFit = _solveElasticNetCoordinateDescent(
     fullPrep,
     chosenAlpha,
+    l1Ratio: l1Ratio,
     intercept: intercept,
     maxIterations: maxIterations,
     tolerance: tolerance,
   );
   return _buildResult(
     alpha: chosenAlpha,
+    l1Ratio: l1Ratio,
     x: prepared.x,
     y: prepared.y,
     rows: prepared.rows,
@@ -683,9 +763,10 @@ _RidgeSvdCache _prepareRidgeSvd(_StandardizedTrain prep) {
 }
 
 ({double intercept, Float64List beta, int iterations, bool converged})
-_solveLassoCoordinateDescent(
+_solveElasticNetCoordinateDescent(
   _StandardizedTrain prep,
   double alpha, {
+  required double l1Ratio,
   required bool intercept,
   required int maxIterations,
   required double tolerance,
@@ -696,6 +777,8 @@ _solveLassoCoordinateDescent(
   final xs = prep.xScaled;
   final yc = prep.yCentered;
   final betaS = warmBetaS ?? Float64List(k);
+  final l1Penalty = alpha * l1Ratio;
+  final l2Penalty = alpha * (1.0 - l1Ratio);
 
   final colNormSq = Float64List(k);
   for (var j = 0; j < k; j++) {
@@ -724,8 +807,9 @@ _solveLassoCoordinateDescent(
     for (var j = 0; j < k; j++) {
       final normSq = colNormSq[j];
       final oldB = betaS[j];
+      final denom = normSq + l2Penalty;
       final double newB;
-      if (normSq == 0.0) {
+      if (denom == 0.0) {
         newB = 0.0;
       } else {
         var dot = 0.0;
@@ -733,7 +817,7 @@ _solveLassoCoordinateDescent(
           dot += xs.getUnchecked(i, j) * r[i];
         }
         final rho = oldB * normSq + dot / n;
-        newB = _softThreshold(rho, alpha) / normSq;
+        newB = _softThreshold(rho, l1Penalty) / denom;
       }
       final delta = newB - oldB;
       if (delta != 0.0) {
@@ -814,6 +898,7 @@ double _foldSquaredError(
 
 RegularizedRegression _buildResult({
   required double alpha,
+  required double l1Ratio,
   required Matrix<double> x,
   required Float64List y,
   required int rows,
@@ -858,6 +943,7 @@ RegularizedRegression _buildResult({
 
   return RegularizedRegression._(
     alpha: alpha,
+    l1Ratio: l1Ratio,
     featureCount: cols,
     observationCount: rows,
     hasIntercept: hasIntercept,

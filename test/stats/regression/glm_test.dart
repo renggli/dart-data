@@ -259,5 +259,121 @@ void main() {
         check(res.coefficients.length).equals(2);
       },
     );
+
+    test(
+      'Gamma GLM with log link recovers positive exponential mean structure',
+      () {
+        // True log(mu) = 0.5 + 0.4 * x with positive multiplicative responses.
+        final x = Matrix<double>.fromRows([
+          [0.0],
+          [1.0],
+          [2.0],
+          [3.0],
+          [4.0],
+          [5.0],
+          [6.0],
+          [7.0],
+        ]);
+        final y = Vector<double>.fromList([
+          1.60,
+          2.55,
+          3.55,
+          5.65,
+          8.05,
+          12.40,
+          17.80,
+          27.60,
+        ]);
+        final fit = GeneralizedLinearModel.fit(x, y, family: GlmFamily.gamma);
+        check(fit.converged).isTrue;
+        check(fit.family).equals(GlmFamily.gamma);
+        check(fit.coefficients[0]).isCloseTo(0.5, 0.08);
+        check(fit.coefficients[1]).isCloseTo(0.4, 0.03);
+        check(fit.deviance).isLessThan(fit.nullDeviance);
+        check(fit.logLikelihood.isFinite).isTrue;
+        check(fit.aic.isFinite).isTrue;
+        check(fit.predict(x)[0]).isGreaterThan(0.0);
+
+        // Non-positive responses must throw ArgumentError.
+        check(
+          () => GeneralizedLinearModel.fit(
+            Matrix<double>.fromRows([
+              [0.0],
+              [1.0],
+              [2.0],
+            ]),
+            Vector<double>.fromList([0.0, 1.0, 2.0]),
+            family: GlmFamily.gamma,
+          ),
+        ).throws<ArgumentError>();
+      },
+    );
+
+    test('Negative Binomial GLM fits overdispersed counts and approaches Poisson as dispersion -> 0', () {
+      final x = Matrix<double>.fromRows([
+        [0.0],
+        [0.5],
+        [1.0],
+        [1.5],
+        [2.0],
+        [2.5],
+        [3.0],
+        [3.5],
+      ]);
+      final y = Vector<double>.fromList([
+        1.0,
+        2.0,
+        4.0,
+        5.0,
+        10.0,
+        15.0,
+        28.0,
+        42.0,
+      ]);
+      final nb = GeneralizedLinearModel.fit(
+        x,
+        y,
+        family: GlmFamily.negativeBinomial,
+        dispersion: 0.5,
+      );
+      check(nb.converged).isTrue;
+      check(nb.family).equals(GlmFamily.negativeBinomial);
+      check(nb.coefficients[1]).isGreaterThan(0.8);
+      check(nb.deviance).isLessThan(nb.nullDeviance);
+      check(nb.logLikelihood.isFinite).isTrue;
+
+      // Tiny dispersion approaches Poisson GLM estimates.
+      final pois = GeneralizedLinearModel.fit(x, y, family: GlmFamily.poisson);
+      final nbNearPois = GeneralizedLinearModel.fit(
+        x,
+        y,
+        family: GlmFamily.negativeBinomial,
+        dispersion: 1e-6,
+      );
+      check(nbNearPois.coefficients[0]).isCloseTo(pois.coefficients[0], 1e-4);
+      check(nbNearPois.coefficients[1]).isCloseTo(pois.coefficients[1], 1e-4);
+      check(nbNearPois.deviance).isCloseTo(pois.deviance, 1e-3);
+
+      // Validation errors.
+      check(
+        () => GeneralizedLinearModel.fit(
+          x,
+          y,
+          family: GlmFamily.negativeBinomial,
+          dispersion: 0.0,
+        ),
+      ).throws<ArgumentError>();
+      check(
+        () => GeneralizedLinearModel.fit(
+          Matrix<double>.fromRows([
+            [0.0],
+            [1.0],
+            [2.0],
+          ]),
+          Vector<double>.fromList([-1.0, 2.0, 3.0]),
+          family: GlmFamily.negativeBinomial,
+        ),
+      ).throws<ArgumentError>();
+    });
   });
 }
