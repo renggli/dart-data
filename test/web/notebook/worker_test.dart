@@ -574,5 +574,130 @@ void main() {
         (d.document.cellByUid(absUid)! as MathCell).value?.toCanonicalText(),
       ).equals('x');
     });
+
+    test('returns incremental delta patches for control and cell edits matching full document state', () {
+      final d = WorkerDispatcher();
+      final mirror = NotebookDocument();
+
+      final imp = d.handle({
+        'id': 1,
+        'type': 'importMarkdown',
+        'markdown': '''
+```math
+a := slider(0..10, default: 1)
+```
+
+```math
+b := a * 2
+```
+
+```math
+unrelated := [1.0, 2.0, 3.0, 4.0, 5.0]
+```
+
+Summary: {{b}}
+''',
+      });
+      mirror.loadFromJson(imp['snapshot']! as Map<String, Object?>);
+
+      // Updating slider `a` only serializes cells a, b, and Summary (NOT `unrelated`)
+      final ctrlUid = d.document.cells[0].uid;
+      final upd = d.handle({
+        'id': 2,
+        'type': 'updateControl',
+        'uid': ctrlUid,
+        'key': 'a',
+        'value': 5,
+      });
+      check(upd.containsKey('snapshot')).isFalse;
+      final delta = upd['delta']! as Map<String, Object?>;
+      final changedCells = delta['changedCells']! as List<Object?>;
+      final changedUids = {
+        for (final c in changedCells) (c! as Map<String, Object?>)['uid'],
+      };
+      check(changedUids.contains(d.document.cells[0].uid)).isTrue;
+      check(changedUids.contains(d.document.cells[1].uid)).isTrue;
+      check(changedUids.contains(d.document.cells[2].uid)).isFalse;
+      check(changedUids.contains(d.document.cells[3].uid)).isTrue;
+
+      // Applying delta to mirror keeps full document and env in sync
+      mirror.applyDelta(delta);
+      check((mirror.cells[1] as MathCell).value?.toCanonicalText())
+          .equals('10');
+      check(
+        (mirror.cells[3] as MarkdownCell).interpolatedValues['b']
+            ?.toCanonicalText(),
+      ).equals('10');
+      check(mirror.env.variables['unrelated']).isNotNull();
+      check(mirror.env.variables['b']?.toCanonicalText()).equals('10');
+
+      // Inserting a new cell includes cellOrder in delta
+      final ins = d.handle({
+        'id': 3,
+        'type': 'evalCell',
+        'source': 'b + 1',
+        'index': 2,
+      });
+      final insDelta = ins['delta']! as Map<String, Object?>;
+      check(insDelta.containsKey('cellOrder')).isTrue;
+      mirror.applyDelta(insDelta);
+      check(mirror.cells.length).equals(5);
+      check((mirror.cells[2] as MathCell).value?.toCanonicalText())
+          .equals('11');
+    });
+
+    test('streams importInit and per-cell progress events on importMarkdown and recomputeAll', () {
+      final d = WorkerDispatcher();
+      final events = <Map<String, Object?>>[];
+      final mirror = NotebookDocument();
+
+      final res = d.handle(
+        {
+          'id': 1,
+          'type': 'importMarkdown',
+          'markdown': '''
+```math
+x := 2
+```
+
+```math
+y := x + 3
+```
+
+```math
+z := y * 4
+```
+''',
+        },
+        onProgress: (ev) {
+          events.add(ev);
+          if (ev['type'] == 'importInit') {
+            mirror.loadFromJson(ev['snapshot']! as Map<String, Object?>);
+          } else if (ev['type'] == 'cellProgress') {
+            mirror.applyCellProgress(ev['cell']! as Map<String, Object?>);
+          }
+        },
+      );
+      check(res['ok']).equals(true);
+      check(events.first['type']).equals('importInit');
+      final progressEvents = events
+          .where((e) => e['type'] == 'cellProgress')
+          .toList();
+      check(progressEvents.length).equals(3);
+      check(progressEvents[0]['completed']).equals(1);
+      check(progressEvents[0]['total']).equals(3);
+      check(progressEvents[2]['completed']).equals(3);
+      check((mirror.cells[2] as MathCell).value?.toCanonicalText())
+          .equals('20');
+
+      // recomputeAll also streams cellProgress events
+      final recomputeEvents = <Map<String, Object?>>[];
+      d.handle({
+        'id': 2,
+        'type': 'recomputeAll',
+      }, onProgress: recomputeEvents.add);
+      check(recomputeEvents.where((e) => e['type'] == 'cellProgress').length)
+          .equals(3);
+    });
   });
 }

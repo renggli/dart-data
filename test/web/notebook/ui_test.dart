@@ -1481,7 +1481,7 @@ width: wide
 ---
 
 ```math hide pin
-a := slider(2, min: 0, max: 5)
+a := slider(0..5, default: 2)
 ```
 
 :::tabs

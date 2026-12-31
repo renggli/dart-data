@@ -22,7 +22,14 @@ final class WorkerDispatcher {
 
   /// Dispatches a JSON request map `{id, type, ...}` and returns a response map
   /// `{id, ok, ...}`.
-  Map<String, Object?> handle(Map<String, Object?> request) {
+  ///
+  /// When [onProgress] is provided, long-running multi-cell operations
+  /// (`importMarkdown`, `recomputeAll`) stream per-cell progress events before
+  /// returning the final response.
+  Map<String, Object?> handle(
+    Map<String, Object?> request, {
+    void Function(Map<String, Object?> event)? onProgress,
+  }) {
     final reqId = request['id'];
     final type = request['type']! as String;
 
@@ -37,8 +44,12 @@ final class WorkerDispatcher {
         'deleteCell' => _handleDeleteCell(request),
         'convertCell' => _handleConvertCell(request),
         'recomputeStale' => _handleRecomputeStale(),
-        'recomputeAll' => _handleRecomputeAll(),
-        'importMarkdown' => _handleImportMarkdown(request),
+        'recomputeAll' => _handleRecomputeAll(reqId, onProgress: onProgress),
+        'importMarkdown' => _handleImportMarkdown(
+          request,
+          reqId,
+          onProgress: onProgress,
+        ),
         'exportMarkdown' => {'markdown': document.toMarkdown()},
         'loadSnapshot' => _handleLoadSnapshot(request),
         'getSnapshot' => _snapshotPayload(),
@@ -68,6 +79,15 @@ final class WorkerDispatcher {
     'canRedo': _redoStack.isNotEmpty,
   };
 
+  Map<String, Object?> _deltaPayload(
+    Set<String> changedUids, {
+    bool includeOrder = false,
+  }) => {
+    'delta': document.toDeltaJson(changedUids, includeOrder: includeOrder),
+    'canUndo': _undoStack.isNotEmpty,
+    'canRedo': _redoStack.isNotEmpty,
+  };
+
   Map<String, Object?> _handleEvalCell(Map<String, Object?> req) {
     _pushUndo();
     final source = req['source']! as String;
@@ -76,6 +96,7 @@ final class WorkerDispatcher {
     final forceApprox = req['forceApprox'] as bool? ?? false;
 
     MathCell cell;
+    var inserted = false;
     var removedSymbols = <String>{};
     var removedFunctions = <String>{};
     if (uid != null && document.cellByUid(uid) is MathCell) {
@@ -85,6 +106,7 @@ final class WorkerDispatcher {
       cell.source = source;
     } else {
       cell = document.insertMathCell(source, index: index);
+      inserted = true;
     }
 
     final assumptionsChanged = _evaluateMathCell(
@@ -96,12 +118,15 @@ final class WorkerDispatcher {
     removedFunctions = removedFunctions.difference(cell.definedFunctions);
     _removeOrphanedBindings(removedSymbols, removedFunctions);
 
-    _propagateDependents(
+    final changedUids = _propagateDependents(
       origin: cell,
       extraChangedSymbols: {...removedSymbols, ...removedFunctions},
       assumptionsChanged: assumptionsChanged,
-    );
-    return {'evaluatedUid': cell.uid, ..._snapshotPayload()};
+    )..add(cell.uid);
+    return {
+      'evaluatedUid': cell.uid,
+      ..._deltaPayload(changedUids, includeOrder: inserted),
+    };
   }
 
   Map<String, Object?> _handleUpdateControl(Map<String, Object?> req) {
@@ -113,7 +138,7 @@ final class WorkerDispatcher {
     final key = req['key']! as String;
     final value = req['value'];
     final cell = document.cellByUid(uid);
-    if (cell is! MathCell) return _snapshotPayload();
+    if (cell is! MathCell) return _deltaPayload(const {});
 
     if (value == null) {
       cell.controlValues.remove(key);
@@ -122,8 +147,11 @@ final class WorkerDispatcher {
     }
 
     final assumptionsChanged = _evaluateMathCell(cell);
-    _propagateDependents(origin: cell, assumptionsChanged: assumptionsChanged);
-    return _snapshotPayload();
+    final changedUids = _propagateDependents(
+      origin: cell,
+      assumptionsChanged: assumptionsChanged,
+    )..add(cell.uid);
+    return _deltaPayload(changedUids);
   }
 
   Map<String, Object?> _handleUpdateControls(Map<String, Object?> req) {
@@ -132,7 +160,7 @@ final class WorkerDispatcher {
       _pushUndo();
     }
     final rawUpdates = req['updates'] as List<Object?>? ?? const [];
-    if (rawUpdates.isEmpty) return _snapshotPayload();
+    if (rawUpdates.isEmpty) return _deltaPayload(const {});
 
     final touchedCells = <MathCell>{};
     for (final raw in rawUpdates) {
@@ -156,7 +184,7 @@ final class WorkerDispatcher {
       touchedCells.add(target);
     }
 
-    if (touchedCells.isEmpty) return _snapshotPayload();
+    if (touchedCells.isEmpty) return _deltaPayload(const {});
 
     // Evaluate all touched cells in document order, then propagate once.
     final orderedTouched = <MathCell>[
@@ -174,13 +202,13 @@ final class WorkerDispatcher {
         ..addAll(cell.assignedSymbols)
         ..addAll(cell.definedFunctions);
     }
-    _propagateDependents(
+    final changedUids = _propagateDependents(
       origins: orderedTouched,
       extraChangedSymbols: extraChangedSymbols,
       extraChangedResults: extraChangedResults,
       assumptionsChanged: anyAssumptionsChanged,
-    );
-    return _snapshotPayload();
+    )..addAll(orderedTouched.map((c) => c.uid));
+    return _deltaPayload(changedUids);
   }
 
   MathCell? _findControlCellByKey(String key) {
@@ -324,13 +352,16 @@ final class WorkerDispatcher {
 
   /// Propagates updates across downstream [MathCell]s in loop-free topological
   /// order, flagging circular dependencies cleanly with [ErrorValue].
-  void _propagateDependents({
+  ///
+  /// Returns the set of cell UIDs modified during propagation.
+  Set<String> _propagateDependents({
     MathCell? origin,
     List<MathCell> origins = const [],
     Set<String> extraChangedSymbols = const {},
     Set<int> extraChangedResults = const {},
     bool assumptionsChanged = false,
   }) {
+    final modifiedUids = <String>{};
     final originList = <MathCell>[?origin, ...origins];
     final originUids = {for (final o in originList) o.uid};
     final changedResults = <int>{
@@ -348,12 +379,14 @@ final class WorkerDispatcher {
         if (c is MathCell) c,
     ];
     if (mathCells.isEmpty) {
-      _refreshMarkdownCells(
-        changedResults: changedResults,
-        changedSymbols: changedSymbols,
-        assumptionsChanged: assumptionsChanged,
+      modifiedUids.addAll(
+        _refreshMarkdownCells(
+          changedResults: changedResults,
+          changedSymbols: changedSymbols,
+          assumptionsChanged: assumptionsChanged,
+        ),
       );
-      return;
+      return modifiedUids;
     }
 
     final idxByUid = <String, int>{
@@ -454,12 +487,14 @@ final class WorkerDispatcher {
     }
 
     if (reachable.isEmpty) {
-      _refreshMarkdownCells(
-        changedResults: changedResults,
-        changedSymbols: changedSymbols,
-        assumptionsChanged: assumptionsChanged,
+      modifiedUids.addAll(
+        _refreshMarkdownCells(
+          changedResults: changedResults,
+          changedSymbols: changedSymbols,
+          assumptionsChanged: assumptionsChanged,
+        ),
       );
-      return;
+      return modifiedUids;
     }
 
     final inDegree = <String, int>{for (final uid in reachable) uid: 0};
@@ -482,6 +517,7 @@ final class WorkerDispatcher {
     while (ready.isNotEmpty) {
       final uid = ready.removeAt(0);
       visited.add(uid);
+      modifiedUids.add(uid);
       final cell = cellByUid[uid]!;
       if (cell.source.trim().isNotEmpty) {
         final prevAssigned = Set<String>.of(cell.assignedSymbols);
@@ -517,6 +553,7 @@ final class WorkerDispatcher {
     // Any remaining reachable cell could not be ordered topologically (cycle).
     for (final uid in reachable) {
       if (visited.contains(uid)) continue;
+      modifiedUids.add(uid);
       final cell = cellByUid[uid]!;
       cell
         ..value = const ErrorValue('Circular dependency detected')
@@ -534,6 +571,7 @@ final class WorkerDispatcher {
     if (minAssumeChangedIdx != null) {
       for (var i = minAssumeChangedIdx + 1; i < mathCells.length; i++) {
         final cell = mathCells[i];
+        modifiedUids.add(cell.uid);
         if (cell.source.trim().isNotEmpty) {
           _evaluateMathCell(cell);
           changedResults.add(cell.id);
@@ -546,19 +584,23 @@ final class WorkerDispatcher {
       }
     }
 
-    _refreshMarkdownCells(
-      changedResults: changedResults,
-      changedSymbols: changedSymbols,
-      assumptionsChanged: assumptionsChanged || minAssumeChangedIdx != null,
+    modifiedUids.addAll(
+      _refreshMarkdownCells(
+        changedResults: changedResults,
+        changedSymbols: changedSymbols,
+        assumptionsChanged: assumptionsChanged || minAssumeChangedIdx != null,
+      ),
     );
+    return modifiedUids;
   }
 
-  void _refreshMarkdownCells({
+  Set<String> _refreshMarkdownCells({
     bool all = false,
     Set<int> changedResults = const {},
     Set<String> changedSymbols = const {},
     bool assumptionsChanged = false,
   }) {
+    final refreshed = <String>{};
     final userFnNames = document.env.functions.keys.toSet();
     for (final c in document.cells) {
       if (c is! MarkdownCell) continue;
@@ -578,7 +620,9 @@ final class WorkerDispatcher {
         if (!needsRefresh) continue;
       }
       _refreshMarkdownCell(c);
+      refreshed.add(c.uid);
     }
+    return refreshed;
   }
 
   void _refreshMarkdownCell(MarkdownCell cell) {
@@ -614,8 +658,9 @@ final class WorkerDispatcher {
     if (cell is MarkdownCell) {
       cell.source = source;
       _refreshMarkdownCell(cell);
+      return _deltaPayload({uid});
     }
-    return _snapshotPayload();
+    return _deltaPayload(const {});
   }
 
   Map<String, Object?> _handleMoveCell(Map<String, Object?> req) {
@@ -788,9 +833,24 @@ final class WorkerDispatcher {
     return _snapshotPayload();
   }
 
-  Map<String, Object?> _handleRecomputeAll() {
+  void _evaluateMathCellIsolated(MathCell cell) {
+    try {
+      _evaluateMathCell(cell);
+    } on Object catch (e) {
+      cell
+        ..value = ErrorValue('Evaluation error: $e')
+        ..stale = false;
+    }
+  }
+
+  Map<String, Object?> _handleRecomputeAll(
+    Object? reqId, {
+    void Function(Map<String, Object?> event)? onProgress,
+  }) {
     _pushUndo();
     document.env.clear();
+    final totalMath = document.cells.whereType<MathCell>().length;
+    var completed = 0;
     for (final cell in document.cells) {
       if (cell is MathCell) {
         if (cell.source.trim().isEmpty) {
@@ -798,7 +858,17 @@ final class WorkerDispatcher {
             ..value = const InfoValue('')
             ..stale = false;
         } else {
-          _evaluateMathCell(cell);
+          _evaluateMathCellIsolated(cell);
+        }
+        completed++;
+        if (onProgress != null && totalMath > 1) {
+          onProgress({
+            'id': reqId,
+            'type': 'cellProgress',
+            'completed': completed,
+            'total': totalMath,
+            'cell': cell.toJson(),
+          });
         }
       }
     }
@@ -806,14 +876,38 @@ final class WorkerDispatcher {
     return _snapshotPayload();
   }
 
-  Map<String, Object?> _handleImportMarkdown(Map<String, Object?> req) {
+  Map<String, Object?> _handleImportMarkdown(
+    Map<String, Object?> req,
+    Object? reqId, {
+    void Function(Map<String, Object?> event)? onProgress,
+  }) {
     _pushUndo();
     final markdown = req['markdown']! as String;
     document.env.clear();
     document.loadFromMarkdown(markdown);
-    for (final cell in document.cells) {
-      if (cell is MathCell && cell.source.trim().isNotEmpty) {
-        _evaluateMathCell(cell);
+    final mathCells = document.cells
+        .whereType<MathCell>()
+        .where((c) => c.source.trim().isNotEmpty)
+        .toList();
+    if (onProgress != null && mathCells.length > 1) {
+      onProgress({
+        'id': reqId,
+        'type': 'importInit',
+        'snapshot': document.toJson(),
+      });
+    }
+    var completed = 0;
+    for (final cell in mathCells) {
+      _evaluateMathCellIsolated(cell);
+      completed++;
+      if (onProgress != null && mathCells.length > 1) {
+        onProgress({
+          'id': reqId,
+          'type': 'cellProgress',
+          'completed': completed,
+          'total': mathCells.length,
+          'cell': cell.toJson(),
+        });
       }
     }
     _refreshMarkdownCells(all: true);

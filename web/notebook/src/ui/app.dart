@@ -24,6 +24,7 @@ final class NotebookApp {
   new() {
     _client = EngineClient(
       onBusyStateChanged: _onBusyChanged,
+      onProgressChanged: _onProgressChanged,
       onStateUpdated: _onStateUpdated,
     );
     ready = _init();
@@ -791,6 +792,11 @@ final class NotebookApp {
     Timer(const Duration(milliseconds: 280), () {
       web.window.dispatchEvent(web.Event('resize'));
     });
+  }
+
+  void _onProgressChanged(int completed, int total) {
+    _busyBadge.style.display = 'inline-flex';
+    _busyBadge.textContent = 'Evaluating $completed/$total · Cancel';
   }
 
   void _onBusyChanged(bool isBusy, int elapsedMs) {

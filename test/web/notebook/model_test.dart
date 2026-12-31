@@ -475,7 +475,7 @@ catalog:
 ---
 
 ```math hide pin
-x := slider(1, min: 0, max: 5)
+x := slider(0..5, default: 1)
 ```
 
 :::tabs

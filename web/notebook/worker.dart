@@ -14,7 +14,10 @@ void main() {
   _self.onmessage = ((web.MessageEvent event) {
     final raw = (event.data as JSString).toDart;
     final request = (jsonDecode(raw) as Map).cast<String, Object?>();
-    final response = dispatcher.handle(request);
+    final response = dispatcher.handle(
+      request,
+      onProgress: (progress) => _self.postMessage(jsonEncode(progress).toJS),
+    );
     _self.postMessage(jsonEncode(response).toJS);
   }).toJS;
 }

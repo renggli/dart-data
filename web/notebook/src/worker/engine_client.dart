@@ -18,6 +18,7 @@ final class EngineClient {
   new({
     this.workerScriptUrl = 'worker.dart.js',
     this.onBusyStateChanged,
+    this.onProgressChanged,
     this.onStateUpdated,
   }) {
     _spawnWorker();
@@ -25,6 +26,7 @@ final class EngineClient {
 
   final String workerScriptUrl;
   final void Function(bool isBusy, int elapsedMs)? onBusyStateChanged;
+  final void Function(int completed, int total)? onProgressChanged;
   final void Function({bool liveControl})? onStateUpdated;
 
   final WorkerDispatcher _local = WorkerDispatcher();
@@ -75,6 +77,28 @@ final class EngineClient {
         if (id == handshakeId && res['ok'] == true) {
           _workerAvailable = true;
           _pushSnapshotToWorker(w);
+          return;
+        }
+        final eventType = res['type'] as String?;
+        if (eventType == 'importInit') {
+          final snapshot = res['snapshot'] as Map<String, Object?>?;
+          if (snapshot != null) {
+            document.loadFromJson(snapshot);
+            onStateUpdated?.call(liveControl: false);
+          }
+          return;
+        }
+        if (eventType == 'cellProgress') {
+          final cellJson = res['cell'] as Map<String, Object?>?;
+          if (cellJson != null) {
+            document.applyCellProgress(cellJson);
+          }
+          final completed = (res['completed'] as num?)?.toInt() ?? 0;
+          final total = (res['total'] as num?)?.toInt() ?? 0;
+          if (total > 0) {
+            onProgressChanged?.call(completed, total);
+          }
+          onStateUpdated?.call(liveControl: true);
           return;
         }
         final completer = id == null ? null : _pending.remove(id);
@@ -185,8 +209,11 @@ final class EngineClient {
   void _applyResponse(Map<String, Object?> res, {bool liveControl = false}) {
     if (res['ok'] != true) return;
     final snapshot = res['snapshot'] as Map<String, Object?>?;
+    final delta = res['delta'] as Map<String, Object?>?;
     if (snapshot != null) {
       document.loadFromJson(snapshot);
+    } else if (delta != null) {
+      document.applyDelta(delta);
     }
     _canUndo = res['canUndo'] as bool? ?? _canUndo;
     _canRedo = res['canRedo'] as bool? ?? _canRedo;
