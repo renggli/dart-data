@@ -60,13 +60,21 @@ final List<Command> numericCommands = [
         'simpson' => IntegrationMethod.simpson,
         _ => IntegrationMethod.gaussKronrod,
       };
-      final value = integrate(
-        fn,
-        range.start,
-        range.end,
-        method: method,
-        tolerance: args.doubleVal('tol'),
-      );
+      final double value;
+      try {
+        value = integrate(
+          fn,
+          range.start,
+          range.end,
+          method: method,
+          tolerance: args.doubleVal('tol'),
+        );
+      } on IntegrateError catch (e) {
+        return ErrorValue('$e');
+      }
+      if (!value.isFinite) {
+        return const ErrorValue('Numerical integration did not converge');
+      }
       return ExprValue(RealNumber.fromDouble(value));
     },
   ),

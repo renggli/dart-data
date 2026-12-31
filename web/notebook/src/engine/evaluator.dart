@@ -1058,15 +1058,31 @@ final class NotebookEvaluator implements EvaluatorContext {
     }
 
     final argExprs = <Expr>[];
-    for (final argNode in positionalArgs) {
+    for (var i = 0; i < positionalArgs.length; i++) {
+      final argNode = positionalArgs[i];
       final val = evalArg(argNode, boundSymbols: boundSymbols);
-      if (val is! ExprValue) {
+      if (val is ExprValue) {
+        argExprs.add(val.expr);
+      } else if (name == 'hypergeometric' && i < 2 && val is VectorValue) {
+        argExprs.add(
+          Fn.tuple([
+            for (var k = 0; k < val.vector.length; k++)
+              val.vector.getUnchecked(k),
+          ]),
+        );
+      } else if (name == 'hypergeometric' &&
+          i < 2 &&
+          val is ListValue &&
+          val.elements.every((e) => e is ExprValue)) {
+        argExprs.add(
+          Fn.tuple([for (final e in val.elements) (e as ExprValue).expr]),
+        );
+      } else {
         throw ArgumentBindingException(
           "Function '$name' expects symbolic expression arguments",
           offset: argNode.offset,
         );
       }
-      argExprs.add(val.expr);
     }
 
     if (argExprs.length == 1 &&

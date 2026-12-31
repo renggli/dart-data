@@ -14,6 +14,7 @@ import '../../../web/notebook/src/model/plot_svg.dart';
 import '../../../web/notebook/src/model/value.dart';
 import '../../../web/notebook/src/ui/highlighter.dart';
 import '../../../web/notebook/src/ui/markdown_render.dart';
+import '../../../web/notebook/src/worker/protocol.dart';
 import '../../../web/shared/graph/model/dataset_2d.dart';
 import '../../../web/shared/graph/model/dataset_3d.dart';
 import '../../../web/shared/html.dart';
@@ -52,7 +53,7 @@ void _verifyPlotClean(PlotValue plot, String context) {
     for (final ds in scene.datasets) {
       check(
         ds.bounds,
-        because: '$context: 2D dataset has no finite bounds',
+        because: '$context: 2D dataset (${ds.label}) has no finite bounds',
       ).isNotNull();
       switch (ds) {
         case Function2DDataset(:final ys):
@@ -760,6 +761,58 @@ diff(sin(x), x)
                 _ => const {},
               },
             );
+          }
+
+          // Sweep every sidebar catalog preset atomically via WorkerDispatcher.
+          final dispatcher = WorkerDispatcher();
+          final impRes = dispatcher.handle({
+            'id': 1,
+            'type': 'importMarkdown',
+            'markdown': markdown,
+          });
+          check(impRes['ok']).equals(true);
+          final catalog = List<NotebookCatalogItem>.of(
+            dispatcher.document.catalog,
+          );
+          check(
+            catalog,
+            because: '$relPath should declare sidebar catalog presets',
+          ).isNotEmpty;
+          var reqId = 2;
+          for (final item in catalog) {
+            final res = dispatcher.handle({
+              'id': reqId++,
+              'type': 'updateControls',
+              'recordUndo': false,
+              'updates': [
+                for (final entry in item.controls.entries)
+                  {'key': entry.key, 'value': entry.value},
+              ],
+            });
+            check(
+              res['ok'],
+              because: '$relPath [catalog:${item.title}]: ${res['error']}',
+            ).equals(true);
+            for (final cell in dispatcher.document.cells) {
+              if (cell is MathCell) {
+                check(
+                  cell.value is ErrorValue,
+                  because:
+                      '$relPath [catalog:${item.title}]: ${cell.source} -> ${cell.value}',
+                ).isFalse;
+                if (cell.value case final PlotValue plot) {
+                  _verifyPlotClean(plot, '$relPath [catalog:${item.title}]');
+                }
+              } else if (cell is MarkdownCell) {
+                for (final entry in cell.interpolatedValues.entries) {
+                  check(
+                    entry.value is ErrorValue || entry.value is PlotValue,
+                    because:
+                        '$relPath [catalog:${item.title}] invalid {{${entry.key}}} -> ${entry.value}',
+                  ).isFalse;
+                }
+              }
+            }
           }
         }
       },

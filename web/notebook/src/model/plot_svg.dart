@@ -628,6 +628,15 @@ Scene2D _buildLayeredScene2D(PlotValue plot, {required List<String> palette}) {
     }
   }
 
+  // Drop completely empty secondary layers (e.g. unevaluated Integral or
+  // out-of-domain overlay) when at least one valid dataset exists.
+  if (datasets.length > 1 && datasets.any((d) => d.bounds != null)) {
+    datasets.removeWhere((d) => d.bounds == null);
+    hasY2 = datasets.any(
+      (d) => d is Function2DDataset && d.yAxis == YAxisSide.right,
+    );
+  }
+
   // Attach reference lines to the first Function2DDataset (or create a host).
   if (references.isNotEmpty) {
     final hostIdx = datasets.indexWhere((d) => d is Function2DDataset);

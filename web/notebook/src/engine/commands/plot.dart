@@ -1439,6 +1439,8 @@ PlotValue _buildLayeredPlot(
   // Second pass: resolve distribution curve layers over the unified X range
   // and validate symbolic curve expressions.
   final exprsToValidate = <Expr>[];
+  Object? firstCurveError;
+  var sawCurveLayer = false;
   for (final l in rawLayers) {
     if (l.distribution != null) {
       final sampled = sampleDistributionCurve(
@@ -1464,16 +1466,22 @@ PlotValue _buildLayeredPlot(
           isIntegerX: sampled.isDiscrete,
         ),
       );
-    } else {
-      if (l.kind == PlotLayerKind.curve && l.expr != null) {
+    } else if (l.kind == PlotLayerKind.curve && l.expr != null) {
+      sawCurveLayer = true;
+      try {
+        _validatePlot([l.expr!], {v}, kind: PlotKind.layered2d, xVar: v);
         exprsToValidate.add(l.expr!);
+        resolvedLayers.add(l);
+      } on Object catch (e) {
+        firstCurveError ??= e;
       }
+    } else {
       resolvedLayers.add(l);
     }
   }
 
-  if (exprsToValidate.isNotEmpty) {
-    _validatePlot(exprsToValidate, {v}, kind: PlotKind.layered2d, xVar: v);
+  if (sawCurveLayer && exprsToValidate.isEmpty && firstCurveError != null) {
+    throw firstCurveError;
   }
 
   return PlotValue(
