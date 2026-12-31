@@ -86,8 +86,12 @@ final List<Command> algebraCommands = [
         ),
       ],
     ),
-    doc: 'Solves an equation (or expression = 0) symbolically.',
-    examples: ['solve(x^2 - 5*x + 6 = 0, x)', 'solve(sin(x) = 1/2, x)'],
+    doc: 'Solves an equation (or expression = 0) or real univariate inequality symbolically.',
+    examples: [
+      'solve(x^2 - 5*x + 6 = 0, x)',
+      'solve(x^2 - 4 < 0, x)',
+      'solve(sin(x) = 1/2, x)',
+    ],
     chipLabel: 'Solve',
     appliesTo: (v) => v is ExprValue && v.expr.freeVariables.isNotEmpty,
     buildChipCall: (input, v) {
@@ -102,6 +106,10 @@ final List<Command> algebraCommands = [
       final assumptions = domName == null
           ? ctx.assumptions
           : Assumptions(defaultDomain: parseDomainName(domName));
+      if (eq is Relational && eq.op != RelationalOp.equal) {
+        final intervals = eq.solveInequality(v, assumptions: assumptions);
+        return IntervalSetValue(v, intervals);
+      }
       final solutions = eq.solve(v, assumptions: assumptions);
       if (solutions.length == 1) return ExprValue(solutions.first);
       return ListValue([for (final s in solutions) ExprValue(s)]);

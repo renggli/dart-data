@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:data/dataframe.dart';
 import 'package:data/linear.dart';
 import 'package:data/numeric.dart';
 import 'package:data/symbolic.dart';
@@ -6,6 +9,21 @@ import 'package:data/type.dart';
 import '../../language/signature.dart';
 import '../../model/value.dart';
 import '../commands.dart';
+
+const List<String> _filterTypeEnum = [
+  'lowPass',
+  'highPass',
+  'bandPass',
+  'bandStop',
+];
+
+const List<String> _windowTypeEnum = [
+  'rectangular',
+  'hann',
+  'hamming',
+  'blackman',
+  'kaiser',
+];
 
 final List<Command> numericCommands = [
   Command(
@@ -275,7 +293,212 @@ final List<Command> numericCommands = [
     examples: ['ifft(fft([1, 2, 3, 4]))'],
     run: (args, _) => _runFft(args.raw('data')! as CalcValue, inverse: true),
   ),
+  Command(
+    name: 'butterworth',
+    category: CommandCategory.numeric,
+    signature: const FunctionSignature(
+      positional: [
+        ParamSpec.positional('order', type: ParamType.integer),
+        ParamSpec.positional('cutoff', type: ParamType.number),
+      ],
+      named: [
+        ParamSpec.named('highCutoff', type: ParamType.number),
+        ParamSpec.named(
+          'type',
+          type: ParamType.string,
+          defaultValue: 'lowPass',
+          enumValues: _filterTypeEnum,
+        ),
+        ParamSpec.named('sampleRate', type: ParamType.number, defaultValue: 2),
+      ],
+    ),
+    doc: 'Designs a digital Butterworth IIR filter returning [b, a] coefficient vectors.',
+    examples: [
+      'butterworth(2, 0.25)',
+      "butterworth(2, 20, highCutoff: 60, type: 'bandPass', sampleRate: 200)",
+    ],
+    run: (args, _) {
+      final coeffs = designButterworth(
+        args.intVal('order'),
+        cutoff: args.doubleVal('cutoff'),
+        highCutoff: args.doubleOrNull('highCutoff'),
+        type: _parseFilterType(args.stringVal('type')),
+        sampleRate: args.doubleVal('sampleRate'),
+      );
+      return ListValue([
+        _float64ToVector(coeffs.b),
+        _float64ToVector(coeffs.a),
+      ]);
+    },
+  ),
+  Command(
+    name: 'fir',
+    category: CommandCategory.numeric,
+    signature: const FunctionSignature(
+      positional: [
+        ParamSpec.positional('numTaps', type: ParamType.integer),
+        ParamSpec.positional('cutoff', type: ParamType.number),
+      ],
+      named: [
+        ParamSpec.named('highCutoff', type: ParamType.number),
+        ParamSpec.named(
+          'type',
+          type: ParamType.string,
+          defaultValue: 'lowPass',
+          enumValues: _filterTypeEnum,
+        ),
+        ParamSpec.named('sampleRate', type: ParamType.number, defaultValue: 2),
+        ParamSpec.named(
+          'window',
+          type: ParamType.string,
+          defaultValue: 'hamming',
+          enumValues: _windowTypeEnum,
+        ),
+        ParamSpec.named('beta', type: ParamType.number, defaultValue: 14),
+      ],
+    ),
+    doc: 'Designs a linear-phase windowed-sinc FIR filter coefficient vector.',
+    examples: [
+      'fir(9, 0.3)',
+      "fir(11, 0.25, type: 'highPass', window: 'blackman')",
+    ],
+    run: (args, _) {
+      final taps = designFir(
+        args.intVal('numTaps'),
+        cutoff: args.doubleVal('cutoff'),
+        highCutoff: args.doubleOrNull('highCutoff'),
+        type: _parseFilterType(args.stringVal('type')),
+        sampleRate: args.doubleVal('sampleRate'),
+        windowType: _parseWindowType(args.stringVal('window')),
+        beta: args.doubleVal('beta'),
+      );
+      return _float64ToVector(taps);
+    },
+  ),
+  Command(
+    name: 'filter',
+    category: CommandCategory.numeric,
+    signature: const FunctionSignature(
+      positional: [
+        ParamSpec.positional('coeffs', type: ParamType.any),
+        ParamSpec.positional('signalOrA', type: ParamType.any),
+        ParamSpec.optional('signal', type: ParamType.any),
+      ],
+      named: [
+        ParamSpec.named(
+          'zeroPhase',
+          type: ParamType.boolean,
+          defaultValue: false,
+        ),
+      ],
+    ),
+    doc: 'Filters a signal with FIR taps, a [b, a] pair (e.g. from butterworth), or explicit b, a vectors.',
+    examples: [
+      'filter([0.5, 0.5], [1, 3, 5, 7])',
+      'filter(butterworth(2, 0.25), [1, 0, -1, 0, 1, 0, -1, 0], zeroPhase: true)',
+    ],
+    run: (args, _) {
+      final first = args.raw('coeffs')! as CalcValue;
+      final second = args.raw('signalOrA')! as CalcValue;
+      final third = args.raw('signal') as CalcValue?;
+      final Float64List b;
+      final Float64List a;
+      final Float64List x;
+      if (third != null) {
+        b = _toFloat64List(first, 'b');
+        a = _toFloat64List(second, 'a');
+        x = _toFloat64List(third, 'signal');
+      } else if (first case ListValue(elements: [final bVal, final aVal])
+          when bVal is VectorValue || bVal is ListValue) {
+        b = _toFloat64List(bVal, 'b');
+        a = _toFloat64List(aVal, 'a');
+        x = _toFloat64List(second, 'signal');
+      } else {
+        b = _toFloat64List(first, 'b');
+        a = Float64List.fromList([1.0]);
+        x = _toFloat64List(second, 'signal');
+      }
+      final zeroPhase = args.boolVal('zeroPhase');
+      final out = zeroPhase ? filterZeroPhase(b, a, x) : filterSignal(b, a, x);
+      return _float64ToVector(out);
+    },
+  ),
+  Command(
+    name: 'psd',
+    category: CommandCategory.numeric,
+    signature: const FunctionSignature(
+      positional: [ParamSpec.positional('signal', type: ParamType.any)],
+      named: [
+        ParamSpec.named('sampleRate', type: ParamType.number, defaultValue: 1),
+        ParamSpec.named('segmentLength', type: ParamType.integer),
+        ParamSpec.named('overlap', type: ParamType.integer),
+        ParamSpec.named(
+          'window',
+          type: ParamType.string,
+          defaultValue: 'hann',
+          enumValues: _windowTypeEnum,
+        ),
+        ParamSpec.named('detrend', type: ParamType.boolean, defaultValue: true),
+        ParamSpec.named('beta', type: ParamType.number, defaultValue: 14),
+      ],
+    ),
+    doc: 'Estimates one-sided power spectral density via Welch method, returning a table with frequency and power columns.',
+    examples: ['psd([0, 1, 0, -1, 0, 1, 0, -1], sampleRate: 8)'],
+    run: (args, _) {
+      final signal = _toFloat64List(args.raw('signal')! as CalcValue, 'signal');
+      final result = welchPsd(
+        signal,
+        sampleRate: args.doubleVal('sampleRate'),
+        segmentLength: args.intOrNull('segmentLength'),
+        overlap: args.intOrNull('overlap'),
+        windowType: _parseWindowType(args.stringVal('window')),
+        detrendMean: args.boolVal('detrend', fallback: true),
+        beta: args.doubleVal('beta'),
+      );
+      return TableValue(
+        DataFrame.fromColumns({
+          'frequency': result.frequencies,
+          'power': result.power,
+        }),
+      );
+    },
+  ),
 ];
+
+FilterType _parseFilterType(String name) => switch (name) {
+  'lowPass' => FilterType.lowPass,
+  'highPass' => FilterType.highPass,
+  'bandPass' => FilterType.bandPass,
+  'bandStop' => FilterType.bandStop,
+  _ => throw ArgumentBindingException("Unknown filter type '$name'"),
+};
+
+WindowType _parseWindowType(String name) => switch (name) {
+  'rectangular' => WindowType.rectangular,
+  'hann' => WindowType.hann,
+  'hamming' => WindowType.hamming,
+  'blackman' => WindowType.blackman,
+  'kaiser' => WindowType.kaiser,
+  _ => throw ArgumentBindingException("Unknown window type '$name'"),
+};
+
+Float64List _toFloat64List(CalcValue value, String name) {
+  try {
+    return Float64List.fromList(valueToDoubleList(value));
+  } on ArgumentError catch (e) {
+    throw ArgumentBindingException(
+      "Invalid numeric vector for '$name': ${e.message}",
+    );
+  }
+}
+
+VectorValue _float64ToVector(Float64List values) => VectorValue(
+  Vector<Expr>.generate(
+    values.length,
+    (i) => RealNumber.fromDouble(values[i]),
+    type: exprDataType,
+  ),
+);
 
 VectorValue _runFft(CalcValue value, {required bool inverse}) {
   final exprs = switch (value) {

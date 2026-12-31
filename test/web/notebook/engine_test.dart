@@ -633,6 +633,111 @@ void main() {
       }
     });
 
+    test('solve handles real univariate inequalities via solveInequality', () {
+      final eval = NotebookEvaluator();
+
+      final bounded = eval.evaluate('solve(x^2 - 4 < 0, x)').value;
+      check(bounded).isA<IntervalSetValue>();
+      final bVal = bounded as IntervalSetValue;
+      check(bVal.variable).equals('x');
+      check(bVal.intervals.length).equals(1);
+      check(bVal.toCanonicalText()).equals('-2 < x < 2');
+      check(bVal.toLatex()).equals('-2 < x < 2');
+      check(bVal.toMathMl()).contains('&lt;');
+      check(valueFromJson(valueToJson(bVal))).equals(bVal);
+
+      final union =
+          eval.evaluate('solve(x^2 - 4 >= 0)').value as IntervalSetValue;
+      check(union.intervals.length).equals(2);
+      check(union.toCanonicalText()).equals('x <= -2 or x >= 2');
+      check(union.toLatex()).contains(r'\lor');
+      check(union.toMathMl()).contains('&#x2228;');
+      check(valueFromJson(valueToJson(union))).equals(union);
+
+      final empty =
+          eval.evaluate('solve(x^2 + 1 < 0, x)').value as IntervalSetValue;
+      check(empty.intervals).isEmpty;
+      check(empty.toLatex()).equals(r'\emptyset');
+      check(empty.toMathMl()).contains('&#x2205;');
+
+      final allReal =
+          eval.evaluate('solve(x^2 + 1 > 0, x)').value as IntervalSetValue;
+      check(allReal.intervals.length).equals(1);
+      check(allReal.toLatex()).equals(r'x \in \mathbb{R}');
+
+      final point =
+          eval.evaluate('solve(x^2 <= 0, x)').value as IntervalSetValue;
+      check(point.toCanonicalText()).equals('x = 0');
+    });
+
+    test('laplace and ilaplace compute symbolic Laplace transforms', () {
+      final eval = NotebookEvaluator();
+
+      check(eval.evaluate('laplace(1)').value)
+          .equals(ExprValue(Expr.parse('1 / s')));
+      check(eval.evaluate('laplace(exp(-3*t), t, s)').value)
+          .equals(ExprValue(Expr.parse('1 / (3 + s)')));
+      check(eval.evaluate('laplace(sin(a*t), t, s)').value)
+          .equals(ExprValue(Expr.parse('a / (a^2 + s^2)')));
+
+      check(eval.evaluate('ilaplace(1 / s)').value)
+          .equals(ExprValue(IntegerNumber.one));
+      check(eval.evaluate('ilaplace(1 / (s^2 + 1), s, t)').value)
+          .equals(ExprValue(Expr.parse('sin(t)')));
+      check(eval.evaluate('ilaplace(1 / (s + 2))').value)
+          .equals(ExprValue(Expr.parse('e^(-2*t)')));
+    });
+
+    test('butterworth, fir, filter, and psd expose signal processing', () {
+      final eval = NotebookEvaluator();
+
+      final bw = eval.evaluate('bw := butterworth(2, 0.25)').value as ListValue;
+      check(bw.elements.length).equals(2);
+      check((bw.elements[0] as VectorValue).vector.length).equals(3);
+      check((bw.elements[1] as VectorValue).vector.length).equals(3);
+
+      final taps = eval.evaluate('h := fir(9, 0.3)').value as VectorValue;
+      check(taps.vector.length).equals(9);
+
+      final filteredFir =
+          eval.evaluate('filter(h, [1, 0, -1, 0, 1, 0, -1, 0])').value
+              as VectorValue;
+      check(filteredFir.vector.length).equals(8);
+
+      final filteredIir =
+          eval
+                  .evaluate(
+                    'filter(bw, [1, 0, -1, 0, 1, 0, -1, 0], zeroPhase: true)',
+                  )
+                  .value
+              as VectorValue;
+      check(filteredIir.vector.length).equals(8);
+
+      final filteredExplicit =
+          eval.evaluate('filter([0.5, 0.5], [1], [2, 4, 6])').value
+              as VectorValue;
+      check(exprToDouble(filteredExplicit.vector.getUnchecked(1))!)
+          .isCloseTo(3.0, 1e-12);
+      check(exprToDouble(filteredExplicit.vector.getUnchecked(2))!)
+          .isCloseTo(5.0, 1e-12);
+
+      final spectrum =
+          eval
+                  .evaluate(
+                    'p := psd([0, 1, 0, -1, 0, 1, 0, -1], sampleRate: 8)',
+                  )
+                  .value
+              as TableValue;
+      check(spectrum.dataFrame.columnNames).deepEquals(['frequency', 'power']);
+      final freqs = eval.evaluate("p['frequency']").value as VectorValue;
+      final power = eval.evaluate("p['power']").value as VectorValue;
+      check(freqs.vector.length).equals(5);
+      check(power.vector.length).equals(5);
+      // 2 Hz tone (index 2 at sampleRate = 8, N = 8) should dominate power.
+      check(exprToDouble(power.vector.getUnchecked(2))!)
+          .isGreaterThan(exprToDouble(power.vector.getUnchecked(0))!);
+    });
+
     test('all help command and mathematical function examples evaluate without error', () {
       final registry = CommandRegistry();
       for (final cmd in registry.all) {

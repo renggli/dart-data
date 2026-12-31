@@ -46,6 +46,19 @@ Map<String, Object?> valueToJson(CalcValue value) => switch (value) {
     'start': start.toString(),
     'end': end.toString(),
   },
+  IntervalSetValue(:final variable, :final intervals) => {
+    'type': 'intervals',
+    'variable': variable,
+    'intervals': [
+      for (final b in intervals)
+        {
+          if (b.lower != null) 'lower': _exprToJson(b.lower!),
+          'lowerInclusive': b.lowerInclusive,
+          if (b.upper != null) 'upper': _exprToJson(b.upper!),
+          'upperInclusive': b.upperInclusive,
+        },
+    ],
+  },
   PlotValue(
     :final expressions,
     :final variable,
@@ -235,6 +248,21 @@ CalcValue valueFromJson(Map<String, Object?> json) {
         Expr.parse(json['start']! as String),
         Expr.parse(json['end']! as String),
       );
+    case 'intervals':
+      final variable = json['variable']! as String;
+      final rawIntervals = json['intervals']! as List<Object?>;
+      return IntervalSetValue(variable, [
+        for (final entry in rawIntervals)
+          () {
+            final map = (entry! as Map).cast<String, Object?>();
+            return VariableBounds(
+              lower: map['lower'] == null ? null : _exprFromJson(map['lower']),
+              lowerInclusive: map['lowerInclusive'] as bool? ?? false,
+              upper: map['upper'] == null ? null : _exprFromJson(map['upper']),
+              upperInclusive: map['upperInclusive'] as bool? ?? false,
+            );
+          }(),
+      ]);
     case 'plot':
       return PlotValue(
         expressions: [

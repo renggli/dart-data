@@ -336,6 +336,54 @@ final List<Command> calculusCommands = [
     },
   ),
   Command(
+    name: 'laplace',
+    category: CommandCategory.calculus,
+    signature: const FunctionSignature(
+      positional: [
+        ParamSpec.positional('expr'),
+        ParamSpec.optional('t', type: ParamType.symbol),
+        ParamSpec.optional('s', type: ParamType.symbol),
+      ],
+    ),
+    doc: 'Computes the unilateral Laplace transform L{f(t)}(s).',
+    examples: ['laplace(sin(a*t), t, s)', 'laplace(t^2 * exp(-3*t), t, s)'],
+    run: (args, ctx) {
+      final expr = args.expr('expr');
+      final vars = expr.freeVariables;
+      final t =
+          args.symbolOrNull('t') ??
+          (vars.isEmpty || vars.contains('t') ? 't' : inferVariable(expr));
+      final s = args.symbolOrNull('s') ?? (t == 's' ? 'u' : 's');
+      return ExprValue(
+        expr.laplaceTransform(t, s, assumptions: ctx.assumptions),
+      );
+    },
+  ),
+  Command(
+    name: 'ilaplace',
+    category: CommandCategory.calculus,
+    signature: const FunctionSignature(
+      positional: [
+        ParamSpec.positional('expr'),
+        ParamSpec.optional('s', type: ParamType.symbol),
+        ParamSpec.optional('t', type: ParamType.symbol),
+      ],
+    ),
+    doc: 'Computes the inverse Laplace transform L⁻¹{F(s)}(t).',
+    examples: ['ilaplace(1 / (s^2 + 1), s, t)', 'ilaplace(1 / (s + 3), s, t)'],
+    run: (args, ctx) {
+      final expr = args.expr('expr');
+      final vars = expr.freeVariables;
+      final s =
+          args.symbolOrNull('s') ??
+          (vars.isEmpty || vars.contains('s') ? 's' : inferVariable(expr));
+      final t = args.symbolOrNull('t') ?? (s == 't' ? 'u' : 't');
+      return ExprValue(
+        expr.inverseLaplaceTransform(s, t, assumptions: ctx.assumptions),
+      );
+    },
+  ),
+  Command(
     name: 'gradient',
     category: CommandCategory.calculus,
     signature: const FunctionSignature(

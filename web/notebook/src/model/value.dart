@@ -331,6 +331,128 @@ final class RangeValue extends CalcValue {
   int get hashCode => Object.hash(RangeValue, start, end);
 }
 
+/// Real-line interval solution set returned by symbolic inequality solving.
+final class IntervalSetValue extends CalcValue {
+  const new(this.variable, this.intervals);
+
+  final String variable;
+  final List<VariableBounds> intervals;
+
+  @override
+  String get kind => 'intervals';
+
+  @override
+  bool get isExact => intervals.every(
+    (b) =>
+        (b.lower == null || !_containsRealNumber(b.lower!)) &&
+        (b.upper == null || !_containsRealNumber(b.upper!)),
+  );
+
+  @override
+  String toCanonicalText() {
+    if (intervals.isEmpty) return '∅';
+    return intervals.map(_formatIntervalText).join(' or ');
+  }
+
+  @override
+  String toMathMl({bool display = false, bool root = true}) {
+    final String inner;
+    if (intervals.isEmpty) {
+      inner = '<mi>&#x2205;</mi>';
+    } else if (intervals.length == 1) {
+      inner = _formatIntervalMathMl(intervals.first);
+    } else {
+      inner =
+          '<mrow>${intervals.map(_formatIntervalMathMl).join('<mo>&#x2228;</mo>')}</mrow>';
+    }
+    if (!root) return inner;
+    final attr = display ? ' display="block"' : '';
+    return '<math$attr>$inner</math>';
+  }
+
+  @override
+  String toLatex() {
+    if (intervals.isEmpty) return r'\emptyset';
+    return intervals.map(_formatIntervalLatex).join(r' \lor ');
+  }
+
+  String _formatIntervalText(VariableBounds b) {
+    final lo = b.lower;
+    final hi = b.upper;
+    if (lo == null && hi == null) return '$variable in (-oo, oo)';
+    if (lo != null && hi != null) {
+      if (lo == hi && b.lowerInclusive && b.upperInclusive) {
+        return '$variable = $lo';
+      }
+      final leftOp = b.lowerInclusive ? '<=' : '<';
+      final rightOp = b.upperInclusive ? '<=' : '<';
+      return '$lo $leftOp $variable $rightOp $hi';
+    }
+    if (lo != null) {
+      return '$variable ${b.lowerInclusive ? '>=' : '>'} $lo';
+    }
+    return '$variable ${b.upperInclusive ? '<=' : '<'} $hi';
+  }
+
+  String _formatIntervalMathMl(VariableBounds b) {
+    final v = Variable(variable).toMathMl(root: false);
+    final lo = b.lower;
+    final hi = b.upper;
+    if (lo == null && hi == null) {
+      return '<mrow>$v<mo>&#x2208;</mo><mi>&#x211D;</mi></mrow>';
+    }
+    if (lo != null && hi != null) {
+      if (lo == hi && b.lowerInclusive && b.upperInclusive) {
+        return '<mrow>$v<mo>=</mo>${lo.toMathMl(root: false)}</mrow>';
+      }
+      final leftOp = b.lowerInclusive ? '&#x2264;' : '&lt;';
+      final rightOp = b.upperInclusive ? '&#x2264;' : '&lt;';
+      return '<mrow>${lo.toMathMl(root: false)}<mo>$leftOp</mo>$v<mo>$rightOp</mo>${hi.toMathMl(root: false)}</mrow>';
+    }
+    if (lo != null) {
+      final op = b.lowerInclusive ? '&#x2265;' : '&gt;';
+      return '<mrow>$v<mo>$op</mo>${lo.toMathMl(root: false)}</mrow>';
+    }
+    final op = b.upperInclusive ? '&#x2264;' : '&lt;';
+    return '<mrow>$v<mo>$op</mo>${hi!.toMathMl(root: false)}</mrow>';
+  }
+
+  String _formatIntervalLatex(VariableBounds b) {
+    final v = Variable(variable).toLatex();
+    final lo = b.lower;
+    final hi = b.upper;
+    if (lo == null && hi == null) return '$v \\in \\mathbb{R}';
+    if (lo != null && hi != null) {
+      if (lo == hi && b.lowerInclusive && b.upperInclusive) {
+        return '$v = ${lo.toLatex()}';
+      }
+      final leftOp = b.lowerInclusive ? r'\le' : '<';
+      final rightOp = b.upperInclusive ? r'\le' : '<';
+      return '${lo.toLatex()} $leftOp $v $rightOp ${hi.toLatex()}';
+    }
+    if (lo != null) {
+      final op = b.lowerInclusive ? r'\ge' : '>';
+      return '$v $op ${lo.toLatex()}';
+    }
+    final op = b.upperInclusive ? r'\le' : '<';
+    return '$v $op ${hi!.toLatex()}';
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is IntervalSetValue &&
+          variable == other.variable &&
+          const ListEquality<VariableBounds>().equals(
+            intervals,
+            other.intervals,
+          ));
+
+  @override
+  int get hashCode =>
+      Object.hash(IntervalSetValue, variable, Object.hashAll(intervals));
+}
+
 /// Lightweight compile-time range specification for parameter defaults.
 final class NumericRange {
   const new(this.start, this.end);
