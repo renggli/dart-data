@@ -141,8 +141,10 @@ final class HelpEntryDoc {
   final List<HelpExampleDoc> examples;
   final List<String> related;
 
-  /// Formats a human-readable signature matching `FunctionSignature.format`.
+  /// Formats a human-readable signature matching `FunctionSignature.format`,
+  /// keeping long enum lists concise for compact summary headers.
   String formatSignature() {
+    const maxInlineEnums = 4;
     final parts = <String>[];
     final named = <HelpParamDoc>[];
     var variadic = false;
@@ -152,7 +154,8 @@ final class HelpEntryDoc {
       } else if (p.kind == 'variadic') {
         variadic = true;
       } else {
-        final label = p.enumValues.isNotEmpty
+        final label =
+            p.enumValues.isNotEmpty && p.enumValues.length <= maxInlineEnums
             ? "${p.name}: ${p.enumValues.map((v) => "'$v'").join(' | ')}"
             : p.name;
         parts.add(p.required ? label : '[$label]');
@@ -162,7 +165,7 @@ final class HelpEntryDoc {
     if (named.isNotEmpty) {
       final namedParts = [
         for (final n in named)
-          if (n.enumValues.isNotEmpty)
+          if (n.enumValues.isNotEmpty && n.enumValues.length <= maxInlineEnums)
             "${n.name}: ${n.enumValues.map((v) => "'$v'").join(' | ')}"
           else if (n.defaultValue != null)
             '${n.name}: ${n.defaultValue}'

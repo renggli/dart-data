@@ -591,12 +591,13 @@ final class RightSidebar {
           onInsertMathExample(ex.code);
           onMobileExampleInserted();
         }).toJS;
-        exItem
-          ..append(exBtn)
-          ..append(
+        exItem.append(exBtn);
+        if (ex.explanation.isNotEmpty) {
+          exItem.append(
             createDiv(className: 'nb-help-ex-caption')
               ..innerHTML = _formatInlineCode(ex.explanation).toJS,
           );
+        }
         exList.append(exItem);
       }
       exWrap.append(exList);

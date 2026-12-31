@@ -295,6 +295,7 @@ final class NotebookApp {
       final guide = await guideFuture;
       final textGuide = await textFuture;
       final entries = [for (final list in catLists) ...list];
+      if (entries.isEmpty) return;
 
       _rightSidebar.setCatalog(
         HelpCatalog(

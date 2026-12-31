@@ -601,8 +601,11 @@ body.nb-body.nb-right-open .nb-right-sidebar {
     transition: transform 0.18s ease, border-color 0.15s ease;
   }
 
-  .nb-help-card::details-content {
+  .nb-help-card {
     interpolate-size: allow-keywords;
+  }
+
+  .nb-help-card::details-content {
     overflow: clip;
     contain: layout;
     transition: block-size 0.2s ease, content-visibility 0.2s ease;

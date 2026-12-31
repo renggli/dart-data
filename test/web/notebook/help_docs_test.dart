@@ -138,6 +138,13 @@ void main() {
             p.enumValues,
             because: '${cmd.name}.${spec.name} enum values',
           ).deepEquals(spec.enumValues ?? const []);
+          final expectedDefault = spec.defaultValue?.toString();
+          String? normDefault(String? v) =>
+              v != null && v.endsWith('.0') ? v.substring(0, v.length - 2) : v;
+          check(
+            normDefault(p.defaultValue),
+            because: '${cmd.name}.${spec.name} default value',
+          ).equals(normDefault(expectedDefault));
           check(
             p.description.trim(),
             because: '${cmd.name}.${spec.name} description',
@@ -167,6 +174,13 @@ void main() {
             p.enumValues,
             because: '${cmd.name}.${spec.name} enum values',
           ).deepEquals(spec.enumValues ?? const []);
+          final expectedDefault = spec.defaultValue?.toString();
+          String? normDefault(String? v) =>
+              v != null && v.endsWith('.0') ? v.substring(0, v.length - 2) : v;
+          check(
+            normDefault(p.defaultValue),
+            because: '${cmd.name}.${spec.name} default value',
+          ).equals(normDefault(expectedDefault));
           check(
             p.description.trim(),
             because: '${cmd.name}.${spec.name} description',
@@ -266,6 +280,15 @@ void main() {
           entry.examples,
           because: '${entry.name} must provide at least one example',
         ).isNotEmpty;
+        check(
+          entry.examples.any((ex) => ex.code.contains(entry.name)),
+          because:
+              '${entry.name} must have at least one example invoking ${entry.name}',
+        ).isTrue;
+        check(
+          entry.formatSignature().length,
+          because: '${entry.name} compact signature should not overflow UI',
+        ).isLessOrEqual(190);
         for (final ex in entry.examples) {
           check(
             ex.explanation.trim(),
