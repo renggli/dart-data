@@ -2,6 +2,7 @@ import '../../linear/matrix.dart';
 import '../../linear/vector.dart';
 import '../../type/data_type.dart';
 import '../calculus/jacobian.dart' as calculus;
+import '../validation.dart';
 
 /// Solves a system of equations `F(x) = 0` using multivariate Newton-Raphson
 /// iteration.
@@ -32,27 +33,11 @@ Vector<double> solveSystem(
       'Number of equations (${equations.length}) must match dimension of initialGuess ($n).',
     );
   }
-  if (tolerance <= 0 || !tolerance.isFinite) {
-    throw ArgumentError.value(
-      tolerance,
-      'tolerance',
-      'Tolerance must be positive and finite.',
-    );
-  }
-  if (maxIterations <= 0) {
-    throw ArgumentError.value(
-      maxIterations,
-      'maxIterations',
-      'Max iterations must be positive.',
-    );
-  }
-  if (step <= 0.0 || !step.isFinite) {
-    throw ArgumentError.value(
-      step,
-      'step',
-      'Step must be positive and finite.',
-    );
-  }
+  validateSolverParams(
+    tolerance: tolerance,
+    maxIterations: maxIterations,
+    step: step,
+  );
   final x = initialGuess.copy();
   Vector<double> evalEquations(Vector<double> v) => Vector<double>.generate(
     n,

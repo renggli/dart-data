@@ -327,40 +327,30 @@ _SolverResult _rk4({
         k1,
         f1,
       );
-      if (events.isNotEmpty) {
-        final scan = detectStepEvents(
-          segment: seg,
-          events: events,
-          prevValues: eventValues,
-          direction: direction,
-          occurrences: occurrences,
-        );
-        eventValues = scan.nextValues;
-        if (scan.terminated) {
-          final tTerm = scan.terminalTime!;
-          final yTerm = scan.terminalState!;
-          if (recordDense) {
-            segments!.add(
-              CubicHermiteSegment(
-                currentTime,
-                tTerm,
-                y.copy(),
-                yTerm.copy(),
-                k1,
-                f(tTerm, yTerm),
-              ),
-            );
-          }
-          currentTime = tTerm;
-          y = yTerm;
-          tList.add(currentTime);
-          yList.add(y.copy());
-          terminated = true;
-          break;
-        }
-      }
-      if (recordDense) {
-        segments!.add(seg);
+      final scan = recordStepEvents(
+        segment: seg,
+        events: events,
+        prevValues: eventValues,
+        direction: direction,
+        occurrences: occurrences,
+        segments: segments,
+        tList: tList,
+        yList: yList,
+        buildTerminalSegment: (tTerm, yTerm) => CubicHermiteSegment(
+          currentTime,
+          tTerm,
+          y.copy(),
+          yTerm.copy(),
+          k1,
+          f(tTerm, yTerm),
+        ),
+      );
+      eventValues = scan.nextValues;
+      if (scan.terminated) {
+        currentTime = scan.terminalTime!;
+        y = scan.terminalState!;
+        terminated = true;
+        break;
       }
     }
 
@@ -528,41 +518,32 @@ _SolverResult _rk45({
         );
       }
 
-      if (events.isNotEmpty) {
-        final scan = detectStepEvents(
-          segment: seg!,
+      if (seg != null) {
+        final scan = recordStepEvents(
+          segment: seg,
           events: events,
           prevValues: eventValues,
           direction: direction,
           occurrences: occurrences,
+          segments: segments,
+          tList: tList,
+          yList: yList,
+          buildTerminalSegment: (tTerm, yTerm) => CubicHermiteSegment(
+            currentTime,
+            tTerm,
+            y.copy(),
+            yTerm.copy(),
+            k1,
+            f(tTerm, yTerm),
+          ),
         );
         eventValues = scan.nextValues;
         if (scan.terminated) {
-          final tTerm = scan.terminalTime!;
-          final yTerm = scan.terminalState!;
-          if (recordDense) {
-            segments!.add(
-              CubicHermiteSegment(
-                currentTime,
-                tTerm,
-                y.copy(),
-                yTerm.copy(),
-                k1,
-                f(tTerm, yTerm),
-              ),
-            );
-          }
-          currentTime = tTerm;
-          y = yTerm;
-          tList.add(currentTime);
-          yList.add(y.copy());
+          currentTime = scan.terminalTime!;
+          y = scan.terminalState!;
           terminated = true;
           break;
         }
-      }
-
-      if (recordDense) {
-        segments!.add(seg!);
       }
       currentTime = nextTime;
       y = y5;
@@ -758,39 +739,29 @@ _SolverResult _bdf2({
           slope0,
           slope1,
         );
-        if (events.isNotEmpty) {
-          final scan = detectStepEvents(
-            segment: seg,
-            events: events,
-            prevValues: eventValues,
-            direction: direction,
-            occurrences: occurrences,
-          );
-          eventValues = scan.nextValues;
-          if (scan.terminated) {
-            final tTerm = scan.terminalTime!;
-            final yTerm = scan.terminalState!;
-            if (recordDense) {
-              segments!.add(
-                CubicHermiteSegment(
-                  currentTime,
-                  tTerm,
-                  y0.copy(),
-                  yTerm.copy(),
-                  f0,
-                  f(tTerm, yTerm),
-                ),
-              );
-            }
-            currentTime = tTerm;
-            tList.add(currentTime);
-            yList.add(yTerm.copy());
-            terminated = true;
-            break;
-          }
-        }
-        if (recordDense) {
-          segments!.add(seg);
+        final scan = recordStepEvents(
+          segment: seg,
+          events: events,
+          prevValues: eventValues,
+          direction: direction,
+          occurrences: occurrences,
+          segments: segments,
+          tList: tList,
+          yList: yList,
+          buildTerminalSegment: (tTerm, yTerm) => CubicHermiteSegment(
+            currentTime,
+            tTerm,
+            y0.copy(),
+            yTerm.copy(),
+            f0,
+            f(tTerm, yTerm),
+          ),
+        );
+        eventValues = scan.nextValues;
+        if (scan.terminated) {
+          currentTime = scan.terminalTime!;
+          terminated = true;
+          break;
         }
       }
       currentTime = t1;
@@ -970,39 +941,29 @@ _SolverResult _bdf2({
           slopeN,
           slopeNext,
         );
-        if (events.isNotEmpty) {
-          final scan = detectStepEvents(
-            segment: seg,
-            events: events,
-            prevValues: eventValues,
-            direction: direction,
-            occurrences: occurrences,
-          );
-          eventValues = scan.nextValues;
-          if (scan.terminated) {
-            final tTerm = scan.terminalTime!;
-            final yTerm = scan.terminalState!;
-            if (recordDense) {
-              segments!.add(
-                CubicHermiteSegment(
-                  currentTime,
-                  tTerm,
-                  yN.copy(),
-                  yTerm.copy(),
-                  fN,
-                  f(tTerm, yTerm),
-                ),
-              );
-            }
-            currentTime = tTerm;
-            tList.add(currentTime);
-            yList.add(yTerm.copy());
-            terminated = true;
-            break;
-          }
-        }
-        if (recordDense) {
-          segments!.add(seg);
+        final scan = recordStepEvents(
+          segment: seg,
+          events: events,
+          prevValues: eventValues,
+          direction: direction,
+          occurrences: occurrences,
+          segments: segments,
+          tList: tList,
+          yList: yList,
+          buildTerminalSegment: (tTerm, yTerm) => CubicHermiteSegment(
+            currentTime,
+            tTerm,
+            yN.copy(),
+            yTerm.copy(),
+            fN,
+            f(tTerm, yTerm),
+          ),
+        );
+        eventValues = scan.nextValues;
+        if (scan.terminated) {
+          currentTime = scan.terminalTime!;
+          terminated = true;
+          break;
         }
       }
       currentTime = tNext;

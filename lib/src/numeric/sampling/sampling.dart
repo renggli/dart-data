@@ -56,47 +56,15 @@ Vector<double> linearSpaced(
   int count = 50,
   bool endpoint = true,
   DataType<double>? type,
-}) {
-  if (!start.isFinite) {
-    throw ArgumentError.value(start, 'start', 'Must be finite.');
-  }
-  if (!stop.isFinite) {
-    throw ArgumentError.value(stop, 'stop', 'Must be finite.');
-  }
-  if (count < 0) {
-    throw ArgumentError.value(count, 'count', 'Count must be non-negative.');
-  }
-  final effectiveType = type ?? DataType.float64;
-  final data = effectiveType.newList(count);
-  if (count == 1) {
-    data[0] = start;
-  } else if (count > 1) {
-    if (start == stop) {
-      for (var i = 0; i < count; i++) {
-        data[i] = start;
-      }
-    } else {
-      final divisor = endpoint ? count - 1 : count;
-      for (var i = 0; i < count; i++) {
-        if (i == 0) {
-          data[i] = start;
-        } else if (endpoint && i == count - 1) {
-          data[i] = stop;
-        } else {
-          final t = i / divisor;
-          data[i] = start * (1.0 - t) + stop * t;
-        }
-      }
-    }
-  }
-  return Vector(
-    Tensor.internal(
-      type: effectiveType,
-      layout: Layout(shape: [count]),
-      data: data,
-    ),
-  );
-}
+}) => Vector(
+  Tensor.linearSpaced(
+    start,
+    stop,
+    count: count,
+    endpoint: endpoint,
+    type: type,
+  ),
+);
 
 /// Generates a [Vector] with a sequence of [count] evenly spaced values on a
 /// logarithmic scale over `[base^start, base^stop]`.

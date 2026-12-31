@@ -2,6 +2,7 @@ import '../../linear/matrix.dart';
 import '../../linear/vector.dart';
 import '../../type/data_type.dart';
 import '../calculus/gradient.dart' as calculus;
+import '../validation.dart';
 
 /// Quasi-Newton Broyden-Fletcher-Goldfarb-Shanno (BFGS) algorithm.
 ({
@@ -18,24 +19,12 @@ bfgs(
   double tolerance = 1e-6,
   int maxIterations = 200,
 }) {
+  validateSolverParams(
+    initialPoint: initialPoint,
+    tolerance: tolerance,
+    maxIterations: maxIterations,
+  );
   final dim = initialPoint.length;
-  if (dim == 0) {
-    throw ArgumentError('Initial point cannot be empty.');
-  }
-  if (tolerance <= 0.0 || !tolerance.isFinite) {
-    throw ArgumentError.value(
-      tolerance,
-      'tolerance',
-      'Tolerance must be positive and finite.',
-    );
-  }
-  if (maxIterations <= 0) {
-    throw ArgumentError.value(
-      maxIterations,
-      'maxIterations',
-      'Max iterations must be positive.',
-    );
-  }
 
   final gradFn =
       gradient ?? ((Vector<double> vec) => calculus.gradient(fn, vec));
@@ -157,30 +146,12 @@ lbfgs(
   double tolerance = 1e-6,
   int maxIterations = 200,
 }) {
-  if (initialPoint.length == 0) {
-    throw ArgumentError('Initial point cannot be empty.');
-  }
-  if (memorySize <= 0) {
-    throw ArgumentError.value(
-      memorySize,
-      'memorySize',
-      'Memory size must be positive.',
-    );
-  }
-  if (tolerance <= 0.0 || !tolerance.isFinite) {
-    throw ArgumentError.value(
-      tolerance,
-      'tolerance',
-      'Tolerance must be positive and finite.',
-    );
-  }
-  if (maxIterations <= 0) {
-    throw ArgumentError.value(
-      maxIterations,
-      'maxIterations',
-      'Max iterations must be positive.',
-    );
-  }
+  validateSolverParams(
+    initialPoint: initialPoint,
+    memorySize: memorySize,
+    tolerance: tolerance,
+    maxIterations: maxIterations,
+  );
 
   final gradFn =
       gradient ?? ((Vector<double> vec) => calculus.gradient(fn, vec));

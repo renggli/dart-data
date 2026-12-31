@@ -286,3 +286,46 @@ StepEventScanResult detectStepEvents({
     nextValues: nextValues,
   );
 }
+
+/// Scans an accepted ODE step [segment] for [events], records either the
+/// truncated terminal segment (and terminal output point) or the full
+/// [segment] into [segments], and returns the scan result.
+StepEventScanResult recordStepEvents({
+  required DenseSegment segment,
+  required List<OdeEvent> events,
+  required List<double> prevValues,
+  required double direction,
+  required List<OdeEventOccurrence> occurrences,
+  required List<DenseSegment>? segments,
+  required List<double> tList,
+  required List<Vector<double>> yList,
+  required DenseSegment Function(double tTerm, Vector<double> yTerm)
+  buildTerminalSegment,
+}) {
+  if (events.isEmpty) {
+    segments?.add(segment);
+    return (
+      terminated: false,
+      terminalTime: null,
+      terminalState: null,
+      nextValues: prevValues,
+    );
+  }
+  final scan = detectStepEvents(
+    segment: segment,
+    events: events,
+    prevValues: prevValues,
+    direction: direction,
+    occurrences: occurrences,
+  );
+  if (scan.terminated) {
+    final tTerm = scan.terminalTime!;
+    final yTerm = scan.terminalState!;
+    segments?.add(buildTerminalSegment(tTerm, yTerm));
+    tList.add(tTerm);
+    yList.add(yTerm.copy());
+    return scan;
+  }
+  segments?.add(segment);
+  return scan;
+}

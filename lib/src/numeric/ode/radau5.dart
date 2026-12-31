@@ -282,41 +282,30 @@ Radau5RawResult solveRadau5({
       );
       prevSegment = seg;
 
-      if (events.isNotEmpty) {
-        final scan = detectStepEvents(
-          segment: seg,
-          events: events,
-          prevValues: eventValues,
-          direction: direction,
-          occurrences: occurrences,
-        );
-        eventValues = scan.nextValues;
-        if (scan.terminated) {
-          final tTerm = scan.terminalTime!;
-          final yTerm = scan.terminalState!;
-          if (recordDense) {
-            segments!.add(
-              Radau5Segment(
-                currentTime,
-                tTerm,
-                y.copy(),
-                seg.evaluate(currentTime + c1 * (tTerm - currentTime)) - y,
-                seg.evaluate(currentTime + c2 * (tTerm - currentTime)) - y,
-                yTerm - y,
-              ),
-            );
-          }
-          currentTime = tTerm;
-          y = yTerm;
-          tList.add(currentTime);
-          yList.add(y.copy());
-          terminated = true;
-          break;
-        }
-      }
-
-      if (recordDense) {
-        segments!.add(seg);
+      final scan = recordStepEvents(
+        segment: seg,
+        events: events,
+        prevValues: eventValues,
+        direction: direction,
+        occurrences: occurrences,
+        segments: segments,
+        tList: tList,
+        yList: yList,
+        buildTerminalSegment: (tTerm, yTerm) => Radau5Segment(
+          currentTime,
+          tTerm,
+          y.copy(),
+          seg.evaluate(currentTime + c1 * (tTerm - currentTime)) - y,
+          seg.evaluate(currentTime + c2 * (tTerm - currentTime)) - y,
+          yTerm - y,
+        ),
+      );
+      eventValues = scan.nextValues;
+      if (scan.terminated) {
+        currentTime = scan.terminalTime!;
+        y = scan.terminalState!;
+        terminated = true;
+        break;
       }
       currentTime = tNext;
       y = yNext;

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../../linear/vector.dart';
 import '../../type/data_type.dart';
 import '../calculus/gradient.dart' as calculus;
+import '../validation.dart';
 import 'lbfgs_b.dart';
 import 'nelder_mead.dart';
 import 'optimization_types.dart';
@@ -30,43 +31,15 @@ minimizeConstrained(
   double tolerance = 1e-6,
   int maxIterations = 200,
 }) {
+  validateSolverParams(
+    initialPoint: initialPoint,
+    tolerance: tolerance,
+    maxIterations: maxIterations,
+    step: step,
+    memorySize: memorySize,
+    boundsLength: bounds?.length,
+  );
   final dim = initialPoint.length;
-  if (dim == 0) {
-    throw ArgumentError('Initial point cannot be empty.');
-  }
-  if (tolerance <= 0.0 || !tolerance.isFinite) {
-    throw ArgumentError.value(
-      tolerance,
-      'tolerance',
-      'Tolerance must be positive and finite.',
-    );
-  }
-  if (maxIterations <= 0) {
-    throw ArgumentError.value(
-      maxIterations,
-      'maxIterations',
-      'Max iterations must be positive.',
-    );
-  }
-  if (step <= 0.0 || !step.isFinite) {
-    throw ArgumentError.value(
-      step,
-      'step',
-      'Step must be positive and finite.',
-    );
-  }
-  if (memorySize <= 0) {
-    throw ArgumentError.value(
-      memorySize,
-      'memorySize',
-      'Memory size must be positive.',
-    );
-  }
-  if (bounds != null && bounds.isNotEmpty && bounds.length != dim) {
-    throw ArgumentError(
-      'Bounds length (${bounds.length}) must match initial point dimension ($dim).',
-    );
-  }
 
   final baseGradFn =
       gradient ?? ((Vector<double> vec) => calculus.gradient(fn, vec));

@@ -16,48 +16,10 @@ final class BicubicInterpolation implements Interpolator2D {
   new(Iterable<num> xs, Iterable<num> ys, Matrix<num> values)
     : _xs = [for (final x in xs) x.toDouble()],
       _ys = [for (final y in ys) y.toDouble()] {
+    final valMat = validateGrid2D(_xs, _ys, values);
     final nx = _xs.length;
     final ny = _ys.length;
     _ny = ny;
-    if (nx < 2) {
-      throw ArgumentError('xs must contain at least 2 points.');
-    }
-    if (ny < 2) {
-      throw ArgumentError('ys must contain at least 2 points.');
-    }
-    for (final x in _xs) {
-      if (!x.isFinite) {
-        throw ArgumentError('xs must contain only finite values.');
-      }
-    }
-    for (final y in _ys) {
-      if (!y.isFinite) {
-        throw ArgumentError('ys must contain only finite values.');
-      }
-    }
-    for (var i = 0; i < nx - 1; i++) {
-      if (!(_xs[i] < _xs[i + 1])) {
-        throw ArgumentError('xs must be strictly monotonically increasing.');
-      }
-    }
-    for (var j = 0; j < ny - 1; j++) {
-      if (!(_ys[j] < _ys[j + 1])) {
-        throw ArgumentError('ys must be strictly monotonically increasing.');
-      }
-    }
-    if (values.rowCount != nx || values.columnCount != ny) {
-      throw ArgumentError(
-        'Values matrix shape (${values.rowCount}x${values.columnCount}) must '
-        'match grid dimensions ($nx x $ny).',
-      );
-    }
-
-    final valMat = Matrix<double>.generate(
-      nx,
-      ny,
-      (int r, int c) => values.getUnchecked(r, c).toDouble(),
-      type: DataType.float64,
-    );
 
     // Precompute partial derivatives at grid nodes: fx, fy, fxy
     final fx = Matrix<double>.filled(nx, ny, 0.0, type: DataType.float64);
@@ -225,17 +187,7 @@ final class BicubicInterpolation implements Interpolator2D {
   @override
   double call(double x, double y) {
     if (x.isNaN || y.isNaN) return double.nan;
-    final xClamped = x.clamp(_xs.first, _xs.last);
-    final yClamped = y.clamp(_ys.first, _ys.last);
-
-    final i = binarySearchInterval(_xs, xClamped);
-    final j = binarySearchInterval(_ys, yClamped);
-
-    final dx = _xs[i + 1] - _xs[i];
-    final dy = _ys[j + 1] - _ys[j];
-
-    final u = (xClamped - _xs[i]) / dx;
-    final v = (yClamped - _ys[j]) / dy;
+    final (:i, :j, :u, :v, dx: _, dy: _) = locateGridCell(_xs, _ys, x, y);
 
     final offset = (i * (_ny - 1) + j) * 16;
     final row0 = _evalRowPoly(offset, v);
@@ -254,17 +206,7 @@ final class BicubicInterpolation implements Interpolator2D {
         double.nan,
       ], type: DataType.float64);
     }
-    final xClamped = x.clamp(_xs.first, _xs.last);
-    final yClamped = y.clamp(_ys.first, _ys.last);
-
-    final i = binarySearchInterval(_xs, xClamped);
-    final j = binarySearchInterval(_ys, yClamped);
-
-    final dx = _xs[i + 1] - _xs[i];
-    final dy = _ys[j + 1] - _ys[j];
-
-    final u = (xClamped - _xs[i]) / dx;
-    final v = (yClamped - _ys[j]) / dy;
+    final (:i, :j, :dx, :dy, :u, :v) = locateGridCell(_xs, _ys, x, y);
 
     final offset = (i * (_ny - 1) + j) * 16;
 

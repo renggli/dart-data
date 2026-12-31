@@ -374,7 +374,8 @@ final class Tensor<T> {
           } else if (endpoint && i == count - 1) {
             data[i] = stop;
           } else {
-            data[i] = start + (stop - start) * i / divisor;
+            final t = i / divisor;
+            data[i] = start * (1.0 - t) + stop * t;
           }
         }
       }

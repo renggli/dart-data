@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../../linear/vector.dart';
 import '../../type/data_type.dart';
+import '../validation.dart';
 
 /// Derivative-free Nelder-Mead downhill simplex algorithm.
 ({Vector<double> point, double value, int iterations, bool converged})
@@ -12,31 +13,13 @@ nelderMead(
   double tolerance = 1e-8,
   int maxIterations = 1000,
 }) {
+  validateSolverParams(
+    initialPoint: initialPoint,
+    step: step,
+    tolerance: tolerance,
+    maxIterations: maxIterations,
+  );
   final dim = initialPoint.length;
-  if (dim == 0) {
-    throw ArgumentError('Initial point cannot be empty.');
-  }
-  if (step <= 0.0 || !step.isFinite) {
-    throw ArgumentError.value(
-      step,
-      'step',
-      'Step must be positive and finite.',
-    );
-  }
-  if (tolerance <= 0.0 || !tolerance.isFinite) {
-    throw ArgumentError.value(
-      tolerance,
-      'tolerance',
-      'Tolerance must be positive and finite.',
-    );
-  }
-  if (maxIterations <= 0) {
-    throw ArgumentError.value(
-      maxIterations,
-      'maxIterations',
-      'Max iterations must be positive.',
-    );
-  }
 
   final simplex = <Vector<double>>[initialPoint.copy()];
   for (var i = 0; i < dim; i++) {

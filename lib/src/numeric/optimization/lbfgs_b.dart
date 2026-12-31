@@ -5,6 +5,7 @@ import '../../linear/matrix.dart';
 import '../../linear/vector.dart';
 import '../../type/data_type.dart';
 import '../calculus/gradient.dart' as calculus;
+import '../validation.dart';
 import 'optimization_types.dart';
 
 /// Minimizes a differentiable scalar function [fn] subject to box bounds
@@ -35,36 +36,14 @@ lbfgsB(
   double tolerance = 1e-8,
   int maxIterations = 500,
 }) {
+  validateSolverParams(
+    initialPoint: initialPoint,
+    tolerance: tolerance,
+    maxIterations: maxIterations,
+    memorySize: memorySize,
+    boundsLength: bounds?.length,
+  );
   final n = initialPoint.length;
-  if (n == 0) {
-    throw ArgumentError('Initial point cannot be empty.');
-  }
-  if (tolerance <= 0.0 || !tolerance.isFinite) {
-    throw ArgumentError.value(
-      tolerance,
-      'tolerance',
-      'Tolerance must be positive and finite.',
-    );
-  }
-  if (maxIterations <= 0) {
-    throw ArgumentError.value(
-      maxIterations,
-      'maxIterations',
-      'Max iterations must be positive.',
-    );
-  }
-  if (memorySize <= 0) {
-    throw ArgumentError.value(
-      memorySize,
-      'memorySize',
-      'Memory size must be positive.',
-    );
-  }
-  if (bounds != null && bounds.isNotEmpty && bounds.length != n) {
-    throw ArgumentError(
-      'Bounds length (${bounds.length}) must match initial point dimension ($n).',
-    );
-  }
 
   final lower = List<double>.filled(n, double.negativeInfinity);
   final upper = List<double>.filled(n, double.infinity);
