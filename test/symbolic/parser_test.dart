@@ -85,7 +85,10 @@ void main() {
           .equals(Fn.ln(x) / Fn.ln(IntegerNumber.two));
       check(Expr.parse('lambertW(x, -1)'))
           .equals(Fn.lambertW(x, IntegerNumber.negativeOne));
+      check(Expr.parse('lambertW(x, -1.0)'))
+          .equals(Fn.lambertW(x, const RealNumber(-1.0)));
       check(Expr.parse('lambertW(x, 0)')).equals(Fn.lambertW(x));
+      check(Expr.parse('lambertW(x, 0.0)')).equals(Fn.lambertW(x));
       check(Expr.parse('lambertW(x)')).equals(Fn.lambertW(x));
 
       // Special functions

@@ -251,7 +251,15 @@ Expr _approximatePow(Expr base, Expr exponent) {
 }
 
 Expr _approximateCall(Call node) {
-  final approxArgs = [for (final arg in node.args) _approximateNode(arg)];
+  final approxArgs = [
+    for (var i = 0; i < node.args.length; i++)
+      if (node.id == FunctionId.lambertW &&
+          i == 1 &&
+          node.args[i] is IntegerNumber)
+        node.args[i]
+      else
+        _approximateNode(node.args[i]),
+  ];
   final rebuilt = Call(node.spec, approxArgs);
   if (node.id == FunctionId.tuple || node.spec is SymbolicFunctionSpec) {
     return rebuilt;

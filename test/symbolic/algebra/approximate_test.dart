@@ -105,6 +105,14 @@ void main() {
         check(
           (Fn.lambertW(IntegerNumber.one).approximate() as RealNumber).value,
         ).isCloseTo(0.5671432904097838, 1e-12);
+        final symW = Fn.lambertW(
+          const Variable('x'),
+          IntegerNumber.negativeOne,
+        ).approximate();
+        check(
+          symW,
+        ).equals(Fn.lambertW(const Variable('x'), IntegerNumber.negativeOne));
+        check(Expr.parse(symW.toString())).equals(symW);
       });
 
       test('evaluates complex-valued unary and power expressions', () {

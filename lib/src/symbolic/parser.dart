@@ -639,6 +639,11 @@ final class ExprSyntax {
                 ? Fn.lambertW(args[0])
                 : Fn.lambertW(args[0], args[1]);
           }
+          if (args[1] case RealNumber(value: final b && (0.0 || -1.0))) {
+            return b == 0.0
+                ? Fn.lambertW(args[0])
+                : Fn.lambertW(args[0], args[1]);
+          }
           throw FormatException(
             'lambertW branch must be 0 or -1, got: ${args[1]}',
           );
