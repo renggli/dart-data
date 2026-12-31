@@ -228,6 +228,160 @@ void main() {
       final slicedTarget = fullTarget.getRange(axis: 2, start: 0, end: 2);
       batchA.matrixMultiply(batchB, target: slicedTarget);
       check(slicedTarget.toFlatList()).every(.it()..equals(0.0));
+
+      // Incompatible batch shapes
+      final badBatchA = Tensor<double>.filled(1.0, shape: [2, 2, 2]);
+      final badBatchB = Tensor<double>.filled(1.0, shape: [3, 2, 2]);
+      check(() => badBatchA.matrixMultiply(badBatchB)).throws<ArgumentError>();
+    });
+
+    accelerationTest('2D Complex matrix multiplication', () {
+      final a = Tensor<Complex>.fromIterable(
+        const [Complex(1, 2), Complex(3, -1), Complex(0, 4), Complex(2, 1)],
+        shape: const [2, 2],
+        type: DataType.complex,
+      );
+      final b = Tensor<Complex>.fromIterable(
+        const [Complex(2, 0), Complex(1, 1), Complex(-1, 3), Complex(0, -2)],
+        shape: const [2, 2],
+        type: DataType.complex,
+      );
+
+      final c = a.matrixMultiply(b);
+      check(c.shape).deepEquals([2, 2]);
+      // c[0,0] = (1+2i)*2 + (3-i)*(-1+3i) = (2+4i) + (0+10i) = 2+14i
+      // c[0,1] = (1+2i)*(1+i) + (3-i)*(-2i) = (-1+3i) + (-2-6i) = -3-3i
+      // c[1,0] = (4i)*2 + (2+i)*(-1+3i) = 8i + (-5+5i) = -5+13i
+      // c[1,1] = (4i)*(1+i) + (2+i)*(-2i) = (-4+4i) + (2-4i) = -2+0i
+      check(c.getValue([0, 0]).a).isCloseTo(2.0, 1e-10);
+      check(c.getValue([0, 0]).b).isCloseTo(14.0, 1e-10);
+      check(c.getValue([0, 1]).a).isCloseTo(-3.0, 1e-10);
+      check(c.getValue([0, 1]).b).isCloseTo(-3.0, 1e-10);
+      check(c.getValue([1, 0]).a).isCloseTo(-5.0, 1e-10);
+      check(c.getValue([1, 0]).b).isCloseTo(13.0, 1e-10);
+      check(c.getValue([1, 1]).a).isCloseTo(-2.0, 1e-10);
+      check(c.getValue([1, 1]).b).isCloseTo(0.0, 1e-10);
+    }, isSupported: Blas.isAvailable);
+
+    accelerationTest('batched Float32 matrix multiplication', () {
+      final a = Tensor<double>.fromIterable(
+        const [1.0, 2.0, 3.0, 4.0, 2.0, 0.0, 0.0, 2.0],
+        shape: const [2, 2, 2],
+        type: DataType.float32,
+      );
+      final b = Tensor<double>.fromIterable(
+        const [1.0, 0.0, 0.0, 1.0],
+        shape: const [1, 2, 2],
+        type: DataType.float32,
+      );
+
+      final c = a.matrixMultiply(b);
+      check(c.shape).deepEquals([2, 2, 2]);
+      check(c.getValue([0, 0, 0])).isCloseTo(1.0, 1e-5);
+      check(c.getValue([0, 1, 1])).isCloseTo(4.0, 1e-5);
+      check(c.getValue([1, 0, 0])).isCloseTo(2.0, 1e-5);
+      check(c.getValue([1, 1, 1])).isCloseTo(2.0, 1e-5);
+    }, isSupported: Blas.isAvailable);
+
+    accelerationTest('batched Complex matrix multiplication', () {
+      final a = Tensor<Complex>.fromIterable(
+        const [
+          Complex(1, 1),
+          Complex(2, 0),
+          Complex(0, -1),
+          Complex(3, 2),
+          Complex(2, -1),
+          Complex(0, 1),
+          Complex(1, 0),
+          Complex(1, 1),
+        ],
+        shape: const [2, 2, 2],
+        type: DataType.complex,
+      );
+      final b = Tensor<Complex>.fromIterable(
+        const [Complex.one, Complex.zero, Complex.zero, Complex(0, 1)],
+        shape: const [1, 2, 2],
+        type: DataType.complex,
+      );
+
+      final c = a.matrixMultiply(b);
+      check(c.shape).deepEquals([2, 2, 2]);
+      check(c.getValue([0, 0, 0]).a).isCloseTo(1.0, 1e-10);
+      check(c.getValue([0, 0, 0]).b).isCloseTo(1.0, 1e-10);
+      check(c.getValue([0, 0, 1]).a).isCloseTo(0.0, 1e-10);
+      check(c.getValue([0, 0, 1]).b).isCloseTo(2.0, 1e-10);
+      check(c.getValue([1, 1, 1]).a).isCloseTo(-1.0, 1e-10);
+      check(c.getValue([1, 1, 1]).b).isCloseTo(1.0, 1e-10);
+    }, isSupported: Blas.isAvailable);
+
+    accelerationTest('batched matrix multiplication with aliased target', () {
+      final a = Tensor<double>.fromIterable(
+        const [1.0, 2.0, 3.0, 4.0, 2.0, 0.0, 1.0, 3.0],
+        shape: const [2, 2, 2],
+        type: DataType.float64,
+      );
+      final b = Tensor<double>.fromIterable(
+        const [2.0, 0.0, 1.0, 2.0, 1.0, 1.0, 0.0, 1.0],
+        shape: const [2, 2, 2],
+        type: DataType.float64,
+      );
+
+      final res = a.matrixMultiply(b, target: a);
+      check(identical(res, a)).isTrue;
+      check(a.getValue([0, 0, 0])).isCloseTo(4.0, 1e-10);
+      check(a.getValue([0, 0, 1])).isCloseTo(4.0, 1e-10);
+      check(a.getValue([0, 1, 0])).isCloseTo(10.0, 1e-10);
+      check(a.getValue([0, 1, 1])).isCloseTo(8.0, 1e-10);
+      check(a.getValue([1, 0, 0])).isCloseTo(2.0, 1e-10);
+      check(a.getValue([1, 0, 1])).isCloseTo(2.0, 1e-10);
+      check(a.getValue([1, 1, 0])).isCloseTo(1.0, 1e-10);
+      check(a.getValue([1, 1, 1])).isCloseTo(4.0, 1e-10);
+    }, isSupported: Blas.isAvailable);
+
+    test('batched generic int fallback with broadcasting', () {
+      final a = Tensor<int>.fromIterable(
+        const [1, 2, 3, 4, 5, 6, 7, 8],
+        shape: const [2, 2, 2],
+        type: DataType.int32,
+      );
+      final b = Tensor<int>.fromIterable(
+        const [1, 0, 0, 2],
+        shape: const [1, 2, 2],
+        type: DataType.int32,
+      );
+
+      final c = a.matrixMultiply(b);
+      check(c.shape).deepEquals([2, 2, 2]);
+      check(c.toFlatList()).deepEquals([1, 4, 3, 8, 5, 12, 7, 16]);
+    });
+
+    test('batched non-unit-strided double fallback with aliased target', () {
+      final backing = Tensor<double>.fromIterable(
+        List<double>.generate(16, (i) => (i + 1).toDouble()),
+        shape: const [2, 2, 4],
+        type: DataType.float64,
+      );
+      final stridedA = backing.slice(const [
+        Slice.all,
+        Slice.all,
+        Slice(start: 0, end: 4, step: 2),
+      ]);
+      final stridedB = Tensor<double>.fromIterable(
+        const [1.0, 0.0, 0.0, 1.0],
+        shape: const [1, 2, 2],
+        type: DataType.float64,
+      );
+
+      final out = stridedA.matrixMultiply(stridedB, target: stridedA);
+      check(identical(out, stridedA)).isTrue;
+      check(stridedA.getValue([0, 0, 0])).isCloseTo(1.0, 1e-10);
+      check(stridedA.getValue([0, 0, 1])).isCloseTo(3.0, 1e-10);
+      check(stridedA.getValue([0, 1, 0])).isCloseTo(5.0, 1e-10);
+      check(stridedA.getValue([0, 1, 1])).isCloseTo(7.0, 1e-10);
+      check(stridedA.getValue([1, 0, 0])).isCloseTo(9.0, 1e-10);
+      check(stridedA.getValue([1, 0, 1])).isCloseTo(11.0, 1e-10);
+      check(stridedA.getValue([1, 1, 0])).isCloseTo(13.0, 1e-10);
+      check(stridedA.getValue([1, 1, 1])).isCloseTo(15.0, 1e-10);
     });
   });
 }
