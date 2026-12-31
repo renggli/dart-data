@@ -495,8 +495,22 @@ String _renderScene2DToSvg(
     }
   }
 
-  final xTicks = _computeTicks(bounds.xMin, bounds.xMax, 6, logScale: xLog);
-  final yTicks = _computeTicks(bounds.yMin, bounds.yMax, 5, logScale: yLog);
+  final xTicks = computeNiceTicks(
+    bounds.xMin,
+    bounds.xMax,
+    6,
+    scale: xLog ? AxisScale.log10 : AxisScale.linear,
+    maxTicks: 20,
+    includeLogSubticks: false,
+  );
+  final yTicks = computeNiceTicks(
+    bounds.yMin,
+    bounds.yMax,
+    5,
+    scale: yLog ? AxisScale.log10 : AxisScale.linear,
+    maxTicks: 20,
+    includeLogSubticks: false,
+  );
 
   // Raster underlays (complex domain / heatmap) go below grid and curves.
   buf.writeln('  <g clip-path="url(#$clipId)">');
@@ -1108,44 +1122,6 @@ Bounds2D _computePaddedBounds2D(Scene2D scene, double plotW, double plotH) {
   }
 
   return Bounds2D(xMin: xMin, xMax: xMax, yMin: yMin, yMax: yMax);
-}
-
-List<double> _computeTicks(
-  double minVal,
-  double maxVal,
-  int targetCount, {
-  bool logScale = false,
-}) {
-  if (!minVal.isFinite || !maxVal.isFinite || maxVal <= minVal) {
-    return const [];
-  }
-  if (logScale && minVal > 0) {
-    final eMin = (math.log(minVal) / math.ln10).ceil();
-    final eMax = (math.log(maxVal) / math.ln10).floor();
-    return [for (var e = eMin; e <= eMax; e++) math.pow(10.0, e).toDouble()];
-  }
-  final span = maxVal - minVal;
-  final rawStep = span / math.max(1, targetCount);
-  final mag = math
-      .pow(10.0, (math.log(rawStep) / math.ln10).floor())
-      .toDouble();
-  final residual = rawStep / mag;
-  final niceMult = residual <= 1.5
-      ? 1.0
-      : residual <= 3.0
-      ? 2.0
-      : residual <= 7.0
-      ? 5.0
-      : 10.0;
-  final step = niceMult * mag;
-  final start = (minVal / step).ceil() * step;
-  final ticks = <double>[];
-  for (var v = start; v <= maxVal + step * 1e-6; v += step) {
-    final cleaned = v.abs() < step * 1e-9 ? 0.0 : v;
-    ticks.add(cleaned);
-    if (ticks.length > 20) break;
-  }
-  return ticks;
 }
 
 String _f(double v) => v.toStringAsFixed(1);

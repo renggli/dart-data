@@ -534,17 +534,8 @@ void selectPreset(ExpressionPreset preset) {
   updateUrlHash();
 }
 
-void highlightActiveSidebarItem(String? id) {
-  final items = presetsList.querySelectorAll('.sidebar-item');
-  for (var i = 0; i < items.length; i++) {
-    final item = items.item(i) as web.HTMLElement;
-    if (item.getAttribute('data-id') == id) {
-      item.classList.add('active');
-    } else {
-      item.classList.remove('active');
-    }
-  }
-}
+void highlightActiveSidebarItem(String? id) =>
+    highlightSidebarItem(id, root: presetsList);
 
 void attachEventListeners() {
   exprInput.onInput.listen((_) {

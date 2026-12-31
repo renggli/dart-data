@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 /// Which vertical axis a 2D dataset is plotted against.
 enum YAxisSide { left, right }
 
@@ -252,4 +254,89 @@ class Bounds3D {
     zMin: zMin ?? this.zMin,
     zMax: zMax ?? this.zMax,
   );
+}
+
+/// Computes a human-friendly "nice" 1-2-5 step size for spanning [span] in
+/// roughly [targetCount] subdivisions.
+double computeNiceStep(double span, int targetCount, {bool isInteger = false}) {
+  final absSpan = span.abs();
+  if (!absSpan.isFinite || absSpan == 0.0) return isInteger ? 1.0 : 0.01;
+  final rawStep = absSpan / math.max(1, targetCount);
+  final mag = math
+      .pow(10.0, (math.log(rawStep) / math.ln10).floor())
+      .toDouble();
+  final norm = rawStep / mag;
+  final niceNorm = norm <= 1.5
+      ? 1.0
+      : norm <= 3.0
+      ? 2.0
+      : norm <= 7.0
+      ? 5.0
+      : 10.0;
+  var step = niceNorm * mag;
+  if (isInteger && step < 1.0) step = 1.0;
+  return step;
+}
+
+/// Computes nice tick positions across `[minVal, maxVal]` for linear or base-10
+/// logarithmic axes.
+List<double> computeNiceTicks(
+  double minVal,
+  double maxVal,
+  int targetCount, {
+  bool isInteger = false,
+  AxisScale scale = AxisScale.linear,
+  int maxTicks = 32,
+  bool includeLogSubticks = true,
+}) {
+  if (!minVal.isFinite || !maxVal.isFinite || maxVal <= minVal) {
+    return const <double>[];
+  }
+  if (scale == AxisScale.log10) {
+    if (!includeLogSubticks) {
+      if (minVal <= 0) return const <double>[];
+      final eMin = (math.log(minVal) / math.ln10).ceil();
+      final eMax = (math.log(maxVal) / math.ln10).floor();
+      return [for (var e = eMin; e <= eMax; e++) math.pow(10.0, e).toDouble()];
+    }
+    final safeMax = maxVal > 0 ? maxVal : 10.0;
+    final safeMin = minVal > 0 ? minVal : math.max(1e-6, safeMax * 1e-6);
+    final lo = math.log(safeMin) / math.ln10;
+    final hi = math.log(safeMax) / math.ln10;
+    final (uMin, uMax) = hi > lo ? (lo, hi) : (lo - 0.5, lo + 0.5);
+    final eMin = uMin.floor();
+    final eMax = uMax.ceil();
+    final decades = eMax - eMin;
+    final step = decades > 10 ? (decades / 6).ceil() : 1;
+    final ticks = <double>[];
+    for (var e = eMin; e <= eMax; e += step) {
+      final base = math.pow(10.0, e).toDouble();
+      if (base >= minVal * (1 - 1e-9) && base <= maxVal * (1 + 1e-9)) {
+        ticks.add(base);
+      }
+      if (decades < 3) {
+        for (final mult in const [2.0, 5.0]) {
+          final v = mult * base;
+          if (v >= minVal * (1 - 1e-9) && v <= maxVal * (1 + 1e-9)) {
+            ticks.add(v);
+          }
+        }
+      }
+      if (ticks.length > maxTicks) break;
+    }
+    ticks.sort();
+    return ticks;
+  }
+  final step = computeNiceStep(
+    maxVal - minVal,
+    targetCount,
+    isInteger: isInteger,
+  );
+  final start = (minVal / step).ceil() * step;
+  final ticks = <double>[];
+  for (var v = start; v <= maxVal + step * 1e-6; v += step) {
+    ticks.add(v.abs() < step * 1e-9 ? 0.0 : v);
+    if (ticks.length > maxTicks) break;
+  }
+  return ticks;
 }

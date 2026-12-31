@@ -54,13 +54,6 @@ final class Renderer2D extends GraphRenderer {
   web.WebGLBuffer? _quadBuffer;
   final Map<String, _TextureEntry> _textures = <String, _TextureEntry>{};
 
-  late final JSFunction _onPointerDownJs;
-  late final JSFunction _onPointerMoveJs;
-  late final JSFunction _onPointerUpJs;
-  late final JSFunction _onPointerLeaveJs;
-  late final JSFunction _onWheelJs;
-  late final JSFunction _onDblClickJs;
-
   /// Currently active scene (reflecting any viewport resampling).
   Scene2D get scene => _scene;
 
@@ -211,12 +204,6 @@ final class Renderer2D extends GraphRenderer {
   @override
   void dispose() {
     _cancelRefinement();
-    hudCanvas.removeEventListener('pointerdown', _onPointerDownJs);
-    hudCanvas.removeEventListener('pointermove', _onPointerMoveJs);
-    hudCanvas.removeEventListener('pointerup', _onPointerUpJs);
-    hudCanvas.removeEventListener('pointerleave', _onPointerLeaveJs);
-    hudCanvas.removeEventListener('wheel', _onWheelJs);
-    hudCanvas.removeEventListener('dblclick', _onDblClickJs);
 
     final glCtx = gl;
     if (glCtx != null) {
@@ -521,15 +508,7 @@ void main() {
     final ctx = _staticHud;
     if (ctx == null) return;
 
-    ctx.save();
-    ctx.setTransform(1.0.toJS, 0, 0, 1.0, 0, 0);
-    ctx.clearRect(
-      0,
-      0,
-      _staticHudCanvas.width.toDouble(),
-      _staticHudCanvas.height.toDouble(),
-    );
-    ctx.scale(_dpr, _dpr);
+    beginHudFrame(ctx, _staticHudCanvas);
 
     // Clip plot area for curves, fields, and references, expanding vertically
     // by half the maximum stroke width so lines at yMin/yMax are not clipped.
@@ -555,14 +534,14 @@ void main() {
     ctx.clip();
 
     // Draw grid and zero axes.
-    final xTicks = _computeTicks(
+    final xTicks = computeNiceTicks(
       _viewBounds.xMin,
       _viewBounds.xMax,
       6,
       isInteger: _scene.xAxis.isInteger,
       scale: _scene.xAxis.scale,
     );
-    final yTicks = _computeTicks(
+    final yTicks = computeNiceTicks(
       _viewBounds.yMin,
       _viewBounds.yMax,
       5,
@@ -680,7 +659,7 @@ void main() {
 
     if (_viewBounds.y2Min != null && _viewBounds.y2Max != null) {
       final y2Scale = _scene.y2Axis?.scale ?? AxisScale.linear;
-      final y2Ticks = _computeTicks(
+      final y2Ticks = computeNiceTicks(
         _viewBounds.y2Min!,
         _viewBounds.y2Max!,
         5,
@@ -1269,190 +1248,177 @@ void main() {
   }
 
   void _attachEvents() {
-    _onPointerDownJs = ((web.PointerEvent e) {
-      _dragging = true;
-      _dragStartX = e.offsetX;
-      _dragStartY = e.offsetY;
-      _dragStartBounds = _viewBounds;
-      _hudCanvas.setPointerCapture(e.pointerId);
-    }).toJS;
+    attachHudInteraction(
+      onPointerDown: (web.PointerEvent e) {
+        _dragging = true;
+        _dragStartX = e.offsetX;
+        _dragStartY = e.offsetY;
+        _dragStartBounds = _viewBounds;
+        _hudCanvas.setPointerCapture(e.pointerId);
+      },
+      onPointerMove: (web.PointerEvent e) {
+        final plot = _plotRect();
+        if (_dragging && _dragStartBounds != null) {
+          final start = _dragStartBounds!;
+          final (suMin, suMax) = _axisRange(
+            start.xMin,
+            start.xMax,
+            _scene.xAxis.scale,
+          );
+          final (svMin, svMax) = _axisRange(
+            start.yMin,
+            start.yMax,
+            _scene.yAxis.scale,
+          );
+          final du = (e.offsetX - _dragStartX) / plot.width * (suMax - suMin);
+          final dv = (e.offsetY - _dragStartY) / plot.height * (svMax - svMin);
+          var y2Min = start.y2Min;
+          var y2Max = start.y2Max;
+          if (y2Min != null && y2Max != null) {
+            final y2Scale = _scene.y2Axis?.scale ?? AxisScale.linear;
+            final (sv2Min, sv2Max) = _axisRange(y2Min, y2Max, y2Scale);
+            final dv2 =
+                (e.offsetY - _dragStartY) / plot.height * (sv2Max - sv2Min);
+            y2Min = _fromAxis(sv2Min + dv2, y2Scale);
+            y2Max = _fromAxis(sv2Max + dv2, y2Scale);
+          }
+          _cancelRefinement();
+          _viewBounds = Bounds2D(
+            xMin: _fromAxis(suMin - du, _scene.xAxis.scale),
+            xMax: _fromAxis(suMax - du, _scene.xAxis.scale),
+            yMin: _fromAxis(svMin + dv, _scene.yAxis.scale),
+            yMax: _fromAxis(svMax + dv, _scene.yAxis.scale),
+            y2Min: y2Min,
+            y2Max: y2Max,
+          );
+          _resampleForViewport(
+            resampleFields: _hasResamplableField,
+            fieldScale: 0.22,
+          );
+          _staticHudDirty = true;
+          render();
+          return;
+        }
 
-    _onPointerMoveJs = ((web.PointerEvent e) {
-      final plot = _plotRect();
-      if (_dragging && _dragStartBounds != null) {
-        final start = _dragStartBounds!;
-        final (suMin, suMax) = _axisRange(
-          start.xMin,
-          start.xMax,
+        if (e.offsetX < plot.left ||
+            e.offsetX > plot.left + plot.width ||
+            e.offsetY < plot.top ||
+            e.offsetY > plot.top + plot.height) {
+          if (_probe != null) {
+            _probe = null;
+            onProbeChanged?.call(null);
+            render(probeOnly: true);
+          }
+          return;
+        }
+
+        final (uMin, uMax) = _axisRange(
+          _viewBounds.xMin,
+          _viewBounds.xMax,
           _scene.xAxis.scale,
         );
-        final (svMin, svMax) = _axisRange(
-          start.yMin,
-          start.yMax,
+        final (vMin, vMax) = _axisRange(
+          _viewBounds.yMin,
+          _viewBounds.yMax,
           _scene.yAxis.scale,
         );
-        final du = (e.offsetX - _dragStartX) / plot.width * (suMax - suMin);
-        final dv = (e.offsetY - _dragStartY) / plot.height * (svMax - svMin);
-        var y2Min = start.y2Min;
-        var y2Max = start.y2Max;
-        if (y2Min != null && y2Max != null) {
+        final x = _fromAxis(
+          uMin + ((e.offsetX - plot.left) / plot.width) * (uMax - uMin),
+          _scene.xAxis.scale,
+        );
+        final y = _fromAxis(
+          vMax - ((e.offsetY - plot.top) / plot.height) * (vMax - vMin),
+          _scene.yAxis.scale,
+        );
+        double? y2;
+        if (_viewBounds.y2Min != null && _viewBounds.y2Max != null) {
           final y2Scale = _scene.y2Axis?.scale ?? AxisScale.linear;
-          final (sv2Min, sv2Max) = _axisRange(y2Min, y2Max, y2Scale);
-          final dv2 =
-              (e.offsetY - _dragStartY) / plot.height * (sv2Max - sv2Min);
-          y2Min = _fromAxis(sv2Min + dv2, y2Scale);
-          y2Max = _fromAxis(sv2Max + dv2, y2Scale);
+          final (v2Min, v2Max) = _axisRange(
+            _viewBounds.y2Min!,
+            _viewBounds.y2Max!,
+            y2Scale,
+          );
+          y2 = _fromAxis(
+            v2Max - ((e.offsetY - plot.top) / plot.height) * (v2Max - v2Min),
+            y2Scale,
+          );
         }
-        _cancelRefinement();
-        _viewBounds = Bounds2D(
-          xMin: _fromAxis(suMin - du, _scene.xAxis.scale),
-          xMax: _fromAxis(suMax - du, _scene.xAxis.scale),
-          yMin: _fromAxis(svMin + dv, _scene.yAxis.scale),
-          yMax: _fromAxis(svMax + dv, _scene.yAxis.scale),
-          y2Min: y2Min,
-          y2Max: y2Max,
-        );
-        _resampleForViewport(
-          resampleFields: _hasResamplableField,
-          fieldScale: 0.22,
-        );
-        _staticHudDirty = true;
-        render();
-        return;
-      }
-
-      if (e.offsetX < plot.left ||
-          e.offsetX > plot.left + plot.width ||
-          e.offsetY < plot.top ||
-          e.offsetY > plot.top + plot.height) {
-        if (_probe != null) {
+        _probe = Probe2D(x: x, y: y, y2: y2);
+        onProbeChanged?.call(_probe);
+        render(probeOnly: true);
+      },
+      onPointerUp: (web.PointerEvent e) {
+        final wasDragging = _dragging;
+        _dragging = false;
+        _dragStartBounds = null;
+        if (_hudCanvas.hasPointerCapture(e.pointerId)) {
+          _hudCanvas.releasePointerCapture(e.pointerId);
+        }
+        if (wasDragging && _hasResamplableRaster) {
+          _scheduleProgressiveRefinement();
+        } else if (wasDragging && _hasResamplableField) {
+          _resampleForViewport(resampleFields: true);
+          render();
+        }
+      },
+      onPointerLeave: (web.Event _) {
+        if (!_dragging && _probe != null) {
           _probe = null;
           onProbeChanged?.call(null);
           render(probeOnly: true);
         }
-        return;
-      }
+      },
+      onWheel: (web.WheelEvent e) {
+        e.preventDefault();
+        final plot = _plotRect();
+        final factor = e.deltaY > 0 ? 1.12 : 1.0 / 1.12;
+        final fx = ((e.offsetX - plot.left) / plot.width).clamp(0.0, 1.0);
+        final fy = ((e.offsetY - plot.top) / plot.height).clamp(0.0, 1.0);
 
-      final (uMin, uMax) = _axisRange(
-        _viewBounds.xMin,
-        _viewBounds.xMax,
-        _scene.xAxis.scale,
-      );
-      final (vMin, vMax) = _axisRange(
-        _viewBounds.yMin,
-        _viewBounds.yMax,
-        _scene.yAxis.scale,
-      );
-      final x = _fromAxis(
-        uMin + ((e.offsetX - plot.left) / plot.width) * (uMax - uMin),
-        _scene.xAxis.scale,
-      );
-      final y = _fromAxis(
-        vMax - ((e.offsetY - plot.top) / plot.height) * (vMax - vMin),
-        _scene.yAxis.scale,
-      );
-      double? y2;
-      if (_viewBounds.y2Min != null && _viewBounds.y2Max != null) {
-        final y2Scale = _scene.y2Axis?.scale ?? AxisScale.linear;
-        final (v2Min, v2Max) = _axisRange(
-          _viewBounds.y2Min!,
-          _viewBounds.y2Max!,
-          y2Scale,
+        final (uMin, uMax) = _axisRange(
+          _viewBounds.xMin,
+          _viewBounds.xMax,
+          _scene.xAxis.scale,
         );
-        y2 = _fromAxis(
-          v2Max - ((e.offsetY - plot.top) / plot.height) * (v2Max - v2Min),
-          y2Scale,
+        final (vMin, vMax) = _axisRange(
+          _viewBounds.yMin,
+          _viewBounds.yMax,
+          _scene.yAxis.scale,
         );
-      }
-      _probe = Probe2D(x: x, y: y, y2: y2);
-      onProbeChanged?.call(_probe);
-      render(probeOnly: true);
-    }).toJS;
+        final anchorU = uMin + fx * (uMax - uMin);
+        final anchorV = vMax - fy * (vMax - vMin);
 
-    _onPointerUpJs = ((web.PointerEvent e) {
-      final wasDragging = _dragging;
-      _dragging = false;
-      _dragStartBounds = null;
-      if (_hudCanvas.hasPointerCapture(e.pointerId)) {
-        _hudCanvas.releasePointerCapture(e.pointerId);
-      }
-      if (wasDragging && _hasResamplableRaster) {
-        _scheduleProgressiveRefinement();
-      } else if (wasDragging && _hasResamplableField) {
-        _resampleForViewport(resampleFields: true);
+        final newUSpan = (uMax - uMin) * factor;
+        final newVSpan = (vMax - vMin) * factor;
+
+        var y2Min = _viewBounds.y2Min;
+        var y2Max = _viewBounds.y2Max;
+        if (y2Min != null && y2Max != null) {
+          final y2Scale = _scene.y2Axis?.scale ?? AxisScale.linear;
+          final (v2Min, v2Max) = _axisRange(y2Min, y2Max, y2Scale);
+          final anchorV2 = v2Max - fy * (v2Max - v2Min);
+          final newV2Span = (v2Max - v2Min) * factor;
+          y2Min = _fromAxis(anchorV2 - (1.0 - fy) * newV2Span, y2Scale);
+          y2Max = _fromAxis(anchorV2 + fy * newV2Span, y2Scale);
+        }
+
+        _viewBounds = Bounds2D(
+          xMin: _fromAxis(anchorU - fx * newUSpan, _scene.xAxis.scale),
+          xMax: _fromAxis(anchorU + (1.0 - fx) * newUSpan, _scene.xAxis.scale),
+          yMin: _fromAxis(anchorV - (1.0 - fy) * newVSpan, _scene.yAxis.scale),
+          yMax: _fromAxis(anchorV + fy * newVSpan, _scene.yAxis.scale),
+          y2Min: y2Min,
+          y2Max: y2Max,
+        );
+        _staticHudDirty = true;
+        if (_hasResamplableRaster) {
+          _scheduleProgressiveRefinement();
+          return;
+        }
+        _resampleForViewport(resampleFields: _hasResamplableField);
         render();
-      }
-    }).toJS;
-
-    _onPointerLeaveJs = ((web.Event _) {
-      if (!_dragging && _probe != null) {
-        _probe = null;
-        onProbeChanged?.call(null);
-        render(probeOnly: true);
-      }
-    }).toJS;
-
-    _onWheelJs = ((web.WheelEvent e) {
-      e.preventDefault();
-      final plot = _plotRect();
-      final factor = e.deltaY > 0 ? 1.12 : 1.0 / 1.12;
-      final fx = ((e.offsetX - plot.left) / plot.width).clamp(0.0, 1.0);
-      final fy = ((e.offsetY - plot.top) / plot.height).clamp(0.0, 1.0);
-
-      final (uMin, uMax) = _axisRange(
-        _viewBounds.xMin,
-        _viewBounds.xMax,
-        _scene.xAxis.scale,
-      );
-      final (vMin, vMax) = _axisRange(
-        _viewBounds.yMin,
-        _viewBounds.yMax,
-        _scene.yAxis.scale,
-      );
-      final anchorU = uMin + fx * (uMax - uMin);
-      final anchorV = vMax - fy * (vMax - vMin);
-
-      final newUSpan = (uMax - uMin) * factor;
-      final newVSpan = (vMax - vMin) * factor;
-
-      var y2Min = _viewBounds.y2Min;
-      var y2Max = _viewBounds.y2Max;
-      if (y2Min != null && y2Max != null) {
-        final y2Scale = _scene.y2Axis?.scale ?? AxisScale.linear;
-        final (v2Min, v2Max) = _axisRange(y2Min, y2Max, y2Scale);
-        final anchorV2 = v2Max - fy * (v2Max - v2Min);
-        final newV2Span = (v2Max - v2Min) * factor;
-        y2Min = _fromAxis(anchorV2 - (1.0 - fy) * newV2Span, y2Scale);
-        y2Max = _fromAxis(anchorV2 + fy * newV2Span, y2Scale);
-      }
-
-      _viewBounds = Bounds2D(
-        xMin: _fromAxis(anchorU - fx * newUSpan, _scene.xAxis.scale),
-        xMax: _fromAxis(anchorU + (1.0 - fx) * newUSpan, _scene.xAxis.scale),
-        yMin: _fromAxis(anchorV - (1.0 - fy) * newVSpan, _scene.yAxis.scale),
-        yMax: _fromAxis(anchorV + fy * newVSpan, _scene.yAxis.scale),
-        y2Min: y2Min,
-        y2Max: y2Max,
-      );
-      _staticHudDirty = true;
-      if (_hasResamplableRaster) {
-        _scheduleProgressiveRefinement();
-        return;
-      }
-      _resampleForViewport(resampleFields: _hasResamplableField);
-      render();
-    }).toJS;
-
-    _onDblClickJs = ((web.Event _) {
-      resetView();
-    }).toJS;
-
-    _hudCanvas.addEventListener('pointerdown', _onPointerDownJs);
-    _hudCanvas.addEventListener('pointermove', _onPointerMoveJs);
-    _hudCanvas.addEventListener('pointerup', _onPointerUpJs);
-    _hudCanvas.addEventListener('pointerleave', _onPointerLeaveJs);
-    _hudCanvas.addEventListener('wheel', _onWheelJs);
-    _hudCanvas.addEventListener('dblclick', _onDblClickJs);
+      },
+    );
   }
 }
 
@@ -1509,62 +1475,4 @@ int _tickPrecision(List<double> ticks) {
   if (step <= 0 || !step.isFinite) return 0;
   if (step >= 1.0 && (step - step.roundToDouble()).abs() < 1e-9) return 0;
   return (-(math.log(step) / math.ln10).floor()).clamp(0, 6);
-}
-
-List<double> _computeTicks(
-  double minVal,
-  double maxVal,
-  int targetCount, {
-  bool isInteger = false,
-  AxisScale scale = AxisScale.linear,
-}) {
-  if (!minVal.isFinite || !maxVal.isFinite || maxVal <= minVal) {
-    return const <double>[];
-  }
-  if (scale == AxisScale.log10) {
-    final (uMin, uMax) = _axisRange(minVal, maxVal, scale);
-    final eMin = uMin.floor();
-    final eMax = uMax.ceil();
-    final decades = eMax - eMin;
-    final step = decades > 10 ? (decades / 6).ceil() : 1;
-    final ticks = <double>[];
-    for (var e = eMin; e <= eMax; e += step) {
-      final base = math.pow(10.0, e).toDouble();
-      if (base >= minVal * (1 - 1e-9) && base <= maxVal * (1 + 1e-9)) {
-        ticks.add(base);
-      }
-      if (decades < 3) {
-        for (final mult in const [2.0, 5.0]) {
-          final v = mult * base;
-          if (v >= minVal * (1 - 1e-9) && v <= maxVal * (1 + 1e-9)) {
-            ticks.add(v);
-          }
-        }
-      }
-      if (ticks.length > 32) break;
-    }
-    ticks.sort();
-    return ticks;
-  }
-  final span = maxVal - minVal;
-  final rawStep = span / math.max(1, targetCount);
-  final mag = math.pow(10, (math.log(rawStep) / math.ln10).floor()).toDouble();
-  final norm = rawStep / mag;
-  final niceNorm = norm < 1.5
-      ? 1.0
-      : norm < 3.0
-      ? 2.0
-      : norm < 7.0
-      ? 5.0
-      : 10.0;
-  var step = niceNorm * mag;
-  if (isInteger && step < 1.0) step = 1.0;
-
-  final start = (minVal / step).ceil() * step;
-  final ticks = <double>[];
-  for (var v = start; v <= maxVal + step * 1e-6; v += step) {
-    ticks.add(v.abs() < step * 1e-9 ? 0.0 : v);
-    if (ticks.length > 32) break;
-  }
-  return ticks;
 }

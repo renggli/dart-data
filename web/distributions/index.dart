@@ -385,17 +385,7 @@ void buildSidebar() {
   }
 }
 
-void _highlightSidebarItem(String id) {
-  final items = web.document.querySelectorAll('.sidebar-item');
-  for (var i = 0; i < items.length; i++) {
-    final item = items.item(i) as web.HTMLElement;
-    if (item.getAttribute('data-id') == id) {
-      item.classList.add('active');
-    } else {
-      item.classList.remove('active');
-    }
-  }
-}
+void _highlightSidebarItem(String id) => highlightSidebarItem(id);
 
 void _setModeUi({required bool multivariate}) {
   setHidden(univariatePropsPanel, multivariate);

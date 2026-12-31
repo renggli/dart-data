@@ -1,7 +1,6 @@
-import 'dart:math' as math;
-
 import 'package:data/symbolic.dart';
 
+import '../../../../shared/graph/model/axis.dart';
 import '../../language/signature.dart';
 import '../../model/value.dart';
 import '../commands.dart';
@@ -40,7 +39,7 @@ final List<Command> interactiveCommands = [
       final rawStep = args.doubleOrNull('step');
       final step = rawStep != null && rawStep.isFinite && rawStep > 0
           ? rawStep
-          : _niceStep(minVal, maxVal);
+          : computeNiceStep(maxVal - minVal, 200);
       return SliderValue(
         key: '',
         min: minVal,
@@ -183,20 +182,3 @@ final List<Command> interactiveCommands = [
     },
   ),
 ];
-
-double _niceStep(double min, double max) {
-  final span = (max - min).abs();
-  if (span == 0) return 0.01;
-  final raw = span / 200.0;
-  final exp = (math.log(raw) / math.ln10).floor();
-  final pow10 = math.pow(10.0, exp).toDouble();
-  final mant = raw / pow10;
-  final nice = mant <= 1.5
-      ? 1.0
-      : mant <= 3.5
-      ? 2.0
-      : mant <= 7.5
-      ? 5.0
-      : 10.0;
-  return nice * pow10;
-}

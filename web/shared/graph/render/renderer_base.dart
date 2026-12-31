@@ -51,6 +51,13 @@ abstract base class GraphRenderer {
   /// Current device pixel ratio clamped to `[1, 3]`.
   double dpr = 1.0;
 
+  JSFunction? _onPointerDownJs;
+  JSFunction? _onPointerMoveJs;
+  JSFunction? _onPointerUpJs;
+  JSFunction? _onPointerLeaveJs;
+  JSFunction? _onWheelJs;
+  JSFunction? _onDblClickJs;
+
   /// Returns whether a dataset is currently visible.
   bool isDatasetVisible(String id, bool defaultVisible) =>
       visibilityOverrides[id] ?? defaultVisible;
@@ -113,6 +120,43 @@ abstract base class GraphRenderer {
     return out.toDataURL('image/png');
   }
 
+  /// Prepares a HUD canvas context for a logical-pixel frame by resetting its
+  /// transform, clearing the full backing buffer, and scaling by [dpr].
+  void beginHudFrame(
+    web.CanvasRenderingContext2D ctx,
+    web.HTMLCanvasElement canvas,
+  ) {
+    ctx.save();
+    ctx.setTransform(1.0.toJS, 0, 0, 1.0, 0, 0);
+    ctx.clearRect(0, 0, canvas.width.toDouble(), canvas.height.toDouble());
+    ctx.scale(dpr, dpr);
+  }
+
+  /// Registers standard pointer, wheel, and double-click (`resetView`)
+  /// listeners on [hudCanvas]; all listeners are automatically detached in
+  /// [dispose].
+  void attachHudInteraction({
+    required void Function(web.PointerEvent event) onPointerDown,
+    required void Function(web.PointerEvent event) onPointerMove,
+    required void Function(web.PointerEvent event) onPointerUp,
+    required void Function(web.Event event) onPointerLeave,
+    required void Function(web.WheelEvent event) onWheel,
+  }) {
+    _onPointerDownJs = onPointerDown.toJS;
+    _onPointerMoveJs = onPointerMove.toJS;
+    _onPointerUpJs = onPointerUp.toJS;
+    _onPointerLeaveJs = onPointerLeave.toJS;
+    _onWheelJs = onWheel.toJS;
+    _onDblClickJs = ((web.Event _) => resetView()).toJS;
+
+    hudCanvas.addEventListener('pointerdown', _onPointerDownJs);
+    hudCanvas.addEventListener('pointermove', _onPointerMoveJs);
+    hudCanvas.addEventListener('pointerup', _onPointerUpJs);
+    hudCanvas.addEventListener('pointerleave', _onPointerLeaveJs);
+    hudCanvas.addEventListener('wheel', _onWheelJs);
+    hudCanvas.addEventListener('dblclick', _onDblClickJs);
+  }
+
   /// Synchronizes layout dimensions and re-renders.
   void resize();
 
@@ -128,6 +172,24 @@ abstract base class GraphRenderer {
   /// Releases DOM canvas elements and GPU resources.
   @mustCallSuper
   void dispose() {
+    if (_onPointerDownJs != null) {
+      hudCanvas.removeEventListener('pointerdown', _onPointerDownJs);
+    }
+    if (_onPointerMoveJs != null) {
+      hudCanvas.removeEventListener('pointermove', _onPointerMoveJs);
+    }
+    if (_onPointerUpJs != null) {
+      hudCanvas.removeEventListener('pointerup', _onPointerUpJs);
+    }
+    if (_onPointerLeaveJs != null) {
+      hudCanvas.removeEventListener('pointerleave', _onPointerLeaveJs);
+    }
+    if (_onWheelJs != null) {
+      hudCanvas.removeEventListener('wheel', _onWheelJs);
+    }
+    if (_onDblClickJs != null) {
+      hudCanvas.removeEventListener('dblclick', _onDblClickJs);
+    }
     glCanvas.remove();
     hudCanvas.remove();
   }

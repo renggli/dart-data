@@ -16,10 +16,6 @@
   line-height: 1.2;
 }
 
-.card {
-  container-type: inline-size;
-}
-
 .properties-grid {
   display: grid;
   grid-template-columns: 1fr;

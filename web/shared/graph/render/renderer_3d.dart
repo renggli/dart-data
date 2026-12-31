@@ -51,13 +51,6 @@ final class Renderer3D extends GraphRenderer {
       <String, _SurfaceMeshBuffers>{};
   final Map<String, _LineBuffers> _lineBuffers = <String, _LineBuffers>{};
 
-  late final JSFunction _onPointerDownJs;
-  late final JSFunction _onPointerMoveJs;
-  late final JSFunction _onPointerUpJs;
-  late final JSFunction _onPointerLeaveJs;
-  late final JSFunction _onWheelJs;
-  late final JSFunction _onDblClickJs;
-
   /// Updates the active 3D scene and rebuilds GPU geometry buffers.
   void setScene(Scene3D scene, {bool preserveView = false}) {
     _scene = scene;
@@ -107,13 +100,6 @@ final class Renderer3D extends GraphRenderer {
   /// Releases DOM listeners and WebGL resources.
   @override
   void dispose() {
-    hudCanvas.removeEventListener('pointerdown', _onPointerDownJs);
-    hudCanvas.removeEventListener('pointermove', _onPointerMoveJs);
-    hudCanvas.removeEventListener('pointerup', _onPointerUpJs);
-    hudCanvas.removeEventListener('pointerleave', _onPointerLeaveJs);
-    hudCanvas.removeEventListener('wheel', _onWheelJs);
-    hudCanvas.removeEventListener('dblclick', _onDblClickJs);
-
     _clearGpuBuffers();
     final glCtx = gl;
     if (glCtx != null) {
@@ -133,7 +119,6 @@ final class Renderer3D extends GraphRenderer {
   GraphTheme get _theme => theme;
   int get _width => width;
   int get _height => height;
-  double get _dpr => dpr;
 
   void _initGl() {
     final gl = _gl;
@@ -658,15 +643,7 @@ void main() {
     final ctx = _hud;
     if (ctx == null) return;
 
-    ctx.save();
-    ctx.setTransform(1.0.toJS, 0, 0, 1.0, 0, 0);
-    ctx.clearRect(
-      0,
-      0,
-      _hudCanvas.width.toDouble(),
-      _hudCanvas.height.toDouble(),
-    );
-    ctx.scale(_dpr, _dpr);
+    beginHudFrame(ctx, _hudCanvas);
 
     // Bounding box wireframe in data-normalized [-1, 1]^3.
     const corners = <(double, double, double)>[
@@ -912,59 +889,46 @@ void main() {
   }
 
   void _attachEvents() {
-    _onPointerDownJs = ((web.PointerEvent e) {
-      _dragging = true;
-      _dragStartX = e.offsetX;
-      _dragStartY = e.offsetY;
-      _dragStartYaw = _yaw;
-      _dragStartPitch = _pitch;
-      _hudCanvas.setPointerCapture(e.pointerId);
-    }).toJS;
-
-    _onPointerMoveJs = ((web.PointerEvent e) {
-      if (_dragging) {
-        _yaw = _dragStartYaw - (e.offsetX - _dragStartX) * 0.01;
-        _pitch = (_dragStartPitch + (e.offsetY - _dragStartY) * 0.01).clamp(
-          -1.45,
-          1.45,
-        );
-        render();
-        return;
-      }
-      _updateHoverProbe(e.offsetX, e.offsetY);
-    }).toJS;
-
-    _onPointerUpJs = ((web.PointerEvent e) {
-      _dragging = false;
-      if (_hudCanvas.hasPointerCapture(e.pointerId)) {
-        _hudCanvas.releasePointerCapture(e.pointerId);
-      }
-    }).toJS;
-
-    _onPointerLeaveJs = ((web.Event _) {
-      if (!_dragging && _probe != null) {
-        _probe = null;
-        onProbeChanged?.call(null);
-        render();
-      }
-    }).toJS;
-
-    _onWheelJs = ((web.WheelEvent e) {
-      e.preventDefault();
-      final factor = e.deltaY > 0 ? 1.1 : 1.0 / 1.1;
-      zoomBy(factor);
-    }).toJS;
-
-    _onDblClickJs = ((web.Event _) {
-      resetView();
-    }).toJS;
-
-    _hudCanvas.addEventListener('pointerdown', _onPointerDownJs);
-    _hudCanvas.addEventListener('pointermove', _onPointerMoveJs);
-    _hudCanvas.addEventListener('pointerup', _onPointerUpJs);
-    _hudCanvas.addEventListener('pointerleave', _onPointerLeaveJs);
-    _hudCanvas.addEventListener('wheel', _onWheelJs);
-    _hudCanvas.addEventListener('dblclick', _onDblClickJs);
+    attachHudInteraction(
+      onPointerDown: (web.PointerEvent e) {
+        _dragging = true;
+        _dragStartX = e.offsetX;
+        _dragStartY = e.offsetY;
+        _dragStartYaw = _yaw;
+        _dragStartPitch = _pitch;
+        _hudCanvas.setPointerCapture(e.pointerId);
+      },
+      onPointerMove: (web.PointerEvent e) {
+        if (_dragging) {
+          _yaw = _dragStartYaw - (e.offsetX - _dragStartX) * 0.01;
+          _pitch = (_dragStartPitch + (e.offsetY - _dragStartY) * 0.01).clamp(
+            -1.45,
+            1.45,
+          );
+          render();
+          return;
+        }
+        _updateHoverProbe(e.offsetX, e.offsetY);
+      },
+      onPointerUp: (web.PointerEvent e) {
+        _dragging = false;
+        if (_hudCanvas.hasPointerCapture(e.pointerId)) {
+          _hudCanvas.releasePointerCapture(e.pointerId);
+        }
+      },
+      onPointerLeave: (web.Event _) {
+        if (!_dragging && _probe != null) {
+          _probe = null;
+          onProbeChanged?.call(null);
+          render();
+        }
+      },
+      onWheel: (web.WheelEvent e) {
+        e.preventDefault();
+        final factor = e.deltaY > 0 ? 1.1 : 1.0 / 1.1;
+        zoomBy(factor);
+      },
+    );
   }
 }
 

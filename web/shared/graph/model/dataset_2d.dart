@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../../safe_eval.dart';
 import 'axis.dart';
 import 'dataset.dart';
 import 'style.dart';
@@ -162,45 +163,7 @@ final class Function2DDataset extends Dataset2D {
       : LineSwatch(color: color, dashed: dashed, width: width);
 
   @override
-  Bounds2D? get bounds {
-    final n = math.min(xs.length, ys.length);
-    var xMin = double.infinity;
-    var xMax = double.negativeInfinity;
-    var yMin = double.infinity;
-    var yMax = double.negativeInfinity;
-    var count = 0;
-
-    for (var i = 0; i < n; i++) {
-      final x = xs[i];
-      final y = ys[i];
-      if (!x.isFinite || !y.isFinite) continue;
-      count++;
-      if (x < xMin) xMin = x;
-      if (x > xMax) xMax = x;
-      if (y < yMin) yMin = y;
-      if (y > yMax) yMax = y;
-    }
-    if (count == 0) return null;
-    if (xMin == xMax) {
-      xMin -= 0.5;
-      xMax += 0.5;
-    }
-    if (yMin == yMax) {
-      yMin -= 0.5;
-      yMax += 0.5;
-    }
-    if (yAxis == YAxisSide.right) {
-      return Bounds2D(
-        xMin: xMin,
-        xMax: xMax,
-        yMin: 0.0,
-        yMax: 1.0,
-        y2Min: yMin,
-        y2Max: yMax,
-      );
-    }
-    return Bounds2D(xMin: xMin, xMax: xMax, yMin: yMin, yMax: yMax);
-  }
+  Bounds2D? get bounds => boundsFromPoints(xs, ys, yAxis: yAxis);
 
   @override
   LegendReadout? readout(GraphProbe? probe) {
@@ -214,18 +177,8 @@ final class Function2DDataset extends Dataset2D {
   double? evaluateAt(double x) {
     if (!x.isFinite) return null;
     if (evaluator != null) {
-      try {
-        final y = evaluator!(x);
-        return y.isFinite ? y : null;
-      } on UnsupportedError {
-        return null;
-      } on ArgumentError {
-        return null;
-      } on StateError {
-        return null;
-      } on Exception {
-        return null;
-      }
+      final y = safeEval(() => evaluator!(x));
+      return y != null && y.isFinite ? y : null;
     }
     final n = math.min(xs.length, ys.length);
     if (n == 0) return null;
@@ -316,35 +269,7 @@ final class Parametric2DDataset extends Dataset2D {
       LineSwatch(color: color, dashed: dashed, width: width);
 
   @override
-  Bounds2D? get bounds {
-    final n = math.min(xs.length, ys.length);
-    var xMin = double.infinity;
-    var xMax = double.negativeInfinity;
-    var yMin = double.infinity;
-    var yMax = double.negativeInfinity;
-    var count = 0;
-
-    for (var i = 0; i < n; i++) {
-      final x = xs[i];
-      final y = ys[i];
-      if (!x.isFinite || !y.isFinite) continue;
-      count++;
-      if (x < xMin) xMin = x;
-      if (x > xMax) xMax = x;
-      if (y < yMin) yMin = y;
-      if (y > yMax) yMax = y;
-    }
-    if (count == 0) return null;
-    if (xMin == xMax) {
-      xMin -= 0.5;
-      xMax += 0.5;
-    }
-    if (yMin == yMax) {
-      yMin -= 0.5;
-      yMax += 0.5;
-    }
-    return Bounds2D(xMin: xMin, xMax: xMax, yMin: yMin, yMax: yMax);
-  }
+  Bounds2D? get bounds => boundsFromPoints(xs, ys);
 
   @override
   LegendReadout? readout(GraphProbe? probe) {
@@ -576,4 +501,51 @@ class Scene2D {
       y2Max: y2Axis?.max ?? rightBounds?.y2Max,
     );
   }
+}
+
+/// Computes enclosing [Bounds2D] from finite `(xs[i], ys[i])` pairs,
+/// expanding degenerate zero-span axes by `±0.5` and mapping to secondary Y
+/// bounds when [yAxis] is [YAxisSide.right].
+Bounds2D? boundsFromPoints(
+  List<double> xs,
+  List<double> ys, {
+  YAxisSide yAxis = YAxisSide.left,
+}) {
+  final n = math.min(xs.length, ys.length);
+  var xMin = double.infinity;
+  var xMax = double.negativeInfinity;
+  var yMin = double.infinity;
+  var yMax = double.negativeInfinity;
+  var count = 0;
+
+  for (var i = 0; i < n; i++) {
+    final x = xs[i];
+    final y = ys[i];
+    if (!x.isFinite || !y.isFinite) continue;
+    count++;
+    if (x < xMin) xMin = x;
+    if (x > xMax) xMax = x;
+    if (y < yMin) yMin = y;
+    if (y > yMax) yMax = y;
+  }
+  if (count == 0) return null;
+  if (xMin == xMax) {
+    xMin -= 0.5;
+    xMax += 0.5;
+  }
+  if (yMin == yMax) {
+    yMin -= 0.5;
+    yMax += 0.5;
+  }
+  if (yAxis == YAxisSide.right) {
+    return Bounds2D(
+      xMin: xMin,
+      xMax: xMax,
+      yMin: 0.0,
+      yMax: 1.0,
+      y2Min: yMin,
+      y2Max: yMax,
+    );
+  }
+  return Bounds2D(xMin: xMin, xMax: xMax, yMin: yMin, yMax: yMax);
 }

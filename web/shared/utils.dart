@@ -7,6 +7,8 @@ import 'package:data/type.dart';
 import 'package:more/printer.dart';
 import 'package:web/web.dart' as web;
 
+import 'safe_eval.dart';
+
 /// Checks whether an [element] is currently hidden.
 bool isHidden(web.HTMLElement element) => element.hasAttribute('hidden');
 
@@ -270,18 +272,8 @@ String formatNumber(num value, {int precision = 4}) {
 
 /// Safe getter for numeric computations that may be undefined on a domain.
 num? safeGet(num Function() getter) {
-  try {
-    final val = getter();
-    return val.isNaN ? null : val;
-  } on UnsupportedError {
-    return null;
-  } on ArgumentError {
-    return null;
-  } on StateError {
-    return null;
-  } on Exception {
-    return null;
-  }
+  final val = safeEval(getter);
+  return val == null || val.isNaN ? null : val;
 }
 
 /// Safely evaluates a numeric getter, returning a formatted string or 'Undefined'.
@@ -329,6 +321,22 @@ void downloadFile(String filename, String content, String mimeType) {
     ..download = filename;
   a.click();
   web.URL.revokeObjectURL(url);
+}
+
+/// Highlights the `.sidebar-item` matching `data-id == id` within [root]
+/// (defaulting to [web.document]) and removes `active` from all others.
+void highlightSidebarItem(String? id, {web.Element? root}) {
+  final items = root != null
+      ? root.querySelectorAll('.sidebar-item')
+      : web.document.querySelectorAll('.sidebar-item');
+  for (var i = 0; i < items.length; i++) {
+    final item = items.item(i) as web.HTMLElement;
+    if (item.getAttribute('data-id') == id) {
+      item.classList.add('active');
+    } else {
+      item.classList.remove('active');
+    }
+  }
 }
 
 /// Subscribes to shared `[data-sidebar-toggle]` / `sidebar-change` events and
