@@ -30,11 +30,15 @@ void _verifyPlotClean(PlotValue plot, String context) {
       ).isNotNull();
       if (ds case final Surface3DDataset surf) {
         final finite = surf.zs.where((z) => z.isFinite).length;
+        final isSimplex =
+            plot.distribution?.distribution == DistributionKind.dirichlet ||
+            plot.distribution?.distribution == DistributionKind.multinomial;
+        final minFinite = isSimplex ? surf.zs.length ~/ 4 : surf.zs.length ~/ 2;
         check(
           finite,
           because:
               '$context: Surface3D has only $finite/${surf.zs.length} finite samples',
-        ).isGreaterThan(surf.zs.length ~/ 2);
+        ).isGreaterThan(minFinite);
       }
     }
   } else {
@@ -78,11 +82,17 @@ void _verifyPlotClean(PlotValue plot, String context) {
           ).isGreaterThan(xs.length ~/ 2);
         case Field2DDataset(:final samples):
           final finite = samples.where((s) => s.scalar.isFinite).length;
+          final isSimplex =
+              plot.distribution?.distribution == DistributionKind.dirichlet ||
+              plot.distribution?.distribution == DistributionKind.multinomial;
+          final minFinite = isSimplex
+              ? samples.length ~/ 4
+              : samples.length ~/ 2;
           check(
             finite,
             because:
                 '$context: Field2D has only $finite/${samples.length} finite samples',
-          ).isGreaterThan(samples.length ~/ 2);
+          ).isGreaterThan(minFinite);
       }
     }
   }

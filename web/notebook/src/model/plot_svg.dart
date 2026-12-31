@@ -552,11 +552,24 @@ Scene2D _buildLayeredScene2D(PlotValue plot, {required List<String> palette}) {
       if (layer.mode == 'histogram' && layer.ys == null) {
         final values = layer.xs!.where((v) => v.isFinite).toList();
         if (values.isEmpty) continue;
+        final hasRefCurve = plot.layers.any(
+          (l) =>
+              l.kind == PlotLayerKind.curve ||
+              (l.kind == PlotLayerKind.points && l.ys != null),
+        );
         var lo = values.first;
         var hi = values.first;
         for (final v in values) {
           if (v < lo) lo = v;
           if (v > hi) hi = v;
+        }
+        if (hasRefCurve && plot.minX < plot.maxX) {
+          if (lo < plot.minX) lo = plot.minX;
+          if (hi > plot.maxX) hi = plot.maxX;
+          if (lo >= hi) {
+            lo = plot.minX;
+            hi = plot.maxX;
+          }
         }
         if (lo == hi) {
           lo -= 0.5;
@@ -566,6 +579,7 @@ Scene2D _buildLayeredScene2D(PlotValue plot, {required List<String> palette}) {
         final width = (hi - lo) / binCount;
         final counts = List<int>.filled(binCount, 0);
         for (final v in values) {
+          if (v < lo || v > hi) continue;
           final idx = ((v - lo) / width).floor().clamp(0, binCount - 1);
           counts[idx]++;
         }

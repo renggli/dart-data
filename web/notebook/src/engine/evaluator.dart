@@ -386,7 +386,7 @@ final class NotebookEvaluator implements EvaluatorContext {
         }
         final outVal = controls.length >= 2
             ? ControlGroupValue(controls)
-            : lastVal;
+            : (controls.length == 1 ? controls.first : lastVal);
         return (
           value: outVal,
           assignedSymbols: assigned,
