@@ -96,6 +96,20 @@ final class NotebookView {
     scrollToAndFocusCell(cells[nextIdx].uid);
   }
 
+  /// Reorders the currently focused cell up (`delta = -1`) or down
+  /// (`delta = +1`), preserving focus on the moved cell.
+  Future<void> moveFocusedCell(int delta) async {
+    final uid = _focusedUid;
+    if (uid == null) return;
+    final cells = client.document.cells;
+    final currentIdx = client.document.indexOfUid(uid);
+    if (currentIdx < 0) return;
+    final dest = (currentIdx + delta).clamp(0, cells.length - 1);
+    if (dest == currentIdx) return;
+    await client.moveCell(uid, dest);
+    scrollToAndFocusCell(uid);
+  }
+
   /// Switches focus to [uid] in-place without rebuilding the document DOM or
   /// recreating WebGL plots. Any unsaved Markdown draft on the previously
   /// focused cell is committed automatically.

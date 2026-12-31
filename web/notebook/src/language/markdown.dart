@@ -175,7 +175,8 @@ final class MarkdownParser {
 
   /// Parses an inline or display math snippet written in either canonical
   /// `Expr` syntax or common LaTeX notation (`\frac`, `\sqrt`, Greek letters,
-  /// `\sin`, `^{...}`, `\left`/`\right`).
+  /// `\sin`, `^{...}`, `\left`/`\right`, `\begin{cases}`, `\sum`, `\prod`,
+  /// `\int`, `\lim`).
   static Expr? parseMathSnippet(String raw) {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return null;
@@ -184,7 +185,8 @@ final class MarkdownParser {
     if (!trimmed.contains(r'\') && !trimmed.contains('{')) {
       return _latexSyntax.tryParse(trimmed);
     }
-    return _latexSyntax.tryParse(_normalizeLatex(trimmed));
+    return _parseExtendedLatex(trimmed) ??
+        _latexSyntax.tryParse(_normalizeLatex(trimmed));
   }
 
   /// Extracts unique trimmed `{{...}}` interpolation target strings from a
@@ -655,5 +657,308 @@ final class MarkdownParser {
       i++;
     }
     return out.toString();
+  }
+
+  static Expr? _parseExtendedLatex(String raw) {
+    final trimmed = _stripLatexDisplayPrefix(raw.trim());
+    if (trimmed.isEmpty) return null;
+
+    // Split top-level relational operators (=, <=, >=, !=, <, >) outside groups
+    // and environments so equations like `f(x) = \begin{cases}...\end{cases}`
+    // or `\sum_{k=1}^n k = \frac{n(n+1)}{2}` parse structurally.
+    final rel = _splitTopLevelRelation(trimmed);
+    if (rel != null) {
+      final lhs = parseMathSnippet(rel.left);
+      final rhs = parseMathSnippet(rel.right);
+      if (lhs != null && rhs != null) {
+        return Relational(rel.op, lhs, rhs);
+      }
+    }
+
+    if (trimmed.startsWith(r'\begin{cases}') &&
+        trimmed.endsWith(r'\end{cases}')) {
+      return _parseLatexCases(trimmed);
+    }
+    if (trimmed.startsWith(r'\sum') && _isCommandBoundary(trimmed, 4)) {
+      return _parseLatexIterated(trimmed.substring(4), isProduct: false);
+    }
+    if (trimmed.startsWith(r'\prod') && _isCommandBoundary(trimmed, 5)) {
+      return _parseLatexIterated(trimmed.substring(5), isProduct: true);
+    }
+    if (trimmed.startsWith(r'\int') && _isCommandBoundary(trimmed, 4)) {
+      return _parseLatexIntegral(trimmed.substring(4));
+    }
+    if (trimmed.startsWith(r'\lim') && _isCommandBoundary(trimmed, 4)) {
+      return _parseLatexLimit(trimmed.substring(4));
+    }
+    return null;
+  }
+
+  static String _stripLatexDisplayPrefix(String s) {
+    var cur = s;
+    while (cur.startsWith(r'\displaystyle')) {
+      cur = cur.substring(r'\displaystyle'.length).trimLeft();
+    }
+    return cur;
+  }
+
+  static bool _isCommandBoundary(String s, int end) =>
+      end >= s.length || !RegExp('[a-zA-Z]').hasMatch(s[end]);
+
+  static ({RelationalOp op, String left, String right})? _splitTopLevelRelation(
+    String s,
+  ) {
+    var braceDepth = 0;
+    var parenDepth = 0;
+    var envDepth = 0;
+    for (var i = 0; i < s.length; i++) {
+      final ch = s[i];
+      if (ch == '{') {
+        braceDepth++;
+        continue;
+      }
+      if (ch == '}') {
+        if (braceDepth > 0) braceDepth--;
+        continue;
+      }
+      if (ch == '(') {
+        parenDepth++;
+        continue;
+      }
+      if (ch == ')') {
+        if (parenDepth > 0) parenDepth--;
+        continue;
+      }
+      if (ch == r'\') {
+        if (s.startsWith(r'\begin{', i)) {
+          envDepth++;
+          i += 6;
+          continue;
+        }
+        if (s.startsWith(r'\end{', i)) {
+          if (envDepth > 0) envDepth--;
+          i += 4;
+          continue;
+        }
+        if (braceDepth == 0 && parenDepth == 0 && envDepth == 0) {
+          for (final (:token, :op) in const <({String token, RelationalOp op})>[
+            (token: r'\leq', op: RelationalOp.lessEqual),
+            (token: r'\le', op: RelationalOp.lessEqual),
+            (token: r'\geq', op: RelationalOp.greaterEqual),
+            (token: r'\ge', op: RelationalOp.greaterEqual),
+            (token: r'\neq', op: RelationalOp.notEqual),
+            (token: r'\ne', op: RelationalOp.notEqual),
+          ]) {
+            if (s.startsWith(token, i) &&
+                _isCommandBoundary(s, i + token.length)) {
+              final left = s.substring(0, i).trim();
+              final right = s.substring(i + token.length).trim();
+              if (left.isNotEmpty && right.isNotEmpty) {
+                return (op: op, left: left, right: right);
+              }
+            }
+          }
+        }
+        continue;
+      }
+      if (braceDepth == 0 && parenDepth == 0 && envDepth == 0) {
+        if (s.startsWith('<=', i)) {
+          return (
+            op: RelationalOp.lessEqual,
+            left: s.substring(0, i).trim(),
+            right: s.substring(i + 2).trim(),
+          );
+        }
+        if (s.startsWith('>=', i)) {
+          return (
+            op: RelationalOp.greaterEqual,
+            left: s.substring(0, i).trim(),
+            right: s.substring(i + 2).trim(),
+          );
+        }
+        if (s.startsWith('!=', i)) {
+          return (
+            op: RelationalOp.notEqual,
+            left: s.substring(0, i).trim(),
+            right: s.substring(i + 2).trim(),
+          );
+        }
+        if (s.startsWith('==', i)) {
+          return (
+            op: RelationalOp.equal,
+            left: s.substring(0, i).trim(),
+            right: s.substring(i + 2).trim(),
+          );
+        }
+        if (ch == '=' || ch == '<' || ch == '>') {
+          final left = s.substring(0, i).trim();
+          final right = s.substring(i + 1).trim();
+          if (left.isNotEmpty && right.isNotEmpty) {
+            final op = switch (ch) {
+              '<' => RelationalOp.lessThan,
+              '>' => RelationalOp.greaterThan,
+              _ => RelationalOp.equal,
+            };
+            return (op: op, left: left, right: right);
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  static Expr? _parseLatexCases(String raw) {
+    final inner = raw
+        .substring(r'\begin{cases}'.length, raw.length - r'\end{cases}'.length)
+        .trim();
+    if (inner.isEmpty) return null;
+    final rows = inner.split(r'\\');
+    final branches = <PiecewiseBranch>[];
+    Expr? otherwise;
+    for (final rawRow in rows) {
+      final row = rawRow.trim();
+      if (row.isEmpty) continue;
+      final amp = row.indexOf('&');
+      final exprText = (amp < 0 ? row : row.substring(0, amp)).trim();
+      final condRaw = amp < 0 ? '' : row.substring(amp + 1).trim();
+      final expr = parseMathSnippet(exprText);
+      if (expr == null) return null;
+
+      final condText = _cleanCaseCondition(condRaw);
+      final lowerCond = condText.toLowerCase();
+      if (condText.isEmpty || lowerCond == 'otherwise' || lowerCond == 'else') {
+        otherwise = expr;
+      } else {
+        final cond = parseMathSnippet(condText);
+        if (cond is! Relational) return null;
+        branches.add((relation: cond, expr: expr));
+      }
+    }
+    if (branches.isEmpty && otherwise == null) return null;
+    return Piecewise(branches, otherwise: otherwise);
+  }
+
+  static String _cleanCaseCondition(String raw) {
+    var s = raw.trim();
+    // Strip leading `\text{if }` / `\text{for }` / `\text{otherwise}` wrappers.
+    s = s.replaceAllMapped(
+      RegExp(r'\\(?:text|mathrm)\{([^}]*)\}'),
+      (m) => ' ${m.group(1)!} ',
+    );
+    s = s.trim();
+    s = s.replaceFirst(RegExp(r'^(?:if|for)\s+', caseSensitive: false), '');
+    return s.trim();
+  }
+
+  static ({String? sub, String? sup, int next}) _readScriptLimits(String s) {
+    String? sub;
+    String? sup;
+    var i = 0;
+    while (i < s.length) {
+      while (i < s.length && s[i] == ' ') {
+        i++;
+      }
+      if (i >= s.length) break;
+      final ch = s[i];
+      if (ch == '_' && sub == null) {
+        final arg = _readScriptArg(s, i + 1);
+        if (arg == null) break;
+        sub = arg.content;
+        i = arg.next;
+      } else if (ch == '^' && sup == null) {
+        final arg = _readScriptArg(s, i + 1);
+        if (arg == null) break;
+        sup = arg.content;
+        i = arg.next;
+      } else {
+        break;
+      }
+    }
+    return (sub: sub, sup: sup, next: i);
+  }
+
+  static ({String content, int next})? _readScriptArg(String s, int start) {
+    var i = start;
+    while (i < s.length && s[i] == ' ') {
+      i++;
+    }
+    if (i >= s.length) return null;
+    if (s[i] == '{') return _readBraceGroup(s, i);
+    if (s[i] == r'\') {
+      var end = i + 1;
+      while (end < s.length && RegExp('[a-zA-Z]').hasMatch(s[end])) {
+        end++;
+      }
+      return (content: s.substring(i, end), next: end);
+    }
+    return (content: s[i], next: i + 1);
+  }
+
+  static Expr? _parseLatexIterated(String rest, {required bool isProduct}) {
+    final limits = _readScriptLimits(rest);
+    if (limits.sub == null || limits.sup == null) return null;
+    final eqIdx = limits.sub!.indexOf('=');
+    if (eqIdx <= 0) return null;
+    final varName = limits.sub!.substring(0, eqIdx).trim();
+    if (!RegExp(r'^[a-zA-Z_]\w*$').hasMatch(varName)) return null;
+    final lower = parseMathSnippet(limits.sub!.substring(eqIdx + 1));
+    final upper = parseMathSnippet(limits.sup!);
+    final bodyText = rest.substring(limits.next).trim();
+    final body = parseMathSnippet(bodyText);
+    if (lower == null || upper == null || body == null) return null;
+    return isProduct
+        ? Product(body, varName, lower, upper)
+        : Sum(body, varName, lower, upper);
+  }
+
+  static Expr? _parseLatexIntegral(String rest) {
+    final limits = _readScriptLimits(rest);
+    final bodyRaw = rest.substring(limits.next).trim();
+    if (bodyRaw.isEmpty) return null;
+
+    // Match trailing differential: `\, dx`, `\mathrm{d}x`, `dx`, `d x`.
+    final diffMatch = RegExp(
+      r'(?:\\[,;!]|\\quad|\s)*(?:\\mathrm\{d\}|d)\s*([a-zA-Z])\s*$',
+    ).firstMatch(bodyRaw);
+    if (diffMatch == null) return null;
+    final varName = diffMatch.group(1)!;
+    final integrandRaw = bodyRaw.substring(0, diffMatch.start).trim();
+    final integrand = integrandRaw.isEmpty
+        ? IntegerNumber.one
+        : parseMathSnippet(integrandRaw);
+    if (integrand == null) return null;
+
+    if (limits.sub != null && limits.sup != null) {
+      final lower = parseMathSnippet(limits.sub!);
+      final upper = parseMathSnippet(limits.sup!);
+      if (lower == null || upper == null) return null;
+      return Integral(integrand, varName, lower: lower, upper: upper);
+    }
+    if (limits.sub == null && limits.sup == null) {
+      return Integral(integrand, varName);
+    }
+    return null;
+  }
+
+  static Expr? _parseLatexLimit(String rest) {
+    final limits = _readScriptLimits(rest);
+    if (limits.sub == null) return null;
+    final arrowMatch = RegExp(r'\\rightarrow|\\to|->').firstMatch(limits.sub!);
+    if (arrowMatch == null) return null;
+    final varName = limits.sub!.substring(0, arrowMatch.start).trim();
+    if (!RegExp(r'^[a-zA-Z_]\w*$').hasMatch(varName)) return null;
+    var pointRaw = limits.sub!.substring(arrowMatch.end).trim();
+    var direction = LimitDirection.both;
+    if (pointRaw.endsWith('^{+}') || pointRaw.endsWith('^+')) {
+      direction = LimitDirection.fromAbove;
+      pointRaw = pointRaw.replaceFirst(RegExp(r'\^\{\+\}$|\^\+$'), '').trim();
+    } else if (pointRaw.endsWith('^{-}') || pointRaw.endsWith('^-')) {
+      direction = LimitDirection.fromBelow;
+      pointRaw = pointRaw.replaceFirst(RegExp(r'\^\{-\}$|\^-$'), '').trim();
+    }
+    final point = parseMathSnippet(pointRaw);
+    final body = parseMathSnippet(rest.substring(limits.next).trim());
+    if (point == null || body == null) return null;
+    return Limit(body, varName, point, direction: direction);
   }
 }

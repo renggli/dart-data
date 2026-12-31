@@ -198,31 +198,46 @@ diff(sin(x), x)
       ).equals('&lt;script&gt;&quot;a&quot; &amp; &#39;b&#39;&lt;/script&gt;');
     });
 
-    test(
-      'parses and renders common LaTeX snippets to MathML without fallback',
-      () {
-        const snippets = [
-          r'\frac{a + b}{2}',
-          r'\sqrt{x^2 + 1}',
-          r'\sqrt[3]{x}',
-          r'\sin(\pi x)',
-          r'e^{i \pi} + 1 = 0',
-          r'\left(\frac{1}{2}\right)^2',
-        ];
-        for (final snippet in snippets) {
-          final parsed = MarkdownParser.parseMathSnippet(snippet);
-          check(parsed, because: 'Failed to parse $snippet').isNotNull();
-          final html = MarkdownRenderer.renderToHtml(
-            '\$$snippet\$',
-            NotebookDocument(),
-          );
-          check(html, because: 'Fallback for $snippet').contains('<math');
-          check(
-            html.contains('nb-math-fallback'),
-            because: 'Unexpected fallback for $snippet: $html',
-          ).isFalse;
-        }
-      },
-    );
+    test('parses and renders common and extended LaTeX snippets to MathML without fallback', () {
+      const snippets = [
+        r'\frac{a + b}{2}',
+        r'\sqrt{x^2 + 1}',
+        r'\sqrt[3]{x}',
+        r'\sin(\pi x)',
+        r'e^{i \pi} + 1 = 0',
+        r'\left(\frac{1}{2}\right)^2',
+        r'\sum_{k=1}^n k^2',
+        r'\sum_{k=1}^{n} k = \frac{n(n+1)}{2}',
+        r'\prod_{k=1}^n k',
+        r'\int_a^b f(x) \, dx',
+        r'\int_{0}^{\pi} \sin(x) \, dx = 2',
+        r'\int x^2 \, dx',
+        r'\lim_{x \to 0} \frac{\sin(x)}{x}',
+        r'\lim_{x \to 0^+} \frac{1}{x}',
+        r'\begin{cases} -x & x < 0 \\ x & x \ge 0 \end{cases}',
+        r'f(x) = \begin{cases} 0 & \text{if } x < 0 \\ 1 & \text{otherwise} \end{cases}',
+      ];
+      for (final snippet in snippets) {
+        final parsed = MarkdownParser.parseMathSnippet(snippet);
+        check(parsed, because: 'Failed to parse $snippet').isNotNull();
+        final html = MarkdownRenderer.renderToHtml(
+          '\$$snippet\$',
+          NotebookDocument(),
+        );
+        check(html, because: 'Fallback for $snippet').contains('<math');
+        check(
+          html.contains('nb-math-fallback'),
+          because: 'Unexpected fallback for $snippet: $html',
+        ).isFalse;
+      }
+      check(MarkdownParser.parseMathSnippet(r'\sum_{k=1}^n k^2')).isA<Sum>();
+      check(MarkdownParser.parseMathSnippet(r'\int_a^b x^2 \, dx'))
+          .isA<Integral>();
+      check(
+        MarkdownParser.parseMathSnippet(
+          r'\begin{cases} -x & x < 0 \\ x & \text{otherwise} \end{cases}',
+        ),
+      ).isA<Piecewise>();
+    });
   });
 }

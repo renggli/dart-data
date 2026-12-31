@@ -49,10 +49,12 @@ final class NotebookPersistence {
   static const String _filesStore = 'files';
   static const String _metaStore = 'meta';
   static const String _activeKey = 'active';
+  static const String _rightOpenKey = 'right_open';
   static const String _hashPrefix = '#nb=';
 
   static final List<StoredNotebookEntry> _files = [];
   static String? _activeId;
+  static bool _rightSidebarOpen = false;
   static web.IDBDatabase? _db;
   static Future<void> _pendingWrite = Future<void>.value();
 
@@ -63,6 +65,7 @@ final class NotebookPersistence {
     _db = null;
     _files.clear();
     _activeId = null;
+    _rightSidebarOpen = false;
 
     try {
       final db = await _openDatabase();
@@ -90,6 +93,12 @@ final class NotebookPersistence {
       if (rawActive != null) {
         _activeId = (rawActive as JSString).toDart;
       }
+      final rawRightOpen = await _awaitRequest(
+        tx.objectStore(_metaStore).get(_rightOpenKey.toJS),
+      );
+      if (rawRightOpen != null) {
+        _rightSidebarOpen = (rawRightOpen as JSString).toDart == 'true';
+      }
     } on Object {
       // If IndexedDB cannot be opened in this environment, keep working in memory.
     }
@@ -102,11 +111,23 @@ final class NotebookPersistence {
   static Future<void> clearAll() async {
     _files.clear();
     _activeId = null;
+    _rightSidebarOpen = false;
     _enqueueWrite((tx) {
       tx.objectStore(_filesStore).clear();
       tx.objectStore(_metaStore).clear();
     });
     await _pendingWrite;
+  }
+
+  static bool rightSidebarOpen() => _rightSidebarOpen;
+
+  static void setRightSidebarOpen(bool open) {
+    _rightSidebarOpen = open;
+    _enqueueWrite((tx) {
+      tx
+          .objectStore(_metaStore)
+          .put((open ? 'true' : 'false').toJS, _rightOpenKey.toJS);
+    });
   }
 
   static List<StoredNotebookEntry> listFiles() =>

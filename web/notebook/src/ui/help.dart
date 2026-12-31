@@ -204,6 +204,7 @@ final class RightSidebar {
       (keys: ['Shift', 'Enter'], desc: 'Evaluate active cell'),
       (keys: ['Alt', 'Enter'], desc: 'Evaluate numerically'),
       (keys: ['Alt', '↑ / ↓'], desc: 'Previous / next cell'),
+      (keys: ['Alt', 'Shift', '↑ / ↓'], desc: 'Move active cell up / down'),
       (keys: ['Cmd/Ctrl', 'F'], desc: 'Find & replace in cells'),
       (keys: ['Cmd/Ctrl', 'K'], desc: 'Open command palette'),
       (keys: ['Cmd/Ctrl', 'Z'], desc: 'Undo last edit'),

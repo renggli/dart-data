@@ -398,6 +398,50 @@ void main() {
         scroller.remove();
       }
     });
+
+    test('moveFocusedCell reorders the focused cell up and down', () async {
+      final client = EngineClient();
+      final uid1 = await client.evalCell('1 + 1');
+      final uid2 = await client.evalCell('2 + 2');
+      final uid3 = await client.evalCell('3 + 3');
+      final view = NotebookView(client);
+      web.document.body!.append(view.root);
+      try {
+        view.focusCell(uid2);
+        await view.moveFocusedCell(-1);
+        check(client.document.cells.map((c) => c.uid).toList())
+            .deepEquals([uid2, uid1, uid3]);
+        check(view.focusedUid).equals(uid2);
+
+        await view.moveFocusedCell(1);
+        await view.moveFocusedCell(1);
+        check(client.document.cells.map((c) => c.uid).toList())
+            .deepEquals([uid1, uid3, uid2]);
+        check(view.focusedUid).equals(uid2);
+      } finally {
+        view.root.remove();
+      }
+    });
+  });
+
+  group('NotebookPersistence UI metadata', () {
+    test('persists rightSidebarOpen preference in IndexedDB', () async {
+      await NotebookPersistence.init();
+      await NotebookPersistence.clearAll();
+      check(NotebookPersistence.rightSidebarOpen()).isFalse;
+
+      NotebookPersistence.setRightSidebarOpen(true);
+      await NotebookPersistence.flush();
+
+      await NotebookPersistence.init();
+      check(NotebookPersistence.rightSidebarOpen()).isTrue;
+
+      NotebookPersistence.setRightSidebarOpen(false);
+      await NotebookPersistence.flush();
+      await NotebookPersistence.init();
+      check(NotebookPersistence.rightSidebarOpen()).isFalse;
+      await NotebookPersistence.clearAll();
+    });
   });
 
   group('NotebookApp', () {

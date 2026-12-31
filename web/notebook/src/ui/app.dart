@@ -31,8 +31,6 @@ final class NotebookApp {
   /// Completes once initial views, storage hydration, and shortcuts are wired.
   late final Future<void> ready;
 
-  static const String _rightOpenKey = 'data_notebook_right_open';
-
   late final EngineClient _client;
   late final NotebookView _notebookView;
   late final CommandPalette _palette;
@@ -179,7 +177,6 @@ final class NotebookApp {
     );
 
     _wireHeader();
-    _initSidebars();
 
     web.document.getElementById('nb-left-sidebar')?.append(_leftSidebar.root);
     web.document.getElementById('nb-right-sidebar')?.append(_rightSidebar.root);
@@ -192,6 +189,7 @@ final class NotebookApp {
 
     // Load persisted notebook, shared Markdown URL, or bootstrap initial file
     await NotebookPersistence.init();
+    _initSidebars();
     final initial = NotebookPersistence.loadInitial();
     if (initial.sharedMarkdown != null && initial.entry != null) {
       _activeFileId = initial.entry!.id;
@@ -231,6 +229,8 @@ final class NotebookApp {
       },
       onPrevCell: () => _notebookView.focusAdjacentCell(-1),
       onNextCell: () => _notebookView.focusAdjacentCell(1),
+      onMoveCellUp: () => unawaited(_notebookView.moveFocusedCell(-1)),
+      onMoveCellDown: () => unawaited(_notebookView.moveFocusedCell(1)),
     );
 
     _notebookView
@@ -592,8 +592,7 @@ final class NotebookApp {
       _setRightOpen(false, persist: false);
       return;
     }
-    final rightPref = web.window.localStorage.getItem(_rightOpenKey);
-    _setRightOpen(rightPref == 'true', persist: false);
+    _setRightOpen(NotebookPersistence.rightSidebarOpen(), persist: false);
   }
 
   void _setRightOpen(bool open, {bool persist = true}) {
@@ -607,7 +606,7 @@ final class NotebookApp {
       ..classList.toggle('active', open)
       ..setAttribute('aria-expanded', open ? 'true' : 'false');
     if (persist && !isMobileViewport()) {
-      web.window.localStorage.setItem(_rightOpenKey, open ? 'true' : 'false');
+      NotebookPersistence.setRightSidebarOpen(open);
     }
     Timer(const Duration(milliseconds: 280), () {
       web.window.dispatchEvent(web.Event('resize'));
