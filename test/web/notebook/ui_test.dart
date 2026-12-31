@@ -556,5 +556,65 @@ void main() {
       check(second.textContent).equals('New Text Cell');
       check(second.querySelector('.nb-tool-icon svg')).isNotNull();
     });
+
+    test('duplicates live updated source of math and markdown cells', () async {
+      final client = EngineClient();
+      final view = NotebookView(client);
+      web.document.body!.append(view.root);
+      try {
+        final mathUid = await client.evalCell('1 + 1');
+        view.render();
+        await client.evalCell('2 + 3', uid: mathUid);
+        view.render();
+
+        final mathMoreBtn =
+            view.root.querySelector('.nb-cell-more-btn')!
+                as web.HTMLButtonElement;
+        mathMoreBtn.click();
+        final mathDupBtn = [
+          for (
+            var i = 0;
+            i < view.root.querySelectorAll('.nb-cell-menu button').length;
+            i++
+          )
+            view.root.querySelectorAll('.nb-cell-menu button').item(i)!
+                as web.HTMLButtonElement,
+        ].firstWhere((b) => (b.textContent ?? '').contains('Duplicate cell'));
+        mathDupBtn.click();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        view.render();
+
+        check(client.document.cells.length).equals(2);
+        check(client.document.cells[1].source).equals('2 + 3');
+
+        final mdUid = (await client.insertMarkdown('initial'))!;
+        view.render();
+        await client.updateMarkdown(mdUid, 'updated');
+        view.render();
+
+        final mdCellEl = view.root.querySelector('[data-uid="$mdUid"]')!;
+        final mdMoreBtn =
+            mdCellEl.querySelector('.nb-cell-more-btn')!
+                as web.HTMLButtonElement;
+        mdMoreBtn.click();
+        final mdDupBtn = [
+          for (
+            var i = 0;
+            i < mdCellEl.querySelectorAll('.nb-cell-menu button').length;
+            i++
+          )
+            mdCellEl.querySelectorAll('.nb-cell-menu button').item(i)!
+                as web.HTMLButtonElement,
+        ].firstWhere((b) => (b.textContent ?? '').contains('Duplicate cell'));
+        mdDupBtn.click();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        view.render();
+
+        check(client.document.cells.length).equals(4);
+        check(client.document.cells[3].source).equals('updated');
+      } finally {
+        view.root.remove();
+      }
+    });
   });
 }

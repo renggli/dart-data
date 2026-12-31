@@ -286,8 +286,7 @@ final class NotebookView {
               onInsertTextBelow: () => _insertBelow(cell.uid, isMath: false),
               onMoveUp: () => _moveCellBy(cell.uid, -1),
               onMoveDown: () => _moveCellBy(cell.uid, 1),
-              onDuplicate: () =>
-                  _insertBelow(cell.uid, isMath: false, source: cell.source),
+              onDuplicate: () => _duplicateCell(cell.uid, isMath: false),
               onConvertToMath: () => _convertCell(cell.uid),
               onDelete: () => _deleteCell(cell.uid),
             );
@@ -331,8 +330,7 @@ final class NotebookView {
               onInsertTextBelow: () => _insertBelow(cell.uid, isMath: false),
               onMoveUp: () => _moveCellBy(cell.uid, -1),
               onMoveDown: () => _moveCellBy(cell.uid, 1),
-              onDuplicate: () =>
-                  _insertBelow(cell.uid, isMath: true, source: cell.source),
+              onDuplicate: () => _duplicateCell(cell.uid, isMath: true),
               onConvertToText: () => _convertCell(cell.uid),
               onDelete: () => _deleteCell(cell.uid),
               onBlurExit: () => focusCell(null),
@@ -392,6 +390,16 @@ final class NotebookView {
         ? await client.evalCell(source, index: insertAt)
         : await client.insertMarkdown(source, index: insertAt);
     focusCell(nextUid);
+  }
+
+  Future<void> _duplicateCell(String uid, {required bool isMath}) async {
+    final idx = client.document.indexOfUid(uid);
+    if (idx < 0) return;
+    await _insertBelow(
+      uid,
+      isMath: isMath,
+      source: client.document.cells[idx].source,
+    );
   }
 
   Future<void> _moveCellBy(String uid, int delta) async {

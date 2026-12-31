@@ -295,9 +295,16 @@ List<double> computeNiceTicks(
   if (scale == AxisScale.log10) {
     if (!includeLogSubticks) {
       if (minVal <= 0) return const <double>[];
-      final eMin = (math.log(minVal) / math.ln10).ceil();
-      final eMax = (math.log(maxVal) / math.ln10).floor();
-      return [for (var e = eMin; e <= eMax; e++) math.pow(10.0, e).toDouble()];
+      final eMin = ((math.log(minVal) / math.ln10) - 1e-12).ceil();
+      final eMax = ((math.log(maxVal) / math.ln10) + 1e-12).floor();
+      if (eMax < eMin) return const <double>[];
+      final count = eMax - eMin + 1;
+      final step = count > maxTicks
+          ? ((eMax - eMin) / math.max(1, maxTicks - 1)).ceil()
+          : 1;
+      return [
+        for (var e = eMin; e <= eMax; e += step) math.pow(10.0, e).toDouble(),
+      ];
     }
     final safeMax = maxVal > 0 ? maxVal : 10.0;
     final safeMin = minVal > 0 ? minVal : math.max(1e-6, safeMax * 1e-6);
@@ -327,12 +334,12 @@ List<double> computeNiceTicks(
     ticks.sort();
     return ticks;
   }
-  final step = computeNiceStep(
-    maxVal - minVal,
-    targetCount,
-    isInteger: isInteger,
-  );
-  final start = (minVal / step).ceil() * step;
+  final span = maxVal - minVal;
+  if (!span.isFinite) return const <double>[];
+  final step = computeNiceStep(span, targetCount, isInteger: isInteger);
+  final startRatio = minVal / step;
+  if (!startRatio.isFinite) return const <double>[];
+  final start = startRatio.ceil() * step;
   final ticks = <double>[];
   for (var v = start; v <= maxVal + step * 1e-6; v += step) {
     ticks.add(v.abs() < step * 1e-9 ? 0.0 : v);

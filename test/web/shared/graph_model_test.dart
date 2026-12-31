@@ -8,6 +8,7 @@ import '../../../web/shared/graph/model/dataset.dart';
 import '../../../web/shared/graph/model/dataset_2d.dart';
 import '../../../web/shared/graph/model/dataset_3d.dart';
 import '../../../web/shared/graph/model/style.dart';
+import '../../../web/shared/safe_eval.dart';
 
 void main() {
   group('AxisConfig and Bounds', () {
@@ -231,4 +232,79 @@ void main() {
       check(scene.computeBounds()).isNotNull();
     });
   });
+
+  group(
+    'computeNiceStep, computeNiceTicks, boundsFromPoints, and safeEval',
+    () {
+      test(
+        'computeNiceStep chooses 1-2-5 steps and handles degenerate spans',
+        () {
+          check(computeNiceStep(10.0, 5)).equals(2.0);
+          check(computeNiceStep(100.0, 10)).equals(10.0);
+          check(computeNiceStep(0.0, 10)).equals(0.01);
+          check(computeNiceStep(0.0, 10, isInteger: true)).equals(1.0);
+          check(computeNiceStep(2.0, 10, isInteger: true)).equals(1.0);
+          check(computeNiceStep(double.infinity, 5)).equals(0.01);
+        },
+      );
+
+      test(
+        'computeNiceTicks generates linear, integer, and log10 ticks safely',
+        () {
+          check(computeNiceTicks(0.0, 10.0, 5))
+              .deepEquals([0.0, 2.0, 4.0, 6.0, 8.0, 10.0]);
+          check(computeNiceTicks(0.0, 3.0, 10, isInteger: true))
+              .deepEquals([0.0, 1.0, 2.0, 3.0]);
+          check(
+            computeNiceTicks(
+              1.0,
+              1000.0,
+              5,
+              scale: AxisScale.log10,
+              includeLogSubticks: false,
+            ),
+          ).deepEquals([1.0, 10.0, 100.0, 1000.0]);
+          final withSubticks = computeNiceTicks(
+            1.0,
+            10.0,
+            5,
+            scale: AxisScale.log10,
+          );
+          check(withSubticks).deepEquals([1.0, 2.0, 5.0, 10.0]);
+          check(computeNiceTicks(5.0, 5.0, 5)).isEmpty;
+          check(computeNiceTicks(-1e308, 1e308, 5)).isEmpty;
+        },
+      );
+
+      test(
+        'boundsFromPoints ignores non-finite points and pads degenerate ranges',
+        () {
+          check(boundsFromPoints([double.nan], [1.0])).isNull;
+          final single = boundsFromPoints([2.0], [3.0]);
+          check(single).isNotNull();
+          check(single!.xMin).equals(1.5);
+          check(single.xMax).equals(2.5);
+          check(single.yMin).equals(2.5);
+          check(single.yMax).equals(3.5);
+
+          final right = boundsFromPoints(
+            [0.0, 1.0],
+            [10.0, 20.0],
+            yAxis: YAxisSide.right,
+          );
+          check(right).isNotNull();
+          check(right!.y2Min).equals(10.0);
+          check(right.y2Max).equals(20.0);
+        },
+      );
+
+      test('safeEval returns value or null on expected domain errors', () {
+        check(safeEval(() => 42)).equals(42);
+        check(safeEval<int>(() => throw ArgumentError('bad'))).isNull;
+        check(safeEval<int>(() => throw StateError('bad'))).isNull;
+        check(safeEval<int>(() => throw UnsupportedError('bad'))).isNull;
+        check(safeEval<int>(() => throw const FormatException('bad'))).isNull;
+      });
+    },
+  );
 }
