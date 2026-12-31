@@ -28,6 +28,20 @@ enum JoinMethod {
   sortMerge,
 }
 
+/// Direction of nearest-key matching in [JoinDataFrameExtension.asofJoin].
+enum AsofDirection {
+  /// Matches the last right row with `rightKey <= leftKey` (or `<` when
+  /// `allowExactMatches` is `false`).
+  backward,
+
+  /// Matches the first right row with `rightKey >= leftKey` (or `>` when
+  /// `allowExactMatches` is `false`).
+  forward,
+
+  /// Matches the closest right row by absolute distance `|rightKey - leftKey|`.
+  nearest,
+}
+
 /// Extension providing relational join functionality on [DataFrame].
 extension JoinDataFrameExtension on DataFrame {
   /// Performs a relational join between this [DataFrame] and [other].
@@ -201,6 +215,264 @@ extension JoinDataFrameExtension on DataFrame {
 
     return DataFrame(outputColumns);
   }
+
+  /// Performs an as-of join (nearest-key time-series / ordered join) between
+  /// this [DataFrame] and [other] on ordered key column [on] (or [rightOn]
+  /// in [other]).
+  ///
+  /// For every row in the left [DataFrame], finds the matching row in [other]
+  /// according to [direction] ([AsofDirection.backward],
+  /// [AsofDirection.forward], or [AsofDirection.nearest]) within optional
+  /// exact-match grouping columns [by] and optional distance bound [tolerance]
+  /// (`num` for numeric keys or `Duration` for `DateTime` / `Duration` keys).
+  ///
+  /// Both tables must be sorted in non-decreasing order on the as-of key
+  /// (within each [by] group when [by] is provided); throws [StateError] if an
+  /// out-of-order key is encountered.
+  ///
+  /// ```dart
+  /// final trades = DataFrame.fromColumns({
+  ///   'time': [10, 20, 35],
+  ///   'qty': [100, 200, 50],
+  /// });
+  /// final quotes = DataFrame.fromColumns({
+  ///   'time': [9, 15, 30],
+  ///   'price': [10.0, 10.5, 11.0],
+  /// });
+  /// final merged = trades.asofJoin(quotes, on: 'time');
+  /// ```
+  DataFrame asofJoin(
+    DataFrame other, {
+    required String on,
+    String? rightOn,
+    List<String>? by,
+    AsofDirection direction = AsofDirection.backward,
+    Object? tolerance,
+    bool allowExactMatches = true,
+    String suffix = '_other',
+  }) {
+    final effectiveRightOn = rightOn ?? on;
+    if (!containsColumn(on)) {
+      throw ArgumentError('As-of key column "$on" missing in left DataFrame.');
+    }
+    if (!other.containsColumn(effectiveRightOn)) {
+      throw ArgumentError(
+        'As-of key column "$effectiveRightOn" missing in right DataFrame.',
+      );
+    }
+    final byCols = by ?? const <String>[];
+    for (final col in byCols) {
+      if (!containsColumn(col)) {
+        throw ArgumentError('By column "$col" missing in left DataFrame.');
+      }
+      if (!other.containsColumn(col)) {
+        throw ArgumentError('By column "$col" missing in right DataFrame.');
+      }
+    }
+
+    final double? tolNumeric;
+    if (tolerance == null) {
+      tolNumeric = null;
+    } else if (tolerance is num) {
+      final d = tolerance.toDouble();
+      if (!d.isFinite || d < 0.0) {
+        throw ArgumentError.value(
+          tolerance,
+          'tolerance',
+          'Numeric tolerance must be finite and non-negative.',
+        );
+      }
+      tolNumeric = d;
+    } else if (tolerance is Duration) {
+      if (tolerance.isNegative) {
+        throw ArgumentError.value(
+          tolerance,
+          'tolerance',
+          'Duration tolerance must be non-negative.',
+        );
+      }
+      tolNumeric = tolerance.inMicroseconds.toDouble();
+    } else {
+      throw ArgumentError.value(
+        tolerance,
+        'tolerance',
+        'Tolerance must be a non-negative num or Duration.',
+      );
+    }
+
+    final leftKeyCol = column(on);
+    final rightKeyCol = other.column(effectiveRightOn);
+    final leftByExtractor = byCols.isEmpty
+        ? null
+        : RowKeyExtractor([for (final c in byCols) column(c)]);
+    final rightByExtractor = byCols.isEmpty
+        ? null
+        : RowKeyExtractor([for (final c in byCols) other.column(c)]);
+
+    // Group right rows by exact `by` key and validate monotonic ordering.
+    final rightGroups = <Object?, List<({int row, double key})>>{};
+    final lastRightKey = <Object?, double>{};
+    for (var r = 0; r < other.rowCount; r++) {
+      final rawKey = rightKeyCol[r];
+      final keyNum = _asofKeyToDouble(rawKey);
+      if (keyNum == null) continue;
+      if (rightByExtractor != null && rightByExtractor.hasNullOrNan(r)) {
+        continue;
+      }
+      final gKey = rightByExtractor?.extractKey(r);
+      final prev = lastRightKey[gKey];
+      if (prev != null && keyNum < prev) {
+        throw StateError(
+          'Right DataFrame is not sorted ascending on "$effectiveRightOn" at row $r.',
+        );
+      }
+      lastRightKey[gKey] = keyNum;
+      (rightGroups[gKey] ??= []).add((row: r, key: keyNum));
+    }
+
+    // Match each left row via binary search within its `by` group.
+    final lastLeftKey = <Object?, double>{};
+    final matchedRight = List<int?>.filled(rowCount, null);
+    for (var l = 0; l < rowCount; l++) {
+      final keyNum = _asofKeyToDouble(leftKeyCol[l]);
+      if (keyNum == null) continue;
+      if (leftByExtractor != null && leftByExtractor.hasNullOrNan(l)) {
+        continue;
+      }
+      final gKey = leftByExtractor?.extractKey(l);
+      final prev = lastLeftKey[gKey];
+      if (prev != null && keyNum < prev) {
+        throw StateError(
+          'Left DataFrame is not sorted ascending on "$on" at row $l.',
+        );
+      }
+      lastLeftKey[gKey] = keyNum;
+
+      final entries = rightGroups[gKey];
+      if (entries == null || entries.isEmpty) continue;
+      matchedRight[l] = _findAsofMatch(
+        entries,
+        keyNum,
+        direction: direction,
+        allowExactMatches: allowExactMatches,
+        tolerance: tolNumeric,
+      );
+    }
+
+    // Assemble output DataFrame: all left columns, then non-duplicate right columns.
+    final outputColumns = <Series<Object?>>[];
+    final usedNames = <String>{};
+    final skipRight = <String>{...byCols, if (effectiveRightOn == on) on};
+
+    String disambiguate(String baseName) {
+      if (!usedNames.contains(baseName)) return baseName;
+      final effectiveSuffix = suffix.isNotEmpty ? suffix : '_other';
+      var candidate = '$baseName$effectiveSuffix';
+      var counter = 2;
+      while (usedNames.contains(candidate)) {
+        candidate = '$baseName$effectiveSuffix$counter';
+        counter++;
+      }
+      return candidate;
+    }
+
+    for (final col in columnNames) {
+      usedNames.add(col);
+      outputColumns.add(column(col));
+    }
+    for (final col in other.columnNames) {
+      if (skipRight.contains(col)) continue;
+      final outName = disambiguate(col);
+      usedNames.add(outName);
+      final rightCol = other.column(col);
+      final vals = <Object?>[
+        for (var l = 0; l < rowCount; l++)
+          if (matchedRight[l] case final rIdx?) rightCol[rIdx] else null,
+      ];
+      outputColumns.add(Series.fromList(outName, vals, type: rightCol.type));
+    }
+    return DataFrame(outputColumns);
+  }
+}
+
+double? _asofKeyToDouble(Object? value) {
+  if (value == null) return null;
+  if (value is num) {
+    final d = value.toDouble();
+    return d.isNaN ? null : d;
+  }
+  if (value is DateTime) return value.microsecondsSinceEpoch.toDouble();
+  if (value is Duration) return value.inMicroseconds.toDouble();
+  throw ArgumentError(
+    'As-of key values must be num, DateTime, or Duration, got ${value.runtimeType}.',
+  );
+}
+
+int? _findAsofMatch(
+  List<({int row, double key})> entries,
+  double target, {
+  required AsofDirection direction,
+  required bool allowExactMatches,
+  required double? tolerance,
+}) {
+  final n = entries.length;
+  // Upper bound: first index with key > target (or >= target when !allowExact).
+  var lo = 0;
+  var hi = n;
+  while (lo < hi) {
+    final mid = (lo + hi) >> 1;
+    final k = entries[mid].key;
+    final goRight = allowExactMatches ? k <= target : k < target;
+    if (goRight) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+  // Backward candidate is lo - 1 (largest key <= target, or < target).
+  final backIdx = lo - 1;
+
+  // Forward candidate: first index with key >= target (or > target).
+  var fLo = 0;
+  var fHi = n;
+  while (fLo < fHi) {
+    final mid = (fLo + fHi) >> 1;
+    final k = entries[mid].key;
+    final goRight = allowExactMatches ? k < target : k <= target;
+    if (goRight) {
+      fLo = mid + 1;
+    } else {
+      fHi = mid;
+    }
+  }
+  final fwdIdx = fLo;
+
+  int? chosenIdx;
+  switch (direction) {
+    case AsofDirection.backward:
+      if (backIdx >= 0) chosenIdx = backIdx;
+    case AsofDirection.forward:
+      if (fwdIdx < n) chosenIdx = fwdIdx;
+    case AsofDirection.nearest:
+      final hasBack = backIdx >= 0;
+      final hasFwd = fwdIdx < n;
+      if (hasBack && hasFwd) {
+        final dBack = (target - entries[backIdx].key).abs();
+        final dFwd = (entries[fwdIdx].key - target).abs();
+        chosenIdx = dBack <= dFwd ? backIdx : fwdIdx;
+      } else if (hasBack) {
+        chosenIdx = backIdx;
+      } else if (hasFwd) {
+        chosenIdx = fwdIdx;
+      }
+  }
+
+  if (chosenIdx == null) return null;
+  if (tolerance != null &&
+      (entries[chosenIdx].key - target).abs() > tolerance) {
+    return null;
+  }
+  return entries[chosenIdx].row;
 }
 
 List<(int?, int?)> _hashJoinPairs(

@@ -790,6 +790,196 @@ void main() {
       },
     );
   });
+
+  group('DataFrame.asofJoin', () {
+    test('backward direction matches latest prior or exact right key', () {
+      final trades = DataFrame.fromColumns({
+        'time': [5, 10, 15, 20, 35],
+        'qty': [10, 100, 150, 200, 50],
+      });
+      final quotes = DataFrame.fromColumns({
+        'time': [10, 15, 30],
+        'price': [10.0, 10.5, 11.0],
+      });
+
+      final merged = trades.asofJoin(quotes, on: 'time');
+      check(merged.columnNames).deepEquals(['time', 'qty', 'price']);
+      check(merged['price'].toList())
+          .deepEquals([null, 10.0, 10.5, 10.5, 11.0]);
+    });
+
+    test(
+      'forward direction matches earliest subsequent or exact right key',
+      () {
+        final trades = DataFrame.fromColumns({
+          'time': [5, 10, 20, 35],
+          'qty': [10, 100, 200, 50],
+        });
+        final quotes = DataFrame.fromColumns({
+          'time': [10, 15, 30],
+          'price': [10.0, 10.5, 11.0],
+        });
+
+        final merged = trades.asofJoin(
+          quotes,
+          on: 'time',
+          direction: AsofDirection.forward,
+        );
+        check(merged['price'].toList()).deepEquals([10.0, 10.0, 11.0, null]);
+      },
+    );
+
+    test('nearest direction picks closest key with backward tie-breaking', () {
+      final trades = DataFrame.fromColumns({
+        'time': [5, 12, 13, 20, 40],
+      });
+      final quotes = DataFrame.fromColumns({
+        'time': [10, 15, 30],
+        'price': [10.0, 10.5, 11.0],
+      });
+
+      final merged = trades.asofJoin(
+        quotes,
+        on: 'time',
+        direction: AsofDirection.nearest,
+      );
+      // 5 -> 10, 12 -> 10 (d=2 vs 3), 13 -> 15 (d=3 vs 2), 20 -> 15 (d=5 vs 10), 40 -> 30
+      check(merged['price'].toList())
+          .deepEquals([10.0, 10.0, 10.5, 10.5, 11.0]);
+
+      // Exact tie breaks toward backward.
+      final tieTrades = DataFrame.fromColumns({
+        'time': [15],
+      });
+      final tieQuotes = DataFrame.fromColumns({
+        'time': [10, 20],
+        'price': [1.0, 2.0],
+      });
+      final tieMerged = tieTrades.asofJoin(
+        tieQuotes,
+        on: 'time',
+        direction: AsofDirection.nearest,
+      );
+      check(tieMerged['price'][0]).equals(1.0);
+    });
+
+    test('respects allowExactMatches: false and numeric tolerance', () {
+      final left = DataFrame.fromColumns({
+        't': [10, 12, 20],
+      });
+      final right = DataFrame.fromColumns({
+        't': [9, 10, 15],
+        'v': ['a', 'b', 'c'],
+      });
+
+      final strict = left.asofJoin(right, on: 't', allowExactMatches: false);
+      check(strict['v'].toList()).deepEquals(['a', 'b', 'c']);
+
+      final bounded = left.asofJoin(right, on: 't', tolerance: 3);
+      check(bounded['v'].toList()).deepEquals(['b', 'b', null]);
+    });
+
+    test('groups matches by exact by columns and supports rightOn', () {
+      final trades = DataFrame.fromColumns({
+        'symbol': ['AAPL', 'MSFT', 'AAPL', 'MSFT'],
+        'ts': [10, 10, 25, 25],
+        'qty': [1, 2, 3, 4],
+      });
+      final quotes = DataFrame.fromColumns({
+        'symbol': ['AAPL', 'MSFT', 'AAPL'],
+        'quote_ts': [8, 12, 20],
+        'price': [150.0, 300.0, 155.0],
+      });
+
+      final merged = trades.asofJoin(
+        quotes,
+        on: 'ts',
+        rightOn: 'quote_ts',
+        by: ['symbol'],
+      );
+      check(merged.columnNames)
+          .deepEquals(['symbol', 'ts', 'qty', 'quote_ts', 'price']);
+      check(merged['price'].toList()).deepEquals([150.0, null, 155.0, 300.0]);
+      check(merged['quote_ts'].toList()).deepEquals([8, null, 20, 12]);
+    });
+
+    test('supports DateTime and Duration keys with Duration tolerance', () {
+      final t0 = DateTime.utc(2025, 1, 1, 10, 0, 0);
+      final left = DataFrame.fromColumns({
+        'ts': [
+          t0.add(const Duration(seconds: 5)),
+          t0.add(const Duration(seconds: 25)),
+        ],
+      });
+      final right = DataFrame.fromColumns({
+        'ts': [t0, t0.add(const Duration(seconds: 10))],
+        'bid': [100.0, 101.0],
+      });
+
+      final merged = left.asofJoin(
+        right,
+        on: 'ts',
+        tolerance: const Duration(seconds: 10),
+      );
+      check(merged['bid'].toList()).deepEquals([100.0, null]);
+
+      final durLeft = DataFrame.fromColumns({
+        'd': [const Duration(seconds: 3), const Duration(seconds: 9)],
+      });
+      final durRight = DataFrame.fromColumns({
+        'd': [const Duration(seconds: 1), const Duration(seconds: 5)],
+        'x': ['p', 'q'],
+      });
+      final durMerged = durLeft.asofJoin(
+        durRight,
+        on: 'd',
+        tolerance: const Duration(seconds: 3),
+      );
+      check(durMerged['x'].toList()).deepEquals(['p', null]);
+    });
+
+    test('validates sorting, missing columns, and invalid tolerance', () {
+      final unsorted = DataFrame.fromColumns({
+        't': [2, 1],
+      });
+      final sorted = DataFrame.fromColumns({
+        't': [1, 2],
+        'v': [10, 20],
+      });
+
+      check(() => unsorted.asofJoin(sorted, on: 't')).throws<StateError>();
+      check(() => sorted.asofJoin(unsorted, on: 't')).throws<StateError>();
+      check(() => sorted.asofJoin(sorted, on: 'missing'))
+          .throws<ArgumentError>();
+      check(() => sorted.asofJoin(sorted, on: 't', rightOn: 'missing'))
+          .throws<ArgumentError>();
+      check(() => sorted.asofJoin(sorted, on: 't', by: ['missing']))
+          .throws<ArgumentError>();
+      check(() => sorted.asofJoin(sorted, on: 't', tolerance: -1))
+          .throws<ArgumentError>();
+      check(
+        () => sorted.asofJoin(
+          sorted,
+          on: 't',
+          tolerance: const Duration(seconds: -1),
+        ),
+      ).throws<ArgumentError>();
+      check(() => sorted.asofJoin(sorted, on: 't', tolerance: 'bad'))
+          .throws<ArgumentError>();
+    });
+
+    test('leaves null keys unmatched without throwing', () {
+      final left = DataFrame.fromColumns({
+        't': [1, null, 3],
+      });
+      final right = DataFrame.fromColumns({
+        't': [1, null, 2],
+        'v': ['a', 'b', 'c'],
+      });
+      final merged = left.asofJoin(right, on: 't');
+      check(merged['v'].toList()).deepEquals(['a', null, 'c']);
+    });
+  });
 }
 
 final class _Item {
