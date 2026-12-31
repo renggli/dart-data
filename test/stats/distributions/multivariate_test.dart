@@ -21,9 +21,6 @@ final class _ConstantMultivariate extends MultivariateDistribution<double> {
       Matrix<double>.filled(dimensions, dimensions, 0.0);
 
   @override
-  double probability(Vector<double> x) => x == _value ? 1.0 : 0.0;
-
-  @override
   double logProbability(Vector<double> x) =>
       x == _value ? 0.0 : double.negativeInfinity;
 

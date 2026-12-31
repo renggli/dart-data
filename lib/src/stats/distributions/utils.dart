@@ -1,5 +1,8 @@
 import 'dart:math';
 
+import '../../linear/matrix.dart';
+import '../../linear/vector.dart';
+
 /// Shared default pseudo-random number generator for distribution sampling.
 final Random defaultRandom = Random();
 
@@ -126,16 +129,23 @@ double sortedMedian(List<double> sorted) {
     if (!x.isFinite || x.roundToDouble() != x) {
       throw ArgumentError.value(x, 'samples', invalidMessage);
     }
-    final intVal = x.round();
-    if (minAllowed != null && intVal < minAllowed) {
+    if (minAllowed != null && x < minAllowed) {
       throw ArgumentError.value(x, 'samples', invalidMessage);
     }
-    if (maxAllowed != null && intVal > maxAllowed) {
+    if (maxAllowed != null && x > maxAllowed) {
       throw ArgumentError.value(
         x,
         'samples',
         maxAllowedMessage ?? invalidMessage,
       );
+    }
+    final int intVal;
+    if (x is int) {
+      intVal = x;
+    } else if (x.abs() <= 9007199254740991.0) {
+      intVal = x.round();
+    } else {
+      throw ArgumentError.value(x, 'samples', invalidMessage);
     }
     if (count == 0) {
       minVal = intVal;
@@ -196,4 +206,42 @@ double sortedMedian(List<double> sorted) {
     mean: mean,
     variance: count > 1 ? m2 / (count - 1) : 0.0,
   );
+}
+
+/// Computes the squared Mahalanobis distance `(x - center)^T (L L^T)^{-1} (x - center)`
+/// using forward substitution on the lower-triangular Cholesky factor [choleskyL].
+///
+/// Throws [ArgumentError] if `x.length != center.length`. Returns `double.nan`
+/// if [x] contains `NaN`, or `double.infinity` if [x] contains an infinite entry.
+double mahalanobisSquared(
+  Vector<double> x,
+  Vector<double> center,
+  Matrix<double> choleskyL,
+) {
+  final n = center.length;
+  if (x.length != n) {
+    throw ArgumentError(
+      'Vector length (${x.length}) must match distribution dimensions ($n).',
+    );
+  }
+  var hasNonFinite = false;
+  for (var i = 0; i < n; i++) {
+    final xi = x.getUnchecked(i);
+    if (xi.isNaN) return double.nan;
+    if (!xi.isFinite) hasNonFinite = true;
+  }
+  if (hasNonFinite) return double.infinity;
+
+  var quadForm = 0.0;
+  final y = List<double>.filled(n, 0.0);
+  for (var i = 0; i < n; i++) {
+    var diff = x.getUnchecked(i) - center.getUnchecked(i);
+    for (var j = 0; j < i; j++) {
+      diff -= choleskyL.getUnchecked(i, j) * y[j];
+    }
+    final yVal = diff / choleskyL.getUnchecked(i, i);
+    y[i] = yVal;
+    quadForm += yVal * yVal;
+  }
+  return quadForm;
 }
