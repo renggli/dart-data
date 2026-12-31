@@ -12,8 +12,8 @@
 /// - **Columnar Series Hierarchy**: Specialized unboxed typed series
 ///   ([TypedSeries]), Arrow UTF-8 strings ([StringSeries]), packed booleans
 ///   ([BoolSeries]), temporal series ([DateTimeSeries], [DurationSeries]),
-///   dictionary-encoded categoricals ([CategoricalSeries]), and general objects
-///   ([ObjectSeries]).
+///   dictionary-encoded categoricals ([CategoricalSeries]), composite nested
+///   records ([StructSeries]), and general objects ([ObjectSeries]).
 /// - **Vectorized Operations, Filtering & Windowing**: Eager arithmetic,
 ///   comparisons, shifts, ranks, Kleene 3-valued boolean logic, zero-allocation
 ///   [DataFrame.filter], multi-column [DataFrame.withColumns],
@@ -65,6 +65,7 @@
 /// @docImport 'src/dataframe/json/json_orient.dart';
 /// @docImport 'src/dataframe/series.dart';
 /// @docImport 'src/dataframe/string_series.dart';
+/// @docImport 'src/dataframe/struct_series.dart';
 /// @docImport 'src/dataframe/temporal_series.dart';
 /// @docImport 'src/dataframe/window.dart';
 library;
@@ -89,5 +90,6 @@ export 'src/dataframe/json/json_stream.dart';
 export 'src/dataframe/series.dart';
 export 'src/dataframe/series_operations.dart';
 export 'src/dataframe/string_series.dart';
+export 'src/dataframe/struct_series.dart';
 export 'src/dataframe/temporal_series.dart';
 export 'src/dataframe/window.dart';

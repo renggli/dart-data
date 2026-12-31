@@ -6,6 +6,7 @@ import '../categorical_series.dart';
 import '../dataframe.dart';
 import '../series.dart';
 import '../string_series.dart';
+import '../struct_series.dart';
 import '../temporal_series.dart';
 import 'flatbuffer.dart';
 import 'lz4.dart';
@@ -365,6 +366,21 @@ class _ArrowIpcWriter {
         [dictId, indexTypeOffset, series.ordered],
         [FbFieldType.int64, FbFieldType.offset, FbFieldType.boolean],
       );
+    } else if (series is StructSeries) {
+      final childOffsets = <int>[
+        for (final child in series.fields)
+          _writeFieldTable(
+            fb,
+            name: child.name,
+            series: child,
+            emptyChildrenOffset: emptyChildrenOffset,
+          ),
+      ];
+      childrenOffset = childOffsets.isEmpty
+          ? emptyChildrenOffset
+          : fb.addOffsetVector(childOffsets);
+      typeType = 13; // Struct_
+      typeOffset = fb.addTable([], []);
     } else if (listItemType != null) {
       final childDummy = Series<Object?>.fromList(
         'item',
@@ -595,6 +611,12 @@ class _ArrowIpcWriter {
       // 2. Data buffers
       if (isDict && col is CategoricalSeries) {
         addBuffer(Uint8List.sublistView(col.codes));
+      } else if (col is StructSeries) {
+        // Arrow Struct layout has only the validity buffer (emitted above),
+        // followed recursively by each child field array.
+        for (final child in col.fields) {
+          appendColumn(child);
+        }
       } else if (listItemType != null) {
         final offsets = Int32List(col.length + 1);
         final flatItems = <Object?>[];
@@ -1205,6 +1227,13 @@ class _ArrowIpcReader {
           data: const [],
           type: DataType.fromType<List<Object?>>(),
         );
+      case 1300:
+        return StructSeries(
+          name: name,
+          fields: [
+            for (final child in field.children) _createEmptySeries(child),
+          ],
+        );
       case 800:
       case 801:
       case 1000:
@@ -1356,6 +1385,19 @@ class _ArrowIpcReader {
         nullable: nullable,
         typeCode: 1200,
         children: [childField],
+      );
+    }
+
+    if (typeType == 13) {
+      final children = <_ArrowFieldDesc>[
+        for (var i = 0; i < childCount; i++)
+          _readFieldDesc(reader, reader.vectorTableAt(childrenVec!, i)),
+      ];
+      return _ArrowFieldDesc(
+        name: name,
+        nullable: nullable,
+        typeCode: 1300,
+        children: children,
       );
     }
 
@@ -1594,6 +1636,15 @@ class _ArrowIpcReader {
           mask: mask,
           ordered: field.isOrderedDictionary,
         );
+      }
+
+      if (field.typeCode == 1300) {
+        // Struct: only the validity buffer (consumed above), followed by
+        // each child field in schema order.
+        final childCols = <Series<Object?>>[
+          for (final child in field.children) readColumn(child),
+        ];
+        return StructSeries(name: field.name, fields: childCols, mask: mask);
       }
 
       if (field.typeCode == 1200) {
@@ -2262,6 +2313,13 @@ class _ArrowIpcReader {
             mask: combinedMask,
             type: DataType.uint8,
           );
+        case 1300:
+          final structs = [for (final s in seriesList) s as StructSeries];
+          var combined = structs.first;
+          for (var i = 1; i < structs.length; i++) {
+            combined = combined.concat(structs[i]) as StructSeries;
+          }
+          return combined;
         default:
           // coverage:ignore-start
           throw UnsupportedError('Unsupported type code: $typeCode');
