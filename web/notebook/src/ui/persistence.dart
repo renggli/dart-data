@@ -318,7 +318,9 @@ final class NotebookPersistence {
       }
       if (endIdx > 0) {
         for (var j = 1; j < endIdx; j++) {
-          final t = lines[j].trim();
+          final rawLine = lines[j];
+          if (rawLine.startsWith(' ') || rawLine.startsWith('\t')) continue;
+          final t = rawLine.trim();
           if (t.startsWith('title:')) {
             var val = t.substring(6).trim();
             if (val.length >= 2 &&

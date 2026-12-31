@@ -1583,5 +1583,123 @@ Second tab body.
         view.root.remove();
       }
     });
+
+    test(
+      'PlotView updates dynamic title in-place without rebuilding widget',
+      () {
+        final p1 = PlotValue(
+          expressions: [Expr.parse('sin(x)')],
+          variable: 'x',
+          minX: -3.0,
+          maxX: 3.0,
+          title: 'Initial Title',
+        );
+        final pv = PlotView(p1);
+        web.document.body!.append(pv.root);
+        try {
+          final canvasBefore = pv.root.querySelector('canvas');
+          final p2 = PlotValue(
+            expressions: [Expr.parse('cos(x)')],
+            variable: 'x',
+            minX: -3.0,
+            maxX: 3.0,
+            title: 'Updated Title',
+          );
+          check(pv.update(p2)).isTrue;
+          check(pv.root.querySelector('.nb-plot-title')?.textContent)
+              .equals('Updated Title');
+          check(identical(canvasBefore, pv.root.querySelector('canvas')))
+              .isTrue;
+
+          // Removing title deletes the header without rebuilding
+          final p3 = PlotValue(
+            expressions: [Expr.parse('cos(x)')],
+            variable: 'x',
+            minX: -3.0,
+            maxX: 3.0,
+          );
+          check(pv.update(p3)).isTrue;
+          check(pv.root.querySelector('.nb-plot-title')).isNull;
+        } finally {
+          pv.dispose();
+          pv.root.remove();
+        }
+      },
+    );
+
+    test('extractNotebookTitle ignores indented catalog titles and ControlView resets slider to null', () {
+      check(
+        NotebookPersistence.extractNotebookTitle(
+          '---\ncatalog:\n  - group: Continuous\n    title: Normal\n---\n\n# Real Heading\n',
+          fallback: 'Fallback',
+        ),
+      ).equals('Real Heading');
+
+      final events = <(String, Object?, bool)>[];
+      const initial = ControlGroupValue([
+        SliderValue(
+          key: 'a',
+          min: 0,
+          max: 10,
+          step: 1,
+          defaultValue: 2,
+          value: 7,
+          label: 'Alpha',
+        ),
+        SelectValue(
+          key: 'm',
+          options: [StringValue('one'), StringValue('two')],
+          defaultIndex: 0,
+          selectedIndex: 1,
+          label: 'Mode',
+        ),
+      ]);
+      final cv = ControlView(
+        initial,
+        digits: 4,
+        onChanged: (k, v, {required recordUndo}) =>
+            events.add((k, v, recordUndo)),
+      );
+      web.document.body!.append(cv.root);
+      try {
+        // Clicking slider reset passes null so dynamic overrides clear cleanly
+        final resetBtn =
+            cv.root.querySelector('.nb-ctrl-slider-row .nb-ctrl-reset')!
+                as web.HTMLButtonElement;
+        resetBtn.click();
+        check(events.single).equals(('a', null, true));
+
+        // Focused <select> still syncs its selected value on external Undo update
+        final selEl =
+            cv.root.querySelector('.nb-ctrl-select')! as web.HTMLSelectElement
+              ..focus();
+        check(selEl.value).equals('1');
+        cv.tryUpdateInPlace(
+          const ControlGroupValue([
+            SliderValue(
+              key: 'a',
+              min: 0,
+              max: 10,
+              step: 1,
+              defaultValue: 2,
+              value: 2,
+              label: 'Alpha',
+            ),
+            SelectValue(
+              key: 'm',
+              options: [StringValue('one'), StringValue('two')],
+              defaultIndex: 0,
+              selectedIndex: 0,
+              label: 'Mode',
+            ),
+          ]),
+          digits: 4,
+        );
+        check(selEl.value).equals('0');
+      } finally {
+        cv.dispose();
+        cv.root.remove();
+      }
+    });
   });
 }

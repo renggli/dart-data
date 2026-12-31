@@ -426,6 +426,7 @@ final class NotebookEvaluator implements EvaluatorContext {
             referencedSymbols: referencedSymbols,
             onPreserveForm: onPreserveForm,
             simplify: raw.simplify,
+            emptyAsString: raw.defaultSource.isEmpty,
           );
           return raw.copyWith(
             key: key,
@@ -487,10 +488,13 @@ final class NotebookEvaluator implements EvaluatorContext {
     required Set<String> referencedSymbols,
     required void Function() onPreserveForm,
     bool simplify = true,
+    bool emptyAsString = false,
   }) {
     final trimmed = rawSource.trim();
     if (trimmed.isEmpty) {
-      return ExprValue(IntegerNumber.zero);
+      return emptyAsString
+          ? const StringValue('')
+          : ExprValue(IntegerNumber.zero);
     }
     try {
       final stmt = grammar.parse(trimmed);

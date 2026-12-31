@@ -699,5 +699,149 @@ z := y * 4
       check(recomputeEvents.where((e) => e['type'] == 'cellProgress').length)
           .equals(3);
     });
+
+    test(
+      'converts MathCell referenced via r[id] and propagates to dependents',
+      () {
+        final d = WorkerDispatcher();
+        final r1 = d.handle({'id': 1, 'type': 'evalCell', 'source': '2 + 3'});
+        final uid1 = r1['evaluatedUid']! as String;
+        final r2 = d.handle({
+          'id': 2,
+          'type': 'evalCell',
+          'source': 'r[1] * 10',
+        });
+        final uid2 = r2['evaluatedUid']! as String;
+        check(
+          (d.document.cellByUid(uid2)! as MathCell).value?.toCanonicalText(),
+        ).equals('50');
+
+        d.handle({'id': 3, 'type': 'convertCell', 'uid': uid1});
+        check(d.document.cellByUid(uid1)).isA<MarkdownCell>();
+        check((d.document.cellByUid(uid2)! as MathCell).value)
+            .isA<ErrorValue>();
+      },
+    );
+
+    test('preserves settings-configured relational assumptions when cell relations change', () {
+      final d = WorkerDispatcher();
+      d.handle({
+        'id': 1,
+        'type': 'updateSettings',
+        'settings': d.document.env.settings
+            .copyWith(assumedRelations: [Expr.parse('y > 0') as Relational])
+            .toJson(),
+      });
+      final addRes = d.handle({
+        'id': 2,
+        'type': 'evalCell',
+        'source': 'assume(x > 2)',
+      });
+      final uid = addRes['evaluatedUid']! as String;
+      check(d.document.env.settings.assumedRelations.length).equals(2);
+
+      // Removing the cell-owned relation leaves the settings-owned `y > 0` intact.
+      d.handle({'id': 3, 'type': 'deleteCell', 'uid': uid});
+      check(d.document.env.settings.assumedRelations.length).equals(1);
+      check(d.document.env.settings.assumedRelations.single.toString())
+          .equals('y > 0');
+    });
+
+    test('resets relabeled dynamic sliders on upstream change while preserving same-label overrides', () {
+      final d = WorkerDispatcher();
+      d.handle({
+        'id': 1,
+        'type': 'importMarkdown',
+        'markdown': '''
+```math
+fam := select(['normal', 'beta'], default: 0)
+```
+
+```math
+p1 := match(fam, 'normal', slider(-10..10, default: 0, label: 'Mean'), 'beta', slider(0.1..10, default: 2, label: 'Alpha'), 0)
+```
+
+```math
+lo := slider(0..5, default: 0, label: 'Lower')
+```
+
+```math
+val := slider(lo..10, default: 5, label: 'BoundValue')
+```
+''',
+      });
+      final famUid = d.document.cells[0].uid;
+      final p1Uid = d.document.cells[1].uid;
+      final loUid = d.document.cells[2].uid;
+      final valUid = d.document.cells[3].uid;
+
+      // Override p1 = 8 under Normal, then switch fam -> Beta: p1 resets to Beta's default 2.
+      d.handle({
+        'id': 2,
+        'type': 'updateControl',
+        'uid': p1Uid,
+        'key': 'p1',
+        'value': 8.0,
+      });
+      check(d.document.env.variables['p1']?.toCanonicalText()).equals('8');
+      d.handle({
+        'id': 3,
+        'type': 'updateControl',
+        'uid': famUid,
+        'key': 'fam',
+        'value': 'beta',
+      });
+      check(d.document.env.variables['p1']?.toCanonicalText()).equals('2');
+
+      // Override val = 7, then raise lo -> 3: label stayed 'BoundValue', so 7 is preserved.
+      d.handle({
+        'id': 4,
+        'type': 'updateControl',
+        'uid': valUid,
+        'key': 'val',
+        'value': 7.0,
+      });
+      d.handle({
+        'id': 5,
+        'type': 'updateControl',
+        'uid': loUid,
+        'key': 'lo',
+        'value': 3.0,
+      });
+      check(d.document.env.variables['val']?.toCanonicalText()).equals('7');
+    });
+
+    test('updateControls evaluates intermediate cells before downstream updated control cells', () {
+      final d = WorkerDispatcher();
+      d.handle({
+        'id': 1,
+        'type': 'importMarkdown',
+        'markdown': '''
+```math
+mode := select(['narrow', 'wide'], default: 0)
+```
+
+```math
+hi := if(mode == 'wide', 100, 10)
+```
+
+```math
+x := slider(0..hi, default: 5, label: 'x')
+```
+''',
+      });
+      // Switch to wide (hi = 100) and set x = 50 in one atomic batch:
+      // `hi` MUST update to 100 BEFORE `x` clamps to 0..hi.
+      d.handle({
+        'id': 2,
+        'type': 'updateControls',
+        'updates': [
+          {'key': 'mode', 'value': 'wide'},
+          {'key': 'x', 'value': 50.0},
+        ],
+      });
+      check(d.document.env.variables['hi']?.toCanonicalText()).equals('100');
+      check(d.document.env.variables['x']?.toCanonicalText()).equals('50');
+    });
   });
 }

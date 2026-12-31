@@ -1682,5 +1682,36 @@ void main() {
       check(mvScatter.plotKind).equals(PlotKind.scatter2d);
       check(mvScatter.xs?.length).equals(40);
     });
+
+    test(
+      'extrema finds periodic local extrema and respects explicit range',
+      () {
+        final eval = NotebookEvaluator();
+        final sinExtrema =
+            eval.evaluate('extrema(sin(x), x, range: -6..6)').value
+                as ListValue;
+        // On [-6, 6], sin(x) has extrema at -3*pi/2, -pi/2, pi/2, 3*pi/2.
+        check(sinExtrema.elements.length).equals(4);
+
+        final outOfRange =
+            eval.evaluate('extrema(x^3 - 300*x, x, range: -3..3)').value
+                as ListValue;
+        check(outOfRange.elements).isEmpty;
+      },
+    );
+
+    test('preserves empty string on blank input override and parses multi-line parens', () {
+      final eval = NotebookEvaluator();
+      final res = eval.evaluate(
+        "rel := input('', label: 'Constraint')",
+        controlOverrides: const {'rel': ''},
+      );
+      final inp = res.value as InputValue;
+      check(inp.evaluated).equals(const StringValue(''));
+      check(eval.env.variables['rel']).equals(const StringValue(''));
+
+      final multi = eval.evaluate('(\n  2 + 3\n) * 4').value;
+      check(multi).equals(ExprValue(IntegerNumber.of(20)));
+    });
   });
 }

@@ -41,14 +41,17 @@ final class EngineClient {
   final Map<int, Completer<Map<String, Object?>>> _pending = {};
 
   bool _controlInFlight = false;
-  ({
-    String uid,
-    String key,
-    Object? value,
-    bool recordUndo,
-    Completer<void> done,
-  })?
-  _pendingControl;
+  final Map<
+    (String, String),
+    ({
+      String uid,
+      String key,
+      Object? value,
+      bool recordUndo,
+      Completer<void> done,
+    })
+  >
+  _pendingControls = {};
 
   Timer? _busyTicker;
   Timer? _timeoutTimer;
@@ -81,6 +84,7 @@ final class EngineClient {
         }
         final eventType = res['type'] as String?;
         if (eventType == 'importInit') {
+          _resetTimeout();
           final snapshot = res['snapshot'] as Map<String, Object?>?;
           if (snapshot != null) {
             document.loadFromJson(snapshot);
@@ -89,6 +93,7 @@ final class EngineClient {
           return;
         }
         if (eventType == 'cellProgress') {
+          _resetTimeout();
           final cellJson = res['cell'] as Map<String, Object?>?;
           if (cellJson != null) {
             document.applyCellProgress(cellJson);
@@ -103,7 +108,9 @@ final class EngineClient {
         }
         final completer = id == null ? null : _pending.remove(id);
         if (completer != null) {
-          _stopBusy();
+          if (_pending.isEmpty) {
+            _stopBusy();
+          }
           completer.complete(res);
         }
       }).toJS;
@@ -135,6 +142,14 @@ final class EngineClient {
     );
   }
 
+  void _resetTimeout() {
+    final timeoutMs = env.settings.timeoutMs;
+    _timeoutTimer?.cancel();
+    if (timeoutMs > 0) {
+      _timeoutTimer = Timer(Duration(milliseconds: timeoutMs), cancel);
+    }
+  }
+
   void _startBusy(int timeoutMs, {bool silent = false}) {
     _isBusy = true;
     _busyStopwatch = Stopwatch()..start();
@@ -164,7 +179,17 @@ final class EngineClient {
     onBusyStateChanged?.call(false, 0);
   }
 
+  void _clearPendingControls() {
+    if (_pendingControls.isEmpty) return;
+    final items = _pendingControls.values.toList();
+    _pendingControls.clear();
+    for (final item in items) {
+      if (!item.done.isCompleted) item.done.complete();
+    }
+  }
+
   void _failPending(String message) {
+    _clearPendingControls();
     _stopBusy();
     final entries = _pending.values.toList();
     _pending.clear();
@@ -192,7 +217,7 @@ final class EngineClient {
 
     if (!_workerAvailable || _worker == null) {
       final res = _local.handle(req);
-      _applyResponse(res, liveControl: liveControl);
+      _applyResponse(res, liveControl: liveControl, fromLocal: true);
       return res;
     }
 
@@ -206,14 +231,20 @@ final class EngineClient {
     return res;
   }
 
-  void _applyResponse(Map<String, Object?> res, {bool liveControl = false}) {
+  void _applyResponse(
+    Map<String, Object?> res, {
+    bool liveControl = false,
+    bool fromLocal = false,
+  }) {
     if (res['ok'] != true) return;
-    final snapshot = res['snapshot'] as Map<String, Object?>?;
-    final delta = res['delta'] as Map<String, Object?>?;
-    if (snapshot != null) {
-      document.loadFromJson(snapshot);
-    } else if (delta != null) {
-      document.applyDelta(delta);
+    if (!fromLocal) {
+      final snapshot = res['snapshot'] as Map<String, Object?>?;
+      final delta = res['delta'] as Map<String, Object?>?;
+      if (snapshot != null) {
+        document.loadFromJson(snapshot);
+      } else if (delta != null) {
+        document.applyDelta(delta);
+      }
     }
     _canUndo = res['canUndo'] as bool? ?? _canUndo;
     _canRedo = res['canRedo'] as bool? ?? _canRedo;
@@ -242,13 +273,14 @@ final class EngineClient {
     bool recordUndo = false,
   }) {
     if (_controlInFlight) {
-      final prev = _pendingControl;
+      final compositeKey = (uid, key);
+      final prev = _pendingControls.remove(compositeKey);
       final mergedUndo = recordUndo || (prev?.recordUndo ?? false);
       if (prev != null && !prev.done.isCompleted) {
         prev.done.complete();
       }
       final done = Completer<void>();
-      _pendingControl = (
+      _pendingControls[compositeKey] = (
         uid: uid,
         key: key,
         value: value,
@@ -276,9 +308,9 @@ final class EngineClient {
       }, !recordUndo);
     } finally {
       _controlInFlight = false;
-      final next = _pendingControl;
-      if (next != null) {
-        _pendingControl = null;
+      if (_pendingControls.isNotEmpty) {
+        final nextKey = _pendingControls.keys.first;
+        final next = _pendingControls.remove(nextKey)!;
         unawaited(
           _dispatchControl(
             next.uid,
@@ -296,12 +328,16 @@ final class EngineClient {
   Future<void> updateControls(
     List<({String? uid, String key, Object? value})> updates, {
     bool recordUndo = true,
-  }) => _request('updateControls', {
-    'recordUndo': recordUndo,
-    'updates': [
-      for (final u in updates) {'uid': ?u.uid, 'key': u.key, 'value': u.value},
-    ],
-  });
+  }) {
+    _clearPendingControls();
+    return _request('updateControls', {
+      'recordUndo': recordUndo,
+      'updates': [
+        for (final u in updates)
+          {'uid': ?u.uid, 'key': u.key, 'value': u.value},
+      ],
+    });
+  }
 
   Future<String?> insertMarkdown(String source, {int? index}) async {
     final res = await _request('insertMarkdown', {
@@ -328,23 +364,36 @@ final class EngineClient {
 
   Future<void> recomputeAll() => _request('recomputeAll');
 
-  Future<void> importMarkdown(String markdown) =>
-      _request('importMarkdown', {'markdown': markdown});
+  Future<void> importMarkdown(String markdown) {
+    _clearPendingControls();
+    return _request('importMarkdown', {'markdown': markdown});
+  }
 
   Future<String> exportMarkdown() async {
     final res = await _request('exportMarkdown');
     return res['markdown'] as String? ?? document.toMarkdown();
   }
 
-  Future<void> loadSnapshot(Map<String, Object?> snapshot) =>
-      _request('loadSnapshot', {'snapshot': snapshot});
+  Future<void> loadSnapshot(Map<String, Object?> snapshot) {
+    _clearPendingControls();
+    return _request('loadSnapshot', {'snapshot': snapshot});
+  }
 
-  Future<void> undo() => _request('undo');
+  Future<void> undo() {
+    _clearPendingControls();
+    return _request('undo');
+  }
 
-  Future<void> redo() => _request('redo');
+  Future<void> redo() {
+    _clearPendingControls();
+    return _request('redo');
+  }
 
   Future<void> updateSettings(NotebookSettings settings) =>
       _request('updateSettings', {'settings': settings.toJson()});
 
-  Future<void> clearSession() => _request('clearSession');
+  Future<void> clearSession() {
+    _clearPendingControls();
+    return _request('clearSession');
+  }
 }

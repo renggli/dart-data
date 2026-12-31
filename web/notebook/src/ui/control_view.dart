@@ -205,6 +205,16 @@ final class _SliderEntry implements _ControlEntry {
 
     _syncResetVisibility();
 
+    _rangeInput.onpointerdown = ((web.PointerEvent _) {
+      _isDragging = true;
+    }).toJS;
+    _rangeInput.onpointerup = ((web.PointerEvent _) {
+      _isDragging = false;
+    }).toJS;
+    _rangeInput.onpointercancel = ((web.PointerEvent _) {
+      _isDragging = false;
+    }).toJS;
+
     _rangeInput.oninput = ((web.Event _) {
       final parsed = double.tryParse(_rangeInput.value);
       if (parsed == null || !parsed.isFinite) return;
@@ -213,9 +223,11 @@ final class _SliderEntry implements _ControlEntry {
     }).toJS;
 
     _rangeInput.onchange = ((web.Event _) {
+      _isDragging = false;
       final parsed = double.tryParse(_rangeInput.value);
       if (parsed == null || !parsed.isFinite) return;
       _rafPending = false;
+      _queuedValue = null;
       onChanged(_current.key, parsed, recordUndo: true);
     }).toJS;
 
@@ -232,9 +244,12 @@ final class _SliderEntry implements _ControlEntry {
 
     _resetBtn.onclick = ((web.MouseEvent e) {
       e.stopPropagation();
+      _isDragging = false;
+      _rafPending = false;
+      _queuedValue = null;
       _rangeInput.value = '${_current.defaultValue}';
       _numberInput.value = formatRealDigits(_current.defaultValue, _lastDigits);
-      onChanged(_current.key, _current.defaultValue, recordUndo: true);
+      onChanged(_current.key, null, recordUndo: true);
     }).toJS;
 
     _lastDigits = digits;
@@ -244,6 +259,7 @@ final class _SliderEntry implements _ControlEntry {
   onChanged;
   SliderValue _current;
   int _lastDigits = 10;
+  bool _isDragging = false;
   bool _rafPending = false;
   double? _queuedValue;
 
@@ -311,7 +327,7 @@ final class _SliderEntry implements _ControlEntry {
         ..max = '${s.max}'
         ..step = '${s.step}';
     }
-    if (boundsChanged || web.document.activeElement != _rangeInput) {
+    if (boundsChanged || !_isDragging) {
       _rangeInput.value = '${s.value}';
     }
     if (boundsChanged || web.document.activeElement != _numberInput) {
@@ -702,9 +718,7 @@ final class _SelectEntry implements _ControlEntry {
       if (optionsChanged) {
         _populateSelect(s);
       }
-      if (optionsChanged || web.document.activeElement != _select) {
-        _select!.value = '${s.selectedIndex}';
-      }
+      _select!.value = '${s.selectedIndex}';
     }
     _syncResetVisibility();
   }

@@ -795,10 +795,12 @@ final class LeftSidebar {
 
       final stateList = createDiv(className: 'nb-session-list');
       for (final entry in env.variables.entries) {
+        final raw = entry.value.toCanonicalText();
+        final summary = raw.length > 96 ? '${raw.substring(0, 93)}...' : raw;
         stateList.append(
           createDiv(
             className: 'nb-session-item',
-            text: '${entry.key} := ${entry.value.toCanonicalText()}',
+            text: '${entry.key} := $summary',
           ),
         );
       }

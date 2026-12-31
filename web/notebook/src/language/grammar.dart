@@ -323,10 +323,10 @@ final class CalcGrammar {
       ..primitive(_htrim(identOrCall))
       ..primitive(_htrim(bracketLiteral));
 
-    // Parentheses
+    // Parentheses (allow internal line breaks like calls and brackets)
     builder.wrapper(
-      _htrim(char('(')),
-      _htrim(char(')')),
+      seq3(_hSpace, char('('), _anyTrivia),
+      seq3(_anyTrivia, char(')'), _hSpace),
       (_, value, _) => value,
     );
 

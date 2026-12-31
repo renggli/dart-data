@@ -163,6 +163,7 @@ final class WorkerDispatcher {
     if (rawUpdates.isEmpty) return _deltaPayload(const {});
 
     final touchedCells = <MathCell>{};
+    final explicitKeysByUid = <String, Set<String>>{};
     for (final raw in rawUpdates) {
       final map = (raw! as Map).cast<String, Object?>();
       final uid = map['uid'] as String?;
@@ -181,33 +182,20 @@ final class WorkerDispatcher {
       } else {
         target.controlValues[key] = value;
       }
+      explicitKeysByUid.putIfAbsent(target.uid, () => <String>{}).add(key);
       touchedCells.add(target);
     }
 
     if (touchedCells.isEmpty) return _deltaPayload(const {});
 
-    // Evaluate all touched cells in document order, then propagate once.
-    final orderedTouched = <MathCell>[
-      for (final c in document.cells)
-        if (c is MathCell && touchedCells.contains(c)) c,
-    ];
-    var anyAssumptionsChanged = false;
-    final extraChangedSymbols = <String>{};
-    final extraChangedResults = <int>{};
-    for (final cell in orderedTouched) {
-      final changed = _evaluateMathCell(cell);
-      if (changed) anyAssumptionsChanged = true;
-      extraChangedResults.add(cell.id);
-      extraChangedSymbols
-        ..addAll(cell.assignedSymbols)
-        ..addAll(cell.definedFunctions);
-    }
+    // Evaluate all touched cells and their dependents in topological order so
+    // intermediate cells between two updated control cells run before the
+    // downstream control cell (preserving explicit overrides without premature
+    // pruning or stale bounds).
     final changedUids = _propagateDependents(
-      origins: orderedTouched,
-      extraChangedSymbols: extraChangedSymbols,
-      extraChangedResults: extraChangedResults,
-      assumptionsChanged: anyAssumptionsChanged,
-    )..addAll(orderedTouched.map((c) => c.uid));
+      forcedUids: {for (final c in touchedCells) c.uid},
+      explicitControlKeysByUid: explicitKeysByUid,
+    );
     return _deltaPayload(changedUids);
   }
 
@@ -225,20 +213,69 @@ final class WorkerDispatcher {
     return null;
   }
 
-  bool _evaluateMathCell(MathCell cell, {bool forceApprox = false}) {
+  Map<String, String> _extractSliderLabels(CalcValue? value) {
+    final labels = <String, String>{};
+    if (value case final SliderValue s) {
+      labels[s.key] = s.label ?? s.symbol ?? s.key;
+    } else if (value case ControlGroupValue(:final controls)) {
+      for (final ctrl in controls) {
+        if (ctrl is SliderValue) {
+          labels[ctrl.key] = ctrl.label ?? ctrl.symbol ?? ctrl.key;
+        }
+      }
+    }
+    return labels;
+  }
+
+  bool _evaluateMathCell(
+    MathCell cell, {
+    bool forceApprox = false,
+    bool resetRelabeledSliders = false,
+    Set<String> keepOverrideKeys = const {},
+  }) {
     final prevAssumptions = document.env.settings.toAssumptions();
     final prevCellVars = Map<String, VariableAssumption>.of(
       cell.assumedVariables,
     );
     final prevCellRels = List<Relational>.of(cell.assumedRelations);
+    final prevSliderLabels =
+        resetRelabeledSliders && cell.controlValues.isNotEmpty
+        ? _extractSliderLabels(cell.value)
+        : const <String, String>{};
 
-    final res = _evaluator.evaluate(
+    var res = _evaluator.evaluate(
       cell.source,
       lookupResult: document.lookupResult,
       forceApprox: forceApprox,
       currentMathId: cell.id,
       controlOverrides: cell.controlValues,
     );
+
+    if (resetRelabeledSliders && prevSliderLabels.isNotEmpty) {
+      final nextSliderLabels = _extractSliderLabels(res.value);
+      final staleSliderKeys = <String>[];
+      for (final entry in nextSliderLabels.entries) {
+        final key = entry.key;
+        if (keepOverrideKeys.contains(key)) continue;
+        if (!cell.controlValues.containsKey(key)) continue;
+        final prevLabel = prevSliderLabels[key];
+        if (prevLabel != null && prevLabel != entry.value) {
+          staleSliderKeys.add(key);
+        }
+      }
+      if (staleSliderKeys.isNotEmpty) {
+        for (final key in staleSliderKeys) {
+          cell.controlValues.remove(key);
+        }
+        res = _evaluator.evaluate(
+          cell.source,
+          lookupResult: document.lookupResult,
+          forceApprox: forceApprox,
+          currentMathId: cell.id,
+          controlOverrides: cell.controlValues,
+        );
+      }
+    }
 
     cell
       ..value = res.value
@@ -258,12 +295,21 @@ final class WorkerDispatcher {
         if (!cell.assumedVariables.containsKey(k)) k,
     };
     final touchedVars = {...removedVars, ...cell.assumedVariables.keys};
-    final relationsTouched =
-        prevCellRels.isNotEmpty || cell.assumedRelations.isNotEmpty;
-    if (touchedVars.isNotEmpty || relationsTouched) {
+    final removedRels = [
+      for (final r in prevCellRels)
+        if (!cell.assumedRelations.contains(r)) r,
+    ];
+    final addedRels = [
+      for (final r in cell.assumedRelations)
+        if (!prevCellRels.contains(r)) r,
+    ];
+    if (touchedVars.isNotEmpty ||
+        removedRels.isNotEmpty ||
+        addedRels.isNotEmpty) {
       _syncCellAssumptions(
         touchedVars: touchedVars,
-        rebuildRelations: relationsTouched,
+        removedRelations: removedRels,
+        addedRelations: addedRels,
       );
     }
     return prevAssumptions != document.env.settings.toAssumptions();
@@ -271,9 +317,14 @@ final class WorkerDispatcher {
 
   bool _syncCellAssumptions({
     Set<String> touchedVars = const {},
-    bool rebuildRelations = false,
+    List<Relational> removedRelations = const [],
+    List<Relational> addedRelations = const [],
   }) {
-    if (touchedVars.isEmpty && !rebuildRelations) return false;
+    if (touchedVars.isEmpty &&
+        removedRelations.isEmpty &&
+        addedRelations.isEmpty) {
+      return false;
+    }
     final prevAssumptions = document.env.settings.toAssumptions();
     var nextVars = document.env.settings.variableAssumptions;
     if (touchedVars.isNotEmpty) {
@@ -293,14 +344,18 @@ final class WorkerDispatcher {
       nextVars = map;
     }
     var nextRels = document.env.settings.assumedRelations;
-    if (rebuildRelations) {
-      final rels = <Relational>[];
-      for (final c in document.cells) {
-        if (c is MathCell && c.assumedRelations.isNotEmpty) {
-          for (final rel in c.assumedRelations) {
-            if (!rels.contains(rel)) rels.add(rel);
-          }
+    if (removedRelations.isNotEmpty || addedRelations.isNotEmpty) {
+      final rels = List<Relational>.of(nextRels);
+      for (final rel in removedRelations) {
+        final stillOwned = document.cells.any(
+          (c) => c is MathCell && c.assumedRelations.contains(rel),
+        );
+        if (!stillOwned) {
+          rels.remove(rel);
         }
+      }
+      for (final rel in addedRelations) {
+        if (!rels.contains(rel)) rels.add(rel);
       }
       nextRels = rels;
     }
@@ -357,6 +412,8 @@ final class WorkerDispatcher {
   Set<String> _propagateDependents({
     MathCell? origin,
     List<MathCell> origins = const [],
+    Set<String> forcedUids = const {},
+    Map<String, Set<String>> explicitControlKeysByUid = const {},
     Set<String> extraChangedSymbols = const {},
     Set<int> extraChangedResults = const {},
     bool assumptionsChanged = false,
@@ -450,6 +507,9 @@ final class WorkerDispatcher {
     for (final uid in selfCycleOrigins) {
       enqueue(uid);
     }
+    for (final uid in forcedUids) {
+      if (idxByUid.containsKey(uid)) enqueue(uid);
+    }
     for (final o in originList) {
       for (final nextUid in consumersOf[o.uid]!) {
         if (!originUids.contains(nextUid)) {
@@ -457,10 +517,11 @@ final class WorkerDispatcher {
         }
       }
     }
-    if (extraChangedSymbols.isNotEmpty) {
+    if (extraChangedSymbols.isNotEmpty || extraChangedResults.isNotEmpty) {
       for (final c in mathCells) {
         if (!originUids.contains(c.uid) &&
-            c.referencedSymbols.any(extraChangedSymbols.contains)) {
+            (c.referencedSymbols.any(extraChangedSymbols.contains) ||
+                c.referencedResults.any(extraChangedResults.contains))) {
           enqueue(c.uid);
         }
       }
@@ -522,7 +583,11 @@ final class WorkerDispatcher {
       if (cell.source.trim().isNotEmpty) {
         final prevAssigned = Set<String>.of(cell.assignedSymbols);
         final prevDefined = Set<String>.of(cell.definedFunctions);
-        final cellAssumedChanged = _evaluateMathCell(cell);
+        final cellAssumedChanged = _evaluateMathCell(
+          cell,
+          resetRelabeledSliders: true,
+          keepOverrideKeys: explicitControlKeysByUid[uid] ?? const {},
+        );
         changedResults.add(cell.id);
         changedSymbols
           ..addAll(prevAssigned)
@@ -680,7 +745,7 @@ final class WorkerDispatcher {
               moved.assumedRelations.isNotEmpty) &&
           _syncCellAssumptions(
             touchedVars: moved.assumedVariables.keys.toSet(),
-            rebuildRelations: moved.assumedRelations.isNotEmpty,
+            addedRelations: moved.assumedRelations,
           );
       final touchedSymbols = <String>{
         ...moved.assignedSymbols,
@@ -751,14 +816,15 @@ final class WorkerDispatcher {
     final removedAssumed = removed is MathCell
         ? Set<String>.of(removed.assumedVariables.keys)
         : const <String>{};
-    final removedHadRels =
-        removed is MathCell && removed.assumedRelations.isNotEmpty;
+    final removedRels = removed is MathCell
+        ? List<Relational>.of(removed.assumedRelations)
+        : const <Relational>[];
 
     document.deleteCell(uid);
     _removeOrphanedBindings(removedSymbols, removedFunctions);
     final assumptionsChanged = _syncCellAssumptions(
       touchedVars: removedAssumed,
-      rebuildRelations: removedHadRels,
+      removedRelations: removedRels,
     );
 
     if (removed is MathCell) {
@@ -793,8 +859,9 @@ final class WorkerDispatcher {
     final removedAssumed = existing is MathCell
         ? Set<String>.of(existing.assumedVariables.keys)
         : const <String>{};
-    final removedHadRels =
-        existing is MathCell && existing.assumedRelations.isNotEmpty;
+    final removedRels = existing is MathCell
+        ? List<Relational>.of(existing.assumedRelations)
+        : const <Relational>[];
 
     final converted = document.convertCellType(uid);
     if (converted is MathCell && converted.source.trim().isNotEmpty) {
@@ -807,8 +874,11 @@ final class WorkerDispatcher {
       _removeOrphanedBindings(removedSymbols, removedFunctions);
       final assumptionsChanged = _syncCellAssumptions(
         touchedVars: removedAssumed,
-        rebuildRelations: removedHadRels,
+        removedRelations: removedRels,
       );
+      if (converted is MarkdownCell) {
+        _refreshMarkdownCell(converted);
+      }
       _propagateDependents(
         extraChangedSymbols: {...removedSymbols, ...removedFunctions},
         extraChangedResults: {existing.id},

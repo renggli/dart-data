@@ -491,6 +491,7 @@ final List<Command> calculusCommands = [
         expr,
         v,
         range: range,
+        filterSymbolicToRange: args.has('range'),
         kind: kind,
         assumptions: ctx.assumptions,
       );
@@ -609,6 +610,7 @@ CalcValue _computeExtrema(
   Expr expr,
   String v, {
   required ({double start, double end}) range,
+  required bool filterSymbolicToRange,
   required String kind,
   required Assumptions assumptions,
 }) {
@@ -629,7 +631,13 @@ CalcValue _computeExtrema(
 
   void classifyCandidate(Expr xExpr) {
     final xNum = exprToDouble(xExpr);
-    if (xNum != null && (!xNum.isFinite || isDup(xNum))) return;
+    if (xNum != null) {
+      if (!xNum.isFinite || isDup(xNum)) return;
+      if (filterSymbolicToRange &&
+          (xNum < range.start - 1e-9 || xNum > range.end + 1e-9)) {
+        return;
+      }
+    }
     final yExpr = expr.substitute(v, xExpr).simplify(assumptions: assumptions);
     final d2Expr = d2f.substitute(v, xExpr).simplify(assumptions: assumptions);
     final d2Num = exprToDouble(d2Expr);
@@ -675,8 +683,10 @@ CalcValue _computeExtrema(
     // Fall through to numeric search.
   }
 
-  // 2. Numeric bracketed root search fallback when symbolic produced none
-  if (results.isEmpty && expr.freeVariables.difference({v}).isEmpty) {
+  // 2. Numeric bracketed root search within [range.start, range.end] to pick
+  // up periodic or transcendental extrema missed by principal-branch symbolic
+  // solvers (deduplicated against exact symbolic candidates above).
+  if (expr.freeVariables.difference({v}).isEmpty) {
     try {
       final fFn = expr.toFunction1D(v);
       final dfFn = df.toFunction1D(v);

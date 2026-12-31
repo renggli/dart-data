@@ -14,9 +14,7 @@ final class PlotView {
   new(this.plot, {double? initialHeight, this.onHeightChanged}) {
     root = createDiv(className: 'nb-plot');
 
-    if (plot.title != null && plot.title!.isNotEmpty) {
-      root.append(createDiv(className: 'nb-plot-title', text: plot.title));
-    }
+    _syncTitle(plot.title);
 
     final defaultH = (plot.height ?? (plot.is3d ? 340.0 : 300.0)).clamp(
       minHeight,
@@ -47,20 +45,44 @@ final class PlotView {
   /// Root DOM element mounted inside the cell output.
   late final web.HTMLDivElement root;
 
+  web.HTMLDivElement? _titleEl;
   late final GraphWidget _widget;
 
   double get height => _widget.height;
 
+  void _syncTitle(String? title) {
+    if (title != null && title.isNotEmpty) {
+      final el = _titleEl;
+      if (el != null) {
+        el.textContent = title;
+      } else {
+        final created = createDiv(className: 'nb-plot-title', text: title);
+        _titleEl = created;
+        if (root.firstChild != null) {
+          root.insertBefore(created, root.firstChild);
+        } else {
+          root.append(created);
+        }
+      }
+    } else if (_titleEl != null) {
+      _titleEl!.remove();
+      _titleEl = null;
+    }
+  }
+
   /// Updates the mounted graph widget in-place when [nextPlot] shares the same
-  /// dimensionality and title, returning `false` if a full rebuild is needed.
+  /// plot kind, returning `false` if a full rebuild is needed.
   bool update(PlotValue nextPlot) {
-    if (nextPlot.plotKind != plot.plotKind || nextPlot.title != plot.title) {
+    if (nextPlot.plotKind != plot.plotKind) {
       return false;
     }
     if (nextPlot == plot) return true;
     final prevPlot = plot;
     final prevHeight = plot.height;
     plot = nextPlot;
+    if (nextPlot.title != prevPlot.title) {
+      _syncTitle(nextPlot.title);
+    }
     if (nextPlot.height != prevHeight && nextPlot.height != null) {
       _widget.setHeight(nextPlot.height!.clamp(minHeight, maxHeight));
     }

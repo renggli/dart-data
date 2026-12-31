@@ -51,6 +51,8 @@ final class NotebookApp {
   bool _appMode = false;
   bool _suppressAutoSave = false;
   Timer? _saveDebounceTimer;
+  int _progressCompleted = 0;
+  int _progressTotal = 0;
 
   bool get _isRightOpen =>
       web.document.body?.classList.contains('nb-right-open') ?? false;
@@ -795,18 +797,24 @@ final class NotebookApp {
   }
 
   void _onProgressChanged(int completed, int total) {
+    _progressCompleted = completed;
+    _progressTotal = total;
     _busyBadge.style.display = 'inline-flex';
     _busyBadge.textContent = 'Evaluating $completed/$total · Cancel';
   }
 
   void _onBusyChanged(bool isBusy, int elapsedMs) {
     if (!isBusy) {
+      _progressCompleted = 0;
+      _progressTotal = 0;
       _busyBadge.style.display = 'none';
       return;
     }
     _busyBadge.style.display = 'inline-flex';
-    _busyBadge.textContent =
-        'Computing (${(elapsedMs / 1000).toStringAsFixed(1)}s) · Cancel';
+    final secs = (elapsedMs / 1000).toStringAsFixed(1);
+    _busyBadge.textContent = _progressTotal > 0
+        ? 'Evaluating $_progressCompleted/$_progressTotal (${secs}s) · Cancel'
+        : 'Computing (${secs}s) · Cancel';
   }
 
   void _onStateUpdated({bool liveControl = false}) {
