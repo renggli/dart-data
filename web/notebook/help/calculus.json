@@ -297,19 +297,5 @@
       { "code": "curl([-y, x, 0], [x, y, z])", "explanation": "Computes the curl of a uniform rotation field, yielding [0, 0, 2]." }
     ],
     "related": ["divergence", "vectorfield3d", "cross"]
-  },
-  {
-    "name": "analyze",
-    "summary": "Analyzes a univariate expression (roots, derivative, integral).",
-    "description": "Produces a structured textual summary of a univariate function showing f(x), its first and second derivatives, and its symbolic roots.",
-    "returns": "Formatted informational summary (`InfoValue`).",
-    "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Univariate expression to inspect." },
-      { "name": "var", "kind": "positional", "required": false, "type": "symbol", "description": "Variable of analysis. Inferred automatically when omitted." }
-    ],
-    "examples": [
-      { "code": "analyze(x^3 - 3*x, x)", "explanation": "Displays derivatives and exact roots (-sqrt(3), 0, sqrt(3))." }
-    ],
-    "related": ["diff", "solve", "plot"]
   }
 ]

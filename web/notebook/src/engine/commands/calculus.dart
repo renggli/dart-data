@@ -490,29 +490,4 @@ final List<Command> calculusCommands = [
       return VectorValue(field.curl(vars, assumptions: ctx.assumptions));
     },
   ),
-  Command(
-    name: 'analyze',
-    category: CommandCategory.calculus,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('expr'),
-        ParamSpec.optional('var', type: ParamType.symbol),
-      ],
-    ),
-    doc: 'Analyzes a univariate expression (roots, derivative, integral).',
-    examples: ['analyze(x^3 - 3*x, x)'],
-    run: (args, ctx) {
-      final expr = args.expr('expr');
-      final v = inferVariable(expr, args.symbolOrNull('var'));
-      final df = expr.derivative(v).simplify(assumptions: ctx.assumptions);
-      final d2f = df.derivative(v).simplify(assumptions: ctx.assumptions);
-      final roots = expr.solve(v, assumptions: ctx.assumptions);
-      final buf = StringBuffer()
-        ..writeln('f($v) = $expr')
-        ..writeln('df/d$v = $df')
-        ..writeln('d^2f/d$v^2 = $d2f')
-        ..write('roots: ${roots.isEmpty ? 'none found' : roots.join(', ')}');
-      return InfoValue(buf.toString(), title: 'Function Analysis');
-    },
-  ),
 ];
