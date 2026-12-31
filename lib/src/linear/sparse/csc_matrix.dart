@@ -6,6 +6,7 @@ import '../operator.dart';
 import '../vector.dart';
 import 'coo_matrix.dart';
 import 'csr_matrix.dart';
+import 'sparse_utils.dart';
 
 /// Compressed Sparse Column (CSC) matrix.
 ///
@@ -170,53 +171,14 @@ final class CscMatrix<T> implements LinearOperator<T> {
   }
 
   @override
-  Vector<T> applyTranspose(Vector<T> x) {
-    if (rowCount != x.length) {
-      throw ArgumentError(
-        'Vector length (${x.length}) must match rowCount ($rowCount)',
-      );
-    }
-    final field = type.field;
-    final res = Vector<T>.filled(
-      columnCount,
-      field.additiveIdentity,
-      type: type,
-    );
-    final xContig = x.tensor.isContiguous;
-    final xData = x.tensor.data;
-    final xOffset = x.tensor.offset;
-
-    for (var j = 0; j < columnCount; j++) {
-      final start = columnPointers[j];
-      final end = columnPointers[j + 1];
-      var sum = field.additiveIdentity;
-      if (xContig) {
-        for (var ptr = start; ptr < end; ptr++) {
-          sum = field.add(
-            sum,
-            field.mul(values[ptr], xData[xOffset + rowIndices[ptr]]),
-          );
-        }
-      } else {
-        for (var ptr = start; ptr < end; ptr++) {
-          sum = field.add(
-            sum,
-            field.mul(values[ptr], x.getUnchecked(rowIndices[ptr])),
-          );
-        }
-      }
-      res.setUnchecked(j, sum);
-    }
-    return res;
-  }
+  Vector<T> applyTranspose(Vector<T> x) => _applyAdjoint(x, conjugate: false);
 
   @override
-  Vector<T> applyConjugateTranspose(Vector<T> x) {
-    if (rowCount != x.length) {
-      throw ArgumentError(
-        'Vector length (${x.length}) must match rowCount ($rowCount)',
-      );
-    }
+  Vector<T> applyConjugateTranspose(Vector<T> x) =>
+      _applyAdjoint(x, conjugate: true);
+
+  Vector<T> _applyAdjoint(Vector<T> x, {required bool conjugate}) {
+    checkSparseVectorLength(rowCount, x.length, 'rowCount');
     final field = type.field;
     final res = Vector<T>.filled(
       columnCount,
@@ -233,23 +195,13 @@ final class CscMatrix<T> implements LinearOperator<T> {
       var sum = field.additiveIdentity;
       if (xContig) {
         for (var ptr = start; ptr < end; ptr++) {
-          sum = field.add(
-            sum,
-            field.mul(
-              field.conjugate(values[ptr]),
-              xData[xOffset + rowIndices[ptr]],
-            ),
-          );
+          final v = conjugate ? field.conjugate(values[ptr]) : values[ptr];
+          sum = field.add(sum, field.mul(v, xData[xOffset + rowIndices[ptr]]));
         }
       } else {
         for (var ptr = start; ptr < end; ptr++) {
-          sum = field.add(
-            sum,
-            field.mul(
-              field.conjugate(values[ptr]),
-              x.getUnchecked(rowIndices[ptr]),
-            ),
-          );
+          final v = conjugate ? field.conjugate(values[ptr]) : values[ptr];
+          sum = field.add(sum, field.mul(v, x.getUnchecked(rowIndices[ptr])));
         }
       }
       res.setUnchecked(j, sum);

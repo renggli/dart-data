@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:more/number.dart' show Complex;
 
+import '../../shared/math.dart';
 import '../../tensor/layout.dart';
 import '../../tensor/tensor.dart';
 import '../../type/data_type.dart';
@@ -793,9 +794,7 @@ void _singleRealShiftStep(
     final a = work[k * size + k];
     final b = work[(k + 1) * size + k];
     if (b == 0.0) continue;
-    final r = _hypot(a, b);
-    final cs = a / r;
-    final sn = b / r;
+    final (:cs, :sn) = givensRotation(a, b);
     // Left multiply work rows (k, k+1).
     for (var j = k; j < size; j++) {
       final t1 = work[k * size + j];
@@ -1276,15 +1275,3 @@ double _dot(Float64List a, Float64List b) {
 }
 
 double _norm2(Float64List a) => math.sqrt(_dot(a, a));
-
-double _hypot(double a, double b) {
-  final aa = a.abs();
-  final bb = b.abs();
-  if (aa > bb) {
-    final r = bb / aa;
-    return aa * math.sqrt(1.0 + r * r);
-  }
-  if (bb == 0.0) return 0.0;
-  final r = aa / bb;
-  return bb * math.sqrt(1.0 + r * r);
-}

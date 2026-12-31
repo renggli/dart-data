@@ -1,0 +1,25 @@
+import 'dart:math' as math;
+
+/// Computes `sqrt(a^2 + b^2)` without spurious overflow or underflow.
+double hypot(double a, double b) {
+  final absA = a.abs();
+  final absB = b.abs();
+  if (absA.isInfinite || absB.isInfinite) return double.infinity;
+  if (absA.isNaN || absB.isNaN) return double.nan;
+  if (absA > absB) {
+    final ratio = absB / absA;
+    return absA * math.sqrt(1.0 + ratio * ratio);
+  }
+  if (absB == 0.0) return 0.0;
+  final ratio = absA / absB;
+  return absB * math.sqrt(1.0 + ratio * ratio);
+}
+
+/// Computes a Givens rotation `(cs, sn)` such that
+/// `[[cs, sn], [-sn, cs]] * [a, b]^T = [r, 0]^T`.
+({double cs, double sn}) givensRotation(double a, double b) {
+  if (b == 0.0) return (cs: 1.0, sn: 0.0);
+  if (a == 0.0) return (cs: 0.0, sn: b >= 0.0 ? 1.0 : -1.0);
+  final r = hypot(a, b);
+  return (cs: a / r, sn: b / r);
+}

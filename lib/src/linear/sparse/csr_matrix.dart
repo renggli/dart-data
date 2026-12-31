@@ -6,6 +6,7 @@ import '../operator.dart';
 import '../vector.dart';
 import 'coo_matrix.dart';
 import 'csc_matrix.dart';
+import 'sparse_utils.dart';
 
 /// Compressed Sparse Row (CSR) matrix.
 ///
@@ -219,40 +220,14 @@ final class CsrMatrix<T> implements LinearOperator<T> {
   }
 
   @override
-  Vector<T> applyTranspose(Vector<T> x) {
-    if (rowCount != x.length) {
-      throw ArgumentError(
-        'Vector length (${x.length}) must match rowCount ($rowCount)',
-      );
-    }
-    final field = type.field;
-    final res = Vector<T>.filled(
-      columnCount,
-      field.additiveIdentity,
-      type: type,
-    );
-    for (var i = 0; i < rowCount; i++) {
-      final xi = x.getUnchecked(i);
-      final start = rowPointers[i];
-      final end = rowPointers[i + 1];
-      for (var ptr = start; ptr < end; ptr++) {
-        final col = columnIndices[ptr];
-        res.setUnchecked(
-          col,
-          field.add(res.getUnchecked(col), field.mul(values[ptr], xi)),
-        );
-      }
-    }
-    return res;
-  }
+  Vector<T> applyTranspose(Vector<T> x) => _applyAdjoint(x, conjugate: false);
 
   @override
-  Vector<T> applyConjugateTranspose(Vector<T> x) {
-    if (rowCount != x.length) {
-      throw ArgumentError(
-        'Vector length (${x.length}) must match rowCount ($rowCount)',
-      );
-    }
+  Vector<T> applyConjugateTranspose(Vector<T> x) =>
+      _applyAdjoint(x, conjugate: true);
+
+  Vector<T> _applyAdjoint(Vector<T> x, {required bool conjugate}) {
+    checkSparseVectorLength(rowCount, x.length, 'rowCount');
     final field = type.field;
     final res = Vector<T>.filled(
       columnCount,
@@ -265,12 +240,10 @@ final class CsrMatrix<T> implements LinearOperator<T> {
       final end = rowPointers[i + 1];
       for (var ptr = start; ptr < end; ptr++) {
         final col = columnIndices[ptr];
+        final v = conjugate ? field.conjugate(values[ptr]) : values[ptr];
         res.setUnchecked(
           col,
-          field.add(
-            res.getUnchecked(col),
-            field.mul(field.conjugate(values[ptr]), xi),
-          ),
+          field.add(res.getUnchecked(col), field.mul(v, xi)),
         );
       }
     }

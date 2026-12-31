@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../../shared/math.dart';
 import '../../type/types/complex.dart';
 import '../blas/cblas_constants.dart';
 import '../utils/norm_accumulator.dart';
@@ -551,7 +552,7 @@ abstract final class LapackDart {
           if (++iter > 30) return false;
           var gVal = d[lIdx];
           var pVal = (d[lIdx + 1] - gVal) / (2.0 * e[lIdx]);
-          var rVal = _hypot(pVal, 1.0);
+          var rVal = hypot(pVal, 1.0);
           if (pVal < 0) rVal = -rVal;
           d[lIdx] = e[lIdx] / (pVal + rVal);
           d[lIdx + 1] = e[lIdx] * (pVal + rVal);
@@ -575,7 +576,7 @@ abstract final class LapackDart {
             sin2Val = sinVal;
             gVal = cosVal * e[i];
             hVal = cosVal * pVal;
-            rVal = _hypot(pVal, e[i]);
+            rVal = hypot(pVal, e[i]);
             e[i + 1] = sinVal * rVal;
             sinVal = e[i] / rVal;
             cosVal = pVal / rVal;
@@ -1393,7 +1394,7 @@ abstract final class LapackDart {
       final alpha = a[aOffset + k * lda + k];
       var tauK = 0.0;
       if (xNorm != 0.0) {
-        final norm = _hypot(alpha, xNorm);
+        final norm = hypot(alpha, xNorm);
         final beta = alpha >= 0.0 ? -norm : norm;
         tauK = (beta - alpha) / beta;
         final scale = 1.0 / (alpha - beta);
@@ -2372,9 +2373,9 @@ abstract final class LapackDart {
 
     for (var k = 0; k < n; k++) {
       var pivot = k;
-      var maxMag = _hypot(aWork[2 * (k * n + k)], aWork[2 * (k * n + k) + 1]);
+      var maxMag = hypot(aWork[2 * (k * n + k)], aWork[2 * (k * n + k) + 1]);
       for (var i = k + 1; i < n; i++) {
-        final mag = _hypot(aWork[2 * (i * n + k)], aWork[2 * (i * n + k) + 1]);
+        final mag = hypot(aWork[2 * (i * n + k)], aWork[2 * (i * n + k) + 1]);
         if (mag > maxMag) {
           maxMag = mag;
           pivot = i;
@@ -2508,7 +2509,7 @@ abstract final class LapackDart {
         final dst = 2 * (i * n + j);
         h[dst] = re;
         h[dst + 1] = im;
-        normAcc += _hypot(re, im);
+        normAcc += hypot(re, im);
       }
     }
 
@@ -2542,7 +2543,7 @@ abstract final class LapackDart {
     for (var k = 0; k < n - 2; k++) {
       var scale = 0.0;
       for (var i = k + 1; i < n; i++) {
-        final mag = _hypot(h[2 * (i * n + k)], h[2 * (i * n + k) + 1]);
+        final mag = hypot(h[2 * (i * n + k)], h[2 * (i * n + k) + 1]);
         if (mag > scale) scale = mag;
       }
       if (scale == 0.0) continue;
@@ -2556,7 +2557,7 @@ abstract final class LapackDart {
       final normX = scale * math.sqrt(sqSum);
       final x0Re = h[2 * ((k + 1) * n + k)];
       final x0Im = h[2 * ((k + 1) * n + k) + 1];
-      final ax0 = _hypot(x0Re, x0Im);
+      final ax0 = hypot(x0Re, x0Im);
       final uRe = ax0 == 0.0 ? 1.0 : x0Re / ax0;
       final uIm = ax0 == 0.0 ? 0.0 : x0Im / ax0;
 
@@ -2664,13 +2665,13 @@ abstract final class LapackDart {
     while (m > 0) {
       var l = m;
       while (l > 0) {
-        final sub = _hypot(h[2 * (l * n + l - 1)], h[2 * (l * n + l - 1) + 1]);
+        final sub = hypot(h[2 * (l * n + l - 1)], h[2 * (l * n + l - 1) + 1]);
         final diagSum =
-            _hypot(
+            hypot(
               h[2 * ((l - 1) * n + l - 1)],
               h[2 * ((l - 1) * n + l - 1) + 1],
             ) +
-            _hypot(h[2 * (l * n + l)], h[2 * (l * n + l) + 1]);
+            hypot(h[2 * (l * n + l)], h[2 * (l * n + l) + 1]);
         final tol = math.max(1e-300, eps * math.max(diagSum, normAcc));
         if (sub <= tol) {
           h[2 * (l * n + l - 1)] = 0.0;
@@ -2694,9 +2695,9 @@ abstract final class LapackDart {
       double muRe;
       double muIm;
       if (iter % 10 == 0) {
-        final s1 = _hypot(h[2 * (m * n + m - 1)], h[2 * (m * n + m - 1) + 1]);
+        final s1 = hypot(h[2 * (m * n + m - 1)], h[2 * (m * n + m - 1) + 1]);
         final s2 = m - 2 >= l
-            ? _hypot(
+            ? hypot(
                 h[2 * ((m - 1) * n + m - 2)],
                 h[2 * ((m - 1) * n + m - 2) + 1],
               )
@@ -2732,8 +2733,8 @@ abstract final class LapackDart {
         final r1Im = midIm + disc.im;
         final r2Re = midRe - disc.re;
         final r2Im = midIm - disc.im;
-        final d1 = _hypot(r1Re - dRe, r1Im - dIm);
-        final d2 = _hypot(r2Re - dRe, r2Im - dIm);
+        final d1 = hypot(r1Re - dRe, r1Im - dIm);
+        final d2 = hypot(r2Re - dRe, r2Im - dIm);
         if (d1 <= d2) {
           muRe = r1Re;
           muIm = r1Im;
@@ -2758,15 +2759,15 @@ abstract final class LapackDart {
         final xi = h[xIdx + 1];
         final yr = h[yIdx];
         final yi = h[yIdx + 1];
-        final ax = _hypot(xr, xi);
-        final ay = _hypot(yr, yi);
+        final ax = hypot(xr, xi);
+        final ay = hypot(yr, yi);
         if (ay == 0.0) {
           rotC[i] = 1.0;
           rotSRe[i] = 0.0;
           rotSIm[i] = 0.0;
           continue;
         }
-        final r = _hypot(ax, ay);
+        final r = hypot(ax, ay);
         final double c;
         final double sr;
         final double si;
@@ -2883,14 +2884,14 @@ abstract final class LapackDart {
           }
           var dRe = lamRe - h[2 * (i * n + i)];
           var dIm = lamIm - h[2 * (i * n + i) + 1];
-          if (_hypot(dRe, dIm) < smax) {
+          if (hypot(dRe, dIm) < smax) {
             dRe = smax;
             dIm = 0.0;
           }
           final div = _cdiv(sumRe, sumIm, dRe, dIm);
           yRe[i] = div.re;
           yIm[i] = div.im;
-          final mag = _hypot(div.re, div.im);
+          final mag = hypot(div.re, div.im);
           if (mag > 1e10) {
             final invScale = 1.0 / mag;
             for (var s = i; s <= k; s++) {
@@ -2949,14 +2950,14 @@ abstract final class LapackDart {
           }
           var dRe = cLamRe - h[2 * (i * n + i)];
           var dIm = cLamIm + h[2 * (i * n + i) + 1];
-          if (_hypot(dRe, dIm) < smax) {
+          if (hypot(dRe, dIm) < smax) {
             dRe = smax;
             dIm = 0.0;
           }
           final div = _cdiv(sumRe, sumIm, dRe, dIm);
           yRe[i] = div.re;
           yIm[i] = div.im;
-          final mag = _hypot(div.re, div.im);
+          final mag = hypot(div.re, div.im);
           if (mag > 1e10) {
             final invScale = 1.0 / mag;
             for (var s = k; s <= i; s++) {
@@ -2996,7 +2997,7 @@ abstract final class LapackDart {
   }
 
   static ({double re, double im}) _csqrt(double re, double im) {
-    final mag = _hypot(re, im);
+    final mag = hypot(re, im);
     if (mag == 0.0) return (re: 0.0, im: 0.0);
     if (re >= 0.0) {
       final r = math.sqrt(0.5 * (mag + re));
@@ -3022,18 +3023,6 @@ abstract final class LapackDart {
       final ratio = yr / yi;
       final denom = yi + ratio * yr;
       return (re: (ratio * xr + xi) / denom, im: (ratio * xi - xr) / denom);
-    }
-  }
-
-  static double _hypot(double a, double b) {
-    if (a.abs() > b.abs()) {
-      final ratio = b / a;
-      return a.abs() * math.sqrt(1 + ratio * ratio);
-    } else if (b != 0) {
-      final ratio = a / b;
-      return b.abs() * math.sqrt(1 + ratio * ratio);
-    } else {
-      return 0.0;
     }
   }
 }

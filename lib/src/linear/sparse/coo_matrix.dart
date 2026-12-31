@@ -4,6 +4,7 @@ import '../operator.dart';
 import '../vector.dart';
 import 'csc_matrix.dart';
 import 'csr_matrix.dart';
+import 'sparse_utils.dart';
 
 /// Coordinate format (COO) sparse matrix.
 ///
@@ -186,39 +187,14 @@ final class CooMatrix<T> implements LinearOperator<T> {
   }
 
   @override
-  Vector<T> applyTranspose(Vector<T> x) {
-    if (rowCount != x.length) {
-      throw ArgumentError(
-        'Vector length (${x.length}) must match rowCount ($rowCount)',
-      );
-    }
-    final field = type.field;
-    final res = Vector<T>.filled(
-      columnCount,
-      field.additiveIdentity,
-      type: type,
-    );
-    for (var k = 0; k < nonZeroCount; k++) {
-      final row = rowIndices[k];
-      final col = columnIndices[k];
-      res.setUnchecked(
-        col,
-        field.add(
-          res.getUnchecked(col),
-          field.mul(values[k], x.getUnchecked(row)),
-        ),
-      );
-    }
-    return res;
-  }
+  Vector<T> applyTranspose(Vector<T> x) => _applyAdjoint(x, conjugate: false);
 
   @override
-  Vector<T> applyConjugateTranspose(Vector<T> x) {
-    if (rowCount != x.length) {
-      throw ArgumentError(
-        'Vector length (${x.length}) must match rowCount ($rowCount)',
-      );
-    }
+  Vector<T> applyConjugateTranspose(Vector<T> x) =>
+      _applyAdjoint(x, conjugate: true);
+
+  Vector<T> _applyAdjoint(Vector<T> x, {required bool conjugate}) {
+    checkSparseVectorLength(rowCount, x.length, 'rowCount');
     final field = type.field;
     final res = Vector<T>.filled(
       columnCount,
@@ -228,12 +204,10 @@ final class CooMatrix<T> implements LinearOperator<T> {
     for (var k = 0; k < nonZeroCount; k++) {
       final row = rowIndices[k];
       final col = columnIndices[k];
+      final v = conjugate ? field.conjugate(values[k]) : values[k];
       res.setUnchecked(
         col,
-        field.add(
-          res.getUnchecked(col),
-          field.mul(field.conjugate(values[k]), x.getUnchecked(row)),
-        ),
+        field.add(res.getUnchecked(col), field.mul(v, x.getUnchecked(row))),
       );
     }
     return res;

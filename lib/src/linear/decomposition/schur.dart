@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:more/number.dart' show Complex;
 
+import '../../shared/math.dart';
 import '../../tensor/layout.dart';
 import '../../tensor/tensor.dart';
 import '../../type/data_type.dart';
@@ -515,7 +516,7 @@ _dlanv2(double a, double b, double c, double d) {
       z = p + (p >= 0.0 ? root : -root);
       a = d + z;
       d -= (bcmax / z) * bcmis;
-      final tau = _hypot(c, z);
+      final tau = hypot(c, z);
       cs = z / tau;
       sn = c / tau;
       b -= c;
@@ -523,7 +524,7 @@ _dlanv2(double a, double b, double c, double d) {
     } else {
       // Complex eigenvalues (or nearly equal real eigenvalues): equalize a & d.
       final sigma = b + c;
-      final tau = _hypot(sigma, temp);
+      final tau = hypot(sigma, temp);
       cs = math.sqrt(0.5 * (1.0 + sigma.abs() / tau));
       sn = -(p / (tau * cs)) * (sigma < 0.0 ? -1.0 : 1.0);
 
@@ -595,16 +596,4 @@ _dlanv2(double a, double b, double c, double d) {
     cs: cs,
     sn: sn,
   );
-}
-
-double _hypot(double a, double b) {
-  final aa = a.abs();
-  final bb = b.abs();
-  if (aa > bb) {
-    final r = bb / aa;
-    return aa * math.sqrt(1.0 + r * r);
-  }
-  if (bb == 0.0) return 0.0;
-  final r = aa / bb;
-  return bb * math.sqrt(1.0 + r * r);
 }

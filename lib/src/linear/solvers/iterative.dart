@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../../acceleration/utils/norm_accumulator.dart';
+import '../../shared/math.dart';
 import '../../type/data_type.dart';
 import '../operator.dart';
 import '../vector.dart';
@@ -328,14 +329,9 @@ Vector<T> _gmres<T>(
 
       final hkk = hessenberg[k][k];
       final hk1k = hessenberg[k + 1][k];
-      final denom = _hypot(hkk, hk1k);
-      if (denom > 0.0) {
-        cs[k] = hkk / denom;
-        sn[k] = hk1k / denom;
-      } else {
-        cs[k] = 1.0; // coverage:ignore-line
-        sn[k] = 0.0; // coverage:ignore-line
-      }
+      final g = givensRotation(hkk, hk1k);
+      cs[k] = g.cs;
+      sn[k] = g.sn;
 
       hessenberg[k][k] = cs[k] * hkk + sn[k] * hk1k;
       hessenberg[k + 1][k] = 0.0;
@@ -572,7 +568,7 @@ Vector<T> _minres<T>(
     epsln = sn * beta;
     dbar = -cs * beta;
 
-    final gamma = _hypot(gbar, beta);
+    final gamma = hypot(gbar, beta);
     if (gamma == 0.0) {
       converged = true;
       break;
@@ -691,13 +687,13 @@ Vector<T> _lsqr<T>(
       alpha = 0.0;
     }
 
-    final rhobar1 = damping > 0.0 ? _hypot(rhobar, damping) : rhobar;
+    final rhobar1 = damping > 0.0 ? hypot(rhobar, damping) : rhobar;
     final cs1 = rhobar1 == 0.0 ? 1.0 : rhobar / rhobar1;
     final sn1 = rhobar1 == 0.0 ? 0.0 : damping / rhobar1;
     final psi = sn1 * phibar;
     phibar = cs1 * phibar;
 
-    final rho = _hypot(rhobar1, beta);
+    final rho = hypot(rhobar1, beta);
     final cs = rho == 0.0 ? 1.0 : rhobar1 / rho;
     final sn = rho == 0.0 ? 0.0 : beta / rho;
     final theta = sn * alpha;
@@ -746,16 +742,4 @@ Vector<T> _lsqr<T>(
   }
 
   return x;
-}
-
-double _hypot(double a, double b) {
-  final absA = a.abs();
-  final absB = b.abs();
-  if (absA == 0.0) return absB;
-  if (absB == 0.0) return absA;
-  final hi = math.max(absA, absB);
-  final lo = math.min(absA, absB);
-  if (hi.isInfinite) return double.infinity;
-  final ratio = lo / hi;
-  return hi * math.sqrt(1.0 + ratio * ratio);
 }

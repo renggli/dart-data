@@ -366,7 +366,7 @@ extension MatrixFunctionsExtension<T extends num> on Matrix<T> {
       return Matrix<double>.filled(n, n, double.nan, type: DataType.float64);
     }
 
-    if (_isSymmetric(a)) {
+    if (_isApproximatelySymmetric(a)) {
       final eig = EigenvalueDecomposition(a);
       final lam = eig.realEigenvalues;
       var maxAbs = 1.0;
@@ -455,7 +455,7 @@ extension MatrixFunctionsExtension<T extends num> on Matrix<T> {
       return Matrix<double>.filled(n, n, double.nan, type: DataType.float64);
     }
 
-    if (_isSymmetric(a)) {
+    if (_isApproximatelySymmetric(a)) {
       final eig = EigenvalueDecomposition(a);
       final lam = eig.realEigenvalues;
       final diagLog = Matrix<double>.filled(n, n, 0.0, type: DataType.float64);
@@ -534,7 +534,7 @@ bool _allFinite(Matrix<double> a) {
   return true;
 }
 
-bool _isSymmetric(Matrix<double> a) {
+bool _isApproximatelySymmetric(Matrix<double> a) {
   final n = a.rowCount;
   for (var r = 0; r < n; r++) {
     for (var c = r + 1; c < n; c++) {

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:more/number.dart' show Complex;
 
+import '../../shared/math.dart';
 import '../../tensor/layout.dart';
 import '../../tensor/tensor.dart';
 import '../../type/data_type.dart';
@@ -100,7 +101,7 @@ final class GeneralizedEigenvalueDecomposition {
     }
 
     // Fast path: symmetric A and symmetric positive-definite B.
-    if (_isSymmetric(aDouble) && _isSymmetric(bDouble)) {
+    if (aDouble.isSymmetric && bDouble.isSymmetric) {
       final chol = CholeskyDecomposition<double>(bDouble);
       if (chol.isSymmetricPositiveDefinite) {
         _isSymmetricDefinite = true;
@@ -328,25 +329,6 @@ final class GeneralizedEigenvalueDecomposition {
   }
 }
 
-bool _isSymmetric(Matrix<double> m) {
-  final n = m.rowCount;
-  for (var i = 0; i < n; i++) {
-    for (var j = i + 1; j < n; j++) {
-      if (m.getUnchecked(i, j) != m.getUnchecked(j, i)) return false;
-    }
-  }
-  return true;
-}
-
-/// Computes a Givens rotation `(cs, sn)` such that
-/// `[[cs, sn], [-sn, cs]] * [a, b]^T = [r, 0]^T`.
-({double cs, double sn}) _givens(double a, double b) {
-  if (b == 0.0) return (cs: 1.0, sn: 0.0);
-  if (a == 0.0) return (cs: 0.0, sn: b >= 0.0 ? 1.0 : -1.0);
-  final r = _hypot(a, b);
-  return (cs: a / r, sn: b / r);
-}
-
 /// Applies left Givens rotation `G^T` to rows `(i1, i2)` of `m` for columns
 /// `colStart..n-1`.
 void _applyLeftGivens(
@@ -402,7 +384,7 @@ void _reduceHessenbergTriangular(
     for (var i = n - 1; i > j; i--) {
       final bVal = t[i * n + j];
       if (bVal == 0.0) continue;
-      final g = _givens(t[(i - 1) * n + j], bVal);
+      final g = givensRotation(t[(i - 1) * n + j], bVal);
       _applyLeftGivens(n, t, i - 1, i, j, g.cs, g.sn);
       t[i * n + j] = 0.0;
       _applyLeftGivens(n, s, i - 1, i, 0, g.cs, g.sn);
@@ -414,7 +396,7 @@ void _reduceHessenbergTriangular(
   for (var j = 0; j < n - 2; j++) {
     for (var i = n - 1; i >= j + 2; i--) {
       if (s[i * n + j] != 0.0) {
-        final gL = _givens(s[(i - 1) * n + j], s[i * n + j]);
+        final gL = givensRotation(s[(i - 1) * n + j], s[i * n + j]);
         _applyLeftGivens(n, s, i - 1, i, j, gL.cs, gL.sn);
         s[i * n + j] = 0.0;
         _applyLeftGivens(n, t, i - 1, i, i - 1, gL.cs, gL.sn);
@@ -422,7 +404,7 @@ void _reduceHessenbergTriangular(
       }
       if (t[i * n + i - 1] != 0.0) {
         // Right Givens on cols (i-1, i) to zero T[i, i-1] using T[i, i].
-        final gR = _givens(t[i * n + i], -t[i * n + i - 1]);
+        final gR = givensRotation(t[i * n + i], -t[i * n + i - 1]);
         _applyRightGivens(n, t, i - 1, i, i, gR.cs, gR.sn);
         t[i * n + i - 1] = 0.0;
         _applyRightGivens(n, s, i - 1, i, n - 1, gR.cs, gR.sn);
@@ -496,14 +478,17 @@ bool _qzIterate(
     if (zeroIdx >= 0) {
       // Chase zero diagonal of T down to hi, then zero S[hi, hi-1].
       for (var j = zeroIdx; j < hi; j++) {
-        final gL = _givens(t[j * n + j + 1], t[(j + 1) * n + j + 1]);
+        final gL = givensRotation(t[j * n + j + 1], t[(j + 1) * n + j + 1]);
         _applyLeftGivens(n, t, j, j + 1, j + 1, gL.cs, gL.sn);
         t[(j + 1) * n + j + 1] = 0.0;
         _applyLeftGivens(n, s, j, j + 1, math.max(0, j - 1), gL.cs, gL.sn);
         _applyRightGivens(n, q, j, j + 1, n - 1, gL.cs, gL.sn);
 
         if (j > lo && s[(j + 1) * n + j - 1] != 0.0) {
-          final gR = _givens(s[(j + 1) * n + j], -s[(j + 1) * n + j - 1]);
+          final gR = givensRotation(
+            s[(j + 1) * n + j],
+            -s[(j + 1) * n + j - 1],
+          );
           _applyRightGivens(n, s, j - 1, j, hi, gR.cs, gR.sn);
           s[(j + 1) * n + j - 1] = 0.0;
           _applyRightGivens(n, t, j - 1, j, j - 1, gR.cs, gR.sn);
@@ -511,7 +496,7 @@ bool _qzIterate(
         }
       }
       if (s[hi * n + hi - 1] != 0.0) {
-        final gR = _givens(s[hi * n + hi], -s[hi * n + hi - 1]);
+        final gR = givensRotation(s[hi * n + hi], -s[hi * n + hi - 1]);
         _applyRightGivens(n, s, hi - 1, hi, hi, gR.cs, gR.sn);
         s[hi * n + hi - 1] = 0.0;
         _applyRightGivens(n, t, hi - 1, hi, hi - 1, gR.cs, gR.sn);
@@ -609,7 +594,7 @@ bool _qzIterate(
 
       // Right Givens on cols (k, k+1) to zero T[k+1, k].
       if (t[(k + 1) * n + k] != 0.0) {
-        final gR = _givens(t[(k + 1) * n + k + 1], -t[(k + 1) * n + k]);
+        final gR = givensRotation(t[(k + 1) * n + k + 1], -t[(k + 1) * n + k]);
         final rowEndS = math.min(k + 3, hi);
         _applyRightGivens(n, s, k, k + 1, rowEndS, gR.cs, gR.sn);
         _applyRightGivens(n, t, k, k + 1, k + 1, gR.cs, gR.sn);
@@ -619,14 +604,14 @@ bool _qzIterate(
     }
 
     // 6. Final 2x2 cleanup at (hi - 1, hi).
-    final gL = _givens(s[(hi - 1) * n + hi - 2], s[hi * n + hi - 2]);
+    final gL = givensRotation(s[(hi - 1) * n + hi - 2], s[hi * n + hi - 2]);
     _applyLeftGivens(n, s, hi - 1, hi, hi - 2, gL.cs, gL.sn);
     s[hi * n + hi - 2] = 0.0;
     _applyLeftGivens(n, t, hi - 1, hi, hi - 1, gL.cs, gL.sn);
     _applyRightGivens(n, q, hi - 1, hi, n - 1, gL.cs, gL.sn);
 
     if (t[hi * n + hi - 1] != 0.0) {
-      final gR = _givens(t[hi * n + hi], -t[hi * n + hi - 1]);
+      final gR = givensRotation(t[hi * n + hi], -t[hi * n + hi - 1]);
       _applyRightGivens(n, s, hi - 1, hi, hi, gR.cs, gR.sn);
       _applyRightGivens(n, t, hi - 1, hi, hi, gR.cs, gR.sn);
       t[hi * n + hi - 1] = 0.0;
@@ -681,13 +666,13 @@ bool _resolve2x2Block(
     vx = m22;
     vy = -m21;
   }
-  final gR = _givens(vx, vy);
+  final gR = givensRotation(vx, vy);
   _applyRightGivens(n, s, i, i + 1, i + 1, gR.cs, gR.sn);
   _applyRightGivens(n, t, i, i + 1, i + 1, gR.cs, gR.sn);
   _applyRightGivens(n, z, i, i + 1, n - 1, gR.cs, gR.sn);
 
   // Left Givens to zero the first column subdiagonal of both S2 and T2.
-  final gL = _givens(t[i * n + i], t[(i + 1) * n + i]);
+  final gL = givensRotation(t[i * n + i], t[(i + 1) * n + i]);
   _applyLeftGivens(n, s, i, i + 1, i, gL.cs, gL.sn);
   _applyLeftGivens(n, t, i, i + 1, i, gL.cs, gL.sn);
   _applyRightGivens(n, q, i, i + 1, n - 1, gL.cs, gL.sn);
@@ -938,16 +923,4 @@ void _applyRightHouseholder3(
     m[off + 1] -= f * v1;
     m[off + 2] -= f * v2;
   }
-}
-
-double _hypot(double a, double b) {
-  final aa = a.abs();
-  final bb = b.abs();
-  if (aa > bb) {
-    final r = bb / aa;
-    return aa * math.sqrt(1.0 + r * r);
-  }
-  if (bb == 0.0) return 0.0;
-  final r = aa / bb;
-  return bb * math.sqrt(1.0 + r * r);
 }

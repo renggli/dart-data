@@ -6,6 +6,7 @@ import '../vector.dart';
 import 'csc_matrix.dart';
 import 'csr_matrix.dart';
 import 'ordering.dart';
+import 'sparse_utils.dart';
 
 /// Extension providing Gilbert-Peierls sparse LU factorization on [CscMatrix].
 extension SparseLuCscExtension on CscMatrix<double> {
@@ -354,27 +355,8 @@ final class SparseLu {
   }
 
   /// Solves `A * X = B` for multiple right-hand side columns in [b].
-  Matrix<double> solve(Matrix<double> b) {
-    final n = u.rowCount;
-    if (b.rowCount != n) {
-      throw ArgumentError(
-        'Matrix rowCount (${b.rowCount}) must match matrix dimension ($n).',
-      );
-    }
-    final result = Matrix<double>.filled(
-      n,
-      b.columnCount,
-      0.0,
-      type: DataType.float64,
-    );
-    for (var c = 0; c < b.columnCount; c++) {
-      final sol = solveVector(b.column(c));
-      for (var r = 0; r < n; r++) {
-        result.setUnchecked(r, c, sol.getUnchecked(r));
-      }
-    }
-    return result;
-  }
+  Matrix<double> solve(Matrix<double> b) =>
+      solveMultipleRhs(u.rowCount, b, solveVector);
 
   static int _permSign(List<int> perm) {
     final n = perm.length;
