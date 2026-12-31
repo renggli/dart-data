@@ -558,7 +558,17 @@ final class MarkdownParser {
       char('>'),
     ).map3((_, url, _) => url);
 
-    final parenUrlSegment = seq3(char('('), noneOf(') \t\n').star(), char(')'));
+    final parenUrlSegment = undefined<Object>();
+    parenUrlSegment.set(
+      seq3(
+        char('('),
+        <Parser<Object>>[
+          parenUrlSegment,
+          noneOf('() \t\n').plus(),
+        ].toChoiceParser().star(),
+        char(')'),
+      ),
+    );
     final bareUrl = <Parser<Object>>[
       parenUrlSegment,
       noneOf('() \t\n').plus(),

@@ -89,6 +89,11 @@ final class NotebookView {
   bool navigateToAnchor(String rawAnchor) {
     final normalized = MarkdownParser.normalizeAnchorTarget(rawAnchor);
     if (normalized.isEmpty) return false;
+    // Commit/render any actively edited Markdown cell so its headings have
+    // live DOM id attributes before searching.
+    if (_focusedUid != null && (_mdViews[_focusedUid!]?.isEditing ?? false)) {
+      focusCell(null);
+    }
     final lower = normalized.toLowerCase();
     final slug = MarkdownParser.slugifyHeading(normalized);
 

@@ -364,6 +364,14 @@ void main() {
                   as web.HTMLAnchorElement;
           check(extLink.target).equals('_blank');
           check(extLink.rel).equals('noopener noreferrer');
+
+          // Navigating to a heading inside a currently-edited Markdown cell
+          // commits edit mode first so the heading id is present in DOM.
+          final detailsUid = client.document.cells[2].uid;
+          view.focusCell(detailsUid);
+          check(view.focusedUid).equals(detailsUid);
+          check(view.navigateToAnchor('details')).isTrue;
+          check(view.focusedUid).isNull;
         } finally {
           view.root.remove();
         }

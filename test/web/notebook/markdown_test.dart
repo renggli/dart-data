@@ -828,5 +828,27 @@ diff(sin(x), x)
       check(html).contains('<span class="nb-link-invalid">bad</span>');
       check(html.contains('javascript:')).isFalse;
     });
+
+    test('handles nested parentheses in URLs, Unicode heading slugs, and safe LaTeX hyperref targets', () {
+      const md = 'See [Nested](https://example.com/a(b(c)) "Deep").';
+      final links = MarkdownParser.parseInlines(md)
+          .whereType<MdLink>()
+          .toList();
+      check(links.length).equals(1);
+      check(links.first.url).equals('https://example.com/a(b(c))');
+      check(links.first.title).equals('Deep');
+
+      check(MarkdownParser.slugifyHeading('α & β')).equals('α-β');
+      check(MarkdownParser.slugifyHeading('Überprüfung')).equals('überprüfung');
+
+      final doc = NotebookDocument()
+        ..insertMarkdownCell(
+          '## My Section\n\nJump to [encoded](#My%20Section) and [brackets](#foo]bar).',
+        );
+      final latex = NotebookExporter.toLatex(doc);
+      check(latex).contains(r'\subsection{My Section}\label{my-section}');
+      check(latex).contains(r'\hyperref[my-section]{encoded}');
+      check(latex).contains(r'\hyperref[foobar]{brackets}');
+    });
   });
 }

@@ -226,7 +226,10 @@ ${body.toString().trimRight()}
       final sanitized = MarkdownParser.sanitizeLinkUrl(url);
       if (sanitized == null) return labelLatex;
       if (sanitized.isInternal) {
-        final target = MarkdownParser.normalizeAnchorTarget(sanitized.href);
+        final normalized = MarkdownParser.normalizeAnchorTarget(sanitized.href);
+        final target = RegExp(r'^r\d+$').hasMatch(normalized)
+            ? normalized
+            : MarkdownParser.slugifyHeading(normalized);
         return '\\hyperref[$target]{$labelLatex}';
       }
       return '\\href{${_escapeLatex(sanitized.href)}}{$labelLatex}';
