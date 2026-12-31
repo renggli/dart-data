@@ -140,7 +140,7 @@ double sortedMedian(List<double> sorted) {
       );
     }
     final int intVal;
-    if (x is int) {
+    if (!identical(0, 0.0) && x is int) {
       intVal = x;
     } else if (x.abs() <= 9007199254740991.0) {
       intVal = x.round();
