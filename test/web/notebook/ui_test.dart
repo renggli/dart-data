@@ -366,12 +366,19 @@ void main() {
           check(extLink.rel).equals('noopener noreferrer');
 
           // Navigating to a heading inside a currently-edited Markdown cell
-          // commits edit mode first so the heading id is present in DOM.
+          // renders unsaved draft headings immediately before anchor lookup.
           final detailsUid = client.document.cells[2].uid;
           view.focusCell(detailsUid);
           check(view.focusedUid).equals(detailsUid);
-          check(view.navigateToAnchor('details')).isTrue;
+          final textarea =
+              view.root.querySelector('[data-uid="$detailsUid"] textarea')!
+                  as web.HTMLTextAreaElement;
+          textarea
+            ..value = '## Details\n\n### Newly Typed Section\n\nDraft text.'
+            ..dispatchEvent(web.Event('input'));
+          check(view.navigateToAnchor('newly-typed-section')).isTrue;
           check(view.focusedUid).isNull;
+          check(view.root.querySelector('#newly-typed-section')).isNotNull();
         } finally {
           view.root.remove();
         }
@@ -859,9 +866,72 @@ void main() {
         check(insertedMath).isNotNull();
 
         search
+          ..value = 'besselJ'
+          ..dispatchEvent(web.Event('input'));
+        final besselCard = sidebar.root.querySelector(
+          'details.nb-help-card[data-help-name="besselJ"]',
+        ) as web.HTMLDetailsElement?;
+        check(besselCard).isNotNull();
+        check(besselCard!.open).isTrue;
+
+        // Fallback mode preserves variadic signatures like clear(...)
+        search
+          ..value = 'clear'
+          ..dispatchEvent(web.Event('input'));
+        final clearCard = sidebar.root.querySelector(
+          'details.nb-help-card[data-help-name="clear"]',
+        )!;
+        check(clearCard.querySelector('.nb-help-fn-params')?.textContent)
+            .equals('(...)');
+
+        search
           ..value = 'zzzz_no_such_symbol'
           ..dispatchEvent(web.Event('input'));
         check(sidebar.root.querySelector('.nb-outline-empty')).isNotNull();
+
+        // Selecting the fallback-only Functions chip and then hydrating a
+        // HelpCatalog resets the category filter cleanly instead of stranding.
+        search
+          ..value = ''
+          ..dispatchEvent(web.Event('input'));
+        final fnChip =
+            sidebar.root.querySelector('.nb-ref-chip[data-cat-id="functions"]')!
+                as web.HTMLButtonElement;
+        fnChip.click();
+        check(
+          sidebar.root.querySelector(
+            'details.nb-help-card[data-help-name="sin"]',
+          ),
+        ).isNotNull();
+        sidebar.setCatalog(
+          HelpCatalog(
+            categories: const [
+              HelpCategoryMeta(
+                id: 'calculus',
+                label: 'Calculus',
+                file: 'help/calculus.json',
+                description: 'Calculus commands',
+              ),
+            ],
+            entries: const [
+              HelpEntryDoc(
+                name: 'integrate',
+                category: 'calculus',
+                summary: 'Symbolic integral.',
+                description: 'Computes symbolic integrals.',
+                returns: 'Expr.',
+                parameters: [],
+                examples: [],
+                related: [],
+              ),
+            ],
+          ),
+        );
+        check(
+          sidebar.root.querySelector(
+            'details.nb-help-card[data-help-name="integrate"]',
+          ),
+        ).isNotNull();
 
         (tabs.item(2)! as web.HTMLButtonElement).click();
         final textBtns = sidebar.root.querySelectorAll('.nb-help-ex-btn');

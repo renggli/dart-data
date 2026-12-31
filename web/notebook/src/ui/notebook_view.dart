@@ -182,8 +182,9 @@ final class NotebookView {
       final prevMd = _mdViews[prevUid];
       if (prevMd != null && prevMd.isEditing) {
         final draft = prevMd.currentSource;
-        prevMd.setEditing(false);
-        if (draft != prevMd.cell.source) {
+        final changed = draft != prevMd.cell.source;
+        prevMd.setEditing(false, previewSource: changed ? draft : null);
+        if (changed) {
           unawaited(client.updateMarkdown(prevUid, draft));
         }
       }

@@ -66,10 +66,14 @@ final class MarkdownCellView {
   }
 
   /// Toggles editing mode in-place.
+  ///
+  /// When leaving edit mode with unsaved changes, [previewSource] renders the
+  /// draft immediately before asynchronous persistence updates [cell].
   void setEditing(
     bool editing, {
     bool focusInput = false,
     bool moveToEnd = true,
+    String? previewSource,
   }) {
     if (isEditing == editing) {
       if (editing && focusInput) focusEditor(moveToEnd: moveToEnd);
@@ -78,7 +82,7 @@ final class MarkdownCellView {
     if (!editing) _menu.close();
     isEditing = editing;
     root.classList.toggle('focused', editing);
-    _rebuildContentSlot();
+    _rebuildContentSlot(previewSource: previewSource);
     if (editing && focusInput) {
       focusEditor(moveToEnd: moveToEnd);
     }
@@ -133,7 +137,7 @@ final class MarkdownCellView {
     _rebuildContentSlot();
   }
 
-  void _rebuildContentSlot() {
+  void _rebuildContentSlot({String? previewSource}) {
     _contentSlot.innerHTML = ''.toJS;
     _editor = null;
 
@@ -152,22 +156,23 @@ final class MarkdownCellView {
       _editor = editor;
       _contentSlot.append(editor.root);
     } else {
+      final sourceToRender = previewSource ?? cell.source;
       final html = MarkdownRenderer.renderToHtml(
-        cell.source,
+        sourceToRender,
         document,
         registry: registry,
-        precomputed: cell.interpolatedValues,
+        precomputed: previewSource == null ? cell.interpolatedValues : null,
         headingSlugCounts: MarkdownRenderer.computeHeadingSlugCountsBefore(
           document,
           cell.uid,
         ),
       );
-      _mountProse(html);
+      _mountProse(html, renderedSource: sourceToRender);
     }
   }
 
-  void _mountProse(String html) {
-    _renderedSource = cell.source;
+  void _mountProse(String html, {String? renderedSource}) {
+    _renderedSource = renderedSource ?? cell.source;
     _renderedHtml = html;
     _contentSlot.innerHTML = ''.toJS;
     final prose = createDiv(className: 'nb-md-prose')..innerHTML = html.toJS;

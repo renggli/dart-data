@@ -60,6 +60,10 @@ final class RightSidebar {
   /// tabs in place.
   void setCatalog(HelpCatalog catalog) {
     _catalog = catalog;
+    if (_selectedCategory != null &&
+        !catalog.categories.any((c) => c.id == _selectedCategory)) {
+      _selectedCategory = null;
+    }
     _renderGuidePane();
     _renderTextPane();
     _renderCategoryChips();
@@ -360,6 +364,7 @@ final class RightSidebar {
         : [
             for (final c in CommandCategory.values)
               (id: c.name, label: c.label),
+            (id: _fallbackFunctionsCategoryId, label: 'Functions'),
           ];
 
     web.HTMLButtonElement makeChip(String? id, String label) {
@@ -629,6 +634,33 @@ final class RightSidebar {
 
   void _renderFallbackEntries(String q) {
     final grouped = groupFilteredCommands(registry.all, q);
+    final commandNames = registry.allNames;
+    final matchingFns = <ExprFunctionInfo>[];
+    if (_selectedCategory == null ||
+        _selectedCategory == _fallbackFunctionsCategoryId) {
+      for (final fn in ExprSyntax.standardFunctions) {
+        if (commandNames.contains(fn.name)) continue;
+        if (q.isEmpty ||
+            fn.name.toLowerCase().contains(q) ||
+            fn.doc.toLowerCase().contains(q) ||
+            fn.category.toLowerCase().contains(q)) {
+          matchingFns.add(fn);
+        }
+      }
+      matchingFns.sort(
+        (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+      );
+    }
+
+    var totalMatches = matchingFns.length;
+    for (final entry in grouped.entries) {
+      if (_selectedCategory != null && entry.key.name != _selectedCategory) {
+        continue;
+      }
+      totalMatches += entry.value.length;
+    }
+    final autoExpandSingle = q.isNotEmpty && totalMatches <= 3;
+
     for (final entry in grouped.entries) {
       if (_selectedCategory != null && entry.key.name != _selectedCategory) {
         continue;
@@ -651,8 +683,17 @@ final class RightSidebar {
                 kind: 'positional',
                 required: p.isRequired,
                 type: p.type.name,
+                defaultValue: p.defaultValue?.toString(),
                 description: p.doc.isEmpty ? 'Positional argument.' : p.doc,
                 enumValues: p.enumValues ?? const [],
+              ),
+            if (cmd.signature.variadic)
+              HelpParamDoc(
+                name: 'args',
+                kind: 'variadic',
+                required: false,
+                type: cmd.signature.variadicType.name,
+                description: 'Additional arguments.',
               ),
             for (final n in cmd.signature.named)
               HelpParamDoc(
@@ -671,7 +712,51 @@ final class RightSidebar {
           ],
           related: const [],
         );
-        sec.append(_buildRichEntryCard(fallbackDoc));
+        sec.append(_buildRichEntryCard(fallbackDoc, open: autoExpandSingle));
+      }
+      _mathSections.append(sec);
+    }
+
+    if (matchingFns.isNotEmpty) {
+      final sec = _buildSection('Functions');
+      for (final fn in matchingFns) {
+        final fallbackDoc = HelpEntryDoc(
+          name: fn.name,
+          category: _fallbackFunctionsCategoryId,
+          summary: fn.doc,
+          description: fn.doc,
+          returns: '',
+          parameters: [
+            for (final raw in fn.params)
+              if (raw == '...')
+                const HelpParamDoc(
+                  name: 'rest',
+                  kind: 'variadic',
+                  required: false,
+                  type: 'expr',
+                  description: 'Additional arguments.',
+                )
+              else if (raw.startsWith('[') && raw.endsWith(']'))
+                HelpParamDoc(
+                  name: raw.substring(1, raw.length - 1),
+                  kind: 'positional',
+                  required: false,
+                  type: 'expr',
+                  description: 'Optional argument.',
+                )
+              else
+                HelpParamDoc(
+                  name: raw,
+                  kind: 'positional',
+                  required: true,
+                  type: 'expr',
+                  description: 'Positional argument.',
+                ),
+          ],
+          examples: const [],
+          related: const [],
+        );
+        sec.append(_buildRichEntryCard(fallbackDoc, open: autoExpandSingle));
       }
       _mathSections.append(sec);
     }
@@ -689,6 +774,8 @@ final class RightSidebar {
   web.HTMLElement _buildSection(String title) =>
       createElement('section', className: 'nb-help-section')
         ..append(createElement('h4', text: title));
+
+  static const String _fallbackFunctionsCategoryId = 'functions';
 
   /// Escapes HTML while converting inline backtick spans `` `code` `` into
   /// `<code>` elements.

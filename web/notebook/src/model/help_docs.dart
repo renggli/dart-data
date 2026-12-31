@@ -147,12 +147,11 @@ final class HelpEntryDoc {
     const maxInlineEnums = 4;
     final parts = <String>[];
     final named = <HelpParamDoc>[];
-    var variadic = false;
     for (final p in parameters) {
       if (p.kind == 'named') {
         named.add(p);
       } else if (p.kind == 'variadic') {
-        variadic = true;
+        parts.add('...');
       } else {
         final label =
             p.enumValues.isNotEmpty && p.enumValues.length <= maxInlineEnums
@@ -161,7 +160,6 @@ final class HelpEntryDoc {
         parts.add(p.required ? label : '[$label]');
       }
     }
-    if (variadic) parts.add('...');
     if (named.isNotEmpty) {
       final namedParts = [
         for (final n in named)

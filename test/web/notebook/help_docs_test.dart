@@ -308,10 +308,37 @@ void main() {
       check(guide.shortcuts).isNotEmpty;
       check(guide.starters).isNotEmpty;
       for (final starter in guide.starters) {
-        final eval = NotebookEvaluator();
+        final doc = NotebookDocument();
+        final eval = NotebookEvaluator(env: doc.env);
         for (final cell in starter.cells) {
-          if (cell.isMarkdown) continue;
-          final res = eval.evaluate(cell.source);
+          if (cell.isMarkdown) {
+            final html = MarkdownRenderer.renderToHtml(
+              cell.source,
+              doc,
+              registry: eval.registry,
+            );
+            check(
+              html.contains('nb-math-fallback'),
+              because:
+                  'Guide starter "${starter.title}" math fallback: ${cell.source}',
+            ).isFalse;
+            check(
+              html.contains('nb-interp-missing'),
+              because:
+                  'Guide starter "${starter.title}" missing interpolation: ${cell.source}',
+            ).isFalse;
+            continue;
+          }
+          final mathCell = doc.insertMathCell(cell.source);
+          final res = eval.evaluate(
+            cell.source,
+            lookupResult: doc.lookupResult,
+            currentMathId: mathCell.id,
+          );
+          mathCell
+            ..value = res.value
+            ..assignedSymbol = res.assignedSymbol
+            ..definedFunction = res.definedFunction;
           check(
             res.value is ErrorValue,
             because:
@@ -334,9 +361,28 @@ void main() {
             because:
                 'Text guide "${item.title}" math fallback: ${item.snippet}',
           ).isFalse;
+          if (section.title.toLowerCase().contains('link')) {
+            check(
+              html.contains('<a '),
+              because:
+                  'Text guide link item "${item.title}" must render an <a> link: ${item.snippet}',
+            ).isTrue;
+          }
         }
       }
     });
+
+    test(
+      'formatSignature preserves parameter order including mid-list variadics',
+      () {
+        final catalog = _loadCatalogFromDisk();
+        check(catalog.lookup('piecewise')!.formatSignature())
+            .equals('piecewise(cond1, expr1, ..., [otherwise])');
+        check(catalog.lookup('clear')!.formatSignature()).equals('clear(...)');
+        check(catalog.lookup('tuple')!.formatSignature())
+            .equals('tuple(a, ...)');
+      },
+    );
 
     test('HelpCatalog search matches names, descriptions, parameters, and related items', () {
       final catalog = _loadCatalogFromDisk();
