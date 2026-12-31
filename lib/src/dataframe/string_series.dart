@@ -458,24 +458,6 @@ final class StringSeries extends Series<String> {
     return bestIdx == null ? null : this[bestIdx];
   }
 
-  @override
-  num? get sum => null;
-
-  @override
-  double? get mean => null;
-
-  @override
-  double? variance({bool population = false}) => null;
-
-  @override
-  double? standardDeviation({bool population = false}) => null;
-
-  @override
-  double? get median => null;
-
-  @override
-  double? quantile(double p) => null;
-
   static int _compareBytes(
     Uint8List bytes,
     int startA,

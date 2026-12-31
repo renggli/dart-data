@@ -377,6 +377,14 @@ class FlatBufferReader {
   }
 }
 
+/// Reads a 32-bit unsigned integer from little-endian bytes.
+int readUint32LE(Uint8List data, int offset) =>
+    (data[offset] |
+        (data[offset + 1] << 8) |
+        (data[offset + 2] << 16) |
+        (data[offset + 3] << 24)) &
+    0xFFFFFFFF;
+
 /// Reads a 64-bit signed integer from little-endian byte data.
 int readInt64LE(ByteData data, int offset) {
   final low = data.getUint32(offset, Endian.little);

@@ -345,24 +345,6 @@ final class CategoricalSeries extends Series<String> {
   @override
   String? get max => _extremum(findMax: true);
 
-  @override
-  num? get sum => null;
-
-  @override
-  double? get mean => null;
-
-  @override
-  double? variance({bool population = false}) => null;
-
-  @override
-  double? standardDeviation({bool population = false}) => null;
-
-  @override
-  double? get median => null;
-
-  @override
-  double? quantile(double p) => null;
-
   String? _extremum({required bool findMax}) {
     String? bestStr;
     var bestCode = -1;
@@ -387,9 +369,9 @@ final class CategoricalSeries extends Series<String> {
   }
 
   BoolSeries _compare(Object other, {required bool expectEqual}) {
-    final outData = List<bool>.filled(length, false);
-    ValidityMask? outMask;
     if (other is String) {
+      final outData = List<bool>.filled(length, false);
+      ValidityMask? outMask;
       final targetCode = categories.indexOf(other);
       for (var i = 0; i < length; i++) {
         if (isNull(i)) {
@@ -400,21 +382,9 @@ final class CategoricalSeries extends Series<String> {
           outData[i] = expectEqual ? eq : !eq;
         }
       }
+      return BoolSeries(name: name, data: outData, mask: outMask);
     } else if (other is Series<String>) {
-      if (other.length != length) {
-        throw ArgumentError(
-          'Series lengths must match: $length vs ${other.length}',
-        );
-      }
-      for (var i = 0; i < length; i++) {
-        if (isNull(i) || other.isNull(i)) {
-          outMask ??= ValidityMask(length);
-          outMask.setNull(i);
-        } else {
-          final eq = this[i] == other[i];
-          outData[i] = expectEqual ? eq : !eq;
-        }
-      }
+      return compareSeriesEquality(this, other, expectEqual: expectEqual);
     } else {
       throw ArgumentError.value(
         other,
@@ -422,6 +392,5 @@ final class CategoricalSeries extends Series<String> {
         'Expected String or Series<String>, got ${other.runtimeType}',
       );
     }
-    return BoolSeries(name: name, data: outData, mask: outMask);
   }
 }

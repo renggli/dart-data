@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'flatbuffer.dart';
+
 const int _lz4FrameMagic = 0x184D2204;
 const int _lz4SkippableMagicMask = 0xFFFFFFF0;
 const int _lz4SkippableMagicPrefix = 0x184D2A50;
@@ -88,14 +90,14 @@ Uint8List lz4FrameDecompress(Uint8List input) {
     if (pos + 4 > input.length) {
       throw const FormatException('Truncated LZ4 frame magic.');
     }
-    final magic = _readUint32LE(input, pos);
+    final magic = readUint32LE(input, pos);
     pos += 4;
 
     if ((magic & _lz4SkippableMagicMask) == _lz4SkippableMagicPrefix) {
       if (pos + 4 > input.length) {
         throw const FormatException('Truncated LZ4 skippable frame size.');
       }
-      final skipSize = _readUint32LE(input, pos);
+      final skipSize = readUint32LE(input, pos);
       pos += 4;
       if (pos + skipSize > input.length) {
         throw const FormatException('Truncated LZ4 skippable frame payload.');
@@ -149,8 +151,8 @@ Uint8List lz4FrameDecompress(Uint8List input) {
       if (pos + 8 > input.length) {
         throw const FormatException('Truncated LZ4 content size field.');
       }
-      final low = _readUint32LE(input, pos);
-      final high = _readUint32LE(input, pos + 4);
+      final low = readUint32LE(input, pos);
+      final high = readUint32LE(input, pos + 4);
       expectedContentSize = high * 0x100000000 + low;
       pos += 8;
     }
@@ -181,7 +183,7 @@ Uint8List lz4FrameDecompress(Uint8List input) {
       if (pos + 4 > input.length) {
         throw const FormatException('Truncated LZ4 block size header.');
       }
-      final blockHeader = _readUint32LE(input, pos);
+      final blockHeader = readUint32LE(input, pos);
       pos += 4;
 
       if (blockHeader == 0) {
@@ -206,7 +208,7 @@ Uint8List lz4FrameDecompress(Uint8List input) {
         if (pos + 4 > input.length) {
           throw const FormatException('Truncated LZ4 block checksum.');
         }
-        final expectedBlockCrc = _readUint32LE(input, pos);
+        final expectedBlockCrc = readUint32LE(input, pos);
         pos += 4;
         final actualBlockCrc = _xxHash32(input, blockStart, blockPayloadLen);
         if (actualBlockCrc != expectedBlockCrc) {
@@ -226,22 +228,17 @@ Uint8List lz4FrameDecompress(Uint8List input) {
           history!.addAll(rawBlock);
         }
       } else {
+        final decoded = _decompressBlock(
+          input,
+          blockStart,
+          blockPayloadLen,
+          maxBlockSize,
+          history: history,
+        );
         if (blockIndep) {
-          final decoded = _decompressBlock(
-            input,
-            blockStart,
-            blockPayloadLen,
-            maxBlockSize,
-          );
           frameOut.add(decoded);
         } else {
-          _decompressBlockInto(
-            input,
-            blockStart,
-            blockPayloadLen,
-            history!,
-            maxBlockSize,
-          );
+          history!.addAll(decoded);
         }
       }
     }
@@ -261,7 +258,7 @@ Uint8List lz4FrameDecompress(Uint8List input) {
       if (pos + 4 > input.length) {
         throw const FormatException('Truncated LZ4 content checksum.');
       }
-      final expectedCrc = _readUint32LE(input, pos);
+      final expectedCrc = readUint32LE(input, pos);
       pos += 4;
       final actualCrc = _xxHash32(frameBytes, 0, frameBytes.length);
       if (actualCrc != expectedCrc) {
@@ -291,7 +288,7 @@ Uint8List? _compressBlock(Uint8List src, int baseOffset, int length) {
   final matchLimitPos = end - _lastLiterals;
 
   int hash4(int p) {
-    final seq = _readUint32LE(src, p);
+    final seq = readUint32LE(src, p);
     return (_imul32(seq, 2654435761) >>> (32 - _hashLog)) &
         (_hashTableSize - 1);
   }
@@ -402,9 +399,11 @@ Uint8List _decompressBlock(
   Uint8List src,
   int start,
   int length,
-  int maxOutSize,
-) {
+  int maxOutSize, {
+  List<int>? history,
+}) {
   final out = Uint8List(maxOutSize);
+  final historyLen = history?.length ?? 0;
   var outPos = 0;
   var pos = start;
   final end = start + length;
@@ -442,7 +441,12 @@ Uint8List _decompressBlock(
     }
     final offset = src[pos] | (src[pos + 1] << 8);
     pos += 2;
-    if (offset == 0 || offset > outPos) {
+    final maxAllowedOffset = history == null
+        ? outPos
+        : (historyLen + outPos < _maxDistance
+              ? historyLen + outPos
+              : _maxDistance);
+    if (offset == 0 || offset > maxAllowedOffset) {
       throw FormatException('Invalid LZ4 match offset: $offset.');
     }
 
@@ -462,82 +466,19 @@ Uint8List _decompressBlock(
       throw const FormatException('LZ4 decompressed block exceeds max size.');
     }
     var matchPos = outPos - offset;
-    for (var i = 0; i < matchLen; i++) {
+    var remaining = matchLen;
+    if (matchPos < 0 && history != null) {
+      while (matchPos < 0 && remaining > 0) {
+        out[outPos++] = history[historyLen + matchPos++];
+        remaining--;
+      }
+    }
+    for (var i = 0; i < remaining; i++) {
       out[outPos++] = out[matchPos++];
     }
   }
 
   return Uint8List.sublistView(out, 0, outPos);
-}
-
-void _decompressBlockInto(
-  Uint8List src,
-  int start,
-  int length,
-  List<int> history,
-  int maxOutSize,
-) {
-  final startHistoryLen = history.length;
-  var pos = start;
-  final end = start + length;
-
-  while (pos < end) {
-    final token = src[pos++];
-    var litLen = (token >>> 4) & 0x0F;
-    if (litLen == 15) {
-      while (true) {
-        if (pos >= end) {
-          throw const FormatException('Truncated LZ4 literal length.');
-        }
-        final b = src[pos++];
-        litLen += b;
-        if (b != 255) break;
-      }
-    }
-
-    if (pos + litLen > end) {
-      throw const FormatException('Truncated LZ4 literal bytes.');
-    }
-    if (history.length - startHistoryLen + litLen > maxOutSize) {
-      throw const FormatException('LZ4 decompressed block exceeds max size.');
-    }
-    for (var i = 0; i < litLen; i++) {
-      history.add(src[pos++]);
-    }
-
-    if (pos >= end) {
-      break;
-    }
-
-    if (pos + 2 > end) {
-      throw const FormatException('Truncated LZ4 match offset.');
-    }
-    final offset = src[pos] | (src[pos + 1] << 8);
-    pos += 2;
-    if (offset == 0 || offset > history.length || offset > _maxDistance) {
-      throw FormatException('Invalid LZ4 match offset: $offset.');
-    }
-
-    var matchLen = (token & 0x0F) + _minMatch;
-    if ((token & 0x0F) == 15) {
-      while (true) {
-        if (pos >= end) {
-          throw const FormatException('Truncated LZ4 match length.');
-        }
-        final b = src[pos++];
-        matchLen += b;
-        if (b != 255) break;
-      }
-    }
-
-    if (history.length - startHistoryLen + matchLen > maxOutSize) {
-      throw const FormatException('LZ4 decompressed block exceeds max size.');
-    }
-    var matchPos = history.length - offset;
-    for (var i = 0; i < matchLen; i++) {
-      history.add(history[matchPos++]);
-    }
-  }
 }
 
 int _xxHash32(Uint8List data, int start, int length, [int seed = 0]) {
@@ -553,10 +494,10 @@ int _xxHash32(Uint8List data, int start, int length, [int seed = 0]) {
 
     final limit = end - 16;
     while (pos <= limit) {
-      v1 = _xxRound(v1, _readUint32LE(data, pos));
-      v2 = _xxRound(v2, _readUint32LE(data, pos + 4));
-      v3 = _xxRound(v3, _readUint32LE(data, pos + 8));
-      v4 = _xxRound(v4, _readUint32LE(data, pos + 12));
+      v1 = _xxRound(v1, readUint32LE(data, pos));
+      v2 = _xxRound(v2, readUint32LE(data, pos + 4));
+      v3 = _xxRound(v3, readUint32LE(data, pos + 8));
+      v4 = _xxRound(v4, readUint32LE(data, pos + 12));
       pos += 16;
     }
 
@@ -570,7 +511,7 @@ int _xxHash32(Uint8List data, int start, int length, [int seed = 0]) {
   h32 = (h32 + length) & 0xFFFFFFFF;
 
   while (pos + 4 <= end) {
-    h32 = (h32 + _imul32(_readUint32LE(data, pos), _xxPrime3)) & 0xFFFFFFFF;
+    h32 = (h32 + _imul32(readUint32LE(data, pos), _xxPrime3)) & 0xFFFFFFFF;
     h32 = _imul32(_rotl32(h32, 17), _xxPrime4);
     pos += 4;
   }
@@ -610,9 +551,3 @@ int _imul32(int a, int b) {
   final bl = ub & 0xFFFF;
   return ((al * bl) + (((ah * bl + al * bh) & 0xFFFF) << 16)) & 0xFFFFFFFF;
 }
-
-int _readUint32LE(Uint8List data, int offset) =>
-    data[offset] |
-    (data[offset + 1] << 8) |
-    (data[offset + 2] << 16) |
-    (data[offset + 3] << 24);

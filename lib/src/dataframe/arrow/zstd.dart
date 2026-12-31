@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'flatbuffer.dart';
+
 const int _zstdMagic = 0xFD2FB528;
 const int _zstdSkippableMask = 0xFFFFFFF0;
 const int _zstdSkippablePrefix = 0x184D2A50;
@@ -470,14 +472,14 @@ Uint8List zstdDecompress(Uint8List input) {
     if (pos + 4 > input.length) {
       throw const FormatException('Truncated Zstandard frame magic.');
     }
-    final magic = _readUint32LE(input, pos);
+    final magic = readUint32LE(input, pos);
     pos += 4;
 
     if ((magic & _zstdSkippableMask) == _zstdSkippablePrefix) {
       if (pos + 4 > input.length) {
         throw const FormatException('Truncated Zstandard skippable frame.');
       }
-      final skipSize = _readUint32LE(input, pos);
+      final skipSize = readUint32LE(input, pos);
       pos += 4;
       if (pos + skipSize > input.length) {
         throw const FormatException(
@@ -556,14 +558,14 @@ Uint8List zstdDecompress(Uint8List input) {
       if (pos + 4 > input.length) {
         throw const FormatException('Truncated Zstandard content size.');
       }
-      frameContentSize = _readUint32LE(input, pos);
+      frameContentSize = readUint32LE(input, pos);
       pos += 4;
     } else {
       if (pos + 8 > input.length) {
         throw const FormatException('Truncated Zstandard content size.');
       }
-      final lo = _readUint32LE(input, pos);
-      final hi = _readUint32LE(input, pos + 4);
+      final lo = readUint32LE(input, pos);
+      final hi = readUint32LE(input, pos + 4);
       frameContentSize = hi * 4294967296 + lo;
       pos += 8;
     }
@@ -648,7 +650,7 @@ Uint8List zstdDecompress(Uint8List input) {
       if (pos + 4 > input.length) {
         throw const FormatException('Truncated Zstandard content checksum.');
       }
-      final expected = _readUint32LE(input, pos);
+      final expected = readUint32LE(input, pos);
       pos += 4;
       final actual = _xxHash64Low32(frameBytes, 0, frameBytes.length);
       if (actual != expected) {
@@ -1968,13 +1970,13 @@ int _xxHash64Low32(Uint8List data, int offset, int length) {
 
     final limit = end - 32;
     while (p <= limit) {
-      _xxh64Round(v1, _readUint32LE(data, p + 4), _readUint32LE(data, p));
+      _xxh64Round(v1, readUint32LE(data, p + 4), readUint32LE(data, p));
       p += 8;
-      _xxh64Round(v2, _readUint32LE(data, p + 4), _readUint32LE(data, p));
+      _xxh64Round(v2, readUint32LE(data, p + 4), readUint32LE(data, p));
       p += 8;
-      _xxh64Round(v3, _readUint32LE(data, p + 4), _readUint32LE(data, p));
+      _xxh64Round(v3, readUint32LE(data, p + 4), readUint32LE(data, p));
       p += 8;
-      _xxh64Round(v4, _readUint32LE(data, p + 4), _readUint32LE(data, p));
+      _xxh64Round(v4, readUint32LE(data, p + 4), readUint32LE(data, p));
       p += 8;
     }
 
@@ -1998,7 +2000,7 @@ int _xxHash64Low32(Uint8List data, int offset, int length) {
   h64.add(length ~/ 4294967296, length & 0xFFFFFFFF);
 
   while (p + 8 <= end) {
-    final k1 = _U64(_readUint32LE(data, p + 4), _readUint32LE(data, p))
+    final k1 = _U64(readUint32LE(data, p + 4), readUint32LE(data, p))
       ..mul(_p2Hi, _p2Lo)
       ..rotl(31)
       ..mul(_p1Hi, _p1Lo);
@@ -2011,7 +2013,7 @@ int _xxHash64Low32(Uint8List data, int offset, int length) {
   }
 
   if (p + 4 <= end) {
-    final k1 = _U64(0, _readUint32LE(data, p))..mul(_p1Hi, _p1Lo);
+    final k1 = _U64(0, readUint32LE(data, p))..mul(_p1Hi, _p1Lo);
     h64
       ..xor(k1.hi, k1.lo)
       ..rotl(23)
@@ -2040,13 +2042,6 @@ int _xxHash64Low32(Uint8List data, int offset, int length) {
 
   return h64.lo;
 }
-
-int _readUint32LE(Uint8List data, int offset) =>
-    (data[offset] |
-        (data[offset + 1] << 8) |
-        (data[offset + 2] << 16) |
-        (data[offset + 3] << 24)) &
-    0xFFFFFFFF;
 
 int _highBit(int value) {
   var v = value;

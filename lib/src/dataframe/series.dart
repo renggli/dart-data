@@ -465,33 +465,37 @@ abstract base class Series<T> {
   T? get max;
 
   /// Sum of all values, ignoring nulls.
-  num? get sum;
+  ///
+  /// Returns `null` if the series has no non-null elements or is non-numeric.
+  num? get sum => null;
 
   /// Mean of all values, ignoring nulls.
-  double? get mean;
+  ///
+  /// Returns `null` if the series has no non-null elements or is non-numeric.
+  double? get mean => null;
 
   /// Sample or population variance of values, ignoring nulls.
   ///
   /// Returns `null` if the series has fewer than 2 elements (or fewer than 1
   /// for [population] variance), or if the series is non-numeric.
-  double? variance({bool population = false});
+  double? variance({bool population = false}) => null;
 
   /// Sample or population standard deviation of values, ignoring nulls.
   ///
   /// Returns `null` if the series has fewer than 2 elements (or fewer than 1
   /// for [population] variance), or if the series is non-numeric.
-  double? standardDeviation({bool population = false});
+  double? standardDeviation({bool population = false}) => null;
 
   /// Median value in the series, ignoring nulls.
   ///
   /// Returns `null` if the series has no non-null elements or is non-numeric.
-  double? get median;
+  double? get median => null;
 
   /// Empirical quantile of values for fraction [p] in `[0.0, 1.0]`, ignoring
   /// nulls, using linear interpolation.
   ///
   /// Returns `null` if the series has no non-null elements or is non-numeric.
-  double? quantile(double p);
+  double? quantile(double p) => null;
 }
 
 /// [Series] backed by typed contiguous buffers for numerical values.
@@ -672,41 +676,21 @@ final class TypedSeries<T extends num> extends Series<T> {
     final permutedData = type.newList(count);
     if (!hasNulls) {
       final src = data;
-      if (indices is Int32List) {
-        if (src is Float64List && permutedData is Float64List) {
-          for (var i = 0; i < count; i++) {
-            permutedData[i] = src[indices[i]];
-          }
-        } else if (src is Int64List && permutedData is Int64List) {
-          for (var i = 0; i < count; i++) {
-            permutedData[i] = src[indices[i]];
-          }
-        } else if (src is Int32List && permutedData is Int32List) {
-          for (var i = 0; i < count; i++) {
-            permutedData[i] = src[indices[i]];
-          }
-        } else {
-          for (var i = 0; i < count; i++) {
-            permutedData[i] = src[indices[i]];
-          }
+      if (src is Float64List && permutedData is Float64List) {
+        for (var i = 0; i < count; i++) {
+          permutedData[i] = src[indices[i]];
+        }
+      } else if (src is Int64List && permutedData is Int64List) {
+        for (var i = 0; i < count; i++) {
+          permutedData[i] = src[indices[i]];
+        }
+      } else if (src is Int32List && permutedData is Int32List) {
+        for (var i = 0; i < count; i++) {
+          permutedData[i] = src[indices[i]];
         }
       } else {
-        if (src is Float64List && permutedData is Float64List) {
-          for (var i = 0; i < count; i++) {
-            permutedData[i] = src[indices[i]];
-          }
-        } else if (src is Int64List && permutedData is Int64List) {
-          for (var i = 0; i < count; i++) {
-            permutedData[i] = src[indices[i]];
-          }
-        } else if (src is Int32List && permutedData is Int32List) {
-          for (var i = 0; i < count; i++) {
-            permutedData[i] = src[indices[i]];
-          }
-        } else {
-          for (var i = 0; i < count; i++) {
-            permutedData[i] = src[indices[i]];
-          }
+        for (var i = 0; i < count; i++) {
+          permutedData[i] = src[indices[i]];
         }
       }
       return TypedSeries<T>(name: name, data: permutedData, type: type);
@@ -1131,18 +1115,6 @@ final class BoolSeries extends Series<bool> {
   }
 
   @override
-  double? variance({bool population = false}) => null;
-
-  @override
-  double? standardDeviation({bool population = false}) => null;
-
-  @override
-  double? get median => null;
-
-  @override
-  double? quantile(double p) => null;
-
-  @override
   num? get sum {
     final valid = length - nullCount;
     if (valid == 0) return null;
@@ -1490,6 +1462,31 @@ final class ObjectSeries<T> extends Series<T> {
     }
     return computeQuantileInPlace(nonNulls, p);
   }
+}
+
+/// Element-wise equality or inequality comparison between two aligned
+/// [Series] of the same element type, propagating nulls.
+BoolSeries compareSeriesEquality<T>(
+  Series<T> left,
+  Series<T> right, {
+  required bool expectEqual,
+}) {
+  final len = left.length;
+  if (right.length != len) {
+    throw ArgumentError('Series lengths must match: $len vs ${right.length}');
+  }
+  final outData = List<bool>.filled(len, false);
+  ValidityMask? outMask;
+  for (var i = 0; i < len; i++) {
+    if (left.isNull(i) || right.isNull(i)) {
+      outMask ??= ValidityMask(len);
+      outMask.setNull(i);
+    } else {
+      final eq = left[i] == right[i];
+      outData[i] = expectEqual ? eq : !eq;
+    }
+  }
+  return BoolSeries(name: left.name, data: outData, mask: outMask);
 }
 
 Type _typeOf<X>() => X;

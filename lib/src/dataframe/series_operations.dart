@@ -536,20 +536,7 @@ extension StringSeriesExtension on StringSeries {
         }
       }
     } else if (other is Series<String>) {
-      if (other.length != length) {
-        throw ArgumentError(
-          'Series lengths must match: $length vs ${other.length}',
-        );
-      }
-      for (var i = 0; i < length; i++) {
-        if (isNull(i) || other.isNull(i)) {
-          outMask ??= ValidityMask(length);
-          outMask.setNull(i);
-        } else {
-          final eq = this[i] == other[i];
-          outData[i] = expectEqual ? eq : !eq;
-        }
-      }
+      return compareSeriesEquality(this, other, expectEqual: expectEqual);
     } else {
       throw ArgumentError.value(
         other,

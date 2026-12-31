@@ -378,24 +378,6 @@ final class StructSeries extends Series<Map<String, Object?>> {
   Map<String, Object?>? get max => null;
 
   @override
-  num? get sum => null;
-
-  @override
-  double? get mean => null;
-
-  @override
-  double? variance({bool population = false}) => null;
-
-  @override
-  double? standardDeviation({bool population = false}) => null;
-
-  @override
-  double? get median => null;
-
-  @override
-  double? quantile(double p) => null;
-
-  @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
     if (other is! StructSeries) return false;

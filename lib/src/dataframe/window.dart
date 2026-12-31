@@ -72,110 +72,17 @@ final class RollingSeries<T extends num> {
   TypedSeries<double> standardDeviation({bool population = false}) =>
       _rollingVariance(population: population, isStd: true);
 
-  TypedSeries<double> _rollingSumOrMean({required bool isMean}) {
-    final len = series.length;
-    if (len == 0) {
-      return TypedSeries<double>(
-        name: series.name,
-        data: Float64List(0),
-        type: DataType.float64,
+  TypedSeries<double> _rollingSumOrMean({required bool isMean}) =>
+      _windowSumOrMean(
+        series,
+        minPeriods: minPeriods,
+        isMean: isMean,
+        window: window,
       );
-    }
-
-    final extracted = _extractDoubles(series);
-    final values = extracted.values;
-    final srcMask = extracted.mask;
-
-    final outData = Float64List(len);
-    ValidityMask? outMask;
-
-    var validCount = 0;
-    var finiteSum = 0.0;
-    var nanCount = 0;
-    var posInfCount = 0;
-    var negInfCount = 0;
-
-    for (var i = 0; i < len; i++) {
-      // Add entering observation at i.
-      if (srcMask == null || !srcMask.isNull(i)) {
-        validCount++;
-        final v = values[i];
-        if (v.isNaN) {
-          nanCount++;
-        } else if (v.isInfinite) {
-          if (v > 0) {
-            posInfCount++;
-          } else {
-            negInfCount++;
-          }
-        } else {
-          finiteSum += v;
-        }
-      }
-
-      // Remove leaving observation at i - window.
-      final leave = i - window;
-      if (leave >= 0 && (srcMask == null || !srcMask.isNull(leave))) {
-        validCount--;
-        final v = values[leave];
-        if (v.isNaN) {
-          nanCount--;
-        } else if (v.isInfinite) {
-          if (v > 0) {
-            posInfCount--;
-          } else {
-            negInfCount--;
-          }
-        } else {
-          finiteSum -= v;
-        }
-      }
-
-      if (validCount < minPeriods) {
-        outMask ??= ValidityMask(len);
-        outMask.setNull(i);
-        continue;
-      }
-
-      if (nanCount > 0 || (posInfCount > 0 && negInfCount > 0)) {
-        outData[i] = double.nan;
-      } else if (posInfCount > 0) {
-        outData[i] = double.infinity;
-      } else if (negInfCount > 0) {
-        outData[i] = double.negativeInfinity;
-      } else if (!finiteSum.isFinite) {
-        // Overflow recovery over current finite window slice.
-        final start = leave >= 0 ? leave + 1 : 0;
-        outData[i] = _recomputeWindowSumOrMean(
-          values,
-          srcMask,
-          start,
-          i,
-          validCount,
-          isMean: isMean,
-        );
-      } else {
-        outData[i] = isMean ? finiteSum / validCount : finiteSum;
-      }
-    }
-
-    return TypedSeries<double>(
-      name: series.name,
-      data: outData,
-      type: DataType.float64,
-      mask: outMask,
-    );
-  }
 
   TypedSeries<double> _rollingExtremum({required bool isMin}) {
     final len = series.length;
-    if (len == 0) {
-      return TypedSeries<double>(
-        name: series.name,
-        data: Float64List(0),
-        type: DataType.float64,
-      );
-    }
+    if (len == 0) return _emptyDoubleSeries(series.name);
 
     final extracted = _extractDoubles(series);
     final values = extracted.values;
@@ -253,13 +160,7 @@ final class RollingSeries<T extends num> {
     required bool isStd,
   }) {
     final len = series.length;
-    if (len == 0) {
-      return TypedSeries<double>(
-        name: series.name,
-        data: Float64List(0),
-        type: DataType.float64,
-      );
-    }
+    if (len == 0) return _emptyDoubleSeries(series.name);
 
     final extracted = _extractDoubles(series);
     final values = extracted.values;
@@ -347,89 +248,12 @@ final class ExpandingSeries<T extends num> {
   TypedSeries<double> standardDeviation({bool population = false}) =>
       _expandingVariance(population: population, isStd: true);
 
-  TypedSeries<double> _expandingSumOrMean({required bool isMean}) {
-    final len = series.length;
-    if (len == 0) {
-      return TypedSeries<double>(
-        name: series.name,
-        data: Float64List(0),
-        type: DataType.float64,
-      );
-    }
-
-    final extracted = _extractDoubles(series);
-    final values = extracted.values;
-    final srcMask = extracted.mask;
-
-    final outData = Float64List(len);
-    ValidityMask? outMask;
-
-    var validCount = 0;
-    var finiteSum = 0.0;
-    var nanCount = 0;
-    var posInfCount = 0;
-    var negInfCount = 0;
-
-    for (var i = 0; i < len; i++) {
-      if (srcMask == null || !srcMask.isNull(i)) {
-        validCount++;
-        final v = values[i];
-        if (v.isNaN) {
-          nanCount++;
-        } else if (v.isInfinite) {
-          if (v > 0) {
-            posInfCount++;
-          } else {
-            negInfCount++;
-          }
-        } else {
-          finiteSum += v;
-        }
-      }
-
-      if (validCount < minPeriods) {
-        outMask ??= ValidityMask(len);
-        outMask.setNull(i);
-        continue;
-      }
-
-      if (nanCount > 0 || (posInfCount > 0 && negInfCount > 0)) {
-        outData[i] = double.nan;
-      } else if (posInfCount > 0) {
-        outData[i] = double.infinity;
-      } else if (negInfCount > 0) {
-        outData[i] = double.negativeInfinity;
-      } else if (!finiteSum.isFinite) {
-        outData[i] = _recomputeWindowSumOrMean(
-          values,
-          srcMask,
-          0,
-          i,
-          validCount,
-          isMean: isMean,
-        );
-      } else {
-        outData[i] = isMean ? finiteSum / validCount : finiteSum;
-      }
-    }
-
-    return TypedSeries<double>(
-      name: series.name,
-      data: outData,
-      type: DataType.float64,
-      mask: outMask,
-    );
-  }
+  TypedSeries<double> _expandingSumOrMean({required bool isMean}) =>
+      _windowSumOrMean(series, minPeriods: minPeriods, isMean: isMean);
 
   TypedSeries<double> _expandingExtremum({required bool isMin}) {
     final len = series.length;
-    if (len == 0) {
-      return TypedSeries<double>(
-        name: series.name,
-        data: Float64List(0),
-        type: DataType.float64,
-      );
-    }
+    if (len == 0) return _emptyDoubleSeries(series.name);
 
     final extracted = _extractDoubles(series);
     final values = extracted.values;
@@ -478,13 +302,7 @@ final class ExpandingSeries<T extends num> {
     required bool isStd,
   }) {
     final len = series.length;
-    if (len == 0) {
-      return TypedSeries<double>(
-        name: series.name,
-        data: Float64List(0),
-        type: DataType.float64,
-      );
-    }
+    if (len == 0) return _emptyDoubleSeries(series.name);
 
     final extracted = _extractDoubles(series);
     final values = extracted.values;
@@ -541,6 +359,103 @@ final class ExpandingSeries<T extends num> {
       mask: outMask,
     );
   }
+}
+
+TypedSeries<double> _emptyDoubleSeries(String name) => TypedSeries<double>(
+  name: name,
+  data: Float64List(0),
+  type: DataType.float64,
+);
+
+TypedSeries<double> _windowSumOrMean<T extends num>(
+  Series<T> series, {
+  required int minPeriods,
+  required bool isMean,
+  int? window,
+}) {
+  final len = series.length;
+  if (len == 0) return _emptyDoubleSeries(series.name);
+
+  final extracted = _extractDoubles(series);
+  final values = extracted.values;
+  final srcMask = extracted.mask;
+
+  final outData = Float64List(len);
+  ValidityMask? outMask;
+
+  var validCount = 0;
+  var finiteSum = 0.0;
+  var nanCount = 0;
+  var posInfCount = 0;
+  var negInfCount = 0;
+
+  for (var i = 0; i < len; i++) {
+    if (srcMask == null || !srcMask.isNull(i)) {
+      validCount++;
+      final v = values[i];
+      if (v.isNaN) {
+        nanCount++;
+      } else if (v.isInfinite) {
+        if (v > 0) {
+          posInfCount++;
+        } else {
+          negInfCount++;
+        }
+      } else {
+        finiteSum += v;
+      }
+    }
+
+    final leave = window != null ? i - window : -1;
+    if (leave >= 0 && (srcMask == null || !srcMask.isNull(leave))) {
+      validCount--;
+      final v = values[leave];
+      if (v.isNaN) {
+        nanCount--;
+      } else if (v.isInfinite) {
+        if (v > 0) {
+          posInfCount--;
+        } else {
+          negInfCount--;
+        }
+      } else {
+        finiteSum -= v;
+      }
+    }
+
+    if (validCount < minPeriods) {
+      outMask ??= ValidityMask(len);
+      outMask.setNull(i);
+      continue;
+    }
+
+    if (nanCount > 0 || (posInfCount > 0 && negInfCount > 0)) {
+      outData[i] = double.nan;
+    } else if (posInfCount > 0) {
+      outData[i] = double.infinity;
+    } else if (negInfCount > 0) {
+      outData[i] = double.negativeInfinity;
+    } else if (!finiteSum.isFinite) {
+      final start = leave >= 0 ? leave + 1 : 0;
+      outData[i] = _recomputeWindowSumOrMean(
+        values,
+        srcMask,
+        start,
+        i,
+        validCount,
+        isMean: isMean,
+      );
+    } else {
+      outData[i] = isMean ? finiteSum / validCount : finiteSum;
+    }
+  }
+
+  return TypedSeries<double>(
+    name: series.name,
+    data: outData,
+    type: DataType.float64,
+    mask: outMask,
+  );
 }
 
 ({Float64List values, ValidityMask? mask}) _extractDoubles<T extends num>(

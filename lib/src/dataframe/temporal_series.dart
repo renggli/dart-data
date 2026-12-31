@@ -83,31 +83,6 @@ abstract base class _MicrosTemporalSeries<T extends Comparable<Object>>
     return found ? _decodeMicros(best) : null;
   }
 
-  /// Returns `null` because temporal series do not define a numeric sum.
-  @override
-  num? get sum => null;
-
-  /// Returns `null` because temporal series do not define a numeric mean.
-  @override
-  double? get mean => null;
-
-  /// Returns `null` because temporal series do not define a numeric variance.
-  @override
-  double? variance({bool population = false}) => null;
-
-  /// Returns `null` because temporal series do not define a numeric standard
-  /// deviation.
-  @override
-  double? standardDeviation({bool population = false}) => null;
-
-  /// Returns `null` because temporal series do not define a numeric median.
-  @override
-  double? get median => null;
-
-  /// Returns `null` because temporal series do not define numeric quantiles.
-  @override
-  double? quantile(double p) => null;
-
   /// Filters this series according to the boolean [condition] mask.
   @override
   Series<T> filter(BoolSeries condition) {
@@ -409,27 +384,15 @@ extension DateTimeSeriesExtension on Series<DateTime> {
 
   /// Element-wise equality comparison against [DateTime], [Series<DateTime>],
   /// or `null`.
-  BoolSeries equalTo(Object? other) {
-    if (other == null) {
-      return BoolSeries(
-        name: name,
-        data: [for (var i = 0; i < length; i++) isNull(i)],
-      );
-    }
-    return _compare(other, (a, b) => a == b);
-  }
+  BoolSeries equalTo(Object? other) => other == null
+      ? _nullTemporalSeries(this, expectNull: true)
+      : _compare(other, (a, b) => a == b);
 
   /// Element-wise inequality comparison against [DateTime], [Series<DateTime>],
   /// or `null`.
-  BoolSeries notEqualTo(Object? other) {
-    if (other == null) {
-      return BoolSeries(
-        name: name,
-        data: [for (var i = 0; i < length; i++) !isNull(i)],
-      );
-    }
-    return _compare(other, (a, b) => a != b);
-  }
+  BoolSeries notEqualTo(Object? other) => other == null
+      ? _nullTemporalSeries(this, expectNull: false)
+      : _compare(other, (a, b) => a != b);
 
   /// Element-wise timestamp difference `this - other` returning a
   /// [DurationSeries].
@@ -537,43 +500,15 @@ extension DateTimeSeriesExtension on Series<DateTime> {
     );
   }
 
-  BoolSeries _compare(Object other, bool Function(int a, int b) cmp) {
-    final len = length;
-    final outData = List<bool>.filled(len, false);
-    ValidityMask? outMask;
-    if (other is DateTime) {
-      final rhs = other.toUtc().microsecondsSinceEpoch;
-      for (var i = 0; i < len; i++) {
-        if (isNull(i)) {
-          outMask ??= ValidityMask(len);
-          outMask.setNull(i);
-        } else {
-          outData[i] = cmp(_microsAt(i), rhs);
-        }
-      }
-    } else if (other is Series<DateTime>) {
-      if (other.length != len) {
-        throw ArgumentError(
-          'Series lengths must match: $len vs ${other.length}',
-        );
-      }
-      for (var i = 0; i < len; i++) {
-        if (isNull(i) || other.isNull(i)) {
-          outMask ??= ValidityMask(len);
-          outMask.setNull(i);
-        } else {
-          outData[i] = cmp(_microsAt(i), other._microsAt(i));
-        }
-      }
-    } else {
-      throw ArgumentError.value(
+  BoolSeries _compare(Object other, bool Function(int a, int b) cmp) =>
+      _compareTemporal<DateTime>(
+        this,
         other,
-        'other',
-        'Expected DateTime or Series<DateTime>, got ${other.runtimeType}',
+        cmp,
+        toMicros: (dt) => dt.toUtc().microsecondsSinceEpoch,
+        microsAt: (s, i) => s._microsAt(i),
+        typeName: 'DateTime',
       );
-    }
-    return BoolSeries(name: name, data: outData, mask: outMask);
-  }
 }
 
 /// Vectorized unit conversion, comparison, and arithmetic helpers on
@@ -623,27 +558,15 @@ extension DurationSeriesExtension on Series<Duration> {
 
   /// Element-wise equality comparison against [Duration], [Series<Duration>],
   /// or `null`.
-  BoolSeries equalTo(Object? other) {
-    if (other == null) {
-      return BoolSeries(
-        name: name,
-        data: [for (var i = 0; i < length; i++) isNull(i)],
-      );
-    }
-    return _compare(other, (a, b) => a == b);
-  }
+  BoolSeries equalTo(Object? other) => other == null
+      ? _nullTemporalSeries(this, expectNull: true)
+      : _compare(other, (a, b) => a == b);
 
   /// Element-wise inequality comparison against [Duration],
   /// [Series<Duration>], or `null`.
-  BoolSeries notEqualTo(Object? other) {
-    if (other == null) {
-      return BoolSeries(
-        name: name,
-        data: [for (var i = 0; i < length; i++) !isNull(i)],
-      );
-    }
-    return _compare(other, (a, b) => a != b);
-  }
+  BoolSeries notEqualTo(Object? other) => other == null
+      ? _nullTemporalSeries(this, expectNull: false)
+      : _compare(other, (a, b) => a != b);
 
   /// Element-wise addition with a scalar [Duration] or aligned
   /// [Series<Duration>].
@@ -733,41 +656,66 @@ extension DurationSeriesExtension on Series<Duration> {
     return DurationSeries(name: name, microseconds: outMicros, mask: outMask);
   }
 
-  BoolSeries _compare(Object other, bool Function(int a, int b) cmp) {
-    final len = length;
-    final outData = List<bool>.filled(len, false);
-    ValidityMask? outMask;
-    if (other is Duration) {
-      final rhs = other.inMicroseconds;
-      for (var i = 0; i < len; i++) {
-        if (isNull(i)) {
-          outMask ??= ValidityMask(len);
-          outMask.setNull(i);
-        } else {
-          outData[i] = cmp(_durationMicrosAt(i), rhs);
-        }
-      }
-    } else if (other is Series<Duration>) {
-      if (other.length != len) {
-        throw ArgumentError(
-          'Series lengths must match: $len vs ${other.length}',
-        );
-      }
-      for (var i = 0; i < len; i++) {
-        if (isNull(i) || other.isNull(i)) {
-          outMask ??= ValidityMask(len);
-          outMask.setNull(i);
-        } else {
-          outData[i] = cmp(_durationMicrosAt(i), other._durationMicrosAt(i));
-        }
-      }
-    } else {
-      throw ArgumentError.value(
+  BoolSeries _compare(Object other, bool Function(int a, int b) cmp) =>
+      _compareTemporal<Duration>(
+        this,
         other,
-        'other',
-        'Expected Duration or Series<Duration>, got ${other.runtimeType}',
+        cmp,
+        toMicros: (d) => d.inMicroseconds,
+        microsAt: (s, i) => s._durationMicrosAt(i),
+        typeName: 'Duration',
       );
+}
+
+BoolSeries _nullTemporalSeries(
+  Series<Object?> series, {
+  required bool expectNull,
+}) => BoolSeries(
+  name: series.name,
+  data: [
+    for (var i = 0; i < series.length; i++) series.isNull(i) == expectNull,
+  ],
+);
+
+BoolSeries _compareTemporal<T extends Object>(
+  Series<T> left,
+  Object other,
+  bool Function(int a, int b) cmp, {
+  required int Function(T value) toMicros,
+  required int Function(Series<T> series, int index) microsAt,
+  required String typeName,
+}) {
+  final len = left.length;
+  final outData = List<bool>.filled(len, false);
+  ValidityMask? outMask;
+  if (other is T) {
+    final rhs = toMicros(other);
+    for (var i = 0; i < len; i++) {
+      if (left.isNull(i)) {
+        outMask ??= ValidityMask(len);
+        outMask.setNull(i);
+      } else {
+        outData[i] = cmp(microsAt(left, i), rhs);
+      }
     }
-    return BoolSeries(name: name, data: outData, mask: outMask);
+  } else if (other is Series<T>) {
+    if (other.length != len) {
+      throw ArgumentError('Series lengths must match: $len vs ${other.length}');
+    }
+    for (var i = 0; i < len; i++) {
+      if (left.isNull(i) || other.isNull(i)) {
+        outMask ??= ValidityMask(len);
+        outMask.setNull(i);
+      } else {
+        outData[i] = cmp(microsAt(left, i), microsAt(other, i));
+      }
+    }
+  } else {
+    throw ArgumentError.value(
+      other,
+      'other',
+      'Expected $typeName or Series<$typeName>, got ${other.runtimeType}',
+    );
   }
+  return BoolSeries(name: left.name, data: outData, mask: outMask);
 }
