@@ -10,6 +10,7 @@ import '../struct_series.dart';
 import '../temporal_series.dart';
 import 'flatbuffer.dart';
 import 'lz4.dart';
+import 'zstd.dart';
 
 /// Container format for Apache Arrow IPC serialization.
 enum ArrowFormat {
@@ -28,6 +29,9 @@ enum ArrowCompression {
 
   /// LZ4 Frame buffer compression (`CompressionType.LZ4_FRAME`).
   lz4Frame,
+
+  /// Zstandard buffer compression (`CompressionType.ZSTD`).
+  zstd,
 }
 
 const List<int> _arrowFileHeaderMagic = [
@@ -567,8 +571,11 @@ class _ArrowIpcWriter {
       }
 
       final Uint8List payload;
-      if (compression == ArrowCompression.lz4Frame) {
-        final compressed = lz4FrameCompress(rawBuf);
+      if (compression == ArrowCompression.lz4Frame ||
+          compression == ArrowCompression.zstd) {
+        final compressed = compression == ArrowCompression.lz4Frame
+            ? lz4FrameCompress(rawBuf)
+            : zstdCompress(rawBuf);
         if (compressed.length < rawBuf.length) {
           payload = Uint8List(8 + compressed.length);
           writeInt64LE(ByteData.sublistView(payload, 0, 8), 0, rawBuf.length);
@@ -756,6 +763,11 @@ class _ArrowIpcWriter {
     if (compression == ArrowCompression.lz4Frame) {
       compressionOffset = fb.addTable(
         [0, 0], // codec: LZ4_FRAME (0), method: BUFFER (0)
+        [FbFieldType.uint8, FbFieldType.uint8],
+      );
+    } else if (compression == ArrowCompression.zstd) {
+      compressionOffset = fb.addTable(
+        [1, 0], // codec: ZSTD (1), method: BUFFER (0)
         [FbFieldType.uint8, FbFieldType.uint8],
       );
     }
@@ -1480,16 +1492,16 @@ class _ArrowIpcReader {
   ) {
     final reader = FlatBufferReader(fbBytes);
     final compressionPos = reader.readTableOffset(batchPos, 3);
-    var isLz4Compressed = false;
+    int? compressionCodec;
     if (compressionPos != null) {
       final codec = reader.readUint8(compressionPos, 0) ?? 0;
       final method = reader.readUint8(compressionPos, 1) ?? 0;
-      if (codec != 0 || method != 0) {
+      if ((codec != 0 && codec != 1) || method != 0) {
         throw UnsupportedError(
           'Unsupported Arrow IPC compression (codec: $codec, method: $method).',
         );
       }
-      isLz4Compressed = true;
+      compressionCodec = codec;
     }
 
     final nodesVec = reader.readVectorOffset(batchPos, 1);
@@ -1527,7 +1539,7 @@ class _ArrowIpcReader {
       }
 
       final slice = Uint8List.sublistView(body, bOffset, bOffset + bLength);
-      if (!isLz4Compressed) {
+      if (compressionCodec == null) {
         return slice;
       }
 
@@ -1541,7 +1553,9 @@ class _ArrowIpcReader {
       if (uncompressedLen == -1) {
         return payload;
       }
-      final decompressed = lz4FrameDecompress(payload);
+      final decompressed = compressionCodec == 0
+          ? lz4FrameDecompress(payload)
+          : zstdDecompress(payload);
       if (decompressed.length != uncompressedLen) {
         throw FormatException(
           'Decompressed Arrow buffer length (${decompressed.length}) does not match expected ($uncompressedLen).',
