@@ -1,0 +1,1151 @@
+import 'dart:math' as math;
+
+import 'package:data/linear.dart';
+import 'package:data/symbolic.dart';
+import 'package:data/type.dart';
+
+import '../../../shared/graph/model/axis.dart';
+import '../../../shared/graph/model/dataset.dart';
+import '../../../shared/graph/model/dataset_2d.dart';
+import '../../../shared/graph/model/dataset_3d.dart';
+import '../../../shared/graph/model/style.dart';
+import '../../../shared/graph/sampling/oklch.dart';
+import '../../../shared/graph/sampling/sampler_2d.dart';
+import '../../../shared/graph/sampling/sampler_3d.dart';
+import '../../../shared/html.dart';
+import 'value.dart';
+
+/// Print-friendly high-contrast curve palette for light-background SVG export.
+const List<String> _svgPalette = <String>[
+  '#2563eb',
+  '#db2777',
+  '#059669',
+  '#d97706',
+  '#7c3aed',
+  '#e11d48',
+  '#0891b2',
+  '#ea580c',
+];
+
+/// Reconstructs a [Scene3D] for 3D [PlotValue] kinds, or returns `null` for 2D
+/// plots.
+Scene3D? buildPlotScene3D(PlotValue plot, {int? maxGrid}) {
+  final yMin = plot.minY ?? -3.0;
+  final yMax = plot.maxY ?? 3.0;
+  switch (plot.plotKind) {
+    case PlotKind.surface3d:
+      if (plot.expressions.isEmpty) return null;
+      final expr = plot.expressions.first;
+      final xVar = plot.variable;
+      final yVar =
+          plot.yVariable ??
+          expr.freeVariables.firstWhere((v) => v != xVar, orElse: () => 'y');
+      final fn = expr.toVectorFunction([xVar, yVar]);
+      final grid = math.min(plot.gridSize.clamp(12, 128), maxGrid ?? 128);
+      return Scene3D(
+        datasets: [
+          sampleSurface3D(
+            id: 's0',
+            label: expr.toString(),
+            fn: (x, y) => fn(Vector.fromList([x, y])),
+            xMin: plot.minX,
+            xMax: plot.maxX,
+            yMin: yMin,
+            yMax: yMax,
+            nx: grid,
+            ny: grid,
+          ),
+        ],
+        xAxis: AxisConfig(label: xVar),
+        yAxis: AxisConfig(label: yVar),
+        zAxis: const AxisConfig(label: 'z'),
+      );
+    case PlotKind.complex3d:
+      if (plot.expressions.isEmpty) return null;
+      final expr = plot.expressions.first;
+      final fn = expr.toComplexFunction1D(plot.variable);
+      final grid = math.min(plot.gridSize.clamp(12, 128), maxGrid ?? 128);
+      return Scene3D(
+        datasets: [
+          sampleSurface3D(
+            id: 'c3d',
+            label: '|$expr|',
+            fn: (x, y) {
+              final w = fn(Complex(x, y));
+              final mag = math.sqrt(w.a * w.a + w.b * w.b);
+              return mag.isFinite ? math.min(mag, 25.0) : double.nan;
+            },
+            xMin: plot.minX,
+            xMax: plot.maxX,
+            yMin: yMin,
+            yMax: yMax,
+            nx: grid,
+            ny: grid,
+            colormap: Colormap.plasma,
+          ),
+        ],
+        xAxis: const AxisConfig(label: 'Re(z)'),
+        yAxis: const AxisConfig(label: 'Im(z)'),
+        zAxis: const AxisConfig(label: '|f(z)|'),
+      );
+    case PlotKind.vectorField3d:
+      if (plot.expressions.length < 3) return null;
+      final xVar = plot.variable;
+      final yVar = plot.yVariable ?? 'y';
+      final zVar = plot.zVariable ?? 'z';
+      final vxFn = plot.expressions[0].toVectorFunction([xVar, yVar, zVar]);
+      final vyFn = plot.expressions[1].toVectorFunction([xVar, yVar, zVar]);
+      final vzFn = plot.expressions[2].toVectorFunction([xVar, yVar, zVar]);
+      final grid = math.min(plot.gridSize.clamp(3, 10), maxGrid ?? 10);
+      return Scene3D(
+        datasets: [
+          sampleVectorField3D(
+            id: 'vf3d',
+            label:
+                '(${plot.expressions[0]}, ${plot.expressions[1]}, ${plot.expressions[2]})',
+            fn: (x, y, z) => (
+              vx: vxFn(Vector.fromList([x, y, z])),
+              vy: vyFn(Vector.fromList([x, y, z])),
+              vz: vzFn(Vector.fromList([x, y, z])),
+            ),
+            xMin: plot.minX,
+            xMax: plot.maxX,
+            yMin: yMin,
+            yMax: yMax,
+            zMin: plot.minZ ?? plot.minX,
+            zMax: plot.maxZ ?? plot.maxX,
+            nx: grid,
+            ny: grid,
+            nz: grid,
+          ),
+        ],
+        xAxis: AxisConfig(label: xVar),
+        yAxis: AxisConfig(label: yVar),
+        zAxis: AxisConfig(label: zVar),
+      );
+    default:
+      return null;
+  }
+}
+
+/// Reconstructs a [Scene2D] for 2D [PlotValue] kinds.
+///
+/// When [lazyFields] is `false`, complex domain and heatmap fields are eagerly
+/// rasterized at [fieldCols] x [fieldRows] so static exporters can render them
+/// directly.
+Scene2D buildPlotScene2D(
+  PlotValue plot, {
+  bool lazyFields = true,
+  int fieldCols = 48,
+  int fieldRows = 36,
+  List<String> palette = defaultGraphPalette,
+}) {
+  final yMin = plot.minY ?? -3.0;
+  final yMax = plot.maxY ?? 3.0;
+
+  if (plot.plotKind == PlotKind.complex2d && plot.expressions.isNotEmpty) {
+    final expr = plot.expressions.first;
+    final fn = expr.toComplexFunction1D(plot.variable);
+    final ds = sampleComplexDomainGrid(
+      id: 'c0',
+      label: expr.toString(),
+      fn: (x, y) {
+        final w = fn(Complex(x, y));
+        return (re: w.a.toDouble(), im: w.b.toDouble());
+      },
+      domain: Bounds2D(
+        xMin: plot.minX,
+        xMax: plot.maxX,
+        yMin: yMin,
+        yMax: yMax,
+      ),
+      cols: fieldCols,
+      rows: fieldRows,
+      showContours: plot.showContours,
+      lazy: lazyFields,
+    );
+    return Scene2D(
+      datasets: [ds],
+      xAxis: const AxisConfig(label: 'Re(z)'),
+      yAxis: const AxisConfig(label: 'Im(z)'),
+      equalAspect: true,
+      showGrid: plot.showGrid,
+    );
+  }
+
+  if (plot.plotKind == PlotKind.parametric2d && plot.expressions.length >= 2) {
+    final xFn = plot.expressions[0].toFunction1D(plot.variable);
+    final yFn = plot.expressions[1].toFunction1D(plot.variable);
+    final ds = sampleParametric2D(
+      id: 'p0',
+      label: '(${plot.expressions[0]}, ${plot.expressions[1]})',
+      fn: (t) => (x: xFn(t), y: yFn(t)),
+      tMin: plot.minT ?? plot.minX,
+      tMax: plot.maxT ?? plot.maxX,
+      color: palette[0],
+      samples: 720,
+    );
+    return Scene2D(datasets: [ds], equalAspect: true, showGrid: plot.showGrid);
+  }
+
+  if (plot.plotKind == PlotKind.vectorField2d && plot.expressions.length >= 2) {
+    final xVar = plot.variable;
+    final yVar = plot.yVariable ?? 'y';
+    final uFn = plot.expressions[0].toVectorFunction([xVar, yVar]);
+    final vFn = plot.expressions[1].toVectorFunction([xVar, yVar]);
+    final grid = plot.gridSize.clamp(4, 32);
+    final ds = sampleVectorField2D(
+      id: 'vf2d',
+      label: '(${plot.expressions[0]}, ${plot.expressions[1]})',
+      fn: (x, y) =>
+          (u: uFn(Vector.fromList([x, y])), v: vFn(Vector.fromList([x, y]))),
+      domain: Bounds2D(
+        xMin: plot.minX,
+        xMax: plot.maxX,
+        yMin: yMin,
+        yMax: yMax,
+      ),
+      cols: grid,
+      rows: grid,
+    );
+    return Scene2D(
+      datasets: [ds],
+      xAxis: AxisConfig(label: xVar),
+      yAxis: AxisConfig(label: yVar),
+      equalAspect: true,
+      showGrid: plot.showGrid,
+    );
+  }
+
+  if (plot.plotKind == PlotKind.heatmap2d && plot.expressions.isNotEmpty) {
+    final xVar = plot.variable;
+    final yVar = plot.yVariable ?? 'y';
+    final fn = plot.expressions.first.toVectorFunction([xVar, yVar]);
+    final grid = lazyFields
+        ? plot.gridSize.clamp(16, 200)
+        : math.min(
+            plot.gridSize.clamp(16, 200),
+            math.max(fieldCols, fieldRows),
+          );
+    final ds = sampleScalarField2D(
+      id: 'hm2d',
+      label: plot.expressions.first.toString(),
+      fn: (x, y) => fn(Vector.fromList([x, y])),
+      domain: Bounds2D(
+        xMin: plot.minX,
+        xMax: plot.maxX,
+        yMin: yMin,
+        yMax: yMax,
+      ),
+      cols: lazyFields ? grid : fieldCols,
+      rows: lazyFields ? grid : fieldRows,
+      lazy: lazyFields,
+    );
+    return Scene2D(
+      datasets: [ds],
+      xAxis: AxisConfig(label: xVar),
+      yAxis: AxisConfig(label: yVar),
+      showGrid: plot.showGrid,
+    );
+  }
+
+  if (plot.plotKind == PlotKind.scatter2d &&
+      plot.xs != null &&
+      plot.ys != null) {
+    return Scene2D(
+      datasets: [
+        Function2DDataset(
+          id: 'sc0',
+          label: plot.title ?? 'Points',
+          xs: plot.xs!,
+          ys: plot.ys!,
+          color: palette[0],
+          mode: CurveRenderMode.scatter,
+        ),
+      ],
+      xAxis: AxisConfig(
+        label: plot.variable,
+        scale: plot.logX ? AxisScale.log10 : AxisScale.linear,
+      ),
+      yAxis: AxisConfig(scale: plot.logY ? AxisScale.log10 : AxisScale.linear),
+      showGrid: plot.showGrid,
+    );
+  }
+
+  if (plot.plotKind == PlotKind.histogram2d && plot.xs != null) {
+    final values = plot.xs!.where((v) => v.isFinite).toList();
+    if (values.isEmpty) {
+      return Scene2D(datasets: const [], showGrid: plot.showGrid);
+    }
+    var lo = values.first;
+    var hi = values.first;
+    for (final v in values) {
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+    if (lo == hi) {
+      lo -= 0.5;
+      hi += 0.5;
+    }
+    final binCount = (plot.bins ?? 15).clamp(1, 200);
+    final width = (hi - lo) / binCount;
+    final counts = List<int>.filled(binCount, 0);
+    for (final v in values) {
+      final idx = ((v - lo) / width).floor().clamp(0, binCount - 1);
+      counts[idx]++;
+    }
+    final centers = [for (var i = 0; i < binCount; i++) lo + (i + 0.5) * width];
+    final heights = [for (final c in counts) c.toDouble()];
+    return Scene2D(
+      datasets: [
+        Function2DDataset(
+          id: 'hist0',
+          label: plot.title ?? 'Count',
+          xs: centers,
+          ys: heights,
+          color: palette[0],
+          mode: CurveRenderMode.histogram,
+          fill: AreaFill(color: palette[0]),
+        ),
+      ],
+      xAxis: AxisConfig(label: plot.variable),
+      yAxis: const AxisConfig(label: 'Count'),
+      showGrid: plot.showGrid,
+    );
+  }
+
+  if (plot.plotKind == PlotKind.ode2d && plot.xs != null && plot.ys != null) {
+    final tVar = plot.variable;
+    final yVar = plot.yVariable ?? 'y';
+    return Scene2D(
+      datasets: [
+        Function2DDataset(
+          id: 'ode0',
+          label: '$yVar($tVar)',
+          xs: plot.xs!,
+          ys: plot.ys!,
+          color: palette[0],
+        ),
+      ],
+      xAxis: AxisConfig(label: tVar),
+      yAxis: AxisConfig(label: yVar),
+      showGrid: plot.showGrid,
+    );
+  }
+
+  final datasets = <Dataset2D>[];
+  for (var i = 0; i < plot.expressions.length; i++) {
+    final expr = plot.expressions[i];
+    final fn = expr.toFunction1D(plot.variable);
+    datasets.add(
+      sampleFunction2D(
+        id: 'f$i',
+        label: expr.toString(),
+        fn: fn,
+        xMin: plot.minX,
+        xMax: plot.maxX,
+        color: palette[i % palette.length],
+      ),
+    );
+  }
+
+  return Scene2D(
+    datasets: datasets,
+    xAxis: AxisConfig(
+      label: plot.variable,
+      min: plot.minX,
+      max: plot.maxX,
+      scale: plot.logX ? AxisScale.log10 : AxisScale.linear,
+    ),
+    yAxis: AxisConfig(
+      min: plot.minY,
+      max: plot.maxY,
+      scale: plot.logY ? AxisScale.log10 : AxisScale.linear,
+    ),
+    showGrid: plot.showGrid,
+  );
+}
+
+/// Renders [plot] into a self-contained pure-vector `<svg>` string suitable for
+/// standalone HTML export and print output.
+String renderPlotToSvg(
+  PlotValue plot, {
+  double width = 680,
+  double? height,
+  String clipIdPrefix = 'nb-plot',
+}) {
+  final h = (height ?? plot.height ?? (plot.is3d ? 360.0 : 320.0)).clamp(
+    180.0,
+    900.0,
+  );
+  if (plot.is3d) {
+    final scene3d = buildPlotScene3D(plot, maxGrid: 28);
+    if (scene3d != null) {
+      return _renderScene3DToSvg(scene3d, plot.title, width, h);
+    }
+  }
+  final scene2d = buildPlotScene2D(
+    plot,
+    lazyFields: false,
+    fieldCols: 48,
+    fieldRows: 36,
+    palette: _svgPalette,
+  );
+  return _renderScene2DToSvg(scene2d, plot.title, width, h, clipIdPrefix);
+}
+
+String _renderScene2DToSvg(
+  Scene2D scene,
+  String? title,
+  double width,
+  double height,
+  String clipIdPrefix,
+) {
+  final hasTitle = title != null && title.isNotEmpty;
+  final showLegend =
+      scene.datasets.length > 1 &&
+      scene.datasets.every((d) => d is Function2DDataset);
+  const padLeft = 58.0;
+  const padRight = 20.0;
+  final padTop = (hasTitle ? 34.0 : 16.0) + (showLegend ? 20.0 : 0.0);
+  final padBottom = scene.xAxis.label.isNotEmpty ? 44.0 : 32.0;
+  final plotW = math.max(40.0, width - padLeft - padRight);
+  final plotH = math.max(40.0, height - padTop - padBottom);
+
+  var bounds = _computePaddedBounds2D(scene, plotW, plotH);
+  final xLog = scene.xAxis.scale == AxisScale.log10;
+  final yLog = scene.yAxis.scale == AxisScale.log10;
+
+  if (xLog && bounds.xMin <= 0) {
+    bounds = bounds.copyWith(xMin: 1e-6, xMax: math.max(1.0, bounds.xMax));
+  }
+  if (yLog && bounds.yMin <= 0) {
+    bounds = bounds.copyWith(yMin: 1e-6, yMax: math.max(1.0, bounds.yMax));
+  }
+
+  double mapX(double x) {
+    if (xLog) {
+      final lx = math.log(x) / math.ln10;
+      final lMin = math.log(bounds.xMin) / math.ln10;
+      final lMax = math.log(bounds.xMax) / math.ln10;
+      return padLeft + ((lx - lMin) / math.max(1e-12, lMax - lMin)) * plotW;
+    }
+    return padLeft + ((x - bounds.xMin) / bounds.xSpan) * plotW;
+  }
+
+  double mapY(double y) {
+    if (yLog) {
+      final ly = math.log(y) / math.ln10;
+      final lMin = math.log(bounds.yMin) / math.ln10;
+      final lMax = math.log(bounds.yMax) / math.ln10;
+      return padTop +
+          plotH -
+          ((ly - lMin) / math.max(1e-12, lMax - lMin)) * plotH;
+    }
+    return padTop + plotH - ((y - bounds.yMin) / bounds.ySpan) * plotH;
+  }
+
+  final clipId = '$clipIdPrefix-${scene.hashCode & 0x7fffffff}';
+  final buf = StringBuffer()
+    ..writeln(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${_f(width)} ${_f(height)}" '
+      'width="${_f(width)}" height="${_f(height)}" role="img" '
+      'aria-label="${escapeHtml(title ?? 'Plot')}">',
+    )
+    ..writeln(
+      '  <defs><clipPath id="$clipId">'
+      '<rect x="${_f(padLeft)}" y="${_f(padTop)}" width="${_f(plotW)}" height="${_f(plotH)}"/>'
+      '</clipPath></defs>',
+    )
+    ..writeln(
+      '  <rect x="0.5" y="0.5" width="${_f(width - 1)}" height="${_f(height - 1)}" '
+      'rx="8" fill="#ffffff" stroke="#e4e4e7"/>',
+    )
+    ..writeln(
+      '  <rect x="${_f(padLeft)}" y="${_f(padTop)}" width="${_f(plotW)}" height="${_f(plotH)}" '
+      'fill="#fafafa"/>',
+    );
+
+  if (hasTitle) {
+    buf.writeln(
+      '  <text x="${_f(width / 2)}" y="22" text-anchor="middle" '
+      'font-family="system-ui, -apple-system, sans-serif" font-size="13" '
+      'font-weight="600" fill="#18181b">${escapeHtml(title)}</text>',
+    );
+  }
+
+  if (showLegend) {
+    final legendY = hasTitle ? 42.0 : 22.0;
+    var cursorX = padLeft;
+    for (final ds in scene.datasets) {
+      if (ds is! Function2DDataset) continue;
+      buf
+        ..writeln(
+          '  <line x1="${_f(cursorX)}" y1="${_f(legendY - 4)}" '
+          'x2="${_f(cursorX + 16)}" y2="${_f(legendY - 4)}" '
+          'stroke="${ds.color}" stroke-width="2.5"/>',
+        )
+        ..writeln(
+          '  <text x="${_f(cursorX + 21)}" y="${_f(legendY)}" '
+          'font-family="system-ui, -apple-system, sans-serif" font-size="11" '
+          'fill="#3f3f46">${escapeHtml(ds.label)}</text>',
+        );
+      cursorX += 34.0 + math.min(ds.label.length, 28) * 6.5;
+      if (cursorX > width - padRight - 60) break;
+    }
+  }
+
+  final xTicks = _computeTicks(bounds.xMin, bounds.xMax, 6, logScale: xLog);
+  final yTicks = _computeTicks(bounds.yMin, bounds.yMax, 5, logScale: yLog);
+
+  // Raster underlays (complex domain / heatmap) go below grid and curves.
+  buf.writeln('  <g clip-path="url(#$clipId)">');
+  for (final ds in scene.datasets) {
+    if (ds is Field2DDataset && ds.showRaster) {
+      _writeRasterFieldSvg(buf, ds, mapX, mapY);
+    }
+  }
+
+  // Grid lines and zero axes.
+  if (scene.showGrid) {
+    for (final tx in xTicks) {
+      final px = mapX(tx);
+      buf.writeln(
+        '    <line x1="${_f(px)}" y1="${_f(padTop)}" x2="${_f(px)}" y2="${_f(padTop + plotH)}" '
+        'stroke="#e4e4e7" stroke-width="1"/>',
+      );
+    }
+    for (final ty in yTicks) {
+      final py = mapY(ty);
+      buf.writeln(
+        '    <line x1="${_f(padLeft)}" y1="${_f(py)}" x2="${_f(padLeft + plotW)}" y2="${_f(py)}" '
+        'stroke="#e4e4e7" stroke-width="1"/>',
+      );
+    }
+  }
+
+  if (!xLog && bounds.xMin < 0 && bounds.xMax > 0) {
+    final x0 = mapX(0.0);
+    buf.writeln(
+      '    <line x1="${_f(x0)}" y1="${_f(padTop)}" x2="${_f(x0)}" y2="${_f(padTop + plotH)}" '
+      'stroke="#a1a1aa" stroke-width="1.2"/>',
+    );
+  }
+  if (!yLog && bounds.yMin < 0 && bounds.yMax > 0) {
+    final y0 = mapY(0.0);
+    buf.writeln(
+      '    <line x1="${_f(padLeft)}" y1="${_f(y0)}" x2="${_f(padLeft + plotW)}" y2="${_f(y0)}" '
+      'stroke="#a1a1aa" stroke-width="1.2"/>',
+    );
+  }
+
+  // Foreground datasets (curves, scatter, histogram, parametric, vector fields).
+  for (final ds in scene.datasets) {
+    switch (ds) {
+      case Function2DDataset():
+        _writeFunction2DSvg(
+          buf,
+          ds,
+          mapX,
+          mapY,
+          xLog: xLog,
+          yLog: yLog,
+          plotBottom: padTop + plotH,
+          bounds: bounds,
+        );
+      case Parametric2DDataset():
+        _writeParametric2DSvg(buf, ds, mapX, mapY);
+      case Field2DDataset():
+        if (ds.showVectors) {
+          _writeVectorField2DSvg(buf, ds, mapX, mapY, plotW, plotH);
+        }
+    }
+  }
+  buf.writeln('  </g>');
+
+  // Plot frame border.
+  buf.writeln(
+    '  <rect x="${_f(padLeft)}" y="${_f(padTop)}" width="${_f(plotW)}" height="${_f(plotH)}" '
+    'fill="none" stroke="#d4d4d8" stroke-width="1"/>',
+  );
+
+  // X ticks and labels.
+  for (final tx in xTicks) {
+    final px = mapX(tx);
+    if (px < padLeft - 1 || px > padLeft + plotW + 1) continue;
+    buf
+      ..writeln(
+        '  <line x1="${_f(px)}" y1="${_f(padTop + plotH)}" x2="${_f(px)}" y2="${_f(padTop + plotH + 5)}" '
+        'stroke="#71717a" stroke-width="1"/>',
+      )
+      ..writeln(
+        '  <text x="${_f(px)}" y="${_f(padTop + plotH + 18)}" text-anchor="middle" '
+        'font-family="system-ui, -apple-system, sans-serif" font-size="11" '
+        'fill="#52525b">${escapeHtml(formatGraphNumber(tx))}</text>',
+      );
+  }
+
+  // Y ticks and labels.
+  for (final ty in yTicks) {
+    final py = mapY(ty);
+    if (py < padTop - 1 || py > padTop + plotH + 1) continue;
+    buf
+      ..writeln(
+        '  <line x1="${_f(padLeft - 5)}" y1="${_f(py)}" x2="${_f(padLeft)}" y2="${_f(py)}" '
+        'stroke="#71717a" stroke-width="1"/>',
+      )
+      ..writeln(
+        '  <text x="${_f(padLeft - 8)}" y="${_f(py + 3.5)}" text-anchor="end" '
+        'font-family="system-ui, -apple-system, sans-serif" font-size="11" '
+        'fill="#52525b">${escapeHtml(formatGraphNumber(ty))}</text>',
+      );
+  }
+
+  // Axis labels.
+  if (scene.xAxis.label.isNotEmpty) {
+    buf.writeln(
+      '  <text x="${_f(padLeft + plotW / 2)}" y="${_f(height - 8)}" text-anchor="middle" '
+      'font-family="system-ui, -apple-system, sans-serif" font-size="12" '
+      'fill="#3f3f46">${escapeHtml(scene.xAxis.label)}</text>',
+    );
+  }
+  if (scene.yAxis.label.isNotEmpty) {
+    final cy = padTop + plotH / 2;
+    buf.writeln(
+      '  <text x="16" y="${_f(cy)}" text-anchor="middle" '
+      'transform="rotate(-90 16 ${_f(cy)})" '
+      'font-family="system-ui, -apple-system, sans-serif" font-size="12" '
+      'fill="#3f3f46">${escapeHtml(scene.yAxis.label)}</text>',
+    );
+  }
+
+  buf.writeln('</svg>');
+  return buf.toString();
+}
+
+void _writeFunction2DSvg(
+  StringBuffer buf,
+  Function2DDataset ds,
+  double Function(double) mapX,
+  double Function(double) mapY, {
+  required bool xLog,
+  required bool yLog,
+  required double plotBottom,
+  required Bounds2D bounds,
+}) {
+  final n = math.min(ds.xs.length, ds.ys.length);
+  if (n == 0) return;
+
+  if (ds.mode == CurveRenderMode.scatter) {
+    for (var i = 0; i < n; i++) {
+      final x = ds.xs[i];
+      final y = ds.ys[i];
+      if (!x.isFinite || !y.isFinite) continue;
+      if ((xLog && x <= 0) || (yLog && y <= 0)) continue;
+      buf.writeln(
+        '    <circle cx="${_f(mapX(x))}" cy="${_f(mapY(y))}" r="3.5" '
+        'fill="${ds.color}" fill-opacity="0.85" stroke="#ffffff" stroke-width="0.8"/>',
+      );
+    }
+    return;
+  }
+
+  if (ds.mode == CurveRenderMode.histogram) {
+    final spacing = n >= 2
+        ? (ds.xs[1] - ds.xs[0]).abs()
+        : math.max(1e-6, bounds.xSpan / math.max(1, n));
+    final yBase = math.min(plotBottom, mapY(0.0));
+    for (var i = 0; i < n; i++) {
+      final x = ds.xs[i];
+      final y = ds.ys[i];
+      if (!x.isFinite || !y.isFinite) continue;
+      final x0 = mapX(x - spacing * 0.48);
+      final x1 = mapX(x + spacing * 0.48);
+      final py = mapY(y);
+      final top = math.min(py, yBase);
+      final barH = (yBase - py).abs();
+      buf.writeln(
+        '    <rect x="${_f(x0)}" y="${_f(top)}" width="${_f(math.max(1.0, x1 - x0))}" '
+        'height="${_f(barH)}" fill="${ds.color}" fill-opacity="0.35" '
+        'stroke="${ds.color}" stroke-width="1.2"/>',
+      );
+    }
+    return;
+  }
+
+  // Continuous / step curve path.
+  final path = StringBuffer();
+  var open = false;
+  double? prevPy;
+  final jumpLimit = (bounds.ySpan > 0 ? 400.0 : 400.0);
+  for (var i = 0; i < n; i++) {
+    final x = ds.xs[i];
+    final y = ds.ys[i];
+    if (!x.isFinite || !y.isFinite || (xLog && x <= 0) || (yLog && y <= 0)) {
+      open = false;
+      prevPy = null;
+      continue;
+    }
+    final px = mapX(x);
+    final py = mapY(y);
+    if (!px.isFinite || !py.isFinite) {
+      open = false;
+      prevPy = null;
+      continue;
+    }
+    if (open && prevPy != null && (py - prevPy).abs() > jumpLimit) {
+      open = false;
+    }
+    if (!open) {
+      path.write('M${_f(px)} ${_f(py)}');
+      open = true;
+    } else {
+      path.write(' L${_f(px)} ${_f(py)}');
+    }
+    prevPy = py;
+  }
+  if (path.isNotEmpty) {
+    final dashAttr = ds.dashed ? ' stroke-dasharray="6 4"' : '';
+    buf.writeln(
+      '    <path d="$path" fill="none" stroke="${ds.color}" '
+      'stroke-width="${_f(ds.width)}" stroke-linejoin="round" '
+      'stroke-linecap="round"$dashAttr/>',
+    );
+  }
+}
+
+void _writeParametric2DSvg(
+  StringBuffer buf,
+  Parametric2DDataset ds,
+  double Function(double) mapX,
+  double Function(double) mapY,
+) {
+  final n = math.min(ds.xs.length, ds.ys.length);
+  final path = StringBuffer();
+  var open = false;
+  for (var i = 0; i < n; i++) {
+    final x = ds.xs[i];
+    final y = ds.ys[i];
+    if (!x.isFinite || !y.isFinite) {
+      open = false;
+      continue;
+    }
+    final px = mapX(x);
+    final py = mapY(y);
+    if (!open) {
+      path.write('M${_f(px)} ${_f(py)}');
+      open = true;
+    } else {
+      path.write(' L${_f(px)} ${_f(py)}');
+    }
+  }
+  if (path.isNotEmpty) {
+    buf.writeln(
+      '    <path d="$path" fill="none" stroke="${ds.color}" '
+      'stroke-width="${_f(ds.width)}" stroke-linejoin="round" stroke-linecap="round"/>',
+    );
+  }
+}
+
+void _writeRasterFieldSvg(
+  StringBuffer buf,
+  Field2DDataset ds,
+  double Function(double) mapX,
+  double Function(double) mapY,
+) {
+  final pixels = ds.rgbaPixels;
+  if (pixels == null || ds.cols <= 0 || ds.rows <= 0) return;
+  final x0 = mapX(ds.domain.xMin);
+  final x1 = mapX(ds.domain.xMax);
+  final y0 = mapY(ds.domain.yMax);
+  final y1 = mapY(ds.domain.yMin);
+  final cellW = (x1 - x0) / ds.cols;
+  final cellH = (y1 - y0) / ds.rows;
+  for (var row = 0; row < ds.rows; row++) {
+    final py = y0 + row * cellH;
+    for (var col = 0; col < ds.cols; col++) {
+      final offset = (row * ds.cols + col) * 4;
+      if (offset + 3 >= pixels.length) continue;
+      final r = pixels[offset];
+      final g = pixels[offset + 1];
+      final b = pixels[offset + 2];
+      final a = pixels[offset + 3];
+      if (a == 0) continue;
+      final px = x0 + col * cellW;
+      buf.writeln(
+        '    <rect x="${_f(px)}" y="${_f(py)}" width="${_f(cellW + 0.5)}" '
+        'height="${_f(cellH + 0.5)}" fill="rgb($r,$g,$b)"/>',
+      );
+    }
+  }
+}
+
+void _writeVectorField2DSvg(
+  StringBuffer buf,
+  Field2DDataset ds,
+  double Function(double) mapX,
+  double Function(double) mapY,
+  double plotW,
+  double plotH,
+) {
+  if (ds.samples.isEmpty || ds.cols <= 0 || ds.rows <= 0) return;
+  var maxMag = 0.0;
+  for (final s in ds.samples) {
+    if (s.scalar.isFinite && s.scalar > maxMag) maxMag = s.scalar;
+  }
+  if (maxMag <= 0) return;
+  final maxLen = 0.72 * math.min(plotW / ds.cols, plotH / ds.rows);
+  for (final s in ds.samples) {
+    if (!s.u.isFinite || !s.v.isFinite || s.scalar <= 1e-12) continue;
+    final norm = (s.scalar / maxMag).clamp(0.0, 1.0);
+    final len = maxLen * (0.3 + 0.7 * norm);
+    final angle = math.atan2(-s.v, s.u); // SVG Y increases downward.
+    final cx = mapX(s.x);
+    final cy = mapY(s.y);
+    final dx = math.cos(angle) * len * 0.5;
+    final dy = math.sin(angle) * len * 0.5;
+    final x1 = cx - dx;
+    final y1 = cy - dy;
+    final x2 = cx + dx;
+    final y2 = cy + dy;
+    final color = ds.colormap.sampleCss(norm);
+    final headLen = math.max(3.5, len * 0.32);
+    final h1x = x2 - headLen * math.cos(angle - 0.45);
+    final h1y = y2 - headLen * math.sin(angle - 0.45);
+    final h2x = x2 - headLen * math.cos(angle + 0.45);
+    final h2y = y2 - headLen * math.sin(angle + 0.45);
+    buf
+      ..writeln(
+        '    <line x1="${_f(x1)}" y1="${_f(y1)}" x2="${_f(x2)}" y2="${_f(y2)}" '
+        'stroke="$color" stroke-width="1.3" stroke-linecap="round"/>',
+      )
+      ..writeln(
+        '    <polygon points="${_f(x2)},${_f(y2)} ${_f(h1x)},${_f(h1y)} ${_f(h2x)},${_f(h2y)}" '
+        'fill="$color"/>',
+      );
+  }
+}
+
+String _renderScene3DToSvg(
+  Scene3D scene,
+  String? title,
+  double width,
+  double height,
+) {
+  final bounds = scene.computeBounds();
+  final hasTitle = title != null && title.isNotEmpty;
+  final buf = StringBuffer()
+    ..writeln(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${_f(width)} ${_f(height)}" '
+      'width="${_f(width)}" height="${_f(height)}" role="img" '
+      'aria-label="${escapeHtml(title ?? '3D Plot')}">',
+    )
+    ..writeln(
+      '  <rect x="0.5" y="0.5" width="${_f(width - 1)}" height="${_f(height - 1)}" '
+      'rx="8" fill="#ffffff" stroke="#e4e4e7"/>',
+    );
+
+  if (hasTitle) {
+    buf.writeln(
+      '  <text x="${_f(width / 2)}" y="22" text-anchor="middle" '
+      'font-family="system-ui, -apple-system, sans-serif" font-size="13" '
+      'font-weight="600" fill="#18181b">${escapeHtml(title)}</text>',
+    );
+  }
+
+  if (bounds == null) {
+    buf.writeln('</svg>');
+    return buf.toString();
+  }
+
+  // Isometric-style orthographic projection (yaw = 40°, pitch = 28°).
+  const yaw = 0.70;
+  const pitch = 0.49;
+  final cosY = math.cos(yaw);
+  final sinY = math.sin(yaw);
+  final cosP = math.cos(pitch);
+  final sinP = math.sin(pitch);
+
+  final topOffset = hasTitle ? 28.0 : 12.0;
+  final scale = math.min(width * 0.34, (height - topOffset) * 0.40);
+  final cx = width * 0.5;
+  final cy = topOffset + (height - topOffset) * 0.54;
+
+  ({double sx, double sy, double depth}) project(double x, double y, double z) {
+    final nx = (x - bounds.xMin) / math.max(1e-12, bounds.xSpan) * 2.0 - 1.0;
+    final ny = (y - bounds.yMin) / math.max(1e-12, bounds.ySpan) * 2.0 - 1.0;
+    final nz = (z - bounds.zMin) / math.max(1e-12, bounds.zSpan) * 2.0 - 1.0;
+    final rx = nx * cosY - ny * sinY;
+    final ry = nx * sinY + ny * cosY;
+    final sx = cx + rx * scale;
+    final sy = cy - (nz * cosP - ry * sinP) * scale;
+    final depth = ry * cosP + nz * sinP;
+    return (sx: sx, sy: sy, depth: depth);
+  }
+
+  // Bounding box back edges.
+  final corners = [
+    project(bounds.xMin, bounds.yMin, bounds.zMin),
+    project(bounds.xMax, bounds.yMin, bounds.zMin),
+    project(bounds.xMax, bounds.yMax, bounds.zMin),
+    project(bounds.xMin, bounds.yMax, bounds.zMin),
+    project(bounds.xMin, bounds.yMin, bounds.zMax),
+    project(bounds.xMax, bounds.yMin, bounds.zMax),
+    project(bounds.xMax, bounds.yMax, bounds.zMax),
+    project(bounds.xMin, bounds.yMax, bounds.zMax),
+  ];
+  const edges = [
+    (0, 1),
+    (1, 2),
+    (2, 3),
+    (3, 0),
+    (4, 5),
+    (5, 6),
+    (6, 7),
+    (7, 4),
+    (0, 4),
+    (1, 5),
+    (2, 6),
+    (3, 7),
+  ];
+  for (final (i, j) in edges) {
+    final a = corners[i];
+    final b = corners[j];
+    buf.writeln(
+      '  <line x1="${_f(a.sx)}" y1="${_f(a.sy)}" x2="${_f(b.sx)}" y2="${_f(b.sy)}" '
+      'stroke="#d4d4d8" stroke-width="1"/>',
+    );
+  }
+
+  // Render datasets with painter's sorting.
+  for (final ds in scene.datasets) {
+    switch (ds) {
+      case Surface3DDataset():
+        final quads = <({double depth, String points, String fill})>[];
+        final zSpan = math.max(1e-12, bounds.zSpan);
+        for (var iy = 0; iy < ds.ny - 1; iy++) {
+          for (var ix = 0; ix < ds.nx - 1; ix++) {
+            final z00 = ds.zs[iy * ds.nx + ix];
+            final z10 = ds.zs[iy * ds.nx + ix + 1];
+            final z11 = ds.zs[(iy + 1) * ds.nx + ix + 1];
+            final z01 = ds.zs[(iy + 1) * ds.nx + ix];
+            if (!z00.isFinite ||
+                !z10.isFinite ||
+                !z11.isFinite ||
+                !z01.isFinite) {
+              continue;
+            }
+            final p00 = project(ds.xs[ix], ds.ys[iy], z00);
+            final p10 = project(ds.xs[ix + 1], ds.ys[iy], z10);
+            final p11 = project(ds.xs[ix + 1], ds.ys[iy + 1], z11);
+            final p01 = project(ds.xs[ix], ds.ys[iy + 1], z01);
+            final depth =
+                0.25 * (p00.depth + p10.depth + p11.depth + p01.depth);
+            final t = ((0.25 * (z00 + z10 + z11 + z01) - bounds.zMin) / zSpan)
+                .clamp(0.0, 1.0);
+            quads.add((
+              depth: depth,
+              points:
+                  '${_f(p00.sx)},${_f(p00.sy)} ${_f(p10.sx)},${_f(p10.sy)} '
+                  '${_f(p11.sx)},${_f(p11.sy)} ${_f(p01.sx)},${_f(p01.sy)}',
+              fill: ds.colormap.sampleCss(t),
+            ));
+          }
+        }
+        quads.sort((a, b) => a.depth.compareTo(b.depth));
+        for (final q in quads) {
+          buf.writeln(
+            '  <polygon points="${q.points}" fill="${q.fill}" '
+            'fill-opacity="0.92" stroke="#18181b" stroke-opacity="0.14" stroke-width="0.5"/>',
+          );
+        }
+      case VectorField3DDataset():
+        var maxMag = 0.0;
+        for (final s in ds.samples) {
+          if (s.magnitude.isFinite && s.magnitude > maxMag) {
+            maxMag = s.magnitude;
+          }
+        }
+        if (maxMag > 0) {
+          final step =
+              0.14 *
+              math.min(math.min(bounds.xSpan, bounds.ySpan), bounds.zSpan);
+          final arrows = <({double depth, String svg})>[];
+          for (final s in ds.samples) {
+            final mag = s.magnitude;
+            if (!mag.isFinite || mag <= 1e-12) continue;
+            final norm = (mag / maxMag).clamp(0.0, 1.0);
+            final f = step * (0.35 + 0.65 * norm) / mag;
+            final p0 = project(s.x, s.y, s.z);
+            final p1 = project(s.x + s.vx * f, s.y + s.vy * f, s.z + s.vz * f);
+            final color = ds.colormap.sampleCss(norm);
+            arrows.add((
+              depth: 0.5 * (p0.depth + p1.depth),
+              svg:
+                  '  <line x1="${_f(p0.sx)}" y1="${_f(p0.sy)}" '
+                  'x2="${_f(p1.sx)}" y2="${_f(p1.sy)}" '
+                  'stroke="$color" stroke-width="1.4" stroke-linecap="round"/>',
+            ));
+          }
+          arrows.sort((a, b) => a.depth.compareTo(b.depth));
+          for (final a in arrows) {
+            buf.writeln(a.svg);
+          }
+        }
+      case Parametric3DDataset():
+        final n = math.min(ds.xs.length, math.min(ds.ys.length, ds.zs.length));
+        final path = StringBuffer();
+        var open = false;
+        for (var i = 0; i < n; i++) {
+          final x = ds.xs[i];
+          final y = ds.ys[i];
+          final z = ds.zs[i];
+          if (!x.isFinite || !y.isFinite || !z.isFinite) {
+            open = false;
+            continue;
+          }
+          final p = project(x, y, z);
+          if (!open) {
+            path.write('M${_f(p.sx)} ${_f(p.sy)}');
+            open = true;
+          } else {
+            path.write(' L${_f(p.sx)} ${_f(p.sy)}');
+          }
+        }
+        if (path.isNotEmpty) {
+          buf.writeln(
+            '  <path d="$path" fill="none" stroke="${ds.color}" stroke-width="2"/>',
+          );
+        }
+    }
+  }
+
+  // Axis labels at midpoint of box edges.
+  final xMid = project(
+    0.5 * (bounds.xMin + bounds.xMax),
+    bounds.yMin,
+    bounds.zMin,
+  );
+  final yMid = project(
+    bounds.xMax,
+    0.5 * (bounds.yMin + bounds.yMax),
+    bounds.zMin,
+  );
+  final zMid = project(
+    bounds.xMin,
+    bounds.yMax,
+    0.5 * (bounds.zMin + bounds.zMax),
+  );
+  for (final (pos, label) in [
+    (xMid, scene.xAxis.label),
+    (yMid, scene.yAxis.label),
+    (zMid, scene.zAxis.label),
+  ]) {
+    if (label.isEmpty) continue;
+    buf.writeln(
+      '  <text x="${_f(pos.sx)}" y="${_f(pos.sy + 14)}" text-anchor="middle" '
+      'font-family="system-ui, -apple-system, sans-serif" font-size="11" '
+      'fill="#3f3f46">${escapeHtml(label)}</text>',
+    );
+  }
+
+  buf.writeln('</svg>');
+  return buf.toString();
+}
+
+Bounds2D _computePaddedBounds2D(Scene2D scene, double plotW, double plotH) {
+  final raw = scene.computeBounds();
+  if (raw == null) {
+    return const Bounds2D(xMin: -1, xMax: 1, yMin: -1, yMax: 1);
+  }
+  var xMin = raw.xMin;
+  var xMax = raw.xMax;
+  var yMin = raw.yMin;
+  var yMax = raw.yMax;
+
+  if (xMin == xMax) {
+    xMin -= 1.0;
+    xMax += 1.0;
+  }
+  if (yMin == yMax) {
+    yMin -= 1.0;
+    yMax += 1.0;
+  }
+
+  final hasField = scene.datasets.any((d) => d is Field2DDataset);
+  if (!hasField) {
+    if (scene.yAxis.min == null || scene.yAxis.max == null) {
+      final pad = (yMax - yMin) * 0.06;
+      if (scene.yAxis.min == null) {
+        final isHist = scene.datasets.any(
+          (d) => d is Function2DDataset && d.mode == CurveRenderMode.histogram,
+        );
+        yMin = isHist ? math.min(0.0, yMin) : yMin - pad;
+      }
+      if (scene.yAxis.max == null) yMax += pad;
+    }
+  }
+
+  if (scene.equalAspect &&
+      scene.xAxis.scale == AxisScale.linear &&
+      scene.yAxis.scale == AxisScale.linear &&
+      !hasField) {
+    final xSpan = xMax - xMin;
+    final ySpan = yMax - yMin;
+    final targetRatio = plotW / plotH;
+    final currentRatio = xSpan / ySpan;
+    if (currentRatio < targetRatio) {
+      final newXSpan = ySpan * targetRatio;
+      final cx = 0.5 * (xMin + xMax);
+      xMin = cx - 0.5 * newXSpan;
+      xMax = cx + 0.5 * newXSpan;
+    } else if (currentRatio > targetRatio) {
+      final newYSpan = xSpan / targetRatio;
+      final cy = 0.5 * (yMin + yMax);
+      yMin = cy - 0.5 * newYSpan;
+      yMax = cy + 0.5 * newYSpan;
+    }
+  }
+
+  return Bounds2D(xMin: xMin, xMax: xMax, yMin: yMin, yMax: yMax);
+}
+
+List<double> _computeTicks(
+  double minVal,
+  double maxVal,
+  int targetCount, {
+  bool logScale = false,
+}) {
+  if (!minVal.isFinite || !maxVal.isFinite || maxVal <= minVal) {
+    return const [];
+  }
+  if (logScale && minVal > 0) {
+    final eMin = (math.log(minVal) / math.ln10).ceil();
+    final eMax = (math.log(maxVal) / math.ln10).floor();
+    return [for (var e = eMin; e <= eMax; e++) math.pow(10.0, e).toDouble()];
+  }
+  final span = maxVal - minVal;
+  final rawStep = span / math.max(1, targetCount);
+  final mag = math
+      .pow(10.0, (math.log(rawStep) / math.ln10).floor())
+      .toDouble();
+  final residual = rawStep / mag;
+  final niceMult = residual <= 1.5
+      ? 1.0
+      : residual <= 3.0
+      ? 2.0
+      : residual <= 7.0
+      ? 5.0
+      : 10.0;
+  final step = niceMult * mag;
+  final start = (minVal / step).ceil() * step;
+  final ticks = <double>[];
+  for (var v = start; v <= maxVal + step * 1e-6; v += step) {
+    final cleaned = v.abs() < step * 1e-9 ? 0.0 : v;
+    ticks.add(cleaned);
+    if (ticks.length > 20) break;
+  }
+  return ticks;
+}
+
+String _f(double v) => v.toStringAsFixed(1);

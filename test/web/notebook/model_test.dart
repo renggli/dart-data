@@ -4,8 +4,10 @@ import 'package:data/linear.dart';
 import 'package:data/symbolic.dart';
 import 'package:test/scaffolding.dart';
 
+import '../../../web/notebook/src/engine/evaluator.dart';
 import '../../../web/notebook/src/model/export.dart';
 import '../../../web/notebook/src/model/notebook.dart';
+import '../../../web/notebook/src/model/plot_svg.dart';
 import '../../../web/notebook/src/model/serialization.dart';
 import '../../../web/notebook/src/model/value.dart';
 
@@ -155,6 +157,43 @@ Follow-up prose.
       check(tex).contains(r'\[');
       check(tex).contains(r'\begin{array}');
       check(tex).contains(r'\end{document}');
+    });
+
+    test('exports 2D, field, and 3D plots as inline SVG in HTML', () {
+      final eval = NotebookEvaluator();
+      final doc = NotebookDocument();
+
+      final cases = <String>[
+        "plot([sin(x), cos(x)], x, x: -pi..pi, title: 'Trig')",
+        'parametric(cos(t), sin(t), t, t: 0..2*pi)',
+        'scatter([1, 2, 3, 4], [1, 4, 9, 16])',
+        'histogram([1, 1, 2, 2, 2, 3, 4], bins: 4)',
+        'vectorfield(-y, x, x, y, x: -2..2, y: -2..2, grid: 6)',
+        'heatmap(x^2 - y^2, x, y, x: -2..2, y: -2..2, grid: 16)',
+        'plotcomplex(z^2 - 1, z, re: -2..2, im: -2..2)',
+        'ode(-y, y, t, y0: 1, t: 0..2)',
+        'plot3d(x^2 + y^2, x, y, x: -2..2, y: -2..2, grid: 12)',
+        'vectorfield3d(-y, x, z, x, y, z, x: -1..1, y: -1..1, z: -1..1, grid: 3)',
+      ];
+
+      for (final src in cases) {
+        final plot = eval.evaluate(src).value as PlotValue;
+        final svg = renderPlotToSvg(plot);
+        check(
+          svg,
+          because: src,
+        ).startsWith('<svg xmlns="http://www.w3.org/2000/svg"');
+        check(svg, because: src).contains('</svg>');
+        doc.insertMathCell(src).value = plot;
+      }
+
+      final html = NotebookExporter.toHtml(doc, title: 'Plots');
+      check(html).contains('<figure class="output-plot"><svg');
+      check(html).contains('Trig');
+      check(html).contains('<path d="M');
+      check(html).contains('<circle cx=');
+      check(html).contains('<polygon points=');
+      check(html.contains('Plot: <code>')).isFalse;
     });
   });
 }

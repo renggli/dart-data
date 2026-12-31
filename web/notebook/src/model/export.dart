@@ -7,6 +7,7 @@ import '../engine/commands.dart';
 import '../language/markdown.dart';
 import '../ui/markdown_render.dart';
 import 'notebook.dart';
+import 'plot_svg.dart';
 import 'value.dart';
 
 /// Pure-Dart standalone document exporter for [NotebookDocument] (HTML and
@@ -60,7 +61,8 @@ abstract final class NotebookExporter {
     .output { margin-top: 0.5rem; overflow-x: auto; }
     .output-error { color: #b91c1c; background: #fef2f2; padding: 0.5rem 0.75rem; border-radius: 6px; }
     .output-info { background: #f8fafc; padding: 0.5rem 0.75rem; border-radius: 6px; font-size: 0.9rem; }
-    .output-plot { color: #475569; font-style: italic; font-size: 0.9rem; }
+    .output-plot { margin: 0.5rem 0; }
+    .output-plot svg { display: block; max-width: 100%; height: auto; }
     table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
     th, td { border: 1px solid #e4e4e7; padding: 0.4rem 0.65rem; text-align: left; }
     th { background: #f4f4f5; font-weight: 600; }
@@ -126,7 +128,7 @@ ${body.toString().trimRight()}
     InfoValue(:final message, :final title) =>
       '<pre class="output-info">${title != null && title.isNotEmpty ? '<strong>${escapeHtml(title)}</strong>\n' : ''}${escapeHtml(message)}</pre>',
     PlotValue() =>
-      '<div class="output-plot">Plot: <code>${escapeHtml(value.toCanonicalText())}</code></div>',
+      '<figure class="output-plot">${renderPlotToSvg(value)}</figure>',
     TableValue(:final dataFrame) => () {
       final maxRows = math.min(dataFrame.rowCount, 50);
       final headers = [
