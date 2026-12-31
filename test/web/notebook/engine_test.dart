@@ -1,5 +1,6 @@
 import 'package:checks/checks.dart';
 import 'package:data/symbolic.dart';
+import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
 
 import '../../../web/notebook/src/engine/commands.dart';
@@ -772,6 +773,45 @@ void main() {
           ).isFalse;
         }
       }
+    });
+
+    test('notebook interactive edge cases evaluate cleanly on VM and Web', () {
+      final eval = NotebookEvaluator();
+      // Large Fermat power from primes-modular-arithmetic.md (exceeds 53-bit JS int).
+      check(eval.evaluate('mod(12^18, 19)').value.toCanonicalText())
+          .equals('1');
+      // Binet Fibonacci at m = 15 from combinatorics-series.md.
+      check(
+        eval
+            .evaluate(
+              'simplify(expand((((1 + sqrt(5)) / 2)^15 - ((1 - sqrt(5)) / 2)^15) / sqrt(5)))',
+            )
+            .value
+            .toCanonicalText(),
+      ).equals('610');
+      // Complex gamma evaluation from gamma-function.md.
+      final gammaFn = Expr.parse('gamma(z)').toComplexFunction1D('z');
+      final gVal = gammaFn(const Complex(0.5, 1));
+      check(gVal.a.isFinite && gVal.b.isFinite).isTrue;
+      check(gVal.a.abs() + gVal.b.abs()).isGreaterThan(0.1);
+      // Float-order Bessel evaluation from bessel-waves.md slider.
+      final besselFn = Expr.parse('besselJ(2.0, x)').toFunction1D('x');
+      check(besselFn(3.0)).isCloseTo(0.486091260585891, 1e-9);
+      // Concrete finite Fourier sum driven by integer slider N.
+      eval.evaluate('N := 5');
+      final fourierSum = eval
+          .evaluate(
+            'sum((4 / pi) * sin((2 * k - 1) * x) / (2 * k - 1), k, 1..N)',
+          )
+          .value;
+      check(fourierSum is ErrorValue).isFalse;
+      check(fourierSum is ExprValue).isTrue;
+      final fsFn = (fourierSum as ExprValue).expr.toFunction1D('x');
+      check(fsFn(1.0)).isCloseTo(1.0, 0.15);
+      // Dynamic variable plot bounds x: -L..L.
+      eval.evaluate('L := 3');
+      final dynPlot = eval.evaluate('plot(exp(-x^2), x, x: -L..L)').value;
+      check(dynPlot).isA<PlotValue>();
     });
   });
 }

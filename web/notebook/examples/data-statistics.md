@@ -1,10 +1,10 @@
-# DataFrames, Regression & Distributions
+# Exploratory Data Analysis & Linear Regression
 
-Explore a compact botanical morphology study measuring `length` and `width` across three plant varieties (`alpha`, `beta`, `gamma`). Each step demonstrates columnar `DataFrame` workflows alongside classical statistical inference.
+Statistical modeling turns raw measurements into quantitative summaries, distribution checks, regression fits, and hypothesis tests. Here we investigate a botanical morphology dataset recording petal `length` and `width` across three plant varieties (`alpha`, `beta`, `gamma`).
 
-## Loading & Inspecting the Dataset
+## 1. Loading & Summarizing the Dataset
 
-Parse raw CSV text directly into a typed `DataFrame`, preview its first rows, compute per-column summary statistics, sort by `length`, and aggregate group means:
+Parse CSV observations directly into a typed `DataFrame`, preview the first and last rows (`head`, `tail`), compute per-column summary statistics (`describe`), sort specimens by descending length (`sortby`), and aggregate per-variety means (`groupby`):
 
 ```math
 df := fromcsv('species,length,width\nalpha,2.1,1.0\nalpha,2.4,1.2\nalpha,2.8,1.3\nbeta,3.9,2.0\nbeta,4.2,2.1\nbeta,4.6,2.4\ngamma,5.5,2.8\ngamma,6.0,3.1\ngamma,6.3,3.2')
@@ -12,6 +12,10 @@ df := fromcsv('species,length,width\nalpha,2.1,1.0\nalpha,2.4,1.2\nalpha,2.8,1.3
 
 ```math
 head(df, 4)
+```
+
+```math
+tail(df, 3)
 ```
 
 ```math
@@ -26,9 +30,9 @@ sortby(df, 'length', descending: true)
 groupby(df, 'species', agg: 'mean')
 ```
 
-## Column Indexing, Correlation & Hypothesis Testing
+## 2. Empirical Distribution & Interactive Histogram
 
-Extract numeric vectors by column name and inspect elements with 0-based indexing. Then measure the linear association between `length` and `width`:
+Extract the `length` and `width` columns as numeric vectors and compute location, spread, and quartile statistics:
 
 ```math
 xs := df['length']
@@ -39,45 +43,81 @@ ys := df['width']
 ```
 
 ```math
-length(xs)
+nObs := length(xs)
 ```
 
 ```math
-xs[0]
+meanLen := mean(xs)
 ```
 
 ```math
-mean(xs)
+medLen := median(xs)
 ```
 
 ```math
-std(xs)
+stdLen := std(xs)
 ```
 
 ```math
-corr(xs, ys)
+q75 := quantile(xs, 0.75)
 ```
 
-Across {{r[8]}} specimens, the mean length is {{r[10]}}, the sample standard deviation is {{r[11]}}, and the Pearson correlation between length and width is {{r[12]}} — indicating a remarkably tight linear scaling.
-
-Next, test whether `alpha` and `gamma` have significantly different mean lengths using Welch's two-sample `ttest` (returning `[tStatistic, pValue]`), and fit an ordinary least-squares (`ols`) model `width ≈ b_0 + b_1 * length`:
+Across {{nObs}} specimens (starting at $x_0$ = {{xs[0]}}), length has mean {{meanLen}}, median {{medLen}}, standard deviation {{stdLen}}, and 75th percentile {{q75}}. Adjust the bin count directly above the histogram to see how coarse vs. fine binning exposes the three variety clusters:
 
 ```math
-ttest([2.1, 2.4, 2.8], [5.5, 6.0, 6.3])
+bins := slider(3..9, default: 5, step: 1, label: 'histogram bins')
 ```
 
 ```math
-ols([[2.1], [2.4], [2.8], [3.9], [4.2], [4.6], [5.5], [6.0], [6.3]], ys)
+histogram(xs, bins: bins, title: 'Empirical Distribution of Specimen Lengths', height: 360)
 ```
 
-## Scatter & Distribution Plots
+## 3. Covariance, Correlation & Scatter Plot
 
-Visualize the linear relationship directly and inspect the empirical distribution of specimen lengths:
+Measure the joint linear scaling between `length` and `width` using sample covariance (`cov`) and Pearson correlation (`corr`), and inspect the raw pairs directly:
 
 ```math
-scatter(xs, ys, title: 'Length vs. Width Measurements')
+covXY := cov(xs, ys)
 ```
 
 ```math
-histogram(xs, bins: 5, title: 'Length Distribution')
+corrXY := corr(xs, ys)
 ```
+
+```math
+scatter(xs, ys, title: 'Specimen Length vs. Width', height: 400)
+```
+
+With covariance {{covXY}} and Pearson correlation $r$ = {{corrXY}}, petal width scales almost strictly linearly with length across all three varieties.
+
+## 4. Ordinary Least Squares Regression
+
+Fit an ordinary least-squares linear model `width ≈ b₀ + b₁ · length` via `ols`, returning `[intercept, slope]`, and plot the fitted regression line over the observed length range:
+
+```math
+fit := ols([[2.1], [2.4], [2.8], [3.9], [4.2], [4.6], [5.5], [6.0], [6.3]], ys)
+```
+
+```math
+b0 := fit[0]
+```
+
+```math
+b1 := fit[1]
+```
+
+```math
+plot(b0 + b1 * x, x, x: 2..6.5, title: 'Fitted OLS Regression Line: width ≈ b₀ + b₁·length', height: 360)
+```
+
+The fitted model predicts an intercept $b_0$ = {{b0}} and slope $b_1$ = {{b1}} — roughly half a unit of width per unit of length.
+
+## 5. Welch's Two-Sample t-Test
+
+Finally, test whether varieties `alpha` and `gamma` have statistically distinct mean lengths using Welch's two-sample `ttest`, which returns `[tStatistic, pValue]`:
+
+```math
+testRes := ttest([2.1, 2.4, 2.8], [5.5, 6.0, 6.3])
+```
+
+With test result {{testRes}}, the tiny $p$-value ($p < 0.01$) decisively rejects equal means between `alpha` and `gamma`.

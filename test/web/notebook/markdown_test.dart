@@ -10,9 +10,89 @@ import '../../../web/notebook/src/language/markdown.dart';
 import '../../../web/notebook/src/model/examples.dart';
 import '../../../web/notebook/src/model/export.dart';
 import '../../../web/notebook/src/model/notebook.dart';
+import '../../../web/notebook/src/model/plot_svg.dart';
 import '../../../web/notebook/src/model/value.dart';
 import '../../../web/notebook/src/ui/markdown_render.dart';
+import '../../../web/shared/graph/model/dataset_2d.dart';
+import '../../../web/shared/graph/model/dataset_3d.dart';
 import '../../../web/shared/html.dart';
+
+void _verifyPlotClean(PlotValue plot, String context) {
+  if (plot.is3d) {
+    final scene = buildPlotScene3D(plot, maxGrid: 12);
+    check(scene, because: '$context: 3D scene is null').isNotNull();
+    check(scene!.datasets, because: '$context: 3D datasets empty').isNotEmpty;
+    for (final ds in scene.datasets) {
+      check(
+        ds.bounds,
+        because: '$context: 3D dataset has no finite bounds',
+      ).isNotNull();
+      if (ds case final Surface3DDataset surf) {
+        final finite = surf.zs.where((z) => z.isFinite).length;
+        check(
+          finite,
+          because:
+              '$context: Surface3D has only $finite/${surf.zs.length} finite samples',
+        ).isGreaterThan(surf.zs.length ~/ 2);
+      }
+    }
+  } else {
+    final scene = buildPlotScene2D(
+      plot,
+      lazyFields: false,
+      fieldCols: 16,
+      fieldRows: 12,
+    );
+    check(scene.datasets, because: '$context: 2D datasets empty').isNotEmpty;
+    for (final ds in scene.datasets) {
+      check(
+        ds.bounds,
+        because: '$context: 2D dataset has no finite bounds',
+      ).isNotNull();
+      switch (ds) {
+        case Function2DDataset(:final ys):
+          final finite = ys.where((y) => y.isFinite).length;
+          check(
+            finite,
+            because:
+                '$context: Function2D has only $finite/${ys.length} finite points',
+          ).isGreaterThan(0);
+          if (plot.logY) {
+            final nonPos = ys.where((y) => !y.isFinite || y <= 0).length;
+            check(
+              nonPos,
+              because:
+                  '$context: logY plot has $nonPos/${ys.length} non-positive points',
+            ).equals(0);
+          }
+        case Parametric2DDataset(:final xs, :final ys):
+          var finite = 0;
+          for (var i = 0; i < xs.length && i < ys.length; i++) {
+            if (xs[i].isFinite && ys[i].isFinite) finite++;
+          }
+          check(
+            finite,
+            because:
+                '$context: Parametric2D has only $finite/${xs.length} finite points',
+          ).isGreaterThan(xs.length ~/ 2);
+        case Field2DDataset(:final samples):
+          final finite = samples.where((s) => s.scalar.isFinite).length;
+          check(
+            finite,
+            because:
+                '$context: Field2D has only $finite/${samples.length} finite samples',
+          ).isGreaterThan(samples.length ~/ 2);
+      }
+    }
+  }
+  final svg = renderPlotToSvg(plot);
+  check(svg, because: '$context: SVG missing').contains('<svg ');
+  check(svg.contains('NaN'), because: '$context: SVG contains NaN').isFalse;
+  check(
+    svg.contains('Infinity'),
+    because: '$context: SVG contains Infinity',
+  ).isFalse;
+}
 
 void main() {
   group('MarkdownParser', () {
@@ -87,7 +167,14 @@ diff(sin(x), x)
       () {
         final rawJson = File('web/notebook/examples.json').readAsStringSync();
         final examples = NotebookExample.parseJson(rawJson);
-        check(examples.length).equals(14);
+        check(examples.length).equals(25);
+        for (final example in examples) {
+          check(
+            example.description.contains(r'$'),
+            because:
+                '${example.id}: description renders as plain text, avoid raw \$ LaTeX',
+          ).isFalse;
+        }
         final referencedFiles = <String>{
           for (final example in examples) 'web/notebook/${example.file}',
         };
@@ -155,7 +242,39 @@ diff(sin(x), x)
                         '${example.id}: ${cell.source} returned unevaluated ${ev.expr}',
                   ).isFalse;
                 }
+                if (res.value case final SelectValue sel) {
+                  for (final opt in sel.options) {
+                    check(
+                      opt.toCanonicalText().length,
+                      because:
+                          '${example.id}: select option too long for dropdown: ${opt.toCanonicalText()}',
+                    ).isLessOrEqual(40);
+                  }
+                } else if (res.value case final ControlGroupValue group) {
+                  for (final ctrl in group.controls) {
+                    if (ctrl is SelectValue) {
+                      for (final opt in ctrl.options) {
+                        check(
+                          opt.toCanonicalText().length,
+                          because:
+                              '${example.id}: select option too long for dropdown: ${opt.toCanonicalText()}',
+                        ).isLessOrEqual(40);
+                      }
+                    }
+                  }
+                }
                 if (res.value case final PlotValue plot) {
+                  if (plot.plotKind == PlotKind.function2d &&
+                      plot.expressions.length > 1) {
+                    final uniqueExprs = plot.expressions
+                        .map((e) => e.toString())
+                        .toSet();
+                    check(
+                      uniqueExprs.length,
+                      because:
+                          '${example.id}: duplicate curve in ${cell.source} -> ${plot.expressions}',
+                    ).equals(plot.expressions.length);
+                  }
                   for (final expr in plot.expressions) {
                     if (plot.isComplex) {
                       expr.toComplexFunction1D(plot.variable);
@@ -177,6 +296,7 @@ diff(sin(x), x)
                       expr.toFunction1D(plot.variable);
                     }
                   }
+                  _verifyPlotClean(plot, '${example.id}: ${cell.source}');
                 }
               case MarkdownCell():
                 final lines = cell.source.split('\n');
@@ -188,6 +308,24 @@ diff(sin(x), x)
                   ).isFalse;
                 }
                 final html = MarkdownRenderer.renderToHtml(cell.source, doc);
+                for (final target in MarkdownParser.extractInterpolations(
+                  cell.source,
+                )) {
+                  final interpVal = NotebookEvaluator.evaluateInterpolation(
+                    target,
+                    doc,
+                  );
+                  check(
+                    interpVal,
+                    because:
+                        '${example.id} unresolved interpolation {{$target}}',
+                  ).isNotNull();
+                  check(
+                    interpVal is ErrorValue || interpVal is PlotValue,
+                    because:
+                        '${example.id} invalid interpolation {{$target}} -> $interpVal',
+                  ).isFalse;
+                }
                 check(
                   html.contains('nb-math-fallback'),
                   because: '${example.id} markdown cell: ${cell.source}',
@@ -225,6 +363,227 @@ diff(sin(x), x)
             ).contains('<svg ');
           }
         }
+      },
+    );
+
+    test(
+      'curated example notebooks evaluate cleanly across control boundary and intermediate values',
+      testOn: 'vm',
+      () {
+        final rawJson = File('web/notebook/examples.json').readAsStringSync();
+        final examples = NotebookExample.parseJson(rawJson);
+        for (final example in examples) {
+          final markdown = File('web/notebook/${example.file}')
+              .readAsStringSync();
+
+          void runWithOverrides(
+            String label,
+            Map<String, Object?> Function(ControlValue c) pickOverride,
+          ) {
+            final doc = NotebookDocument()..loadFromMarkdown(markdown);
+            final evaluator = NotebookEvaluator(env: doc.env);
+            for (final cell in doc.cells) {
+              if (cell is MathCell) {
+                final initial = evaluator.evaluate(
+                  cell.source,
+                  lookupResult: doc.lookupResult,
+                  currentMathId: cell.id,
+                );
+                final overrides = <String, Object?>{};
+                void collect(CalcValue v) {
+                  if (v is ControlGroupValue) {
+                    for (final child in v.controls) {
+                      overrides.addAll(pickOverride(child));
+                    }
+                  } else if (v is ControlValue) {
+                    overrides.addAll(pickOverride(v));
+                  }
+                }
+
+                collect(initial.value);
+                final res = overrides.isEmpty
+                    ? initial
+                    : evaluator.evaluate(
+                        cell.source,
+                        lookupResult: doc.lookupResult,
+                        currentMathId: cell.id,
+                        controlOverrides: overrides,
+                      );
+                cell
+                  ..value = res.value
+                  ..assignedSymbol = res.assignedSymbol
+                  ..definedFunction = res.definedFunction;
+                check(
+                  res.value is ErrorValue,
+                  because:
+                      '${example.id} [$label]: ${cell.source} (${res.value})',
+                ).isFalse;
+                if (res.value case final PlotValue plot) {
+                  if (plot.plotKind == PlotKind.function2d &&
+                      plot.expressions.length > 1) {
+                    final uniqueExprs = plot.expressions
+                        .map((e) => e.toString())
+                        .toSet();
+                    check(
+                      uniqueExprs.length,
+                      because:
+                          '${example.id} [$label]: duplicate curve in ${cell.source} -> ${plot.expressions}',
+                    ).equals(plot.expressions.length);
+                  }
+                  _verifyPlotClean(
+                    plot,
+                    '${example.id} [$label]: ${cell.source}',
+                  );
+                }
+              } else if (cell is MarkdownCell) {
+                for (final target in MarkdownParser.extractInterpolations(
+                  cell.source,
+                )) {
+                  final interpVal = NotebookEvaluator.evaluateInterpolation(
+                    target,
+                    doc,
+                  );
+                  check(
+                    interpVal,
+                    because: '${example.id} [$label] unresolved {{$target}}',
+                  ).isNotNull();
+                  check(
+                    interpVal is ErrorValue || interpVal is PlotValue,
+                    because:
+                        '${example.id} [$label] invalid {{$target}} -> $interpVal',
+                  ).isFalse;
+                }
+              }
+            }
+          }
+
+          double snapStep(SliderValue s, double target) {
+            final steps = ((target - s.min) / s.step).round();
+            return (s.min + steps * s.step).clamp(s.min, s.max);
+          }
+
+          runWithOverrides(
+            'min',
+            (c) => switch (c) {
+              SliderValue(:final key, :final min) => {key: min},
+              ToggleValue(:final key) => {key: false},
+              SelectValue(:final key) => {key: 0},
+              InputValue() => const {},
+            },
+          );
+          runWithOverrides(
+            'max',
+            (c) => switch (c) {
+              SliderValue(:final key, :final max) => {key: max},
+              ToggleValue(:final key) => {key: true},
+              SelectValue(:final key, :final options) => {
+                key: options.length - 1,
+              },
+              InputValue() => const {},
+            },
+          );
+          runWithOverrides(
+            'mid',
+            (c) => switch (c) {
+              SliderValue(:final key) => {
+                key: snapStep(c, 0.5 * (c.min + c.max)),
+              },
+              ToggleValue(:final key) => {key: true},
+              SelectValue(:final key, :final options) => {
+                key: options.length ~/ 2,
+              },
+              InputValue() => const {},
+            },
+          );
+          runWithOverrides(
+            'zero-crossing',
+            (c) => switch (c) {
+              SliderValue(:final key, :final min, :final max) =>
+                (min <= 0 && max >= 0) ? {key: 0.0} : const {},
+              ToggleValue(:final key) => {key: false},
+              SelectValue(:final key, :final options) => {
+                key: options.length > 1 ? 1 : 0,
+              },
+              InputValue() => const {},
+            },
+          );
+          // Sweep every remaining select option index (up to 6).
+          for (var optIdx = 0; optIdx < 6; optIdx++) {
+            runWithOverrides(
+              'select-$optIdx',
+              (c) => switch (c) {
+                SelectValue(:final key, :final options)
+                    when optIdx < options.length =>
+                  {key: optIdx},
+                _ => const {},
+              },
+            );
+          }
+        }
+      },
+    );
+
+    test(
+      'curated notebook mathematical identities simplify as advertised',
+      testOn: 'vm',
+      () {
+        CalcValue evalFinal(String file, String symbol) {
+          final md = File('web/notebook/examples/$file').readAsStringSync();
+          final doc = NotebookDocument()..loadFromMarkdown(md);
+          final evaluator = NotebookEvaluator(env: doc.env);
+          for (final cell in doc.cells) {
+            if (cell is! MathCell) continue;
+            final res = evaluator.evaluate(
+              cell.source,
+              lookupResult: doc.lookupResult,
+              currentMathId: cell.id,
+            );
+            cell
+              ..value = res.value
+              ..assignedSymbol = res.assignedSymbol
+              ..definedFunction = res.definedFunction;
+          }
+          return doc.env.variables[symbol]!;
+        }
+
+        check(evalFinal('combinatorics-series.md', 'binet').toCanonicalText())
+            .equals('55');
+        check(
+          evalFinal('fourier-series.md', 'parsevalEnergy').toCanonicalText(),
+        ).equals('1');
+        check(
+          evalFinal('primes-modular-arithmetic.md', 'fermat').toCanonicalText(),
+        ).equals('1');
+        check(evalFinal('polar-geometry.md', 'cardioidArea').toCanonicalText())
+            .equals('3/2 * pi');
+        check(
+          evalFinal('roulettes-epicycloids.md', 'quadArc').toCanonicalText(),
+        ).equals('3/2');
+        check(evalFinal('scalar-fields.md', 'detOrigin').toCanonicalText())
+            .equals('-4');
+        check(evalFinal('vector-fields.md', 'jacPolar').toCanonicalText())
+            .equals('r');
+        check(evalFinal('vector-fields.md', 'jacSpherical').toCanonicalText())
+            .equals('sin(phi) * rho ^ 2');
+        check(
+          evalFinal('roulettes-epicycloids.md', 'speedSq').toCanonicalText(),
+        ).equals('9 * cos(t) ^ 2 * sin(t) ^ 2');
+        check(
+          evalFinal('orthogonal-polynomials.md', 'chebCheck').toCanonicalText(),
+        ).equals('0');
+        check(
+          evalFinal('combinatorics-series.md', 'nicomachus').toCanonicalText(),
+        ).equals('0');
+        check(
+          evalFinal('optimization-landscapes.md', 'detAtMin').toCanonicalText(),
+        ).equals('80');
+        check(evalFinal('taylor-series.md', 'poly').toCanonicalText())
+            .equals('1 - 1/2 * x ^ 2 + 1/24 * x ^ 4 - 1/720 * x ^ 6');
+        check(
+          evalFinal('integration-quadrature.md', 'recovered').toCanonicalText(),
+        ).equals('exp(-x) * x ^ 2');
+        check(evalFinal('combinatorics-series.md', 'teleSum').toCanonicalText())
+            .equals('1 - 1 / (1 + N)');
       },
     );
 

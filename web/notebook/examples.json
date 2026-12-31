@@ -7,94 +7,171 @@
     "file": "examples/riemann-zeta.md"
   },
   {
-    "id": "harmonic-oscillator",
-    "category": "Physics & ODEs",
-    "title": "Damped Oscillator & Phase Portraits",
-    "description": "Interactive underdamped kinematics, higher-order derivatives, exact linear/Bernoulli/Euler-Cauchy ODEs, stiff Radau5 relaxation, Laplace transforms, and phase-space vector fields.",
-    "file": "examples/harmonic-oscillator.md"
-  },
-  {
-    "id": "complex-analysis",
-    "category": "Complex Analysis",
-    "title": "Complex Singularities & Conformal Maps",
-    "description": "Interactive root order $n$, complex polynomial roots, rational zero-pole topology, essential singularities, Joukowsky conformal mapping, and Euler identities.",
-    "file": "examples/complex-analysis.md"
-  },
-  {
-    "id": "multivariable-calculus",
-    "category": "3D & Vector Calculus",
-    "title": "Multivariable Calculus & Surfaces",
-    "description": "Symbolic gradients, Hessians, Jacobians, shared surface and contour functions, 3D vector fields, and interactive Lissajous curves.",
-    "file": "examples/multivariable-calculus.md"
-  },
-  {
-    "id": "linear-algebra",
-    "category": "Linear Algebra",
-    "title": "Linear Algebra & Spectral Analysis",
-    "description": "Matrix inverses, determinants, characteristic polynomials, exact eigenvalues, Cayley-Hamilton theorem, RREF, and linear systems.",
-    "file": "examples/linear-algebra.md"
-  },
-  {
-    "id": "calculus-series",
-    "category": "Calculus & Series",
-    "title": "Integrals, Asymptotics & Series",
-    "description": "Indefinite antiderivatives, definite and Gaussian improper integrals, interactive Taylor approximations, limits, and closed-form sums and products.",
-    "file": "examples/calculus-series.md"
-  },
-  {
-    "id": "special-functions",
+    "id": "gamma-function",
     "category": "Special Functions",
-    "title": "Orthogonal Polynomials & Special Functions",
-    "description": "Interactive Legendre and Chebyshev order explorer, orthogonality integrals, Bessel oscillations, and Gamma/Beta identities.",
-    "file": "examples/special-functions.md"
+    "title": "The Gamma Function & Factorial Continuation",
+    "description": "Half-integer values, interactive Beta identities, Stirling's asymptotic error on a semi-log scale, and 2D/3D complex pole landscapes.",
+    "file": "examples/gamma-function.md"
   },
   {
-    "id": "fourier-waves",
-    "category": "Harmonic Analysis",
-    "title": "Fourier Synthesis, Waves & FFT",
-    "description": "Square-wave partial Fourier sums, harmonic orthogonality, interactive acoustic beats, 2D standing drumhead modes, discrete FFT/IFFT, Butterworth/FIR filtering, and Welch PSD.",
-    "file": "examples/fourier-waves.md"
+    "id": "damped-oscillator",
+    "category": "Physics & ODEs",
+    "title": "The Damped Harmonic Oscillator",
+    "description": "Interactive underdamped envelopes, symbolic velocity and first turning point, semi-log energy decay, phase-space spirals, damped pendulum portraits, and s-plane poles.",
+    "file": "examples/damped-oscillator.md"
   },
   {
-    "id": "number-theory",
-    "category": "Discrete Math",
-    "title": "Number Theory, Primes & Combinatorics",
-    "description": "Interactive integer factorization and primality testing, GCD/LCM, modular residues, golden ratio algebra, binomial identities, and closed-form sums.",
-    "file": "examples/number-theory.md"
+    "id": "differential-equations",
+    "category": "Physics & ODEs",
+    "title": "Differential Equations & Laplace Transforms",
+    "description": "Forced first-order dynamics, stiff relaxation with implicit Radau5, exact Euler-Cauchy and Bernoulli solutions, and Laplace s-domain inversions.",
+    "file": "examples/differential-equations.md"
   },
   {
-    "id": "optimization-geometry",
-    "category": "Numerical & Applied",
-    "title": "Optimization, Root Finding & Curves",
-    "description": "Symbolic critical points, inequality feasible regions, numerical minimization, transcendental roots, nonlinear systems, interactive epicycloids, and Rosenbrock contours.",
-    "file": "examples/optimization-geometry.md"
+    "id": "complex-singularities",
+    "category": "Complex Analysis",
+    "title": "Zeros, Poles & Essential Singularities",
+    "description": "Complex polynomial factorization, interactive zero-pole topology with contour toggles, 3D pole chimneys, essential singularities, and logarithmic branch cuts.",
+    "file": "examples/complex-singularities.md"
   },
   {
-    "id": "interactive-explorer",
-    "category": "Interactive",
-    "title": "Interactive Wave & Formula Explorer",
-    "description": "Live sliders and formula inputs driving automatic symbolic derivatives, Markdown readouts, and real-time parametric/function plots.",
-    "file": "examples/interactive-explorer.md"
+    "id": "conformal-maps",
+    "category": "Complex Analysis",
+    "title": "Conformal Maps & the Joukowsky Airfoil",
+    "description": "Critical points of the Joukowsky map, interactive thickness and camber airfoil sculpting, and Möbius Blaschke disk automorphisms.",
+    "file": "examples/conformal-maps.md"
   },
   {
-    "id": "data-statistics",
-    "category": "Data & Statistics",
-    "title": "DataFrames, Regression & Distributions",
-    "description": "CSV tables, DataFrame summaries, grouping and sorting, column indexing, correlation, t-tests, ordinary least squares, scatter plots, and histograms.",
-    "file": "examples/data-statistics.md"
+    "id": "scalar-fields",
+    "category": "3D & Vector Calculus",
+    "title": "Scalar Fields, Gradients & Curvature",
+    "description": "3D Gaussian saddle surface, contour heatmaps, interactive cross-sectional slices, steepest-ascent gradient fields, and Hessian critical-point classification.",
+    "file": "examples/scalar-fields.md"
+  },
+  {
+    "id": "vector-fields",
+    "category": "3D & Vector Calculus",
+    "title": "Vector Fields, Divergence & Curl",
+    "description": "Interactive 2D source-vortex superposition, 3D irrotational vs. swirling curl fields, interactive helical flows, and polar and spherical Jacobians.",
+    "file": "examples/vector-fields.md"
+  },
+  {
+    "id": "taylor-series",
+    "category": "Calculus & Series",
+    "title": "Taylor Polynomials & Asymptotic Limits",
+    "description": "Interactive Maclaurin approximations, semi-log truncation error decay, complex-pole radius of convergence, series products, and indeterminate limits.",
+    "file": "examples/taylor-series.md"
+  },
+  {
+    "id": "integration-quadrature",
+    "category": "Calculus & Series",
+    "title": "Symbolic Integration & Numerical Quadrature",
+    "description": "Antiderivatives, partial fractions, definite signed areas, interactive Gaussian integral truncation convergence, and damped oscillatory improper integrals.",
+    "file": "examples/integration-quadrature.md"
+  },
+  {
+    "id": "eigenvalues-spectral",
+    "category": "Linear Algebra",
+    "title": "Eigenvalues & Spectral Geometry",
+    "description": "Interactive 2×2 symmetric coupling, characteristic polynomials, unit-circle ellipse deformation, quadratic-form contours, and the Cayley-Hamilton theorem.",
+    "file": "examples/eigenvalues-spectral.md"
   },
   {
     "id": "matrix-decompositions",
     "category": "Linear Algebra",
-    "title": "Decompositions, Matrix Functions & Log Plots",
-    "description": "Cholesky, SVD, QR, LU, pseudoinverse, condition number, matrix exponential/square-root/logarithm, indexing, and logarithmic-scale plots.",
+    "title": "Matrix Factorizations & Least Squares",
+    "description": "RREF, LU elimination, Cholesky SPD factorization, interactive condition-number explosion, and overdetermined QR, SVD, and Moore-Penrose pseudoinverses.",
     "file": "examples/matrix-decompositions.md"
+  },
+  {
+    "id": "matrix-exponentials",
+    "category": "Linear Algebra",
+    "title": "Matrix Functions & Linear Dynamical Systems",
+    "description": "Principal matrix exponential, square root, and logarithm, interactive linear phase-plane stability transitions, and continuous state-transition spirals.",
+    "file": "examples/matrix-exponentials.md"
+  },
+  {
+    "id": "orthogonal-polynomials",
+    "category": "Special Functions",
+    "title": "Orthogonal Polynomials: Legendre & Chebyshev",
+    "description": "Interactive degree explorer for Legendre and Chebyshev families, exact L² orthogonality, trigonometric equioscillation, and Gauss-Legendre quadrature nodes.",
+    "file": "examples/orthogonal-polynomials.md"
+  },
+  {
+    "id": "bessel-waves",
+    "category": "Special Functions",
+    "title": "Bessel Functions & Circular Waves",
+    "description": "Interactive cylindrical order explorer with asymptotic envelopes, interlacing harmonics, drumhead overtone zero ratios, and 3D circular membrane modes.",
+    "file": "examples/bessel-waves.md"
+  },
+  {
+    "id": "fourier-series",
+    "category": "Harmonic Analysis",
+    "title": "Fourier Series & the Gibbs Phenomenon",
+    "description": "Harmonic orthogonality, progressive square-wave partial sums and Gibbs overshoot, interactive square/sawtooth/triangle convergence, and Parseval's identity.",
+    "file": "examples/fourier-series.md"
+  },
+  {
+    "id": "signal-processing-fft",
+    "category": "Harmonic Analysis",
+    "title": "Discrete Fourier Transform & Digital Filtering",
+    "description": "Discrete FFT/IFFT round-trips, Welch power spectral density, interactive zero-phase Butterworth IIR filtering, and windowed-sinc FIR filter design.",
+    "file": "examples/signal-processing-fft.md"
+  },
+  {
+    "id": "waves-lissajous",
+    "category": "Harmonic Analysis",
+    "title": "Harmonic Waves, Beats & Lissajous Figures",
+    "description": "Interactive wave quadrature, acoustic beat envelopes, Lissajous phase ellipses, rational-ratio Lissajous knots, and 2D standing membrane waves.",
+    "file": "examples/waves-lissajous.md"
+  },
+  {
+    "id": "primes-modular-arithmetic",
+    "category": "Discrete Math",
+    "title": "Primes, Divisibility & Modular Arithmetic",
+    "description": "Interactive prime factorization and primality testing, live GCD-LCM conservation, Fermat's Little Theorem modulo primes, and prime-density asymptotics.",
+    "file": "examples/primes-modular-arithmetic.md"
+  },
+  {
+    "id": "combinatorics-series",
+    "category": "Discrete Math",
+    "title": "Combinatorics, Fibonacci & Closed-Form Sums",
+    "description": "Interactive Pascal binomial identities, the golden ratio and Binet's exact Fibonacci formula, Faulhaber power sums, and telescoping products.",
+    "file": "examples/combinatorics-series.md"
+  },
+  {
+    "id": "optimization-landscapes",
+    "category": "Numerical & Applied",
+    "title": "Optimization, Critical Points & Convexity",
+    "description": "Interactive tilted double-well potentials, symbolic critical points and convexity intervals, feasibility inequalities, and the 2D Rosenbrock banana valley.",
+    "file": "examples/optimization-landscapes.md"
+  },
+  {
+    "id": "nonlinear-root-finding",
+    "category": "Numerical & Applied",
+    "title": "Root Finding & Nonlinear Systems",
+    "description": "The Dottie fixed point, interactive Kepler orbital equation solver, numerical vs. symbolic derivatives, and multivariate Newton-Raphson curve intersections.",
+    "file": "examples/nonlinear-root-finding.md"
+  },
+  {
+    "id": "data-statistics",
+    "category": "Data & Statistics",
+    "title": "Exploratory Data Analysis & Linear Regression",
+    "description": "CSV DataFrame summaries and grouping, quantiles and interactive histograms, covariance and scatter plots, ordinary least squares, and Welch's t-test.",
+    "file": "examples/data-statistics.md"
   },
   {
     "id": "polar-geometry",
     "category": "Geometry",
-    "title": "Polar Curves, Rose Symmetry & Spirals",
-    "description": "Interactive smooth k-petal roses, the four geometric regimes of limaçons and cardioids, spirals, and exact polar area and arc-length integrals.",
+    "title": "Polar Curves, Roses & Spirals",
+    "description": "Interactive smooth k-petal roses, the four geometric regimes of limaçons and cardioids, logarithmic and Archimedean spirals, and exact polar area integrals.",
     "file": "examples/polar-geometry.md"
+  },
+  {
+    "id": "roulettes-epicycloids",
+    "category": "Geometry",
+    "title": "Rolling Circles: Epicycloids & Spirographs",
+    "description": "Interactive k-cusped epicycloids and hypocycloids, pen-offset spirograph hypotrochoids, and exact vs. numerical arc length of the 4-cusp astroid.",
+    "file": "examples/roulettes-epicycloids.md"
   }
 ]
