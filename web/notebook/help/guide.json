@@ -1,7 +1,8 @@
 {
   "intro": "An interactive, reactive mathematics notebook powered by `package:data`. Everything runs locally in your browser — combine live symbolic computation, probability distributions, interactive plots, and linked Markdown prose in one document.",
   "syntax": [
-    { "code": "a := expr", "description": "Bind a variable (use `=` inside equations)." },
+    { "code": "a := expr", "description": "Bind a variable (use `=` for symbolic equations, `==` / `!=` for value equality)." },
+    { "code": "and, or, not", "description": "Short-circuiting boolean operators (`if`, `match`, `try` evaluate branches lazily)." },
     { "code": "f(x, [a = 1], {k: 2}) := ...", "description": "Define a function with optional or named parameters." },
     { "code": "start..end", "description": "Range value (e.g. `0..pi`, `x: -2..2`)." },
     { "code": "[1, 2, 3], v[0]", "description": "Vector literal and 0-based indexing (`v[-1]` from end)." },
@@ -50,11 +51,11 @@
     },
     {
       "title": "Reactive cells & controls",
-      "description": "Bind variables with `:=`, index vectors/tables via `v[0]` or `df['col']`, reference outputs via `r[1]`, and add `slider(...)`, `input(...)`, `toggle(...)`, or `select(...)` controls."
+      "description": "Bind variables with `:=`, index vectors/tables via `v[0]` or `df['col']`, reference outputs via `r[1]`, and add `slider(...)`, `input(...)`, `toggle(...)`, `select(...)`, or `button(...)` controls."
     },
     {
-      "title": "Interactive & data plots",
-      "description": "Plot 2D/3D surfaces, distributions, polar curves, scatter plots, histograms, log-scale axes, heatmaps, vector fields, ODEs (with `radau5`), and complex domain colorings."
+      "title": "Interactive & multi-layer plots",
+      "description": "Compose multi-layer 2D plots (`layer`, `markers`, `vline`, `hline`, dual Y-axes, clickable legend toggles), 3D surfaces, all 30 distributions (including 2-simplex & Wishart), polar curves, density histograms, heatmaps, vector fields, ODEs (`radau5`), and complex domain colorings."
     },
     {
       "title": "Linear algebra, stats & DataFrames",
