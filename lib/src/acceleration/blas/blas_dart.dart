@@ -651,19 +651,7 @@ abstract final class BlasDart {
   }) {
     if (m <= 0 || n <= 0) return true;
 
-    if (beta == 0.0) {
-      for (var i = 0; i < m; i++) {
-        final cRow = cOffset + i * ldc;
-        c.fillRange(cRow, cRow + n, 0.0);
-      }
-    } else if (beta != 1.0) {
-      for (var i = 0; i < m; i++) {
-        final cRow = cOffset + i * ldc;
-        for (var j = 0; j < n; j++) {
-          c[cRow + j] *= beta;
-        }
-      }
-    }
+    scaleMatrix64(c, cOffset, m, n, ldc, beta);
 
     if (alpha == 0.0 || k <= 0) return true;
 
@@ -815,19 +803,7 @@ abstract final class BlasDart {
   }) {
     if (m <= 0 || n <= 0) return true;
 
-    if (beta == 0.0) {
-      for (var i = 0; i < m; i++) {
-        final cRow = cOffset + i * ldc;
-        c.fillRange(cRow, cRow + n, 0.0);
-      }
-    } else if (beta != 1.0) {
-      for (var i = 0; i < m; i++) {
-        final cRow = cOffset + i * ldc;
-        for (var j = 0; j < n; j++) {
-          c[cRow + j] *= beta;
-        }
-      }
-    }
+    scaleMatrix32(c, cOffset, m, n, ldc, beta);
 
     if (alpha == 0.0 || k <= 0) return true;
 
@@ -973,19 +949,11 @@ abstract final class BlasDart {
     required int ldc,
   }) {
     if (n <= 0) return true;
-    final isUpper = uplo == cblasUpper;
     if (k <= 0 || alpha == 0.0) {
-      for (var i = 0; i < n; i++) {
-        final jStart = isUpper ? i : 0;
-        final jEnd = isUpper ? n : i + 1;
-        for (var j = jStart; j < jEnd; j++) {
-          final cIdx = cOffset + i * ldc + j;
-          c[cIdx] = beta == 0.0 ? 0.0 : beta * c[cIdx];
-        }
-      }
-      mirrorSymmetricDouble(c, cOffset, n, ldc, uplo);
+      scaleSymmetricTriangle64(c, cOffset, n, ldc, uplo, beta);
       return true;
     }
+    final isUpper = uplo == cblasUpper;
     final isTrans = trans == cblasTrans || trans == cblasConjTrans;
     for (var i = 0; i < n; i++) {
       final jStart = isUpper ? i : 0;
@@ -1025,19 +993,11 @@ abstract final class BlasDart {
     required int ldc,
   }) {
     if (n <= 0) return true;
-    final isUpper = uplo == cblasUpper;
     if (k <= 0 || alpha == 0.0) {
-      for (var i = 0; i < n; i++) {
-        final jStart = isUpper ? i : 0;
-        final jEnd = isUpper ? n : i + 1;
-        for (var j = jStart; j < jEnd; j++) {
-          final cIdx = cOffset + i * ldc + j;
-          c[cIdx] = beta == 0.0 ? 0.0 : beta * c[cIdx];
-        }
-      }
-      mirrorSymmetricFloat(c, cOffset, n, ldc, uplo);
+      scaleSymmetricTriangle32(c, cOffset, n, ldc, uplo, beta);
       return true;
     }
+    final isUpper = uplo == cblasUpper;
     final isTrans = trans == cblasTrans || trans == cblasConjTrans;
     for (var i = 0; i < n; i++) {
       final jStart = isUpper ? i : 0;
@@ -1082,19 +1042,7 @@ abstract final class BlasDart {
   }) {
     if (m <= 0 || n <= 0) return true;
     if (alpha == 0.0) {
-      if (beta == 0.0) {
-        for (var i = 0; i < m; i++) {
-          final cRow = cOffset + i * ldc;
-          c.fillRange(cRow, cRow + n, 0.0);
-        }
-      } else if (beta != 1.0) {
-        for (var i = 0; i < m; i++) {
-          final cRow = cOffset + i * ldc;
-          for (var j = 0; j < n; j++) {
-            c[cRow + j] *= beta;
-          }
-        }
-      }
+      scaleMatrix64(c, cOffset, m, n, ldc, beta);
       return true;
     }
     final isLeft = side == cblasLeft;
@@ -1185,19 +1133,7 @@ abstract final class BlasDart {
   }) {
     if (m <= 0 || n <= 0) return true;
     if (alpha == 0.0) {
-      if (beta == 0.0) {
-        for (var i = 0; i < m; i++) {
-          final cRow = cOffset + i * ldc;
-          c.fillRange(cRow, cRow + n, 0.0);
-        }
-      } else if (beta != 1.0) {
-        for (var i = 0; i < m; i++) {
-          final cRow = cOffset + i * ldc;
-          for (var j = 0; j < n; j++) {
-            c[cRow + j] *= beta;
-          }
-        }
-      }
+      scaleMatrix32(c, cOffset, m, n, ldc, beta);
       return true;
     }
     final isLeft = side == cblasLeft;
@@ -1287,10 +1223,7 @@ abstract final class BlasDart {
   }) {
     if (m <= 0 || n <= 0) return true;
     if (alpha == 0.0) {
-      for (var i = 0; i < m; i++) {
-        final bRow = bOffset + i * ldb;
-        b.fillRange(bRow, bRow + n, 0.0);
-      }
+      zeroMatrix64(b, bOffset, m, n, ldb);
       return true;
     }
     final isLeft = side == cblasLeft;
@@ -1436,10 +1369,7 @@ abstract final class BlasDart {
   }) {
     if (m <= 0 || n <= 0) return true;
     if (alpha == 0.0) {
-      for (var i = 0; i < m; i++) {
-        final bRow = bOffset + i * ldb;
-        b.fillRange(bRow, bRow + n, 0.0);
-      }
+      zeroMatrix32(b, bOffset, m, n, ldb);
       return true;
     }
     final isLeft = side == cblasLeft;
@@ -1586,20 +1516,10 @@ abstract final class BlasDart {
   }) {
     if (m <= 0 || n <= 0) return true;
     if (alpha == 0.0) {
-      for (var i = 0; i < m; i++) {
-        final bRow = bOffset + i * ldb;
-        b.fillRange(bRow, bRow + n, 0.0);
-      }
+      zeroMatrix64(b, bOffset, m, n, ldb);
       return true;
     }
-    if (alpha != 1.0) {
-      for (var i = 0; i < m; i++) {
-        final bRow = bOffset + i * ldb;
-        for (var j = 0; j < n; j++) {
-          b[bRow + j] *= alpha;
-        }
-      }
-    }
+    scaleMatrix64(b, bOffset, m, n, ldb, alpha);
     final isLeft = side == cblasLeft;
     final isUpper = uplo == cblasUpper;
     final isUnit = diag == cblasUnit;
@@ -1744,20 +1664,10 @@ abstract final class BlasDart {
   }) {
     if (m <= 0 || n <= 0) return true;
     if (alpha == 0.0) {
-      for (var i = 0; i < m; i++) {
-        final bRow = bOffset + i * ldb;
-        b.fillRange(bRow, bRow + n, 0.0);
-      }
+      zeroMatrix32(b, bOffset, m, n, ldb);
       return true;
     }
-    if (alpha != 1.0) {
-      for (var i = 0; i < m; i++) {
-        final bRow = bOffset + i * ldb;
-        for (var j = 0; j < n; j++) {
-          b[bRow + j] *= alpha;
-        }
-      }
-    }
+    scaleMatrix32(b, bOffset, m, n, ldb, alpha);
     final isLeft = side == cblasLeft;
     final isUpper = uplo == cblasUpper;
     final isUnit = diag == cblasUnit;
@@ -1916,24 +1826,9 @@ abstract final class BlasDart {
     final br = beta.a.toDouble();
     final bi = beta.b.toDouble();
     final betaIsZero = br == 0.0 && bi == 0.0;
-    final betaIsOne = br == 1.0 && bi == 0.0;
 
     if (lenX <= 0 || (ar == 0.0 && ai == 0.0)) {
-      if (betaIsZero) {
-        for (var i = 0; i < lenY; i++) {
-          final p = 2 * (startY + i * incY);
-          yData[p] = 0.0;
-          yData[p + 1] = 0.0;
-        }
-      } else if (!betaIsOne) {
-        for (var i = 0; i < lenY; i++) {
-          final p = 2 * (startY + i * incY);
-          final yr = yData[p];
-          final yi = yData[p + 1];
-          yData[p] = br * yr - bi * yi;
-          yData[p + 1] = br * yi + bi * yr;
-        }
-      }
+      scaleComplexVector64(yData, yOffset, lenY, incY, br, bi);
       return true;
     }
 
@@ -1997,47 +1892,9 @@ abstract final class BlasDart {
     final ai = alpha.b.toDouble();
     final br = beta.a.toDouble();
     final bi = beta.b.toDouble();
-    final betaIsZero = br == 0.0 && bi == 0.0;
-    final betaIsOne = br == 1.0 && bi == 0.0;
 
-    if (k <= 0 || (ar == 0.0 && ai == 0.0)) {
-      if (betaIsZero) {
-        for (var i = 0; i < m; i++) {
-          final cRow = 2 * (cOffset + i * ldc);
-          cData.fillRange(cRow, cRow + 2 * n, 0.0);
-        }
-      } else if (!betaIsOne) {
-        for (var i = 0; i < m; i++) {
-          final cRow = cOffset + i * ldc;
-          for (var j = 0; j < n; j++) {
-            final p = 2 * (cRow + j);
-            final cr = cData[p];
-            final ci = cData[p + 1];
-            cData[p] = br * cr - bi * ci;
-            cData[p + 1] = br * ci + bi * cr;
-          }
-        }
-      }
-      return true;
-    }
-
-    if (betaIsZero) {
-      for (var i = 0; i < m; i++) {
-        final cRow = 2 * (cOffset + i * ldc);
-        cData.fillRange(cRow, cRow + 2 * n, 0.0);
-      }
-    } else if (!betaIsOne) {
-      for (var i = 0; i < m; i++) {
-        final cRow = cOffset + i * ldc;
-        for (var j = 0; j < n; j++) {
-          final p = 2 * (cRow + j);
-          final cr = cData[p];
-          final ci = cData[p + 1];
-          cData[p] = br * cr - bi * ci;
-          cData[p + 1] = br * ci + bi * cr;
-        }
-      }
-    }
+    scaleComplexMatrix64(cData, cOffset, m, n, ldc, br, bi);
+    if (k <= 0 || (ar == 0.0 && ai == 0.0)) return true;
 
     final noTransA = transA == cblasNoTrans;
     final conjA = transA == cblasConjTrans;

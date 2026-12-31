@@ -730,19 +730,7 @@ abstract final class BlasNative {
   }) {
     if (m <= 0 || n <= 0) return true;
     if (k <= 0 || alpha == 0.0) {
-      if (beta == 0.0) {
-        for (var i = 0; i < m; i++) {
-          final cRow = cOffset + i * ldc;
-          c.fillRange(cRow, cRow + n, 0.0);
-        }
-      } else if (beta != 1.0) {
-        for (var i = 0; i < m; i++) {
-          final cRow = cOffset + i * ldc;
-          for (var j = 0; j < n; j++) {
-            c[cRow + j] *= beta;
-          }
-        }
-      }
+      scaleMatrix64(c, cOffset, m, n, ldc, beta);
       return true;
     }
     if (!_hasDgemm) return false;
@@ -822,19 +810,7 @@ abstract final class BlasNative {
   }) {
     if (m <= 0 || n <= 0) return true;
     if (k <= 0 || alpha == 0.0) {
-      if (beta == 0.0) {
-        for (var i = 0; i < m; i++) {
-          final cRow = cOffset + i * ldc;
-          c.fillRange(cRow, cRow + n, 0.0);
-        }
-      } else if (beta != 1.0) {
-        for (var i = 0; i < m; i++) {
-          final cRow = cOffset + i * ldc;
-          for (var j = 0; j < n; j++) {
-            c[cRow + j] *= beta;
-          }
-        }
-      }
+      scaleMatrix32(c, cOffset, m, n, ldc, beta);
       return true;
     }
     if (!_hasSgemm) return false;
@@ -910,16 +886,7 @@ abstract final class BlasNative {
   }) {
     if (n <= 0) return true;
     if (k <= 0 || alpha == 0.0) {
-      final isUpper = uplo == cblasUpper;
-      for (var i = 0; i < n; i++) {
-        final jStart = isUpper ? i : 0;
-        final jEnd = isUpper ? n : i + 1;
-        for (var j = jStart; j < jEnd; j++) {
-          final cIdx = cOffset + i * ldc + j;
-          c[cIdx] = (beta == 0.0 ? 0.0 : beta * c[cIdx]);
-        }
-      }
-      mirrorSymmetricDouble(c, cOffset, n, ldc, uplo);
+      scaleSymmetricTriangle64(c, cOffset, n, ldc, uplo, beta);
       return true;
     }
     if (!_hasDsyrk) return false;
@@ -974,16 +941,7 @@ abstract final class BlasNative {
   }) {
     if (n <= 0) return true;
     if (k <= 0 || alpha == 0.0) {
-      final isUpper = uplo == cblasUpper;
-      for (var i = 0; i < n; i++) {
-        final jStart = isUpper ? i : 0;
-        final jEnd = isUpper ? n : i + 1;
-        for (var j = jStart; j < jEnd; j++) {
-          final cIdx = cOffset + i * ldc + j;
-          c[cIdx] = (beta == 0.0 ? 0.0 : beta * c[cIdx]);
-        }
-      }
-      mirrorSymmetricFloat(c, cOffset, n, ldc, uplo);
+      scaleSymmetricTriangle32(c, cOffset, n, ldc, uplo, beta);
       return true;
     }
     if (!_hasSsyrk) return false;
@@ -1041,19 +999,7 @@ abstract final class BlasNative {
   }) {
     if (m <= 0 || n <= 0) return true;
     if (alpha == 0.0) {
-      if (beta == 0.0) {
-        for (var i = 0; i < m; i++) {
-          final cRow = cOffset + i * ldc;
-          c.fillRange(cRow, cRow + n, 0.0);
-        }
-      } else if (beta != 1.0) {
-        for (var i = 0; i < m; i++) {
-          final cRow = cOffset + i * ldc;
-          for (var j = 0; j < n; j++) {
-            c[cRow + j] *= beta;
-          }
-        }
-      }
+      scaleMatrix64(c, cOffset, m, n, ldc, beta);
       return true;
     }
     if (!_hasDsymm) return false;
@@ -1127,19 +1073,7 @@ abstract final class BlasNative {
   }) {
     if (m <= 0 || n <= 0) return true;
     if (alpha == 0.0) {
-      if (beta == 0.0) {
-        for (var i = 0; i < m; i++) {
-          final cRow = cOffset + i * ldc;
-          c.fillRange(cRow, cRow + n, 0.0);
-        }
-      } else if (beta != 1.0) {
-        for (var i = 0; i < m; i++) {
-          final cRow = cOffset + i * ldc;
-          for (var j = 0; j < n; j++) {
-            c[cRow + j] *= beta;
-          }
-        }
-      }
+      scaleMatrix32(c, cOffset, m, n, ldc, beta);
       return true;
     }
     if (!_hasSsymm) return false;
@@ -1211,10 +1145,7 @@ abstract final class BlasNative {
   }) {
     if (m <= 0 || n <= 0) return true;
     if (alpha == 0.0) {
-      for (var i = 0; i < m; i++) {
-        final bRow = bOffset + i * ldb;
-        b.fillRange(bRow, bRow + n, 0.0);
-      }
+      zeroMatrix64(b, bOffset, m, n, ldb);
       return true;
     }
     if (!_hasDtrmm) return false;
@@ -1281,10 +1212,7 @@ abstract final class BlasNative {
   }) {
     if (m <= 0 || n <= 0) return true;
     if (alpha == 0.0) {
-      for (var i = 0; i < m; i++) {
-        final bRow = bOffset + i * ldb;
-        b.fillRange(bRow, bRow + n, 0.0);
-      }
+      zeroMatrix32(b, bOffset, m, n, ldb);
       return true;
     }
     if (!_hasStrmm) return false;
@@ -1351,10 +1279,7 @@ abstract final class BlasNative {
   }) {
     if (m <= 0 || n <= 0) return true;
     if (alpha == 0.0) {
-      for (var i = 0; i < m; i++) {
-        final bRow = bOffset + i * ldb;
-        b.fillRange(bRow, bRow + n, 0.0);
-      }
+      zeroMatrix64(b, bOffset, m, n, ldb);
       return true;
     }
     if (!_hasDtrsm) return false;
@@ -1421,10 +1346,7 @@ abstract final class BlasNative {
   }) {
     if (m <= 0 || n <= 0) return true;
     if (alpha == 0.0) {
-      for (var i = 0; i < m; i++) {
-        final bRow = bOffset + i * ldb;
-        b.fillRange(bRow, bRow + n, 0.0);
-      }
+      zeroMatrix32(b, bOffset, m, n, ldb);
       return true;
     }
     if (!_hasStrsm) return false;
@@ -1499,33 +1421,13 @@ abstract final class BlasNative {
     final ai = alpha.b.toDouble();
     if (m <= 0 || n <= 0 || (ar == 0.0 && ai == 0.0)) {
       if (lenY > 0) {
-        final startY = yOffset + (incY < 0 ? (1 - lenY) * incY : 0);
-        if (betaIsZero) {
-          for (var i = 0; i < lenY; i++) {
-            final p = 2 * (startY + i * incY);
-            yData[p] = 0.0;
-            yData[p + 1] = 0.0;
-          }
-        } else if (br != 1.0 || bi != 0.0) {
-          for (var i = 0; i < lenY; i++) {
-            final p = 2 * (startY + i * incY);
-            final yr = yData[p];
-            final yi = yData[p + 1];
-            yData[p] = br * yr - bi * yi;
-            yData[p + 1] = br * yi + bi * yr;
-          }
-        }
+        scaleComplexVector64(yData, yOffset, lenY, incY, br, bi);
       }
       return true;
     }
     if (!_hasZgemv) return false;
     if (betaIsZero) {
-      final startY = yOffset + (incY < 0 ? (1 - lenY) * incY : 0);
-      for (var i = 0; i < lenY; i++) {
-        final p = 2 * (startY + i * incY);
-        yData[p] = 0.0;
-        yData[p + 1] = 0.0;
-      }
+      scaleComplexVector64(yData, yOffset, lenY, incY, 0.0, 0.0);
     }
     return using((arena) {
       final alphaPtr = arena<ffi.Double>(2)
@@ -1616,31 +1518,12 @@ abstract final class BlasNative {
     final bi = beta.b.toDouble();
     final betaIsZero = br == 0.0 && bi == 0.0;
     if (k <= 0 || (ar == 0.0 && ai == 0.0)) {
-      if (betaIsZero) {
-        for (var i = 0; i < m; i++) {
-          final cRow = 2 * (cOffset + i * ldc);
-          cData.fillRange(cRow, cRow + 2 * n, 0.0);
-        }
-      } else if (br != 1.0 || bi != 0.0) {
-        for (var i = 0; i < m; i++) {
-          final cRow = cOffset + i * ldc;
-          for (var j = 0; j < n; j++) {
-            final p = 2 * (cRow + j);
-            final cr = cData[p];
-            final ci = cData[p + 1];
-            cData[p] = br * cr - bi * ci;
-            cData[p + 1] = br * ci + bi * cr;
-          }
-        }
-      }
+      scaleComplexMatrix64(cData, cOffset, m, n, ldc, br, bi);
       return true;
     }
     if (!_hasZgemm) return false;
     if (betaIsZero) {
-      for (var i = 0; i < m; i++) {
-        final cRow = 2 * (cOffset + i * ldc);
-        cData.fillRange(cRow, cRow + 2 * n, 0.0);
-      }
+      scaleComplexMatrix64(cData, cOffset, m, n, ldc, 0.0, 0.0);
     }
     return using((arena) {
       final alphaPtr = arena<ffi.Double>(2)

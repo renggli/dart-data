@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import '../../type/types/complex.dart';
 import '../blas/cblas_constants.dart';
 import '../utils/norm_accumulator.dart';
+import 'lapack_validation.dart';
 
 /// Pure Dart reference implementation of LAPACK decomposition and solver routines.
 abstract final class LapackDart {
@@ -704,35 +705,36 @@ abstract final class LapackDart {
     int vtOffset = 0,
     int? ldvt,
   }) {
-    if (m < 0 || n < 0 || lda < n) return false;
-    final normJobu = jobu.toUpperCase();
-    final normJobvt = jobvt.toUpperCase();
-    if (normJobu != 'A' && normJobu != 'S' && normJobu != 'N') return false;
-    if (normJobvt != 'A' && normJobvt != 'S' && normJobvt != 'N') return false;
-    final minMN = math.min(m, n);
-    final computeU = normJobu != 'N';
-    final computeVt = normJobvt != 'N';
-    final uCols = normJobu == 'A' ? m : (normJobu == 'S' ? minMN : 0);
-    final vtRows = normJobvt == 'A' ? n : (normJobvt == 'S' ? minMN : 0);
-    final effLdu = ldu ?? uCols;
-    final effLdvt = ldvt ?? n;
-    if (computeU && (u == null || effLdu < uCols)) return false;
-    if (computeVt && (vt == null || effLdvt < n)) return false;
+    final layout = validateSvdArgs(
+      jobu: jobu,
+      jobvt: jobvt,
+      m: m,
+      n: n,
+      aLength: a.length,
+      aOffset: aOffset,
+      lda: lda,
+      sLength: s.length,
+      sOffset: sOffset,
+      uLength: u?.length,
+      uOffset: uOffset,
+      ldu: ldu,
+      vtLength: vt?.length,
+      vtOffset: vtOffset,
+      ldvt: ldvt,
+    );
+    if (layout == null) return false;
     if (m == 0 || n == 0) return true;
-
-    final aRequired = aOffset + (m - 1) * lda + n;
-    final sRequired = sOffset + minMN;
-    if (a.length < aRequired || s.length < sRequired) return false;
-    if (computeU &&
-        uCols > 0 &&
-        u!.length < uOffset + (m - 1) * effLdu + uCols) {
-      return false;
-    }
-    if (computeVt &&
-        vtRows > 0 &&
-        vt!.length < vtOffset + (vtRows - 1) * effLdvt + n) {
-      return false;
-    }
+    final (
+      :minMN,
+      :computeU,
+      :computeVt,
+      :uCols,
+      :vtRows,
+      :effLdu,
+      :effLdvt,
+      normJobu: _,
+      normJobvt: _,
+    ) = layout;
 
     var maxAbs = 0.0;
     for (var i = 0; i < m; i++) {
@@ -2246,14 +2248,36 @@ abstract final class LapackDart {
     int vtOffset = 0,
     int? ldvt,
   }) {
+    final layout = validateSvdArgs(
+      jobu: jobu,
+      jobvt: jobvt,
+      m: m,
+      n: n,
+      aLength: a.length,
+      aOffset: aOffset,
+      lda: lda,
+      sLength: s.length,
+      sOffset: sOffset,
+      uLength: u?.length,
+      uOffset: uOffset,
+      ldu: ldu,
+      vtLength: vt?.length,
+      vtOffset: vtOffset,
+      ldvt: ldvt,
+    );
+    if (layout == null) return false;
     if (m == 0 || n == 0) return true;
-    final normJobu = jobu.toUpperCase();
-    final normJobvt = jobvt.toUpperCase();
-    final minMN = math.min(m, n);
-    final uCols = normJobu == 'A' ? m : (normJobu == 'S' ? minMN : 0);
-    final vtRows = normJobvt == 'A' ? n : (normJobvt == 'S' ? minMN : 0);
-    final effLdu = ldu ?? uCols;
-    final effLdvt = ldvt ?? n;
+    final (
+      :normJobu,
+      :normJobvt,
+      :minMN,
+      :uCols,
+      :vtRows,
+      :effLdu,
+      :effLdvt,
+      computeU: _,
+      computeVt: _,
+    ) = layout;
 
     final a64 = Float64List(m * n);
     for (var i = 0; i < m; i++) {

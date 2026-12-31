@@ -68,5 +68,56 @@ void main() {
       mirrorSymmetricFloat(cLower, 0, 2, 2, cblasLower);
       check(cLower[1]).equals(4.0);
     });
+
+    test('zeroMatrix64 and scaleMatrix64 respect offsets and leading dims', () {
+      final buf = Float64List.fromList([9, 1, 2, 9, 3, 4, 9]);
+      scaleMatrix64(buf, 1, 2, 2, 3, 1.0);
+      check(buf).deepEquals([9.0, 1.0, 2.0, 9.0, 3.0, 4.0, 9.0]);
+      scaleMatrix64(buf, 1, 2, 2, 3, 2.0);
+      check(buf).deepEquals([9.0, 2.0, 4.0, 9.0, 6.0, 8.0, 9.0]);
+      scaleMatrix64(buf, 1, 2, 2, 3, 0.0);
+      check(buf).deepEquals([9.0, 0.0, 0.0, 9.0, 0.0, 0.0, 9.0]);
+    });
+
+    test('zeroMatrix32 and scaleMatrix32 respect offsets and leading dims', () {
+      final buf = Float32List.fromList([9, 1, 2, 9, 3, 4, 9]);
+      scaleMatrix32(buf, 1, 2, 2, 3, 1.0);
+      check(buf).deepEquals([9.0, 1.0, 2.0, 9.0, 3.0, 4.0, 9.0]);
+      scaleMatrix32(buf, 1, 2, 2, 3, 3.0);
+      check(buf).deepEquals([9.0, 3.0, 6.0, 9.0, 9.0, 12.0, 9.0]);
+      zeroMatrix32(buf, 1, 2, 2, 3);
+      check(buf).deepEquals([9.0, 0.0, 0.0, 9.0, 0.0, 0.0, 9.0]);
+    });
+
+    test('scaleSymmetricTriangle64 and 32 scale and mirror', () {
+      final c64 = Float64List.fromList([1, 2, 99, 4]);
+      scaleSymmetricTriangle64(c64, 0, 2, 2, cblasUpper, 2.0);
+      check(c64).deepEquals([2.0, 4.0, 4.0, 8.0]);
+      scaleSymmetricTriangle64(c64, 0, 2, 2, cblasUpper, 0.0);
+      check(c64).deepEquals([0.0, 0.0, 0.0, 0.0]);
+
+      final c32 = Float32List.fromList([1, 99, 3, 4]);
+      scaleSymmetricTriangle32(c32, 0, 2, 2, cblasLower, 2.0);
+      check(c32).deepEquals([2.0, 6.0, 6.0, 8.0]);
+    });
+
+    test(
+      'scaleComplexVector64 and scaleComplexMatrix64 handle 0, 1, and z',
+      () {
+        final vec = Float64List.fromList([1, 2, 3, 4]);
+        scaleComplexVector64(vec, 0, 2, 1, 1.0, 0.0);
+        check(vec).deepEquals([1.0, 2.0, 3.0, 4.0]);
+        scaleComplexVector64(vec, 0, 2, 1, 0.0, 1.0);
+        check(vec).deepEquals([-2.0, 1.0, -4.0, 3.0]);
+        scaleComplexVector64(vec, 0, 2, 1, 0.0, 0.0);
+        check(vec).deepEquals([0.0, 0.0, 0.0, 0.0]);
+
+        final mat = Float64List.fromList([1, 1, 2, 0, 0, 3, 1, -1]);
+        scaleComplexMatrix64(mat, 0, 2, 2, 2, 2.0, 0.0);
+        check(mat).deepEquals([2.0, 2.0, 4.0, 0.0, 0.0, 6.0, 2.0, -2.0]);
+        scaleComplexMatrix64(mat, 0, 2, 2, 2, 0.0, 0.0);
+        check(mat).deepEquals([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+      },
+    );
   });
 }
