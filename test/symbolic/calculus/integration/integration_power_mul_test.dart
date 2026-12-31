@@ -12,14 +12,17 @@ void main() {
 
   group('Power and product integration', () {
     test('integrates squared scaled trig and higher tanh powers', () {
-      verifyIndefinite(Expr.parse('sin(x^2)^2'), env: const {'x': 0.7});
-      verifyIndefinite(Expr.parse('cos(x^2)^2'), env: const {'x': 0.7});
-      verifyIndefinite(Expr.parse('tanh(x)^3'), env: const {'x': 0.6});
-      verifyIndefinite(Expr.parse('tanh(2 * x + 1)^4'), env: const {'x': 0.4});
+      verifyAntiderivative(Expr.parse('sin(x^2)^2'), env: const {'x': 0.7});
+      verifyAntiderivative(Expr.parse('cos(x^2)^2'), env: const {'x': 0.7});
+      verifyAntiderivative(Expr.parse('tanh(x)^3'), env: const {'x': 0.6});
+      verifyAntiderivative(
+        Expr.parse('tanh(2 * x + 1)^4'),
+        env: const {'x': 0.4},
+      );
     });
 
     test('integrates additive product rules and linear-exp elimination', () {
-      verifyIndefinite(
+      verifyAntiderivative(
         Expr.parse('3 * x^2 * exp(x^3 + x) + exp(x^3 + x)'),
         env: const {'x': 0.5},
       );
@@ -31,7 +34,7 @@ void main() {
         ('exp(x) * (acosh(x) + 1 / (sqrt(x - 1) * sqrt(x + 1)))', {'x': 1.5}),
         ('exp(x) * (atanh(x) + 1 / (1 - x^2))', {'x': 0.4}),
       ]) {
-        verifyIndefinite(Expr.parse(source), env: env);
+        verifyAntiderivative(Expr.parse(source), env: env);
       }
 
       // 8-step elimination finishing on step 8 with remaining == 0.
@@ -39,11 +42,11 @@ void main() {
         'exp(x) * (x^7 * atan(x) + '
         '(x^7 - 7*x^6 + 42*x^5 - 210*x^4 + 840*x^3 - 2520*x^2 + 5040*x - 5040) / (1 + x^2))',
       );
-      verifyIndefinite(step8, env: const {'x': 0.4}, tol: 1e-6);
+      verifyAntiderivative(step8, env: const {'x': 0.4}, tolerance: 1e-6);
     });
 
     test('rewrites power-log identities and exp of inverse trig/hyp', () {
-      verifyIndefinite(
+      verifyAntiderivative(
         Expr.parse('sin(sqrt(2 * x^2))'),
         env: const {'x': 0.7},
         assumptions: Assumptions.positive,
@@ -55,7 +58,7 @@ void main() {
         ('exp(asinh(x))', {'x': 0.5}),
         ('exp(acosh(x))', {'x': 1.5}),
       ]) {
-        verifyIndefinite(Expr.parse(source), env: env);
+        verifyAntiderivative(Expr.parse(source), env: env);
       }
 
       final expAtanNL = Expr.parse('exp(2 * i * atan(x^2))');
@@ -109,7 +112,7 @@ void main() {
         ('1 / ((x + 1) * (1 + 2 * ln(x + 1)))', {'x': 0.7}),
         ('(1 + 2 * ln(x + 1))^2 / (x + 1)', {'x': 0.7}),
       ]) {
-        verifyIndefinite(Expr.parse(source), env: env);
+        verifyAntiderivative(Expr.parse(source), env: env);
       }
 
       for (final (source, env) in const [
@@ -119,14 +122,7 @@ void main() {
         ),
         ('(x + 1)^(-1) * (1 + 2 * ln(3 * (x + 1)^n))^2', {'x': 0.7, 'n': 1.5}),
       ]) {
-        final expr = Expr.parse(source);
-        final anti = expr.integrate('x');
-        check(anti.anyNode((n) => n is Integral)).isFalse;
-        check(
-          (anti.derivative('x').evaluate(context: env) -
-                  expr.evaluate(context: env))
-              .abs(),
-        ).isCloseTo(0.0, 1e-7);
+        verifyAntiderivative(Expr.parse(source), env: env, tolerance: 1e-7);
       }
     });
 

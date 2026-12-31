@@ -9,7 +9,7 @@ void main() {
   void verifySource(
     String source, {
     Map<String, double> env = const {'x': 1.7},
-  }) => verifyIndefinite(Expr.parse(source), env: env);
+  }) => verifyAntiderivative(Expr.parse(source), env: env, tolerance: 1e-7);
 
   group('Transcendental tower integration', () {
     test('reduces multiple factors in exponential tower by Hermite', () {

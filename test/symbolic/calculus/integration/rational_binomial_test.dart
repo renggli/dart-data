@@ -9,28 +9,28 @@ import 'test_utils.dart';
 void main() {
   group('High-degree linear and multi-factor denominators', () {
     test('integrates high-power linear denominator ratio', () {
-      verifyNoIntegralAndDerivative(
-        'x^12 / (a + b * x)^10',
-        realEnv: {'x': 0.7, 'a': 1.9, 'b': 1.3},
-        complexEnv: {
-          'x': const Complex(0.7, 0.3),
-          'a': const Complex(1.9, 0.2),
-          'b': const Complex(1.3, 0.4),
+      verifyAntiderivative(
+        Expr.parse('x^12 / (a + b * x)^10'),
+        env: const {'x': 0.7, 'a': 1.9, 'b': 1.3},
+        complexEnv: const {
+          'x': Complex(0.7, 0.3),
+          'a': Complex(1.9, 0.2),
+          'b': Complex(1.3, 0.4),
         },
         tolerance: 1e-7,
       );
     });
 
     test('integrates repeated two-factor linear denominator', () {
-      verifyNoIntegralAndDerivative(
-        'x^5 / ((a + b * x)^3 * (c + d * x)^3)',
-        realEnv: {'x': 0.45, 'a': 1.7, 'b': 0.9, 'c': 2.3, 'd': -0.8},
-        complexEnv: {
-          'x': const Complex(0.45, 0.25),
-          'a': const Complex(1.7, 0.15),
-          'b': const Complex(0.9, 0.2),
-          'c': const Complex(2.3, 0.1),
-          'd': const Complex(-0.8, 0.3),
+      verifyAntiderivative(
+        Expr.parse('x^5 / ((a + b * x)^3 * (c + d * x)^3)'),
+        env: const {'x': 0.45, 'a': 1.7, 'b': 0.9, 'c': 2.3, 'd': -0.8},
+        complexEnv: const {
+          'x': Complex(0.45, 0.25),
+          'a': Complex(1.7, 0.15),
+          'b': Complex(0.9, 0.2),
+          'c': Complex(2.3, 0.1),
+          'd': Complex(-0.8, 0.3),
         },
         tolerance: 1e-7,
       );
@@ -39,30 +39,30 @@ void main() {
 
   group('Factored binomial powers denominators', () {
     test('integrates even-power residue-class binomial denominator', () {
-      verifyNoIntegralAndDerivative(
-        '(A + B * x^2) / (x^7 * (a + b * x^2)^3)',
-        realEnv: {'x': 1.15, 'A': 1.3, 'B': -0.7, 'a': 2.1, 'b': 0.9},
-        complexEnv: {
-          'x': const Complex(1.15, 0.35),
-          'A': const Complex(1.3, 0.2),
-          'B': const Complex(-0.7, 0.1),
-          'a': const Complex(2.1, 0.25),
-          'b': const Complex(0.9, 0.15),
+      verifyAntiderivative(
+        Expr.parse('(A + B * x^2) / (x^7 * (a + b * x^2)^3)'),
+        env: const {'x': 1.15, 'A': 1.3, 'B': -0.7, 'a': 2.1, 'b': 0.9},
+        complexEnv: const {
+          'x': Complex(1.15, 0.35),
+          'A': Complex(1.3, 0.2),
+          'B': Complex(-0.7, 0.1),
+          'a': Complex(2.1, 0.25),
+          'b': Complex(0.9, 0.15),
         },
         tolerance: 1e-7,
       );
     });
 
     test('integrates cubic-power residue-class binomial denominator', () {
-      verifyNoIntegralAndDerivative(
-        '(A + B * x^3) / (x^7 * (a + b * x^3)^2)',
-        realEnv: {'x': 1.1, 'A': 1.5, 'B': 0.8, 'a': 1.9, 'b': 1.2},
-        complexEnv: {
-          'x': const Complex(1.1, 0.3),
-          'A': const Complex(1.5, 0.1),
-          'B': const Complex(0.8, 0.2),
-          'a': const Complex(1.9, 0.15),
-          'b': const Complex(1.2, 0.25),
+      verifyAntiderivative(
+        Expr.parse('(A + B * x^3) / (x^7 * (a + b * x^3)^2)'),
+        env: const {'x': 1.1, 'A': 1.5, 'B': 0.8, 'a': 1.9, 'b': 1.2},
+        complexEnv: const {
+          'x': Complex(1.1, 0.3),
+          'A': Complex(1.5, 0.1),
+          'B': Complex(0.8, 0.2),
+          'a': Complex(1.9, 0.15),
+          'b': Complex(1.2, 0.25),
         },
         tolerance: 1e-7,
       );
@@ -113,21 +113,24 @@ void main() {
       ).isLessThan(1e-8);
 
       // Powered cosh over linear
-      verifyNoIntegralAndDerivative(
-        'cosh(1 + 2 * x)^2 / (1 + 3 * x)',
-        realEnv: {'x': 0.4},
+      verifyAntiderivative(
+        Expr.parse('cosh(1 + 2 * x)^2 / (1 + 3 * x)'),
+        env: const {'x': 0.4},
+        tolerance: 1e-7,
       );
 
       // Swapped sum-to-product trig quotient ordering
-      verifyNoIntegralAndDerivative(
-        '(sin(2*x) - sin(x)) / (cos(x) + cos(2*x))',
-        realEnv: {'x': 0.35},
+      verifyAntiderivative(
+        Expr.parse('(sin(2*x) - sin(x)) / (cos(x) + cos(2*x))'),
+        env: const {'x': 0.35},
+        tolerance: 1e-7,
       );
 
       // Nested scaled ln(2*x) split inside numerator
-      verifyNoIntegralAndDerivative(
-        '(1 + ln(2 * x)) / ln(x)',
-        realEnv: {'x': 2.0},
+      verifyAntiderivative(
+        Expr.parse('(1 + ln(2 * x)) / ln(x)'),
+        env: const {'x': 2.0},
+        tolerance: 1e-7,
       );
 
       // Direct matchLinearLog with repeated ln(u) and c*ln(u) terms
@@ -145,17 +148,19 @@ void main() {
       ).isNull;
 
       // 3-factor linear denominator with non-zero polynomial quotient part
-      verifyNoIntegralAndDerivative(
-        'x^5 / ((x + 1) * (x + 2) * (x + 3))',
-        realEnv: {'x': 0.5},
+      verifyAntiderivative(
+        Expr.parse('x^5 / ((x + 1) * (x + 2) * (x + 3))'),
+        env: const {'x': 0.5},
+        tolerance: 1e-7,
       );
     });
 
     test('handles exact Ostrogradsky, non-integer Ostrogradsky, and synthetic stripping', () {
       // Exact rational Ostrogradsky (remNum == 0) with m >= 3: x^3 / (1 + 2*x^2)^3
-      verifyNoIntegralAndDerivative(
-        'x^3 / (1 + 2 * x^2)^3',
-        realEnv: {'x': 0.6},
+      verifyAntiderivative(
+        Expr.parse('x^3 / (1 + 2 * x^2)^3'),
+        env: const {'x': 0.6},
+        tolerance: 1e-7,
       );
       final exactOstro = tryBinomialPowerOstrogradsky(
         Expr.parse('x^3'),

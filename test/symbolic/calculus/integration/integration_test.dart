@@ -652,20 +652,14 @@ void main() {
     });
 
     test('integrates Chebyshev binomials via Hypergeometric and x^s * exp(a*x) via ExpIntegralE', () {
-      final binomHyper = Expr.parse('x * (2 + 3 * x^3)^(1/2)').integrate('x');
+      final binomIntegrand = Expr.parse('x * (2 + 3 * x^3)^(1/2)');
+      final binomHyper = binomIntegrand.integrate('x');
       check(
         binomHyper.anyNode(
           (n) => n is Call && n.id == FunctionId.hypergeometric,
         ),
       ).isTrue;
-      verifyAntiderivative(
-        binomHyper.derivative('x'),
-        points: const [0.1, 0.3],
-      );
-      final diffHyper =
-          (binomHyper.derivative('x') - Expr.parse('x * (2 + 3 * x^3)^(1/2)'))
-              .simplify();
-      check(diffHyper.evaluate(context: {'x': 0.25})).isCloseTo(0.0, 1e-8);
+      verifyAntiderivative(binomIntegrand, points: const [0.1, 0.25, 0.3]);
 
       final expE = Expr.parse('x^(-1/3) * exp(-2 * x + 1)').integrate('x');
       check(expE.anyNode((n) => n is Call && n.id == FunctionId.expIntegralE))

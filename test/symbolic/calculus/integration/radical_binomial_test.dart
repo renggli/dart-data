@@ -11,37 +11,39 @@ import 'test_utils.dart';
 void main() {
   group('Quadratic radicals with negative integer powers', () {
     test('integrates sqrt(b*x + c*x^2) / x^6', () {
-      verifyNoIntegralAndDerivative(
-        'sqrt(b * x + c * x^2) / x^6',
-        realEnv: {'x': 1.3, 'b': 2.1, 'c': 0.9},
-        complexEnv: {
-          'x': const Complex(1.3, 0.35),
-          'b': const Complex(2.1, 0.2),
-          'c': const Complex(0.9, 0.15),
+      verifyAntiderivative(
+        Expr.parse('sqrt(b * x + c * x^2) / x^6'),
+        env: const {'x': 1.3, 'b': 2.1, 'c': 0.9},
+        complexEnv: const {
+          'x': Complex(1.3, 0.35),
+          'b': Complex(2.1, 0.2),
+          'c': Complex(0.9, 0.15),
         },
+        tolerance: 1e-7,
       );
     });
 
     test('integrates (A + B*x) * sqrt(b*x + c*x^2) / x^5', () {
-      verifyNoIntegralAndDerivative(
-        '(A + B * x) * sqrt(b * x + c * x^2) / x^5',
-        realEnv: {'x': 1.25, 'A': 1.4, 'B': -0.6, 'b': 1.9, 'c': 1.1},
-        complexEnv: {
-          'x': const Complex(1.25, 0.3),
-          'A': const Complex(1.4, 0.1),
-          'B': const Complex(-0.6, 0.2),
-          'b': const Complex(1.9, 0.15),
-          'c': const Complex(1.1, 0.25),
+      verifyAntiderivative(
+        Expr.parse('(A + B * x) * sqrt(b * x + c * x^2) / x^5'),
+        env: const {'x': 1.25, 'A': 1.4, 'B': -0.6, 'b': 1.9, 'c': 1.1},
+        complexEnv: const {
+          'x': Complex(1.25, 0.3),
+          'A': Complex(1.4, 0.1),
+          'B': Complex(-0.6, 0.2),
+          'b': Complex(1.9, 0.15),
+          'c': Complex(1.1, 0.25),
         },
+        tolerance: 1e-7,
       );
     });
   });
 
   group('Fractional-linear and special binomial products', () {
     test('integrates fractional-linear product (A + B*x) / ((d + e*x)^(7/2) * (b*x + c*x^2))', () {
-      verifyNoIntegralAndDerivative(
-        '(A + B * x) / ((d + e * x)^(7/2) * (b * x + c * x^2))',
-        realEnv: {
+      verifyAntiderivative(
+        Expr.parse('(A + B * x) / ((d + e * x)^(7/2) * (b * x + c * x^2))'),
+        env: const {
           'x': 0.75,
           'A': 1.1,
           'B': 0.7,
@@ -57,9 +59,10 @@ void main() {
     test(
       'handles proportional linear factors in fractional-linear substitution',
       () {
-        verifyNoIntegralAndDerivative(
-          'sqrt(a + b * x) / (2 * a + 2 * b * x)^(3/2)',
-          realEnv: {'x': 0.8, 'a': 1.5, 'b': 1.1},
+        verifyAntiderivative(
+          Expr.parse('sqrt(a + b * x) / (2 * a + 2 * b * x)^(3/2)'),
+          env: const {'x': 0.8, 'a': 1.5, 'b': 1.1},
+          tolerance: 1e-7,
         );
       },
     );
@@ -90,15 +93,16 @@ void main() {
       final antideriv = integrand.integrate('x');
       check(antideriv.anyNode((n) => n is Integral)).isFalse;
       check(antideriv == Expr.parse('sqrt(c * x^2) * (a + b * x)')).isFalse;
-      verifyNoIntegralAndDerivative(
-        source,
-        realEnv: {'x': 1.2, 'a': 1.7, 'b': 0.9, 'c': 2.3},
-        complexEnv: {
-          'x': const Complex(0.37, 0.29),
-          'a': const Complex(1.7, 0.21),
-          'b': const Complex(0.83, 0.17),
-          'c': const Complex(2.3, 0.13),
+      verifyAntiderivative(
+        integrand,
+        env: const {'x': 1.2, 'a': 1.7, 'b': 0.9, 'c': 2.3},
+        complexEnv: const {
+          'x': Complex(0.37, 0.29),
+          'a': Complex(1.7, 0.21),
+          'b': Complex(0.83, 0.17),
+          'c': Complex(2.3, 0.13),
         },
+        tolerance: 1e-7,
       );
     });
 
@@ -108,16 +112,17 @@ void main() {
       check(a1.anyNode((n) => n is Integral)).isFalse;
       check(a1.anyNode((n) => n is Call && n.id == FunctionId.hypergeometric))
           .isFalse;
-      verifyNoIntegralAndDerivative(
-        s1,
-        realEnv: {'x': 0.7, 'a': 1.7, 'b': 0.83, 'c': 2.3, 'd': 1.9},
-        complexEnv: {
-          'x': const Complex(0.37, 0.29),
-          'a': const Complex(1.7, 0.21),
-          'b': const Complex(0.83, 0.17),
-          'c': const Complex(2.3, 0.13),
-          'd': const Complex(1.9, 0.23),
+      verifyAntiderivative(
+        Expr.parse(s1),
+        env: const {'x': 0.7, 'a': 1.7, 'b': 0.83, 'c': 2.3, 'd': 1.9},
+        complexEnv: const {
+          'x': Complex(0.37, 0.29),
+          'a': Complex(1.7, 0.21),
+          'b': Complex(0.83, 0.17),
+          'c': Complex(2.3, 0.13),
+          'd': Complex(1.9, 0.23),
         },
+        tolerance: 1e-7,
       );
 
       final s2 = Expr.parse('(a - i * a * x)^(1/4) / (a + i * a * x)^(1/4)');
