@@ -140,6 +140,81 @@ void main() {
   );
   stdout.writeln(
     '   MVT logPDF([0,0])=${mvt.logProbability(Vector<double>.fromList([0.0, 0.0], type: DataType.float64)).toStringAsFixed(4)}, '
-    'Wishart logPDF(I2)=${wishart.logProbability(Matrix<double>.identity(2, type: DataType.float64)).toStringAsFixed(4)}',
+    'Wishart logPDF(I2)=${wishart.logProbability(Matrix<double>.identity(2, type: DataType.float64)).toStringAsFixed(4)}\n',
+  );
+
+  // 7. Elastic Net Regularization & Gamma / Negative Binomial GLMs
+  stdout.writeln(
+    '7. Elastic Net Regularization & Gamma / Negative Binomial GLMs',
+  );
+  final correlatedX = Matrix<double>.fromRows([
+    [1.0, 1.05, 0.1],
+    [2.0, 1.98, 0.8],
+    [3.0, 3.04, 0.2],
+    [4.0, 3.96, 0.9],
+    [5.0, 5.02, 0.3],
+    [6.0, 5.99, 0.7],
+    [7.0, 7.03, 0.4],
+    [8.0, 7.97, 0.6],
+  ], type: DataType.float64);
+  final correlatedY = Vector<double>.fromList([
+    2.1,
+    4.0,
+    6.1,
+    7.9,
+    10.1,
+    12.0,
+    14.1,
+    15.9,
+  ], type: DataType.float64);
+  final elasticNet = RegularizedRegression.fitElasticNet(
+    correlatedX,
+    correlatedY,
+    alpha: 0.1,
+    l1Ratio: 0.5,
+    standardize: true,
+  );
+  stdout.writeln(
+    '   Elastic Net (alpha=0.1, l1Ratio=0.5): '
+    'coefs=${elasticNet.coefficients}, R^2=${elasticNet.rSquared.toStringAsFixed(4)}',
+  );
+
+  final gammaY = Vector<double>.fromList([
+    math.exp(0.5 + 0.35 * 1.0),
+    math.exp(0.5 + 0.35 * 2.0),
+    math.exp(0.5 + 0.35 * 3.0),
+    math.exp(0.5 + 0.35 * 4.0),
+    math.exp(0.5 + 0.35 * 5.0),
+    math.exp(0.5 + 0.35 * 6.0),
+  ], type: DataType.float64);
+  final gammaGlm = GeneralizedLinearModel.fit(
+    designX,
+    gammaY,
+    family: GlmFamily.gamma,
+  );
+  stdout.writeln(
+    '   Gamma GLM converged: ${gammaGlm.converged}, '
+    'coefs=[${gammaGlm.coefficients[0].toStringAsFixed(3)}, ${gammaGlm.coefficients[1].toStringAsFixed(3)}], '
+    'AIC=${gammaGlm.aic.toStringAsFixed(3)}',
+  );
+
+  final nbCounts = Vector<double>.fromList([
+    2.0,
+    5.0,
+    8.0,
+    19.0,
+    27.0,
+    61.0,
+  ], type: DataType.float64);
+  final nbGlm = GeneralizedLinearModel.fit(
+    designX,
+    nbCounts,
+    family: GlmFamily.negativeBinomial,
+    dispersion: 0.5,
+  );
+  stdout.writeln(
+    '   Negative Binomial GLM converged: ${nbGlm.converged}, '
+    'coefs=[${nbGlm.coefficients[0].toStringAsFixed(3)}, ${nbGlm.coefficients[1].toStringAsFixed(3)}], '
+    'deviance=${nbGlm.deviance.toStringAsFixed(3)}',
   );
 }

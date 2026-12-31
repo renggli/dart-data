@@ -1,6 +1,10 @@
 # Fourier Synthesis & Wave Interference
 
-Approximate a $2 * pi$-periodic odd square wave via odd harmonics $4/pi * sin(k * x)/k$:
+Approximate a $2 * pi$-periodic odd square wave via odd harmonics:
+
+$$
+S_N(x) = \sum_{k=1}^{N} \frac{4}{\pi} \frac{\sin((2 k - 1) x)}{2 k - 1}
+$$
 
 ```math
 sq3(x) := (4 / pi) * (sin(x) + sin(3*x)/3 + sin(5*x)/5)
@@ -16,7 +20,7 @@ Plot the progressive Fourier partial sums over `-pi..pi` to observe the characte
 plot([4/pi * sin(x), sq3(x), sq5(x)], x, x: -pi..pi, title: 'Fourier Square-Wave Partial Sums')
 ```
 
-Verify exact Fourier harmonic orthogonality over `0..2*pi`:
+Verify exact Fourier harmonic orthogonality $\int_0^{2 \pi} \sin(2 x) \sin(3 x) \, dx = 0$ over `0..2*pi`:
 
 ```math
 integrate(sin(2 * x) * sin(3 * x), x, 0..2*pi)
@@ -77,3 +81,27 @@ ifft(spec)
 ```
 
 The dominant positive-frequency component sits at bin `2` with value {{spec[2]}}, matching `N / 2 = 4` times the unit cosine amplitude.
+
+## Digital Filtering & Power Spectral Density
+
+Design a 2nd-order low-pass Butterworth IIR filter (`butterworth`) and a 9-tap windowed-sinc FIR filter (`fir`), apply causal and zero-phase `filter` passes, and estimate the one-sided Welch power spectral density (`psd`):
+
+```math
+bw := butterworth(2, 0.25)
+```
+
+```math
+h := fir(9, 0.3, window: 'hamming')
+```
+
+```math
+filter(bw, signal, zeroPhase: true)
+```
+
+```math
+filter(h, signal)
+```
+
+```math
+psd(signal, sampleRate: 8)
+```

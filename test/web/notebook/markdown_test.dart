@@ -128,6 +128,19 @@ diff(sin(x), x)
                     because: '${example.id}: ${cell.source} returned []',
                   ).isNotEmpty;
                 }
+                if (res.value case final IntervalSetValue intervals) {
+                  check(
+                    intervals.intervals,
+                    because: '${example.id}: ${cell.source} returned empty set',
+                  ).isNotEmpty;
+                }
+                if (res.value case final TableValue table) {
+                  check(
+                    table.dataFrame.rowCount,
+                    because:
+                        '${example.id}: ${cell.source} returned empty table',
+                  ).isGreaterThan(0);
+                }
                 if (res.value case final ExprValue ev) {
                   check(
                     ev.expr.anyNode(

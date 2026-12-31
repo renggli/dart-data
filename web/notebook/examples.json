@@ -10,7 +10,7 @@
     "id": "harmonic-oscillator",
     "category": "Physics & ODEs",
     "title": "Damped Oscillator & Phase Portraits",
-    "description": "Interactive underdamped kinematics, higher-order derivatives, exact linear/Bernoulli/Euler-Cauchy ODEs, stiff Radau5 relaxation, and phase-space vector fields.",
+    "description": "Interactive underdamped kinematics, higher-order derivatives, exact linear/Bernoulli/Euler-Cauchy ODEs, stiff Radau5 relaxation, Laplace transforms, and phase-space vector fields.",
     "file": "examples/harmonic-oscillator.md"
   },
   {
@@ -52,7 +52,7 @@
     "id": "fourier-waves",
     "category": "Harmonic Analysis",
     "title": "Fourier Synthesis, Waves & FFT",
-    "description": "Square-wave partial Fourier sums, harmonic orthogonality, interactive acoustic beats, 2D standing drumhead modes, and discrete FFT/IFFT round-trips.",
+    "description": "Square-wave partial Fourier sums, harmonic orthogonality, interactive acoustic beats, 2D standing drumhead modes, discrete FFT/IFFT, Butterworth/FIR filtering, and Welch PSD.",
     "file": "examples/fourier-waves.md"
   },
   {
@@ -66,7 +66,7 @@
     "id": "optimization-geometry",
     "category": "Numerical & Applied",
     "title": "Optimization, Root Finding & Curves",
-    "description": "Symbolic critical points, numerical minimization, transcendental roots, nonlinear systems, interactive epicycloids, and Rosenbrock contours.",
+    "description": "Symbolic critical points, inequality feasible regions, numerical minimization, transcendental roots, nonlinear systems, interactive epicycloids, and Rosenbrock contours.",
     "file": "examples/optimization-geometry.md"
   },
   {

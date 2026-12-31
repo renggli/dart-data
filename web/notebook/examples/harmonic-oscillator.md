@@ -91,3 +91,31 @@ dsolve(x^2 * D(y, x, order: 2) - 2 * y = 0, y, x)
 ```math
 dsolve(D(y, x) - y / x = y^2, y, x)
 ```
+
+## Laplace & Inverse Laplace Transforms
+
+The unilateral Laplace transform maps constant-coefficient differential equations into rational algebra in the complex frequency variable $s$:
+
+$$
+F(s) = \int_0^{\infty} e^{-s t} f(t) \, dt
+$$
+
+Transform a damped oscillation directly into the $s$-domain and invert a rational transfer function back to the time domain:
+
+```math
+laplace(exp(-2 * t) * sin(3 * t), t, s)
+```
+
+```math
+ilaplace((2 * s + 3) / (s^2 + 3 * s + 2), s, t)
+```
+
+A time delay of $2$ seconds multiplies the transform by $e^{-2 s}$, whose inverse Laplace transform produces the shifted unit step:
+
+$$
+u(t - 2) = \begin{cases} 0 & t < 2 \\ 1 & t \ge 2 \end{cases}
+$$
+
+```math
+ilaplace(exp(-2 * s) / s, s, t)
+```

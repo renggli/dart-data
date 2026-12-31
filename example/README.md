@@ -14,9 +14,9 @@ Canonical pub.dev entrypoint demonstrating linear algebra, N-dimensional tensors
 dart run example/example.dart
 ```
 
-### Columnar DataFrame & Arrow Demo (`example/dataframe_demo.dart`)
+### Columnar DataFrame, Arrow & Parquet Demo (`example/dataframe_demo.dart`)
 
-Loads `example/data/iris.csv` and `example/data/tips.csv`, applies vectorized `Series` arithmetic and boolean filtering, runs `groupBy` aggregations and relational hash joins, and round-trips through Apache Arrow IPC with pure-Dart LZ4 Frame compression:
+Loads `example/data/iris.csv` and `example/data/tips.csv`, applies vectorized `Series` arithmetic and boolean filtering, runs `groupBy` aggregations, relational hash joins, and time-series `asofJoin` with nested `StructSeries`, and round-trips through Apache Arrow IPC and pure-Dart Apache Parquet with Zstandard compression:
 
 ```bash
 dart run example/dataframe_demo.dart
@@ -38,9 +38,9 @@ Reports runtime native backend availability (`Blas`, `Lapack`, `Fft`, `Vforce`) 
 dart run example/acceleration_demo.dart
 ```
 
-### Magic Square (`example/magic_square.dart`)
+### Magic Square & Spectral Decompositions (`example/magic_square.dart`)
 
-Generates magic squares of various sizes (odd, doubly-even, and singly-even) and computes their structural properties, condition numbers, matrix norms, eigenvalue spectra, and matrix decompositions (LU, QR, SVD).
+Generates magic squares of various sizes (odd, doubly-even, and singly-even) and computes their structural properties, condition numbers, matrix norms, eigenvalue spectra, dense decompositions (LU, QR, SVD, real `SchurDecomposition`, `GeneralizedEigenvalueDecomposition`), and matrix-free sparse `eigs`/`svds` on a CSR Laplacian.
 
 ```bash
 dart run example/magic_square.dart
@@ -53,9 +53,10 @@ Demonstrates modern numerical computing algorithms:
 - **Fast Fourier Transform (FFT)**: 1D complex forward and inverse FFT on time-domain signals.
 - **Numerical Integration**: Adaptive Simpson and Gauss-Kronrod quadrature on `[0, π]`.
 - **Root Finding**: Brent-Dekker root finding for non-linear equations (`cos(x) - x = 0`).
-- **Non-Linear Optimization**: Quasi-Newton BFGS minimization on the 2D Rosenbrock banana function.
-- **Adaptive ODE Integration**: Runge-Kutta Dormand-Prince 45 adaptive step-size integration of an undamped harmonic oscillator.
+- **Non-Linear Optimization & Programming**: Quasi-Newton BFGS minimization on the 2D Rosenbrock banana function, active-set convex quadratic programming (`solveQuadraticProgram`), and Differential Evolution global optimization (`OptimizationMethod.differentialEvolution`) on the multimodal Rastrigin function.
+- **Differential Equations (IVP, BVP & DAE)**: Adaptive Dormand-Prince 45 integration of a harmonic oscillator, two-point Lobatto IIIA collocation (`solveBvp`), and implicit `radau5` integration of a singular mass-matrix index-1 DAE (`solveOde(..., massMatrix: ...)`).
 - **Non-Linear Curve Fitting**: Damped Gauss-Newton Levenberg-Marquardt parameter estimation (`fitNonlinear`).
+- **Special Functions**: Airy functions (`airy`, `airyAi`, `airyBi`) with Wronskian verification and Jacobi elliptic functions (`jacobiSn`, `jacobiCn`, `jacobiDn`).
 
 ```bash
 dart run example/numeric_demo.dart
@@ -83,6 +84,7 @@ Demonstrates statistical analysis and probability workflows:
 - **Hypothesis Testing**: Two-sample Welch t-test for unequal variances.
 - **Parametric Distributions**: Normal, Student-t, and Fisher-Snedecor `F` distributions with PDF, CDF, survival, and quantile evaluation.
 - **Non-Parametric Resampling**: Bootstrap resampling with standard error estimation, percentile intervals, and bias-corrected accelerated (BCa) confidence intervals.
+- **Regression, GLMs & Diagnostics**: Benjamini-Hochberg p-value adjustment, OLS, Elastic Net regularization (`RegularizedRegression.fitElasticNet`), Binomial, Gamma (`GlmFamily.gamma`), and Negative Binomial (`GlmFamily.negativeBinomial`) GLMs, KDE, ACF/Ljung-Box tests, and Multivariate Student-t / Wishart distributions.
 
 ```bash
 dart run example/stats_demo.dart
@@ -110,7 +112,7 @@ Demonstrates exact symbolic computation and Computer Algebra System workflows:
 - **Analytical Calculus**: Arbitrary-order derivatives, indefinite and definite integration, symbolic limits, and Maclaurin/Taylor power series.
 - **Multivariable Vector Calculus**: Symbolic gradient, Hessian, Laplacian, divergence, and curl over `Vector<Expr>` and `Matrix<Expr>`.
 - **Equation, Inequality & System Solving**: Univariate root solving, real inequality solving (`solveInequality`), multivariate polynomial systems, and symbolic ordinary differential equations (first-order linear, IVP, Bernoulli, and Euler-Cauchy).
-- **Laplace Transforms**: Forward (`laplaceTransform`) and inverse (`inverseLaplaceTransform`) transforms including partial fractions and `Piecewise` time-shift steps.
+- **Laplace & Fourier Transforms & Coupled ODE Systems**: Forward (`laplaceTransform`) and inverse (`inverseLaplaceTransform`) transforms including partial fractions and `Piecewise` time-shift steps, continuous Fourier transforms (`fourierTransform`), and coupled linear ODE systems (`solveOdeSystem`).
 - **Bytecode Compilation**: Compiling symbolic expressions via `toFunction1D` for high-speed numeric evaluation.
 
 ```bash

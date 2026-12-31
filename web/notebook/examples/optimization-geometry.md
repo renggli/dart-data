@@ -24,6 +24,24 @@ nminimize(f(x), x, range: -3..0)
 plot(f(x), x, x: -2.5..2.5, title: 'Asymmetric Double-Well Potential')
 ```
 
+## Convexity Regions & Symbolic Inequalities
+
+Determine the exact intervals where the double-well potential is strictly convex ($\frac{d^2 f}{dx^2} > 0$) and solve a rational feasibility inequality directly with `solve`:
+
+```math
+solve(diff(f(x), x, order: 2) > 0, x)
+```
+
+```math
+solve((x - 1) / (x + 2) >= 0, x)
+```
+
+Piecewise constraint penalties such as the hinge loss are typeset natively with LaTeX `cases`:
+
+$$
+h(x) = \begin{cases} 0 & x \le 1 \\ x - 1 & x > 1 \end{cases}
+$$
+
 ## Transcendental Roots & Nonlinear Systems
 
 Solve the classic fixed-point equation $cos(x) = x$ and intersect a circle with a hyperbola via multivariate Newton-Raphson:

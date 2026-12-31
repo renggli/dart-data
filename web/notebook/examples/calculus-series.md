@@ -12,7 +12,7 @@ integrate(x^2 * exp(-x), x)
 integrate(x * sin(x), x, 0..pi)
 ```
 
-Define the Gaussian bell $g(x) = exp(-x^2)$ once and evaluate its improper integral on `-infinity..infinity` alongside finite numerical truncation:
+Define the Gaussian bell $g(x) = e^{-x^2}$ once and evaluate its improper integral $\int_{-\infty}^{\infty} e^{-x^2} \, dx = \sqrt{\pi}$ alongside finite numerical truncation:
 
 ```math
 g(x) := exp(-x^2)
@@ -50,6 +50,8 @@ series(exp(x) * sin(x), x, order: 5)
 ```
 
 ## Limits, Summations & Products
+
+Evaluate $\lim_{x \to 0} \frac{e^x - 1 - x}{x^2}$, closed-form power sums $\sum_{k=1}^{n} k^3$, and telescoping products $\prod_{k=1}^{n} \frac{k + 1}{k}$:
 
 ```math
 limit((exp(x) - 1 - x) / x^2, x, 0)

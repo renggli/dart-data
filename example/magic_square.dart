@@ -188,4 +188,65 @@ void main() {
 
     stdout.writeln(buffer.map(alignPrinter(width).print).join());
   }
+
+  // Real Schur decomposition, generalized eigenvalues, and sparse eigs/svds.
+  stdout.writeln('\n--- Spectral & Sparse Matrix Decompositions ---');
+
+  // 1. Real Schur decomposition A = Q * T * Q^T of the 5x5 magic square.
+  final m5 = Matrix<double>.generate(
+    5,
+    5,
+    (r, c) => magic(5).get(r, c).toDouble(),
+    type: DataType.float64,
+  );
+  final schur = m5.schur;
+  final schurRes = (schur.q * schur.t * schur.q.transposed - m5).normFrobenius;
+  assert(schurRes < 1e-10, 'inaccurate Schur decomposition');
+  stdout.writeln(
+    'Schur(magic(5)): ||Q T Q^T - A||_F = ${schurRes.toStringAsExponential(2)}, '
+    'eigenvalues = ${schur.eigenvalues.map((e) => e.toString()).join(', ')}',
+  );
+
+  // 2. Generalized eigenvalue problem A * v = lambda * B * v with SPD B.
+  final sym5 = (m5 + m5.transposed).scale(0.5);
+  final spdB = Matrix<double>.generate(
+    5,
+    5,
+    (r, c) => r == c ? 2.0 : ((r - c).abs() == 1 ? -0.5 : 0.0),
+    type: DataType.float64,
+  );
+  final geig = sym5.generalizedEigenvalue(spdB);
+  stdout.writeln(
+    'Generalized eigenvalues (sym(magic(5)), tridiag B): '
+    '${geig.eigenvalues.map((e) => e.a.toStringAsFixed(3)).join(', ')}',
+  );
+
+  // 3. Matrix-free sparse eigs & svds on a 30x30 1D discrete Laplacian.
+  const sparseSize = 30;
+  final laplacianEntries = <(int, int, double)>[
+    for (var i = 0; i < sparseSize; i++) ...[
+      (i, i, 2.0),
+      if (i > 0) (i, i - 1, -1.0),
+      if (i + 1 < sparseSize) (i, i + 1, -1.0),
+    ],
+  ];
+  final laplacian = CsrMatrix<double>.fromEntries(
+    sparseSize,
+    sparseSize,
+    laplacianEntries,
+    type: DataType.float64,
+  );
+  final topEigs = eigs(laplacian, k: 3, symmetric: true);
+  assert(topEigs.converged, 'eigs did not converge');
+  stdout.writeln(
+    'Sparse eigs (30x30 Laplacian, k=3): '
+    '${topEigs.eigenvalues.map((e) => e.a.toStringAsFixed(5)).join(', ')}',
+  );
+
+  final topSvd = svds(laplacian, k: 3);
+  assert(topSvd.converged, 'svds did not converge');
+  stdout.writeln(
+    'Sparse svds (30x30 Laplacian, k=3): '
+    '${topSvd.s.toList().map((s) => s.toStringAsFixed(5)).join(', ')}',
+  );
 }
