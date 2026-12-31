@@ -1,0 +1,96 @@
+[
+  {
+    "name": "re",
+    "summary": "Extracts the real part of a complex expression.",
+    "description": "Computes Re(z) for numeric or symbolic complex expressions, honoring domain assumptions on free variables.",
+    "returns": "Real symbolic expression.",
+    "parameters": [
+      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Complex expression." }
+    ],
+    "examples": [
+      { "code": "re(3 + 4*i)", "explanation": "Extracts the real component 3." },
+      { "code": "re(exp(i*x))", "explanation": "Extracts the symbolic real part of exp(i*x)." }
+    ],
+    "related": ["im", "conj", "abs", "arg"]
+  },
+  {
+    "name": "im",
+    "summary": "Extracts the imaginary part of a complex expression.",
+    "description": "Computes Im(z) as a real expression representing the coefficient of i.",
+    "returns": "Real symbolic expression.",
+    "parameters": [
+      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Complex expression." }
+    ],
+    "examples": [
+      { "code": "im(3 + 4*i)", "explanation": "Extracts the imaginary component 4." }
+    ],
+    "related": ["re", "conj", "abs", "arg"]
+  },
+  {
+    "name": "conj",
+    "summary": "Computes the complex conjugate.",
+    "description": "Negates the imaginary part of z, mapping a + b*i to a - b*i.",
+    "returns": "Conjugated symbolic expression.",
+    "parameters": [
+      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Complex expression." }
+    ],
+    "examples": [
+      { "code": "conj(3 + 4*i)", "explanation": "Returns 3 - 4*i." }
+    ],
+    "related": ["re", "im", "abs"]
+  },
+  {
+    "name": "arg",
+    "summary": "Computes the principal argument (phase angle) in (-pi, pi].",
+    "description": "Returns the principal phase angle θ = atan2(Im(z), Re(z)) in radians.",
+    "returns": "Angle expression in (-pi, pi].",
+    "parameters": [
+      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Non-zero complex expression." }
+    ],
+    "examples": [
+      { "code": "arg(1 + i)", "explanation": "Returns pi/4 for the first-quadrant diagonal." }
+    ],
+    "related": ["abs", "polar", "atan2", "plotcomplex"]
+  },
+  {
+    "name": "abs",
+    "summary": "Computes the absolute value or complex modulus.",
+    "description": "Returns |x| for real values and sqrt(a^2 + b^2) for complex values a + b*i.",
+    "returns": "Non-negative real expression.",
+    "parameters": [
+      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Real or complex expression." }
+    ],
+    "examples": [
+      { "code": "abs(3 + 4*i)", "explanation": "Computes the modulus sqrt(3^2 + 4^2) = 5." },
+      { "code": "abs(-7)", "explanation": "Returns the real absolute value 7." }
+    ],
+    "related": ["arg", "sign", "norm", "polar"]
+  },
+  {
+    "name": "polar",
+    "summary": "Converts a complex expression into polar form [r, theta].",
+    "description": "Returns a two-element list containing the modulus r = |z| and principal argument theta = arg(z).",
+    "returns": "Two-element list `[r, theta]`.",
+    "parameters": [
+      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Complex expression to convert." }
+    ],
+    "examples": [
+      { "code": "polar(1 + i)", "explanation": "Returns [sqrt(2), pi/4]." }
+    ],
+    "related": ["rect", "abs", "arg"]
+  },
+  {
+    "name": "rect",
+    "summary": "Converts polar coordinates (r, theta) to rectangular form a + b*i.",
+    "description": "Evaluates r * (cos(theta) + i * sin(theta)) and simplifies into Cartesian rectangular form.",
+    "returns": "Rectangular complex expression.",
+    "parameters": [
+      { "name": "r", "kind": "positional", "required": true, "type": "expr", "description": "Radial magnitude r >= 0." },
+      { "name": "theta", "kind": "positional", "required": true, "type": "expr", "description": "Phase angle in radians." }
+    ],
+    "examples": [
+      { "code": "rect(sqrt(2), pi/4)", "explanation": "Converts polar (sqrt(2), pi/4) back to 1 + i." }
+    ],
+    "related": ["polar", "re", "im"]
+  }
+]

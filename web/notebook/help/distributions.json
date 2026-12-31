@@ -1,0 +1,581 @@
+[
+  {
+    "name": "NormalDistribution",
+    "summary": "Creates a Normal (Gaussian) distribution N(mean, std²).",
+    "description": "Continuous bell-shaped distribution on (-∞, ∞) with density f(x) = exp(-(x - μ)² / (2σ²)) / (σ√(2π)). Supports both concrete numeric parameters and symbolic parameters (e.g. NormalDistribution(mu, sigma)) for calculus and algebra.",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "mean", "kind": "positional", "required": false, "type": "expr", "description": "Location/mean parameter μ (defaults to 0)." },
+      { "name": "std", "kind": "positional", "required": false, "type": "expr", "description": "Scale/standard deviation parameter σ > 0 (defaults to 1)." }
+    ],
+    "examples": [
+      { "code": "NormalDistribution(0, 1)", "explanation": "Constructs the standard normal distribution N(0, 1)." },
+      { "code": "pdf(NormalDistribution(mu, sigma), x)", "explanation": "Produces the symbolic Gaussian density in terms of mu, sigma, and x." },
+      { "code": "integrate(pdf(NormalDistribution(0, 1), x), x, -infinity..infinity)", "explanation": "Verifies symbolically that the normal density integrates to 1." }
+    ],
+    "related": ["LogNormalDistribution", "StudentDistribution", "MultivariateNormalDistribution", "pdf", "cdf"]
+  },
+  {
+    "name": "UniformDistribution",
+    "summary": "Creates a continuous Uniform distribution on [min, max].",
+    "description": "Continuous distribution placing constant probability density 1 / (max - min) across the closed interval [min, max].",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "min", "kind": "positional", "required": false, "type": "expr", "description": "Lower support bound a (defaults to 0)." },
+      { "name": "max", "kind": "positional", "required": false, "type": "expr", "description": "Upper support bound b > a (defaults to 1)." }
+    ],
+    "examples": [
+      { "code": "UniformDistribution(0, 1)", "explanation": "Constructs the standard uniform distribution U(0, 1)." },
+      { "code": "mean(UniformDistribution(a, b))", "explanation": "Returns the exact symbolic midpoint (a + b) / 2." }
+    ],
+    "related": ["DiscreteUniformDistribution", "BetaDistribution", "quantile", "plot"]
+  },
+  {
+    "name": "ExponentialDistribution",
+    "summary": "Creates an Exponential distribution with rate λ > 0.",
+    "description": "Memoryless continuous distribution on [0, ∞) modeling waiting times between Poisson events, with density f(x) = λ exp(-λx) and mean 1/λ.",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "rate", "kind": "positional", "required": false, "type": "expr", "description": "Positive rate parameter λ > 0 (defaults to 1)." }
+    ],
+    "examples": [
+      { "code": "ExponentialDistribution(2)", "explanation": "Constructs an exponential waiting-time model with rate λ = 2." },
+      { "code": "integrate(pdf(ExponentialDistribution(2), x), x, 0..infinity)", "explanation": "Integrates the density over [0, ∞) to verify total probability 1." }
+    ],
+    "related": ["GammaDistribution", "WeibullDistribution", "PoissonDistribution", "survival"]
+  },
+  {
+    "name": "GammaDistribution",
+    "summary": "Creates a Gamma distribution with shape α > 0 and scale β > 0.",
+    "description": "Two-parameter continuous distribution on (0, ∞) generalizing Exponential and Chi-squared distributions, with density x^(α - 1) exp(-x / β) / (Γ(α) β^α) and mean αβ.",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "shape", "kind": "positional", "required": true, "type": "expr", "description": "Positive shape parameter α > 0." },
+      { "name": "scale", "kind": "positional", "required": false, "type": "expr", "description": "Positive scale parameter β > 0 (defaults to 1)." }
+    ],
+    "examples": [
+      { "code": "GammaDistribution(3, 2)", "explanation": "Constructs Gamma(α = 3, β = 2) with mean 6 and mode 4." },
+      { "code": "integrate(x * pdf(GammaDistribution(3, 2), x), x, 0..infinity)", "explanation": "Computes the exact expected value 6 via symbolic integration." }
+    ],
+    "related": ["InverseGammaDistribution", "ExponentialDistribution", "ChiSquaredDistribution", "gamma"]
+  },
+  {
+    "name": "InverseGammaDistribution",
+    "summary": "Creates an Inverse-Gamma distribution with shape α > 0 and scale β > 0.",
+    "description": "Distribution of 1/X where X ~ Gamma(α, 1/β), widely used as a conjugate prior for unknown Gaussian variance.",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "shape", "kind": "positional", "required": true, "type": "expr", "description": "Positive shape parameter α > 0." },
+      { "name": "scale", "kind": "positional", "required": false, "type": "expr", "description": "Positive scale parameter β > 0 (defaults to 1)." }
+    ],
+    "examples": [
+      { "code": "InverseGammaDistribution(3, 2)", "explanation": "Constructs InverseGamma(3, 2) with mean 1 and mode 1/2." },
+      { "code": "mean(InverseGammaDistribution(3, 2))", "explanation": "Evaluates β / (α - 1) = 1." }
+    ],
+    "related": ["GammaDistribution", "pdf", "cdf"]
+  },
+  {
+    "name": "BetaDistribution",
+    "summary": "Creates a Beta distribution on [0, 1] with shape parameters α, β > 0.",
+    "description": "Continuous distribution on the unit interval with density x^(α - 1) (1 - x)^(β - 1) / B(α, β); conjugate prior for Bernoulli and Binomial probabilities.",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "alpha", "kind": "positional", "required": true, "type": "expr", "description": "First positive shape parameter α > 0." },
+      { "name": "beta", "kind": "positional", "required": true, "type": "expr", "description": "Second positive shape parameter β > 0." }
+    ],
+    "examples": [
+      { "code": "BetaDistribution(2, 5)", "explanation": "Constructs Beta(2, 5) skewed toward smaller probabilities." },
+      { "code": "integrate(x * pdf(BetaDistribution(2, 3), x), x, 0..1)", "explanation": "Verifies symbolically that the mean is 2/(2 + 3) = 2/5." }
+    ],
+    "related": ["DirichletDistribution", "UniformDistribution", "BinomialDistribution", "beta"]
+  },
+  {
+    "name": "ChiSquaredDistribution",
+    "summary": "Creates a Chi-squared distribution χ²(dof) with dof > 0.",
+    "description": "Sum of squares of dof independent standard normal variables; equivalent to GammaDistribution(dof / 2, 2).",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "dof", "kind": "positional", "required": true, "type": "expr", "description": "Positive degrees of freedom k > 0." }
+    ],
+    "examples": [
+      { "code": "ChiSquaredDistribution(5)", "explanation": "Constructs χ²(5) with mean 5 and variance 10." },
+      { "code": "cdf(ChiSquaredDistribution(5), 3.0)", "explanation": "Evaluates P(χ²_5 <= 3) numerically." }
+    ],
+    "related": ["GammaDistribution", "FDistribution", "StudentDistribution"]
+  },
+  {
+    "name": "StudentDistribution",
+    "summary": "Creates Student's t-distribution with dof > 0 degrees of freedom.",
+    "description": "Heavy-tailed symmetric distribution arising in small-sample inference for normal means, approaching NormalDistribution(0, 1) as dof → ∞.",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "dof", "kind": "positional", "required": true, "type": "expr", "description": "Positive degrees of freedom ν > 0." }
+    ],
+    "examples": [
+      { "code": "StudentDistribution(10)", "explanation": "Constructs Student's t(10)." },
+      { "code": "quantile(StudentDistribution(10), 0.975)", "explanation": "Computes the two-sided 95% critical t-value (~2.228)." }
+    ],
+    "related": ["NormalDistribution", "CauchyDistribution", "MultivariateStudentDistribution", "ttest"]
+  },
+  {
+    "name": "FDistribution",
+    "summary": "Creates a Fisher-Snedecor F-distribution with degrees of freedom d1, d2 > 0.",
+    "description": "Distribution of the ratio of two scaled independent χ² random variables, central to ANOVA and variance-ratio hypothesis tests.",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "d1", "kind": "positional", "required": true, "type": "expr", "description": "Numerator degrees of freedom d1 > 0." },
+      { "name": "d2", "kind": "positional", "required": true, "type": "expr", "description": "Denominator degrees of freedom d2 > 0." }
+    ],
+    "examples": [
+      { "code": "FDistribution(5, 10)", "explanation": "Constructs F(5, 10)." },
+      { "code": "cdf(FDistribution(5, 10), 2.5)", "explanation": "Evaluates the cumulative probability P(F <= 2.5)." }
+    ],
+    "related": ["ChiSquaredDistribution", "StudentDistribution", "BetaDistribution"]
+  },
+  {
+    "name": "LogNormalDistribution",
+    "summary": "Creates a Log-Normal distribution with log-scale location mu and scale sigma > 0.",
+    "description": "Distribution of exp(Z) where Z ~ NormalDistribution(mu, sigma); positive right-skewed model for multiplicative processes.",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "mu", "kind": "positional", "required": false, "type": "expr", "description": "Mean of ln(X) (defaults to 0)." },
+      { "name": "sigma", "kind": "positional", "required": false, "type": "expr", "description": "Standard deviation of ln(X), σ > 0 (defaults to 1)." }
+    ],
+    "examples": [
+      { "code": "LogNormalDistribution(0, 1)", "explanation": "Constructs the standard log-normal distribution." },
+      { "code": "mean(LogNormalDistribution(0, 1))", "explanation": "Returns the exact mean exp(1/2) = sqrt(e)." }
+    ],
+    "related": ["NormalDistribution", "WeibullDistribution", "GammaDistribution"]
+  },
+  {
+    "name": "WeibullDistribution",
+    "summary": "Creates a Weibull distribution with shape k > 0 and scale λ > 0.",
+    "description": "Flexible reliability and survival model on [0, ∞) with CDF 1 - exp(-(x/λ)^k) that captures decreasing (k < 1), constant (k = 1), or increasing (k > 1) hazard rates.",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "shape", "kind": "positional", "required": false, "type": "expr", "description": "Positive shape parameter k > 0 (defaults to 1)." },
+      { "name": "scale", "kind": "positional", "required": false, "type": "expr", "description": "Positive scale parameter λ > 0 (defaults to 1)." }
+    ],
+    "examples": [
+      { "code": "WeibullDistribution(2, 1)", "explanation": "Constructs a Rayleigh-shaped Weibull(2, 1) distribution." },
+      { "code": "cdf(WeibullDistribution(k, l), x)", "explanation": "Returns the symbolic CDF 1 - exp(-(x/l)^k)." }
+    ],
+    "related": ["ExponentialDistribution", "survival", "quantile"]
+  },
+  {
+    "name": "CauchyDistribution",
+    "summary": "Creates a Cauchy (Lorentz) distribution with location x₀ and scale γ > 0.",
+    "description": "Heavy-tailed distribution with density 1 / (π γ (1 + ((x - x₀)/γ)²)) whose mean and variance do not exist (undefined), equal to StudentDistribution(1).",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "location", "kind": "positional", "required": false, "type": "expr", "description": "Median/mode location x₀ (defaults to 0)." },
+      { "name": "scale", "kind": "positional", "required": false, "type": "expr", "description": "Half-width scale γ > 0 (defaults to 1)." }
+    ],
+    "examples": [
+      { "code": "CauchyDistribution(0, 1)", "explanation": "Constructs the standard Cauchy distribution." },
+      { "code": "cdf(CauchyDistribution(0, 1), x)", "explanation": "Returns 1/2 + atan(x) / pi." }
+    ],
+    "related": ["StudentDistribution", "LaplaceDistribution", "median"]
+  },
+  {
+    "name": "LaplaceDistribution",
+    "summary": "Creates a Laplace (double exponential) distribution with location μ and scale b > 0.",
+    "description": "Symmetric peaked distribution with density exp(-|x - μ| / b) / (2b) and excess kurtosis 3, corresponding to L1 residual error.",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "location", "kind": "positional", "required": false, "type": "expr", "description": "Center location μ (defaults to 0)." },
+      { "name": "scale", "kind": "positional", "required": false, "type": "expr", "description": "Positive diversity/scale b > 0 (defaults to 1)." }
+    ],
+    "examples": [
+      { "code": "LaplaceDistribution(0, 1)", "explanation": "Constructs the standard Laplace distribution." },
+      { "code": "variance(LaplaceDistribution(0, 2))", "explanation": "Computes 2 * b^2 = 8." }
+    ],
+    "related": ["ExponentialDistribution", "NormalDistribution", "LogisticDistribution"]
+  },
+  {
+    "name": "LogisticDistribution",
+    "summary": "Creates a Logistic distribution with location μ and scale s > 0.",
+    "description": "Symmetric bell-shaped distribution whose CDF is the logistic sigmoid 1 / (1 + exp(-(x - μ)/s)) with variance π²s²/3.",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "location", "kind": "positional", "required": false, "type": "expr", "description": "Location/mean parameter μ (defaults to 0)." },
+      { "name": "scale", "kind": "positional", "required": false, "type": "expr", "description": "Positive scale parameter s > 0 (defaults to 1)." }
+    ],
+    "examples": [
+      { "code": "LogisticDistribution(0, 1)", "explanation": "Constructs the standard logistic distribution." },
+      { "code": "quantile(LogisticDistribution(0, 1), p)", "explanation": "Returns the logit function ln(p / (1 - p))." }
+    ],
+    "related": ["NormalDistribution", "LaplaceDistribution", "cdf", "quantile"]
+  },
+  {
+    "name": "ParetoDistribution",
+    "summary": "Creates a Pareto power-law distribution with shape α > 0 and scale x₀ > 0.",
+    "description": "Heavy-tailed power-law distribution on [x₀, ∞) with density α x₀^α / x^(α + 1) and survival function (x₀/x)^α.",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "shape", "kind": "positional", "required": false, "type": "expr", "description": "Tail index shape α > 0 (defaults to 1)." },
+      { "name": "scale", "kind": "positional", "required": false, "type": "expr", "description": "Minimum threshold x₀ > 0 (defaults to 1)." }
+    ],
+    "examples": [
+      { "code": "ParetoDistribution(3, 1)", "explanation": "Constructs Pareto(α = 3, x₀ = 1) with mean 3/2." },
+      { "code": "survival(ParetoDistribution(3, 1), x)", "explanation": "Returns the power-law tail x^(-3)." }
+    ],
+    "related": ["ExponentialDistribution", "WeibullDistribution", "survival"]
+  },
+  {
+    "name": "DegenerateDistribution",
+    "summary": "Creates a Degenerate point-mass distribution concentrated at k.",
+    "description": "Deterministic distribution placing probability mass 1 at the single real value k with variance 0.",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "k", "kind": "positional", "required": false, "type": "expr", "description": "Point mass location k (defaults to 0)." }
+    ],
+    "examples": [
+      { "code": "DegenerateDistribution(3)", "explanation": "Constructs a point mass at x = 3." },
+      { "code": "mean(DegenerateDistribution(3))", "explanation": "Returns 3 with variance 0." }
+    ],
+    "related": ["UniformDistribution", "BernoulliDistribution"]
+  },
+  {
+    "name": "BernoulliDistribution",
+    "summary": "Creates a Bernoulli distribution over {0, 1} with success probability p ∈ [0, 1].",
+    "description": "Single binary trial returning 1 with probability p and 0 with probability 1 - p; special case of BinomialDistribution(1, p).",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "p", "kind": "positional", "required": true, "type": "expr", "description": "Success probability p ∈ [0, 1]." }
+    ],
+    "examples": [
+      { "code": "BernoulliDistribution(0.3)", "explanation": "Models a single coin flip with 30% chance of heads." },
+      { "code": "variance(BernoulliDistribution(p))", "explanation": "Returns the symbolic variance p * (1 - p)." }
+    ],
+    "related": ["BinomialDistribution", "RademacherDistribution", "CategoricalDistribution"]
+  },
+  {
+    "name": "BinomialDistribution",
+    "summary": "Creates a Binomial distribution with n trials and success probability p ∈ [0, 1].",
+    "description": "Discrete distribution over {0, ..., n} counting successes in n independent Bernoulli(p) trials, with PMF C(n, k) p^k (1 - p)^(n - k).",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "n", "kind": "positional", "required": true, "type": "expr", "description": "Non-negative integer number of trials n." },
+      { "name": "p", "kind": "positional", "required": true, "type": "expr", "description": "Per-trial success probability p ∈ [0, 1]." }
+    ],
+    "examples": [
+      { "code": "BinomialDistribution(10, 0.3)", "explanation": "Models 10 independent trials with p = 0.3." },
+      { "code": "pdf(BinomialDistribution(10, 0.3), 3)", "explanation": "Computes P(X = 3) (~0.2668)." },
+      { "code": "expand(sum(pdf(BinomialDistribution(4, p), k), k, 0..4))", "explanation": "Verifies symbolically that the PMF sums to 1." }
+    ],
+    "related": ["BernoulliDistribution", "PoissonDistribution", "MultinomialDistribution", "binomial"]
+  },
+  {
+    "name": "PoissonDistribution",
+    "summary": "Creates a Poisson distribution with mean rate λ > 0.",
+    "description": "Discrete count distribution over {0, 1, 2, ...} with PMF λ^k exp(-λ) / k!, where both mean and variance equal λ.",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "rate", "kind": "positional", "required": true, "type": "expr", "description": "Positive expected event rate λ > 0." }
+    ],
+    "examples": [
+      { "code": "PoissonDistribution(4)", "explanation": "Models an average of 4 events per interval." },
+      { "code": "pdf(PoissonDistribution(4), 3)", "explanation": "Computes the exact mass 32/3 * exp(-4)." }
+    ],
+    "related": ["ExponentialDistribution", "BinomialDistribution", "NegativeBinomialDistribution"]
+  },
+  {
+    "name": "GeometricDistribution",
+    "summary": "Creates a Geometric distribution (failures before first success) with p ∈ (0, 1].",
+    "description": "Discrete distribution over {0, 1, 2, ...} counting independent failures before the first success, with PMF (1 - p)^k p and mean (1 - p)/p.",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "p", "kind": "positional", "required": true, "type": "expr", "description": "Success probability p ∈ (0, 1]." }
+    ],
+    "examples": [
+      { "code": "GeometricDistribution(0.25)", "explanation": "Models failures before a 25%-likely event (mean 3)." },
+      { "code": "mean(GeometricDistribution(p))", "explanation": "Returns the symbolic mean (1 - p) / p." }
+    ],
+    "related": ["NegativeBinomialDistribution", "ExponentialDistribution", "BernoulliDistribution"]
+  },
+  {
+    "name": "NegativeBinomialDistribution",
+    "summary": "Creates a Negative Binomial distribution (successes before r failures) with r > 0 and p ∈ (0, 1).",
+    "description": "Discrete distribution over {0, 1, 2, ...} modeling the number of successes before r failures occur, generalizing Geometric and overdispersed Poisson counts.",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "r", "kind": "positional", "required": true, "type": "expr", "description": "Positive stopping failure count r > 0." },
+      { "name": "p", "kind": "positional", "required": true, "type": "expr", "description": "Success probability p ∈ (0, 1)." }
+    ],
+    "examples": [
+      { "code": "NegativeBinomialDistribution(5, 0.4)", "explanation": "Constructs NegativeBinomial(r = 5, p = 0.4)." },
+      { "code": "mean(NegativeBinomialDistribution(5, 0.4))", "explanation": "Evaluates p * r / (1 - p) (~3.333)." }
+    ],
+    "related": ["GeometricDistribution", "PoissonDistribution", "BinomialDistribution"]
+  },
+  {
+    "name": "HypergeometricDistribution",
+    "summary": "Creates a Hypergeometric distribution for sampling without replacement.",
+    "description": "Counts successes drawn without replacement in `draws` samples from a finite population of size `population` containing `successes` target items.",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "population", "kind": "positional", "required": true, "type": "expr", "description": "Total population size N > 0." },
+      { "name": "successes", "kind": "positional", "required": true, "type": "expr", "description": "Number of success states K in 0..N." },
+      { "name": "draws", "kind": "positional", "required": true, "type": "expr", "description": "Number of draws n in 0..N without replacement." }
+    ],
+    "examples": [
+      { "code": "HypergeometricDistribution(50, 20, 10)", "explanation": "Models drawing 10 items from 50 containing 20 marked items." },
+      { "code": "pdf(HypergeometricDistribution(50, 20, 10), 4)", "explanation": "Computes the exact hypergeometric probability at k = 4." }
+    ],
+    "related": ["BinomialDistribution", "binomial"]
+  },
+  {
+    "name": "DiscreteUniformDistribution",
+    "summary": "Creates a Discrete Uniform distribution over integers {min, ..., max}.",
+    "description": "Assigns equal probability 1 / (max - min + 1) to every integer from min through max inclusive.",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "min", "kind": "positional", "required": true, "type": "expr", "description": "Minimum integer value a." },
+      { "name": "max", "kind": "positional", "required": true, "type": "expr", "description": "Maximum integer value b >= a." }
+    ],
+    "examples": [
+      { "code": "DiscreteUniformDistribution(1, 6)", "explanation": "Models a fair six-sided die." },
+      { "code": "mean(DiscreteUniformDistribution(1, 6))", "explanation": "Returns the exact average roll 7/2." }
+    ],
+    "related": ["UniformDistribution", "CategoricalDistribution", "RademacherDistribution"]
+  },
+  {
+    "name": "CategoricalDistribution",
+    "summary": "Creates a Categorical distribution over {0, ..., k - 1} with event probabilities summing to 1.",
+    "description": "Generalized Bernoulli distribution assigning explicit probabilities p_i to discrete categories 0, 1, ..., k - 1.",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "probabilities", "kind": "positional", "required": true, "type": "vector", "description": "Non-empty vector of non-negative probabilities summing to 1." }
+    ],
+    "examples": [
+      { "code": "CategoricalDistribution([0.2, 0.5, 0.3])", "explanation": "Defines a 3-category distribution." },
+      { "code": "pdf(CategoricalDistribution([0.2, 0.5, 0.3]), 1)", "explanation": "Returns the probability 0.5 of category 1." }
+    ],
+    "related": ["BernoulliDistribution", "MultinomialDistribution", "DiscreteUniformDistribution"]
+  },
+  {
+    "name": "RademacherDistribution",
+    "summary": "Creates a Rademacher distribution over {-1, 1} with equal probability 1/2.",
+    "description": "Symmetric ±1 random sign variable with mean 0, variance 1, and excess kurtosis -2.",
+    "returns": "`DistributionValue`.",
+    "parameters": [],
+    "examples": [
+      { "code": "RademacherDistribution()", "explanation": "Constructs the ±1 random sign distribution." },
+      { "code": "variance(RademacherDistribution())", "explanation": "Returns exact variance 1." }
+    ],
+    "related": ["BernoulliDistribution", "DiscreteUniformDistribution"]
+  },
+  {
+    "name": "MultivariateNormalDistribution",
+    "summary": "Creates a Multivariate Normal distribution N(mean, covariance).",
+    "description": "Joint Gaussian distribution in R^p parameterized by mean vector μ and symmetric positive-definite covariance matrix Σ. Passing a symbolic point `[x, y]` to `pdf` yields the exact multivariable Gaussian density for `plot3d`, `heatmap`, and `gradient`.",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "mean", "kind": "positional", "required": true, "type": "vector", "description": "Length-p mean vector μ." },
+      { "name": "covariance", "kind": "positional", "required": true, "type": "matrix", "description": "Symmetric positive-definite p×p covariance matrix Σ." }
+    ],
+    "examples": [
+      { "code": "MultivariateNormalDistribution([0, 0], [[1, 0.5], [0.5, 1]])", "explanation": "Constructs a correlated bivariate Gaussian." },
+      { "code": "pdf(MultivariateNormalDistribution([0, 0], [[1, 0], [0, 1]]), [x, y])", "explanation": "Computes the exact symbolic 2D Gaussian density in x and y." }
+    ],
+    "related": ["NormalDistribution", "MultivariateStudentDistribution", "WishartDistribution", "cov", "plot3d"]
+  },
+  {
+    "name": "MultivariateStudentDistribution",
+    "summary": "Creates a Multivariate Student's t-distribution with location, SPD shape matrix, and dof > 0.",
+    "description": "Heavy-tailed elliptical distribution in R^p generalizing StudentDistribution(dof), supporting symbolic joint densities via `pdf(dist, [x, y])`.",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "location", "kind": "positional", "required": true, "type": "vector", "description": "Length-p location vector μ." },
+      { "name": "shape", "kind": "positional", "required": true, "type": "matrix", "description": "Symmetric positive-definite p×p scale/shape matrix Σ." },
+      { "name": "dof", "kind": "positional", "required": true, "type": "expr", "description": "Positive degrees of freedom ν > 0." }
+    ],
+    "examples": [
+      { "code": "MultivariateStudentDistribution([0, 0], [[1, 0], [0, 1]], 5)", "explanation": "Constructs a 2D Student-t distribution with 5 degrees of freedom." },
+      { "code": "cov(MultivariateStudentDistribution([0, 0], [[1, 0], [0, 1]], 5))", "explanation": "Computes the exact covariance matrix (5/3) * I_2." }
+    ],
+    "related": ["StudentDistribution", "MultivariateNormalDistribution", "cov"]
+  },
+  {
+    "name": "DirichletDistribution",
+    "summary": "Creates a Dirichlet distribution on the simplex with concentration vector alpha > 0.",
+    "description": "Multivariate generalization of BetaDistribution over probability vectors summing to 1; conjugate prior for Categorical and Multinomial models.",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "alpha", "kind": "positional", "required": true, "type": "vector", "description": "Vector of at least 2 strictly positive concentration parameters α_i > 0." }
+    ],
+    "examples": [
+      { "code": "DirichletDistribution([2, 3, 5])", "explanation": "Constructs a 3-component Dirichlet prior." },
+      { "code": "mean(DirichletDistribution([2, 3, 5]))", "explanation": "Returns the exact simplex expectation [1/5, 3/10, 1/2]." }
+    ],
+    "related": ["BetaDistribution", "MultinomialDistribution", "CategoricalDistribution"]
+  },
+  {
+    "name": "MultinomialDistribution",
+    "summary": "Creates a Multinomial distribution over count vectors summing to trials.",
+    "description": "Models category counts from `trials` independent draws of a Categorical distribution with event probability vector `probabilities`.",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "trials", "kind": "positional", "required": true, "type": "expr", "description": "Non-negative integer number of trials n." },
+      { "name": "probabilities", "kind": "positional", "required": true, "type": "vector", "description": "Vector of category probabilities summing to 1." }
+    ],
+    "examples": [
+      { "code": "MultinomialDistribution(10, [0.2, 0.5, 0.3])", "explanation": "Models 10 draws across 3 categories." },
+      { "code": "pdf(MultinomialDistribution(10, [0.2, 0.5, 0.3]), [2, 5, 3])", "explanation": "Evaluates the joint probability of observing counts [2, 5, 3]." }
+    ],
+    "related": ["BinomialDistribution", "CategoricalDistribution", "DirichletDistribution"]
+  },
+  {
+    "name": "WishartDistribution",
+    "summary": "Creates a Wishart distribution W_p(scale, dof) over symmetric positive-definite matrices.",
+    "description": "Matrix-valued distribution of sample covariance matrices with mean dof * scale, supporting density evaluation on SPD matrices and Bartlett sampling.",
+    "returns": "`DistributionValue`.",
+    "parameters": [
+      { "name": "scale", "kind": "positional", "required": true, "type": "matrix", "description": "Symmetric positive-definite p×p scale matrix V." },
+      { "name": "dof", "kind": "positional", "required": true, "type": "expr", "description": "Degrees of freedom ν > p - 1." }
+    ],
+    "examples": [
+      { "code": "WishartDistribution([[1, 0], [0, 1]], 5)", "explanation": "Constructs W_2(I_2, 5)." },
+      { "code": "mean(WishartDistribution([[1, 0], [0, 1]], 5))", "explanation": "Returns the expected matrix 5 * I_2." }
+    ],
+    "related": ["MultivariateNormalDistribution", "ChiSquaredDistribution", "sample"]
+  },
+  {
+    "name": "pdf",
+    "summary": "Evaluates the probability density (PDF) or probability mass (PMF) of a distribution at x.",
+    "description": "Returns an exact symbolic expression when x or distribution parameters are symbolic (enabling direct use with diff, integrate, limit, solve, taylor, plot, and plot3d), or evaluates numerically at concrete points respecting exact support.",
+    "returns": "Symbolic or numeric density/mass `Expr`.",
+    "parameters": [
+      { "name": "dist", "kind": "positional", "required": true, "type": "distribution", "description": "Continuous, discrete, or multivariate probability distribution." },
+      { "name": "x", "kind": "positional", "required": true, "type": "any", "description": "Evaluation point (scalar expression, vector for multivariate distributions, or matrix for WishartDistribution)." }
+    ],
+    "examples": [
+      { "code": "pdf(NormalDistribution(0, 1), x)", "explanation": "Produces the symbolic standard normal density." },
+      { "code": "pdf(BinomialDistribution(10, 0.3), 4)", "explanation": "Evaluates the discrete binomial probability mass at k = 4." },
+      { "code": "diff(pdf(NormalDistribution(0, 1), x), x)", "explanation": "Composes seamlessly with symbolic differentiation." }
+    ],
+    "related": ["logpdf", "cdf", "survival", "integrate", "diff"]
+  },
+  {
+    "name": "logpdf",
+    "summary": "Evaluates the natural logarithm of the PDF or PMF of a distribution at x.",
+    "description": "Computes ln(f(x)) symbolically for log-likelihood analysis or numerically with overflow/underflow stability for extreme tails.",
+    "returns": "Symbolic or numeric log-density `Expr`.",
+    "parameters": [
+      { "name": "dist", "kind": "positional", "required": true, "type": "distribution", "description": "Continuous, discrete, or multivariate probability distribution." },
+      { "name": "x", "kind": "positional", "required": true, "type": "any", "description": "Evaluation point (scalar, vector, or matrix)." }
+    ],
+    "examples": [
+      { "code": "logpdf(NormalDistribution(0, 1), x)", "explanation": "Returns the quadratic log-density -x^2/2 - ln(2*pi)/2." },
+      { "code": "logpdf(PoissonDistribution(5), 3)", "explanation": "Evaluates the exact log probability mass at k = 3." }
+    ],
+    "related": ["pdf", "ln", "fit"]
+  },
+  {
+    "name": "cdf",
+    "summary": "Evaluates the cumulative distribution function P(X ≤ x).",
+    "description": "Returns the symbolic CDF expression (using erf, lowerGamma, upperGamma, atan, exp, etc.) when symbolic, or evaluates numerically via package:data/stats.dart.",
+    "returns": "Symbolic or numeric cumulative probability `Expr`.",
+    "parameters": [
+      { "name": "dist", "kind": "positional", "required": true, "type": "distribution", "description": "Univariate continuous or discrete distribution." },
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Scalar evaluation point or symbolic variable." }
+    ],
+    "examples": [
+      { "code": "cdf(NormalDistribution(0, 1), x)", "explanation": "Returns 1/2 * (1 + erf(x / sqrt(2)))." },
+      { "code": "cdf(BinomialDistribution(10, 0.3), 4)", "explanation": "Computes P(X <= 4) numerically." },
+      { "code": "limit(cdf(ExponentialDistribution(2), x), x, infinity)", "explanation": "Verifies the upper tail limit equals 1." }
+    ],
+    "related": ["pdf", "survival", "quantile", "limit"]
+  },
+  {
+    "name": "survival",
+    "summary": "Evaluates the survival (complementary CDF) function S(x) = P(X > x) = 1 - F(x).",
+    "description": "Computes upper-tail probabilities directly without catastrophic cancellation near 1, returning symbolic formulas (such as erfc or exp(-λx)) when symbolic.",
+    "returns": "Symbolic or numeric upper-tail probability `Expr`.",
+    "parameters": [
+      { "name": "dist", "kind": "positional", "required": true, "type": "distribution", "description": "Univariate continuous or discrete distribution." },
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Threshold point or symbolic variable." }
+    ],
+    "examples": [
+      { "code": "survival(ExponentialDistribution(2), x)", "explanation": "Returns the exact exponential tail exp(-2x)." },
+      { "code": "survival(NormalDistribution(0, 1), 1.96)", "explanation": "Computes the upper 2.5% tail probability (~0.025)." }
+    ],
+    "related": ["cdf", "pdf", "quantile", "erfc"]
+  },
+  {
+    "name": "mode",
+    "summary": "Computes the mode (most likely value) of a probability distribution.",
+    "description": "Returns the point where the density or mass achieves its maximum (symbolic when closed form exists, or undefined when non-unique).",
+    "returns": "Scalar `Expr` (or `Matrix` for WishartDistribution).",
+    "parameters": [
+      { "name": "dist", "kind": "positional", "required": true, "type": "distribution", "description": "Univariate or Wishart probability distribution." }
+    ],
+    "examples": [
+      { "code": "mode(GammaDistribution(3, 2))", "explanation": "Returns exact mode (3 - 1) * 2 = 4." },
+      { "code": "mode(NormalDistribution(mu, sigma))", "explanation": "Returns symbolic mode mu." }
+    ],
+    "related": ["mean", "median", "variance"]
+  },
+  {
+    "name": "skewness",
+    "summary": "Computes the skewness (standardized third central moment) of a distribution.",
+    "description": "Measures asymmetry of a univariate distribution: 0 for symmetric distributions, positive for right-skewed tails, or undefined when the 3rd moment diverges.",
+    "returns": "Scalar `Expr`.",
+    "parameters": [
+      { "name": "dist", "kind": "positional", "required": true, "type": "distribution", "description": "Univariate probability distribution." }
+    ],
+    "examples": [
+      { "code": "skewness(ExponentialDistribution(2))", "explanation": "Returns the constant exponential skewness 2." },
+      { "code": "skewness(PoissonDistribution(lambda))", "explanation": "Returns the symbolic formula 1 / sqrt(lambda)." }
+    ],
+    "related": ["kurtosis", "variance", "mean"]
+  },
+  {
+    "name": "kurtosis",
+    "summary": "Computes the excess kurtosis of a probability distribution.",
+    "description": "Measures tail heaviness relative to a Normal distribution (excess kurtosis = 0 for Normal, > 0 for leptokurtic heavy tails, < 0 for platykurtic light tails).",
+    "returns": "Scalar `Expr`.",
+    "parameters": [
+      { "name": "dist", "kind": "positional", "required": true, "type": "distribution", "description": "Univariate probability distribution." }
+    ],
+    "examples": [
+      { "code": "kurtosis(NormalDistribution(0, 1))", "explanation": "Returns 0 (normal baseline)." },
+      { "code": "kurtosis(ExponentialDistribution(2))", "explanation": "Returns excess kurtosis 6." }
+    ],
+    "related": ["skewness", "variance"]
+  },
+  {
+    "name": "sample",
+    "summary": "Draws one or n pseudo-random samples from a probability distribution.",
+    "description": "Generates a single draw (when n is omitted) or a vector/list of n independent samples from any concrete continuous, discrete, or multivariate distribution, with an optional integer seed for reproducible notebooks.",
+    "returns": "Single draw (`Expr`/`Vector`/`Matrix`) or `Vector`/`List` of `n` draws.",
+    "parameters": [
+      { "name": "dist", "kind": "positional", "required": true, "type": "distribution", "description": "Concrete numeric probability distribution." },
+      { "name": "n", "kind": "positional", "required": false, "type": "integer", "description": "Optional sample count in 1..100000 (draws one value when omitted)." },
+      { "name": "seed", "kind": "named", "required": false, "type": "integer", "description": "Optional RNG seed for deterministic reproducible draws." }
+    ],
+    "examples": [
+      { "code": "sample(NormalDistribution(0, 1), 5, seed: 42)", "explanation": "Draws 5 reproducible standard normal values." },
+      { "code": "sample(BinomialDistribution(10, 0.5), 8, seed: 7)", "explanation": "Draws 8 integer binomial counts." }
+    ],
+    "related": ["histogram", "fit", "mean", "std"]
+  },
+  {
+    "name": "fit",
+    "summary": "Fits a named probability distribution to sample data via MLE or method of moments.",
+    "description": "Estimates distribution parameters from empirical scalar or vector samples using maximum likelihood or method-of-moments estimators, returning a fitted `DistributionValue`.",
+    "returns": "Fitted `DistributionValue`.",
+    "parameters": [
+      { "name": "distribution", "kind": "positional", "required": true, "type": "string", "values": ["NormalDistribution", "UniformDistribution", "ExponentialDistribution", "GammaDistribution", "InverseGammaDistribution", "BetaDistribution", "ChiSquaredDistribution", "StudentDistribution", "FDistribution", "LogNormalDistribution", "WeibullDistribution", "CauchyDistribution", "LaplaceDistribution", "LogisticDistribution", "ParetoDistribution", "DegenerateDistribution", "BernoulliDistribution", "BinomialDistribution", "PoissonDistribution", "GeometricDistribution", "NegativeBinomialDistribution", "DiscreteUniformDistribution", "CategoricalDistribution", "RademacherDistribution", "DirichletDistribution", "MultivariateNormalDistribution"], "description": "Name of the target distribution family to fit." },
+      { "name": "data", "kind": "positional", "required": true, "type": "any", "description": "Sample vector/list (or matrix/list of vectors for multivariate distributions)." },
+      { "name": "n", "kind": "named", "required": false, "type": "integer", "description": "Optional fixed trial count n when fitting BinomialDistribution." },
+      { "name": "r", "kind": "named", "required": false, "type": "number", "description": "Optional fixed failure parameter r when fitting NegativeBinomialDistribution." }
+    ],
+    "examples": [
+      { "code": "fit('NormalDistribution', [1.1, 1.4, 0.9, 1.6, 1.2])", "explanation": "Fits a Gaussian distribution by MLE." },
+      { "code": "fit('ExponentialDistribution', [0.5, 1.2, 0.8, 2.1, 0.4])", "explanation": "Estimates the exponential rate λ = 1 / sample mean." }
+    ],
+    "related": ["sample", "NormalDistribution", "ExponentialDistribution", "histogram"]
+  }
+]

@@ -1,0 +1,90 @@
+{
+  "guideFile": "help/guide.json",
+  "textFile": "help/text.json",
+  "categories": [
+    {
+      "id": "algebra",
+      "label": "Algebra",
+      "file": "help/algebra.json",
+      "description": "Symbolic simplification, expansion, factorization, equations, inequalities, and rewriting."
+    },
+    {
+      "id": "calculus",
+      "label": "Calculus",
+      "file": "help/calculus.json",
+      "description": "Differentiation, symbolic integration, Taylor/Laurent series, limits, sums, ODEs, Laplace transforms, and vector calculus."
+    },
+    {
+      "id": "distributions",
+      "label": "Distributions",
+      "file": "help/distributions.json",
+      "description": "Continuous, discrete, and multivariate probability distributions with symbolic densities, CDFs, moments, sampling, and fitting."
+    },
+    {
+      "id": "plot",
+      "label": "Plotting",
+      "file": "help/plot.json",
+      "description": "Interactive 2D/3D plots, parametric & polar curves, vector fields, heatmaps, ODE trajectories, complex domain coloring, scatter plots, and histograms."
+    },
+    {
+      "id": "interactive",
+      "label": "Interactive",
+      "file": "help/interactive.json",
+      "description": "Live reactive controls (sliders, formula inputs, toggles, dropdowns) that recompute dependent cells and plots in real time."
+    },
+    {
+      "id": "numeric",
+      "label": "Numeric",
+      "file": "help/numeric.json",
+      "description": "Numerical quadrature, root finding, optimization, derivatives, FFT/IFFT, digital filters, and Welch PSD."
+    },
+    {
+      "id": "stats",
+      "label": "Statistics",
+      "file": "help/stats.json",
+      "description": "Descriptive statistics, quantiles, correlation, covariance, hypothesis tests, and ordinary least-squares regression."
+    },
+    {
+      "id": "data",
+      "label": "Data",
+      "file": "help/data.json",
+      "description": "CSV/TSV parsing, DataFrame table construction, inspection, sorting, and grouped aggregations."
+    },
+    {
+      "id": "linear",
+      "label": "Linear Algebra",
+      "file": "help/linear.json",
+      "description": "Symbolic and numerical matrix decompositions, determinants, inverses, eigenvalues, vector products, and matrix functions."
+    },
+    {
+      "id": "complex",
+      "label": "Complex",
+      "file": "help/complex.json",
+      "description": "Complex real/imaginary decomposition, conjugation, modulus, argument, and polar/rectangular conversions."
+    },
+    {
+      "id": "numbers",
+      "label": "Numbers",
+      "file": "help/numbers.json",
+      "description": "Numeric approximation, rationalization, divisibility, combinatorics, rounding, and grid generation."
+    },
+    {
+      "id": "session",
+      "label": "Session",
+      "file": "help/session.json",
+      "description": "Variable domain assumptions, session inspection, cleanup, and inline command lookup."
+    },
+    {
+      "id": "elementary",
+      "label": "Elementary & Trig",
+      "file": "help/elementary.json",
+      "description": "Powers, roots, exponentials, logarithms, trigonometric, and hyperbolic mathematical functions."
+    },
+    {
+      "id": "special",
+      "label": "Special & Orthogonal",
+      "file": "help/special.json",
+      "description": "Gamma, beta, zeta, Bessel, error, Fresnel, exponential/trig integrals, elliptic, hypergeometric, orthogonal polynomials, and symbolic constructs."
+    }
+  ]
+}

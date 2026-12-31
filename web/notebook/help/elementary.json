@@ -1,0 +1,451 @@
+[
+  {
+    "name": "sqrt",
+    "summary": "Principal square root.",
+    "description": "Computes √x = x^(1/2), automatically extracting square integer factors (e.g. sqrt(12) -> 2*sqrt(3)) and returning exact imaginary units for negative integers.",
+    "returns": "Symbolic power or simplified radical expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Radicand expression." }
+    ],
+    "examples": [
+      { "code": "sqrt(12)", "explanation": "Extracts the square factor 4 to yield 2 * sqrt(3)." },
+      { "code": "sqrt(-4)", "explanation": "Evaluates to the exact imaginary value 2*i." }
+    ],
+    "related": ["cbrt", "root", "pow"]
+  },
+  {
+    "name": "cbrt",
+    "summary": "Principal cube root.",
+    "description": "Computes the principal cube root x^(1/3), simplifying exact integer cubes automatically.",
+    "returns": "Symbolic power or simplified expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Radicand expression." }
+    ],
+    "examples": [
+      { "code": "cbrt(27)", "explanation": "Evaluates cleanly to 3." }
+    ],
+    "related": ["sqrt", "root", "pow"]
+  },
+  {
+    "name": "root",
+    "summary": "Principal n-th root of x.",
+    "description": "Computes x^(1/n) using the principal complex branch.",
+    "returns": "Symbolic power or simplified expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Radicand expression." },
+      { "name": "n", "kind": "positional", "required": true, "type": "expr", "description": "Root degree n." }
+    ],
+    "examples": [
+      { "code": "root(16, 4)", "explanation": "Computes the principal 4th root of 16, yielding 2." }
+    ],
+    "related": ["sqrt", "cbrt", "pow"]
+  },
+  {
+    "name": "pow",
+    "summary": "Power x^y.",
+    "description": "Constructs the exponentiation x^y (equivalent to the infix `^` operator).",
+    "returns": "Symbolic power expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Base expression." },
+      { "name": "y", "kind": "positional", "required": true, "type": "expr", "description": "Exponent expression." }
+    ],
+    "examples": [
+      { "code": "pow(2, 10)", "explanation": "Computes 2^10 = 1024 exactly." }
+    ],
+    "related": ["exp", "sqrt", "root", "ln"]
+  },
+  {
+    "name": "exp",
+    "summary": "Natural exponential e^x.",
+    "description": "Represents e^x with full support for Euler's identity, symbolic differentiation, integration, Laplace transforms, and series expansion.",
+    "returns": "Symbolic exponential expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Exponent expression." }
+    ],
+    "examples": [
+      { "code": "exp(i * pi)", "explanation": "Evaluates Euler's identity to -1." },
+      { "code": "exp(ln(5))", "explanation": "Simplifies to 5." }
+    ],
+    "related": ["ln", "pow", "expm", "sinh", "cosh"]
+  },
+  {
+    "name": "ln",
+    "summary": "Natural logarithm.",
+    "description": "Computes the principal natural logarithm log_e(x) with branch cut along the negative real axis.",
+    "returns": "Symbolic logarithm expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Argument expression." }
+    ],
+    "examples": [
+      { "code": "ln(e^3)", "explanation": "Simplifies directly to 3." },
+      { "code": "diff(ln(x), x)", "explanation": "Differentiates to 1 / x." }
+    ],
+    "related": ["exp", "log", "log2", "log10"]
+  },
+  {
+    "name": "log",
+    "summary": "Logarithm of x to base.",
+    "description": "Computes log_base(x) = ln(x) / ln(base), evaluating exact integer powers automatically.",
+    "returns": "Symbolic logarithm expression.",
+    "parameters": [
+      { "name": "base", "kind": "positional", "required": true, "type": "expr", "description": "Positive logarithm base != 1." },
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Argument expression." }
+    ],
+    "examples": [
+      { "code": "log(2, 8)", "explanation": "Evaluates log base 2 of 8 to 3." }
+    ],
+    "related": ["ln", "log2", "log10", "exp"]
+  },
+  {
+    "name": "log2",
+    "summary": "Base-2 logarithm.",
+    "description": "Computes log_2(x) = ln(x) / ln(2).",
+    "returns": "Symbolic logarithm expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Argument expression." }
+    ],
+    "examples": [
+      { "code": "log2(32)", "explanation": "Evaluates log_2(32) = 5." }
+    ],
+    "related": ["ln", "log", "log10"]
+  },
+  {
+    "name": "log10",
+    "summary": "Base-10 logarithm.",
+    "description": "Computes the common logarithm log_10(x) = ln(x) / ln(10).",
+    "returns": "Symbolic logarithm expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Argument expression." }
+    ],
+    "examples": [
+      { "code": "log10(1000)", "explanation": "Evaluates log_10(1000) = 3." }
+    ],
+    "related": ["ln", "log", "log2"]
+  },
+  {
+    "name": "sin",
+    "summary": "Sine of x (radians).",
+    "description": "Circular sine function with exact special-angle reduction at rational multiples of pi, symbolic calculus, and complex analytic continuation.",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Angle in radians." }
+    ],
+    "examples": [
+      { "code": "sin(pi / 6)", "explanation": "Evaluates the exact special angle to 1/2." }
+    ],
+    "related": ["cos", "tan", "asin", "sinh", "trigexpand"]
+  },
+  {
+    "name": "cos",
+    "summary": "Cosine of x (radians).",
+    "description": "Circular cosine function with exact special-angle evaluation and trigonometric simplification.",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Angle in radians." }
+    ],
+    "examples": [
+      { "code": "cos(pi / 3)", "explanation": "Evaluates the exact special angle to 1/2." }
+    ],
+    "related": ["sin", "tan", "acos", "cosh", "trigsimplify"]
+  },
+  {
+    "name": "tan",
+    "summary": "Tangent of x (radians).",
+    "description": "Circular tangent function sin(x) / cos(x) with exact special-angle evaluation.",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Angle in radians." }
+    ],
+    "examples": [
+      { "code": "tan(pi / 4)", "explanation": "Evaluates tan(pi/4) = 1." }
+    ],
+    "related": ["sin", "cos", "cot", "atan"]
+  },
+  {
+    "name": "sec",
+    "summary": "Secant 1/cos(x).",
+    "description": "Reciprocal cosine function sec(x) = 1 / cos(x).",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Angle in radians." }
+    ],
+    "examples": [
+      { "code": "sec(pi / 3)", "explanation": "Evaluates 1 / cos(pi/3) = 2." }
+    ],
+    "related": ["cos", "csc", "asec"]
+  },
+  {
+    "name": "csc",
+    "summary": "Cosecant 1/sin(x).",
+    "description": "Reciprocal sine function csc(x) = 1 / sin(x).",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Angle in radians." }
+    ],
+    "examples": [
+      { "code": "csc(pi / 6)", "explanation": "Evaluates 1 / sin(pi/6) = 2." }
+    ],
+    "related": ["sin", "sec", "acsc"]
+  },
+  {
+    "name": "cot",
+    "summary": "Cotangent cos(x)/sin(x).",
+    "description": "Reciprocal tangent function cot(x) = cos(x) / sin(x).",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Angle in radians." }
+    ],
+    "examples": [
+      { "code": "cot(pi / 4)", "explanation": "Evaluates cot(pi/4) = 1." }
+    ],
+    "related": ["tan", "acot"]
+  },
+  {
+    "name": "asin",
+    "summary": "Inverse sine (arcsine).",
+    "description": "Principal inverse sine returning values in [-pi/2, pi/2] for real inputs in [-1, 1].",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Input value." }
+    ],
+    "examples": [
+      { "code": "asin(1 / 2)", "explanation": "Evaluates to exact pi/6." }
+    ],
+    "related": ["sin", "acos", "atan"]
+  },
+  {
+    "name": "acos",
+    "summary": "Inverse cosine (arccosine).",
+    "description": "Principal inverse cosine returning values in [0, pi] for real inputs in [-1, 1].",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Input value." }
+    ],
+    "examples": [
+      { "code": "acos(1 / 2)", "explanation": "Evaluates to exact pi/3." }
+    ],
+    "related": ["cos", "asin", "atan"]
+  },
+  {
+    "name": "atan",
+    "summary": "Inverse tangent (arctangent).",
+    "description": "Principal inverse tangent returning values in (-pi/2, pi/2).",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Input value." }
+    ],
+    "examples": [
+      { "code": "atan(1)", "explanation": "Evaluates to exact pi/4." }
+    ],
+    "related": ["tan", "atan2", "acot"]
+  },
+  {
+    "name": "atan2",
+    "summary": "Two-argument arctangent of y / x.",
+    "description": "Computes the quadrant-aware angle in (-pi, pi] of the point (x, y) in the Cartesian plane.",
+    "returns": "Symbolic angle expression.",
+    "parameters": [
+      { "name": "y", "kind": "positional", "required": true, "type": "expr", "description": "Vertical coordinate y." },
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Horizontal coordinate x." }
+    ],
+    "examples": [
+      { "code": "atan2(1, 1)", "explanation": "Returns pi/4 for the point (1, 1)." }
+    ],
+    "related": ["atan", "arg", "polar"]
+  },
+  {
+    "name": "asec",
+    "summary": "Inverse secant.",
+    "description": "Principal inverse secant asec(x) = acos(1 / x).",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Input value with |x| >= 1." }
+    ],
+    "examples": [
+      { "code": "asec(2)", "explanation": "Evaluates to pi/3." }
+    ],
+    "related": ["sec", "acos", "acsc"]
+  },
+  {
+    "name": "acsc",
+    "summary": "Inverse cosecant.",
+    "description": "Principal inverse cosecant acsc(x) = asin(1 / x).",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Input value with |x| >= 1." }
+    ],
+    "examples": [
+      { "code": "acsc(2)", "explanation": "Evaluates to pi/6." }
+    ],
+    "related": ["csc", "asin", "asec"]
+  },
+  {
+    "name": "acot",
+    "summary": "Inverse cotangent.",
+    "description": "Principal inverse cotangent acot(x) = atan(1 / x).",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Input value." }
+    ],
+    "examples": [
+      { "code": "acot(1)", "explanation": "Evaluates to pi/4." }
+    ],
+    "related": ["cot", "atan"]
+  },
+  {
+    "name": "sinh",
+    "summary": "Hyperbolic sine.",
+    "description": "Computes sinh(x) = (e^x - e^(-x)) / 2.",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Hyperbolic argument." }
+    ],
+    "examples": [
+      { "code": "sinh(0)", "explanation": "Evaluates to 0." }
+    ],
+    "related": ["cosh", "tanh", "asinh", "exp"]
+  },
+  {
+    "name": "cosh",
+    "summary": "Hyperbolic cosine.",
+    "description": "Computes cosh(x) = (e^x + e^(-x)) / 2.",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Hyperbolic argument." }
+    ],
+    "examples": [
+      { "code": "cosh(0)", "explanation": "Evaluates to 1." }
+    ],
+    "related": ["sinh", "tanh", "acosh", "exp"]
+  },
+  {
+    "name": "tanh",
+    "summary": "Hyperbolic tangent.",
+    "description": "Computes tanh(x) = sinh(x) / cosh(x).",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Hyperbolic argument." }
+    ],
+    "examples": [
+      { "code": "tanh(x)", "explanation": "Constructs symbolic tanh(x) ready for calculus or plotting." }
+    ],
+    "related": ["sinh", "cosh", "atanh", "coth"]
+  },
+  {
+    "name": "sech",
+    "summary": "Hyperbolic secant.",
+    "description": "Computes sech(x) = 1 / cosh(x).",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Hyperbolic argument." }
+    ],
+    "examples": [
+      { "code": "sech(0)", "explanation": "Evaluates to 1." }
+    ],
+    "related": ["cosh", "csch", "asech"]
+  },
+  {
+    "name": "csch",
+    "summary": "Hyperbolic cosecant.",
+    "description": "Computes csch(x) = 1 / sinh(x).",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Non-zero hyperbolic argument." }
+    ],
+    "examples": [
+      { "code": "csch(x)", "explanation": "Constructs symbolic 1 / sinh(x)." }
+    ],
+    "related": ["sinh", "sech", "acsch"]
+  },
+  {
+    "name": "coth",
+    "summary": "Hyperbolic cotangent.",
+    "description": "Computes coth(x) = cosh(x) / sinh(x).",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Non-zero hyperbolic argument." }
+    ],
+    "examples": [
+      { "code": "coth(x)", "explanation": "Constructs symbolic cosh(x) / sinh(x)." }
+    ],
+    "related": ["tanh", "acoth"]
+  },
+  {
+    "name": "asinh",
+    "summary": "Inverse hyperbolic sine.",
+    "description": "Computes asinh(x) = ln(x + sqrt(x^2 + 1)).",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Input expression." }
+    ],
+    "examples": [
+      { "code": "asinh(0)", "explanation": "Evaluates to 0." }
+    ],
+    "related": ["sinh", "acosh", "atanh"]
+  },
+  {
+    "name": "acosh",
+    "summary": "Inverse hyperbolic cosine.",
+    "description": "Principal inverse hyperbolic cosine acosh(x) = ln(x + sqrt(x^2 - 1)).",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Input expression." }
+    ],
+    "examples": [
+      { "code": "acosh(1)", "explanation": "Evaluates to 0." }
+    ],
+    "related": ["cosh", "asinh", "atanh"]
+  },
+  {
+    "name": "atanh",
+    "summary": "Inverse hyperbolic tangent.",
+    "description": "Principal inverse hyperbolic tangent atanh(x) = 1/2 * ln((1 + x) / (1 - x)).",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Input expression." }
+    ],
+    "examples": [
+      { "code": "atanh(0)", "explanation": "Evaluates to 0." }
+    ],
+    "related": ["tanh", "asinh", "acosh"]
+  },
+  {
+    "name": "asech",
+    "summary": "Inverse hyperbolic secant.",
+    "description": "Principal inverse hyperbolic secant asech(x) = acosh(1 / x).",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Input expression." }
+    ],
+    "examples": [
+      { "code": "asech(1)", "explanation": "Evaluates to 0." }
+    ],
+    "related": ["sech", "acosh"]
+  },
+  {
+    "name": "acsch",
+    "summary": "Inverse hyperbolic cosecant.",
+    "description": "Principal inverse hyperbolic cosecant acsch(x) = asinh(1 / x).",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Non-zero input expression." }
+    ],
+    "examples": [
+      { "code": "acsch(x)", "explanation": "Constructs symbolic asinh(1 / x)." }
+    ],
+    "related": ["csch", "asinh"]
+  },
+  {
+    "name": "acoth",
+    "summary": "Inverse hyperbolic cotangent.",
+    "description": "Principal inverse hyperbolic cotangent acoth(x) = atanh(1 / x).",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Input expression." }
+    ],
+    "examples": [
+      { "code": "acoth(x)", "explanation": "Constructs symbolic atanh(1 / x)." }
+    ],
+    "related": ["coth", "atanh"]
+  }
+]

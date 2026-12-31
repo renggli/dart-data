@@ -1,0 +1,246 @@
+[
+  {
+    "name": "simplify",
+    "summary": "Simplifies an expression algebraically under optional domain assumptions.",
+    "description": "Combines like terms and exponents, cancels rational factors, extracts integer radicals, and applies trigonometric/logarithmic identities respecting session or explicit domain assumptions.",
+    "returns": "Simplified symbolic expression.",
+    "parameters": [
+      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Expression to simplify." },
+      { "name": "domain", "kind": "named", "required": false, "type": "string", "values": ["unknown", "complex", "real", "positive", "integer"], "description": "Temporary default domain assumption applied during simplification." }
+    ],
+    "examples": [
+      { "code": "simplify((x^2 - 1)/(x - 1))", "explanation": "Cancels the common linear factor (x - 1) to obtain x + 1." },
+      { "code": "simplify(sqrt(x^2), domain: 'positive')", "explanation": "Uses the positive domain assumption so sqrt(x^2) reduces to x." }
+    ],
+    "related": ["expand", "factor", "cancel", "trigsimplify", "assume"]
+  },
+  {
+    "name": "expand",
+    "summary": "Expands products and integer powers in an expression.",
+    "description": "Distributes multiplication over addition and expands positive integer powers into explicit polynomial sums while preserving the expanded form.",
+    "returns": "Expanded symbolic expression.",
+    "parameters": [
+      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Expression containing products or powers to expand." }
+    ],
+    "examples": [
+      { "code": "expand((x + 1)^4)", "explanation": "Expands the binomial power into x^4 + 4x^3 + 6x^2 + 4x + 1." },
+      { "code": "expand((a + b) * (a - b))", "explanation": "Expands the product of conjugates into a^2 - b^2." }
+    ],
+    "related": ["factor", "collect", "simplify", "trigexpand"]
+  },
+  {
+    "name": "factor",
+    "summary": "Factors an integer, rational, or polynomial over the integers/rationals.",
+    "description": "Computes prime factorizations of integers/rationals and irreducible polynomial factorizations over Q, preserving the factored structure in output.",
+    "returns": "Factored symbolic expression.",
+    "parameters": [
+      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Integer, rational, or polynomial expression to factor." }
+    ],
+    "examples": [
+      { "code": "factor(360)", "explanation": "Computes the prime factorization 2^3 * 3^2 * 5." },
+      { "code": "factor(x^3 - 1)", "explanation": "Factors the difference of cubes into (x - 1)(x^2 + x + 1)." }
+    ],
+    "related": ["expand", "cancel", "solve", "polydiv"]
+  },
+  {
+    "name": "solve",
+    "summary": "Solves an equation (or expression = 0) or real univariate inequality symbolically.",
+    "description": "Finds exact symbolic roots of polynomial, rational, radical, exponential, logarithmic, and trigonometric equations, or exact real interval solution sets for inequalities (<, <=, >, >=, !=).",
+    "returns": "Single solution expression, list of solutions, or interval set for inequalities.",
+    "parameters": [
+      { "name": "eq", "kind": "positional", "required": true, "type": "equation", "description": "Equation (lhs = rhs), inequality, or expression implicitly set equal to 0." },
+      { "name": "var", "kind": "positional", "required": false, "type": "symbol", "description": "Unknown variable to solve for. Inferred automatically when omitted." },
+      { "name": "domain", "kind": "named", "required": false, "type": "string", "values": ["unknown", "complex", "real", "positive", "integer"], "description": "Domain constraint for admissible solutions." }
+    ],
+    "examples": [
+      { "code": "solve(x^2 - 5*x + 6 = 0, x)", "explanation": "Solves a quadratic equation, returning [2, 3]." },
+      { "code": "solve(x^2 - 4 < 0, x)", "explanation": "Solves a real polynomial inequality, returning -2 < x < 2." },
+      { "code": "solve(sin(x) = 1/2, x)", "explanation": "Finds exact symbolic principal solutions for a trigonometric equation." }
+    ],
+    "related": ["solvesystem", "nsolve", "factor", "rootsum"]
+  },
+  {
+    "name": "subs",
+    "summary": "Substitutes variables using var = value equations.",
+    "description": "Replaces one or more free variables in an expression sequentially with supplied values or subexpressions and simplifies the result.",
+    "returns": "Substituted and simplified symbolic expression.",
+    "parameters": [
+      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Target expression to substitute into." },
+      { "name": "replacements", "kind": "variadic", "required": false, "type": "equation", "description": "One or more `var = value` replacement equations." }
+    ],
+    "examples": [
+      { "code": "subs(x^2 + y, x = 3, y = 1)", "explanation": "Evaluates x^2 + y at x = 3 and y = 1, yielding 10." },
+      { "code": "subs(sin(a * x), a = 2*pi)", "explanation": "Replaces the symbolic parameter a with 2*pi." }
+    ],
+    "related": ["simplify", "solve", "limit"]
+  },
+  {
+    "name": "apart",
+    "summary": "Computes the partial fraction decomposition of a rational expression.",
+    "description": "Decomposes a univariate rational function P(x)/Q(x) into a polynomial quotient plus a sum of irreducible partial fractions.",
+    "returns": "Sum of partial fraction terms.",
+    "parameters": [
+      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Rational expression to decompose." },
+      { "name": "var", "kind": "positional", "required": false, "type": "symbol", "description": "Variable of decomposition. Inferred automatically when omitted." }
+    ],
+    "examples": [
+      { "code": "apart(1 / (x^2 - 1), x)", "explanation": "Splits 1/(x^2 - 1) into 1/(2(x - 1)) - 1/(2(x + 1))." }
+    ],
+    "related": ["together", "cancel", "polydiv", "integrate"]
+  },
+  {
+    "name": "together",
+    "summary": "Combines sums of fractions over a common denominator.",
+    "description": "Places a sum or difference of rational terms over a single least common denominator without automatically splitting it back apart.",
+    "returns": "Single combined rational expression.",
+    "parameters": [
+      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Expression containing fractional terms to combine." }
+    ],
+    "examples": [
+      { "code": "together(1/x + 1/(x + 1))", "explanation": "Combines the two fractions into (2x + 1) / (x(x + 1))." }
+    ],
+    "related": ["apart", "cancel", "numer", "denom"]
+  },
+  {
+    "name": "cancel",
+    "summary": "Cancels common polynomial factors in numerator and denominator.",
+    "description": "Computes the polynomial GCD of numerator and denominator and divides both by it, reducing rational expressions to lowest terms.",
+    "returns": "Reduced rational expression.",
+    "parameters": [
+      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Rational expression whose common factors should be cancelled." }
+    ],
+    "examples": [
+      { "code": "cancel((x^2 - 4)/(x - 2))", "explanation": "Cancels (x - 2) from numerator and denominator to return x + 2." }
+    ],
+    "related": ["simplify", "factor", "together", "apart"]
+  },
+  {
+    "name": "collect",
+    "summary": "Collects terms by powers of a variable.",
+    "description": "Groups additive terms sharing the same power of the specified variable and factors out each power to display polynomial coefficients clearly.",
+    "returns": "Expression grouped by powers of var.",
+    "parameters": [
+      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Expression whose terms should be grouped." },
+      { "name": "var", "kind": "positional", "required": true, "type": "symbol", "description": "Variable whose powers serve as grouping keys." }
+    ],
+    "examples": [
+      { "code": "collect(a*x^2 + b*x + c*x^2, x)", "explanation": "Groups x^2 terms into (a + c)*x^2 + b*x." }
+    ],
+    "related": ["expand", "factor", "simplify"]
+  },
+  {
+    "name": "numer",
+    "summary": "Extracts the numerator of a rational expression.",
+    "description": "Returns the numerator part of a rational expression (or the expression itself if it has denominator 1).",
+    "returns": "Numerator symbolic expression.",
+    "parameters": [
+      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Rational expression." }
+    ],
+    "examples": [
+      { "code": "numer((x + 1)/(x - 2))", "explanation": "Extracts x + 1 from the fraction." }
+    ],
+    "related": ["denom", "together", "cancel"]
+  },
+  {
+    "name": "denom",
+    "summary": "Extracts the denominator of a rational expression.",
+    "description": "Returns the denominator part of a rational expression (or 1 if the expression has no denominator).",
+    "returns": "Denominator symbolic expression.",
+    "parameters": [
+      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Rational expression." }
+    ],
+    "examples": [
+      { "code": "denom((x + 1)/(x - 2))", "explanation": "Extracts x - 2 from the fraction." }
+    ],
+    "related": ["numer", "together", "cancel"]
+  },
+  {
+    "name": "trigexpand",
+    "summary": "Expands trigonometric functions of sums and multiples.",
+    "description": "Applies angle-addition and multiple-angle identities to expand expressions such as sin(a + b) or cos(3*x) into polynomials of sin and cos.",
+    "returns": "Expanded trigonometric expression.",
+    "parameters": [
+      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Expression containing trigonometric functions of sums or multiples." }
+    ],
+    "examples": [
+      { "code": "trigexpand(sin(2*x))", "explanation": "Expands sin(2x) into 2*cos(x)*sin(x)." },
+      { "code": "trigexpand(cos(a + b))", "explanation": "Applies the cosine sum formula cos(a)cos(b) - sin(a)sin(b)." }
+    ],
+    "related": ["trigsimplify", "rewrite", "expand"]
+  },
+  {
+    "name": "trigsimplify",
+    "summary": "Simplifies trigonometric expressions using Pythagorean and angle identities.",
+    "description": "Reduces trigonometric combinations using sin²(x) + cos²(x) = 1, double-angle contractions, and hyperbolic equivalents.",
+    "returns": "Simplified trigonometric expression.",
+    "parameters": [
+      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Trigonometric expression to simplify." }
+    ],
+    "examples": [
+      { "code": "trigsimplify(sin(x)^2 + cos(x)^2)", "explanation": "Reduces the Pythagorean identity directly to 1." }
+    ],
+    "related": ["trigexpand", "rewrite", "simplify"]
+  },
+  {
+    "name": "rewrite",
+    "summary": "Rewrites trigonometric and hyperbolic expressions into exp, trig, or sinCos forms.",
+    "description": "Converts between complex exponential representations (Euler's formula), trigonometric/hyperbolic functions, and canonical sin/cos forms.",
+    "returns": "Rewritten symbolic expression.",
+    "parameters": [
+      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Expression to convert." },
+      { "name": "target", "kind": "positional", "required": true, "type": "string", "values": ["exp", "trig", "sinCos"], "description": "Target representation: 'exp' (exponentials), 'trig' (sin/cos/sinh/cosh), or 'sinCos' (eliminating tan/sec/csc/cot)." }
+    ],
+    "examples": [
+      { "code": "rewrite(sin(x), 'exp')", "explanation": "Converts sin(x) to complex exponential form via Euler's identity." },
+      { "code": "rewrite(exp(i*x), 'trig')", "explanation": "Converts exp(i*x) into cos(x) + i*sin(x)." }
+    ],
+    "related": ["trigexpand", "trigsimplify", "simplify"]
+  },
+  {
+    "name": "polydiv",
+    "summary": "Computes polynomial Euclidean division [quotient, remainder] over the variable.",
+    "description": "Divides dividend by divisor as univariate polynomials in var, returning a two-element list [quotient, remainder] such that dividend = quotient * divisor + remainder.",
+    "returns": "Two-element list `[quotient, remainder]`.",
+    "parameters": [
+      { "name": "dividend", "kind": "positional", "required": true, "type": "expr", "description": "Dividend polynomial expression." },
+      { "name": "divisor", "kind": "positional", "required": true, "type": "expr", "description": "Non-zero divisor polynomial expression." },
+      { "name": "var", "kind": "positional", "required": false, "type": "symbol", "description": "Polynomial variable. Inferred automatically when omitted." }
+    ],
+    "examples": [
+      { "code": "polydiv(x^3 - 1, x - 1, x)", "explanation": "Returns quotient x^2 + x + 1 and remainder 0." }
+    ],
+    "related": ["factor", "apart", "cancel", "mod"]
+  },
+  {
+    "name": "solvesystem",
+    "summary": "Solves a system of algebraic or polynomial equations symbolically.",
+    "description": "Computes exact solutions of linear and multivariate polynomial equation systems using elimination, resultants, or Gröbner bases.",
+    "returns": "List of solution sets, each a list of `var = value` equations.",
+    "parameters": [
+      { "name": "equations", "kind": "positional", "required": true, "type": "exprList", "description": "List of equations (or expressions implicitly equal to 0)." },
+      { "name": "vars", "kind": "positional", "required": true, "type": "symbolList", "description": "List of unknown variables to solve for." },
+      { "name": "method", "kind": "named", "required": false, "type": "string", "default": "auto", "values": ["auto", "resultant", "groebner"], "description": "Elimination strategy for nonlinear polynomial systems." }
+    ],
+    "examples": [
+      { "code": "solvesystem([x + y = 10, x - y = 2], [x, y])", "explanation": "Solves a linear 2×2 system, returning [[x = 6, y = 4]]." },
+      { "code": "solvesystem([x^2 + y^2 = 5, x*y = 2], [x, y])", "explanation": "Finds all exact intersection points of a circle and hyperbola." }
+    ],
+    "related": ["solve", "nsolvesystem", "rref"]
+  },
+  {
+    "name": "rootsum",
+    "summary": "Represents or evaluates the sum of body over all complex roots of polynomial(var) = 0.",
+    "description": "Constructs a symbolic RootSum(P, t, f(t)) representing Σ_{P(t)=0} f(t), automatically evaluating symmetric sums of polynomial powers via Newton's identities when possible.",
+    "returns": "Evaluated expression or canonical `RootSum` node.",
+    "parameters": [
+      { "name": "polynomial", "kind": "positional", "required": true, "type": "expr", "description": "Univariate polynomial in var whose roots form the summation domain." },
+      { "name": "var", "kind": "positional", "required": true, "type": "symbol", "description": "Bound dummy root variable." },
+      { "name": "body", "kind": "positional", "required": true, "type": "expr", "description": "Summand expression evaluated at each root." }
+    ],
+    "examples": [
+      { "code": "rootsum(t^2 - 2, t, t^2)", "explanation": "Evaluates the sum of squares of roots of t^2 - 2 = 0, giving 4." },
+      { "code": "rootsum(t^3 + t + 1, t, t * ln(x - t))", "explanation": "Represents a logarithmic antiderivative term over cubic roots." }
+    ],
+    "related": ["solve", "integrate", "sum"]
+  }
+]

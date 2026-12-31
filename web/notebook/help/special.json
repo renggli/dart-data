@@ -1,0 +1,572 @@
+[
+  {
+    "name": "erf",
+    "summary": "Gauss error function.",
+    "description": "Computes erf(z) = (2/√π) ∫_0^z exp(-t²) dt, central to normal distribution CDFs and heat-equation solutions.",
+    "returns": "Symbolic or numeric expression.",
+    "parameters": [
+      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Real or complex argument." }
+    ],
+    "examples": [
+      { "code": "erf(1)", "explanation": "Represents exact erf(1) (~0.8427)." },
+      { "code": "diff(erf(x), x)", "explanation": "Differentiates to 2 * exp(-x^2) / sqrt(pi)." }
+    ],
+    "related": ["erfc", "erfi", "NormalDistribution", "cdf"]
+  },
+  {
+    "name": "erfc",
+    "summary": "Complementary error function.",
+    "description": "Computes erfc(z) = 1 - erf(z) accurately for large upper tails.",
+    "returns": "Symbolic or numeric expression.",
+    "parameters": [
+      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Real or complex argument." }
+    ],
+    "examples": [
+      { "code": "erfc(0)", "explanation": "Evaluates cleanly to 1." }
+    ],
+    "related": ["erf", "erfi", "survival"]
+  },
+  {
+    "name": "erfi",
+    "summary": "Imaginary error function.",
+    "description": "Computes erfi(z) = -i * erf(i*z) = (2/√π) ∫_0^z exp(t²) dt.",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Argument expression." }
+    ],
+    "examples": [
+      { "code": "erfi(x)", "explanation": "Constructs symbolic erfi(x) (antiderivative of exp(x^2))." }
+    ],
+    "related": ["erf", "erfc", "integrate"]
+  },
+  {
+    "name": "fresnelS",
+    "summary": "Fresnel sine integral S(z).",
+    "description": "Computes S(z) = ∫_0^z sin(π t² / 2) dt arising in optical diffraction and clothoid spirals.",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Upper integration limit." }
+    ],
+    "examples": [
+      { "code": "fresnelS(1)", "explanation": "Evaluates S(1) (~0.4383)." }
+    ],
+    "related": ["fresnelC", "integrate", "parametric"]
+  },
+  {
+    "name": "fresnelC",
+    "summary": "Fresnel cosine integral C(z).",
+    "description": "Computes C(z) = ∫_0^z cos(π t² / 2) dt paired with fresnelS to form the Cornu spiral.",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Upper integration limit." }
+    ],
+    "examples": [
+      { "code": "fresnelC(1)", "explanation": "Evaluates C(1) (~0.7799)." }
+    ],
+    "related": ["fresnelS", "integrate", "parametric"]
+  },
+  {
+    "name": "Ei",
+    "summary": "Exponential integral Ei(x).",
+    "description": "Computes the Cauchy principal value integral ∫_{-∞}^x (e^t / t) dt.",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Real or complex argument." }
+    ],
+    "examples": [
+      { "code": "Ei(1)", "explanation": "Represents Ei(1) (~1.8951)." }
+    ],
+    "related": ["expIntegralE", "li", "integrate"]
+  },
+  {
+    "name": "expIntegralE",
+    "summary": "Generalized exponential integral E_n(x).",
+    "description": "Computes E_n(x) = ∫_1^∞ e^(-x*t) / t^n dt.",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "n", "kind": "positional", "required": true, "type": "expr", "description": "Order parameter n." },
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Argument x." }
+    ],
+    "examples": [
+      { "code": "expIntegralE(1, 2)", "explanation": "Represents E_1(2)." }
+    ],
+    "related": ["Ei", "upperGamma"]
+  },
+  {
+    "name": "li",
+    "summary": "Logarithmic integral li(x).",
+    "description": "Computes li(x) = ∫_0^x dt / ln(t) = Ei(ln(x)), the primary asymptotic approximation to the prime counting function π(x).",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Argument x > 0." }
+    ],
+    "examples": [
+      { "code": "li(2)", "explanation": "Represents the offset constant li(2) (~1.0452)." }
+    ],
+    "related": ["Ei", "ln", "isprime"]
+  },
+  {
+    "name": "Si",
+    "summary": "Sine integral Si(x).",
+    "description": "Computes Si(x) = ∫_0^x (sin(t) / t) dt, closely tied to the Gibbs overshoot phenomenon in Fourier series.",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Upper limit x." }
+    ],
+    "examples": [
+      { "code": "Si(pi)", "explanation": "Represents Si(pi) (~1.8519, the Gibbs peak)." }
+    ],
+    "related": ["Ci", "Shi", "sin"]
+  },
+  {
+    "name": "Ci",
+    "summary": "Cosine integral Ci(x).",
+    "description": "Computes Ci(x) = -∫_x^∞ (cos(t) / t) dt.",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Argument x." }
+    ],
+    "examples": [
+      { "code": "Ci(pi)", "explanation": "Represents Ci(pi) (~0.0737)." }
+    ],
+    "related": ["Si", "Chi", "cos"]
+  },
+  {
+    "name": "Shi",
+    "summary": "Hyperbolic sine integral Shi(x).",
+    "description": "Computes Shi(x) = ∫_0^x (sinh(t) / t) dt.",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Argument x." }
+    ],
+    "examples": [
+      { "code": "Shi(1)", "explanation": "Represents Shi(1) (~1.0573)." }
+    ],
+    "related": ["Chi", "Si", "sinh"]
+  },
+  {
+    "name": "Chi",
+    "summary": "Hyperbolic cosine integral Chi(x).",
+    "description": "Computes Chi(x) = γ + ln(x) + ∫_0^x ((cosh(t) - 1) / t) dt.",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Argument x." }
+    ],
+    "examples": [
+      { "code": "Chi(1)", "explanation": "Represents Chi(1) (~0.8379)." }
+    ],
+    "related": ["Shi", "Ci", "cosh"]
+  },
+  {
+    "name": "gamma",
+    "summary": "Euler gamma function.",
+    "description": "Meromorphic continuation of factorial satisfying Γ(n) = (n - 1)! for positive integers and Γ(1/2) = √π.",
+    "returns": "Exact simplified value or symbolic expression.",
+    "parameters": [
+      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Complex argument z." }
+    ],
+    "examples": [
+      { "code": "gamma(5)", "explanation": "Evaluates Γ(5) = 4! = 24." },
+      { "code": "gamma(1/2)", "explanation": "Evaluates Γ(1/2) = sqrt(pi)." }
+    ],
+    "related": ["logGamma", "upperGamma", "lowerGamma", "beta", "factorial"]
+  },
+  {
+    "name": "upperGamma",
+    "summary": "Upper incomplete gamma function.",
+    "description": "Computes Γ(s, x) = ∫_x^∞ t^(s - 1) e^(-t) dt.",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "s", "kind": "positional", "required": true, "type": "expr", "description": "Shape parameter s." },
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Lower integration limit x." }
+    ],
+    "examples": [
+      { "code": "upperGamma(2, 1)", "explanation": "Represents Γ(2, 1) = 2 / e." }
+    ],
+    "related": ["lowerGamma", "gamma", "GammaDistribution"]
+  },
+  {
+    "name": "lowerGamma",
+    "summary": "Lower incomplete gamma function.",
+    "description": "Computes γ(s, x) = ∫_0^x t^(s - 1) e^(-t) dt = Γ(s) - Γ(s, x).",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "s", "kind": "positional", "required": true, "type": "expr", "description": "Shape parameter s." },
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Upper integration limit x." }
+    ],
+    "examples": [
+      { "code": "lowerGamma(2, 1)", "explanation": "Represents γ(2, 1)." }
+    ],
+    "related": ["upperGamma", "gamma", "GammaDistribution", "ChiSquaredDistribution"]
+  },
+  {
+    "name": "logGamma",
+    "summary": "Natural logarithm of the gamma function.",
+    "description": "Computes ln(Γ(z)) without intermediate factorial overflow.",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Argument z." }
+    ],
+    "examples": [
+      { "code": "logGamma(5)", "explanation": "Represents ln(24)." }
+    ],
+    "related": ["gamma", "digamma", "logpdf"]
+  },
+  {
+    "name": "digamma",
+    "summary": "Digamma function psi(z).",
+    "description": "Logarithmic derivative of the gamma function ψ(z) = Γ'(z) / Γ(z).",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Argument z." }
+    ],
+    "examples": [
+      { "code": "digamma(1)", "explanation": "Represents -γ (negative Euler-Mascheroni constant ~-0.5772)." }
+    ],
+    "related": ["polygamma", "gamma", "logGamma"]
+  },
+  {
+    "name": "polygamma",
+    "summary": "Polygamma function psi^(n)(z).",
+    "description": "Computes the n-th derivative of the digamma function ψ^(n)(z) = d^(n+1)/dz^(n+1) ln(Γ(z)).",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "n", "kind": "positional", "required": true, "type": "expr", "description": "Non-negative derivative order n." },
+      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Argument z." }
+    ],
+    "examples": [
+      { "code": "polygamma(1, 1)", "explanation": "Evaluates the trigamma value ψ'(1) = pi^2 / 6." }
+    ],
+    "related": ["digamma", "zeta", "gamma"]
+  },
+  {
+    "name": "zeta",
+    "summary": "Riemann or Hurwitz zeta function.",
+    "description": "Computes the Riemann zeta function ζ(s) = ∑_{k=1}^∞ k^(-s) (with exact even-integer Basel values and analytic continuation across C), or Hurwitz zeta ζ(s, a) when a second argument is given.",
+    "returns": "Exact value or symbolic expression.",
+    "parameters": [
+      { "name": "s", "kind": "positional", "required": true, "type": "expr", "description": "Complex exponent s." },
+      { "name": "a", "kind": "positional", "required": false, "type": "expr", "description": "Optional Hurwitz shift parameter a." }
+    ],
+    "examples": [
+      { "code": "zeta(2)", "explanation": "Evaluates the exact Basel constant pi^2 / 6." },
+      { "code": "zeta(4)", "explanation": "Evaluates to pi^4 / 90." }
+    ],
+    "related": ["polylog", "polygamma", "sum"]
+  },
+  {
+    "name": "beta",
+    "summary": "Euler beta function B(a, b).",
+    "description": "Computes B(a, b) = Γ(a) Γ(b) / Γ(a + b) = ∫_0^1 t^(a - 1) (1 - t)^(b - 1) dt.",
+    "returns": "Exact value or symbolic expression.",
+    "parameters": [
+      { "name": "a", "kind": "positional", "required": true, "type": "expr", "description": "First argument a." },
+      { "name": "b", "kind": "positional", "required": true, "type": "expr", "description": "Second argument b." }
+    ],
+    "examples": [
+      { "code": "beta(2, 3)", "explanation": "Evaluates B(2, 3) = 1/12." }
+    ],
+    "related": ["gamma", "BetaDistribution", "binomial"]
+  },
+  {
+    "name": "polylog",
+    "summary": "Polylogarithm Li_s(z).",
+    "description": "Computes Li_s(z) = ∑_{k=1}^∞ z^k / k^s (including dilogarithm Li_2 and trilogarithm Li_3).",
+    "returns": "Exact value or symbolic expression.",
+    "parameters": [
+      { "name": "s", "kind": "positional", "required": true, "type": "expr", "description": "Order s." },
+      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Argument z." }
+    ],
+    "examples": [
+      { "code": "polylog(2, 1)", "explanation": "Evaluates Li_2(1) = ζ(2) = pi^2 / 6." }
+    ],
+    "related": ["zeta", "ln", "integrate"]
+  },
+  {
+    "name": "lambertW",
+    "summary": "Lambert W function (principal branch or k = -1).",
+    "description": "Multivalued inverse of f(w) = w * exp(w), solving transcendental equations like w * exp(w) = z.",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Argument z." },
+      { "name": "k", "kind": "positional", "required": false, "type": "expr", "description": "Optional integer branch index (defaults to principal branch 0)." }
+    ],
+    "examples": [
+      { "code": "lambertW(1)", "explanation": "Represents the Omega constant W(1) (~0.56714)." }
+    ],
+    "related": ["exp", "ln", "solve"]
+  },
+  {
+    "name": "besselJ",
+    "summary": "Bessel function of the first kind J_n(z).",
+    "description": "Regular solution at the origin to Bessel's differential equation z² y'' + z y' + (z² - n²) y = 0.",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "n", "kind": "positional", "required": true, "type": "expr", "description": "Order n (integer or real)." },
+      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Argument z." }
+    ],
+    "examples": [
+      { "code": "besselJ(0, 1)", "explanation": "Represents J_0(1) (~0.7652)." }
+    ],
+    "related": ["besselY", "besselI", "besselK"]
+  },
+  {
+    "name": "besselY",
+    "summary": "Bessel function of the second kind Y_n(z).",
+    "description": "Neumann function singular at the origin, linearly independent of J_n(z).",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "n", "kind": "positional", "required": true, "type": "expr", "description": "Order n." },
+      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Argument z." }
+    ],
+    "examples": [
+      { "code": "besselY(0, 1)", "explanation": "Represents Y_0(1) (~0.0883)." }
+    ],
+    "related": ["besselJ", "besselI", "besselK"]
+  },
+  {
+    "name": "besselI",
+    "summary": "Modified Bessel function of the first kind I_n(z).",
+    "description": "Exponentially growing solution to the modified Bessel equation z² y'' + z y' - (z² + n²) y = 0.",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "n", "kind": "positional", "required": true, "type": "expr", "description": "Order n." },
+      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Argument z." }
+    ],
+    "examples": [
+      { "code": "besselI(0, 1)", "explanation": "Represents I_0(1) (~1.2661)." }
+    ],
+    "related": ["besselK", "besselJ", "besselY"]
+  },
+  {
+    "name": "besselK",
+    "summary": "Modified Bessel function of the second kind K_n(z).",
+    "description": "Exponentially decaying Macdonald function solution to the modified Bessel equation.",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "n", "kind": "positional", "required": true, "type": "expr", "description": "Order n." },
+      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Argument z." }
+    ],
+    "examples": [
+      { "code": "besselK(0, 1)", "explanation": "Represents K_0(1) (~0.4210)." }
+    ],
+    "related": ["besselI", "besselJ", "besselY"]
+  },
+  {
+    "name": "ellipticK",
+    "summary": "Complete elliptic integral of the first kind K(k).",
+    "description": "Computes K(k) = ∫_0^(π/2) dθ / √(1 - k² sin²(θ)), governing large-amplitude pendulum periods.",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "k", "kind": "positional", "required": true, "type": "expr", "description": "Elliptic modulus k." }
+    ],
+    "examples": [
+      { "code": "ellipticK(0.5)", "explanation": "Evaluates K(0.5) (~1.6858)." }
+    ],
+    "related": ["ellipticE", "ellipticF", "ellipticPi"]
+  },
+  {
+    "name": "ellipticE",
+    "summary": "Complete or incomplete elliptic integral of the second kind.",
+    "description": "With 1 argument computes complete E(k) (ellipse perimeter); with 2 arguments computes incomplete E(φ, k) = ∫_0^φ √(1 - k² sin²(θ)) dθ.",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "phi_or_k", "kind": "positional", "required": true, "type": "expr", "description": "Modulus k (1-arg complete) or amplitude φ (2-arg incomplete)." },
+      { "name": "k", "kind": "positional", "required": false, "type": "expr", "description": "Elliptic modulus k for the 2-argument incomplete form." }
+    ],
+    "examples": [
+      { "code": "ellipticE(0.5)", "explanation": "Evaluates complete E(0.5) (~1.4675)." }
+    ],
+    "related": ["ellipticK", "ellipticF", "ellipticPi"]
+  },
+  {
+    "name": "ellipticF",
+    "summary": "Incomplete elliptic integral of the first kind F(phi, k).",
+    "description": "Computes F(φ, k) = ∫_0^φ dθ / √(1 - k² sin²(θ)).",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "phi", "kind": "positional", "required": true, "type": "expr", "description": "Amplitude angle φ." },
+      { "name": "k", "kind": "positional", "required": true, "type": "expr", "description": "Elliptic modulus k." }
+    ],
+    "examples": [
+      { "code": "ellipticF(pi / 4, 0.5)", "explanation": "Evaluates F(pi/4, 0.5)." }
+    ],
+    "related": ["ellipticK", "ellipticE", "ellipticPi"]
+  },
+  {
+    "name": "ellipticPi",
+    "summary": "Incomplete elliptic integral of the third kind Pi(n; phi | k).",
+    "description": "Computes Π(n; φ | k) = ∫_0^φ dθ / ((1 - n sin²(θ)) √(1 - k² sin²(θ))).",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "n", "kind": "positional", "required": true, "type": "expr", "description": "Elliptic characteristic n." },
+      { "name": "phi", "kind": "positional", "required": true, "type": "expr", "description": "Amplitude angle φ." },
+      { "name": "k", "kind": "positional", "required": true, "type": "expr", "description": "Elliptic modulus k." }
+    ],
+    "examples": [
+      { "code": "ellipticPi(0.5, pi / 4, 0.5)", "explanation": "Evaluates Π(0.5; pi/4 | 0.5)." }
+    ],
+    "related": ["ellipticF", "ellipticE", "ellipticK"]
+  },
+  {
+    "name": "hypergeometric",
+    "summary": "Generalized hypergeometric function pFq.",
+    "description": "Represents the generalized hypergeometric series _pF_q(a_1, ..., a_p; b_1, ..., b_q; z) with upper and lower parameter tuples.",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "upper", "kind": "positional", "required": true, "type": "expr", "description": "Tuple of upper parameters `tuple(a_1, ...)`." },
+      { "name": "lower", "kind": "positional", "required": true, "type": "expr", "description": "Tuple of lower parameters `tuple(b_1, ...)`." },
+      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Series argument z." }
+    ],
+    "examples": [
+      { "code": "hypergeometric(tuple(1, 2), tuple(3), x)", "explanation": "Constructs Gauss's _2F_1(1, 2; 3; x)." }
+    ],
+    "related": ["appellF1", "tuple", "gamma"]
+  },
+  {
+    "name": "appellF1",
+    "summary": "Appell hypergeometric function F_1(a; b1, b2; c; x, y).",
+    "description": "Two-variable Appell hypergeometric function generalizing Gauss's _2F_1.",
+    "returns": "Symbolic expression.",
+    "parameters": [
+      { "name": "a", "kind": "positional", "required": true, "type": "expr", "description": "Upper parameter a." },
+      { "name": "b1", "kind": "positional", "required": true, "type": "expr", "description": "First b-parameter b_1." },
+      { "name": "b2", "kind": "positional", "required": true, "type": "expr", "description": "Second b-parameter b_2." },
+      { "name": "c", "kind": "positional", "required": true, "type": "expr", "description": "Lower denominator parameter c." },
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "First variable x." },
+      { "name": "y", "kind": "positional", "required": true, "type": "expr", "description": "Second variable y." }
+    ],
+    "examples": [
+      { "code": "appellF1(1, 1, 1, 2, 0.2, 0.3)", "explanation": "Evaluates Appell F_1 at (0.2, 0.3)." }
+    ],
+    "related": ["hypergeometric", "integrate"]
+  },
+  {
+    "name": "chebyshevT",
+    "summary": "Chebyshev polynomial T_n(x).",
+    "description": "Computes the n-th Chebyshev polynomial of the first kind satisfying T_n(cos(θ)) = cos(nθ), orthogonal on [-1, 1] with weight (1 - x²)^(-1/2).",
+    "returns": "Expanded polynomial expression.",
+    "parameters": [
+      { "name": "n", "kind": "positional", "required": true, "type": "expr", "description": "Non-negative integer degree n." },
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Polynomial variable or point." }
+    ],
+    "examples": [
+      { "code": "chebyshevT(4, x)", "explanation": "Returns 8*x^4 - 8*x^2 + 1." }
+    ],
+    "related": ["chebyshevU", "legendreP", "hermiteH"]
+  },
+  {
+    "name": "chebyshevU",
+    "summary": "Chebyshev polynomial U_n(x).",
+    "description": "Computes the n-th Chebyshev polynomial of the second kind satisfying U_n(cos(θ)) = sin((n + 1)θ) / sin(θ).",
+    "returns": "Expanded polynomial expression.",
+    "parameters": [
+      { "name": "n", "kind": "positional", "required": true, "type": "expr", "description": "Non-negative integer degree n." },
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Polynomial variable or point." }
+    ],
+    "examples": [
+      { "code": "chebyshevU(3, x)", "explanation": "Returns 8*x^3 - 4*x." }
+    ],
+    "related": ["chebyshevT", "legendreP"]
+  },
+  {
+    "name": "legendreP",
+    "summary": "Legendre polynomial P_n(x).",
+    "description": "Computes the n-th Legendre polynomial orthogonal on [-1, 1] with unit weight, fundamental to spherical harmonics and Gauss-Legendre quadrature.",
+    "returns": "Expanded polynomial expression.",
+    "parameters": [
+      { "name": "n", "kind": "positional", "required": true, "type": "expr", "description": "Non-negative integer degree n." },
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Polynomial variable or point." }
+    ],
+    "examples": [
+      { "code": "legendreP(3, x)", "explanation": "Returns (5*x^3 - 3*x) / 2." }
+    ],
+    "related": ["chebyshevT", "hermiteH", "laguerreL"]
+  },
+  {
+    "name": "hermiteH",
+    "summary": "Physicists Hermite polynomial H_n(x).",
+    "description": "Computes physicists' Hermite polynomials orthogonal with weight exp(-x²), appearing in quantum harmonic oscillator eigenstates.",
+    "returns": "Expanded polynomial expression.",
+    "parameters": [
+      { "name": "n", "kind": "positional", "required": true, "type": "expr", "description": "Non-negative integer degree n." },
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Polynomial variable or point." }
+    ],
+    "examples": [
+      { "code": "hermiteH(3, x)", "explanation": "Returns 8*x^3 - 12*x." }
+    ],
+    "related": ["hermiteHe", "laguerreL", "legendreP"]
+  },
+  {
+    "name": "hermiteHe",
+    "summary": "Probabilists Hermite polynomial He_n(x).",
+    "description": "Computes probabilists' Hermite polynomials orthogonal with respect to the standard normal density exp(-x²/2) / √(2π).",
+    "returns": "Expanded polynomial expression.",
+    "parameters": [
+      { "name": "n", "kind": "positional", "required": true, "type": "expr", "description": "Non-negative integer degree n." },
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Polynomial variable or point." }
+    ],
+    "examples": [
+      { "code": "hermiteHe(3, x)", "explanation": "Returns x^3 - 3*x." }
+    ],
+    "related": ["hermiteH", "NormalDistribution"]
+  },
+  {
+    "name": "laguerreL",
+    "summary": "Laguerre polynomial L_n^(alpha)(x).",
+    "description": "Computes ordinary (alpha = 0) or generalized Laguerre polynomials orthogonal on [0, ∞) with weight x^α exp(-x).",
+    "returns": "Expanded polynomial expression.",
+    "parameters": [
+      { "name": "n", "kind": "positional", "required": true, "type": "expr", "description": "Non-negative integer degree n." },
+      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Polynomial variable or point." },
+      { "name": "alpha", "kind": "positional", "required": false, "type": "expr", "description": "Optional generalization parameter α (defaults to 0)." }
+    ],
+    "examples": [
+      { "code": "laguerreL(3, x)", "explanation": "Returns (-x^3 + 9*x^2 - 18*x + 6) / 6." }
+    ],
+    "related": ["hermiteH", "legendreP", "GammaDistribution"]
+  },
+  {
+    "name": "piecewise",
+    "summary": "Piecewise conditional expression.",
+    "description": "Constructs a branch-defined symbolic function evaluated by alternating `(condition, expr)` pairs with an optional final `otherwise` default branch. Supports diff, integrate, limit, and plotting.",
+    "returns": "Symbolic `Piecewise` expression.",
+    "parameters": [
+      { "name": "cond1", "kind": "positional", "required": true, "type": "expr", "description": "First relational condition (e.g. `x < 0`)." },
+      { "name": "expr1", "kind": "positional", "required": true, "type": "expr", "description": "Value when cond1 holds." },
+      { "name": "rest", "kind": "variadic", "required": false, "type": "expr", "description": "Additional `(condition, expr)` branch pairs." },
+      { "name": "otherwise", "kind": "positional", "required": false, "type": "expr", "description": "Optional fallback value when no branch condition holds." }
+    ],
+    "examples": [
+      { "code": "piecewise(x < 0, -x, x)", "explanation": "Defines |x| as -x for x < 0 and x otherwise." }
+    ],
+    "related": ["abs", "plot", "diff"]
+  },
+  {
+    "name": "tuple",
+    "summary": "Ordered tuple of expressions.",
+    "description": "Groups expressions into a symbolic tuple node used primarily for hypergeometric parameter lists.",
+    "returns": "Symbolic `tuple` call node.",
+    "parameters": [
+      { "name": "a", "kind": "positional", "required": true, "type": "expr", "description": "First tuple element." },
+      { "name": "rest", "kind": "variadic", "required": false, "type": "expr", "description": "Additional tuple elements." }
+    ],
+    "examples": [
+      { "code": "tuple(1, 2, 3)", "explanation": "Creates a 3-element symbolic tuple." }
+    ],
+    "related": ["hypergeometric"]
+  },
+  {
+    "name": "O",
+    "summary": "Big-O asymptotic order term.",
+    "description": "Represents an asymptotic truncation error term O(x^n) in formal power series arithmetic.",
+    "returns": "Symbolic Big-O expression.",
+    "parameters": [
+      { "name": "term", "kind": "positional", "required": true, "type": "expr", "description": "Dominant asymptotic term (such as `x^4`)." }
+    ],
+    "examples": [
+      { "code": "O(x^4)", "explanation": "Constructs an asymptotic remainder of order x^4." }
+    ],
+    "related": ["series", "taylor", "limit"]
+  }
+]

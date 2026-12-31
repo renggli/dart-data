@@ -1,0 +1,66 @@
+[
+  {
+    "name": "clear",
+    "summary": "Clears one or more bound variables, user functions, or assumptions.",
+    "description": "Removes specific named symbols from the active notebook session environment so they revert to free symbolic variables.",
+    "returns": "Informational summary of removed names.",
+    "parameters": [
+      { "name": "names", "kind": "variadic", "required": false, "type": "symbol", "description": "One or more variable or function names to clear." }
+    ],
+    "examples": [
+      { "code": "clear(a, b)", "explanation": "Unbinds variables or functions named a and b." }
+    ],
+    "related": ["clearall", "vars", "assume"]
+  },
+  {
+    "name": "clearall",
+    "summary": "Clears all variables, user functions, and variable assumptions.",
+    "description": "Resets the active session environment completely without deleting notebook cells.",
+    "returns": "Confirmation message.",
+    "parameters": [],
+    "examples": [
+      { "code": "clearall()", "explanation": "Clears every bound variable, user function, and assumption." }
+    ],
+    "related": ["clear", "vars"]
+  },
+  {
+    "name": "vars",
+    "summary": "Lists all bound variables, user functions, and assumptions.",
+    "description": "Displays the current session symbol table including variable bindings, user-defined functions, and active domain assumptions.",
+    "returns": "Formatted session summary.",
+    "parameters": [],
+    "examples": [
+      { "code": "vars()", "explanation": "Prints all active bindings in the current notebook." }
+    ],
+    "related": ["clear", "clearall", "assume"]
+  },
+  {
+    "name": "assume",
+    "summary": "Sets a domain assumption for a variable.",
+    "description": "Registers a mathematical domain property on a variable (such as positive, real, or integer) so downstream simplify, integrate, limit, and solve calls can apply domain-specific identities.",
+    "returns": "Confirmation message.",
+    "parameters": [
+      { "name": "var", "kind": "positional", "required": true, "type": "symbol", "description": "Variable name to constrain." },
+      { "name": "domain", "kind": "positional", "required": true, "type": "string", "values": ["unknown", "complex", "real", "positive", "integer"], "description": "Domain property assigned to var." }
+    ],
+    "examples": [
+      { "code": "assume(x, 'positive')", "explanation": "Marks x > 0 so sqrt(x^2) simplifies to x." },
+      { "code": "assume(n, 'integer')", "explanation": "Marks n as an integer for trigonometric and gamma simplifications." }
+    ],
+    "related": ["simplify", "clear", "vars"]
+  },
+  {
+    "name": "help",
+    "summary": "Displays documentation for a command or lists all commands.",
+    "description": "Prints inline usage, signature, description, and examples for a single command, or lists all available commands grouped by category.",
+    "returns": "Formatted reference text (`InfoValue`).",
+    "parameters": [
+      { "name": "command", "kind": "positional", "required": false, "type": "string", "description": "Optional command name to inspect (lists all commands when omitted)." }
+    ],
+    "examples": [
+      { "code": "help()", "explanation": "Lists all notebook commands grouped by category." },
+      { "code": "help('integrate')", "explanation": "Shows the signature and quick examples for integrate." }
+    ],
+    "related": ["vars", "assume"]
+  }
+]

@@ -1,0 +1,114 @@
+{
+  "sections": [
+    {
+      "title": "Math & Live Interpolation",
+      "items": [
+        {
+          "title": "Inline Math",
+          "syntax": "$sin(x)^2 + cos(x)^2 = 1$",
+          "description": "Renders inline MathML parsed with symbolic syntax or common LaTeX commands (\\frac, \\sqrt, Greek letters).",
+          "snippet": "By Pythagoras, $sin(x)^2 + cos(x)^2 = 1$ for all real $x$."
+        },
+        {
+          "title": "Display Math",
+          "syntax": "$$\\int_0^\\infty e^{-x^2} \\, dx = \\frac{\\sqrt{\\pi}}{2}$$",
+          "description": "Renders a centered display MathML equation block.",
+          "snippet": "$$\\int_0^\\infty e^{-x^2} \\, dx = \\frac{\\sqrt{\\pi}}{2}$$"
+        },
+        {
+          "title": "Live Cell Output",
+          "syntax": "{{r[1]}}",
+          "description": "Embeds the evaluated result of cell r[n] inline and updates automatically when upstream cells change.",
+          "snippet": "The evaluated result of cell 1 is {{r[1]}}."
+        },
+        {
+          "title": "Live Expression Interpolation",
+          "syntax": "{{2 * alpha + 1}} or {{diff(f(x), x)}}",
+          "description": "Evaluates any notebook expression, command, or variable inline without mutating session state.",
+          "snippet": "The symbolic derivative of $x^3$ is {{diff(x^3, x)}} and $2 + 3$ evaluates to {{2 + 3}}."
+        }
+      ]
+    },
+    {
+      "title": "Links & Document Navigation",
+      "items": [
+        {
+          "title": "Internal Section Link",
+          "syntax": "[Jump to Section](#section-title)",
+          "description": "Scrolls smoothly to any heading in the notebook using its lowercase hyphenated slug without leaving the page.",
+          "snippet": "## Section Title\n\nReturn to [Section Title](#section-title) at any time."
+        },
+        {
+          "title": "Internal Math Cell Link",
+          "syntax": "[See Cell 1](#r1) or [See r[1]](#r[1])",
+          "description": "Jumps directly to a numbered math cell and flashes a visual highlight.",
+          "snippet": "Compare this result with [the calculation in r[1]](#r[1])."
+        },
+        {
+          "title": "External Hyperlink",
+          "syntax": "[Label](https://example.com \"Optional title\")",
+          "description": "Opens an external http, https, or mailto link safely in a new browser tab. Supports balanced parentheses in URLs.",
+          "snippet": "See [Normal distribution](https://en.wikipedia.org/wiki/Normal_distribution \"Wikipedia\") for background."
+        },
+        {
+          "title": "Autolink",
+          "syntax": "<https://dart.dev>",
+          "description": "Turns an angle-bracketed URL or email address directly into a clickable external link.",
+          "snippet": "Documentation is available at <https://dart.dev/effective-dart>."
+        }
+      ]
+    },
+    {
+      "title": "Structure & Headings",
+      "items": [
+        {
+          "title": "Headings",
+          "syntax": "# Heading 1\n## Heading 2\n### Heading 3",
+          "description": "Creates section headings with automatic anchor IDs (also indexed in the left Structure tab).",
+          "snippet": "## Section Overview\n\nWrite concise notes alongside calculations."
+        },
+        {
+          "title": "Blockquote",
+          "syntax": "> Quoted note or theorem",
+          "description": "Highlighted callout block for remarks, definitions, or theorems.",
+          "snippet": "> **Note:** Use `assume(x, 'positive')` to simplify radicals."
+        },
+        {
+          "title": "Horizontal Rule",
+          "syntax": "---",
+          "description": "Inserts a clean visual divider between sections.",
+          "snippet": "---"
+        }
+      ]
+    },
+    {
+      "title": "Inline Formatting, Lists, Tables & Code",
+      "items": [
+        {
+          "title": "Emphasis & Inline Code",
+          "syntax": "**bold**, *italic*, ~~strike~~, `code`",
+          "description": "Standard typographic emphasis and monospace inline code spans.",
+          "snippet": "Compute the **exact** result using `simplify(x)` or *numerical* fallback."
+        },
+        {
+          "title": "Ordered & Bullet Lists",
+          "syntax": "- Bullet item\n1. Numbered item",
+          "description": "Unordered and ordered lists supporting inline math and links.",
+          "snippet": "1. Define $f(x)$\n2. Differentiate with `diff(f(x), x)`\n3. Plot over `-pi..pi`"
+        },
+        {
+          "title": "Tables",
+          "syntax": "| Method | Order |\n| --- | --- |\n| RK4 | 4 |",
+          "description": "Pipe-delimited Markdown tables (escape literal pipes as \\|).",
+          "snippet": "| Method | Convergence | Domain |\n| --- | --- | --- |\n| Bisection | Linear | Bracketed |\n| Brent | Superlinear | Bracketed |"
+        },
+        {
+          "title": "Math Code Block",
+          "syntax": "```math\nsin(x)^2 + cos(x)^2\n```",
+          "description": "Syntax-highlighted math code block (also used when importing or exporting .md notebooks).",
+          "snippet": "```math\ntaylor(sin(x), x, order: 7)\n```"
+        }
+      ]
+    }
+  ]
+}

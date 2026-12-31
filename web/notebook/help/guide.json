@@ -1,0 +1,77 @@
+{
+  "intro": "An interactive, reactive mathematics notebook powered by package:data. Everything runs locally in your browser — combine live symbolic computation, probability distributions, interactive plots, and linked Markdown prose in one document.",
+  "capabilities": [
+    {
+      "title": "Symbolic Algebra & Calculus",
+      "description": "Simplify, factor, differentiate, integrate, expand Taylor series, compute limits and Laplace transforms, and solve algebraic or differential equations."
+    },
+    {
+      "title": "Probability Distributions",
+      "description": "Construct all 30 continuous, discrete, and multivariate distributions (NormalDistribution, BinomialDistribution, MultivariateNormalDistribution, ...) and compose pdf/cdf directly with diff, integrate, limit, plot, sample, and fit."
+    },
+    {
+      "title": "Reactive Cells & Controls",
+      "description": "Bind variables with :=, index vectors/tables via v[0] or df['col'], reference outputs via r[1], and add slider(...), input(...), toggle(...), or select(...) controls."
+    },
+    {
+      "title": "Interactive & Data Plots",
+      "description": "Plot 2D/3D surfaces, distributions, polar curves, scatter plots, histograms, log-scale axes, heatmaps, vector fields, ODEs (with radau5), and complex domain colorings."
+    },
+    {
+      "title": "Linear Algebra, Stats & DataFrames",
+      "description": "Run svd/qr/lu/cholesky/expm, fft/ifft/psd, mean/std/corr/ttest/ols, and import CSV/TSV files into DataFrame tables with describe, sortby, and groupby."
+    },
+    {
+      "title": "Markdown, Links & Live Math",
+      "description": "Mix formatted prose with internal section/cell links ([Section](#heading), [r[1]](#r1)), external links, inline $...$ and display $$...$$ math, and live {{r[1]}} or {{expr}} interpolations."
+    },
+    {
+      "title": "Local Files, Sharing & Export",
+      "description": "Notebooks auto-save locally in IndexedDB, share via compact #nb= Markdown URLs, and export to .md, .json, standalone .html (with inline SVG plots), or compilable .tex."
+    }
+  ],
+  "shortcuts": [
+    { "keys": ["Shift", "Enter"], "description": "Evaluate active cell" },
+    { "keys": ["Alt", "Enter"], "description": "Evaluate numerically" },
+    { "keys": ["Alt", "↑ / ↓"], "description": "Previous / next cell" },
+    { "keys": ["Alt", "Shift", "↑ / ↓"], "description": "Move active cell up / down" },
+    { "keys": ["Cmd/Ctrl", "F"], "description": "Find & replace in cells" },
+    { "keys": ["Cmd/Ctrl", "K"], "description": "Open command palette" },
+    { "keys": ["Cmd/Ctrl", "Z"], "description": "Undo last edit" },
+    { "keys": ["Cmd/Ctrl", "Shift", "Z"], "description": "Redo edit" },
+    { "keys": ["Cmd/Ctrl", "Shift", "M"], "description": "Insert new math cell" }
+  ],
+  "starters": [
+    {
+      "title": "Symbolic Antiderivative",
+      "description": "Evaluate a damped trigonometric integral symbolically.",
+      "cells": [
+        { "type": "math", "source": "integrate(exp(-x) * sin(2 * x), x)" }
+      ]
+    },
+    {
+      "title": "3D Surface Plot",
+      "description": "Render an interactive WebGL 3D radial wave surface.",
+      "cells": [
+        { "type": "math", "source": "plot3d(sin(sqrt(x^2 + y^2)), x: -6..6, y: -6..6)" }
+      ]
+    },
+    {
+      "title": "Distribution Calculus & Plot",
+      "description": "Verify a Gaussian integral and plot its density and CDF.",
+      "cells": [
+        { "type": "math", "source": "d := NormalDistribution(0, 1); integrate(pdf(d, x), x, -infinity..infinity)" },
+        { "type": "math", "source": "plot([pdf(d, x), cdf(d, x)], x, x: -4..4, y: 0..1.1)" }
+      ]
+    },
+    {
+      "title": "Reactive Slider + Live Prose",
+      "description": "Drive symbolic integration, interpolated prose, and a live 2D plot from a slider.",
+      "cells": [
+        { "type": "math", "source": "a := slider(1..5, default: 2, step: 1, label: 'frequency')" },
+        { "type": "markdown", "source": "At frequency {{a}}, the antiderivative is {{integrate(sin(a * x) * exp(-x / 3), x)}}." },
+        { "type": "math", "source": "plot([sin(a * x) * exp(-x / 3), exp(-x / 3)], x: 0..4*pi)" }
+      ]
+    }
+  ]
+}

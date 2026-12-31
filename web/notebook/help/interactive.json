@@ -1,0 +1,64 @@
+[
+  {
+    "name": "slider",
+    "summary": "Creates an interactive numeric slider over min..max whose value updates dependent cells and plots live.",
+    "description": "Renders a draggable range control bound to a variable via `a := slider(...)`. Moving the slider reactively updates all downstream math cells, plots, and Markdown interpolations.",
+    "returns": "Interactive `SliderValue` control exposing its numeric value to downstream expressions.",
+    "parameters": [
+      { "name": "range", "kind": "positional", "required": true, "type": "range", "description": "Finite ascending numeric bounds `min..max`." },
+      { "name": "default", "kind": "named", "required": false, "type": "number", "description": "Initial slider value (defaults to midpoint of range)." },
+      { "name": "step", "kind": "named", "required": false, "type": "number", "description": "Step increment (auto-computed to a nice rounded step if omitted)." },
+      { "name": "label", "kind": "named", "required": false, "type": "string", "description": "Display label shown beside the slider." }
+    ],
+    "examples": [
+      { "code": "a := slider(-1..1, default: 0, label: 'value a')", "explanation": "Creates a continuous slider from -1 to 1 centered at 0." },
+      { "code": "n := slider(1..10, default: 3, step: 1, label: 'order')", "explanation": "Creates an integer-stepped slider for series or polynomial degree." }
+    ],
+    "related": ["input", "toggle", "select", "plot"]
+  },
+  {
+    "name": "input",
+    "summary": "Creates an interactive formula input box whose parsed expression or numeric value updates dependent cells live.",
+    "description": "Renders an inline text input accepting any notebook expression (numbers, symbolic formulas, constants) and propagating updates reactively downstream.",
+    "returns": "Interactive `InputValue` control exposing its evaluated value.",
+    "parameters": [
+      { "name": "default", "kind": "positional", "required": false, "type": "any", "description": "Initial expression or value (defaults to 0)." },
+      { "name": "label", "kind": "named", "required": false, "type": "string", "description": "Display label shown beside the input box." }
+    ],
+    "examples": [
+      { "code": "b := input(pi, label: 'value: b')", "explanation": "Creates a formula box prefilled with pi." },
+      { "code": "f := input(sin(x), label: 'formula')", "explanation": "Allows editing a symbolic formula live without rewriting cells." }
+    ],
+    "related": ["slider", "toggle", "select"]
+  },
+  {
+    "name": "toggle",
+    "summary": "Creates an interactive boolean toggle switch whose value updates dependent cells live.",
+    "description": "Renders an on/off switch bound to a boolean variable, useful for toggling plot grids, contours, or conditional branches.",
+    "returns": "Interactive `ToggleValue` control exposing a boolean value.",
+    "parameters": [
+      { "name": "default", "kind": "positional", "required": false, "type": "boolean", "default": "false", "description": "Initial boolean state (`true` or `false`)." },
+      { "name": "label", "kind": "named", "required": false, "type": "string", "description": "Display label shown beside the switch." }
+    ],
+    "examples": [
+      { "code": "show := toggle(true, label: 'show grid')", "explanation": "Creates a switch defaulting to true." }
+    ],
+    "related": ["slider", "input", "select"]
+  },
+  {
+    "name": "select",
+    "summary": "Creates an interactive dropdown selector over a vector or list of options.",
+    "description": "Renders a native dropdown allowing the user to pick among symbolic expressions, strings, or numbers while updating dependent cells automatically.",
+    "returns": "Interactive `SelectValue` control exposing the selected option.",
+    "parameters": [
+      { "name": "options", "kind": "positional", "required": true, "type": "any", "description": "Non-empty vector or list of selectable values." },
+      { "name": "default", "kind": "named", "required": false, "type": "any", "description": "Initial 0-based index or matching option value (defaults to 0)." },
+      { "name": "label", "kind": "named", "required": false, "type": "string", "description": "Display label shown beside the dropdown." }
+    ],
+    "examples": [
+      { "code": "fn := select([sin(x), cos(x), exp(-x^2)], label: 'function')", "explanation": "Lets the user switch between candidate expressions to plot or integrate." },
+      { "code": "method := select(['rk4', 'bdf2', 'radau5'], default: 2, label: 'solver')", "explanation": "Selects an ODE solver method defaulting to 'radau5' (index 2)." }
+    ],
+    "related": ["slider", "input", "toggle", "ode"]
+  }
+]
