@@ -1,33 +1,34 @@
 # Changelog
 
-## 1.0.0
+## 1.0.0 (Unpublished)
 
 - **Packaging & API Stabilization**:
-  - Hid internal bytecode VM `Op` enum and internal AST helpers from `package:data/symbolic.dart`.
-  - Added canonical `example/example.dart` and subsystem demos (`dataframe_demo.dart`, `tensor_demo.dart`, `acceleration_demo.dart`).
-  - Added bundled first-party AI agent skills under `skills/`.
+  - Hid internal bytecode VM `Op` enum, internal AST helpers, and `FunctionSpec` formatting/derivative hooks from `package:data/symbolic.dart`.
+  - Added canonical `example/example.dart`, subsystem demos (`dataframe_demo.dart`, `tensor_demo.dart`, `acceleration_demo.dart`, `signal_demo.dart`), and bundled AI agent skills under `skills/`.
 - **Tensors (`package:data/tensor.dart`, `package:data/linear.dart`)**:
   - Multi-dimensional `Tensor` subsystem with strided layouts, broadcasting, slicing, contractions, and Einstein summation (`einsum`).
   - Zero-cost `Float64Tensor` extension type with direct unboxed buffer access, `matrixMultiply`, scalar/axis reductions, and `Vforce` math fast paths.
   - Standard factories `Tensor.zeros`, `Tensor.ones`, `Tensor.identity`, `Tensor.range`, `Tensor.linearSpaced`, and `Tensor.select`.
   - Elementwise `sin`, `cos`, `tan`, `pow`, `powTensor`, `clamp`, `floor`, `ceil`, `round` with `Vforce` dispatch.
   - Indexing and scans `filter`, `gather`, `scatter`, `take`, `repeat`, `sort`, `sortIndices`, `cumulativeSum`, `cumulativeProduct`.
-  - Added zero-copy `asMatrixView()` / `asVectorView()` extensions in `package:data/linear.dart`.
+  - Zero-copy `asMatrixView()` / `asVectorView()` extensions in `package:data/linear.dart`.
 - **Hardware Acceleration (`package:data/acceleration.dart`)**:
   - Hardware acceleration engine for BLAS, LAPACK, FFT, and vector math (`Blas`, `Lapack`, `Fft`, `Vforce`) with transparent pure Dart fallbacks.
 - **Linear Algebra (`package:data/linear.dart`)**:
-  - Full linear algebra decompositions (Cholesky, LU, QR, SVD, real and complex Eigenvalue), `Float64Matrix`/`Float64Vector`/`Float32Matrix`/`Float32Vector` extension types, matrix functions (`expm`, `sqrtm`, `logm`), and matrix norms (`norm1`, `norm2`, `normFrobenius`, `normInfinity`, `conditionNumber`, `rank`, `nullSpace`).
-  - Sparse direct solvers `SparseCholesky` and `SparseLu`, fill-reducing orderings (`SparseOrdering.rcm`, `amd`), preconditioners (`JacobiPreconditioner`, `SsorPreconditioner`, `IncompleteLuPreconditioner`, `IncompleteCholeskyPreconditioner`), and iterative Krylov solvers (`solveIterative`).
+  - Dense decompositions (Cholesky, LU, QR, SVD, real and complex Eigenvalue, real `SchurDecomposition`, `GeneralizedEigenvalueDecomposition`), `Float64Matrix`/`Float64Vector`/`Float32Matrix`/`Float32Vector` extension types, matrix functions (`expm`, `sqrtm`, `logm`), and matrix norms (`norm1`, `norm2`, `normFrobenius`, `normInfinity`, `conditionNumber`, `rank`, `nullSpace`).
+  - Sparse direct solvers `SparseCholesky` and `SparseLu`, fill-reducing orderings (`SparseOrdering.rcm`, `amd`), preconditioners (`JacobiPreconditioner`, `SsorPreconditioner`, `IncompleteLuPreconditioner`, `IncompleteCholeskyPreconditioner`), iterative Krylov solvers (`solveIterative`), and matrix-free sparse `eigs` / `svds`.
   - `Vector.fromString` / `Matrix.fromString` (plus float extension type `.fromString` constructors) with `{DataType<T>? type}`, `Vector.distanceTo`, `Matrix.fromPackedRows` (replacing `Matrix.fromList`), `Matrix.fromPackedColumns`, and `IterableMatrixExtension` (with offset `Matrix.diagonal`).
 - **DataFrames (`package:data/dataframe.dart`)**:
-  - Apache Arrow columnar `DataFrame` engine with streaming CSV/TSV/JSON parsing, relational joins, grouping, `DateTimeSeries`, `DurationSeries`, `CategoricalSeries`, eager vectorized `Series` operators, `RollingSeries`/`ExpandingSeries` windows, `DataFrame.filter(BoolSeries)`, `explode`, Apache Arrow IPC with pure-Dart `ArrowCompression.lz4Frame`, and Arrow C Data interface (`exportTo` / `importFrom`).
+  - Apache Arrow columnar `DataFrame` engine with streaming CSV/TSV/JSON parsing (keeping hexadecimal-looking CSV fields as strings, thanks to Saiyam Verma, #17), relational hash/sort-merge and time-series `asofJoin`, grouping, sealed `TemporalSeries` (`DateTimeSeries`, `DurationSeries`), `CategoricalSeries`, nested `StructSeries`, eager vectorized `Series` operators, `RollingSeries`/`ExpandingSeries` windows, `DataFrame.filter(BoolSeries)`, and `explode`.
+  - Apache Arrow IPC with pure-Dart `ArrowCompression.lz4Frame` and `ArrowCompression.zstd` compression, pure-Dart Apache Parquet I/O (`ParquetCodec`, `toParquet` / `fromParquet`), and Arrow C Data interface (`exportTo` / `importFrom`).
 - **Symbolic Mathematics (`package:data/symbolic.dart`)**:
-  - Exact symbolic mathematics and computer algebra engine with analytical calculus, equation and system solving, symbolic ODEs, LaTeX/MathML formatting, and bytecode VM compilation.
-- **Numeric & Polynomials (`package:data/numeric.dart`, `package:data/polynomial.dart`)**:
-  - Numerical algorithms for ODE solving (`solveOde` with `OdeMethod.radau5`, `OdeEvent`, `OdeSolution.at`), optimization (native active-set L-BFGS-B, simplex `solveLinearProgram`), root finding, curve fitting, 1D/2D interpolation, N-D cubature `integrateN`, `linearSpaced`/`sampleCurve`, and FFT/signal processing (`rfft`/`dct`/`stft`/`filterSignal`/`filterZeroPhase`).
+  - Exact symbolic mathematics and computer algebra engine with analytical calculus, Laplace and Fourier transforms (`laplaceTransform` / `inverseLaplaceTransform`, `fourierTransform` / `inverseFourierTransform`), equation/system solving, univariate inequality solving (`solveInequality`), symbolic ODEs and coupled linear ODE systems (`expm`, `solveOdeSystem`), LaTeX/MathML formatting, and bytecode VM compilation.
+- **Numeric, Polynomials & Special Functions (`package:data/numeric.dart`, `package:data/polynomial.dart`, `package:data/special.dart`)**:
+  - ODE/DAE/BVP solvers (`solveOde` with `OdeMethod.radau5`, `OdeEvent`, `OdeSolution.at`, mass-matrix / index-1 DAE support, and `solveBvp`), optimization (active-set L-BFGS-B, `OptimizationMethod.differentialEvolution`, revised simplex `solveLinearProgram`, and active-set convex `solveQuadraticProgram`), root finding, curve fitting, 1D/2D interpolation, N-D cubature `integrateN`, `linearSpaced` / `sampleCurve`, and FFT/signal processing (`rfft` / `dct` / `stft` / `designButterworth` / `designFir` / `welchPsd` / `filterSignal` / `filterZeroPhase`).
   - Typed univariate polynomials (`Polynomial.interpolate`, balanced companion roots), `RationalFunction.pade`, and spectral `ChebyshevSeries`.
+  - Expanded `package:data/special.dart` with Airy functions (`airy`, `airyAi` / `airyBi`) and Jacobi elliptic functions (`jacobiElliptic`, `jacobiSn` / `jacobiCn` / `jacobiDn`).
 - **Statistics (`package:data/stats.dart`)**:
-  - Expanded to 30 probability distributions (adding `CategoricalDistribution`, `MultivariateStudentDistribution`, `WishartDistribution`, and `.fit` factories for `MultivariateNormalDistribution` / `DirichletDistribution`), hypothesis testing, `adjustPValues` (`MultipleTestingMethod`), `OrdinaryLeastSquares`, `fitGlm`, `fitRidge`, `fitLasso`, `KernelDensity`, FFT-accelerated `acf`/`pacf`/`ljungBoxTest`, and Bootstrap/Jackknife resampling.
+  - Expanded to 30 probability distributions (adding `CategoricalDistribution`, `MultivariateStudentDistribution`, `WishartDistribution`, and `.fit` factories for `MultivariateNormalDistribution` / `DirichletDistribution`; returning the upper bound for discrete quantile `1`, thanks to Saiyam Verma, #18), hypothesis testing, `adjustPValues` (`MultipleTestingMethod`), `OrdinaryLeastSquares`, `GeneralizedLinearModel.fit` (including `GlmFamily.gamma` and `GlmFamily.negativeBinomial`), `RegularizedRegression.fitRidge` / `fitLasso` / `fitElasticNet`, `KernelDensity`, FFT-accelerated `autocorrelation` / `partialAutocorrelation` / `ljungBoxTest`, and Bootstrap/Jackknife resampling.
 - **Interactive Web Applications**:
   - Library Showcase, Symbolic Mathematics Notebook, Expressions Explorer, and Distributions Dashboard.
 
