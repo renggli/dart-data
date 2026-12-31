@@ -92,6 +92,63 @@ void main() {
           ldvt: null,
         ),
       ).isNull;
+      check(
+        validateSvdArgs(
+          jobu: 'A',
+          jobvt: 'A',
+          m: 2,
+          n: 2,
+          aLength: 4,
+          aOffset: -1,
+          lda: 2,
+          sLength: 2,
+          sOffset: 0,
+          uLength: 4,
+          uOffset: 0,
+          ldu: 2,
+          vtLength: 4,
+          vtOffset: 0,
+          ldvt: 2,
+        ),
+      ).isNull;
+      check(
+        validateSvdArgs(
+          jobu: 'A',
+          jobvt: 'A',
+          m: 2,
+          n: 2,
+          aLength: 4,
+          aOffset: 0,
+          lda: 2,
+          sLength: 2,
+          sOffset: 0,
+          uLength: 4,
+          uOffset: -1,
+          ldu: 2,
+          vtLength: 4,
+          vtOffset: 0,
+          ldvt: 2,
+        ),
+      ).isNull;
+      check(
+        validateSvdArgs(
+          jobu: 'A',
+          jobvt: 'A',
+          m: 2,
+          n: 2,
+          aLength: 4,
+          aOffset: 0,
+          lda: 2,
+          sLength: 2,
+          sOffset: 0,
+          uLength: 4,
+          uOffset: 0,
+          ldu: 2,
+          vtLength: 4,
+          vtOffset: -1,
+          ldvt: 2,
+        ),
+      ).isNull;
     });
   });
 

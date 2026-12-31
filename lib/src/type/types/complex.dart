@@ -106,19 +106,40 @@ final class ComplexField extends ExtendedField<Complex> {
 
   @override
   Complex div(Complex a, Complex b) {
-    if (b.b == 0.0) {
-      return Complex(a.a / b.a, a.b / b.a);
+    var ar = a.a.toDouble();
+    var ai = a.b.toDouble();
+    var br = b.a.toDouble();
+    var bi = b.b.toDouble();
+    if (bi == 0.0) {
+      return Complex(ar / br, ai / br);
     }
-    final absBr = b.a.abs();
-    final absBi = b.b.abs();
-    if (absBr >= absBi) {
-      final ratio = b.b / b.a;
-      final denom = b.a + b.b * ratio;
-      return Complex((a.a + a.b * ratio) / denom, (a.b - a.a * ratio) / denom);
+    if (br == 0.0) {
+      return Complex(ai / bi, -ar / bi);
+    }
+    final maxA = math.max(ar.abs(), ai.abs());
+    final maxB = math.max(br.abs(), bi.abs());
+    if (maxA.isFinite && maxB.isFinite) {
+      if (maxA > 1e300 || maxB > 1e300) {
+        ar *= 0.25;
+        ai *= 0.25;
+        br *= 0.25;
+        bi *= 0.25;
+      } else if (maxB < 1e-300 && maxA < 1e200) {
+        const scaleUp = 18014398509481984.0; // 2^54
+        ar *= scaleUp;
+        ai *= scaleUp;
+        br *= scaleUp;
+        bi *= scaleUp;
+      }
+    }
+    if (br.abs() >= bi.abs()) {
+      final ratio = bi / br;
+      final denom = br + bi * ratio;
+      return Complex((ar + ai * ratio) / denom, (ai - ar * ratio) / denom);
     } else {
-      final ratio = b.a / b.b;
-      final denom = b.a * ratio + b.b;
-      return Complex((a.a * ratio + a.b) / denom, (a.b * ratio - a.a) / denom);
+      final ratio = br / bi;
+      final denom = br * ratio + bi;
+      return Complex((ar * ratio + ai) / denom, (ai * ratio - ar) / denom);
     }
   }
 
@@ -133,19 +154,44 @@ final class ComplexField extends ExtendedField<Complex> {
 
   @override
   Complex sqrt(Complex a) {
-    final u = a.a.toDouble();
-    final v = a.b.toDouble();
+    var u = a.a.toDouble();
+    var v = a.b.toDouble();
     if (u.isNaN || v.isNaN) return Complex.nan;
     if (u == 0.0 && v == 0.0) return Complex.zero;
+    if (v.isInfinite) {
+      return Complex(
+        double.infinity,
+        v.isNegative ? double.negativeInfinity : double.infinity,
+      );
+    }
+    if (u.isInfinite) {
+      return u > 0.0
+          ? Complex(double.infinity, v.isNegative ? -0.0 : 0.0)
+          : Complex(
+              0.0,
+              v.isNegative ? double.negativeInfinity : double.infinity,
+            );
+    }
+    final maxMag = math.max(u.abs(), v.abs());
+    var postScale = 1.0;
+    if (maxMag > 1e300) {
+      u *= 0.25;
+      v *= 0.25;
+      postScale = 2.0;
+    } else if (maxMag < 1e-300) {
+      u *= 18014398509481984.0; // 2^54
+      v *= 18014398509481984.0;
+      postScale = 1.0 / 134217728.0; // 2^-27
+    }
     final r = hypot(u, v);
     if (u >= 0.0) {
-      final re = math.sqrt(0.5 * (r + u));
+      final re = math.sqrt(0.5 * r + 0.5 * u);
       final im = re == 0.0 ? 0.0 : v / (2.0 * re);
-      return Complex(re, im);
+      return Complex(re * postScale, im * postScale);
     }
-    final im = (v >= 0.0 ? 1.0 : -1.0) * math.sqrt(0.5 * (r - u));
+    final im = (v >= 0.0 ? 1.0 : -1.0) * math.sqrt(0.5 * r - 0.5 * u);
     final re = v / (2.0 * im);
-    return Complex(re, im);
+    return Complex(re * postScale, im * postScale);
   }
 
   @override

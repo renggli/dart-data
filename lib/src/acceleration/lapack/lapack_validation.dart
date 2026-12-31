@@ -33,7 +33,7 @@ SvdLayout? validateSvdArgs({
   required int vtOffset,
   required int? ldvt,
 }) {
-  if (m < 0 || n < 0 || lda < n) return null;
+  if (m < 0 || n < 0 || lda < n || aOffset < 0 || sOffset < 0) return null;
   final normJobu = jobu.toUpperCase();
   final normJobvt = jobvt.toUpperCase();
   if (normJobu != 'A' && normJobu != 'S' && normJobu != 'N') return null;
@@ -45,8 +45,12 @@ SvdLayout? validateSvdArgs({
   final vtRows = normJobvt == 'A' ? n : (normJobvt == 'S' ? minMN : 0);
   final effLdu = ldu ?? uCols;
   final effLdvt = ldvt ?? n;
-  if (computeU && (uLength == null || effLdu < uCols)) return null;
-  if (computeVt && (vtLength == null || effLdvt < n)) return null;
+  if (computeU && (uLength == null || uOffset < 0 || effLdu < uCols)) {
+    return null;
+  }
+  if (computeVt && (vtLength == null || vtOffset < 0 || effLdvt < n)) {
+    return null;
+  }
   if (m > 0 && n > 0) {
     if (aLength < aOffset + (m - 1) * lda + n) return null;
     if (sLength < sOffset + minMN) return null;

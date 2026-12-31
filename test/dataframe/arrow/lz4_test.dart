@@ -220,6 +220,38 @@ void main() {
       check(lz4FrameDecompress(depValid))
           .deepEquals(Uint8List.fromList(List<int>.filled(36, 65)));
 
+      // Multi-block dependent stream with an overlapping match (matchLen > offset)
+      // that starts in prior block history and wraps into the current block.
+      final depOverlapHc = (xx32(Uint8List.fromList([0x40, 0x40])) >> 8) & 0xFF;
+      // Block 0 (uncompressed): [10, 20, 30, 40, 50]
+      const block0Raw = [10, 20, 30, 40, 50];
+      // Block 1 (compressed): 2 literals [60, 70], offset=4 (starts at 40 in history),
+      // matchLen = 4 + 6 = 10 -> copies [40, 50] from history, then [60, 70, 40, 50, 60, 70, 40, 50] from out.
+      const block1Overlap = [0x26, 60, 70, 0x04, 0x00];
+      final depOverlapFrame = BytesBuilder()
+        ..add([0x04, 0x22, 0x4D, 0x18, 0x40, 0x40, depOverlapHc])
+        ..add([block0Raw.length, 0x00, 0x00, 0x80])
+        ..add(block0Raw)
+        ..add([block1Overlap.length, 0x00, 0x00, 0x00])
+        ..add(block1Overlap)
+        ..add(const [0, 0, 0, 0]);
+      check(lz4FrameDecompress(depOverlapFrame.toBytes())).deepEquals(
+        Uint8List.fromList(const [
+          10, 20, 30, 40, 50, // block 0
+          60, 70, // block 1 literals
+          40,
+          50,
+          60,
+          70,
+          40,
+          50,
+          60,
+          70,
+          40,
+          50, // cross-block overlapping match
+        ]),
+      );
+
       // Dependent block error cases: truncated litLen, invalid offset, truncated matchLen
       check(() => lz4FrameDecompress(buildFrame([0xF0], independent: false)))
           .throws<FormatException>();

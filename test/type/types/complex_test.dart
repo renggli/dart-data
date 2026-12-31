@@ -98,8 +98,40 @@ void main() {
       ).deepEquals([const Complex(1, 2), const Complex(3, 4)]);
       check(field.inv(const Complex(1e200, 0.0)))
           .equals(const Complex(1e-200, 0.0));
+      check(field.div(const Complex(1e308, 1e308), const Complex(1e308, 1e308)))
+          .equals(const Complex(1.0, 0.0));
+      check(
+        field.div(const Complex(1e-320, 1e-320), const Complex(1e-320, 1e-320)),
+      ).equals(const Complex(1.0, 0.0));
+      check(field.div(const Complex(4, 6), const Complex(0, 2)))
+          .equals(const Complex(3.0, -2.0));
       check(field.conjugate(const Complex(2, 3))).equals(const Complex(2, -3));
       check(field.sqrt(const Complex(4, 0))).equals(const Complex(2, 0));
+      check(
+        field
+            .sqrt(const Complex(1e308, 0.0))
+            .closeTo(const Complex(1e154, 0.0), 1e140),
+      ).isTrue;
+      check(
+        field
+            .sqrt(const Complex(-1e308, 0.0))
+            .closeTo(const Complex(0.0, 1e154), 1e140),
+      ).isTrue;
+      final bigSqrt = field.sqrt(const Complex(1.5e308, 1.5e308));
+      check(bigSqrt.a.isFinite).isTrue;
+      check(bigSqrt.b.isFinite).isTrue;
+      check((bigSqrt.a - bigSqrt.b) * (bigSqrt.a + bigSqrt.b) / 1.5e308)
+          .isCloseTo(1.0, 1e-12);
+      check((2.0 * bigSqrt.a * bigSqrt.b) / 1.5e308).isCloseTo(1.0, 1e-12);
+      check(
+        field
+            .sqrt(const Complex(1e-320, 0.0))
+            .closeTo(const Complex(1e-160, 0.0), 1e-172),
+      ).isTrue;
+      check(field.sqrt(const Complex(double.infinity, 0.0)))
+          .equals(const Complex(double.infinity, 0.0));
+      check(field.sqrt(const Complex(double.negativeInfinity, 0.0)))
+          .equals(const Complex(0.0, double.infinity));
       check(field.exp(Complex.zero)).equals(const Complex(1, 0));
       check(field.log(const Complex(1, 0))).equals(Complex.zero);
       check(field.nan.isNaN).isTrue;

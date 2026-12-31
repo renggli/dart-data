@@ -49,6 +49,19 @@ void main() {
       check(zeroANegB.sn).equals(-1.0);
       check(math.pow(zeroANegB.cs, 2) + math.pow(zeroANegB.sn, 2)).equals(1.0);
     });
+
+    test(
+      'remains orthogonal for extreme magnitudes without overflow or underflow',
+      () {
+        final huge = givensRotation(1.5e308, 1.5e308);
+        check(huge.cs).isCloseTo(math.sqrt1_2, 1e-12);
+        check(huge.sn).isCloseTo(math.sqrt1_2, 1e-12);
+
+        final tiny = givensRotation(-3e-320, 4e-320);
+        check(tiny.cs).isCloseTo(-0.6, 1e-4);
+        check(tiny.sn).isCloseTo(0.8, 1e-4);
+      },
+    );
   });
 
   group('intGcd', () {

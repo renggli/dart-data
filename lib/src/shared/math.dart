@@ -16,12 +16,18 @@ double hypot(double a, double b) {
 }
 
 /// Computes a Givens rotation `(cs, sn)` such that
-/// `[[cs, sn], [-sn, cs]] * [a, b]^T = [r, 0]^T`.
+/// `[[cs, sn], [-sn, cs]] * [a, b]^T = [r, 0]^T` without overflow or underflow.
 ({double cs, double sn}) givensRotation(double a, double b) {
   if (b == 0.0) return (cs: 1.0, sn: 0.0);
   if (a == 0.0) return (cs: 0.0, sn: b >= 0.0 ? 1.0 : -1.0);
-  final r = hypot(a, b);
-  return (cs: a / r, sn: b / r);
+  if (a.abs() >= b.abs()) {
+    final t = b / a;
+    final cs = (a >= 0.0 ? 1.0 : -1.0) / math.sqrt(1.0 + t * t);
+    return (cs: cs, sn: cs * t);
+  }
+  final t = a / b;
+  final sn = (b >= 0.0 ? 1.0 : -1.0) / math.sqrt(1.0 + t * t);
+  return (cs: sn * t, sn: sn);
 }
 
 /// Computes the non-negative greatest common divisor of two integers [a] and
