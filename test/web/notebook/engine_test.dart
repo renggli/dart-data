@@ -1,5 +1,6 @@
 import 'package:checks/checks.dart';
 import 'package:data/linear.dart';
+import 'package:data/stats.dart' as stats;
 import 'package:data/symbolic.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
@@ -1301,6 +1302,75 @@ void main() {
       final scene = buildPlotScene2D(pOut);
       check(scene.datasets.first.bounds).isNotNull();
       check(renderPlotToSvg(pOut)).contains('<svg ');
+    });
+
+    test('places only the 30 distribution constructors in Distributions and operations in Statistics', () {
+      final registry = CommandRegistry();
+      final distCmds = registry.all
+          .where((c) => c.category == CommandCategory.distributions)
+          .toList();
+      check(distCmds.length).equals(DistributionKind.values.length);
+      for (final cmd in distCmds) {
+        check(
+          cmd.name.endsWith('Distribution'),
+          because: 'Expected constructor name in Distributions: ${cmd.name}',
+        ).isTrue;
+      }
+
+      for (final op in [
+        'pdf',
+        'logpdf',
+        'cdf',
+        'survival',
+        'mode',
+        'skewness',
+        'kurtosis',
+        'sample',
+        'fit',
+      ]) {
+        final cmd = registry.lookup(op);
+        check(cmd, because: 'Missing command $op').isNotNull();
+        check(
+          cmd!.category,
+          because: '$op should belong to Statistics',
+        ).equals(CommandCategory.stats);
+      }
+    });
+
+    test('evaluates empirical sample skewness and kurtosis', () {
+      final eval = NotebookEvaluator();
+
+      final skewData = [1.0, 2.0, 2.0, 3.0, 10.0];
+      check(
+        exprToDouble(
+          (eval.evaluate('skewness([1, 2, 2, 3, 10])').value as ExprValue).expr,
+        )!,
+      ).isCloseTo(stats.skewness(skewData, bias: false), 1e-12);
+      check(
+        exprToDouble(
+          (eval.evaluate('skewness([1, 2, 2, 3, 10], population: true)').value
+                  as ExprValue)
+              .expr,
+        )!,
+      ).isCloseTo(stats.skewness(skewData, bias: true), 1e-12);
+      check(eval.evaluate('skewness([1, 2])').value)
+          .equals(const ExprValue(Constant.undefined));
+
+      final kurtData = [1.0, 2.0, 3.0, 4.0, 10.0];
+      check(
+        exprToDouble(
+          (eval.evaluate('kurtosis([1, 2, 3, 4, 10])').value as ExprValue).expr,
+        )!,
+      ).isCloseTo(stats.kurtosis(kurtData, bias: false), 1e-12);
+      check(
+        exprToDouble(
+          (eval.evaluate('kurtosis([1, 2, 3, 4, 10], population: true)').value
+                  as ExprValue)
+              .expr,
+        )!,
+      ).isCloseTo(stats.kurtosis(kurtData, bias: true), 1e-12);
+      check(eval.evaluate('kurtosis([1, 2, 3])').value)
+          .equals(const ExprValue(Constant.undefined));
     });
   });
 

@@ -9,9 +9,8 @@ import '../../language/signature.dart';
 import '../../model/value.dart';
 import '../commands.dart';
 
-/// All built-in probability distribution constructors and distribution
-/// operations (`pdf`, `logpdf`, `cdf`, `survival`, `mode`, `skewness`,
-/// `kurtosis`, `sample`, `fit`).
+/// All 30 continuous, discrete, and multivariate probability distribution
+/// constructors.
 final List<Command> distributionCommands = [
   // ---------------------------------------------------------------------------
   // Continuous distributions (16)
@@ -530,190 +529,10 @@ final List<Command> distributionCommands = [
       ExprValue(args.expr('dof')),
     ]),
   ),
-
-  // ---------------------------------------------------------------------------
-  // Distribution operations
-  // ---------------------------------------------------------------------------
-  Command(
-    name: 'pdf',
-    category: CommandCategory.distributions,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('dist', type: ParamType.distribution),
-        ParamSpec.positional('x', type: ParamType.any),
-      ],
-    ),
-    doc: 'Evaluates the probability density (PDF) or probability mass (PMF) of a distribution at x, returning a symbolic expression when x or parameters are symbolic.',
-    examples: [
-      'pdf(NormalDistribution(0, 1), x)',
-      'pdf(BinomialDistribution(10, 0.3), 4)',
-    ],
-    chipLabel: 'PDF',
-    appliesTo: (v) =>
-        v is DistributionValue && v.distribution != DistributionKind.wishart,
-    buildChipCall: (input, v) {
-      final d = v as DistributionValue;
-      if (d.family == DistributionFamily.multivariate) {
-        return 'pdf($input, [x, y])';
-      }
-      return 'pdf($input, x)';
-    },
-    run: (args, ctx) =>
-        _evalPdf(args.distribution('dist'), args.raw('x')! as CalcValue, ctx),
-  ),
-  Command(
-    name: 'logpdf',
-    category: CommandCategory.distributions,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('dist', type: ParamType.distribution),
-        ParamSpec.positional('x', type: ParamType.any),
-      ],
-    ),
-    doc: 'Evaluates the natural logarithm of the PDF or PMF of a distribution at x.',
-    examples: [
-      'logpdf(NormalDistribution(0, 1), x)',
-      'logpdf(PoissonDistribution(5), 3)',
-    ],
-    run: (args, ctx) => _evalLogPdf(
-      args.distribution('dist'),
-      args.raw('x')! as CalcValue,
-      ctx,
-    ),
-  ),
-  Command(
-    name: 'cdf',
-    category: CommandCategory.distributions,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('dist', type: ParamType.distribution),
-        ParamSpec.positional('x', type: ParamType.expr),
-      ],
-    ),
-    doc: 'Evaluates the cumulative distribution function P(X ≤ x), returning a symbolic expression when x or parameters are symbolic.',
-    examples: [
-      'cdf(NormalDistribution(0, 1), x)',
-      'cdf(BinomialDistribution(10, 0.3), 4)',
-    ],
-    chipLabel: 'CDF',
-    appliesTo: (v) =>
-        v is DistributionValue && v.family != DistributionFamily.multivariate,
-    buildChipCall: (input, _) => 'cdf($input, x)',
-    run: (args, ctx) =>
-        _evalCdf(args.distribution('dist'), args.expr('x'), ctx),
-  ),
-  Command(
-    name: 'survival',
-    category: CommandCategory.distributions,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('dist', type: ParamType.distribution),
-        ParamSpec.positional('x', type: ParamType.expr),
-      ],
-    ),
-    doc: 'Evaluates the survival (complementary CDF) function S(x) = P(X > x) = 1 - F(x).',
-    examples: [
-      'survival(ExponentialDistribution(2), x)',
-      'survival(NormalDistribution(0, 1), 1.96)',
-    ],
-    run: (args, ctx) =>
-        _evalSurvival(args.distribution('dist'), args.expr('x'), ctx),
-  ),
-  Command(
-    name: 'mode',
-    category: CommandCategory.distributions,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('dist', type: ParamType.distribution)],
-    ),
-    doc: 'Computes the mode (most likely value) of a probability distribution.',
-    examples: [
-      'mode(GammaDistribution(3, 2))',
-      'mode(NormalDistribution(mu, sigma))',
-    ],
-    run: (args, ctx) => _evalMode(args.distribution('dist'), ctx),
-  ),
-  Command(
-    name: 'skewness',
-    category: CommandCategory.distributions,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('dist', type: ParamType.distribution)],
-    ),
-    doc: 'Computes the skewness (standardized third central moment) of a distribution.',
-    examples: [
-      'skewness(ExponentialDistribution(2))',
-      'skewness(PoissonDistribution(lambda))',
-    ],
-    run: (args, ctx) => _evalSkewness(args.distribution('dist'), ctx),
-  ),
-  Command(
-    name: 'kurtosis',
-    category: CommandCategory.distributions,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('dist', type: ParamType.distribution)],
-    ),
-    doc: 'Computes the excess kurtosis of a probability distribution.',
-    examples: [
-      'kurtosis(NormalDistribution(0, 1))',
-      'kurtosis(ExponentialDistribution(2))',
-    ],
-    run: (args, ctx) => _evalKurtosis(args.distribution('dist'), ctx),
-  ),
-  Command(
-    name: 'sample',
-    category: CommandCategory.distributions,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('dist', type: ParamType.distribution),
-        ParamSpec.optional('n', type: ParamType.integer),
-      ],
-      named: [ParamSpec.named('seed', type: ParamType.integer)],
-    ),
-    doc: 'Draws one or n pseudo-random samples from a probability distribution (with optional integer seed).',
-    examples: [
-      'sample(NormalDistribution(0, 1), 5, seed: 42)',
-      'sample(BinomialDistribution(10, 0.5), 8, seed: 7)',
-    ],
-    chipLabel: 'Sample',
-    appliesTo: (v) => v is DistributionValue,
-    buildChipCall: (input, _) => 'sample($input, 10, seed: 42)',
-    run: (args, _) => _evalSample(
-      args.distribution('dist'),
-      count: args.intOrNull('n'),
-      seed: args.intOrNull('seed'),
-    ),
-  ),
-  Command(
-    name: 'fit',
-    category: CommandCategory.distributions,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional(
-          'distribution',
-          type: ParamType.string,
-          enumValues: _fittableDistributionNames,
-        ),
-        ParamSpec.positional('data', type: ParamType.any),
-      ],
-      named: [
-        ParamSpec.named('n', type: ParamType.integer),
-        ParamSpec.named('r', type: ParamType.number),
-      ],
-    ),
-    doc: 'Fits a named probability distribution to sample data via MLE or method of moments.',
-    examples: [
-      "fit('NormalDistribution', [1.1, 1.4, 0.9, 1.6, 1.2])",
-      "fit('ExponentialDistribution', [0.5, 1.2, 0.8, 2.1, 0.4])",
-    ],
-    run: (args, _) => _evalFit(
-      args.stringVal('distribution'),
-      args.raw('data')! as CalcValue,
-      n: args.intOrNull('n'),
-      r: args.doubleOrNull('r'),
-    ),
-  ),
 ];
 
-const List<String> _fittableDistributionNames = [
+/// Canonical names of distribution families supported by `fit(...)`.
+const List<String> fittableDistributionNames = [
   'NormalDistribution',
   'UniformDistribution',
   'ExponentialDistribution',
@@ -989,193 +808,12 @@ buildDistributionPlotSpec(
 }
 
 // -----------------------------------------------------------------------------
-// Constructor validation & instantiation
-// -----------------------------------------------------------------------------
-
-DistributionValue _makeDistribution(
-  DistributionKind kind,
-  List<CalcValue> params,
-) {
-  final distVal = DistributionValue(kind, params);
-  if (!_hasSymbolicParams(distVal)) {
-    // Validate domain constraints eagerly on concrete numeric parameters.
-    _instantiateDistribution(distVal);
-  }
-  return distVal;
-}
-
-bool _hasSymbolicParams(DistributionValue dist) {
-  for (final p in dist.params) {
-    switch (p) {
-      case ExprValue(:final expr):
-        if (expr.freeVariables.isNotEmpty) return true;
-      case VectorValue(:final vector):
-        for (var i = 0; i < vector.length; i++) {
-          if (vector.getUnchecked(i).freeVariables.isNotEmpty) return true;
-        }
-      case MatrixValue(:final matrix):
-        for (var r = 0; r < matrix.rowCount; r++) {
-          for (var c = 0; c < matrix.columnCount; c++) {
-            if (matrix.getUnchecked(r, c).freeVariables.isNotEmpty) return true;
-          }
-        }
-      default:
-        break;
-    }
-  }
-  return false;
-}
-
-bool _isRealExpr(Expr expr) => expr.anyNode((n) => n is RealNumber);
-
-double _paramDouble(DistributionValue d, int idx) {
-  final e = (d.params[idx] as ExprValue).expr;
-  return exprToDouble(e) ??
-      (throw ArgumentBindingException(
-        '${d.displayName} parameter ${idx + 1} must be a real number (got $e)',
-      ));
-}
-
-int _paramInt(DistributionValue d, int idx) {
-  final v = _paramDouble(d, idx);
-  if (!v.isFinite || v != v.truncateToDouble()) {
-    throw ArgumentBindingException(
-      '${d.displayName} parameter ${idx + 1} must be an integer (got $v)',
-    );
-  }
-  return v.toInt();
-}
-
-Vector<double> _paramDoubleVector(DistributionValue d, int idx) {
-  final vec = (d.params[idx] as VectorValue).vector;
-  return Vector<double>.generate(vec.length, (i) {
-    final e = vec.getUnchecked(i);
-    return exprToDouble(e) ??
-        (throw ArgumentBindingException(
-          '${d.displayName} vector entries must be real numbers (got $e)',
-        ));
-  }, type: DataType.float64);
-}
-
-Matrix<double> _paramDoubleMatrix(DistributionValue d, int idx) {
-  final mat = (d.params[idx] as MatrixValue).matrix;
-  return Matrix<double>.generate(mat.rowCount, mat.columnCount, (r, c) {
-    final e = mat.getUnchecked(r, c);
-    return exprToDouble(e) ??
-        (throw ArgumentBindingException(
-          '${d.displayName} matrix entries must be real numbers (got $e)',
-        ));
-  }, type: DataType.float64);
-}
-
-Object _instantiateDistribution(
-  DistributionValue d,
-) => switch (d.distribution) {
-  DistributionKind.normal => NormalDistribution(
-    _paramDouble(d, 0),
-    _paramDouble(d, 1),
-  ),
-  DistributionKind.uniform => UniformDistribution(
-    _paramDouble(d, 0),
-    _paramDouble(d, 1),
-  ),
-  DistributionKind.exponential => ExponentialDistribution(_paramDouble(d, 0)),
-  DistributionKind.gamma => GammaDistribution(
-    _paramDouble(d, 0),
-    _paramDouble(d, 1),
-  ),
-  DistributionKind.inverseGamma => InverseGammaDistribution(
-    _paramDouble(d, 0),
-    _paramDouble(d, 1),
-  ),
-  DistributionKind.beta => BetaDistribution(
-    _paramDouble(d, 0),
-    _paramDouble(d, 1),
-  ),
-  DistributionKind.chiSquared => ChiSquaredDistribution(_paramDouble(d, 0)),
-  DistributionKind.student => StudentDistribution(_paramDouble(d, 0)),
-  DistributionKind.f => FDistribution(_paramDouble(d, 0), _paramDouble(d, 1)),
-  DistributionKind.logNormal => LogNormalDistribution(
-    _paramDouble(d, 0),
-    _paramDouble(d, 1),
-  ),
-  DistributionKind.weibull => WeibullDistribution(
-    _paramDouble(d, 0),
-    _paramDouble(d, 1),
-  ),
-  DistributionKind.cauchy => CauchyDistribution(
-    _paramDouble(d, 0),
-    _paramDouble(d, 1),
-  ),
-  DistributionKind.laplace => LaplaceDistribution(
-    _paramDouble(d, 0),
-    _paramDouble(d, 1),
-  ),
-  DistributionKind.logistic => LogisticDistribution(
-    _paramDouble(d, 0),
-    _paramDouble(d, 1),
-  ),
-  DistributionKind.pareto => ParetoDistribution(
-    _paramDouble(d, 0),
-    _paramDouble(d, 1),
-  ),
-  DistributionKind.degenerate => DegenerateDistribution(_paramDouble(d, 0)),
-  DistributionKind.bernoulli => BernoulliDistribution(_paramDouble(d, 0)),
-  DistributionKind.binomial => BinomialDistribution(
-    _paramInt(d, 0),
-    _paramDouble(d, 1),
-  ),
-  DistributionKind.poisson => PoissonDistribution(_paramDouble(d, 0)),
-  DistributionKind.geometric => GeometricDistribution(_paramDouble(d, 0)),
-  DistributionKind.negativeBinomial => NegativeBinomialDistribution(
-    _paramDouble(d, 0),
-    _paramDouble(d, 1),
-  ),
-  DistributionKind.hypergeometric => HypergeometricDistribution(
-    _paramInt(d, 0),
-    _paramInt(d, 1),
-    _paramInt(d, 2),
-  ),
-  DistributionKind.discreteUniform => DiscreteUniformDistribution(
-    _paramInt(d, 0),
-    _paramInt(d, 1),
-  ),
-  DistributionKind.categorical => CategoricalDistribution([
-    for (var i = 0; i < _paramDoubleVector(d, 0).length; i++)
-      _paramDoubleVector(d, 0)[i],
-  ]),
-  DistributionKind.rademacher => const RademacherDistribution(),
-  DistributionKind.multivariateNormal => MultivariateNormalDistribution(
-    _paramDoubleVector(d, 0),
-    _paramDoubleMatrix(d, 1),
-  ),
-  DistributionKind.multivariateStudent => MultivariateStudentDistribution(
-    _paramDoubleVector(d, 0),
-    _paramDoubleMatrix(d, 1),
-    _paramDouble(d, 2),
-  ),
-  DistributionKind.dirichlet => DirichletDistribution(_paramDoubleVector(d, 0)),
-  DistributionKind.multinomial => MultinomialDistribution(
-    _paramInt(d, 0),
-    _paramDoubleVector(d, 1),
-  ),
-  DistributionKind.wishart => WishartDistribution(
-    _paramDoubleMatrix(d, 0),
-    _paramDouble(d, 1),
-  ),
-};
-
-Distribution<num> _instantiateUnivariate(DistributionValue d) =>
-    _instantiateDistribution(d) as Distribution<num>;
-
-WishartDistribution _instantiateWishart(DistributionValue d) =>
-    _instantiateDistribution(d) as WishartDistribution;
-
-// -----------------------------------------------------------------------------
 // Evaluation of pdf, logpdf, cdf, survival, mode, skewness, kurtosis, sample, fit
 // -----------------------------------------------------------------------------
 
-CalcValue _evalPdf(
+/// Evaluates the probability density (PDF) or probability mass (PMF) of [dist]
+/// at [xVal].
+CalcValue evalDistributionPdf(
   DistributionValue dist,
   CalcValue xVal,
   EvaluatorContext ctx,
@@ -1218,7 +856,8 @@ CalcValue _evalPdf(
   return ExprValue(_doubleToExpr(_evalUnivariateProb(concrete, xv)));
 }
 
-CalcValue _evalLogPdf(
+/// Evaluates the natural logarithm of the PDF or PMF of [dist] at [xVal].
+CalcValue evalDistributionLogPdf(
   DistributionValue dist,
   CalcValue xVal,
   EvaluatorContext ctx,
@@ -1258,73 +897,12 @@ CalcValue _evalLogPdf(
   return ExprValue(_doubleToExpr(_evalUnivariateLogProb(concrete, xv)));
 }
 
-CalcValue _evalMultivariatePdf(
+/// Evaluates the cumulative distribution function `P(X <= x)` of [dist].
+CalcValue evalDistributionCdf(
   DistributionValue dist,
-  CalcValue xVal,
-  EvaluatorContext ctx, {
-  required bool isLog,
-}) {
-  if (dist.distribution == DistributionKind.wishart) {
-    if (xVal is! MatrixValue) {
-      throw ArgumentBindingException(
-        '${isLog ? 'logpdf' : 'pdf'}(WishartDistribution, X) expects a matrix X (got ${xVal.kind})',
-      );
-    }
-    final w = _instantiateWishart(dist);
-    final mat = _exprMatrixToDouble(xVal.matrix, 'X');
-    final res = isLog ? w.logProbability(mat) : w.probability(mat);
-    return ExprValue(_doubleToExpr(res));
-  }
-
-  final exprs = valueToExprList(xVal);
-  final hasSym =
-      _hasSymbolicParams(dist) || exprs.any((e) => e.freeVariables.isNotEmpty);
-
-  if (hasSym) {
-    final sym = isLog
-        ? _symbolicMultivariateLogPdf(dist, exprs, ctx)
-        : _symbolicMultivariatePdf(dist, exprs, ctx);
-    if (sym == null) {
-      throw ArgumentBindingException(
-        'No symbolic ${isLog ? 'log-PDF' : 'PDF'} formula for ${dist.displayName}; supply numeric parameters and point.',
-      );
-    }
-    return ExprValue(sym.simplify(assumptions: ctx.assumptions));
-  }
-
-  final concrete = _instantiateDistribution(dist);
-  final opName = isLog ? 'logpdf' : 'pdf';
-  if (concrete is MultivariateDistribution<double>) {
-    final vec = Vector<double>.fromList([
-      for (final e in exprs)
-        _requireRealDouble(e, '$opName(${dist.displayName}, x)'),
-    ], type: DataType.float64);
-    final res = isLog
-        ? concrete.logProbability(vec)
-        : concrete.probability(vec);
-    return ExprValue(_doubleToExpr(res));
-  }
-  if (concrete is MultivariateDistribution<int>) {
-    final ints = <int>[];
-    for (final e in exprs) {
-      final v = _requireRealDouble(e, '$opName(${dist.displayName}, x)');
-      if (v != v.truncateToDouble()) {
-        return ExprValue(isLog ? -Constant.infinity : IntegerNumber.zero);
-      }
-      ints.add(v.toInt());
-    }
-    final vec = Vector<int>.fromList(ints, type: DataType.int64);
-    final res = isLog
-        ? concrete.logProbability(vec)
-        : concrete.probability(vec);
-    return ExprValue(_doubleToExpr(res));
-  }
-  throw ArgumentBindingException(
-    'Unsupported distribution ${dist.displayName}',
-  );
-}
-
-CalcValue _evalCdf(DistributionValue dist, Expr x, EvaluatorContext ctx) {
+  Expr x,
+  EvaluatorContext ctx,
+) {
   if (dist.family == DistributionFamily.multivariate) {
     throw ArgumentBindingException(
       'cdf() is only defined for univariate distributions (got ${dist.displayName})',
@@ -1356,7 +934,12 @@ CalcValue _evalCdf(DistributionValue dist, Expr x, EvaluatorContext ctx) {
   return ExprValue(_doubleToExpr(_evalUnivariateCdf(concrete, xv)));
 }
 
-CalcValue _evalSurvival(DistributionValue dist, Expr x, EvaluatorContext ctx) {
+/// Evaluates the survival function `S(x) = P(X > x) = 1 - F(x)` of [dist].
+CalcValue evalDistributionSurvival(
+  DistributionValue dist,
+  Expr x,
+  EvaluatorContext ctx,
+) {
   if (dist.family == DistributionFamily.multivariate) {
     throw ArgumentBindingException(
       'survival() is only defined for univariate distributions (got ${dist.displayName})',
@@ -1388,7 +971,8 @@ CalcValue _evalSurvival(DistributionValue dist, Expr x, EvaluatorContext ctx) {
   return ExprValue(_doubleToExpr(_evalUnivariateSurvival(concrete, xv)));
 }
 
-CalcValue _evalMode(DistributionValue dist, EvaluatorContext ctx) {
+/// Computes the mode (most likely value) of [dist].
+CalcValue evalDistributionMode(DistributionValue dist, EvaluatorContext ctx) {
   if (dist.distribution == DistributionKind.wishart) {
     final w = _instantiateWishart(dist);
     return MatrixValue(_doubleMatrixToExpr(w.mode));
@@ -1406,7 +990,11 @@ CalcValue _evalMode(DistributionValue dist, EvaluatorContext ctx) {
   return ExprValue(_doubleToExpr(concrete.mode));
 }
 
-CalcValue _evalSkewness(DistributionValue dist, EvaluatorContext ctx) {
+/// Computes the theoretical skewness of [dist].
+CalcValue evalDistributionSkewness(
+  DistributionValue dist,
+  EvaluatorContext ctx,
+) {
   if (dist.family == DistributionFamily.multivariate) {
     throw ArgumentBindingException(
       'skewness() is only defined for univariate distributions (got ${dist.displayName})',
@@ -1420,7 +1008,11 @@ CalcValue _evalSkewness(DistributionValue dist, EvaluatorContext ctx) {
   return ExprValue(_doubleToExpr(concrete.skewness));
 }
 
-CalcValue _evalKurtosis(DistributionValue dist, EvaluatorContext ctx) {
+/// Computes the theoretical excess kurtosis of [dist].
+CalcValue evalDistributionKurtosis(
+  DistributionValue dist,
+  EvaluatorContext ctx,
+) {
   if (dist.family == DistributionFamily.multivariate) {
     throw ArgumentBindingException(
       'kurtosis() is only defined for univariate distributions (got ${dist.displayName})',
@@ -1434,7 +1026,12 @@ CalcValue _evalKurtosis(DistributionValue dist, EvaluatorContext ctx) {
   return ExprValue(_doubleToExpr(concrete.excessKurtosis));
 }
 
-CalcValue _evalSample(DistributionValue dist, {int? count, int? seed}) {
+/// Draws one or [count] pseudo-random samples from [dist].
+CalcValue evalDistributionSample(
+  DistributionValue dist, {
+  int? count,
+  int? seed,
+}) {
   if (_hasSymbolicParams(dist)) {
     throw ArgumentBindingException(
       'Cannot sample from ${dist.displayName} with symbolic parameters; supply numeric parameters.',
@@ -1512,7 +1109,13 @@ CalcValue _evalSample(DistributionValue dist, {int? count, int? seed}) {
   throw ArgumentBindingException('Cannot sample from ${dist.displayName}');
 }
 
-CalcValue _evalFit(String name, CalcValue dataVal, {int? n, double? r}) {
+/// Fits the named distribution [name] to sample data [dataVal].
+CalcValue evalDistributionFit(
+  String name,
+  CalcValue dataVal, {
+  int? n,
+  double? r,
+}) {
   List<double> doubles() => valueToDoubleList(dataVal);
   List<int> ints() => [
     for (final v in doubles())
@@ -1724,6 +1327,255 @@ CalcValue _evalFit(String name, CalcValue dataVal, {int? n, double? r}) {
     }(),
     _ => throw ArgumentBindingException("Unsupported fit target '$name'"),
   };
+}
+
+// -----------------------------------------------------------------------------
+// Constructor validation, instantiation & multivariate PDF helper
+// -----------------------------------------------------------------------------
+
+DistributionValue _makeDistribution(
+  DistributionKind kind,
+  List<CalcValue> params,
+) {
+  final distVal = DistributionValue(kind, params);
+  if (!_hasSymbolicParams(distVal)) {
+    // Validate domain constraints eagerly on concrete numeric parameters.
+    _instantiateDistribution(distVal);
+  }
+  return distVal;
+}
+
+bool _hasSymbolicParams(DistributionValue dist) {
+  for (final p in dist.params) {
+    switch (p) {
+      case ExprValue(:final expr):
+        if (expr.freeVariables.isNotEmpty) return true;
+      case VectorValue(:final vector):
+        for (var i = 0; i < vector.length; i++) {
+          if (vector.getUnchecked(i).freeVariables.isNotEmpty) return true;
+        }
+      case MatrixValue(:final matrix):
+        for (var r = 0; r < matrix.rowCount; r++) {
+          for (var c = 0; c < matrix.columnCount; c++) {
+            if (matrix.getUnchecked(r, c).freeVariables.isNotEmpty) return true;
+          }
+        }
+      default:
+        break;
+    }
+  }
+  return false;
+}
+
+bool _isRealExpr(Expr expr) => expr.anyNode((n) => n is RealNumber);
+
+double _paramDouble(DistributionValue d, int idx) {
+  final e = (d.params[idx] as ExprValue).expr;
+  return exprToDouble(e) ??
+      (throw ArgumentBindingException(
+        '${d.displayName} parameter ${idx + 1} must be a real number (got $e)',
+      ));
+}
+
+int _paramInt(DistributionValue d, int idx) {
+  final v = _paramDouble(d, idx);
+  if (!v.isFinite || v != v.truncateToDouble()) {
+    throw ArgumentBindingException(
+      '${d.displayName} parameter ${idx + 1} must be an integer (got $v)',
+    );
+  }
+  return v.toInt();
+}
+
+Vector<double> _paramDoubleVector(DistributionValue d, int idx) {
+  final vec = (d.params[idx] as VectorValue).vector;
+  return Vector<double>.generate(vec.length, (i) {
+    final e = vec.getUnchecked(i);
+    return exprToDouble(e) ??
+        (throw ArgumentBindingException(
+          '${d.displayName} vector entries must be real numbers (got $e)',
+        ));
+  }, type: DataType.float64);
+}
+
+Matrix<double> _paramDoubleMatrix(DistributionValue d, int idx) {
+  final mat = (d.params[idx] as MatrixValue).matrix;
+  return Matrix<double>.generate(mat.rowCount, mat.columnCount, (r, c) {
+    final e = mat.getUnchecked(r, c);
+    return exprToDouble(e) ??
+        (throw ArgumentBindingException(
+          '${d.displayName} matrix entries must be real numbers (got $e)',
+        ));
+  }, type: DataType.float64);
+}
+
+Object _instantiateDistribution(
+  DistributionValue d,
+) => switch (d.distribution) {
+  DistributionKind.normal => NormalDistribution(
+    _paramDouble(d, 0),
+    _paramDouble(d, 1),
+  ),
+  DistributionKind.uniform => UniformDistribution(
+    _paramDouble(d, 0),
+    _paramDouble(d, 1),
+  ),
+  DistributionKind.exponential => ExponentialDistribution(_paramDouble(d, 0)),
+  DistributionKind.gamma => GammaDistribution(
+    _paramDouble(d, 0),
+    _paramDouble(d, 1),
+  ),
+  DistributionKind.inverseGamma => InverseGammaDistribution(
+    _paramDouble(d, 0),
+    _paramDouble(d, 1),
+  ),
+  DistributionKind.beta => BetaDistribution(
+    _paramDouble(d, 0),
+    _paramDouble(d, 1),
+  ),
+  DistributionKind.chiSquared => ChiSquaredDistribution(_paramDouble(d, 0)),
+  DistributionKind.student => StudentDistribution(_paramDouble(d, 0)),
+  DistributionKind.f => FDistribution(_paramDouble(d, 0), _paramDouble(d, 1)),
+  DistributionKind.logNormal => LogNormalDistribution(
+    _paramDouble(d, 0),
+    _paramDouble(d, 1),
+  ),
+  DistributionKind.weibull => WeibullDistribution(
+    _paramDouble(d, 0),
+    _paramDouble(d, 1),
+  ),
+  DistributionKind.cauchy => CauchyDistribution(
+    _paramDouble(d, 0),
+    _paramDouble(d, 1),
+  ),
+  DistributionKind.laplace => LaplaceDistribution(
+    _paramDouble(d, 0),
+    _paramDouble(d, 1),
+  ),
+  DistributionKind.logistic => LogisticDistribution(
+    _paramDouble(d, 0),
+    _paramDouble(d, 1),
+  ),
+  DistributionKind.pareto => ParetoDistribution(
+    _paramDouble(d, 0),
+    _paramDouble(d, 1),
+  ),
+  DistributionKind.degenerate => DegenerateDistribution(_paramDouble(d, 0)),
+  DistributionKind.bernoulli => BernoulliDistribution(_paramDouble(d, 0)),
+  DistributionKind.binomial => BinomialDistribution(
+    _paramInt(d, 0),
+    _paramDouble(d, 1),
+  ),
+  DistributionKind.poisson => PoissonDistribution(_paramDouble(d, 0)),
+  DistributionKind.geometric => GeometricDistribution(_paramDouble(d, 0)),
+  DistributionKind.negativeBinomial => NegativeBinomialDistribution(
+    _paramDouble(d, 0),
+    _paramDouble(d, 1),
+  ),
+  DistributionKind.hypergeometric => HypergeometricDistribution(
+    _paramInt(d, 0),
+    _paramInt(d, 1),
+    _paramInt(d, 2),
+  ),
+  DistributionKind.discreteUniform => DiscreteUniformDistribution(
+    _paramInt(d, 0),
+    _paramInt(d, 1),
+  ),
+  DistributionKind.categorical => CategoricalDistribution([
+    for (var i = 0; i < _paramDoubleVector(d, 0).length; i++)
+      _paramDoubleVector(d, 0)[i],
+  ]),
+  DistributionKind.rademacher => const RademacherDistribution(),
+  DistributionKind.multivariateNormal => MultivariateNormalDistribution(
+    _paramDoubleVector(d, 0),
+    _paramDoubleMatrix(d, 1),
+  ),
+  DistributionKind.multivariateStudent => MultivariateStudentDistribution(
+    _paramDoubleVector(d, 0),
+    _paramDoubleMatrix(d, 1),
+    _paramDouble(d, 2),
+  ),
+  DistributionKind.dirichlet => DirichletDistribution(_paramDoubleVector(d, 0)),
+  DistributionKind.multinomial => MultinomialDistribution(
+    _paramInt(d, 0),
+    _paramDoubleVector(d, 1),
+  ),
+  DistributionKind.wishart => WishartDistribution(
+    _paramDoubleMatrix(d, 0),
+    _paramDouble(d, 1),
+  ),
+};
+
+Distribution<num> _instantiateUnivariate(DistributionValue d) =>
+    _instantiateDistribution(d) as Distribution<num>;
+
+WishartDistribution _instantiateWishart(DistributionValue d) =>
+    _instantiateDistribution(d) as WishartDistribution;
+
+CalcValue _evalMultivariatePdf(
+  DistributionValue dist,
+  CalcValue xVal,
+  EvaluatorContext ctx, {
+  required bool isLog,
+}) {
+  if (dist.distribution == DistributionKind.wishart) {
+    if (xVal is! MatrixValue) {
+      throw ArgumentBindingException(
+        '${isLog ? 'logpdf' : 'pdf'}(WishartDistribution, X) expects a matrix X (got ${xVal.kind})',
+      );
+    }
+    final w = _instantiateWishart(dist);
+    final mat = _exprMatrixToDouble(xVal.matrix, 'X');
+    final res = isLog ? w.logProbability(mat) : w.probability(mat);
+    return ExprValue(_doubleToExpr(res));
+  }
+
+  final exprs = valueToExprList(xVal);
+  final hasSym =
+      _hasSymbolicParams(dist) || exprs.any((e) => e.freeVariables.isNotEmpty);
+
+  if (hasSym) {
+    final sym = isLog
+        ? _symbolicMultivariateLogPdf(dist, exprs, ctx)
+        : _symbolicMultivariatePdf(dist, exprs, ctx);
+    if (sym == null) {
+      throw ArgumentBindingException(
+        'No symbolic ${isLog ? 'log-PDF' : 'PDF'} formula for ${dist.displayName}; supply numeric parameters and point.',
+      );
+    }
+    return ExprValue(sym.simplify(assumptions: ctx.assumptions));
+  }
+
+  final concrete = _instantiateDistribution(dist);
+  final opName = isLog ? 'logpdf' : 'pdf';
+  if (concrete is MultivariateDistribution<double>) {
+    final vec = Vector<double>.fromList([
+      for (final e in exprs)
+        _requireRealDouble(e, '$opName(${dist.displayName}, x)'),
+    ], type: DataType.float64);
+    final res = isLog
+        ? concrete.logProbability(vec)
+        : concrete.probability(vec);
+    return ExprValue(_doubleToExpr(res));
+  }
+  if (concrete is MultivariateDistribution<int>) {
+    final ints = <int>[];
+    for (final e in exprs) {
+      final v = _requireRealDouble(e, '$opName(${dist.displayName}, x)');
+      if (v != v.truncateToDouble()) {
+        return ExprValue(isLog ? -Constant.infinity : IntegerNumber.zero);
+      }
+      ints.add(v.toInt());
+    }
+    final vec = Vector<int>.fromList(ints, type: DataType.int64);
+    final res = isLog
+        ? concrete.logProbability(vec)
+        : concrete.probability(vec);
+    return ExprValue(_doubleToExpr(res));
+  }
+  throw ArgumentBindingException(
+    'Unsupported distribution ${dist.displayName}',
+  );
 }
 
 // -----------------------------------------------------------------------------

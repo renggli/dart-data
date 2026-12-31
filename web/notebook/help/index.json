@@ -18,7 +18,7 @@
       "id": "distributions",
       "label": "Distributions",
       "file": "help/distributions.json",
-      "description": "Continuous, discrete, and multivariate probability distributions with symbolic densities, CDFs, moments, sampling, and fitting."
+      "description": "Continuous, discrete, and multivariate probability distribution constructors."
     },
     {
       "id": "plot",
@@ -42,7 +42,7 @@
       "id": "stats",
       "label": "Statistics",
       "file": "help/stats.json",
-      "description": "Descriptive statistics, quantiles, correlation, covariance, hypothesis tests, and ordinary least-squares regression."
+      "description": "Descriptive statistics, moments, densities, CDFs, quantiles, sampling, fitting, hypothesis tests, and linear regression."
     },
     {
       "id": "data",

@@ -274,4 +274,223 @@ final List<Command> statsCommands = [
       );
     },
   ),
+  Command(
+    name: 'mode',
+    category: CommandCategory.stats,
+    signature: const FunctionSignature(
+      positional: [ParamSpec.positional('dist', type: ParamType.distribution)],
+    ),
+    doc: 'Computes the mode (most likely value) of a probability distribution.',
+    examples: [
+      'mode(GammaDistribution(3, 2))',
+      'mode(NormalDistribution(mu, sigma))',
+    ],
+    run: (args, ctx) => evalDistributionMode(args.distribution('dist'), ctx),
+  ),
+  Command(
+    name: 'skewness',
+    category: CommandCategory.stats,
+    signature: const FunctionSignature(
+      positional: [ParamSpec.positional('data', type: ParamType.any)],
+      named: [
+        ParamSpec.named(
+          'population',
+          type: ParamType.boolean,
+          defaultValue: false,
+        ),
+      ],
+    ),
+    doc: 'Computes sample/population skewness of a vector/list or the theoretical skewness of a distribution.',
+    examples: [
+      'skewness([1, 2, 2, 3, 10])',
+      'skewness(ExponentialDistribution(2))',
+      'skewness(PoissonDistribution(lambda))',
+    ],
+    run: (args, ctx) {
+      final raw = args.raw('data')! as CalcValue;
+      if (raw is DistributionValue) return evalDistributionSkewness(raw, ctx);
+      final val = skewness(
+        valueToDoubleList(raw),
+        bias: args.boolVal('population', fallback: false),
+      );
+      return ExprValue(
+        val.isNaN ? Constant.undefined : RealNumber.fromDouble(val),
+      );
+    },
+  ),
+  Command(
+    name: 'kurtosis',
+    category: CommandCategory.stats,
+    signature: const FunctionSignature(
+      positional: [ParamSpec.positional('data', type: ParamType.any)],
+      named: [
+        ParamSpec.named(
+          'population',
+          type: ParamType.boolean,
+          defaultValue: false,
+        ),
+      ],
+    ),
+    doc: 'Computes sample/population excess kurtosis of a vector/list or the theoretical excess kurtosis of a distribution.',
+    examples: [
+      'kurtosis([1, 2, 3, 4, 10])',
+      'kurtosis(NormalDistribution(0, 1))',
+      'kurtosis(ExponentialDistribution(2))',
+    ],
+    run: (args, ctx) {
+      final raw = args.raw('data')! as CalcValue;
+      if (raw is DistributionValue) return evalDistributionKurtosis(raw, ctx);
+      final val = kurtosis(
+        valueToDoubleList(raw),
+        bias: args.boolVal('population', fallback: false),
+      );
+      return ExprValue(
+        val.isNaN ? Constant.undefined : RealNumber.fromDouble(val),
+      );
+    },
+  ),
+  Command(
+    name: 'pdf',
+    category: CommandCategory.stats,
+    signature: const FunctionSignature(
+      positional: [
+        ParamSpec.positional('dist', type: ParamType.distribution),
+        ParamSpec.positional('x', type: ParamType.any),
+      ],
+    ),
+    doc: 'Evaluates the probability density (PDF) or probability mass (PMF) of a distribution at x, returning a symbolic expression when x or parameters are symbolic.',
+    examples: [
+      'pdf(NormalDistribution(0, 1), x)',
+      'pdf(BinomialDistribution(10, 0.3), 4)',
+    ],
+    chipLabel: 'PDF',
+    appliesTo: (v) =>
+        v is DistributionValue && v.distribution != DistributionKind.wishart,
+    buildChipCall: (input, v) {
+      final d = v as DistributionValue;
+      if (d.family == DistributionFamily.multivariate) {
+        return 'pdf($input, [x, y])';
+      }
+      return 'pdf($input, x)';
+    },
+    run: (args, ctx) => evalDistributionPdf(
+      args.distribution('dist'),
+      args.raw('x')! as CalcValue,
+      ctx,
+    ),
+  ),
+  Command(
+    name: 'logpdf',
+    category: CommandCategory.stats,
+    signature: const FunctionSignature(
+      positional: [
+        ParamSpec.positional('dist', type: ParamType.distribution),
+        ParamSpec.positional('x', type: ParamType.any),
+      ],
+    ),
+    doc: 'Evaluates the natural logarithm of the PDF or PMF of a distribution at x.',
+    examples: [
+      'logpdf(NormalDistribution(0, 1), x)',
+      'logpdf(PoissonDistribution(5), 3)',
+    ],
+    run: (args, ctx) => evalDistributionLogPdf(
+      args.distribution('dist'),
+      args.raw('x')! as CalcValue,
+      ctx,
+    ),
+  ),
+  Command(
+    name: 'cdf',
+    category: CommandCategory.stats,
+    signature: const FunctionSignature(
+      positional: [
+        ParamSpec.positional('dist', type: ParamType.distribution),
+        ParamSpec.positional('x', type: ParamType.expr),
+      ],
+    ),
+    doc: 'Evaluates the cumulative distribution function P(X ≤ x), returning a symbolic expression when x or parameters are symbolic.',
+    examples: [
+      'cdf(NormalDistribution(0, 1), x)',
+      'cdf(BinomialDistribution(10, 0.3), 4)',
+    ],
+    chipLabel: 'CDF',
+    appliesTo: (v) =>
+        v is DistributionValue && v.family != DistributionFamily.multivariate,
+    buildChipCall: (input, _) => 'cdf($input, x)',
+    run: (args, ctx) =>
+        evalDistributionCdf(args.distribution('dist'), args.expr('x'), ctx),
+  ),
+  Command(
+    name: 'survival',
+    category: CommandCategory.stats,
+    signature: const FunctionSignature(
+      positional: [
+        ParamSpec.positional('dist', type: ParamType.distribution),
+        ParamSpec.positional('x', type: ParamType.expr),
+      ],
+    ),
+    doc: 'Evaluates the survival (complementary CDF) function S(x) = P(X > x) = 1 - F(x).',
+    examples: [
+      'survival(ExponentialDistribution(2), x)',
+      'survival(NormalDistribution(0, 1), 1.96)',
+    ],
+    run: (args, ctx) => evalDistributionSurvival(
+      args.distribution('dist'),
+      args.expr('x'),
+      ctx,
+    ),
+  ),
+  Command(
+    name: 'sample',
+    category: CommandCategory.stats,
+    signature: const FunctionSignature(
+      positional: [
+        ParamSpec.positional('dist', type: ParamType.distribution),
+        ParamSpec.optional('n', type: ParamType.integer),
+      ],
+      named: [ParamSpec.named('seed', type: ParamType.integer)],
+    ),
+    doc: 'Draws one or n pseudo-random samples from a probability distribution (with optional integer seed).',
+    examples: [
+      'sample(NormalDistribution(0, 1), 5, seed: 42)',
+      'sample(BinomialDistribution(10, 0.5), 8, seed: 7)',
+    ],
+    chipLabel: 'Sample',
+    appliesTo: (v) => v is DistributionValue,
+    buildChipCall: (input, _) => 'sample($input, 10, seed: 42)',
+    run: (args, _) => evalDistributionSample(
+      args.distribution('dist'),
+      count: args.intOrNull('n'),
+      seed: args.intOrNull('seed'),
+    ),
+  ),
+  Command(
+    name: 'fit',
+    category: CommandCategory.stats,
+    signature: const FunctionSignature(
+      positional: [
+        ParamSpec.positional(
+          'distribution',
+          type: ParamType.string,
+          enumValues: fittableDistributionNames,
+        ),
+        ParamSpec.positional('data', type: ParamType.any),
+      ],
+      named: [
+        ParamSpec.named('n', type: ParamType.integer),
+        ParamSpec.named('r', type: ParamType.number),
+      ],
+    ),
+    doc: 'Fits a named probability distribution to sample data via MLE or method of moments.',
+    examples: [
+      "fit('NormalDistribution', [1.1, 1.4, 0.9, 1.6, 1.2])",
+      "fit('ExponentialDistribution', [0.5, 1.2, 0.8, 2.1, 0.4])",
+    ],
+    run: (args, _) => evalDistributionFit(
+      args.stringVal('distribution'),
+      args.raw('data')! as CalcValue,
+      n: args.intOrNull('n'),
+      r: args.doubleOrNull('r'),
+    ),
+  ),
 ];
