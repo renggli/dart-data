@@ -51,6 +51,9 @@
 ///   ([IterativeMethod.conjugateGradient], [IterativeMethod.gmres],
 ///   [IterativeMethod.biCgStab], [IterativeMethod.minres], and
 ///   [IterativeMethod.lsqr]) with optional preconditioning and damping.
+/// - [eigs] and [svds]: Matrix-free partial eigensolver (thick-restart Lanczos
+///   and Implicitly Restarted Arnoldi) and truncated SVD (IRLBA) over arbitrary
+///   [LinearOperator]s.
 /// - [solveTridiagonal]: Fast `O(n)` Thomas algorithm for tridiagonal
 ///   systems.
 ///
@@ -92,6 +95,7 @@
 /// @docImport 'src/linear/projection.dart';
 /// @docImport 'src/linear/solvers/iterative.dart';
 /// @docImport 'src/linear/solvers/preconditioner.dart';
+/// @docImport 'src/linear/solvers/sparse_eigen.dart';
 /// @docImport 'src/linear/solvers/tridiagonal.dart';
 /// @docImport 'src/linear/sparse/coo_matrix.dart';
 /// @docImport 'src/linear/sparse/csc_matrix.dart';
@@ -127,6 +131,7 @@ export 'src/linear/operator.dart';
 export 'src/linear/projection.dart';
 export 'src/linear/solvers/iterative.dart';
 export 'src/linear/solvers/preconditioner.dart';
+export 'src/linear/solvers/sparse_eigen.dart';
 export 'src/linear/solvers/tridiagonal.dart';
 export 'src/linear/sparse/coo_matrix.dart';
 export 'src/linear/sparse/csc_matrix.dart';
