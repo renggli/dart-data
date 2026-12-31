@@ -589,10 +589,41 @@ final class MarkdownParser {
       ).map4((_, _, title, _) => title),
     ].toChoiceParser();
 
+    final escaped = seq2(char(r'\'), any()).map2((_, c) => MdText(c));
+    final plainChar = any().map(MdText.new);
+
+    final linkLabelPart = undefined<List<MdInline>>();
+    final bracketedLabel = seq3(char('['), linkLabelPart.star(), char(']'))
+        .map3(
+          (_, parts, _) => <MdInline>[
+            const MdText('['),
+            for (final part in parts) ...part,
+            const MdText(']'),
+          ],
+        );
+    final labelInline = <Parser<MdInline>>[
+      escaped,
+      codeSpan,
+      interpolation,
+      inlineMath,
+      boldStar,
+      boldUnder,
+      strike,
+      italicStar,
+      italicUnder,
+      noneOf('[]').map(MdText.new),
+    ].toChoiceParser();
+    linkLabelPart.set(
+      <Parser<List<MdInline>>>[
+        bracketedLabel,
+        labelInline.map((node) => [node]),
+      ].toChoiceParser(),
+    );
+
     final link =
         seq9(
           char('['),
-          seq2(char(']').not(), inline).map2((_, node) => node).plus(),
+          linkLabelPart.plus().map((parts) => [for (final p in parts) ...p]),
           char(']'),
           char('('),
           pattern(' \t').star(),
@@ -602,7 +633,7 @@ final class MarkdownParser {
           char(')'),
         ).map9(
           (_, label, _, _, _, url, title, _, _) =>
-              MdLink(label, url, title: title),
+              MdLink(_coalesceText(label), url, title: title),
         );
 
     final autolink =
@@ -621,9 +652,6 @@ final class MarkdownParser {
           final display = url.startsWith('mailto:') ? url.substring(7) : url;
           return MdLink([MdText(display)], url);
         });
-
-    final escaped = seq2(char(r'\'), any()).map2((_, c) => MdText(c));
-    final plainChar = any().map(MdText.new);
 
     inline.set(
       <Parser<MdInline>>[

@@ -12,6 +12,7 @@ import '../../../web/notebook/src/model/export.dart';
 import '../../../web/notebook/src/model/notebook.dart';
 import '../../../web/notebook/src/model/plot_svg.dart';
 import '../../../web/notebook/src/model/value.dart';
+import '../../../web/notebook/src/ui/highlighter.dart';
 import '../../../web/notebook/src/ui/markdown_render.dart';
 import '../../../web/shared/graph/model/dataset_2d.dart';
 import '../../../web/shared/graph/model/dataset_3d.dart';
@@ -849,6 +850,37 @@ diff(sin(x), x)
       check(latex).contains(r'\subsection{My Section}\label{my-section}');
       check(latex).contains(r'\hyperref[my-section]{encoded}');
       check(latex).contains(r'\hyperref[foobar]{brackets}');
+    });
+
+    test('supports balanced brackets inside Markdown link labels and highlights them', () {
+      const md =
+          'Compare [the calculation in r[1]](#r[1]), [**bold** r[2]](#r2), and [x] with [Dart](https://dart.dev).';
+      final links = MarkdownParser.parseInlines(md)
+          .whereType<MdLink>()
+          .toList();
+      check(links.length).equals(3);
+      check(MarkdownParser.plainTextOf(links[0].label))
+          .equals('the calculation in r[1]');
+      check(links[0].url).equals('#r[1]');
+      check(MarkdownParser.plainTextOf(links[1].label)).equals('bold r[2]');
+      check(links[1].url).equals('#r2');
+      check(MarkdownParser.plainTextOf(links[2].label)).equals('Dart');
+      check(links[2].url).equals('https://dart.dev');
+
+      final html = MarkdownRenderer.renderToHtml(md, NotebookDocument());
+      check(html).contains(
+        '<a href="#r[1]" class="nb-link nb-link-internal" data-nb-anchor="r[1]">the calculation in r[1]</a>',
+      );
+      check(html).contains(
+        '<a href="https://dart.dev" target="_blank" rel="noopener noreferrer" class="nb-link nb-link-external">Dart</a>',
+      );
+
+      final highlighted = SyntaxHighlighter.highlightMarkdownHtml(
+        'Compare [the calculation in r[1]](#r[1]).',
+      );
+      check(highlighted).contains(
+        '<span class="tok-command">[the calculation in r[1]]</span><span class="tok-string">(#r[1])</span>',
+      );
     });
   });
 }

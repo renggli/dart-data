@@ -152,10 +152,24 @@ final class SyntaxHighlighter {
           continue;
         }
       }
-      // Markdown link [label](url)
+      // Markdown link [label](url) with balanced [...] and (...)
       if (line[i] == '[') {
-        final closeBracket = line.indexOf(']', i + 1);
-        if (closeBracket != -1 &&
+        var bDepth = 1;
+        var closeBracket = i + 1;
+        while (closeBracket < line.length && bDepth > 0) {
+          if (line[closeBracket] == r'\' && closeBracket + 1 < line.length) {
+            closeBracket += 2;
+            continue;
+          }
+          if (line[closeBracket] == '[') {
+            bDepth++;
+          } else if (line[closeBracket] == ']') {
+            bDepth--;
+            if (bDepth == 0) break;
+          }
+          closeBracket++;
+        }
+        if (bDepth == 0 &&
             closeBracket + 1 < line.length &&
             line[closeBracket + 1] == '(') {
           var depth = 1;
