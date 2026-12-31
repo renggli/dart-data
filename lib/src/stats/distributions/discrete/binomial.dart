@@ -30,37 +30,23 @@ final class BinomialDistribution extends DiscreteDistribution {
   ///
   /// If [n] is omitted, the maximum value in [samples] is used as [n].
   factory fit(Iterable<num> samples, {int? n}) {
-    var count = 0;
-    var sum = 0.0;
-    var maxVal = 0;
-    for (final x in samples) {
-      if (!x.isFinite || x < 0 || x.round() != x) {
-        throw ArgumentError.value(
-          x,
-          'samples',
-          'Samples must be non-negative integers',
-        );
-      }
-      final intVal = x.round();
-      if (intVal > maxVal) maxVal = intVal;
-      count++;
-      sum += intVal;
-    }
-    if (count == 0) {
-      throw ArgumentError.value(samples, 'samples', 'Cannot fit empty samples');
-    }
-    if (n != null && n < maxVal) {
+    final stats = summarizeIntSamples(
+      samples,
+      minAllowed: 0,
+      invalidMessage: 'Samples must be non-negative integers',
+    );
+    if (n != null && n < stats.max) {
       throw ArgumentError.value(
         n,
         'n',
-        'Number of trials must be at least maximum sample value ($maxVal)',
+        'Number of trials must be at least maximum sample value (${stats.max})',
       );
     }
-    final actualN = n ?? maxVal;
+    final actualN = n ?? stats.max;
     if (actualN == 0) {
       return const BinomialDistribution._(0, 0.0);
     }
-    final mean = sum / count;
+    final mean = stats.sum / stats.count;
     final prob = (mean / actualN).clamp(0.0, 1.0);
     return BinomialDistribution(actualN, prob);
   }

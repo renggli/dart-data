@@ -7,6 +7,7 @@ import '../../../special/gamma.dart';
 import '../../../special/utils.dart';
 import '../continuous.dart';
 import '../errors.dart';
+import '../utils.dart';
 import 'gamma.dart';
 import 'normal.dart';
 
@@ -28,20 +29,12 @@ final class StudentDistribution extends ContinuousDistribution {
   /// Fits a Student's t-distribution to [samples] using maximum likelihood
   /// estimation.
   factory fit(Iterable<num> samples) {
-    final list = <double>[];
-    for (final val in samples) {
-      if (!val.isFinite) {
-        throw ArgumentError.value(val, 'samples', 'Samples must be finite');
-      }
-      list.add(val.toDouble());
-    }
-    if (list.length < 3) {
-      throw ArgumentError.value(
-        samples,
-        'samples',
-        'At least 3 samples required to fit Student-t distribution',
-      );
-    }
+    final list = extractValidatedSamples(
+      samples,
+      minCount: 3,
+      minCountMessage:
+          'At least 3 samples required to fit Student-t distribution',
+    );
     final sampleCount = list.length;
     double logLikelihood(double nu) {
       final term1 =

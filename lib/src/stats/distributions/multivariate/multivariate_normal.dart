@@ -167,39 +167,10 @@ final class MultivariateNormalDistribution
 
   @override
   double logProbability(Vector<double> x) {
-    if (x.length != dimensions) {
-      throw ArgumentError(
-        'Vector length (${x.length}) must match distribution dimensions ($dimensions).',
-      );
-    }
-    final n = dimensions;
-    var hasNonFinite = false;
-    for (var i = 0; i < n; i++) {
-      final xi = x.getUnchecked(i);
-      if (xi.isNaN) return double.nan;
-      if (!xi.isFinite) hasNonFinite = true;
-    }
-    if (hasNonFinite) return double.negativeInfinity;
-
-    var sumSq = 0.0;
-    final y = List<double>.filled(n, 0.0);
-    for (var i = 0; i < n; i++) {
-      var diff = x.getUnchecked(i) - _mean.getUnchecked(i);
-      for (var j = 0; j < i; j++) {
-        diff -= _l.getUnchecked(i, j) * y[j];
-      }
-      final yVal = diff / _l.getUnchecked(i, i);
-      y[i] = yVal;
-      sumSq += yVal * yVal;
-    }
-    return -0.5 * (n * _ln2pi + _logDetSigma + sumSq);
-  }
-
-  @override
-  double probability(Vector<double> x) {
-    final logP = logProbability(x);
-    if (logP.isNaN) return double.nan;
-    return logP == double.negativeInfinity ? 0.0 : exp(logP);
+    final sumSq = mahalanobisSquared(x, _mean, _l);
+    if (sumSq.isNaN) return double.nan;
+    if (sumSq.isInfinite) return double.negativeInfinity;
+    return -0.5 * (dimensions * _ln2pi + _logDetSigma + sumSq);
   }
 
   @override
@@ -207,19 +178,7 @@ final class MultivariateNormalDistribution
     final rng = random ?? defaultRandom;
     final n = dimensions;
     final z = List<double>.filled(n, 0.0);
-    for (var i = 0; i < n; i += 2) {
-      double xVal, yVal, rSq;
-      do {
-        xVal = 2.0 * rng.nextDouble() - 1.0;
-        yVal = 2.0 * rng.nextDouble() - 1.0;
-        rSq = xVal * xVal + yVal * yVal;
-      } while (rSq >= 1.0 || rSq == 0.0);
-      final factor = sqrt(-2.0 * log(rSq) / rSq);
-      z[i] = xVal * factor;
-      if (i + 1 < n) {
-        z[i + 1] = yVal * factor;
-      }
-    }
+    fillStandardNormal(z, rng);
     return Vector<double>.generate(n, (i) {
       var val = _mean.getUnchecked(i);
       for (var j = 0; j <= i; j++) {

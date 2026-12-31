@@ -156,11 +156,7 @@ final class WishartDistribution with ToStringPrinter {
   }
 
   /// Evaluates the Wishart probability density at [x].
-  double probability(Matrix<double> x) {
-    final logP = logProbability(x);
-    if (logP.isNaN) return double.nan;
-    return logP == double.negativeInfinity ? 0.0 : exp(logP);
-  }
+  double probability(Matrix<double> x) => probabilityFromLog(logProbability(x));
 
   /// Draws a symmetric positive definite random matrix via Bartlett's
   /// decomposition.
@@ -176,14 +172,7 @@ final class WishartDistribution with ToStringPrinter {
       ).sample(random: rng);
       a.setUnchecked(i, i, sqrt(chi2));
       for (var j = 0; j < i; j++) {
-        // Standard normal draw via Box-Muller.
-        double u1, u2, rSq;
-        do {
-          u1 = 2.0 * rng.nextDouble() - 1.0;
-          u2 = 2.0 * rng.nextDouble() - 1.0;
-          rSq = u1 * u1 + u2 * u2;
-        } while (rSq >= 1.0 || rSq == 0.0);
-        a.setUnchecked(i, j, u1 * sqrt(-2.0 * log(rSq) / rSq));
+        a.setUnchecked(i, j, nextStandardNormal(rng));
       }
     }
 

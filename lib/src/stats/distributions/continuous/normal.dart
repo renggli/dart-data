@@ -110,30 +110,16 @@ final class NormalDistribution extends ContinuousDistribution {
   }
 
   @override
-  double sample({Random? random}) {
-    final rng = random ?? defaultRandom;
-    double xVal, yVal, rSq;
-    do {
-      xVal = 2.0 * rng.nextDouble() - 1.0;
-      yVal = 2.0 * rng.nextDouble() - 1.0;
-      rSq = xVal * xVal + yVal * yVal;
-    } while (rSq >= 1.0 || rSq == 0.0);
-    return mean + standardDeviation * xVal * sqrt(-2.0 * log(rSq) / rSq);
-  }
+  double sample({Random? random}) =>
+      mean + standardDeviation * nextStandardNormal(random ?? defaultRandom);
 
   @override
   Iterable<double> samples({Random? random}) sync* {
     final rng = random ?? defaultRandom;
     for (;;) {
-      double xVal, yVal, rSq;
-      do {
-        xVal = 2.0 * rng.nextDouble() - 1.0;
-        yVal = 2.0 * rng.nextDouble() - 1.0;
-        rSq = xVal * xVal + yVal * yVal;
-      } while (rSq >= 1.0 || rSq == 0.0);
-      final factor = standardDeviation * sqrt(-2.0 * log(rSq) / rSq);
-      yield mean + xVal * factor;
-      yield mean + yVal * factor;
+      final pair = nextStandardNormalPair(rng);
+      yield mean + standardDeviation * pair.z0;
+      yield mean + standardDeviation * pair.z1;
     }
   }
 

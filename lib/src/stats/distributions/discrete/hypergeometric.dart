@@ -58,32 +58,17 @@ final class HypergeometricDistribution extends DiscreteDistribution {
         'Population size must be positive',
       );
     }
-    var count = 0;
-    var sum = 0.0;
-    var maxVal = 0;
-    for (final x in samples) {
-      if (!x.isFinite || x < 0 || x.roundToDouble() != x) {
-        throw ArgumentError.value(
-          x,
-          'samples',
-          'Hypergeometric samples must be non-negative integers',
-        );
-      }
-      final xi = x.round();
-      if (xi > populationSize) {
-        throw ArgumentError.value(
-          x,
-          'samples',
+    final stats = summarizeIntSamples(
+      samples,
+      minAllowed: 0,
+      maxAllowed: populationSize,
+      invalidMessage: 'Hypergeometric samples must be non-negative integers',
+      maxAllowedMessage:
           'Samples cannot exceed populationSize ($populationSize)',
-        );
-      }
-      if (xi > maxVal) maxVal = xi;
-      count++;
-      sum += xi;
-    }
-    if (count == 0) {
-      throw ArgumentError.value(samples, 'samples', 'Cannot fit empty samples');
-    }
+    );
+    final count = stats.count;
+    final sum = stats.sum;
+    final maxVal = stats.max;
     final nDraws = draws ?? maxVal;
     if (nDraws < maxVal || nDraws > populationSize) {
       throw ArgumentError.value(

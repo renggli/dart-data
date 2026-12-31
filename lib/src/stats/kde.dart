@@ -6,6 +6,7 @@ import 'package:meta/meta.dart';
 import 'package:more/printer.dart' show ObjectPrinter, ToStringPrinter;
 
 import 'descriptive.dart';
+import 'distributions/utils.dart';
 
 /// Kernel smoothing functions supported by [KernelDensity].
 enum KernelType {
@@ -41,21 +42,12 @@ final class KernelDensity with ToStringPrinter {
     KernelType kernel = KernelType.gaussian,
     double? bandwidth,
   }) {
-    final values = <double>[];
-    for (final v in samples) {
-      final d = v.toDouble();
-      if (!d.isFinite) {
-        throw ArgumentError.value(v, 'samples', 'Samples must be finite.');
-      }
-      values.add(d == 0.0 ? 0.0 : d);
-    }
-    if (values.isEmpty) {
-      throw ArgumentError.value(
-        samples,
-        'samples',
-        'Samples must not be empty.',
-      );
-    }
+    final values = extractValidatedSamples(
+      samples,
+      invalidMessage: 'Samples must be finite.',
+      minCountMessage: 'Samples must not be empty.',
+      normalizeZero: true,
+    );
 
     final n = values.length;
     final double h;

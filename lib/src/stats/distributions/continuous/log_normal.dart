@@ -40,31 +40,15 @@ final class LogNormalDistribution extends ContinuousDistribution {
   /// Fits a log-normal distribution to positive [samples] using maximum
   /// likelihood estimation.
   factory fit(Iterable<num> samples) {
-    var count = 0;
-    var mean = 0.0;
-    var m2 = 0.0;
-    for (final x in samples) {
-      final val = x.toDouble();
-      if (!val.isFinite || val <= 0.0) {
-        throw ArgumentError.value(
-          x,
-          'samples',
-          'LogNormal samples must be strictly positive and finite',
-        );
-      }
-      final lVal = log(val);
-      count++;
-      final delta = lVal - mean;
-      mean += delta / count;
-      m2 += delta * (lVal - mean);
-    }
-    if (count == 0) {
-      throw ArgumentError.value(samples, 'samples', 'Cannot fit empty samples');
-    }
-    final variance = count > 1 ? m2 / (count - 1) : 0.0;
-    var sigma = sqrt(variance);
+    final stats = welfordSampleStats(
+      samples,
+      isValid: (v) => v > 0.0,
+      transform: log,
+      invalidMessage: 'LogNormal samples must be strictly positive and finite',
+    );
+    var sigma = sqrt(stats.variance);
     if (sigma <= 0.0 || !sigma.isFinite) sigma = 1.0;
-    return LogNormalDistribution(mean, sigma);
+    return LogNormalDistribution(stats.mean, sigma);
   }
 
   /// The parameter μ (mean of logarithm).

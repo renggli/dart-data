@@ -36,22 +36,14 @@ final class ParetoDistribution extends ContinuousDistribution {
   /// Fits a Pareto distribution to positive [samples] using maximum likelihood
   /// estimation.
   factory fit(Iterable<num> samples) {
-    var minVal = double.infinity;
-    final list = <double>[];
-    for (final x in samples) {
-      final val = x.toDouble();
-      if (!val.isFinite || val <= 0.0) {
-        throw ArgumentError.value(
-          x,
-          'samples',
-          'Pareto samples must be strictly positive and finite',
-        );
-      }
-      list.add(val);
-      if (val < minVal) minVal = val;
-    }
-    if (list.isEmpty) {
-      throw ArgumentError.value(samples, 'samples', 'Cannot fit empty samples');
+    final list = extractValidatedSamples(
+      samples,
+      isValid: (v) => v > 0.0,
+      invalidMessage: 'Pareto samples must be strictly positive and finite',
+    );
+    var minVal = list[0];
+    for (var i = 1; i < list.length; i++) {
+      if (list[i] < minVal) minVal = list[i];
     }
     var sumLogRatio = 0.0;
     for (final val in list) {

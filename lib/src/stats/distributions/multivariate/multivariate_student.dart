@@ -131,40 +131,13 @@ final class MultivariateStudentDistribution
 
   @override
   double logProbability(Vector<double> x) {
-    if (x.length != dimensions) {
-      throw ArgumentError(
-        'Vector length (${x.length}) must match distribution dimensions ($dimensions).',
-      );
-    }
-    final n = dimensions;
-    var hasNonFinite = false;
-    for (var i = 0; i < n; i++) {
-      final xi = x.getUnchecked(i);
-      if (xi.isNaN) return double.nan;
-      if (!xi.isFinite) hasNonFinite = true;
-    }
-    if (hasNonFinite) return double.negativeInfinity;
-
-    var quadForm = 0.0;
-    final y = List<double>.filled(n, 0.0);
-    for (var i = 0; i < n; i++) {
-      var diff = x.getUnchecked(i) - _location.getUnchecked(i);
-      for (var j = 0; j < i; j++) {
-        diff -= _l.getUnchecked(i, j) * y[j];
-      }
-      final yVal = diff / _l.getUnchecked(i, i);
-      y[i] = yVal;
-      quadForm += yVal * yVal;
-    }
+    final quadForm = mahalanobisSquared(x, _location, _l);
+    if (quadForm.isNaN) return double.nan;
+    if (quadForm.isInfinite) return double.negativeInfinity;
     return _logConst -
-        0.5 * (degreesOfFreedom + n) * log1p(quadForm / degreesOfFreedom);
-  }
-
-  @override
-  double probability(Vector<double> x) {
-    final logP = logProbability(x);
-    if (logP.isNaN) return double.nan;
-    return logP == double.negativeInfinity ? 0.0 : exp(logP);
+        0.5 *
+            (degreesOfFreedom + dimensions) *
+            log1p(quadForm / degreesOfFreedom);
   }
 
   @override
@@ -172,19 +145,7 @@ final class MultivariateStudentDistribution
     final rng = random ?? defaultRandom;
     final n = dimensions;
     final z = List<double>.filled(n, 0.0);
-    for (var i = 0; i < n; i += 2) {
-      double xVal, yVal, rSq;
-      do {
-        xVal = 2.0 * rng.nextDouble() - 1.0;
-        yVal = 2.0 * rng.nextDouble() - 1.0;
-        rSq = xVal * xVal + yVal * yVal;
-      } while (rSq >= 1.0 || rSq == 0.0);
-      final factor = sqrt(-2.0 * log(rSq) / rSq);
-      z[i] = xVal * factor;
-      if (i + 1 < n) {
-        z[i + 1] = yVal * factor;
-      }
-    }
+    fillStandardNormal(z, rng);
 
     final chi2 = GammaDistribution(
       0.5 * degreesOfFreedom,

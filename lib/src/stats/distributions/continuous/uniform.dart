@@ -30,20 +30,13 @@ final class UniformDistribution extends ContinuousDistribution {
 
   /// Fits a uniform distribution to [samples] using minimum and maximum values.
   factory fit(Iterable<num> samples) {
-    var count = 0;
-    var minVal = double.infinity;
-    var maxVal = double.negativeInfinity;
-    for (final x in samples) {
-      final val = x.toDouble();
-      if (!val.isFinite) {
-        throw ArgumentError.value(x, 'samples', 'Samples must be finite');
-      }
+    final list = extractValidatedSamples(samples);
+    var minVal = list[0];
+    var maxVal = list[0];
+    for (var i = 1; i < list.length; i++) {
+      final val = list[i];
       if (val < minVal) minVal = val;
       if (val > maxVal) maxVal = val;
-      count++;
-    }
-    if (count == 0) {
-      throw ArgumentError.value(samples, 'samples', 'Cannot fit empty samples');
     }
     if (minVal == maxVal) {
       maxVal = minVal + 1.0;

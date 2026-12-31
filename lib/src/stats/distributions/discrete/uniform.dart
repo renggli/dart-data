@@ -25,20 +25,8 @@ final class DiscreteUniformDistribution extends DiscreteDistribution {
   /// Fits a discrete uniform distribution to [samples] using min and max
   /// values.
   factory fit(Iterable<num> samples) {
-    int? minVal;
-    int? maxVal;
-    for (final x in samples) {
-      if (!x.isFinite || x.round() != x) {
-        throw ArgumentError.value(x, 'samples', 'Samples must be integers');
-      }
-      final intVal = x.round();
-      if (minVal == null || intVal < minVal) minVal = intVal;
-      if (maxVal == null || intVal > maxVal) maxVal = intVal;
-    }
-    if (minVal == null || maxVal == null) {
-      throw ArgumentError.value(samples, 'samples', 'Cannot fit empty samples');
-    }
-    return DiscreteUniformDistribution(minVal, maxVal);
+    final stats = summarizeIntSamples(samples);
+    return DiscreteUniformDistribution(stats.min, stats.max);
   }
 
   /// Minimum value of the distribution.

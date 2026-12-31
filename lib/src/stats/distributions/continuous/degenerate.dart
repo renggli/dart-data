@@ -5,6 +5,7 @@ import 'package:more/printer.dart';
 
 import '../continuous.dart';
 import '../errors.dart';
+import '../utils.dart';
 
 /// The Degenerate distribution, a continuous probability distribution that is
 /// certain to take the value [k].
@@ -31,24 +32,16 @@ final class DegenerateDistribution extends ContinuousDistribution {
 
   /// Fits a degenerate distribution to constant finite [samples].
   factory fit(Iterable<num> samples) {
-    double? value;
-    for (final x in samples) {
-      final xd = x.toDouble();
-      if (!xd.isFinite) {
-        throw ArgumentError.value(x, 'samples', 'Samples must be finite');
-      }
-      if (value == null) {
-        value = xd == 0.0 ? 0.0 : xd;
-      } else if (xd != value) {
+    final list = extractValidatedSamples(samples, normalizeZero: true);
+    final value = list.first;
+    for (var i = 1; i < list.length; i++) {
+      if (list[i] != value) {
         throw ArgumentError.value(
-          x,
+          list[i],
           'samples',
           'Degenerate samples must all be identical ($value)',
         );
       }
-    }
-    if (value == null) {
-      throw ArgumentError.value(samples, 'samples', 'Cannot fit empty samples');
     }
     return DegenerateDistribution(value);
   }

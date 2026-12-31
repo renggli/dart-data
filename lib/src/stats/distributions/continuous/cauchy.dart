@@ -20,16 +20,7 @@ import '../utils.dart';
 final class CauchyDistribution extends ContinuousDistribution {
   /// A Cauchy distribution with [location] and [scale].
   new(this.location, this.scale) {
-    if (!location.isFinite) {
-      throw ArgumentError.value(
-        location,
-        'location',
-        'Location must be finite',
-      );
-    }
-    if (!scale.isFinite || scale <= 0) {
-      throw ArgumentError.value(scale, 'scale', 'Scale must be positive');
-    }
+    validateLocationScale(location, scale);
   }
 
   /// A standard Cauchy distribution with location 0 and scale 1.
@@ -40,22 +31,9 @@ final class CauchyDistribution extends ContinuousDistribution {
   /// Fits a Cauchy distribution to [samples] using median and interquartile
   /// range.
   factory fit(Iterable<num> samples) {
-    final list = <double>[];
-    for (final x in samples) {
-      final val = x.toDouble();
-      if (!val.isFinite) {
-        throw ArgumentError.value(x, 'samples', 'Samples must be finite');
-      }
-      list.add(val);
-    }
-    if (list.isEmpty) {
-      throw ArgumentError.value(samples, 'samples', 'Cannot fit empty samples');
-    }
-    list.sort();
+    final list = extractValidatedSamples(samples)..sort();
     final n = list.length;
-    final median = n.isOdd
-        ? list[n ~/ 2]
-        : 0.5 * (list[n ~/ 2 - 1] + list[n ~/ 2]);
+    final median = sortedMedian(list);
     final q1 = list[(0.25 * (n - 1)).round()];
     final q3 = list[(0.75 * (n - 1)).round()];
     var scale = 0.5 * (q3 - q1);

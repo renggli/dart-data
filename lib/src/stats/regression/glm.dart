@@ -303,29 +303,18 @@ GeneralizedLinearModel _fitGlm(
 
   for (var iter = 1; iter <= maxIterations; iter++) {
     iterations = iter;
-    for (var i = 0; i < n; i++) {
-      final mui = mu[i];
-      final w = _irlsWeight(family, mui, nbAlpha);
-      final sqrtW = math.sqrt(w);
-      final z = eta[i] + (yVals[i] - mui) * _linkDerivative(family, mui);
-      weightedZ[i] = sqrtW * z;
-      final rowOff = i * p;
-      for (var j = 0; j < p; j++) {
-        weightedXBuf[rowOff + j] = sqrtW * designData[rowOff + j];
-      }
-    }
-
-    Blas.dsyrk(
-      uplo: MatrixTriangle.upper,
-      trans: BlasTranspose.transpose,
-      n: p,
-      k: n,
-      alpha: 1.0,
-      a: weightedXBuf,
-      lda: p,
-      beta: 0.0,
-      c: normalMat,
-      ldc: p,
+    _buildWeightedFisher(
+      family: family,
+      n: n,
+      p: p,
+      nbAlpha: nbAlpha,
+      designData: designData,
+      mu: mu,
+      weightedXBuf: weightedXBuf,
+      normalMat: normalMat,
+      eta: eta,
+      yVals: yVals,
+      weightedZ: weightedZ,
     );
     Blas.dgemv(
       transA: BlasTranspose.transpose,
@@ -403,24 +392,15 @@ GeneralizedLinearModel _fitGlm(
   }
 
   // Recompute final weighted Fisher information at converged parameters.
-  for (var i = 0; i < n; i++) {
-    final sqrtW = math.sqrt(_irlsWeight(family, mu[i], nbAlpha));
-    final rowOff = i * p;
-    for (var j = 0; j < p; j++) {
-      weightedXBuf[rowOff + j] = sqrtW * designData[rowOff + j];
-    }
-  }
-  Blas.dsyrk(
-    uplo: MatrixTriangle.upper,
-    trans: BlasTranspose.transpose,
-    n: p,
-    k: n,
-    alpha: 1.0,
-    a: weightedXBuf,
-    lda: p,
-    beta: 0.0,
-    c: normalMat,
-    ldc: p,
+  _buildWeightedFisher(
+    family: family,
+    n: n,
+    p: p,
+    nbAlpha: nbAlpha,
+    designData: designData,
+    mu: mu,
+    weightedXBuf: weightedXBuf,
+    normalMat: normalMat,
   );
 
   final int rank;
@@ -722,4 +702,43 @@ double _deviance(
       }
       return 2.0 * math.max(0.0, dev);
   }
+}
+
+void _buildWeightedFisher({
+  required GlmFamily family,
+  required int n,
+  required int p,
+  required double nbAlpha,
+  required Float64List designData,
+  required Float64List mu,
+  required Float64List weightedXBuf,
+  required Float64List normalMat,
+  Float64List? eta,
+  Float64List? yVals,
+  Float64List? weightedZ,
+}) {
+  for (var i = 0; i < n; i++) {
+    final mui = mu[i];
+    final sqrtW = math.sqrt(_irlsWeight(family, mui, nbAlpha));
+    if (weightedZ != null) {
+      final z = eta![i] + (yVals![i] - mui) * _linkDerivative(family, mui);
+      weightedZ[i] = sqrtW * z;
+    }
+    final rowOff = i * p;
+    for (var j = 0; j < p; j++) {
+      weightedXBuf[rowOff + j] = sqrtW * designData[rowOff + j];
+    }
+  }
+  Blas.dsyrk(
+    uplo: MatrixTriangle.upper,
+    trans: BlasTranspose.transpose,
+    n: p,
+    k: n,
+    alpha: 1.0,
+    a: weightedXBuf,
+    lda: p,
+    beta: 0.0,
+    c: normalMat,
+    ldc: p,
+  );
 }

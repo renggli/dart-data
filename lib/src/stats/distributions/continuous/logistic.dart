@@ -20,16 +20,7 @@ import '../utils.dart';
 final class LogisticDistribution extends ContinuousDistribution {
   /// A Logistic distribution with [location] and [scale].
   new(this.location, this.scale) {
-    if (!location.isFinite) {
-      throw ArgumentError.value(
-        location,
-        'location',
-        'Location must be finite',
-      );
-    }
-    if (!scale.isFinite || scale <= 0) {
-      throw ArgumentError.value(scale, 'scale', 'Scale must be positive');
-    }
+    validateLocationScale(location, scale);
   }
 
   /// A standard Logistic distribution with location 0 and scale 1.

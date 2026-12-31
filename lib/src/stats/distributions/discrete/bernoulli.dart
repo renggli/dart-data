@@ -19,23 +19,13 @@ final class BernoulliDistribution extends DiscreteDistribution {
 
   /// Fits a Bernoulli distribution to [samples] consisting of 0s and 1s.
   factory fit(Iterable<num> samples) {
-    var count = 0;
-    var sum = 0.0;
-    for (final x in samples) {
-      if (x != 0 && x != 1) {
-        throw ArgumentError.value(
-          x,
-          'samples',
-          'Bernoulli samples must be 0 or 1',
-        );
-      }
-      count++;
-      sum += x;
-    }
-    if (count == 0) {
-      throw ArgumentError.value(samples, 'samples', 'Cannot fit empty samples');
-    }
-    return BernoulliDistribution(sum / count);
+    final stats = summarizeIntSamples(
+      samples,
+      minAllowed: 0,
+      maxAllowed: 1,
+      invalidMessage: 'Bernoulli samples must be 0 or 1',
+    );
+    return BernoulliDistribution(stats.sum / stats.count);
   }
 
   /// Probability of success p.
