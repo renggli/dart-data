@@ -33,14 +33,16 @@
 ///   [cosIntegral], [cosIntegralComplex], [sinhIntegral],
 ///   [sinhIntegralComplex], [coshIntegral], [coshIntegralComplex]): Classical
 ///   non-elementary integral functions.
-/// - **Bessel Functions** ([besselJ], [besselJComplex], [besselY],
+/// - **Bessel & Airy Functions** ([besselJ], [besselJComplex], [besselY],
 ///   [besselYComplex], [besselI], [besselIComplex], [besselK],
-///   [besselKComplex]): Solutions to Bessel's differential equation describing
-///   radial and wave behavior in cylindrical geometries.
-/// - **Elliptic Integrals** ([ellipticK], [ellipticKComplex], [ellipticE],
-///   [ellipticEComplex], [ellipticF], [ellipticFComplex], [ellipticPi],
-///   [ellipticPiComplex]): Complete and incomplete Legendre elliptic integrals
-///   of the 1st, 2nd, and 3rd kinds.
+///   [besselKComplex], [airy], [airyAi], [airyAiPrime], [airyBi],
+///   [airyBiPrime]): Solutions to Bessel's and Airy's differential equations.
+/// - **Elliptic Integrals & Jacobi Elliptic Functions** ([ellipticK],
+///   [ellipticKComplex], [ellipticE], [ellipticEComplex], [ellipticF],
+///   [ellipticFComplex], [ellipticPi], [ellipticPiComplex], [jacobiElliptic],
+///   [jacobiSn], [jacobiCn], [jacobiDn]): Complete and incomplete Legendre
+///   elliptic integrals of the 1st, 2nd, and 3rd kinds and Jacobi elliptic
+///   functions `sn`, `cn`, `dn`.
 /// - **Hypergeometric & Appell Functions** ([hypergeometric1F1],
 ///   [hypergeometric1F1Complex], [hypergeometric2F1],
 ///   [hypergeometric2F1Complex], [hypergeometricPFQ],
@@ -68,6 +70,7 @@
 /// }
 /// ```
 ///
+/// @docImport 'src/special/airy.dart';
 /// @docImport 'src/special/bessel.dart';
 /// @docImport 'src/special/beta.dart';
 /// @docImport 'src/special/binomial.dart';
@@ -86,6 +89,7 @@
 /// @docImport 'src/special/zeta.dart';
 library;
 
+export 'src/special/airy.dart';
 export 'src/special/bessel.dart';
 export 'src/special/beta.dart';
 export 'src/special/binomial.dart';

@@ -177,4 +177,54 @@ void main() {
       check((dPi - expectedDPi).abs()).isLessThan(1e-8);
     });
   });
+
+  group('jacobiElliptic', () {
+    test('reduces to circular and hyperbolic functions at k = 0 and k = 1', () {
+      for (final u in [-1.5, 0.0, 0.7, 2.3]) {
+        final j0 = jacobiElliptic(u, 0.0);
+        check(j0.sn).isCloseTo(math.sin(u), 1e-15);
+        check(j0.cn).isCloseTo(math.cos(u), 1e-15);
+        check(j0.dn).equals(1.0);
+        check(j0.phi).equals(u);
+
+        final j1 = jacobiElliptic(u, 1.0);
+        final th = (math.exp(u) - math.exp(-u)) / (math.exp(u) + math.exp(-u));
+        final sech = 2.0 / (math.exp(u) + math.exp(-u));
+        check(j1.sn).isCloseTo(th, 1e-14);
+        check(j1.cn).isCloseTo(sech, 1e-14);
+        check(j1.dn).isCloseTo(sech, 1e-14);
+      }
+    });
+
+    test('satisfies fundamental identities, quarter-period K(k), and inverse of ellipticF', () {
+      for (final k in [0.2, 0.5, 0.7, 0.95]) {
+        final bigK = ellipticK(k);
+        // At quarter-period u = K(k): sn = 1, cn = 0, dn = sqrt(1 - k^2).
+        final atK = jacobiElliptic(bigK, k);
+        check(atK.sn).isCloseTo(1.0, 1e-14);
+        check(atK.cn).isCloseTo(0.0, 1e-14);
+        check(atK.dn).isCloseTo(math.sqrt(1.0 - k * k), 1e-14);
+
+        for (final u in [-1.3, 0.4, 1.1, 2.7]) {
+          final j = jacobiElliptic(u, k);
+          check(j.sn * j.sn + j.cn * j.cn).isCloseTo(1.0, 1e-14);
+          check(k * k * j.sn * j.sn + j.dn * j.dn).isCloseTo(1.0, 1e-14);
+          check(ellipticF(j.phi, k)).isCloseTo(u, 1e-13);
+          check(jacobiSn(u, k)).equals(j.sn);
+          check(jacobiCn(u, k)).equals(j.cn);
+          check(jacobiDn(u, k)).equals(j.dn);
+        }
+      }
+
+      // Reciprocal modulus |k| > 1.
+      final jBig = jacobiElliptic(0.6, 1.5);
+      check(jBig.sn * jBig.sn + jBig.cn * jBig.cn).isCloseTo(1.0, 1e-14);
+      check(1.5 * 1.5 * jBig.sn * jBig.sn + jBig.dn * jBig.dn)
+          .isCloseTo(1.0, 1e-14);
+
+      // NaN / non-finite handling.
+      check(jacobiSn(double.nan, 0.5).isNaN).isTrue;
+      check(jacobiCn(0.5, double.infinity).isNaN).isTrue;
+    });
+  });
 }

@@ -271,6 +271,102 @@ Complex ellipticPiComplex(Complex n, Complex k, {Complex? phi}) {
   return m == 0 ? piPsi : Complex(2.0 * m) * ellipticPiComplex(n, k) + piPsi;
 }
 
+/// Evaluates the Jacobi elliptic functions `sn(u, k)`, `cn(u, k)`, `dn(u, k)`,
+/// and the Jacobi amplitude `φ = am(u, k)` for real argument [u] and real
+/// modulus [k] (matching the modulus convention `m = k²` of [ellipticK] and
+/// [ellipticF]).
+///
+/// Satisfies the fundamental identities:
+/// - `sn²(u, k) + cn²(u, k) = 1`
+/// - `k² * sn²(u, k) + dn²(u, k) = 1`
+/// - `ellipticF(am(u, k), k) = u` for `|k| <= 1`.
+///
+/// Uses Gauss's Arithmetic-Geometric Mean (AGM) with descending Landen
+/// back-substitution for `0 < |k| < 1`, exact circular/hyperbolic formulas at
+/// `k = 0` and `|k| = 1`, and Jacobi's reciprocal modulus transformation for
+/// `|k| > 1`.
+///
+/// ```dart
+/// final j = jacobiElliptic(0.5, 0.7);
+/// print(j.sn * j.sn + j.cn * j.cn); // 1.0
+/// ```
+({double sn, double cn, double dn, double phi}) jacobiElliptic(num u, num k) {
+  if (u.isNaN || k.isNaN) {
+    return (sn: double.nan, cn: double.nan, dn: double.nan, phi: double.nan);
+  }
+  final ud = u.toDouble();
+  final kd = k.toDouble().abs();
+  if (!ud.isFinite || !kd.isFinite) {
+    return (sn: double.nan, cn: double.nan, dn: double.nan, phi: double.nan);
+  }
+  if (kd == 0.0) {
+    return (sn: sin(ud), cn: cos(ud), dn: 1.0, phi: ud);
+  }
+  if (kd == 1.0) {
+    final ePos = exp(ud.abs());
+    final eNeg = 1.0 / ePos;
+    final tanhVal = ud >= 0.0
+        ? (1.0 - eNeg * eNeg) / (1.0 + eNeg * eNeg)
+        : -(1.0 - eNeg * eNeg) / (1.0 + eNeg * eNeg);
+    final sechVal = 2.0 * eNeg / (1.0 + eNeg * eNeg);
+    final phi = 2.0 * atan(exp(ud)) - 0.5 * pi;
+    return (sn: tanhVal, cn: sechVal, dn: sechVal, phi: phi);
+  }
+  if (kd > 1.0) {
+    // Reciprocal modulus transformation: k1 = 1 / k < 1, u1 = k * u.
+    final k1 = 1.0 / kd;
+    final inner = jacobiElliptic(kd * ud, k1);
+    final sn = k1 * inner.sn;
+    final cn = inner.dn;
+    final dn = inner.cn;
+    final phi = atan2(sn, cn);
+    return (sn: sn, cn: cn, dn: dn, phi: phi);
+  }
+
+  // Standard 0 < k < 1: Gauss AGM + descending Landen back-substitution.
+  final aList = <double>[1.0];
+  final cList = <double>[kd];
+  var a = 1.0;
+  var b = sqrt(1.0 - kd * kd);
+  var c = kd;
+  var n = 0;
+  while (c.abs() > 1e-16 * a && n < 24) {
+    final aNext = 0.5 * (a + b);
+    final bNext = sqrt(a * b);
+    final cNext = 0.5 * (a - b);
+    a = aNext;
+    b = bNext;
+    c = cNext;
+    aList.add(a);
+    cList.add(c);
+    n++;
+  }
+
+  var phi = (1 << n).toDouble() * a * ud;
+  for (var i = n; i >= 1; i--) {
+    final ratio = (cList[i] / aList[i]) * sin(phi);
+    phi = 0.5 * (phi + asin(ratio.clamp(-1.0, 1.0)));
+  }
+
+  final sn = sin(phi);
+  final cn = cos(phi);
+  final dnSq = 1.0 - kd * kd * sn * sn;
+  final dn = dnSq <= 0.0 ? 0.0 : sqrt(dnSq);
+  return (sn: sn, cn: cn, dn: dn, phi: phi);
+}
+
+/// Returns the Jacobi elliptic sine `sn(u, k)` for argument [u] and modulus
+/// [k].
+double jacobiSn(num u, num k) => jacobiElliptic(u, k).sn;
+
+/// Returns the Jacobi elliptic cosine `cn(u, k)` for argument [u] and modulus
+/// [k].
+double jacobiCn(num u, num k) => jacobiElliptic(u, k).cn;
+
+/// Returns the Jacobi elliptic delta amplitude `dn(u, k)` for argument [u] and
+/// modulus [k].
+double jacobiDn(num u, num k) => jacobiElliptic(u, k).dn;
+
 double _ellipticEIncomplete(num phi, num k) {
   final phiD = phi.toDouble();
   final kd = k.toDouble();
