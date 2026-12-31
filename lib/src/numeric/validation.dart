@@ -1,6 +1,11 @@
 import '../linear/vector.dart';
 
 /// Validates common numeric optimizer and nonlinear solver parameters.
+///
+/// Throws an [ArgumentError] if [initialPoint] is empty, if [tolerance] or
+/// [step] is non-positive or non-finite, if [maxIterations] or [memorySize] is
+/// non-positive, or if a non-empty [boundsLength] does not match
+/// [initialPoint]'s length.
 void validateSolverParams({
   Vector<double>? initialPoint,
   double? tolerance,

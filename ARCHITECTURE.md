@@ -37,7 +37,7 @@ This document describes the achieved architecture across all subsystems of `pack
     - `ExtendedField<T>` extends `Field<T>` as the base class for fields with extended analytical domains.
   - Implemented across all built-in data types: floating-point (`Float32DataType`, `Float64DataType`), integers (`Int8DataType` through `Int64DataType`, unsigned variants), `BigIntDataType`, `ComplexDataType`, `FractionDataType`, `QuaternionDataType`, `DateTimeDataType` (`DataType.dateTime`, UTC epoch microseconds), `DurationDataType` (`DataType.duration`, integer microseconds), `NumericDataType`, `StringDataType`, `BooleanDataType`, `ObjectDataType`, `DynamicDataType`, and `NullableDataType`.
   - Exact fractional scaling: `IntegerField.scale` uses `(a * f).round()`, and `BigIntField.scale` uses exact `Fraction.fromDouble` multiplication before truncation, eliminating rounding drift.
-  - Robustness & edge-case invariants: `Equality.isClose` rejects `NaN` or negative `epsilon`; `NullableEquality` propagates non-null `isEqual`/`isClose` (preserving IEEE-754 `NaN` inequality); `ComplexField` and `QuaternionField` use overflow- and underflow-safe scaling for `norm`, `inv`, and `div`; `Float64ComplexList.fromData` validates even buffer lengths at runtime; `ObjectDataType.cast` throws `ArgumentError` on invalid inputs.
+  - Robustness & edge-case invariants: `Equality.isClose` rejects `NaN` or negative `epsilon`; `NullableEquality` propagates non-null `isEqual`/`isClose` (preserving IEEE-754 `NaN` inequality); `ComplexField` uses exact power-of-2 scaling in `div` and `sqrt` alongside overflow- and underflow-safe `norm`/`inv` (matched by `QuaternionField`) to prevent spurious overflow or underflow at extreme magnitudes without rounding drift; `Float64ComplexList.fromData` validates even buffer lengths at runtime; `ObjectDataType.cast` throws `ArgumentError` on invalid inputs.
   - **Dart 3 Class Modifiers & Subsystem Encapsulation**:
     - `DataType<T>` is an `abstract base class`, with category hierarchies `abstract base class TypedDataType<T, L>`, `IntegerDataType<L>`, and `FloatDataType<L>`. Subclasses must adhere to inheritance rules (`base` or `final`), preventing uncoordinated interface mocking across libraries while avoiding `sealed` file-confinement limits.
     - All built-in concrete data types (`Float64DataType`, `Int32DataType`, `BigIntDataType`, `ComplexDataType`, `FractionDataType`, `NumericDataType`, `BooleanDataType`, `StringDataType`, `ObjectDataType`, `NullableDataType`, etc.) are `final class`.
@@ -57,6 +57,13 @@ This document describes the achieved architecture across all subsystems of `pack
     - On `Float64Matrix`/`Float32Matrix`: matrix multiplication (`*`) routes directly to native BLAS `dgemm`/`sgemm`, `apply` to `dgemv`/`sgemv`, `symmetricRankKUpdate` to `dsyrk`/`ssyrk`, and `solve` to LAPACK `dgesv`/`sgesv`.
     - On `Float64Vector`/`Float32Vector`: algebraic inner product (`dot`) routes directly to BLAS `ddot`/`sdot`, and Euclidean norm (`norm({pNorm = 2})`) routes directly to BLAS `dnrm2`/`snrm2` when `p = 2`.
     - Seamless subtyping: `Float64Tensor implements Tensor<double>`, `Float64Matrix`/`Float32Matrix implement Matrix<double>`, and `Float64Vector`/`Float32Vector implement Vector<double>`, enabling them to pass transparently into any existing API accepting generic floating-point containers.
+
+### 1.5 Cross-Cutting Shared Utilities (`lib/src/shared/`)
+
+- **Reasoning**: Low-level mathematical primitives and generic type checks are needed across independent subsystems (`type`, `acceleration`, `linear`, `polynomial`, `symbolic`) without creating circular sub-library dependencies.
+- **Implementation & Constraints**:
+  - `lib/src/shared/math.dart`: Dependency-free numeric helpers (`hypot`, `givensRotation`, and `intGcd`) with overflow- and underflow-safe scaling, reused across LAPACK pure-Dart fallbacks, Schur/QZ decompositions, Krylov solvers (`minres`, `lsqr`), and symbolic/polynomial arithmetic.
+  - `lib/src/shared/types.dart`: Generic type-reflection helpers (`typeOf<T>()` and `isGeneralType<T>()`) supporting nullable top-type detection (`Object`, `Object?`, `dynamic`) across `DataType` and `Polynomial`.
 
 ---
 
@@ -185,7 +192,8 @@ This document describes the achieved architecture across all subsystems of `pack
     - Optimal for column slicing, `O(log k)` binary-search element lookup (`get`), native column-wise Gustavson `CscMatrix * CscMatrix` (`operator *`, `matrixMultiply`), transposed products `y = A^T * x`, forward/backward triangular solves (`solveLowerTriangular`, `solveUpperTriangular`), symmetric row/column permutations (`permute`), and `O(nonZeroCount + m + n)` `transposed`, `conjugateTranspose`, and `toCsr()` conversion.
   - **Coordinate List (`CooMatrix`)**:
     - Flat triplets `(row, col, value)` with `transposed`, `conjugateTranspose`, and `operator *`. Ideal for dynamic assembly and incremental sparse matrix construction before converting to CSR/CSC via `toCsr()` or `toCsc()`.
-  - **Fill-Reducing Orderings & Sparse Direct Factorizations**:
+  - **Shared Sparse Utilities & Fill-Reducing Orderings**:
+    - `lib/src/linear/sparse/sparse_utils.dart` centralizes vector-dimension checks (`checkSparseVectorLength`) and column-by-column multiple-RHS dispatch (`solveMultipleRhs`) shared by `CooMatrix`, `CscMatrix`, `CsrMatrix`, `SparseCholesky`, and `SparseLu`.
     - `SparseOrdering` (`natural`, `rcm`, `amd` via `rcmOrder` and `amdOrder` in `lib/src/linear/sparse/ordering.dart`) reduces bandwidth (Reverse Cuthill-McKee on symmetrized adjacency graphs) or symbolic fill-in (Approximate Minimum Degree via quotient-graph degree updates).
     - `SparseCholesky` (`lib/src/linear/sparse/sparse_cholesky.dart`): Up-looking sparse `L * D * L^T` / `P * A * P^T = L * L^T` Cholesky factorization with elimination tree and topological reach symbolic analysis on `CscMatrix`/`CsrMatrix`, supporting square single/multi-RHS `solveVector` and `solve`.
     - `SparseLu` (`lib/src/linear/sparse/sparse_lu.dart`): Gilbert-Peierls left-looking sparse `P_r * A * P_c = L * U` factorization with DFS reachability, partial row pivoting with threshold, and optional column fill-reducing ordering (`SparseOrdering.amd`/`rcm`).
@@ -274,6 +282,7 @@ This document describes the achieved architecture across all subsystems of `pack
 
 - **Reasoning**: Different data types require specialized memory structures. Numeric columns should achieve Arrow-grade performance without boxing primitives or thrashing garbage collection during query operations.
 - **Implementation & Constraints**:
+  - `Series<T>` (`lib/src/dataframe/series.dart`) provides default `null`-returning stubs for non-numeric aggregations (`sum`, `mean`, `standardDeviation`, `variance`, `median`, `quantile`) so non-numeric series inherit them without boilerplate while numeric series override them.
   - `TypedSeries<T>`: Backed by `TypedData` lists for high-performance numeric data.
     - Zero-allocation `filter` & `permute`: Precomputes matching row indices once across `DataFrame.filter`/`filterBy`, delegates to column `permute`, and uses null-free typed `Float64List`/`Int64List`/`Int32List` fast paths that copy unboxed elements directly without boxing primitives.
     - Zero-allocation `slice`: Slices underlying typed array directly via `data.sublist(start, end)` and slices validity mask via `ValidityMask.slice(start, end)`.
@@ -403,7 +412,7 @@ This document describes the achieved architecture across all subsystems of `pack
   - `dgeqrf`, `dorgqr`: Householder QR factorization and explicit orthonormal `Q` factor generation.
   - `dgels`, `sgels`: Double and single-precision linear least-squares solvers `min ||A * X - B||_2` via QR (overdetermined) and LQ (underdetermined) factorizations using scale-invariant relative rank tolerances (`10 * max(m, n) * eps * maxDiag`).
   - `dsyev`, `ssyev`, `dgeev`, `zgeev`: Real symmetric (`dsyev` backed by native divide-and-conquer `dsyevd` with `dsyev` fallback, `ssyev`), real non-symmetric (`dgeev`), and complex general (`zgeev`) eigenvalue solvers with optional left/right eigenvectors, using equilibrated pure-Dart Householder + QL/Hessenberg QR fallbacks and native LAPACKE/Fortran bindings when available.
-  - `dgesvd`, `sgesvd`: Double and single-precision full (`'A'`) and economy/thin (`'S'`) Singular Value Decomposition `A = U * Σ * Vᵀ` without mutating input `A`, using Golub-Reinsch bidiagonalization equilibrated by `max |A|` with `ScaledNormAccumulator` column/row norms in pure Dart and native divide-and-conquer `dgesdd` (with `dgesvd` fallback) / LAPACKE/Fortran bindings when available.
+  - `dgesvd`, `sgesvd`: Double and single-precision full (`'A'`) and economy/thin (`'S'`) Singular Value Decomposition `A = U * Σ * Vᵀ` without mutating input `A`, using shared argument, negative-offset, and matrix-finiteness validation in `lib/src/acceleration/lapack/lapack_validation.dart` (`SvdLayout`, `validateSvdArgs`, `isMatrixFinite64`, `isMatrixFinite32`), Golub-Reinsch bidiagonalization equilibrated by `max |A|` with `ScaledNormAccumulator` column/row norms in pure Dart, and native divide-and-conquer `dgesdd` (with `dgesvd` fallback) / LAPACKE/Fortran bindings when available.
 
 ### 5.5 Fast Fourier Transform Subsystem (`lib/src/acceleration/fft/`)
 
@@ -439,7 +448,7 @@ This document describes the achieved architecture across all subsystems of `pack
 
 - **Reasoning**: Finding minima of constrained nonlinear and linear objective functions is ubiquitous in machine learning, engineering design, operations research, and parameter fitting.
 - **Implementation & Constraints**:
-  - `minimize`: Unified entry point for univariate and multivariate optimization selecting algorithms via `OptimizationMethod` and returning an `OptimizationResult` (with value equality and `hashCode`):
+  - `minimize`: Unified entry point for univariate and multivariate optimization selecting algorithms via `OptimizationMethod` and returning an `OptimizationResult` (with value equality and `hashCode`); shared solver parameter validation (`initialPoint`, `tolerance`, `maxIterations`, `step`, `memorySize`, `boundsLength`) lives in `lib/src/numeric/validation.dart` (`validateSolverParams`) and is reused across optimizers and `solveSystem`:
     - `OptimizationMethod.brent`: Univariate golden-section search combined with parabolic interpolation, achieving superlinear convergence without derivative requirements.
     - `OptimizationMethod.nelderMead`: Multivariate derivative-free simplex method, resilient to non-smooth or noisy objective functions.
     - `OptimizationMethod.bfgs`: Quasi-Newton Broyden-Fletcher-Goldfarb-Shanno method utilizing numerical gradients and Armijo line search with `O(N²)` rank-2 updates to maintain a positive-definite Hessian approximation.
@@ -465,7 +474,7 @@ This document describes the achieved architecture across all subsystems of `pack
   - Mass-Matrix & Index-1 DAE Support (`massMatrix` parameter on `solveOde`): Solves `M y' = f(t, y)` via LU transformation for non-singular `M` on explicit methods and native singular-safe mass-matrix formulations in `OdeMethod.radau5` and `OdeMethod.bdf2` for semi-explicit index-1 Differential-Algebraic Equations (`M` singular).
   - Boundary-Value Problem Solver (`solveBvp` / `BvpSolution` in `lib/src/numeric/ode/solve_bvp.dart`): Solves general two-point nonlinear ODE BVPs `y' = f(x, y)`, `bc(y(a), y(b)) = 0` via 4th-order Lobatto IIIA collocation, damped Newton iteration solved with `SparseLu`, and residual-driven adaptive mesh refinement with continuous cubic Hermite `at(x)` / `derivativeAt(x)` evaluation.
   - Continuous Dense Output (`denseOutput: true` -> `OdeSolution.at(double t)` and `OdeSolution.hasDenseOutput`) backed by `lib/src/numeric/ode/dense_output.dart`: Shampine 4th-order DP5 continuous quartic polynomial for `dormandPrince45`, cubic collocation Lagrange interpolation for `radau5`, and `C¹` cubic Hermite interpolation for `rk4`/`bdf2`, plus optional `tEval` evaluation grids.
-  - Root-Finding Event Detection (`events: List<OdeEvent>` -> `OdeSolution.events` of `OdeEventOccurrence`): Locates zero crossings `condition(t, y) == 0` along accepted solver steps to Brent root tolerance (`direction` filtering `-1`/`0`/`+1`, `terminal` stopping, chronological ordering).
+  - Root-Finding Event Detection (`events: List<OdeEvent>` -> `OdeSolution.events` of `OdeEventOccurrence`): Locates zero crossings `condition(t, y) == 0` along accepted solver steps to Brent root tolerance (`direction` filtering `-1`/`0`/`+1`, `terminal` stopping, chronological ordering) via the shared `recordStepEvents` / `detectStepEvents` helpers in `lib/src/numeric/ode/dense_output.dart`.
 
 ### 6.3 Numerical Calculus & Multi-Dimensional Quadrature
 
@@ -497,8 +506,7 @@ This document describes the achieved architecture across all subsystems of `pack
 - **Implementation & Constraints**:
   - `CubicSpline`: `C²` continuous cubic spline interpolation supporting natural (`S''(x) = 0`) and clamped (`S'(x) = f'`) boundary conditions, with first (`derivative`) and second (`secondDerivative`) evaluation. Formulates spline second derivatives as a tridiagonal linear system solved in `O(N)` time via `solveTridiagonal`.
   - `PchipInterpolation`: Piecewise Cubic Hermite Interpolating Polynomial preserving monotonicity and preventing overshoot between data points, with exact piecewise first derivative evaluation (`derivative`).
-  - `BilinearInterpolation`: 2D rectilinear grid interpolation using four-point convex weighting with partial gradient evaluation.
-  - `BicubicInterpolation`: 2D surface interpolation over a rectilinear grid with `C¹` continuity using 16-coefficient bicubic patches (`A = M F Mᵀ`) with partial derivatives and continuous gradient extraction.
+  - `BilinearInterpolation` & `BicubicInterpolation`: 2D rectilinear grid interpolation using shared grid validation and cell lookup (`validateGrid2D`, `locateGridCell` in `lib/src/numeric/interpolation/search.dart`), providing four-point convex weighting (`BilinearInterpolation`) or `C¹` 16-coefficient bicubic patches (`A = M F Mᵀ`, `BicubicInterpolation`) with partial derivatives and continuous gradient extraction.
   - `leastSquares`: General linear regression using LAPACK `dgels` for full-rank systems and SVD fallback for rank-deficient systems.
   - `polynomialRegression`: Vandermonde polynomial fitting using QR decomposition with optional Tikhonov / Ridge L2 regularization (`lambda`) suppressing high-frequency Runge oscillations and conditioning rank-deficient systems.
   - `linearRegression` and `multipleLinearRegression`: Standard univariate and multivariate ordinary least-squares regression.
@@ -510,7 +518,7 @@ This document describes the achieved architecture across all subsystems of `pack
 - **Implementation & Constraints**:
   - Routines allocate intermediate vectors and matrices via standard container constructors, using default double precision (`DataType.float` / `DataType.float64`).
 
-### 6.7 Coordinate Grids & Adaptive Curve Sampling (`lib/src/numeric/sampling.dart`)
+### 6.7 Coordinate Grids & Adaptive Curve Sampling (`lib/src/numeric/sampling/sampling.dart`)
 
 - **Reasoning**: Plotting and numerical discretization require both uniform/logarithmic coordinate grids and curvature-adaptive 1D function sampling that splits cleanly across vertical asymptotes, jump discontinuities, and out-of-domain intervals without drawing spurious vertical spikes.
 - **Implementation & Constraints**:
@@ -538,12 +546,13 @@ This document describes the achieved architecture across all subsystems of `pack
   - 25 univariate distributions (16 continuous, 9 discrete) with `probability`, `logProbability`, `cumulativeProbability`, `survival`, `inverseCumulativeProbability`, `inverseSurvival`, and random sampling (`sample`, `samples`):
     - Continuous: `NormalDistribution`, `StudentDistribution`, `FDistribution`, `BetaDistribution`, `GammaDistribution`, `InverseGammaDistribution`, `ExponentialDistribution`, `ChiSquaredDistribution`, `UniformDistribution`, `CauchyDistribution`, `LaplaceDistribution`, `LogisticDistribution`, `LogNormalDistribution`, `ParetoDistribution`, `WeibullDistribution`, `DegenerateDistribution`.
     - Discrete: `BernoulliDistribution`, `BinomialDistribution` (exact Bernoulli, geometric gap, and Hörmann BTRS sampling), `CategoricalDistribution`, `GeometricDistribution`, `HypergeometricDistribution`, `NegativeBinomialDistribution`, `PoissonDistribution` (exact Knuth and Hörmann PTRD sampling), `RademacherDistribution`, `DiscreteUniformDistribution`.
-  - 5 multivariate distributions (`MultivariateDistribution<T extends num>`):
+  - 5 multivariate distributions (`MultivariateDistribution<T extends num>`, providing a default `probability(Vector<T> x)` implementation via `probabilityFromLog(logProbability(x))`):
     - `MultivariateNormalDistribution`: Correlated Gaussian density over `ℝ^k` parameterized by mean `μ ∈ ℝ^k` and covariance matrix `Σ ∈ ℝ^(k × k)`. Defensively copies parameter containers for strict immutability, computes Cholesky factor `Σ = L Lᵀ`, evaluates `ln PDF` via forward triangular solve (`L y = x - μ => (x - μ)ᵀ Σ⁻¹ (x - μ) = ||y||_2²`), fits MLE via `MultivariateNormalDistribution.fit`, and generates correlated random samples `x = μ + L z` with paired standard normal draws.
     - `DirichletDistribution`: Continuous probability distribution over the open `(k - 1)`-simplex parameterized by defensively copied concentration vector `α ∈ ℝ^k` (`α_i > 0`). Evaluates log multivariate beta function via `logGamma`, provides exact covariance matrix, fits MLE via Minka's `O(d)` Newton-Raphson `DirichletDistribution.fit`, and generates samples via normalized Gamma draws (with log-space fallback for small `α`).
     - `MultinomialDistribution`: Discrete distribution over `k` categories across `n` trials parameterized by defensively copied probability vector `p ∈ [0, 1]^k` (`∑ p_i = 1`). Evaluates log PMF via `logFactorial`, provides exact covariance matrix, and draws samples in `O(k)` via sequential conditional `BinomialDistribution` sampling.
     - `MultivariateStudentDistribution`: Heavy-tailed elliptical distribution over `ℝ^k` parameterized by location `μ ∈ ℝ^k`, positive-definite shape `Σ ∈ ℝ^(k × k)`, and degrees of freedom `ν > 0` (`MultivariateStudentDistribution.standard(d, ν)`), sampling via scaled Chi-squared normal mixtures.
     - `WishartDistribution`: Matrix-variate conjugate prior over `p × p` symmetric positive-definite matrices (`Matrix<double>`) parameterized by SPD scale `V` and degrees of freedom `ν > p - 1`, using Bartlett's Cholesky decomposition for exact `O(p³)` sampling and multivariate gamma `logProbability`.
+  - Shared distribution utilities (`lib/src/stats/distributions/utils.dart`, kept package-internal) centralize Marsaglia polar normal sampling (`nextStandardNormalPair`, `nextStandardNormal`, `fillStandardNormal`), location-scale validation (`validateLocationScale`), MLE sample validation and summarization (`extractValidatedSamples`, `summarizeIntSamples` enforcing JS 53-bit safe integer bounds, `welfordSampleStats`, `sortedMedian`), `probabilityFromLog`, and Cholesky `mahalanobisSquared`.
   - All 25 univariate distributions plus `MultivariateNormalDistribution` and `DirichletDistribution` support analytical or numerical MLE fitting via `.fit(...)` constructors (`BernoulliDistribution`, `BetaDistribution`, `BinomialDistribution`, `CategoricalDistribution`, `CauchyDistribution`, `ChiSquaredDistribution`, `DegenerateDistribution`, `DirichletDistribution`, `ExponentialDistribution`, `FDistribution`, `GammaDistribution`, `GeometricDistribution`, `HypergeometricDistribution`, `InverseGammaDistribution`, `LaplaceDistribution`, `LogisticDistribution`, `LogNormalDistribution`, `MultivariateNormalDistribution`, `NegativeBinomialDistribution`, `NormalDistribution`, `ParetoDistribution`, `PoissonDistribution`, `RademacherDistribution`, `StudentDistribution`, `UniformDistribution`, `DiscreteUniformDistribution`, `WeibullDistribution`).
 
 ### 7.3 Hypothesis Testing & Multiple-Testing Suite
@@ -828,3 +837,22 @@ This document describes the achieved architecture across all subsystems of `pack
   - `expIntegral(x)`, `expIntegralComplex(z)`, `expIntegralE(n, x)`, `expIntegralEComplex(n, z)`, `logIntegral(x)`, and `logIntegralComplex(z)`: Exponential, generalized exponential `E_n`, and logarithmic integrals evaluated via power series, modified Lentz continued fractions, upward recurrence, and split-exponential asymptotics.
   - `sinIntegral(x)`, `sinIntegralComplex(z)`, `cosIntegral(x)`, `cosIntegralComplex(z)`, `sinhIntegral(x)`, `sinhIntegralComplex(z)`, `coshIntegral(x)`, and `coshIntegralComplex(z)`: Sine, cosine, hyperbolic sine, and hyperbolic cosine integrals with branch-consistent continuation across negative real and imaginary axes.
   - `polylog(s, z)` and `polylogComplex(s, z)`: Polylogarithm `Li_s(z)` with exact Eulerian rational forms for negative integer orders, Landen/duplication acceleration near `z = -1`, singular logarithmic expansion near `z = 1`, and inversion for `|z| > 1`.
+
+---
+
+## 11. Interactive Web Applications & Shared Web Infrastructure (`web/`)
+
+### 11.1 Shared Web Utilities & Styling (`web/shared/`)
+
+- **Reasoning**: The browser applications (`web/distributions/`, `web/expressions/`, `web/notebook/`) share theme tokens, layout primitives, MathML formatting, error-safe evaluation, and interactive 2D/3D graphing.
+- **Implementation & Constraints**:
+  - `web/shared/style.css` & `web/shared/theme.js`: Unified dark/light design tokens, top navigation app switcher, collapsible sidebar, cards, form controls, and MathML typography rules; individual apps define only app-specific overrides.
+  - `web/shared/safe_eval.dart`: Domain-error guard (`safeEval<T>`) isolating `UnsupportedError`, `ArgumentError`, `StateError`, and `Exception` when evaluating user-supplied or out-of-domain mathematical expressions.
+  - `web/shared/utils.dart` & `web/shared/html.dart`: Shared clipboard/toast helpers, MathML attribute rendering (`setAttrExpr`, `setAttrExprList`, `setAttrMatrix`, `setAttrVector`), sidebar active-item highlighting, and HTML escaping.
+  - `web/shared/graph/`: Unified 2D Canvas and 3D WebGL plotting engine (`model/axis.dart` linear and base-10 logarithmic tick generation guarding degenerate/infinite spans, `model/dataset*.dart` with `boundsFromPoints`, and `ui/graph_widget.dart` interactive pan/zoom/orbit and HUD helpers).
+
+### 11.2 Notebook UI Helpers (`web/notebook/src/ui/ui_helpers.dart`)
+
+- **Reasoning**: Notebook views (`MathCellView`, `MarkdownCellView`, `LeftSidebar`, `RightSidebar`, `ControlView`, `CommandPalette`, `FindBar`) build large DOM trees dynamically via `package:web`.
+- **Implementation & Constraints**:
+  - `web/notebook/src/ui/ui_helpers.dart` provides typed DOM element builders (`createDiv`, `createSpan`, `createButton`, `createInput`, `createElement`), draggable cell brackets (`buildCellBracket`), segmented sidebar tab wiring (`buildSidebarTabButton`, `activateSidebarTab`), and command filtering/grouping (`groupFilteredCommands`).

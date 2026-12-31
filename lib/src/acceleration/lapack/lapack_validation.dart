@@ -15,7 +15,11 @@ typedef SvdLayout = ({
 });
 
 /// Validates dimensions, job flags, leading dimensions, and buffer bounds for
-/// `dgesvd` and `sgesvd`. Returns `null` if any argument is invalid.
+/// `dgesvd` and `sgesvd`.
+///
+/// Returns an [SvdLayout] describing the effective output buffer geometry, or
+/// `null` if any dimension, job flag (`'A'`, `'S'`, or `'N'`), offset, or
+/// buffer length is invalid.
 SvdLayout? validateSvdArgs({
   required String jobu,
   required String jobvt,
