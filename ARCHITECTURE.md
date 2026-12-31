@@ -204,6 +204,9 @@ This document describes the achieved architecture across all subsystems of `pack
     - `biCgStab`: Preconditioned Bi-Conjugate Gradient Stabilized solver for nonsymmetric square systems without transpose products.
     - `minres`: Preconditioned Minimal Residual Lanczos solver with Givens QR updates for symmetric indefinite square systems (enforces SPD preconditioner).
     - `lsqr`: Matrix-free Golub-Kahan bidiagonalization least-squares solver for rectangular `min ||A * x - b||_2^2 + lambda^2 ||x||_2^2` with `damping` parameter `lambda` and right preconditioning.
+  - **Matrix-Free Sparse Eigensolver & Truncated SVD (`lib/src/linear/solvers/sparse_eigen.dart`)**:
+    - `eigs(operator, {k, target, isSymmetric, ...})`: Computes `k` extreme eigenvalues and eigenvectors (`EigenTarget.largestMagnitude`, `largestReal`, `smallestReal`, `largestAlgebraic`, `smallestAlgebraic`) over any `LinearOperator<double>` via thick-restart Lanczos (symmetric) or Implicitly Restarted Arnoldi (nonsymmetric), returning `SparseEigenResult`.
+    - `svds(operator, {k, largest, ...})`: Computes `k` largest or smallest singular triplets of any rectangular `LinearOperator<double>` via Baglama-Reichel thick-restart Golub-Kahan-Lanczos bidiagonalization (IRLBA), returning `TruncatedSvdResult`.
   - Iterative solvers consume any `LinearOperator<T>`, executing without forming or modifying matrix entries.
 
 ### 3.5 Dense Matrix Decompositions & Matrix Functions (Modular Extensions)
@@ -216,6 +219,8 @@ This document describes the achieved architecture across all subsystems of `pack
     - `QrMatrixExtension<T>` in `qr.dart` (`.qr`)
     - `SvdMatrixExtension<T extends num>` in `svd.dart` (`.svd({computeVectors, fullMatrices})`, `.pseudoinverse({tolerance})`)
     - `EigenvalueMatrixExtension<T extends num>` and `ComplexEigenvalueMatrixExtension` in `eigenvalue.dart` (`.eigenvalue`)
+    - `SchurMatrixExtension<T extends num>` in `schur.dart` (`.schur`)
+    - `GeneralizedEigenvalueMatrixExtension<T extends num>` in `generalized_eigenvalue.dart` (`.generalizedEigenvalue(b)`)
     - `MatrixNormExtension<T extends num>` in `norm.dart` (`normFrobenius`, `norm1`, `norm2`, `normInfinity`, `conditionNumber`, `rank`, `nullSpace`)
     - `MatrixFunctionsExtension<T extends num>` in `matrix_functions.dart` (`expm`, `sqrtm`, `logm`)
   - **Generic Decomposition Classes**: `LuDecomposition<T>`, `QrDecomposition<T>`, and `CholeskyDecomposition<T>` execute specialized `Float64List`/`Float32List` fast-paths backed by LAPACK and BLAS (`dtrsm`/`strsm` triangular solves) and generic algebraic field operations via `type.field` for general scalar fields (including `Complex`).
@@ -224,6 +229,8 @@ This document describes the achieved architecture across all subsystems of `pack
   - **Cholesky Factorization (`CholeskyDecomposition<T>`)**: `A = L * L^*` via LAPACK `dpotrf`/`spotrf` for symmetric/Hermitian positive-definite matrices, executing in roughly one-third `N^3` operations (twice as fast as LU). Enforces strictly positive real diagonal entries `L_ii > 0`, verifies Hermitian symmetry `A_kj = conj(A_jk)`, and provides `inverse` and `solve`/`solveVector` (`dtrsm`/`strsm` on `float64`/`float32`).
   - **Singular Value Decomposition (`SingularValueDecomposition`)**: Golub-Reinsch / LAPACK divide-and-conquer `dgesdd` (falling back to `dgesvd`) computing full (`fullMatrices: true`) or economy/thin (`fullMatrices: false`, `jobu`/`jobvt: 'S'`) `A = U * Sigma * V^T` (returning defensive copies from `u`, `vt`, `v` and identity factors on `m == 0` or `n == 0`). Provides economy-SVD `pseudoinverse`, `rank`, `conditionNumber`, `norm2`, `solve`/`solveVector`, and orthonormal `nullSpace({double? tolerance})` extracted from trailing rows of full `V^T`.
   - **Eigenvalue Decomposition (`EigenvalueDecomposition`, `ComplexEigenvalueDecomposition`)**: Real symmetric inputs route through divide-and-conquer `dsyevd` (falling back to `dsyev`, avoiding dense Hessenberg scratch allocations); real general inputs route through `dgeev` (or Hessenberg + Francis double-shift QR fallback); complex matrices (`Matrix<Complex>.eigenvalue`) route through `Lapack.zgeev`. Exposes `isSymmetric`/`isHermitian`, defensive `v`, `d`, and real/imaginary/complex eigenvalues.
+  - **Real Schur Decomposition (`SchurDecomposition`)**: Computes orthogonal `Q` and quasi-upper-triangular `T` (`A = Q * T * Q^T`, with `1x1` real eigenvalues and `2x2` standardized `dlanv2` complex-conjugate diagonal blocks) via Householder Hessenberg reduction and implicit Francis double-shift QR.
+  - **Generalized Eigenvalue Decomposition (`GeneralizedEigenvalueDecomposition`)**: Solves the generalized pencil `A x = λ B x` (`alpha / beta`, handling singular `B` with infinite generalized eigenvalues) using Cholesky congruence reduction for symmetric positive-definite pencils and Moler-Stewart QZ factorization (`A = Q S Z^T`, `B = Q T Z^T`) with generalized Schur back-substitution for general pencils.
   - **Matrix Norms (`MatrixNormExtension`)**: Computes `normFrobenius` (`Blas.dnrm2`/`snrm2` on contiguous float buffers with `ScaledNormAccumulator` fallback), `norm1`, `normInfinity`, and delegates `norm2`, `conditionNumber`, `rank`, and `nullSpace` to `SingularValueDecomposition`.
   - **Transcendental Matrix Functions (`MatrixFunctionsExtension`)**:
     - `expm()`: Higham scaling-and-squaring with Padé approximants of degrees `3, 5, 7, 9, 13` using flat `Float64List` accumulation routed through `Blas.dgemm` and `Lapack.dgesv`.
@@ -276,6 +283,7 @@ This document describes the achieved architecture across all subsystems of `pack
   - `BoolSeries`: Boolean series backed by a `List<bool>` data buffer with an optional `ValidityMask` for null tracking.
   - `DateTimeSeries` & `DurationSeries` (`lib/src/dataframe/temporal_series.dart`): Columnar temporal storage backed by 64-bit integer microsecond buffers (`DataType.int64.emptyList` for Dart VM/Wasm/JS portability) and UTC normalization, paired with `DateTimeSeriesExtension` (`year`, `month`, `day`, `hour`, `minute`, `second`, `weekday`, comparisons, `+`/`-` with `Duration`) and `DurationSeriesExtension` (`inMicroseconds`, `inMilliseconds`, `inSeconds`, comparisons, arithmetic, `totalDuration`).
   - `CategoricalSeries` (`lib/src/dataframe/categorical_series.dart`): Dictionary-encoded string series backed by `Uint32List` index codes, an unmodifiable `categories` vocabulary, an optional `ValidityMask`, and an `ordered` flag controlling category ordering semantics.
+  - `StructSeries` (`lib/src/dataframe/struct_series.dart`): Columnar composite record series backed by named child `Series` of equal length alongside an independent row-level `ValidityMask` (matching Apache Arrow `Struct` layout), supporting `StructSeries.fromRecords`, `StructSeries.fromDataFrame`, nested structs, zero-copy `unnest()`, and full Arrow IPC round-trip.
   - `ObjectSeries`: General object reference series for complex domain models and nested collections (such as `List` columns).
   - Vectorized operations & filtering (`lib/src/dataframe/series_operations.dart`, `lib/src/dataframe/window.dart`):
     - Eager element-wise `NumericSeriesExtension` (`+`, `-`, `*`, `/`, `<`, `<=`, `>`, `>=`, `equalTo`, `notEqualTo`, `shift`, `diff`, `cumulativeSum`, `cumulativeProduct`, `rank`), `BoolSeriesExtension` with Kleene 3-valued `&`, `|`, `~` logic, and `StringSeriesExtension` (`toLowerCase`, `toUpperCase`, `trim`, `contains`, `startsWith`, `endsWith`, `equalTo`, `notEqualTo`).
@@ -291,6 +299,7 @@ This document describes the achieved architecture across all subsystems of `pack
     - Prevents delimiter injection attacks and eliminates null-string collisions (`null` vs `'null'`) and numeric type erasure (`1` vs `'1'`).
   - Join engine (`lib/src/dataframe/join.dart`):
     - Supports hash join (`JoinMethod.hash`) and zero-copy pre-sorted sort-merge join (`JoinMethod.sortMerge`) across `inner`, `left`, `right`, and `outer` joins. Null and `NaN` keys never match in joins.
+    - Supports ordered nearest-key time-series joins via `DataFrame.asofJoin` (`AsofDirection.backward`, `forward`, `nearest`) with optional exact `by` grouping, numeric or `Duration` `tolerance`, and `allowExactMatches` control.
   - `GroupBy` engine (`lib/src/dataframe/groupby.dart`):
     - Partitions row indices into buckets based on composite key objects (`Map<Object?, List<int>>`).
     - Aggregates groups across columns with `Aggregation.count`, `Aggregation.sum`, `Aggregation.mean`, `Aggregation.min`, `Aggregation.max`, `Aggregation.standardDeviation`, `Aggregation.variance`, `Aggregation.median`, `Aggregation.first`, and `Aggregation.last`, plus shorthand methods `mean()`, `sum()`, `min()`, `max()`, `standardDeviation()`, `variance()`, `median()`, and `count()`.
@@ -342,8 +351,10 @@ This document describes the achieved architecture across all subsystems of `pack
     - On Web/Wasm targets, invoking FFI Arrow C Data operations throws `UnsupportedError`.
   - Apache Arrow IPC (`lib/src/dataframe/arrow/arrow_ipc.dart`):
     - Supports both encapsulated IPC Streaming (`ArrowFormat.stream`) and random-access IPC File (`ArrowFormat.file`, `ARROW1` magic headers and FlatBuffer `Footer` + `Block` index) formats with auto-detection on `ArrowIpc.decode`, `DataFrame.toArrowIpc()`, and `DataFrame.fromArrowIpc()`.
-    - Pure-Dart LZ4 Frame codec with xxHash32 frame/block checksums (`lib/src/dataframe/arrow/lz4.dart`) enabling `ArrowCompression.lz4Frame` (`BodyCompression` codec) alongside uncompressed IPC payloads across VM, JS, and Wasm.
-    - Full type mapping across Arrow IPC and Arrow C Data (`DataType` numeric primitives including `float16` decode, UTF-8 strings, booleans, `Date32`/`Date64`, `Timestamp` s/ms/µs/ns, `Duration` s/ms/µs/ns, dictionary-encoded `CategoricalSeries` via `DictionaryBatch` / C Data `dictionary`, and nested `List` columns).
+    - Pure-Dart LZ4 Frame codec with xxHash32 checksums (`lib/src/dataframe/arrow/lz4.dart`) and RFC 8878 Zstandard codec with XXH64 checksums (`lib/src/dataframe/arrow/zstd.dart`) enabling `ArrowCompression.lz4Frame` and `ArrowCompression.zstd` alongside uncompressed IPC payloads across VM, JS, and Wasm.
+    - Full type mapping across Arrow IPC and Arrow C Data (`DataType` numeric primitives including `float16` decode, UTF-8 strings, booleans, `Date32`/`Date64`, `Timestamp` s/ms/µs/ns, `Duration` s/ms/µs/ns, dictionary-encoded `CategoricalSeries` via `DictionaryBatch` / C Data `dictionary`, nested `StructSeries` via `Struct_`, and nested `List` columns).
+  - Apache Parquet I/O (`lib/src/dataframe/parquet/parquet_codec.dart`, `thrift_compact.dart`):
+    - Pure-Dart Apache Parquet file encoder and decoder (`ParquetCodec.encode`/`decode`, `DataFrame.toParquet`/`fromParquet`) using `PAR1` framing, Apache Thrift Compact Protocol metadata, `DATA_PAGE` (v1), `DATA_PAGE_V2` (read), `DICTIONARY_PAGE`, PLAIN and `RLE_DICTIONARY` encodings, RLE/bit-packing hybrid definition levels, configurable multi-RowGroup batching, and `ParquetCompression.uncompressed` / `ParquetCompression.zstd` page compression across VM, JS, and Wasm.
 
 ---
 
@@ -433,12 +444,14 @@ This document describes the achieved architecture across all subsystems of `pack
     - `OptimizationMethod.nelderMead`: Multivariate derivative-free simplex method, resilient to non-smooth or noisy objective functions.
     - `OptimizationMethod.bfgs`: Quasi-Newton Broyden-Fletcher-Goldfarb-Shanno method utilizing numerical gradients and Armijo line search with `O(N²)` rank-2 updates to maintain a positive-definite Hessian approximation.
     - `OptimizationMethod.lbfgs`: Limited-memory BFGS storing a rolling history of `m` displacement vectors, enabling multivariate optimization over thousands of parameters with `O(m N)` memory.
+    - `OptimizationMethod.differentialEvolution` (`lib/src/numeric/optimization/differential_evolution.dart`): Global stochastic box-bounded optimization using Latin-hypercube initialization, `best/1/bin` mutation with adaptive dithered scaling, binomial crossover, and L-BFGS-B local polishing for multimodal objectives.
   - Constrained optimization handling box bounds (`BoxBound`), general inequality constraints (`g_i(x) <= 0`), and equality constraints (`h_j(x) = 0`):
     - `OptimizationMethod.lbfgs` with `BoxBound` constraints routes directly to native active-set `lbfgsB` (`lib/src/numeric/optimization/lbfgs_b.dart`), utilizing Byrd-Lu-Nocedal-Zhu compact limited-memory matrices, piecewise generalized Cauchy-point search, Sherman-Morrison-Woodbury free-subspace minimization, and projected Armijo line search so boundary solutions are attained directly without asymptotic barrier distortion.
     - Non-L-BFGS box-bounded solvers (`bfgs`, `nelderMead`) utilize coordinate-wise smooth sigmoid variable transformations with chain-rule gradient scaling, strictly preventing out-of-bounds evaluations and domain violations.
     - General inequality and equality constraints are resolved via the Powell-Hestenes-Rockafellar Augmented Lagrangian Method (ALM) with adaptive penalty parameter scaling (`μ`) and multiplier updates (`λ_j <- max(0, λ_j + μ g_j(x))`, `ν_k <- ν_k + μ h_k(x)`), delegating inner box-bounded subproblems natively to `lbfgsB` when `OptimizationMethod.lbfgs` is selected.
     - Accepts objective closures `double Function(Vector<double>)` and constraint functions `List<double Function(Vector<double>)>` (which may be compiled from symbolic expressions via `expr.toVectorFunction()`), supporting both equality (`h(x) = 0`) and inequality (`g(x) <= 0`) constraints with automatic Lagrange multiplier updates.
   - `solveLinearProgram` (`lib/src/numeric/optimization/linear_program.dart`): Two-phase revised simplex linear programming solver with Bland's anti-cycling rule and `LuDecomposition` basis solves (`optimal`, `unbounded`, `infeasible`, `iterationLimit` via `LinearProgramResult`), supporting inequality (`A_ub x <= b_ub`), equality (`A_eq x = b_eq`), and general `BoxBound` constraints (fixed, lower-only, upper-only, two-sided, and free variables).
+  - `solveQuadraticProgram` (`lib/src/numeric/optimization/quadratic_program.dart`): Primal active-set convex quadratic programming solver (`min 1/2 x^T H x + c^T x`) initialized via `solveLinearProgram` Phase I feasibility with exact KKT linear-system solves, blocking-constraint step limits, and Lagrange multiplier active-set drops (`QuadraticProgramResult` / `QuadraticProgramStatus`).
 
 ### 6.2 Adaptive & Stiff Ordinary Differential Equation (ODE) Solvers
 
@@ -449,6 +462,8 @@ This document describes the achieved architecture across all subsystems of `pack
     - `OdeMethod.dormandPrince45`: Dormand-Prince 5(4) embedded adaptive Runge-Kutta solver. Computes 4th and 5th order step estimates with First-Same-As-Last (FSAL) efficiency, dynamically adjusting step size `h` to maintain local truncation error within user tolerances (`atol`, `rtol`).
     - `OdeMethod.bdf2`: Two-step Backward Differentiation Formula implicit solver for stiff systems using Newton-Raphson iterations and analytical or finite-difference Jacobians.
     - `OdeMethod.radau5` (`lib/src/numeric/ode/radau5.dart`): 3-stage 5th-order L-stable implicit Radau IIA Runge-Kutta solver with collocation predictor, cached Newton/LU stage solves (`LuDecomposition`), and Hairer-Wanner embedded error estimation for severely stiff systems (Robertson kinetics, Van der Pol).
+  - Mass-Matrix & Index-1 DAE Support (`massMatrix` parameter on `solveOde`): Solves `M y' = f(t, y)` via LU transformation for non-singular `M` on explicit methods and native singular-safe mass-matrix formulations in `OdeMethod.radau5` and `OdeMethod.bdf2` for semi-explicit index-1 Differential-Algebraic Equations (`M` singular).
+  - Boundary-Value Problem Solver (`solveBvp` / `BvpSolution` in `lib/src/numeric/ode/solve_bvp.dart`): Solves general two-point nonlinear ODE BVPs `y' = f(x, y)`, `bc(y(a), y(b)) = 0` via 4th-order Lobatto IIIA collocation, damped Newton iteration solved with `SparseLu`, and residual-driven adaptive mesh refinement with continuous cubic Hermite `at(x)` / `derivativeAt(x)` evaluation.
   - Continuous Dense Output (`denseOutput: true` -> `OdeSolution.at(double t)` and `OdeSolution.hasDenseOutput`) backed by `lib/src/numeric/ode/dense_output.dart`: Shampine 4th-order DP5 continuous quartic polynomial for `dormandPrince45`, cubic collocation Lagrange interpolation for `radau5`, and `C¹` cubic Hermite interpolation for `rk4`/`bdf2`, plus optional `tEval` evaluation grids.
   - Root-Finding Event Detection (`events: List<OdeEvent>` -> `OdeSolution.events` of `OdeEventOccurrence`): Locates zero crossings `condition(t, y) == 0` along accepted solver steps to Brent root tolerance (`direction` filtering `-1`/`0`/`+1`, `terminal` stopping, chronological ordering).
 
@@ -563,8 +578,8 @@ This document describes the achieved architecture across all subsystems of `pack
 - **Reasoning**: Linear, generalized linear, and penalized regression models built cleanly atop `package:data/linear.dart` decompositions without sacrificing numerical conditioning or out-of-sample hyperparameter tuning.
 - **Implementation & Constraints**:
   - `OrdinaryLeastSquares.fit`: Economy/thin SVD OLS estimator (`Rank`-aware pseudoinverse via `SingularValueDecomposition(..., fullMatrices: false)`) providing `coefficients`, `standardErrors`, `tStatistics`, `pValues`, `rSquared`, `adjustedRSquared`, `fStatistic`, `fPValue`, `leverage`, `varianceInflationFactors` (computed via a single `k × k` correlation-matrix `Blas.dsyrk` + Cholesky `Lapack.dpotrf` upper-triangular inverse diagonal, with thin-SVD fallback for collinear predictors), `confidenceIntervals`, and `predict`.
-  - `GeneralizedLinearModel.fit` (`GlmFamily`): Iteratively reweighted least squares (IRLS) with step-halving line search using normal-equation `Blas.dsyrk` + `Blas.dgemv` + Cholesky solves (falling back to economy SVD when ill-conditioned) for `GlmFamily.gaussian` (identity link), `GlmFamily.binomial` (logit link), and `GlmFamily.poisson` (log link).
-  - `RegularizedRegression.fitRidge` and `RegularizedRegression.fitLasso`: L2 shrinkage via single economy-SVD spectral filtering (`σ_j / (σ_j² + λ)`) with hoisted `Uᵀ y` projections across the cross-validation alpha grid, and L1 coordinate descent with warm-started regularization paths and deterministic k-fold cross-validation (`alphas`, `crossValidationFolds`, `standardize`).
+  - `GeneralizedLinearModel.fit` (`GlmFamily`): Iteratively reweighted least squares (IRLS) with step-halving line search using normal-equation `Blas.dsyrk` + `Blas.dgemv` + Cholesky solves (falling back to economy SVD when ill-conditioned) for `GlmFamily.gaussian` (identity link), `GlmFamily.binomial` (logit link), `GlmFamily.poisson` (log link), `GlmFamily.gamma` (log link with Pearson dispersion), and `GlmFamily.negativeBinomial` (NB2 overdispersed count log link with configurable `dispersion`).
+  - `RegularizedRegression.fitRidge`, `RegularizedRegression.fitLasso`, and `RegularizedRegression.fitElasticNet`: L2 shrinkage via single economy-SVD spectral filtering (`σ_j / (σ_j² + λ)`) with hoisted `Uᵀ y` projections across the cross-validation alpha grid, and L1/L1+L2 cyclic coordinate descent (`l1Ratio ∈ (0, 1]`) with warm-started regularization paths and deterministic k-fold cross-validation (`alphas`, `crossValidationFolds`, `standardize`).
 
 ### 7.6 Kernel Density Estimation & Time-Series Diagnostics
 
@@ -681,6 +696,11 @@ This document describes the achieved architecture across all subsystems of `pack
     - Concrete/closed-form finite and infinite sums and products (`Faulhaber`, Gosper polynomial-geometric/factorial recurrences, telescoping, zeta/eta/beta/polylog families, Wallis, Euler sine/cosine/sinh/cosh, Viete dyadic cosine) integrated with `DomainOracle` bounds/sign queries.
   - `LaplaceTransformExtension on Expr` (`lib/src/symbolic/calculus/laplace.dart`):
     - Unilateral `laplaceTransform` (linearity, powers, exponentials, trig/hyperbolic, frequency shift, frequency differentiation, definite-integral fallback returning unevaluated `Integral` when unsolvable) and `inverseLaplaceTransform` (partial fractions via `apart`, linear poles, distinct/repeated quadratic denominators, repeated complex-conjugate quadratics, and `Piecewise` time-shift steps).
+  - `FourierTransformExtension on Expr` (`lib/src/symbolic/calculus/fourier.dart`):
+    - Non-unitary angular-frequency `fourierTransform` (`∫_{-∞}^{∞} f(t) exp(-i ω t) dt`) and `inverseFourierTransform` (`1/(2π) ∫_{-∞}^{∞} F(ω) exp(i ω t) dω`) via duality, supporting Gaussians, bilateral/one-sided exponentials, Lorentzians, `sinc`, modulated signals, polynomial derivatives, time shifts, and unevaluated `Integral` fallback.
+  - Coupled Linear ODE Systems (`lib/src/symbolic/solver/ode_system.dart`):
+    - `OdeSystemMatrixExtension.expm(t)` computes exact symbolic matrix exponentials `exp(A * t)` via Putzer's algorithm over symbolic eigenvalues of `A`.
+    - `OdeSystemMatrixExtension.solveOdeSystem` and `OdeSystemIterableExtension.solveOdeSystem` solve coupled first-order constant-coefficient linear ODE systems `x'(t) = A x(t) + b(t)` via variation of parameters (`x(t) = exp(A t) c + exp(A t) ∫ exp(-A t) b(t) dt`) with optional initial conditions `x(t0) = x0`.
 
 ### 9.4 Modular Algebraic Simplification, Cost-Guided Normalization & Rewriting
 
@@ -766,23 +786,25 @@ This document describes the achieved architecture across all subsystems of `pack
   - `erfInv(p)` and `erfcInv(p)`: Inverse error functions combining minimax/asymptotic tail initializations with Halley root refinement.
   - `fresnelS(x)`, `fresnelSComplex(z)`, `fresnelC(x)`, and `fresnelCComplex(z)`: Normalized Fresnel sine `S(z) = ∫_0^z sin(π/2 * t^2) dt` and cosine `C(z) = ∫_0^z cos(π/2 * t^2) dt` integrals via power series, Lentz continued fraction with modular phase reduction, and `erfComplex` continuation.
 
-### 10.4 Cylindrical & Modified Bessel Functions (`lib/src/special/bessel.dart`)
+### 10.4 Cylindrical, Modified Bessel & Airy Functions (`lib/src/special/bessel.dart`, `airy.dart`)
 
-- **Reasoning**: Solutions to Bessel's differential equation `x^2 y'' + x y' + (x^2 - ν^2) y = 0` in cylindrical wave propagation and heat conduction.
+- **Reasoning**: Solutions to Bessel's differential equation `x^2 y'' + x y' + (x^2 - ν^2) y = 0` and Airy's turning-point equation `y'' - x y = 0` in cylindrical wave propagation, quantum WKB approximations, and optics.
 - **Implementation & Constraints**:
   - `besselJ(nu, x)` and `besselJComplex(nu, z)`: Bessel functions of the first kind of arbitrary real/complex order `ν`, achieving 15–16 digits via power series (`x <= 2`), unified Miller backward recurrence and directional recurrence (`2 < x <= max(25, ν^2)`), and Hankel's asymptotic expansion (`x > max(25, ν^2)`).
   - `besselY(nu, x)` and `besselYComplex(nu, z)`: Bessel functions of the second kind (Neumann functions), evaluated via Temme's small-`x` series (`x < 2`), Miller + Steed's CF2 Wronskian solver (`2 <= x <= max(25, ν^2)`), and Hankel asymptotics (`x > max(25, ν^2)`), eliminating near-integer `sin(πν)` cancellation.
   - `besselI(nu, x)` and `besselIComplex(nu, z)`: Modified Bessel functions of the first kind via positive-term power series, asymptotic expansion, and `I_{-ν} = I_ν + (2/π) sin(πν) K_ν` for negative non-integer orders.
   - `besselK(nu, x)` and `besselKComplex(nu, z)`: Modified Bessel functions of the second kind (Macdonald functions) via exponentially scaled trapezoidal quadrature for `|μ| <= 0.5` paired with unconditionally stable upward recurrence, small-`x` series, and asymptotic expansion.
+  - `airy(x)`, `airyAi(x)`, `airyAiPrime(x)`, `airyBi(x)`, and `airyBiPrime(x)` (`lib/src/special/airy.dart`): Real Airy functions `Ai(x)`, `Bi(x)` and their derivatives `Ai'(x)`, `Bi'(x)` achieving ~15-digit precision via Taylor power series for small `|x|`, direct Bessel-order `±1/3`, `±2/3` connection formulas for intermediate arguments, and Hankel/Poincaré asymptotic expansions for large `|x|`.
 
-### 10.5 Complete & Incomplete Elliptic Integrals (`lib/src/special/elliptic.dart`)
+### 10.5 Complete, Incomplete Elliptic Integrals & Jacobi Elliptic Functions (`lib/src/special/elliptic.dart`)
 
-- **Reasoning**: Exact arc length of ellipses, planetary orbits, and pendulum periods.
+- **Reasoning**: Exact arc length of ellipses, planetary orbits, nonlinear pendulum dynamics, and elliptic filter design.
 - **Implementation & Constraints**:
   - `ellipticK(k)` and `ellipticKComplex(k)`: Complete Legendre elliptic integral of the first kind `K(k) = ∫_0^(π/2) dθ / √(1 - k^2 sin^2 θ)` in modulus `k` (`-1 <= k <= 1`), evaluated via the Arithmetic-Geometric Mean (AGM) for real `k` and Carlson's `R_F` for complex `k`.
   - `ellipticE(k, {phi})` and `ellipticEComplex(k, {phi})`: Complete (`phi` omitted) and incomplete (`phi` provided) Legendre elliptic integrals of the second kind in modulus `k`, evaluated via AGM or Carlson's `R_F` and `R_D` with quasi-periodicity reduction.
   - `ellipticF(phi, k)` and `ellipticFComplex(phi, k)`: Incomplete Legendre elliptic integral of the first kind `F(φ, k)` via Carlson's `R_F`.
   - `ellipticPi(n, k, {phi})` and `ellipticPiComplex(n, k, {phi})`: Complete and incomplete Legendre elliptic integrals of the third kind `Π(n, k)` and `Π(n, φ, k)` via Carlson's `R_F` and `R_J`.
+  - `jacobiElliptic(u, k)`, `jacobiSn(u, k)`, `jacobiCn(u, k)`, and `jacobiDn(u, k)`: Real Jacobi elliptic functions `sn(u, k)`, `cn(u, k)`, `dn(u, k)` and amplitude `am(u, k)` in modulus `k ∈ [-1, 1]` via AGM descending Landen transformation and backward amplitude recurrence.
 
 ### 10.6 Generalized Hypergeometric Series (`lib/src/special/hypergeometric.dart`)
 

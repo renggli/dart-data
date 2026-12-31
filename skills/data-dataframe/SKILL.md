@@ -9,8 +9,8 @@ Import `package:data/dataframe.dart` for typed columnar tabular workflows.
 
 ## Construction & Series Hierarchy
 
-- **Tabular Constructors**: `DataFrame(columns)`, `DataFrame.fromColumns(map)`, `DataFrame.fromRecords(rows)`, `DataFrame.fromCsv(csv)`, `DataFrame.fromTsv(tsv)`, `DataFrame.fromJson(json)`, and `DataFrame.fromArrowIpc(bytes)`.
-- **Typed Columns**: `TypedSeries<T>` (primitive numeric `TypedData` + `ValidityMask`), `StringSeries` (UTF-8 byte/offset buffers), `BoolSeries`, `DateTimeSeries` / `DurationSeries` (64-bit microsecond storage + UTC accessors), `CategoricalSeries` (dictionary-encoded `Uint32List` codes), and `ObjectSeries`.
+- **Tabular Constructors**: `DataFrame(columns)`, `DataFrame.fromColumns(map)`, `DataFrame.fromRecords(rows)`, `DataFrame.fromCsv(csv)`, `DataFrame.fromTsv(tsv)`, `DataFrame.fromJson(json)`, `DataFrame.fromArrowIpc(bytes)`, and `DataFrame.fromParquet(bytes)`.
+- **Typed Columns**: `TypedSeries<T>` (primitive numeric `TypedData` + `ValidityMask`), `StringSeries` (UTF-8 byte/offset buffers), `BoolSeries`, `DateTimeSeries` / `DurationSeries` (64-bit microsecond storage + UTC accessors), `CategoricalSeries` (dictionary-encoded `Uint32List` codes), `StructSeries` (nested composite fields + `unnest()`), and `ObjectSeries`.
 - **Column Access**: Use `df.typedColumn<double>('col')` or `df.typedColumn<num>('col')` to retain compile-time typing; query shape with `df.rowCount` and `df.columnCount`.
 
 ## Vectorized Operations, Grouping & Joins
@@ -19,11 +19,11 @@ Import `package:data/dataframe.dart` for typed columnar tabular workflows.
 - **Filtering & Windows**: `df.filter(boolSeries)` (null treats as `false`), `df.withColumns([...])`, `df.select([...])`, `df.explode('list_col')`, `.rolling(window).mean()`, and `.expanding().sum()`.
 - **Grouping & Joining**:
   - `df.groupBy(['key']).aggregate({'val': [Aggregation.mean, Aggregation.standardDeviation, Aggregation.median, Aggregation.count]})`.
-  - `left.join(right, on: ['id'], type: JoinType.left, method: JoinMethod.hash)` (or `JoinMethod.sortMerge` for pre-sorted columns; null/`NaN` keys never match).
+  - `left.join(right, on: ['id'], type: JoinType.left, method: JoinMethod.hash)` (or `JoinMethod.sortMerge` for pre-sorted columns; null/`NaN` keys never match), ordered nearest-key `left.asofJoin(right, on: 'time', by: [...], direction: AsofDirection.backward)`, and `df.pivot(...)` / `df.melt(...)`.
 
-## Arrow IPC & C Data Interface
+## Arrow IPC, Parquet & C Data Interface
 
-- **IPC Serialization**: `df.toArrowIpc(format: ArrowFormat.stream, compression: ArrowCompression.lz4Frame)` and `DataFrame.fromArrowIpc(bytes)` support streaming/file formats across VM and Web.
+- **IPC & Parquet Serialization**: `df.toArrowIpc(format: ArrowFormat.stream, compression: ArrowCompression.zstd)` (`none`, `lz4Frame`, `zstd`) / `DataFrame.fromArrowIpc(bytes)` and pure-Dart `df.toParquet(compression: ParquetCompression.zstd)` / `DataFrame.fromParquet(bytes)` work identically across VM and Web.
 - **Zero-Copy C Data (`dart:ffi`)**: Named parameters `df.exportTo(outSchema: ..., outArray: ...)` / `DataFrame.importFrom(schema: ..., array: ...)` and `series.exportTo(outSchema: ..., outArray: ...)` / `Series.importFrom(schema: ..., array: ...)`.
 
 ```dart

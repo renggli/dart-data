@@ -46,14 +46,35 @@ void main() {
   final joined = irisSummary.join(metadata, on: ['species']);
   stdout.writeln('\n4. Joined species summary with metadata:\n$joined');
 
-  // 5. Apache Arrow IPC stream round-trip with pure-Dart LZ4 Frame compression
+  // 5. Apache Arrow IPC stream round-trip with pure-Dart Zstandard compression
   final ipcBytes = joined.toArrowIpc(
     format: ArrowFormat.stream,
-    compression: ArrowCompression.lz4Frame,
+    compression: ArrowCompression.zstd,
   );
   final restored = DataFrame.fromArrowIpc(ipcBytes);
   stdout.writeln(
-    '\n5. Arrow IPC LZ4 round-trip: ${ipcBytes.length} bytes -> '
+    '\n5. Arrow IPC Zstd round-trip: ${ipcBytes.length} bytes -> '
     '${restored.rowCount}x${restored.columnCount} table (equal=${joined == restored})',
   );
+
+  // 6. Pure-Dart Apache Parquet round-trip with Zstd page compression
+  final parquetBytes = joined.toParquet(compression: ParquetCompression.zstd);
+  final fromParquet = DataFrame.fromParquet(parquetBytes);
+  stdout.writeln(
+    '6. Parquet Zstd round-trip: ${parquetBytes.length} bytes -> '
+    '${fromParquet.rowCount}x${fromParquet.columnCount} table',
+  );
+
+  // 7. Time-series as-of join and nested StructSeries
+  final trades = DataFrame.fromColumns({
+    'ts': [10, 25, 40],
+    'qty': [100, 250, 75],
+  });
+  final quotes = DataFrame.fromColumns({
+    'ts': [9, 20, 35],
+    'price': [101.2, 101.5, 101.9],
+  });
+  final matched = trades.asofJoin(quotes, on: 'ts');
+  final structured = StructSeries.fromDataFrame('trade_quote', matched);
+  stdout.writeln('7. As-of join + StructSeries[0]: ${structured[0]}');
 }

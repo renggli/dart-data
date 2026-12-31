@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:data/data.dart';
-import 'package:data/symbolic.dart';
 
 void main() {
   stdout.writeln('=== Package:Data Symbolic Computation & CAS Demo ===\n');
@@ -118,17 +117,31 @@ void main() {
   stdout.writeln('   Euler-Cauchy x^2 y" - 2y = 0: $eulerCauchy');
   stdout.writeln('   Bernoulli y\' - y/x = y^2:     $bernoulli\n');
 
-  // 6. Laplace & Inverse Laplace Transforms
-  stdout.writeln('6. Laplace & Inverse Laplace Transforms');
+  // 6. Laplace & Fourier Transforms + Coupled Linear ODE Systems
+  stdout.writeln('6. Laplace & Fourier Transforms + Coupled ODE Systems');
   final fwdLaplace = Expr.parse('exp(-2 * t) * sin(3 * t)')
       .laplaceTransform('t', 's');
   final invLaplace = Expr.parse('(2 * s + 3) / (s^2 + 3 * s + 2)')
       .inverseLaplaceTransform('s', 't');
   final shiftedLaplace = Expr.parse('exp(-2 * s) / s')
       .inverseLaplaceTransform('s', 't');
+  final fourierGauss = Expr.parse('exp(-t^2)').fourierTransform('t', 'w');
+  final odeA = Matrix<Expr>.fromRows([
+    [IntegerNumber.zero, IntegerNumber.one],
+    [IntegerNumber.negativeOne, IntegerNumber.zero],
+  ], type: exprDataType);
+  final coupledSol = odeA.solveOdeSystem(
+    independent: 't',
+    initialValues: Vector<Expr>.fromList([
+      IntegerNumber.one,
+      IntegerNumber.zero,
+    ], type: exprDataType),
+  );
   stdout.writeln('   L{exp(-2t) sin(3t)} = $fwdLaplace');
   stdout.writeln('   L^-1{(2s+3)/(s^2+3s+2)} = $invLaplace');
-  stdout.writeln('   L^-1{exp(-2s)/s} = $shiftedLaplace\n');
+  stdout.writeln('   L^-1{exp(-2s)/s} = $shiftedLaplace');
+  stdout.writeln('   F{exp(-t^2)}(w) = $fourierGauss');
+  stdout.writeln('   Coupled harmonic system x(t) = $coupledSol\n');
 
   // 7. Fast Compiled Numeric Closure
   stdout.writeln('7. Fast Compiled Numeric Closure');
