@@ -22,6 +22,7 @@ enum ParamType {
   exprList,
   symbolList,
   rangeList,
+  distribution,
 }
 
 /// Specification of a single positional or named parameter.
@@ -331,6 +332,23 @@ final class BoundArgs {
     if (v == null) return null;
     if (v is List<RangeValue>) return v;
     throw ArgumentBindingException("Expected list of ranges for '$name'");
+  }
+
+  DistributionValue distribution(String name) {
+    final v = _values[name];
+    if (v is DistributionValue) return v;
+    throw ArgumentBindingException(
+      "Expected probability distribution for '$name'",
+    );
+  }
+
+  DistributionValue? distributionOrNull(String name) {
+    final v = _values[name];
+    if (v == null) return null;
+    if (v is DistributionValue) return v;
+    throw ArgumentBindingException(
+      "Expected probability distribution for '$name'",
+    );
   }
 }
 
@@ -683,6 +701,14 @@ final class ArgumentBinder {
         }
         throw ArgumentBindingException(
           "Argument '$name' must be a range or list of ranges",
+          offset: node.offset,
+        );
+
+      case ParamType.distribution:
+        final val = eval(node, boundSymbols: scopedSymbols);
+        if (val is DistributionValue) return val;
+        throw ArgumentBindingException(
+          "Argument '$name' must be a probability distribution (got ${val.kind})",
           offset: node.offset,
         );
 

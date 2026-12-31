@@ -1101,6 +1101,115 @@ final class TableValue extends CalcValue {
       Object.hash(TableValue, dataFrame.toJson(orient: JsonOrient.split));
 }
 
+/// Structural family of a probability distribution in the notebook.
+enum DistributionFamily { continuous, discrete, multivariate }
+
+/// Identifier for every probability distribution supported by the notebook.
+enum DistributionKind {
+  // Continuous (16)
+  normal('NormalDistribution', DistributionFamily.continuous),
+  uniform('UniformDistribution', DistributionFamily.continuous),
+  exponential('ExponentialDistribution', DistributionFamily.continuous),
+  gamma('GammaDistribution', DistributionFamily.continuous),
+  inverseGamma('InverseGammaDistribution', DistributionFamily.continuous),
+  beta('BetaDistribution', DistributionFamily.continuous),
+  chiSquared('ChiSquaredDistribution', DistributionFamily.continuous),
+  student('StudentDistribution', DistributionFamily.continuous),
+  f('FDistribution', DistributionFamily.continuous),
+  logNormal('LogNormalDistribution', DistributionFamily.continuous),
+  weibull('WeibullDistribution', DistributionFamily.continuous),
+  cauchy('CauchyDistribution', DistributionFamily.continuous),
+  laplace('LaplaceDistribution', DistributionFamily.continuous),
+  logistic('LogisticDistribution', DistributionFamily.continuous),
+  pareto('ParetoDistribution', DistributionFamily.continuous),
+  degenerate('DegenerateDistribution', DistributionFamily.continuous),
+  // Discrete (9)
+  bernoulli('BernoulliDistribution', DistributionFamily.discrete),
+  binomial('BinomialDistribution', DistributionFamily.discrete),
+  poisson('PoissonDistribution', DistributionFamily.discrete),
+  geometric('GeometricDistribution', DistributionFamily.discrete),
+  negativeBinomial('NegativeBinomialDistribution', DistributionFamily.discrete),
+  hypergeometric('HypergeometricDistribution', DistributionFamily.discrete),
+  discreteUniform('DiscreteUniformDistribution', DistributionFamily.discrete),
+  categorical('CategoricalDistribution', DistributionFamily.discrete),
+  rademacher('RademacherDistribution', DistributionFamily.discrete),
+  // Multivariate (5)
+  multivariateNormal(
+    'MultivariateNormalDistribution',
+    DistributionFamily.multivariate,
+  ),
+  multivariateStudent(
+    'MultivariateStudentDistribution',
+    DistributionFamily.multivariate,
+  ),
+  dirichlet('DirichletDistribution', DistributionFamily.multivariate),
+  multinomial('MultinomialDistribution', DistributionFamily.multivariate),
+  wishart('WishartDistribution', DistributionFamily.multivariate);
+
+  new(this.displayName, this.family);
+
+  final String displayName;
+  final DistributionFamily family;
+
+  /// Looks up a [DistributionKind] by its canonical constructor [name] (such
+  /// as `'NormalDistribution'`), or returns `null`.
+  static DistributionKind? byDisplayName(String name) {
+    for (final kind in values) {
+      if (kind.displayName == name) return kind;
+    }
+    return null;
+  }
+}
+
+/// First-class probability distribution value (continuous, discrete, or
+/// multivariate) holding symbolic or numeric constructor parameters.
+final class DistributionValue extends CalcValue {
+  const new(this.distribution, this.params);
+
+  final DistributionKind distribution;
+  final List<CalcValue> params;
+
+  String get displayName => distribution.displayName;
+  DistributionFamily get family => distribution.family;
+
+  @override
+  String get kind => 'distribution';
+
+  @override
+  bool get isExact => params.every((p) => p.isExact);
+
+  @override
+  String toCanonicalText() =>
+      '$displayName(${params.map((p) => p.toCanonicalText()).join(', ')})';
+
+  @override
+  String toMathMl({bool display = false, bool root = true}) {
+    final args = params
+        .map((p) => p.toMathMl(root: false))
+        .join('<mo>,</mo><mspace width="0.25em"/>');
+    return _wrapMathMl(
+      '<mrow><mi mathvariant="normal">${_escapeXml(displayName)}</mi><mo>(</mo>$args<mo>)</mo></mrow>',
+      display: display,
+      root: root,
+    );
+  }
+
+  @override
+  String toLatex() =>
+      '\\operatorname{$displayName}\\left(${params.map((p) => p.toLatex()).join(', ')}\\right)';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DistributionValue &&
+          distribution == other.distribution &&
+          const ListEquality<CalcValue>().equals(params, other.params));
+
+  @override
+  int get hashCode =>
+      Object.hash(DistributionValue, distribution, Object.hashAll(params));
+}
+
 /// Informational text message value.
 final class InfoValue extends CalcValue {
   const new(this.message, {this.title});

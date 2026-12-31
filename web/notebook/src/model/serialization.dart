@@ -123,6 +123,11 @@ Map<String, Object?> valueToJson(CalcValue value) => switch (value) {
     'type': 'table',
     'data': dataFrame.toJson(orient: JsonOrient.split),
   },
+  DistributionValue(:final distribution, :final params) => {
+    'type': 'distribution',
+    'distribution': distribution.name,
+    'params': [for (final p in params) valueToJson(p)],
+  },
   SliderValue(
     :final key,
     :final symbol,
@@ -310,6 +315,15 @@ CalcValue valueFromJson(Map<String, Object?> json) {
       return TableValue(
         DataFrame.fromJson(json['data']! as String, orient: JsonOrient.split),
       );
+    case 'distribution':
+      final dist = DistributionKind.values.byName(
+        json['distribution']! as String,
+      );
+      final params = [
+        for (final p in json['params']! as List<Object?>)
+          valueFromJson(p! as Map<String, Object?>),
+      ];
+      return DistributionValue(dist, params);
     case 'slider':
       return SliderValue(
         key: json['key'] as String? ?? '',

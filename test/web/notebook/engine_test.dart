@@ -1,4 +1,5 @@
 import 'package:checks/checks.dart';
+import 'package:data/linear.dart';
 import 'package:data/symbolic.dart';
 import 'package:data/type.dart';
 import 'package:test/scaffolding.dart';
@@ -812,6 +813,310 @@ void main() {
       eval.evaluate('L := 3');
       final dynPlot = eval.evaluate('plot(exp(-x^2), x, x: -L..L)').value;
       check(dynPlot).isA<PlotValue>();
+    });
+  });
+
+  group('Probability Distributions', () {
+    test(
+      'constructs all 30 continuous, discrete, and multivariate distributions',
+      () {
+        final eval = NotebookEvaluator();
+        const constructors = [
+          // Continuous (16)
+          'NormalDistribution(0, 1)',
+          'UniformDistribution(0, 1)',
+          'ExponentialDistribution(2)',
+          'GammaDistribution(3, 2)',
+          'InverseGammaDistribution(3, 2)',
+          'BetaDistribution(2, 5)',
+          'ChiSquaredDistribution(5)',
+          'StudentDistribution(10)',
+          'FDistribution(5, 10)',
+          'LogNormalDistribution(0, 1)',
+          'WeibullDistribution(2, 1)',
+          'CauchyDistribution(0, 1)',
+          'LaplaceDistribution(0, 1)',
+          'LogisticDistribution(0, 1)',
+          'ParetoDistribution(3, 1)',
+          'DegenerateDistribution(4)',
+          // Discrete (9)
+          'BernoulliDistribution(0.3)',
+          'BinomialDistribution(10, 0.3)',
+          'PoissonDistribution(4)',
+          'GeometricDistribution(0.25)',
+          'NegativeBinomialDistribution(5, 0.4)',
+          'HypergeometricDistribution(50, 20, 10)',
+          'DiscreteUniformDistribution(1, 6)',
+          'CategoricalDistribution([0.2, 0.5, 0.3])',
+          'RademacherDistribution()',
+          // Multivariate (5)
+          'MultivariateNormalDistribution([0, 0], [[1, 0.5], [0.5, 1]])',
+          'MultivariateStudentDistribution([0, 0], [[1, 0], [0, 1]], 5)',
+          'DirichletDistribution([2, 3, 5])',
+          'MultinomialDistribution(10, [0.2, 0.5, 0.3])',
+          'WishartDistribution([[1, 0], [0, 1]], 5)',
+        ];
+        check(constructors.length).equals(DistributionKind.values.length);
+        for (final src in constructors) {
+          final val = eval.evaluate(src).value;
+          check(val, because: src).isA<DistributionValue>();
+        }
+      },
+    );
+
+    test('integrates distributions with diff, integrate, limit, taylor, solve, and sum', () {
+      final eval = NotebookEvaluator();
+
+      // Normal PDF integrates to 1 over (-infinity, infinity)
+      check(
+        eval
+            .evaluate(
+              'integrate(pdf(NormalDistribution(0, 1), x), x, -infinity..infinity)',
+            )
+            .value
+            .toCanonicalText(),
+      ).equals('1');
+
+      // Differentiating Normal CDF recovers Normal PDF
+      final diffCdf =
+          eval.evaluate('diff(cdf(NormalDistribution(0, 1), x), x)').value
+              as ExprValue;
+      final normPdf =
+          eval.evaluate('pdf(NormalDistribution(0, 1), x)').value as ExprValue;
+      final ratio = (diffCdf.expr / normPdf.expr).simplify();
+      check(exprToDouble(ratio)!).isCloseTo(1.0, 1e-12);
+
+      // Limit of CDF at +infinity is 1, PDF is 0
+      check(
+        eval
+            .evaluate('limit(cdf(NormalDistribution(0, 1), x), x, infinity)')
+            .value
+            .toCanonicalText(),
+      ).equals('1');
+      check(
+        eval
+            .evaluate('limit(pdf(NormalDistribution(0, 1), x), x, infinity)')
+            .value
+            .toCanonicalText(),
+      ).equals('0');
+
+      // Exponential PDF integrates to 1 and first moment equals mean
+      check(
+        eval
+            .evaluate(
+              'integrate(pdf(ExponentialDistribution(2), x), x, 0..infinity)',
+            )
+            .value
+            .toCanonicalText(),
+      ).equals('1');
+      check(
+        eval
+            .evaluate(
+              'integrate(x * pdf(ExponentialDistribution(2), x), x, 0..infinity)',
+            )
+            .value
+            .toCanonicalText(),
+      ).equals('1/2');
+
+      // Beta(2, 3) integrates to 1 and first moment equals 2/5
+      check(
+        eval
+            .evaluate('integrate(pdf(BetaDistribution(2, 3), x), x, 0..1)')
+            .value
+            .toCanonicalText(),
+      ).equals('1');
+      check(
+        eval
+            .evaluate('integrate(x * pdf(BetaDistribution(2, 3), x), x, 0..1)')
+            .value
+            .toCanonicalText(),
+      ).equals('2/5');
+
+      // Symbolic mode via solving d/dx pdf(NormalDistribution(mu, sigma), x) = 0
+      check(
+        eval
+            .evaluate(
+              'solve(diff(pdf(NormalDistribution(mu, sigma), x), x) = 0, x)',
+            )
+            .value
+            .toCanonicalText(),
+      ).equals('mu');
+
+      // Taylor expansion of standard Normal PDF
+      final taylorPdf = eval
+          .evaluate('taylor(pdf(NormalDistribution(0, 1), x), x, order: 4)')
+          .value;
+      check(taylorPdf is ExprValue).isTrue;
+
+      // Discrete symbolic Binomial PMF sums to 1
+      check(
+        eval
+            .evaluate(
+              'expand(sum(pdf(BinomialDistribution(4, p), k), k, 0..4))',
+            )
+            .value
+            .toCanonicalText(),
+      ).equals('1');
+    });
+
+    test('computes symbolic and numeric moments, pdf, logpdf, cdf, survival, and quantile', () {
+      final eval = NotebookEvaluator();
+
+      check(
+        eval
+            .evaluate('mean(NormalDistribution(mu, sigma))')
+            .value
+            .toCanonicalText(),
+      ).equals('mu');
+      check(
+        eval
+            .evaluate('variance(NormalDistribution(mu, sigma))')
+            .value
+            .toCanonicalText(),
+      ).equals('sigma ^ 2');
+      check(
+        eval
+            .evaluate('mean(BinomialDistribution(n, p))')
+            .value
+            .toCanonicalText(),
+      ).equals('n * p');
+      check(
+        eval.evaluate('mean(CauchyDistribution(0, 1))').value.toCanonicalText(),
+      ).equals('undefined');
+      check(
+        eval
+            .evaluate('skewness(ExponentialDistribution(2))')
+            .value
+            .toCanonicalText(),
+      ).equals('2');
+      check(
+        eval
+            .evaluate('kurtosis(ExponentialDistribution(2))')
+            .value
+            .toCanonicalText(),
+      ).equals('6');
+      check(
+        eval.evaluate('mode(GammaDistribution(3, 2))').value.toCanonicalText(),
+      ).equals('4');
+
+      // Out-of-support concrete points return 0 cleanly
+      check(
+        eval
+            .evaluate('pdf(ExponentialDistribution(2), -1)')
+            .value
+            .toCanonicalText(),
+      ).equals('0');
+      check(
+        eval.evaluate('pdf(BetaDistribution(2, 3), 2)').value.toCanonicalText(),
+      ).equals('0');
+
+      // Numeric delegation for special-function quantiles and discrete CDFs
+      final q975 =
+          eval.evaluate('quantile(NormalDistribution(0, 1), 0.975)').value
+              as ExprValue;
+      check(exprToDouble(q975.expr)!).isCloseTo(1.9599639845, 1e-6);
+
+      final binomCdf =
+          eval.evaluate('cdf(BinomialDistribution(10, 0.5), 5)').value
+              as ExprValue;
+      check(exprToDouble(binomCdf.expr)!).isCloseTo(0.623046875, 1e-9);
+
+      final surv =
+          eval.evaluate('survival(ExponentialDistribution(2), 1.0)').value
+              as ExprValue;
+      check(exprToDouble(surv.expr)!).isCloseTo(0.1353352832, 1e-6);
+
+      // Multivariate mean, covariance, and symbolic 2D PDF
+      check(
+        eval
+            .evaluate(
+              'mean(MultivariateNormalDistribution([1, 2], [[1, 0], [0, 1]]))',
+            )
+            .value
+            .toCanonicalText(),
+      ).equals('[1, 2]');
+      check(
+        eval
+            .evaluate(
+              'cov(MultivariateNormalDistribution([0, 0], [[2, 1], [1, 3]]))',
+            )
+            .value
+            .toCanonicalText(),
+      ).equals('[[2, 1], [1, 3]]');
+      final mvnPdf =
+          eval
+                  .evaluate(
+                    'pdf(MultivariateNormalDistribution([0, 0], [[1, 0], [0, 1]]), [x, y])',
+                  )
+                  .value
+              as ExprValue;
+      final fn2d = mvnPdf.expr.toVectorFunction(['x', 'y']);
+      check(fn2d(Vector.fromList([0.0, 0.0]))).isCloseTo(0.15915494309, 1e-8);
+
+      // Wishart density and mean
+      check(
+        eval
+            .evaluate('mean(WishartDistribution([[1, 0], [0, 1]], 5))')
+            .value
+            .toCanonicalText(),
+      ).equals('[[5, 0], [0, 5]]');
+      final wPdf =
+          eval
+                  .evaluate(
+                    'pdf(WishartDistribution([[1, 0], [0, 1]], 4), [[2, 0], [0, 2]])',
+                  )
+                  .value
+              as ExprValue;
+      check(exprToDouble(wPdf.expr)!).isGreaterThan(0);
+    });
+
+    test('supports plotting, deterministic sampling, MLE fitting, and domain validation', () {
+      final eval = NotebookEvaluator();
+
+      // Direct distribution plotting (continuous, multi-curve, discrete)
+      final pNorm = eval.evaluate('plot(NormalDistribution(0, 1))').value;
+      check(pNorm).isA<PlotValue>();
+      check((pNorm as PlotValue).plotKind).equals(PlotKind.function2d);
+
+      final pMulti = eval
+          .evaluate(
+            'plot([NormalDistribution(0, 1), NormalDistribution(1, 2)])',
+          )
+          .value;
+      check(pMulti).isA<PlotValue>();
+      check((pMulti as PlotValue).expressions.length).equals(2);
+
+      final pBinom = eval.evaluate('plot(BinomialDistribution(10, 0.4))').value;
+      check(pBinom).isA<PlotValue>();
+      check((pBinom as PlotValue).plotKind).equals(PlotKind.scatter2d);
+
+      // Deterministic seeded sampling & fitting round-trip
+      final s1 = eval
+          .evaluate('sample(NormalDistribution(5, 2), 50, seed: 42)')
+          .value;
+      final s2 = eval
+          .evaluate('sample(NormalDistribution(5, 2), 50, seed: 42)')
+          .value;
+      check(s1).equals(s2);
+      check((s1 as VectorValue).vector.length).equals(50);
+
+      eval.evaluate('xs := sample(NormalDistribution(5, 2), 200, seed: 99)');
+      final fitted = eval.evaluate("fit('NormalDistribution', xs)").value;
+      check(fitted).isA<DistributionValue>();
+      final fitMean =
+          eval.evaluate("mean(fit('NormalDistribution', xs))").value
+              as ExprValue;
+      check(exprToDouble(fitMean.expr)!).isCloseTo(5.0, 0.5);
+
+      // Domain validation rejects invalid concrete parameters immediately
+      check(eval.evaluate('NormalDistribution(0, -1)').value).isA<ErrorValue>();
+      check(eval.evaluate('BetaDistribution(0, 2)').value).isA<ErrorValue>();
+      check(eval.evaluate('BinomialDistribution(5, 1.5)').value)
+          .isA<ErrorValue>();
+      check(eval.evaluate('CategoricalDistribution([0.2, 0.2])').value)
+          .isA<ErrorValue>();
+      check(eval.evaluate('quantile(NormalDistribution(0, 1), 1.5)').value)
+          .isA<ErrorValue>();
     });
   });
 }

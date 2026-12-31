@@ -6,6 +6,7 @@ import 'package:data/type.dart';
 import '../../language/signature.dart';
 import '../../model/value.dart';
 import '../commands.dart';
+import 'distributions.dart';
 
 final List<Command> statsCommands = [
   Command(
@@ -14,13 +15,16 @@ final List<Command> statsCommands = [
     signature: const FunctionSignature(
       positional: [ParamSpec.positional('data', type: ParamType.any)],
     ),
-    doc: 'Computes the arithmetic mean of a numeric vector or list.',
-    examples: ['mean([1, 2, 3, 4, 5])'],
-    run: (args, _) => ExprValue(
-      RealNumber.fromDouble(
-        mean(valueToDoubleList(args.raw('data')! as CalcValue)),
-      ),
-    ),
+    doc: 'Computes the arithmetic mean of a numeric vector/list or the expected value of a distribution.',
+    examples: ['mean([1, 2, 3, 4, 5])', 'mean(NormalDistribution(mu, sigma))'],
+    chipLabel: 'Mean',
+    appliesTo: (v) => v is DistributionValue,
+    buildChipCall: (input, _) => 'mean($input)',
+    run: (args, ctx) {
+      final raw = args.raw('data')! as CalcValue;
+      if (raw is DistributionValue) return evalDistributionMean(raw, ctx);
+      return ExprValue(RealNumber.fromDouble(mean(valueToDoubleList(raw))));
+    },
   ),
   Command(
     name: 'median',
@@ -28,13 +32,16 @@ final List<Command> statsCommands = [
     signature: const FunctionSignature(
       positional: [ParamSpec.positional('data', type: ParamType.any)],
     ),
-    doc: 'Computes the median of a numeric vector or list.',
-    examples: ['median([1, 2, 10, 4, 5])'],
-    run: (args, _) => ExprValue(
-      RealNumber.fromDouble(
-        median(valueToDoubleList(args.raw('data')! as CalcValue)),
-      ),
-    ),
+    doc: 'Computes the median of a numeric vector/list or a univariate probability distribution.',
+    examples: [
+      'median([1, 2, 10, 4, 5])',
+      'median(ExponentialDistribution(2))',
+    ],
+    run: (args, ctx) {
+      final raw = args.raw('data')! as CalcValue;
+      if (raw is DistributionValue) return evalDistributionMedian(raw, ctx);
+      return ExprValue(RealNumber.fromDouble(median(valueToDoubleList(raw))));
+    },
   ),
   Command(
     name: 'variance',
@@ -49,16 +56,29 @@ final List<Command> statsCommands = [
         ),
       ],
     ),
-    doc: 'Computes sample (or population) variance.',
-    examples: ['variance([1, 2, 3, 4, 5])'],
-    run: (args, _) => ExprValue(
-      RealNumber.fromDouble(
-        variance(
-          valueToDoubleList(args.raw('data')! as CalcValue),
-          population: args.boolVal('population', fallback: false),
+    doc: 'Computes sample/population variance of a vector/list or the theoretical variance of a distribution.',
+    examples: [
+      'variance([1, 2, 3, 4, 5])',
+      'variance(BinomialDistribution(n, p))',
+    ],
+    chipLabel: 'Variance',
+    appliesTo: (v) =>
+        v is DistributionValue &&
+        (v.family != DistributionFamily.multivariate ||
+            v.distribution == DistributionKind.wishart),
+    buildChipCall: (input, _) => 'variance($input)',
+    run: (args, ctx) {
+      final raw = args.raw('data')! as CalcValue;
+      if (raw is DistributionValue) return evalDistributionVariance(raw, ctx);
+      return ExprValue(
+        RealNumber.fromDouble(
+          variance(
+            valueToDoubleList(raw),
+            population: args.boolVal('population', fallback: false),
+          ),
         ),
-      ),
-    ),
+      );
+    },
   ),
   Command(
     name: 'std',
@@ -73,16 +93,20 @@ final List<Command> statsCommands = [
         ),
       ],
     ),
-    doc: 'Computes sample (or population) standard deviation.',
-    examples: ['std([1, 2, 3, 4, 5])'],
-    run: (args, _) => ExprValue(
-      RealNumber.fromDouble(
-        standardDeviation(
-          valueToDoubleList(args.raw('data')! as CalcValue),
-          population: args.boolVal('population', fallback: false),
+    doc: 'Computes sample/population standard deviation of a vector/list or a univariate distribution.',
+    examples: ['std([1, 2, 3, 4, 5])', 'std(NormalDistribution(0, 3))'],
+    run: (args, ctx) {
+      final raw = args.raw('data')! as CalcValue;
+      if (raw is DistributionValue) return evalDistributionStd(raw, ctx);
+      return ExprValue(
+        RealNumber.fromDouble(
+          standardDeviation(
+            valueToDoubleList(raw),
+            population: args.boolVal('population', fallback: false),
+          ),
         ),
-      ),
-    ),
+      );
+    },
   ),
   Command(
     name: 'quantile',
@@ -90,19 +114,30 @@ final List<Command> statsCommands = [
     signature: const FunctionSignature(
       positional: [
         ParamSpec.positional('data', type: ParamType.any),
-        ParamSpec.positional('p', type: ParamType.number),
+        ParamSpec.positional('p', type: ParamType.expr),
       ],
     ),
-    doc: 'Computes the empirical quantile at probability p in [0, 1].',
-    examples: ['quantile([1, 2, 3, 4, 5], 0.75)'],
-    run: (args, _) => ExprValue(
-      RealNumber.fromDouble(
-        quantile(
-          valueToDoubleList(args.raw('data')! as CalcValue),
-          args.doubleVal('p'),
-        ),
-      ),
-    ),
+    doc: 'Computes the empirical quantile of a sample or the inverse CDF of a distribution at p ∈ [0, 1].',
+    examples: [
+      'quantile([1, 2, 3, 4, 5], 0.75)',
+      'quantile(NormalDistribution(0, 1), 0.975)',
+    ],
+    run: (args, ctx) {
+      final raw = args.raw('data')! as CalcValue;
+      final pExpr = args.expr('p');
+      if (raw is DistributionValue) {
+        return evalDistributionQuantile(raw, pExpr, ctx);
+      }
+      final p = exprToDouble(pExpr);
+      if (p == null) {
+        throw ArgumentBindingException(
+          'Empirical quantile() expects a real probability p in [0, 1] (got $pExpr)',
+        );
+      }
+      return ExprValue(
+        RealNumber.fromDouble(quantile(valueToDoubleList(raw), p)),
+      );
+    },
   ),
   Command(
     name: 'corr',
@@ -130,7 +165,7 @@ final List<Command> statsCommands = [
     signature: const FunctionSignature(
       positional: [
         ParamSpec.positional('x', type: ParamType.any),
-        ParamSpec.positional('y', type: ParamType.any),
+        ParamSpec.optional('y', type: ParamType.any),
       ],
       named: [
         ParamSpec.named(
@@ -140,17 +175,32 @@ final List<Command> statsCommands = [
         ),
       ],
     ),
-    doc: 'Computes the sample (or population) covariance between two samples.',
-    examples: ['cov([1, 2, 3, 4], [2, 4, 5, 8])'],
-    run: (args, _) => ExprValue(
-      RealNumber.fromDouble(
-        covariance(
-          valueToDoubleList(args.raw('x')! as CalcValue),
-          valueToDoubleList(args.raw('y')! as CalcValue),
-          population: args.boolVal('population', fallback: false),
+    doc: 'Computes sample/population covariance between two samples or the covariance matrix of a multivariate distribution.',
+    examples: [
+      'cov([1, 2, 3, 4], [2, 4, 5, 8])',
+      'cov(MultivariateNormalDistribution([0, 0], [[1, 0.5], [0.5, 1]]))',
+    ],
+    run: (args, ctx) {
+      final rawX = args.raw('x')! as CalcValue;
+      final rawY = args.raw('y');
+      if (rawX is DistributionValue && rawY == null) {
+        return evalDistributionCov(rawX, ctx);
+      }
+      if (rawY == null) {
+        throw const ArgumentBindingException(
+          'cov() expects either two sample vectors (x, y) or a multivariate distribution.',
+        );
+      }
+      return ExprValue(
+        RealNumber.fromDouble(
+          covariance(
+            valueToDoubleList(rawX),
+            valueToDoubleList(rawY as CalcValue),
+            population: args.boolVal('population', fallback: false),
+          ),
         ),
-      ),
-    ),
+      );
+    },
   ),
   Command(
     name: 'ttest',

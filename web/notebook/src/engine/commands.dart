@@ -7,6 +7,7 @@ import 'commands/algebra.dart';
 import 'commands/calculus.dart';
 import 'commands/complex.dart';
 import 'commands/data.dart';
+import 'commands/distributions.dart';
 import 'commands/interactive.dart';
 import 'commands/linear.dart';
 import 'commands/numbers.dart';
@@ -22,6 +23,7 @@ enum CommandCategory {
   plot('Plotting'),
   interactive('Interactive'),
   numeric('Numeric'),
+  distributions('Distributions'),
   stats('Statistics'),
   data('Data'),
   linear('Linear Algebra'),
@@ -77,6 +79,7 @@ final class CommandRegistry {
       ...plotCommands,
       ...interactiveCommands,
       ...numericCommands,
+      ...distributionCommands,
       ...statsCommands,
       ...dataCommands,
       ...linearCommands,

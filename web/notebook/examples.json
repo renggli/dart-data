@@ -161,6 +161,13 @@
     "file": "examples/data-statistics.md"
   },
   {
+    "id": "probability-distributions",
+    "category": "Data & Statistics",
+    "title": "Probability Distributions & Symbolic Calculus",
+    "description": "Continuous, discrete, and multivariate probability distributions integrated with symbolic differentiation, integration, limits, Taylor series, plotting, sampling, and MLE fitting.",
+    "file": "examples/probability-distributions.md"
+  },
+  {
     "id": "polar-geometry",
     "category": "Geometry",
     "title": "Polar Curves, Roses & Spirals",

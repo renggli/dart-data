@@ -208,5 +208,26 @@ Follow-up prose.
       check(clipIds.length).equals(2);
       check(clipIds.toSet().length).equals(2);
     });
+
+    test('round-trips DistributionValue through JSON serialization', () {
+      final eval = NotebookEvaluator();
+      final samples = [
+        eval.evaluate('NormalDistribution(mu, sigma)').value,
+        eval.evaluate('BinomialDistribution(10, 0.3)').value,
+        eval
+            .evaluate(
+              'MultivariateNormalDistribution([0, 1], [[1, 0.5], [0.5, 2]])',
+            )
+            .value,
+        eval.evaluate('RademacherDistribution()').value,
+      ];
+      for (final val in samples) {
+        check(val).isA<DistributionValue>();
+        final decoded = valueFromJson(valueToJson(val));
+        check(decoded).equals(val);
+        check(decoded.toMathMl()).contains('<math');
+        check(decoded.toLatex()).contains(r'\operatorname{');
+      }
+    });
   });
 }

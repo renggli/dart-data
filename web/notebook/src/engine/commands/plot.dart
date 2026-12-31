@@ -7,6 +7,7 @@ import 'package:data/symbolic.dart';
 import '../../language/signature.dart';
 import '../../model/value.dart';
 import '../commands.dart';
+import 'distributions.dart';
 
 final List<Command> plotCommands = [
   Command(
@@ -14,7 +15,7 @@ final List<Command> plotCommands = [
     category: CommandCategory.plot,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr', type: ParamType.exprList),
+        ParamSpec.positional('expr', type: ParamType.any),
         ParamSpec.optional('var', type: ParamType.symbol),
       ],
       named: [
@@ -41,22 +42,43 @@ final List<Command> plotCommands = [
         ),
       ],
     ),
-    doc: 'Plots one or more expressions over a 1D interval.',
+    doc: 'Plots one or more expressions or univariate probability distributions over a 1D interval.',
     examples: [
       'plot(sin(x), x, x: -pi..pi)',
       "plot([sin(x), cos(x)], x, x: 0..2*pi, y: -1.5..1.5, title: 'Trig')",
+      'plot(NormalDistribution(0, 1))',
     ],
     chipLabel: 'Plot',
-    appliesTo: (v) => v is ExprValue && v.expr.freeVariables.length <= 1,
+    appliesTo: (v) =>
+        (v is ExprValue && v.expr.freeVariables.length <= 1) ||
+        (v is DistributionValue && v.family != DistributionFamily.multivariate),
     buildChipCall: (input, v) {
+      if (v is DistributionValue) return 'plot($input)';
       final vName = inferVariable((v as ExprValue).expr);
       return 'plot($input, $vName)';
     },
     run: (args, _) {
-      final exprs = args.exprList('expr');
+      final rawTarget = args.raw('expr')! as CalcValue;
+      final explicitX = args.raw('x') is RangeValue
+          ? args.numericRange('x')
+          : null;
+      final yRange = args.numericRangeOrNull('y');
+
+      if (rawTarget is DistributionValue ||
+          (rawTarget is ListValue &&
+              rawTarget.elements.isNotEmpty &&
+              rawTarget.elements.any((e) => e is DistributionValue))) {
+        return _plotDistributions(
+          rawTarget,
+          args,
+          explicitX: explicitX,
+          yRange: yRange,
+        );
+      }
+
+      final exprs = _extractPlotExprs(rawTarget);
       final v = inferVariable(exprs.first, args.symbolOrNull('var'));
       final xRange = args.numericRange('x');
-      final yRange = args.numericRangeOrNull('y');
       _validatePlot(exprs, {v}, kind: PlotKind.function2d, xVar: v);
 
       return PlotValue(
@@ -733,3 +755,115 @@ void _validatePlot(
 
 double? _parsePlotHeight(BoundArgs args) =>
     args.doubleOrNull('height')?.clamp(160.0, 900.0);
+
+List<Expr> _extractPlotExprs(CalcValue target) => switch (target) {
+  ExprValue(:final expr) => [expr],
+  VectorValue(:final vector) => [
+    for (var i = 0; i < vector.length; i++) vector.getUnchecked(i),
+  ],
+  ListValue(:final elements) when elements.isNotEmpty => [
+    for (final el in elements)
+      if (el case ExprValue(:final expr))
+        expr
+      else
+        throw ArgumentBindingException(
+          "All elements of 'expr' must be expressions (got ${el.kind})",
+        ),
+  ],
+  _ => throw ArgumentBindingException(
+    "Argument 'expr' must be an expression, distribution, or list (got ${target.kind})",
+  ),
+};
+
+PlotValue _plotDistributions(
+  CalcValue rawTarget,
+  BoundArgs args, {
+  ({double start, double end})? explicitX,
+  ({double start, double end})? yRange,
+}) {
+  final v = args.symbolOrNull('var') ?? 'x';
+  final targets = rawTarget is ListValue ? rawTarget.elements : [rawTarget];
+
+  if (targets.length == 1 && targets.first is DistributionValue) {
+    final dist = targets.first as DistributionValue;
+    final spec = buildDistributionPlotSpec(dist, v, explicitRange: explicitX);
+    if (spec.isDiscrete) {
+      final xs = spec.xs!;
+      final ys = spec.ys!;
+      var yMax = 0.0;
+      for (final y in ys) {
+        if (y > yMax) yMax = y;
+      }
+      return PlotValue(
+        expressions: const [],
+        variable: v,
+        minX: explicitX?.start ?? spec.minX,
+        maxX: explicitX?.end ?? spec.maxX,
+        minY: yRange?.start ?? 0.0,
+        maxY: yRange?.end ?? (yMax > 0 ? yMax * 1.15 : 1.0),
+        title: args.stringOrNull('title') ?? dist.toCanonicalText(),
+        showGrid: args.boolVal('grid', fallback: true),
+        plotKind: PlotKind.scatter2d,
+        xs: xs,
+        ys: ys,
+        logX: args.stringVal('xscale') == 'log',
+        logY: args.stringVal('yscale') == 'log',
+        height: _parsePlotHeight(args),
+      );
+    }
+    final expr = spec.expr!;
+    _validatePlot([expr], {v}, kind: PlotKind.function2d, xVar: v);
+    return PlotValue(
+      expressions: [expr],
+      variable: v,
+      minX: explicitX?.start ?? spec.minX,
+      maxX: explicitX?.end ?? spec.maxX,
+      minY: yRange?.start,
+      maxY: yRange?.end,
+      title: args.stringOrNull('title') ?? dist.toCanonicalText(),
+      showGrid: args.boolVal('grid', fallback: true),
+      logX: args.stringVal('xscale') == 'log',
+      logY: args.stringVal('yscale') == 'log',
+      height: _parsePlotHeight(args),
+    );
+  }
+
+  final exprs = <Expr>[];
+  double? minX;
+  double? maxX;
+  for (final item in targets) {
+    if (item is DistributionValue) {
+      final spec = buildDistributionPlotSpec(item, v, explicitRange: explicitX);
+      if (spec.isDiscrete || spec.expr == null) {
+        throw ArgumentBindingException(
+          'Multi-curve plot() only supports continuous distributions and expressions (got ${item.displayName}).',
+        );
+      }
+      exprs.add(spec.expr!);
+      minX = minX == null ? spec.minX : math.min(minX, spec.minX);
+      maxX = maxX == null ? spec.maxX : math.max(maxX, spec.maxX);
+    } else if (item is ExprValue) {
+      exprs.add(item.expr);
+    } else {
+      throw ArgumentBindingException(
+        "All elements of 'expr' must be expressions or continuous distributions (got ${item.kind})",
+      );
+    }
+  }
+  final resolvedMinX = explicitX?.start ?? minX ?? -10.0;
+  final resolvedMaxX = explicitX?.end ?? maxX ?? 10.0;
+  _validatePlot(exprs, {v}, kind: PlotKind.function2d, xVar: v);
+  return PlotValue(
+    expressions: exprs,
+    variable: v,
+    minX: resolvedMinX,
+    maxX: resolvedMaxX,
+    minY: yRange?.start,
+    maxY: yRange?.end,
+    title: args.stringOrNull('title'),
+    showGrid: args.boolVal('grid', fallback: true),
+    logX: args.stringVal('xscale') == 'log',
+    logY: args.stringVal('yscale') == 'log',
+    height: _parsePlotHeight(args),
+  );
+}
