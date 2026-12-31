@@ -4,6 +4,8 @@ import 'dart:js_interop';
 import 'package:web/web.dart' as web;
 
 import '../../../shared/html.dart';
+import '../../../shared/utils.dart';
+import '../language/markdown.dart';
 import '../model/examples.dart';
 import '../model/notebook.dart';
 import '../worker/engine_client.dart';
@@ -78,6 +80,52 @@ final class NotebookView {
     focusCell(uid);
     final el = _mathViews[uid]?.root ?? _mdViews[uid]?.root;
     el?.scrollIntoView();
+  }
+
+  /// Navigates to an in-document heading slug or math cell anchor (`#r1`,
+  /// `#r[1]`, `#section-title`) without mutating the browser URL hash.
+  ///
+  /// Returns `true` if a matching element was found and scrolled into view.
+  bool navigateToAnchor(String rawAnchor) {
+    final normalized = MarkdownParser.normalizeAnchorTarget(rawAnchor);
+    if (normalized.isEmpty) return false;
+    final lower = normalized.toLowerCase();
+    final slug = MarkdownParser.slugifyHeading(normalized);
+
+    web.Element? exactMatch;
+    web.Element? fallbackMatch;
+    final candidates = root.querySelectorAll('[id]');
+    for (var i = 0; i < candidates.length; i++) {
+      final node = candidates.item(i);
+      if (node == null || !node.isA<web.Element>()) continue;
+      final el = node as web.Element;
+      final id = el.id;
+      if (id == normalized) {
+        exactMatch = el;
+        break;
+      }
+      if (fallbackMatch == null &&
+          (id.toLowerCase() == lower || id.toLowerCase() == slug)) {
+        fallbackMatch = el;
+      }
+    }
+
+    final target = exactMatch ?? fallbackMatch;
+    if (target == null) {
+      showToast("Anchor '#$normalized' not found");
+      return false;
+    }
+
+    target.scrollIntoView();
+    final flashEl = target.closest('.nb-cell') ?? target;
+    flashEl.classList.remove('nb-anchor-flash');
+    // Force reflow so rapid repeated clicks re-trigger the flash animation.
+    flashEl.getBoundingClientRect();
+    flashEl.classList.add('nb-anchor-flash');
+    Timer(const Duration(milliseconds: 1200), () {
+      flashEl.classList.remove('nb-anchor-flash');
+    });
+    return true;
   }
 
   /// Moves focus to the adjacent cell by [delta] (`-1` previous, `+1` next),
@@ -288,6 +336,7 @@ final class NotebookView {
               onDuplicate: () => _duplicateCell(cell.uid, isMath: false),
               onConvertToMath: () => _convertCell(cell.uid),
               onDelete: () => _deleteCell(cell.uid),
+              onNavigateAnchor: navigateToAnchor,
             );
             _mdViews[cell.uid] = mdView;
           } else {

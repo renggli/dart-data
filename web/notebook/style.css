@@ -1243,6 +1243,45 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
 .nb-md-prose ul,
 .nb-md-prose ol { padding-left: 1.5em; margin: 0.45em 0; }
 
+.nb-md-prose a.nb-link {
+  color: var(--accent-blue);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent-blue) 45%, transparent);
+  text-underline-offset: 2px;
+  cursor: pointer;
+  transition: color 0.12s ease, text-decoration-color 0.12s ease;
+}
+
+.nb-md-prose a.nb-link:hover {
+  text-decoration-color: currentColor;
+}
+
+.nb-md-prose a.nb-link-external::after {
+  content: ' ↗';
+  font-size: 0.78em;
+  opacity: 0.7;
+}
+
+.nb-md-prose .nb-link-invalid {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+@keyframes nb-anchor-highlight {
+  0% { background-color: color-mix(in srgb, var(--accent-blue) 18%, transparent); }
+  100% { background-color: transparent; }
+}
+
+.nb-anchor-flash {
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nb-anchor-flash {
+    animation: nb-anchor-highlight 1.2s ease-out;
+  }
+}
+
 .nb-md-prose blockquote {
   border-left: 2px solid var(--border-hover);
   padding-left: 12px;

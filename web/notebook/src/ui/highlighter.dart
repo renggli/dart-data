@@ -152,6 +152,48 @@ final class SyntaxHighlighter {
           continue;
         }
       }
+      // Markdown link [label](url)
+      if (line[i] == '[') {
+        final closeBracket = line.indexOf(']', i + 1);
+        if (closeBracket != -1 &&
+            closeBracket + 1 < line.length &&
+            line[closeBracket + 1] == '(') {
+          var depth = 1;
+          var j = closeBracket + 2;
+          while (j < line.length && depth > 0) {
+            if (line[j] == '(') {
+              depth++;
+            } else if (line[j] == ')') {
+              depth--;
+            }
+            j++;
+          }
+          if (depth == 0) {
+            final labelPart = line.substring(i, closeBracket + 1);
+            final urlPart = line.substring(closeBracket + 1, j);
+            buf.write(
+              '<span class="tok-command">${escapeHtml(labelPart)}</span>'
+              '<span class="tok-string">${escapeHtml(urlPart)}</span>',
+            );
+            i = j;
+            continue;
+          }
+        }
+      }
+      // Autolink <https://...> / <http://...> / <mailto:...>
+      if (line[i] == '<' &&
+          (line.startsWith('<https://', i) ||
+              line.startsWith('<http://', i) ||
+              line.startsWith('<mailto:', i))) {
+        final end = line.indexOf('>', i + 1);
+        if (end != -1) {
+          buf.write(
+            '<span class="tok-string">${escapeHtml(line.substring(i, end + 1))}</span>',
+          );
+          i = end + 1;
+          continue;
+        }
+      }
       buf.write(escapeHtml(line[i]));
       i++;
     }

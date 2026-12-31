@@ -22,6 +22,7 @@ abstract final class NotebookExporter {
   }) {
     final safeTitle = escapeHtml(title);
     final body = StringBuffer();
+    final slugCounts = <String, int>{};
 
     for (final cell in doc.cells) {
       switch (cell) {
@@ -31,10 +32,11 @@ abstract final class NotebookExporter {
             doc,
             registry: registry,
             precomputed: interpolatedValues.isEmpty ? null : interpolatedValues,
+            headingSlugCounts: slugCounts,
           );
           body.writeln('<section class="cell-md">$rendered</section>');
         case MathCell(:final id, :final source, :final value):
-          body.writeln('<section class="cell-math">');
+          body.writeln('<section id="r$id" class="cell-math">');
           body.writeln(
             '<pre class="input"><span class="id">r[$id]</span><code>${escapeHtml(source)}</code></pre>',
           );
@@ -68,6 +70,8 @@ abstract final class NotebookExporter {
     .nb-interp { display: inline-flex; align-items: center; line-height: normal; vertical-align: middle; background: rgba(37, 99, 235, 0.045); border: 1px solid rgba(37, 99, 235, 0.11); padding: 1px 5px; border-radius: 5px; }
     .nb-interp:has(mtable, mfrac, munderover, munder, mover) { padding: 4px 7px; margin: 2px 1px; border-radius: 6px; }
     .nb-interp-missing { background: rgba(220, 38, 38, 0.10); border-color: rgba(220, 38, 38, 0.24); color: #dc2626; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    a.nb-link { color: #2563eb; text-decoration: underline; text-underline-offset: 2px; }
+    a.nb-link:hover { color: #1d4ed8; }
     table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
     th, td { border: 1px solid #e4e4e7; padding: 0.4rem 0.65rem; text-align: left; }
     th { background: #f4f4f5; font-weight: 600; }
@@ -92,17 +96,22 @@ ${body.toString().trimRight()}
       ..writeln(r'\maketitle')
       ..writeln();
 
+    final slugCounts = <String, int>{};
+
     for (final cell in doc.cells) {
       switch (cell) {
         case MarkdownCell(:final source, :final interpolatedValues):
           for (final block in MarkdownParser.parseBlocks(source)) {
             buf
-              ..writeln(_blockToLatex(block, doc, interpolatedValues))
+              ..writeln(
+                _blockToLatex(block, doc, interpolatedValues, slugCounts),
+              )
               ..writeln();
           }
         case MathCell(:final id, :final source, :final value):
           buf
             ..writeln('% r[$id]')
+            ..writeln('\\label{r$id}')
             ..writeln(r'\begin{verbatim}')
             ..writeln(source.trim())
             ..writeln(r'\end{verbatim}');
@@ -155,6 +164,7 @@ ${body.toString().trimRight()}
     MdBlock block,
     NotebookDocument doc,
     Map<String, CalcValue> interpolated,
+    Map<String, int> slugCounts,
   ) => switch (block) {
     MdHeading(:final level, :final inlines) => () {
       final cmd = switch (level) {
@@ -162,12 +172,13 @@ ${body.toString().trimRight()}
         2 => 'subsection',
         _ => 'subsubsection',
       };
-      return '\\$cmd{${_inlinesToLatex(inlines, doc, interpolated)}}';
+      final slug = MarkdownParser.allocateHeadingSlug(inlines, slugCounts);
+      return '\\$cmd{${_inlinesToLatex(inlines, doc, interpolated)}}\\label{$slug}';
     }(),
     MdParagraph(:final inlines) => _inlinesToLatex(inlines, doc, interpolated),
     MdCodeBlock(:final code) => '\\begin{verbatim}\n$code\n\\end{verbatim}',
     MdBlockquote(:final blocks) =>
-      '\\begin{quote}\n${[for (final b in blocks) _blockToLatex(b, doc, interpolated)].join('\n\n')}\n\\end{quote}',
+      '\\begin{quote}\n${[for (final b in blocks) _blockToLatex(b, doc, interpolated, slugCounts)].join('\n\n')}\n\\end{quote}',
     MdUnorderedList(:final items) =>
       '\\begin{itemize}\n${[for (final item in items) '\\item ${_inlinesToLatex(item, doc, interpolated)}'].join('\n')}\n\\end{itemize}',
     MdOrderedList(:final items) =>
@@ -210,8 +221,16 @@ ${body.toString().trimRight()}
       '\\emph{${_inlinesToLatex(children, doc, interpolated)}}',
     MdStrike(:final children) => _inlinesToLatex(children, doc, interpolated),
     MdCodeSpan(:final code) => '\\texttt{${_escapeLatex(code)}}',
-    MdLink(:final label, :final url) =>
-      '\\href{${_escapeLatex(url)}}{${_inlinesToLatex(label, doc, interpolated)}}',
+    MdLink(:final label, :final url) => () {
+      final labelLatex = _inlinesToLatex(label, doc, interpolated);
+      final sanitized = MarkdownParser.sanitizeLinkUrl(url);
+      if (sanitized == null) return labelLatex;
+      if (sanitized.isInternal) {
+        final target = MarkdownParser.normalizeAnchorTarget(sanitized.href);
+        return '\\hyperref[$target]{$labelLatex}';
+      }
+      return '\\href{${_escapeLatex(sanitized.href)}}{$labelLatex}';
+    }(),
     MdInlineMath(:final exprText) => () {
       if (exprText.contains(r'\')) return '\$$exprText\$';
       final parsed = Expr.tryParse(exprText);

@@ -145,7 +145,7 @@ Follow-up prose.
       final html = NotebookExporter.toHtml(doc, title: 'My Report');
       check(html).contains('<!DOCTYPE html>');
       check(html).contains('<title>My Report</title>');
-      check(html).contains('<h1>Analysis</h1>');
+      check(html).contains('<h1 id="analysis">Analysis</h1>');
       check(html).contains('<math');
       check(html).contains('<table>');
       check(html).contains('<td>a</td>');

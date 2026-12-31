@@ -315,6 +315,59 @@ void main() {
       check(view.root.querySelector('.nb-interp > math mfrac')).isNotNull();
       view.dispose();
     });
+
+    test(
+      'internal links trigger anchor navigation without entering edit mode',
+      () async {
+        final client = EngineClient();
+        await client.insertMarkdown(
+          '# Introduction\n\nSee [Details](#details) and [Result](#r[1]) and [Dart](https://dart.dev).',
+        );
+        await client.evalCell('2 + 3');
+        await client.insertMarkdown('## Details\n\nMore info.');
+
+        final view = NotebookView(client);
+        web.document.body!.append(view.root);
+        try {
+          check(view.root.querySelector('#introduction')).isNotNull();
+          check(view.root.querySelector('#details')).isNotNull();
+          check(view.root.querySelector('#r1')).isNotNull();
+
+          final internalLink =
+              view.root.querySelector('a[data-nb-anchor="details"]')!
+                  as web.HTMLAnchorElement;
+          internalLink.click();
+          check(view.focusedUid).isNull;
+          check(
+            view.root
+                .querySelector('#details')!
+                .closest('.nb-cell')!
+                .classList
+                .contains('nb-anchor-flash'),
+          ).isTrue;
+
+          final cellLink =
+              view.root.querySelector('a[data-nb-anchor="r[1]"]')!
+                  as web.HTMLAnchorElement;
+          cellLink.click();
+          check(view.focusedUid).isNull;
+          check(
+            view.root
+                .querySelector('#r1')!
+                .classList
+                .contains('nb-anchor-flash'),
+          ).isTrue;
+
+          final extLink =
+              view.root.querySelector('a.nb-link-external')!
+                  as web.HTMLAnchorElement;
+          check(extLink.target).equals('_blank');
+          check(extLink.rel).equals('noopener noreferrer');
+        } finally {
+          view.root.remove();
+        }
+      },
+    );
   });
 
   group('NotebookPersistence', () {

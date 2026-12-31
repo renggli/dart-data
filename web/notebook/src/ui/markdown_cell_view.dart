@@ -30,6 +30,7 @@ final class MarkdownCellView {
     required this.onDuplicate,
     required this.onConvertToMath,
     required this.onDelete,
+    this.onNavigateAnchor,
   }) {
     _buildDom();
   }
@@ -48,6 +49,7 @@ final class MarkdownCellView {
   final void Function() onDuplicate;
   final void Function() onConvertToMath;
   final void Function() onDelete;
+  final void Function(String anchor)? onNavigateAnchor;
 
   late final web.HTMLDivElement root;
   late final CellActionMenu _menu;
@@ -89,16 +91,15 @@ final class MarkdownCellView {
     document = nextDoc;
     root.classList.toggle('stale', cell.stale);
     if (isEditing) return;
-    final hasInterpolations =
-        cell.referencedResults.isNotEmpty || cell.referencedSymbols.isNotEmpty;
-    if (!hasInterpolations && _renderedSource == cell.source) {
-      return;
-    }
     final nextHtml = MarkdownRenderer.renderToHtml(
       cell.source,
       document,
       registry: registry,
       precomputed: cell.interpolatedValues,
+      headingSlugCounts: MarkdownRenderer.computeHeadingSlugCountsBefore(
+        document,
+        cell.uid,
+      ),
     );
     if (_renderedSource == cell.source && _renderedHtml == nextHtml) {
       return;
@@ -156,6 +157,10 @@ final class MarkdownCellView {
         document,
         registry: registry,
         precomputed: cell.interpolatedValues,
+        headingSlugCounts: MarkdownRenderer.computeHeadingSlugCountsBefore(
+          document,
+          cell.uid,
+        ),
       );
       _mountProse(html);
     }
@@ -168,9 +173,17 @@ final class MarkdownCellView {
     final prose = createDiv(className: 'nb-md-prose')..innerHTML = html.toJS;
     prose.onclick = ((web.MouseEvent e) {
       final target = e.target;
-      if (target.isA<web.Element>() &&
-          (target as web.Element).closest('a') != null) {
-        return;
+      if (target.isA<web.Element>()) {
+        final anchor = (target as web.Element).closest('a');
+        if (anchor != null) {
+          final internal = anchor.getAttribute('data-nb-anchor');
+          if (internal != null) {
+            e.preventDefault();
+            e.stopPropagation();
+            onNavigateAnchor?.call(internal);
+          }
+          return;
+        }
       }
       onStartEdit();
     }).toJS;

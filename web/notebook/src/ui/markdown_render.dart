@@ -19,13 +19,49 @@ final class MarkdownRenderer {
     NotebookDocument doc, {
     CommandRegistry? registry,
     Map<String, CalcValue>? precomputed,
+    Map<String, int>? headingSlugCounts,
   }) {
     final blocks = MarkdownParser.parseBlocks(source);
     if (blocks.isEmpty) {
       return '<p class="nb-md-empty">Empty text cell — click to write Markdown or \$math\$.</p>';
     }
-    return [for (final b in blocks) _renderBlock(b, doc, registry, precomputed)]
-        .join('\n');
+    final slugs = headingSlugCounts ?? <String, int>{};
+    return [
+      for (final b in blocks)
+        _renderBlock(b, doc, registry, precomputed, slugs),
+    ].join('\n');
+  }
+
+  /// Computes the heading slug occurrence map for all [MarkdownCell]s appearing
+  /// before [targetCellUid] in [doc] so every cell renders unique, stable
+  /// document-wide heading IDs.
+  static Map<String, int> computeHeadingSlugCountsBefore(
+    NotebookDocument doc,
+    String targetCellUid,
+  ) {
+    final slugs = <String, int>{};
+    for (final cell in doc.cells) {
+      if (cell.uid == targetCellUid) break;
+      if (cell is! MarkdownCell) continue;
+      _collectHeadingSlugs(MarkdownParser.parseBlocks(cell.source), slugs);
+    }
+    return slugs;
+  }
+
+  static void _collectHeadingSlugs(
+    List<MdBlock> blocks,
+    Map<String, int> slugs,
+  ) {
+    for (final block in blocks) {
+      switch (block) {
+        case MdHeading(:final inlines):
+          MarkdownParser.allocateHeadingSlug(inlines, slugs);
+        case MdBlockquote(:final blocks):
+          _collectHeadingSlugs(blocks, slugs);
+        default:
+          break;
+      }
+    }
   }
 
   static String _renderBlock(
@@ -33,9 +69,15 @@ final class MarkdownRenderer {
     NotebookDocument doc,
     CommandRegistry? registry,
     Map<String, CalcValue>? precomputed,
+    Map<String, int> headingSlugCounts,
   ) => switch (block) {
-    MdHeading(:final level, :final inlines) =>
-      '<h$level>${_renderInlines(inlines, doc, registry, precomputed)}</h$level>',
+    MdHeading(:final level, :final inlines) => () {
+      final slug = MarkdownParser.allocateHeadingSlug(
+        inlines,
+        headingSlugCounts,
+      );
+      return '<h$level id="${escapeHtml(slug)}">${_renderInlines(inlines, doc, registry, precomputed)}</h$level>';
+    }(),
     MdParagraph(:final inlines) =>
       '<p>${_renderInlines(inlines, doc, registry, precomputed)}</p>',
     MdCodeBlock(:final language, :final code) =>
@@ -43,7 +85,7 @@ final class MarkdownRenderer {
           ? '<pre class="nb-md-code"><code>${SyntaxHighlighter.highlightMathHtml(code, registry: registry, env: doc.env)}</code></pre>'
           : '<pre class="nb-md-code"><code>${escapeHtml(code)}</code></pre>',
     MdBlockquote(:final blocks) =>
-      '<blockquote>${[for (final b in blocks) _renderBlock(b, doc, registry, precomputed)].join('\n')}</blockquote>',
+      '<blockquote>${[for (final b in blocks) _renderBlock(b, doc, registry, precomputed, headingSlugCounts)].join('\n')}</blockquote>',
     MdUnorderedList(:final items) =>
       '<ul>${[for (final item in items) '<li>${_renderInlines(item, doc, registry, precomputed)}</li>'].join()}</ul>',
     MdOrderedList(:final items, :final start) =>
@@ -87,8 +129,14 @@ final class MarkdownRenderer {
     MdStrike(:final children) =>
       '<del>${_renderInlines(children, doc, registry, precomputed)}</del>',
     MdCodeSpan(:final code) => '<code>${escapeHtml(code)}</code>',
-    MdLink(:final label, :final url) =>
-      '<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${_renderInlines(label, doc, registry, precomputed)}</a>',
+    MdLink(:final label, :final url, :final title) => _renderLink(
+      label,
+      url,
+      title,
+      doc,
+      registry,
+      precomputed,
+    ),
     MdInlineMath(:final exprText) => _renderMathMl(exprText, display: false),
     MdInterpolation(:final target) => _renderInterpolation(
       target,
@@ -97,6 +145,29 @@ final class MarkdownRenderer {
       precomputed,
     ),
   };
+
+  static String _renderLink(
+    List<MdInline> label,
+    String url,
+    String? title,
+    NotebookDocument doc,
+    CommandRegistry? registry,
+    Map<String, CalcValue>? precomputed,
+  ) {
+    final labelHtml = _renderInlines(label, doc, registry, precomputed);
+    final sanitized = MarkdownParser.sanitizeLinkUrl(url);
+    if (sanitized == null) {
+      return '<span class="nb-link-invalid">$labelHtml</span>';
+    }
+    final titleAttr = title != null && title.isNotEmpty
+        ? ' title="${escapeHtml(title)}"'
+        : '';
+    if (sanitized.isInternal) {
+      final anchor = sanitized.href.substring(1);
+      return '<a href="${escapeHtml(sanitized.href)}" class="nb-link nb-link-internal" data-nb-anchor="${escapeHtml(anchor)}"$titleAttr>$labelHtml</a>';
+    }
+    return '<a href="${escapeHtml(sanitized.href)}" target="_blank" rel="noopener noreferrer" class="nb-link nb-link-external"$titleAttr>$labelHtml</a>';
+  }
 
   static String _renderInterpolation(
     String target,

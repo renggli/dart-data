@@ -733,5 +733,100 @@ diff(sin(x), x)
         check(html).contains('.nb-interp:has(mtable, mfrac');
       },
     );
+
+    test(
+      'parses external links with balanced parens, titles, and autolinks',
+      () {
+        const md =
+            'Read [Normal (stats)](https://en.wikipedia.org/wiki/Normal_distribution_(statistics) "Wiki") '
+            'and <https://dart.dev/effective-dart> or <mailto:hi@example.com>.';
+        final inlines = MarkdownParser.parseInlines(md);
+        final links = inlines.whereType<MdLink>().toList();
+        check(links.length).equals(3);
+        check(links[0].url).equals(
+          'https://en.wikipedia.org/wiki/Normal_distribution_(statistics)',
+        );
+        check(links[0].title).equals('Wiki');
+        check(links[1].url).equals('https://dart.dev/effective-dart');
+        check(links[2].url).equals('mailto:hi@example.com');
+        check(MarkdownParser.plainTextOf(links[2].label))
+            .equals('hi@example.com');
+
+        final html = MarkdownRenderer.renderToHtml(md, NotebookDocument());
+        check(html).contains('target="_blank"');
+        check(html).contains('rel="noopener noreferrer"');
+        check(html).contains('class="nb-link nb-link-external"');
+        check(html).contains('title="Wiki"');
+      },
+    );
+
+    test('renders internal heading and cell links without target=_blank and deduplicates slugs', () {
+      final doc = NotebookDocument()
+        ..insertMarkdownCell(
+          '# Overview\n\nJump to [Second](#overview-1) or [Cell 1](#r[1]).',
+        )
+        ..insertMathCell('1 + 1')
+        ..insertMarkdownCell('## Overview');
+
+      final html1 = MarkdownRenderer.renderToHtml(
+        doc.cells[0].source,
+        doc,
+        headingSlugCounts: MarkdownRenderer.computeHeadingSlugCountsBefore(
+          doc,
+          doc.cells[0].uid,
+        ),
+      );
+      check(html1).contains('<h1 id="overview">Overview</h1>');
+      check(html1).contains('class="nb-link nb-link-internal"');
+      check(html1).contains('data-nb-anchor="overview-1"');
+      check(html1).contains('data-nb-anchor="r[1]"');
+      check(html1.contains('target="_blank"')).isFalse;
+
+      final html3 = MarkdownRenderer.renderToHtml(
+        doc.cells[2].source,
+        doc,
+        headingSlugCounts: MarkdownRenderer.computeHeadingSlugCountsBefore(
+          doc,
+          doc.cells[2].uid,
+        ),
+      );
+      check(html3).contains('<h2 id="overview-1">Overview</h2>');
+
+      final exportedHtml = NotebookExporter.toHtml(doc);
+      check(exportedHtml).contains('<h1 id="overview">Overview</h1>');
+      check(exportedHtml).contains('<section id="r1" class="cell-math">');
+      check(exportedHtml).contains('<h2 id="overview-1">Overview</h2>');
+
+      final exportedLatex = NotebookExporter.toLatex(doc);
+      check(exportedLatex).contains(r'\section{Overview}\label{overview}');
+      check(exportedLatex).contains(r'\label{r1}');
+      check(exportedLatex).contains(r'\subsection{Overview}\label{overview-1}');
+      check(exportedLatex).contains(r'\hyperref[overview-1]{Second}');
+      check(exportedLatex).contains(r'\hyperref[r1]{Cell 1}');
+    });
+
+    test('sanitizes unsafe link schemes and preserves safe links', () {
+      check(MarkdownParser.sanitizeLinkUrl('javascript:alert(1)')).isNull;
+      check(MarkdownParser.sanitizeLinkUrl('  JaVaScRiPt:void(0)')).isNull;
+      check(MarkdownParser.sanitizeLinkUrl('data:text/html,<b>x</b>')).isNull;
+      check(MarkdownParser.sanitizeLinkUrl('vbscript:msgbox(1)')).isNull;
+      check(MarkdownParser.sanitizeLinkUrl('//evil.example/a')).isNull;
+      check(MarkdownParser.sanitizeLinkUrl('#')).isNull;
+      check(MarkdownParser.sanitizeLinkUrl('')).isNull;
+
+      check(MarkdownParser.sanitizeLinkUrl('#my-section'))
+          .equals((href: '#my-section', isInternal: true));
+      check(MarkdownParser.sanitizeLinkUrl('https://example.com'))
+          .equals((href: 'https://example.com', isInternal: false));
+      check(MarkdownParser.sanitizeLinkUrl('./docs/guide.md'))
+          .equals((href: './docs/guide.md', isInternal: false));
+
+      final html = MarkdownRenderer.renderToHtml(
+        'Click [bad](javascript:alert(1)) safely.',
+        NotebookDocument(),
+      );
+      check(html).contains('<span class="nb-link-invalid">bad</span>');
+      check(html.contains('javascript:')).isFalse;
+    });
   });
 }

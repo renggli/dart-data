@@ -99,10 +99,11 @@ final class MdCodeSpan extends MdInline {
 }
 
 final class MdLink extends MdInline {
-  const new(this.label, this.url);
+  const new(this.label, this.url, {this.title});
 
   final List<MdInline> label;
   final String url;
+  final String? title;
 }
 
 final class MdInlineMath extends MdInline {
@@ -379,6 +380,106 @@ final class MarkdownParser {
 
   static final Parser<List<MdInline>> _inlineParser = _buildInlineParser();
 
+  static final RegExp _unsafeControlRe = RegExp(r'[\x00-\x1F\x7F]');
+  static final RegExp _schemeRe = RegExp(r'^([a-zA-Z][a-zA-Z0-9+.-]*):');
+  static final RegExp _slugStripRe = RegExp(r'[^\p{L}\p{N}\s-]', unicode: true);
+  static final RegExp _slugDashRe = RegExp(r'[\s-]+');
+  static final RegExp _cellRefAnchorRe = RegExp(
+    r'^r\[(\d+)\]$',
+    caseSensitive: false,
+  );
+  static const Set<String> _allowedSchemes = {'http', 'https', 'mailto'};
+
+  /// Extracts plain text from parsed inline nodes (used for heading slugs).
+  static String plainTextOf(List<MdInline> inlines) {
+    final buf = StringBuffer();
+    void walk(List<MdInline> nodes) {
+      for (final node in nodes) {
+        switch (node) {
+          case MdText(:final text):
+            buf.write(text);
+          case MdBold(:final children) ||
+              MdItalic(:final children) ||
+              MdStrike(:final children) ||
+              MdLink(label: final children):
+            walk(children);
+          case MdCodeSpan(:final code):
+            buf.write(code);
+          case MdInlineMath(:final exprText):
+            buf.write(exprText);
+          case MdInterpolation(:final target):
+            buf.write(target);
+        }
+      }
+    }
+
+    walk(inlines);
+    return buf.toString();
+  }
+
+  /// Generates a deterministic GitHub-style URL slug for a Markdown heading.
+  static String slugifyHeading(String text) {
+    final cleaned = text
+        .trim()
+        .toLowerCase()
+        .replaceAll(_slugStripRe, '')
+        .replaceAll(_slugDashRe, '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    return cleaned.isEmpty ? 'section' : cleaned;
+  }
+
+  /// Allocates a unique heading slug for [inlines] within a document, appending
+  /// `-1`, `-2`, ... when identical heading titles repeat.
+  static String allocateHeadingSlug(
+    List<MdInline> inlines,
+    Map<String, int> slugCounts,
+  ) {
+    final base = slugifyHeading(plainTextOf(inlines));
+    final count = slugCounts[base] ?? 0;
+    slugCounts[base] = count + 1;
+    return count == 0 ? base : '$base-$count';
+  }
+
+  /// Validates and classifies a Markdown link URL.
+  ///
+  /// Allows internal `#anchor` links, `http:`, `https:`, `mailto:`, and
+  /// relative paths. Rejects unsafe schemes (`javascript:`, `data:`,
+  /// `vbscript:`, etc.) by returning `null`.
+  static ({String href, bool isInternal})? sanitizeLinkUrl(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    if (_unsafeControlRe.hasMatch(trimmed)) return null;
+    if (trimmed.startsWith('#')) {
+      final fragment = trimmed.substring(1).trim();
+      if (fragment.isEmpty) return null;
+      return (href: '#$fragment', isInternal: true);
+    }
+    final schemeMatch = _schemeRe.firstMatch(trimmed);
+    if (schemeMatch != null) {
+      final scheme = schemeMatch.group(1)!.toLowerCase();
+      if (!_allowedSchemes.contains(scheme)) return null;
+      return (href: trimmed, isInternal: false);
+    }
+    // Reject protocol-relative `//...` URLs without an explicit scheme.
+    if (trimmed.startsWith('//')) return null;
+    return (href: trimmed, isInternal: false);
+  }
+
+  /// Normalizes an internal anchor fragment (e.g. `#r[1]` -> `r1`,
+  /// `#My%20Section` -> `My Section`).
+  static String normalizeAnchorTarget(String raw) {
+    var target = raw.trim();
+    if (target.startsWith('#')) target = target.substring(1).trim();
+    try {
+      target = Uri.decodeComponent(target);
+    } on ArgumentError {
+      // Keep raw target if percent-encoding is malformed.
+    }
+    final cellRef = _cellRefAnchorRe.firstMatch(target);
+    if (cellRef != null) return 'r${cellRef.group(1)!}';
+    return target;
+  }
+
   /// Parses inline Markdown spans including `$expr$` and `{{ref}}`.
   static List<MdInline> parseInlines(String text) {
     if (text.isEmpty) return const [];
@@ -451,14 +552,65 @@ final class MarkdownParser {
       char('_'),
     ).map3((_, children, _) => MdItalic(children));
 
-    final link = seq6(
-      char('['),
-      seq2(char(']').not(), inline).map2((_, node) => node).plus(),
-      char(']'),
-      char('('),
-      noneOf(')').starString(),
-      char(')'),
-    ).map6((_, label, _, _, url, _) => MdLink(label, url));
+    final angleUrl = seq3(
+      char('<'),
+      noneOf('>\n').plusString(),
+      char('>'),
+    ).map3((_, url, _) => url);
+
+    final parenUrlSegment = seq3(char('('), noneOf(') \t\n').star(), char(')'));
+    final bareUrl = <Parser<Object>>[
+      parenUrlSegment,
+      noneOf('() \t\n').plus(),
+    ].toChoiceParser().plus().flatten();
+
+    final linkTitle = <Parser<String>>[
+      seq4(
+        pattern(' \t').plus(),
+        char('"'),
+        noneOf('"\n').starString(),
+        char('"'),
+      ).map4((_, _, title, _) => title),
+      seq4(
+        pattern(' \t').plus(),
+        char("'"),
+        noneOf("'\n").starString(),
+        char("'"),
+      ).map4((_, _, title, _) => title),
+    ].toChoiceParser();
+
+    final link =
+        seq9(
+          char('['),
+          seq2(char(']').not(), inline).map2((_, node) => node).plus(),
+          char(']'),
+          char('('),
+          pattern(' \t').star(),
+          <Parser<String>>[angleUrl, bareUrl].toChoiceParser(),
+          linkTitle.optional(),
+          pattern(' \t').star(),
+          char(')'),
+        ).map9(
+          (_, label, _, _, _, url, title, _, _) =>
+              MdLink(label, url, title: title),
+        );
+
+    final autolink =
+        seq3(
+          char('<'),
+          seq2(
+            <Parser<String>>[
+              string('https://'),
+              string('http://'),
+              string('mailto:'),
+            ].toChoiceParser(),
+            noneOf('> \t\n').plusString(),
+          ).flatten(),
+          char('>'),
+        ).map3((_, url, _) {
+          final display = url.startsWith('mailto:') ? url.substring(7) : url;
+          return MdLink([MdText(display)], url);
+        });
 
     final escaped = seq2(char(r'\'), any()).map2((_, c) => MdText(c));
     final plainChar = any().map(MdText.new);
@@ -470,6 +622,7 @@ final class MarkdownParser {
         interpolation,
         inlineMath,
         link,
+        autolink,
         boldStar,
         boldUnder,
         strike,

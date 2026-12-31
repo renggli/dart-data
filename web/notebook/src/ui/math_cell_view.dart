@@ -131,6 +131,7 @@ final class MathCellView {
     env = nextEnv;
     if (plotHeight != null) initialPlotHeight = plotHeight;
 
+    root.id = 'r${cell.id}';
     root.classList.toggle('stale', cell.stale);
     _staleBtn.style.display = cell.stale ? 'inline-flex' : 'none';
     _badge
@@ -195,6 +196,7 @@ final class MathCellView {
       if (cell.stale) 'stale',
     ];
     root = createDiv(className: classes.join(' '))
+      ..id = 'r${cell.id}'
       ..setAttribute('data-uid', cell.uid);
 
     _badge = createSpan(className: 'nb-margin-id', text: 'r[${cell.id}]')
