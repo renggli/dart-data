@@ -16,7 +16,7 @@ showKeyContours := toggle(true, label: 'power-of-2 contours')
 ```
 
 ```math
-plotcomplex(z, z, re: -3..3, im: -3..3, contours: showKeyContours, title: 'Color Key: Identity Map f(z) = z', height: 480)
+plotcomplex(z, z, re: -3..3, im: -3..3, contours: showKeyContours, title: 'Color Key: Identity Map f(z) = z', height: 520)
 ```
 
 Read the four compass directions directly off the color wheel: positive real values (`+1`, angle `0`) are warm magenta-red, positive imaginary values (`+i`, angle `+π/2`) are yellow-green, negative real values (`−1`, angle `±π`) are cyan-teal, and negative imaginary values (`−i`, angle `−π/2`) are blue-violet. The origin $z = 0$ is pure black, brightness rises outward, and the concentric sawtooth rings sit at radii `|z| = 1/2, 1, 2` (toggle contours off to see smooth phase and modulus shading alone).
@@ -28,7 +28,7 @@ monomial := select([z, z^2, z^3, 1 / z, 1 / z^2], default: 1, label: 'monomial f
 ```
 
 ```math
-plotcomplex(monomial, z, re: -2.5..2.5, im: -2.5..2.5, title: 'Zeros (zᵏ) vs. Poles (1 / zᵏ)', height: 480)
+plotcomplex(monomial, z, re: -2.5..2.5, im: -2.5..2.5, title: 'Zeros (zᵏ) vs. Poles (1 / zᵏ)', height: 520)
 ```
 
 Compare how the patterns change:

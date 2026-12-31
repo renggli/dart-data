@@ -43,7 +43,7 @@ kQ := slider(-4..4, default: 2, step: 0.5, label: 'quadratic coupling k')
 ```
 
 ```math
-heatmap(5 * x^2 + 2 * kQ * x * y + 2 * y^2, x, y, x: -3..3, y: -3..3, title: 'Quadratic Form Contours q(x, y) = xᵀ A x', height: 440)
+heatmap(5 * x^2 + 2 * kQ * x * y + 2 * y^2, x, y, x: -3..3, y: -3..3, title: 'Quadratic Form Contours q(x, y) = xᵀ A x', height: 460)
 ```
 
 ## 3. Exact Inverse & the Cayley–Hamilton Theorem

@@ -18,13 +18,13 @@ showGrid := toggle(true, label: 'grid');
 ```
 
 ```math
-plot([sin(freq * x), cos(freq * x), sin(freq * x) * exp(-0.3 * abs(x))], x, x: -2*pi..2*pi, y: -1.3..1.3, grid: showGrid, title: 'Multi-Curve Overlay with Explicit Bounds', height: 320)
+plot([sin(freq * x), cos(freq * x), sin(freq * x) * exp(-0.3 * abs(x))], x, x: -2*pi..2*pi, y: -1.3..1.3, grid: showGrid, title: 'Multi-Curve Overlay with Explicit Bounds', height: 380)
 ```
 
 For exponentially decaying or rapidly spanning quantities, switch either axis to a logarithmic scale with `xscale: 'log'` or `yscale: 'log'` (values must stay strictly positive on the plotted interval). Exponential decay becomes a straight line whose slope equals the decay rate:
 
 ```math
-plot([exp(-x), exp(-2 * x)], x, x: 0..6, yscale: 'log', title: 'Semi-Log Decay (yscale: log)', height: 300)
+plot([exp(-x), exp(-2 * x)], x, x: 0..6, yscale: 'log', title: 'Semi-Log Decay (yscale: log)', height: 360)
 ```
 
 ## 2. Parametric & Polar Curves (`parametric`, `polarplot`)
@@ -36,7 +36,7 @@ ky := slider(1..5, default: 3, step: 1, label: 'vertical ratio')
 ```
 
 ```math
-parametric(sin(2 * t + pi / 4), sin(ky * t), t, t: 0..2*pi, title: 'Parametric Lissajous Curve', height: 320)
+parametric(sin(2 * t + pi / 4), sin(ky * t), t, t: 0..2*pi, title: 'Parametric Lissajous Curve', height: 480)
 ```
 
 `polarplot(r(theta), theta, t: a..b)` interprets the expression as radius $r$ as a function of angle `θ` and converts it internally to `(r cos θ, r sin θ)`:
@@ -46,7 +46,7 @@ ecc := slider(0.4..1.8, default: 1.0, step: 0.2, label: 'eccentricity a')
 ```
 
 ```math
-polarplot(1 + ecc * cos(theta), theta, t: 0..2*pi, title: 'Polar Curve r(θ) = 1 + a cos(θ)', height: 320)
+polarplot(1 + ecc * cos(theta), theta, t: 0..2*pi, title: 'Polar Curve r(θ) = 1 + a cos(θ)', height: 480)
 ```
 
 ## 3. Statistical Data Plots (`scatter`, `histogram`)
@@ -59,7 +59,7 @@ orbitT := [0.241, 0.615, 1.0, 1.881, 11.862, 29.457, 84.021, 164.8];
 ```
 
 ```math
-scatter(orbitA, orbitT, xscale: 'log', yscale: 'log', title: 'Log-Log Scatter: Planetary Orbits (AU vs. Years)', height: 320)
+scatter(orbitA, orbitT, xscale: 'log', yscale: 'log', title: 'Log-Log Scatter: Planetary Orbits (AU vs. Years)', height: 380)
 ```
 
 `histogram(data, bins: k)` groups a numeric sequence into $k$ equal-width frequency bins. Adjust `bins` to balance coarse smoothing against revealing a bimodal distribution:
@@ -70,7 +70,7 @@ numBins := slider(4..16, default: 8, step: 2, label: 'bins');
 ```
 
 ```math
-histogram(samples, bins: numBins, title: 'Frequency Histogram with Adjustable Binning', height: 300)
+histogram(samples, bins: numBins, title: 'Frequency Histogram with Adjustable Binning', height: 360)
 ```
 
 ## 4. Differential Equations & 2D Vector Fields (`ode`, `vectorfield`)
@@ -83,7 +83,7 @@ odeMethod := select(['dormandPrince45', 'rk4', 'bdf2', 'radau5'], default: 0, la
 ```
 
 ```math
-ode(y * (1 - y), y, t, y0: initY, t: 0..8, method: odeMethod, title: 'Logistic ODE Trajectory dy/dt = y(1 − y)', height: 300)
+ode(y * (1 - y), y, t, y0: initY, t: 0..8, method: odeMethod, title: 'Logistic ODE Trajectory dy/dt = y(1 − y)', height: 360)
 ```
 
 `vectorfield(u, v, x, y, x: ..., y: ..., grid: n)` draws arrows representing a 2D vector field `(u(x, y), v(x, y))` across an `n × n` lattice. Here the field swirls counterclockwise while spiraling inward toward the origin:
@@ -93,7 +93,7 @@ vfGrid := slider(10..24, default: 16, step: 2, label: 'arrow density')
 ```
 
 ```math
-vectorfield(-y - 0.25 * x, x - 0.25 * y, x, y, x: -3..3, y: -3..3, grid: vfGrid, title: '2D Vector Field (Inward Spiral Flow)', height: 340)
+vectorfield(-y - 0.25 * x, x - 0.25 * y, x, y, x: -3..3, y: -3..3, grid: vfGrid, title: '2D Vector Field (Inward Spiral Flow)', height: 460)
 ```
 
 ## 5. Scalar Heatmaps & 3D Surfaces (`heatmap`, `plot3d`)
@@ -105,7 +105,7 @@ g(x, y) := sin(x) * cos(y) * exp(-(x^2 + y^2) / 10)
 ```
 
 ```math
-heatmap(g(x, y), x, y, x: -pi..pi, y: -pi..pi, grid: 72, title: '2D Scalar Heatmap & Contours', height: 360)
+heatmap(g(x, y), x, y, x: -pi..pi, y: -pi..pi, grid: 72, title: '2D Scalar Heatmap & Contours', height: 460)
 ```
 
 Increase `grid` to refine the surface mesh smoothness (higher grids add triangles at the cost of extra rendering work):
@@ -115,7 +115,7 @@ meshN := slider(24..64, default: 44, step: 8, label: 'surface grid')
 ```
 
 ```math
-plot3d(g(x, y), x, y, x: -pi..pi, y: -pi..pi, grid: meshN, title: '3D Surface Plot (Drag to Orbit)', height: 380)
+plot3d(g(x, y), x, y, x: -pi..pi, y: -pi..pi, grid: meshN, title: '3D Surface Plot (Drag to Orbit)', height: 420)
 ```
 
 ## 6. 3D Vector Fields (`vectorfield3d`)
@@ -127,7 +127,7 @@ vzPitch := slider(-1..1, default: 0.5, step: 0.25, label: 'vertical drift')
 ```
 
 ```math
-vectorfield3d(-y, x, vzPitch, x, y, z, x: -2..2, y: -2..2, z: -2..2, grid: 5, title: '3D Helical Vector Field', height: 380)
+vectorfield3d(-y, x, vzPitch, x, y, z, x: -2..2, y: -2..2, z: -2..2, grid: 5, title: '3D Helical Vector Field', height: 420)
 ```
 
 ## 7. Complex Domain Coloring & 3D Landscapes (`plotcomplex`, `plotcomplex3d`)
@@ -139,7 +139,7 @@ showRings := toggle(true, label: 'power-of-2 contours')
 ```
 
 ```math
-plotcomplex((z - 1) / (z + 1), z, re: -3..3, im: -3..3, contours: showRings, title: 'Complex Domain Coloring: Zero at +1, Pole at −1', height: 420)
+plotcomplex((z - 1) / (z + 1), z, re: -3..3, im: -3..3, contours: showRings, title: 'Complex Domain Coloring: Zero at +1, Pole at −1', height: 520)
 ```
 
 For a step-by-step visual color key comparing $z$, $z^k$, and $1/z^k$, open the **Zeros, Poles & Essential Singularities** example notebook.
@@ -147,7 +147,7 @@ For a step-by-step visual color key comparing $z$, $z^k$, and $1/z^k$, open the 
 `plotcomplex3d` adds height to represent the magnitude $abs(f(z))$ while keeping phase angle encoded by color — turning poles into peaks and zeros into valleys touching the floor:
 
 ```math
-plotcomplex3d((z - 1) / (z + 1), z, re: -2.5..2.5, im: -2.5..2.5, title: '3D Complex Landscape |(z − 1) / (z + 1)|', height: 380)
+plotcomplex3d((z - 1) / (z + 1), z, re: -2.5..2.5, im: -2.5..2.5, title: '3D Complex Landscape |(z − 1) / (z + 1)|', height: 420)
 ```
 
 ## 8. Command Quick Reference

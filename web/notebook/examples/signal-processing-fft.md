@@ -41,7 +41,7 @@ noisy := [1.5, 0.5, 1.5, 0.5, 1.5, 0.5, 1.5, 0.5, -0.5, -1.5, -0.5, -1.5, -0.5, 
 ```
 
 ```math
-scatter(idx, noisy, title: 'Raw 16-Sample Signal with Nyquist Ripple', height: 340)
+scatter(idx, noisy, title: 'Raw 16-Sample Signal with Nyquist Ripple', height: 360)
 ```
 
 ```math
@@ -66,7 +66,7 @@ cleanBw := filter(bw, noisy, zeroPhase: true)
 ```
 
 ```math
-scatter(idx, cleanBw, title: 'Zero-Phase Butterworth Filtered Signal', height: 340)
+scatter(idx, cleanBw, title: 'Zero-Phase Butterworth Filtered Signal', height: 360)
 ```
 
 Lower $f_c$ aggressively removes the high-frequency ripple while smoothing the step transition; raising $f_c$ near $0.45$ lets the ripple bleed back through.
@@ -88,7 +88,7 @@ cleanFir := filter(h, noisy)
 ```
 
 ```math
-scatter(idx, cleanFir, title: 'Causal 9-Tap Windowed-Sinc FIR Filtered Signal', height: 340)
+scatter(idx, cleanFir, title: 'Causal 9-Tap Windowed-Sinc FIR Filtered Signal', height: 360)
 ```
 
 Notice the slight rightward shift compared to the zero-phase Butterworth output — that exact `(9 - 1) / 2 = 4`-sample delay is the linear-phase group delay of a causal 9-tap symmetric FIR kernel.

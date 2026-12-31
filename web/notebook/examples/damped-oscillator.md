@@ -50,7 +50,7 @@ At $t_p$ = {{tPeak}}, the oscillator reaches its maximum deflection before rever
 Because the oscillation amplitude decays as $exp(-gamma * t)$, the mechanical energy envelope falls proportionally to $exp(-2 * gamma * t)$. Plotting the envelope on a logarithmic vertical scale (`yscale: 'log'`) converts exponential dissipation into a straight line of slope $-2 * gamma$:
 
 ```math
-plot(exp(-2 * gamma * t), t, x: 0..10, yscale: 'log', title: 'Exponential Energy Envelope e^(-2γt) (Semi-Log)', height: 340)
+plot(exp(-2 * gamma * t), t, x: 0..10, yscale: 'log', title: 'Exponential Energy Envelope e^(-2γt) (Semi-Log)', height: 360)
 ```
 
 ## 4. Phase-Space Spiral & Nonlinear Pendulum Portrait
@@ -85,7 +85,7 @@ H := laplace(exp(-gammaS * t) * sin(omegaS * t), t, s)
 ```
 
 ```math
-plotcomplex(omegaS / ((s + gammaS)^2 + omegaS^2), s, re: -3..1, im: -6..6, title: 's-Plane Transfer Function H(s) Poles', height: 500)
+plotcomplex(omegaS / ((s + gammaS)^2 + omegaS^2), s, re: -3..1, im: -6..6, title: 's-Plane Transfer Function H(s) Poles', height: 560)
 ```
 
 With Laplace transform $H(s)$ = {{H}}, both poles remain strictly in the left half-plane whenever damping is positive.

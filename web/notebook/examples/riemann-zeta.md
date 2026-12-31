@@ -95,7 +95,7 @@ parametric(re(zeta(sigma + i*t)), im(zeta(sigma + i*t)), t, t: 0..34, title: 'ζ
 Plotting $re(zeta(sigma + i*t))$, $im(zeta(sigma + i*t))$, and $abs(zeta(sigma + i*t))$ against $t$ pinpoints the simultaneous zero crossings at $t$ ≈ 14.135, 21.022, 25.011, and 30.425 when $sigma = 0.5$:
 
 ```math
-plot([re(zeta(sigma + i*t)), im(zeta(sigma + i*t)), abs(zeta(sigma + i*t))], t, x: 0..34, title: 'Re, Im & |ζ(σ + it)| Along Re(s) = σ')
+plot([re(zeta(sigma + i*t)), im(zeta(sigma + i*t)), abs(zeta(sigma + i*t))], t, x: 0..34, title: 'Re, Im & |ζ(σ + it)| Along Re(s) = σ', height: 400)
 ```
 
 ## 5. Complex Plane & The Critical Strip

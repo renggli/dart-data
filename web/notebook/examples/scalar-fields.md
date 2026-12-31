@@ -29,7 +29,7 @@ y0 := slider(-3..3, default: 0, step: 0.2, label: 'slice coordinate y₀')
 ```
 
 ```math
-plot(V(x, y0), x, x: -4..4, y: -1.6..1.6, title: 'Cross-Section V(x, y₀) Along y = y₀', height: 340)
+plot(V(x, y0), x, x: -4..4, y: -1.6..1.6, title: 'Cross-Section V(x, y₀) Along y = y₀', height: 360)
 ```
 
 ## 3. Gradient Vector Field & Steepest Ascent

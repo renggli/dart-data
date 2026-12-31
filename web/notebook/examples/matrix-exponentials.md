@@ -77,7 +77,7 @@ expm([[a * t0, -b * t0], [b * t0, a * t0]])
 ```
 
 ```math
-parametric(exp(a * t) * cos(b * t), exp(a * t) * sin(b * t), t, t: 0..t0, title: 'Continuous Solution Trajectory x(t) = exp(A·t) · x₀', height: 440)
+parametric(exp(a * t) * cos(b * t), exp(a * t) * sin(b * t), t, t: 0..t0, title: 'Continuous Solution Trajectory x(t) = exp(A·t) · x₀', height: 480)
 ```
 
 Compare the first column of `expm(A * t0)` at $t_0$ = {{t0}} with the endpoint of the spiral `(exp(a*t0)*cos(b*t0), exp(a*t0)*sin(b*t0))` — every point on the trajectory is literally the matrix exponential acting on `(1, 0)`.

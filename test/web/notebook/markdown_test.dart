@@ -264,6 +264,26 @@ diff(sin(x), x)
                   }
                 }
                 if (res.value case final PlotValue plot) {
+                  check(
+                    plot.height,
+                    because:
+                        '${example.id}: ${cell.source} must specify explicit height',
+                  ).isNotNull();
+                  final minHeight = switch (plot.plotKind) {
+                    PlotKind.complex2d => 520.0,
+                    PlotKind.parametric2d ||
+                    PlotKind.vectorField2d ||
+                    PlotKind.heatmap2d => 420.0,
+                    PlotKind.surface3d ||
+                    PlotKind.complex3d ||
+                    PlotKind.vectorField3d => 400.0,
+                    _ => 360.0,
+                  };
+                  check(
+                    plot.height!,
+                    because:
+                        '${example.id}: ${cell.source} height ${plot.height} < $minHeight',
+                  ).isGreaterOrEqual(minHeight);
                   if (plot.plotKind == PlotKind.function2d &&
                       plot.expressions.length > 1) {
                     final uniqueExprs = plot.expressions
