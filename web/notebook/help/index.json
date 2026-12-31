@@ -52,7 +52,7 @@
     },
     {
       "id": "linear",
-      "label": "Linear Algebra",
+      "label": "Linear algebra",
       "file": "help/linear.json",
       "description": "Symbolic and numerical matrix decompositions, determinants, inverses, eigenvalues, vector products, and matrix functions."
     },
@@ -76,13 +76,13 @@
     },
     {
       "id": "elementary",
-      "label": "Elementary & Trig",
+      "label": "Elementary & trig",
       "file": "help/elementary.json",
       "description": "Powers, roots, exponentials, logarithms, trigonometric, and hyperbolic mathematical functions."
     },
     {
       "id": "special",
-      "label": "Special & Orthogonal",
+      "label": "Special & orthogonal",
       "file": "help/special.json",
       "description": "Gamma, beta, zeta, Bessel, error, Fresnel, exponential/trig integrals, elliptic, hypergeometric, orthogonal polynomials, and symbolic constructs."
     }

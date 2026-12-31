@@ -26,7 +26,7 @@ enum CommandCategory {
   distributions('Distributions'),
   stats('Statistics'),
   data('Data'),
-  linear('Linear Algebra'),
+  linear('Linear algebra'),
   complex('Complex'),
   numbers('Numbers'),
   session('Session');

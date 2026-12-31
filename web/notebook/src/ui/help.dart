@@ -52,9 +52,12 @@ final class RightSidebar {
   late final web.HTMLDivElement _mathSections;
 
   final Map<RightSidebarTab, web.HTMLButtonElement> _tabButtons = {};
+  final int _instanceId = ++_nextInstanceId;
   RightSidebarTab _activeTab = RightSidebarTab.guide;
   HelpCatalog? _catalog;
   String? _selectedCategory;
+
+  static int _nextInstanceId = 0;
 
   /// Updates the loaded external [HelpCatalog] and re-renders all reference
   /// tabs in place.
@@ -122,12 +125,16 @@ final class RightSidebar {
 
     header.append(tabs);
 
-    _guidePane = createDiv(
-      className: 'nb-sidebar-pane nb-ref-pane nb-guide-pane',
-    )..setAttribute('role', 'tabpanel');
+    _guidePane =
+        createDiv(className: 'nb-sidebar-pane nb-ref-pane nb-guide-pane')
+          ..id = _panelId(RightSidebarTab.guide)
+          ..setAttribute('role', 'tabpanel')
+          ..setAttribute('aria-labelledby', _tabId(RightSidebarTab.guide));
     _mathPane = _buildMathPane();
     _textPane = createDiv(className: 'nb-sidebar-pane nb-ref-pane')
-      ..setAttribute('role', 'tabpanel');
+      ..id = _panelId(RightSidebarTab.text)
+      ..setAttribute('role', 'tabpanel')
+      ..setAttribute('aria-labelledby', _tabId(RightSidebarTab.text));
 
     _renderGuidePane();
     _renderTextPane();
@@ -141,6 +148,11 @@ final class RightSidebar {
     setTab(RightSidebarTab.guide);
   }
 
+  String _tabId(RightSidebarTab tab) => 'nb-right-tab-${tab.name}-$_instanceId';
+
+  String _panelId(RightSidebarTab tab) =>
+      'nb-right-panel-${tab.name}-$_instanceId';
+
   web.HTMLButtonElement _buildTabButton(
     RightSidebarTab tab,
     String label,
@@ -152,6 +164,8 @@ final class RightSidebar {
     iconSvg: iconSvg,
     buttons: _tabButtons,
     onSelect: setTab,
+    tabId: _tabId(tab),
+    panelId: _panelId(tab),
   );
 
   // ---------------------------------------------------------------------------
@@ -224,7 +238,7 @@ final class RightSidebar {
     }
     cards.append(
       _buildGuideCard(
-        title: 'Notebook Syntax',
+        title: 'Notebook syntax',
         subtitle:
             'Assignments, functions, ranges, indexing, cell refs, constants',
         body: syntaxBody,
@@ -233,7 +247,7 @@ final class RightSidebar {
       ),
     );
 
-    // 2. Keyboard Shortcuts (open by default, grouped)
+    // 2. Keyboard shortcuts (open by default, grouped)
     final shortcutGroups =
         guide?.shortcutGroups ??
         const [
@@ -245,7 +259,7 @@ final class RightSidebar {
             ],
           ),
           (
-            title: 'Cells & Navigation',
+            title: 'Cells & navigation',
             items: [
               (keys: ['Alt', '↑ / ↓'], description: 'Previous / next cell'),
               (
@@ -298,7 +312,7 @@ final class RightSidebar {
     }
     cards.append(
       _buildGuideCard(
-        title: 'Keyboard Shortcuts',
+        title: 'Keyboard shortcuts',
         subtitle: 'Evaluation, cells, navigation, and workspace actions',
         body: shortcutsBody,
         open: true,
@@ -351,7 +365,7 @@ final class RightSidebar {
       }
       cards.append(
         _buildGuideCard(
-          title: 'Try It',
+          title: 'Try it',
           subtitle: 'Click any recipe to insert and run it in your notebook',
           body: exRow,
           open: true,
@@ -364,15 +378,15 @@ final class RightSidebar {
         guide?.capabilities ??
         const [
           (
-            title: 'Symbolic Algebra & Calculus',
+            title: 'Symbolic algebra & calculus',
             description: 'Simplify, factor, differentiate, integrate, expand Taylor series, and solve algebraic or differential equations.',
           ),
           (
-            title: 'Probability Distributions',
+            title: 'Probability distributions',
             description: 'Construct continuous, discrete, and multivariate distributions and compose `pdf`/`cdf` with `diff`, `integrate`, `limit`, `plot`, `sample`, and `fit`.',
           ),
           (
-            title: 'Reactive Cells & Interactive Plots',
+            title: 'Reactive cells & interactive plots',
             description: 'Bind variables with `:=`, add `slider`/`input`/`toggle`/`select` controls, and plot 2D/3D surfaces, vector fields, ODEs, and domain colorings.',
           ),
         ];
@@ -416,7 +430,7 @@ final class RightSidebar {
       ..className = 'nb-help-card-summary'
       ..innerHTML =
           '<span class="nb-help-card-header">'
-                  '<span class="nb-help-fn-name">${escapeHtml(title)}</span>'
+                  '<span class="nb-guide-card-title">${escapeHtml(title)}</span>'
                   '<span class="nb-help-card-summary-doc">${escapeHtml(subtitle)}</span>'
                   '</span>'
               .toJS;
@@ -437,17 +451,17 @@ final class RightSidebar {
         _catalog?.textGuide?.sections ??
         const [
           TextGuideSectionDoc(
-            title: 'Links & Live Math',
+            title: 'Links & live math',
             items: [
               TextGuideItemDoc(
-                title: 'Internal & External Links',
+                title: 'Internal & external links',
                 syntax: '[Section](#heading) · [Cell 1](#r1) · [Web](https://example.com)',
                 description: 'Jump smoothly to headings or math cells inside the notebook, or open external URLs in a new tab.',
                 snippet:
                     'See [Overview](#overview) or [Dart](https://dart.dev).',
               ),
               TextGuideItemDoc(
-                title: 'Inline Math & Live Interpolation',
+                title: 'Inline math & live interpolation',
                 syntax: r'$sin(x)^2 + cos(x)^2 = 1$ · {{r[1]}}',
                 description: 'Render inline MathML and embed live evaluated expressions.',
                 snippet: r'By Pythagoras, $sin(x)^2 + cos(x)^2 = 1$, and cell 1 is {{r[1]}}.',
@@ -484,7 +498,9 @@ final class RightSidebar {
 
   web.HTMLDivElement _buildMathPane() {
     final pane = createDiv(className: 'nb-sidebar-pane nb-ref-pane')
-      ..setAttribute('role', 'tabpanel');
+      ..id = _panelId(RightSidebarTab.math)
+      ..setAttribute('role', 'tabpanel')
+      ..setAttribute('aria-labelledby', _tabId(RightSidebarTab.math));
 
     _mathSearch = createInput(type: 'search', className: 'nb-ref-search')
       ..setAttribute('aria-label', 'Filter commands and functions')
@@ -641,17 +657,21 @@ final class RightSidebar {
       final dl = createElement('dl', className: 'nb-help-params');
       for (final p in entry.parameters) {
         final dt = createElement('dt', className: 'nb-help-param-term');
-        final badgeParts = <String>[
-          '<code class="nb-help-param-name">${escapeHtml(p.kind == 'variadic' ? '...${p.name}' : (p.kind == 'named' ? '${p.name}:' : p.name))}</code>',
-          '<span class="nb-help-param-meta">${escapeHtml(p.type)}</span>',
-          if (p.kind == 'named')
-            '<span class="nb-help-param-meta">named</span>',
-          if (!p.required && p.kind != 'variadic')
-            '<span class="nb-help-param-meta">optional</span>',
-          if (p.defaultValue != null)
-            '<span class="nb-help-param-meta">default: ${escapeHtml(p.defaultValue!)}</span>',
+        final paramLabel = p.kind == 'variadic'
+            ? '...${p.name}'
+            : (p.kind == 'named' ? '${p.name}:' : p.name);
+        final metaParts = <String>[
+          p.type,
+          if (p.kind == 'named') 'named',
+          if (!p.required && p.kind != 'variadic') 'optional',
+          if (p.defaultValue != null) 'default ${p.defaultValue!}',
         ];
-        dt.innerHTML = badgeParts.join(' ').toJS;
+        final metaHtml = metaParts.isEmpty
+            ? ''
+            : ' <span class="nb-help-param-meta">${escapeHtml(metaParts.join(' · '))}</span>';
+        dt.innerHTML =
+            '<code class="nb-help-param-name">${escapeHtml(paramLabel)}</code>$metaHtml'
+                .toJS;
 
         final dd = createElement('dd', className: 'nb-help-param-desc');
         final descBuf = StringBuffer(_formatInlineCode(p.description));
@@ -674,11 +694,12 @@ final class RightSidebar {
     }
 
     if (entry.returns.isNotEmpty) {
-      final retWrap = createDiv(className: 'nb-help-returns')
-        ..innerHTML =
-            '<span class="nb-help-subhead">Returns</span> '
-                    '<span class="nb-help-doc">${_formatInlineCode(entry.returns)}</span>'
-                .toJS;
+      final retWrap = createDiv(className: 'nb-help-subblock nb-help-returns')
+        ..append(createDiv(className: 'nb-help-subhead', text: 'Returns'))
+        ..append(
+          createDiv(className: 'nb-help-doc')
+            ..innerHTML = _formatInlineCode(entry.returns).toJS,
+        );
       body.append(retWrap);
     }
 

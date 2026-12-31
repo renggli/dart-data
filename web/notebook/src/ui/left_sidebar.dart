@@ -61,8 +61,11 @@ final class LeftSidebar {
   late final web.HTMLInputElement _importInput;
 
   final Map<LeftSidebarTab, web.HTMLButtonElement> _tabButtons = {};
+  final int _instanceId = ++_nextInstanceId;
   LeftSidebarTab _activeTab = LeftSidebarTab.files;
   String? _renamingFileId;
+
+  static int _nextInstanceId = 0;
 
   LeftSidebarTab get activeTab => _activeTab;
 
@@ -125,11 +128,17 @@ final class LeftSidebar {
     }).toJS;
 
     _filesPane = createDiv(className: 'nb-sidebar-pane')
-      ..setAttribute('role', 'tabpanel');
+      ..id = _panelId(LeftSidebarTab.files)
+      ..setAttribute('role', 'tabpanel')
+      ..setAttribute('aria-labelledby', _tabId(LeftSidebarTab.files));
     _structurePane = createDiv(className: 'nb-sidebar-pane')
-      ..setAttribute('role', 'tabpanel');
+      ..id = _panelId(LeftSidebarTab.structure)
+      ..setAttribute('role', 'tabpanel')
+      ..setAttribute('aria-labelledby', _tabId(LeftSidebarTab.structure));
     _settingsPane = createDiv(className: 'nb-sidebar-pane')
-      ..setAttribute('role', 'tabpanel');
+      ..id = _panelId(LeftSidebarTab.settings)
+      ..setAttribute('role', 'tabpanel')
+      ..setAttribute('aria-labelledby', _tabId(LeftSidebarTab.settings));
 
     root
       ..append(header)
@@ -161,6 +170,11 @@ final class LeftSidebar {
     setTab(LeftSidebarTab.files);
   }
 
+  String _tabId(LeftSidebarTab tab) => 'nb-left-tab-${tab.name}-$_instanceId';
+
+  String _panelId(LeftSidebarTab tab) =>
+      'nb-left-panel-${tab.name}-$_instanceId';
+
   web.HTMLButtonElement _buildTabButton(
     LeftSidebarTab tab,
     String label,
@@ -172,6 +186,8 @@ final class LeftSidebar {
     iconSvg: iconSvg,
     buttons: _tabButtons,
     onSelect: setTab,
+    tabId: _tabId(tab),
+    panelId: _panelId(tab),
   );
 
   void _renderFiles() {
@@ -322,7 +338,7 @@ final class LeftSidebar {
         _miniActionBtn(
           'Add Math cell (Alt+Shift+M)',
           NbIcons.math,
-          'Math Cell',
+          'Math cell',
           () {
             onInsertMathCell();
             onTerminalAction();
@@ -334,7 +350,7 @@ final class LeftSidebar {
         _miniActionBtn(
           'Add Text cell (Alt+Shift+T)',
           NbIcons.text,
-          'Text Cell',
+          'Text cell',
           () {
             onInsertTextCell();
             onTerminalAction();
@@ -358,17 +374,20 @@ final class LeftSidebar {
     }
 
     final focusedUid = getFocusedUid();
-    var insideSection = false;
+    var sectionDepth = 0;
 
     for (final cell in cells) {
       final isFocused = cell.uid == focusedUid;
+      final depthClass = sectionDepth > 0
+          ? ' nb-structure-depth-$sectionDepth'
+          : '';
       switch (cell) {
         case MarkdownCell(:final source, :final stale):
           final headings = _extractHeadings(source);
           if (headings.isNotEmpty) {
             for (var i = 0; i < headings.length; i++) {
               final heading = headings[i];
-              insideSection = true;
+              sectionDepth = heading.level;
               final row =
                   createDiv(
                     className:
@@ -392,13 +411,14 @@ final class LeftSidebar {
           } else {
             final row = createDiv(
               className:
-                  'sidebar-item nb-structure-cell'
-                  '${insideSection ? ' nested' : ''}'
+                  'sidebar-item nb-structure-cell$depthClass'
                   '${isFocused ? ' active' : ''}',
             );
             final tag = createSpan(
-              className: 'badge nb-structure-badge',
-              text: stale ? 'Text ·' : 'Text',
+              className: stale
+                  ? 'badge nb-structure-badge nb-badge-stale'
+                  : 'badge nb-structure-badge',
+              text: 'Text',
             );
             final firstLine = source.trim().split('\n').first;
             final label = createSpan(
@@ -418,8 +438,7 @@ final class LeftSidebar {
         case MathCell(:final id, :final source, :final stale, :final value):
           final row = createDiv(
             className:
-                'sidebar-item nb-structure-cell'
-                '${insideSection ? ' nested' : ''}'
+                'sidebar-item nb-structure-cell$depthClass'
                 '${isFocused ? ' active' : ''}',
           );
           final tag = createSpan(
@@ -490,8 +509,20 @@ final class LeftSidebar {
 
     final list = createDiv(className: 'nb-settings-list');
 
+    final domainLabelId = 'nb-setting-domain-label-$_instanceId';
+    final domainBtnId = 'nb-setting-domain-$_instanceId';
+    final domainValueId = 'nb-setting-domain-value-$_instanceId';
+    final digitsId = 'nb-setting-digits-$_instanceId';
+    final complexLabelId = 'nb-setting-complex-label-$_instanceId';
+    final complexBtnId = 'nb-setting-complex-$_instanceId';
+    final complexValueId = 'nb-setting-complex-value-$_instanceId';
+    final timeoutId = 'nb-setting-timeout-$_instanceId';
+
     final domDropdown = _dropdownControl<VariableDomain>(
       ariaLabel: 'Default domain',
+      triggerId: domainBtnId,
+      labelledBy: '$domainLabelId $domainValueId',
+      valueId: domainValueId,
       value: settings.domain,
       options: VariableDomain.values,
       labelFor: _domainLabel,
@@ -502,6 +533,7 @@ final class LeftSidebar {
 
     final digitsInput =
         createInput(type: 'number', className: 'custom-number-input')
+          ..id = digitsId
           ..min = '2'
           ..max = '16'
           ..value = '${settings.digits}';
@@ -512,6 +544,9 @@ final class LeftSidebar {
 
     final complexDropdown = _dropdownControl<ComplexDisplayMode>(
       ariaLabel: 'Complex display',
+      triggerId: complexBtnId,
+      labelledBy: '$complexLabelId $complexValueId',
+      valueId: complexValueId,
       value: settings.complexDisplay,
       options: ComplexDisplayMode.values,
       labelFor: _complexDisplayLabel,
@@ -524,6 +559,7 @@ final class LeftSidebar {
 
     final timeoutInput =
         createInput(type: 'number', className: 'custom-number-input')
+          ..id = timeoutId
           ..min = '1'
           ..max = '60'
           ..value = '${(settings.timeoutMs / 1000).round().clamp(1, 60)}';
@@ -535,10 +571,26 @@ final class LeftSidebar {
     }).toJS;
 
     list
-      ..append(_settingRow('Default domain', domDropdown))
-      ..append(_settingRow('Approx digits', digitsInput))
-      ..append(_settingRow('Complex display', complexDropdown))
-      ..append(_settingRow('Timeout (s)', timeoutInput))
+      ..append(
+        _settingRow(
+          'Default domain',
+          domDropdown,
+          forId: domainBtnId,
+          labelId: domainLabelId,
+        ),
+      )
+      ..append(_settingRow('Approx digits', digitsInput, forId: digitsId))
+      ..append(
+        _settingRow(
+          'Complex display',
+          complexDropdown,
+          forId: complexBtnId,
+          labelId: complexLabelId,
+        ),
+      )
+      ..append(_settingRow('Timeout (s)', timeoutInput, forId: timeoutId));
+
+    final toggles = createDiv(className: 'nb-settings-group')
       ..append(
         _toggleRow(
           'Auto-simplify expressions',
@@ -567,14 +619,12 @@ final class LeftSidebar {
         ),
       );
 
-    _settingsPane.append(list);
-
     final actions = createDiv(className: 'nb-settings-actions');
 
     final recomputeBtn =
         createButton(
-            className: 'btn btn-primary nb-full-btn',
-            text: 'Recompute All Cells',
+            className: 'nb-tool-btn primary nb-full-btn',
+            text: 'Recompute all cells',
           )
           ..onclick = ((web.MouseEvent _) {
             client.recomputeAll();
@@ -583,8 +633,8 @@ final class LeftSidebar {
 
     final clearBtn =
         createButton(
-            className: 'btn btn-secondary nb-full-btn',
-            text: 'Clear Session Variables',
+            className: 'nb-tool-btn nb-full-btn',
+            text: 'Clear session variables',
           )
           ..onclick = ((web.MouseEvent _) {
             client.clearSession();
@@ -594,18 +644,20 @@ final class LeftSidebar {
     actions
       ..append(recomputeBtn)
       ..append(clearBtn);
-    _settingsPane.append(actions);
+
+    _settingsPane
+      ..append(list)
+      ..append(toggles)
+      ..append(actions);
 
     final env = client.env;
     if (env.variables.isNotEmpty ||
         env.functions.isNotEmpty ||
         env.settings.variableDomains.isNotEmpty) {
-      _settingsPane.append(
-        createDiv(
-          className: 'group-heading nb-pane-heading',
-          text: 'Active Session',
-        ),
-      );
+      final sessionSection = createDiv(className: 'nb-settings-group')
+        ..append(
+          createDiv(className: 'nb-pane-heading', text: 'Active session'),
+        );
 
       final stateList = createDiv(className: 'nb-session-list');
       for (final entry in env.variables.entries) {
@@ -629,7 +681,8 @@ final class LeftSidebar {
           ),
         );
       }
-      _settingsPane.append(stateList);
+      sessionSection.append(stateList);
+      _settingsPane.append(sessionSection);
     }
   }
 
@@ -663,6 +716,9 @@ final class LeftSidebar {
 
   web.HTMLDivElement _dropdownControl<T>({
     required String ariaLabel,
+    String? triggerId,
+    String? labelledBy,
+    String? valueId,
     required T value,
     required List<T> options,
     required String Function(T) labelFor,
@@ -670,15 +726,27 @@ final class LeftSidebar {
   }) {
     final wrap = createDiv(className: 'nb-select-wrap');
 
+    final valueSpan = createSpan(
+      className: 'nb-select-label',
+      text: labelFor(value),
+    );
+    if (valueId != null) valueSpan.id = valueId;
+
     final trigger = createButton(className: 'nb-select-trigger')
-      ..setAttribute('aria-label', ariaLabel)
       ..setAttribute('aria-haspopup', 'listbox')
       ..setAttribute('aria-expanded', 'false')
-      ..append(createSpan(className: 'nb-select-label', text: labelFor(value)))
+      ..append(valueSpan)
       ..append(
         createSpan(className: 'nb-select-chevron')
+          ..setAttribute('aria-hidden', 'true')
           ..innerHTML = NbIcons.chevronDown.toJS,
       );
+    if (triggerId != null) trigger.id = triggerId;
+    if (labelledBy != null) {
+      trigger.setAttribute('aria-labelledby', labelledBy);
+    } else {
+      trigger.setAttribute('aria-label', ariaLabel);
+    }
 
     final menu = createDiv(className: 'dropdown-menu nb-select-menu')
       ..setAttribute('role', 'listbox');
@@ -743,17 +811,28 @@ final class LeftSidebar {
             title: title,
           )
           ..innerHTML =
-              '<span class="nb-tool-icon">$svg</span><span>$label</span>'.toJS;
+              '<span class="nb-tool-icon" aria-hidden="true">$svg</span>'
+                      '<span>$label</span>'
+                  .toJS;
     btn.onclick = ((web.MouseEvent _) => onTap()).toJS;
     return btn;
   }
 
-  web.HTMLDivElement _settingRow(String label, web.HTMLElement control) =>
-      createDiv(className: 'nb-setting-row')
-        ..append(createElement('label', text: label))
-        ..append(control);
+  web.HTMLDivElement _settingRow(
+    String label,
+    web.HTMLElement control, {
+    String? forId,
+    String? labelId,
+  }) {
+    final labelEl = createElement('label', text: label);
+    if (forId != null) labelEl.setAttribute('for', forId);
+    if (labelId != null) labelEl.id = labelId;
+    return createDiv(className: 'nb-setting-row')
+      ..append(labelEl)
+      ..append(control);
+  }
 
-  web.HTMLDivElement _toggleRow(
+  web.HTMLElement _toggleRow(
     String label,
     bool checked,
     void Function(bool value) onChanged,
@@ -769,6 +848,6 @@ final class LeftSidebar {
     row
       ..append(createSpan(text: label))
       ..append(switchWrap);
-    return createDiv()..append(row);
+    return row;
   }
 }

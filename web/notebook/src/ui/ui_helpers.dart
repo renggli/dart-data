@@ -71,7 +71,9 @@ web.HTMLDivElement buildCellBracket(String cellUid, web.HTMLElement cellRoot) {
 }
 
 /// Builds a segmented sidebar tab button with [iconSvg] and [label],
-/// registering it in [buttons] and invoking [onSelect] on click.
+/// registering it in [buttons] and invoking [onSelect] on click or arrow-key
+/// navigation. When [tabId] and [panelId] are supplied, links the tab to its
+/// panel via `id` and `aria-controls`.
 web.HTMLButtonElement buildSidebarTabButton<T>({
   required T tab,
   required bool isSelected,
@@ -79,6 +81,8 @@ web.HTMLButtonElement buildSidebarTabButton<T>({
   required String iconSvg,
   required Map<T, web.HTMLButtonElement> buttons,
   required void Function(T tab) onSelect,
+  String? tabId,
+  String? panelId,
 }) {
   final btn =
       createButton(
@@ -86,15 +90,43 @@ web.HTMLButtonElement buildSidebarTabButton<T>({
         )
         ..setAttribute('role', 'tab')
         ..setAttribute('aria-selected', isSelected ? 'true' : 'false')
+        ..tabIndex = isSelected ? 0 : -1
         ..innerHTML =
-            '<span class="nb-tab-icon">$iconSvg</span><span>$label</span>'.toJS;
+            '<span class="nb-tab-icon" aria-hidden="true">$iconSvg</span>'
+                    '<span>$label</span>'
+                .toJS;
+  if (tabId != null) btn.id = tabId;
+  if (panelId != null) btn.setAttribute('aria-controls', panelId);
   btn.onclick = ((web.MouseEvent _) => onSelect(tab)).toJS;
+  btn.onkeydown = ((web.KeyboardEvent e) {
+    final entries = buttons.entries.toList(growable: false);
+    if (entries.length <= 1) return;
+    final currentIndex = entries.indexWhere((entry) => entry.key == tab);
+    if (currentIndex < 0) return;
+    final int nextIndex;
+    switch (e.key) {
+      case 'ArrowRight':
+        nextIndex = (currentIndex + 1) % entries.length;
+      case 'ArrowLeft':
+        nextIndex = (currentIndex - 1 + entries.length) % entries.length;
+      case 'Home':
+        nextIndex = 0;
+      case 'End':
+        nextIndex = entries.length - 1;
+      default:
+        return;
+    }
+    e.preventDefault();
+    final target = entries[nextIndex];
+    onSelect(target.key);
+    target.value.focus();
+  }).toJS;
   buttons[tab] = btn;
   return btn;
 }
 
-/// Updates `active`/`aria-selected` state across [buttons] and toggles
-/// `display: flex`/`none` across [panes] for [activeTab].
+/// Updates `active`/`aria-selected`/roving `tabindex` state across [buttons]
+/// and toggles `display: flex`/`none` across [panes] for [activeTab].
 void activateSidebarTab<T>(
   T activeTab,
   Map<T, web.HTMLButtonElement> buttons,
@@ -104,7 +136,8 @@ void activateSidebarTab<T>(
     final isSel = entry.key == activeTab;
     entry.value
       ..classList.toggle('active', isSel)
-      ..setAttribute('aria-selected', isSel ? 'true' : 'false');
+      ..setAttribute('aria-selected', isSel ? 'true' : 'false')
+      ..tabIndex = isSel ? 0 : -1;
   }
   for (final entry in panes.entries) {
     entry.value.style.display = entry.key == activeTab ? 'flex' : 'none';

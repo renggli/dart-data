@@ -794,8 +794,13 @@ void main() {
       () {
         final client = EngineClient();
         client.document
+          ..insertMathCell('a := 1')
           ..insertMarkdownCell('# Intro')
-          ..insertMathCell('x^2 + 1');
+          ..insertMathCell('x^2 + 1')
+          ..insertMarkdownCell('## Details')
+          ..insertMathCell('y := 2')
+          ..insertMarkdownCell('### Deep')
+          ..insertMathCell('z := 3');
 
         final sidebar = LeftSidebar(
           client: client,
@@ -814,10 +819,37 @@ void main() {
           onInsertTextCell: () {},
           onTerminalAction: () {},
         );
+        final secondSidebar = LeftSidebar(
+          client: client,
+          getActiveFileId: () => null,
+          getFocusedUid: () => null,
+          onNewFile: () {},
+          onOpenFile: (_) {},
+          onRenameFile: (_, _) {},
+          onDeleteFile: (_) {},
+          onImportFile: (_, _) {},
+          onExportMarkdown: () {},
+          onCopyShareUrl: () {},
+          onSelectCell: (_) {},
+          onDeleteCell: (_) {},
+          onInsertMathCell: () {},
+          onInsertTextCell: () {},
+          onTerminalAction: () {},
+        );
         web.document.body!.append(sidebar.root);
+        web.document.body!.append(secondSidebar.root);
         try {
           check(sidebar.activeTab).equals(LeftSidebarTab.files);
-          check(sidebar.root.querySelectorAll('[role="tab"]').length).equals(3);
+          final tabs = sidebar.root.querySelectorAll('[role="tab"]');
+          check(tabs.length).equals(3);
+          for (var i = 0; i < tabs.length; i++) {
+            final tab = tabs.item(i)! as web.HTMLButtonElement;
+            final panelId = tab.getAttribute('aria-controls');
+            check(panelId).isNotNull().isNotEmpty;
+            final panel = sidebar.root.querySelector('#$panelId');
+            check(panel).isNotNull();
+            check(panel!.getAttribute('aria-labelledby')).equals(tab.id);
+          }
 
           sidebar.setTab(LeftSidebarTab.structure);
           check(sidebar.activeTab).equals(LeftSidebarTab.structure);
@@ -826,17 +858,83 @@ void main() {
                 .querySelector('.nb-structure-heading-label')
                 ?.textContent,
           ).equals('Intro');
-          check(sidebar.root.querySelectorAll('.nb-structure-cell').length)
-              .equals(1);
+          final cells = sidebar.root.querySelectorAll('.nb-structure-cell');
+          check(cells.length).equals(4);
+          check(
+            (cells.item(0)! as web.HTMLElement).classList.contains(
+              'nb-structure-depth-1',
+            ),
+          ).isFalse;
+          check(
+            (cells.item(1)! as web.HTMLElement).classList.contains(
+              'nb-structure-depth-1',
+            ),
+          ).isTrue;
+          check(
+            (cells.item(2)! as web.HTMLElement).classList.contains(
+              'nb-structure-depth-2',
+            ),
+          ).isTrue;
+          check(
+            (cells.item(3)! as web.HTMLElement).classList.contains(
+              'nb-structure-depth-3',
+            ),
+          ).isTrue;
 
           sidebar.setTab(LeftSidebarTab.settings);
+          secondSidebar.setTab(LeftSidebarTab.settings);
           check(sidebar.activeTab).equals(LeftSidebarTab.settings);
           check(sidebar.root.querySelectorAll('.nb-setting-row').length)
               .isGreaterThan(0);
           check(sidebar.root.querySelectorAll('.nb-setting-toggle').length)
               .isGreaterThan(0);
+
+          final digitsInput =
+              sidebar.root.querySelector('input[type="number"]')!
+                  as web.HTMLInputElement;
+          final secondDigitsInput =
+              secondSidebar.root.querySelector('input[type="number"]')!
+                  as web.HTMLInputElement;
+          check(digitsInput.id).isNotEmpty;
+          check(digitsInput.id == secondDigitsInput.id).isFalse;
+          check(sidebar.root.querySelector('label[for="${digitsInput.id}"]'))
+              .isNotNull();
+
+          final domainTrigger =
+              sidebar.root.querySelector('.nb-select-trigger')!
+                  as web.HTMLButtonElement;
+          final domainValue =
+              domainTrigger.querySelector('.nb-select-label')!
+                  as web.HTMLSpanElement;
+          final domainLabel =
+              sidebar.root.querySelector('label[for="${domainTrigger.id}"]')!
+                  as web.HTMLLabelElement;
+          check(domainTrigger.getAttribute('aria-labelledby'))
+              .equals('${domainLabel.id} ${domainValue.id}');
+
+          // Keyboard navigation across sidebar tabs updates roving tabindex.
+          final settingsTab = tabs.item(2)! as web.HTMLButtonElement;
+          check(settingsTab.tabIndex).equals(0);
+          check((tabs.item(0)! as web.HTMLButtonElement).tabIndex).equals(-1);
+          settingsTab.dispatchEvent(
+            web.KeyboardEvent(
+              'keydown',
+              web.KeyboardEventInit(key: 'ArrowRight', cancelable: true),
+            ),
+          );
+          check(sidebar.activeTab).equals(LeftSidebarTab.files);
+          check((tabs.item(0)! as web.HTMLButtonElement).tabIndex).equals(0);
+          check(settingsTab.tabIndex).equals(-1);
+          (tabs.item(0)! as web.HTMLButtonElement).dispatchEvent(
+            web.KeyboardEvent(
+              'keydown',
+              web.KeyboardEventInit(key: 'End', cancelable: true),
+            ),
+          );
+          check(sidebar.activeTab).equals(LeftSidebarTab.settings);
         } finally {
           sidebar.root.remove();
+          secondSidebar.root.remove();
         }
       },
     );
@@ -1021,11 +1119,13 @@ void main() {
       );
       web.document.body!.append(sidebar.root);
       try {
-        // Guide pane hosts Notebook Syntax, grouped shortcuts, and capabilities.
+        // Guide pane hosts Notebook syntax, grouped shortcuts, and capabilities.
         final guidePane = sidebar.root.querySelector('.nb-guide-pane')!;
         final syntaxCard = guidePane.querySelector('.nb-help-syntax-card');
         check(syntaxCard).isNotNull();
-        check(syntaxCard!.textContent ?? '').contains('a := expr');
+        check(syntaxCard!.querySelector('.nb-guide-card-title')?.textContent)
+            .equals('Notebook syntax');
+        check(syntaxCard.textContent ?? '').contains('a := expr');
         check(guidePane.querySelectorAll('.nb-shortcut-group').length)
             .equals(3);
         check(guidePane.querySelectorAll('.nb-guide-cap-item').length)
@@ -1053,6 +1153,15 @@ void main() {
         // Parameters, returns, and explained example exist inside <details>
         check(distCard.querySelector('.nb-help-param-name')?.textContent)
             .equals('mean');
+        check(distCard.querySelectorAll('.nb-help-param-meta').length)
+            .equals(1);
+        check(distCard.querySelector('.nb-help-param-meta')?.textContent)
+            .equals('expr · optional');
+        check(
+          distCard
+              .querySelector('.nb-help-returns .nb-help-subhead')
+              ?.textContent,
+        ).equals('Returns');
         check(distCard.querySelector('.nb-help-ex-caption')?.textContent)
             .equals('Standard normal.');
         (distCard.querySelector('.nb-help-ex-btn')! as web.HTMLButtonElement)
