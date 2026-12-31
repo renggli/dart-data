@@ -122,8 +122,9 @@ final class RightSidebar {
 
     header.append(tabs);
 
-    _guidePane = createDiv(className: 'nb-sidebar-pane nb-ref-pane')
-      ..setAttribute('role', 'tabpanel');
+    _guidePane = createDiv(
+      className: 'nb-sidebar-pane nb-ref-pane nb-guide-pane',
+    )..setAttribute('role', 'tabpanel');
     _mathPane = _buildMathPane();
     _textPane = createDiv(className: 'nb-sidebar-pane nb-ref-pane')
       ..setAttribute('role', 'tabpanel');
@@ -161,73 +162,152 @@ final class RightSidebar {
     _guidePane.replaceChildren(<JSAny>[].toJS);
     final guide = _catalog?.guide;
 
-    final aboutSec = _buildSection('Symbolic Notebook');
-    aboutSec.append(
-      createDiv(className: 'nb-help-item')
-        ..innerHTML =
-            '<div class="nb-help-doc">${_formatInlineCode(guide?.intro ?? 'An interactive, reactive mathematics notebook powered by `package:data`. Combine live symbolic computation, probability distributions, interactive plots, and linked Markdown prose in one document.')}</div>'
-                .toJS,
+    final intro = createDiv(className: 'nb-guide-intro')
+      ..innerHTML = _formatInlineCode(
+        guide?.intro ?? 'An interactive, reactive mathematics notebook powered by `package:data`. Combine live symbolic computation, probability distributions, interactive plots, and linked Markdown prose in one document.',
+      ).toJS;
+    _guidePane.append(intro);
+
+    final cards = createDiv(className: 'nb-guide-cards');
+
+    // 1. Notebook Syntax (open by default)
+    final syntaxItems =
+        guide?.syntax ??
+        const [
+          (
+            code: 'a := expr',
+            description: 'Bind a variable (use `=` inside equations).',
+          ),
+          (
+            code: 'f(x, [a = 1], {k: 2}) := ...',
+            description: 'Define a function with optional or named parameters.',
+          ),
+          (
+            code: 'start..end',
+            description: 'Range value (e.g. `0..pi`, `x: -2..2`).',
+          ),
+          (
+            code: '[1, 2, 3], v[0]',
+            description:
+                'Vector literal and 0-based indexing (`v[-1]` from end).',
+          ),
+          (
+            code: '[[a, b], [c, d]], M[r, c]',
+            description: 'Row-major matrix literal and indexing.',
+          ),
+          (
+            code: "df['col']",
+            description: 'Extract a DataFrame table column by name.',
+          ),
+          (
+            code: 'r[1], r[-1]',
+            description: 'Reference cell 1 or previous cell output.',
+          ),
+          (
+            code: 'pi, e, i, infinity',
+            description: 'Built-in constants (also `π`, `∞`, `true`, `false`).',
+          ),
+          (
+            code: '// comment',
+            description: 'Single-line comment (`;` separates statements).',
+          ),
+        ];
+    final syntaxBody = createDiv(className: 'nb-syntax-list');
+    for (final entry in syntaxItems) {
+      syntaxBody.append(
+        createDiv(className: 'nb-syntax-row')
+          ..innerHTML =
+              '<code>${escapeHtml(entry.code)}</code>'
+                      '<span class="nb-syntax-desc">${_formatInlineCode(entry.description)}</span>'
+                  .toJS,
+      );
+    }
+    cards.append(
+      _buildGuideCard(
+        title: 'Notebook Syntax',
+        subtitle:
+            'Assignments, functions, ranges, indexing, cell refs, constants',
+        body: syntaxBody,
+        open: true,
+        extraClass: 'nb-help-syntax-card',
+      ),
     );
-    _guidePane.append(aboutSec);
 
-    final capabilities =
-        guide?.capabilities ??
+    // 2. Keyboard Shortcuts (open by default, grouped)
+    final shortcutGroups =
+        guide?.shortcutGroups ??
         const [
           (
-            title: 'Symbolic Algebra & Calculus',
-            description: 'Simplify, factor, differentiate, integrate, expand Taylor series, and solve algebraic or differential equations.',
+            title: 'Evaluate',
+            items: [
+              (keys: ['Shift', 'Enter'], description: 'Evaluate active cell'),
+              (keys: ['Alt', 'Enter'], description: 'Evaluate numerically'),
+            ],
           ),
           (
-            title: 'Probability Distributions',
-            description: 'Construct continuous, discrete, and multivariate distributions and compose pdf/cdf with diff, integrate, limit, plot, sample, and fit.',
+            title: 'Cells & Navigation',
+            items: [
+              (keys: ['Alt', '↑ / ↓'], description: 'Previous / next cell'),
+              (
+                keys: ['Alt', 'Shift', '↑ / ↓'],
+                description: 'Move active cell up / down',
+              ),
+              (
+                keys: ['Alt', 'Shift', 'M'],
+                description: 'Insert new math cell',
+              ),
+              (
+                keys: ['Alt', 'Shift', 'T'],
+                description: 'Insert new text cell',
+              ),
+            ],
           ),
           (
-            title: 'Reactive Cells & Interactive Plots',
-            description: 'Bind variables with :=, add slider/input/toggle/select controls, and plot 2D/3D surfaces, vector fields, ODEs, and domain colorings.',
+            title: 'Workspace',
+            items: [
+              (
+                keys: ['Cmd/Ctrl', 'Shift', 'P'],
+                description: 'Open command palette',
+              ),
+              (keys: ['Cmd/Ctrl', 'F'], description: 'Find & replace in cells'),
+              (keys: ['Alt', 'Shift', 'N'], description: 'New empty notebook'),
+              (keys: ['Cmd/Ctrl', 'Z'], description: 'Undo last edit'),
+              (keys: ['Cmd/Ctrl', 'Shift', 'Z'], description: 'Redo edit'),
+            ],
           ),
         ];
-
-    final capSec = _buildSection('What You Can Do');
-    for (final cap in capabilities) {
-      capSec.append(
-        createDiv(className: 'nb-help-item')
-          ..innerHTML =
-              '<div class="nb-help-item-title">${escapeHtml(cap.title)}</div>'
-                      '<div class="nb-help-doc">${_formatInlineCode(cap.description)}</div>'
-                  .toJS,
-      );
+    final shortcutsBody = createDiv(className: 'nb-guide-groups');
+    for (final group in shortcutGroups) {
+      final groupEl = createDiv(className: 'nb-shortcut-group')
+        ..append(createDiv(className: 'nb-help-subhead', text: group.title));
+      final scList = createDiv(className: 'nb-shortcut-list');
+      for (final sc in group.items) {
+        final keyHtml = [
+          for (final k in sc.keys) '<kbd class="nb-kbd">${escapeHtml(k)}</kbd>',
+        ].join('<span class="nb-shortcut-plus">+</span>');
+        scList.append(
+          createDiv(className: 'nb-shortcut-row')
+            ..innerHTML =
+                '<span>${escapeHtml(sc.description)}</span>'
+                        '<span class="nb-shortcut-keys">$keyHtml</span>'
+                    .toJS,
+        );
+      }
+      groupEl.append(scList);
+      shortcutsBody.append(groupEl);
     }
-    _guidePane.append(capSec);
+    cards.append(
+      _buildGuideCard(
+        title: 'Keyboard Shortcuts',
+        subtitle: 'Evaluation, cells, navigation, and workspace actions',
+        body: shortcutsBody,
+        open: true,
+      ),
+    );
 
-    final shortcuts =
-        guide?.shortcuts ??
-        const [
-          (keys: ['Shift', 'Enter'], description: 'Evaluate active cell'),
-          (keys: ['Alt', 'Enter'], description: 'Evaluate numerically'),
-          (keys: ['Cmd/Ctrl', 'K'], description: 'Open command palette'),
-          (keys: ['Cmd/Ctrl', 'F'], description: 'Find & replace in cells'),
-        ];
-
-    final shortcutsSec = _buildSection('Keyboard Shortcuts');
-    final scList = createDiv(className: 'nb-shortcut-list');
-    for (final sc in shortcuts) {
-      final keyHtml = [
-        for (final k in sc.keys) '<kbd class="nb-kbd">${escapeHtml(k)}</kbd>',
-      ].join('<span class="nb-shortcut-plus">+</span>');
-      scList.append(
-        createDiv(className: 'nb-shortcut-row')
-          ..innerHTML =
-              '<span>${escapeHtml(sc.description)}</span>'
-                      '<span class="nb-shortcut-keys">$keyHtml</span>'
-                  .toJS,
-      );
-    }
-    shortcutsSec.append(scList);
-    _guidePane.append(shortcutsSec);
-
+    // 3. Try It (open by default when starters exist)
     final starters = guide?.starters;
     if (starters != null && starters.isNotEmpty) {
-      final startSec = _buildSection('Try It');
       final exRow = createDiv(className: 'nb-help-examples');
       for (final starter in starters) {
         final wrap = createDiv(className: 'nb-help-starter')
@@ -269,9 +349,82 @@ final class RightSidebar {
         wrap.append(btn);
         exRow.append(wrap);
       }
-      startSec.append(exRow);
-      _guidePane.append(startSec);
+      cards.append(
+        _buildGuideCard(
+          title: 'Try It',
+          subtitle: 'Click any recipe to insert and run it in your notebook',
+          body: exRow,
+          open: true,
+        ),
+      );
     }
+
+    // 4. Capabilities (collapsed by default to keep actionable reference visible)
+    final capabilities =
+        guide?.capabilities ??
+        const [
+          (
+            title: 'Symbolic Algebra & Calculus',
+            description: 'Simplify, factor, differentiate, integrate, expand Taylor series, and solve algebraic or differential equations.',
+          ),
+          (
+            title: 'Probability Distributions',
+            description: 'Construct continuous, discrete, and multivariate distributions and compose `pdf`/`cdf` with `diff`, `integrate`, `limit`, `plot`, `sample`, and `fit`.',
+          ),
+          (
+            title: 'Reactive Cells & Interactive Plots',
+            description: 'Bind variables with `:=`, add `slider`/`input`/`toggle`/`select` controls, and plot 2D/3D surfaces, vector fields, ODEs, and domain colorings.',
+          ),
+        ];
+    final capBody = createDiv(className: 'nb-guide-cap-list');
+    for (final cap in capabilities) {
+      capBody.append(
+        createDiv(className: 'nb-guide-cap-item')
+          ..innerHTML =
+              '<div class="nb-help-item-title">${escapeHtml(cap.title)}</div>'
+                      '<div class="nb-help-doc">${_formatInlineCode(cap.description)}</div>'
+                  .toJS,
+      );
+    }
+    cards.append(
+      _buildGuideCard(
+        title: 'Capabilities',
+        subtitle: 'Algebra, calculus, distributions, plots, stats, DataFrames, export',
+        body: capBody,
+        open: false,
+      ),
+    );
+
+    _guidePane.append(cards);
+  }
+
+  web.HTMLDetailsElement _buildGuideCard({
+    required String title,
+    required String subtitle,
+    required web.HTMLElement body,
+    required bool open,
+    String? extraClass,
+  }) {
+    final cls = extraClass == null
+        ? 'nb-help-card nb-guide-card'
+        : 'nb-help-card nb-guide-card $extraClass';
+    final details =
+        (web.document.createElement('details') as web.HTMLDetailsElement)
+          ..className = cls;
+    if (open) details.open = true;
+    final summary = (web.document.createElement('summary') as web.HTMLElement)
+      ..className = 'nb-help-card-summary'
+      ..innerHTML =
+          '<span class="nb-help-card-header">'
+                  '<span class="nb-help-fn-name">${escapeHtml(title)}</span>'
+                  '<span class="nb-help-card-summary-doc">${escapeHtml(subtitle)}</span>'
+                  '</span>'
+              .toJS;
+    final bodyWrap = createDiv(className: 'nb-help-card-body')..append(body);
+    details
+      ..append(summary)
+      ..append(bodyWrap);
+    return details;
   }
 
   // ---------------------------------------------------------------------------
@@ -408,61 +561,12 @@ final class RightSidebar {
     final q = query.trim().toLowerCase();
     _mathSections.replaceChildren(<JSAny>[].toJS);
 
-    if (q.isEmpty && _selectedCategory == null) {
-      _mathSections.append(_buildSyntaxCard());
-    }
-
     final catalog = _catalog;
     if (catalog != null) {
       _renderCatalogEntries(catalog, q);
       return;
     }
     _renderFallbackEntries(q);
-  }
-
-  web.HTMLElement _buildSyntaxCard() {
-    final details =
-        (web.document.createElement('details') as web.HTMLDetailsElement)
-          ..className = 'nb-help-card nb-help-syntax-card';
-    final summary = (web.document.createElement('summary') as web.HTMLElement)
-      ..className = 'nb-help-card-summary'
-      ..innerHTML =
-          '<span class="nb-help-card-header">'
-                  '<span class="nb-help-fn-name">Notebook Syntax</span>'
-                  '<span class="nb-help-card-summary-doc">Assignments, ranges, vectors, matrices, cell refs, constants</span>'
-                  '</span>'
-              .toJS;
-
-    final body = createDiv(className: 'nb-help-card-body');
-    const syntaxItems = [
-      (code: 'a := expr', desc: 'Bind a variable (use = inside equations).'),
-      (
-        code: 'f(x, [a = 1], {k: 2}) := ...',
-        desc: 'Define a function with optional or named parameters.',
-      ),
-      (
-        code: 'start..end',
-        desc: 'First-class range value (such as 0..pi or re: -2..2).',
-      ),
-      (code: '[1, 2, 3]', desc: 'Vector literal (index with v[0]).'),
-      (code: '[[a, b], [c, d]]', desc: 'Matrix literal (row-major).'),
-      (code: 'r[1], r[-1]', desc: 'Reference cell 1 or previous cell output.'),
-      (code: 'pi, e, i, infinity', desc: 'Built-in mathematical constants.'),
-      (code: '// comment', desc: 'Single-line comment.'),
-    ];
-    for (final entry in syntaxItems) {
-      body.append(
-        createDiv(className: 'nb-ref-kv')
-          ..innerHTML =
-              '<code>${escapeHtml(entry.code)}</code>'
-                      '<span>${escapeHtml(entry.desc)}</span>'
-                  .toJS,
-      );
-    }
-    details
-      ..append(summary)
-      ..append(body);
-    return details;
   }
 
   void _renderCatalogEntries(HelpCatalog catalog, String query) {

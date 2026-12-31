@@ -229,6 +229,11 @@ final class NotebookApp {
         final uid = await _client.evalCell('');
         _notebookView.focusCell(uid);
       },
+      onNewTextCell: () async {
+        final uid = await _client.insertMarkdown('');
+        _notebookView.focusCell(uid);
+      },
+      onNewNotebook: _createNewNotebook,
       onPrevCell: () => _notebookView.focusAdjacentCell(-1),
       onNextCell: () => _notebookView.focusAdjacentCell(1),
       onMoveCellUp: () => unawaited(_notebookView.moveFocusedCell(-1)),
@@ -391,7 +396,7 @@ final class NotebookApp {
       label: 'New Math Cell',
       description: 'Append an interactive symbolic computation cell.',
       category: 'Cells',
-      shortcut: '⇧⌘M',
+      shortcut: '⇧⌥M',
       onRun: () async {
         final uid = await _client.evalCell('');
         _notebookView.focusCell(uid);
@@ -402,6 +407,7 @@ final class NotebookApp {
       label: 'New Text Cell',
       description: 'Append a Markdown & MathML prose cell.',
       category: 'Cells',
+      shortcut: '⇧⌥T',
       onRun: () async {
         final uid = await _client.insertMarkdown('');
         _notebookView.focusCell(uid);
@@ -412,6 +418,7 @@ final class NotebookApp {
       label: 'New Empty Notebook',
       description: 'Create a blank notebook with example gallery.',
       category: 'Files',
+      shortcut: '⇧⌥N',
       onRun: _createNewNotebook,
     ),
     PaletteAction(

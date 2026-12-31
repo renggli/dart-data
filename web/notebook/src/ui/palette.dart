@@ -39,7 +39,7 @@ final class PaletteAction {
   final void Function() onRun;
 }
 
-/// Unified command, function, and workspace action palette (`Cmd/Ctrl+K`).
+/// Unified command, function, and workspace action palette (`Cmd/Ctrl+Shift+P`).
 final class CommandPalette {
   new({
     required this.registry,

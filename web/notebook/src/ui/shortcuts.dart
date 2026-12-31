@@ -12,58 +12,80 @@ final class NotebookShortcuts {
     required void Function() onUndo,
     required void Function() onRedo,
     required void Function() onNewMathCell,
+    required void Function() onNewTextCell,
+    required void Function() onNewNotebook,
     required void Function() onPrevCell,
     required void Function() onNextCell,
     void Function()? onMoveCellUp,
     void Function()? onMoveCellDown,
   }) {
+    bool matchesKey(web.KeyboardEvent e, String code, String key) =>
+        e.code == code || e.key.toLowerCase() == key;
+
     web.window.onkeydown = ((web.KeyboardEvent e) {
       final mod = e.ctrlKey || e.metaKey;
-      if (e.altKey && !mod && e.key == 'ArrowUp') {
-        e.preventDefault();
-        if (e.shiftKey) {
-          onMoveCellUp?.call();
-        } else {
-          onPrevCell();
-        }
-        return;
-      }
-      if (e.altKey && !mod && e.key == 'ArrowDown') {
-        e.preventDefault();
-        if (e.shiftKey) {
-          onMoveCellDown?.call();
-        } else {
-          onNextCell();
-        }
-        return;
-      }
-      if (mod && e.key.toLowerCase() == 'f') {
-        e.preventDefault();
-        onFind();
-        return;
-      }
-      if (mod && e.key.toLowerCase() == 'k') {
-        e.preventDefault();
-        onOpenPalette();
-        return;
-      }
-      if (mod && e.key.toLowerCase() == 'z') {
-        final active = web.document.activeElement;
-        if (active.isA<web.HTMLTextAreaElement>() ||
-            active.isA<web.HTMLInputElement>()) {
+      if (e.altKey && !mod) {
+        if (e.key == 'ArrowUp') {
+          e.preventDefault();
+          if (e.shiftKey) {
+            onMoveCellUp?.call();
+          } else {
+            onPrevCell();
+          }
           return;
         }
-        e.preventDefault();
+        if (e.key == 'ArrowDown') {
+          e.preventDefault();
+          if (e.shiftKey) {
+            onMoveCellDown?.call();
+          } else {
+            onNextCell();
+          }
+          return;
+        }
         if (e.shiftKey) {
-          onRedo();
-        } else {
-          onUndo();
+          if (matchesKey(e, 'KeyM', 'm')) {
+            e.preventDefault();
+            onNewMathCell();
+            return;
+          }
+          if (matchesKey(e, 'KeyT', 't')) {
+            e.preventDefault();
+            onNewTextCell();
+            return;
+          }
+          if (matchesKey(e, 'KeyN', 'n')) {
+            e.preventDefault();
+            onNewNotebook();
+            return;
+          }
         }
         return;
       }
-      if (mod && e.key.toLowerCase() == 'm' && e.shiftKey) {
-        e.preventDefault();
-        onNewMathCell();
+      if (mod && !e.altKey) {
+        if (!e.shiftKey && matchesKey(e, 'KeyF', 'f')) {
+          e.preventDefault();
+          onFind();
+          return;
+        }
+        if (e.shiftKey && matchesKey(e, 'KeyP', 'p')) {
+          e.preventDefault();
+          onOpenPalette();
+          return;
+        }
+        if (matchesKey(e, 'KeyZ', 'z')) {
+          final active = web.document.activeElement;
+          if (active.isA<web.HTMLTextAreaElement>() ||
+              active.isA<web.HTMLInputElement>()) {
+            return;
+          }
+          e.preventDefault();
+          if (e.shiftKey) {
+            onRedo();
+          } else {
+            onUndo();
+          }
+        }
       }
     }).toJS;
   }

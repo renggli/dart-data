@@ -181,7 +181,7 @@ final class LeftSidebar {
 
     actionBar
       ..append(
-        _miniActionBtn('New notebook', NbIcons.plus, 'New', () {
+        _miniActionBtn('New notebook (Alt+Shift+N)', NbIcons.plus, 'New', () {
           onNewFile();
           onTerminalAction();
         }, primary: true),
@@ -319,16 +319,27 @@ final class LeftSidebar {
 
     final addRow = createDiv(className: 'nb-structure-actions')
       ..append(
-        _miniActionBtn('Add Math cell', NbIcons.math, 'Math Cell', () {
-          onInsertMathCell();
-          onTerminalAction();
-        }, primary: true),
+        _miniActionBtn(
+          'Add Math cell (Alt+Shift+M)',
+          NbIcons.math,
+          'Math Cell',
+          () {
+            onInsertMathCell();
+            onTerminalAction();
+          },
+          primary: true,
+        ),
       )
       ..append(
-        _miniActionBtn('Add Text cell', NbIcons.text, 'Text Cell', () {
-          onInsertTextCell();
-          onTerminalAction();
-        }),
+        _miniActionBtn(
+          'Add Text cell (Alt+Shift+T)',
+          NbIcons.text,
+          'Text Cell',
+          () {
+            onInsertTextCell();
+            onTerminalAction();
+          },
+        ),
       );
     _structurePane.append(addRow);
 

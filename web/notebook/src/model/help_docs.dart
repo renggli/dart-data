@@ -223,29 +223,52 @@ final class GuideStarterDoc {
 final class GuideDoc {
   const new({
     required this.intro,
+    required this.syntax,
+    required this.shortcutGroups,
     required this.capabilities,
-    required this.shortcuts,
     required this.starters,
   });
 
   factory fromJson(Map<String, Object?> json) => GuideDoc(
     intro: json['intro']! as String,
+    syntax: [
+      for (final item in json['syntax']! as List<Object?>)
+        () {
+          final m = (item! as Map).cast<String, Object?>();
+          return (
+            code: m['code']! as String,
+            description: m['description']! as String,
+          );
+        }(),
+    ],
+    shortcutGroups: [
+      for (final group in json['shortcutGroups']! as List<Object?>)
+        () {
+          final m = (group! as Map).cast<String, Object?>();
+          return (
+            title: m['title']! as String,
+            items: [
+              for (final s in m['items']! as List<Object?>)
+                () {
+                  final sm = (s! as Map).cast<String, Object?>();
+                  return (
+                    keys: [
+                      for (final k in sm['keys']! as List<Object?>)
+                        k! as String,
+                    ],
+                    description: sm['description']! as String,
+                  );
+                }(),
+            ],
+          );
+        }(),
+    ],
     capabilities: [
       for (final c in json['capabilities']! as List<Object?>)
         () {
           final m = (c! as Map).cast<String, Object?>();
           return (
             title: m['title']! as String,
-            description: m['description']! as String,
-          );
-        }(),
-    ],
-    shortcuts: [
-      for (final s in json['shortcuts']! as List<Object?>)
-        () {
-          final m = (s! as Map).cast<String, Object?>();
-          return (
-            keys: [for (final k in m['keys']! as List<Object?>) k! as String],
             description: m['description']! as String,
           );
         }(),
@@ -257,8 +280,12 @@ final class GuideDoc {
   );
 
   final String intro;
+  final List<({String code, String description})> syntax;
+  final List<
+    ({String title, List<({List<String> keys, String description})> items})
+  >
+  shortcutGroups;
   final List<({String title, String description})> capabilities;
-  final List<({List<String> keys, String description})> shortcuts;
   final List<GuideStarterDoc> starters;
 
   static GuideDoc parseJson(String raw) =>

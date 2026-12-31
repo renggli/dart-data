@@ -780,6 +780,124 @@ body.nb-body.nb-right-open .nb-right-sidebar {
   padding: 0;
 }
 
+.nb-guide-pane {
+  gap: 12px;
+}
+
+.nb-guide-intro {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  padding: 2px 2px 4px;
+}
+
+.nb-guide-intro code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+
+.nb-guide-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nb-guide-card .nb-help-card-body {
+  padding-top: 8px;
+}
+
+.nb-syntax-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.nb-syntax-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border-color) 55%, transparent);
+}
+
+.nb-syntax-row:first-child {
+  padding-top: 0;
+}
+
+.nb-syntax-row:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.nb-syntax-row > code {
+  align-self: flex-start;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+
+.nb-syntax-desc {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.nb-syntax-desc code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+
+.nb-guide-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.nb-shortcut-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nb-shortcut-group + .nb-shortcut-group {
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--border-color) 55%, transparent);
+}
+
+.nb-guide-cap-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.nb-guide-cap-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border-color) 55%, transparent);
+}
+
+.nb-guide-cap-item:first-child {
+  padding-top: 0;
+}
+
+.nb-guide-cap-item:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
 .nb-ref-inline-code {
   margin-top: 1px;
 }

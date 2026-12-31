@@ -24,6 +24,7 @@ import '../../../web/notebook/src/ui/notebook_view.dart';
 import '../../../web/notebook/src/ui/palette.dart';
 import '../../../web/notebook/src/ui/persistence.dart';
 import '../../../web/notebook/src/ui/plot_view.dart';
+import '../../../web/notebook/src/ui/shortcuts.dart';
 import '../../../web/notebook/src/ui/ui_helpers.dart';
 import '../../../web/notebook/src/worker/engine_client.dart';
 
@@ -1020,7 +1021,20 @@ void main() {
       );
       web.document.body!.append(sidebar.root);
       try {
+        // Guide pane hosts Notebook Syntax, grouped shortcuts, and capabilities.
+        final guidePane = sidebar.root.querySelector('.nb-guide-pane')!;
+        final syntaxCard = guidePane.querySelector('.nb-help-syntax-card');
+        check(syntaxCard).isNotNull();
+        check(syntaxCard!.textContent ?? '').contains('a := expr');
+        check(guidePane.querySelectorAll('.nb-shortcut-group').length)
+            .equals(3);
+        check(guidePane.querySelectorAll('.nb-guide-cap-item').length)
+            .isGreaterThan(0);
+
+        // Math pane no longer renders Notebook Syntax.
         sidebar.setTab(RightSidebarTab.math);
+        check(sidebar.root.querySelectorAll('.nb-help-syntax-card').length)
+            .equals(1); // Only the one inside the hidden Guide pane.
         final chips = sidebar.root.querySelectorAll('.nb-ref-chip');
         check(chips.length).equals(3); // All, Calculus, Distributions
 
@@ -1058,6 +1072,97 @@ void main() {
         check(intCard.open).isTrue;
       } finally {
         sidebar.root.remove();
+      }
+    });
+  });
+
+  group('NotebookShortcuts', () {
+    test('handles palette, new cell/notebook, navigation, find, and undo/redo shortcuts', () {
+      var paletteCount = 0;
+      var findCount = 0;
+      var undoCount = 0;
+      var redoCount = 0;
+      var newMathCount = 0;
+      var newTextCount = 0;
+      var newNotebookCount = 0;
+      var prevCount = 0;
+      var nextCount = 0;
+      var moveUpCount = 0;
+      var moveDownCount = 0;
+
+      NotebookShortcuts.attach(
+        onOpenPalette: () => paletteCount++,
+        onFind: () => findCount++,
+        onUndo: () => undoCount++,
+        onRedo: () => redoCount++,
+        onNewMathCell: () => newMathCount++,
+        onNewTextCell: () => newTextCount++,
+        onNewNotebook: () => newNotebookCount++,
+        onPrevCell: () => prevCount++,
+        onNextCell: () => nextCount++,
+        onMoveCellUp: () => moveUpCount++,
+        onMoveCellDown: () => moveDownCount++,
+      );
+
+      void dispatch(
+        String key, {
+        String code = '',
+        bool metaKey = false,
+        bool ctrlKey = false,
+        bool altKey = false,
+        bool shiftKey = false,
+      }) {
+        web.window.dispatchEvent(
+          web.KeyboardEvent(
+            'keydown',
+            web.KeyboardEventInit(
+              key: key,
+              code: code,
+              metaKey: metaKey,
+              ctrlKey: ctrlKey,
+              altKey: altKey,
+              shiftKey: shiftKey,
+              cancelable: true,
+            ),
+          ),
+        );
+      }
+
+      try {
+        // Command Palette uses Cmd/Ctrl+Shift+P (Cmd/Ctrl+K is unbound).
+        dispatch('P', code: 'KeyP', metaKey: true, shiftKey: true);
+        dispatch('p', code: 'KeyP', ctrlKey: true, shiftKey: true);
+        dispatch('k', code: 'KeyK', metaKey: true);
+        dispatch('k', code: 'KeyK', ctrlKey: true);
+        check(paletteCount).equals(2);
+
+        // Alt+Shift+M/T/N work even with macOS Option+Shift remapped keys.
+        dispatch('Â', code: 'KeyM', altKey: true, shiftKey: true);
+        dispatch('ˇ', code: 'KeyT', altKey: true, shiftKey: true);
+        dispatch('˜', code: 'KeyN', altKey: true, shiftKey: true);
+        check(newMathCount).equals(1);
+        check(newTextCount).equals(1);
+        check(newNotebookCount).equals(1);
+
+        // Cell navigation and reordering.
+        dispatch('ArrowUp', code: 'ArrowUp', altKey: true);
+        dispatch('ArrowDown', code: 'ArrowDown', altKey: true);
+        dispatch('ArrowUp', code: 'ArrowUp', altKey: true, shiftKey: true);
+        dispatch('ArrowDown', code: 'ArrowDown', altKey: true, shiftKey: true);
+        check(prevCount).equals(1);
+        check(nextCount).equals(1);
+        check(moveUpCount).equals(1);
+        check(moveDownCount).equals(1);
+
+        // Find and undo/redo.
+        dispatch('f', code: 'KeyF', metaKey: true);
+        dispatch('z', code: 'KeyZ', metaKey: true);
+        dispatch('Z', code: 'KeyZ', metaKey: true, shiftKey: true);
+        check(findCount).equals(1);
+        check(undoCount).equals(1);
+        check(redoCount).equals(1);
+      } finally {
+        web.window.onkeydown = null;
       }
     });
   });

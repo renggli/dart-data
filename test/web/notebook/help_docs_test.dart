@@ -304,8 +304,21 @@ void main() {
       }
 
       final guide = catalog.guide!;
+      check(guide.syntax).isNotEmpty;
+      for (final item in guide.syntax) {
+        check(item.code.trim()).isNotEmpty;
+        check(item.description.trim()).isNotEmpty;
+      }
+      check(guide.shortcutGroups).isNotEmpty;
+      for (final group in guide.shortcutGroups) {
+        check(group.title.trim()).isNotEmpty;
+        check(group.items).isNotEmpty;
+        for (final item in group.items) {
+          check(item.keys).isNotEmpty;
+          check(item.description.trim()).isNotEmpty;
+        }
+      }
       check(guide.capabilities).isNotEmpty;
-      check(guide.shortcuts).isNotEmpty;
       check(guide.starters).isNotEmpty;
       for (final starter in guide.starters) {
         final doc = NotebookDocument();
