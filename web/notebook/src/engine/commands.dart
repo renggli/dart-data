@@ -41,7 +41,8 @@ abstract interface class EvaluatorContext {
   Environment get env;
   Assumptions get assumptions;
   CommandRegistry get registry;
-  void recordAssumption(String variable, VariableDomain domain);
+  void recordAssumption(String variable, VariableAssumption assumption);
+  void recordRelationAssumption(Relational relation);
 }
 
 /// Declarative definition of a notebook command.
@@ -115,14 +116,30 @@ String inferVariable(Expr expr, [String? explicit]) {
   return sorted.first;
 }
 
-/// Parses a [VariableDomain] string for `assume` and `domain:` options.
-VariableDomain parseDomainName(String name) => switch (name.toLowerCase()) {
-  'unknown' => VariableDomain.unknown,
-  'complex' => VariableDomain.complex,
-  'real' => VariableDomain.real,
-  'positive' => VariableDomain.positive,
-  'integer' => VariableDomain.integer,
-  _ => throw ArgumentBindingException(
-    "Unknown domain '$name'. Expected: unknown, complex, real, positive, integer",
-  ),
-};
+/// Builds temporary [Assumptions] from a single assumption [name] applied to
+/// [variables] (or as the default domain for the 5 core domains).
+Assumptions assumptionsForName(String name, Iterable<String> variables) {
+  final parsed = parseVariableAssumption(name);
+  var base = switch (parsed) {
+    VariableAssumption.unknown => const Assumptions(
+      defaultDomain: VariableDomain.unknown,
+    ),
+    VariableAssumption.complex => const Assumptions(
+      defaultDomain: VariableDomain.complex,
+    ),
+    VariableAssumption.real => const Assumptions(
+      defaultDomain: VariableDomain.real,
+    ),
+    VariableAssumption.positive => const Assumptions(
+      defaultDomain: VariableDomain.positive,
+    ),
+    VariableAssumption.integer => const Assumptions(
+      defaultDomain: VariableDomain.integer,
+    ),
+    _ => const Assumptions(defaultDomain: VariableDomain.real),
+  };
+  for (final v in variables) {
+    base = applyVariableAssumption(base, v, parsed);
+  }
+  return base;
+}

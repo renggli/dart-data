@@ -1,6 +1,7 @@
 import 'package:data/symbolic.dart';
 
 import '../../language/signature.dart';
+import '../../model/environment.dart';
 import '../../model/value.dart';
 import '../commands.dart';
 
@@ -58,10 +59,14 @@ final List<Command> sessionCommands = [
           buf.writeln('  ${fn.source}');
         }
       }
-      if (ctx.env.settings.variableDomains.isNotEmpty) {
+      if (ctx.env.settings.variableAssumptions.isNotEmpty ||
+          ctx.env.settings.assumedRelations.isNotEmpty) {
         buf.writeln('Assumptions:');
-        for (final entry in ctx.env.settings.variableDomains.entries) {
+        for (final entry in ctx.env.settings.variableAssumptions.entries) {
           buf.writeln('  ${entry.key}: ${entry.value.name}');
+        }
+        for (final rel in ctx.env.settings.assumedRelations) {
+          buf.writeln('  $rel');
         }
       }
       if (buf.isEmpty) {
@@ -77,23 +82,17 @@ final List<Command> sessionCommands = [
     category: CommandCategory.session,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('var', type: ParamType.symbol),
-        ParamSpec.positional(
-          'domain',
+        ParamSpec.positional('target', type: ParamType.any),
+        ParamSpec.optional(
+          'assumption',
           type: ParamType.string,
-          enumValues: ['unknown', 'complex', 'real', 'positive', 'integer'],
+          enumValues: allAssumptionNames,
         ),
       ],
     ),
-    doc: 'Sets a domain assumption for a variable.',
-    examples: ["assume(x, 'positive')", "assume(n, 'integer')"],
-    run: (args, ctx) {
-      final v = args.symbol('var');
-      final domStr = args.stringVal('domain');
-      final dom = parseDomainName(domStr);
-      ctx.recordAssumption(v, dom);
-      return InfoValue('Assumed $v is $domStr.');
-    },
+    doc: 'Sets a domain/property assumption (`assume(x, \'positive\')`) or relational constraint (`assume(x > 2)`).',
+    examples: ["assume(x, 'positive')", "assume(n, 'even')", 'assume(x > 2)'],
+    run: (_, _) => throw StateError('assume() is handled by NotebookEvaluator'),
   ),
   Command(
     name: 'if',

@@ -6,7 +6,7 @@
     "returns": "Simplified symbolic expression.",
     "parameters": [
       { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Expression to simplify." },
-      { "name": "domain", "kind": "named", "required": false, "type": "string", "values": ["unknown", "complex", "real", "positive", "integer"], "description": "Temporary default domain assumption applied during simplification." }
+      { "name": "domain", "kind": "named", "required": false, "type": "string", "values": ["unknown", "complex", "real", "positive", "nonNegative", "negative", "nonPositive", "nonZero", "integer", "even", "odd"], "description": "Temporary domain or property assumption applied during simplification." }
     ],
     "examples": [
       { "code": "simplify((x^2 - 1)/(x - 1))", "explanation": "Cancels the common linear factor (x - 1) to obtain x + 1." },
@@ -50,7 +50,7 @@
     "parameters": [
       { "name": "eq", "kind": "positional", "required": true, "type": "equation", "description": "Equation (lhs = rhs), inequality, or expression implicitly set equal to 0." },
       { "name": "var", "kind": "positional", "required": false, "type": "symbol", "description": "Unknown variable to solve for. Inferred automatically when omitted." },
-      { "name": "domain", "kind": "named", "required": false, "type": "string", "values": ["unknown", "complex", "real", "positive", "integer"], "description": "Domain constraint for admissible solutions." }
+      { "name": "domain", "kind": "named", "required": false, "type": "string", "values": ["unknown", "complex", "real", "positive", "nonNegative", "negative", "nonPositive", "nonZero", "integer", "even", "odd"], "description": "Domain or property constraint for admissible solutions." }
     ],
     "examples": [
       { "code": "solve(x^2 - 5*x + 6 = 0, x)", "explanation": "Solves a quadratic equation, returning [2, 3]." },

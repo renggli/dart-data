@@ -786,7 +786,8 @@ final class LeftSidebar {
     final env = client.env;
     if (env.variables.isNotEmpty ||
         env.functions.isNotEmpty ||
-        env.settings.variableDomains.isNotEmpty) {
+        env.settings.variableAssumptions.isNotEmpty ||
+        env.settings.assumedRelations.isNotEmpty) {
       final sessionSection = createDiv(className: 'nb-settings-group')
         ..append(
           createDiv(className: 'nb-pane-heading', text: 'Active session'),
@@ -806,12 +807,17 @@ final class LeftSidebar {
           createDiv(className: 'nb-session-item', text: fn.source),
         );
       }
-      for (final entry in env.settings.variableDomains.entries) {
+      for (final entry in env.settings.variableAssumptions.entries) {
         stateList.append(
           createDiv(
             className: 'nb-session-item',
             text: 'assume(${entry.key}, ${entry.value.name})',
           ),
+        );
+      }
+      for (final rel in env.settings.assumedRelations) {
+        stateList.append(
+          createDiv(className: 'nb-session-item', text: 'assume($rel)'),
         );
       }
       sessionSection.append(stateList);

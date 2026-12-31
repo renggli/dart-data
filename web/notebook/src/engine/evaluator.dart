@@ -19,7 +19,8 @@ final class EvalResult {
     String? assignedSymbol,
     Set<String>? definedFunctions,
     String? definedFunction,
-    this.assumedDomains = const {},
+    this.assumedVariables = const {},
+    this.assumedRelations = const [],
     this.preserveForm = false,
     this.referencedResults = const {},
     this.referencedSymbols = const {},
@@ -29,7 +30,8 @@ final class EvalResult {
   final CalcValue value;
   final Set<String> assignedSymbols;
   final Set<String> definedFunctions;
-  final Map<String, VariableDomain> assumedDomains;
+  final Map<String, VariableAssumption> assumedVariables;
+  final List<Relational> assumedRelations;
   final bool preserveForm;
   final Set<int> referencedResults;
   final Set<String> referencedSymbols;
@@ -57,14 +59,29 @@ final class NotebookEvaluator implements EvaluatorContext {
   @override
   Assumptions get assumptions => env.settings.toAssumptions();
 
-  Map<String, VariableDomain>? _activeAssumedDomains;
+  Map<String, VariableAssumption>? _activeAssumedVariables;
+  List<Relational>? _activeAssumedRelations;
 
   @override
-  void recordAssumption(String variable, VariableDomain domain) {
-    final next = Map<String, VariableDomain>.of(env.settings.variableDomains)
-      ..[variable] = domain;
-    env.settings = env.settings.copyWith(variableDomains: next);
-    _activeAssumedDomains?[variable] = domain;
+  void recordAssumption(String variable, VariableAssumption assumption) {
+    final next = Map<String, VariableAssumption>.of(
+      env.settings.variableAssumptions,
+    )..[variable] = assumption;
+    env.settings = env.settings.copyWith(variableAssumptions: next);
+    _activeAssumedVariables?[variable] = assumption;
+  }
+
+  @override
+  void recordRelationAssumption(Relational relation) {
+    final next = List<Relational>.of(env.settings.assumedRelations);
+    if (!next.contains(relation)) {
+      next.add(relation);
+    }
+    env.settings = env.settings.copyWith(assumedRelations: next);
+    if (_activeAssumedRelations != null &&
+        !_activeAssumedRelations!.contains(relation)) {
+      _activeAssumedRelations!.add(relation);
+    }
   }
 
   /// Evaluates a Markdown `{{target}}` interpolation against [doc] without
@@ -114,7 +131,8 @@ final class NotebookEvaluator implements EvaluatorContext {
 
     final referencedResults = <int>{};
     final referencedSymbols = <String>{};
-    final assumedDomains = <String, VariableDomain>{};
+    final assumedVariables = <String, VariableAssumption>{};
+    final assumedRelations = <Relational>[];
     var preserveForm = false;
 
     CalcValue resolveRef(int index, int offset) {
@@ -141,8 +159,10 @@ final class NotebookEvaluator implements EvaluatorContext {
       implicitMultiplication: env.settings.implicitMultiplication,
     );
 
-    final prevAssumedDomains = _activeAssumedDomains;
-    _activeAssumedDomains = assumedDomains;
+    final prevAssumedVariables = _activeAssumedVariables;
+    final prevAssumedRelations = _activeAssumedRelations;
+    _activeAssumedVariables = assumedVariables;
+    _activeAssumedRelations = assumedRelations;
     try {
       final stmt = grammar.parse(trimmed);
       var controlCounter = 0;
@@ -173,7 +193,8 @@ final class NotebookEvaluator implements EvaluatorContext {
         value: val,
         assignedSymbols: result.assignedSymbols,
         definedFunctions: result.definedFunctions,
-        assumedDomains: assumedDomains,
+        assumedVariables: assumedVariables,
+        assumedRelations: assumedRelations,
         preserveForm: preserveForm,
         referencedResults: referencedResults,
         referencedSymbols: referencedSymbols,
@@ -186,7 +207,8 @@ final class NotebookEvaluator implements EvaluatorContext {
           suggestion: e.suggestion,
           source: trimmed,
         ),
-        assumedDomains: assumedDomains,
+        assumedVariables: assumedVariables,
+        assumedRelations: assumedRelations,
         referencedResults: referencedResults,
         referencedSymbols: referencedSymbols,
       );
@@ -198,40 +220,46 @@ final class NotebookEvaluator implements EvaluatorContext {
           suggestion: e.suggestion,
           source: trimmed,
         ),
-        assumedDomains: assumedDomains,
+        assumedVariables: assumedVariables,
+        assumedRelations: assumedRelations,
         referencedResults: referencedResults,
         referencedSymbols: referencedSymbols,
       );
     } on FormatException catch (e) {
       return EvalResult(
         value: ErrorValue(e.message, offset: e.offset, source: trimmed),
-        assumedDomains: assumedDomains,
+        assumedVariables: assumedVariables,
+        assumedRelations: assumedRelations,
         referencedResults: referencedResults,
         referencedSymbols: referencedSymbols,
       );
     } on ArgumentError catch (e) {
       return EvalResult(
         value: ErrorValue('${e.message ?? e}', source: trimmed),
-        assumedDomains: assumedDomains,
+        assumedVariables: assumedVariables,
+        assumedRelations: assumedRelations,
         referencedResults: referencedResults,
         referencedSymbols: referencedSymbols,
       );
     } on StateError catch (e) {
       return EvalResult(
         value: ErrorValue(e.message, source: trimmed),
-        assumedDomains: assumedDomains,
+        assumedVariables: assumedVariables,
+        assumedRelations: assumedRelations,
         referencedResults: referencedResults,
         referencedSymbols: referencedSymbols,
       );
     } on UnsupportedError catch (e) {
       return EvalResult(
         value: ErrorValue(e.message ?? '$e', source: trimmed),
-        assumedDomains: assumedDomains,
+        assumedVariables: assumedVariables,
+        assumedRelations: assumedRelations,
         referencedResults: referencedResults,
         referencedSymbols: referencedSymbols,
       );
     } finally {
-      _activeAssumedDomains = prevAssumedDomains;
+      _activeAssumedVariables = prevAssumedVariables;
+      _activeAssumedRelations = prevAssumedRelations;
     }
   }
 
@@ -899,6 +927,80 @@ final class NotebookEvaluator implements EvaluatorContext {
       return positionalArgs.length == 2
           ? evalArg(positionalArgs[1])
           : const StringValue('—');
+    }
+
+    if (name == 'assume') {
+      if (namedArgs.isNotEmpty ||
+          positionalArgs.isEmpty ||
+          positionalArgs.length > 2) {
+        throw ArgumentBindingException(
+          "assume() expects either assume(var, 'assumption') or assume(relation)",
+          offset: offset,
+        );
+      }
+      if (positionalArgs.length == 2) {
+        final targetNode = positionalArgs[0];
+        final String varName;
+        if (targetNode is SymbolNode) {
+          varName = targetNode.name;
+        } else {
+          final targetVal = evalArg(targetNode);
+          if (targetVal case ExprValue(expr: Variable(:final name))) {
+            varName = name;
+          } else {
+            throw ArgumentBindingException(
+              'assume(var, assumption) expects a variable symbol as first argument',
+              offset: targetNode.offset,
+            );
+          }
+        }
+        final propVal = evalArg(positionalArgs[1]);
+        if (propVal is! StringValue) {
+          throw ArgumentBindingException(
+            'assume(var, assumption) expects an assumption name string',
+            offset: positionalArgs[1].offset,
+          );
+        }
+        final parsed = parseVariableAssumption(propVal.value);
+        recordAssumption(varName, parsed);
+        return InfoValue('Assumed $varName is ${parsed.name}.');
+      }
+
+      // Single-argument relational constraint: assume(x > 2), assume(x != 0),
+      // or empty/none string no-op from an optional input control.
+      final relNode = positionalArgs[0];
+      if (relNode case BinaryOpNode(op: '!=', :final left, :final right)) {
+        final lv = evalArg(left);
+        final rv = evalArg(right);
+        if (lv is ExprValue && rv is ExprValue) {
+          final rel = Relational.notEqual(lv.expr, rv.expr);
+          recordRelationAssumption(rel);
+          return InfoValue('Assumed $rel.');
+        }
+      }
+      final relVal = evalArg(relNode);
+      if (relVal case ExprValue(expr: final Relational rel)) {
+        recordRelationAssumption(rel);
+        return InfoValue('Assumed $rel.');
+      }
+      if (relVal case StringValue(:final value)) {
+        final trimmed = value.trim();
+        if (trimmed.isEmpty || trimmed.toLowerCase() == 'none') {
+          return const InfoValue('No relational assumption applied.');
+        }
+        final parsed = Expr.tryParse(trimmed);
+        if (parsed is Relational) {
+          recordRelationAssumption(parsed);
+          return InfoValue('Assumed $parsed.');
+        }
+      }
+      if (relVal case ExprValue(expr: IntegerNumber(isZero: true))) {
+        return const InfoValue('No relational assumption applied.');
+      }
+      throw ArgumentBindingException(
+        'assume(relation) expects a relational constraint such as x > 2 or x >= 0',
+        offset: relNode.offset,
+      );
     }
 
     // 1. User-defined function

@@ -198,10 +198,11 @@ final class WorkerDispatcher {
   }
 
   bool _evaluateMathCell(MathCell cell, {bool forceApprox = false}) {
-    final prevDomains = Map<String, VariableDomain>.of(
-      document.env.settings.variableDomains,
+    final prevAssumptions = document.env.settings.toAssumptions();
+    final prevCellVars = Map<String, VariableAssumption>.of(
+      cell.assumedVariables,
     );
-    final prevCellAssumed = Map<String, VariableDomain>.of(cell.assumedDomains);
+    final prevCellRels = List<Relational>.of(cell.assumedRelations);
 
     final res = _evaluator.evaluate(
       cell.source,
@@ -215,7 +216,8 @@ final class WorkerDispatcher {
       ..value = res.value
       ..assignedSymbols = res.assignedSymbols
       ..definedFunctions = res.definedFunctions
-      ..assumedDomains = res.assumedDomains
+      ..assumedVariables = res.assumedVariables
+      ..assumedRelations = res.assumedRelations
       ..preserveForm = res.preserveForm
       ..referencedResults = res.referencedResults
       ..referencedSymbols = res.referencedSymbols
@@ -224,37 +226,61 @@ final class WorkerDispatcher {
     _pruneControlOverrides(cell);
 
     final removedVars = {
-      for (final k in prevCellAssumed.keys)
-        if (!cell.assumedDomains.containsKey(k)) k,
+      for (final k in prevCellVars.keys)
+        if (!cell.assumedVariables.containsKey(k)) k,
     };
-    final touchedVars = {...removedVars, ...cell.assumedDomains.keys};
-    if (touchedVars.isNotEmpty) {
-      _syncCellAssumptions(touchedVars: touchedVars);
+    final touchedVars = {...removedVars, ...cell.assumedVariables.keys};
+    final relationsTouched =
+        prevCellRels.isNotEmpty || cell.assumedRelations.isNotEmpty;
+    if (touchedVars.isNotEmpty || relationsTouched) {
+      _syncCellAssumptions(
+        touchedVars: touchedVars,
+        rebuildRelations: relationsTouched,
+      );
     }
-    return !_sameMap(prevDomains, document.env.settings.variableDomains);
+    return prevAssumptions != document.env.settings.toAssumptions();
   }
 
-  bool _syncCellAssumptions({required Set<String> touchedVars}) {
-    if (touchedVars.isEmpty) return false;
-    final prevDomains = document.env.settings.variableDomains;
-    final nextDomains = Map<String, VariableDomain>.of(prevDomains);
-    for (final v in touchedVars) {
-      nextDomains.remove(v);
-    }
-    for (final c in document.cells) {
-      if (c is MathCell && c.assumedDomains.isNotEmpty) {
-        for (final entry in c.assumedDomains.entries) {
-          if (touchedVars.contains(entry.key)) {
-            nextDomains[entry.key] = entry.value;
+  bool _syncCellAssumptions({
+    Set<String> touchedVars = const {},
+    bool rebuildRelations = false,
+  }) {
+    if (touchedVars.isEmpty && !rebuildRelations) return false;
+    final prevAssumptions = document.env.settings.toAssumptions();
+    var nextVars = document.env.settings.variableAssumptions;
+    if (touchedVars.isNotEmpty) {
+      final map = Map<String, VariableAssumption>.of(nextVars);
+      for (final v in touchedVars) {
+        map.remove(v);
+      }
+      for (final c in document.cells) {
+        if (c is MathCell && c.assumedVariables.isNotEmpty) {
+          for (final entry in c.assumedVariables.entries) {
+            if (touchedVars.contains(entry.key)) {
+              map[entry.key] = entry.value;
+            }
           }
         }
       }
+      nextVars = map;
     }
-    if (_sameMap(prevDomains, nextDomains)) return false;
+    var nextRels = document.env.settings.assumedRelations;
+    if (rebuildRelations) {
+      final rels = <Relational>[];
+      for (final c in document.cells) {
+        if (c is MathCell && c.assumedRelations.isNotEmpty) {
+          for (final rel in c.assumedRelations) {
+            if (!rels.contains(rel)) rels.add(rel);
+          }
+        }
+      }
+      nextRels = rels;
+    }
     document.env.settings = document.env.settings.copyWith(
-      variableDomains: nextDomains,
+      variableAssumptions: nextVars,
+      assumedRelations: nextRels,
     );
-    return true;
+    return prevAssumptions != document.env.settings.toAssumptions();
   }
 
   void _pruneControlOverrides(MathCell cell) {
@@ -604,9 +630,13 @@ final class WorkerDispatcher {
     document.moveCell(uid, newIndex);
     final moved = document.cellByUid(uid);
     if (moved is MathCell) {
-      final assumptionsChanged = moved.assumedDomains.isNotEmpty
-          ? _syncCellAssumptions(touchedVars: moved.assumedDomains.keys.toSet())
-          : false;
+      final assumptionsChanged =
+          (moved.assumedVariables.isNotEmpty ||
+              moved.assumedRelations.isNotEmpty) &&
+          _syncCellAssumptions(
+            touchedVars: moved.assumedVariables.keys.toSet(),
+            rebuildRelations: moved.assumedRelations.isNotEmpty,
+          );
       final touchedSymbols = <String>{
         ...moved.assignedSymbols,
         ...moved.definedFunctions,
@@ -674,13 +704,16 @@ final class WorkerDispatcher {
         ? Set<String>.of(removed.definedFunctions)
         : const <String>{};
     final removedAssumed = removed is MathCell
-        ? Set<String>.of(removed.assumedDomains.keys)
+        ? Set<String>.of(removed.assumedVariables.keys)
         : const <String>{};
+    final removedHadRels =
+        removed is MathCell && removed.assumedRelations.isNotEmpty;
 
     document.deleteCell(uid);
     _removeOrphanedBindings(removedSymbols, removedFunctions);
     final assumptionsChanged = _syncCellAssumptions(
       touchedVars: removedAssumed,
+      rebuildRelations: removedHadRels,
     );
 
     if (removed is MathCell) {
@@ -713,8 +746,10 @@ final class WorkerDispatcher {
         ? Set<String>.of(existing.definedFunctions)
         : const <String>{};
     final removedAssumed = existing is MathCell
-        ? Set<String>.of(existing.assumedDomains.keys)
+        ? Set<String>.of(existing.assumedVariables.keys)
         : const <String>{};
+    final removedHadRels =
+        existing is MathCell && existing.assumedRelations.isNotEmpty;
 
     final converted = document.convertCellType(uid);
     if (converted is MathCell && converted.source.trim().isNotEmpty) {
@@ -727,6 +762,7 @@ final class WorkerDispatcher {
       _removeOrphanedBindings(removedSymbols, removedFunctions);
       final assumptionsChanged = _syncCellAssumptions(
         touchedVars: removedAssumed,
+        rebuildRelations: removedHadRels,
       );
       _propagateDependents(
         extraChangedSymbols: {...removedSymbols, ...removedFunctions},
@@ -813,7 +849,7 @@ final class WorkerDispatcher {
 
     final evalChanged =
         prev.domain != next.domain ||
-        !_sameMap(prev.variableDomains, next.variableDomains) ||
+        prev.toAssumptions() != next.toAssumptions() ||
         prev.autoSimplify != next.autoSimplify ||
         prev.approxMode != next.approxMode ||
         prev.implicitMultiplication != next.implicitMultiplication ||
@@ -830,16 +866,6 @@ final class WorkerDispatcher {
       }
     }
     return _snapshotPayload();
-  }
-
-  static bool _sameMap(Map<Object?, Object?> a, Map<Object?, Object?> b) {
-    if (a.length != b.length) return false;
-    for (final entry in a.entries) {
-      if (!b.containsKey(entry.key) || b[entry.key] != entry.value) {
-        return false;
-      }
-    }
-    return true;
   }
 
   Map<String, Object?> _handleClearSession() {

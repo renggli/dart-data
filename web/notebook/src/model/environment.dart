@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:data/symbolic.dart';
 
 import '../language/ast.dart';
@@ -9,6 +10,79 @@ import 'value.dart';
 /// How complex numbers are formatted in the notebook.
 enum ComplexDisplayMode { rectangular, polar }
 
+/// All 11 per-variable symbolic assumptions supported by [Assumptions].
+enum VariableAssumption {
+  unknown,
+  complex,
+  real,
+  positive,
+  nonNegative,
+  negative,
+  nonPositive,
+  nonZero,
+  integer,
+  even,
+  odd,
+}
+
+/// Canonical list of all 11 variable assumption names for help and validation.
+const List<String> allAssumptionNames = [
+  'unknown',
+  'complex',
+  'real',
+  'positive',
+  'nonNegative',
+  'negative',
+  'nonPositive',
+  'nonZero',
+  'integer',
+  'even',
+  'odd',
+];
+
+/// Parses a [VariableAssumption] name case-insensitively.
+VariableAssumption parseVariableAssumption(String name) => switch (name
+    .trim()
+    .toLowerCase()
+    .replaceAll(RegExp(r'[-_\s]'), '')) {
+  'unknown' => VariableAssumption.unknown,
+  'complex' => VariableAssumption.complex,
+  'real' => VariableAssumption.real,
+  'positive' => VariableAssumption.positive,
+  'nonnegative' => VariableAssumption.nonNegative,
+  'negative' => VariableAssumption.negative,
+  'nonpositive' => VariableAssumption.nonPositive,
+  'nonzero' => VariableAssumption.nonZero,
+  'integer' => VariableAssumption.integer,
+  'even' => VariableAssumption.even,
+  'odd' => VariableAssumption.odd,
+  _ => throw ArgumentBindingException(
+    "Unknown assumption '$name'. Expected one of: ${allAssumptionNames.join(', ')}",
+  ),
+};
+
+/// Applies [assumption] for [variable] onto [base].
+Assumptions applyVariableAssumption(
+  Assumptions base,
+  String variable,
+  VariableAssumption assumption,
+) => switch (assumption) {
+  VariableAssumption.unknown => base.withDomain(
+    variable,
+    VariableDomain.unknown,
+  ),
+  VariableAssumption.complex => base.withComplex(variable),
+  VariableAssumption.real => base.withReal(variable),
+  VariableAssumption.positive => base.withPositive(variable),
+  VariableAssumption.nonNegative => base.withNonNegative(variable),
+  VariableAssumption.negative => base.withNegative(variable),
+  VariableAssumption.nonPositive => base.withNonPositive(variable),
+  VariableAssumption.nonZero => base.withNonZero(variable),
+  VariableAssumption.integer => base.withInteger(variable),
+  VariableAssumption.even => base.withEven(variable),
+  VariableAssumption.odd => base.withOdd(variable),
+};
+
 /// Persistent notebook evaluation and display settings.
 final class NotebookSettings {
   const new({
@@ -18,13 +92,22 @@ final class NotebookSettings {
     this.digits = 10,
     this.complexDisplay = ComplexDisplayMode.rectangular,
     this.domain = VariableDomain.complex,
-    this.variableDomains = const {},
+    this.variableAssumptions = const {},
+    this.assumedRelations = const [],
     this.timeoutMs = 5000,
   });
 
   factory fromJson(Map<String, Object?> json) {
-    final rawDomains =
-        json['variableDomains'] as Map<String, Object?>? ?? const {};
+    final rawAssumptions =
+        json['variableAssumptions'] as Map<String, Object?>? ?? const {};
+    final rawRelations = json['assumedRelations'] as List<Object?>? ?? const [];
+    final relations = <Relational>[];
+    for (final raw in rawRelations) {
+      if (raw is String) {
+        final parsed = Expr.tryParse(raw);
+        if (parsed is Relational) relations.add(parsed);
+      }
+    }
     return NotebookSettings(
       autoSimplify: json['autoSimplify'] as bool? ?? true,
       implicitMultiplication: json['implicitMultiplication'] as bool? ?? true,
@@ -38,13 +121,14 @@ final class NotebookSettings {
         (d) => d.name == json['domain'],
         orElse: () => VariableDomain.complex,
       ),
-      variableDomains: {
-        for (final entry in rawDomains.entries)
-          entry.key: VariableDomain.values.firstWhere(
-            (d) => d.name == entry.value,
-            orElse: () => VariableDomain.complex,
+      variableAssumptions: {
+        for (final entry in rawAssumptions.entries)
+          entry.key: VariableAssumption.values.firstWhere(
+            (a) => a.name == entry.value,
+            orElse: () => VariableAssumption.unknown,
           ),
       },
+      assumedRelations: relations,
       timeoutMs: (json['timeoutMs'] as num?)?.toInt() ?? 5000,
     );
   }
@@ -55,11 +139,20 @@ final class NotebookSettings {
   final int digits;
   final ComplexDisplayMode complexDisplay;
   final VariableDomain domain;
-  final Map<String, VariableDomain> variableDomains;
+  final Map<String, VariableAssumption> variableAssumptions;
+  final List<Relational> assumedRelations;
   final int timeoutMs;
 
-  Assumptions toAssumptions() =>
-      Assumptions(domains: variableDomains, defaultDomain: domain);
+  Assumptions toAssumptions() {
+    var result = Assumptions(defaultDomain: domain);
+    for (final entry in variableAssumptions.entries) {
+      result = applyVariableAssumption(result, entry.key, entry.value);
+    }
+    for (final rel in assumedRelations) {
+      result = result.withRelation(rel);
+    }
+    return result;
+  }
 
   NotebookSettings copyWith({
     bool? autoSimplify,
@@ -68,7 +161,8 @@ final class NotebookSettings {
     int? digits,
     ComplexDisplayMode? complexDisplay,
     VariableDomain? domain,
-    Map<String, VariableDomain>? variableDomains,
+    Map<String, VariableAssumption>? variableAssumptions,
+    List<Relational>? assumedRelations,
     int? timeoutMs,
   }) => NotebookSettings(
     autoSimplify: autoSimplify ?? this.autoSimplify,
@@ -78,7 +172,8 @@ final class NotebookSettings {
     digits: digits ?? this.digits,
     complexDisplay: complexDisplay ?? this.complexDisplay,
     domain: domain ?? this.domain,
-    variableDomains: variableDomains ?? this.variableDomains,
+    variableAssumptions: variableAssumptions ?? this.variableAssumptions,
+    assumedRelations: assumedRelations ?? this.assumedRelations,
     timeoutMs: timeoutMs ?? this.timeoutMs,
   );
 
@@ -89,11 +184,47 @@ final class NotebookSettings {
     'digits': digits,
     'complexDisplay': complexDisplay.name,
     'domain': domain.name,
-    'variableDomains': {
-      for (final entry in variableDomains.entries) entry.key: entry.value.name,
+    'variableAssumptions': {
+      for (final entry in variableAssumptions.entries)
+        entry.key: entry.value.name,
     },
+    if (assumedRelations.isNotEmpty)
+      'assumedRelations': [for (final r in assumedRelations) r.toString()],
     'timeoutMs': timeoutMs,
   };
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NotebookSettings &&
+          autoSimplify == other.autoSimplify &&
+          implicitMultiplication == other.implicitMultiplication &&
+          approxMode == other.approxMode &&
+          digits == other.digits &&
+          complexDisplay == other.complexDisplay &&
+          domain == other.domain &&
+          timeoutMs == other.timeoutMs &&
+          const MapEquality<String, VariableAssumption>().equals(
+            variableAssumptions,
+            other.variableAssumptions,
+          ) &&
+          const ListEquality<Relational>().equals(
+            assumedRelations,
+            other.assumedRelations,
+          ));
+
+  @override
+  int get hashCode => Object.hash(
+    autoSimplify,
+    implicitMultiplication,
+    approxMode,
+    digits,
+    complexDisplay,
+    domain,
+    timeoutMs,
+    const MapEquality<String, VariableAssumption>().hash(variableAssumptions),
+    const ListEquality<Relational>().hash(assumedRelations),
+  );
 }
 
 /// User-defined function with optional positional and named parameters.
@@ -191,22 +322,40 @@ final class Environment {
   void clear() {
     variables.clear();
     functions.clear();
-    settings = settings.copyWith(variableDomains: const {});
+    settings = settings.copyWith(
+      variableAssumptions: const {},
+      assumedRelations: const [],
+    );
   }
 
   List<String> clearNames(Iterable<String> names) {
+    final nameSet = names.toSet();
     final removed = <String>[];
-    final nextDomains = Map<String, VariableDomain>.of(
-      settings.variableDomains,
+    final nextAssumptions = Map<String, VariableAssumption>.of(
+      settings.variableAssumptions,
     );
+    final nextRelations = <Relational>[];
+    final removedRelVars = <String>{};
+    for (final rel in settings.assumedRelations) {
+      final hitVars = rel.freeVariables.intersection(nameSet);
+      if (hitVars.isNotEmpty) {
+        removedRelVars.addAll(hitVars);
+      } else {
+        nextRelations.add(rel);
+      }
+    }
     for (final name in names) {
       var hit = false;
       if (variables.remove(name) != null) hit = true;
       if (functions.remove(name) != null) hit = true;
-      if (nextDomains.remove(name) != null) hit = true;
+      if (nextAssumptions.remove(name) != null) hit = true;
+      if (removedRelVars.contains(name)) hit = true;
       if (hit) removed.add(name);
     }
-    settings = settings.copyWith(variableDomains: nextDomains);
+    settings = settings.copyWith(
+      variableAssumptions: nextAssumptions,
+      assumedRelations: nextRelations,
+    );
     return removed;
   }
 

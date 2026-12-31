@@ -1,16 +1,9 @@
 import 'package:data/symbolic.dart';
 
 import '../../language/signature.dart';
+import '../../model/environment.dart';
 import '../../model/value.dart';
 import '../commands.dart';
-
-const List<String> _domainEnum = [
-  'unknown',
-  'complex',
-  'real',
-  'positive',
-  'integer',
-];
 
 final List<Command> algebraCommands = [
   Command(
@@ -22,7 +15,7 @@ final List<Command> algebraCommands = [
         ParamSpec.named(
           'domain',
           type: ParamType.string,
-          enumValues: _domainEnum,
+          enumValues: allAssumptionNames,
         ),
       ],
     ),
@@ -35,11 +28,12 @@ final List<Command> algebraCommands = [
     appliesTo: (v) => v is ExprValue,
     buildChipCall: (input, _) => 'simplify($input)',
     run: (args, ctx) {
+      final expr = args.expr('expr');
       final domName = args.stringOrNull('domain');
       final assumptions = domName == null
           ? ctx.assumptions
-          : Assumptions(defaultDomain: parseDomainName(domName));
-      return ExprValue(args.expr('expr').simplify(assumptions: assumptions));
+          : assumptionsForName(domName, expr.freeVariables);
+      return ExprValue(expr.simplify(assumptions: assumptions));
     },
   ),
   Command(
@@ -84,7 +78,7 @@ final List<Command> algebraCommands = [
         ParamSpec.named(
           'domain',
           type: ParamType.string,
-          enumValues: _domainEnum,
+          enumValues: allAssumptionNames,
         ),
       ],
     ),
@@ -107,7 +101,7 @@ final List<Command> algebraCommands = [
       final domName = args.stringOrNull('domain');
       final assumptions = domName == null
           ? ctx.assumptions
-          : Assumptions(defaultDomain: parseDomainName(domName));
+          : assumptionsForName(domName, {v, ...eq.freeVariables});
       if (eq is Relational && eq.op != RelationalOp.equal) {
         final intervals = eq.solveInequality(v, assumptions: assumptions);
         return IntervalSetValue(v, intervals);

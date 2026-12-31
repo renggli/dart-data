@@ -86,7 +86,8 @@ final class MathCell extends NotebookCell {
     String? assignedSymbol,
     Set<String>? definedFunctions,
     String? definedFunction,
-    Map<String, VariableDomain>? assumedDomains,
+    Map<String, VariableAssumption>? assumedVariables,
+    List<Relational>? assumedRelations,
     this.referencedResults = const {},
     this.referencedSymbols = const {},
     Map<String, Object?>? controlValues,
@@ -96,7 +97,8 @@ final class MathCell extends NotebookCell {
     this.silent = false,
   }) : assignedSymbols = assignedSymbols ?? {?assignedSymbol},
        definedFunctions = definedFunctions ?? {?definedFunction},
-       assumedDomains = assumedDomains ?? {},
+       assumedVariables = assumedVariables ?? {},
+       assumedRelations = assumedRelations ?? [],
        controlValues = controlValues ?? {};
 
   factory fromJson(Map<String, Object?> json) {
@@ -106,7 +108,15 @@ final class MathCell extends NotebookCell {
     final rawDefined = json['definedFunctions'] as List<Object?>?;
     final singleDefined = json['definedFunction'] as String?;
     final rawAssumed =
-        json['assumedDomains'] as Map<String, Object?>? ?? const {};
+        json['assumedVariables'] as Map<String, Object?>? ?? const {};
+    final rawRelations = json['assumedRelations'] as List<Object?>? ?? const [];
+    final relations = <Relational>[];
+    for (final raw in rawRelations) {
+      if (raw is String) {
+        final parsed = Expr.tryParse(raw);
+        if (parsed is Relational) relations.add(parsed);
+      }
+    }
     final rawControls =
         json['controlValues'] as Map<String, Object?>? ?? const {};
     return MathCell(
@@ -120,13 +130,14 @@ final class MathCell extends NotebookCell {
       definedFunctions: rawDefined != null
           ? {for (final f in rawDefined) f! as String}
           : {?singleDefined},
-      assumedDomains: {
+      assumedVariables: {
         for (final entry in rawAssumed.entries)
-          entry.key: VariableDomain.values.firstWhere(
-            (d) => d.name == entry.value,
-            orElse: () => VariableDomain.unknown,
+          entry.key: VariableAssumption.values.firstWhere(
+            (a) => a.name == entry.value,
+            orElse: () => VariableAssumption.unknown,
           ),
       },
+      assumedRelations: relations,
       referencedResults: {
         for (final r in json['referencedResults'] as List<Object?>? ?? const [])
           (r! as num).toInt(),
@@ -147,7 +158,8 @@ final class MathCell extends NotebookCell {
   CalcValue? value;
   Set<String> assignedSymbols;
   Set<String> definedFunctions;
-  Map<String, VariableDomain> assumedDomains;
+  Map<String, VariableAssumption> assumedVariables;
+  List<Relational> assumedRelations;
   Set<int> referencedResults;
   Set<String> referencedSymbols;
   Map<String, Object?> controlValues;
@@ -172,10 +184,13 @@ final class MathCell extends NotebookCell {
     if (assignedSymbols.isNotEmpty) 'assignedSymbols': assignedSymbols.toList(),
     if (definedFunctions.isNotEmpty)
       'definedFunctions': definedFunctions.toList(),
-    if (assumedDomains.isNotEmpty)
-      'assumedDomains': {
-        for (final entry in assumedDomains.entries) entry.key: entry.value.name,
+    if (assumedVariables.isNotEmpty)
+      'assumedVariables': {
+        for (final entry in assumedVariables.entries)
+          entry.key: entry.value.name,
       },
+    if (assumedRelations.isNotEmpty)
+      'assumedRelations': [for (final r in assumedRelations) r.toString()],
     'referencedResults': referencedResults.toList(),
     'referencedSymbols': referencedSymbols.toList(),
     if (controlValues.isNotEmpty) 'controlValues': controlValues,

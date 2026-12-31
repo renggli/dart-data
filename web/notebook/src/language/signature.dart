@@ -40,10 +40,10 @@ final class ParamSpec {
     this.name, {
     this.type = ParamType.expr,
     this.defaultValue,
+    this.enumValues,
     this.doc = '',
   }) : isPositional = true,
-       isRequired = false,
-       enumValues = null;
+       isRequired = false;
 
   const new named(
     this.name, {

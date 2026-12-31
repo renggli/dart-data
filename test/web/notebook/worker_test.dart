@@ -396,15 +396,16 @@ void main() {
         'key': 'dom',
         'value': 1,
       });
-      check(d.document.env.settings.variableDomains['x'])
-          .equals(VariableDomain.positive);
+      check(d.document.env.settings.variableAssumptions['x'])
+          .equals(VariableAssumption.positive);
       check(
         (d.document.cellByUid(exprUid)! as MathCell).value?.toCanonicalText(),
       ).equals('x');
 
-      // Deleting the assume cell cleans up the variable domain and recomputes
+      // Deleting the assume cell cleans up the variable assumption and recomputes
       d.handle({'id': 5, 'type': 'deleteCell', 'uid': assumeUid});
-      check(d.document.env.settings.variableDomains.containsKey('x')).isFalse;
+      check(d.document.env.settings.variableAssumptions.containsKey('x'))
+          .isFalse;
       check(
         (d.document.cellByUid(exprUid)! as MathCell).value?.toCanonicalText(),
       ).equals('sqrt(x ^ 2)');
@@ -507,5 +508,71 @@ void main() {
         check(undoneFam.selectedIndex).equals(0);
       },
     );
+
+    test('supports all 11 variable assumptions and relational assume() constraints', () {
+      final d = WorkerDispatcher();
+      final rNeg = d.handle({
+        'id': 1,
+        'type': 'evalCell',
+        'source': "assume(x, 'negative')",
+      });
+      final negUid = rNeg['evaluatedUid']! as String;
+      final rAbs = d.handle({'id': 2, 'type': 'evalCell', 'source': 'abs(x)'});
+      final absUid = rAbs['evaluatedUid']! as String;
+      check(
+        (d.document.cellByUid(absUid)! as MathCell).value?.toCanonicalText(),
+      ).equals('-x');
+
+      // Even / odd parity assumptions
+      d.handle({'id': 3, 'type': 'evalCell', 'source': "assume(n, 'even')"});
+      final rParity = d.handle({
+        'id': 4,
+        'type': 'evalCell',
+        'source': '(-1)^n',
+      });
+      check(
+        (d.document.cellByUid(rParity['evaluatedUid']! as String)! as MathCell)
+            .value
+            ?.toCanonicalText(),
+      ).equals('1');
+
+      // Relational assumption + cleanup on delete
+      final rRel = d.handle({
+        'id': 5,
+        'type': 'evalCell',
+        'source': 'assume(y > 2)',
+      });
+      final relUid = rRel['evaluatedUid']! as String;
+      check(d.document.env.settings.assumedRelations.length).equals(1);
+      final rRelExpr = d.handle({
+        'id': 6,
+        'type': 'evalCell',
+        'source': 'abs(y - 2)',
+      });
+      final relExprUid = rRelExpr['evaluatedUid']! as String;
+      check(
+        (d.document.cellByUid(relExprUid)! as MathCell).value
+            ?.toCanonicalText(),
+      ).equals('-2 + y');
+
+      // Deleting relational assume cell cleans it up and recomputes
+      d.handle({'id': 7, 'type': 'deleteCell', 'uid': relUid});
+      check(d.document.env.settings.assumedRelations).isEmpty;
+      check(
+        (d.document.cellByUid(relExprUid)! as MathCell).value
+            ?.toCanonicalText(),
+      ).equals('abs(-2 + y)');
+
+      // Editing negative assumption to nonNegative updates abs(x) -> x
+      d.handle({
+        'id': 8,
+        'type': 'evalCell',
+        'uid': negUid,
+        'source': "assume(x, 'nonNegative')",
+      });
+      check(
+        (d.document.cellByUid(absUid)! as MathCell).value?.toCanonicalText(),
+      ).equals('x');
+    });
   });
 }

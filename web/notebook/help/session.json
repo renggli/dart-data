@@ -36,16 +36,17 @@
   },
   {
     "name": "assume",
-    "summary": "Sets a domain assumption for a variable.",
-    "description": "Registers a mathematical domain property on a variable (such as positive, real, or integer) so downstream simplify, integrate, limit, and solve calls can apply domain-specific identities.",
+    "summary": "Sets a variable domain/property assumption or relational constraint.",
+    "description": "Registers any of the 11 mathematical properties (`unknown`, `complex`, `real`, `positive`, `nonNegative`, `negative`, `nonPositive`, `nonZero`, `integer`, `even`, `odd`) on a variable, or records a symbolic relational constraint (`assume(x > 2)`, `assume(x >= 0)`, `assume(x != 0)`) used by downstream simplify, integrate, limit, and solve calls.",
     "returns": "Confirmation message.",
     "parameters": [
-      { "name": "var", "kind": "positional", "required": true, "type": "symbol", "description": "Variable name to constrain." },
-      { "name": "domain", "kind": "positional", "required": true, "type": "string", "values": ["unknown", "complex", "real", "positive", "integer"], "description": "Domain property assigned to var." }
+      { "name": "target", "kind": "positional", "required": true, "type": "any", "description": "Variable symbol (when paired with `assumption`) or relational constraint such as `x > 2`." },
+      { "name": "assumption", "kind": "positional", "required": false, "type": "string", "values": ["unknown", "complex", "real", "positive", "nonNegative", "negative", "nonPositive", "nonZero", "integer", "even", "odd"], "description": "Property assigned to the target variable." }
     ],
     "examples": [
       { "code": "assume(x, 'positive')", "explanation": "Marks x > 0 so sqrt(x^2) simplifies to x." },
-      { "code": "assume(n, 'integer')", "explanation": "Marks n as an integer for trigonometric and gamma simplifications." }
+      { "code": "assume(n, 'even')", "explanation": "Marks n as an even integer so (-1)^n simplifies to 1." },
+      { "code": "assume(x > 2)", "explanation": "Adds a relational constraint x > 2 so sqrt((x - 2)^2) simplifies to x - 2." }
     ],
     "related": ["simplify", "clear", "vars"]
   },
