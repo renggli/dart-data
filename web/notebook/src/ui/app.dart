@@ -45,6 +45,7 @@ final class NotebookApp {
   late final web.HTMLButtonElement _helpBtn;
 
   String? _activeFileId;
+  String? _ephemeralTitle;
   bool _suppressAutoSave = false;
   Timer? _saveDebounceTimer;
 
@@ -75,8 +76,10 @@ final class NotebookApp {
       onOpenFile: (fileId) async {
         final entry = NotebookPersistence.findFile(fileId);
         if (entry == null) return;
+        _ephemeralTitle = null;
         _activeFileId = entry.id;
         NotebookPersistence.setActiveFileId(entry.id);
+        _clearOpenQueryParam();
         _notebookView.focusCell(null);
         await _loadSnapshot(entry.snapshot);
       },
@@ -193,31 +196,64 @@ final class NotebookApp {
     await NotebookPersistence.init();
     _initSidebars();
     final initial = NotebookPersistence.loadInitial();
+    final openPath = NotebookPersistence.parseOpenNotebookPath(
+      web.window.location.search,
+    );
+    var loadedFromOpenPath = false;
     if (initial.sharedMarkdown != null && initial.entry != null) {
       _activeFileId = initial.entry!.id;
       _notebookView.scrollToTop();
       await _client.importMarkdown(initial.sharedMarkdown!);
       final base = web.window.location.href.split('#').first;
       web.window.history.replaceState(null, '', base);
-    } else if (initial.entry != null) {
-      _activeFileId = initial.entry!.id;
-      await _loadSnapshot(initial.entry!.snapshot);
-    } else if (examples.isNotEmpty) {
-      final firstMd = await _fetchExampleMarkdown(examples.first);
-      if (firstMd != null) {
-        final entry = NotebookPersistence.createFile(
-          name: examples.first.title,
+      loadedFromOpenPath = true;
+    } else if (openPath != null) {
+      final md = await _fetchRelativeMarkdown(openPath);
+      if (md != null) {
+        final stem = openPath
+            .split('/')
+            .last
+            .replaceFirst(RegExp(r'\.md$'), '');
+        final fallbackTitle = stem.isEmpty
+            ? 'Notebook'
+            : '${stem[0].toUpperCase()}${stem.substring(1)}';
+        final title = NotebookPersistence.extractNotebookTitle(
+          md,
+          fallback: fallbackTitle,
         );
-        _activeFileId = entry.id;
+        // Ephemeral session: do not pollute localStorage files or strip URL/hash.
+        _activeFileId = null;
+        _ephemeralTitle = title;
         _notebookView.scrollToTop();
-        await _client.importMarkdown(firstMd);
+        await _client.importMarkdown(md);
+        loadedFromOpenPath = true;
+      } else {
+        showToast('Could not load notebook');
+      }
+    }
+    if (!loadedFromOpenPath) {
+      if (initial.entry != null) {
+        _activeFileId = initial.entry!.id;
+        await _loadSnapshot(initial.entry!.snapshot);
+      } else if (examples.isNotEmpty) {
+        final firstMd = await _fetchExampleMarkdown(examples.first);
+        if (firstMd != null) {
+          final entry = NotebookPersistence.createFile(
+            name: examples.first.title,
+          );
+          _activeFileId = entry.id;
+          _notebookView.scrollToTop();
+          await _client.importMarkdown(firstMd);
+        } else {
+          final entry = NotebookPersistence.createFile(
+            name: 'Untitled Notebook',
+          );
+          _activeFileId = entry.id;
+        }
       } else {
         final entry = NotebookPersistence.createFile(name: 'Untitled Notebook');
         _activeFileId = entry.id;
       }
-    } else {
-      final entry = NotebookPersistence.createFile(name: 'Untitled Notebook');
-      _activeFileId = entry.id;
     }
 
     NotebookShortcuts.attach(
@@ -243,7 +279,22 @@ final class NotebookApp {
     _notebookView
       ..render()
       ..scrollToTop();
+    final initialHash = web.window.location.hash;
+    if (loadedFromOpenPath &&
+        initialHash.length > 1 &&
+        !initialHash.startsWith('#nb=')) {
+      _notebookView.navigateToAnchor(initialHash);
+    }
     _leftSidebar.render();
+  }
+
+  void _clearOpenQueryParam() {
+    if (NotebookPersistence.parseOpenNotebookPath(web.window.location.search) ==
+        null) {
+      return;
+    }
+    final cleanUrl = web.window.location.href.split('#').first.split('?').first;
+    web.window.history.replaceState(null, '', cleanUrl);
   }
 
   Future<List<NotebookExample>> _loadExamples() async {
@@ -257,9 +308,12 @@ final class NotebookApp {
     }
   }
 
-  Future<String?> _fetchExampleMarkdown(NotebookExample ex) async {
+  Future<String?> _fetchExampleMarkdown(NotebookExample ex) =>
+      _fetchRelativeMarkdown(ex.file);
+
+  Future<String?> _fetchRelativeMarkdown(String path) async {
     try {
-      final response = await web.window.fetch(ex.file.toJS).toDart;
+      final response = await web.window.fetch(path.toJS).toDart;
       if (!response.ok) return null;
       return (await response.text().toDart).toDart;
     } on Object {
@@ -316,6 +370,8 @@ final class NotebookApp {
   }
 
   Future<void> _createNewNotebook() async {
+    _ephemeralTitle = null;
+    _clearOpenQueryParam();
     final entry = NotebookPersistence.createFile(name: 'Untitled Notebook');
     _activeFileId = entry.id;
     _notebookView.focusCell(null);
@@ -328,6 +384,8 @@ final class NotebookApp {
       showToast('Could not load example notebook');
       return;
     }
+    _ephemeralTitle = null;
+    _clearOpenQueryParam();
     if (_activeFileId != null) {
       NotebookPersistence.renameFile(_activeFileId!, ex.title);
     } else {
@@ -374,6 +432,9 @@ final class NotebookApp {
     if (_activeFileId != null) {
       final entry = NotebookPersistence.findFile(_activeFileId!);
       if (entry != null && entry.name.trim().isNotEmpty) return entry.name;
+    }
+    if (_ephemeralTitle != null && _ephemeralTitle!.trim().isNotEmpty) {
+      return _ephemeralTitle!;
     }
     return 'Notebook';
   }
@@ -597,16 +658,12 @@ final class NotebookApp {
   }
 
   String _downloadBaseName() {
-    if (_activeFileId != null) {
-      final entry = NotebookPersistence.findFile(_activeFileId!);
-      if (entry != null) {
-        final safe = entry.name
-            .toLowerCase()
-            .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
-            .replaceAll(RegExp(r'^-+|-+$'), '');
-        if (safe.isNotEmpty) return safe;
-      }
-    }
+    final name = _activeFileName();
+    final safe = name
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    if (safe.isNotEmpty) return safe;
     return 'notebook';
   }
 

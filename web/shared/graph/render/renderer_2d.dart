@@ -43,6 +43,10 @@ final class Renderer2D extends GraphRenderer {
     yMin: -5,
     yMax: 5,
   );
+  bool _userModifiedView = false;
+
+  /// Whether the user has manually panned or zoomed away from default bounds.
+  bool get isViewModified => _userModifiedView;
   Probe2D? _probe;
 
   bool _dragging = false;
@@ -79,6 +83,7 @@ final class Renderer2D extends GraphRenderer {
         const Bounds2D(xMin: -5, xMax: 5, yMin: -5, yMax: 5);
     _defaultBounds = _padBounds(computed);
     if (!preserveView) {
+      _userModifiedView = false;
       _viewBounds = _applyEqualAspect(_defaultBounds);
     }
     if (width > 1 && height > 1) {
@@ -86,10 +91,10 @@ final class Renderer2D extends GraphRenderer {
         _scheduleProgressiveRefinement();
         return;
       }
-      if (!preserveView &&
-          (_hasResamplableField ||
-              _viewBounds.xMin < computed.xMin ||
-              _viewBounds.xMax > computed.xMax)) {
+      if (_hasResamplableField ||
+          _viewBounds.xMin < computed.xMin ||
+          _viewBounds.xMax > computed.xMax ||
+          preserveView) {
         _resampleForViewport(resampleFields: _hasResamplableField);
       }
     }
@@ -101,6 +106,7 @@ final class Renderer2D extends GraphRenderer {
   @override
   void resetView() {
     _cancelRefinement();
+    _userModifiedView = false;
     _viewBounds = _applyEqualAspect(_defaultBounds);
     _staticHudDirty = true;
     if (_hasResamplableRaster) {
@@ -143,6 +149,7 @@ final class Renderer2D extends GraphRenderer {
       y2Min = _fromAxis(cv2 - halfH2, y2Scale);
       y2Max = _fromAxis(cv2 + halfH2, y2Scale);
     }
+    _userModifiedView = true;
     _viewBounds = Bounds2D(
       xMin: _fromAxis(cu - halfW, _scene.xAxis.scale),
       xMax: _fromAxis(cu + halfW, _scene.xAxis.scale),
@@ -1283,6 +1290,7 @@ void main() {
             y2Max = _fromAxis(sv2Max + dv2, y2Scale);
           }
           _cancelRefinement();
+          _userModifiedView = true;
           _viewBounds = Bounds2D(
             xMin: _fromAxis(suMin - du, _scene.xAxis.scale),
             xMax: _fromAxis(suMax - du, _scene.xAxis.scale),
@@ -1402,6 +1410,7 @@ void main() {
           y2Max = _fromAxis(anchorV2 + fy * newV2Span, y2Scale);
         }
 
+        _userModifiedView = true;
         _viewBounds = Bounds2D(
           xMin: _fromAxis(anchorU - fx * newUSpan, _scene.xAxis.scale),
           xMax: _fromAxis(anchorU + (1.0 - fx) * newUSpan, _scene.xAxis.scale),

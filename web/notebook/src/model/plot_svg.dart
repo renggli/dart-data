@@ -249,25 +249,40 @@ Scene2D buildPlotScene2D(
     );
   }
 
-  if (plot.plotKind == PlotKind.scatter2d &&
+  if ((plot.plotKind == PlotKind.scatter2d ||
+          plot.plotKind == PlotKind.stem2d) &&
       plot.xs != null &&
       plot.ys != null) {
+    final isStem = plot.plotKind == PlotKind.stem2d;
+    final allIntX =
+        isStem &&
+        plot.xs!.isNotEmpty &&
+        plot.xs!.every(
+          (x) => x.isFinite && (x - x.roundToDouble()).abs() < 1e-9,
+        );
     return Scene2D(
       datasets: [
         Function2DDataset(
-          id: 'sc0',
-          label: plot.title ?? 'Points',
+          id: isStem ? 'st0' : 'sc0',
+          label: plot.title ?? (isStem ? 'PMF' : 'Points'),
           xs: plot.xs!,
           ys: plot.ys!,
           color: palette[0],
-          mode: CurveRenderMode.scatter,
+          mode: isStem ? CurveRenderMode.stem : CurveRenderMode.scatter,
         ),
       ],
       xAxis: AxisConfig(
         label: plot.variable,
+        min: isStem ? plot.minX : null,
+        max: isStem ? plot.maxX : null,
+        isInteger: allIntX,
         scale: plot.logX ? AxisScale.log10 : AxisScale.linear,
       ),
-      yAxis: AxisConfig(scale: plot.logY ? AxisScale.log10 : AxisScale.linear),
+      yAxis: AxisConfig(
+        min: plot.minY ?? (isStem ? 0.0 : null),
+        max: plot.maxY,
+        scale: plot.logY ? AxisScale.log10 : AxisScale.linear,
+      ),
       showGrid: plot.showGrid,
     );
   }
@@ -660,6 +675,28 @@ void _writeFunction2DSvg(
         '    <circle cx="${_f(mapX(x))}" cy="${_f(mapY(y))}" r="3.5" '
         'fill="${ds.color}" fill-opacity="0.85" stroke="#ffffff" stroke-width="0.8"/>',
       );
+    }
+    return;
+  }
+
+  if (ds.mode == CurveRenderMode.stem) {
+    final yBase = math.min(plotBottom, mapY(0.0));
+    for (var i = 0; i < n; i++) {
+      final x = ds.xs[i];
+      final y = ds.ys[i];
+      if (!x.isFinite || !y.isFinite) continue;
+      if ((xLog && x <= 0) || (yLog && y <= 0)) continue;
+      final px = mapX(x);
+      final py = mapY(y);
+      buf
+        ..writeln(
+          '    <line x1="${_f(px)}" y1="${_f(yBase)}" x2="${_f(px)}" y2="${_f(py)}" '
+          'stroke="${ds.color}" stroke-width="${_f(ds.width)}" stroke-linecap="round"/>',
+        )
+        ..writeln(
+          '    <circle cx="${_f(px)}" cy="${_f(py)}" r="3.6" '
+          'fill="${ds.color}" stroke="#ffffff" stroke-width="0.9"/>',
+        );
     }
     return;
   }
@@ -1091,10 +1128,13 @@ Bounds2D _computePaddedBounds2D(Scene2D scene, double plotW, double plotH) {
     if (scene.yAxis.min == null || scene.yAxis.max == null) {
       final pad = (yMax - yMin) * 0.06;
       if (scene.yAxis.min == null) {
-        final isHist = scene.datasets.any(
-          (d) => d is Function2DDataset && d.mode == CurveRenderMode.histogram,
+        final isZeroBaseline = scene.datasets.any(
+          (d) =>
+              d is Function2DDataset &&
+              (d.mode == CurveRenderMode.histogram ||
+                  d.mode == CurveRenderMode.stem),
         );
-        yMin = isHist ? math.min(0.0, yMin) : yMin - pad;
+        yMin = isZeroBaseline ? math.min(0.0, yMin) : yMin - pad;
       }
       if (scene.yAxis.max == null) yMax += pad;
     }

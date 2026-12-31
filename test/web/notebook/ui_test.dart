@@ -366,6 +366,16 @@ void main() {
           check(extLink.target).equals('_blank');
           check(extLink.rel).equals('noopener noreferrer');
 
+          // Clicking a resolved interpolation pill copies without entering edit mode.
+          await client.insertMarkdown('Result is {{r[1]}}');
+          view.render();
+          final interpPill =
+              view.root.querySelector('.nb-interp[data-nb-copy]')!
+                  as web.HTMLElement;
+          check(interpPill.getAttribute('data-nb-copy')).isNotNull();
+          interpPill.click();
+          check(view.focusedUid).isNull;
+
           // Navigating to a heading inside a currently-edited Markdown cell
           // renders unsaved draft headings immediately before anchor lookup.
           final detailsUid = client.document.cells[2].uid;
@@ -415,6 +425,63 @@ void main() {
       await NotebookPersistence.flush();
       check(NotebookPersistence.findFile(entry.id)).isNull;
       await NotebookPersistence.clearAll();
+    });
+
+    test('parseOpenNotebookPath allows only safe relative .md paths', () {
+      check(
+        NotebookPersistence.parseOpenNotebookPath(
+          '?open=apps/distributions.md',
+        ),
+      ).equals('apps/distributions.md');
+      check(
+        NotebookPersistence.parseOpenNotebookPath(
+          'open=apps/expressions.md&foo=1',
+        ),
+      ).equals('apps/expressions.md');
+      check(
+        NotebookPersistence.parseOpenNotebookPath('?open=standalone_demo-1.md'),
+      ).equals('standalone_demo-1.md');
+
+      for (final bad in [
+        '',
+        '?',
+        '?other=apps/distributions.md',
+        '?open=',
+        '?open=../secret.md',
+        '?open=apps/../secret.md',
+        '?open=/abs/path.md',
+        '?open=https://evil.example/a.md',
+        r'?open=apps\distributions.md',
+        '?open=apps/distributions.txt',
+        '?open=apps/distributions.md%3Fx=1',
+        '?open=apps/dir%20name.md',
+      ]) {
+        check(
+          NotebookPersistence.parseOpenNotebookPath(bad),
+          because: 'Expected null for $bad',
+        ).isNull;
+      }
+    });
+
+    test('extractNotebookTitle ignores fenced blocks and falls back', () {
+      check(
+        NotebookPersistence.extractNotebookTitle(
+          '```math\n# comment\n```\n\n# Real Title\n\nBody',
+          fallback: 'Fallback',
+        ),
+      ).equals('Real Title');
+      check(
+        NotebookPersistence.extractNotebookTitle(
+          '## Only H2\n\nBody',
+          fallback: 'Fallback',
+        ),
+      ).equals('Fallback');
+      check(
+        NotebookPersistence.extractNotebookTitle(
+          '```\n# Inside fence\n```',
+          fallback: 'Fallback',
+        ),
+      ).equals('Fallback');
     });
   });
 

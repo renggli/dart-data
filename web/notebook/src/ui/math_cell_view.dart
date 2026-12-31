@@ -133,6 +133,8 @@ final class MathCellView {
 
     root.id = 'r${cell.id}';
     root.classList.toggle('stale', cell.stale);
+    root.classList.toggle('nb-hide-input', cell.hideInput);
+    root.classList.toggle('nb-cell-silent', cell.silent);
     _staleBtn.style.display = cell.stale ? 'inline-flex' : 'none';
     _badge
       ..textContent = 'r[${cell.id}]'
@@ -194,6 +196,8 @@ final class MathCellView {
       'nb-cell-math',
       if (isFocused) 'focused',
       if (cell.stale) 'stale',
+      if (cell.hideInput) 'nb-hide-input',
+      if (cell.silent) 'nb-cell-silent',
     ];
     root = createDiv(className: classes.join(' '))
       ..id = 'r${cell.id}'
@@ -254,7 +258,9 @@ final class MathCellView {
       final pre = (web.document.createElement('pre') as web.HTMLPreElement)
         ..className = 'nb-math-code-rest'
         ..innerHTML =
-            (cell.source.trim().isEmpty
+            (cell.silent
+                    ? '<span class="tok-comment">Silent setup cell (r[${cell.id}]) — click to inspect</span>'
+                    : cell.source.trim().isEmpty
                     ? '<span class="tok-comment">Empty math cell — click to edit</span>'
                     : SyntaxHighlighter.highlightMathHtml(
                         cell.source,

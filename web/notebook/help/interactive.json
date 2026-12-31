@@ -23,7 +23,8 @@
     "returns": "Interactive `InputValue` control exposing its evaluated value.",
     "parameters": [
       { "name": "default", "kind": "positional", "required": false, "type": "any", "description": "Initial expression or value (defaults to 0)." },
-      { "name": "label", "kind": "named", "required": false, "type": "string", "description": "Display label shown beside the input box." }
+      { "name": "label", "kind": "named", "required": false, "type": "string", "description": "Display label shown beside the input box." },
+      { "name": "simplify", "kind": "named", "required": false, "type": "boolean", "default": "true", "description": "When `false`, preserves the parsed AST without auto-simplification." }
     ],
     "examples": [
       { "code": "b := input(pi, label: 'value: b')", "explanation": "Creates a formula box prefilled with pi." },

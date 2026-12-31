@@ -1327,6 +1327,40 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
   min-height: 22px;
 }
 
+.nb-cell-math.nb-hide-input:not(.focused) .nb-math-input-slot {
+  display: none;
+}
+
+.nb-cell-math.nb-hide-input:not(.focused) .nb-cell-row {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  z-index: 4;
+}
+
+.nb-cell-math.nb-cell-silent:not(.focused) {
+  padding-top: 2px;
+  padding-bottom: 2px;
+  opacity: 0.45;
+  transition: opacity 0.15s ease;
+}
+
+.nb-cell-math.nb-cell-silent:not(.focused):hover {
+  opacity: 0.9;
+}
+
+.nb-cell-math.nb-cell-silent:not(.focused) .nb-math-input-slot {
+  display: block;
+}
+
+.nb-cell-math.nb-cell-silent:not(.focused) .nb-cell-row {
+  position: static;
+}
+
+.nb-cell-math.nb-cell-silent:not(.focused) .nb-math-output {
+  display: none !important;
+}
+
 .nb-cell-controls {
   position: relative;
   display: flex;
@@ -1778,6 +1812,16 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
   border: 1px solid rgba(96, 165, 250, 0.14);
   padding: 1px 5px;
   border-radius: 5px;
+}
+
+.nb-interp[data-nb-copy] {
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.nb-interp[data-nb-copy]:hover {
+  background: rgba(96, 165, 250, 0.16);
+  border-color: rgba(96, 165, 250, 0.34);
 }
 
 [data-theme="light"] .nb-interp {

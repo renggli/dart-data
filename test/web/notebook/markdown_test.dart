@@ -586,6 +586,170 @@ diff(sin(x), x)
     );
 
     test(
+      'standalone app prototype notebooks evaluate cleanly across all controls',
+      testOn: 'vm',
+      () {
+        final rawExamplesJson = File('web/notebook/examples.json')
+            .readAsStringSync();
+        final examples = NotebookExample.parseJson(rawExamplesJson);
+        final examplePaths = {for (final ex in examples) ex.file};
+        const appFiles = ['apps/distributions.md', 'apps/expressions.md'];
+
+        for (final relPath in appFiles) {
+          check(
+            examplePaths.contains(relPath),
+            because: '$relPath must not be registered in examples.json',
+          ).isFalse;
+          check(
+            relPath.startsWith('examples/'),
+            because: '$relPath must not live under examples/',
+          ).isFalse;
+
+          final mdFile = File('web/notebook/$relPath');
+          check(
+            mdFile.existsSync(),
+            because: 'Missing prototype notebook $relPath',
+          ).isTrue;
+          final markdown = mdFile.readAsStringSync();
+
+          // Determine maximum option count across all selects in the file.
+          var maxOptions = 0;
+          {
+            final doc = NotebookDocument()..loadFromMarkdown(markdown);
+            final evaluator = NotebookEvaluator(env: doc.env);
+            for (final cell in doc.cells) {
+              if (cell is! MathCell) continue;
+              final res = evaluator.evaluate(
+                cell.source,
+                lookupResult: doc.lookupResult,
+                currentMathId: cell.id,
+              );
+              cell
+                ..value = res.value
+                ..assignedSymbol = res.assignedSymbol
+                ..definedFunction = res.definedFunction;
+              if (res.value case final SelectValue sel) {
+                if (sel.options.length > maxOptions) {
+                  maxOptions = sel.options.length;
+                }
+              }
+            }
+          }
+
+          void verifyPass(
+            String label,
+            Map<String, Object?> Function(ControlValue c) pickOverride,
+          ) {
+            final doc = NotebookDocument()..loadFromMarkdown(markdown);
+            final evaluator = NotebookEvaluator(env: doc.env);
+            for (final cell in doc.cells) {
+              if (cell is MathCell) {
+                final initial = evaluator.evaluate(
+                  cell.source,
+                  lookupResult: doc.lookupResult,
+                  currentMathId: cell.id,
+                );
+                final overrides = <String, Object?>{};
+                void collect(CalcValue v) {
+                  if (v is ControlGroupValue) {
+                    for (final child in v.controls) {
+                      overrides.addAll(pickOverride(child));
+                    }
+                  } else if (v is ControlValue) {
+                    overrides.addAll(pickOverride(v));
+                  }
+                }
+
+                collect(initial.value);
+                final res = overrides.isEmpty
+                    ? initial
+                    : evaluator.evaluate(
+                        cell.source,
+                        lookupResult: doc.lookupResult,
+                        currentMathId: cell.id,
+                        controlOverrides: overrides,
+                      );
+                cell
+                  ..value = res.value
+                  ..assignedSymbol = res.assignedSymbol
+                  ..definedFunction = res.definedFunction;
+                check(
+                  res.value is ErrorValue,
+                  because: '$relPath [$label]: ${cell.source} (${res.value})',
+                ).isFalse;
+                if (res.value case final PlotValue plot) {
+                  _verifyPlotClean(plot, '$relPath [$label]: ${cell.source}');
+                }
+              } else if (cell is MarkdownCell) {
+                final html = MarkdownRenderer.renderToHtml(cell.source, doc);
+                check(
+                  html.contains('nb-math-fallback'),
+                  because:
+                      '$relPath [$label] MathML fallback in: ${cell.source}',
+                ).isFalse;
+                check(
+                  html.contains('nb-interp-missing'),
+                  because:
+                      '$relPath [$label] missing interp in: ${cell.source}',
+                ).isFalse;
+                for (final target in MarkdownParser.extractInterpolations(
+                  cell.source,
+                )) {
+                  final interpVal = NotebookEvaluator.evaluateInterpolation(
+                    target,
+                    doc,
+                  );
+                  check(
+                    interpVal,
+                    because: '$relPath [$label] unresolved {{$target}}',
+                  ).isNotNull();
+                  check(
+                    interpVal is ErrorValue || interpVal is PlotValue,
+                    because:
+                        '$relPath [$label] invalid {{$target}} -> $interpVal',
+                  ).isFalse;
+                }
+              }
+            }
+          }
+
+          verifyPass('default', (_) => const {});
+          verifyPass(
+            'min',
+            (c) => switch (c) {
+              SliderValue(:final key, :final min) => {key: min},
+              ToggleValue(:final key) => {key: false},
+              SelectValue(:final key) => {key: 0},
+              InputValue() => const {},
+            },
+          );
+          verifyPass(
+            'max',
+            (c) => switch (c) {
+              SliderValue(:final key, :final max) => {key: max},
+              ToggleValue(:final key) => {key: true},
+              SelectValue(:final key, :final options) => {
+                key: options.length - 1,
+              },
+              InputValue() => const {},
+            },
+          );
+          for (var optIdx = 0; optIdx < maxOptions; optIdx++) {
+            verifyPass(
+              'select-$optIdx',
+              (c) => switch (c) {
+                SelectValue(:final key, :final options)
+                    when optIdx < options.length =>
+                  {key: optIdx},
+                _ => const {},
+              },
+            );
+          }
+        }
+      },
+    );
+
+    test(
       'curated notebook mathematical identities simplify as advertised',
       testOn: 'vm',
       () {

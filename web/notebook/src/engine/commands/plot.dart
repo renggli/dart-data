@@ -730,7 +730,7 @@ void _validatePlot(
         expr.toVectorFunction([xVar, yVar ?? 'y']);
       case PlotKind.vectorField3d:
         expr.toVectorFunction([xVar, yVar ?? 'y', zVar ?? 'z']);
-      case PlotKind.scatter2d || PlotKind.histogram2d:
+      case PlotKind.scatter2d || PlotKind.stem2d || PlotKind.histogram2d:
         break;
     }
   }
@@ -803,7 +803,7 @@ PlotValue _plotDistributions(
         maxY: yRange?.end ?? (yMax > 0 ? yMax * 1.15 : 1.0),
         title: args.stringOrNull('title') ?? dist.toCanonicalText(),
         showGrid: args.boolVal('grid', fallback: true),
-        plotKind: PlotKind.scatter2d,
+        plotKind: PlotKind.stem2d,
         xs: xs,
         ys: ys,
         logX: args.stringVal('xscale') == 'log',

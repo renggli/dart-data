@@ -56,16 +56,25 @@ final List<Command> interactiveCommands = [
     category: CommandCategory.interactive,
     signature: const FunctionSignature(
       positional: [ParamSpec.optional('default', type: ParamType.any)],
-      named: [ParamSpec.named('label', type: ParamType.string)],
+      named: [
+        ParamSpec.named('label', type: ParamType.string),
+        ParamSpec.named(
+          'simplify',
+          type: ParamType.boolean,
+          defaultValue: true,
+        ),
+      ],
     ),
     preserveForm: true,
     doc: 'Creates an interactive formula input box whose parsed expression or numeric value updates dependent cells live.',
     examples: [
       "b := input(pi, label: 'value: b')",
       "f := input(sin(x), label: 'formula')",
+      "f := input((x - 1) * (x + 1), label: 'raw', simplify: false)",
     ],
     run: (args, ctx) {
       final rawDefault = args.raw('default');
+      final shouldSimplify = args.boolVal('simplify', fallback: true);
       final CalcValue defaultEval;
       if (rawDefault == null) {
         defaultEval = ExprValue(IntegerNumber.zero);
@@ -78,8 +87,9 @@ final List<Command> interactiveCommands = [
       } else {
         defaultEval = ExprValue(IntegerNumber.zero);
       }
-      final simplified =
-          (ctx.env.settings.autoSimplify &&
+      final evaluated =
+          (shouldSimplify &&
+              ctx.env.settings.autoSimplify &&
               defaultEval is ExprValue &&
               defaultEval.expr is! Relational)
           ? ExprValue(defaultEval.expr.simplify(assumptions: ctx.assumptions))
@@ -89,7 +99,8 @@ final List<Command> interactiveCommands = [
         key: '',
         defaultSource: defaultSrc,
         source: defaultSrc,
-        evaluated: simplified,
+        evaluated: evaluated,
+        simplify: shouldSimplify,
         label: args.stringOrNull('label'),
       );
     },

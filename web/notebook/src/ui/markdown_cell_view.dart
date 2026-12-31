@@ -2,6 +2,7 @@ import 'dart:js_interop';
 
 import 'package:web/web.dart' as web;
 
+import '../../../shared/utils.dart';
 import '../engine/commands.dart';
 import '../model/notebook.dart';
 import 'cell_menu.dart';
@@ -179,7 +180,19 @@ final class MarkdownCellView {
     prose.onclick = ((web.MouseEvent e) {
       final target = e.target;
       if (target.isA<web.Element>()) {
-        final anchor = (target as web.Element).closest('a');
+        final el = target as web.Element;
+        final interp = el.closest('.nb-interp[data-nb-copy]');
+        if (interp != null) {
+          final text = interp.getAttribute('data-nb-copy');
+          if (text != null) {
+            e.preventDefault();
+            e.stopPropagation();
+            copyToClipboard(text);
+            showCopyToast(text);
+            return;
+          }
+        }
+        final anchor = el.closest('a');
         if (anchor != null) {
           final internal = anchor.getAttribute('data-nb-anchor');
           if (internal != null) {

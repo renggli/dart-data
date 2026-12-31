@@ -395,6 +395,7 @@ final class NotebookEvaluator implements EvaluatorContext {
             resolveRef: resolveRef,
             referencedSymbols: referencedSymbols,
             onPreserveForm: onPreserveForm,
+            simplify: raw.simplify,
           );
           return raw.copyWith(
             key: key,
@@ -436,6 +437,7 @@ final class NotebookEvaluator implements EvaluatorContext {
     required CalcValue Function(int index, int offset) resolveRef,
     required Set<String> referencedSymbols,
     required void Function() onPreserveForm,
+    bool simplify = true,
   }) {
     final trimmed = rawSource.trim();
     if (trimmed.isEmpty) {
@@ -460,10 +462,11 @@ final class NotebookEvaluator implements EvaluatorContext {
           'Nested controls are not supported inside input()',
         );
       }
-      if (env.settings.approxMode && evaluated is ExprValue) {
+      if (simplify && env.settings.approxMode && evaluated is ExprValue) {
         return ExprValue(evaluated.expr.approximate());
       }
-      if (env.settings.autoSimplify &&
+      if (simplify &&
+          env.settings.autoSimplify &&
           evaluated is ExprValue &&
           evaluated.expr is! Relational) {
         return ExprValue(evaluated.expr.simplify(assumptions: assumptions));

@@ -35,11 +35,20 @@ abstract final class NotebookExporter {
             headingSlugCounts: slugCounts,
           );
           body.writeln('<section class="cell-md">$rendered</section>');
-        case MathCell(:final id, :final source, :final value):
+        case MathCell(
+          :final id,
+          :final source,
+          :final value,
+          :final hideInput,
+          :final silent,
+        ):
+          if (silent) continue;
           body.writeln('<section id="r$id" class="cell-math">');
-          body.writeln(
-            '<pre class="input"><span class="id">r[$id]</span><code>${escapeHtml(source)}</code></pre>',
-          );
+          if (!hideInput) {
+            body.writeln(
+              '<pre class="input"><span class="id">r[$id]</span><code>${escapeHtml(source)}</code></pre>',
+            );
+          }
           if (value != null && !(value is InfoValue && value.message.isEmpty)) {
             body.writeln(
               '<div class="output">${_htmlOutput(value, clipIdPrefix: 'nb-plot-r$id')}</div>',
@@ -108,13 +117,23 @@ ${body.toString().trimRight()}
               )
               ..writeln();
           }
-        case MathCell(:final id, :final source, :final value):
+        case MathCell(
+          :final id,
+          :final source,
+          :final value,
+          :final hideInput,
+          :final silent,
+        ):
+          if (silent) continue;
           buf
             ..writeln('% r[$id]')
-            ..writeln('\\label{r$id}')
-            ..writeln(r'\begin{verbatim}')
-            ..writeln(source.trim())
-            ..writeln(r'\end{verbatim}');
+            ..writeln('\\label{r$id}');
+          if (!hideInput) {
+            buf
+              ..writeln(r'\begin{verbatim}')
+              ..writeln(source.trim())
+              ..writeln(r'\end{verbatim}');
+          }
           if (value != null &&
               value is! PlotValue &&
               value is! ErrorValue &&

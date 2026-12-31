@@ -92,6 +92,8 @@ final class MathCell extends NotebookCell {
     Map<String, Object?>? controlValues,
     this.stale = false,
     this.preserveForm = false,
+    this.hideInput = false,
+    this.silent = false,
   }) : assignedSymbols = assignedSymbols ?? {?assignedSymbol},
        definedFunctions = definedFunctions ?? {?definedFunction},
        assumedDomains = assumedDomains ?? {},
@@ -136,6 +138,8 @@ final class MathCell extends NotebookCell {
       controlValues: Map<String, Object?>.of(rawControls),
       stale: json['stale'] as bool? ?? false,
       preserveForm: json['preserveForm'] as bool? ?? false,
+      hideInput: json['hideInput'] as bool? ?? false,
+      silent: json['silent'] as bool? ?? false,
     );
   }
 
@@ -149,6 +153,8 @@ final class MathCell extends NotebookCell {
   Map<String, Object?> controlValues;
   bool stale;
   bool preserveForm;
+  bool hideInput;
+  bool silent;
 
   String? get assignedSymbol => assignedSymbols.firstOrNull;
   set assignedSymbol(String? name) => assignedSymbols = {?name};
@@ -175,6 +181,8 @@ final class MathCell extends NotebookCell {
     if (controlValues.isNotEmpty) 'controlValues': controlValues,
     'stale': stale,
     'preserveForm': preserveForm,
+    if (hideInput) 'hideInput': true,
+    if (silent) 'silent': true,
   };
 }
 
@@ -222,8 +230,19 @@ final class NotebookDocument {
   /// Looks up a result value for `r[id]` from live [MathCell]s or tombstones.
   CalcValue? lookupResult(int id) => mathCellById(id)?.value ?? _tombstones[id];
 
-  MathCell insertMathCell(String source, {int? index}) {
-    final cell = MathCell(uid: _allocUid(), source: source, id: _allocMathId());
+  MathCell insertMathCell(
+    String source, {
+    int? index,
+    bool hideInput = false,
+    bool silent = false,
+  }) {
+    final cell = MathCell(
+      uid: _allocUid(),
+      source: source,
+      id: _allocMathId(),
+      hideInput: hideInput,
+      silent: silent,
+    );
     final at = index == null ? cells.length : index.clamp(0, cells.length);
     cells.insert(at, cell);
     return cell;
@@ -336,8 +355,12 @@ final class NotebookDocument {
         case MarkdownCell(:final source):
           final trimmed = source.trim();
           if (trimmed.isNotEmpty) parts.add(trimmed);
-        case MathCell(:final source):
-          parts.add('```math\n${source.trim()}\n```');
+        case MathCell(:final source, :final hideInput, :final silent):
+          final mods = <String>[
+            if (silent) 'silent' else if (hideInput) 'hide',
+          ];
+          final info = mods.isEmpty ? 'math' : 'math ${mods.join(' ')}';
+          parts.add('```$info\n${source.trim()}\n```');
       }
     }
     return parts.join('\n\n');
@@ -383,8 +406,15 @@ final class NotebookDocument {
         i++;
         continue;
       }
-      if (trimmed == '```math') {
+      final mathFence = _mathFencePattern.firstMatch(trimmed);
+      if (mathFence != null) {
         flushMarkdown();
+        final rawMods = mathFence.group(1)?.trim() ?? '';
+        final modSet = rawMods.isEmpty
+            ? const <String>{}
+            : rawMods.split(RegExp(r'\s+')).toSet();
+        final isSilent = modSet.contains('silent');
+        final isHide = isSilent || modSet.contains('hide');
         i++;
         final mathLines = <String>[];
         while (i < lines.length && lines[i].trim() != '```') {
@@ -394,7 +424,7 @@ final class NotebookDocument {
         if (i < lines.length) i++; // consume closing ```
         final code = mathLines.join('\n').trim();
         if (code.isNotEmpty) {
-          insertMathCell(code);
+          insertMathCell(code, hideInput: isHide, silent: isSilent);
         }
         continue;
       }
@@ -491,4 +521,5 @@ final class NotebookDocument {
   }
 
   static final RegExp _atxHeadingPattern = RegExp(r'^#{1,6}\s+');
+  static final RegExp _mathFencePattern = RegExp(r'^```math(?:\s+(.*))?$');
 }

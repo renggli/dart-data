@@ -145,6 +145,10 @@ class GraphWidget {
   JSFunction? _onDocPointerDownJs;
   JSFunction? _onDocKeyDownJs;
 
+  /// Whether the active 2D view has been manually panned or zoomed.
+  bool get isViewModified =>
+      _renderer is Renderer2D && (_renderer! as Renderer2D).isViewModified;
+
   /// Updates the widget with a new 2D [scene].
   void setScene2D(Scene2D scene, {bool preserveView = false}) {
     _scene2d = scene;

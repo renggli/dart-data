@@ -1067,7 +1067,7 @@ void main() {
 
       final pBinom = eval.evaluate('plot(BinomialDistribution(10, 0.4))').value;
       check(pBinom).isA<PlotValue>();
-      check((pBinom as PlotValue).plotKind).equals(PlotKind.scatter2d);
+      check((pBinom as PlotValue).plotKind).equals(PlotKind.stem2d);
 
       // Deterministic seeded sampling & fitting round-trip
       final s1 = eval
@@ -1277,7 +1277,7 @@ void main() {
       // Degenerate distribution plotting and symbolic CDF/survival
       final pDeg = eval.evaluate('plot(DegenerateDistribution(3))').value;
       check(pDeg).isA<PlotValue>();
-      check((pDeg as PlotValue).plotKind).equals(PlotKind.scatter2d);
+      check((pDeg as PlotValue).plotKind).equals(PlotKind.stem2d);
       check(pDeg.xs).isNotNull().deepEquals([3.0]);
       check(pDeg.ys).isNotNull().deepEquals([1.0]);
       check(
@@ -1292,7 +1292,7 @@ void main() {
       final pOut =
           eval.evaluate('plot(BinomialDistribution(10, 0.4), x: 20..30)').value
               as PlotValue;
-      check(pOut.plotKind).equals(PlotKind.scatter2d);
+      check(pOut.plotKind).equals(PlotKind.stem2d);
       check(pOut.xs).isNotNull().isNotEmpty;
       check(pOut.ys).isNotNull().isNotEmpty;
       for (final y in pOut.ys!) {
@@ -1469,5 +1469,27 @@ void main() {
         check(eval.evaluate('sum(k, k, 1..n)').value).isA<ExprValue>();
       },
     );
+
+    test('input(..., simplify: false) preserves unsimplified AST initially and on edit', () {
+      final eval = NotebookEvaluator();
+      final rawRes = eval.evaluate(
+        'f := input((x^2 - 1)/(x - 1), simplify: false)',
+      );
+      final ctrl = rawRes.value as InputValue;
+      check(ctrl.simplify).isFalse;
+      check(ctrl.unwrapped.toCanonicalText()).contains('x ^ 2');
+
+      final edited = eval.evaluate(
+        'f := input((x^2 - 1)/(x - 1), simplify: false)',
+        controlOverrides: {'f': 'sin(x)^2 + cos(x)^2'},
+      );
+      final editedCtrl = edited.value as InputValue;
+      check(editedCtrl.unwrapped.toCanonicalText()).contains('sin(x)');
+
+      final simplifiedRes = eval.evaluate('g := input(sin(x)^2 + cos(x)^2)');
+      final simplifiedCtrl = simplifiedRes.value as InputValue;
+      check(simplifiedCtrl.simplify).isTrue;
+      check(simplifiedCtrl.unwrapped.toCanonicalText()).equals('1');
+    });
   });
 }

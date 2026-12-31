@@ -141,6 +141,7 @@ Map<String, Object?> valueToJson(CalcValue value) => switch (value) {
     :final defaultSource,
     :final source,
     :final evaluated,
+    :final simplify,
   ) =>
     {
       'type': 'input',
@@ -150,6 +151,7 @@ Map<String, Object?> valueToJson(CalcValue value) => switch (value) {
       'defaultSource': defaultSource,
       'source': source,
       'evaluated': valueToJson(evaluated),
+      if (!simplify) 'simplify': false,
     },
   ToggleValue(
     :final key,
@@ -354,6 +356,7 @@ CalcValue valueFromJson(Map<String, Object?> json) {
         defaultSource: json['defaultSource']! as String,
         source: json['source']! as String,
         evaluated: valueFromJson(json['evaluated']! as Map<String, Object?>),
+        simplify: json['simplify'] as bool? ?? true,
       );
     case 'toggle':
       return ToggleValue(

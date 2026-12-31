@@ -10,6 +10,7 @@ import '../../../web/notebook/src/model/notebook.dart';
 import '../../../web/notebook/src/model/plot_svg.dart';
 import '../../../web/notebook/src/model/serialization.dart';
 import '../../../web/notebook/src/model/value.dart';
+import '../../../web/shared/graph/model/dataset_2d.dart';
 
 void main() {
   group('NotebookDocument', () {
@@ -310,5 +311,73 @@ Follow-up prose.
       check(matFmt.mathMl).contains('&#x22EF;');
       check(matFmt.meta).equals('Matrix · 15 × 15');
     });
+
+    test('round-trips math fence hide and silent modifiers across Markdown, JSON, and export', () {
+      const md = '''
+# Demo
+
+```math silent
+a := 2
+```
+
+```math hide
+plot(sin(a*x), x, x: 0..pi)
+```
+
+```math
+a + 1
+```
+''';
+      final doc = NotebookDocument()..loadFromMarkdown(md);
+      final eval = NotebookEvaluator(env: doc.env);
+      for (final cell in doc.cells) {
+        if (cell is MathCell) {
+          cell.value = eval.evaluate(cell.source).value;
+        }
+      }
+      final mathCells = doc.cells.whereType<MathCell>().toList();
+      check(mathCells[0].silent).isTrue;
+      check(mathCells[0].hideInput).isTrue;
+      check(mathCells[1].silent).isFalse;
+      check(mathCells[1].hideInput).isTrue;
+      check(mathCells[2].silent).isFalse;
+      check(mathCells[2].hideInput).isFalse;
+
+      final exportedMd = doc.toMarkdown();
+      check(exportedMd).contains('```math silent\na := 2\n```');
+      check(exportedMd).contains('```math hide\nplot(sin(a*x)');
+
+      final restored = NotebookDocument()..loadFromJson(doc.toJson());
+      final restoredMath = restored.cells.whereType<MathCell>().toList();
+      check(restoredMath[0].silent).isTrue;
+      check(restoredMath[1].hideInput).isTrue;
+
+      final html = NotebookExporter.toHtml(doc, title: 'Mods');
+      check(html.contains('a := 2')).isFalse;
+      check(html.contains('plot(sin(a*x)')).isFalse;
+      check(html).contains('<figure class="output-plot">');
+      check(html).contains('a + 1');
+    });
+
+    test(
+      'renders discrete distribution PMFs as stem plots with integer X-ticks',
+      () {
+        final eval = NotebookEvaluator();
+        final plot =
+            eval.evaluate('plot(BinomialDistribution(6, 0.4))').value
+                as PlotValue;
+        check(plot.plotKind).equals(PlotKind.stem2d);
+
+        final scene = buildPlotScene2D(plot);
+        check(scene.xAxis.isInteger).isTrue;
+        check(scene.datasets.length).equals(1);
+        final ds = scene.datasets.first as Function2DDataset;
+        check(ds.mode).equals(CurveRenderMode.stem);
+
+        final svg = renderPlotToSvg(plot);
+        check(svg).contains('<line x1=');
+        check(svg).contains('<circle cx=');
+      },
+    );
   });
 }

@@ -273,9 +273,58 @@ final class NotebookPersistence {
     return (entry: active, fromShareUrl: false, sharedMarkdown: null);
   }
 
+  static final RegExp _safeOpenPathRe = RegExp(
+    r'^[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*\.md$',
+  );
+  static final RegExp _fenceRe = RegExp(r'^```');
+  static final RegExp _h1Re = RegExp(r'^#\s+(.+)$');
+
+  /// Parses and validates a same-origin relative `.md` path from a URL query
+  /// string (`?open=apps/distributions.md`).
+  ///
+  /// Returns `null` when missing, empty, or containing disallowed characters,
+  /// schemes, leading slashes, or traversal segments (`..`).
+  static String? parseOpenNotebookPath(String search) {
+    final query = search.startsWith('?') ? search.substring(1) : search;
+    if (query.isEmpty) return null;
+    final Map<String, String> params;
+    try {
+      params = Uri.splitQueryString(query);
+    } on FormatException {
+      return null;
+    }
+    final raw = params['open']?.trim();
+    if (raw == null || raw.isEmpty) return null;
+    if (!_safeOpenPathRe.hasMatch(raw)) return null;
+    return raw;
+  }
+
+  /// Extracts the first top-level `# Heading` title from [markdown], ignoring
+  /// lines inside fenced code blocks.
+  static String extractNotebookTitle(
+    String markdown, {
+    required String fallback,
+  }) {
+    var inFence = false;
+    for (final line in markdown.split('\n')) {
+      final trimmed = line.trim();
+      if (_fenceRe.hasMatch(trimmed)) {
+        inFence = !inFence;
+        continue;
+      }
+      if (inFence) continue;
+      final match = _h1Re.firstMatch(trimmed);
+      if (match != null) {
+        final title = match.group(1)!.trim();
+        if (title.isNotEmpty) return title;
+      }
+    }
+    return fallback;
+  }
+
   static String buildShareUrl(NotebookDocument doc) {
     final encoded = Uri.encodeComponent(doc.toMarkdown());
-    final base = web.window.location.href.split('#').first;
+    final base = web.window.location.href.split('#').first.split('?').first;
     return '$base$_hashPrefix$encoded';
   }
 

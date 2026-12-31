@@ -58,6 +58,7 @@ final class PlotView {
       return false;
     }
     if (nextPlot == plot) return true;
+    final prevPlot = plot;
     final prevHeight = plot.height;
     plot = nextPlot;
     if (nextPlot.height != prevHeight && nextPlot.height != null) {
@@ -68,7 +69,17 @@ final class PlotView {
       _widget.setScene3D(scene3d, preserveView: true);
     } else {
       final scene2d = buildPlotScene2D(nextPlot);
-      _widget.setScene2D(scene2d, preserveView: false);
+      final sameDomain =
+          nextPlot.minX == prevPlot.minX &&
+          nextPlot.maxX == prevPlot.maxX &&
+          nextPlot.minY == prevPlot.minY &&
+          nextPlot.maxY == prevPlot.maxY &&
+          nextPlot.logX == prevPlot.logX &&
+          nextPlot.logY == prevPlot.logY;
+      _widget.setScene2D(
+        scene2d,
+        preserveView: sameDomain && _widget.isViewModified,
+      );
     }
     return true;
   }

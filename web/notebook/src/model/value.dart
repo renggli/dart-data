@@ -499,6 +499,7 @@ enum PlotKind {
   vectorField2d,
   heatmap2d,
   scatter2d,
+  stem2d,
   histogram2d,
   surface3d,
   complex3d,
@@ -601,6 +602,8 @@ final class PlotValue extends CalcValue {
       case PlotKind.heatmap2d when expressions.isNotEmpty:
         return 'heatmap(${expressions.first}, $variable, ${yVariable ?? 'y'}, x: ${fmtBound(minX)}..${fmtBound(maxX)}, y: ${fmtBound(y0)}..${fmtBound(y1)})';
       case PlotKind.scatter2d when xs != null && ys != null:
+        return 'scatter([${xs!.map(fmtBound).join(', ')}], [${ys!.map(fmtBound).join(', ')}])';
+      case PlotKind.stem2d when xs != null && ys != null:
         return 'scatter([${xs!.map(fmtBound).join(', ')}], [${ys!.map(fmtBound).join(', ')}])';
       case PlotKind.histogram2d when xs != null:
         return 'histogram([${xs!.map(fmtBound).join(', ')}], bins: ${bins ?? 15})';
@@ -803,13 +806,14 @@ final class SliderValue extends ControlValue {
   );
 }
 
-/// Interactive formula/value input box (`input(defaultExpr, label: ...)`).
+/// Interactive formula/value input box (`input(defaultExpr, label: ..., simplify: true)`).
 final class InputValue extends ControlValue {
   const new({
     required super.key,
     required this.defaultSource,
     required this.source,
     required this.evaluated,
+    this.simplify = true,
     super.symbol,
     super.label,
   });
@@ -817,6 +821,7 @@ final class InputValue extends ControlValue {
   final String defaultSource;
   final String source;
   final CalcValue evaluated;
+  final bool simplify;
 
   @override
   String get kind => 'input';
@@ -833,6 +838,7 @@ final class InputValue extends ControlValue {
     String? label,
     String? source,
     CalcValue? evaluated,
+    bool? simplify,
   }) => InputValue(
     key: key ?? this.key,
     symbol: symbol ?? this.symbol,
@@ -840,6 +846,7 @@ final class InputValue extends ControlValue {
     defaultSource: defaultSource,
     source: source ?? this.source,
     evaluated: evaluated ?? this.evaluated,
+    simplify: simplify ?? this.simplify,
   );
 
   @override
@@ -861,7 +868,8 @@ final class InputValue extends ControlValue {
           label == other.label &&
           defaultSource == other.defaultSource &&
           source == other.source &&
-          evaluated == other.evaluated);
+          evaluated == other.evaluated &&
+          simplify == other.simplify);
 
   @override
   int get hashCode => Object.hash(
@@ -872,6 +880,7 @@ final class InputValue extends ControlValue {
     defaultSource,
     source,
     evaluated,
+    simplify,
   );
 }
 
