@@ -832,13 +832,19 @@ CalcValue evalDistributionQuantile(
       'quantile() is only defined for univariate distributions (got ${dist.displayName})',
     );
   }
-  final pNum = exprToDouble(p);
+  final hasSym = _hasSymbolicParams(dist) || p.freeVariables.isNotEmpty;
+  final pNum = hasSym
+      ? exprToDouble(p)
+      : _requireRealDouble(p, 'quantile() probability p');
   if (pNum != null && (pNum < 0.0 || pNum > 1.0)) {
     throw ArgumentBindingException('Probability p must be in [0, 1] (got $p)');
   }
-  final hasSym = _hasSymbolicParams(dist) || p.freeVariables.isNotEmpty;
   final sym = _symbolicQuantile(dist, p);
-  if (sym != null && (hasSym || (dist.isExact && !_isRealExpr(p)))) {
+  final useSymbolic =
+      sym != null &&
+      (hasSym ||
+          (dist.isExact && !_isRealExpr(p) && pNum != 0.0 && pNum != 1.0));
+  if (useSymbolic) {
     return ExprValue(sym.simplify(assumptions: ctx.assumptions));
   }
   if (hasSym) {
@@ -922,6 +928,17 @@ buildDistributionPlotSpec(
   }
   final concrete = _instantiateUnivariate(dist);
   final bounds = explicitRange ?? _defaultPlotBounds(concrete);
+
+  if (concrete is DegenerateDistribution) {
+    return (
+      expr: null,
+      xs: [concrete.k],
+      ys: [1.0],
+      minX: bounds.start,
+      maxX: bounds.end,
+      isDiscrete: true,
+    );
+  }
 
   if (concrete is DiscreteDistribution) {
     final lo = math.max(concrete.lowerBound, bounds.start.floor());
@@ -1178,14 +1195,18 @@ CalcValue _evalPdf(
   }
 
   final concrete = _instantiateUnivariate(dist);
-  final xv = exprToDouble(x)!;
+  final xv = _requireRealDouble(
+    x,
+    'pdf(${dist.displayName}, x)',
+    allowInfinite: true,
+  );
   if (!ctx.env.settings.approxMode && dist.isExact && !_isRealExpr(x)) {
-    final sym = _symbolicPdf(dist, x);
-    if (sym != null && _isInsideSupport(concrete, xv)) {
-      return ExprValue(sym.simplify(assumptions: ctx.assumptions));
-    }
     if (!_isInsideSupport(concrete, xv)) {
       return ExprValue(IntegerNumber.zero);
+    }
+    final sym = _symbolicPdf(dist, x);
+    if (sym != null && _canEvalSymbolicAt(concrete, xv)) {
+      return ExprValue(sym.simplify(assumptions: ctx.assumptions));
     }
   }
   return ExprValue(_doubleToExpr(_evalUnivariateProb(concrete, xv)));
@@ -1217,10 +1238,14 @@ CalcValue _evalLogPdf(
   }
 
   final concrete = _instantiateUnivariate(dist);
-  final xv = exprToDouble(x)!;
+  final xv = _requireRealDouble(
+    x,
+    'logpdf(${dist.displayName}, x)',
+    allowInfinite: true,
+  );
   if (!ctx.env.settings.approxMode && dist.isExact && !_isRealExpr(x)) {
     final sym = _symbolicLogPdf(dist, x);
-    if (sym != null && _isInsideSupport(concrete, xv)) {
+    if (sym != null && _canEvalSymbolicAt(concrete, xv)) {
       return ExprValue(sym.simplify(assumptions: ctx.assumptions));
     }
   }
@@ -1262,9 +1287,11 @@ CalcValue _evalMultivariatePdf(
   }
 
   final concrete = _instantiateDistribution(dist);
+  final opName = isLog ? 'logpdf' : 'pdf';
   if (concrete is MultivariateDistribution<double>) {
     final vec = Vector<double>.fromList([
-      for (final e in exprs) exprToDouble(e)!,
+      for (final e in exprs)
+        _requireRealDouble(e, '$opName(${dist.displayName}, x)'),
     ], type: DataType.float64);
     final res = isLog
         ? concrete.logProbability(vec)
@@ -1274,7 +1301,7 @@ CalcValue _evalMultivariatePdf(
   if (concrete is MultivariateDistribution<int>) {
     final ints = <int>[];
     for (final e in exprs) {
-      final v = exprToDouble(e)!;
+      final v = _requireRealDouble(e, '$opName(${dist.displayName}, x)');
       if (v != v.truncateToDouble()) {
         return ExprValue(isLog ? -Constant.infinity : IntegerNumber.zero);
       }
@@ -1309,10 +1336,14 @@ CalcValue _evalCdf(DistributionValue dist, Expr x, EvaluatorContext ctx) {
   }
 
   final concrete = _instantiateUnivariate(dist);
-  final xv = exprToDouble(x)!;
+  final xv = _requireRealDouble(
+    x,
+    'cdf(${dist.displayName}, x)',
+    allowInfinite: true,
+  );
   if (!ctx.env.settings.approxMode && dist.isExact && !_isRealExpr(x)) {
     final sym = _symbolicCdf(dist, x);
-    if (sym != null && _isInsideSupport(concrete, xv)) {
+    if (sym != null && _canEvalSymbolicAt(concrete, xv)) {
       return ExprValue(sym.simplify(assumptions: ctx.assumptions));
     }
   }
@@ -1337,10 +1368,14 @@ CalcValue _evalSurvival(DistributionValue dist, Expr x, EvaluatorContext ctx) {
   }
 
   final concrete = _instantiateUnivariate(dist);
-  final xv = exprToDouble(x)!;
+  final xv = _requireRealDouble(
+    x,
+    'survival(${dist.displayName}, x)',
+    allowInfinite: true,
+  );
   if (!ctx.env.settings.approxMode && dist.isExact && !_isRealExpr(x)) {
     final sym = _symbolicSurvival(dist, x);
-    if (sym != null && _isInsideSupport(concrete, xv)) {
+    if (sym != null && _canEvalSymbolicAt(concrete, xv)) {
       return ExprValue(sym.simplify(assumptions: ctx.assumptions));
     }
   }
@@ -1615,7 +1650,7 @@ CalcValue _evalFit(String name, CalcValue dataVal, {int? n, double? r}) {
       return DistributionValue(DistributionKind.bernoulli, [numVal(d.p)]);
     }(),
     'BinomialDistribution' => () {
-      final d = BinomialDistribution.fit(doubles(), n: n);
+      final d = BinomialDistribution.fit(ints(), n: n);
       return DistributionValue(DistributionKind.binomial, [
         intVal(d.n),
         numVal(d.p),
@@ -1637,7 +1672,7 @@ CalcValue _evalFit(String name, CalcValue dataVal, {int? n, double? r}) {
       ]);
     }(),
     'DiscreteUniformDistribution' => () {
-      final d = DiscreteUniformDistribution.fit(doubles());
+      final d = DiscreteUniformDistribution.fit(ints());
       return DistributionValue(DistributionKind.discreteUniform, [
         intVal(d.min),
         intVal(d.max),
@@ -2012,6 +2047,12 @@ Expr? _symbolicCdf(DistributionValue d, Expr x) {
     }(),
     DistributionKind.logistic => one / (one + _exp(-(x - _p(d, 0)) / _p(d, 1))),
     DistributionKind.pareto => one - _pow(_p(d, 1) / x, _p(d, 0)),
+    DistributionKind.degenerate => Piecewise([
+      (
+        relation: Relational(RelationalOp.lessThan, x, _p(d, 0)),
+        expr: IntegerNumber.zero,
+      ),
+    ], otherwise: one),
     DistributionKind.geometric => one - _pow(one - _p(d, 0), x + one),
     _ => null,
   };
@@ -2050,6 +2091,9 @@ Expr? _symbolicSurvival(DistributionValue d, Expr x) {
     DistributionKind.weibull => _exp(-_pow(x / _p(d, 1), _p(d, 0))),
     DistributionKind.logistic => one / (one + _exp((x - _p(d, 0)) / _p(d, 1))),
     DistributionKind.pareto => _pow(_p(d, 1) / x, _p(d, 0)),
+    DistributionKind.degenerate => Piecewise([
+      (relation: Relational(RelationalOp.lessThan, x, _p(d, 0)), expr: one),
+    ], otherwise: IntegerNumber.zero),
     DistributionKind.geometric => _pow(one - _p(d, 0), x + one),
     _ => () {
       final cdf = _symbolicCdf(d, x);
@@ -2216,7 +2260,7 @@ Expr? _symbolicMode(DistributionValue d) {
   final two = IntegerNumber.two;
   return switch (d.distribution) {
     DistributionKind.normal => _p(d, 0),
-    DistributionKind.uniform => (_p(d, 0) + _p(d, 1)) / two,
+    DistributionKind.uniform => Constant.undefined,
     DistributionKind.exponential => zero,
     DistributionKind.gamma => () {
       final a = _p(d, 0);
@@ -2311,6 +2355,8 @@ Expr? _symbolicVariance(DistributionValue d) {
       _p(d, 1) * _p(d, 0) / _pow(one - _p(d, 1), two),
     DistributionKind.hypergeometric => () {
       final pop = _p(d, 0);
+      final popVal = exprToDouble(pop);
+      if (popVal != null && popVal <= 1.0) return zero;
       final succ = _p(d, 1);
       final draws = _p(d, 2);
       return draws *
@@ -2347,7 +2393,12 @@ Expr? _symbolicSkewness(DistributionValue d) {
     DistributionKind.logistic => zero,
     DistributionKind.degenerate => Constant.undefined,
     DistributionKind.poisson => one / _sqrt(_p(d, 0)),
-    DistributionKind.geometric => (two - _p(d, 0)) / _sqrt(one - _p(d, 0)),
+    DistributionKind.geometric => () {
+      final p = _p(d, 0);
+      final pv = exprToDouble(p);
+      if (pv != null && pv >= 1.0) return Constant.undefined;
+      return (two - p) / _sqrt(one - p);
+    }(),
     DistributionKind.discreteUniform => zero,
     DistributionKind.rademacher => zero,
     _ => null,
@@ -2366,7 +2417,10 @@ Expr? _symbolicKurtosis(DistributionValue d) {
     DistributionKind.student => () {
       final nu = _p(d, 0);
       final nuv = exprToDouble(nu);
-      if (nuv != null && nuv <= 4.0) return Constant.undefined;
+      if (nuv != null) {
+        if (nuv <= 2.0) return Constant.undefined;
+        if (nuv <= 4.0) return Constant.infinity;
+      }
       return IntegerNumber.of(6) / (nu - IntegerNumber.of(4));
     }(),
     DistributionKind.cauchy => Constant.undefined,
@@ -2383,7 +2437,21 @@ Expr? _symbolicKurtosis(DistributionValue d) {
 // Numeric evaluation & plotting support helpers
 // -----------------------------------------------------------------------------
 
+double _requireRealDouble(
+  Expr expr,
+  String context, {
+  bool allowInfinite = false,
+}) =>
+    exprToDouble(expr, allowInfinite: allowInfinite) ??
+    (throw ArgumentBindingException(
+      '$context expects a real number (got $expr)',
+    ));
+
 bool _isInsideSupport(Distribution<num> d, double x) {
+  if (!x.isFinite) return false;
+  if (d is RademacherDistribution) {
+    return x == -1.0 || x == 1.0;
+  }
   if (d is DiscreteDistribution) {
     if (x != x.truncateToDouble()) return false;
     final k = x.toInt();
@@ -2393,6 +2461,23 @@ bool _isInsideSupport(Distribution<num> d, double x) {
   final hi = d.upperBound.toDouble();
   if (d.isLowerBoundOpen ? x <= lo : x < lo) return false;
   if (d.isUpperBoundOpen ? x >= hi : x > hi) return false;
+  return true;
+}
+
+/// Whether the closed-form interior symbolic formula can be safely evaluated
+/// at concrete point [x] without hitting removable boundary singularities
+/// (`0/0`, `0^(-k)`, `ln(0)`, `1/0`).
+bool _canEvalSymbolicAt(Distribution<num> d, double x) {
+  if (!_isInsideSupport(d, x)) return false;
+  if (d is ContinuousDistribution) {
+    final lo = d.lowerBound.toDouble();
+    final hi = d.upperBound.toDouble();
+    if (x == lo || x == hi) {
+      return d is UniformDistribution ||
+          d is ExponentialDistribution ||
+          d is ParetoDistribution;
+    }
+  }
   return true;
 }
 

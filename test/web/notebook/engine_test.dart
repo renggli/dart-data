@@ -1095,5 +1095,195 @@ void main() {
       check(eval.evaluate('quantile(NormalDistribution(0, 1), 1.5)').value)
           .isA<ErrorValue>();
     });
+
+    test('handles infinite/complex inputs, support boundaries, and exact/float parity cleanly', () {
+      final eval = NotebookEvaluator();
+
+      // Infinite inputs evaluate mathematically without crashing
+      check(
+        eval
+            .evaluate('pdf(NormalDistribution(0, 1), infinity)')
+            .value
+            .toCanonicalText(),
+      ).equals('0');
+      check(
+        eval
+            .evaluate('logpdf(NormalDistribution(0, 1), infinity)')
+            .value
+            .toCanonicalText(),
+      ).equals('-infinity');
+      check(
+        eval
+            .evaluate('cdf(NormalDistribution(0, 1), infinity)')
+            .value
+            .toCanonicalText(),
+      ).equals('1.0');
+      check(
+        eval
+            .evaluate('cdf(NormalDistribution(0, 1), -infinity)')
+            .value
+            .toCanonicalText(),
+      ).equals('0.0');
+      check(
+        eval
+            .evaluate('survival(NormalDistribution(0, 1), infinity)')
+            .value
+            .toCanonicalText(),
+      ).equals('0.0');
+      check(
+        eval
+            .evaluate('survival(NormalDistribution(0, 1), -infinity)')
+            .value
+            .toCanonicalText(),
+      ).equals('1.0');
+
+      // Complex / non-real evaluation points produce clean ErrorValue
+      check(eval.evaluate('pdf(NormalDistribution(0, 1), i)').value)
+          .isA<ErrorValue>();
+      check(eval.evaluate('quantile(NormalDistribution(0, 1), i)').value)
+          .isA<ErrorValue>();
+      check(
+        eval
+            .evaluate(
+              'pdf(MultivariateNormalDistribution([0, 0], [[1, 0], [0, 1]]), [infinity, 0])',
+            )
+            .value,
+      ).isA<ErrorValue>();
+
+      // Rademacher support excludes 0
+      check(
+        eval
+            .evaluate('pdf(RademacherDistribution(), 0)')
+            .value
+            .toCanonicalText(),
+      ).equals('0');
+      check(
+        eval
+            .evaluate('logpdf(RademacherDistribution(), 0)')
+            .value
+            .toCanonicalText(),
+      ).equals('-infinity');
+
+      // Exact vs numeric parity for Uniform mode, Student kurtosis, Hypergeometric/Geometric edges
+      check(
+        eval
+            .evaluate('mode(UniformDistribution(0, 1))')
+            .value
+            .toCanonicalText(),
+      ).equals('undefined');
+      check(
+        eval
+            .evaluate('kurtosis(StudentDistribution(3))')
+            .value
+            .toCanonicalText(),
+      ).equals('infinity');
+      check(
+        eval
+            .evaluate('kurtosis(StudentDistribution(4))')
+            .value
+            .toCanonicalText(),
+      ).equals('infinity');
+      check(
+        eval
+            .evaluate('kurtosis(StudentDistribution(2))')
+            .value
+            .toCanonicalText(),
+      ).equals('undefined');
+      check(
+        eval
+            .evaluate('variance(HypergeometricDistribution(1, 0, 0))')
+            .value
+            .toCanonicalText(),
+      ).equals('0');
+      check(
+        eval
+            .evaluate('skewness(GeometricDistribution(1))')
+            .value
+            .toCanonicalText(),
+      ).equals('undefined');
+
+      // Support boundary points delegate safely without 0/0 or ln(0) undefined
+      check(
+        eval.evaluate('pdf(FDistribution(2, 5), 0)').value.toCanonicalText(),
+      ).equals('1.0');
+      check(
+        eval.evaluate('pdf(FDistribution(1, 5), 0)').value.toCanonicalText(),
+      ).equals('infinity');
+      check(
+        eval
+            .evaluate('pdf(InverseGammaDistribution(3, 2), 0)')
+            .value
+            .toCanonicalText(),
+      ).equals('0.0');
+      check(
+        eval
+            .evaluate('cdf(InverseGammaDistribution(3, 2), 0)')
+            .value
+            .toCanonicalText(),
+      ).equals('0.0');
+      check(
+        eval
+            .evaluate('survival(InverseGammaDistribution(3, 2), 0)')
+            .value
+            .toCanonicalText(),
+      ).equals('1.0');
+      check(
+        eval
+            .evaluate('pdf(LogNormalDistribution(0, 1), 0)')
+            .value
+            .toCanonicalText(),
+      ).equals('0.0');
+      check(
+        eval
+            .evaluate('cdf(LogNormalDistribution(0, 1), 0)')
+            .value
+            .toCanonicalText(),
+      ).equals('0.0');
+      check(
+        eval
+            .evaluate('pdf(GammaDistribution(1/2, 2), 0)')
+            .value
+            .toCanonicalText(),
+      ).equals('infinity');
+      check(
+        eval
+            .evaluate('pdf(BetaDistribution(1/2, 2), 0)')
+            .value
+            .toCanonicalText(),
+      ).equals('infinity');
+
+      // Quantile boundary p = 0 and p = 1 avoid tan(+-pi/2) / ln(1/0) undefined
+      check(
+        eval
+            .evaluate('quantile(CauchyDistribution(0, 1), 0)')
+            .value
+            .toCanonicalText(),
+      ).equals('-infinity');
+      check(
+        eval
+            .evaluate('quantile(CauchyDistribution(0, 1), 1)')
+            .value
+            .toCanonicalText(),
+      ).equals('infinity');
+      check(
+        eval
+            .evaluate('quantile(LogisticDistribution(0, 1), 1)')
+            .value
+            .toCanonicalText(),
+      ).equals('infinity');
+
+      // Degenerate distribution plotting and symbolic CDF/survival
+      final pDeg = eval.evaluate('plot(DegenerateDistribution(3))').value;
+      check(pDeg).isA<PlotValue>();
+      check((pDeg as PlotValue).plotKind).equals(PlotKind.scatter2d);
+      check(pDeg.xs).isNotNull().deepEquals([3.0]);
+      check(pDeg.ys).isNotNull().deepEquals([1.0]);
+      check(
+        eval
+            .evaluate('cdf(DegenerateDistribution(3), x)')
+            .value
+            .toCanonicalText(),
+      ).contains('piecewise');
+    });
   });
 }
