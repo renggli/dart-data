@@ -216,10 +216,11 @@ final class Environment {
     settings: settings,
   );
 
-  Map<String, Object?> toJson() => {
+  Map<String, Object?> toJson({Set<String> omitVariables = const {}}) => {
     'variables': {
       for (final entry in variables.entries)
-        entry.key: valueToJson(entry.value),
+        if (!omitVariables.contains(entry.key))
+          entry.key: valueToJson(entry.value),
     },
     'functions': {
       for (final entry in functions.entries) entry.key: entry.value.toJson(),

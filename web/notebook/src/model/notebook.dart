@@ -411,17 +411,36 @@ final class NotebookDocument {
     flushMarkdown();
   }
 
-  Map<String, Object?> toJson() => {
-    'version': 1,
-    'nextMathId': _nextMathId,
-    'nextUid': _nextUid,
-    'cells': [for (final c in cells) c.toJson()],
-    'tombstones': {
-      for (final entry in _tombstones.entries)
-        entry.key.toString(): valueToJson(entry.value),
-    },
-    'env': env.toJson(),
-  };
+  Map<String, Object?> toJson() {
+    // Avoid duplicating values already serialized on a MathCell.
+    final varRefs = <String, String>{};
+    for (final c in cells) {
+      if (c is! MathCell || c.value == null) continue;
+      final cellVal = c.value!;
+      for (final sym in c.assignedSymbols) {
+        final envVal = env.variables[sym];
+        if (envVal == null) continue;
+        if (identical(cellVal, envVal)) {
+          varRefs[sym] = c.uid;
+        } else if (cellVal case ControlValue(:final unwrapped)
+            when identical(unwrapped, envVal)) {
+          varRefs[sym] = c.uid;
+        }
+      }
+    }
+    return {
+      'version': 1,
+      'nextMathId': _nextMathId,
+      'nextUid': _nextUid,
+      'cells': [for (final c in cells) c.toJson()],
+      'tombstones': {
+        for (final entry in _tombstones.entries)
+          entry.key.toString(): valueToJson(entry.value),
+      },
+      'env': env.toJson(omitVariables: varRefs.keys.toSet()),
+      if (varRefs.isNotEmpty) 'varRefs': varRefs,
+    };
+  }
 
   void loadFromJson(Map<String, Object?> json) {
     cells.clear();
@@ -457,6 +476,17 @@ final class NotebookDocument {
         ..clear()
         ..addAll(loaded.functions);
       env.settings = loaded.settings;
+    }
+
+    final rawVarRefs = json['varRefs'] as Map<String, Object?>?;
+    if (rawVarRefs != null) {
+      for (final entry in rawVarRefs.entries) {
+        final cell = cellByUid(entry.value! as String);
+        if (cell is MathCell && cell.value != null) {
+          final v = cell.value!;
+          env.variables[entry.key] = v is ControlValue ? v.unwrapped : v;
+        }
+      }
     }
   }
 

@@ -229,14 +229,29 @@ final class WorkerDispatcher {
   void _propagateDependents({
     MathCell? origin,
     Set<String> extraChangedSymbols = const {},
+    Set<int> extraChangedResults = const {},
     bool assumptionsChanged = false,
   }) {
+    final changedResults = <int>{
+      ...extraChangedResults,
+      if (origin != null) origin.id,
+    };
+    final changedSymbols = <String>{
+      ...extraChangedSymbols,
+      if (origin != null) ...origin.assignedSymbols,
+      if (origin != null) ...origin.definedFunctions,
+    };
+
     final mathCells = <MathCell>[
       for (final c in document.cells)
         if (c is MathCell) c,
     ];
     if (mathCells.isEmpty) {
-      _refreshMarkdownCells();
+      _refreshMarkdownCells(
+        changedResults: changedResults,
+        changedSymbols: changedSymbols,
+        assumptionsChanged: assumptionsChanged,
+      );
       return;
     }
 
@@ -335,7 +350,11 @@ final class WorkerDispatcher {
     }
 
     if (reachable.isEmpty) {
-      _refreshMarkdownCells();
+      _refreshMarkdownCells(
+        changedResults: changedResults,
+        changedSymbols: changedSymbols,
+        assumptionsChanged: assumptionsChanged,
+      );
       return;
     }
 
@@ -361,7 +380,15 @@ final class WorkerDispatcher {
       visited.add(uid);
       final cell = cellByUid[uid]!;
       if (cell.source.trim().isNotEmpty) {
+        final prevAssigned = Set<String>.of(cell.assignedSymbols);
+        final prevDefined = Set<String>.of(cell.definedFunctions);
         final cellAssumedChanged = _evaluateMathCell(cell);
+        changedResults.add(cell.id);
+        changedSymbols
+          ..addAll(prevAssigned)
+          ..addAll(prevDefined)
+          ..addAll(cell.assignedSymbols)
+          ..addAll(cell.definedFunctions);
         if (cellAssumedChanged) {
           final idx = idxByUid[uid]!;
           if (minAssumeChangedIdx == null || idx < minAssumeChangedIdx) {
@@ -390,8 +417,10 @@ final class WorkerDispatcher {
       cell
         ..value = const ErrorValue('Circular dependency detected')
         ..stale = false;
+      changedResults.add(cell.id);
       for (final sym in cell.assignedSymbols) {
         document.env.variables[sym] = cell.value!;
+        changedSymbols.add(sym);
       }
     }
 
@@ -403,20 +432,48 @@ final class WorkerDispatcher {
         final cell = mathCells[i];
         if (cell.source.trim().isNotEmpty) {
           _evaluateMathCell(cell);
+          changedResults.add(cell.id);
+          changedSymbols
+            ..addAll(cell.assignedSymbols)
+            ..addAll(cell.definedFunctions);
         } else {
           cell.stale = false;
         }
       }
     }
 
-    _refreshMarkdownCells();
+    _refreshMarkdownCells(
+      changedResults: changedResults,
+      changedSymbols: changedSymbols,
+      assumptionsChanged: assumptionsChanged || minAssumeChangedIdx != null,
+    );
   }
 
-  void _refreshMarkdownCells() {
+  void _refreshMarkdownCells({
+    bool all = false,
+    Set<int> changedResults = const {},
+    Set<String> changedSymbols = const {},
+    bool assumptionsChanged = false,
+  }) {
+    final userFnNames = document.env.functions.keys.toSet();
     for (final c in document.cells) {
-      if (c is MarkdownCell) {
-        _refreshMarkdownCell(c);
+      if (c is! MarkdownCell) continue;
+      if (!all) {
+        final hasInterp =
+            c.referencedResults.isNotEmpty ||
+            c.referencedSymbols.isNotEmpty ||
+            c.interpolatedValues.isNotEmpty;
+        if (!hasInterp && !c.stale) continue;
+        final needsRefresh =
+            c.stale ||
+            assumptionsChanged ||
+            c.referencedResults.any(changedResults.contains) ||
+            c.referencedSymbols.any(changedSymbols.contains) ||
+            (changedSymbols.isNotEmpty &&
+                c.referencedSymbols.any(userFnNames.contains));
+        if (!needsRefresh) continue;
       }
+      _refreshMarkdownCell(c);
     }
   }
 
@@ -485,8 +542,6 @@ final class WorkerDispatcher {
           touchedResults: {moved.id},
         );
       }
-    } else {
-      _refreshMarkdownCells();
     }
     return _snapshotPayload();
   }
@@ -501,7 +556,6 @@ final class WorkerDispatcher {
     final dirtySymbols = Set<String>.of(touchedSymbols);
     final dirtyResults = Set<int>.of(touchedResults);
     if (dirtySymbols.isEmpty && dirtyResults.isEmpty) {
-      _refreshMarkdownCells();
       return;
     }
 
@@ -525,7 +579,10 @@ final class WorkerDispatcher {
       dirtySymbols.addAll(cell.definedFunctions);
     }
 
-    _refreshMarkdownCells();
+    _refreshMarkdownCells(
+      changedResults: dirtyResults,
+      changedSymbols: dirtySymbols,
+    );
   }
 
   Map<String, Object?> _handleDeleteCell(Map<String, Object?> req) {
@@ -560,6 +617,7 @@ final class WorkerDispatcher {
       }
       _propagateDependents(
         extraChangedSymbols: affected,
+        extraChangedResults: {removed.id},
         assumptionsChanged: assumptionsChanged,
       );
     }
@@ -594,6 +652,7 @@ final class WorkerDispatcher {
       );
       _propagateDependents(
         extraChangedSymbols: {...removedSymbols, ...removedFunctions},
+        extraChangedResults: {existing.id},
         assumptionsChanged: assumptionsChanged,
       );
     } else if (converted is MarkdownCell) {
@@ -608,10 +667,10 @@ final class WorkerDispatcher {
       if (cell is MathCell && cell.stale) {
         _evaluateMathCell(cell);
       } else if (cell is MarkdownCell && cell.stale) {
-        cell.stale = false;
+        _refreshMarkdownCell(cell);
       }
     }
-    _refreshMarkdownCells();
+    _refreshMarkdownCells(all: true);
     return _snapshotPayload();
   }
 
@@ -629,7 +688,7 @@ final class WorkerDispatcher {
         }
       }
     }
-    _refreshMarkdownCells();
+    _refreshMarkdownCells(all: true);
     return _snapshotPayload();
   }
 
@@ -643,7 +702,7 @@ final class WorkerDispatcher {
         _evaluateMathCell(cell);
       }
     }
-    _refreshMarkdownCells();
+    _refreshMarkdownCells(all: true);
     return _snapshotPayload();
   }
 

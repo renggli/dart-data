@@ -409,5 +409,44 @@ void main() {
         (d.document.cellByUid(exprUid)! as MathCell).value?.toCanonicalText(),
       ).equals('sqrt(x ^ 2)');
     });
+
+    test('refreshes only Markdown cells dependent on changed symbols', () {
+      final d = WorkerDispatcher();
+      final rA = d.handle({
+        'id': 1,
+        'type': 'evalCell',
+        'source': 'a := slider(1..10, default: 2, step: 1)',
+      });
+      final aUid = rA['evaluatedUid']! as String;
+      d.handle({'id': 2, 'type': 'evalCell', 'source': 'b := 5'});
+      final rMdA = d.handle({
+        'id': 3,
+        'type': 'insertMarkdown',
+        'source': 'A is {{a}}',
+      });
+      final mdAUid = rMdA['insertedUid']! as String;
+      final rMdB = d.handle({
+        'id': 4,
+        'type': 'insertMarkdown',
+        'source': 'B is {{b}}',
+      });
+      final mdBUid = rMdB['insertedUid']! as String;
+
+      final mdB = d.document.cellByUid(mdBUid)! as MarkdownCell;
+      final originalBMap = mdB.interpolatedValues;
+
+      d.handle({
+        'id': 5,
+        'type': 'updateControl',
+        'uid': aUid,
+        'key': 'a',
+        'value': 7,
+      });
+
+      final mdA = d.document.cellByUid(mdAUid)! as MarkdownCell;
+      check(mdA.interpolatedValues['a']?.toCanonicalText()).equals('7');
+      // Unrelated MarkdownCell was skipped (retains identical cached map)
+      check(identical(mdB.interpolatedValues, originalBMap)).isTrue;
+    });
   });
 }

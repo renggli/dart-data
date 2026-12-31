@@ -188,7 +188,7 @@ final class MarkdownRenderer {
     if (val == null) {
       return '<span class="nb-interp nb-interp-missing" title="Unresolved: ${escapeHtml(target)}">{{${escapeHtml(target)}}}</span>';
     }
-    return '<span class="nb-interp" title="${escapeHtml(target)}">${val.toMathMl(display: false)}</span>';
+    return '<span class="nb-interp" title="${escapeHtml(target)}">${formatDisplayMathMl(val, display: false).mathMl}</span>';
   }
 
   static String _renderMathMl(String exprText, {required bool display}) {

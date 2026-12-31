@@ -1359,6 +1359,99 @@ List<double> valueToDoubleList(CalcValue value) => [
     exprToDouble(e) ?? (throw ArgumentError('Expected real number, got $e.')),
 ];
 
+/// Renders [value] to MathML with display truncation for large vectors,
+/// matrices, and lists to avoid building huge DOM trees.
+({String mathMl, String? meta}) formatDisplayMathMl(
+  CalcValue value, {
+  bool display = true,
+  int maxVectorLength = 20,
+  int maxMatrixDim = 10,
+}) {
+  if (value case VectorValue(:final vector)
+      when vector.length > maxVectorLength) {
+    const head = 6;
+    const tail = 3;
+    final parts = <String>[
+      for (var i = 0; i < head; i++)
+        vector.getUnchecked(i).toMathMl(root: false),
+      '<mo>&#x2026;</mo>',
+      for (var i = vector.length - tail; i < vector.length; i++)
+        vector.getUnchecked(i).toMathMl(root: false),
+    ];
+    final inner =
+        '<mrow><mo>[</mo>${parts.join('<mo>,</mo>')}<mo>]</mo></mrow>';
+    return (
+      mathMl: _wrapMathMl(inner, display: display, root: true),
+      meta: 'Vector · ${vector.length} elements',
+    );
+  }
+  if (value case ListValue(:final elements)
+      when elements.length > maxVectorLength) {
+    const head = 6;
+    const tail = 3;
+    final parts = <String>[
+      for (var i = 0; i < head; i++) elements[i].toMathMl(root: false),
+      '<mo>&#x2026;</mo>',
+      for (var i = elements.length - tail; i < elements.length; i++)
+        elements[i].toMathMl(root: false),
+    ];
+    final inner =
+        '<mrow><mo>[</mo>${parts.join('<mo>,</mo>')}<mo>]</mo></mrow>';
+    return (
+      mathMl: _wrapMathMl(inner, display: display, root: true),
+      meta: 'List · ${elements.length} items',
+    );
+  }
+  if (value case MatrixValue(:final matrix)
+      when matrix.rowCount > maxMatrixDim ||
+          matrix.columnCount > maxMatrixDim) {
+    const head = 4;
+    const tail = 2;
+    final truncRows = matrix.rowCount > maxMatrixDim;
+    final truncCols = matrix.columnCount > maxMatrixDim;
+    final rowIndices = truncRows
+        ? <int?>[
+            for (var r = 0; r < head; r++) r,
+            null,
+            for (var r = matrix.rowCount - tail; r < matrix.rowCount; r++) r,
+          ]
+        : <int?>[for (var r = 0; r < matrix.rowCount; r++) r];
+    final colIndices = truncCols
+        ? <int?>[
+            for (var c = 0; c < head; c++) c,
+            null,
+            for (var c = matrix.columnCount - tail; c < matrix.columnCount; c++)
+              c,
+          ]
+        : <int?>[for (var c = 0; c < matrix.columnCount; c++) c];
+    final rowsHtml = <String>[];
+    for (final r in rowIndices) {
+      final cellsHtml = <String>[];
+      for (final c in colIndices) {
+        if (r == null && c == null) {
+          cellsHtml.add('<mtd><mo>&#x22F1;</mo></mtd>');
+        } else if (r == null) {
+          cellsHtml.add('<mtd><mo>&#x22EE;</mo></mtd>');
+        } else if (c == null) {
+          cellsHtml.add('<mtd><mo>&#x22EF;</mo></mtd>');
+        } else {
+          cellsHtml.add(
+            '<mtd>${matrix.getUnchecked(r, c).toMathMl(root: false)}</mtd>',
+          );
+        }
+      }
+      rowsHtml.add('<mtr>${cellsHtml.join()}</mtr>');
+    }
+    final inner =
+        '<mrow><mo>[</mo><mtable>${rowsHtml.join()}</mtable><mo>]</mo></mrow>';
+    return (
+      mathMl: _wrapMathMl(inner, display: display, root: true),
+      meta: 'Matrix · ${matrix.rowCount} × ${matrix.columnCount}',
+    );
+  }
+  return (mathMl: value.toMathMl(display: display), meta: null);
+}
+
 String _wrapMathMl(String inner, {required bool display, required bool root}) {
   if (!root) return inner;
   final attr = display ? ' display="block"' : '';

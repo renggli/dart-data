@@ -384,9 +384,15 @@ final class MathCellView {
         _outputSlot.append(info);
 
       default:
+        final formatted = formatDisplayMathMl(val, display: true);
         final mathEl = createDiv(className: 'nb-output-math')
-          ..innerHTML = val.toMathMl(display: true).toJS;
+          ..innerHTML = formatted.mathMl.toJS;
         _outputSlot.append(mathEl);
+        if (formatted.meta != null) {
+          _outputSlot.append(
+            createDiv(className: 'nb-table-meta', text: formatted.meta),
+          );
+        }
 
         final approx = val.approxSummary(
           digits: env.settings.digits,

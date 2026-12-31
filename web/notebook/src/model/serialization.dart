@@ -10,23 +10,8 @@ Map<String, Object?> valueToJson(CalcValue value) => switch (value) {
   ExprValue(:final expr) => {'type': 'expr', 'expr': _exprToJson(expr)},
   StringValue(:final value) => {'type': 'string', 'value': value},
   BoolValue(:final value) => {'type': 'bool', 'value': value},
-  VectorValue(:final vector) => {
-    'type': 'vector',
-    'elements': [
-      for (var i = 0; i < vector.length; i++)
-        _exprToJson(vector.getUnchecked(i)),
-    ],
-  },
-  MatrixValue(:final matrix) => {
-    'type': 'matrix',
-    'rows': [
-      for (var r = 0; r < matrix.rowCount; r++)
-        [
-          for (var c = 0; c < matrix.columnCount; c++)
-            _exprToJson(matrix.getUnchecked(r, c)),
-        ],
-    ],
-  },
+  VectorValue(:final vector) => _vectorToJson(vector),
+  MatrixValue(:final matrix) => _matrixToJson(matrix),
   ListValue(:final elements) => {
     'type': 'list',
     'elements': [for (final e in elements) valueToJson(e)],
@@ -223,11 +208,37 @@ CalcValue valueFromJson(Map<String, Object?> json) {
     case 'bool':
       return BoolValue(json['value']! as bool);
     case 'vector':
+      if (json['reals'] case final List<Object?> reals) {
+        return VectorValue(
+          Vector<Expr>.fromList([
+            for (final n in reals)
+              RealNumber.fromDouble((n! as num).toDouble()),
+          ], type: exprDataType),
+        );
+      }
+      if (json['ints'] case final List<Object?> ints) {
+        return VectorValue(
+          Vector<Expr>.fromList([
+            for (final n in ints) IntegerNumber.of((n! as num).toInt()),
+          ], type: exprDataType),
+        );
+      }
       final elements = [
         for (final s in json['elements']! as List<Object?>) _exprFromJson(s),
       ];
       return VectorValue(Vector<Expr>.fromList(elements, type: exprDataType));
     case 'matrix':
+      if (json['realRows'] case final List<Object?> realRows) {
+        return MatrixValue(
+          Matrix<Expr>.fromRows([
+            for (final row in realRows)
+              [
+                for (final n in row! as List<Object?>)
+                  RealNumber.fromDouble((n! as num).toDouble()),
+              ],
+          ], type: exprDataType),
+        );
+      }
       final rows = [
         for (final row in json['rows']! as List<Object?>)
           [for (final s in row! as List<Object?>) _exprFromJson(s)],
@@ -382,6 +393,94 @@ CalcValue valueFromJson(Map<String, Object?> json) {
   }
 }
 
+const int _kMaxSafeInt = 9007199254740991;
+
+Map<String, Object?> _vectorToJson(Vector<Expr> vector) {
+  final n = vector.length;
+  if (n > 0) {
+    var allReals = true;
+    var allSafeInts = true;
+    for (var i = 0; i < n; i++) {
+      final el = vector.getUnchecked(i);
+      if (allReals && (el is! RealNumber || !el.value.isFinite)) {
+        allReals = false;
+      }
+      if (allSafeInts) {
+        if (el case IntegerNumber(asInt: final v?)) {
+          if (v.abs() > _kMaxSafeInt) allSafeInts = false;
+        } else {
+          allSafeInts = false;
+        }
+      }
+      if (!allReals && !allSafeInts) break;
+    }
+    if (allReals) {
+      return {
+        'type': 'vector',
+        'reals': [
+          for (var i = 0; i < n; i++)
+            (vector.getUnchecked(i) as RealNumber).value,
+        ],
+      };
+    }
+    if (allSafeInts) {
+      return {
+        'type': 'vector',
+        'ints': [
+          for (var i = 0; i < n; i++)
+            (vector.getUnchecked(i) as IntegerNumber).asInt!,
+        ],
+      };
+    }
+  }
+  return {
+    'type': 'vector',
+    'elements': [
+      for (var i = 0; i < n; i++) _exprToJson(vector.getUnchecked(i)),
+    ],
+  };
+}
+
+Map<String, Object?> _matrixToJson(Matrix<Expr> matrix) {
+  final rCount = matrix.rowCount;
+  final cCount = matrix.columnCount;
+  if (rCount > 0 && cCount > 0) {
+    var allReals = true;
+    outer:
+    for (var r = 0; r < rCount; r++) {
+      for (var c = 0; c < cCount; c++) {
+        final el = matrix.getUnchecked(r, c);
+        if (el is! RealNumber || !el.value.isFinite) {
+          allReals = false;
+          break outer;
+        }
+      }
+    }
+    if (allReals) {
+      return {
+        'type': 'matrix',
+        'realRows': [
+          for (var r = 0; r < rCount; r++)
+            [
+              for (var c = 0; c < cCount; c++)
+                (matrix.getUnchecked(r, c) as RealNumber).value,
+            ],
+        ],
+      };
+    }
+  }
+  return {
+    'type': 'matrix',
+    'rows': [
+      for (var r = 0; r < rCount; r++)
+        [
+          for (var c = 0; c < cCount; c++)
+            _exprToJson(matrix.getUnchecked(r, c)),
+        ],
+    ],
+  };
+}
+
 bool _needsStructuralEncoding(Expr expr) => switch (expr) {
   Mul(:final factors) =>
     factors.whereType<Number>().length > 1 ||
@@ -394,6 +493,19 @@ bool _needsStructuralEncoding(Expr expr) => switch (expr) {
 };
 
 Object _exprToJson(Expr expr) {
+  if (expr case IntegerNumber(asInt: final i?) when i.abs() <= _kMaxSafeInt) {
+    return i;
+  }
+  if (expr case RealNumber(:final value) when value.isFinite) {
+    return {'k': 'r', 'v': value};
+  }
+  if (expr case FractionNumber(:final numerator, :final denominator)
+      when numerator.isValidInt &&
+          denominator.isValidInt &&
+          numerator.toInt().abs() <= _kMaxSafeInt &&
+          denominator.toInt().abs() <= _kMaxSafeInt) {
+    return {'k': 'q', 'n': numerator.toInt(), 'd': denominator.toInt()};
+  }
   if (!_needsStructuralEncoding(expr)) return expr.toString();
   return switch (expr) {
     Mul(:final factors) => {
@@ -410,10 +522,18 @@ Object _exprToJson(Expr expr) {
 }
 
 Expr _exprFromJson(Object? raw) {
+  if (raw is num) return IntegerNumber.of(raw.toInt());
   if (raw is String) return Expr.parse(raw);
   if (raw is Map) {
     final map = raw.cast<String, Object?>();
     switch (map['k']) {
+      case 'r':
+        return RealNumber.fromDouble((map['v']! as num).toDouble());
+      case 'q':
+        return RationalNumber.of(
+          BigInt.from((map['n']! as num).toInt()),
+          BigInt.from((map['d']! as num).toInt()),
+        );
       case 'mul':
         final rawFactors = map['f']! as List<Object?>;
         return Mul.raw([for (final f in rawFactors) _exprFromJson(f)]);

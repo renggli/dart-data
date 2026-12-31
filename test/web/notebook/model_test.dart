@@ -229,5 +229,86 @@ Follow-up prose.
         check(decoded.toLatex()).contains(r'\operatorname{');
       }
     });
+
+    test('uses numeric fast-path serialization and deduplicates varRefs', () {
+      final realVec = VectorValue(
+        Vector<Expr>.fromList([
+          for (var i = 0; i < 50; i++) RealNumber.fromDouble(i * 0.5),
+        ], type: exprDataType),
+      );
+      final realJson = valueToJson(realVec);
+      check(realJson.containsKey('reals')).isTrue;
+      check(valueFromJson(realJson)).equals(realVec);
+
+      final intVec = VectorValue(
+        Vector<Expr>.fromList([
+          for (var i = 0; i < 10; i++) IntegerNumber.of(i),
+        ], type: exprDataType),
+      );
+      final intJson = valueToJson(intVec);
+      check(intJson.containsKey('ints')).isTrue;
+      check(valueFromJson(intJson)).equals(intVec);
+
+      final realMat = MatrixValue(
+        Matrix<Expr>.fromRows([
+          [RealNumber.fromDouble(1.0), RealNumber.fromDouble(2.5)],
+          [RealNumber.fromDouble(-3.0), RealNumber.fromDouble(4.0)],
+        ], type: exprDataType),
+      );
+      final matJson = valueToJson(realMat);
+      check(matJson.containsKey('realRows')).isTrue;
+      check(valueFromJson(matJson)).equals(realMat);
+
+      // Scalar exact vs real distinction survives JSON round-trip
+      final intScalar = ExprValue(IntegerNumber.of(1));
+      final realScalar = ExprValue(RealNumber.fromDouble(1.0));
+      final fracScalar = ExprValue(
+        RationalNumber.of(BigInt.from(3), BigInt.from(7)),
+      );
+      check(valueFromJson(valueToJson(intScalar))).equals(intScalar);
+      check(valueFromJson(valueToJson(realScalar))).equals(realScalar);
+      check(valueFromJson(valueToJson(fracScalar))).equals(fracScalar);
+
+      // NotebookDocument deduplicates cell values shared with env.variables
+      final doc = NotebookDocument();
+      final cell = doc.insertMathCell('v := [1.0, 2.0]')
+        ..value = realVec
+        ..assignedSymbol = 'v';
+      doc.env.variables['v'] = realVec;
+      final docJson = doc.toJson();
+      final envVars =
+          (docJson['env']! as Map<String, Object?>)['variables']!
+              as Map<String, Object?>;
+      check(envVars.containsKey('v')).isFalse;
+      check((docJson['varRefs']! as Map<String, Object?>)['v'])
+          .equals(cell.uid);
+
+      final restored = NotebookDocument()..loadFromJson(docJson);
+      check(restored.env.variables['v']).equals(realVec);
+    });
+
+    test('truncates large vectors, matrices, and lists for MathML display', () {
+      final bigVec = VectorValue(
+        Vector<Expr>.fromList([
+          for (var i = 0; i < 100; i++) IntegerNumber.of(i),
+        ], type: exprDataType),
+      );
+      final vecFmt = formatDisplayMathMl(bigVec);
+      check(vecFmt.mathMl).contains('&#x2026;');
+      check(vecFmt.meta).equals('Vector · 100 elements');
+
+      final bigMat = MatrixValue(
+        Matrix<Expr>.generate(
+          15,
+          15,
+          (r, c) => IntegerNumber.of(r + c),
+          type: exprDataType,
+        ),
+      );
+      final matFmt = formatDisplayMathMl(bigMat);
+      check(matFmt.mathMl).contains('&#x22EE;');
+      check(matFmt.mathMl).contains('&#x22EF;');
+      check(matFmt.meta).equals('Matrix · 15 × 15');
+    });
   });
 }
