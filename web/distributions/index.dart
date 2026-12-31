@@ -385,8 +385,6 @@ void buildSidebar() {
   }
 }
 
-void _highlightSidebarItem(String id) => highlightSidebarItem(id);
-
 void _setModeUi({required bool multivariate}) {
   setHidden(univariatePropsPanel, multivariate);
   setHidden(multivariatePropsPanel, !multivariate);
@@ -422,7 +420,7 @@ void selectDistribution(
   activeMvDist = null;
   activeDef = def;
 
-  _highlightSidebarItem(def.id);
+  highlightSidebarItem(def.id);
 
   distTitle.textContent = def.name;
   distDescription.textContent = def.description;
@@ -452,7 +450,7 @@ void selectMultivariateDistribution(
   activeMvDist = null;
   activeMvDef = def;
 
-  _highlightSidebarItem(def.id);
+  highlightSidebarItem(def.id);
 
   distTitle.textContent = def.name;
   distDescription.textContent = def.description;

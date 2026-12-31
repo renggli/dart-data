@@ -90,13 +90,6 @@ sealed class _ControlEntry {
   void dispose();
 }
 
-web.HTMLButtonElement _buildResetButton({
-  required String title,
-  required String ariaLabel,
-}) => createButton(className: 'icon-btn nb-ctrl-reset', title: title)
-  ..setAttribute('aria-label', ariaLabel)
-  ..innerHTML = NbIcons.undo.toJS;
-
 final class _SliderEntry implements _ControlEntry {
   new(SliderValue initial, {required int digits, required this.onChanged})
     : _current = initial {
@@ -566,3 +559,10 @@ final class _SelectEntry implements _ControlEntry {
   @override
   void dispose() {}
 }
+
+web.HTMLButtonElement _buildResetButton({
+  required String title,
+  required String ariaLabel,
+}) => createButton(className: 'icon-btn nb-ctrl-reset', title: title)
+  ..setAttribute('aria-label', ariaLabel)
+  ..innerHTML = NbIcons.undo.toJS;

@@ -16,11 +16,14 @@ import '../../../web/notebook/src/ui/app.dart';
 import '../../../web/notebook/src/ui/control_view.dart';
 import '../../../web/notebook/src/ui/find_bar.dart';
 import '../../../web/notebook/src/ui/help.dart';
+import '../../../web/notebook/src/ui/left_sidebar.dart';
 import '../../../web/notebook/src/ui/markdown_cell_view.dart';
 import '../../../web/notebook/src/ui/math_cell_view.dart';
 import '../../../web/notebook/src/ui/notebook_view.dart';
+import '../../../web/notebook/src/ui/palette.dart';
 import '../../../web/notebook/src/ui/persistence.dart';
 import '../../../web/notebook/src/ui/plot_view.dart';
+import '../../../web/notebook/src/ui/ui_helpers.dart';
 import '../../../web/notebook/src/worker/engine_client.dart';
 
 void main() {
@@ -521,7 +524,7 @@ void main() {
           for (final el in mounted) {
             el.remove();
           }
-          web.document.querySelector('.nb-palette-backdrop')?.remove();
+          web.document.querySelector('.modal-backdrop')?.remove();
           web.document.querySelector('.nb-find-bar')?.remove();
           await NotebookPersistence.clearAll();
         }
@@ -614,6 +617,197 @@ void main() {
         check(client.document.cells[3].source).equals('updated');
       } finally {
         view.root.remove();
+      }
+    });
+  });
+
+  group('UI helpers and views', () {
+    test(
+      'typed DOM builders set tags, classes, text, title, and input types',
+      () {
+        final div = createDiv(className: 'box', text: 'hello');
+        check(div.tagName.toLowerCase()).equals('div');
+        check(div.className).equals('box');
+        check(div.textContent).equals('hello');
+
+        final span = createSpan(className: 'tag', text: 'x');
+        check(span.tagName.toLowerCase()).equals('span');
+        check(span.className).equals('tag');
+        check(span.textContent).equals('x');
+
+        final btn = createButton(
+          className: 'btn',
+          text: 'Run',
+          title: 'Run cell',
+        );
+        check(btn.tagName.toLowerCase()).equals('button');
+        check(btn.type).equals('button');
+        check(btn.className).equals('btn');
+        check(btn.textContent).equals('Run');
+        check(btn.title).equals('Run cell');
+
+        final input = createInput(type: 'search', className: 'search-box');
+        check(input.tagName.toLowerCase()).equals('input');
+        check(input.type).equals('search');
+        check(input.className).equals('search-box');
+
+        final kbd = createElement('kbd', className: 'shortcut', text: 'Esc');
+        check(kbd.tagName.toLowerCase()).equals('kbd');
+        check(kbd.className).equals('shortcut');
+        check(kbd.textContent).equals('Esc');
+
+        final grouped = groupFilteredCommands(registry.all, 'integrate');
+        check(grouped.values.expand((c) => c).any((c) => c.name == 'integrate'))
+            .isTrue;
+      },
+    );
+
+    test('CommandPalette opens, filters by category and query, runs action, and closes', () {
+      var ranAction = false;
+      String? insertedSnippet;
+      final palette = CommandPalette(
+        registry: registry,
+        env: Environment(),
+        actions: [
+          PaletteAction(
+            id: 'custom',
+            label: 'Clear Everything',
+            description: 'Custom test action',
+            category: 'Workspace',
+            onRun: () => ranAction = true,
+          ),
+        ],
+        onInsert: (s) => insertedSnippet = s,
+      );
+      web.document.body!.append(palette.backdrop);
+      try {
+        check(palette.backdrop.style.display).equals('none');
+        palette.open();
+        check(palette.backdrop.style.display).equals('flex');
+        check(palette.backdrop.querySelectorAll('.nb-palette-item').length)
+            .isGreaterThan(0);
+
+        // Switch to Actions filter and click the custom action.
+        final filterBtns = palette.backdrop.querySelectorAll(
+          '.nb-palette-filters button',
+        );
+        check(filterBtns.length).equals(PaletteCategory.values.length);
+        (filterBtns.item(1)! as web.HTMLButtonElement).click();
+        final actionItems = palette.backdrop.querySelectorAll(
+          '.nb-palette-item',
+        );
+        check(actionItems.length).equals(1);
+        (actionItems.item(0)! as web.HTMLButtonElement).click();
+        check(ranAction).isTrue;
+        check(palette.backdrop.style.display).equals('none');
+
+        // Re-open, filter for a command, and verify insertion callback.
+        palette.open();
+        (filterBtns.item(2)! as web.HTMLButtonElement).click();
+        final input =
+            palette.backdrop.querySelector('.nb-palette-input')!
+                as web.HTMLInputElement;
+        input
+          ..value = 'integrate'
+          ..dispatchEvent(web.Event('input'));
+        final cmdItems = palette.backdrop.querySelectorAll('.nb-palette-item');
+        check(cmdItems.length).isGreaterThan(0);
+        (cmdItems.item(0)! as web.HTMLButtonElement).click();
+        check(insertedSnippet).isNotNull();
+      } finally {
+        palette.backdrop.remove();
+      }
+    });
+
+    test(
+      'LeftSidebar switches across Files, Structure, and Settings panes',
+      () {
+        final client = EngineClient();
+        client.document
+          ..insertMarkdownCell('# Intro')
+          ..insertMathCell('x^2 + 1');
+
+        final sidebar = LeftSidebar(
+          client: client,
+          getActiveFileId: () => null,
+          getFocusedUid: () => client.document.cells.first.uid,
+          onNewFile: () {},
+          onOpenFile: (_) {},
+          onRenameFile: (_, _) {},
+          onDeleteFile: (_) {},
+          onImportFile: (_, _) {},
+          onExportMarkdown: () {},
+          onCopyShareUrl: () {},
+          onSelectCell: (_) {},
+          onDeleteCell: (_) {},
+          onInsertMathCell: () {},
+          onInsertTextCell: () {},
+          onTerminalAction: () {},
+        );
+        web.document.body!.append(sidebar.root);
+        try {
+          check(sidebar.activeTab).equals(LeftSidebarTab.files);
+          check(sidebar.root.querySelectorAll('[role="tab"]').length).equals(3);
+
+          sidebar.setTab(LeftSidebarTab.structure);
+          check(sidebar.activeTab).equals(LeftSidebarTab.structure);
+          check(
+            sidebar.root
+                .querySelector('.nb-structure-heading-label')
+                ?.textContent,
+          ).equals('Intro');
+          check(sidebar.root.querySelectorAll('.nb-structure-cell').length)
+              .equals(1);
+
+          sidebar.setTab(LeftSidebarTab.settings);
+          check(sidebar.activeTab).equals(LeftSidebarTab.settings);
+          check(sidebar.root.querySelectorAll('.nb-setting-row').length)
+              .isGreaterThan(0);
+          check(sidebar.root.querySelectorAll('.nb-setting-toggle').length)
+              .isGreaterThan(0);
+        } finally {
+          sidebar.root.remove();
+        }
+      },
+    );
+
+    test('RightSidebar switches tabs and filters Math reference entries', () {
+      String? insertedMath;
+      String? insertedText;
+      final sidebar = RightSidebar(
+        registry: registry,
+        env: Environment(),
+        onInsertMathExample: (ex) => insertedMath = ex,
+        onInsertTextExample: (ex) => insertedText = ex,
+        onMobileExampleInserted: () {},
+      );
+      web.document.body!.append(sidebar.root);
+      try {
+        final tabs = sidebar.root.querySelectorAll('[role="tab"]');
+        (tabs.item(1)! as web.HTMLButtonElement).click();
+        final search =
+            sidebar.root.querySelector('input[type="search"]')!
+                as web.HTMLInputElement;
+        search
+          ..value = 'integrate'
+          ..dispatchEvent(web.Event('input'));
+        final mathBtns = sidebar.root.querySelectorAll('.nb-help-ex-btn');
+        check(mathBtns.length).isGreaterThan(0);
+        (mathBtns.item(0)! as web.HTMLButtonElement).click();
+        check(insertedMath).isNotNull();
+
+        search
+          ..value = 'zzzz_no_such_symbol'
+          ..dispatchEvent(web.Event('input'));
+        check(sidebar.root.querySelector('.nb-outline-empty')).isNotNull();
+
+        (tabs.item(2)! as web.HTMLButtonElement).click();
+        final textBtns = sidebar.root.querySelectorAll('.nb-help-ex-btn');
+        check(textBtns.length).isGreaterThan(0);
+        (textBtns.item(textBtns.length - 1)! as web.HTMLButtonElement).click();
+        check(insertedText).isNotNull();
+      } finally {
+        sidebar.root.remove();
       }
     });
   });
