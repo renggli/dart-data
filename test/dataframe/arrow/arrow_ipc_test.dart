@@ -351,40 +351,12 @@ void main() {
     test(
       'throws UnsupportedError on unknown compressed record batch codecs',
       () {
-        final schemaFb = FlatBufferWriter();
-        final emptyChildren = schemaFb.addOffsetVector(const <int>[]);
-        final nameOff = schemaFb.addString('x');
-        final typeOff = schemaFb.addTable(
-          [32, 1],
-          [FbFieldType.int32, FbFieldType.boolean],
+        final schemaBytes = _buildSingleFieldSchema(
+          name: 'x',
+          typeType: 2,
+          buildType: (fb) =>
+              fb.addTable([32, 1], [FbFieldType.int32, FbFieldType.boolean]),
         );
-        final fieldOff = schemaFb.addTable(
-          [nameOff, 1, 2, typeOff, null, emptyChildren],
-          [
-            FbFieldType.offset,
-            FbFieldType.boolean,
-            FbFieldType.uint8,
-            FbFieldType.offset,
-            FbFieldType.offset,
-            FbFieldType.offset,
-          ],
-        );
-        final fieldsVec = schemaFb.addOffsetVector([fieldOff]);
-        final schemaOff = schemaFb.addTable(
-          [0, fieldsVec],
-          [FbFieldType.int16, FbFieldType.offset],
-        );
-        final schemaMsg = schemaFb.addTable(
-          [4, 1, schemaOff, 0],
-          [
-            FbFieldType.int16,
-            FbFieldType.uint8,
-            FbFieldType.offset,
-            FbFieldType.int64,
-          ],
-        );
-        schemaFb.finish(schemaMsg);
-        final schemaBytes = schemaFb.toBytes();
 
         final batchFb = FlatBufferWriter();
         final nodesVec = batchFb.addStructVector([(length: 0, nullCount: 0)], (
@@ -450,36 +422,10 @@ void main() {
         'str_col': ['a', 'b'],
       });
       final bytes = df.toArrowIpc();
-      final byteData = ByteData.sublistView(bytes);
-      final metaLength = byteData.getUint32(4, Endian.little);
 
       // Read FlatBuffer Schema message
-      final fbBytes = bytes.sublist(8, 8 + metaLength);
-      final fbReader = ByteData.sublistView(fbBytes);
-      final rootTableOffset = fbReader.getUint32(0, Endian.little);
-
-      // Schema table is at header (slot 2) of Message table
-      final vtableOffset = fbReader.getInt32(rootTableOffset, Endian.little);
-      final vtablePos = rootTableOffset - vtableOffset;
-      // slot 2 offset in message table:
-      final headerOffsetInTable = fbReader.getUint16(
-        vtablePos + 8,
-        Endian.little,
-      );
-      final headerPos = rootTableOffset + headerOffsetInTable;
-      final schemaOffset =
-          headerPos + fbReader.getUint32(headerPos, Endian.little);
-
-      // In Schema table, fields vector is at slot 1
-      final schemaVtableOffset = fbReader.getInt32(schemaOffset, Endian.little);
-      final schemaVtablePos = schemaOffset - schemaVtableOffset;
-      final fieldsVecOffsetInSchema = fbReader.getUint16(
-        schemaVtablePos + 6,
-        Endian.little,
-      );
-      final fieldsVecPos = schemaOffset + fieldsVecOffsetInSchema;
-      final fieldsVecTablePos =
-          fieldsVecPos + fbReader.getUint32(fieldsVecPos, Endian.little);
+      final fbReader = ByteData.sublistView(bytes);
+      final fieldsVecTablePos = _locateSchemaFieldsVec(bytes);
       final fieldCount = fbReader.getUint32(fieldsVecTablePos, Endian.little);
       check(fieldCount).equals(2);
 
@@ -520,37 +466,11 @@ void main() {
         // Build synthetic IPC stream with FloatingPoint(precision = 0) and uint16 bit patterns:
         // 0x0000 (0.0), 0x8000 (-0.0), 0x3E00 (1.5), 0xC000 (-2.0),
         // 0x7C00 (+inf), 0xFC00 (-inf), 0x7E00 (NaN), 0x0400 (subnormal / smallest normal 2^-14)
-        final schemaFb = FlatBufferWriter();
-        final emptyChildren = schemaFb.addOffsetVector(const <int>[]);
-        final nameOff = schemaFb.addString('h');
-        final fpOff = schemaFb.addTable([0], [FbFieldType.int16]); // 0 = HALF
-        final fieldOff = schemaFb.addTable(
-          [nameOff, 1, 3, fpOff, null, emptyChildren],
-          [
-            FbFieldType.offset,
-            FbFieldType.boolean,
-            FbFieldType.uint8,
-            FbFieldType.offset,
-            FbFieldType.offset,
-            FbFieldType.offset,
-          ],
+        final schemaBytes = _buildSingleFieldSchema(
+          name: 'h',
+          typeType: 3,
+          buildType: (fb) => fb.addTable([0], [FbFieldType.int16]), // 0 = HALF
         );
-        final fieldsVec = schemaFb.addOffsetVector([fieldOff]);
-        final schemaOff = schemaFb.addTable(
-          [0, fieldsVec],
-          [FbFieldType.int16, FbFieldType.offset],
-        );
-        final schemaMsg = schemaFb.addTable(
-          [4, 1, schemaOff, 0],
-          [
-            FbFieldType.int16,
-            FbFieldType.uint8,
-            FbFieldType.offset,
-            FbFieldType.int64,
-          ],
-        );
-        schemaFb.finish(schemaMsg);
-        final schemaBytes = schemaFb.toBytes();
 
         final patterns = Uint16List.fromList([
           0x0000,
@@ -663,44 +583,14 @@ void main() {
       });
       final bytes = Uint8List.fromList(df.toArrowIpc());
       final byteData = ByteData.sublistView(bytes);
-
-      final rootTableOffset = byteData.getUint32(8, Endian.little);
-      final vtableOffset = byteData.getInt32(
-        8 + rootTableOffset,
-        Endian.little,
-      );
-      final vtablePos = 8 + rootTableOffset - vtableOffset;
-      final headerOffsetInTable = byteData.getUint16(
-        vtablePos + 8,
-        Endian.little,
-      );
-      final headerPos = 8 + rootTableOffset + headerOffsetInTable;
-      final schemaOffset =
-          headerPos + byteData.getUint32(headerPos, Endian.little);
-
-      final schemaVtableOffset = byteData.getInt32(schemaOffset, Endian.little);
-      final schemaVtablePos = schemaOffset - schemaVtableOffset;
-      final fieldsVecOffsetInSchema = byteData.getUint16(
-        schemaVtablePos + 6,
-        Endian.little,
-      );
-      final fieldsVecPos = schemaOffset + fieldsVecOffsetInSchema;
-      final fieldsVecTablePos =
-          fieldsVecPos + byteData.getUint32(fieldsVecPos, Endian.little);
-
-      final field0Pos =
-          fieldsVecTablePos +
-          4 +
-          byteData.getUint32(fieldsVecTablePos + 4, Endian.little);
-      final field0VtableOffset = byteData.getInt32(field0Pos, Endian.little);
-      final field0VtablePos = field0Pos - field0VtableOffset;
+      final field0 = _locateFirstSchemaField(bytes);
 
       // slot 2 in field0 is typeType (uint8)
       final typeTypeOffset = byteData.getUint16(
-        field0VtablePos + 8,
+        field0.vtablePos + 8,
         Endian.little,
       );
-      final typeTypePos = field0Pos + typeTypeOffset;
+      final typeTypePos = field0.fieldPos + typeTypeOffset;
 
       // Mutate typeType from 3 (FloatingPoint) to 99 (unknown)
       byteData.setUint8(typeTypePos, 99);
@@ -714,44 +604,14 @@ void main() {
       });
       final bytes = df.toArrowIpc();
       final byteData = ByteData.sublistView(bytes);
-
-      final rootTableOffset = byteData.getUint32(8, Endian.little);
-      final vtableOffset = byteData.getInt32(
-        8 + rootTableOffset,
-        Endian.little,
-      );
-      final vtablePos = 8 + rootTableOffset - vtableOffset;
-      final headerOffsetInTable = byteData.getUint16(
-        vtablePos + 8,
-        Endian.little,
-      );
-      final headerPos = 8 + rootTableOffset + headerOffsetInTable;
-      final schemaOffset =
-          headerPos + byteData.getUint32(headerPos, Endian.little);
-
-      final schemaVtableOffset = byteData.getInt32(schemaOffset, Endian.little);
-      final schemaVtablePos = schemaOffset - schemaVtableOffset;
-      final fieldsVecOffsetInSchema = byteData.getUint16(
-        schemaVtablePos + 6,
-        Endian.little,
-      );
-      final fieldsVecPos = schemaOffset + fieldsVecOffsetInSchema;
-      final fieldsVecTablePos =
-          fieldsVecPos + byteData.getUint32(fieldsVecPos, Endian.little);
-
-      final field0Pos =
-          fieldsVecTablePos +
-          4 +
-          byteData.getUint32(fieldsVecTablePos + 4, Endian.little);
-      final field0VtableOffset = byteData.getInt32(field0Pos, Endian.little);
-      final field0VtablePos = field0Pos - field0VtableOffset;
+      final field0 = _locateFirstSchemaField(bytes);
 
       // slot 1 in field0 is nullable (uint8)
       final nullableOffset = byteData.getUint16(
-        field0VtablePos + 6,
+        field0.vtablePos + 6,
         Endian.little,
       );
-      final nullableVal = byteData.getUint8(field0Pos + nullableOffset);
+      final nullableVal = byteData.getUint8(field0.fieldPos + nullableOffset);
       check(nullableVal).equals(1);
     });
 
@@ -904,25 +764,11 @@ void main() {
       });
       final bytes = Uint8List.fromList(df.toArrowIpc());
       final byteData = ByteData.sublistView(bytes);
-
-      // Locate second message (RecordBatch)
-      final meta1Len = byteData.getUint32(4, Endian.little);
-      final msg2Pos = 8 + meta1Len;
-      final meta2Len = byteData.getUint32(msg2Pos + 4, Endian.little);
-
-      final fbBytes2 = Uint8List.sublistView(
-        bytes,
-        msg2Pos + 8,
-        msg2Pos + 8 + meta2Len,
-      );
-      final fbReader = FlatBufferReader(fbBytes2);
-      final rootPos = fbReader.rootTableOffset;
-      final headerPos = fbReader.readTableOffset(rootPos, 2)!;
-      final buffersVecPos = fbReader.readVectorOffset(headerPos, 2)!;
+      final batch = _locateFirstBatchBuffers(bytes);
 
       // buffers[0] is validity (16 bytes), buffers[1] is offsets (16 bytes)
       // Buffer struct: offset at +0, length at +8
-      final offLenPos = msg2Pos + 8 + buffersVecPos + 4 + 16 + 8;
+      final offLenPos = batch.buffersVecStart + 16 + 8;
       final currentOffLen = byteData.getInt32(offLenPos, Endian.little);
       check(currentOffLen).equals(12);
 
@@ -940,24 +786,10 @@ void main() {
       });
       final bytes = Uint8List.fromList(df.toArrowIpc());
       final byteData = ByteData.sublistView(bytes);
+      final batch = _locateFirstBatchBuffers(bytes);
 
-      final meta1Len = byteData.getUint32(4, Endian.little);
-      final msg2Pos = 8 + meta1Len;
-      final meta2Len = byteData.getUint32(msg2Pos + 4, Endian.little);
-
-      final fbBytes2 = Uint8List.sublistView(
-        bytes,
-        msg2Pos + 8,
-        msg2Pos + 8 + meta2Len,
-      );
-      final fbReader = FlatBufferReader(fbBytes2);
-      final rootPos = fbReader.rootTableOffset;
-      final headerPos = fbReader.readTableOffset(rootPos, 2)!;
-      final buffersVecPos = fbReader.readVectorOffset(headerPos, 2)!;
-
-      // buffers[1] is offsets
-      final offLenPos = msg2Pos + 8 + buffersVecPos + 4 + 16 + 8;
-      // Set offLen to 8 bytes (needs 12 bytes for 3 offsets)
+      // buffers[1] is offsets; set offLen to 8 bytes (needs 12 bytes for 3 offsets)
+      final offLenPos = batch.buffersVecStart + 16 + 8;
       byteData.setInt32(offLenPos, 8, Endian.little);
 
       check(() => DataFrame.fromArrowIpc(bytes)).throws<FormatException>();
@@ -971,23 +803,10 @@ void main() {
       });
       final bytes = Uint8List.fromList(df.toArrowIpc());
       final byteData = ByteData.sublistView(bytes);
-
-      final meta1Len = byteData.getUint32(4, Endian.little);
-      final msg2Pos = 8 + meta1Len;
-      final meta2Len = byteData.getUint32(msg2Pos + 4, Endian.little);
-
-      final fbBytes2 = Uint8List.sublistView(
-        bytes,
-        msg2Pos + 8,
-        msg2Pos + 8 + meta2Len,
-      );
-      final fbReader = FlatBufferReader(fbBytes2);
-      final rootPos = fbReader.rootTableOffset;
-      final headerPos = fbReader.readTableOffset(rootPos, 2)!;
-      final buffersVecPos = fbReader.readVectorOffset(headerPos, 2)!;
+      final batch = _locateFirstBatchBuffers(bytes);
 
       // Corrupt buffer 1 (num data buffer) offset to exceed body
-      final bufOffsetPos = msg2Pos + 8 + buffersVecPos + 4 + 16 + 0;
+      final bufOffsetPos = batch.buffersVecStart + 16;
       byteData.setInt32(bufOffsetPos, 999999, Endian.little);
 
       check(() => DataFrame.fromArrowIpc(bytes)).throws<FormatException>();
@@ -1032,23 +851,11 @@ void main() {
       });
       final bytes = Uint8List.fromList(df.toArrowIpc());
       final byteData = ByteData.sublistView(bytes);
+      final batch = _locateFirstBatchBuffers(bytes);
 
-      final meta1Len = byteData.getUint32(4, Endian.little);
-      final msg2Pos = 8 + meta1Len;
-      final meta2Len = byteData.getUint32(msg2Pos + 4, Endian.little);
-      final fbBytes2 = Uint8List.sublistView(
-        bytes,
-        msg2Pos + 8,
-        msg2Pos + 8 + meta2Len,
-      );
-      final fbReader = FlatBufferReader(fbBytes2);
-      final rootPos = fbReader.rootTableOffset;
-      final headerPos = fbReader.readTableOffset(rootPos, 2)!;
-      final buffersVecPos = fbReader.readVectorOffset(headerPos, 2)!;
-
-      final offDescOffsetPos = msg2Pos + 8 + buffersVecPos + 4 + 16;
-      final strDescOffsetPos = msg2Pos + 8 + buffersVecPos + 4 + 32;
-      final bodyStart = msg2Pos + 8 + meta2Len;
+      final offDescOffsetPos = batch.buffersVecStart + 16;
+      final strDescOffsetPos = batch.buffersVecStart + 32;
+      final bodyStart = batch.bodyStart;
       final offOffset = byteData.getInt32(offDescOffsetPos, Endian.little);
       final bytesOffset = byteData.getInt32(strDescOffsetPos, Endian.little);
 
@@ -1064,8 +871,7 @@ void main() {
       // Restore valid offset and corrupt FieldNode negative 64-bit length.
       byteData.setUint32(bodyStart + offOffset + 4, 5, Endian.little);
       check(bytesOffset > 0).isTrue;
-      final nodesVecPos = fbReader.readVectorOffset(headerPos, 1)!;
-      final nodeLenPos = msg2Pos + 8 + nodesVecPos + 4;
+      final nodeLenPos = batch.nodesVecStart;
       byteData.setInt32(nodeLenPos, -1, Endian.little);
       byteData.setInt32(nodeLenPos + 4, -1, Endian.little);
       check(() => DataFrame.fromArrowIpc(bytes)).throws<FormatException>();
@@ -1147,40 +953,13 @@ void main() {
           .throws<UnsupportedError>();
 
       // Unsupported integer bitWidth (128) throws UnsupportedError
-      final int128Fb = FlatBufferWriter();
-      final emptyChildren = int128Fb.addOffsetVector(const <int>[]);
-      final int128Name = int128Fb.addString('big');
-      final int128Type = int128Fb.addTable(
-        [128, 1],
-        [FbFieldType.int32, FbFieldType.boolean],
+      final int128Bytes = _buildSingleFieldSchema(
+        name: 'big',
+        typeType: 2,
+        buildType: (fb) =>
+            fb.addTable([128, 1], [FbFieldType.int32, FbFieldType.boolean]),
       );
-      final int128Field = int128Fb.addTable(
-        [int128Name, 1, 2, int128Type, null, emptyChildren],
-        [
-          FbFieldType.offset,
-          FbFieldType.boolean,
-          FbFieldType.uint8,
-          FbFieldType.offset,
-          FbFieldType.offset,
-          FbFieldType.offset,
-        ],
-      );
-      final int128FieldsVec = int128Fb.addOffsetVector([int128Field]);
-      final int128Schema = int128Fb.addTable(
-        [0, int128FieldsVec],
-        [FbFieldType.int16, FbFieldType.offset],
-      );
-      final int128Msg = int128Fb.addTable(
-        [4, 1, int128Schema, 0],
-        [
-          FbFieldType.int16,
-          FbFieldType.uint8,
-          FbFieldType.offset,
-          FbFieldType.int64,
-        ],
-      );
-      int128Fb.finish(int128Msg);
-      check(() => ArrowIpc.decode(wrapIpcMessages([int128Fb.toBytes()])))
+      check(() => ArrowIpc.decode(wrapIpcMessages([int128Bytes])))
           .throws<UnsupportedError>();
 
       // Valid 2-field schema message for RecordBatch error tests
@@ -1462,37 +1241,11 @@ void main() {
       }
 
       // Synthetic Date32 (typeType 8 unit 0) decode check
-      final fb = FlatBufferWriter();
-      final emptyChildren = fb.addOffsetVector(const <int>[]);
-      final dName = fb.addString('d');
-      final dateType = fb.addTable([0], [FbFieldType.int16]);
-      final dField = fb.addTable(
-        [dName, 1, 8, dateType, null, emptyChildren],
-        [
-          FbFieldType.offset,
-          FbFieldType.boolean,
-          FbFieldType.uint8,
-          FbFieldType.offset,
-          FbFieldType.offset,
-          FbFieldType.offset,
-        ],
+      final sMeta = _buildSingleFieldSchema(
+        name: 'd',
+        typeType: 8,
+        buildType: (fb) => fb.addTable([0], [FbFieldType.int16]),
       );
-      final fv = fb.addOffsetVector([dField]);
-      final schemaOff = fb.addTable(
-        [0, fv],
-        [FbFieldType.int16, FbFieldType.offset],
-      );
-      final sMsg = fb.addTable(
-        [4, 1, schemaOff, 0],
-        [
-          FbFieldType.int16,
-          FbFieldType.uint8,
-          FbFieldType.offset,
-          FbFieldType.int64,
-        ],
-      );
-      fb.finish(sMsg);
-      final sMeta = fb.toBytes();
 
       final bFb = FlatBufferWriter();
       final nVec = bFb.addStructVector([(length: 1, nullCount: 0)], (n, w) {
@@ -1604,4 +1357,103 @@ void main() {
       check(objDecoded['du'][0]).equals(const Duration(seconds: 7));
     });
   });
+}
+
+Uint8List _buildSingleFieldSchema({
+  required String name,
+  required int typeType,
+  required int Function(FlatBufferWriter fb) buildType,
+}) {
+  final fb = FlatBufferWriter();
+  final emptyChildren = fb.addOffsetVector(const <int>[]);
+  final nameOff = fb.addString(name);
+  final typeOff = buildType(fb);
+  final fieldOff = fb.addTable(
+    [nameOff, 1, typeType, typeOff, null, emptyChildren],
+    [
+      FbFieldType.offset,
+      FbFieldType.boolean,
+      FbFieldType.uint8,
+      FbFieldType.offset,
+      FbFieldType.offset,
+      FbFieldType.offset,
+    ],
+  );
+  final fieldsVec = fb.addOffsetVector([fieldOff]);
+  final schemaOff = fb.addTable(
+    [0, fieldsVec],
+    [FbFieldType.int16, FbFieldType.offset],
+  );
+  final schemaMsg = fb.addTable(
+    [4, 1, schemaOff, 0],
+    [
+      FbFieldType.int16,
+      FbFieldType.uint8,
+      FbFieldType.offset,
+      FbFieldType.int64,
+    ],
+  );
+  fb.finish(schemaMsg);
+  return fb.toBytes();
+}
+
+int _locateSchemaFieldsVec(Uint8List bytes) {
+  final byteData = ByteData.sublistView(bytes);
+  final rootTableOffset = byteData.getUint32(8, Endian.little);
+  final vtableOffset = byteData.getInt32(8 + rootTableOffset, Endian.little);
+  final vtablePos = 8 + rootTableOffset - vtableOffset;
+  final headerOffsetInTable = byteData.getUint16(vtablePos + 8, Endian.little);
+  final headerPos = 8 + rootTableOffset + headerOffsetInTable;
+  final schemaOffset = headerPos + byteData.getUint32(headerPos, Endian.little);
+
+  final schemaVtableOffset = byteData.getInt32(schemaOffset, Endian.little);
+  final schemaVtablePos = schemaOffset - schemaVtableOffset;
+  final fieldsVecOffsetInSchema = byteData.getUint16(
+    schemaVtablePos + 6,
+    Endian.little,
+  );
+  final fieldsVecPos = schemaOffset + fieldsVecOffsetInSchema;
+  return fieldsVecPos + byteData.getUint32(fieldsVecPos, Endian.little);
+}
+
+({int fieldPos, int vtablePos}) _locateFirstSchemaField(Uint8List bytes) {
+  final byteData = ByteData.sublistView(bytes);
+  final fieldsVecTablePos = _locateSchemaFieldsVec(bytes);
+  final field0Pos =
+      fieldsVecTablePos +
+      4 +
+      byteData.getUint32(fieldsVecTablePos + 4, Endian.little);
+  final field0VtableOffset = byteData.getInt32(field0Pos, Endian.little);
+  return (fieldPos: field0Pos, vtablePos: field0Pos - field0VtableOffset);
+}
+
+({
+  int msg2Pos,
+  int meta2Len,
+  int nodesVecStart,
+  int buffersVecStart,
+  int bodyStart,
+})
+_locateFirstBatchBuffers(Uint8List bytes) {
+  final byteData = ByteData.sublistView(bytes);
+  final meta1Len = byteData.getUint32(4, Endian.little);
+  final msg2Pos = 8 + meta1Len;
+  final meta2Len = byteData.getUint32(msg2Pos + 4, Endian.little);
+  final fbBytes2 = Uint8List.sublistView(
+    bytes,
+    msg2Pos + 8,
+    msg2Pos + 8 + meta2Len,
+  );
+  final fbReader = FlatBufferReader(fbBytes2);
+  final rootPos = fbReader.rootTableOffset;
+  final headerPos = fbReader.readTableOffset(rootPos, 2)!;
+  final nodesVecPos = fbReader.readVectorOffset(headerPos, 1)!;
+  final buffersVecPos = fbReader.readVectorOffset(headerPos, 2)!;
+  return (
+    msg2Pos: msg2Pos,
+    meta2Len: meta2Len,
+    nodesVecStart: msg2Pos + 8 + nodesVecPos + 4,
+    buffersVecStart: msg2Pos + 8 + buffersVecPos + 4,
+    bodyStart: msg2Pos + 8 + meta2Len,
+  );
 }
