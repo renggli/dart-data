@@ -109,17 +109,15 @@ final class MarkdownCellView {
   void dispose() => _menu.dispose();
 
   void _buildDom() {
-    root = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = isEditing
+    root = createDiv(
+      className: isEditing
           ? 'nb-cell nb-cell-md focused'
-          : (cell.stale ? 'nb-cell nb-cell-md stale' : 'nb-cell nb-cell-md')
-      ..setAttribute('data-uid', cell.uid);
+          : (cell.stale ? 'nb-cell nb-cell-md stale' : 'nb-cell nb-cell-md'),
+    )..setAttribute('data-uid', cell.uid);
 
-    final row = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-cell-row';
+    final row = createDiv(className: 'nb-cell-row');
 
-    _contentSlot = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-md-slot';
+    _contentSlot = createDiv(className: 'nb-md-slot');
 
     final controls = _buildControls();
 
@@ -167,9 +165,7 @@ final class MarkdownCellView {
     _renderedSource = cell.source;
     _renderedHtml = html;
     _contentSlot.innerHTML = ''.toJS;
-    final prose = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-md-prose'
-      ..innerHTML = html.toJS;
+    final prose = createDiv(className: 'nb-md-prose')..innerHTML = html.toJS;
     prose.onclick = ((web.MouseEvent e) {
       final target = e.target;
       if (target.isA<web.Element>() &&
@@ -182,8 +178,7 @@ final class MarkdownCellView {
   }
 
   web.HTMLDivElement _buildControls() {
-    final wrap = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-cell-controls';
+    final wrap = createDiv(className: 'nb-cell-controls');
 
     _menu = CellActionMenu(
       cellRoot: root,

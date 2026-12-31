@@ -58,14 +58,11 @@ final class RightSidebar {
   }
 
   void _buildDom() {
-    root = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-sidebar-shell';
+    root = createDiv(className: 'nb-sidebar-shell');
 
-    final header = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-sidebar-tabs-bar';
+    final header = createDiv(className: 'nb-sidebar-tabs-bar');
 
-    final tabs = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'segmented-control nb-tabs-group'
+    final tabs = createDiv(className: 'segmented-control nb-tabs-group')
       ..setAttribute('role', 'tablist');
 
     tabs
@@ -102,19 +99,12 @@ final class RightSidebar {
   );
 
   web.HTMLDivElement _buildGuidePane() {
-    final pane = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-sidebar-pane nb-ref-pane'
+    final pane = createDiv(className: 'nb-sidebar-pane nb-ref-pane')
       ..setAttribute('role', 'tabpanel');
 
-    final aboutSec = (web.document.createElement('section') as web.HTMLElement)
-      ..className = 'nb-help-section';
+    final aboutSec = _buildSection('Symbolic Notebook');
     aboutSec.append(
-      (web.document.createElement('h4') as web.HTMLHeadingElement)
-        ..textContent = 'Symbolic Notebook',
-    );
-    aboutSec.append(
-      (web.document.createElement('div') as web.HTMLDivElement)
-        ..className = 'nb-help-item'
+      createDiv(className: 'nb-help-item')
         ..innerHTML =
             '<div class="nb-help-doc">'
                     'An interactive, reactive mathematics notebook powered by '
@@ -126,12 +116,7 @@ final class RightSidebar {
     );
     pane.append(aboutSec);
 
-    final capSec = (web.document.createElement('section') as web.HTMLElement)
-      ..className = 'nb-help-section';
-    capSec.append(
-      (web.document.createElement('h4') as web.HTMLHeadingElement)
-        ..textContent = 'What You Can Do',
-    );
+    final capSec = _buildSection('What You Can Do');
     const capabilities = [
       (
         title: 'Symbolic Algebra & Calculus',
@@ -175,8 +160,7 @@ final class RightSidebar {
     ];
     for (final cap in capabilities) {
       capSec.append(
-        (web.document.createElement('div') as web.HTMLDivElement)
-          ..className = 'nb-help-item'
+        createDiv(className: 'nb-help-item')
           ..innerHTML =
               '<div class="nb-help-item-title">${escapeHtml(cap.title)}</div>'
                       '<div class="nb-help-doc">${escapeHtml(cap.desc)}</div>'
@@ -185,13 +169,7 @@ final class RightSidebar {
     }
     pane.append(capSec);
 
-    final shortcutsSec =
-        (web.document.createElement('section') as web.HTMLElement)
-          ..className = 'nb-help-section';
-    shortcutsSec.append(
-      (web.document.createElement('h4') as web.HTMLHeadingElement)
-        ..textContent = 'Keyboard Shortcuts',
-    );
+    final shortcutsSec = _buildSection('Keyboard Shortcuts');
     const shortcuts = [
       (keys: ['Shift', 'Enter'], desc: 'Evaluate active cell'),
       (keys: ['Alt', 'Enter'], desc: 'Evaluate numerically'),
@@ -203,15 +181,13 @@ final class RightSidebar {
       (keys: ['Cmd/Ctrl', 'Shift', 'Z'], desc: 'Redo edit'),
       (keys: ['Cmd/Ctrl', 'Shift', 'M'], desc: 'Insert new math cell'),
     ];
-    final scList = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-shortcut-list';
+    final scList = createDiv(className: 'nb-shortcut-list');
     for (final sc in shortcuts) {
       final keyHtml = [
         for (final k in sc.keys) '<kbd class="nb-kbd">${escapeHtml(k)}</kbd>',
       ].join('<span class="nb-shortcut-plus">+</span>');
       scList.append(
-        (web.document.createElement('div') as web.HTMLDivElement)
-          ..className = 'nb-shortcut-row'
+        createDiv(className: 'nb-shortcut-row')
           ..innerHTML =
               '<span>${escapeHtml(sc.desc)}</span>'
                       '<span class="nb-shortcut-keys">$keyHtml</span>'
@@ -221,14 +197,8 @@ final class RightSidebar {
     shortcutsSec.append(scList);
     pane.append(shortcutsSec);
 
-    final startSec = (web.document.createElement('section') as web.HTMLElement)
-      ..className = 'nb-help-section';
-    startSec.append(
-      (web.document.createElement('h4') as web.HTMLHeadingElement)
-        ..textContent = 'Try It',
-    );
-    final exRow = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-help-examples';
+    final startSec = _buildSection('Try It');
+    final exRow = createDiv(className: 'nb-help-examples');
     for (final cells in guideStarterExamples) {
       final previewHtml = [
         for (final cell in cells)
@@ -242,10 +212,10 @@ final class RightSidebar {
             ),
       ].join('\n');
       final btn =
-          (web.document.createElement('button') as web.HTMLButtonElement)
-            ..type = 'button'
-            ..className = 'nb-help-ex-btn'
-            ..title = 'Insert and run example'
+          createButton(
+              className: 'nb-help-ex-btn',
+              title: 'Insert and run example',
+            )
             ..innerHTML = '<code>$previewHtml</code>'.toJS
             ..onclick = ((web.MouseEvent _) {
               unawaited(() async {
@@ -268,16 +238,10 @@ final class RightSidebar {
   }
 
   web.HTMLDivElement _buildTextPane() {
-    final pane = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-sidebar-pane nb-ref-pane'
+    final pane = createDiv(className: 'nb-sidebar-pane nb-ref-pane')
       ..setAttribute('role', 'tabpanel');
 
-    final mathSec = (web.document.createElement('section') as web.HTMLElement)
-      ..className = 'nb-help-section';
-    mathSec.append(
-      (web.document.createElement('h4') as web.HTMLHeadingElement)
-        ..textContent = 'Math & Live Interpolation',
-    );
+    final mathSec = _buildSection('Math & Live Interpolation');
     const interpolationEntries = [
       (
         title: 'Inline Math',
@@ -303,8 +267,7 @@ final class RightSidebar {
       ),
     ];
     for (final entry in interpolationEntries) {
-      final item = (web.document.createElement('div') as web.HTMLDivElement)
-        ..className = 'nb-help-item'
+      final item = createDiv(className: 'nb-help-item')
         ..innerHTML =
             '<div class="nb-help-item-title">${escapeHtml(entry.title)}</div>'
                     '<div class="nb-help-doc">${escapeHtml(entry.desc)}</div>'
@@ -313,10 +276,10 @@ final class RightSidebar {
       mathSec.append(item);
     }
     final mathExBtn =
-        (web.document.createElement('button') as web.HTMLButtonElement)
-          ..type = 'button'
-          ..className = 'nb-help-ex-btn'
-          ..title = 'Insert math prose example'
+        createButton(
+            className: 'nb-help-ex-btn',
+            title: 'Insert math prose example',
+          )
           ..innerHTML =
               '<code>${escapeHtml(r'''The derivative is $diff(f(x), x)$, and cell `r[1]` evaluates to {{r[1]}}.
 
@@ -405,24 +368,15 @@ $$integrate(x^2, x) = x^3 / 3$$''');
         ];
 
     for (final sec in sections) {
-      final secEl = (web.document.createElement('section') as web.HTMLElement)
-        ..className = 'nb-help-section';
-      secEl.append(
-        (web.document.createElement('h4') as web.HTMLHeadingElement)
-          ..textContent = sec.title,
-      );
+      final secEl = _buildSection(sec.title);
       for (final item in sec.items) {
-        final row = (web.document.createElement('div') as web.HTMLDivElement)
-          ..className = 'nb-help-item';
-        row.innerHTML =
-            '<div class="nb-help-item-title">${escapeHtml(item.title)}</div>'
-                    '<div class="nb-help-doc">${escapeHtml(item.desc)}</div>'
-                .toJS;
+        final row = createDiv(className: 'nb-help-item')
+          ..innerHTML =
+              '<div class="nb-help-item-title">${escapeHtml(item.title)}</div>'
+                      '<div class="nb-help-doc">${escapeHtml(item.desc)}</div>'
+                  .toJS;
         final btn =
-            (web.document.createElement('button') as web.HTMLButtonElement)
-              ..type = 'button'
-              ..className = 'nb-help-ex-btn'
-              ..title = 'Insert example'
+            createButton(className: 'nb-help-ex-btn', title: 'Insert example')
               ..innerHTML = '<code>${escapeHtml(item.syntax)}</code>'.toJS
               ..onclick = ((web.MouseEvent _) {
                 onInsertTextExample(item.snippet);
@@ -438,21 +392,17 @@ $$integrate(x^2, x) = x^3 / 3$$''');
   }
 
   web.HTMLDivElement _buildMathPane() {
-    final pane = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-sidebar-pane nb-ref-pane'
+    final pane = createDiv(className: 'nb-sidebar-pane nb-ref-pane')
       ..setAttribute('role', 'tabpanel');
 
-    _mathSearch = (web.document.createElement('input') as web.HTMLInputElement)
-      ..type = 'search'
-      ..className = 'nb-ref-search'
+    _mathSearch = createInput(type: 'search', className: 'nb-ref-search')
       ..setAttribute('aria-label', 'Filter commands and functions')
       ..placeholder = 'Filter commands & functions...';
     _mathSearch.oninput = ((web.Event _) {
       _renderMathSections(_mathSearch.value);
     }).toJS;
 
-    _mathSections = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-ref-sections';
+    _mathSections = createDiv(className: 'nb-ref-sections');
 
     pane
       ..append(_mathSearch)
@@ -467,13 +417,7 @@ $$integrate(x^2, x) = x^3 / 3$$''');
     _mathSections.replaceChildren(<JSAny>[].toJS);
 
     if (q.isEmpty) {
-      final syntaxSec =
-          (web.document.createElement('section') as web.HTMLElement)
-            ..className = 'nb-help-section';
-      syntaxSec.append(
-        (web.document.createElement('h4') as web.HTMLHeadingElement)
-          ..textContent = 'Syntax',
-      );
+      final syntaxSec = _buildSection('Syntax');
       const syntaxItems = [
         (code: 'a := expr', desc: 'Bind a variable (use = inside equations).'),
         (
@@ -493,8 +437,7 @@ $$integrate(x^2, x) = x^3 / 3$$''');
       ];
       for (final entry in syntaxItems) {
         syntaxSec.append(
-          (web.document.createElement('div') as web.HTMLDivElement)
-            ..className = 'nb-ref-kv'
+          createDiv(className: 'nb-ref-kv')
             ..innerHTML =
                 '<code>${escapeHtml(entry.code)}</code>'
                         '<span>${escapeHtml(entry.desc)}</span>'
@@ -510,43 +453,32 @@ $$integrate(x^2, x) = x^3 / 3$$''');
       entry.value.sort(
         (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
       );
-      final sec = (web.document.createElement('section') as web.HTMLElement)
-        ..className = 'nb-help-section';
-      sec.append(
-        (web.document.createElement('h4') as web.HTMLHeadingElement)
-          ..textContent = entry.key.label,
-      );
+      final sec = _buildSection(entry.key.label);
 
       for (final cmd in entry.value) {
-        final item = (web.document.createElement('div') as web.HTMLDivElement)
-          ..className = 'nb-help-item';
+        final item = createDiv(className: 'nb-help-item');
         final fullSig = cmd.signature.format(cmd.name);
         final paramsPart = fullSig.startsWith(cmd.name)
             ? fullSig.substring(cmd.name.length)
             : '';
-        final sigEl = (web.document.createElement('div') as web.HTMLDivElement)
-          ..className = 'nb-help-sig'
+        final sigEl = createDiv(className: 'nb-help-sig')
           ..innerHTML =
               '<span class="nb-help-fn-name">${escapeHtml(cmd.name)}</span>'
                       '<span class="nb-help-fn-params">${escapeHtml(paramsPart)}</span>'
                   .toJS;
-        final docEl = (web.document.createElement('div') as web.HTMLDivElement)
-          ..className = 'nb-help-doc'
-          ..textContent = cmd.doc;
+        final docEl = createDiv(className: 'nb-help-doc', text: cmd.doc);
         item
           ..append(sigEl)
           ..append(docEl);
 
         if (cmd.examples.isNotEmpty) {
-          final exRow =
-              (web.document.createElement('div') as web.HTMLDivElement)
-                ..className = 'nb-help-examples';
+          final exRow = createDiv(className: 'nb-help-examples');
           for (final ex in cmd.examples) {
             final exBtn =
-                (web.document.createElement('button') as web.HTMLButtonElement)
-                  ..type = 'button'
-                  ..className = 'nb-help-ex-btn'
-                  ..title = 'Insert and run example'
+                createButton(
+                    className: 'nb-help-ex-btn',
+                    title: 'Insert and run example',
+                  )
                   ..innerHTML =
                       '<code>${SyntaxHighlighter.highlightMathHtml(ex, registry: registry, env: env)}</code>'
                           .toJS;
@@ -627,29 +559,22 @@ $$integrate(x^2, x) = x^3 / 3$$''');
       items.sort(
         (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
       );
-      final sec = (web.document.createElement('section') as web.HTMLElement)
-        ..className = 'nb-help-section';
-      sec.append(
-        (web.document.createElement('h4') as web.HTMLHeadingElement)
-          ..textContent = groupLabel,
-      );
+      final sec = _buildSection(groupLabel);
       for (final fn in items) {
-        final item = (web.document.createElement('div') as web.HTMLDivElement)
-          ..className = 'nb-help-item';
-        item.innerHTML =
-            '<div class="nb-help-sig">'
-                    '<span class="nb-help-fn-name">${escapeHtml(fn.name)}</span>'
-                    '<span class="nb-help-fn-params">${escapeHtml(fn.params)}</span>'
-                    '</div>'
-                    '<div class="nb-help-doc">${escapeHtml(fn.doc)}</div>'
-                .toJS;
-        final exRow = (web.document.createElement('div') as web.HTMLDivElement)
-          ..className = 'nb-help-examples';
+        final item = createDiv(className: 'nb-help-item')
+          ..innerHTML =
+              '<div class="nb-help-sig">'
+                      '<span class="nb-help-fn-name">${escapeHtml(fn.name)}</span>'
+                      '<span class="nb-help-fn-params">${escapeHtml(fn.params)}</span>'
+                      '</div>'
+                      '<div class="nb-help-doc">${escapeHtml(fn.doc)}</div>'
+                  .toJS;
+        final exRow = createDiv(className: 'nb-help-examples');
         final exBtn =
-            (web.document.createElement('button') as web.HTMLButtonElement)
-              ..type = 'button'
-              ..className = 'nb-help-ex-btn'
-              ..title = 'Insert and run example'
+            createButton(
+                className: 'nb-help-ex-btn',
+                title: 'Insert and run example',
+              )
               ..innerHTML =
                   '<code>${SyntaxHighlighter.highlightMathHtml(fn.ex, registry: registry, env: env)}</code>'
                       .toJS;
@@ -666,10 +591,15 @@ $$integrate(x^2, x) = x^3 / 3$$''');
 
     if (_mathSections.children.length == 0) {
       _mathSections.append(
-        (web.document.createElement('div') as web.HTMLDivElement)
-          ..className = 'nb-outline-empty'
-          ..textContent = 'No matching commands or functions.',
+        createDiv(
+          className: 'nb-outline-empty',
+          text: 'No matching commands or functions.',
+        ),
       );
     }
   }
+
+  web.HTMLElement _buildSection(String title) =>
+      createElement('section', className: 'nb-help-section')
+        ..append(createElement('h4', text: title));
 }

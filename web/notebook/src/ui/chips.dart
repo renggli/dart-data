@@ -4,6 +4,7 @@ import 'package:web/web.dart' as web;
 
 import '../engine/commands.dart';
 import '../model/value.dart';
+import 'ui_helpers.dart';
 
 /// Builds contextual math action chips strictly for the currently focused
 /// math cell.
@@ -16,8 +17,7 @@ final class ActionChips {
     CommandRegistry registry,
     void Function(String newCall) onApply,
   ) {
-    final row = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-contextual-chips';
+    final row = createDiv(className: 'nb-contextual-chips');
 
     if (value == null || inputSource.trim().isEmpty) {
       return row;
@@ -29,12 +29,11 @@ final class ActionChips {
       final call = cmd.buildChipCall?.call(inputSource.trim(), value);
       if (call == null) continue;
 
-      final btn =
-          (web.document.createElement('button') as web.HTMLButtonElement)
-            ..type = 'button'
-            ..className = 'nb-chip'
-            ..textContent = cmd.chipLabel
-            ..title = cmd.doc;
+      final btn = createButton(
+        className: 'nb-chip',
+        text: cmd.chipLabel,
+        title: cmd.doc,
+      );
       btn.onmousedown = ((web.MouseEvent e) {
         e.preventDefault();
         onApply(call);

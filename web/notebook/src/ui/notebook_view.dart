@@ -10,6 +10,7 @@ import '../worker/engine_client.dart';
 import 'icons.dart';
 import 'markdown_cell_view.dart';
 import 'math_cell_view.dart';
+import 'ui_helpers.dart';
 
 /// Main document-first notebook canvas rendering ordered [MarkdownCell]s and
 /// [MathCell]s in a centered `820px` editorial column.
@@ -18,8 +19,7 @@ import 'math_cell_view.dart';
 /// flicker and scroll position stays stable.
 final class NotebookView {
   new(this.client, {this.onFocusChanged, this.onLoadExample}) {
-    root = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-document';
+    root = createDiv(className: 'nb-document');
     _attachOutsideClickBlur();
     render();
   }
@@ -231,17 +231,16 @@ final class NotebookView {
     root.replaceChildren(<JSAny>[].toJS);
 
     if (staleCount > 0) {
-      final banner = (web.document.createElement('div') as web.HTMLDivElement)
-        ..className = 'nb-stale-banner';
-      final msg = (web.document.createElement('span') as web.HTMLSpanElement)
-        ..textContent =
-            '$staleCount dependent cell${staleCount == 1 ? '' : 's'} out of date';
+      final banner = createDiv(className: 'nb-stale-banner');
+      final msg = createSpan(
+        text:
+            '$staleCount dependent cell${staleCount == 1 ? '' : 's'} out of date',
+      );
       _staleBannerMsg = msg;
-      final btn =
-          (web.document.createElement('button') as web.HTMLButtonElement)
-            ..type = 'button'
-            ..className = 'nb-stale-btn'
-            ..textContent = 'Recompute stale';
+      final btn = createButton(
+        className: 'nb-stale-btn',
+        text: 'Recompute stale',
+      );
       btn.onclick = ((web.MouseEvent _) {
         client.recomputeStale();
       }).toJS;
@@ -480,25 +479,15 @@ final class NotebookView {
   }
 
   void _appendAddCellButtons(web.HTMLElement target, int index) {
-    final addMath =
-        (web.document.createElement('button') as web.HTMLButtonElement)
-          ..type = 'button'
-          ..className = 'nb-insert-btn'
-          ..textContent = '+ Math';
+    final addMath = createButton(className: 'nb-insert-btn', text: '+ Math');
     addMath.onclick = ((web.MouseEvent _) async {
       final uid = await client.evalCell('', index: index);
       focusCell(uid);
     }).toJS;
 
-    final sep = (web.document.createElement('span') as web.HTMLSpanElement)
-      ..className = 'nb-insert-sep'
-      ..textContent = '·';
+    final sep = createSpan(className: 'nb-insert-sep', text: '·');
 
-    final addText =
-        (web.document.createElement('button') as web.HTMLButtonElement)
-          ..type = 'button'
-          ..className = 'nb-insert-btn'
-          ..textContent = '+ Text';
+    final addText = createButton(className: 'nb-insert-btn', text: '+ Text');
     addText.onclick = ((web.MouseEvent _) async {
       final uid = await client.insertMarkdown('', index: index);
       focusCell(uid);
@@ -511,55 +500,44 @@ final class NotebookView {
   }
 
   web.HTMLDivElement _buildInsertDivider(int index) {
-    final div = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-insert-divider';
+    final div = createDiv(className: 'nb-insert-divider');
 
-    final actions = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-insert-actions';
+    final actions = createDiv(className: 'nb-insert-actions');
     _appendAddCellButtons(actions, index);
     div.append(actions);
     return div;
   }
 
   web.HTMLDivElement _buildBottomAddBar(int index) {
-    final bar = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-bottom-add';
+    final bar = createDiv(className: 'nb-bottom-add');
     _appendAddCellButtons(bar, index);
     return bar;
   }
 
   web.HTMLDivElement _buildEmptyState() {
-    final box = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-empty-state';
+    final box = createDiv(className: 'nb-empty-state');
 
-    final heading = (web.document.createElement('h2') as web.HTMLHeadingElement)
-      ..textContent = 'Symbolic Notebook';
-    final sub = (web.document.createElement('p') as web.HTMLParagraphElement)
-      ..textContent =
-          'Combine Markdown prose, native MathML, and live symbolic computation.';
+    final heading = createElement('h2', text: 'Symbolic Notebook');
+    final sub = createElement(
+      'p',
+      text: 'Combine Markdown prose, native MathML, and live symbolic computation.',
+    );
 
-    final row = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-empty-actions';
+    final row = createDiv(className: 'nb-empty-actions');
 
-    final startMath =
-        (web.document.createElement('button') as web.HTMLButtonElement)
-          ..type = 'button'
-          ..className = 'btn btn-primary'
-          ..innerHTML =
-              '<span class="nb-tool-icon">${NbIcons.math}</span><span>New Math Cell</span>'
-                  .toJS;
+    final startMath = createButton(className: 'btn btn-primary')
+      ..innerHTML =
+          '<span class="nb-tool-icon">${NbIcons.math}</span><span>New Math Cell</span>'
+              .toJS;
     startMath.onclick = ((web.MouseEvent _) async {
       final uid = await client.evalCell('');
       focusCell(uid);
     }).toJS;
 
-    final startText =
-        (web.document.createElement('button') as web.HTMLButtonElement)
-          ..type = 'button'
-          ..className = 'btn btn-secondary'
-          ..innerHTML =
-              '<span class="nb-tool-icon">${NbIcons.text}</span><span>New Text Cell</span>'
-                  .toJS;
+    final startText = createButton(className: 'btn btn-secondary')
+      ..innerHTML =
+          '<span class="nb-tool-icon">${NbIcons.text}</span><span>New Text Cell</span>'
+              .toJS;
     startText.onclick = ((web.MouseEvent _) async {
       final uid = await client.insertMarkdown('');
       focusCell(uid);
@@ -573,22 +551,20 @@ final class NotebookView {
       ..append(sub)
       ..append(row);
 
-    final examplesSection =
-        (web.document.createElement('section') as web.HTMLElement)
-          ..className = 'nb-empty-examples';
+    final examplesSection = createElement(
+      'section',
+      className: 'nb-empty-examples',
+    );
     examplesSection.append(
-      (web.document.createElement('div') as web.HTMLDivElement)
-        ..className = 'nb-empty-examples-heading'
-        ..textContent = 'Example Notebooks',
+      createDiv(
+        className: 'nb-empty-examples-heading',
+        text: 'Example Notebooks',
+      ),
     );
 
-    final grid = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-empty-examples-grid';
+    final grid = createDiv(className: 'nb-empty-examples-grid');
     for (final ex in _examples) {
-      final card =
-          (web.document.createElement('button') as web.HTMLButtonElement)
-            ..type = 'button'
-            ..className = 'nb-empty-example-card';
+      final card = createButton(className: 'nb-empty-example-card');
       card.innerHTML =
           '<span class="nb-empty-example-cat">${escapeHtml(ex.category)}</span>'
                   '<span class="nb-empty-example-title">${escapeHtml(ex.title)}</span>'
@@ -730,10 +706,13 @@ final class NotebookView {
             web.document.createTextNode(text.substring(cursor, r.start)),
           );
         }
-        final mark = (web.document.createElement('mark') as web.HTMLElement)
-          ..className = markClass
-          ..textContent = text.substring(r.start, r.end);
-        frag.append(mark);
+        frag.append(
+          createElement(
+            'mark',
+            className: markClass,
+            text: text.substring(r.start, r.end),
+          ),
+        );
         cursor = r.end;
       }
       if (cursor < text.length) {

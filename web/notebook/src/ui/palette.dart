@@ -90,46 +90,41 @@ final class CommandPalette {
   }
 
   void _buildDom() {
-    backdrop = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'modal-backdrop'
-      ..style.display = 'none';
+    backdrop = createDiv(className: 'modal-backdrop')..style.display = 'none';
 
-    final modal = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'modal-dialog nb-palette'
+    final modal = createDiv(className: 'modal-dialog nb-palette')
       ..setAttribute('role', 'dialog')
       ..setAttribute('aria-modal', 'true')
       ..setAttribute('aria-label', 'Command Palette');
 
-    final header = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-palette-header';
+    final header = createDiv(className: 'nb-palette-header');
 
-    final searchRow = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-palette-search-row';
-    final cmdIcon = (web.document.createElement('span') as web.HTMLSpanElement)
-      ..className = 'nb-palette-search-icon'
+    final searchRow = createDiv(className: 'nb-palette-search-row');
+    final cmdIcon = createSpan(className: 'nb-palette-search-icon')
       ..innerHTML = NbIcons.commandPalette.toJS;
-    _input = (web.document.createElement('input') as web.HTMLInputElement)
-      ..type = 'text'
-      ..className = 'nb-palette-input'
+    _input = createInput(type: 'text', className: 'nb-palette-input')
       ..setAttribute('aria-label', 'Filter commands, actions, and functions')
       ..placeholder = 'Type an action, command, or math function...';
-    final escBadge = (web.document.createElement('kbd') as web.HTMLElement)
-      ..className = 'nb-palette-kbd'
-      ..textContent = 'Esc';
+    final escBadge = createElement(
+      'kbd',
+      className: 'nb-palette-kbd',
+      text: 'Esc',
+    );
     searchRow
       ..append(cmdIcon)
       ..append(_input)
       ..append(escBadge);
 
-    final filters = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'segmented-control nb-palette-filters';
+    final filters = createDiv(
+      className: 'segmented-control nb-palette-filters',
+    );
     for (final cat in PaletteCategory.values) {
       final isSel = cat == _filter;
       final btn =
-          (web.document.createElement('button') as web.HTMLButtonElement)
-            ..type = 'button'
-            ..className = isSel ? 'segmented-btn active' : 'segmented-btn'
-            ..textContent = cat.label
+          createButton(
+              className: isSel ? 'segmented-btn active' : 'segmented-btn',
+              text: cat.label,
+            )
             ..setAttribute('aria-pressed', isSel ? 'true' : 'false')
             ..onclick = ((web.MouseEvent _) {
               _setFilter(cat);
@@ -143,17 +138,15 @@ final class CommandPalette {
       ..append(searchRow)
       ..append(filters);
 
-    _list = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-palette-list'
+    _list = createDiv(className: 'nb-palette-list')
       ..setAttribute('role', 'listbox');
 
-    final footer = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-palette-footer';
-    _countLabel = (web.document.createElement('span') as web.HTMLSpanElement)
-      ..className = 'nb-palette-count';
-    final hints = (web.document.createElement('span') as web.HTMLSpanElement)
-      ..className = 'nb-palette-hints'
-      ..textContent = '↑↓ Navigate · ↵ Run / Insert · Esc Close';
+    final footer = createDiv(className: 'nb-palette-footer');
+    _countLabel = createSpan(className: 'nb-palette-count');
+    final hints = createSpan(
+      className: 'nb-palette-hints',
+      text: '↑↓ Navigate · ↵ Run / Insert · Esc Close',
+    );
     footer
       ..append(_countLabel)
       ..append(hints);
@@ -276,9 +269,10 @@ final class CommandPalette {
 
     if (_items.isEmpty) {
       _list.append(
-        (web.document.createElement('div') as web.HTMLDivElement)
-          ..className = 'nb-palette-empty'
-          ..textContent = 'No matching actions, commands, or functions.',
+        createDiv(
+          className: 'nb-palette-empty',
+          text: 'No matching actions, commands, or functions.',
+        ),
       );
       _countLabel.textContent = '0 items';
     } else {
@@ -289,8 +283,7 @@ final class CommandPalette {
   }
 
   void _appendHeading(String title, String count) {
-    final row = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-palette-group-heading'
+    final row = createDiv(className: 'nb-palette-group-heading')
       ..innerHTML =
           '<span>${escapeHtml(title)}</span>'
                   '<span class="nb-palette-group-count">${escapeHtml(count)}</span>'
@@ -341,9 +334,7 @@ final class CommandPalette {
     required void Function() onRun,
   }) {
     final idx = _items.length;
-    final btn = (web.document.createElement('button') as web.HTMLButtonElement)
-      ..type = 'button'
-      ..className = 'nb-palette-item'
+    final btn = createButton(className: 'nb-palette-item')
       ..setAttribute('role', 'option')
       ..innerHTML =
           '<div class="nb-palette-item-top">$headerHtml</div>'

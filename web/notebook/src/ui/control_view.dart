@@ -6,6 +6,7 @@ import 'package:web/web.dart' as web;
 
 import '../model/value.dart';
 import 'icons.dart';
+import 'ui_helpers.dart';
 
 /// Interactive control panel rendering one or more [ControlValue] controls
 /// inside a notebook cell output.
@@ -16,8 +17,7 @@ final class ControlView {
   /// Builds interactive control widgets for [initialValue] (`ControlValue` or
   /// `ControlGroupValue`).
   new(CalcValue initialValue, {required this.digits, required this.onChanged}) {
-    root = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-ctrl-group'
+    root = createDiv(className: 'nb-ctrl-group')
       ..onmousedown = ((web.MouseEvent e) => e.stopPropagation()).toJS
       ..onclick = ((web.MouseEvent e) => e.stopPropagation()).toJS;
     _mountAll(initialValue);
@@ -90,38 +90,42 @@ sealed class _ControlEntry {
   void dispose();
 }
 
+web.HTMLButtonElement _buildResetButton({
+  required String title,
+  required String ariaLabel,
+}) => createButton(className: 'icon-btn nb-ctrl-reset', title: title)
+  ..setAttribute('aria-label', ariaLabel)
+  ..innerHTML = NbIcons.undo.toJS;
+
 final class _SliderEntry implements _ControlEntry {
   new(SliderValue initial, {required int digits, required this.onChanged})
     : _current = initial {
-    row = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-ctrl-row nb-ctrl-slider-row';
+    row = createDiv(className: 'nb-ctrl-row nb-ctrl-slider-row');
 
-    final header = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-ctrl-header';
+    final header = createDiv(className: 'nb-ctrl-header');
 
-    _labelEl = (web.document.createElement('span') as web.HTMLSpanElement)
-      ..className = 'nb-ctrl-label'
-      ..textContent = initial.label ?? initial.symbol ?? initial.key;
+    _labelEl = createSpan(
+      className: 'nb-ctrl-label',
+      text: initial.label ?? initial.symbol ?? initial.key,
+    );
 
-    final readoutWrap =
-        (web.document.createElement('div') as web.HTMLDivElement)
-          ..className = 'nb-ctrl-readout-wrap';
+    final readoutWrap = createDiv(className: 'nb-ctrl-readout-wrap');
 
-    _numberInput = (web.document.createElement('input') as web.HTMLInputElement)
-      ..type = 'number'
-      ..className = 'custom-number-input nb-ctrl-num'
-      ..min = '${initial.min}'
-      ..max = '${initial.max}'
-      ..step = '${initial.step}'
-      ..value = formatRealDigits(initial.value, digits)
-      ..setAttribute('aria-label', '${_labelEl.textContent} numeric value');
+    _numberInput =
+        createInput(
+            type: 'number',
+            className: 'custom-number-input nb-ctrl-num',
+          )
+          ..min = '${initial.min}'
+          ..max = '${initial.max}'
+          ..step = '${initial.step}'
+          ..value = formatRealDigits(initial.value, digits)
+          ..setAttribute('aria-label', '${_labelEl.textContent} numeric value');
 
-    _resetBtn = (web.document.createElement('button') as web.HTMLButtonElement)
-      ..type = 'button'
-      ..className = 'icon-btn nb-ctrl-reset'
-      ..title = 'Reset to default (${initial.defaultValue})'
-      ..setAttribute('aria-label', 'Reset slider')
-      ..innerHTML = NbIcons.undo.toJS;
+    _resetBtn = _buildResetButton(
+      title: 'Reset to default (${initial.defaultValue})',
+      ariaLabel: 'Reset slider',
+    );
 
     readoutWrap
       ..append(_numberInput)
@@ -131,25 +135,25 @@ final class _SliderEntry implements _ControlEntry {
       ..append(_labelEl)
       ..append(readoutWrap);
 
-    final sliderWrap = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-ctrl-slider-wrap';
+    final sliderWrap = createDiv(className: 'nb-ctrl-slider-wrap');
 
-    final minEl = (web.document.createElement('span') as web.HTMLSpanElement)
-      ..className = 'nb-ctrl-bound'
-      ..textContent = PlotValue.fmtBound(initial.min);
+    final minEl = createSpan(
+      className: 'nb-ctrl-bound',
+      text: PlotValue.fmtBound(initial.min),
+    );
 
-    _rangeInput = (web.document.createElement('input') as web.HTMLInputElement)
-      ..type = 'range'
-      ..className = 'custom-slider nb-ctrl-slider'
-      ..min = '${initial.min}'
-      ..max = '${initial.max}'
-      ..step = '${initial.step}'
-      ..value = '${initial.value}'
-      ..setAttribute('aria-label', _labelEl.textContent ?? 'Slider');
+    _rangeInput =
+        createInput(type: 'range', className: 'custom-slider nb-ctrl-slider')
+          ..min = '${initial.min}'
+          ..max = '${initial.max}'
+          ..step = '${initial.step}'
+          ..value = '${initial.value}'
+          ..setAttribute('aria-label', _labelEl.textContent ?? 'Slider');
 
-    final maxEl = (web.document.createElement('span') as web.HTMLSpanElement)
-      ..className = 'nb-ctrl-bound'
-      ..textContent = PlotValue.fmtBound(initial.max);
+    final maxEl = createSpan(
+      className: 'nb-ctrl-bound',
+      text: PlotValue.fmtBound(initial.max),
+    );
 
     sliderWrap
       ..append(minEl)
@@ -264,40 +268,34 @@ final class _SliderEntry implements _ControlEntry {
 
 final class _InputEntry implements _ControlEntry {
   new(InputValue initial, {required this.onChanged}) : _current = initial {
-    row = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-ctrl-row nb-ctrl-input-row';
+    row = createDiv(className: 'nb-ctrl-row nb-ctrl-input-row');
 
-    final header = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-ctrl-header';
+    final header = createDiv(className: 'nb-ctrl-header');
 
-    _labelEl = (web.document.createElement('span') as web.HTMLSpanElement)
-      ..className = 'nb-ctrl-label'
-      ..textContent = initial.label ?? initial.symbol ?? initial.key;
+    _labelEl = createSpan(
+      className: 'nb-ctrl-label',
+      text: initial.label ?? initial.symbol ?? initial.key,
+    );
 
-    _resetBtn = (web.document.createElement('button') as web.HTMLButtonElement)
-      ..type = 'button'
-      ..className = 'icon-btn nb-ctrl-reset'
-      ..title = 'Reset to default (${initial.defaultSource})'
-      ..setAttribute('aria-label', 'Reset formula input')
-      ..innerHTML = NbIcons.undo.toJS;
+    _resetBtn = _buildResetButton(
+      title: 'Reset to default (${initial.defaultSource})',
+      ariaLabel: 'Reset formula input',
+    );
 
     header
       ..append(_labelEl)
       ..append(_resetBtn);
 
-    final body = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-ctrl-input-body';
+    final body = createDiv(className: 'nb-ctrl-input-body');
 
-    _textInput = (web.document.createElement('input') as web.HTMLInputElement)
-      ..type = 'text'
-      ..className = 'custom-text-input nb-ctrl-input'
-      ..value = initial.source
-      ..setAttribute('spellcheck', 'false')
-      ..setAttribute('autocomplete', 'off')
-      ..setAttribute('aria-label', _labelEl.textContent ?? 'Formula input');
+    _textInput =
+        createInput(type: 'text', className: 'custom-text-input nb-ctrl-input')
+          ..value = initial.source
+          ..setAttribute('spellcheck', 'false')
+          ..setAttribute('autocomplete', 'off')
+          ..setAttribute('aria-label', _labelEl.textContent ?? 'Formula input');
 
-    _previewEl = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-ctrl-preview';
+    _previewEl = createDiv(className: 'nb-ctrl-preview');
 
     body
       ..append(_textInput)
@@ -401,41 +399,32 @@ final class _InputEntry implements _ControlEntry {
 
 final class _ToggleEntry implements _ControlEntry {
   new(ToggleValue initial, {required this.onChanged}) : _current = initial {
-    row = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-ctrl-row nb-ctrl-toggle-row';
+    row = createDiv(className: 'nb-ctrl-row nb-ctrl-toggle-row');
 
-    final labelWrap =
-        (web.document.createElement('label') as web.HTMLLabelElement)
-          ..className = 'nb-ctrl-toggle-label';
+    final labelWrap = createElement('label', className: 'nb-ctrl-toggle-label');
 
-    _labelEl = (web.document.createElement('span') as web.HTMLSpanElement)
-      ..className = 'nb-ctrl-label'
-      ..textContent = initial.label ?? initial.symbol ?? initial.key;
+    _labelEl = createSpan(
+      className: 'nb-ctrl-label',
+      text: initial.label ?? initial.symbol ?? initial.key,
+    );
 
-    _checkbox = (web.document.createElement('input') as web.HTMLInputElement)
-      ..type = 'checkbox'
-      ..className = 'toggle-input'
+    _checkbox = createInput(type: 'checkbox', className: 'toggle-input')
       ..checked = initial.value
       ..setAttribute('aria-label', _labelEl.textContent ?? 'Toggle');
 
-    final track = (web.document.createElement('span') as web.HTMLSpanElement)
-      ..className = 'toggle-track';
-    final switchWrap =
-        (web.document.createElement('span') as web.HTMLSpanElement)
-          ..className = 'toggle-switch'
-          ..append(_checkbox)
-          ..append(track);
+    final track = createSpan(className: 'toggle-track');
+    final switchWrap = createSpan(className: 'toggle-switch')
+      ..append(_checkbox)
+      ..append(track);
 
     labelWrap
       ..append(_labelEl)
       ..append(switchWrap);
 
-    _resetBtn = (web.document.createElement('button') as web.HTMLButtonElement)
-      ..type = 'button'
-      ..className = 'icon-btn nb-ctrl-reset'
-      ..title = 'Reset to default (${initial.defaultValue})'
-      ..setAttribute('aria-label', 'Reset toggle')
-      ..innerHTML = NbIcons.undo.toJS;
+    _resetBtn = _buildResetButton(
+      title: 'Reset to default (${initial.defaultValue})',
+      ariaLabel: 'Reset toggle',
+    );
 
     row
       ..append(labelWrap)
@@ -488,22 +477,19 @@ final class _ToggleEntry implements _ControlEntry {
 
 final class _SelectEntry implements _ControlEntry {
   new(SelectValue initial, {required this.onChanged}) : _current = initial {
-    row = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-ctrl-row nb-ctrl-select-row';
+    row = createDiv(className: 'nb-ctrl-row nb-ctrl-select-row');
 
-    final header = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-ctrl-header';
+    final header = createDiv(className: 'nb-ctrl-header');
 
-    _labelEl = (web.document.createElement('span') as web.HTMLSpanElement)
-      ..className = 'nb-ctrl-label'
-      ..textContent = initial.label ?? initial.symbol ?? initial.key;
+    _labelEl = createSpan(
+      className: 'nb-ctrl-label',
+      text: initial.label ?? initial.symbol ?? initial.key,
+    );
 
-    _resetBtn = (web.document.createElement('button') as web.HTMLButtonElement)
-      ..type = 'button'
-      ..className = 'icon-btn nb-ctrl-reset'
-      ..title = 'Reset to default'
-      ..setAttribute('aria-label', 'Reset selection')
-      ..innerHTML = NbIcons.undo.toJS;
+    _resetBtn = _buildResetButton(
+      title: 'Reset to default',
+      ariaLabel: 'Reset selection',
+    );
 
     header
       ..append(_labelEl)

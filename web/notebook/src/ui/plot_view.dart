@@ -6,19 +6,16 @@ import '../../../shared/graph/ui/graph_widget.dart';
 import '../../../shared/utils.dart';
 import '../model/plot_svg.dart';
 import '../model/value.dart';
+import 'ui_helpers.dart';
 
 /// Interactive plot view inside a notebook cell powered by [GraphWidget].
 final class PlotView {
   /// Creates a vertically resizable plot view for [plot].
   new(this.plot, {double? initialHeight, this.onHeightChanged}) {
-    root = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-plot';
+    root = createDiv(className: 'nb-plot');
 
     if (plot.title != null && plot.title!.isNotEmpty) {
-      final titleEl = (web.document.createElement('div') as web.HTMLDivElement)
-        ..className = 'nb-plot-title'
-        ..textContent = plot.title;
-      root.append(titleEl);
+      root.append(createDiv(className: 'nb-plot-title', text: plot.title));
     }
 
     final defaultH = (plot.height ?? (plot.is3d ? 340.0 : 300.0)).clamp(
@@ -86,12 +83,9 @@ final class PlotView {
   void dispose() => _widget.dispose();
 
   web.HTMLDivElement _buildResizeHandle(double defaultHeight) {
-    final handle = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-plot-resize-handle'
+    final handle = createDiv(className: 'nb-plot-resize-handle')
       ..title = 'Drag to resize plot height (double-click to reset)';
-    final pill = (web.document.createElement('span') as web.HTMLSpanElement)
-      ..className = 'nb-plot-resize-pill';
-    handle.append(pill);
+    handle.append(createSpan(className: 'nb-plot-resize-pill'));
 
     var dragging = false;
     var startY = 0.0;

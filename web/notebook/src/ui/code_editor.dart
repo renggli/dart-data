@@ -9,6 +9,7 @@ import '../language/completion.dart';
 import '../language/grammar.dart';
 import '../model/environment.dart';
 import 'highlighter.dart';
+import 'ui_helpers.dart';
 
 /// Mode of syntax highlighting used by [CodeEditor].
 enum CodeEditorMode { math, markdown }
@@ -84,11 +85,9 @@ final class CodeEditor {
   }
 
   void _buildDom(String initialText) {
-    root = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-editor';
+    root = createDiv(className: 'nb-editor');
 
-    final stage = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-editor-stage';
+    final stage = createDiv(className: 'nb-editor-stage');
 
     _backdrop = (web.document.createElement('pre') as web.HTMLPreElement)
       ..className = 'nb-editor-backdrop'
@@ -108,17 +107,11 @@ final class CodeEditor {
     stage.append(_backdrop);
     stage.append(_textarea);
 
-    _sigBar = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-editor-sig'
-      ..style.display = 'none';
+    _sigBar = createDiv(className: 'nb-editor-sig')..style.display = 'none';
 
-    _popup = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-editor-popup'
-      ..style.display = 'none';
+    _popup = createDiv(className: 'nb-editor-popup')..style.display = 'none';
 
-    _errorBar = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-editor-error'
-      ..style.display = 'none';
+    _errorBar = createDiv(className: 'nb-editor-error')..style.display = 'none';
 
     root
       ..append(stage)
@@ -437,12 +430,11 @@ final class CodeEditor {
     _popup.innerHTML = ''.toJS;
     for (var i = 0; i < comp.items.length; i++) {
       final item = comp.items[i];
-      final row =
-          (web.document.createElement('button') as web.HTMLButtonElement)
-            ..type = 'button'
-            ..className = i == _selectedIndex
-                ? 'nb-popup-item active'
-                : 'nb-popup-item';
+      final row = createButton(
+        className: i == _selectedIndex
+            ? 'nb-popup-item active'
+            : 'nb-popup-item',
+      );
       row.innerHTML =
           '<span class="nb-popup-label">${escapeHtml(item.label)}</span>'
                   '<span class="nb-popup-detail">${escapeHtml(item.detail)}</span>'

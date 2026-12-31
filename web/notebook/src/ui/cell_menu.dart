@@ -4,6 +4,7 @@ import 'package:web/web.dart' as web;
 
 import '../../../shared/utils.dart';
 import 'icons.dart';
+import 'ui_helpers.dart';
 
 /// Shared dropdown action menu attached to a cell's `⋯` overflow button.
 ///
@@ -12,17 +13,17 @@ import 'icons.dart';
 /// the trigger button), and exposes clean item / divider builders.
 final class CellActionMenu {
   new({required this.cellRoot, required this.buildItems}) {
-    button = (web.document.createElement('button') as web.HTMLButtonElement)
-      ..type = 'button'
-      ..className = 'icon-btn nb-cell-more-btn'
-      ..title = 'Cell actions'
-      ..setAttribute('aria-label', 'Cell actions')
-      ..setAttribute('aria-haspopup', 'menu')
-      ..setAttribute('aria-expanded', 'false')
-      ..innerHTML = NbIcons.moreVertical.toJS;
+    button =
+        createButton(
+            className: 'icon-btn nb-cell-more-btn',
+            title: 'Cell actions',
+          )
+          ..setAttribute('aria-label', 'Cell actions')
+          ..setAttribute('aria-haspopup', 'menu')
+          ..setAttribute('aria-expanded', 'false')
+          ..innerHTML = NbIcons.moreVertical.toJS;
 
-    popup = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'dropdown-menu nb-cell-menu'
+    popup = createDiv(className: 'dropdown-menu nb-cell-menu')
       ..setAttribute('role', 'menu');
     setHidden(popup, true);
 
@@ -110,8 +111,7 @@ final class CellActionMenu {
       switch (entry) {
         case CellMenuDivider():
           popup.append(
-            (web.document.createElement('div') as web.HTMLDivElement)
-              ..className = 'dropdown-menu-divider'
+            createDiv(className: 'dropdown-menu-divider')
               ..setAttribute('role', 'separator'),
           );
         case CellMenuAction(
@@ -121,13 +121,11 @@ final class CellActionMenu {
           :final shortcut,
           :final danger,
         ):
-          final btn =
-              (web.document.createElement('button') as web.HTMLButtonElement)
-                ..type = 'button'
-                ..className = danger
-                    ? 'dropdown-menu-item danger'
-                    : 'dropdown-menu-item'
-                ..setAttribute('role', 'menuitem');
+          final btn = createButton(
+            className: danger
+                ? 'dropdown-menu-item danger'
+                : 'dropdown-menu-item',
+          )..setAttribute('role', 'menuitem');
           final kbdHtml = shortcut == null
               ? ''
               : '<span class="dropdown-menu-kbd">$shortcut</span>';

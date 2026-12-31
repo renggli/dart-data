@@ -89,14 +89,11 @@ final class LeftSidebar {
   }
 
   void _buildDom() {
-    root = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-sidebar-shell';
+    root = createDiv(className: 'nb-sidebar-shell');
 
-    final header = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-sidebar-tabs-bar';
+    final header = createDiv(className: 'nb-sidebar-tabs-bar');
 
-    final tabs = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'segmented-control nb-tabs-group'
+    final tabs = createDiv(className: 'segmented-control nb-tabs-group')
       ..setAttribute('role', 'tablist');
 
     tabs
@@ -110,8 +107,7 @@ final class LeftSidebar {
 
     header.append(tabs);
 
-    _importInput = (web.document.createElement('input') as web.HTMLInputElement)
-      ..type = 'file'
+    _importInput = createInput(type: 'file')
       ..accept = '.md,.markdown,.json,.csv,.tsv,.txt'
       ..style.display = 'none';
     _importInput.onchange = ((web.Event _) {
@@ -128,14 +124,11 @@ final class LeftSidebar {
       reader.readAsText(file);
     }).toJS;
 
-    _filesPane = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-sidebar-pane'
+    _filesPane = createDiv(className: 'nb-sidebar-pane')
       ..setAttribute('role', 'tabpanel');
-    _structurePane = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-sidebar-pane'
+    _structurePane = createDiv(className: 'nb-sidebar-pane')
       ..setAttribute('role', 'tabpanel');
-    _settingsPane = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-sidebar-pane'
+    _settingsPane = createDiv(className: 'nb-sidebar-pane')
       ..setAttribute('role', 'tabpanel');
 
     root
@@ -184,8 +177,7 @@ final class LeftSidebar {
   void _renderFiles() {
     _filesPane.replaceChildren(<JSAny>[].toJS);
 
-    final actionBar = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-files-actions';
+    final actionBar = createDiv(className: 'nb-files-actions');
 
     actionBar
       ..append(
@@ -222,29 +214,24 @@ final class LeftSidebar {
 
     final files = NotebookPersistence.listFiles();
     final activeId = getActiveFileId();
-    final filesList = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-pane-list';
+    final filesList = createDiv(className: 'nb-pane-list');
 
     if (files.isEmpty) {
       filesList.append(
-        (web.document.createElement('div') as web.HTMLDivElement)
-          ..className = 'nb-outline-empty'
-          ..textContent = 'No local files yet.',
+        createDiv(className: 'nb-outline-empty', text: 'No local files yet.'),
       );
     } else {
       for (final file in files) {
         final isActive = file.id == activeId;
-        final row = (web.document.createElement('div') as web.HTMLDivElement)
-          ..className = isActive
+        final row = createDiv(
+          className: isActive
               ? 'sidebar-item nb-file-row active'
-              : 'sidebar-item nb-file-row';
+              : 'sidebar-item nb-file-row',
+        );
 
         if (_renamingFileId == file.id) {
-          final input =
-              (web.document.createElement('input') as web.HTMLInputElement)
-                ..type = 'text'
-                ..className = 'nb-rename-input'
-                ..value = file.name;
+          final input = createInput(type: 'text', className: 'nb-rename-input')
+            ..value = file.name;
           void commit() {
             final next = input.value.trim();
             _renamingFileId = null;
@@ -273,30 +260,22 @@ final class LeftSidebar {
               ..select();
           });
         } else {
-          final info = (web.document.createElement('div') as web.HTMLDivElement)
-            ..className = 'nb-file-info';
-          final titleEl =
-              (web.document.createElement('div') as web.HTMLDivElement)
-                ..className = 'nb-file-name'
-                ..textContent = file.name;
-          final metaEl =
-              (web.document.createElement('div') as web.HTMLDivElement)
-                ..className = 'nb-file-meta'
-                ..textContent =
-                    '${file.cellCount} cell${file.cellCount == 1 ? '' : 's'}';
-          info
-            ..append(titleEl)
-            ..append(metaEl);
+          final info = createDiv(className: 'nb-file-info')
+            ..append(createDiv(className: 'nb-file-name', text: file.name))
+            ..append(
+              createDiv(
+                className: 'nb-file-meta',
+                text: '${file.cellCount} cell${file.cellCount == 1 ? '' : 's'}',
+              ),
+            );
 
-          final rowBtns =
-              (web.document.createElement('div') as web.HTMLDivElement)
-                ..className = 'nb-row-actions';
+          final rowBtns = createDiv(className: 'nb-row-actions');
 
           final renameBtn =
-              (web.document.createElement('button') as web.HTMLButtonElement)
-                ..type = 'button'
-                ..className = 'icon-btn nb-mini-icon-btn'
-                ..title = 'Rename notebook'
+              createButton(
+                  className: 'icon-btn nb-mini-icon-btn',
+                  title: 'Rename notebook',
+                )
                 ..setAttribute('aria-label', 'Rename notebook')
                 ..innerHTML = NbIcons.pencil.toJS;
           renameBtn.onclick = ((web.MouseEvent e) {
@@ -306,10 +285,10 @@ final class LeftSidebar {
           }).toJS;
 
           final deleteBtn =
-              (web.document.createElement('button') as web.HTMLButtonElement)
-                ..type = 'button'
-                ..className = 'icon-btn nb-mini-icon-btn danger'
-                ..title = 'Delete notebook'
+              createButton(
+                  className: 'icon-btn nb-mini-icon-btn danger',
+                  title: 'Delete notebook',
+                )
                 ..setAttribute('aria-label', 'Delete notebook')
                 ..innerHTML = NbIcons.trash.toJS;
           deleteBtn.onclick = ((web.MouseEvent e) {
@@ -338,9 +317,7 @@ final class LeftSidebar {
   void _renderStructure() {
     _structurePane.replaceChildren(<JSAny>[].toJS);
 
-    final addRow = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-structure-actions';
-    addRow
+    final addRow = createDiv(className: 'nb-structure-actions')
       ..append(
         _miniActionBtn('Add Math cell', NbIcons.math, 'Math Cell', () {
           onInsertMathCell();
@@ -356,14 +333,14 @@ final class LeftSidebar {
     _structurePane.append(addRow);
 
     final cells = client.document.cells;
-    final list = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-pane-list';
+    final list = createDiv(className: 'nb-pane-list');
 
     if (cells.isEmpty) {
       list.append(
-        (web.document.createElement('div') as web.HTMLDivElement)
-          ..className = 'nb-outline-empty'
-          ..textContent = 'Document is empty. Add a cell above.',
+        createDiv(
+          className: 'nb-outline-empty',
+          text: 'Document is empty. Add a cell above.',
+        ),
       );
       _structurePane.append(list);
       return;
@@ -382,15 +359,16 @@ final class LeftSidebar {
               final heading = headings[i];
               insideSection = true;
               final row =
-                  (web.document.createElement('div') as web.HTMLDivElement)
-                    ..className =
+                  createDiv(
+                    className:
                         'sidebar-item nb-structure-heading nb-structure-h${heading.level}'
-                        '${isFocused ? ' active' : ''}';
-              final label =
-                  (web.document.createElement('span') as web.HTMLSpanElement)
-                    ..className = 'nb-structure-heading-label'
-                    ..textContent = heading.title;
-              row.append(label);
+                        '${isFocused ? ' active' : ''}',
+                  )..append(
+                    createSpan(
+                      className: 'nb-structure-heading-label',
+                      text: heading.title,
+                    ),
+                  );
               if (i == 0) {
                 row.append(_structureDeleteActions(cell.uid));
               }
@@ -401,21 +379,21 @@ final class LeftSidebar {
               list.append(row);
             }
           } else {
-            final row =
-                (web.document.createElement('div') as web.HTMLDivElement)
-                  ..className =
-                      'sidebar-item nb-structure-cell'
-                      '${insideSection ? ' nested' : ''}'
-                      '${isFocused ? ' active' : ''}';
-            final tag =
-                (web.document.createElement('span') as web.HTMLSpanElement)
-                  ..className = 'badge nb-structure-badge'
-                  ..textContent = stale ? 'Text ·' : 'Text';
+            final row = createDiv(
+              className:
+                  'sidebar-item nb-structure-cell'
+                  '${insideSection ? ' nested' : ''}'
+                  '${isFocused ? ' active' : ''}',
+            );
+            final tag = createSpan(
+              className: 'badge nb-structure-badge',
+              text: stale ? 'Text ·' : 'Text',
+            );
             final firstLine = source.trim().split('\n').first;
-            final label =
-                (web.document.createElement('span') as web.HTMLSpanElement)
-                  ..className = 'nb-outline-label'
-                  ..textContent = firstLine.isEmpty ? 'Text cell' : firstLine;
+            final label = createSpan(
+              className: 'nb-outline-label',
+              text: firstLine.isEmpty ? 'Text cell' : firstLine,
+            );
             row
               ..append(tag)
               ..append(label)
@@ -427,25 +405,26 @@ final class LeftSidebar {
             list.append(row);
           }
         case MathCell(:final id, :final source, :final stale, :final value):
-          final row = (web.document.createElement('div') as web.HTMLDivElement)
-            ..className =
+          final row = createDiv(
+            className:
                 'sidebar-item nb-structure-cell'
                 '${insideSection ? ' nested' : ''}'
-                '${isFocused ? ' active' : ''}';
-          final tag =
-              (web.document.createElement('span') as web.HTMLSpanElement)
-                ..className = 'badge nb-structure-badge'
-                ..textContent = 'r[$id]';
+                '${isFocused ? ' active' : ''}',
+          );
+          final tag = createSpan(
+            className: 'badge nb-structure-badge',
+            text: 'r[$id]',
+          );
           if (value is ErrorValue) {
             tag.classList.add('nb-badge-error');
           } else if (stale) {
             tag.classList.add('nb-badge-stale');
           }
           final firstLine = source.trim().split('\n').first;
-          final label =
-              (web.document.createElement('span') as web.HTMLSpanElement)
-                ..className = 'nb-outline-label'
-                ..textContent = firstLine.isEmpty ? 'Math cell' : firstLine;
+          final label = createSpan(
+            className: 'nb-outline-label',
+            text: firstLine.isEmpty ? 'Math cell' : firstLine,
+          );
           row
             ..append(tag)
             ..append(label)
@@ -478,13 +457,12 @@ final class LeftSidebar {
   }
 
   web.HTMLDivElement _structureDeleteActions(String uid) {
-    final wrap = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-row-actions';
+    final wrap = createDiv(className: 'nb-row-actions');
     final delBtn =
-        (web.document.createElement('button') as web.HTMLButtonElement)
-          ..type = 'button'
-          ..className = 'icon-btn nb-mini-icon-btn danger'
-          ..title = 'Delete entry'
+        createButton(
+            className: 'icon-btn nb-mini-icon-btn danger',
+            title: 'Delete entry',
+          )
           ..setAttribute('aria-label', 'Delete entry')
           ..innerHTML = NbIcons.trash.toJS;
     delBtn.onclick = ((web.MouseEvent e) {
@@ -499,8 +477,7 @@ final class LeftSidebar {
     _settingsPane.replaceChildren(<JSAny>[].toJS);
     final settings = client.env.settings;
 
-    final list = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-settings-list';
+    final list = createDiv(className: 'nb-settings-list');
 
     final domDropdown = _dropdownControl<VariableDomain>(
       ariaLabel: 'Default domain',
@@ -513,9 +490,7 @@ final class LeftSidebar {
     );
 
     final digitsInput =
-        (web.document.createElement('input') as web.HTMLInputElement)
-          ..type = 'number'
-          ..className = 'custom-number-input'
+        createInput(type: 'number', className: 'custom-number-input')
           ..min = '2'
           ..max = '16'
           ..value = '${settings.digits}';
@@ -537,9 +512,7 @@ final class LeftSidebar {
     );
 
     final timeoutInput =
-        (web.document.createElement('input') as web.HTMLInputElement)
-          ..type = 'number'
-          ..className = 'custom-number-input'
+        createInput(type: 'number', className: 'custom-number-input')
           ..min = '1'
           ..max = '60'
           ..value = '${(settings.timeoutMs / 1000).round().clamp(1, 60)}';
@@ -585,24 +558,23 @@ final class LeftSidebar {
 
     _settingsPane.append(list);
 
-    final actions = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-settings-actions';
+    final actions = createDiv(className: 'nb-settings-actions');
 
     final recomputeBtn =
-        (web.document.createElement('button') as web.HTMLButtonElement)
-          ..type = 'button'
-          ..className = 'btn btn-primary nb-full-btn'
-          ..textContent = 'Recompute All Cells'
+        createButton(
+            className: 'btn btn-primary nb-full-btn',
+            text: 'Recompute All Cells',
+          )
           ..onclick = ((web.MouseEvent _) {
             client.recomputeAll();
             onTerminalAction();
           }).toJS;
 
     final clearBtn =
-        (web.document.createElement('button') as web.HTMLButtonElement)
-          ..type = 'button'
-          ..className = 'btn btn-secondary nb-full-btn'
-          ..textContent = 'Clear Session Variables'
+        createButton(
+            className: 'btn btn-secondary nb-full-btn',
+            text: 'Clear Session Variables',
+          )
           ..onclick = ((web.MouseEvent _) {
             client.clearSession();
             onTerminalAction();
@@ -617,33 +589,33 @@ final class LeftSidebar {
     if (env.variables.isNotEmpty ||
         env.functions.isNotEmpty ||
         env.settings.variableDomains.isNotEmpty) {
-      final heading = (web.document.createElement('div') as web.HTMLDivElement)
-        ..className = 'group-heading nb-pane-heading'
-        ..textContent = 'Active Session';
-      _settingsPane.append(heading);
+      _settingsPane.append(
+        createDiv(
+          className: 'group-heading nb-pane-heading',
+          text: 'Active Session',
+        ),
+      );
 
-      final stateList =
-          (web.document.createElement('div') as web.HTMLDivElement)
-            ..className = 'nb-session-list';
+      final stateList = createDiv(className: 'nb-session-list');
       for (final entry in env.variables.entries) {
         stateList.append(
-          (web.document.createElement('div') as web.HTMLDivElement)
-            ..className = 'nb-session-item'
-            ..textContent = '${entry.key} := ${entry.value.toCanonicalText()}',
+          createDiv(
+            className: 'nb-session-item',
+            text: '${entry.key} := ${entry.value.toCanonicalText()}',
+          ),
         );
       }
       for (final fn in env.functions.values) {
         stateList.append(
-          (web.document.createElement('div') as web.HTMLDivElement)
-            ..className = 'nb-session-item'
-            ..textContent = fn.source,
+          createDiv(className: 'nb-session-item', text: fn.source),
         );
       }
       for (final entry in env.settings.variableDomains.entries) {
         stateList.append(
-          (web.document.createElement('div') as web.HTMLDivElement)
-            ..className = 'nb-session-item'
-            ..textContent = 'assume(${entry.key}, ${entry.value.name})',
+          createDiv(
+            className: 'nb-session-item',
+            text: 'assume(${entry.key}, ${entry.value.name})',
+          ),
         );
       }
       _settingsPane.append(stateList);
@@ -685,53 +657,41 @@ final class LeftSidebar {
     required String Function(T) labelFor,
     required void Function(T) onChanged,
   }) {
-    final wrap = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-select-wrap';
+    final wrap = createDiv(className: 'nb-select-wrap');
 
-    final trigger =
-        (web.document.createElement('button') as web.HTMLButtonElement)
-          ..type = 'button'
-          ..className = 'nb-select-trigger'
-          ..setAttribute('aria-label', ariaLabel)
-          ..setAttribute('aria-haspopup', 'listbox')
-          ..setAttribute('aria-expanded', 'false');
+    final trigger = createButton(className: 'nb-select-trigger')
+      ..setAttribute('aria-label', ariaLabel)
+      ..setAttribute('aria-haspopup', 'listbox')
+      ..setAttribute('aria-expanded', 'false')
+      ..append(createSpan(className: 'nb-select-label', text: labelFor(value)))
+      ..append(
+        createSpan(className: 'nb-select-chevron')
+          ..innerHTML = NbIcons.chevronDown.toJS,
+      );
 
-    final labelSpan =
-        (web.document.createElement('span') as web.HTMLSpanElement)
-          ..className = 'nb-select-label'
-          ..textContent = labelFor(value);
-    final chevronSpan =
-        (web.document.createElement('span') as web.HTMLSpanElement)
-          ..className = 'nb-select-chevron'
-          ..innerHTML = NbIcons.chevronDown.toJS;
-    trigger
-      ..append(labelSpan)
-      ..append(chevronSpan);
-
-    final menu = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'dropdown-menu nb-select-menu'
+    final menu = createDiv(className: 'dropdown-menu nb-select-menu')
       ..setAttribute('role', 'listbox');
     setHidden(menu, true);
 
     for (final option in options) {
       final isSel = option == value;
       final item =
-          (web.document.createElement('button') as web.HTMLButtonElement)
-            ..type = 'button'
-            ..className = isSel
-                ? 'dropdown-menu-item active'
-                : 'dropdown-menu-item'
+          createButton(
+              className: isSel
+                  ? 'dropdown-menu-item active'
+                  : 'dropdown-menu-item',
+            )
             ..setAttribute('role', 'option')
-            ..setAttribute('aria-selected', isSel ? 'true' : 'false');
-      final textSpan =
-          (web.document.createElement('span') as web.HTMLSpanElement)
-            ..className = 'dropdown-menu-label'
-            ..textContent = labelFor(option);
-      item.append(textSpan);
+            ..setAttribute('aria-selected', isSel ? 'true' : 'false')
+            ..append(
+              createSpan(
+                className: 'dropdown-menu-label',
+                text: labelFor(option),
+              ),
+            );
       if (isSel) {
         item.append(
-          (web.document.createElement('span') as web.HTMLSpanElement)
-            ..className = 'dropdown-menu-icon'
+          createSpan(className: 'dropdown-menu-icon')
             ..innerHTML = NbIcons.check.toJS,
         );
       }
@@ -766,53 +726,38 @@ final class LeftSidebar {
     void Function() onTap, {
     bool primary = false,
   }) {
-    final btn = (web.document.createElement('button') as web.HTMLButtonElement)
-      ..type = 'button'
-      ..className = primary ? 'nb-tool-btn primary' : 'nb-tool-btn'
-      ..title = title
-      ..innerHTML =
-          '<span class="nb-tool-icon">$svg</span><span>$label</span>'.toJS;
+    final btn =
+        createButton(
+            className: primary ? 'nb-tool-btn primary' : 'nb-tool-btn',
+            title: title,
+          )
+          ..innerHTML =
+              '<span class="nb-tool-icon">$svg</span><span>$label</span>'.toJS;
     btn.onclick = ((web.MouseEvent _) => onTap()).toJS;
     return btn;
   }
 
-  web.HTMLDivElement _settingRow(String label, web.HTMLElement control) {
-    final row = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-setting-row';
-    final lbl = (web.document.createElement('label') as web.HTMLLabelElement)
-      ..textContent = label;
-    row
-      ..append(lbl)
-      ..append(control);
-    return row;
-  }
+  web.HTMLDivElement _settingRow(String label, web.HTMLElement control) =>
+      createDiv(className: 'nb-setting-row')
+        ..append(createElement('label', text: label))
+        ..append(control);
 
   web.HTMLDivElement _toggleRow(
     String label,
     bool checked,
     void Function(bool value) onChanged,
   ) {
-    final row = (web.document.createElement('label') as web.HTMLLabelElement)
-      ..className = 'nb-setting-toggle';
-    final lbl = (web.document.createElement('span') as web.HTMLSpanElement)
-      ..textContent = label;
-    final box = (web.document.createElement('input') as web.HTMLInputElement)
-      ..type = 'checkbox'
-      ..className = 'toggle-input'
+    final row = createElement('label', className: 'nb-setting-toggle');
+    final box = createInput(type: 'checkbox', className: 'toggle-input')
       ..checked = checked;
     box.onchange = ((web.Event _) => onChanged(box.checked)).toJS;
-    final slider = (web.document.createElement('span') as web.HTMLSpanElement)
-      ..className = 'toggle-track';
-    final switchWrap =
-        (web.document.createElement('span') as web.HTMLSpanElement)
-          ..className = 'toggle-switch'
-          ..append(box)
-          ..append(slider);
+    final switchWrap = createSpan(className: 'toggle-switch')
+      ..append(box)
+      ..append(createSpan(className: 'toggle-track'));
 
     row
-      ..append(lbl)
+      ..append(createSpan(text: label))
       ..append(switchWrap);
-    return (web.document.createElement('div') as web.HTMLDivElement)
-      ..append(row);
+    return createDiv()..append(row);
   }
 }

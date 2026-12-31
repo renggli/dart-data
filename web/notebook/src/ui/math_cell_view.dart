@@ -194,20 +194,15 @@ final class MathCellView {
       if (isFocused) 'focused',
       if (cell.stale) 'stale',
     ];
-    root = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = classes.join(' ')
+    root = createDiv(className: classes.join(' '))
       ..setAttribute('data-uid', cell.uid);
 
-    _badge = (web.document.createElement('span') as web.HTMLSpanElement)
-      ..className = 'nb-margin-id'
-      ..textContent = 'r[${cell.id}]'
+    _badge = createSpan(className: 'nb-margin-id', text: 'r[${cell.id}]')
       ..title = 'Reference this result as r[${cell.id}]';
 
-    final row = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-cell-row';
+    final row = createDiv(className: 'nb-cell-row');
 
-    _inputSlot = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-math-input-slot';
+    _inputSlot = createDiv(className: 'nb-math-input-slot');
 
     final controls = _buildControls();
 
@@ -215,10 +210,8 @@ final class MathCellView {
       ..append(_inputSlot)
       ..append(controls);
 
-    _outputSlot = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-math-output';
-    _chipsSlot = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-chips-slot';
+    _outputSlot = createDiv(className: 'nb-math-output');
+    _chipsSlot = createDiv(className: 'nb-chips-slot');
 
     root
       ..append(_badge)
@@ -255,9 +248,7 @@ final class MathCellView {
       _editor = editor;
       _inputSlot.append(editor.root);
     } else {
-      final inputPreview =
-          (web.document.createElement('div') as web.HTMLDivElement)
-            ..className = 'nb-math-input-rest';
+      final inputPreview = createDiv(className: 'nb-math-input-rest');
       final pre = (web.document.createElement('pre') as web.HTMLPreElement)
         ..className = 'nb-math-code-rest'
         ..innerHTML =
@@ -305,10 +296,9 @@ final class MathCellView {
           _plotView = pv;
           _outputSlot.append(pv.root);
         } on Object catch (e) {
-          final err = (web.document.createElement('div') as web.HTMLDivElement)
-            ..className = 'nb-output-error'
-            ..textContent = '$e';
-          _outputSlot.append(err);
+          _outputSlot.append(
+            createDiv(className: 'nb-output-error', text: '$e'),
+          );
         }
 
       case ControlValue() || ControlGroupValue():
@@ -321,8 +311,7 @@ final class MathCellView {
         _outputSlot.append(cv.root);
 
       case TableValue(:final dataFrame):
-        final wrap = (web.document.createElement('div') as web.HTMLDivElement)
-          ..className = 'nb-table-wrap';
+        final wrap = createDiv(className: 'nb-table-wrap');
         final table =
             (web.document.createElement('table') as web.HTMLTableElement)
               ..className = 'nb-table';
@@ -359,40 +348,41 @@ final class MathCellView {
         table.append(tbody);
         wrap.append(table);
 
-        final meta = (web.document.createElement('div') as web.HTMLDivElement)
-          ..className = 'nb-table-meta'
-          ..textContent = dataFrame.rowCount > maxRows
-              ? 'Showing $maxRows of ${dataFrame.rowCount} rows × ${dataFrame.columnCount} cols'
-              : '${dataFrame.rowCount} rows × ${dataFrame.columnCount} cols';
-        wrap.append(meta);
+        wrap.append(
+          createDiv(
+            className: 'nb-table-meta',
+            text: dataFrame.rowCount > maxRows
+                ? 'Showing $maxRows of ${dataFrame.rowCount} rows × ${dataFrame.columnCount} cols'
+                : '${dataFrame.rowCount} rows × ${dataFrame.columnCount} cols',
+          ),
+        );
         _outputSlot.append(wrap);
 
       case ErrorValue(:final message, :final suggestion):
-        final err = (web.document.createElement('div') as web.HTMLDivElement)
-          ..className = 'nb-output-error'
-          ..textContent = suggestion != null
-              ? '$message ($suggestion)'
-              : message;
-        _outputSlot.append(err);
+        _outputSlot.append(
+          createDiv(
+            className: 'nb-output-error',
+            text: suggestion != null ? '$message ($suggestion)' : message,
+          ),
+        );
 
       case InfoValue(:final message, :final title):
-        final info = (web.document.createElement('div') as web.HTMLDivElement)
-          ..className = 'nb-output-info';
+        final info = createDiv(className: 'nb-output-info');
         if (title != null && title.isNotEmpty) {
-          final t = (web.document.createElement('div') as web.HTMLDivElement)
-            ..className = 'nb-output-info-title'
-            ..textContent = title;
-          info.append(t);
+          info.append(
+            createDiv(className: 'nb-output-info-title', text: title),
+          );
         }
-        final body = (web.document.createElement('pre') as web.HTMLPreElement)
-          ..className = 'nb-output-info-body'
-          ..textContent = message;
+        final body = createElement(
+          'pre',
+          className: 'nb-output-info-body',
+          text: message,
+        );
         info.append(body);
         _outputSlot.append(info);
 
       default:
-        final mathEl = (web.document.createElement('div') as web.HTMLDivElement)
-          ..className = 'nb-output-math'
+        final mathEl = createDiv(className: 'nb-output-math')
           ..innerHTML = val.toMathMl(display: true).toJS;
         _outputSlot.append(mathEl);
 
@@ -401,10 +391,10 @@ final class MathCellView {
           polar: env.settings.complexDisplay == ComplexDisplayMode.polar,
         );
         if (approx != null) {
-          final sub = (web.document.createElement('div') as web.HTMLDivElement)
-            ..className = 'nb-output-approx'
-            ..title = 'Click to copy approximation'
-            ..textContent = '≈ $approx';
+          final sub = createDiv(
+            className: 'nb-output-approx',
+            text: '≈ $approx',
+          )..title = 'Click to copy approximation';
           sub.onclick = ((web.MouseEvent _) {
             copyToClipboard(approx);
             showCopyToast(approx);
@@ -437,27 +427,23 @@ final class MathCellView {
   }
 
   web.HTMLDivElement _buildControls() {
-    final wrap = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-cell-controls';
+    final wrap = createDiv(className: 'nb-cell-controls');
 
-    _staleBtn = (web.document.createElement('button') as web.HTMLButtonElement)
-      ..type = 'button'
-      ..className = 'nb-stale-pill'
-      ..textContent = 'Stale'
-      ..title = 'Cell output is out of date — click to recompute'
-      ..style.display = cell.stale ? 'inline-flex' : 'none';
+    _staleBtn = createButton(
+      className: 'nb-stale-pill',
+      text: 'Stale',
+      title: 'Cell output is out of date — click to recompute',
+    )..style.display = cell.stale ? 'inline-flex' : 'none';
     _staleBtn.onmousedown = ((web.MouseEvent e) {
       e.preventDefault();
       e.stopPropagation();
       onRun(currentSource, advance: false, approx: false);
     }).toJS;
 
-    final runBtn =
-        (web.document.createElement('button') as web.HTMLButtonElement)
-          ..type = 'button'
-          ..className = 'icon-btn nb-cell-run-btn'
-          ..title = 'Evaluate (Shift+Enter)'
-          ..innerHTML = NbIcons.play.toJS;
+    final runBtn = createButton(
+      className: 'icon-btn nb-cell-run-btn',
+      title: 'Evaluate (Shift+Enter)',
+    )..innerHTML = NbIcons.play.toJS;
     runBtn.onmousedown = ((web.MouseEvent e) {
       e.preventDefault();
       e.stopPropagation();

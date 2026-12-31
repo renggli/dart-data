@@ -5,6 +5,7 @@ import 'package:web/web.dart' as web;
 import '../../../shared/utils.dart';
 import '../model/notebook.dart';
 import 'icons.dart';
+import 'ui_helpers.dart';
 
 /// Floating Find & Replace overlay bar searching across notebook cell sources.
 final class FindBar {
@@ -151,50 +152,39 @@ final class FindBar {
   }
 
   void _buildDom() {
-    root = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-find-bar'
+    root = createDiv(className: 'nb-find-bar')
       ..setAttribute('role', 'search')
       ..setAttribute('aria-label', 'Find and replace');
     setHidden(root, true);
 
-    final findRow = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-find-row';
+    final findRow = createDiv(className: 'nb-find-row');
 
-    _findInput = (web.document.createElement('input') as web.HTMLInputElement)
-      ..type = 'text'
-      ..className = 'custom-text-input nb-find-input'
-      ..placeholder = 'Find in cells...'
-      ..setAttribute('aria-label', 'Find in cells')
-      ..setAttribute('spellcheck', 'false');
+    _findInput =
+        createInput(type: 'text', className: 'custom-text-input nb-find-input')
+          ..placeholder = 'Find in cells...'
+          ..setAttribute('aria-label', 'Find in cells')
+          ..setAttribute('spellcheck', 'false');
 
-    _countEl = (web.document.createElement('span') as web.HTMLSpanElement)
-      ..className = 'nb-find-count';
+    _countEl = createSpan(className: 'nb-find-count');
 
     final prevBtn =
-        (web.document.createElement('button') as web.HTMLButtonElement)
-          ..type = 'button'
-          ..className = 'icon-btn'
-          ..title = 'Previous match (Shift+Enter)'
+        createButton(
+            className: 'icon-btn',
+            title: 'Previous match (Shift+Enter)',
+          )
           ..setAttribute('aria-label', 'Previous match')
           ..innerHTML = NbIcons.arrowUp.toJS
           ..onclick = ((web.MouseEvent _) => step(-1)).toJS;
 
     final nextBtn =
-        (web.document.createElement('button') as web.HTMLButtonElement)
-          ..type = 'button'
-          ..className = 'icon-btn'
-          ..title = 'Next match (Enter)'
+        createButton(className: 'icon-btn', title: 'Next match (Enter)')
           ..setAttribute('aria-label', 'Next match')
           ..innerHTML = NbIcons.arrowDown.toJS
           ..onclick = ((web.MouseEvent _) => step(1)).toJS;
 
     final closeBtn =
-        (web.document.createElement('button') as web.HTMLButtonElement)
-          ..type = 'button'
-          ..className = 'icon-btn'
-          ..title = 'Close (Escape)'
+        createButton(className: 'icon-btn', text: '×', title: 'Close (Escape)')
           ..setAttribute('aria-label', 'Close find bar')
-          ..textContent = '×'
           ..onclick = ((web.MouseEvent _) => close()).toJS;
 
     findRow
@@ -204,30 +194,19 @@ final class FindBar {
       ..append(nextBtn)
       ..append(closeBtn);
 
-    final replaceRow = (web.document.createElement('div') as web.HTMLDivElement)
-      ..className = 'nb-find-row';
+    final replaceRow = createDiv(className: 'nb-find-row');
 
     _replaceInput =
-        (web.document.createElement('input') as web.HTMLInputElement)
-          ..type = 'text'
-          ..className = 'custom-text-input nb-find-input'
+        createInput(type: 'text', className: 'custom-text-input nb-find-input')
           ..placeholder = 'Replace with...'
           ..setAttribute('aria-label', 'Replace with')
           ..setAttribute('spellcheck', 'false');
 
-    final repBtn =
-        (web.document.createElement('button') as web.HTMLButtonElement)
-          ..type = 'button'
-          ..className = 'nb-tool-btn'
-          ..textContent = 'Replace'
-          ..onclick = ((web.MouseEvent _) => replaceCurrent()).toJS;
+    final repBtn = createButton(className: 'nb-tool-btn', text: 'Replace')
+      ..onclick = ((web.MouseEvent _) => replaceCurrent()).toJS;
 
-    final repAllBtn =
-        (web.document.createElement('button') as web.HTMLButtonElement)
-          ..type = 'button'
-          ..className = 'nb-tool-btn'
-          ..textContent = 'All'
-          ..onclick = ((web.MouseEvent _) => replaceAll()).toJS;
+    final repAllBtn = createButton(className: 'nb-tool-btn', text: 'All')
+      ..onclick = ((web.MouseEvent _) => replaceAll()).toJS;
 
     replaceRow
       ..append(_replaceInput)
