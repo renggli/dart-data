@@ -15,6 +15,7 @@ import '../../../web/notebook/src/model/value.dart';
 import '../../../web/notebook/src/ui/app.dart';
 import '../../../web/notebook/src/ui/control_view.dart';
 import '../../../web/notebook/src/ui/find_bar.dart';
+import '../../../web/notebook/src/ui/help.dart';
 import '../../../web/notebook/src/ui/markdown_cell_view.dart';
 import '../../../web/notebook/src/ui/math_cell_view.dart';
 import '../../../web/notebook/src/ui/notebook_view.dart';
@@ -526,5 +527,34 @@ void main() {
         }
       },
     );
+
+    test('orders reference tabs Guide, Math, Text and renders icons on empty-state buttons', () {
+      final sidebar = RightSidebar(
+        registry: registry,
+        env: Environment(),
+        onInsertMathExample: (_) {},
+        onInsertTextExample: (_) {},
+        onMobileExampleInserted: () {},
+      );
+      final tabLabels = [
+        for (
+          var i = 0;
+          i < sidebar.root.querySelectorAll('[role="tab"]').length;
+          i++
+        )
+          sidebar.root.querySelectorAll('[role="tab"]').item(i)!.textContent,
+      ];
+      check(tabLabels).deepEquals(['Guide', 'Math', 'Text']);
+
+      final view = NotebookView(EngineClient());
+      final actions = view.root.querySelectorAll('.nb-empty-actions button');
+      check(actions.length).equals(2);
+      final first = actions.item(0)! as web.HTMLButtonElement;
+      final second = actions.item(1)! as web.HTMLButtonElement;
+      check(first.textContent).equals('New Math Cell');
+      check(first.querySelector('.nb-tool-icon svg')).isNotNull();
+      check(second.textContent).equals('New Text Cell');
+      check(second.querySelector('.nb-tool-icon svg')).isNotNull();
+    });
   });
 }

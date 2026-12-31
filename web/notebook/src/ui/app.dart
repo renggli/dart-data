@@ -508,7 +508,7 @@ final class NotebookApp {
     PaletteAction(
       id: 'toggle-help',
       label: 'Toggle Reference Sidebar',
-      description: 'Show or hide the right Text & Math sidebar.',
+      description: 'Show or hide the right Math & Text sidebar.',
       category: 'View',
       onRun: () => _setRightOpen(!_isRightOpen),
     ),

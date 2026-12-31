@@ -12,11 +12,11 @@ import 'highlighter.dart';
 import 'icons.dart';
 
 /// Active tab of [RightSidebar].
-enum RightSidebarTab { guide, text, math }
+enum RightSidebarTab { guide, math, text }
 
 /// Docked right reference sidebar with three tabs (`Guide` overview & keyboard
-/// shortcuts, `Text` Markdown/MathML guide, and `Math` syntax & function
-/// reference).
+/// shortcuts, `Math` syntax & function reference, and `Text` Markdown/MathML
+/// guide).
 ///
 /// Stays open persistently on desktop and becomes a full-screen panel on
 /// mobile, closing on mobile when inserting examples.
@@ -56,8 +56,8 @@ final class RightSidebar {
         ..setAttribute('aria-selected', isSel ? 'true' : 'false');
     }
     _guidePane.style.display = tab == RightSidebarTab.guide ? 'flex' : 'none';
-    _textPane.style.display = tab == RightSidebarTab.text ? 'flex' : 'none';
     _mathPane.style.display = tab == RightSidebarTab.math ? 'flex' : 'none';
+    _textPane.style.display = tab == RightSidebarTab.text ? 'flex' : 'none';
   }
 
   void _buildDom() {
@@ -73,20 +73,20 @@ final class RightSidebar {
 
     tabs
       ..append(_buildTabButton(RightSidebarTab.guide, 'Guide', NbIcons.help))
-      ..append(_buildTabButton(RightSidebarTab.text, 'Text', NbIcons.text))
-      ..append(_buildTabButton(RightSidebarTab.math, 'Math', NbIcons.math));
+      ..append(_buildTabButton(RightSidebarTab.math, 'Math', NbIcons.math))
+      ..append(_buildTabButton(RightSidebarTab.text, 'Text', NbIcons.text));
 
     header.append(tabs);
 
     _guidePane = _buildGuidePane();
-    _textPane = _buildTextPane();
     _mathPane = _buildMathPane();
+    _textPane = _buildTextPane();
 
     root
       ..append(header)
       ..append(_guidePane)
-      ..append(_textPane)
-      ..append(_mathPane);
+      ..append(_mathPane)
+      ..append(_textPane);
 
     setTab(RightSidebarTab.guide);
   }

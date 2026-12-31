@@ -7,6 +7,7 @@ import '../../../shared/html.dart';
 import '../model/examples.dart';
 import '../model/notebook.dart';
 import '../worker/engine_client.dart';
+import 'icons.dart';
 import 'markdown_cell_view.dart';
 import 'math_cell_view.dart';
 
@@ -618,7 +619,9 @@ final class NotebookView {
         (web.document.createElement('button') as web.HTMLButtonElement)
           ..type = 'button'
           ..className = 'btn btn-primary'
-          ..textContent = 'New Math Cell';
+          ..innerHTML =
+              '<span class="nb-tool-icon">${NbIcons.math}</span><span>New Math Cell</span>'
+                  .toJS;
     startMath.onclick = ((web.MouseEvent _) async {
       final uid = await client.evalCell('');
       focusCell(uid);
@@ -628,7 +631,9 @@ final class NotebookView {
         (web.document.createElement('button') as web.HTMLButtonElement)
           ..type = 'button'
           ..className = 'btn btn-secondary'
-          ..textContent = 'New Text Cell';
+          ..innerHTML =
+              '<span class="nb-tool-icon">${NbIcons.text}</span><span>New Text Cell</span>'
+                  .toJS;
     startText.onclick = ((web.MouseEvent _) async {
       final uid = await client.insertMarkdown('');
       focusCell(uid);
