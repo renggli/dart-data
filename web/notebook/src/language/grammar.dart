@@ -89,6 +89,15 @@ final class CalcGrammar {
   static Parser<T> _trim<T>(Parser<T> parser) =>
       parser.skip(before: _anyTrivia, after: _anyTrivia);
 
+  static Parser<String> _keyword(String word) =>
+      seq2(string(word), pattern('a-zA-Z0-9_').not()).map2((w, _) => w);
+
+  static final Parser<String> _logicalKeyword = <Parser<String>>[
+    _keyword('and'),
+    _keyword('or'),
+    _keyword('not'),
+  ].toChoiceParser();
+
   Parser<CalcStatement> _buildProgramParser() {
     final exprParser = _buildExprParser();
 
@@ -230,7 +239,10 @@ final class CalcGrammar {
     // Identifier, boolean, constant, or call
     final identOrCall =
         seq2(
-          ExprSyntax.identifierTokenParser.token(),
+          seq2(
+            _logicalKeyword.not(),
+            ExprSyntax.identifierTokenParser.token(),
+          ).map2((_, tok) => tok),
           argList
               .skip(before: _trim(char('(')), after: _trim(char(')')))
               .optional(),
@@ -382,6 +394,7 @@ final class CalcGrammar {
         <Parser<Object>>[
           string('..'),
           anyOf('+-*/^)=<>!,;:]\r\n'),
+          _logicalKeyword,
         ].toChoiceParser().trim().not(),
         (a, _, b) => BinaryOpNode('*', a, b, a.offset),
       );
@@ -417,12 +430,34 @@ final class CalcGrammar {
         _htrim(string('!=')),
         (a, _, b) => BinaryOpNode('!=', a, b, a.offset),
       )
+      ..left(
+        _htrim(string('==')),
+        (a, _, b) => BinaryOpNode('==', a, b, a.offset),
+      )
       ..left(_htrim(char('<')), (a, _, b) => BinaryOpNode('<', a, b, a.offset))
       ..left(_htrim(char('>')), (a, _, b) => BinaryOpNode('>', a, b, a.offset))
       ..left(
-        _htrim(<Parser<String>>[string('=='), char('=')].toChoiceParser()),
+        _htrim(seq2(char('='), char('=').not()).flatten()),
         (a, _, b) => BinaryOpNode('=', a, b, a.offset),
       );
+
+    // Logical negation (`not`)
+    builder.group().prefix(
+      _htrim(_keyword('not')),
+      (_, a) => UnaryOpNode('not', a, a.offset),
+    );
+
+    // Logical conjunction (`and`)
+    builder.group().left(
+      _htrim(_keyword('and')),
+      (a, _, b) => BinaryOpNode('and', a, b, a.offset),
+    );
+
+    // Logical disjunction (`or`)
+    builder.group().left(
+      _htrim(_keyword('or')),
+      (a, _, b) => BinaryOpNode('or', a, b, a.offset),
+    );
 
     return builder.build();
   }

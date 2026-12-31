@@ -270,6 +270,8 @@ final class CalcLexer {
         final TokenKind kind;
         if (isParamLabel) {
           kind = TokenKind.paramLabel;
+        } else if (text == 'and' || text == 'or' || text == 'not') {
+          kind = TokenKind.operator;
         } else if (text == 'true' || text == 'false') {
           kind = TokenKind.boolean;
         } else if (defaultConstants.contains(text)) {

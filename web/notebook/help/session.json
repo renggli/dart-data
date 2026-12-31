@@ -63,5 +63,51 @@
       { "code": "help('besselJ')", "explanation": "Shows the signature and description for the built-in Bessel function besselJ." }
     ],
     "related": ["vars", "assume"]
+  },
+  {
+    "name": "if",
+    "summary": "Evaluates one of two branches lazily based on a boolean condition.",
+    "description": "Short-circuits so only the selected branch (`thenExpr` when `cond` is true, `elseExpr` when false) is evaluated. Supports boolean expressions (`==`, `!=`, `and`, `or`, `not`) and concrete numeric comparisons (`<`, `<=`, `>`, `>=`).",
+    "returns": "The evaluated result of the selected branch.",
+    "parameters": [
+      { "name": "cond", "kind": "positional", "required": true, "type": "any", "description": "Boolean or concrete numeric comparison condition." },
+      { "name": "thenExpr", "kind": "positional", "required": true, "type": "any", "description": "Expression evaluated when cond is true." },
+      { "name": "elseExpr", "kind": "positional", "required": true, "type": "any", "description": "Expression evaluated when cond is false." }
+    ],
+    "examples": [
+      { "code": "if(1 + 1 == 2, 'ok', 'bad')", "explanation": "Returns 'ok' without evaluating the else branch." },
+      { "code": "if(3 > 1, 10, 1/0)", "explanation": "Short-circuits so the division in the unused branch is never evaluated." }
+    ],
+    "related": ["match", "try"]
+  },
+  {
+    "name": "match",
+    "summary": "Matches a value against pattern/result pairs lazily with an optional default.",
+    "description": "Compares `value` against each `pattern` using value equality (`==`), evaluating and returning only the first matching `result` branch. Supply an optional trailing fallback argument or `default:` named argument when no case matches.",
+    "returns": "The evaluated result of the first matching case or fallback.",
+    "parameters": [
+      { "name": "value", "kind": "positional", "required": true, "type": "any", "description": "Discriminant value to match." },
+      { "name": "cases", "kind": "variadic", "required": false, "type": "any", "description": "Alternating `pattern, result` pairs followed by an optional trailing fallback expression." },
+      { "name": "default", "kind": "named", "required": false, "type": "any", "description": "Optional fallback expression evaluated if no pattern matches." }
+    ],
+    "examples": [
+      { "code": "match('exp', 'normal', NormalDistribution(0, 1), 'exp', ExponentialDistribution(1), UniformDistribution(0, 1))", "explanation": "Dispatches lazily by string key to construct the chosen distribution." }
+    ],
+    "related": ["if", "try", "select"]
+  },
+  {
+    "name": "try",
+    "summary": "Evaluates an expression and returns a fallback value on error.",
+    "description": "Catches evaluation, domain, or binding errors raised while evaluating `expr` and returns `fallback` (defaulting to `'—'`), useful for optional analyses in tables and dashboards.",
+    "returns": "The value of `expr`, or `fallback` if evaluation fails.",
+    "parameters": [
+      { "name": "expr", "kind": "positional", "required": true, "type": "any", "description": "Expression to attempt evaluating." },
+      { "name": "fallback", "kind": "positional", "required": false, "type": "any", "description": "Fallback value evaluated lazily if `expr` fails (defaults to `'—'`)." }
+    ],
+    "examples": [
+      { "code": "try(solve(x^2 = 4, x), 'none')", "explanation": "Returns the solutions when solving succeeds." },
+      { "code": "try(inv([[1, 1], [1, 1]]), 'singular')", "explanation": "Returns 'singular' instead of an error for a singular matrix." }
+    ],
+    "related": ["if", "match"]
   }
 ]

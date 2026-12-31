@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:data/linear.dart';
 import 'package:data/symbolic.dart';
 
@@ -602,6 +604,9 @@ final class NotebookEvaluator implements EvaluatorContext {
             ),
           };
         }
+        if (op == 'not') {
+          return BoolValue(!_toBool(val, operand.offset));
+        }
         if (op == '√') {
           if (val is ExprValue) {
             return ExprValue(Pow.of(val.expr, FractionNumber.half));
@@ -631,6 +636,46 @@ final class NotebookEvaluator implements EvaluatorContext {
         );
 
       case BinaryOpNode(:final op, :final left, :final right):
+        if (op == 'and') {
+          final lv = _evalNode(
+            left,
+            resolveRef: resolveRef,
+            referencedSymbols: referencedSymbols,
+            onPreserveForm: onPreserveForm,
+            localScope: localScope,
+            boundSymbols: boundSymbols,
+          );
+          if (!_toBool(lv, left.offset)) return const BoolValue(false);
+          final rv = _evalNode(
+            right,
+            resolveRef: resolveRef,
+            referencedSymbols: referencedSymbols,
+            onPreserveForm: onPreserveForm,
+            localScope: localScope,
+            boundSymbols: boundSymbols,
+          );
+          return BoolValue(_toBool(rv, right.offset));
+        }
+        if (op == 'or') {
+          final lv = _evalNode(
+            left,
+            resolveRef: resolveRef,
+            referencedSymbols: referencedSymbols,
+            onPreserveForm: onPreserveForm,
+            localScope: localScope,
+            boundSymbols: boundSymbols,
+          );
+          if (_toBool(lv, left.offset)) return const BoolValue(true);
+          final rv = _evalNode(
+            right,
+            resolveRef: resolveRef,
+            referencedSymbols: referencedSymbols,
+            onPreserveForm: onPreserveForm,
+            localScope: localScope,
+            boundSymbols: boundSymbols,
+          );
+          return BoolValue(_toBool(rv, right.offset));
+        }
         final lv = _evalNode(
           left,
           resolveRef: resolveRef,
@@ -745,6 +790,98 @@ final class NotebookEvaluator implements EvaluatorContext {
       boundSymbols: {...inheritedBound, ...boundSymbols},
     );
 
+    // 0. Lazy control-flow special forms (`if`, `match`, `try`)
+    if (name == 'if') {
+      if (namedArgs.isNotEmpty || positionalArgs.length != 3) {
+        throw ArgumentBindingException(
+          'if(cond, thenExpr, elseExpr) expects exactly 3 positional arguments',
+          offset: offset,
+        );
+      }
+      final condVal = evalArg(positionalArgs[0]);
+      final branch = _toBool(condVal, positionalArgs[0].offset)
+          ? positionalArgs[1]
+          : positionalArgs[2];
+      return evalArg(branch);
+    }
+
+    if (name == 'match') {
+      NamedArg? defaultNamed;
+      for (final na in namedArgs) {
+        if (na.name == 'default') {
+          defaultNamed = na;
+        } else {
+          throw ArgumentBindingException(
+            "Unknown named argument '${na.name}' in match()",
+            offset: na.offset,
+          );
+        }
+      }
+      if (positionalArgs.length < 3) {
+        throw ArgumentBindingException(
+          'match(value, pat1, res1, ..., [default]) expects at least 3 positional arguments',
+          offset: offset,
+        );
+      }
+      final hasTrailingDefault = positionalArgs.length.isEven;
+      if (hasTrailingDefault && defaultNamed != null) {
+        throw ArgumentBindingException(
+          'match() cannot specify both a positional default and named default:',
+          offset: defaultNamed.offset,
+        );
+      }
+      final targetVal = evalArg(positionalArgs[0]);
+      final pairEnd = hasTrailingDefault
+          ? positionalArgs.length - 1
+          : positionalArgs.length;
+      for (var i = 1; i + 1 < pairEnd; i += 2) {
+        final patVal = evalArg(positionalArgs[i]);
+        if (_valuesEqual(targetVal, patVal)) {
+          return evalArg(positionalArgs[i + 1]);
+        }
+      }
+      if (hasTrailingDefault) {
+        return evalArg(positionalArgs.last);
+      }
+      if (defaultNamed != null) {
+        return evalArg(defaultNamed.value);
+      }
+      throw ArgumentBindingException(
+        'No matching case in match() for ${targetVal.toCanonicalText()}',
+        offset: offset,
+      );
+    }
+
+    if (name == 'try') {
+      if (namedArgs.isNotEmpty ||
+          positionalArgs.isEmpty ||
+          positionalArgs.length > 2) {
+        throw ArgumentBindingException(
+          'try(expr, [fallback]) expects 1 or 2 positional arguments',
+          offset: offset,
+        );
+      }
+      try {
+        final val = evalArg(positionalArgs[0]);
+        if (val is! ErrorValue) return val;
+      } on CalcParseException {
+        // Fall through to fallback.
+      } on ArgumentBindingException {
+        // Fall through to fallback.
+      } on FormatException {
+        // Fall through to fallback.
+      } on ArgumentError {
+        // Fall through to fallback.
+      } on StateError {
+        // Fall through to fallback.
+      } on UnsupportedError {
+        // Fall through to fallback.
+      }
+      return positionalArgs.length == 2
+          ? evalArg(positionalArgs[1])
+          : const StringValue('—');
+    }
+
     // 1. User-defined function
     final userFn = env.functions[name];
     if (userFn != null) {
@@ -828,7 +965,63 @@ final class NotebookEvaluator implements EvaluatorContext {
     return ExprValue(Fn.symbolic(name, argExprs));
   }
 
+  bool _toBool(CalcValue val, int offset) {
+    final unwrapped = val is ControlValue ? val.unwrapped : val;
+    if (unwrapped is BoolValue) return unwrapped.value;
+    if (unwrapped case ExprValue(
+      expr: Relational(:final op, :final left, :final right),
+    )) {
+      if (op == RelationalOp.equal) return _exprsEqual(left, right);
+      if (op == RelationalOp.notEqual) return !_exprsEqual(left, right);
+      final l = exprToDouble(left);
+      final r = exprToDouble(right);
+      if (l != null && r != null) {
+        return switch (op) {
+          RelationalOp.lessThan => l < r,
+          RelationalOp.lessEqual => l <= r,
+          RelationalOp.greaterThan => l > r,
+          RelationalOp.greaterEqual => l >= r,
+          RelationalOp.equal => l == r,
+          RelationalOp.notEqual => l != r,
+        };
+      }
+    }
+    throw ArgumentBindingException(
+      'Expected boolean condition, got ${unwrapped.toCanonicalText()}',
+      offset: offset,
+    );
+  }
+
+  bool _exprsEqual(Expr a, Expr b) {
+    if (a == b) return true;
+    if (a is Number && b is Number) {
+      if (a is RealNumber || b is RealNumber) {
+        final da = exprToDouble(a);
+        final db = exprToDouble(b);
+        if (da != null && db != null) {
+          return (da - db).abs() <=
+              1e-12 * math.max(1.0, math.max(da.abs(), db.abs()));
+        }
+      }
+      return a == b;
+    }
+    return (a - b).simplify(assumptions: assumptions) == IntegerNumber.zero;
+  }
+
+  bool _valuesEqual(CalcValue a, CalcValue b) {
+    final ua = a is ControlValue ? a.unwrapped : a;
+    final ub = b is ControlValue ? b.unwrapped : b;
+    if (ua == ub) return true;
+    if (ua is ExprValue && ub is ExprValue) {
+      return _exprsEqual(ua.expr, ub.expr);
+    }
+    return false;
+  }
+
   CalcValue _evalBinary(String op, CalcValue lv, CalcValue rv, int offset) {
+    if (op == '==') return BoolValue(_valuesEqual(lv, rv));
+    if (op == '!=') return BoolValue(!_valuesEqual(lv, rv));
+
     if (lv is ExprValue && rv is ExprValue) {
       final l = lv.expr;
       final r = rv.expr;
@@ -839,7 +1032,6 @@ final class NotebookEvaluator implements EvaluatorContext {
         '/' => l / r,
         '^' => Pow.of(l, r),
         '=' => Relational.equal(l, r),
-        '!=' => Relational.notEqual(l, r),
         '<' => Relational.lessThan(l, r),
         '<=' => Relational.lessEqual(l, r),
         '>' => Relational.greaterThan(l, r),

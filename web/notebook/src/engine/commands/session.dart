@@ -96,6 +96,51 @@ final List<Command> sessionCommands = [
     },
   ),
   Command(
+    name: 'if',
+    category: CommandCategory.session,
+    signature: const FunctionSignature(
+      positional: [
+        ParamSpec.positional('cond', type: ParamType.any),
+        ParamSpec.positional('thenExpr', type: ParamType.any),
+        ParamSpec.positional('elseExpr', type: ParamType.any),
+      ],
+    ),
+    doc: 'Evaluates thenExpr when cond is true, otherwise evaluates elseExpr lazily.',
+    examples: ["if(2 > 1, 'yes', 'no')", 'if(1 + 1 == 2, 10, 0)'],
+    run: (_, _) => throw StateError('if() is evaluated lazily'),
+  ),
+  Command(
+    name: 'match',
+    category: CommandCategory.session,
+    signature: const FunctionSignature(
+      positional: [ParamSpec.positional('value', type: ParamType.any)],
+      named: [ParamSpec.named('default', type: ParamType.any)],
+      variadic: true,
+      variadicType: ParamType.any,
+    ),
+    doc: 'Matches value against pattern/result pairs lazily, returning the first matching branch or an optional default.',
+    examples: [
+      "match('exp', 'normal', NormalDistribution(0, 1), 'exp', ExponentialDistribution(1), UniformDistribution(0, 1))",
+    ],
+    run: (_, _) => throw StateError('match() is evaluated lazily'),
+  ),
+  Command(
+    name: 'try',
+    category: CommandCategory.session,
+    signature: const FunctionSignature(
+      positional: [
+        ParamSpec.positional('expr', type: ParamType.any),
+        ParamSpec.optional('fallback', type: ParamType.any),
+      ],
+    ),
+    doc: 'Evaluates expr and returns fallback (default \'—\') if evaluation fails.',
+    examples: [
+      "try(inv([[1, 1], [1, 1]]), 'singular')",
+      "try(solve(x^2 = 4, x), 'none')",
+    ],
+    run: (_, _) => throw StateError('try() is evaluated lazily'),
+  ),
+  Command(
     name: 'help',
     category: CommandCategory.session,
     signature: const FunctionSignature(

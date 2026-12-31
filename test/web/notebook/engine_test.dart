@@ -1491,5 +1491,52 @@ void main() {
       check(simplifiedCtrl.simplify).isTrue;
       check(simplifiedCtrl.unwrapped.toCanonicalText()).equals('1');
     });
+
+    test('evaluates ==, !=, and, or, not, lazy if, match, and try', () {
+      final eval = NotebookEvaluator();
+      // = stays symbolic equation; == and != are value-level booleans
+      final eq = eval.evaluate('x = 2').value as ExprValue;
+      check(eq.isEquation).isTrue;
+      check(eval.evaluate("'a' == 'a'").value).equals(const BoolValue(true));
+      check(eval.evaluate("'a' != 'b'").value).equals(const BoolValue(true));
+      check(eval.evaluate('2 == 2.0').value).equals(const BoolValue(true));
+      check(eval.evaluate('x + 1 == 1 + x').value)
+          .equals(const BoolValue(true));
+
+      // Short-circuiting and/or/not
+      check(eval.evaluate('false and inv([[1, 1], [1, 1]])').value)
+          .equals(const BoolValue(false));
+      check(eval.evaluate('true or inv([[1, 1], [1, 1]])').value)
+          .equals(const BoolValue(true));
+      check(eval.evaluate('not (1 == 2)').value).equals(const BoolValue(true));
+      check(eval.evaluate('(3 > 1) and (2 <= 2)').value)
+          .equals(const BoolValue(true));
+
+      // Lazy if() never evaluates untaken branch
+      check(eval.evaluate("if(2 > 1, 'yes', inv([[1, 1], [1, 1]]))").value)
+          .equals(const StringValue('yes'));
+      check(eval.evaluate('if(false, inv([[1, 1], [1, 1]]), 42)').value)
+          .equals(ExprValue(IntegerNumber.of(42)));
+
+      // Lazy match() with positional and named default
+      check(
+        eval
+            .evaluate(
+              "match('b', 'a', inv([[1, 1], [1, 1]]), 'b', 99, 'c', inv([[1, 1], [1, 1]]), 0)",
+            )
+            .value,
+      ).equals(ExprValue(IntegerNumber.of(99)));
+      check(eval.evaluate("match('z', 'a', 1, default: 'fallback')").value)
+          .equals(const StringValue('fallback'));
+      check(eval.evaluate("match('z', 'a', 1)").value).isA<ErrorValue>();
+
+      // try() catches errors and returns fallback
+      check(eval.evaluate("try(inv([[1, 1], [1, 1]]), 'singular')").value)
+          .equals(const StringValue('singular'));
+      check(eval.evaluate('try(inv([[1, 1], [1, 1]]))').value)
+          .equals(const StringValue('—'));
+      check(eval.evaluate('try(det([[1, 2], [3, 4]]), 0)').value)
+          .equals(ExprValue(IntegerNumber.of(-2)));
+    });
   });
 }

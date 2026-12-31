@@ -122,6 +122,30 @@ void main() {
       check(bin.op).equals('+');
     });
 
+    test('distinguishes == from = and parses and/or/not precedence', () {
+      final eq = (grammar.parse('x = 2') as EvalStatement).node as BinaryOpNode;
+      check(eq.op).equals('=');
+
+      final valEq =
+          (grammar.parse('x == 2') as EvalStatement).node as BinaryOpNode;
+      check(valEq.op).equals('==');
+
+      final logic =
+          (grammar.parse('a == 1 and not b == 2 or c') as EvalStatement).node
+              as BinaryOpNode;
+      check(logic.op).equals('or');
+      final leftAnd = logic.left as BinaryOpNode;
+      check(leftAnd.op).equals('and');
+      check(leftAnd.right).isA<UnaryOpNode>();
+      check((leftAnd.right as UnaryOpNode).op).equals('not');
+
+      // Identifiers starting with keywords still parse as symbols.
+      final sym =
+          (grammar.parse('note + order + android') as EvalStatement).node
+              as BinaryOpNode;
+      check(sym.op).equals('+');
+    });
+
     test('parses postfix indexing while preserving result references', () {
       final vIdx = (grammar.parse('v[0]') as EvalStatement).node as IndexNode;
       check(vIdx.target).isA<SymbolNode>();
