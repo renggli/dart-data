@@ -301,18 +301,15 @@ _SolverResult _rk4({
       ..scaleInPlace(step / 6.0);
     final yNext = y + dy;
     if (!_isFiniteVector(yNext)) {
-      final dense = recordDense && segments != null && segments.isNotEmpty
-          ? OdeDenseOutput(segments)
-          : null;
-      return (
-        solution: OdeSolution.dense(
-          tList,
-          yList,
-          dense?.evaluate,
-          events: occurrences,
-          converged: false,
-        ),
-        denseOutput: dense,
+      return _buildSolverResult(
+        t0: t0,
+        y0: y0,
+        tList: tList,
+        yList: yList,
+        segments: segments,
+        occurrences: occurrences,
+        recordDense: recordDense,
+        converged: false,
       );
     }
 
@@ -332,7 +329,7 @@ _SolverResult _rk4({
         tStart: currentTime,
         yStart: y,
         fStart: k1,
-        f: f,
+        fEnd: f,
         events: events,
         prevValues: eventValues,
         direction: direction,
@@ -503,7 +500,7 @@ _SolverResult _rk45({
           tStart: currentTime,
           yStart: y,
           fStart: k1,
-          f: f,
+          fEnd: f,
           events: events,
           prevValues: eventValues,
           direction: direction,
@@ -701,8 +698,8 @@ _SolverResult _bdf2({
           segment: seg,
           tStart: currentTime,
           yStart: y0,
-          fStart: f0,
-          f: f,
+          fStart: slope0,
+          fEnd: massMatrix != null ? (_, _) => slope0 : f,
           events: events,
           prevValues: eventValues,
           direction: direction,
@@ -739,19 +736,16 @@ _SolverResult _bdf2({
   }
 
   if (tList.length < 2 || terminated) {
-    final dense = recordDense && segments != null && segments.isNotEmpty
-        ? OdeDenseOutput(segments)
-        : null;
     final reachedEnd = terminated || (tEnd - currentTime).abs() <= timeTol;
-    return (
-      solution: OdeSolution.dense(
-        tList,
-        yList,
-        dense?.evaluate,
-        events: occurrences,
-        converged: reachedEnd && allStepsConverged,
-      ),
-      denseOutput: dense,
+    return _buildSolverResult(
+      t0: t0,
+      y0: y0,
+      tList: tList,
+      yList: yList,
+      segments: segments,
+      occurrences: occurrences,
+      recordDense: recordDense,
+      converged: reachedEnd && allStepsConverged,
     );
   }
 
@@ -899,8 +893,8 @@ _SolverResult _bdf2({
           segment: seg,
           tStart: currentTime,
           yStart: yN,
-          fStart: fN,
-          f: f,
+          fStart: slopeN,
+          fEnd: massMatrix != null ? (_, _) => slopeN : f,
           events: events,
           prevValues: eventValues,
           direction: direction,
@@ -956,7 +950,7 @@ StepEventScanResult _recordHermiteStepEvents({
   required double tStart,
   required Vector<double> yStart,
   required Vector<double> fStart,
-  required Vector<double> Function(double t, Vector<double> y) f,
+  required Vector<double> Function(double t, Vector<double> y) fEnd,
   required List<OdeEvent> events,
   required List<double> prevValues,
   required double direction,
@@ -979,7 +973,7 @@ StepEventScanResult _recordHermiteStepEvents({
     yStart.copy(),
     yTerm.copy(),
     fStart,
-    f(tTerm, yTerm),
+    fEnd(tTerm, yTerm),
   ),
 );
 

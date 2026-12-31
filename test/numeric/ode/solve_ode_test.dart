@@ -602,6 +602,8 @@ void main() {
         denseOutput: true,
         tEval: const [1.0],
       );
+      check(degenBdf2.hasDenseOutput).isTrue;
+      check(degenBdf2.at(1.0)[0]).equals(3.0);
       check(degenBdf2.y.first[0]).equals(3.0);
 
       // BDF2 first-step terminal event with denseOutput
@@ -631,6 +633,35 @@ void main() {
       );
       check(bdf2LaterEvent.t.last).isCloseTo(1.5, 1e-6);
       check(bdf2LaterEvent.at(1.0)[0]).isCloseTo(1.0, 1e-6);
+    });
+
+    test('preserves accurate BDF2 denseOutput on terminal events with non-identity massMatrix', () {
+      // 10 * y' = 10 => y' = 1, y(0) = 0 => exact y(t) = t.
+      final mass = Matrix<double>.fromRows([
+        [10.0],
+      ]);
+      for (final (stepSize, targetY) in const [(0.5, 0.2), (0.01, 0.5)]) {
+        final sol = solveOde(
+          f: (t, y) => Vector<double>.fromList([10.0], type: DataType.float64),
+          t0: 0.0,
+          tEnd: 2.0,
+          y0: Vector<double>.fromList([0.0], type: DataType.float64),
+          method: OdeMethod.bdf2,
+          stepSize: stepSize,
+          massMatrix: mass,
+          denseOutput: true,
+          events: [
+            OdeEvent(condition: (t, y) => y[0] - targetY, terminal: true),
+          ],
+        );
+        check(sol.t.last).isCloseTo(targetY, 1e-6);
+        final tPrev = sol.t[sol.t.length - 2];
+        final tLast = sol.t.last;
+        for (final s in const [0.2, 0.5, 0.8]) {
+          final t = tPrev + s * (tLast - tPrev);
+          check(sol.at(t)[0]).isCloseTo(t, 1e-6);
+        }
+      }
     });
   });
 
