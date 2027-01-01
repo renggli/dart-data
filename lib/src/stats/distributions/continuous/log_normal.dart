@@ -127,8 +127,8 @@ final class LogNormalDistribution extends ContinuousDistribution {
     if (probability == 1.0) return double.infinity;
     final pd = probability.toDouble();
     final z = pd < 0.5
-        ? -sqrt2 * erfcInv(2.0 * pd)
-        : sqrt2 * erfcInv(2.0 * (1.0 - pd));
+        ? -sqrt2 * inverseErfc(2.0 * pd)
+        : sqrt2 * inverseErfc(2.0 * (1.0 - pd));
     return exp(mu + sigma * z);
   }
 
@@ -139,8 +139,8 @@ final class LogNormalDistribution extends ContinuousDistribution {
     if (probability == 1.0) return 0.0;
     final pd = probability.toDouble();
     final z = pd < 0.5
-        ? sqrt2 * erfcInv(2.0 * pd)
-        : -sqrt2 * erfcInv(2.0 * (1.0 - pd));
+        ? sqrt2 * inverseErfc(2.0 * pd)
+        : -sqrt2 * inverseErfc(2.0 * (1.0 - pd));
     return exp(mu + sigma * z);
   }
 

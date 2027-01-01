@@ -8,7 +8,7 @@
 /// ## Implemented Function Families
 ///
 /// - **Gamma & Factorial Functions** ([gamma], [gammaComplex], [logGamma],
-///   [logGammaComplex], [gammaP], [gammaQ], [gammaPInv], [gammaQInv],
+///   [logGammaComplex], [gammaP], [gammaQ], [inverseGammaP], [inverseGammaQ],
 ///   [lowerGamma], [lowerGammaComplex], [upperGamma], [upperGammaComplex],
 ///   [factorial], [factorialComplex], [logFactorial], [binomial],
 ///   [binomialComplex], [logBinomial], [permutation], [permutationComplex],
@@ -24,7 +24,7 @@
 ///   derivatives of the gamma function `ψ^(m)(x)`, the Riemann and Hurwitz
 ///   zeta functions `ζ(s)` and `ζ(s, a)`, and the polylogarithm `Li_s(z)`.
 /// - **Error & Fresnel Functions** ([erf], [erfComplex], [erfc],
-///   [erfcComplex], [erfi], [erfiComplex], [erfInv], [erfcInv], [fresnelS],
+///   [erfcComplex], [erfi], [erfiComplex], [inverseErf], [inverseErfc], [fresnelS],
 ///   [fresnelSComplex], [fresnelC], [fresnelCComplex]): Gaussian error
 ///   integrals and normalized Fresnel sine and cosine integrals.
 /// - **Exponential, Trigonometric & Hyperbolic Integrals** ([expIntegral],

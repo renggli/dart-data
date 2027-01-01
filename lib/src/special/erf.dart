@@ -48,17 +48,17 @@ Complex erfComplex(Complex z) {
 /// details.
 ///
 /// ```dart
-/// final x = erfInv(0.8427007929497149); // ~ 1.0
+/// final x = inverseErf(0.8427007929497149); // ~ 1.0
 /// ```
-double erfInv(num p) {
+double inverseErf(num p) {
   if (p.isNaN || p < -1.0 || p > 1.0) return double.nan;
   if (p == -1.0) return double.negativeInfinity;
   if (p == 1.0) return double.infinity;
   if (p == 0.0) return 0.0;
   final pd = p.toDouble();
   const x0 = 0.7;
-  if (pd < -x0) return -erfcInv(1.0 + pd);
-  if (pd > x0) return erfcInv(1.0 - pd);
+  if (pd < -x0) return -inverseErfc(1.0 + pd);
+  if (pd > x0) return inverseErfc(1.0 - pd);
 
   var result = pd * hornerRatio(pd * pd, _invA, _invB);
   for (var i = 0; i < 4; i++) {
@@ -121,14 +121,14 @@ Complex erfcComplex(Complex z) {
 ///
 /// See https://en.wikipedia.org/wiki/Error_function#Inverse_functions for
 /// details.
-double erfcInv(num p) {
+double inverseErfc(num p) {
   if (p.isNaN || p < 0.0 || p > 2.0) return double.nan;
   if (p == 0.0) return double.infinity;
   if (p == 2.0) return double.negativeInfinity;
   if (p == 1.0) return 0.0;
 
   final xVal = p.toDouble();
-  if (xVal > 1.0) return -erfcInv(2.0 - xVal);
+  if (xVal > 1.0) return -inverseErfc(2.0 - xVal);
 
   var result = 0.0;
   if (xVal > 0.3) {

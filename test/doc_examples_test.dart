@@ -370,9 +370,9 @@ void main() {
       check(incompleteBeta(0.5, 2, 3)).isCloseTo(0.6875, 1e-6);
     });
 
-    test('erf and erfInv', () {
+    test('erf and inverseErf', () {
       check(erf(1.0)).isCloseTo(0.84270079, 1e-6);
-      check(erfInv(0.8427007929497149)).isCloseTo(1.0, 1e-6);
+      check(inverseErf(0.8427007929497149)).isCloseTo(1.0, 1e-6);
     });
 
     test('digamma and trigamma', () {

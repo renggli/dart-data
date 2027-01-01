@@ -110,13 +110,13 @@ final class GammaDistribution extends ContinuousDistribution {
   @override
   double inverseCumulativeProbability(num probability) {
     InvalidProbabilityError.check(probability);
-    return gammaPInv(shape, probability) * scale;
+    return inverseGammaP(shape, probability) * scale;
   }
 
   @override
   double inverseSurvival(num probability) {
     InvalidProbabilityError.check(probability);
-    return gammaQInv(shape, probability) * scale;
+    return inverseGammaQ(shape, probability) * scale;
   }
 
   @override

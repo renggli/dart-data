@@ -188,7 +188,7 @@ void main() {
     });
   });
 
-  group('gammaPInv', () {
+  group('inverseGammaP', () {
     test('inverts gammaP across moderate and extreme shapes', () {
       for (final (a, x) in [
         (2.5, 3.0),
@@ -198,51 +198,51 @@ void main() {
         (5.0, 1e-5),
       ]) {
         final p = gammaP(a, x);
-        check(gammaPInv(a, p)).isCloseTo(x, 1e-12 * math.max(1.0, x));
+        check(inverseGammaP(a, p)).isCloseTo(x, 1e-12 * math.max(1.0, x));
       }
       for (final (a, p) in [(0.05, 1e-6), (0.05, 0.999999), (0.2, 1e-12)]) {
-        final x = gammaPInv(a, p);
+        final x = inverseGammaP(a, p);
         check(gammaP(a, x)).isCloseTo(p, 1e-11 * p);
       }
     });
 
     test('handles boundaries and invalid parameters', () {
-      check(gammaPInv(2.0, 0.0)).equals(0.0);
-      check(gammaPInv(2.0, 1.0)).equals(double.infinity);
-      check(gammaPInv(2.0, -0.1)).isNaN;
-      check(gammaPInv(2.0, 1.1)).isNaN;
-      check(gammaPInv(2.0, double.nan)).isNaN;
-      check(gammaPInv(0.0, 0.5)).isNaN;
-      check(gammaPInv(-1.0, 0.5)).isNaN;
-      check(gammaPInv(double.infinity, 0.5)).isNaN;
+      check(inverseGammaP(2.0, 0.0)).equals(0.0);
+      check(inverseGammaP(2.0, 1.0)).equals(double.infinity);
+      check(inverseGammaP(2.0, -0.1)).isNaN;
+      check(inverseGammaP(2.0, 1.1)).isNaN;
+      check(inverseGammaP(2.0, double.nan)).isNaN;
+      check(inverseGammaP(0.0, 0.5)).isNaN;
+      check(inverseGammaP(-1.0, 0.5)).isNaN;
+      check(inverseGammaP(double.infinity, 0.5)).isNaN;
     });
   });
 
-  group('gammaQInv', () {
+  group('inverseGammaQ', () {
     test('inverts gammaQ across moderate and deep tails', () {
       for (final a in [0.5, 1.0, 2.5, 5.0, 10.0, 50.0]) {
         for (final q in [0.001, 0.01, 0.1, 0.25, 0.5, 0.8, 0.99]) {
-          final x = gammaQInv(a, q);
+          final x = inverseGammaQ(a, q);
           check(gammaQ(a, x)).isCloseTo(q, 1e-12);
         }
       }
       final qDeep = gammaQ(3.0, 60.0);
-      check(gammaQInv(3.0, qDeep)).isCloseTo(60.0, 1e-10);
+      check(inverseGammaQ(3.0, qDeep)).isCloseTo(60.0, 1e-10);
       for (final (a, q) in [(0.01, 1e-10), (0.05, 0.99999)]) {
-        final x = gammaQInv(a, q);
+        final x = inverseGammaQ(a, q);
         check(gammaQ(a, x)).isCloseTo(q, 1e-10 * q);
       }
     });
 
     test('handles boundaries and invalid parameters', () {
-      check(gammaQInv(2.0, 0.0)).equals(double.infinity);
-      check(gammaQInv(2.0, 1.0)).equals(0.0);
-      check(gammaQInv(2.0, -0.1)).isNaN;
-      check(gammaQInv(2.0, 1.1)).isNaN;
-      check(gammaQInv(2.0, double.nan)).isNaN;
-      check(gammaQInv(0.0, 0.5)).isNaN;
-      check(gammaQInv(-1.0, 0.5)).isNaN;
-      check(gammaQInv(double.infinity, 0.5)).isNaN;
+      check(inverseGammaQ(2.0, 0.0)).equals(double.infinity);
+      check(inverseGammaQ(2.0, 1.0)).equals(0.0);
+      check(inverseGammaQ(2.0, -0.1)).isNaN;
+      check(inverseGammaQ(2.0, 1.1)).isNaN;
+      check(inverseGammaQ(2.0, double.nan)).isNaN;
+      check(inverseGammaQ(0.0, 0.5)).isNaN;
+      check(inverseGammaQ(-1.0, 0.5)).isNaN;
+      check(inverseGammaQ(double.infinity, 0.5)).isNaN;
     });
   });
 
@@ -304,10 +304,10 @@ void main() {
           upperGammaComplex(Complex.zero, zSmall);
       check((ugNeg1 - expectedUgNeg1).abs()).isLessThan(1e-12);
       check(upperGammaComplex(Complex.nan, zSmall).isNaN).isTrue;
-      check(gammaPInv(0.02, 0.99)).isGreaterThan(0.0);
-      check(gammaQInv(0.02, 0.01)).isGreaterThan(0.0);
-      check(gammaPInv(500.0, 1e-300)).isGreaterThan(0.0);
-      check(gammaQInv(500.0, 1e-300)).isGreaterThan(500.0);
+      check(inverseGammaP(0.02, 0.99)).isGreaterThan(0.0);
+      check(inverseGammaQ(0.02, 0.01)).isGreaterThan(0.0);
+      check(inverseGammaP(500.0, 1e-300)).isGreaterThan(0.0);
+      check(inverseGammaQ(500.0, 1e-300)).isGreaterThan(500.0);
     });
   });
 }

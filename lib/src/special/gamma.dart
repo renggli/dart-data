@@ -249,7 +249,7 @@ double gammaQ(num a, num x) {
 /// for out-of-domain or non-finite arguments.
 ///
 /// See https://en.wikipedia.org/wiki/Incomplete_gamma_function for details.
-double gammaPInv(num a, num p) {
+double inverseGammaP(num a, num p) {
   if (p.isNaN || a.isNaN || p < 0.0 || p > 1.0 || a <= 0.0 || a.isInfinite) {
     return double.nan;
   }
@@ -306,14 +306,14 @@ double gammaPInv(num a, num p) {
 /// for out-of-domain or non-finite arguments.
 ///
 /// See https://en.wikipedia.org/wiki/Incomplete_gamma_function for details.
-double gammaQInv(num a, num q) {
+double inverseGammaQ(num a, num q) {
   if (q.isNaN || a.isNaN || q < 0.0 || q > 1.0 || a <= 0.0 || a.isInfinite) {
     return double.nan;
   }
   if (q == 0.0) return double.infinity;
   if (q == 1.0) return 0.0;
   if (q > 0.25) {
-    return gammaPInv(a, 1.0 - q);
+    return inverseGammaP(a, 1.0 - q);
   }
 
   final ad = a.toDouble();

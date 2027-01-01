@@ -772,7 +772,7 @@ This document describes the achieved architecture across all subsystems of `pack
   - `logGamma(x)` and `logGammaComplex(z)`: Logarithm of `Γ(z)`, using overflow-free `logSinPiComplex` in the left half-plane and preventing overflow up to `x ≈ 10^300`.
   - `gammaP(a, x)` and `gammaQ(a, x)`: Lower `P(a, x) = γ(a, x) / Γ(a)` and upper `Q(a, x) = Γ(a, x) / Γ(a)` regularized incomplete gamma functions. Evaluated via power series when `x < a + 1`, and Legendre's continued fraction via modified Lentz's method when `x >= a + 1`.
   - `lowerGamma(s, x)`, `lowerGammaComplex(s, z)`, `upperGamma(s, x)`, and `upperGammaComplex(s, z)`: Unregularized incomplete gamma functions with iterative negative-`s` recurrence.
-  - `gammaPInv(a, p)` and `gammaQInv(a, q)`: Inverses of the regularized incomplete lower and upper gamma functions (shape `a` first, probability second), using Wilson-Hilferty / asymptotic initial approximations refined by bracketed Halley iterations with probability-scaled convergence tolerances.
+  - `inverseGammaP(a, p)` and `inverseGammaQ(a, q)`: Inverses of the regularized incomplete lower and upper gamma functions (shape `a` first, probability second), using Wilson-Hilferty / asymptotic initial approximations refined by bracketed Halley iterations with probability-scaled convergence tolerances.
 - **Beta Functions**:
   - `beta(a, b)`, `betaComplex(a, b)`, `logBeta(a, b)`, and `logBetaComplex(a, b)`: Euler's beta function `B(a, b) = Γ(a) * Γ(b) / Γ(a + b)` and log-beta `ln B(a, b)`, guarding asymmetric overflow when `a + b > 150`.
   - `incompleteBeta(x, a, b)`: Regularized incomplete beta function `I_x(a, b) = B(x; a, b) / B(a, b)`, evaluated via continued fraction with symmetry transformation `I_x(a, b) = 1 - I_{1-x}(b, a)` when `x >= (a + 1) / (a + b + 2)`.
@@ -792,7 +792,7 @@ This document describes the achieved architecture across all subsystems of `pack
   - `erf(x)` and `erfc(x)`: Error and complementary error functions `(2 / √π) ∫_0^x exp(-t^2) dt` and `1 - erf(x)`, computed via Cody's rational Chebyshev minimax approximations preserving subnormal tail precision down to `x ≈ 27.3`.
   - `erfComplex(z)` and `erfcComplex(z)`: Complex error and complementary error functions via Salzer's windowed series (A&S 7.1.29) and right-half-plane Lentz continued fractions.
   - `erfi(x)` and `erfiComplex(z)`: Imaginary error function `erfi(z) = -i * erf(i * z)` using power series for `|x| < 7` and split-exponential asymptotic expansion for `|x| >= 7`.
-  - `erfInv(p)` and `erfcInv(p)`: Inverse error functions combining minimax/asymptotic tail initializations with Halley root refinement.
+  - `inverseErf(p)` and `inverseErfc(p)`: Inverse error functions combining minimax/asymptotic tail initializations with Halley root refinement.
   - `fresnelS(x)`, `fresnelSComplex(z)`, `fresnelC(x)`, and `fresnelCComplex(z)`: Normalized Fresnel sine `S(z) = ∫_0^z sin(π/2 * t^2) dt` and cosine `C(z) = ∫_0^z cos(π/2 * t^2) dt` integrals via power series, Lentz continued fraction with modular phase reduction, and `erfComplex` continuation.
 
 ### 10.4 Cylindrical, Modified Bessel & Airy Functions (`lib/src/special/bessel.dart`, `airy.dart`)

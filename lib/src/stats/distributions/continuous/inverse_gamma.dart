@@ -109,7 +109,7 @@ final class InverseGammaDistribution extends ContinuousDistribution {
     InvalidProbabilityError.check(probability);
     if (probability == 0.0) return 0.0;
     if (probability == 1.0) return double.infinity;
-    return scale / gammaQInv(shape, probability);
+    return scale / inverseGammaQ(shape, probability);
   }
 
   @override
@@ -117,7 +117,7 @@ final class InverseGammaDistribution extends ContinuousDistribution {
     InvalidProbabilityError.check(probability);
     if (probability == 0.0) return double.infinity;
     if (probability == 1.0) return 0.0;
-    return scale / gammaPInv(shape, probability);
+    return scale / inverseGammaP(shape, probability);
   }
 
   @override

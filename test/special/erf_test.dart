@@ -57,32 +57,32 @@ void main() {
     });
   });
 
-  group('erfInv', () {
+  group('inverseErf', () {
     test('inverts erf and handles boundaries', () {
-      check(erfInv(0.0)).equals(0.0);
-      check(erfInv(-1.0)).equals(double.negativeInfinity);
-      check(erfInv(1.0)).equals(double.infinity);
-      check(erfInv(2.0)).isNaN;
-      check(erfInv(-2.0)).isNaN;
-      check(erfInv(double.nan)).isNaN;
+      check(inverseErf(0.0)).equals(0.0);
+      check(inverseErf(-1.0)).equals(double.negativeInfinity);
+      check(inverseErf(1.0)).equals(double.infinity);
+      check(inverseErf(2.0)).isNaN;
+      check(inverseErf(-2.0)).isNaN;
+      check(inverseErf(double.nan)).isNaN;
       for (final x in [-0.95, -0.75, 0.25, 0.5, 0.95]) {
-        check(erfInv(erf(x))).isCloseTo(x, 1e-14);
+        check(inverseErf(erf(x))).isCloseTo(x, 1e-14);
       }
     });
   });
 
-  group('erfcInv', () {
+  group('inverseErfc', () {
     test('inverts erfc across standard and deep tails', () {
-      check(erfcInv(0.0)).equals(double.infinity);
-      check(erfcInv(2.0)).equals(double.negativeInfinity);
-      check(erfcInv(1.0)).equals(0.0);
-      check(erfcInv(-0.1)).isNaN;
-      check(erfcInv(2.1)).isNaN;
-      check(erfcInv(double.nan)).isNaN;
-      check(erfcInv(erfc(0.5))).isCloseTo(0.5, 1e-14);
-      check(erfcInv(erfc(5.0))).isCloseTo(5.0, 1e-12);
-      check(erfcInv(erfc(8.0))).isCloseTo(8.0, 1e-10);
-      check(erfc(erfcInv(1e-50))).isCloseTo(1e-50, 1e-62);
+      check(inverseErfc(0.0)).equals(double.infinity);
+      check(inverseErfc(2.0)).equals(double.negativeInfinity);
+      check(inverseErfc(1.0)).equals(0.0);
+      check(inverseErfc(-0.1)).isNaN;
+      check(inverseErfc(2.1)).isNaN;
+      check(inverseErfc(double.nan)).isNaN;
+      check(inverseErfc(erfc(0.5))).isCloseTo(0.5, 1e-14);
+      check(inverseErfc(erfc(5.0))).isCloseTo(5.0, 1e-12);
+      check(inverseErfc(erfc(8.0))).isCloseTo(8.0, 1e-10);
+      check(erfc(inverseErfc(1e-50))).isCloseTo(1e-50, 1e-62);
     });
   });
 

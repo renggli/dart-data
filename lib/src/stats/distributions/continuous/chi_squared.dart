@@ -95,13 +95,13 @@ final class ChiSquaredDistribution extends ContinuousDistribution {
   @override
   double inverseCumulativeProbability(num probability) {
     InvalidProbabilityError.check(probability);
-    return gammaPInv(0.5 * degreesOfFreedom, probability) * 2.0;
+    return inverseGammaP(0.5 * degreesOfFreedom, probability) * 2.0;
   }
 
   @override
   double inverseSurvival(num probability) {
     InvalidProbabilityError.check(probability);
-    return gammaQInv(0.5 * degreesOfFreedom, probability) * 2.0;
+    return inverseGammaQ(0.5 * degreesOfFreedom, probability) * 2.0;
   }
 
   @override
