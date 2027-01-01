@@ -19,6 +19,7 @@ import '../../../web/nabla/src/model/help_docs.dart';
 import '../../../web/nabla/src/model/notebook.dart';
 import '../../../web/nabla/src/model/value.dart';
 import '../../../web/nabla/src/ui/app.dart';
+import '../../../web/nabla/src/ui/chips.dart';
 import '../../../web/nabla/src/ui/control_view.dart';
 import '../../../web/nabla/src/ui/find_bar.dart';
 import '../../../web/nabla/src/ui/help.dart';
@@ -32,6 +33,8 @@ import '../../../web/nabla/src/ui/plot_view.dart';
 import '../../../web/nabla/src/ui/shortcuts.dart';
 import '../../../web/nabla/src/ui/ui_helpers.dart';
 import '../../../web/nabla/src/worker/engine_client.dart';
+import '../../../web/shared/graph/model/dataset_2d.dart';
+import '../../../web/shared/graph/ui/graph_widget.dart';
 
 void main() {
   final registry = CommandRegistry();
@@ -443,6 +446,10 @@ void main() {
 
       NablaPersistence.renameFile(entry.id, 'Renamed');
       check(NablaPersistence.findFile(entry.id)?.name).equals('Renamed');
+      check(
+        (NablaPersistence.findFile(entry.id)?.snapshot['frontmatter']
+            as Map<Object?, Object?>)['title'],
+      ).equals('Renamed');
 
       final shareUrl = NablaPersistence.buildShareUrl(doc);
       check(shareUrl).contains('#nb=');
@@ -455,7 +462,13 @@ void main() {
       check(reloaded).isNotNull();
       check(reloaded!.name).equals('Renamed');
       check(reloaded.cellCount).equals(1);
+      check(reloaded.toJson().containsKey('name')).isFalse;
       check(NablaPersistence.activeFileId()).equals(entry.id);
+
+      NablaPersistence.renameFile(entry.id, '   ');
+      final cleared = NablaPersistence.findFile(entry.id)!;
+      check(cleared.name).equals(NablaPersistence.defaultNotebookName);
+      check(cleared.snapshot['frontmatter']).isNull;
 
       NablaPersistence.deleteFile(entry.id);
       await NablaPersistence.flush();
@@ -1053,6 +1066,7 @@ void main() {
         registry: registry,
         actions: [
           PaletteAction(
+            id: 'clear_everything',
             label: 'Clear Everything',
             description: 'Custom test action',
             category: 'Workspace',
@@ -3593,6 +3607,416 @@ ${List.filled(18, 'Lower filler paragraph for anchor clearance test.\n').join('\
         web.document.querySelector('.modal-backdrop')?.remove();
         web.document.querySelector('.nb-find-bar')?.remove();
         await NablaPersistence.clearAll();
+      }
+    });
+
+    test('title changes stay synchronized between Files, Settings, and Undo/Redo', () async {
+      await NablaPersistence.init();
+      await NablaPersistence.clearAll();
+      final firstDoc = NotebookDocument()
+        ..frontmatter = const NotebookFrontmatter(title: 'First Notebook');
+      final first = NablaPersistence.createFile(snapshot: firstDoc.toJson());
+      final secondDoc = NotebookDocument()
+        ..frontmatter = const NotebookFrontmatter(title: 'Second Notebook');
+      final second = NablaPersistence.createFile(snapshot: secondDoc.toJson());
+      NablaPersistence.setActiveFileId(first.id);
+      await NablaPersistence.flush();
+
+      final mounted = <web.Element>[];
+      web.Element mount(String tag, String id) {
+        final el = web.document.createElement(tag)..id = id;
+        web.document.body!.append(el);
+        mounted.add(el);
+        return el;
+      }
+
+      mount('span', 'nb-busy');
+      mount('button', 'nb-palette-btn');
+      final undoBtn = mount('button', 'nb-undo') as web.HTMLButtonElement;
+      final redoBtn = mount('button', 'nb-redo') as web.HTMLButtonElement;
+      mount('button', 'nb-help-btn');
+      final left = mount('aside', 'nb-left-sidebar');
+      mount('aside', 'nb-right-sidebar');
+      mount('div', 'nabla-mount');
+
+      final originalTitle = web.document.title;
+      try {
+        final app = NablaApp();
+        await app.ready;
+
+        void openLeftTab(int idx) {
+          (left.querySelectorAll('[role="tab"]').item(idx)!
+                  as web.HTMLButtonElement)
+              .click();
+        }
+
+        List<String?> fileNames() {
+          final nodes = left.querySelectorAll('.nb-file-name');
+          return [
+            for (var i = 0; i < nodes.length; i++) nodes.item(i)?.textContent,
+          ];
+        }
+
+        Future<void> flushTurns() async {
+          await Future<void>.delayed(Duration.zero);
+          await Future<void>.delayed(Duration.zero);
+        }
+
+        web.HTMLInputElement settingsTitleInput() =>
+            left.querySelector('input[id^="nb-meta-title-"]')!
+                as web.HTMLInputElement;
+
+        // 1. Rename active file in Files tab -> Settings input & document.title update.
+        openLeftTab(0);
+        final rows = left.querySelectorAll('.nb-file-row');
+        final activeRow = left.querySelector('.nb-file-row.active')!;
+        (activeRow.querySelector('button[aria-label="Rename notebook"]')!
+                as web.HTMLButtonElement)
+            .click();
+        final renameInput =
+            left.querySelector('.nb-rename-input')! as web.HTMLInputElement;
+        renameInput.value = 'Renamed From Files';
+        renameInput.dispatchEvent(
+          web.KeyboardEvent('keydown', web.KeyboardEventInit(key: 'Enter')),
+        );
+        renameInput.dispatchEvent(web.FocusEvent('blur'));
+        await flushTurns();
+
+        check(fileNames()).contains('Renamed From Files');
+        check(web.document.title).equals('Renamed From Files');
+        openLeftTab(2);
+        check(settingsTitleInput().value).equals('Renamed From Files');
+
+        // 2. Rename in Settings tab -> Files tab & document.title update.
+        final titleInput = settingsTitleInput();
+        titleInput.value = 'Renamed From Settings';
+        titleInput.dispatchEvent(web.Event('change'));
+        await flushTurns();
+
+        check(web.document.title).equals('Renamed From Settings');
+        openLeftTab(0);
+        check(fileNames()).contains('Renamed From Settings');
+
+        // 3. Undo / Redo keeps Files and Settings synchronized.
+        undoBtn.click();
+        await flushTurns();
+        check(fileNames()).contains('Renamed From Files');
+        openLeftTab(2);
+        check(settingsTitleInput().value).equals('Renamed From Files');
+
+        redoBtn.click();
+        await flushTurns();
+        check(settingsTitleInput().value).equals('Renamed From Settings');
+        openLeftTab(0);
+        check(fileNames()).contains('Renamed From Settings');
+
+        // 4. Clearing title in Settings falls back to default name in Files.
+        openLeftTab(2);
+        final clearInput = settingsTitleInput();
+        clearInput.value = '   ';
+        clearInput.dispatchEvent(web.Event('change'));
+        await flushTurns();
+
+        openLeftTab(0);
+        check(fileNames()).contains(NablaPersistence.defaultNotebookName);
+        check(web.document.title).equals(NablaPersistence.defaultNotebookName);
+
+        // 5. Renaming an inactive file updates its snapshot so opening it shows
+        // the new title in Settings.
+        check(rows.length).equals(2);
+        final inactiveRow = left.querySelector('.nb-file-row:not(.active)')!;
+        (inactiveRow.querySelector('button[aria-label="Rename notebook"]')!
+                as web.HTMLButtonElement)
+            .click();
+        final inactiveInput =
+            left.querySelector('.nb-rename-input')! as web.HTMLInputElement;
+        inactiveInput.value = 'Inactive Renamed';
+        inactiveInput.dispatchEvent(
+          web.KeyboardEvent('keydown', web.KeyboardEventInit(key: 'Enter')),
+        );
+        await flushTurns();
+
+        check(NablaPersistence.findFile(second.id)?.name)
+            .equals('Inactive Renamed');
+        (left.querySelector('.nb-file-row:not(.active)')! as web.HTMLDivElement)
+            .click();
+        await flushTurns();
+
+        openLeftTab(2);
+        check(settingsTitleInput().value).equals('Inactive Renamed');
+        check(web.document.title).equals('Inactive Renamed');
+      } finally {
+        web.document.title = originalTitle;
+        for (final el in mounted) {
+          el.remove();
+        }
+        web.document.querySelector('.modal-backdrop')?.remove();
+        web.document.querySelector('.nb-find-bar')?.remove();
+        await NablaPersistence.clearAll();
+      }
+    });
+  });
+
+  group('Analytics tracking', () {
+    late JSAny? originalGtag;
+    late List<
+      ({String command, String eventName, Map<Object?, Object?> params})
+    >
+    events;
+
+    setUp(() {
+      originalGtag = globalContext['gtag'];
+      events = [];
+      globalContext['gtag'] =
+          ((JSString command, JSString eventName, JSAny? params) {
+            events.add((
+              command: command.toDart,
+              eventName: eventName.toDart,
+              params: params.dartify() as Map<Object?, Object?>,
+            ));
+          }).toJS;
+    });
+
+    tearDown(() {
+      globalContext['gtag'] = originalGtag;
+    });
+
+    test(
+      'sidebars emit no events on construction and track user tab clicks',
+      () {
+        final client = EngineClient();
+        final left = LeftSidebar(
+          client: client,
+          getActiveFileId: () => null,
+          getFocusedUid: () => null,
+          onNewFile: () {},
+          onOpenFile: (_) {},
+          onRenameFile: (_, _) {},
+          onDeleteFile: (_) {},
+          onImportFile: (_, _) {},
+          onExportMarkdown: () {},
+          onCopyShareUrl: () {},
+          onSelectCell: (_) {},
+          onDeleteCell: (_) {},
+          onInsertMathCell: () {},
+          onInsertTextCell: () {},
+          onTerminalAction: () {},
+        );
+        final right = RightSidebar(
+          registry: registry,
+          environment: Environment(),
+          onInsertMathExample: (_) {},
+          onInsertTextExample: (_) {},
+          onMobileExampleInserted: () {},
+        );
+        check(events).isEmpty;
+
+        (left.root.querySelectorAll('[role="tab"]').item(1)!
+                as web.HTMLButtonElement)
+            .click();
+        (right.root.querySelectorAll('[role="tab"]').item(2)!
+                as web.HTMLButtonElement)
+            .click();
+
+        check(events.map((e) => e.params)).deepEquals([
+          {
+            'content_type': 'button',
+            'content_id': 'left_tab_structure',
+            'content_group': 'view',
+          },
+          {
+            'content_type': 'button',
+            'content_id': 'right_tab_text',
+            'content_group': 'reference',
+          },
+        ]);
+      },
+    );
+
+    test('CommandPalette tracks filter clicks and action runs', () {
+      final palette = CommandPalette(
+        registry: registry,
+        actions: [
+          PaletteAction(
+            id: 'test_palette_action',
+            label: 'Test Action',
+            description: 'Verifies analytics',
+            category: 'Test',
+            onRun: () {},
+          ),
+        ],
+        onInsert: (_) {},
+      );
+      web.document.body!.append(palette.backdrop);
+      try {
+        palette.open();
+        check(events).isEmpty;
+
+        (palette.backdrop
+                    .querySelectorAll('.nb-palette-filters button')
+                    .item(1)!
+                as web.HTMLButtonElement)
+            .click();
+        (palette.backdrop.querySelector('.nb-palette-item')!
+                as web.HTMLButtonElement)
+            .click();
+
+        check(events.map((e) => e.params)).deepEquals([
+          {
+            'content_type': 'button',
+            'content_id': 'palette_filter_actions',
+            'content_group': 'palette',
+          },
+          {
+            'content_type': 'menu',
+            'content_id': 'test_palette_action',
+            'content_group': 'palette',
+          },
+        ]);
+      } finally {
+        palette.backdrop.remove();
+      }
+    });
+
+    test('ActionChips tracks chip clicks with command id', () {
+      final row = ActionChips.build(
+        'r[1]',
+        ExprValue(Expr.parse('x^2 - 1')),
+        registry,
+        (_) {},
+      );
+      final chip =
+          row.querySelector('button.nb-chip')! as web.HTMLButtonElement;
+      chip.dispatchEvent(web.MouseEvent('mousedown'));
+      check(events).length.equals(1);
+      check(events.single.params['content_type']).equals('button');
+      check(events.single.params['content_group']).equals('chips');
+      check(events.single.params['content_id'] as String).startsWith('chip_');
+    });
+
+    test('ControlView slider ignores input and tracks change and reset', () {
+      final view = ControlView(
+        const SliderValue(
+          key: 'a',
+          min: 0,
+          max: 10,
+          step: 1,
+          defaultValue: 2,
+          value: 5,
+        ),
+        digits: 6,
+        onChanged: (_, _, {required recordUndo}) {},
+      );
+      try {
+        final range =
+            view.root.querySelector('input[type="range"]')!
+                as web.HTMLInputElement;
+        range.value = '7';
+        range.dispatchEvent(web.Event('input'));
+        check(events).isEmpty;
+
+        range.dispatchEvent(web.Event('change'));
+        (view.root.querySelector('.nb-ctrl-reset')! as web.HTMLButtonElement)
+            .click();
+
+        check(events.map((e) => e.params)).deepEquals([
+          {
+            'content_type': 'slider',
+            'content_id': 'control_slider',
+            'content_group': 'controls',
+          },
+          {
+            'content_type': 'button',
+            'content_id': 'reset_control',
+            'content_group': 'controls',
+          },
+        ]);
+      } finally {
+        view.dispose();
+      }
+    });
+
+    test('FindBar tracks navigation and replace button clicks', () {
+      final cell = MathCell(uid: 'c1', id: 1, source: 'alpha alpha');
+      final bar = FindBar(
+        getCells: () => [cell],
+        onHighlightMatches: ({
+          required query,
+          required matchedUids,
+          required activeUid,
+        }) {},
+        onReplaceCell: (_, _) async {},
+      );
+      bar.open();
+      (bar.root.querySelector('.nb-find-input')! as web.HTMLInputElement)
+        ..value = 'alpha'
+        ..dispatchEvent(web.Event('input'));
+      (bar.root.querySelector('button[aria-label="Next match"]')!
+              as web.HTMLButtonElement)
+          .click();
+      final buttons = bar.root.querySelectorAll('.nb-tool-btn');
+      (buttons.item(0)! as web.HTMLButtonElement).click();
+
+      check(events.map((e) => e.params)).deepEquals([
+        {
+          'content_type': 'button',
+          'content_id': 'find_next',
+          'content_group': 'edit',
+        },
+        {
+          'content_type': 'button',
+          'content_id': 'replace_current',
+          'content_group': 'edit',
+        },
+      ]);
+    });
+
+    test('GraphWidget tracks legend toggles and context menu commands', () {
+      final widget = GraphWidget.view2d(
+        const Scene2D(
+          datasets: [
+            Function2DDataset(
+              id: 'f1',
+              label: 'x',
+              xs: [0.0, 1.0],
+              ys: [0.0, 1.0],
+              color: '#3b82f6',
+            ),
+          ],
+        ),
+        height: 240,
+      );
+      web.document.body!.append(widget.element);
+      try {
+        (widget.element.querySelector('.graph-legend-item')!
+                as web.HTMLButtonElement)
+            .click();
+        final menuItems = widget.element.querySelectorAll(
+          '.graph-context-menu .dropdown-menu-item',
+        );
+        (menuItems.item(0)! as web.HTMLButtonElement).click();
+        (menuItems.item(2)! as web.HTMLButtonElement).click();
+
+        check(events.map((e) => e.params)).deepEquals([
+          {
+            'content_type': 'button',
+            'content_id': 'toggle_legend_series',
+            'content_group': 'plot',
+          },
+          {
+            'content_type': 'menu',
+            'content_id': 'zoom_in',
+            'content_group': 'plot',
+          },
+          {
+            'content_type': 'menu',
+            'content_id': 'reset_view',
+            'content_group': 'plot',
+          },
+        ]);
+      } finally {
+        widget.dispose();
+        widget.element.remove();
       }
     });
   });

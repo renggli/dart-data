@@ -3,6 +3,7 @@ import 'dart:js_interop';
 
 import 'package:web/web.dart' as web;
 
+import '../../../shared/analytics.dart';
 import '../../../shared/html.dart';
 import '../engine/commands.dart';
 import '../language/completion.dart';
@@ -150,18 +151,35 @@ final class CodeEditor {
         if (e.altKey) {
           e.preventDefault();
           _hidePopup();
+          trackAction(
+            ActionType.shortcut,
+            'approximate_cell',
+            group: 'execution',
+          );
           onApproximate?.call(_textarea.value);
           return;
         }
         if (e.shiftKey) {
           e.preventDefault();
           _hidePopup();
+          trackAction(
+            ActionType.shortcut,
+            mode == CodeEditorMode.math ? 'evaluate_cell' : 'commit_markdown',
+            group: 'execution',
+          );
           onRunAndAdvance?.call(_textarea.value);
           return;
         }
         if (e.ctrlKey || e.metaKey) {
           e.preventDefault();
           _hidePopup();
+          trackAction(
+            ActionType.shortcut,
+            mode == CodeEditorMode.math
+                ? 'evaluate_cell_in_place'
+                : 'commit_markdown',
+            group: 'execution',
+          );
           onRunInPlace?.call(_textarea.value);
           return;
         }
@@ -326,7 +344,7 @@ final class CodeEditor {
             !e.metaKey &&
             !e.altKey)) {
       e.preventDefault();
-      _applyCompletion(comp, comp.items[_selectedIndex]);
+      _applyCompletion(comp, comp.items[_selectedIndex], ActionType.shortcut);
       return true;
     }
     return false;
@@ -411,14 +429,19 @@ final class CodeEditor {
               .toJS;
       row.onmousedown = ((web.MouseEvent e) {
         e.preventDefault();
-        _applyCompletion(comp, item);
+        _applyCompletion(comp, item, ActionType.menu);
       }).toJS;
       _popup.append(row);
     }
     _popup.style.display = 'flex';
   }
 
-  void _applyCompletion(CompletionResult comp, CompletionItem item) {
+  void _applyCompletion(
+    CompletionResult comp,
+    CompletionItem item,
+    ActionType source,
+  ) {
+    trackAction(source, 'accept_completion', group: 'editor');
     final text = _textarea.value;
     final before = text.substring(0, comp.replaceStart);
     final after = text.substring(comp.replaceEnd);

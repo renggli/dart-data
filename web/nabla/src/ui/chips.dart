@@ -2,6 +2,7 @@ import 'dart:js_interop';
 
 import 'package:web/web.dart' as web;
 
+import '../../../shared/analytics.dart';
 import '../engine/commands.dart';
 import '../model/value.dart';
 import 'ui_helpers.dart';
@@ -35,6 +36,11 @@ abstract final class ActionChips {
       );
       btn.onmousedown = ((web.MouseEvent e) {
         e.preventDefault();
+        trackAction(
+          ActionType.button,
+          'chip_${toAnalyticsId(cmd.name)}',
+          group: 'chips',
+        );
         onApply(call);
       }).toJS;
       row.append(btn);

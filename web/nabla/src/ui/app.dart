@@ -5,6 +5,7 @@ import 'dart:js_interop_unsafe';
 
 import 'package:web/web.dart' as web;
 
+import '../../../shared/analytics.dart';
 import '../../../shared/utils.dart';
 import '../model/examples.dart';
 import '../model/export.dart';
@@ -103,6 +104,9 @@ final class NablaApp {
       },
       onRenameFile: (fileId, name) {
         NablaPersistence.renameFile(fileId, name);
+        if (fileId == _activeFileId) {
+          unawaited(_updateMetadata(title: name));
+        }
         _leftSidebar.render();
       },
       onDeleteFile: (fileId) async {
@@ -146,6 +150,10 @@ final class NablaApp {
           try {
             final snap = (jsonDecode(content) as Map).cast<String, Object?>();
             await _client.loadSnapshot(snap);
+            if (_client.document.frontmatter.title == null &&
+                baseName.isNotEmpty) {
+              await _client.updateFrontmatter(title: baseName);
+            }
             _applyDocumentFrontmatter();
             _notebookView.scrollToTop();
             return;
@@ -154,6 +162,9 @@ final class NablaApp {
           }
         }
         await _client.importMarkdown(content);
+        if (_client.document.frontmatter.title == null && baseName.isNotEmpty) {
+          await _client.updateFrontmatter(title: baseName);
+        }
         _applyDocumentFrontmatter();
         _notebookView.scrollToTop();
       },
@@ -221,10 +232,14 @@ final class NablaApp {
       await NablaPersistence.init();
       final initial = NablaPersistence.loadInitial();
       if (initial.sharedMarkdown != null && initial.entry != null) {
+        trackAction(ActionType.action, 'restore_shared_url', group: 'file');
         _activeFileId = initial.entry!.id;
         _applyFrontmatterPreview(initial.sharedMarkdown!);
         _notebookView.scrollToTop();
         await _client.importMarkdown(initial.sharedMarkdown!);
+        if (_client.document.frontmatter.title == null) {
+          await _client.updateFrontmatter(title: 'Shared Notebook');
+        }
         _applyDocumentFrontmatter();
         final base = web.window.location.href.split('#').first;
         web.window.history.replaceState(null, '', base);
@@ -274,17 +289,66 @@ final class NablaApp {
     _initSidebars();
 
     NablaShortcuts.attach(
-      onOpenPalette: _palette.open,
-      onFind: _findBar.open,
-      onUndo: () => _client.undo(),
-      onRedo: () => _client.redo(),
-      onNewMathCell: () => _insertNewCell(isMath: true),
-      onNewTextCell: () => _insertNewCell(isMath: false),
-      onNewNotebook: _createNewNotebook,
-      onPrevCell: () => _notebookView.focusAdjacentCell(-1),
-      onNextCell: () => _notebookView.focusAdjacentCell(1),
-      onMoveCellUp: () => unawaited(_notebookView.moveFocusedCell(-1)),
-      onMoveCellDown: () => unawaited(_notebookView.moveFocusedCell(1)),
+      onOpenPalette: () {
+        trackAction(ActionType.shortcut, 'open_palette', group: 'view');
+        _palette.open();
+      },
+      onFind: () {
+        trackAction(ActionType.shortcut, 'open_find', group: 'edit');
+        _findBar.open();
+      },
+      onUndo: () {
+        if (_client.canUndo) {
+          trackAction(ActionType.shortcut, 'undo', group: 'edit');
+        }
+        _client.undo();
+      },
+      onRedo: () {
+        if (_client.canRedo) {
+          trackAction(ActionType.shortcut, 'redo', group: 'edit');
+        }
+        _client.redo();
+      },
+      onNewMathCell: () {
+        if (!_presentationMode) {
+          trackAction(ActionType.shortcut, 'new_math_cell', group: 'cell');
+        }
+        _insertNewCell(isMath: true);
+      },
+      onNewTextCell: () {
+        if (!_presentationMode) {
+          trackAction(ActionType.shortcut, 'new_text_cell', group: 'cell');
+        }
+        _insertNewCell(isMath: false);
+      },
+      onNewNotebook: () {
+        trackAction(ActionType.shortcut, 'new_notebook', group: 'file');
+        _createNewNotebook();
+      },
+      onPrevCell: () {
+        if (!_presentationMode) {
+          trackAction(ActionType.shortcut, 'focus_prev_cell', group: 'cell');
+        }
+        _notebookView.focusAdjacentCell(-1);
+      },
+      onNextCell: () {
+        if (!_presentationMode) {
+          trackAction(ActionType.shortcut, 'focus_next_cell', group: 'cell');
+        }
+        _notebookView.focusAdjacentCell(1);
+      },
+      onMoveCellUp: () {
+        if (!_presentationMode) {
+          trackAction(ActionType.shortcut, 'move_cell_up', group: 'cell');
+        }
+        unawaited(_notebookView.moveFocusedCell(-1));
+      },
+      onMoveCellDown: () {
+        if (!_presentationMode) {
+          trackAction(ActionType.shortcut, 'move_cell_down', group: 'cell');
+        }
+        unawaited(_notebookView.moveFocusedCell(1));
+      },
     );
 
     _notebookView
@@ -376,6 +440,10 @@ final class NablaApp {
   }
 
   Future<void> _loadExampleIntoCurrentOrNew(NotebookExample ex) async {
+    final slug = toAnalyticsId(
+      ex.file.split('/').last.replaceFirst(RegExp(r'\.md$'), ''),
+    );
+    trackAction(ActionType.button, 'example_$slug', group: 'examples');
     _notebookView.setLoading(true);
     try {
       final md = await _fetchText(ex.file);
@@ -385,9 +453,7 @@ final class NablaApp {
       }
       _ephemeralTitle = null;
       _clearOpenQueryParam();
-      if (_activeFileId != null) {
-        NablaPersistence.renameFile(_activeFileId!, ex.title);
-      } else {
+      if (_activeFileId == null) {
         final entry = NablaPersistence.createFile(name: ex.title);
         _activeFileId = entry.id;
       }
@@ -396,6 +462,9 @@ final class NablaApp {
         ..scrollToTop();
       _applyFrontmatterPreview(md);
       await _client.importMarkdown(md);
+      if (_client.document.frontmatter.title == null) {
+        await _client.updateFrontmatter(title: ex.title);
+      }
       _applyDocumentFrontmatter();
       _notebookView.scrollToTop();
     } finally {
@@ -485,6 +554,7 @@ final class NablaApp {
 
   List<PaletteAction> _buildPaletteActions() => [
     PaletteAction(
+      id: 'new_math_cell',
       label: 'New Math Cell',
       description: 'Insert a math cell below the focused cell (or at the end).',
       category: 'Cells',
@@ -494,6 +564,7 @@ final class NablaApp {
       ),
     ),
     PaletteAction(
+      id: 'new_text_cell',
       label: 'New Text Cell',
       description: 'Insert a text cell below the focused cell (or at the end).',
       category: 'Cells',
@@ -503,6 +574,7 @@ final class NablaApp {
       ),
     ),
     PaletteAction(
+      id: 'evaluate_cell',
       label: 'Evaluate Current Cell',
       description: 'Run the focused math cell or render the focused text cell.',
       category: 'Cells',
@@ -510,6 +582,7 @@ final class NablaApp {
       onRun: () => _runFocusedEditable(_notebookView.evaluateFocusedCell),
     ),
     PaletteAction(
+      id: 'approximate_cell',
       label: 'Approximate Current Cell',
       description: 'Numerically evaluate the focused math cell.',
       category: 'Cells',
@@ -520,6 +593,7 @@ final class NablaApp {
       ),
     ),
     PaletteAction(
+      id: 'copy_result',
       label: 'Copy Cell Result',
       description: 'Copy the canonical result of the focused math cell.',
       category: 'Cells',
@@ -530,6 +604,7 @@ final class NablaApp {
       },
     ),
     PaletteAction(
+      id: 'copy_latex',
       label: 'Copy Cell LaTeX',
       description: 'Copy the LaTeX output of the focused math cell.',
       category: 'Cells',
@@ -540,24 +615,28 @@ final class NablaApp {
       },
     ),
     PaletteAction(
+      id: 'toggle_hide_code',
       label: 'Hide / Show Code (Current Cell)',
       description: 'Collapse or show input code on the focused math cell.',
       category: 'Cells',
       onRun: () => unawaited(_toggleFocusedCellFlag(hideCode: true)),
     ),
     PaletteAction(
+      id: 'toggle_hide_output',
       label: 'Hide / Show Output (Current Cell)',
       description: 'Hide or show evaluated output on the focused math cell.',
       category: 'Cells',
       onRun: () => unawaited(_toggleFocusedCellFlag(hideOutput: true)),
     ),
     PaletteAction(
+      id: 'toggle_pin_cell',
       label: 'Pin / Unpin to Top (Current Cell)',
       description: 'Pin or unpin the focused math cell while scrolling.',
       category: 'Cells',
       onRun: () => unawaited(_toggleFocusedCellFlag(pinned: true)),
     ),
     PaletteAction(
+      id: 'move_cell_up',
       label: 'Move Cell Up',
       description: 'Move the focused cell one position upward.',
       category: 'Cells',
@@ -569,6 +648,7 @@ final class NablaApp {
       }),
     ),
     PaletteAction(
+      id: 'move_cell_down',
       label: 'Move Cell Down',
       description: 'Move the focused cell one position downward.',
       category: 'Cells',
@@ -580,24 +660,28 @@ final class NablaApp {
       }),
     ),
     PaletteAction(
+      id: 'duplicate_cell',
       label: 'Duplicate Current Cell',
       description: 'Create a copy of the focused cell below it.',
       category: 'Cells',
       onRun: () => _runFocusedEditable(_notebookView.duplicateFocusedCell),
     ),
     PaletteAction(
+      id: 'convert_cell_type',
       label: 'Convert Cell Type (Math / Text)',
       description: 'Switch the focused cell between Math and Text.',
       category: 'Cells',
       onRun: () => _runFocusedEditable(_notebookView.convertFocusedCell),
     ),
     PaletteAction(
+      id: 'delete_cell',
       label: 'Delete Current Cell',
       description: 'Remove the focused cell from the notebook.',
       category: 'Cells',
       onRun: () => _runFocusedEditable(_notebookView.deleteFocusedCell),
     ),
     PaletteAction(
+      id: 'new_notebook',
       label: 'New Empty Notebook',
       description: 'Create a blank notebook with example gallery.',
       category: 'Files',
@@ -605,6 +689,7 @@ final class NablaApp {
       onRun: _createNewNotebook,
     ),
     PaletteAction(
+      id: 'open_find',
       label: 'Find & Replace',
       description: 'Search and replace text across all cells.',
       category: 'Edit',
@@ -612,6 +697,7 @@ final class NablaApp {
       onRun: () => _findBar.open(),
     ),
     PaletteAction(
+      id: 'undo',
       label: 'Undo',
       description: 'Undo the previous notebook edit or evaluation.',
       category: 'Edit',
@@ -619,6 +705,7 @@ final class NablaApp {
       onRun: () => _client.undo(),
     ),
     PaletteAction(
+      id: 'redo',
       label: 'Redo',
       description: 'Redo a previously undone notebook edit.',
       category: 'Edit',
@@ -626,6 +713,7 @@ final class NablaApp {
       onRun: () => _client.redo(),
     ),
     PaletteAction(
+      id: 'recompute_all',
       label: 'Recompute All Cells',
       description:
           'Re-evaluate every math and interpolated text cell from top.',
@@ -633,48 +721,56 @@ final class NablaApp {
       onRun: () => _client.recomputeAll(),
     ),
     PaletteAction(
+      id: 'recompute_stale',
       label: 'Recompute Stale Cells',
       description: 'Update dependent cells marked out of date.',
       category: 'Execution',
       onRun: () => _client.recomputeStale(),
     ),
     PaletteAction(
+      id: 'clear_session',
       label: 'Clear Session Variables',
       description: 'Reset bound variables, functions, and assumptions.',
       category: 'Session',
       onRun: () => _client.clearSession(),
     ),
     PaletteAction(
+      id: 'export_markdown',
       label: 'Export Notebook (.md)',
       description: 'Download the active notebook as portable Markdown.',
       category: 'Files',
       onRun: _exportMarkdown,
     ),
     PaletteAction(
+      id: 'export_json',
       label: 'Export Snapshot (.json)',
       description: 'Download the active notebook with evaluated outputs.',
       category: 'Files',
       onRun: _exportJson,
     ),
     PaletteAction(
+      id: 'export_html',
       label: 'Export HTML (.html)',
       description: 'Download a standalone printable HTML document.',
       category: 'Files',
       onRun: _exportHtml,
     ),
     PaletteAction(
+      id: 'export_latex',
       label: 'Export LaTeX (.tex)',
       description: 'Download a compilable LaTeX article document.',
       category: 'Files',
       onRun: _exportLatex,
     ),
     PaletteAction(
+      id: 'copy_share_url',
       label: 'Copy Shareable Link',
       description: 'Copy a URL encoding the current notebook.',
       category: 'Files',
       onRun: _copyShareUrl,
     ),
     PaletteAction(
+      id: 'show_files_tab',
       label: 'Show Files Tab',
       description: 'Open local notebook files in the left sidebar.',
       category: 'View',
@@ -684,6 +780,7 @@ final class NablaApp {
       },
     ),
     PaletteAction(
+      id: 'show_structure_tab',
       label: 'Show Structure Tab',
       description: 'Inspect document cells and jump to entries.',
       category: 'View',
@@ -693,6 +790,7 @@ final class NablaApp {
       },
     ),
     PaletteAction(
+      id: 'show_settings_tab',
       label: 'Show Settings Tab',
       description: 'Adjust domain, precision, and display preferences.',
       category: 'View',
@@ -702,6 +800,7 @@ final class NablaApp {
       },
     ),
     PaletteAction(
+      id: 'open_guide',
       label: 'Open Nabla Guide',
       description: 'Overview, capabilities, and keyboard shortcuts.',
       category: 'Reference',
@@ -711,6 +810,7 @@ final class NablaApp {
       },
     ),
     PaletteAction(
+      id: 'open_math_reference',
       label: 'Open Math Reference',
       description: 'Browse symbolic syntax, commands, and functions.',
       category: 'Reference',
@@ -720,6 +820,7 @@ final class NablaApp {
       },
     ),
     PaletteAction(
+      id: 'open_text_guide',
       label: 'Open Text & Markdown Guide',
       description: 'Browse Markdown syntax and live {{...}} interpolation.',
       category: 'Reference',
@@ -729,6 +830,7 @@ final class NablaApp {
       },
     ),
     PaletteAction(
+      id: 'toggle_presentation_mode',
       label: 'Toggle Presentation / Notebook Mode',
       description:
           'Switch between read-only Presentation Mode and Notebook Editor.',
@@ -736,6 +838,7 @@ final class NablaApp {
       onRun: () => unawaited(_setPresentationMode(!_presentationMode)),
     ),
     PaletteAction(
+      id: 'toggle_wide_layout',
       label: 'Toggle Wide / Editorial Layout',
       description: 'Switch the document width between editorial and wide.',
       category: 'View',
@@ -746,12 +849,14 @@ final class NablaApp {
       ),
     ),
     PaletteAction(
+      id: 'toggle_reference_sidebar',
       label: 'Toggle Reference Sidebar',
       description: 'Show or hide the right Math & Text sidebar.',
       category: 'View',
       onRun: () => _setRightOpen(!_isRightOpen),
     ),
     PaletteAction(
+      id: 'toggle_theme',
       label: 'Toggle Light / Dark Theme',
       description: 'Switch the color theme across the workspace.',
       category: 'View',
@@ -838,15 +943,14 @@ final class NablaApp {
     String? description,
     String? author,
   }) async {
+    if (title != null && _activeFileId != null) {
+      NablaPersistence.renameFile(_activeFileId!, title);
+    }
     await _client.updateFrontmatter(
       title: title,
       description: description,
       author: author,
     );
-    final savedTitle = _client.document.frontmatter.title;
-    if (_activeFileId != null && savedTitle != null) {
-      NablaPersistence.renameFile(_activeFileId!, savedTitle);
-    }
     _syncDocumentTitle();
     _leftSidebar.render();
   }
@@ -908,27 +1012,55 @@ final class NablaApp {
       ..setAttribute('role', 'button')
       ..onclick = ((web.MouseEvent _) {
         if (!_client.isBusy) return;
+        trackAction(ActionType.button, 'cancel_evaluation', group: 'execution');
         _client.cancel();
         showToast('Evaluation cancelled');
       }).toJS;
     web.document.getElementById('nb-palette-btn')
       ?..innerHTML = NablaIcons.commandPalette.toJS
-      ..addEventListener('click', ((web.Event _) => _palette.open()).toJS);
+      ..addEventListener(
+        'click',
+        ((web.Event _) {
+          trackAction(ActionType.button, 'open_palette', group: 'view');
+          _palette.open();
+        }).toJS,
+      );
     _undoBtn = web.document.getElementById('nb-undo')! as web.HTMLButtonElement
       ..innerHTML = NablaIcons.undo.toJS
-      ..onclick = ((web.MouseEvent _) => _client.undo()).toJS;
+      ..onclick = ((web.MouseEvent _) {
+        if (_client.canUndo) {
+          trackAction(ActionType.button, 'undo', group: 'edit');
+        }
+        _client.undo();
+      }).toJS;
     _redoBtn = web.document.getElementById('nb-redo')! as web.HTMLButtonElement
       ..innerHTML = NablaIcons.redo.toJS
-      ..onclick = ((web.MouseEvent _) => _client.redo()).toJS;
+      ..onclick = ((web.MouseEvent _) {
+        if (_client.canRedo) {
+          trackAction(ActionType.button, 'redo', group: 'edit');
+        }
+        _client.redo();
+      }).toJS;
     _helpBtn =
         web.document.getElementById('nb-help-btn')! as web.HTMLButtonElement
           ..innerHTML = NablaIcons.help.toJS
-          ..onclick = ((web.MouseEvent _) => _setRightOpen(!_isRightOpen)).toJS;
+          ..onclick = ((web.MouseEvent _) {
+            final nextOpen = !_isRightOpen;
+            trackAction(
+              ActionType.button,
+              nextOpen ? 'open_reference' : 'close_reference',
+              group: 'view',
+            );
+            _setRightOpen(nextOpen);
+          }).toJS;
     final installEl = web.document.getElementById('nb-install-btn');
     if (installEl != null && installEl.isA<web.HTMLButtonElement>()) {
       final btn = installEl as web.HTMLButtonElement
         ..innerHTML = NablaIcons.install.toJS
-        ..onclick = ((web.MouseEvent _) => unawaited(_installApp())).toJS;
+        ..onclick = ((web.MouseEvent _) {
+          trackAction(ActionType.button, 'install_app', group: 'app');
+          unawaited(_installApp());
+        }).toJS;
       setHidden(btn, true);
       _installBtn = btn;
     }

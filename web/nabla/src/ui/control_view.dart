@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:web/web.dart' as web;
 
+import '../../../shared/analytics.dart';
 import '../model/value.dart';
 import 'icons.dart';
 import 'ui_helpers.dart';
@@ -227,6 +228,7 @@ final class _SliderEntry implements _ControlEntry {
       if (parsed == null || !parsed.isFinite) return;
       _rafPending = false;
       _queuedValue = null;
+      trackAction(ActionType.slider, 'control_slider', group: 'controls');
       onChanged(_current.key, parsed, recordUndo: true);
     }).toJS;
 
@@ -238,6 +240,11 @@ final class _SliderEntry implements _ControlEntry {
       }
       final clamped = parsed.clamp(_current.min, _current.max);
       _rangeInput.value = '$clamped';
+      trackAction(
+        ActionType.action,
+        'control_slider_number',
+        group: 'controls',
+      );
       onChanged(_current.key, clamped, recordUndo: true);
     }).toJS;
 
@@ -248,6 +255,7 @@ final class _SliderEntry implements _ControlEntry {
       _queuedValue = null;
       _rangeInput.value = '${_current.defaultValue}';
       _numberInput.value = formatRealDigits(_current.defaultValue, _lastDigits);
+      trackAction(ActionType.button, 'reset_control', group: 'controls');
       onChanged(_current.key, null, recordUndo: true);
     }).toJS;
 
@@ -381,6 +389,7 @@ final class _InputEntry implements _ControlEntry {
       if (e.key == 'Enter') {
         e.preventDefault();
         _debounceTimer?.cancel();
+        trackAction(ActionType.action, 'control_input', group: 'controls');
         onChanged(_current.key, _textInput.value, recordUndo: true);
       } else if (e.key == 'Escape') {
         e.preventDefault();
@@ -391,6 +400,7 @@ final class _InputEntry implements _ControlEntry {
     _textInput.onblur = ((web.FocusEvent _) {
       _debounceTimer?.cancel();
       if (_textInput.value != _current.source) {
+        trackAction(ActionType.action, 'control_input', group: 'controls');
         onChanged(_current.key, _textInput.value, recordUndo: true);
       }
     }).toJS;
@@ -399,6 +409,7 @@ final class _InputEntry implements _ControlEntry {
       e.stopPropagation();
       _debounceTimer?.cancel();
       _textInput.value = _current.defaultSource;
+      trackAction(ActionType.button, 'reset_control', group: 'controls');
       onChanged(_current.key, null, recordUndo: true);
     }).toJS;
   }
@@ -539,12 +550,14 @@ final class _ToggleEntry implements _ControlEntry {
     _syncResetVisibility();
 
     _checkbox.onchange = ((web.Event _) {
+      trackAction(ActionType.button, 'control_toggle', group: 'controls');
       onChanged(_current.key, _checkbox.checked, recordUndo: true);
     }).toJS;
 
     _resetBtn.onclick = ((web.MouseEvent e) {
       e.stopPropagation();
       _checkbox.checked = _current.defaultValue;
+      trackAction(ActionType.button, 'reset_control', group: 'controls');
       onChanged(_current.key, _current.defaultValue, recordUndo: true);
     }).toJS;
   }
@@ -610,6 +623,7 @@ final class _SelectEntry implements _ControlEntry {
       _populateSelect(initial);
       _select!.onchange = ((web.Event _) {
         final idx = int.tryParse(_select!.value) ?? 0;
+        trackAction(ActionType.select, 'control_select', group: 'controls');
         onChanged(_current.key, idx, recordUndo: true);
       }).toJS;
       row.append(_select!);
@@ -620,6 +634,7 @@ final class _SelectEntry implements _ControlEntry {
     _resetBtn.onclick = ((web.MouseEvent e) {
       e.stopPropagation();
       _select?.value = '${_current.defaultIndex}';
+      trackAction(ActionType.button, 'reset_control', group: 'controls');
       onChanged(_current.key, _current.defaultIndex, recordUndo: true);
     }).toJS;
   }
@@ -691,6 +706,11 @@ final class _SelectEntry implements _ControlEntry {
       btn.onclick = ((web.MouseEvent e) {
         e.stopPropagation();
         if (idx != _current.selectedIndex) {
+          trackAction(
+            ActionType.button,
+            'control_segmented',
+            group: 'controls',
+          );
           onChanged(_current.key, idx, recordUndo: true);
         }
       }).toJS;
@@ -711,6 +731,11 @@ final class _SelectEntry implements _ControlEntry {
           (target as web.HTMLElement).focus();
         }
         if (nextIdx != _current.selectedIndex) {
+          trackAction(
+            ActionType.shortcut,
+            'control_segmented',
+            group: 'controls',
+          );
           onChanged(_current.key, nextIdx, recordUndo: true);
         }
       }).toJS;

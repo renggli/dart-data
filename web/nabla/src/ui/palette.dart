@@ -3,6 +3,7 @@ import 'dart:js_interop';
 import 'package:data/symbolic.dart';
 import 'package:web/web.dart' as web;
 
+import '../../../shared/analytics.dart';
 import '../../../shared/html.dart';
 import '../engine/commands.dart';
 import 'icons.dart';
@@ -22,6 +23,7 @@ enum PaletteCategory {
 /// Workspace or navigation action exposed inside [CommandPalette].
 final class PaletteAction {
   const new({
+    required this.id,
     required this.label,
     required this.description,
     required this.category,
@@ -29,6 +31,7 @@ final class PaletteAction {
     this.shortcut,
   });
 
+  final String id;
   final String label;
   final String description;
   final String category;
@@ -118,6 +121,11 @@ final class CommandPalette {
             )
             ..setAttribute('aria-pressed', isSel ? 'true' : 'false')
             ..onclick = ((web.MouseEvent _) {
+              trackAction(
+                ActionType.button,
+                'palette_filter_${cat.name}',
+                group: 'palette',
+              );
               _setFilter(cat);
               _input.focus();
             }).toJS;
@@ -204,7 +212,10 @@ final class CommandPalette {
             doc: act.description,
             badge: act.shortcut ?? act.category,
             isShortcut: act.shortcut != null,
-            onRun: act.onRun,
+            onRun: () {
+              trackAction(ActionType.menu, act.id, group: 'palette');
+              act.onRun();
+            },
           );
         }
       }
@@ -227,7 +238,14 @@ final class CommandPalette {
             params: paramsPart,
             doc: cmd.doc,
             badge: 'Insert & run',
-            onRun: () => onInsert(ex),
+            onRun: () {
+              trackAction(
+                ActionType.menu,
+                'insert_command_${toAnalyticsId(cmd.name)}',
+                group: 'palette',
+              );
+              onInsert(ex);
+            },
           );
         }
       }
@@ -252,7 +270,14 @@ final class CommandPalette {
             params: params,
             doc: fn.doc,
             badge: 'Insert',
-            onRun: () => onInsert('${fn.name}$params'),
+            onRun: () {
+              trackAction(
+                ActionType.menu,
+                'insert_function_${toAnalyticsId(fn.name)}',
+                group: 'palette',
+              );
+              onInsert('${fn.name}$params');
+            },
           );
         }
       }

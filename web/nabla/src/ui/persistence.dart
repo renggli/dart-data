@@ -8,24 +8,26 @@ import '../model/notebook.dart';
 
 /// Metadata and serialized snapshot of a locally stored notebook.
 final class StoredNotebookEntry {
-  new({
-    required this.id,
-    required this.name,
-    required this.updatedAtMs,
-    required this.snapshot,
-  });
+  new({required this.id, required this.updatedAtMs, required this.snapshot});
 
   factory fromJson(Map<String, Object?> json) => StoredNotebookEntry(
     id: json['id']! as String,
-    name: json['name']! as String,
     updatedAtMs: (json['updatedAtMs'] as num?)?.toInt() ?? 0,
-    snapshot: (json['snapshot']! as Map).cast<String, Object?>(),
+    snapshot: Map<String, Object?>.of(
+      (json['snapshot']! as Map).cast<String, Object?>(),
+    ),
   );
 
   final String id;
-  String name;
   int updatedAtMs;
   Map<String, Object?> snapshot;
+
+  /// Notebook title backed directly by `snapshot['frontmatter']['title']`,
+  /// falling back to [NablaPersistence.defaultNotebookName].
+  String get name =>
+      _readSnapshotTitle(snapshot) ?? NablaPersistence.defaultNotebookName;
+
+  set name(String? value) => _writeSnapshotTitle(snapshot, value);
 
   /// Number of cells stored in [snapshot].
   int get cellCount => (snapshot['cells'] as List<Object?>?)?.length ?? 0;
@@ -33,7 +35,6 @@ final class StoredNotebookEntry {
   /// Serializes this entry into a JSON-compatible map.
   Map<String, Object?> toJson() => {
     'id': id,
-    'name': name,
     'updatedAtMs': updatedAtMs,
     'snapshot': snapshot,
   };
@@ -44,6 +45,9 @@ final class StoredNotebookEntry {
 /// Hydrates an in-memory cache via [init] so synchronous UI reads stay fast
 /// while mutations persist asynchronously to IndexedDB.
 abstract final class NablaPersistence {
+  /// Default display name for notebooks without an explicit frontmatter title.
+  static const String defaultNotebookName = 'Untitled Notebook';
+
   static const String _dbName = 'nabla_db';
   static const int _dbVersion = 1;
   static const String _filesStore = 'files';
@@ -149,15 +153,25 @@ abstract final class NablaPersistence {
 
   /// Creates and persists a new local notebook entry with a unique [name].
   static StoredNotebookEntry createFile({
-    required String name,
+    String? name,
     Map<String, Object?>? snapshot,
   }) {
     final id = _nextId();
+    final snap = snapshot != null
+        ? Map<String, Object?>.of(snapshot)
+        : NotebookDocument().toJson();
+    final existingTitle = _readSnapshotTitle(snap);
+    final requested = existingTitle ?? name?.trim();
+    if (requested != null && requested.isNotEmpty) {
+      final unique = _dedupeName(requested, _files);
+      if (unique != defaultNotebookName || existingTitle != null) {
+        _writeSnapshotTitle(snap, unique);
+      }
+    }
     final entry = StoredNotebookEntry(
       id: id,
-      name: _dedupeName(name, _files),
       updatedAtMs: DateTime.now().millisecondsSinceEpoch,
-      snapshot: snapshot ?? NotebookDocument().toJson(),
+      snapshot: snap,
     );
     _files.insert(0, entry);
     _persistFile(entry, setActive: true);
@@ -175,12 +189,7 @@ abstract final class NablaPersistence {
         ..updatedAtMs = now
         ..snapshot = snap;
     } else {
-      entry = StoredNotebookEntry(
-        id: id,
-        name: _dedupeName('Untitled Notebook', _files),
-        updatedAtMs: now,
-        snapshot: snap,
-      );
+      entry = StoredNotebookEntry(id: id, updatedAtMs: now, snapshot: snap);
       _files.insert(0, entry);
     }
     _persistFile(entry, setActive: true);
@@ -194,13 +203,12 @@ abstract final class NablaPersistence {
     return null;
   }
 
-  /// Renames the locally stored notebook identified by [id] to [newName].
-  static void renameFile(String id, String newName) {
-    final trimmed = newName.trim();
-    if (trimmed.isEmpty) return;
+  /// Renames the locally stored notebook identified by [id] to [newName] by
+  /// updating or clearing `snapshot['frontmatter']['title']`.
+  static void renameFile(String id, String? newName) {
     final entry = findFile(id);
     if (entry == null) return;
-    entry.name = trimmed;
+    entry.name = newName;
     _persistFile(entry, setActive: false);
   }
 
@@ -212,7 +220,6 @@ abstract final class NablaPersistence {
     if (_files.isEmpty) {
       final fallback = StoredNotebookEntry(
         id: _nextId(),
-        name: 'Untitled Notebook',
         updatedAtMs: DateTime.now().millisecondsSinceEpoch,
         snapshot: NotebookDocument().toJson(),
       );
@@ -429,5 +436,32 @@ abstract final class NablaPersistence {
       n++;
     }
     return '$base ($n)';
+  }
+}
+
+String? _readSnapshotTitle(Map<String, Object?> snapshot) {
+  final fm = snapshot['frontmatter'];
+  if (fm is! Map) return null;
+  final raw = fm['title'];
+  if (raw is! String) return null;
+  final trimmed = raw.trim();
+  return trimmed.isEmpty ? null : trimmed;
+}
+
+void _writeSnapshotTitle(Map<String, Object?> snapshot, String? title) {
+  final trimmed = title?.trim();
+  final existing = snapshot['frontmatter'];
+  final nextFm = existing is Map
+      ? Map<String, Object?>.of(existing.cast<String, Object?>())
+      : <String, Object?>{};
+  if (trimmed == null || trimmed.isEmpty) {
+    nextFm.remove('title');
+  } else {
+    nextFm['title'] = trimmed;
+  }
+  if (nextFm.isEmpty) {
+    snapshot.remove('frontmatter');
+  } else {
+    snapshot['frontmatter'] = nextFm;
   }
 }

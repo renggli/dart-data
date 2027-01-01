@@ -2,6 +2,7 @@ import 'dart:js_interop';
 
 import 'package:web/web.dart' as web;
 
+import '../../../shared/analytics.dart';
 import '../../../shared/utils.dart';
 import '../engine/commands.dart';
 import '../model/environment.dart';
@@ -301,6 +302,11 @@ final class MathCellView {
                   if (!cell.hideCode && isFocused) {
                     onBlurExit();
                   }
+                  trackAction(
+                    ActionType.action,
+                    'toggle_hide_code',
+                    group: 'cell',
+                  );
                   onUpdateFlags!(hideCode: !cell.hideCode);
                 },
         ),
@@ -489,6 +495,7 @@ final class MathCellView {
             text: '≈ $approx',
           )..title = 'Click to copy approximation';
           sub.onclick = ((web.MouseEvent _) {
+            trackAction(ActionType.action, 'copy_approximation', group: 'cell');
             copyToClipboard(approx);
           }).toJS;
           _outputSlot.append(sub);
@@ -529,6 +536,7 @@ final class MathCellView {
     _staleBtn.onmousedown = ((web.MouseEvent e) {
       e.preventDefault();
       e.stopPropagation();
+      trackAction(ActionType.button, 'recompute_cell', group: 'execution');
       onRun(currentSource, advance: false, approximate: false);
     }).toJS;
 
@@ -539,6 +547,7 @@ final class MathCellView {
     runBtn.onmousedown = ((web.MouseEvent e) {
       e.preventDefault();
       e.stopPropagation();
+      trackAction(ActionType.button, 'evaluate_cell', group: 'execution');
       onRun(currentSource, advance: true, approximate: false);
     }).toJS;
 
@@ -559,58 +568,91 @@ final class MathCellView {
                 iconSvg: NablaIcons.codeOff,
                 active: cell.hideCode,
                 title: 'Collapse code at rest (show output only)',
-                onToggle: (next) => onUpdateFlags!(hideCode: next),
+                onToggle: (next) {
+                  trackAction(
+                    ActionType.menu,
+                    'toggle_hide_code',
+                    group: 'cell',
+                  );
+                  onUpdateFlags!(hideCode: next);
+                },
               ),
               CellMenuToggle(
                 label: 'Hide output',
                 iconSvg: NablaIcons.eyeOff,
                 active: cell.hideOutput,
                 title: 'Hide output at rest (errors remain visible)',
-                onToggle: (next) => onUpdateFlags!(hideOutput: next),
+                onToggle: (next) {
+                  trackAction(
+                    ActionType.menu,
+                    'toggle_hide_output',
+                    group: 'cell',
+                  );
+                  onUpdateFlags!(hideOutput: next);
+                },
               ),
               CellMenuToggle(
                 label: 'Pin',
                 iconSvg: NablaIcons.pin,
                 active: cell.pinned,
                 title: 'Pin to top while scrolling',
-                onToggle: (next) => onUpdateFlags!(pinned: next),
+                onToggle: (next) {
+                  trackAction(
+                    ActionType.menu,
+                    'toggle_pin_cell',
+                    group: 'cell',
+                  );
+                  onUpdateFlags!(pinned: next);
+                },
               ),
             ]),
             const CellMenuDivider(),
           ],
-          CellMenuAction(
-            'Evaluate',
-            NablaIcons.play,
-            () => onRun(currentSource, advance: true, approximate: false),
-            shortcut: '⇧↵',
-          ),
-          CellMenuAction(
-            'Approximate',
-            NablaIcons.approximate,
-            () => onRun(currentSource, advance: false, approximate: true),
-            shortcut: '⌥↵',
-          ),
+          CellMenuAction('Evaluate', NablaIcons.play, () {
+            trackAction(ActionType.menu, 'evaluate_cell', group: 'execution');
+            onRun(currentSource, advance: true, approximate: false);
+          }, shortcut: '⇧↵'),
+          CellMenuAction('Approximate', NablaIcons.approximate, () {
+            trackAction(
+              ActionType.menu,
+              'approximate_cell',
+              group: 'execution',
+            );
+            onRun(currentSource, advance: false, approximate: true);
+          }, shortcut: '⌥↵'),
           if (canCopy) ...[
             const CellMenuDivider(),
             CellMenuAction('Copy result', NablaIcons.copy, () {
+              trackAction(ActionType.menu, 'copy_result', group: 'cell');
               copyToClipboard(v.toCanonicalText());
             }),
             CellMenuAction('Copy LaTeX', NablaIcons.copy, () {
+              trackAction(ActionType.menu, 'copy_latex', group: 'cell');
               copyToClipboard(v.toLatex());
             }),
           ],
           const CellMenuDivider(),
-          CellMenuAction('Move up', NablaIcons.arrowUp, onMoveUp),
-          CellMenuAction('Move down', NablaIcons.arrowDown, onMoveDown),
-          CellMenuAction('Duplicate cell', NablaIcons.copy, onDuplicate),
-          CellMenuAction('Convert to Text', NablaIcons.text, onConvertToText),
+          CellMenuAction('Move up', NablaIcons.arrowUp, () {
+            trackAction(ActionType.menu, 'move_cell_up', group: 'cell');
+            onMoveUp();
+          }),
+          CellMenuAction('Move down', NablaIcons.arrowDown, () {
+            trackAction(ActionType.menu, 'move_cell_down', group: 'cell');
+            onMoveDown();
+          }),
+          CellMenuAction('Duplicate cell', NablaIcons.copy, () {
+            trackAction(ActionType.menu, 'duplicate_cell', group: 'cell');
+            onDuplicate();
+          }),
+          CellMenuAction('Convert to Text', NablaIcons.text, () {
+            trackAction(ActionType.menu, 'convert_to_text', group: 'cell');
+            onConvertToText();
+          }),
           const CellMenuDivider(),
-          CellMenuAction(
-            'Delete cell',
-            NablaIcons.trash,
-            onDelete,
-            danger: true,
-          ),
+          CellMenuAction('Delete cell', NablaIcons.trash, () {
+            trackAction(ActionType.menu, 'delete_cell', group: 'cell');
+            onDelete();
+          }, danger: true),
         ];
       },
     );

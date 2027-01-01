@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:web/web.dart' as web;
 
+import '../../analytics.dart';
 import '../../utils.dart';
 import '../model/dataset.dart';
 import '../model/dataset_2d.dart';
@@ -365,6 +366,7 @@ class GraphWidget {
           _visibility[ds.id] = next;
           item.classList.toggle('is-hidden', !next);
           _renderer?.setVisibility(ds.id, next);
+          trackAction(ActionType.button, 'toggle_legend_series', group: 'plot');
         }).toJS,
       );
 
@@ -405,6 +407,7 @@ class GraphWidget {
         '<svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9"/></svg>',
         'Zoom in',
         () {
+          trackAction(ActionType.menu, 'zoom_in', group: 'plot');
           _renderer?.zoomBy(_renderer is Renderer3D ? 0.85 : 0.8);
         },
       ),
@@ -414,12 +417,14 @@ class GraphWidget {
         '<svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg>',
         'Zoom out',
         () {
+          trackAction(ActionType.menu, 'zoom_out', group: 'plot');
           _renderer?.zoomBy(_renderer is Renderer3D ? 1.18 : 1.25);
         },
       ),
     );
     menu.appendChild(
       _menuItem('<svg viewBox="0 0 16 16"><path d="M3 8a5 5 0 1 0 1.4-3.5L3 6"/><path d="M3 3v3h3"/></svg>', 'Reset view', () {
+        trackAction(ActionType.menu, 'reset_view', group: 'plot');
         _renderer?.resetView();
       }),
     );
@@ -433,6 +438,7 @@ class GraphWidget {
       _menuItem('<svg viewBox="0 0 16 16"><path d="M8 2.5v7.5M5 7l3 3 3-3M3 12.5h10"/></svg>', 'Download PNG', () {
         final url = _renderer?.exportPngDataUrl();
         if (url == null) return;
+        trackAction(ActionType.menu, 'download_png', group: 'plot');
         final link = web.document.createElement('a') as web.HTMLAnchorElement
           ..href = url
           ..download = 'graph.png';

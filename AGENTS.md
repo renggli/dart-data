@@ -27,6 +27,10 @@
     - *Limit operators* (`lim`) must place limit conditions directly underneath the operator name (`lim_{x → x_0}`) using `<munder><mo movablelimits="false">lim</mo>...`.
   - **Differentiation Notation**: Differentiation must consistently use Leibniz notation (`df/dx`, `d²f/dx²`, `d³f/dx³`) across all labels, equation roots, extrema, and evaluated expressions, strictly avoiding inconsistent prime notation (`f'(x)`, `f''(x)`).
   - **Inline & Compact UI Metrics**: In compact telemetry rows and tables, math elements must have uniform sizing, baseline alignment, and non-clipping line heights (`line-height: normal; vertical-align: middle;`) matching adjacent descriptive labels.
+  - **Google Analytics Action Tracking**: Every user-initiated command or action in `web/` Dart applications must call `trackAction(type, id, {group})` from `web/shared/analytics.dart`, emitting `gtag('event', 'select_content', {'content_type': type.name, 'content_id': id, 'content_group': ?group})` and safely no-oping when `gtag` is absent.
+    - Use `ActionType` values: `menu` (dropdown/palette/context menu items), `shortcut` (keyboard shortcuts), `button` (buttons, toggles, chips, tabs, presets), `select` (dropdown selection changes), `slider` (committed range slider changes on `onchange`), and `action` (discrete actions such as drag-drop, rename, import, inline commit, or copy).
+    - Use static, low-cardinality `snake_case` strings for `id` and `group` (using `toAnalyticsId` when deriving from static identifiers). Never pass user-entered labels, formulas, file names, search queries, or error messages.
+    - Do **not** track: links that navigate to other pages or anchors (tracked automatically by Google Analytics), ad-hoc `gtag` calls in plain JavaScript/HTML event listeners, programmatic or startup calls, or high-frequency continuous events (`mousemove`, `pointermove`, `wheel`, panning, or slider/input `oninput`).
 
 ## Comments, Documentation and Examples
 

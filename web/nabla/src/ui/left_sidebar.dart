@@ -3,6 +3,7 @@ import 'dart:js_interop';
 import 'package:data/symbolic.dart';
 import 'package:web/web.dart' as web;
 
+import '../../../shared/analytics.dart';
 import '../../../shared/utils.dart';
 import '../model/environment.dart';
 import '../model/notebook.dart';
@@ -122,7 +123,10 @@ final class LeftSidebar {
       ],
       activeTab: _activeTab,
       buttons: _tabButtons,
-      onSelect: setTab,
+      onSelect: (tab) {
+        trackAction(ActionType.button, 'left_tab_${tab.name}', group: 'view');
+        setTab(tab);
+      },
       tabId: _tabId,
       panelId: _panelId,
     );
@@ -138,6 +142,15 @@ final class LeftSidebar {
       final reader = web.FileReader();
       reader.onload = ((web.Event _) {
         final text = (reader.result as JSString?)?.toDart ?? '';
+        final lower = file.name.toLowerCase();
+        final kind = lower.endsWith('.csv')
+            ? 'csv'
+            : lower.endsWith('.tsv')
+            ? 'tsv'
+            : lower.endsWith('.json')
+            ? 'json'
+            : 'markdown';
+        trackAction(ActionType.action, 'import_$kind', group: 'file');
         onImportFile(file.name, text);
         onTerminalAction();
       }).toJS;
@@ -204,6 +217,7 @@ final class LeftSidebar {
           NablaIcons.plus,
           'New',
           () {
+            trackAction(ActionType.button, 'new_notebook', group: 'file');
             onNewFile();
             onTerminalAction();
           },
@@ -227,6 +241,7 @@ final class LeftSidebar {
           NablaIcons.download,
           'Export',
           () {
+            trackAction(ActionType.button, 'export_markdown', group: 'file');
             onExportMarkdown();
             onTerminalAction();
           },
@@ -234,6 +249,7 @@ final class LeftSidebar {
       )
       ..append(
         _miniActionBtn('Copy shareable URL', NablaIcons.link, 'Share', () {
+          trackAction(ActionType.button, 'copy_share_url', group: 'file');
           onCopyShareUrl();
           onTerminalAction();
         }),
@@ -261,10 +277,14 @@ final class LeftSidebar {
         if (_renamingFileId == file.id) {
           final input = createInput(type: 'text', className: 'nb-rename-input')
             ..value = file.name;
+          var committed = false;
           void commit() {
+            if (committed) return;
+            committed = true;
             final next = input.value.trim();
             _renamingFileId = null;
             if (next.isNotEmpty && next != file.name) {
+              trackAction(ActionType.action, 'rename_notebook', group: 'file');
               onRenameFile(file.id, next);
             } else {
               _renderFiles();
@@ -322,6 +342,7 @@ final class LeftSidebar {
                 ..innerHTML = NablaIcons.trash.toJS;
           deleteBtn.onclick = ((web.MouseEvent e) {
             e.stopPropagation();
+            trackAction(ActionType.button, 'delete_notebook', group: 'file');
             onDeleteFile(file.id);
           }).toJS;
 
@@ -333,6 +354,7 @@ final class LeftSidebar {
             ..append(info)
             ..append(rowBtns)
             ..onclick = ((web.MouseEvent _) {
+              trackAction(ActionType.button, 'open_notebook', group: 'file');
               onOpenFile(file.id);
               onTerminalAction();
             }).toJS;
@@ -357,6 +379,7 @@ final class LeftSidebar {
             NablaIcons.math,
             'Math cell',
             () {
+              trackAction(ActionType.button, 'new_math_cell', group: 'cell');
               onInsertMathCell();
               onTerminalAction();
             },
@@ -369,6 +392,7 @@ final class LeftSidebar {
             NablaIcons.text,
             'Text cell',
             () {
+              trackAction(ActionType.button, 'new_text_cell', group: 'cell');
               onInsertTextCell();
               onTerminalAction();
             },
@@ -519,6 +543,11 @@ final class LeftSidebar {
       row.append(_structureDeleteActions(uid));
     }
     row.onclick = ((web.MouseEvent _) {
+      trackAction(
+        ActionType.button,
+        'select_structure_cell',
+        group: 'navigation',
+      );
       onSelectCell(uid);
       onTerminalAction();
     }).toJS;
@@ -557,6 +586,7 @@ final class LeftSidebar {
           ..innerHTML = NablaIcons.trash.toJS;
     delBtn.onclick = ((web.MouseEvent e) {
       e.stopPropagation();
+      trackAction(ActionType.button, 'delete_cell', group: 'cell');
       onDeleteCell(uid);
     }).toJS;
     wrap.append(delBtn);
@@ -577,7 +607,18 @@ final class LeftSidebar {
       ..placeholder = 'Untitled notebook'
       ..value = frontmatter.title ?? '';
     titleInput.onchange = ((web.Event _) {
+      trackAction(
+        ActionType.action,
+        'update_metadata_title',
+        group: 'settings',
+      );
       onUpdateMetadata?.call(title: titleInput.value);
+    }).toJS;
+    titleInput.onkeydown = ((web.KeyboardEvent e) {
+      if (e.key == 'Enter') {
+        e.preventDefault();
+        titleInput.blur();
+      }
     }).toJS;
 
     final descInput =
@@ -588,6 +629,11 @@ final class LeftSidebar {
           ..placeholder = 'Short summary'
           ..value = frontmatter.description ?? '';
     descInput.onchange = ((web.Event _) {
+      trackAction(
+        ActionType.action,
+        'update_metadata_description',
+        group: 'settings',
+      );
       onUpdateMetadata?.call(description: descInput.value);
     }).toJS;
 
@@ -596,7 +642,18 @@ final class LeftSidebar {
       ..placeholder = 'Author name'
       ..value = frontmatter.author ?? '';
     authorInput.onchange = ((web.Event _) {
+      trackAction(
+        ActionType.action,
+        'update_metadata_author',
+        group: 'settings',
+      );
       onUpdateMetadata?.call(author: authorInput.value);
+    }).toJS;
+    authorInput.onkeydown = ((web.KeyboardEvent e) {
+      if (e.key == 'Enter') {
+        e.preventDefault();
+        authorInput.blur();
+      }
     }).toJS;
 
     final notebookSection = createDiv(className: 'nb-settings-section')
@@ -609,15 +666,25 @@ final class LeftSidebar {
           'Presentation mode',
           getPresentationMode?.call() ??
               frontmatter.mode == NotebookMode.presentation,
-          (v) => onTogglePresentationMode?.call(v),
+          (v) {
+            trackAction(
+              ActionType.button,
+              v ? 'enable_presentation_mode' : 'disable_presentation_mode',
+              group: 'view',
+            );
+            onTogglePresentationMode?.call(v);
+          },
         ),
       )
       ..append(
-        _toggleRow(
-          'Wide layout',
-          frontmatter.width == NotebookWidth.wide,
-          (v) => onToggleWideLayout?.call(v),
-        ),
+        _toggleRow('Wide layout', frontmatter.width == NotebookWidth.wide, (v) {
+          trackAction(
+            ActionType.button,
+            v ? 'enable_wide_layout' : 'disable_wide_layout',
+            group: 'view',
+          );
+          onToggleWideLayout?.call(v);
+        }),
       );
 
     final list = createDiv(className: 'nb-settings-list');
@@ -640,6 +707,11 @@ final class LeftSidebar {
       options: VariableDomain.values,
       labelFor: _domainLabel,
       onChanged: (chosen) {
+        trackAction(
+          ActionType.select,
+          'domain_${chosen.name}',
+          group: 'settings',
+        );
         client.updateSettings(
           client.environment.settings.copyWith(domain: chosen),
         );
@@ -654,6 +726,7 @@ final class LeftSidebar {
           ..value = '${settings.digits}';
     digitsInput.onchange = ((web.Event _) {
       final d = (int.tryParse(digitsInput.value) ?? 10).clamp(2, 16);
+      trackAction(ActionType.action, 'set_digits', group: 'settings');
       client.updateSettings(client.environment.settings.copyWith(digits: d));
     }).toJS;
 
@@ -666,6 +739,11 @@ final class LeftSidebar {
       options: ComplexDisplayMode.values,
       labelFor: _complexDisplayLabel,
       onChanged: (chosen) {
+        trackAction(
+          ActionType.select,
+          'complex_${chosen.name}',
+          group: 'settings',
+        );
         client.updateSettings(
           client.environment.settings.copyWith(complexDisplay: chosen),
         );
@@ -680,6 +758,7 @@ final class LeftSidebar {
           ..value = '${(settings.timeoutMs / 1000).round().clamp(1, 60)}';
     timeoutInput.onchange = ((web.Event _) {
       final secs = (int.tryParse(timeoutInput.value) ?? 5).clamp(1, 60);
+      trackAction(ActionType.action, 'set_timeout', group: 'settings');
       client.updateSettings(
         client.environment.settings.copyWith(timeoutMs: secs * 1000),
       );
@@ -709,13 +788,16 @@ final class LeftSidebar {
       ..append(createDiv(className: 'nb-pane-heading', text: 'Evaluation'))
       ..append(list)
       ..append(
-        _toggleRow(
-          'Auto-simplify expressions',
-          settings.autoSimplify,
-          (v) => client.updateSettings(
+        _toggleRow('Auto-simplify expressions', settings.autoSimplify, (v) {
+          trackAction(
+            ActionType.button,
+            v ? 'enable_auto_simplify' : 'disable_auto_simplify',
+            group: 'settings',
+          );
+          client.updateSettings(
             client.environment.settings.copyWith(autoSimplify: v),
-          ),
-        ),
+          );
+        }),
       );
 
     final environment = client.environment;
@@ -733,6 +815,7 @@ final class LeftSidebar {
             text: 'Recompute all cells',
           )
           ..onclick = ((web.MouseEvent _) {
+            trackAction(ActionType.button, 'recompute_all', group: 'execution');
             client.recomputeAll();
             onTerminalAction();
           }).toJS;
@@ -744,6 +827,7 @@ final class LeftSidebar {
           )
           ..disabled = !hasSessionState
           ..onclick = ((web.MouseEvent _) {
+            trackAction(ActionType.button, 'clear_session', group: 'session');
             client.clearSession();
             onTerminalAction();
           }).toJS;

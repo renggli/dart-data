@@ -4,6 +4,7 @@ import 'dart:js_interop';
 import 'package:data/symbolic.dart';
 import 'package:web/web.dart' as web;
 
+import '../../../shared/analytics.dart';
 import '../../../shared/html.dart';
 import '../engine/commands.dart';
 import '../model/environment.dart';
@@ -117,7 +118,14 @@ final class RightSidebar {
       ],
       activeTab: _activeTab,
       buttons: _tabButtons,
-      onSelect: setTab,
+      onSelect: (tab) {
+        trackAction(
+          ActionType.button,
+          'right_tab_${tab.name}',
+          group: 'reference',
+        );
+        setTab(tab);
+      },
       tabId: _tabId,
       panelId: _panelId,
     );
@@ -392,6 +400,11 @@ final class RightSidebar {
               )
               ..innerHTML = '<code>$previewHtml</code>'.toJS
               ..onclick = ((web.MouseEvent _) {
+                trackAction(
+                  ActionType.button,
+                  'insert_guide_starter',
+                  group: 'reference',
+                );
                 unawaited(() async {
                   for (final cell in starter.cells) {
                     if (cell.isMarkdown) {
@@ -488,6 +501,11 @@ final class RightSidebar {
             createButton(className: 'nb-help-ex-btn', title: 'Insert example')
               ..innerHTML = '<code>${escapeHtml(item.syntax)}</code>'.toJS
               ..onclick = ((web.MouseEvent _) {
+                trackAction(
+                  ActionType.button,
+                  'insert_text_example',
+                  group: 'reference',
+                );
                 onInsertTextExample(item.snippet);
                 onMobileExampleInserted();
               }).toJS;
@@ -553,6 +571,11 @@ final class RightSidebar {
             ..setAttribute('data-cat-id', id ?? '')
             ..setAttribute('aria-pressed', isActive ? 'true' : 'false');
       btn.onclick = ((web.MouseEvent _) {
+        trackAction(
+          ActionType.button,
+          'filter_category_${id == null ? 'all' : toAnalyticsId(id)}',
+          group: 'reference',
+        );
         _selectedCategory = id;
         _updateCategoryChipStates();
         _renderMathSections(_mathSearch.value);
@@ -725,6 +748,11 @@ final class RightSidebar {
                   '<code>${SyntaxHighlighter.highlightMathHtml(ex.code, registry: registry, environment: environment)}</code>'
                       .toJS;
         exBtn.onclick = ((web.MouseEvent _) {
+          trackAction(
+            ActionType.button,
+            'insert_math_example',
+            group: 'reference',
+          );
           onInsertMathExample(ex.code);
           onMobileExampleInserted();
         }).toJS;
@@ -751,7 +779,14 @@ final class RightSidebar {
           text: rel,
           title: 'Jump to $rel',
         );
-        chip.onclick = ((web.MouseEvent _) => focusEntry(rel)).toJS;
+        chip.onclick = ((web.MouseEvent _) {
+          trackAction(
+            ActionType.button,
+            'jump_related_entry',
+            group: 'reference',
+          );
+          focusEntry(rel);
+        }).toJS;
         relRow.append(chip);
       }
       relWrap.append(relRow);

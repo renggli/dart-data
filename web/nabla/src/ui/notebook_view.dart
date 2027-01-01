@@ -3,6 +3,7 @@ import 'dart:js_interop';
 
 import 'package:web/web.dart' as web;
 
+import '../../../shared/analytics.dart';
 import '../../../shared/html.dart';
 import '../../../shared/utils.dart';
 import '../language/markdown.dart';
@@ -452,6 +453,7 @@ final class NotebookView {
         text: 'Recompute stale',
       );
       btn.onclick = ((web.MouseEvent _) {
+        trackAction(ActionType.button, 'recompute_stale', group: 'execution');
         client.recomputeStale();
       }).toJS;
       banner
@@ -701,6 +703,7 @@ final class NotebookView {
       var dest = before ? targetIdx : targetIdx + 1;
       if (fromIdx < dest) dest--;
       if (dest != fromIdx) {
+        trackAction(ActionType.action, 'reorder_cell', group: 'cell');
         unawaited(client.moveCell(fromUid, dest));
       }
     }).toJS;
@@ -735,6 +738,7 @@ final class NotebookView {
   void _appendAddCellButtons(web.HTMLElement target, int index) {
     final addMath = createButton(className: 'nb-insert-btn', text: '+ Math');
     addMath.onclick = ((web.MouseEvent _) async {
+      trackAction(ActionType.button, 'insert_math_cell', group: 'cell');
       final uid = await client.evaluateCell('', index: index);
       focusCell(uid);
     }).toJS;
@@ -743,6 +747,7 @@ final class NotebookView {
 
     final addText = createButton(className: 'nb-insert-btn', text: '+ Text');
     addText.onclick = ((web.MouseEvent _) async {
+      trackAction(ActionType.button, 'insert_text_cell', group: 'cell');
       final uid = await client.insertMarkdown('', index: index);
       focusCell(uid);
     }).toJS;
@@ -797,6 +802,7 @@ final class NotebookView {
           '<span class="nb-tool-icon">${NablaIcons.math}</span><span>New Math Cell</span>'
               .toJS;
     startMath.onclick = ((web.MouseEvent _) async {
+      trackAction(ActionType.button, 'new_math_cell', group: 'cell');
       final uid = await client.evaluateCell('');
       focusCell(uid);
     }).toJS;
@@ -806,6 +812,7 @@ final class NotebookView {
           '<span class="nb-tool-icon">${NablaIcons.text}</span><span>New Text Cell</span>'
               .toJS;
     startText.onclick = ((web.MouseEvent _) async {
+      trackAction(ActionType.button, 'new_text_cell', group: 'cell');
       final uid = await client.insertMarkdown('');
       focusCell(uid);
     }).toJS;
@@ -868,6 +875,7 @@ final class NotebookView {
     );
     setHidden(installBtn, !_canInstall);
     installBtn.onclick = ((web.MouseEvent _) {
+      trackAction(ActionType.button, 'install_app', group: 'app');
       unawaited(onInstallApp?.call());
     }).toJS;
 

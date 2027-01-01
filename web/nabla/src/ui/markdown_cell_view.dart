@@ -2,6 +2,7 @@ import 'dart:js_interop';
 
 import 'package:web/web.dart' as web;
 
+import '../../../shared/analytics.dart';
 import '../../../shared/utils.dart';
 import '../engine/commands.dart';
 import '../model/notebook.dart';
@@ -237,6 +238,7 @@ final class MarkdownCellView {
           if (text != null) {
             e.preventDefault();
             e.stopPropagation();
+            trackAction(ActionType.action, 'copy_interpolation', group: 'cell');
             copyToClipboard(text);
             return;
           }
@@ -272,20 +274,37 @@ final class MarkdownCellView {
           isEditing ? NablaIcons.check : NablaIcons.pencil,
           () {
             if (isEditing) {
+              trackAction(ActionType.menu, 'render_markdown', group: 'cell');
               onCommit(currentSource, advance: false);
             } else {
+              trackAction(ActionType.menu, 'edit_markdown', group: 'cell');
               onStartEdit();
             }
           },
           shortcut: isEditing ? '⇧↵' : null,
         ),
         const CellMenuDivider(),
-        CellMenuAction('Move up', NablaIcons.arrowUp, onMoveUp),
-        CellMenuAction('Move down', NablaIcons.arrowDown, onMoveDown),
-        CellMenuAction('Duplicate cell', NablaIcons.copy, onDuplicate),
-        CellMenuAction('Convert to Math', NablaIcons.math, onConvertToMath),
+        CellMenuAction('Move up', NablaIcons.arrowUp, () {
+          trackAction(ActionType.menu, 'move_cell_up', group: 'cell');
+          onMoveUp();
+        }),
+        CellMenuAction('Move down', NablaIcons.arrowDown, () {
+          trackAction(ActionType.menu, 'move_cell_down', group: 'cell');
+          onMoveDown();
+        }),
+        CellMenuAction('Duplicate cell', NablaIcons.copy, () {
+          trackAction(ActionType.menu, 'duplicate_cell', group: 'cell');
+          onDuplicate();
+        }),
+        CellMenuAction('Convert to Math', NablaIcons.math, () {
+          trackAction(ActionType.menu, 'convert_to_math', group: 'cell');
+          onConvertToMath();
+        }),
         const CellMenuDivider(),
-        CellMenuAction('Delete cell', NablaIcons.trash, onDelete, danger: true),
+        CellMenuAction('Delete cell', NablaIcons.trash, () {
+          trackAction(ActionType.menu, 'delete_cell', group: 'cell');
+          onDelete();
+        }, danger: true),
       ],
     );
 

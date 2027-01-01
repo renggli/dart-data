@@ -87,13 +87,14 @@
       font-size: clamp(2rem, 1.35rem + 2.6vw, 3rem);
       font-weight: 700;
       letter-spacing: -0.03em;
-      line-height: 1.12;
+      line-height: 1.18;
+      padding-bottom: 0.12em;
       text-wrap: balance;
       background: linear-gradient(135deg, var(--text-primary) 22%, var(--accent-blue) 68%, var(--accent-purple) 100%);
       background-clip: text;
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
-      margin-bottom: 18px;
+      margin-bottom: 12px;
     }
 
     .hero-lead {
@@ -297,11 +298,12 @@
 
     .index-math {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: flex-end;
+      gap: 6px 16px;
       font-size: 1rem;
       color: var(--text-primary);
-      overflow-x: auto;
     }
 
     /* Footer */
@@ -386,6 +388,10 @@
       .install-snippet {
         max-width: 100%;
         font-size: 12px;
+      }
+
+      .index-math {
+        font-size: 0.92rem;
       }
     }
 
@@ -515,7 +521,8 @@
               <mfrac><mrow><mi>sin</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo></mrow><mi>x</mi></mfrac>
               <mo>=</mo>
               <mn>1</mn>
-              <mspace width="1.2em"></mspace>
+            </math>
+            <math display="block">
               <mfrac><mi mathvariant="normal">d</mi><mrow><mi mathvariant="normal">d</mi><mi>x</mi></mrow></mfrac>
               <mrow><mo stretchy="false">(</mo><msup><mi>x</mi><mi>x</mi></msup><mo stretchy="false">)</mo></mrow>
               <mo>=</mo>
@@ -565,7 +572,8 @@
           <div class="index-math">
             <math display="block">
               <mi>A</mi><mo>=</mo><mi>U</mi><mi>Σ</mi><msup><mi>V</mi><mi mathvariant="normal">T</mi></msup>
-              <mspace width="1.2em"></mspace>
+            </math>
+            <math display="block">
               <mi>A</mi><mi>v</mi><mo>=</mo><mi>λ</mi><mi>v</mi>
             </math>
           </div>
@@ -599,7 +607,8 @@
               <mfrac><mrow><mi mathvariant="normal">d</mi><mi>y</mi></mrow><mrow><mi mathvariant="normal">d</mi><mi>t</mi></mrow></mfrac>
               <mo>=</mo>
               <mrow><mi>f</mi><mo stretchy="false">(</mo><mi>t</mi><mo>,</mo><mi>y</mi><mo stretchy="false">)</mo></mrow>
-              <mspace width="1.1em"></mspace>
+            </math>
+            <math display="block">
               <msub><mi>X</mi><mi>k</mi></msub><mo>=</mo>
               <munderover><mo movablelimits="false">∑</mo><mrow><mi>n</mi><mo>=</mo><mn>0</mn></mrow><mrow><mi>N</mi><mo>−</mo><mn>1</mn></mrow></munderover>
               <msub><mi>x</mi><mi>n</mi></msub>
@@ -673,6 +682,13 @@
       copyBtn.addEventListener('click', async () => {
         try {
           await navigator.clipboard.writeText(cmd.textContent.trim());
+          if (typeof window.gtag === 'function') {
+            window.gtag('event', 'select_content', {
+              content_type: 'button',
+              content_id: 'copy_install_command',
+              content_group: 'home',
+            });
+          }
           copyBtn.innerHTML = checkSvg;
           copyBtn.classList.add('copied');
           copyBtn.title = 'Copied';

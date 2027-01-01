@@ -2,6 +2,7 @@ import 'dart:js_interop';
 
 import 'package:web/web.dart' as web;
 
+import '../../../shared/analytics.dart';
 import '../../../shared/utils.dart';
 import '../model/notebook.dart';
 import 'icons.dart';
@@ -201,13 +202,19 @@ final class FindBar {
           )
           ..setAttribute('aria-label', 'Previous match')
           ..innerHTML = NablaIcons.arrowUp.toJS
-          ..onclick = ((web.MouseEvent _) => step(-1)).toJS;
+          ..onclick = ((web.MouseEvent _) {
+            trackAction(ActionType.button, 'find_prev', group: 'edit');
+            step(-1);
+          }).toJS;
 
     final nextBtn =
         createButton(className: 'icon-btn', title: 'Next match (Enter)')
           ..setAttribute('aria-label', 'Next match')
           ..innerHTML = NablaIcons.arrowDown.toJS
-          ..onclick = ((web.MouseEvent _) => step(1)).toJS;
+          ..onclick = ((web.MouseEvent _) {
+            trackAction(ActionType.button, 'find_next', group: 'edit');
+            step(1);
+          }).toJS;
 
     final closeBtn =
         createButton(className: 'icon-btn', text: '×', title: 'Close (Escape)')
@@ -231,10 +238,16 @@ final class FindBar {
           ..setAttribute('spellcheck', 'false');
 
     final repBtn = createButton(className: 'nb-tool-btn', text: 'Replace')
-      ..onclick = ((web.MouseEvent _) => replaceCurrent()).toJS;
+      ..onclick = ((web.MouseEvent _) {
+        trackAction(ActionType.button, 'replace_current', group: 'edit');
+        replaceCurrent();
+      }).toJS;
 
     final repAllBtn = createButton(className: 'nb-tool-btn', text: 'All')
-      ..onclick = ((web.MouseEvent _) => replaceAll()).toJS;
+      ..onclick = ((web.MouseEvent _) {
+        trackAction(ActionType.button, 'replace_all', group: 'edit');
+        replaceAll();
+      }).toJS;
 
     _replaceRow
       ..append(_replaceInput)
@@ -249,6 +262,11 @@ final class FindBar {
     _findInput.onkeydown = ((web.KeyboardEvent e) {
       if (e.key == 'Enter') {
         e.preventDefault();
+        trackAction(
+          ActionType.shortcut,
+          e.shiftKey ? 'find_prev' : 'find_next',
+          group: 'edit',
+        );
         step(e.shiftKey ? -1 : 1);
       } else if (e.key == 'Escape') {
         e.preventDefault();
@@ -258,6 +276,7 @@ final class FindBar {
     _replaceInput.onkeydown = ((web.KeyboardEvent e) {
       if (e.key == 'Enter') {
         e.preventDefault();
+        trackAction(ActionType.shortcut, 'replace_current', group: 'edit');
         replaceCurrent();
       } else if (e.key == 'Escape') {
         e.preventDefault();
