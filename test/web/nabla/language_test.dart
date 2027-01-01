@@ -73,6 +73,11 @@ void main() {
         check(ops.map((t) => t.text).toList()).deepEquals(['-', '>']);
       },
     );
+
+    test('lexer and markdown highlighter parsers pass linter', () {
+      check(linter(NablaLexer.parser)).isEmpty;
+      check(linter(SyntaxHighlighter.markdownInlineParser)).isEmpty;
+    });
   });
 
   group('NablaGrammar', () {

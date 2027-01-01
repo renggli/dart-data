@@ -1,3 +1,7 @@
+import 'package:meta/meta.dart';
+import 'package:petitparser/petitparser.dart' hide Token;
+import 'package:petitparser/petitparser.dart' as pp show Token;
+
 /// Lexical token categories for the notebook math language.
 enum TokenKind {
   number,
@@ -42,7 +46,7 @@ final class Token {
   String toString() => 'Token($kind, $start..$end, "$text")';
 }
 
-/// Single-pass, span-preserving lexer for the notebook math language.
+/// PetitParser-backed, span-preserving lexer for the notebook math language.
 ///
 /// Never throws; every character in `[0, source.length)` is covered by exactly
 /// one [Token] in order.
@@ -58,7 +62,9 @@ abstract final class NablaLexer {
     'undefined',
   };
 
-  static final RegExp _resultRefPattern = RegExp(r'r\[-?\d+\]');
+  /// Underlying anchored PetitParser [Parser] for lexing math cell source.
+  @visibleForTesting
+  static Parser<List<Token>> get parser => _tokenStreamParser;
 
   /// Returns `true` if [ch] is an ASCII identifier or digit code unit
   /// (`A-Z`, `a-z`, `0-9`, or `_`).
@@ -75,301 +81,188 @@ abstract final class NablaLexer {
     Set<String> mathFuncs = const {},
     Set<String> userFuncs = const {},
   }) {
-    final tokens = <Token>[];
-    final len = source.length;
-    var i = 0;
+    if (source.isEmpty) return const [];
+    final raw = _tokenStreamParser.parse(source).value;
+    if (commands.isEmpty && mathFuncs.isEmpty && userFuncs.isEmpty) {
+      return raw;
+    }
+    return [
+      for (final tok in raw)
+        if (tok.kind == TokenKind.variable)
+          _classifyVariable(
+            tok,
+            commands: commands,
+            mathFuncs: mathFuncs,
+            userFuncs: userFuncs,
+          )
+        else
+          tok,
+    ];
+  }
 
-    while (i < len) {
-      final start = i;
-      final ch = source.codeUnitAt(i);
+  static Token _classifyVariable(
+    Token tok, {
+    required Set<String> commands,
+    required Set<String> mathFuncs,
+    required Set<String> userFuncs,
+  }) {
+    final text = tok.text;
+    if (commands.contains(text)) {
+      return Token(TokenKind.command, tok.start, tok.end, text);
+    }
+    if (userFuncs.contains(text)) {
+      return Token(TokenKind.userFunc, tok.start, tok.end, text);
+    }
+    if (mathFuncs.contains(text)) {
+      return Token(TokenKind.mathFunc, tok.start, tok.end, text);
+    }
+    return tok;
+  }
 
-      // Newline
-      if (ch == 10 /* \n */ || ch == 13 /* \r */ ) {
-        if (ch == 13 && i + 1 < len && source.codeUnitAt(i + 1) == 10) {
-          i += 2;
-        } else {
-          i++;
-        }
-        tokens.add(
-          Token(TokenKind.newline, start, i, source.substring(start, i)),
+  static final Parser<List<Token>> _tokenStreamParser = _buildParser();
+
+  static Parser<List<Token>> _buildParser() {
+    Token makeToken(TokenKind kind, pp.Token<Object> tok) =>
+        Token(kind, tok.start, tok.stop, tok.input);
+
+    final nl = <Parser<String>>[
+      string('\r\n'),
+      anyOf('\r\n'),
+    ].toChoiceParser().token().map((tok) => makeToken(TokenKind.newline, tok));
+
+    final hSpace = anyOf(' \t')
+        .plusString()
+        .token()
+        .map((tok) => makeToken(TokenKind.whitespace, tok));
+
+    final comment = seq2(
+      string('//'),
+      noneOf('\r\n').starString(),
+    ).token().map((tok) => makeToken(TokenKind.comment, tok));
+
+    Parser<Token> quotedString(String quote) {
+      final charPart = <Parser<Object>>[
+        seq2(char(r'\'), any()),
+        noneOf('$quote\\\r\n'),
+      ].toChoiceParser();
+      return seq3(
+        char(quote),
+        charPart.star(),
+        char(quote).optional(),
+      ).token().map((tok) {
+        final (_, _, closing) = tok.value;
+        return Token(
+          closing != null ? TokenKind.string : TokenKind.error,
+          tok.start,
+          tok.stop,
+          tok.input,
         );
-        continue;
-      }
+      });
+    }
 
-      // Horizontal whitespace
-      if (_isHorizontalSpace(ch)) {
-        i++;
-        while (i < len && _isHorizontalSpace(source.codeUnitAt(i))) {
-          i++;
-        }
-        tokens.add(
-          Token(TokenKind.whitespace, start, i, source.substring(start, i)),
-        );
-        continue;
-      }
+    final resultRef = seq4(
+      string('r['),
+      char('-').optional(),
+      digit().plusString(),
+      char(']'),
+    ).token().map((tok) => makeToken(TokenKind.resultRef, tok));
 
-      // Line comment: // ...
-      if (ch == 47 /* / */ && i + 1 < len && source.codeUnitAt(i + 1) == 47) {
-        i += 2;
-        while (i < len &&
-            source.codeUnitAt(i) != 10 &&
-            source.codeUnitAt(i) != 13) {
-          i++;
-        }
-        tokens.add(
-          Token(TokenKind.comment, start, i, source.substring(start, i)),
-        );
-        continue;
-      }
+    final multiCharOp = <Parser<String>>[
+      string('..'),
+      string('**'),
+      string('<='),
+      string('>='),
+      string('!='),
+      string('=='),
+      string(':='),
+    ].toChoiceParser().token().map((tok) => makeToken(TokenKind.operator, tok));
 
-      // String literal: '...' or "..."
-      if (ch == 39 /* ' */ || ch == 34 /* " */ ) {
-        final quote = ch;
-        i++;
-        var closed = false;
-        while (i < len) {
-          final c = source.codeUnitAt(i);
-          if (c == 92 /* \ */ && i + 1 < len) {
-            i += 2;
-            continue;
-          }
-          if (c == quote) {
-            i++;
-            closed = true;
-            break;
-          }
-          if (c == 10 || c == 13) break;
-          i++;
-        }
-        tokens.add(
-          Token(
-            closed ? TokenKind.string : TokenKind.error,
-            start,
-            i,
-            source.substring(start, i),
-          ),
-        );
-        continue;
-      }
+    final exponent = seq3(
+      anyOf('eE'),
+      anyOf('+-').optional(),
+      digit().plusString(),
+    );
+    final intWithOptFrac = seq2<String, Object?>(
+      digit().plusString(),
+      seq2(char('.'), seq2(char('.').not(), digit().starString())).optional(),
+    );
+    final leadingFrac = seq2(char('.'), digit().plusString());
+    final number = seq2<Object, Object?>(
+      <Parser<Object>>[intWithOptFrac, leadingFrac].toChoiceParser(),
+      exponent.optional(),
+    ).token().map((tok) => makeToken(TokenKind.number, tok));
 
-      // Result reference: r[n] or r[-n]
-      if (ch == 114 /* r */ && i + 1 < len && source.codeUnitAt(i + 1) == 91) {
-        final match = _resultRefPattern.matchAsPrefix(source, i);
-        if (match != null) {
-          i = match.end;
-          tokens.add(
-            Token(TokenKind.resultRef, start, i, source.substring(start, i)),
-          );
-          continue;
-        }
-      }
+    final delim = anyOf('()[]{},;:').token().map((tok) {
+      final kind = switch (tok.value) {
+        '(' => TokenKind.lparen,
+        ')' => TokenKind.rparen,
+        '[' => TokenKind.lbracket,
+        ']' => TokenKind.rbracket,
+        '{' => TokenKind.lbrace,
+        '}' => TokenKind.rbrace,
+        ',' => TokenKind.comma,
+        ';' => TokenKind.semicolon,
+        _ => TokenKind.colon,
+      };
+      return makeToken(kind, tok);
+    });
 
-      // Multi-char operators (check before leading-dot numbers so `..` scans first)
-      if (i + 1 < len) {
-        final two = source.substring(i, i + 2);
-        if (two == '..' ||
-            two == '**' ||
-            two == '<=' ||
-            two == '>=' ||
-            two == '!=' ||
-            two == '==') {
-          i += 2;
-          tokens.add(Token(TokenKind.operator, start, i, two));
-          continue;
-        }
-      }
+    final singleCharOp = anyOf('+-*/^ˆ\u0302‸＾=<>!≤≥≠×·÷−–√²³⁴')
+        .token()
+        .map((tok) => makeToken(TokenKind.operator, tok));
 
-      // Number literal
-      if (_isDigit(ch) ||
-          (ch == 46 /* . */ &&
-              i + 1 < len &&
-              _isDigit(source.codeUnitAt(i + 1)))) {
-        i = _scanNumber(source, i);
-        tokens.add(
-          Token(TokenKind.number, start, i, source.substring(start, i)),
-        );
-        continue;
-      }
+    final unicodeConst = anyOf('π∞')
+        .token()
+        .map((tok) => makeToken(TokenKind.constant, tok));
 
-      // Delimiters & punctuation
-      switch (ch) {
-        case 40: // (
-          i++;
-          tokens.add(Token(TokenKind.lparen, start, i, '('));
-          continue;
-        case 41: // )
-          i++;
-          tokens.add(Token(TokenKind.rparen, start, i, ')'));
-          continue;
-        case 91: // [
-          i++;
-          tokens.add(Token(TokenKind.lbracket, start, i, '['));
-          continue;
-        case 93: // ]
-          i++;
-          tokens.add(Token(TokenKind.rbracket, start, i, ']'));
-          continue;
-        case 123: // {
-          i++;
-          tokens.add(Token(TokenKind.lbrace, start, i, '{'));
-          continue;
-        case 125: // }
-          i++;
-          tokens.add(Token(TokenKind.rbrace, start, i, '}'));
-          continue;
-        case 44: // ,
-          i++;
-          tokens.add(Token(TokenKind.comma, start, i, ','));
-          continue;
-        case 59: // ;
-          i++;
-          tokens.add(Token(TokenKind.semicolon, start, i, ';'));
-          continue;
-        case 58: // : or :=
-          if (i + 1 < len && source.codeUnitAt(i + 1) == 61 /* = */ ) {
-            i += 2;
-            tokens.add(Token(TokenKind.operator, start, i, ':='));
+    final paramLabelLookahead = seq3(
+      anyOf(' \t').star(),
+      char(':'),
+      char('=').not(),
+    ).and();
+
+    final ident =
+        seq2(
+          noneOf(_nonIdentChars).plusString().token(),
+          paramLabelLookahead.optional(),
+        ).map2((tok, isParamLabel) {
+          final text = tok.value;
+          final TokenKind kind;
+          if (isParamLabel != null) {
+            kind = TokenKind.paramLabel;
+          } else if (text == 'and' || text == 'or' || text == 'not') {
+            kind = TokenKind.operator;
+          } else if (text == 'true' || text == 'false') {
+            kind = TokenKind.boolean;
+          } else if (defaultConstants.contains(text)) {
+            kind = TokenKind.constant;
           } else {
-            i++;
-            tokens.add(Token(TokenKind.colon, start, i, ':'));
+            kind = TokenKind.variable;
           }
-          continue;
-      }
+          return Token(kind, tok.start, tok.stop, text);
+        });
 
-      // Single-char ASCII & Unicode operators
-      final charStr = source[i];
-      if (_operatorChars.contains(charStr)) {
-        i++;
-        tokens.add(Token(TokenKind.operator, start, i, charStr));
-        continue;
-      }
+    final fallback = any().token().map(
+      (tok) => makeToken(TokenKind.error, tok),
+    );
 
-      // Constants that are single-char Unicode symbols (π, ∞)
-      if (charStr == 'π' || charStr == '∞') {
-        i++;
-        tokens.add(Token(TokenKind.constant, start, i, charStr));
-        continue;
-      }
-
-      // Identifier (variable, boolean, constant, command, func, or paramLabel)
-      if (!_isSymbolChar(ch)) {
-        i++;
-        while (i < len) {
-          final c = source.codeUnitAt(i);
-          if (_isHorizontalSpace(c) || c == 10 || c == 13 || _isSymbolChar(c)) {
-            break;
-          }
-          i++;
-        }
-        final text = source.substring(start, i);
-
-        // Check if followed by `:` (and not `:=`) -> paramLabel
-        var look = i;
-        while (look < len && _isHorizontalSpace(source.codeUnitAt(look))) {
-          look++;
-        }
-        final isParamLabel =
-            look < len &&
-            source.codeUnitAt(look) == 58 /* : */ &&
-            (look + 1 >= len || source.codeUnitAt(look + 1) != 61 /* = */ );
-
-        final TokenKind kind;
-        if (isParamLabel) {
-          kind = TokenKind.paramLabel;
-        } else if (text == 'and' || text == 'or' || text == 'not') {
-          kind = TokenKind.operator;
-        } else if (text == 'true' || text == 'false') {
-          kind = TokenKind.boolean;
-        } else if (defaultConstants.contains(text)) {
-          kind = TokenKind.constant;
-        } else if (commands.contains(text)) {
-          kind = TokenKind.command;
-        } else if (userFuncs.contains(text)) {
-          kind = TokenKind.userFunc;
-        } else if (mathFuncs.contains(text)) {
-          kind = TokenKind.mathFunc;
-        } else {
-          kind = TokenKind.variable;
-        }
-        tokens.add(Token(kind, start, i, text));
-        continue;
-      }
-
-      // Fallback unrecognized character
-      i++;
-      tokens.add(Token(TokenKind.error, start, i, charStr));
-    }
-
-    return tokens;
+    return <Parser<Token>>[
+      nl,
+      hSpace,
+      comment,
+      quotedString("'"),
+      quotedString('"'),
+      resultRef,
+      multiCharOp,
+      number,
+      delim,
+      singleCharOp,
+      unicodeConst,
+      ident,
+      fallback,
+    ].toChoiceParser().star().end();
   }
 
-  static int _scanNumber(String source, int start) {
-    final len = source.length;
-    var i = start;
-    while (i < len && _isDigit(source.codeUnitAt(i))) {
-      i++;
-    }
-    if (i < len &&
-        source.codeUnitAt(i) == 46 /* . */ &&
-        !(i + 1 < len && source.codeUnitAt(i + 1) == 46 /* .. */ )) {
-      i++;
-      while (i < len && _isDigit(source.codeUnitAt(i))) {
-        i++;
-      }
-    }
-    if (i < len &&
-        (source.codeUnitAt(i) == 101 || source.codeUnitAt(i) == 69)) {
-      var expPos = i + 1;
-      if (expPos < len &&
-          (source.codeUnitAt(expPos) == 43 ||
-              source.codeUnitAt(expPos) == 45)) {
-        expPos++;
-      }
-      if (expPos < len && _isDigit(source.codeUnitAt(expPos))) {
-        i = expPos;
-        while (i < len && _isDigit(source.codeUnitAt(i))) {
-          i++;
-        }
-      }
-    }
-    return i;
-  }
-
-  static bool _isHorizontalSpace(int ch) => ch == 32 || ch == 9;
-
-  static bool _isDigit(int ch) => ch >= 48 && ch <= 57;
-
-  static const Set<String> _operatorChars = {
-    '+',
-    '-',
-    '*',
-    '/',
-    '^',
-    'ˆ',
-    '\u0302',
-    '‸',
-    '＾',
-    '=',
-    '<',
-    '>',
-    '!',
-    '≤',
-    '≥',
-    '≠',
-    '×',
-    '·',
-    '÷',
-    '−',
-    '–',
-    '√',
-    '²',
-    '³',
-    '⁴',
-  };
-
-  static const String _symbolChars =
-      '+-*/^ˆ\u0302‸＾()[]{},;:.=<>!&|~?@#\$%\\\'"`´¨˜−–×·÷≤≥≠²³⁴√π∞';
-
-  static bool _isSymbolChar(int ch) =>
-      _symbolChars.contains(String.fromCharCode(ch));
+  static const String _nonIdentChars =
+      ' \t\r\n+-*/^ˆ\u0302‸＾()[]{},;:.=<>!&|~?@#\$%\\\'"`´¨˜−–×·÷≤≥≠²³⁴√π∞';
 }

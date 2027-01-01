@@ -1,4 +1,6 @@
 import 'package:data/symbolic.dart';
+import 'package:meta/meta.dart';
+import 'package:petitparser/petitparser.dart' hide Token;
 
 import '../../../shared/html.dart';
 import '../engine/commands.dart';
@@ -101,103 +103,90 @@ abstract final class SyntaxHighlighter {
     return out.join('\n');
   }
 
+  /// Underlying anchored PetitParser [Parser] for Markdown inline highlighting.
+  @visibleForTesting
+  static Parser<List<String>> get markdownInlineParser =>
+      _markdownInlineHighlighter;
+
+  static final Parser<List<String>> _markdownInlineHighlighter =
+      _buildMarkdownInlineHighlighter();
+
   static String _highlightMarkdownInline(String line) {
-    final buf = StringBuffer();
-    var i = 0;
-    while (i < line.length) {
-      // Interpolation {{...}}
-      if (i + 1 < line.length && line[i] == '{' && line[i + 1] == '{') {
-        final end = line.indexOf('}}', i + 2);
-        if (end != -1) {
-          buf.write(
-            '<span class="tok-result-ref">${escapeHtml(line.substring(i, end + 2))}</span>',
-          );
-          i = end + 2;
-          continue;
-        }
-      }
-      // Inline math $...$
-      if (line[i] == r'$') {
-        final end = line.indexOf(r'$', i + 1);
-        if (end != -1) {
-          buf.write(
-            '<span class="tok-math-func">${escapeHtml(line.substring(i, end + 1))}</span>',
-          );
-          i = end + 1;
-          continue;
-        }
-      }
-      // Inline code `...`
-      if (line[i] == '`') {
-        final end = line.indexOf('`', i + 1);
-        if (end != -1) {
-          buf.write(
-            '<span class="tok-string">${escapeHtml(line.substring(i, end + 1))}</span>',
-          );
-          i = end + 1;
-          continue;
-        }
-      }
-      // Markdown link [label](url) with balanced [...] and (...)
-      if (line[i] == '[') {
-        var bDepth = 1;
-        var closeBracket = i + 1;
-        while (closeBracket < line.length && bDepth > 0) {
-          if (line[closeBracket] == r'\' && closeBracket + 1 < line.length) {
-            closeBracket += 2;
-            continue;
-          }
-          if (line[closeBracket] == '[') {
-            bDepth++;
-          } else if (line[closeBracket] == ']') {
-            bDepth--;
-            if (bDepth == 0) break;
-          }
-          closeBracket++;
-        }
-        if (bDepth == 0 &&
-            closeBracket + 1 < line.length &&
-            line[closeBracket + 1] == '(') {
-          var depth = 1;
-          var j = closeBracket + 2;
-          while (j < line.length && depth > 0) {
-            if (line[j] == '(') {
-              depth++;
-            } else if (line[j] == ')') {
-              depth--;
-            }
-            j++;
-          }
-          if (depth == 0) {
-            final labelPart = line.substring(i, closeBracket + 1);
-            final urlPart = line.substring(closeBracket + 1, j);
-            buf.write(
-              '<span class="tok-command">${escapeHtml(labelPart)}</span>'
-              '<span class="tok-string">${escapeHtml(urlPart)}</span>',
-            );
-            i = j;
-            continue;
-          }
-        }
-      }
-      // Autolink <https://...> / <http://...> / <mailto:...>
-      if (line[i] == '<' &&
-          (line.startsWith('<https://', i) ||
-              line.startsWith('<http://', i) ||
-              line.startsWith('<mailto:', i))) {
-        final end = line.indexOf('>', i + 1);
-        if (end != -1) {
-          buf.write(
-            '<span class="tok-string">${escapeHtml(line.substring(i, end + 1))}</span>',
-          );
-          i = end + 1;
-          continue;
-        }
-      }
-      buf.write(escapeHtml(line[i]));
-      i++;
-    }
-    return buf.toString();
+    if (line.isEmpty) return '';
+    return _markdownInlineHighlighter.parse(line).value.join();
+  }
+
+  static Parser<List<String>> _buildMarkdownInlineHighlighter() {
+    final interpolation =
+        seq3(
+          string('{{'),
+          string('}}').neg().star(),
+          string('}}'),
+        ).flatten().map(
+          (raw) => '<span class="tok-result-ref">${escapeHtml(raw)}</span>',
+        );
+
+    final inlineMath = seq3(char(r'$'), noneOf(r'$').star(), char(r'$'))
+        .flatten()
+        .map((raw) => '<span class="tok-math-func">${escapeHtml(raw)}</span>');
+
+    final inlineCode = seq3(char('`'), noneOf('`').star(), char('`'))
+        .flatten()
+        .map((raw) => '<span class="tok-string">${escapeHtml(raw)}</span>');
+
+    final labelSegment = undefined<Object>();
+    labelSegment.set(
+      seq3(
+        char('['),
+        <Parser<Object>>[
+          seq2(char(r'\'), any()),
+          labelSegment,
+          noneOf(r'[]\'),
+        ].toChoiceParser().star(),
+        char(']'),
+      ),
+    );
+
+    final urlSegment = undefined<Object>();
+    urlSegment.set(
+      seq3(
+        char('('),
+        <Parser<Object>>[urlSegment, noneOf('()')].toChoiceParser().star(),
+        char(')'),
+      ),
+    );
+
+    final link = seq2(labelSegment.flatten(), urlSegment.flatten()).map2(
+      (label, url) =>
+          '<span class="tok-command">${escapeHtml(label)}</span>'
+          '<span class="tok-string">${escapeHtml(url)}</span>',
+    );
+
+    final autolink =
+        seq3(
+          <Parser<String>>[
+            string('<https://'),
+            string('<http://'),
+            string('<mailto:'),
+          ].toChoiceParser(),
+          noneOf('>').star(),
+          char('>'),
+        ).flatten().map(
+          (raw) => '<span class="tok-string">${escapeHtml(raw)}</span>',
+        );
+
+    final plain = any().map(escapeHtml);
+
+    return resolve(
+      <Parser<String>>[
+        interpolation,
+        inlineMath,
+        inlineCode,
+        link,
+        autolink,
+        plain,
+      ].toChoiceParser().star().end(),
+    );
   }
 
   static ({Set<int> matchedIndices, Set<int> mismatchedIndices})
