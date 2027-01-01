@@ -122,7 +122,7 @@ final class InverseGammaDistribution extends ContinuousDistribution {
 
   @override
   double sample({Random? random}) {
-    final gamma = GammaDistribution.shape(shape);
+    final gamma = GammaDistribution(shape);
     return scale / gamma.sample(random: random);
   }
 

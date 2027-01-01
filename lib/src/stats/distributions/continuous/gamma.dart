@@ -12,8 +12,8 @@ import 'normal.dart';
 ///
 /// See https://en.wikipedia.org/wiki/Gamma_distribution.
 final class GammaDistribution extends ContinuousDistribution {
-  /// A gamma distribution with parameters [shape] α and [scale] β.
-  new(this.shape, this.scale) {
+  /// A gamma distribution with parameters [shape] α and [scale] β (default `1`).
+  new(this.shape, [this.scale = 1.0]) {
     if (!shape.isFinite || shape <= 0) {
       throw ArgumentError.value(shape, 'shape', 'Must be positive');
     }
@@ -21,9 +21,6 @@ final class GammaDistribution extends ContinuousDistribution {
       throw ArgumentError.value(scale, 'scale', 'Must be positive');
     }
   }
-
-  /// Creates a standard gamma distribution with given [shape] and unit scale 1.
-  new shape(double shape) : this(shape, 1.0);
 
   /// Fits a gamma distribution to [samples] using method of moments.
   factory fit(Iterable<num> samples) {

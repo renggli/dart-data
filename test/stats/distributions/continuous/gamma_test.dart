@@ -10,7 +10,7 @@ void main() {
 
   group('GammaDistribution moments and bounds', () {
     test('parameters, bounds, and moments', () {
-      final unitScale = GammaDistribution.shape(3.0);
+      final unitScale = GammaDistribution(3.0);
       check(unitScale.scale).equals(1.0);
       check(gammaDist.shape).equals(2.0);
       check(gammaDist.scale).equals(2.0);
@@ -106,8 +106,8 @@ void main() {
     test('constructor validation', () {
       check(() => GammaDistribution(0.0, 1.0)).throws<ArgumentError>();
       check(() => GammaDistribution(1.0, 0.0)).throws<ArgumentError>();
-      check(() => GammaDistribution.shape(0.0)).throws<ArgumentError>();
-      check(() => GammaDistribution.shape(-1.0)).throws<ArgumentError>();
+      check(() => GammaDistribution(0.0)).throws<ArgumentError>();
+      check(() => GammaDistribution(-1.0)).throws<ArgumentError>();
     });
 
     test('equality, hashCode, and string representation', () {

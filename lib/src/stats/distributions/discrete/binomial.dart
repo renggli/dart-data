@@ -9,56 +9,62 @@ import '../../../special/utils.dart';
 import '../discrete.dart';
 import '../utils.dart';
 
-/// The Binomial distribution over `{0, 1, ..., n}` with [n] trials and success
-/// probability [p].
+/// The Binomial distribution over `{0, 1, ..., trials}` with [trials] trials and
+/// [successProbability].
 ///
 /// See https://en.wikipedia.org/wiki/Binomial_distribution.
 final class BinomialDistribution extends DiscreteDistribution {
-  /// A binomial distribution with [n] trials and success probability [p].
-  new(this.n, this.p) {
-    if (n < 0) {
-      throw ArgumentError.value(n, 'n', 'Must be non-negative');
+  /// A binomial distribution with [trials] trials and [successProbability].
+  new(this.trials, this.successProbability) {
+    if (trials < 0) {
+      throw ArgumentError.value(trials, 'trials', 'Must be non-negative');
     }
-    if (p.isNaN || p < 0.0 || p > 1.0) {
-      throw ArgumentError.value(p, 'p', 'Must be between 0.0 and 1.0');
+    if (successProbability.isNaN ||
+        successProbability < 0.0 ||
+        successProbability > 1.0) {
+      throw ArgumentError.value(
+        successProbability,
+        'successProbability',
+        'Must be between 0.0 and 1.0',
+      );
     }
   }
 
-  const new _(this.n, this.p);
+  const new _(this.trials, this.successProbability);
 
-  /// Fits a binomial distribution to [samples] with given number of trials [n].
+  /// Fits a binomial distribution to [samples] with given number of [trials].
   ///
-  /// If [n] is omitted, the maximum value in [samples] is used as [n].
-  factory fit(Iterable<num> samples, {int? n}) {
+  /// If [trials] is omitted, the maximum value in [samples] is used.
+  factory fit(Iterable<num> samples, {int? trials}) {
     final stats = summarizeIntSamples(
       samples,
       minAllowed: 0,
       invalidMessage: 'Samples must be non-negative integers',
     );
-    if (n != null && n < stats.max) {
+    if (trials != null && trials < stats.max) {
       throw ArgumentError.value(
-        n,
-        'n',
+        trials,
+        'trials',
         'Number of trials must be at least maximum sample value (${stats.max})',
       );
     }
-    final actualN = n ?? stats.max;
-    if (actualN == 0) {
+    final actualTrials = trials ?? stats.max;
+    if (actualTrials == 0) {
       return const BinomialDistribution._(0, 0.0);
     }
     final mean = stats.sum / stats.count;
-    final prob = (mean / actualN).clamp(0.0, 1.0);
-    return BinomialDistribution(actualN, prob);
+    final prob = (mean / actualTrials).clamp(0.0, 1.0);
+    return BinomialDistribution(actualTrials, prob);
   }
 
   /// Number of trials.
-  final int n;
+  final int trials;
 
   /// Success probability of each trial in `[0, 1]`.
-  final double p;
+  final double successProbability;
 
   /// Failure probability of each trial in `[0, 1]`.
-  double get q => 1.0 - p;
+  double get failureProbability => 1.0 - successProbability;
 
   @override
   int get lowerBound => 0;
@@ -67,108 +73,127 @@ final class BinomialDistribution extends DiscreteDistribution {
   bool get isLowerBoundOpen => false;
 
   @override
-  int get upperBound => n;
+  int get upperBound => trials;
 
   @override
   bool get isUpperBoundOpen => false;
 
   @override
-  double get mean => n * p;
+  double get mean => trials * successProbability;
 
   @override
   double get median => inverseCumulativeProbability(0.5).toDouble();
 
   @override
-  double get mode => p == 1.0 ? n.toDouble() : ((n + 1) * p).floorToDouble();
+  double get mode => successProbability == 1.0
+      ? trials.toDouble()
+      : ((trials + 1) * successProbability).floorToDouble();
 
   @override
-  double get variance => n * p * q;
+  double get variance => trials * successProbability * failureProbability;
 
   @override
-  double get skewness =>
-      n * p * q == 0.0 ? double.nan : (q - p) / sqrt(n * p * q);
+  double get skewness {
+    final p = successProbability;
+    final q = failureProbability;
+    return trials * p * q == 0.0 ? double.nan : (q - p) / sqrt(trials * p * q);
+  }
 
   @override
-  double get excessKurtosis =>
-      n * p * q == 0.0 ? double.nan : (1.0 - 6.0 * p * q) / (n * p * q);
+  double get excessKurtosis {
+    final p = successProbability;
+    final q = failureProbability;
+    return trials * p * q == 0.0
+        ? double.nan
+        : (1.0 - 6.0 * p * q) / (trials * p * q);
+  }
 
   @override
   double probability(int k) {
-    if (k < 0 || k > n) return 0.0;
-    if (p == 0.0) return k == 0 ? 1.0 : 0.0;
-    if (p == 1.0) return k == n ? 1.0 : 0.0;
+    if (k < 0 || k > trials) return 0.0;
+    if (successProbability == 0.0) return k == 0 ? 1.0 : 0.0;
+    if (successProbability == 1.0) return k == trials ? 1.0 : 0.0;
     return exp(logProbability(k));
   }
 
   @override
   double logProbability(int x) {
-    if (x < 0 || x > n) return double.negativeInfinity;
-    if (p == 0.0) return x == 0 ? 0.0 : double.negativeInfinity;
-    if (p == 1.0) return x == n ? 0.0 : double.negativeInfinity;
-    return logBinomial(n, x) + x * log(p) + (n - x) * log1p(-p);
+    if (x < 0 || x > trials) return double.negativeInfinity;
+    if (successProbability == 0.0) {
+      return x == 0 ? 0.0 : double.negativeInfinity;
+    }
+    if (successProbability == 1.0) {
+      return x == trials ? 0.0 : double.negativeInfinity;
+    }
+    return logBinomial(trials, x) +
+        x * log(successProbability) +
+        (trials - x) * log1p(-successProbability);
   }
 
   @override
   double cumulativeProbability(int k) {
     if (k < 0) return 0.0;
-    if (k >= n) return 1.0;
-    if (p == 0.0) return 1.0;
-    if (p == 1.0) return 0.0;
-    return incompleteBeta(q, n - k, k + 1);
+    if (k >= trials) return 1.0;
+    if (successProbability == 0.0) return 1.0;
+    if (successProbability == 1.0) return 0.0;
+    return incompleteBeta(failureProbability, trials - k, k + 1);
   }
 
   @override
   double survival(int x) {
     if (x < 0) return 1.0;
-    if (x >= n) return 0.0;
-    if (p == 0.0) return 0.0;
-    if (p == 1.0) return 1.0;
-    return incompleteBeta(p, x + 1, n - x);
+    if (x >= trials) return 0.0;
+    if (successProbability == 0.0) return 0.0;
+    if (successProbability == 1.0) return 1.0;
+    return incompleteBeta(successProbability, x + 1, trials - x);
   }
 
   @override
   int sample({Random? random}) {
     final rng = random ?? defaultRandom;
-    if (n == 0 || p == 0.0) return 0;
-    if (p == 1.0) return n;
-    final flipped = p > 0.5;
-    final prob = flipped ? q : p;
+    if (trials == 0 || successProbability == 0.0) return 0;
+    if (successProbability == 1.0) return trials;
+    final flipped = successProbability > 0.5;
+    final prob = flipped ? failureProbability : successProbability;
     final int successes;
-    if (n <= 20) {
+    if (trials <= 20) {
       var sum = 0;
-      for (var i = 0; i < n; i++) {
+      for (var i = 0; i < trials; i++) {
         if (rng.nextDouble() < prob) sum++;
       }
       successes = sum;
-    } else if (n * prob < 10.0) {
-      // Exact waiting-time method via geometric gaps when n * prob is small.
+    } else if (trials * prob < 10.0) {
+      // Exact waiting-time method via geometric gaps when trials * prob is small.
       final logQ = log1p(-prob);
       var k = 0;
       var sum = 0;
       for (;;) {
         final gap = (log(nextOpenUnit(rng)) / logQ).floor() + 1;
         sum += gap;
-        if (sum > n) break;
+        if (sum > trials) break;
         k++;
       }
       successes = k;
     } else {
-      successes = _sampleBtrs(n, prob, rng);
+      successes = _sampleBtrs(trials, prob, rng);
     }
-    return flipped ? n - successes : successes;
+    return flipped ? trials - successes : successes;
   }
 
   @override
   bool operator ==(Object other) =>
-      other is BinomialDistribution && n == other.n && p == other.p;
+      other is BinomialDistribution &&
+      trials == other.trials &&
+      successProbability == other.successProbability;
 
   @override
-  int get hashCode => Object.hash(BinomialDistribution, n, p);
+  int get hashCode =>
+      Object.hash(BinomialDistribution, trials, successProbability);
 
   @override
   ObjectPrinter get toStringPrinter => super.toStringPrinter
-    ..addValue(n, name: 'n')
-    ..addValue(p, name: 'p');
+    ..addValue(trials, name: 'trials')
+    ..addValue(successProbability, name: 'successProbability');
 }
 
 /// Hörmann's BTRS transformed-rejection sampler for `n * p >= 10, p <= 0.5`.

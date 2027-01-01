@@ -10,8 +10,8 @@ void main() {
 
   group('LogNormalDistribution moments and bounds', () {
     test('parameters, bounds, and moments', () {
-      check(standard.mu).equals(0.0);
-      check(standard.sigma).equals(1.0);
+      check(standard.logMean).equals(0.0);
+      check(standard.logStandardDeviation).equals(1.0);
       check(standard.lowerBound).equals(0.0);
       check(standard.upperBound).equals(double.infinity);
       check(standard.isLowerBoundOpen).isFalse;
@@ -98,16 +98,16 @@ void main() {
         math.e,
         math.e * math.e,
       ]);
-      check(fitted.mu).isCloseTo(1.0, 1e-12);
-      check(fitted.sigma).isCloseTo(1.0, 1e-12);
+      check(fitted.logMean).isCloseTo(1.0, 1e-12);
+      check(fitted.logStandardDeviation).isCloseTo(1.0, 1e-12);
 
       final constantFit = LogNormalDistribution.fit(const [2.0, 2.0]);
-      check(constantFit.mu).isCloseTo(math.ln2, 1e-12);
-      check(constantFit.sigma).equals(1.0);
+      check(constantFit.logMean).isCloseTo(math.ln2, 1e-12);
+      check(constantFit.logStandardDeviation).equals(1.0);
 
       final singleFit = LogNormalDistribution.fit(const [1.0]);
-      check(singleFit.mu).equals(0.0);
-      check(singleFit.sigma).equals(1.0);
+      check(singleFit.logMean).equals(0.0);
+      check(singleFit.logStandardDeviation).equals(1.0);
 
       check(() => LogNormalDistribution.fit(const [])).throws<ArgumentError>();
       check(() => LogNormalDistribution.fit(const [0.0, 1.0]))

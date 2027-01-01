@@ -166,18 +166,18 @@ final class BetaDistribution extends ContinuousDistribution {
   @override
   double sample({Random? random}) {
     final rng = random ?? defaultRandom;
-    final x = GammaDistribution.shape(alpha).sample(random: rng);
-    final y = GammaDistribution.shape(beta).sample(random: rng);
+    final x = GammaDistribution(alpha).sample(random: rng);
+    final y = GammaDistribution(beta).sample(random: rng);
     final sum = x + y;
     if (sum > 0.0) {
       return x / sum;
     }
     // Underflow fallback when both shape parameters < 1 produce 0.0 draws.
     final logX =
-        log(GammaDistribution.shape(alpha + 1.0).sample(random: rng)) +
+        log(GammaDistribution(alpha + 1.0).sample(random: rng)) +
         log(nextOpenUnit(rng)) / alpha;
     final logY =
-        log(GammaDistribution.shape(beta + 1.0).sample(random: rng)) +
+        log(GammaDistribution(beta + 1.0).sample(random: rng)) +
         log(nextOpenUnit(rng)) / beta;
     if (logX > logY) {
       return 1.0 / (1.0 + exp(logY - logX));

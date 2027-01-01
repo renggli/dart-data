@@ -9,7 +9,8 @@ import '../utils.dart';
 import 'normal.dart';
 
 /// Log-normal distribution of a random variable whose logarithm is normally
-/// distributed with mean [mu] and standard deviation [sigma].
+/// distributed with mean [logMean] and standard deviation
+/// [logStandardDeviation].
 ///
 /// See https://en.wikipedia.org/wiki/Log-normal_distribution.
 ///
@@ -18,16 +19,16 @@ import 'normal.dart';
 /// print(distribution.mean);  // 1.6487212707001282
 /// ```
 final class LogNormalDistribution extends ContinuousDistribution {
-  /// A log-normal distribution with parameters [mu] μ and [sigma] σ.
-  new(this.mu, this.sigma) {
-    if (!mu.isFinite) {
-      throw ArgumentError.value(mu, 'mu', 'Mu must be finite');
+  /// A log-normal distribution with [logMean] μ and [logStandardDeviation] σ.
+  new(this.logMean, this.logStandardDeviation) {
+    if (!logMean.isFinite) {
+      throw ArgumentError.value(logMean, 'logMean', 'logMean must be finite');
     }
-    if (!sigma.isFinite || sigma <= 0) {
+    if (!logStandardDeviation.isFinite || logStandardDeviation <= 0) {
       throw ArgumentError.value(
-        sigma,
-        'sigma',
-        'Sigma must be strictly positive',
+        logStandardDeviation,
+        'logStandardDeviation',
+        'logStandardDeviation must be strictly positive',
       );
     }
   }
@@ -35,7 +36,7 @@ final class LogNormalDistribution extends ContinuousDistribution {
   /// A standard log-normal distribution with μ = 0 and σ = 1.
   const new standard() : this._(0.0, 1.0);
 
-  const new _(this.mu, this.sigma);
+  const new _(this.logMean, this.logStandardDeviation);
 
   /// Fits a log-normal distribution to positive [samples] using maximum
   /// likelihood estimation.
@@ -51,39 +52,40 @@ final class LogNormalDistribution extends ContinuousDistribution {
     return LogNormalDistribution(stats.mean, sigma);
   }
 
-  /// The parameter μ (mean of logarithm).
-  final double mu;
+  /// The parameter μ (mean of the natural logarithm).
+  final double logMean;
 
-  /// The parameter σ (standard deviation of logarithm).
-  final double sigma;
+  /// The parameter σ (standard deviation of the natural logarithm).
+  final double logStandardDeviation;
 
   @override
   double get lowerBound => 0.0;
 
   @override
-  double get mean => exp(mu + 0.5 * sigma * sigma);
+  double get mean =>
+      exp(logMean + 0.5 * logStandardDeviation * logStandardDeviation);
 
   @override
-  double get median => exp(mu);
+  double get median => exp(logMean);
 
   @override
-  double get mode => exp(mu - sigma * sigma);
+  double get mode => exp(logMean - logStandardDeviation * logStandardDeviation);
 
   @override
   double get variance {
-    final s2 = sigma * sigma;
-    return expm1(s2) * exp(2.0 * mu + s2);
+    final s2 = logStandardDeviation * logStandardDeviation;
+    return expm1(s2) * exp(2.0 * logMean + s2);
   }
 
   @override
   double get skewness {
-    final s2 = sigma * sigma;
+    final s2 = logStandardDeviation * logStandardDeviation;
     return (exp(s2) + 2.0) * sqrt(expm1(s2));
   }
 
   @override
   double get excessKurtosis {
-    final s2 = sigma * sigma;
+    final s2 = logStandardDeviation * logStandardDeviation;
     return exp(4.0 * s2) + 2.0 * exp(3.0 * s2) + 3.0 * exp(2.0 * s2) - 6.0;
   }
 
@@ -98,8 +100,8 @@ final class LogNormalDistribution extends ContinuousDistribution {
   double logProbability(double x) {
     if (x.isNaN) return double.nan;
     if (x <= 0.0 || x == double.infinity) return double.negativeInfinity;
-    final z = (log(x) - mu) / sigma;
-    return -log(x) - 0.5 * _ln2pi - log(sigma) - 0.5 * z * z;
+    final z = (log(x) - logMean) / logStandardDeviation;
+    return -log(x) - 0.5 * _ln2pi - log(logStandardDeviation) - 0.5 * z * z;
   }
 
   @override
@@ -107,7 +109,7 @@ final class LogNormalDistribution extends ContinuousDistribution {
     if (x.isNaN) return double.nan;
     if (x <= 0.0) return 0.0;
     if (x == double.infinity) return 1.0;
-    final z = (log(x) - mu) / (sqrt2 * sigma);
+    final z = (log(x) - logMean) / (sqrt2 * logStandardDeviation);
     return z < 0.0 ? 0.5 * erfc(-z) : 0.5 * (1.0 + erf(z));
   }
 
@@ -116,7 +118,7 @@ final class LogNormalDistribution extends ContinuousDistribution {
     if (x.isNaN) return double.nan;
     if (x <= 0.0) return 1.0;
     if (x == double.infinity) return 0.0;
-    final z = (log(x) - mu) / (sqrt2 * sigma);
+    final z = (log(x) - logMean) / (sqrt2 * logStandardDeviation);
     return z < 0.0 ? 0.5 * (1.0 + erf(-z)) : 0.5 * erfc(z);
   }
 
@@ -129,7 +131,7 @@ final class LogNormalDistribution extends ContinuousDistribution {
     final z = pd < 0.5
         ? -sqrt2 * inverseErfc(2.0 * pd)
         : sqrt2 * inverseErfc(2.0 * (1.0 - pd));
-    return exp(mu + sigma * z);
+    return exp(logMean + logStandardDeviation * z);
   }
 
   @override
@@ -141,31 +143,36 @@ final class LogNormalDistribution extends ContinuousDistribution {
     final z = pd < 0.5
         ? sqrt2 * inverseErfc(2.0 * pd)
         : -sqrt2 * inverseErfc(2.0 * (1.0 - pd));
-    return exp(mu + sigma * z);
+    return exp(logMean + logStandardDeviation * z);
   }
 
   @override
   double sample({Random? random}) => exp(
-    const NormalDistribution.standard().sample(random: random) * sigma + mu,
+    const NormalDistribution.standard().sample(random: random) *
+            logStandardDeviation +
+        logMean,
   );
 
   @override
   Iterable<double> samples({Random? random}) =>
       const NormalDistribution.standard()
           .samples(random: random)
-          .map((value) => exp(value * sigma + mu));
+          .map((value) => exp(value * logStandardDeviation + logMean));
 
   @override
   bool operator ==(Object other) =>
-      other is LogNormalDistribution && mu == other.mu && sigma == other.sigma;
+      other is LogNormalDistribution &&
+      logMean == other.logMean &&
+      logStandardDeviation == other.logStandardDeviation;
 
   @override
-  int get hashCode => Object.hash(LogNormalDistribution, mu, sigma);
+  int get hashCode =>
+      Object.hash(LogNormalDistribution, logMean, logStandardDeviation);
 
   @override
   ObjectPrinter get toStringPrinter => super.toStringPrinter
-    ..addValue(mu, name: 'mu')
-    ..addValue(sigma, name: 'sigma');
+    ..addValue(logMean, name: 'logMean')
+    ..addValue(logStandardDeviation, name: 'logStandardDeviation');
 }
 
 final double _ln2pi = log(2.0 * pi);

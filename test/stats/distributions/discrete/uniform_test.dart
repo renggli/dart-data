@@ -12,7 +12,7 @@ void main() {
     test('parameters, bounds, and moments', () {
       check(dist.min).equals(1);
       check(dist.max).equals(6);
-      check(dist.n).equals(6);
+      check(dist.count).equals(6);
       check(dist.lowerBound).equals(1);
       check(dist.upperBound).equals(6);
       check(dist.isLowerBoundOpen).isFalse;
@@ -27,7 +27,7 @@ void main() {
     });
 
     test('degenerate single-point moments and large-range variance overflow safety', () {
-      check(point.n).equals(1);
+      check(point.count).equals(1);
       check(point.variance).equals(0.0);
       check(point.skewness.isNaN).isTrue;
       check(point.excessKurtosis.isNaN).isTrue;

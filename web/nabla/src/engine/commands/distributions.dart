@@ -747,7 +747,7 @@ buildDistributionPlotSpec(
   if (concrete is DegenerateDistribution) {
     return (
       expr: null,
-      xs: [concrete.k],
+      xs: [concrete.value],
       ys: [1.0],
       minX: bounds.start,
       maxX: bounds.end,
@@ -831,7 +831,7 @@ sampleDistributionCurve(
   }
 
   if (concrete is DegenerateDistribution) {
-    final k = concrete.k;
+    final k = concrete.value;
     if (curve == 'cdf' || curve == 'survival') {
       final lo = bounds.start;
       final hi = bounds.end;
@@ -1378,15 +1378,15 @@ CalcValue evalDistributionFit(
     'FDistribution' => () {
       final d = FDistribution.fit(doubles());
       return DistributionValue(DistributionKind.f, [
-        numVal(d.d1),
-        numVal(d.d2),
+        numVal(d.numeratorDegreesOfFreedom),
+        numVal(d.denominatorDegreesOfFreedom),
       ]);
     }(),
     'LogNormalDistribution' => () {
       final d = LogNormalDistribution.fit(doubles());
       return DistributionValue(DistributionKind.logNormal, [
-        numVal(d.mu),
-        numVal(d.sigma),
+        numVal(d.logMean),
+        numVal(d.logStandardDeviation),
       ]);
     }(),
     'WeibullDistribution' => () {
@@ -1426,17 +1426,19 @@ CalcValue evalDistributionFit(
     }(),
     'DegenerateDistribution' => () {
       final d = DegenerateDistribution.fit(doubles());
-      return DistributionValue(DistributionKind.degenerate, [numVal(d.k)]);
+      return DistributionValue(DistributionKind.degenerate, [numVal(d.value)]);
     }(),
     'BernoulliDistribution' => () {
       final d = BernoulliDistribution.fit(doubles());
-      return DistributionValue(DistributionKind.bernoulli, [numVal(d.p)]);
+      return DistributionValue(DistributionKind.bernoulli, [
+        numVal(d.successProbability),
+      ]);
     }(),
     'BinomialDistribution' => () {
-      final d = BinomialDistribution.fit(ints(), n: trials);
+      final d = BinomialDistribution.fit(ints(), trials: trials);
       return DistributionValue(DistributionKind.binomial, [
-        intVal(d.n),
-        numVal(d.p),
+        intVal(d.trials),
+        numVal(d.successProbability),
       ]);
     }(),
     'PoissonDistribution' => () {
@@ -1445,13 +1447,15 @@ CalcValue evalDistributionFit(
     }(),
     'GeometricDistribution' => () {
       final d = GeometricDistribution.fit(doubles());
-      return DistributionValue(DistributionKind.geometric, [numVal(d.p)]);
+      return DistributionValue(DistributionKind.geometric, [
+        numVal(d.successProbability),
+      ]);
     }(),
     'NegativeBinomialDistribution' => () {
-      final d = NegativeBinomialDistribution.fit(doubles(), r: failures);
+      final d = NegativeBinomialDistribution.fit(doubles(), failures: failures);
       return DistributionValue(DistributionKind.negativeBinomial, [
-        numVal(d.r),
-        numVal(d.p),
+        numVal(d.failures),
+        numVal(d.successProbability),
       ]);
     }(),
     'DiscreteUniformDistribution' => () {
@@ -2804,7 +2808,7 @@ Expr _guardContinuousSupport(DistributionValue d, Expr pdfExpr, Expr xVar) {
     return (start: 0.0, end: 1.0);
   }
   if (d is DegenerateDistribution) {
-    return (start: d.k - 2.0, end: d.k + 2.0);
+    return (start: d.value - 2.0, end: d.value + 2.0);
   }
   if (d is CauchyDistribution) {
     return (start: d.location - 6.0 * d.scale, end: d.location + 6.0 * d.scale);

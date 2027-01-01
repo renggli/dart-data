@@ -35,8 +35,8 @@ final class DiscreteUniformDistribution extends DiscreteDistribution {
   /// Maximum value of the distribution.
   final int max;
 
-  /// Number of possible outcomes `n = max - min + 1`.
-  int get n => max - min + 1;
+  /// Number of possible outcomes `max - min + 1`.
+  int get count => max - min + 1;
 
   @override
   int get lowerBound => min;
@@ -125,7 +125,7 @@ final class DiscreteUniformDistribution extends DiscreteDistribution {
     final rng = random ?? defaultRandom;
     final nd = max.toDouble() - min.toDouble() + 1.0;
     if (nd <= 0x100000000) {
-      return min + rng.nextInt(n);
+      return min + rng.nextInt(count);
     }
     return min + (rng.nextDouble() * nd).floor();
   }

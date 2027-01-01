@@ -12,8 +12,8 @@ void main() {
 
   group('BernoulliDistribution moments and bounds', () {
     test('parameters, bounds, and moments', () {
-      check(dist.p).equals(0.7);
-      check(dist.q).isCloseTo(0.3, 1e-12);
+      check(dist.successProbability).equals(0.7);
+      check(dist.failureProbability).isCloseTo(0.3, 1e-12);
       check(dist.lowerBound).equals(0);
       check(dist.upperBound).equals(1);
       check(dist.isLowerBoundOpen).isFalse;
@@ -121,7 +121,7 @@ void main() {
         0,
         1,
       ]);
-      check(fitted.p).isCloseTo(0.7, 1e-12);
+      check(fitted.successProbability).isCloseTo(0.7, 1e-12);
 
       check(() => BernoulliDistribution.fit(const [])).throws<ArgumentError>();
       check(() => BernoulliDistribution.fit(const [0, 2]))

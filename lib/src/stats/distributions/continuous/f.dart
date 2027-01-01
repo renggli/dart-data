@@ -13,14 +13,23 @@ import 'chi_squared.dart';
 ///
 /// See https://en.wikipedia.org/wiki/F-distribution.
 final class FDistribution extends ContinuousDistribution {
-  /// An F-distribution with numerator degrees of freedom [d1] and denominator
-  /// degrees of freedom [d2].
-  new(this.d1, this.d2) {
-    if (!d1.isFinite || d1 <= 0) {
-      throw ArgumentError.value(d1, 'd1', 'd1 must be strictly positive');
+  /// An F-distribution with [numeratorDegreesOfFreedom] and
+  /// [denominatorDegreesOfFreedom].
+  new(this.numeratorDegreesOfFreedom, this.denominatorDegreesOfFreedom) {
+    if (!numeratorDegreesOfFreedom.isFinite || numeratorDegreesOfFreedom <= 0) {
+      throw ArgumentError.value(
+        numeratorDegreesOfFreedom,
+        'numeratorDegreesOfFreedom',
+        'numeratorDegreesOfFreedom must be strictly positive',
+      );
     }
-    if (!d2.isFinite || d2 <= 0) {
-      throw ArgumentError.value(d2, 'd2', 'd2 must be strictly positive');
+    if (!denominatorDegreesOfFreedom.isFinite ||
+        denominatorDegreesOfFreedom <= 0) {
+      throw ArgumentError.value(
+        denominatorDegreesOfFreedom,
+        'denominatorDegreesOfFreedom',
+        'denominatorDegreesOfFreedom must be strictly positive',
+      );
     }
   }
 
@@ -42,43 +51,62 @@ final class FDistribution extends ContinuousDistribution {
     return FDistribution(d1, d2);
   }
 
-  /// Numerator degrees of freedom d1.
-  final double d1;
+  /// Numerator degrees of freedom `d1`.
+  final double numeratorDegreesOfFreedom;
 
-  /// Denominator degrees of freedom d2.
-  final double d2;
+  /// Denominator degrees of freedom `d2`.
+  final double denominatorDegreesOfFreedom;
 
   @override
   double get lowerBound => 0.0;
 
   @override
-  double get mean => d2 > 2.0 ? d2 / (d2 - 2.0) : double.nan;
-
-  @override
-  double get mode => d1 > 2.0 ? ((d1 - 2.0) / d1) * (d2 / (d2 + 2.0)) : 0.0;
-
-  @override
-  double get variance => d2 > 4.0
-      ? (2.0 * d2 * d2 * (d1 + d2 - 2.0)) /
-            (d1 * (d2 - 2.0) * (d2 - 2.0) * (d2 - 4.0))
+  double get mean => denominatorDegreesOfFreedom > 2.0
+      ? denominatorDegreesOfFreedom / (denominatorDegreesOfFreedom - 2.0)
       : double.nan;
 
   @override
-  double get skewness => d2 > 6.0
-      ? ((2.0 * d1 + d2 - 2.0) * sqrt(8.0 * (d2 - 4.0))) /
-            ((d2 - 6.0) * sqrt(d1 * (d1 + d2 - 2.0)))
-      : double.nan;
+  double get mode {
+    final d1 = numeratorDegreesOfFreedom;
+    final d2 = denominatorDegreesOfFreedom;
+    return d1 > 2.0 ? ((d1 - 2.0) / d1) * (d2 / (d2 + 2.0)) : 0.0;
+  }
 
   @override
-  double get excessKurtosis => d2 > 8.0
-      ? 12.0 *
-            (d1 * (5.0 * d2 - 22.0) * (d1 + d2 - 2.0) +
-                (d2 - 4.0) * (d2 - 2.0) * (d2 - 2.0)) /
-            (d1 * (d2 - 6.0) * (d2 - 8.0) * (d1 + d2 - 2.0))
-      : double.nan;
+  double get variance {
+    final d1 = numeratorDegreesOfFreedom;
+    final d2 = denominatorDegreesOfFreedom;
+    return d2 > 4.0
+        ? (2.0 * d2 * d2 * (d1 + d2 - 2.0)) /
+              (d1 * (d2 - 2.0) * (d2 - 2.0) * (d2 - 4.0))
+        : double.nan;
+  }
+
+  @override
+  double get skewness {
+    final d1 = numeratorDegreesOfFreedom;
+    final d2 = denominatorDegreesOfFreedom;
+    return d2 > 6.0
+        ? ((2.0 * d1 + d2 - 2.0) * sqrt(8.0 * (d2 - 4.0))) /
+              ((d2 - 6.0) * sqrt(d1 * (d1 + d2 - 2.0)))
+        : double.nan;
+  }
+
+  @override
+  double get excessKurtosis {
+    final d1 = numeratorDegreesOfFreedom;
+    final d2 = denominatorDegreesOfFreedom;
+    return d2 > 8.0
+        ? 12.0 *
+              (d1 * (5.0 * d2 - 22.0) * (d1 + d2 - 2.0) +
+                  (d2 - 4.0) * (d2 - 2.0) * (d2 - 2.0)) /
+              (d1 * (d2 - 6.0) * (d2 - 8.0) * (d1 + d2 - 2.0))
+        : double.nan;
+  }
 
   @override
   double probability(double x) {
+    final d1 = numeratorDegreesOfFreedom;
     if (x.isNaN) return double.nan;
     if (x < 0.0 || x == double.infinity) return 0.0;
     if (x == 0.0) {
@@ -91,6 +119,8 @@ final class FDistribution extends ContinuousDistribution {
 
   @override
   double logProbability(double x) {
+    final d1 = numeratorDegreesOfFreedom;
+    final d2 = denominatorDegreesOfFreedom;
     if (x.isNaN) return double.nan;
     if (x < 0.0 || x == double.infinity) return double.negativeInfinity;
     if (x == 0.0) {
@@ -110,6 +140,8 @@ final class FDistribution extends ContinuousDistribution {
 
   @override
   double cumulativeProbability(double x) {
+    final d1 = numeratorDegreesOfFreedom;
+    final d2 = denominatorDegreesOfFreedom;
     if (x.isNaN) return double.nan;
     if (x <= 0.0) return 0.0;
     if (x == double.infinity) return 1.0;
@@ -120,6 +152,8 @@ final class FDistribution extends ContinuousDistribution {
 
   @override
   double survival(double x) {
+    final d1 = numeratorDegreesOfFreedom;
+    final d2 = denominatorDegreesOfFreedom;
     if (x.isNaN) return double.nan;
     if (x <= 0.0) return 1.0;
     if (x == double.infinity) return 0.0;
@@ -130,6 +164,8 @@ final class FDistribution extends ContinuousDistribution {
 
   @override
   double inverseCumulativeProbability(num probability) {
+    final d1 = numeratorDegreesOfFreedom;
+    final d2 = denominatorDegreesOfFreedom;
     InvalidProbabilityError.check(probability);
     if (probability == 0.0) return 0.0;
     if (probability == 1.0) return double.infinity;
@@ -139,6 +175,8 @@ final class FDistribution extends ContinuousDistribution {
 
   @override
   double inverseSurvival(num probability) {
+    final d1 = numeratorDegreesOfFreedom;
+    final d2 = denominatorDegreesOfFreedom;
     InvalidProbabilityError.check(probability);
     if (probability == 0.0) return double.infinity;
     if (probability == 1.0) return 0.0;
@@ -148,6 +186,8 @@ final class FDistribution extends ContinuousDistribution {
 
   @override
   double sample({Random? random}) {
+    final d1 = numeratorDegreesOfFreedom;
+    final d2 = denominatorDegreesOfFreedom;
     final y1 = ChiSquaredDistribution(d1).sample(random: random);
     final y2 = ChiSquaredDistribution(d2).sample(random: random);
     return (y1 / d1) / (y2 / d2);
@@ -155,13 +195,22 @@ final class FDistribution extends ContinuousDistribution {
 
   @override
   bool operator ==(Object other) =>
-      other is FDistribution && d1 == other.d1 && d2 == other.d2;
+      other is FDistribution &&
+      numeratorDegreesOfFreedom == other.numeratorDegreesOfFreedom &&
+      denominatorDegreesOfFreedom == other.denominatorDegreesOfFreedom;
 
   @override
-  int get hashCode => Object.hash(FDistribution, d1, d2);
+  int get hashCode => Object.hash(
+    FDistribution,
+    numeratorDegreesOfFreedom,
+    denominatorDegreesOfFreedom,
+  );
 
   @override
   ObjectPrinter get toStringPrinter => super.toStringPrinter
-    ..addValue(d1, name: 'd1')
-    ..addValue(d2, name: 'd2');
+    ..addValue(numeratorDegreesOfFreedom, name: 'numeratorDegreesOfFreedom')
+    ..addValue(
+      denominatorDegreesOfFreedom,
+      name: 'denominatorDegreesOfFreedom',
+    );
 }

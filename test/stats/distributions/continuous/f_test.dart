@@ -9,8 +9,8 @@ void main() {
 
   group('FDistribution moments and bounds', () {
     test('parameters and support bounds across d1 <= 2 and d1 > 2', () {
-      check(dist.d1).equals(10.0);
-      check(dist.d2).equals(12.0);
+      check(dist.numeratorDegreesOfFreedom).equals(10.0);
+      check(dist.denominatorDegreesOfFreedom).equals(12.0);
       check(dist.lowerBound).equals(0.0);
       check(dist.upperBound).equals(double.infinity);
       check(dist.isLowerBoundOpen).isFalse;
@@ -98,8 +98,8 @@ void main() {
       final fitted = FDistribution.fit(
         dist.samples(random: math.Random(7)).take(3000),
       );
-      check(fitted.d1).isCloseTo(10.0, 4.0);
-      check(fitted.d2).isCloseTo(12.0, 4.0);
+      check(fitted.numeratorDegreesOfFreedom).isCloseTo(10.0, 4.0);
+      check(fitted.denominatorDegreesOfFreedom).isCloseTo(12.0, 4.0);
 
       check(() => FDistribution.fit(const [])).throws<ArgumentError>();
       check(() => FDistribution.fit(const [1.0])).throws<ArgumentError>();

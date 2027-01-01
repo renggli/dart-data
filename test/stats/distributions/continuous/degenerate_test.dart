@@ -8,8 +8,8 @@ void main() {
 
   group('DegenerateDistribution moments and bounds', () {
     test('parameters, support bounds, and moments', () {
-      check(dist.k).equals(5.0);
-      check(standard.k).equals(0.0);
+      check(dist.value).equals(5.0);
+      check(standard.value).equals(0.0);
       check(dist.lowerBound).equals(5.0);
       check(dist.upperBound).equals(5.0);
       check(dist.isLowerBoundOpen).isFalse;

@@ -9,9 +9,9 @@ void main() {
 
   group('BinomialDistribution moments and bounds', () {
     test('parameters, bounds, and moments', () {
-      check(dist.n).equals(10);
-      check(dist.p).equals(0.5);
-      check(dist.q).equals(0.5);
+      check(dist.trials).equals(10);
+      check(dist.successProbability).equals(0.5);
+      check(dist.failureProbability).equals(0.5);
       check(dist.lowerBound).equals(0);
       check(dist.upperBound).equals(10);
       check(dist.isLowerBoundOpen).isFalse;
@@ -146,9 +146,9 @@ void main() {
     );
 
     test('fit estimates p and infers n when omitted', () {
-      final fittedKnown = BinomialDistribution.fit(const [4, 5, 6], n: 10);
-      check(fittedKnown.n).equals(10);
-      check(fittedKnown.p).isCloseTo(0.5, 1e-12);
+      final fittedKnown = BinomialDistribution.fit(const [4, 5, 6], trials: 10);
+      check(fittedKnown.trials).equals(10);
+      check(fittedKnown.successProbability).isCloseTo(0.5, 1e-12);
 
       final fittedInferred = BinomialDistribution.fit(const [
         0,
@@ -160,18 +160,18 @@ void main() {
         2,
         1,
       ]);
-      check(fittedInferred.n).isGreaterOrEqual(2);
-      check(fittedInferred.p).isGreaterThan(0.0);
+      check(fittedInferred.trials).isGreaterOrEqual(2);
+      check(fittedInferred.successProbability).isGreaterThan(0.0);
 
-      check(() => BinomialDistribution.fit(const [], n: 10))
+      check(() => BinomialDistribution.fit(const [], trials: 10))
           .throws<ArgumentError>();
-      check(() => BinomialDistribution.fit(const [-1], n: 10))
+      check(() => BinomialDistribution.fit(const [-1], trials: 10))
           .throws<ArgumentError>();
-      check(() => BinomialDistribution.fit(const [11], n: 10))
+      check(() => BinomialDistribution.fit(const [11], trials: 10))
           .throws<ArgumentError>();
-      check(() => BinomialDistribution.fit(const [1.5], n: 10))
+      check(() => BinomialDistribution.fit(const [1.5], trials: 10))
           .throws<ArgumentError>();
-      check(() => BinomialDistribution.fit(const [1, 2], n: -1))
+      check(() => BinomialDistribution.fit(const [1, 2], trials: -1))
           .throws<ArgumentError>();
     });
 

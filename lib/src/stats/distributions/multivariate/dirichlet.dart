@@ -349,11 +349,11 @@ final class DirichletDistribution extends MultivariateDistribution<double> {
     final logGammas = List<double>.generate(dimensions, (i) {
       final a = _alpha.getUnchecked(i);
       if (a < 1.0) {
-        return log(GammaDistribution.shape(a + 1.0).sample(random: rng)) +
+        return log(GammaDistribution(a + 1.0).sample(random: rng)) +
             log(nextOpenUnit(rng)) / a;
       }
       // coverage:ignore-start
-      return log(GammaDistribution.shape(a).sample(random: rng));
+      return log(GammaDistribution(a).sample(random: rng));
       // coverage:ignore-end
     }, growable: false);
     var maxLog = logGammas[0];

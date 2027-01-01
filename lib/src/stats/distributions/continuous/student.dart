@@ -184,7 +184,7 @@ final class StudentDistribution extends ContinuousDistribution {
   @override
   double sample({Random? random}) {
     const normal = NormalDistribution.standard();
-    final gamma = GammaDistribution.shape(0.5 * degreesOfFreedom);
+    final gamma = GammaDistribution(0.5 * degreesOfFreedom);
     return normal.sample(random: random) *
         sqrt(degreesOfFreedom / (2.0 * gamma.sample(random: random)));
   }

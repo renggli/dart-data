@@ -12,7 +12,8 @@ void main() {
 
   group('GeometricDistribution moments and bounds', () {
     test('parameters, bounds, and moments', () {
-      check(dist.p).equals(0.5);
+      check(dist.successProbability).equals(0.5);
+      check(dist.failureProbability).equals(0.5);
       check(dist.lowerBound).equals(0);
       check(dist.upperBound).equals(DataType.integer.safeMax);
       check(dist.isLowerBoundOpen).isFalse;
@@ -99,7 +100,7 @@ void main() {
 
     test('fit estimates MLE parameter and rejects invalid samples', () {
       final fitted = GeometricDistribution.fit(const [0, 1, 2]);
-      check(fitted.p).equals(0.5);
+      check(fitted.successProbability).equals(0.5);
 
       check(() => GeometricDistribution.fit(const [])).throws<ArgumentError>();
       check(() => GeometricDistribution.fit(const [-1, 2]))

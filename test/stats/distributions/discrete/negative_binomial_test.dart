@@ -10,9 +10,9 @@ void main() {
 
   group('NegativeBinomialDistribution moments and bounds', () {
     test('parameters, bounds, and moments', () {
-      check(dist.r).equals(2.0);
-      check(dist.p).equals(0.5);
-      check(dist.q).equals(0.5);
+      check(dist.failures).equals(2.0);
+      check(dist.successProbability).equals(0.5);
+      check(dist.failureProbability).equals(0.5);
       check(dist.lowerBound).equals(0);
       check(dist.upperBound).equals(DataType.integer.safeMax);
       check(dist.isLowerBoundOpen).isFalse;
@@ -78,23 +78,23 @@ void main() {
     test('fit handles both specified r and method-of-moments estimation', () {
       // Overdispersed samples (variance > mean) for method-of-moments fit.
       final momFit = NegativeBinomialDistribution.fit(const [0, 0, 1, 5, 10]);
-      check(momFit.r).isGreaterThan(0.0);
-      check(momFit.p).isGreaterThan(0.0);
-      check(momFit.p).isLessThan(1.0);
+      check(momFit.failures).isGreaterThan(0.0);
+      check(momFit.successProbability).isGreaterThan(0.0);
+      check(momFit.successProbability).isLessThan(1.0);
 
       // Underdispersed samples trigger variance <= mean fallback to r = 1.0.
       final underFit = NegativeBinomialDistribution.fit(const [1, 2, 3]);
-      check(underFit.r).equals(1.0);
-      check(underFit.p).isCloseTo(2.0 / 3.0, 1e-12);
+      check(underFit.failures).equals(1.0);
+      check(underFit.successProbability).isCloseTo(2.0 / 3.0, 1e-12);
 
       // Fixed r fit.
       final fixedFit = NegativeBinomialDistribution.fit(const [
         1,
         2,
         3,
-      ], r: 4.0);
-      check(fixedFit.r).equals(4.0);
-      check(fixedFit.p).isCloseTo(2.0 / 6.0, 1e-12);
+      ], failures: 4.0);
+      check(fixedFit.failures).equals(4.0);
+      check(fixedFit.successProbability).isCloseTo(2.0 / 6.0, 1e-12);
 
       check(() => NegativeBinomialDistribution.fit(const []))
           .throws<ArgumentError>();
@@ -102,12 +102,12 @@ void main() {
           .throws<ArgumentError>();
       check(() => NegativeBinomialDistribution.fit(const [0.5, 2]))
           .throws<ArgumentError>();
-      check(() => NegativeBinomialDistribution.fit(const [1, 2], r: 0))
+      check(() => NegativeBinomialDistribution.fit(const [1, 2], failures: 0))
           .throws<ArgumentError>();
 
       final zeroFit = NegativeBinomialDistribution.fit(const [0, 0]);
-      check(zeroFit.r).equals(1.0);
-      check(zeroFit.p).equals(1e-6);
+      check(zeroFit.failures).equals(1.0);
+      check(zeroFit.successProbability).equals(1e-6);
     });
 
     test('constructor validation', () {

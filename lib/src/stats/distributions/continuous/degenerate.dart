@@ -8,7 +8,7 @@ import '../errors.dart';
 import '../utils.dart';
 
 /// The Degenerate distribution, a continuous probability distribution that is
-/// certain to take the value [k].
+/// certain to take the value [value].
 ///
 /// See https://en.wikipedia.org/wiki/Degenerate_distribution.
 ///
@@ -18,57 +18,57 @@ import '../utils.dart';
 /// print(distribution.probability(5));  // 0.0
 /// ```
 final class DegenerateDistribution extends ContinuousDistribution {
-  /// A degenerate distribution with parameter [k].
-  new(this.k) {
-    if (!k.isFinite) {
-      throw ArgumentError.value(k, 'k', 'Parameter k must be finite');
+  /// A degenerate distribution concentrated at [value].
+  new(this.value) {
+    if (!value.isFinite) {
+      throw ArgumentError.value(value, 'value', 'Value must be finite');
     }
   }
 
-  /// A standard degenerate distribution with `k = 0`.
+  /// A standard degenerate distribution concentrated at `0`.
   const new standard() : this._(0.0);
 
-  const new _(this.k);
+  const new _(this.value);
 
   /// Fits a degenerate distribution to constant finite [samples].
   factory fit(Iterable<num> samples) {
     final list = extractValidatedSamples(samples, normalizeZero: true);
-    final value = list.first;
+    final point = list.first;
     for (var i = 1; i < list.length; i++) {
-      if (list[i] != value) {
+      if (list[i] != point) {
         throw ArgumentError.value(
           list[i],
           'samples',
-          'Degenerate samples must all be identical ($value)',
+          'Degenerate samples must all be identical ($point)',
         );
       }
     }
-    return DegenerateDistribution(value);
+    return DegenerateDistribution(point);
   }
 
-  /// The point mass value k.
-  final double k;
+  /// The point mass location value.
+  final double value;
 
   @override
-  double get lowerBound => k;
+  double get lowerBound => value;
 
   @override
   bool get isLowerBoundOpen => false;
 
   @override
-  double get upperBound => k;
+  double get upperBound => value;
 
   @override
   bool get isUpperBoundOpen => false;
 
   @override
-  double get mean => k;
+  double get mean => value;
 
   @override
-  double get median => k;
+  double get median => value;
 
   @override
-  double get mode => k;
+  double get mode => value;
 
   @override
   double get standardDeviation => 0;
@@ -83,45 +83,46 @@ final class DegenerateDistribution extends ContinuousDistribution {
   double get excessKurtosis => double.nan;
 
   @override
-  double probability(double x) => x.isNaN ? double.nan : (x == k ? 1.0 : 0.0);
+  double probability(double x) =>
+      x.isNaN ? double.nan : (x == value ? 1.0 : 0.0);
 
   @override
   double logProbability(double x) =>
-      x.isNaN ? double.nan : (x == k ? 0.0 : double.negativeInfinity);
+      x.isNaN ? double.nan : (x == value ? 0.0 : double.negativeInfinity);
 
   @override
   double cumulativeProbability(double x) =>
-      x.isNaN ? double.nan : (x < k ? 0.0 : 1.0);
+      x.isNaN ? double.nan : (x < value ? 0.0 : 1.0);
 
   @override
-  double survival(double x) => x.isNaN ? double.nan : (x < k ? 1.0 : 0.0);
+  double survival(double x) => x.isNaN ? double.nan : (x < value ? 1.0 : 0.0);
 
   @override
   double inverseCumulativeProbability(num probability) {
     InvalidProbabilityError.check(probability);
-    return k;
+    return value;
   }
 
   @override
   double inverseSurvival(num probability) {
     InvalidProbabilityError.check(probability);
-    return k;
+    return value;
   }
 
   @override
-  double sample({Random? random}) => k;
+  double sample({Random? random}) => value;
 
   @override
-  Iterable<double> samples({Random? random}) => repeat(k);
+  Iterable<double> samples({Random? random}) => repeat(value);
 
   @override
   bool operator ==(Object other) =>
-      other is DegenerateDistribution && k == other.k;
+      other is DegenerateDistribution && value == other.value;
 
   @override
-  int get hashCode => Object.hash(DegenerateDistribution, k);
+  int get hashCode => Object.hash(DegenerateDistribution, value);
 
   @override
   ObjectPrinter get toStringPrinter =>
-      super.toStringPrinter..addValue(k, name: 'k');
+      super.toStringPrinter..addValue(value, name: 'value');
 }
