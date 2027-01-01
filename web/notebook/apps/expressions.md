@@ -89,19 +89,24 @@ f := input(preset, label: 'f(x) or f(x, y)', simplify: false);
 dom := select(
   ['unknown', 'complex', 'real', 'positive', 'nonNegative', 'negative', 'nonPositive', 'nonZero', 'integer', 'even', 'odd'],
   labels: ['Unknown', 'Complex (ℂ)', 'Real (ℝ)', 'Positive (ℝ⁺)', 'Non-Negative (ℝ≥0)', 'Negative (ℝ⁻)', 'Non-Positive (ℝ≤0)', 'Non-Zero (≠0)', 'Integer (ℤ)', 'Even (2ℤ)', 'Odd (2ℤ+1)'],
-  default: 0,
+  default: match(
+    preset,
+    'sqrt(x^2) + abs(x)', 'positive',
+    '(-1)^x + cos(pi * x) + sin(pi * x)', 'even',
+    'unknown'
+  ),
   label: 'Domain for x'
 )
 ```
 
 ```math hide-code
-rel := input('', label: 'Constraint (e.g. x > 2)');
-x0 := input(0, label: 'Point x₀');
-a := input(-2, label: 'Lower bound a');
-b := input(2, label: 'Upper bound b');
-order := slider(1..8, default: 4, step: 1, label: 'Series order n');
-xmin := slider(-15..5, default: -3, step: 0.5, label: 'Plot min x');
-xmax := slider(-5..15, default: 3, step: 0.5, label: 'Plot max x')
+rel := input(match(preset, 'x * exp(x) - 2', 'x > 0', ''), label: 'Constraint (e.g. x > 2)');
+x0 := input(match(preset, '1 / (x * (x + 1))', 1, 'gamma(x)', 1, 0), label: 'Point x₀');
+a := input(match(preset, '1 / (x * (x + 1))', 1, 'gamma(x)', 1, 'root(x, 3) * exp(-x)', 0, 'lambertW(x)', 0, -2), label: 'Lower bound a');
+b := input(match(preset, '1 / (x * (x + 1))', 3, 'gamma(x)', 4, 'polylog(2, x)', 1, 2), label: 'Upper bound b');
+order := slider(1..8, default: match(preset, '(exp(x) - 1 - x - x^2 / 2) / x^3', 5, 4), step: 1, label: 'Series order n');
+xmin := slider(-15..5, default: match(preset, 'besselJ(0, x)', -10, 'exp(-x / 4) * cos(2 * x)', 0, 'lambertW(x)', -0.5, -3), step: 0.5, label: 'Plot min x');
+xmax := slider(-5..15, default: match(preset, 'besselJ(0, x)', 10, 'exp(-x / 4) * cos(2 * x)', 12, 'polylog(2, x)', 1, 3), step: 0.5, label: 'Plot max x')
 ```
 
 ```math hide-code hide-output

@@ -887,6 +887,99 @@ diff(sin(x), x)
     );
 
     test(
+      'expressions notebook preset resets all dependent controls while dom preserves custom f',
+      testOn: 'vm',
+      () {
+        final md = File('web/notebook/apps/expressions.md').readAsStringSync();
+        final d = WorkerDispatcher();
+        final imp = d.handle({
+          'id': 1,
+          'type': 'importMarkdown',
+          'markdown': md,
+        });
+        check(imp['ok']).equals(true);
+
+        final mathCells = d.document.cells.whereType<MathCell>().toList();
+        final cell1Uid = mathCells[0].uid;
+        final cell2Uid = mathCells[1].uid;
+
+        var reqId = 2;
+        void setCtrl(String uid, String key, Object? value) {
+          final res = d.handle({
+            'id': reqId++,
+            'type': 'updateControl',
+            'uid': uid,
+            'key': key,
+            'value': value,
+          });
+          check(res['ok']).equals(true);
+        }
+
+        // Customize f and every setting control.
+        setCtrl(cell1Uid, 'f', 'x^5 + 1');
+        setCtrl(cell1Uid, 'dom', 3); // positive
+        setCtrl(cell2Uid, 'rel', 'x > 5');
+        setCtrl(cell2Uid, 'x0', '2');
+        setCtrl(cell2Uid, 'a', '1');
+        setCtrl(cell2Uid, 'b', '7');
+        setCtrl(cell2Uid, 'order', 7);
+        setCtrl(cell2Uid, 'xmin', -10.0);
+        setCtrl(cell2Uid, 'xmax', 10.0);
+
+        check(d.document.env.variables['f']?.toCanonicalText())
+            .equals('1 + x ^ 5');
+        check(d.document.env.variables['dom']?.toCanonicalText())
+            .equals("'positive'");
+        check(d.document.env.variables['rel']?.toCanonicalText())
+            .equals('x > 5');
+        check(d.document.env.variables['x0']?.toCanonicalText()).equals('2');
+        check(d.document.env.variables['a']?.toCanonicalText()).equals('1');
+        check(d.document.env.variables['b']?.toCanonicalText()).equals('7');
+        check(d.document.env.variables['order']?.toCanonicalText()).equals('7');
+        check(d.document.env.variables['xmin']?.toCanonicalText())
+            .equals('-10');
+        check(d.document.env.variables['xmax']?.toCanonicalText()).equals('10');
+
+        // Editing dom alone must NOT reset custom f or cell 2 settings.
+        setCtrl(cell1Uid, 'dom', 2); // real
+        check(d.document.env.variables['f']?.toCanonicalText())
+            .equals('1 + x ^ 5');
+        check(d.document.env.variables['x0']?.toCanonicalText()).equals('2');
+
+        // Selecting preset 4 ('Domain-Aware Radical √(x²)') overrides all
+        // dependent controls to that preset's defaults.
+        setCtrl(cell1Uid, 'preset', 4);
+        check(d.document.env.variables['f']?.toCanonicalText())
+            .equals('abs(x) + sqrt(x ^ 2)');
+        check(d.document.env.variables['dom']?.toCanonicalText())
+            .equals("'positive'");
+        check(d.document.env.variables['rel']?.toCanonicalText()).equals("''");
+        check(d.document.env.variables['x0']?.toCanonicalText()).equals('0');
+        check(d.document.env.variables['a']?.toCanonicalText()).equals('-2');
+        check(d.document.env.variables['b']?.toCanonicalText()).equals('2');
+        check(d.document.env.variables['order']?.toCanonicalText()).equals('4');
+        check(d.document.env.variables['xmin']?.toCanonicalText()).equals('-3');
+        check(d.document.env.variables['xmax']?.toCanonicalText()).equals('3');
+
+        // Customize again, then switch to preset 1 ('Sophie Germain Quartic').
+        setCtrl(cell1Uid, 'f', 'cos(x)');
+        setCtrl(cell1Uid, 'dom', 8); // integer
+        setCtrl(cell2Uid, 'order', 6);
+        setCtrl(cell1Uid, 'preset', 1);
+        check(d.document.env.variables['f']?.toCanonicalText())
+            .equals('4 + x ^ 4');
+        check(d.document.env.variables['dom']?.toCanonicalText())
+            .equals("'unknown'");
+        check(d.document.env.variables['order']?.toCanonicalText()).equals('4');
+        final c1 = d.document.cellByUid(cell1Uid)! as MathCell;
+        final c2 = d.document.cellByUid(cell2Uid)! as MathCell;
+        check(c1.controlValues.containsKey('f')).isFalse;
+        check(c1.controlValues.containsKey('dom')).isFalse;
+        check(c2.controlValues).isEmpty;
+      },
+    );
+
+    test(
       'curated notebook mathematical identities simplify as advertised',
       testOn: 'vm',
       () {

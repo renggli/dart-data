@@ -148,100 +148,65 @@ final class WorkerDispatcher {
     final cell = document.cellByUid(uid);
     if (cell is! MathCell) return _deltaPayload(const {});
 
+    final prevValues = <String, CalcValue?>{
+      for (final s in cell.assignedSymbols) s: document.env.variables[s],
+    };
+
     if (value == null) {
       cell.controlValues.remove(key);
     } else {
       cell.controlValues[key] = value;
     }
 
-    final assumptionsChanged = _evaluateMathCell(cell);
+    final clearedKeys = <String>{};
+    final assumptionsChanged = _evaluateMathCell(
+      cell,
+      invalidatedSymbols: {key},
+      clearedControlKeys: clearedKeys,
+    );
+    final originChangedSymbols = <String>{
+      if (cell.assignedSymbols.contains(key)) key,
+      ...clearedKeys,
+      for (final s in cell.assignedSymbols)
+        if (document.env.variables[s] != prevValues[s]) s,
+    };
     final changedUids = _propagateDependents(
       origin: cell,
+      originChangedSymbols: originChangedSymbols,
       assumptionsChanged: assumptionsChanged,
     )..add(cell.uid);
     return _deltaPayload(changedUids);
   }
 
-  Map<String, String> _extractControlDefaults(CalcValue? value) {
-    final defaults = <String, String>{};
-    void visit(CalcValue? v) {
-      switch (v) {
-        case SliderValue(
-          :final key,
-          :final min,
-          :final max,
-          :final step,
-          :final defaultValue,
-          :final label,
-        ):
-          defaults[key] = 's|$min|$max|$step|$defaultValue|${label ?? ''}';
-        case InputValue(:final key, :final defaultSource):
-          defaults[key] = 'i|$defaultSource';
-        case SelectValue(:final key, :final defaultIndex, :final options):
-          final opts = [for (final o in options) o.toCanonicalText()]
-              .join('\u0000');
-          defaults[key] = 'sel|$defaultIndex|${options.length}|$opts';
-        case ToggleValue(:final key, :final defaultValue):
-          defaults[key] = 't|$defaultValue';
-        case ControlGroupValue(:final controls):
-          for (final ctrl in controls) {
-            visit(ctrl);
-          }
-        default:
-          break;
-      }
-    }
-
-    visit(value);
-    return defaults;
-  }
-
   bool _evaluateMathCell(
     MathCell cell, {
     bool forceApprox = false,
-    bool resetChangedDefaults = false,
+    Set<String> invalidatedSymbols = const {},
+    Set<int> invalidatedResults = const {},
+    Set<String>? clearedControlKeys,
   }) {
     final prevAssumptions = document.env.settings.toAssumptions();
     final prevCellVars = Map<String, VariableAssumption>.of(
       cell.assumedVariables,
     );
     final prevCellRels = List<Relational>.of(cell.assumedRelations);
-    final prevDefaults = resetChangedDefaults && cell.controlValues.isNotEmpty
-        ? _extractControlDefaults(cell.value)
-        : const <String, String>{};
+    final cleared = <String>{};
 
-    var res = _evaluator.evaluate(
+    final res = _evaluator.evaluate(
       cell.source,
       lookupResult: document.lookupResult,
       forceApprox: forceApprox,
       currentMathId: cell.id,
       controlOverrides: cell.controlValues,
+      invalidatedSymbols: invalidatedSymbols,
+      invalidatedResults: invalidatedResults,
+      clearedControlKeys: cleared,
     );
 
-    if (resetChangedDefaults && prevDefaults.isNotEmpty) {
-      final nextDefaults = _extractControlDefaults(res.value);
-      final staleKeys = <String>[];
-      for (final entry in nextDefaults.entries) {
-        final key = entry.key;
-        if (!cell.controlValues.containsKey(key)) continue;
-        final prevFingerprint = prevDefaults[key];
-        if (prevFingerprint != null && prevFingerprint != entry.value) {
-          staleKeys.add(key);
-        }
-      }
-      if (staleKeys.isNotEmpty) {
-        for (final key in staleKeys) {
-          cell.controlValues.remove(key);
-        }
-        res = _evaluator.evaluate(
-          cell.source,
-          lookupResult: document.lookupResult,
-          forceApprox: forceApprox,
-          currentMathId: cell.id,
-          controlOverrides: cell.controlValues,
-        );
-      }
+    for (final k in cleared) {
+      cell.controlValues.remove(k);
     }
+    clearedControlKeys?.addAll(cleared);
 
     cell
       ..value = res.value
@@ -377,6 +342,7 @@ final class WorkerDispatcher {
   /// Returns the set of cell UIDs modified during propagation.
   Set<String> _propagateDependents({
     MathCell? origin,
+    Set<String>? originChangedSymbols,
     Set<String> extraChangedSymbols = const {},
     Set<int> extraChangedResults = const {},
     bool assumptionsChanged = false,
@@ -385,8 +351,12 @@ final class WorkerDispatcher {
     final changedResults = <int>{...extraChangedResults, ?origin?.id};
     final changedSymbols = <String>{
       ...extraChangedSymbols,
-      ...?origin?.assignedSymbols,
-      ...?origin?.definedFunctions,
+      if (originChangedSymbols != null)
+        ...originChangedSymbols
+      else ...{
+        ...?origin?.assignedSymbols,
+        ...?origin?.definedFunctions,
+      },
     };
 
     final mathCells = <MathCell>[
@@ -464,8 +434,22 @@ final class WorkerDispatcher {
 
     if (origin != null) {
       if (selfCycleOrigin) enqueue(origin.uid);
-      for (final nextUid in consumersOf[origin.uid]!) {
-        if (nextUid != origin.uid) enqueue(nextUid);
+      if (originChangedSymbols != null) {
+        final cellByUidForSeed = <String, MathCell>{
+          for (final c in mathCells) c.uid: c,
+        };
+        for (final nextUid in consumersOf[origin.uid]!) {
+          if (nextUid == origin.uid) continue;
+          final v = cellByUidForSeed[nextUid]!;
+          if (v.referencedResults.contains(origin.id) ||
+              v.referencedSymbols.any(originChangedSymbols.contains)) {
+            enqueue(nextUid);
+          }
+        }
+      } else {
+        for (final nextUid in consumersOf[origin.uid]!) {
+          if (nextUid != origin.uid) enqueue(nextUid);
+        }
       }
     }
     if (extraChangedSymbols.isNotEmpty || extraChangedResults.isNotEmpty) {
@@ -531,7 +515,8 @@ final class WorkerDispatcher {
         final prevDefined = Set<String>.of(cell.definedFunctions);
         final cellAssumedChanged = _evaluateMathCell(
           cell,
-          resetChangedDefaults: true,
+          invalidatedSymbols: changedSymbols,
+          invalidatedResults: changedResults,
         );
         changedResults.add(cell.id);
         changedSymbols

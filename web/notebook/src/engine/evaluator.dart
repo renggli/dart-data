@@ -119,6 +119,9 @@ final class NotebookEvaluator implements EvaluatorContext {
     bool forceApprox = false,
     int? currentMathId,
     Map<String, Object?> controlOverrides = const {},
+    Set<String> invalidatedSymbols = const {},
+    Set<int> invalidatedResults = const {},
+    Set<String>? clearedControlKeys,
   }) {
     final trimmed = source.trim();
     if (trimmed.isEmpty) {
@@ -127,15 +130,29 @@ final class NotebookEvaluator implements EvaluatorContext {
 
     final referencedResults = <int>{};
     final referencedSymbols = <String>{};
+    final dirtySymbols = Set<String>.of(invalidatedSymbols);
+    final dirtyResults = Set<int>.of(invalidatedResults);
+    Set<int>? activeStmtResults;
     final assumedVariables = <String, VariableAssumption>{};
     final assumedRelations = <Relational>[];
     var preserveForm = false;
+
+    CalcValue runWithStmtResults(Set<int> bucket, CalcValue Function() body) {
+      final prev = activeStmtResults;
+      activeStmtResults = bucket;
+      try {
+        return body();
+      } finally {
+        activeStmtResults = prev;
+      }
+    }
 
     CalcValue resolveRef(int index, int offset) {
       final targetId = index < 0 && currentMathId != null
           ? currentMathId + index
           : index;
       referencedResults.add(targetId);
+      activeStmtResults?.add(targetId);
       final raw = lookupResult?.call(targetId);
       if (raw == null) {
         throw ArgumentBindingException(
@@ -182,6 +199,10 @@ final class NotebookEvaluator implements EvaluatorContext {
         onPreserveForm: () => preserveForm = true,
         controlOverrides: controlOverrides,
         nextControlKey: () => 'ctrl-${controlCounter++}',
+        dirtySymbols: dirtySymbols,
+        dirtyResults: dirtyResults,
+        clearedControlKeys: clearedControlKeys,
+        runWithStmtResults: runWithStmtResults,
       );
 
       var val = result.value;
@@ -234,21 +255,39 @@ final class NotebookEvaluator implements EvaluatorContext {
     required void Function() onPreserveForm,
     required Map<String, Object?> controlOverrides,
     required String Function() nextControlKey,
+    required Set<String> dirtySymbols,
+    required Set<int> dirtyResults,
+    required Set<String>? clearedControlKeys,
+    required CalcValue Function(Set<int> bucket, CalcValue Function() body)
+    runWithStmtResults,
     Map<String, CalcValue> localScope = const {},
   }) {
     switch (stmt) {
       case AssignmentStatement(:final name, :final value):
         var rhsPreserveForm = false;
-        final evaluated = _evalNode(
-          value,
-          resolveRef: resolveRef,
-          referencedSymbols: referencedSymbols,
-          onPreserveForm: () {
-            rhsPreserveForm = true;
-            onPreserveForm();
-          },
-          localScope: localScope,
-        );
+        final stmtSymbols = <String>{};
+        final stmtResults = <int>{};
+        final CalcValue evaluated;
+        try {
+          evaluated = runWithStmtResults(
+            stmtResults,
+            () => _evalNode(
+              value,
+              resolveRef: resolveRef,
+              referencedSymbols: stmtSymbols,
+              onPreserveForm: () {
+                rhsPreserveForm = true;
+                onPreserveForm();
+              },
+              localScope: localScope,
+            ),
+          );
+        } finally {
+          referencedSymbols.addAll(stmtSymbols);
+        }
+        final dependsOnInvalidated =
+            stmtSymbols.any(dirtySymbols.contains) ||
+            stmtResults.any(dirtyResults.contains);
         if (evaluated is ControlValue) {
           final bound = _bindControl(
             evaluated,
@@ -258,14 +297,23 @@ final class NotebookEvaluator implements EvaluatorContext {
             resolveRef: resolveRef,
             referencedSymbols: referencedSymbols,
             onPreserveForm: onPreserveForm,
-            controlOverrides: controlOverrides,
+            controlOverrides: dependsOnInvalidated
+                ? const {}
+                : controlOverrides,
           );
+          if (dependsOnInvalidated) {
+            clearedControlKeys?.add(name);
+            dirtySymbols.add(name);
+          }
           env.variables[name] = bound.unwrapped;
           return (
             value: bound,
             assignedSymbols: {name},
             definedFunctions: const {},
           );
+        }
+        if (dependsOnInvalidated) {
+          dirtySymbols.add(name);
         }
         final simplified =
             (!rhsPreserveForm &&
@@ -296,24 +344,43 @@ final class NotebookEvaluator implements EvaluatorContext {
         );
 
       case EvalStatement(:final node):
-        var val = _evalNode(
-          node,
-          resolveRef: resolveRef,
-          referencedSymbols: referencedSymbols,
-          onPreserveForm: onPreserveForm,
-          localScope: localScope,
-        );
+        final stmtSymbols = <String>{};
+        final stmtResults = <int>{};
+        CalcValue val;
+        try {
+          val = runWithStmtResults(
+            stmtResults,
+            () => _evalNode(
+              node,
+              resolveRef: resolveRef,
+              referencedSymbols: stmtSymbols,
+              onPreserveForm: onPreserveForm,
+              localScope: localScope,
+            ),
+          );
+        } finally {
+          referencedSymbols.addAll(stmtSymbols);
+        }
         if (val is ControlValue) {
+          final key = nextControlKey();
+          final dependsOnInvalidated =
+              stmtSymbols.any(dirtySymbols.contains) ||
+              stmtResults.any(dirtyResults.contains);
           val = _bindControl(
             val,
-            key: nextControlKey(),
+            key: key,
             symbol: null,
             grammar: grammar,
             resolveRef: resolveRef,
             referencedSymbols: referencedSymbols,
             onPreserveForm: onPreserveForm,
-            controlOverrides: controlOverrides,
+            controlOverrides: dependsOnInvalidated
+                ? const {}
+                : controlOverrides,
           );
+          if (dependsOnInvalidated) {
+            clearedControlKeys?.add(key);
+          }
         }
         return (
           value: val,
@@ -335,6 +402,10 @@ final class NotebookEvaluator implements EvaluatorContext {
             onPreserveForm: onPreserveForm,
             controlOverrides: controlOverrides,
             nextControlKey: nextControlKey,
+            dirtySymbols: dirtySymbols,
+            dirtyResults: dirtyResults,
+            clearedControlKeys: clearedControlKeys,
+            runWithStmtResults: runWithStmtResults,
             localScope: localScope,
           );
           assigned.addAll(res.assignedSymbols);

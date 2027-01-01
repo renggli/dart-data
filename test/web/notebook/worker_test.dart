@@ -823,6 +823,151 @@ kept := input(1 + unrelated, label: 'Kept')
       check(d.document.env.variables['kept']?.toCanonicalText()).equals('99');
     });
 
+    test('resets same-cell, transitive, and identical-default dependent controls when upstream control changes', () {
+      final d = WorkerDispatcher();
+      d.handle({
+        'id': 1,
+        'type': 'importMarkdown',
+        'markdown': '''
+```math
+preset := select(['alpha', 'beta', 'gamma'], default: 0);
+f := input(preset, label: 'f', simplify: false);
+dom := select(
+  ['unknown', 'positive', 'even'],
+  default: match(preset, 'beta', 'positive', 'unknown'),
+  label: 'dom'
+)
+```
+
+```math
+x0 := input(match(preset, 'beta', 5, 0), label: 'x0')
+```
+
+```math
+tSrc := select(['one', 'two'], default: 0);
+cfg := match(tSrc, 'one', 'x', 'y');
+tOut := input(cfg, label: 'tOut')
+```
+
+```math
+fam := select(['laplace', 'logistic'], default: 0)
+```
+
+```math
+p1 := match(
+  fam,
+  'laplace', slider(-10..10, default: 0, label: 'Location'),
+  'logistic', slider(-10..10, default: 0, label: 'Location'),
+  0
+)
+```
+''',
+      });
+      final cell1Uid = d.document.cells[0].uid;
+      final cell2Uid = d.document.cells[1].uid;
+      final cell3Uid = d.document.cells[2].uid;
+      final famUid = d.document.cells[3].uid;
+      final p1Uid = d.document.cells[4].uid;
+
+      // Same-cell independent controls preserve each other's overrides,
+      // and editing f does not reset downstream x0 that depends only on preset.
+      d.handle({
+        'id': 2,
+        'type': 'updateControl',
+        'uid': cell1Uid,
+        'key': 'f',
+        'value': 'x^3',
+      });
+      d.handle({
+        'id': 3,
+        'type': 'updateControl',
+        'uid': cell2Uid,
+        'key': 'x0',
+        'value': '9',
+      });
+      d.handle({
+        'id': 4,
+        'type': 'updateControl',
+        'uid': cell1Uid,
+        'key': 'dom',
+        'value': 2,
+      });
+      check(d.document.env.variables['f']?.toCanonicalText()).equals('x ^ 3');
+      check(d.document.env.variables['dom']?.toCanonicalText())
+          .equals("'even'");
+      check(d.document.env.variables['x0']?.toCanonicalText()).equals('9');
+
+      // Editing f preserves dom override.
+      d.handle({
+        'id': 5,
+        'type': 'updateControl',
+        'uid': cell1Uid,
+        'key': 'f',
+        'value': 'x^4',
+      });
+      check(d.document.env.variables['dom']?.toCanonicalText())
+          .equals("'even'");
+      check(d.document.env.variables['x0']?.toCanonicalText()).equals('9');
+
+      // Changing preset overrides BOTH same-cell dependents (f, dom) and
+      // downstream dependent (x0), including when the new default is 'unknown'.
+      d.handle({
+        'id': 6,
+        'type': 'updateControl',
+        'uid': cell1Uid,
+        'key': 'preset',
+        'value': 2,
+      });
+      check(d.document.env.variables['f']?.toCanonicalText()).equals('gamma');
+      check(d.document.env.variables['dom']?.toCanonicalText())
+          .equals("'unknown'");
+      check(d.document.env.variables['x0']?.toCanonicalText()).equals('0');
+      final cell1 = d.document.cellByUid(cell1Uid)! as MathCell;
+      check(cell1.controlValues.containsKey('f')).isFalse;
+      check(cell1.controlValues.containsKey('dom')).isFalse;
+      final cell2 = d.document.cellByUid(cell2Uid)! as MathCell;
+      check(cell2.controlValues.containsKey('x0')).isFalse;
+
+      // Transitive same-cell intermediate variable resets dependent control.
+      d.handle({
+        'id': 7,
+        'type': 'updateControl',
+        'uid': cell3Uid,
+        'key': 'tOut',
+        'value': 'z',
+      });
+      check(d.document.env.variables['tOut']?.toCanonicalText()).equals('z');
+      d.handle({
+        'id': 8,
+        'type': 'updateControl',
+        'uid': cell3Uid,
+        'key': 'tSrc',
+        'value': 1,
+      });
+      check(d.document.env.variables['tOut']?.toCanonicalText()).equals('y');
+
+      // Cross-cell slider with identical bounds/default/label still resets on
+      // upstream selector change.
+      d.handle({
+        'id': 9,
+        'type': 'updateControl',
+        'uid': p1Uid,
+        'key': 'p1',
+        'value': 6.0,
+      });
+      check(d.document.env.variables['p1']?.toCanonicalText()).equals('6');
+      d.handle({
+        'id': 10,
+        'type': 'updateControl',
+        'uid': famUid,
+        'key': 'fam',
+        'value': 1,
+      });
+      check(d.document.env.variables['p1']?.toCanonicalText()).equals('0');
+      final p1Cell = d.document.cellByUid(p1Uid)! as MathCell;
+      check(p1Cell.controlValues.containsKey('p1')).isFalse;
+    });
+
     test(
       'updateCellFlags toggles hideCode/hideOutput/pinned with Undo/Redo',
       () {
