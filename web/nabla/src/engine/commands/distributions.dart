@@ -1463,13 +1463,8 @@ CalcValue evalDistributionFit(
     }(),
     'CategoricalDistribution' => () {
       final d = CategoricalDistribution.fit(ints());
-      final probs = Vector<Expr>.generate(
-        d.probabilities.length,
-        (i) => RealNumber.fromDouble(d.probabilities[i]),
-        type: exprDataType,
-      );
       return DistributionValue(DistributionKind.categorical, [
-        VectorValue(probs),
+        VectorValue(doubleListToExprVector(d.probabilities)),
       ]);
     }(),
     'RademacherDistribution' => () {
@@ -1478,24 +1473,14 @@ CalcValue evalDistributionFit(
     }(),
     'DirichletDistribution' => () {
       final d = DirichletDistribution.fit(vectors());
-      final alpha = Vector<Expr>.generate(
-        d.alpha.length,
-        (i) => RealNumber.fromDouble(d.alpha[i]),
-        type: exprDataType,
-      );
       return DistributionValue(DistributionKind.dirichlet, [
-        VectorValue(alpha),
+        VectorValue(doubleVectorToExpr(d.alpha)),
       ]);
     }(),
     'MultivariateNormalDistribution' => () {
       final d = MultivariateNormalDistribution.fit(vectors());
-      final meanVec = Vector<Expr>.generate(
-        d.mean.length,
-        (i) => RealNumber.fromDouble(d.mean[i]),
-        type: exprDataType,
-      );
       return DistributionValue(DistributionKind.multivariateNormal, [
-        VectorValue(meanVec),
+        VectorValue(doubleVectorToExpr(d.mean)),
         MatrixValue(doubleMatrixToExpr(d.covariance)),
       ]);
     }(),
