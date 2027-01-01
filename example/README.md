@@ -123,9 +123,6 @@ dart run example/symbolic_demo.dart
 
 Standard datasets formatted as CSV files for exploring columnar DataFrames, relational operations, and statistical pipelines:
 
-- `cars.csv`: Multi-attribute vehicle specifications, horsepower, weight, acceleration, and fuel economy.
-- `cereal.csv`: Nutritional contents, calories, vitamins, sugars, and consumer ratings for breakfast cereals.
-- `countries.csv`: Global demographic, economic, and geographic indicators across countries.
 - `iris.csv`: Morphological measurements (sepal and petal length/width) across Iris flower species.
 - `tips.csv`: Food server tips, total bills, party sizes, and dining metadata.
 
