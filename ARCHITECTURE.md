@@ -213,7 +213,7 @@ This document describes the achieved architecture across all subsystems of `pack
     - `minres`: Preconditioned Minimal Residual Lanczos solver with Givens QR updates for symmetric indefinite square systems (enforces SPD preconditioner).
     - `lsqr`: Matrix-free Golub-Kahan bidiagonalization least-squares solver for rectangular `min ||A * x - b||_2^2 + lambda^2 ||x||_2^2` with `damping` parameter `lambda` and right preconditioning.
   - **Matrix-Free Sparse Eigensolver & Truncated SVD (`lib/src/linear/solvers/sparse_eigen.dart`)**:
-    - `sparseEigen(operator, {count, target, symmetric, ...})`: Computes `count` extreme eigenvalues and eigenvectors (`EigenTarget.largestMagnitude`, `largestReal`, `smallestReal`, `largestAlgebraic`, `smallestAlgebraic`) over any `LinearOperator<double>` via thick-restart Lanczos (symmetric) or Implicitly Restarted Arnoldi (nonsymmetric), returning `SparseEigenResult`.
+    - `sparseEigen(operator, {count, target, symmetric, ...})`: Computes `count` extreme eigenvalues and eigenvectors (`EigenTarget.largestMagnitude`, `smallestMagnitude`, `largestReal`, `smallestReal`) over any `LinearOperator<double>` via thick-restart Lanczos (symmetric) or Implicitly Restarted Arnoldi (nonsymmetric), returning `SparseEigenResult`.
     - `truncatedSvd(operator, {count, ...})`: Computes `count` largest singular triplets of any rectangular `LinearOperator<double>` via Baglama-Reichel thick-restart Golub-Kahan-Lanczos bidiagonalization (IRLBA), returning `TruncatedSvdResult`.
   - Iterative solvers consume any `LinearOperator<T>`, executing without forming or modifying matrix entries.
 
@@ -561,7 +561,7 @@ This document describes the achieved architecture across all subsystems of `pack
 - **Implementation & Constraints**:
   - `oneSampleTTest`: Single-pass Welford Student's t-test comparing sample mean against hypothesized value.
   - `twoSampleTTest`: Two-sample t-test supporting Student's pooled variance and Welch's t-test for unequal variances with overflow-safe Satterthwaite degrees of freedom.
-  - `pairedTTest`: Paired-difference t-test supporting hypothesized difference `mu0`.
+  - `pairedTTest`: Paired-difference t-test supporting hypothesized `difference`.
   - `oneWayAnovaTest`: One-way Analysis of Variance testing equality of two or more group means, reporting both numerator and denominator degrees of freedom.
   - `kruskalWallisTest`: Non-parametric k-sample rank test with tie correction against `χ²(k - 1)`.
   - `chiSquaredTest` and `chiSquaredContingencyTest`: Goodness-of-fit and contingency table test of independence with optional Yates' continuity correction for `2 x 2` tables.

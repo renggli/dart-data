@@ -220,9 +220,17 @@ void main() {
         check(syntax.parse('limit(x + i, i, 0)'))
             .equals(Limit(x + const Variable('i'), 'i', IntegerNumber.zero));
         check(() => syntax.parse('derivative(x, x, 0)'))
-            .throws<FormatException>();
-        check(() => syntax.parse('derivative(x, 2)')).throws<FormatException>();
-        check(() => syntax.parse('derivative(x)')).throws<FormatException>();
+            .throws<FormatException>()
+            .has('message', (e) => e.message)
+            .contains('derivative order');
+        check(() => syntax.parse('derivative(x, 2)'))
+            .throws<FormatException>()
+            .has('message', (e) => e.message)
+            .contains('derivative second argument');
+        check(() => syntax.parse('derivative(x)'))
+            .throws<FormatException>()
+            .has('message', (e) => e.message)
+            .contains('derivative requires');
 
         check(syntax.parse('limit(x, x, 0)'))
             .equals(Limit(x, 'x', IntegerNumber.zero));

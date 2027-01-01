@@ -151,11 +151,10 @@ void main() {
         0x1D,
         0x00,
         0x00, // last=1, compressed block (type=2), size=3 => (3<<3)|(2<<1)|1=29
-        0x41, // RLE literals: litType=1, sizeFormat=0, regenSize=4 => (4<<3)|1 = 33 -> wait: (4<<3)|1=0x21
+        0x21, // RLE literals: litType=1, sizeFormat=0, regenSize=4 => (4<<3)|1
         0x5A, // byte 'Z'
         0x00, // numSeq = 0
       ]);
-      rleZeroSeq[9] = 0x21; // (4 << 3) | 1
       check(utf8.decode(zstdDecompress(rleZeroSeq))).equals('ZZZZ');
     });
 

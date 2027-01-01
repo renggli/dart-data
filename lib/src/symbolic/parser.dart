@@ -816,28 +816,28 @@ final class ExprSyntax {
         return Derivative(_unbindConstant(expr, v, vName), vName);
       }
       throw FormatException(
-        'diff second argument must be a variable identifier, got: $v',
+        'derivative second argument must be a variable identifier, got: $v',
       );
     }
     if (args case [final expr, final v, final orderExpr]) {
       final vName = _asVariableName(v);
       if (vName == null) {
         throw FormatException(
-          'diff second argument must be a variable identifier, got: $v',
+          'derivative second argument must be a variable identifier, got: $v',
         );
       }
       if (orderExpr case IntegerNumber(asInt: final order?) when order >= 1) {
         return Derivative(_unbindConstant(expr, v, vName), vName, order: order);
       }
       throw FormatException(
-        'diff order must be a positive integer, got: $orderExpr',
+        'derivative order must be a positive integer, got: $orderExpr',
       );
     }
     if (args case [final expr, final v, final orderExpr, final point]) {
       final vName = _asVariableName(v);
       if (vName == null) {
         throw FormatException(
-          'diff second argument must be a variable identifier, got: $v',
+          'derivative second argument must be a variable identifier, got: $v',
         );
       }
       if (orderExpr case IntegerNumber(asInt: final order?) when order >= 1) {
@@ -849,11 +849,11 @@ final class ExprSyntax {
         );
       }
       throw FormatException(
-        'diff order must be a positive integer, got: $orderExpr',
+        'derivative order must be a positive integer, got: $orderExpr',
       );
     }
     throw FormatException(
-      'diff requires 2, 3, or 4 arguments, got ${args.length}',
+      'derivative requires 2, 3, or 4 arguments, got ${args.length}',
     );
   }
 
