@@ -151,7 +151,9 @@ ${body.toString().trimRight()}
           }
           if (showOutput) {
             if (value is PlotValue) {
-              buf.writeln('\\textit{Plot: }\\verb|${value.toCanonicalText()}|');
+              buf.writeln(
+                '\\textit{Plot: }\\texttt{${escapeLatexText(value.toCanonicalText())}}',
+              );
             } else if (value is ErrorValue) {
               buf.writeln('\\textit{Error: ${escapeLatexText(value.message)}}');
             } else {

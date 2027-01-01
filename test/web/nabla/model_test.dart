@@ -1289,6 +1289,22 @@ autoSimplify: false
       },
     );
 
+    test('escapes PlotValue canonical text in LaTeX without breaking on pipe characters', () {
+      final doc = NotebookDocument();
+      final cell = doc.insertMathCell("plot([plot(sin(x), label: 'a | b_1')])");
+      cell.value = const PlotValue(
+        plotKind: PlotKind.layered2d,
+        expressions: [],
+        variable: 'x',
+        minX: -1,
+        maxX: 1,
+        layers: [PlotLayer(kind: PlotLayerKind.curve, label: 'a | b_1')],
+      );
+      final tex = NotebookExporter.toLatex(doc);
+      check(tex).contains(r'\textit{Plot: }\texttt{plot([a | b\_1])}');
+      check(tex.contains(r'\verb|')).isFalse;
+    });
+
     test('detects floating-point complex numbers in CalcValue.isExact', () {
       check(
         ExprValue(ComplexNumber(const RealNumber(1.5), const RealNumber(2.5)))
