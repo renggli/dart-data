@@ -169,12 +169,16 @@ final class MarkdownRenderer {
     return '<a href="${escapeHtml(sanitized.href)}" target="_blank" rel="noopener noreferrer" class="nb-link nb-link-external"$titleAttr>$labelHtml</a>';
   }
 
-  static String _renderInterpolation(
+  /// Computes the rendered attributes and inner HTML for a single `{{target}}`
+  /// interpolation span so mounted views can patch it in-place without
+  /// rebuilding surrounding Markdown DOM.
+  static ({String className, String? copyText, String title, String innerHtml})
+  formatInterpolation(
     String target,
-    NotebookDocument doc,
+    NotebookDocument doc, {
     CommandRegistry? registry,
     Map<String, CalcValue>? precomputed,
-  ) {
+  }) {
     final val = precomputed != null
         ? precomputed[target]
         : NotebookEvaluator.evaluateInterpolation(
@@ -183,13 +187,45 @@ final class MarkdownRenderer {
             registry: registry,
           );
     if (val is ErrorValue) {
-      return '<span class="nb-interp nb-interp-missing" title="${escapeHtml(val.message)}">{{${escapeHtml(target)}}}</span>';
+      return (
+        className: 'nb-interp nb-interp-missing',
+        copyText: null,
+        title: val.message,
+        innerHtml: '{{${escapeHtml(target)}}}',
+      );
     }
     if (val == null) {
-      return '<span class="nb-interp nb-interp-missing" title="Unresolved: ${escapeHtml(target)}">{{${escapeHtml(target)}}}</span>';
+      return (
+        className: 'nb-interp nb-interp-missing',
+        copyText: null,
+        title: 'Unresolved: $target',
+        innerHtml: '{{${escapeHtml(target)}}}',
+      );
     }
-    final copyText = val.toCanonicalText();
-    return '<span class="nb-interp" data-nb-copy="${escapeHtml(copyText)}" title="Click to copy · ${escapeHtml(target)}">${formatDisplayMathMl(val, display: false).mathMl}</span>';
+    return (
+      className: 'nb-interp',
+      copyText: val.toCanonicalText(),
+      title: 'Click to copy · $target',
+      innerHtml: formatDisplayMathMl(val, display: false).mathMl,
+    );
+  }
+
+  static String _renderInterpolation(
+    String target,
+    NotebookDocument doc,
+    CommandRegistry? registry,
+    Map<String, CalcValue>? precomputed,
+  ) {
+    final part = formatInterpolation(
+      target,
+      doc,
+      registry: registry,
+      precomputed: precomputed,
+    );
+    final copyAttr = part.copyText == null
+        ? ''
+        : ' data-nb-copy="${escapeHtml(part.copyText!)}"';
+    return '<span class="${part.className}" data-nb-interp="${escapeHtml(target)}"$copyAttr title="${escapeHtml(part.title)}">${part.innerHtml}</span>';
   }
 
   static String _renderMathMl(String exprText, {required bool display}) {

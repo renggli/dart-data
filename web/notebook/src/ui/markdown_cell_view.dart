@@ -5,6 +5,7 @@ import 'package:web/web.dart' as web;
 import '../../../shared/utils.dart';
 import '../engine/commands.dart';
 import '../model/notebook.dart';
+import '../model/value.dart';
 import 'cell_menu.dart';
 import 'code_editor.dart';
 import 'icons.dart';
@@ -52,8 +53,12 @@ final class MarkdownCellView {
   late final CellActionMenu _menu;
   late final web.HTMLDivElement _contentSlot;
   CodeEditor? _editor;
+  web.HTMLDivElement? _prose;
   String? _renderedSource;
   String? _renderedHtml;
+  Map<String, int>? _renderedSlugCounts;
+  bool _hasCodeBlocks = false;
+  List<_InterpSlot> _interpSlots = const [];
 
   /// Latest edited source text (falling back to persisted `cell.source`).
   String get currentSource => _editor?.value ?? cell.source;
@@ -92,20 +97,30 @@ final class MarkdownCellView {
     document = nextDoc;
     root.classList.toggle('stale', cell.stale);
     if (isEditing) return;
+    final nextSlugCounts = MarkdownRenderer.computeHeadingSlugCountsBefore(
+      document,
+      cell.uid,
+    );
+    if (_renderedSource == cell.source &&
+        _prose != null &&
+        !_hasCodeBlocks &&
+        _sameSlugCounts(_renderedSlugCounts, nextSlugCounts)) {
+      if (_interpSlots.isEmpty) return;
+      _patchInterpolations();
+      return;
+    }
     final nextHtml = MarkdownRenderer.renderToHtml(
       cell.source,
       document,
       registry: registry,
       precomputed: cell.interpolatedValues,
-      headingSlugCounts: MarkdownRenderer.computeHeadingSlugCountsBefore(
-        document,
-        cell.uid,
-      ),
+      headingSlugCounts: nextSlugCounts,
     );
     if (_renderedSource == cell.source && _renderedHtml == nextHtml) {
+      _renderedSlugCounts = nextSlugCounts;
       return;
     }
-    _mountProse(nextHtml);
+    _mountProse(nextHtml, slugCounts: nextSlugCounts, usesPrecomputed: true);
   }
 
   void dispose() => _menu.dispose();
@@ -139,7 +154,11 @@ final class MarkdownCellView {
     _editor = null;
 
     if (isEditing) {
+      _prose = null;
       _renderedHtml = null;
+      _renderedSlugCounts = null;
+      _hasCodeBlocks = false;
+      _interpSlots = const [];
       final editor = CodeEditor(
         mode: CodeEditorMode.markdown,
         registry: registry,
@@ -154,25 +173,57 @@ final class MarkdownCellView {
       _contentSlot.append(editor.root);
     } else {
       final sourceToRender = previewSource ?? cell.source;
+      final slugCounts = MarkdownRenderer.computeHeadingSlugCountsBefore(
+        document,
+        cell.uid,
+      );
       final html = MarkdownRenderer.renderToHtml(
         sourceToRender,
         document,
         registry: registry,
         precomputed: previewSource == null ? cell.interpolatedValues : null,
-        headingSlugCounts: MarkdownRenderer.computeHeadingSlugCountsBefore(
-          document,
-          cell.uid,
-        ),
+        headingSlugCounts: slugCounts,
       );
-      _mountProse(html, renderedSource: sourceToRender);
+      _mountProse(
+        html,
+        renderedSource: sourceToRender,
+        slugCounts: slugCounts,
+        usesPrecomputed: previewSource == null,
+      );
     }
   }
 
-  void _mountProse(String html, {String? renderedSource}) {
+  void _mountProse(
+    String html, {
+    String? renderedSource,
+    required Map<String, int> slugCounts,
+    required bool usesPrecomputed,
+  }) {
     _renderedSource = renderedSource ?? cell.source;
     _renderedHtml = html;
+    _renderedSlugCounts = slugCounts;
     _contentSlot.innerHTML = ''.toJS;
     final prose = createDiv(className: 'nb-md-prose')..innerHTML = html.toJS;
+    _prose = prose;
+    _hasCodeBlocks = prose.querySelector('.nb-md-code') != null;
+    final nodes = prose.querySelectorAll('span.nb-interp[data-nb-interp]');
+    final slots = <_InterpSlot>[];
+    for (var i = 0; i < nodes.length; i++) {
+      final node = nodes.item(i);
+      if (node == null || !node.isA<web.HTMLSpanElement>()) continue;
+      final el = node as web.HTMLSpanElement;
+      final target = el.getAttribute('data-nb-interp');
+      if (target == null) continue;
+      slots.add(
+        _InterpSlot(
+          el: el,
+          target: target,
+          lastValue: usesPrecomputed ? cell.interpolatedValues[target] : null,
+          hasValue: usesPrecomputed,
+        ),
+      );
+    }
+    _interpSlots = slots;
     prose.onclick = ((web.MouseEvent e) {
       final target = e.target;
       if (target.isA<web.Element>()) {
@@ -244,4 +295,51 @@ final class MarkdownCellView {
       ..append(_menu.popup);
     return wrap;
   }
+
+  void _patchInterpolations() {
+    for (final slot in _interpSlots) {
+      final nextVal = cell.interpolatedValues[slot.target];
+      if (slot.hasValue && slot.lastValue == nextVal) continue;
+      final part = MarkdownRenderer.formatInterpolation(
+        slot.target,
+        document,
+        registry: registry,
+        precomputed: cell.interpolatedValues,
+      );
+      slot.el
+        ..className = part.className
+        ..title = part.title;
+      if (part.copyText == null) {
+        slot.el.removeAttribute('data-nb-copy');
+      } else {
+        slot.el.setAttribute('data-nb-copy', part.copyText!);
+      }
+      slot.el.innerHTML = part.innerHtml.toJS;
+      slot
+        ..lastValue = nextVal
+        ..hasValue = true;
+    }
+  }
+
+  static bool _sameSlugCounts(Map<String, int>? a, Map<String, int> b) {
+    if (a == null || a.length != b.length) return false;
+    for (final entry in b.entries) {
+      if (a[entry.key] != entry.value) return false;
+    }
+    return true;
+  }
+}
+
+final class _InterpSlot {
+  new({
+    required this.el,
+    required this.target,
+    required this.lastValue,
+    required this.hasValue,
+  });
+
+  final web.HTMLSpanElement el;
+  final String target;
+  CalcValue? lastValue;
+  bool hasValue;
 }

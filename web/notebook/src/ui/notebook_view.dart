@@ -24,6 +24,7 @@ final class NotebookView {
   new(this.client, {this.onFocusChanged, this.onLoadExample}) {
     root = createDiv(className: 'nb-document');
     _attachOutsideClickBlur();
+    _attachPinnedScrollGuard();
     _pinnedResizeJs = ((web.Event _) => syncPinnedLayout()).toJS;
     web.window.addEventListener('resize', _pinnedResizeJs);
     render();
@@ -46,11 +47,14 @@ final class NotebookView {
   String? _searchActiveUid;
   web.HTMLElement? _pinnedScroller;
   JSFunction? _pinnedScrollJs;
+  JSFunction? _pinnedCancelGuardJs;
   JSFunction? _pinnedResizeJs;
   web.ResizeObserver? _pinnedResizeObserver;
   final Set<web.HTMLDivElement> _observedPinnedEls = {};
   List<({web.HTMLDivElement el, double top})> _activePinned = const [];
   bool _stuckSyncScheduled = false;
+  double? _pinnedGuardScrollTop;
+  int _pinnedGuardToken = 0;
 
   String? get focusedUid => _focusedUid;
 
@@ -354,6 +358,11 @@ final class NotebookView {
     // Update mounted views in-place when structure hasn't changed so live
     // slider drags, formula inputs, and WebGL plots never lose DOM state.
     if (doc.cells.isNotEmpty && nextSignature == _mountedSignature) {
+      final scroller = root.closest('.nb-main') as web.HTMLElement?;
+      final scrollAnchor =
+          focusEditorUid == null && scroller != null && scroller.scrollTop > 0.5
+          ? _captureScrollAnchor(scroller)
+          : null;
       if (staleCount > 0 && _staleBannerMsg != null) {
         _staleBannerMsg!.textContent =
             '$staleCount dependent cell${staleCount == 1 ? '' : 's'} out of date';
@@ -382,6 +391,9 @@ final class NotebookView {
       }
       _applySearchHighlights(scrollToActive: false);
       syncPinnedLayout();
+      if (scroller != null && scrollAnchor != null) {
+        _restoreScrollAnchor(scroller, scrollAnchor);
+      }
       return;
     }
 
@@ -934,10 +946,23 @@ final class NotebookView {
           web.window.removeEventListener('scroll', _pinnedScrollJs);
         }
       }
+      if (_pinnedCancelGuardJs != null && _pinnedScroller != null) {
+        _pinnedScroller!.removeEventListener('wheel', _pinnedCancelGuardJs);
+        _pinnedScroller!.removeEventListener('touchmove', _pinnedCancelGuardJs);
+      }
       _pinnedScroller = scroller;
       _pinnedScrollJs ??= ((web.Event _) => _scheduleStuckSync()).toJS;
       final target = scroller ?? web.window as web.EventTarget;
       target.addEventListener('scroll', _pinnedScrollJs);
+      if (scroller != null) {
+        _pinnedCancelGuardJs ??= ((web.Event _) {
+          _pinnedGuardScrollTop = null;
+        }).toJS;
+        final passiveOpts = web.AddEventListenerOptions(passive: true);
+        scroller
+          ..addEventListener('wheel', _pinnedCancelGuardJs, passiveOpts)
+          ..addEventListener('touchmove', _pinnedCancelGuardJs, passiveOpts);
+      }
     }
 
     final mobile = isMobileViewport();
@@ -1070,4 +1095,178 @@ final class NotebookView {
       );
     }
   }
+
+  void _attachPinnedScrollGuard() {
+    root.addEventListener(
+      'pointerdown',
+      ((web.Event e) {
+        final target = e.target;
+        if (target == null || !target.isA<web.Element>()) return;
+        if ((target as web.Element).closest(
+              '.nb-cell-pinned.nb-pinned-stuck',
+            ) ==
+            null) {
+          return;
+        }
+        final scroller = root.closest('.nb-main') as web.HTMLElement?;
+        if (scroller == null || scroller.scrollTop <= 0.5) return;
+        _pinnedGuardScrollTop = scroller.scrollTop;
+        final token = ++_pinnedGuardToken;
+        unawaited(Future.microtask(() => _restorePinnedGuard(scroller, token)));
+        web.window.requestAnimationFrame(
+          ((num _) {
+            _restorePinnedGuard(scroller, token);
+            if (_pinnedGuardToken == token) {
+              _pinnedGuardScrollTop = null;
+            }
+          }).toJS,
+        );
+      }).toJS,
+      true.toJS,
+    );
+    root.addEventListener(
+      'focusin',
+      ((web.Event e) {
+        if (_pinnedGuardScrollTop == null) return;
+        final target = e.target;
+        if (target == null || !target.isA<web.Element>()) return;
+        if ((target as web.Element).closest(
+              '.nb-cell-pinned.nb-pinned-stuck',
+            ) ==
+            null) {
+          return;
+        }
+        final scroller = root.closest('.nb-main') as web.HTMLElement?;
+        if (scroller == null) return;
+        _restorePinnedGuard(scroller, _pinnedGuardToken);
+      }).toJS,
+      true.toJS,
+    );
+  }
+
+  void _restorePinnedGuard(web.HTMLElement scroller, int token) {
+    final saved = _pinnedGuardScrollTop;
+    if (_pinnedGuardToken != token || saved == null) return;
+    if ((scroller.scrollTop - saved).abs() > 0.5) {
+      scroller.scrollTop = saved;
+      _syncPinnedStuckState();
+    }
+  }
+
+  double _pinnedBottomViewportY(web.HTMLElement scroller) {
+    final scrollerTop = scroller.getBoundingClientRect().top;
+    var maxStuckRelBottom = 0.0;
+    for (final item in _activePinned) {
+      if (!item.el.classList.contains('nb-pinned-stuck')) continue;
+      final relBottom = item.el.getBoundingClientRect().bottom - scrollerTop;
+      if (relBottom > maxStuckRelBottom) {
+        maxStuckRelBottom = relBottom;
+      }
+    }
+    return scrollerTop + maxStuckRelBottom;
+  }
+
+  _ScrollAnchor? _captureScrollAnchor(web.HTMLElement scroller) {
+    final anchorLine = _pinnedBottomViewportY(scroller);
+    final children = root.children;
+    for (var i = 0; i < children.length; i++) {
+      final cellEl = children.item(i);
+      if (cellEl == null) continue;
+      if (!cellEl.classList.contains('nb-cell') ||
+          cellEl.classList.contains('nb-cell-pinned')) {
+        continue;
+      }
+      final cellRect = cellEl.getBoundingClientRect();
+      if (cellRect.height <= 0 || cellRect.bottom <= anchorLine + 1) {
+        continue;
+      }
+      var chosen = cellEl;
+      if (cellEl.classList.contains('nb-cell-md')) {
+        final prose = cellEl.querySelector('.nb-md-prose');
+        if (prose != null) {
+          final found = _findFirstVisibleBlock(prose, anchorLine);
+          if (found != null) chosen = found;
+        }
+      }
+      return _ScrollAnchor(
+        element: chosen,
+        fallbackId: chosen.id,
+        fallbackCellUid: cellEl.getAttribute('data-uid'),
+        offsetFromAnchorLine: chosen.getBoundingClientRect().top - anchorLine,
+      );
+    }
+    return null;
+  }
+
+  web.Element? _findFirstVisibleBlock(web.Element prose, double anchorLine) {
+    final blocks = prose.children;
+    for (var i = 0; i < blocks.length; i++) {
+      final block = blocks.item(i);
+      if (block == null) continue;
+      final rect = block.getBoundingClientRect();
+      if (rect.height <= 0 || rect.bottom <= anchorLine + 1) continue;
+      if (block.tagName.toUpperCase() == 'TABLE') {
+        final rows = block.querySelectorAll('thead tr, tbody tr');
+        for (var r = 0; r < rows.length; r++) {
+          final rowNode = rows.item(r);
+          if (rowNode == null || !rowNode.isA<web.Element>()) continue;
+          final row = rowNode as web.Element;
+          final rowRect = row.getBoundingClientRect();
+          if (rowRect.height > 0 && rowRect.bottom > anchorLine + 1) {
+            return row;
+          }
+        }
+      }
+      return block;
+    }
+    return null;
+  }
+
+  void _restoreScrollAnchor(web.HTMLElement scroller, _ScrollAnchor anchor) {
+    web.Element? target;
+    if (anchor.element.isConnected) {
+      target = anchor.element;
+    } else if (anchor.fallbackId.isNotEmpty) {
+      final candidates = root.querySelectorAll('[id]');
+      for (var i = 0; i < candidates.length; i++) {
+        final node = candidates.item(i);
+        if (node != null &&
+            node.isA<web.Element>() &&
+            (node as web.Element).id == anchor.fallbackId) {
+          target = node;
+          break;
+        }
+      }
+    }
+    if (target == null && anchor.fallbackCellUid != null) {
+      target = root.querySelector('[data-uid="${anchor.fallbackCellUid}"]');
+    }
+    if (target == null) return;
+
+    final newAnchorLine = _pinnedBottomViewportY(scroller);
+    final delta =
+        (target.getBoundingClientRect().top - newAnchorLine) -
+        anchor.offsetFromAnchorLine;
+    if (delta.abs() > 0.5) {
+      scroller.scrollTop = scroller.scrollTop + delta;
+      if (_pinnedGuardScrollTop != null) {
+        _pinnedGuardScrollTop = scroller.scrollTop;
+      }
+      _syncPinnedStuckState();
+    }
+  }
+}
+
+final class _ScrollAnchor {
+  const new({
+    required this.element,
+    required this.fallbackId,
+    required this.fallbackCellUid,
+    required this.offsetFromAnchorLine,
+  });
+
+  final web.Element element;
+  final String fallbackId;
+  final String? fallbackCellUid;
+  final double offsetFromAnchorLine;
 }

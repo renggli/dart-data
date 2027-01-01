@@ -1042,8 +1042,13 @@ diff(sin(x), x)
       () {
         final css = File('web/notebook/style.css').readAsStringSync();
         check(css).contains('padding: 0 24px 96px;');
+        final mainRule = RegExp(r'\.main-content\.nb-main\s*\{([^}]*)\}')
+            .firstMatch(css);
+        check(mainRule).isNotNull();
+        check(mainRule!.group(1)!.contains('scroll-padding-top')).isFalse;
+        check(mainRule.group(1)!).contains('overflow-anchor: none;');
         check(css).contains(
-          'scroll-padding-top: calc(var(--nb-pinned-stack-height, 0px) + 12px);',
+          '.nb-cell:not(.nb-cell-pinned),\n.nb-md-prose :is(h1, h2, h3, h4, h5, h6) {\n  scroll-margin-top: calc(var(--nb-pinned-stack-height, 0px) + 12px);\n}',
         );
         check(css).contains('padding-top: 24px;');
         check(css).contains('top: var(--nb-pin-top, 0px);');
@@ -1058,7 +1063,8 @@ diff(sin(x), x)
           r'\.nb-cell-pinned:not\(\.focused\)\s*\{([^}]*)\}',
         ).firstMatch(css);
         check(pinnedRule).isNotNull();
-        check(pinnedRule!.group(1)!.contains('border-bottom')).isFalse;
+        check(pinnedRule!.group(1)!).contains('overflow-anchor: none;');
+        check(pinnedRule.group(1)!.contains('border-bottom')).isFalse;
         check(pinnedRule.group(1)!.contains('margin-bottom')).isFalse;
       },
     );

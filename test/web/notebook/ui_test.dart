@@ -2344,6 +2344,230 @@ ${List.filled(18, 'Filler paragraph for scrolling test.\n').join('\n')}
       }
     });
 
+    test(
+      'interacting with stuck pinned controls does not scroll the viewport',
+      () async {
+        final client = EngineClient();
+        await client.importMarkdown('''
+```math hide-code pin
+mode := select(['short', 'tall'], default: 0, label: 'Mode');
+label := input('alpha', label: 'Label')
+```
+
+${List.filled(14, 'Upper filler paragraph for scrolling test.\n').join('\n')}
+
+## Lower Section
+
+${List.filled(14, 'Lower filler paragraph for scrolling test.\n').join('\n')}
+''');
+        final styleEl = web.document.createElement('style')
+          ..textContent = '''
+          .nb-pin-guard-scroller { height: 260px; overflow-y: auto; overflow-anchor: none; position: relative; }
+          .nb-pin-guard-scroller .nb-cell-pinned:not(.focused) { position: sticky; top: var(--nb-pin-top, 0px); z-index: var(--nb-pin-z, 20); overflow-anchor: none; background: #fff; }
+          .nb-pin-guard-scroller .nb-cell:not(.nb-cell-pinned),
+          .nb-pin-guard-scroller .nb-md-prose :is(h1, h2, h3, h4, h5, h6) {
+            scroll-margin-top: calc(var(--nb-pinned-stack-height, 0px) + 12px);
+          }
+        ''';
+        final scroller = createDiv(
+          className: 'main-content nb-main nb-pin-guard-scroller',
+        );
+        final view = NotebookView(client);
+        scroller.append(view.root);
+        web.document.head!.append(styleEl);
+        web.document.body!.append(scroller);
+        try {
+          view.syncPinnedLayout();
+          scroller.scrollTop = 320;
+          scroller.dispatchEvent(web.Event('scroll'));
+          await Future<void>.delayed(const Duration(milliseconds: 60));
+          view.syncPinnedLayout();
+
+          final pinnedCell = view.root.querySelector('.nb-cell-pinned')!;
+          check(pinnedCell.classList.contains('nb-pinned-stuck')).isTrue;
+
+          final selectEl =
+              pinnedCell.querySelector('select')! as web.HTMLSelectElement;
+          final inputEl =
+              pinnedCell.querySelector('input[type="text"]')!
+                  as web.HTMLInputElement;
+
+          final beforeSelect = scroller.scrollTop;
+          selectEl
+            ..dispatchEvent(
+              web.PointerEvent(
+                'pointerdown',
+                web.PointerEventInit(bubbles: true),
+              ),
+            )
+            ..focus();
+          await Future<void>.delayed(const Duration(milliseconds: 60));
+          check((scroller.scrollTop - beforeSelect).abs()).isLessOrEqual(1.0);
+
+          final beforeInput = scroller.scrollTop;
+          inputEl
+            ..dispatchEvent(
+              web.PointerEvent(
+                'pointerdown',
+                web.PointerEventInit(bubbles: true),
+              ),
+            )
+            ..focus();
+          await Future<void>.delayed(const Duration(milliseconds: 60));
+          check((scroller.scrollTop - beforeInput).abs()).isLessOrEqual(1.0);
+        } finally {
+          scroller.remove();
+          styleEl.remove();
+        }
+      },
+    );
+
+    test('updating a pinned control preserves visible section position and patches interpolations in-place', () async {
+      final client = EngineClient();
+      await client.importMarkdown('''
+```math hide-code pin
+mode := select(['short', 'tall'], default: 0, label: 'Mode')
+```
+
+## Dynamic Top
+
+Value: {{if(mode == 'tall', [[1, 2], [3, 4], [5, 6], [7, 8], [9, 10], [11, 12], [13, 14], [15, 16]], 1)}}
+
+${List.filled(6, 'Upper filler paragraph for anchor test.\n').join('\n')}
+
+## Target Section
+
+${List.filled(20, 'Lower filler paragraph for anchor test.\n').join('\n')}
+''');
+      final styleEl = web.document.createElement('style')
+        ..textContent = '''
+          .nb-pin-anchor-scroller { height: 280px; overflow-y: auto; overflow-anchor: none; position: relative; }
+          .nb-pin-anchor-scroller .nb-cell-pinned:not(.focused) { position: sticky; top: var(--nb-pin-top, 0px); z-index: var(--nb-pin-z, 20); overflow-anchor: none; background: #fff; }
+          .nb-pin-anchor-scroller .nb-cell:not(.nb-cell-pinned),
+          .nb-pin-anchor-scroller .nb-md-prose :is(h1, h2, h3, h4, h5, h6) {
+            scroll-margin-top: calc(var(--nb-pinned-stack-height, 0px) + 12px);
+          }
+          .nb-pin-anchor-scroller math mtable { display: inline-table; }
+          .nb-pin-anchor-scroller math mtr { display: table-row; }
+          .nb-pin-anchor-scroller math mtd { display: table-cell; height: 28px; }
+        ''';
+      final scroller = createDiv(
+        className: 'main-content nb-main nb-pin-anchor-scroller',
+      );
+      final view = NotebookView(client);
+      scroller.append(view.root);
+      web.document.head!.append(styleEl);
+      web.document.body!.append(scroller);
+      try {
+        view.syncPinnedLayout();
+        final pinnedUid = client.document.cells.whereType<MathCell>().first.uid;
+
+        // At scrollTop == 0, toggling the control keeps scrollTop at 0.
+        await client.updateControl(pinnedUid, 'mode', 1, recordUndo: true);
+        view.render();
+        check(scroller.scrollTop).equals(0);
+        await client.updateControl(pinnedUid, 'mode', 0, recordUndo: true);
+        view.render();
+        check(scroller.scrollTop).equals(0);
+
+        final headingBefore =
+            view.root.querySelector('#target-section')! as web.HTMLElement;
+        final pinnedCell =
+            view.root.querySelector('.nb-cell-pinned')! as web.HTMLElement;
+        // Scroll so #target-section sits just below the stuck pinned bar.
+        final targetRect = headingBefore.getBoundingClientRect();
+        final scrollerRect = scroller.getBoundingClientRect();
+        scroller.scrollTop =
+            scroller.scrollTop +
+            (targetRect.top - scrollerRect.top) -
+            (pinnedCell.getBoundingClientRect().height + 16);
+        scroller.dispatchEvent(web.Event('scroll'));
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        view.syncPinnedLayout();
+
+        double pinnedBottom() => pinnedCell.getBoundingClientRect().bottom;
+        final offsetBefore =
+            headingBefore.getBoundingClientRect().top - pinnedBottom();
+
+        // Grow section above: heading node stays connected & visually anchored.
+        await client.updateControl(pinnedUid, 'mode', 1, recordUndo: true);
+        view.render();
+        final headingAfterGrow =
+            view.root.querySelector('#target-section')! as web.HTMLElement;
+        check(headingBefore.isConnected).isTrue;
+        check(headingAfterGrow == headingBefore).isTrue;
+        final offsetAfterGrow =
+            headingAfterGrow.getBoundingClientRect().top - pinnedBottom();
+        check((offsetAfterGrow - offsetBefore).abs()).isLessOrEqual(2.0);
+
+        // Shrink section above: heading node stays connected & visually anchored.
+        await client.updateControl(pinnedUid, 'mode', 0, recordUndo: true);
+        view.render();
+        final headingAfterShrink =
+            view.root.querySelector('#target-section')! as web.HTMLElement;
+        check(headingBefore.isConnected).isTrue;
+        check(headingAfterShrink == headingBefore).isTrue;
+        final offsetAfterShrink =
+            headingAfterShrink.getBoundingClientRect().top - pinnedBottom();
+        check((offsetAfterShrink - offsetBefore).abs()).isLessOrEqual(2.0);
+      } finally {
+        scroller.remove();
+        styleEl.remove();
+      }
+    });
+
+    test(
+      'navigateToAnchor still clears the pinned stack via scroll-margin-top',
+      () async {
+        final client = EngineClient();
+        await client.importMarkdown('''
+```math hide-code pin
+mode := select(['a', 'b'], default: 0, label: 'Mode')
+```
+
+${List.filled(14, 'Upper filler paragraph for anchor clearance test.\n').join('\n')}
+
+## Target Section
+
+${List.filled(18, 'Lower filler paragraph for anchor clearance test.\n').join('\n')}
+''');
+        final styleEl = web.document.createElement('style')
+          ..textContent = '''
+          .nb-pin-nav-scroller { height: 260px; overflow-y: auto; overflow-anchor: none; position: relative; }
+          .nb-pin-nav-scroller .nb-cell-pinned:not(.focused) { position: sticky; top: var(--nb-pin-top, 0px); z-index: var(--nb-pin-z, 20); overflow-anchor: none; background: #fff; }
+          .nb-pin-nav-scroller .nb-cell:not(.nb-cell-pinned),
+          .nb-pin-nav-scroller .nb-md-prose :is(h1, h2, h3, h4, h5, h6) {
+            scroll-margin-top: calc(var(--nb-pinned-stack-height, 0px) + 12px);
+          }
+        ''';
+        final scroller = createDiv(
+          className: 'main-content nb-main nb-pin-nav-scroller',
+        );
+        final view = NotebookView(client);
+        scroller.append(view.root);
+        web.document.head!.append(styleEl);
+        web.document.body!.append(scroller);
+        try {
+          view.syncPinnedLayout();
+          final navigated = view.navigateToAnchor('target-section');
+          check(navigated).isTrue;
+          await Future<void>.delayed(const Duration(milliseconds: 60));
+          view.syncPinnedLayout();
+
+          final pinnedCell =
+              view.root.querySelector('.nb-cell-pinned')! as web.HTMLElement;
+          final heading =
+              view.root.querySelector('#target-section')! as web.HTMLElement;
+          check(
+            heading.getBoundingClientRect().top,
+          ).isGreaterOrEqual(pinnedCell.getBoundingClientRect().bottom - 1.0);
+        } finally {
+          scroller.remove();
+          styleEl.remove();
+        }
+      },
+    );
+
     test('CommandPalette exposes all cell and view commands and preserves focus on mousedown', () async {
       await NotebookPersistence.init();
       await NotebookPersistence.clearAll();
