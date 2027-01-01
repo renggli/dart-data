@@ -172,8 +172,7 @@ abstract final class CalcLexer {
             two == '<=' ||
             two == '>=' ||
             two == '!=' ||
-            two == '==' ||
-            two == '->') {
+            two == '==') {
           i += 2;
           tokens.add(Token(TokenKind.operator, start, i, two));
           continue;

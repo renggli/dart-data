@@ -98,7 +98,8 @@ final class NablaEvaluator implements EvaluatorContext {
     if (doc.environment.variables.containsKey(target)) {
       return doc.environment.variables[target];
     }
-    if (_bareIdentRe.hasMatch(target) && !_builtinConstants.contains(target)) {
+    if (_bareIdentRe.hasMatch(target) &&
+        !ExprSyntax.standardConstants.containsKey(target)) {
       return null;
     }
     final evaluator = NablaEvaluator(
@@ -111,7 +112,6 @@ final class NablaEvaluator implements EvaluatorContext {
   static final CalcGrammar _grammar = CalcGrammar();
   static final RegExp _bareIdentRe = RegExp(r'^[a-zA-Z_]\w*$');
   static final RegExp _resultRefRe = RegExp(r'^r\[(\d+)\]$');
-  static const Set<String> _builtinConstants = {'pi', 'e', 'i', 'infinity'};
 
   /// Evaluates [source] and returns an [EvalResult].
   ///

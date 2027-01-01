@@ -7,7 +7,7 @@ sealed class CalcStatement {
   int get offset;
 }
 
-/// Variable assignment statement: `x := expr` or `x = expr`.
+/// Variable assignment statement: `x := expr`.
 final class AssignmentStatement extends CalcStatement {
   const new(this.name, this.value, {required this.offset});
 

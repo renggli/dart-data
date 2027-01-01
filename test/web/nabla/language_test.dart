@@ -64,6 +64,15 @@ void main() {
       check(tokens.any((t) => t.kind == TokenKind.boolean && t.text == 'true'))
           .isTrue;
     });
+
+    test(
+      'does not merge unsupported -> sequence into a single operator token',
+      () {
+        final tokens = CalcLexer.tokenize('a -> b');
+        final ops = tokens.where((t) => t.kind == TokenKind.operator).toList();
+        check(ops.map((t) => t.text).toList()).deepEquals(['-', '>']);
+      },
+    );
   });
 
   group('CalcGrammar', () {
