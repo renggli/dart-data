@@ -33,8 +33,6 @@ final class MathCellView {
     required this.onRun,
     required this.onControlChanged,
     required this.onInsertFollowUp,
-    required this.onInsertMathBelow,
-    required this.onInsertTextBelow,
     required this.onMoveUp,
     required this.onMoveDown,
     required this.onDuplicate,
@@ -65,8 +63,6 @@ final class MathCellView {
   final void Function(String key, Object? value, {required bool recordUndo})
   onControlChanged;
   final void Function(String call) onInsertFollowUp;
-  final void Function() onInsertMathBelow;
-  final void Function() onInsertTextBelow;
   final void Function() onMoveUp;
   final void Function() onMoveDown;
   final void Function() onDuplicate;
@@ -611,9 +607,6 @@ final class MathCellView {
               showCopyToast(latex);
             }),
           ],
-          const CellMenuDivider(),
-          CellMenuAction('Insert math below', NbIcons.math, onInsertMathBelow),
-          CellMenuAction('Insert text below', NbIcons.text, onInsertTextBelow),
           const CellMenuDivider(),
           CellMenuAction('Move up', NbIcons.arrowUp, onMoveUp),
           CellMenuAction('Move down', NbIcons.arrowDown, onMoveDown),

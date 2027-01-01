@@ -8,6 +8,7 @@ import '../../../shared/utils.dart';
 import '../language/markdown.dart';
 import '../model/examples.dart';
 import '../model/notebook.dart';
+import '../model/value.dart';
 import '../worker/engine_client.dart';
 import 'icons.dart';
 import 'markdown_cell_view.dart';
@@ -164,6 +165,92 @@ final class NotebookView {
       nextIdx = (currentIdx + delta).clamp(0, cells.length - 1);
     }
     scrollToAndFocusCell(cells[nextIdx].uid);
+  }
+
+  /// Evaluates the currently focused cell, returning `false` when no compatible
+  /// cell is focused.
+  Future<bool> evaluateFocusedCell({bool approx = false}) async {
+    final uid = _focusedUid;
+    if (uid == null) return false;
+    final mathView = _mathViews[uid];
+    if (mathView != null) {
+      await client.evalCell(
+        mathView.currentSource,
+        uid: uid,
+        forceApprox: approx,
+      );
+      focusCell(uid);
+      return true;
+    }
+    final mdView = _mdViews[uid];
+    if (mdView != null && !approx) {
+      await client.updateMarkdown(uid, mdView.currentSource);
+      focusCell(null);
+      return true;
+    }
+    return false;
+  }
+
+  /// Inserts a new math or text cell immediately below the focused cell, or
+  /// appends it to the end when no cell is focused.
+  Future<void> insertCellBelowFocused({required bool isMath}) async {
+    final uid = _focusedUid;
+    if (uid != null) {
+      await _insertBelow(uid, isMath: isMath);
+      return;
+    }
+    final nextUid = isMath
+        ? await client.evalCell('')
+        : await client.insertMarkdown('');
+    focusCell(nextUid);
+  }
+
+  /// Duplicates the currently focused cell, returning `false` if none is
+  /// focused.
+  Future<bool> duplicateFocusedCell() async {
+    final uid = _focusedUid;
+    if (uid == null) return false;
+    final cell = client.document.cellByUid(uid);
+    if (cell == null) return false;
+    await _duplicateCell(uid, isMath: cell is MathCell);
+    return true;
+  }
+
+  /// Converts the currently focused cell between Math and Text, returning
+  /// `false` if none is focused.
+  Future<bool> convertFocusedCell() async {
+    final uid = _focusedUid;
+    if (uid == null) return false;
+    await _convertCell(uid);
+    return true;
+  }
+
+  /// Deletes the currently focused cell, returning `false` if none is focused.
+  Future<bool> deleteFocusedCell() async {
+    final uid = _focusedUid;
+    if (uid == null) return false;
+    await _deleteCell(uid);
+    return true;
+  }
+
+  /// Copies the canonical result or LaTeX output of the focused math cell,
+  /// returning the copied text or `null` when unavailable.
+  String? copyFocusedResult({required bool latex}) {
+    final uid = _focusedUid;
+    if (uid == null) return null;
+    final cell = client.document.cellByUid(uid);
+    if (cell is! MathCell) return null;
+    final value = cell.value;
+    if (value == null ||
+        value is PlotValue ||
+        value is ErrorValue ||
+        (value is InfoValue && value.message.isEmpty)) {
+      return null;
+    }
+    final text = latex ? value.toLatex() : value.toCanonicalText();
+    copyToClipboard(text);
+    showCopyToast(text);
+    return text;
   }
 
   /// Reorders the currently focused cell up (`delta = -1`) or down
@@ -391,8 +478,6 @@ final class NotebookView {
                 focusCell(null);
               }
             },
-            onInsertMathBelow: () => _insertBelow(cell.uid, isMath: true),
-            onInsertTextBelow: () => _insertBelow(cell.uid, isMath: false),
             onMoveUp: () => _moveCellBy(cell.uid, -1),
             onMoveDown: () => _moveCellBy(cell.uid, 1),
             onDuplicate: () => _duplicateCell(cell.uid, isMath: false),
@@ -431,8 +516,6 @@ final class NotebookView {
                 .updateControl(cell.uid, key, value, recordUndo: recordUndo),
             onInsertFollowUp: (call) =>
                 _insertBelow(cell.uid, isMath: true, source: call),
-            onInsertMathBelow: () => _insertBelow(cell.uid, isMath: true),
-            onInsertTextBelow: () => _insertBelow(cell.uid, isMath: false),
             onMoveUp: () => _moveCellBy(cell.uid, -1),
             onMoveDown: () => _moveCellBy(cell.uid, 1),
             onDuplicate: () => _duplicateCell(cell.uid, isMath: true),
@@ -574,7 +657,8 @@ final class NotebookView {
         if (el.closest('.nb-cell') != null ||
             el.closest('.nb-ctrl-group') != null ||
             el.closest('.nb-find-bar') != null ||
-            el.closest('.nb-modal') != null ||
+            el.closest('.nb-palette') != null ||
+            el.closest('.modal-backdrop') != null ||
             el.closest('.nb-right-sidebar') != null ||
             el.closest('.app-header') != null ||
             el.closest('.sidebar') != null ||

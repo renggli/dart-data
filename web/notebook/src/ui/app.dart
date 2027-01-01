@@ -493,7 +493,7 @@ final class NotebookApp {
     PaletteAction(
       id: 'new-math',
       label: 'New Math Cell',
-      description: 'Append an interactive symbolic computation cell.',
+      description: 'Insert a math cell below the focused cell (or at the end).',
       category: 'Cells',
       shortcut: '⇧⌥M',
       onRun: () async {
@@ -501,14 +501,13 @@ final class NotebookApp {
           showToast('Switch to Notebook mode to edit cells');
           return;
         }
-        final uid = await _client.evalCell('');
-        _notebookView.focusCell(uid);
+        await _notebookView.insertCellBelowFocused(isMath: true);
       },
     ),
     PaletteAction(
       id: 'new-text',
       label: 'New Text Cell',
-      description: 'Append a Markdown & MathML prose cell.',
+      description: 'Insert a text cell below the focused cell (or at the end).',
       category: 'Cells',
       shortcut: '⇧⌥T',
       onRun: () async {
@@ -516,8 +515,163 @@ final class NotebookApp {
           showToast('Switch to Notebook mode to edit cells');
           return;
         }
-        final uid = await _client.insertMarkdown('');
-        _notebookView.focusCell(uid);
+        await _notebookView.insertCellBelowFocused(isMath: false);
+      },
+    ),
+    PaletteAction(
+      id: 'eval-cell',
+      label: 'Evaluate Current Cell',
+      description: 'Run the focused math cell or render the focused text cell.',
+      category: 'Cells',
+      shortcut: '⇧↵',
+      onRun: () async {
+        if (_presentationMode) {
+          showToast('Switch to Notebook mode to edit cells');
+          return;
+        }
+        if (!await _notebookView.evaluateFocusedCell()) {
+          showToast('Focus a cell first');
+        }
+      },
+    ),
+    PaletteAction(
+      id: 'approx-cell',
+      label: 'Approximate Current Cell',
+      description: 'Numerically evaluate the focused math cell.',
+      category: 'Cells',
+      shortcut: '⌥↵',
+      onRun: () async {
+        if (_presentationMode) {
+          showToast('Switch to Notebook mode to edit cells');
+          return;
+        }
+        if (!await _notebookView.evaluateFocusedCell(approx: true)) {
+          showToast('Focus a math cell first');
+        }
+      },
+    ),
+    PaletteAction(
+      id: 'copy-result',
+      label: 'Copy Cell Result',
+      description: 'Copy the canonical result of the focused math cell.',
+      category: 'Cells',
+      onRun: () {
+        if (_notebookView.copyFocusedResult(latex: false) == null) {
+          showToast('No copyable result on focused cell');
+        }
+      },
+    ),
+    PaletteAction(
+      id: 'copy-latex',
+      label: 'Copy Cell LaTeX',
+      description: 'Copy the LaTeX output of the focused math cell.',
+      category: 'Cells',
+      onRun: () {
+        if (_notebookView.copyFocusedResult(latex: true) == null) {
+          showToast('No copyable result on focused cell');
+        }
+      },
+    ),
+    PaletteAction(
+      id: 'toggle-hide-code',
+      label: 'Hide / Show Code (Current Cell)',
+      description: 'Collapse or show input code on the focused math cell.',
+      category: 'Cells',
+      onRun: () => unawaited(_toggleFocusedCellFlag(hideCode: true)),
+    ),
+    PaletteAction(
+      id: 'toggle-hide-output',
+      label: 'Hide / Show Output (Current Cell)',
+      description: 'Hide or show evaluated output on the focused math cell.',
+      category: 'Cells',
+      onRun: () => unawaited(_toggleFocusedCellFlag(hideOutput: true)),
+    ),
+    PaletteAction(
+      id: 'toggle-pin-cell',
+      label: 'Pin / Unpin to Top (Current Cell)',
+      description: 'Pin or unpin the focused math cell while scrolling.',
+      category: 'Cells',
+      onRun: () => unawaited(_toggleFocusedCellFlag(pinned: true)),
+    ),
+    PaletteAction(
+      id: 'move-cell-up',
+      label: 'Move Cell Up',
+      description: 'Move the focused cell one position upward.',
+      category: 'Cells',
+      shortcut: '⇧⌥↑',
+      onRun: () async {
+        if (_presentationMode) {
+          showToast('Switch to Notebook mode to edit cells');
+          return;
+        }
+        if (_notebookView.focusedUid == null) {
+          showToast('Focus a cell first');
+          return;
+        }
+        await _notebookView.moveFocusedCell(-1);
+      },
+    ),
+    PaletteAction(
+      id: 'move-cell-down',
+      label: 'Move Cell Down',
+      description: 'Move the focused cell one position downward.',
+      category: 'Cells',
+      shortcut: '⇧⌥↓',
+      onRun: () async {
+        if (_presentationMode) {
+          showToast('Switch to Notebook mode to edit cells');
+          return;
+        }
+        if (_notebookView.focusedUid == null) {
+          showToast('Focus a cell first');
+          return;
+        }
+        await _notebookView.moveFocusedCell(1);
+      },
+    ),
+    PaletteAction(
+      id: 'duplicate-cell',
+      label: 'Duplicate Current Cell',
+      description: 'Create a copy of the focused cell below it.',
+      category: 'Cells',
+      onRun: () async {
+        if (_presentationMode) {
+          showToast('Switch to Notebook mode to edit cells');
+          return;
+        }
+        if (!await _notebookView.duplicateFocusedCell()) {
+          showToast('Focus a cell first');
+        }
+      },
+    ),
+    PaletteAction(
+      id: 'convert-cell',
+      label: 'Convert Cell Type (Math / Text)',
+      description: 'Switch the focused cell between Math and Text.',
+      category: 'Cells',
+      onRun: () async {
+        if (_presentationMode) {
+          showToast('Switch to Notebook mode to edit cells');
+          return;
+        }
+        if (!await _notebookView.convertFocusedCell()) {
+          showToast('Focus a cell first');
+        }
+      },
+    ),
+    PaletteAction(
+      id: 'delete-cell',
+      label: 'Delete Current Cell',
+      description: 'Remove the focused cell from the notebook.',
+      category: 'Cells',
+      onRun: () async {
+        if (_presentationMode) {
+          showToast('Switch to Notebook mode to edit cells');
+          return;
+        }
+        if (!await _notebookView.deleteFocusedCell()) {
+          showToast('Focus a cell first');
+        }
       },
     ),
     PaletteAction(
@@ -670,27 +824,6 @@ final class NotebookApp {
       },
     ),
     PaletteAction(
-      id: 'toggle-hide-code',
-      label: 'Toggle Hide Code (Current Cell)',
-      description: 'Collapse or show input code on the focused math cell.',
-      category: 'Cells',
-      onRun: () => unawaited(_toggleFocusedCellFlag(hideCode: true)),
-    ),
-    PaletteAction(
-      id: 'toggle-hide-output',
-      label: 'Toggle Hide Output (Current Cell)',
-      description: 'Hide or show evaluated output on the focused math cell.',
-      category: 'Cells',
-      onRun: () => unawaited(_toggleFocusedCellFlag(hideOutput: true)),
-    ),
-    PaletteAction(
-      id: 'toggle-pin-cell',
-      label: 'Toggle Pin to Top (Current Cell)',
-      description: 'Pin or unpin the focused math cell while scrolling.',
-      category: 'Cells',
-      onRun: () => unawaited(_toggleFocusedCellFlag(pinned: true)),
-    ),
-    PaletteAction(
       id: 'toggle-presentation-mode',
       label: 'Toggle Presentation / Notebook Mode',
       description:
@@ -698,6 +831,18 @@ final class NotebookApp {
       category: 'View',
       onRun: () => unawaited(
         _setPresentationMode(!_presentationMode, syncFrontmatter: true),
+      ),
+    ),
+    PaletteAction(
+      id: 'toggle-wide-layout',
+      label: 'Toggle Wide / Editorial Layout',
+      description: 'Switch the document width between editorial and wide.',
+      category: 'View',
+      onRun: () => unawaited(
+        _setWideLayout(
+          _client.document.frontmatter.width != NotebookWidth.wide,
+          syncFrontmatter: true,
+        ),
       ),
     ),
     PaletteAction(

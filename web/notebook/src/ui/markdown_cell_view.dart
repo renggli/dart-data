@@ -24,8 +24,6 @@ final class MarkdownCellView {
     required this.isEditing,
     required this.onStartEdit,
     required this.onCommit,
-    required this.onInsertMathBelow,
-    required this.onInsertTextBelow,
     required this.onMoveUp,
     required this.onMoveDown,
     required this.onDuplicate,
@@ -43,8 +41,6 @@ final class MarkdownCellView {
 
   final void Function() onStartEdit;
   final void Function(String source, {required bool advance}) onCommit;
-  final void Function() onInsertMathBelow;
-  final void Function() onInsertTextBelow;
   final void Function() onMoveUp;
   final void Function() onMoveDown;
   final void Function() onDuplicate;
@@ -233,9 +229,6 @@ final class MarkdownCellView {
           },
           shortcut: isEditing ? '⇧↵' : null,
         ),
-        const CellMenuDivider(),
-        CellMenuAction('Insert math below', NbIcons.math, onInsertMathBelow),
-        CellMenuAction('Insert text below', NbIcons.text, onInsertTextBelow),
         const CellMenuDivider(),
         CellMenuAction('Move up', NbIcons.arrowUp, onMoveUp),
         CellMenuAction('Move down', NbIcons.arrowDown, onMoveDown),

@@ -40,8 +40,6 @@ void main() {
     onRun: (_, {required advance, required approx}) {},
     onControlChanged: (_, _, {required recordUndo}) {},
     onInsertFollowUp: (_) {},
-    onInsertMathBelow: () {},
-    onInsertTextBelow: () {},
     onMoveUp: () {},
     onMoveDown: () {},
     onDuplicate: () {},
@@ -264,8 +262,6 @@ void main() {
         isEditing: false,
         onStartEdit: () {},
         onCommit: (_, {required advance}) {},
-        onInsertMathBelow: () {},
-        onInsertTextBelow: () {},
         onMoveUp: () {},
         onMoveDown: () {},
         onDuplicate: () {},
@@ -277,6 +273,12 @@ void main() {
           .equals('42');
       check(view.root.querySelector('.nb-interp-missing')?.textContent)
           .equals('{{nope}}');
+      (view.root.querySelector('.nb-cell-more-btn')! as web.HTMLButtonElement)
+          .click();
+      final mdMenuText =
+          view.root.querySelector('.nb-cell-menu')?.textContent ?? '';
+      check(mdMenuText.contains('Insert math below')).isFalse;
+      check(mdMenuText.contains('Insert text below')).isFalse;
       view.dispose();
     });
 
@@ -305,8 +307,6 @@ void main() {
         isEditing: false,
         onStartEdit: () {},
         onCommit: (_, {required advance}) {},
-        onInsertMathBelow: () {},
-        onInsertTextBelow: () {},
         onMoveUp: () {},
         onMoveDown: () {},
         onDuplicate: () {},
@@ -1973,8 +1973,6 @@ secretVar := 42
         onRun: (_, {required advance, required approx}) {},
         onControlChanged: (_, _, {required recordUndo}) {},
         onInsertFollowUp: (_) {},
-        onInsertMathBelow: () {},
-        onInsertTextBelow: () {},
         onMoveUp: () {},
         onMoveDown: () {},
         onDuplicate: () {},
@@ -2082,8 +2080,6 @@ secretVar := 42
         onRun: (_, {required advance, required approx}) {},
         onControlChanged: (_, _, {required recordUndo}) {},
         onInsertFollowUp: (_) {},
-        onInsertMathBelow: () {},
-        onInsertTextBelow: () {},
         onMoveUp: () {},
         onMoveDown: () {},
         onDuplicate: () {},
@@ -2341,6 +2337,115 @@ ${List.filled(18, 'Filler paragraph for scrolling test.\n').join('\n')}
       } finally {
         scroller.remove();
         styleEl.remove();
+      }
+    });
+
+    test('CommandPalette exposes all cell and view commands and preserves focus on mousedown', () async {
+      await NotebookPersistence.init();
+      await NotebookPersistence.clearAll();
+
+      final mounted = <web.Element>[];
+      web.Element mount(String tag, String id) {
+        final el = web.document.createElement(tag)..id = id;
+        web.document.body!.append(el);
+        mounted.add(el);
+        return el;
+      }
+
+      mount('span', 'nb-busy');
+      final paletteBtn =
+          mount('button', 'nb-palette-btn') as web.HTMLButtonElement;
+      mount('button', 'nb-undo');
+      mount('button', 'nb-redo');
+      mount('button', 'nb-help-btn');
+      mount('aside', 'nb-left-sidebar');
+      mount('aside', 'nb-right-sidebar');
+      final main = mount('div', 'notebook-mount');
+
+      try {
+        final app = NotebookApp();
+        await app.ready;
+
+        // Open Command Palette and assert all expected commands are listed.
+        paletteBtn.click();
+        final backdrop = web.document.querySelector('.modal-backdrop')!;
+        final allText = backdrop.textContent ?? '';
+        for (final expected in [
+          'New Math Cell',
+          'New Text Cell',
+          'Evaluate Current Cell',
+          'Approximate Current Cell',
+          'Copy Cell Result',
+          'Copy Cell LaTeX',
+          'Hide / Show Code (Current Cell)',
+          'Hide / Show Output (Current Cell)',
+          'Pin / Unpin to Top (Current Cell)',
+          'Move Cell Up',
+          'Move Cell Down',
+          'Duplicate Current Cell',
+          'Convert Cell Type (Math / Text)',
+          'Delete Current Cell',
+          'Toggle Wide / Editorial Layout',
+        ]) {
+          check(
+            allText.contains(expected),
+            because: 'Missing palette command: $expected',
+          ).isTrue;
+        }
+        // Close palette via Escape.
+        web.document.dispatchEvent(
+          web.KeyboardEvent('keydown', web.KeyboardEventInit(key: 'Escape')),
+        );
+
+        // Insert a math cell, focus it, verify menu omits Insert math/text below.
+        final emptyAdd = main.querySelector('.btn-primary') as web.HTMLElement?;
+        emptyAdd?.click();
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        final mathCell = main.querySelector('.nb-cell-math')!;
+        (mathCell.querySelector('.nb-cell-more-btn')! as web.HTMLButtonElement)
+            .click();
+        final mathMenuText =
+            mathCell.querySelector('.nb-cell-menu')?.textContent ?? '';
+        check(mathMenuText.contains('Insert math below')).isFalse;
+        check(mathMenuText.contains('Insert text below')).isFalse;
+        (mathCell.querySelector('.nb-cell-more-btn')! as web.HTMLButtonElement)
+            .click();
+
+        // Dispatch mousedown + click on "Hide / Show Output (Current Cell)" in
+        // the palette while the math cell is focused: focus must be preserved
+        // so the flag toggles on the focused cell.
+        paletteBtn.click();
+        final items = backdrop.querySelectorAll('.nb-palette-item');
+        web.HTMLButtonElement? hideOutBtn;
+        for (var i = 0; i < items.length; i++) {
+          final btn = items.item(i)! as web.HTMLButtonElement;
+          if ((btn.textContent ?? '').contains(
+            'Hide / Show Output (Current Cell)',
+          )) {
+            hideOutBtn = btn;
+            break;
+          }
+        }
+        check(hideOutBtn).isNotNull();
+        hideOutBtn!
+          ..dispatchEvent(
+            web.MouseEvent('mousedown', web.MouseEventInit(bubbles: true)),
+          )
+          ..click();
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        check(
+          main
+              .querySelector('.nb-cell-math')!
+              .classList
+              .contains('nb-hide-output'),
+        ).isTrue;
+      } finally {
+        for (final el in mounted) {
+          el.remove();
+        }
+        web.document.querySelector('.modal-backdrop')?.remove();
+        web.document.querySelector('.nb-find-bar')?.remove();
+        await NotebookPersistence.clearAll();
       }
     });
   });
