@@ -36,8 +36,9 @@ final class WorkerDispatcher {
     try {
       final payload = switch (type) {
         'evalCell' => _handleEvalCell(request),
+        'updateCellFlags' => _handleUpdateCellFlags(request),
+        'updateFrontmatter' => _handleUpdateFrontmatter(request),
         'updateControl' => _handleUpdateControl(request),
-        'updateControls' => _handleUpdateControls(request),
         'insertMarkdown' => _handleInsertMarkdown(request),
         'updateMarkdown' => _handleUpdateMarkdown(request),
         'moveCell' => _handleMoveCell(request),
@@ -105,7 +106,13 @@ final class WorkerDispatcher {
       removedFunctions = Set<String>.of(cell.definedFunctions);
       cell.source = source;
     } else {
-      cell = document.insertMathCell(source, index: index);
+      cell = document.insertMathCell(
+        source,
+        index: index,
+        hideCode: req['hideCode'] as bool? ?? false,
+        hideOutput: req['hideOutput'] as bool? ?? false,
+        pinned: req['pinned'] as bool? ?? false,
+      );
       inserted = true;
     }
 
@@ -154,93 +161,52 @@ final class WorkerDispatcher {
     return _deltaPayload(changedUids);
   }
 
-  Map<String, Object?> _handleUpdateControls(Map<String, Object?> req) {
-    final recordUndo = req['recordUndo'] as bool? ?? true;
-    if (recordUndo) {
-      _pushUndo();
-    }
-    final rawUpdates = req['updates'] as List<Object?>? ?? const [];
-    if (rawUpdates.isEmpty) return _deltaPayload(const {});
-
-    final touchedCells = <MathCell>{};
-    final explicitKeysByUid = <String, Set<String>>{};
-    for (final raw in rawUpdates) {
-      final map = (raw! as Map).cast<String, Object?>();
-      final uid = map['uid'] as String?;
-      final key = map['key']! as String;
-      final value = map['value'];
-      MathCell? target;
-      if (uid != null) {
-        final cell = document.cellByUid(uid);
-        if (cell is MathCell) target = cell;
-      } else {
-        target = _findControlCellByKey(key);
-      }
-      if (target == null) continue;
-      if (value == null) {
-        target.controlValues.remove(key);
-      } else {
-        target.controlValues[key] = value;
-      }
-      explicitKeysByUid.putIfAbsent(target.uid, () => <String>{}).add(key);
-      touchedCells.add(target);
-    }
-
-    if (touchedCells.isEmpty) return _deltaPayload(const {});
-
-    // Evaluate all touched cells and their dependents in topological order so
-    // intermediate cells between two updated control cells run before the
-    // downstream control cell (preserving explicit overrides without premature
-    // pruning or stale bounds).
-    final changedUids = _propagateDependents(
-      forcedUids: {for (final c in touchedCells) c.uid},
-      explicitControlKeysByUid: explicitKeysByUid,
-    );
-    return _deltaPayload(changedUids);
-  }
-
-  MathCell? _findControlCellByKey(String key) {
-    for (final c in document.cells) {
-      if (c is! MathCell) continue;
-      final v = c.value;
-      if (v is ControlValue && (v.key == key || v.symbol == key)) return c;
-      if (v is ControlGroupValue &&
-          v.controls.any((ctrl) => ctrl.key == key || ctrl.symbol == key)) {
-        return c;
-      }
-      if (c.assignedSymbols.contains(key)) return c;
-    }
-    return null;
-  }
-
-  Map<String, String> _extractSliderLabels(CalcValue? value) {
-    final labels = <String, String>{};
-    if (value case final SliderValue s) {
-      labels[s.key] = s.label ?? s.symbol ?? s.key;
-    } else if (value case ControlGroupValue(:final controls)) {
-      for (final ctrl in controls) {
-        if (ctrl is SliderValue) {
-          labels[ctrl.key] = ctrl.label ?? ctrl.symbol ?? ctrl.key;
-        }
+  Map<String, String> _extractControlDefaults(CalcValue? value) {
+    final defaults = <String, String>{};
+    void visit(CalcValue? v) {
+      switch (v) {
+        case SliderValue(
+          :final key,
+          :final min,
+          :final max,
+          :final step,
+          :final defaultValue,
+          :final label,
+        ):
+          defaults[key] = 's|$min|$max|$step|$defaultValue|${label ?? ''}';
+        case InputValue(:final key, :final defaultSource):
+          defaults[key] = 'i|$defaultSource';
+        case SelectValue(:final key, :final defaultIndex, :final options):
+          final opts = [for (final o in options) o.toCanonicalText()]
+              .join('\u0000');
+          defaults[key] = 'sel|$defaultIndex|${options.length}|$opts';
+        case ToggleValue(:final key, :final defaultValue):
+          defaults[key] = 't|$defaultValue';
+        case ControlGroupValue(:final controls):
+          for (final ctrl in controls) {
+            visit(ctrl);
+          }
+        default:
+          break;
       }
     }
-    return labels;
+
+    visit(value);
+    return defaults;
   }
 
   bool _evaluateMathCell(
     MathCell cell, {
     bool forceApprox = false,
-    bool resetRelabeledSliders = false,
-    Set<String> keepOverrideKeys = const {},
+    bool resetChangedDefaults = false,
   }) {
     final prevAssumptions = document.env.settings.toAssumptions();
     final prevCellVars = Map<String, VariableAssumption>.of(
       cell.assumedVariables,
     );
     final prevCellRels = List<Relational>.of(cell.assumedRelations);
-    final prevSliderLabels =
-        resetRelabeledSliders && cell.controlValues.isNotEmpty
-        ? _extractSliderLabels(cell.value)
+    final prevDefaults = resetChangedDefaults && cell.controlValues.isNotEmpty
+        ? _extractControlDefaults(cell.value)
         : const <String, String>{};
 
     var res = _evaluator.evaluate(
@@ -251,20 +217,19 @@ final class WorkerDispatcher {
       controlOverrides: cell.controlValues,
     );
 
-    if (resetRelabeledSliders && prevSliderLabels.isNotEmpty) {
-      final nextSliderLabels = _extractSliderLabels(res.value);
-      final staleSliderKeys = <String>[];
-      for (final entry in nextSliderLabels.entries) {
+    if (resetChangedDefaults && prevDefaults.isNotEmpty) {
+      final nextDefaults = _extractControlDefaults(res.value);
+      final staleKeys = <String>[];
+      for (final entry in nextDefaults.entries) {
         final key = entry.key;
-        if (keepOverrideKeys.contains(key)) continue;
         if (!cell.controlValues.containsKey(key)) continue;
-        final prevLabel = prevSliderLabels[key];
-        if (prevLabel != null && prevLabel != entry.value) {
-          staleSliderKeys.add(key);
+        final prevFingerprint = prevDefaults[key];
+        if (prevFingerprint != null && prevFingerprint != entry.value) {
+          staleKeys.add(key);
         }
       }
-      if (staleSliderKeys.isNotEmpty) {
-        for (final key in staleSliderKeys) {
+      if (staleKeys.isNotEmpty) {
+        for (final key in staleKeys) {
           cell.controlValues.remove(key);
         }
         res = _evaluator.evaluate(
@@ -411,24 +376,16 @@ final class WorkerDispatcher {
   /// Returns the set of cell UIDs modified during propagation.
   Set<String> _propagateDependents({
     MathCell? origin,
-    List<MathCell> origins = const [],
-    Set<String> forcedUids = const {},
-    Map<String, Set<String>> explicitControlKeysByUid = const {},
     Set<String> extraChangedSymbols = const {},
     Set<int> extraChangedResults = const {},
     bool assumptionsChanged = false,
   }) {
     final modifiedUids = <String>{};
-    final originList = <MathCell>[?origin, ...origins];
-    final originUids = {for (final o in originList) o.uid};
-    final changedResults = <int>{
-      ...extraChangedResults,
-      for (final o in originList) o.id,
-    };
+    final changedResults = <int>{...extraChangedResults, ?origin?.id};
     final changedSymbols = <String>{
       ...extraChangedSymbols,
-      for (final o in originList) ...o.assignedSymbols,
-      for (final o in originList) ...o.definedFunctions,
+      ...?origin?.assignedSymbols,
+      ...?origin?.definedFunctions,
     };
 
     final mathCells = <MathCell>[
@@ -476,14 +433,14 @@ final class WorkerDispatcher {
       for (final c in mathCells) c.uid: <String>{},
     };
 
-    final selfCycleOrigins = <String>{};
+    var selfCycleOrigin = false;
     for (var i = 0; i < mathCells.length; i++) {
       final v = mathCells[i];
       for (final resId in v.referencedResults) {
         final u = byId[resId];
         if (u == null) continue;
         if (u.uid == v.uid) {
-          if (originUids.contains(v.uid)) selfCycleOrigins.add(v.uid);
+          if (origin?.uid == v.uid) selfCycleOrigin = true;
           continue;
         }
         depsOf[v.uid]!.add(u.uid);
@@ -504,22 +461,15 @@ final class WorkerDispatcher {
       if (reachable.add(uid)) bfs.add(uid);
     }
 
-    for (final uid in selfCycleOrigins) {
-      enqueue(uid);
-    }
-    for (final uid in forcedUids) {
-      if (idxByUid.containsKey(uid)) enqueue(uid);
-    }
-    for (final o in originList) {
-      for (final nextUid in consumersOf[o.uid]!) {
-        if (!originUids.contains(nextUid)) {
-          enqueue(nextUid);
-        }
+    if (origin != null) {
+      if (selfCycleOrigin) enqueue(origin.uid);
+      for (final nextUid in consumersOf[origin.uid]!) {
+        if (nextUid != origin.uid) enqueue(nextUid);
       }
     }
     if (extraChangedSymbols.isNotEmpty || extraChangedResults.isNotEmpty) {
       for (final c in mathCells) {
-        if (!originUids.contains(c.uid) &&
+        if (c.uid != origin?.uid &&
             (c.referencedSymbols.any(extraChangedSymbols.contains) ||
                 c.referencedResults.any(extraChangedResults.contains))) {
           enqueue(c.uid);
@@ -527,14 +477,9 @@ final class WorkerDispatcher {
       }
     }
     if (assumptionsChanged) {
-      final startIdx = originList.isEmpty
-          ? 0
-          : originList
-                    .map((o) => idxByUid[o.uid]!)
-                    .reduce((a, b) => a < b ? a : b) +
-                1;
+      final startIdx = origin == null ? 0 : idxByUid[origin.uid]! + 1;
       for (var i = startIdx; i < mathCells.length; i++) {
-        if (!originUids.contains(mathCells[i].uid)) {
+        if (mathCells[i].uid != origin?.uid) {
           enqueue(mathCells[i].uid);
         }
       }
@@ -585,8 +530,7 @@ final class WorkerDispatcher {
         final prevDefined = Set<String>.of(cell.definedFunctions);
         final cellAssumedChanged = _evaluateMathCell(
           cell,
-          resetRelabeledSliders: true,
-          keepOverrideKeys: explicitControlKeysByUid[uid] ?? const {},
+          resetChangedDefaults: true,
         );
         changedResults.add(cell.id);
         changedSymbols
@@ -1029,6 +973,60 @@ final class WorkerDispatcher {
         }
       }
     }
+    return _snapshotPayload();
+  }
+
+  Map<String, Object?> _handleUpdateCellFlags(Map<String, Object?> req) {
+    final uid = req['uid']! as String;
+    final cell = document.cellByUid(uid);
+    if (cell is! MathCell) {
+      throw FormatException('Math cell not found: $uid');
+    }
+    _pushUndo();
+    if (req.containsKey('hideCode')) {
+      cell.hideCode = req['hideCode']! as bool;
+    }
+    if (req.containsKey('hideOutput')) {
+      cell.hideOutput = req['hideOutput']! as bool;
+    }
+    if (req.containsKey('pinned')) {
+      cell.pinned = req['pinned']! as bool;
+    }
+    return _deltaPayload({uid});
+  }
+
+  Map<String, Object?> _handleUpdateFrontmatter(Map<String, Object?> req) {
+    _pushUndo();
+    String? normalizeField(String key, String? current) {
+      if (!req.containsKey(key)) return current;
+      final raw = req[key];
+      if (raw == null) return null;
+      final trimmed = (raw as String).trim();
+      return trimmed.isEmpty ? null : trimmed;
+    }
+
+    final fm = document.frontmatter;
+    final modeName = req['mode'] as String?;
+    final widthName = req['width'] as String?;
+    final mode = modeName == null
+        ? null
+        : NotebookMode.values.firstWhere(
+            (m) => m.name == modeName,
+            orElse: () => fm.mode,
+          );
+    final width = widthName == null
+        ? null
+        : NotebookWidth.values.firstWhere(
+            (w) => w.name == widthName,
+            orElse: () => fm.width,
+          );
+    document.frontmatter = fm.copyWith(
+      title: normalizeField('title', fm.title),
+      description: normalizeField('description', fm.description),
+      author: normalizeField('author', fm.author),
+      mode: mode,
+      width: width,
+    );
     return _snapshotPayload();
   }
 

@@ -23,6 +23,8 @@ final class NotebookView {
   new(this.client, {this.onFocusChanged, this.onLoadExample}) {
     root = createDiv(className: 'nb-document');
     _attachOutsideClickBlur();
+    _pinnedResizeJs = ((web.Event _) => syncPinnedLayout()).toJS;
+    web.window.addEventListener('resize', _pinnedResizeJs);
     render();
   }
 
@@ -38,13 +40,21 @@ final class NotebookView {
   final Map<String, MathCellView> _mathViews = {};
   final Map<String, MarkdownCellView> _mdViews = {};
   final Map<String, double> _plotHeights = {};
-  final Map<String, int> _activeTabs = {};
-  final Map<String, bool> _detailsOpen = {};
   String _searchQuery = '';
   Set<String> _searchMatchedUids = const {};
   String? _searchActiveUid;
+  web.HTMLElement? _pinnedScroller;
+  JSFunction? _pinnedScrollJs;
+  JSFunction? _pinnedResizeJs;
+  web.ResizeObserver? _pinnedResizeObserver;
+  final Set<web.HTMLDivElement> _observedPinnedEls = {};
+  List<({web.HTMLDivElement el, double top})> _activePinned = const [];
+  bool _stuckSyncScheduled = false;
 
   String? get focusedUid => _focusedUid;
+
+  bool get _isPresentationMode =>
+      web.document.body?.classList.contains('nb-presentation-mode') ?? false;
 
   /// Highlights matching cells and text occurrences for Find & Replace and
   /// scrolls [activeUid] into view without stealing keyboard focus.
@@ -77,9 +87,12 @@ final class NotebookView {
     }
   }
 
-  /// Scrolls to [uid] and focuses it for editing.
+  /// Scrolls to [uid] and focuses it for editing (scroll-only in Presentation
+  /// mode).
   void scrollToAndFocusCell(String uid) {
-    focusCell(uid);
+    if (!_isPresentationMode) {
+      focusCell(uid);
+    }
     final el = _mathViews[uid]?.root ?? _mdViews[uid]?.root;
     el?.scrollIntoView();
   }
@@ -123,22 +136,6 @@ final class NotebookView {
       return false;
     }
 
-    // Reveal any closed <details> or inactive tab panel enclosing the target.
-    var anc = target.parentElement;
-    while (anc != null && anc != root) {
-      if (anc.tagName.toUpperCase() == 'DETAILS') {
-        (anc as web.HTMLDetailsElement).open = true;
-      } else if (anc.classList.contains('nb-layout-tab-panel') &&
-          anc.classList.contains('nb-layout-tab-hidden')) {
-        final tabId = anc.getAttribute('data-nb-tab-btn');
-        if (tabId != null) {
-          (root.querySelector('[data-nb-tab-id="$tabId"]') as web.HTMLElement?)
-              ?.click();
-        }
-      }
-      anc = anc.parentElement;
-    }
-
     target.scrollIntoView();
     final flashEl = target.closest('.nb-cell') ?? target;
     flashEl.classList.remove('nb-anchor-flash');
@@ -152,8 +149,9 @@ final class NotebookView {
   }
 
   /// Moves focus to the adjacent cell by [delta] (`-1` previous, `+1` next),
-  /// scrolling it into view.
+  /// scrolling it into view. No-op in Presentation mode.
   void focusAdjacentCell(int delta) {
+    if (_isPresentationMode) return;
     final cells = client.document.cells;
     if (cells.isEmpty) return;
     final currentIdx = _focusedUid == null
@@ -169,8 +167,10 @@ final class NotebookView {
   }
 
   /// Reorders the currently focused cell up (`delta = -1`) or down
-  /// (`delta = +1`), preserving focus on the moved cell.
+  /// (`delta = +1`), preserving focus on the moved cell. No-op in Presentation
+  /// mode.
   Future<void> moveFocusedCell(int delta) async {
+    if (_isPresentationMode) return;
     final uid = _focusedUid;
     if (uid == null) return;
     final cells = client.document.cells;
@@ -186,6 +186,7 @@ final class NotebookView {
   /// recreating WebGL plots. Any unsaved Markdown draft on the previously
   /// focused cell is committed automatically.
   void focusCell(String? uid, {bool moveToEnd = true}) {
+    if (uid != null && _isPresentationMode) return;
     final prevUid = _focusedUid;
     if (prevUid == uid) {
       if (uid != null) {
@@ -226,6 +227,7 @@ final class NotebookView {
       }
     }
 
+    syncPinnedLayout();
     onFocusChanged?.call();
   }
 
@@ -260,10 +262,7 @@ final class NotebookView {
     final nextSignature = doc.cells.isEmpty
         ? ''
         : '${staleCount > 0 ? 'S' : ''}|'
-              '${doc.cells.map((c) {
-                final lp = c.layoutPath.isEmpty ? '' : '[${c.layoutPath.map((l) => '${l.id}:${l.kind}:${l.arg}').join('/')}]';
-                return '${c is MathCell ? 'M' : 'T'}:${c.uid}$lp';
-              }).join(',')}';
+              '${doc.cells.map((c) => '${c is MathCell ? 'M' : 'T'}:${c.uid}').join(',')}';
 
     // Update mounted views in-place when structure hasn't changed so live
     // slider drags, formula inputs, and WebGL plots never lose DOM state.
@@ -295,6 +294,7 @@ final class NotebookView {
         }
       }
       _applySearchHighlights(scrollToActive: false);
+      syncPinnedLayout();
       return;
     }
 
@@ -327,20 +327,24 @@ final class NotebookView {
 
     if (doc.cells.isEmpty) {
       root.append(_buildEmptyState());
+      syncPinnedLayout();
       return;
     }
 
     root.append(_buildInsertDivider(0));
 
     final newlyMountedMath = <MathCellView>[];
-    _mountCellRange(
-      parent: root,
-      doc: doc,
-      start: 0,
-      end: doc.cells.length,
-      depth: 0,
-      newlyMountedMath: newlyMountedMath,
-    );
+    for (var i = 0; i < doc.cells.length; i++) {
+      _mountSingleCell(
+        parent: root,
+        doc: doc,
+        cell: doc.cells[i],
+        newlyMountedMath: newlyMountedMath,
+      );
+      if (i + 1 < doc.cells.length) {
+        root.append(_buildInsertDivider(i + 1));
+      }
+    }
 
     // Stable, always-visible footer actions to append a new cell
     root.append(_buildBottomAddBar(doc.cells.length));
@@ -359,270 +363,7 @@ final class NotebookView {
       }
     }
     _applySearchHighlights(scrollToActive: false);
-  }
-
-  void _mountCellRange({
-    required web.HTMLElement parent,
-    required NotebookDocument doc,
-    required int start,
-    required int end,
-    required int depth,
-    required List<MathCellView> newlyMountedMath,
-  }) {
-    var i = start;
-    while (i < end) {
-      final cell = doc.cells[i];
-      if (cell.layoutPath.length > depth) {
-        final container = cell.layoutPath[depth];
-        var j = i + 1;
-        while (j < end &&
-            doc.cells[j].layoutPath.length > depth &&
-            doc.cells[j].layoutPath[depth] == container) {
-          j++;
-        }
-        _mountLayoutContainer(
-          parent: parent,
-          doc: doc,
-          container: container,
-          start: i,
-          end: j,
-          depth: depth,
-          newlyMountedMath: newlyMountedMath,
-        );
-        if (depth == 0 && j < end) {
-          parent.append(_buildInsertDivider(j));
-        }
-        i = j;
-        continue;
-      }
-
-      _mountSingleCell(
-        parent: parent,
-        doc: doc,
-        cell: cell,
-        newlyMountedMath: newlyMountedMath,
-      );
-      if (depth == 0 && i + 1 < end) {
-        parent.append(_buildInsertDivider(i + 1));
-      }
-      i++;
-    }
-  }
-
-  void _mountLayoutContainer({
-    required web.HTMLElement parent,
-    required NotebookDocument doc,
-    required LayoutContainer container,
-    required int start,
-    required int end,
-    required int depth,
-    required List<MathCellView> newlyMountedMath,
-  }) {
-    switch (container.kind) {
-      case 'grid':
-        final cols = (int.tryParse(container.arg) ?? 2).clamp(1, 4);
-        final grid = createDiv(className: 'nb-layout-grid')
-          ..style.setProperty('--nb-grid-cols', '$cols');
-        _mountCellRange(
-          parent: grid,
-          doc: doc,
-          start: start,
-          end: end,
-          depth: depth + 1,
-          newlyMountedMath: newlyMountedMath,
-        );
-        parent.append(grid);
-
-      case 'card':
-        final card = createElement('section', className: 'nb-layout-card');
-        if (container.arg.isNotEmpty) {
-          card.append(
-            createElement(
-              'header',
-              className: 'nb-layout-card-title',
-              text: container.arg,
-            ),
-          );
-        }
-        final body = createDiv(className: 'nb-layout-card-body');
-        _mountCellRange(
-          parent: body,
-          doc: doc,
-          start: start,
-          end: end,
-          depth: depth + 1,
-          newlyMountedMath: newlyMountedMath,
-        );
-        card.append(body);
-        parent.append(card);
-
-      case 'details':
-        final details =
-            (web.document.createElement('details') as web.HTMLDetailsElement)
-              ..className = 'nb-layout-details'
-              ..open = _detailsOpen[container.id] ?? false;
-        details.append(
-          createElement(
-            'summary',
-            className: 'nb-layout-details-summary',
-            text: container.arg.isEmpty ? 'Details' : container.arg,
-          ),
-        );
-        final body = createDiv(className: 'nb-layout-details-body');
-        final childUids = <String>[
-          for (var k = start; k < end; k++) doc.cells[k].uid,
-        ];
-        _mountCellRange(
-          parent: body,
-          doc: doc,
-          start: start,
-          end: end,
-          depth: depth + 1,
-          newlyMountedMath: newlyMountedMath,
-        );
-        details.append(body);
-        details.addEventListener(
-          'toggle',
-          ((web.Event _) {
-            _detailsOpen[container.id] = details.open;
-            if (details.open) {
-              for (final uid in childUids) {
-                _mathViews[uid]?.mountRenderables();
-              }
-              web.window.dispatchEvent(web.Event('resize'));
-            }
-          }).toJS,
-        );
-        parent.append(details);
-
-      case 'tabs':
-        final wrap = createDiv(className: 'nb-layout-tabs');
-        final bar = createDiv(className: 'nb-layout-tab-bar')
-          ..setAttribute('role', 'tablist');
-        final panelsWrap = createDiv(className: 'nb-layout-tab-panels');
-
-        final tabs = <({LayoutContainer tab, int start, int end})>[];
-        var k = start;
-        while (k < end) {
-          final c = doc.cells[k];
-          if (c.layoutPath.length > depth + 1 &&
-              c.layoutPath[depth + 1].kind == 'tab') {
-            final tabContainer = c.layoutPath[depth + 1];
-            var m = k + 1;
-            while (m < end &&
-                doc.cells[m].layoutPath.length > depth + 1 &&
-                doc.cells[m].layoutPath[depth + 1] == tabContainer) {
-              m++;
-            }
-            tabs.add((tab: tabContainer, start: k, end: m));
-            k = m;
-          } else {
-            k++;
-          }
-        }
-
-        if (tabs.isEmpty) {
-          _mountCellRange(
-            parent: wrap,
-            doc: doc,
-            start: start,
-            end: end,
-            depth: depth + 1,
-            newlyMountedMath: newlyMountedMath,
-          );
-          parent.append(wrap);
-          return;
-        }
-
-        final activeIdx = (_activeTabs[container.id] ?? 0).clamp(
-          0,
-          tabs.length - 1,
-        );
-        _activeTabs[container.id] = activeIdx;
-
-        final buttons = <web.HTMLButtonElement>[];
-        final panels = <web.HTMLDivElement>[];
-        final panelUids = <List<String>>[];
-
-        void selectTab(int idx) {
-          _activeTabs[container.id] = idx;
-          for (var t = 0; t < tabs.length; t++) {
-            final selected = t == idx;
-            buttons[t]
-              ..classList.toggle('active', selected)
-              ..setAttribute('aria-selected', selected ? 'true' : 'false');
-            panels[t].classList.toggle('nb-layout-tab-hidden', !selected);
-          }
-          for (final uid in panelUids[idx]) {
-            _mathViews[uid]?.mountRenderables();
-          }
-          web.window.dispatchEvent(web.Event('resize'));
-        }
-
-        for (var t = 0; t < tabs.length; t++) {
-          final spec = tabs[t];
-          final label = spec.tab.arg.isEmpty ? 'Tab ${t + 1}' : spec.tab.arg;
-          final tabId = '${container.id}-tab-$t';
-          final btn =
-              createButton(
-                  className: t == activeIdx
-                      ? 'nb-layout-tab-btn active'
-                      : 'nb-layout-tab-btn',
-                  text: label,
-                )
-                ..setAttribute('role', 'tab')
-                ..setAttribute(
-                  'aria-selected',
-                  t == activeIdx ? 'true' : 'false',
-                )
-                ..setAttribute('data-nb-tab-id', tabId);
-          final tabIndex = t;
-          btn.onclick = ((web.MouseEvent _) => selectTab(tabIndex)).toJS;
-          buttons.add(btn);
-          bar.append(btn);
-
-          final panel =
-              createDiv(
-                  className: t == activeIdx
-                      ? 'nb-layout-tab-panel'
-                      : 'nb-layout-tab-panel nb-layout-tab-hidden',
-                )
-                ..setAttribute('role', 'tabpanel')
-                ..setAttribute('data-nb-tab-btn', tabId);
-          final uids = <String>[
-            for (var cIdx = spec.start; cIdx < spec.end; cIdx++)
-              doc.cells[cIdx].uid,
-          ];
-          panelUids.add(uids);
-          _mountCellRange(
-            parent: panel,
-            doc: doc,
-            start: spec.start,
-            end: spec.end,
-            depth: depth + 2,
-            newlyMountedMath: newlyMountedMath,
-          );
-          panels.add(panel);
-          panelsWrap.append(panel);
-        }
-
-        wrap
-          ..append(bar)
-          ..append(panelsWrap);
-        parent.append(wrap);
-
-      default:
-        final box = createDiv(className: 'nb-layout-${container.kind}');
-        _mountCellRange(
-          parent: box,
-          doc: doc,
-          start: start,
-          end: end,
-          depth: depth + 1,
-          newlyMountedMath: newlyMountedMath,
-        );
-        parent.append(box);
-    }
+    syncPinnedLayout();
   }
 
   void _mountSingleCell({
@@ -698,6 +439,14 @@ final class NotebookView {
             onConvertToText: () => _convertCell(cell.uid),
             onDelete: () => _deleteCell(cell.uid),
             onBlurExit: () => focusCell(null),
+            onUpdateFlags: ({hideCode, hideOutput, pinned}) => unawaited(
+              client.updateCellFlags(
+                cell.uid,
+                hideCode: hideCode,
+                hideOutput: hideOutput,
+                pinned: pinned,
+              ),
+            ),
           );
           _mathViews[cell.uid] = mathView;
           newlyMountedMath.add(mathView);
@@ -724,11 +473,20 @@ final class NotebookView {
     String uid, {
     required bool isMath,
     String source = '',
+    bool hideCode = false,
+    bool hideOutput = false,
+    bool pinned = false,
   }) async {
     final idx = client.document.indexOfUid(uid);
     final insertAt = idx >= 0 ? idx + 1 : client.document.cells.length;
     final nextUid = isMath
-        ? await client.evalCell(source, index: insertAt)
+        ? await client.evalCell(
+            source,
+            index: insertAt,
+            hideCode: hideCode,
+            hideOutput: hideOutput,
+            pinned: pinned,
+          )
         : await client.insertMarkdown(source, index: insertAt);
     focusCell(nextUid);
   }
@@ -736,11 +494,19 @@ final class NotebookView {
   Future<void> _duplicateCell(String uid, {required bool isMath}) async {
     final idx = client.document.indexOfUid(uid);
     if (idx < 0) return;
-    await _insertBelow(
-      uid,
-      isMath: isMath,
-      source: client.document.cells[idx].source,
-    );
+    final existing = client.document.cells[idx];
+    if (isMath && existing is MathCell) {
+      await _insertBelow(
+        uid,
+        isMath: true,
+        source: existing.source,
+        hideCode: existing.hideCode,
+        hideOutput: existing.hideOutput,
+        pinned: existing.pinned,
+      );
+    } else {
+      await _insertBelow(uid, isMath: isMath, source: existing.source);
+    }
   }
 
   Future<void> _moveCellBy(String uid, int delta) async {
@@ -777,6 +543,7 @@ final class NotebookView {
     }).toJS;
     cellEl.ondrop = ((web.DragEvent e) {
       e.preventDefault();
+      if (_isPresentationMode) return;
       final rect = cellEl.getBoundingClientRect();
       final before = e.clientY < rect.top + rect.height * 0.5;
       cellEl.classList
@@ -961,7 +728,13 @@ final class NotebookView {
     }
 
     for (final entry in _mathViews.entries) {
-      applyToCell(entry.key, entry.value.root, '.nb-math-code-rest');
+      final view = entry.value;
+      final wasMatch = view.root.classList.contains('nb-find-match');
+      applyToCell(entry.key, view.root, '.nb-math-code-rest');
+      final isNowMatch = view.root.classList.contains('nb-find-match');
+      if (wasMatch != isNowMatch && view.cell.hideCode && !view.isFocused) {
+        view.resizeRenderables();
+      }
     }
     for (final entry in _mdViews.entries) {
       applyToCell(entry.key, entry.value.root, '.nb-md-prose');
@@ -1061,6 +834,146 @@ final class NotebookView {
         frag.append(web.document.createTextNode(text.substring(cursor)));
       }
       parent.replaceChild(frag, node);
+    }
+  }
+
+  /// Recomputes sticky stacking offsets (`--nb-pin-top`, `--nb-pin-z`),
+  /// `--nb-pinned-stack-height`, and stuck-state classes across all pinned
+  /// math cells in document order.
+  void syncPinnedLayout() {
+    final scroller = root.closest('.nb-main') as web.HTMLElement?;
+    if (!identical(scroller, _pinnedScroller)) {
+      if (_pinnedScrollJs != null) {
+        if (_pinnedScroller != null) {
+          _pinnedScroller!.removeEventListener('scroll', _pinnedScrollJs);
+        } else {
+          web.window.removeEventListener('scroll', _pinnedScrollJs);
+        }
+      }
+      _pinnedScroller = scroller;
+      _pinnedScrollJs ??= ((web.Event _) => _scheduleStuckSync()).toJS;
+      final target = scroller ?? web.window as web.EventTarget;
+      target.addEventListener('scroll', _pinnedScrollJs);
+    }
+
+    final mobile = isMobileViewport();
+    final participating = <web.HTMLDivElement>[];
+    final participatingSet = <web.HTMLDivElement>{};
+
+    for (final cell in client.document.cells) {
+      if (cell is! MathCell) continue;
+      final view = _mathViews[cell.uid];
+      if (view == null) continue;
+      final el = view.root;
+      final h = el.getBoundingClientRect().height;
+      final measured = h > 0 ? h : el.offsetHeight.toDouble();
+      final isParticipating =
+          cell.pinned && cell.uid != _focusedUid && !mobile && measured > 0;
+      if (isParticipating) {
+        participating.add(el);
+        participatingSet.add(el);
+      } else {
+        el.style
+          ..removeProperty('--nb-pin-top')
+          ..removeProperty('--nb-pin-z');
+        el.classList
+          ..remove('nb-pinned-stuck')
+          ..remove('nb-pinned-stuck-tail');
+      }
+    }
+
+    if (participating.isNotEmpty) {
+      _pinnedResizeObserver ??= web.ResizeObserver(
+        ((JSArray<web.ResizeObserverEntry> _, web.ResizeObserver _) {
+          syncPinnedLayout();
+        }).toJS,
+      );
+    }
+    if (_pinnedResizeObserver != null) {
+      for (final prev in _observedPinnedEls.toList()) {
+        if (!participatingSet.contains(prev)) {
+          _pinnedResizeObserver!.unobserve(prev);
+          _observedPinnedEls.remove(prev);
+        }
+      }
+      for (final el in participating) {
+        if (_observedPinnedEls.add(el)) {
+          _pinnedResizeObserver!.observe(el);
+        }
+      }
+    }
+
+    var offset = 0.0;
+    final nextActive = <({web.HTMLDivElement el, double top})>[];
+    for (var i = 0; i < participating.length; i++) {
+      final el = participating[i];
+      final h = el.getBoundingClientRect().height;
+      final measured = h > 0 ? h : el.offsetHeight.toDouble();
+      el.style
+        ..setProperty('--nb-pin-top', '${offset.toStringAsFixed(1)}px')
+        ..setProperty('--nb-pin-z', '${20 + (participating.length - i)}');
+      nextActive.add((el: el, top: offset));
+      offset += measured;
+    }
+    _activePinned = nextActive;
+
+    if (scroller != null) {
+      if (offset > 0) {
+        scroller.style.setProperty(
+          '--nb-pinned-stack-height',
+          '${offset.toStringAsFixed(1)}px',
+        );
+      } else {
+        scroller.style.removeProperty('--nb-pinned-stack-height');
+      }
+    }
+
+    _syncPinnedStuckState();
+  }
+
+  void _scheduleStuckSync() {
+    if (_stuckSyncScheduled) return;
+    _stuckSyncScheduled = true;
+    web.window.requestAnimationFrame(
+      ((num _) {
+        _stuckSyncScheduled = false;
+        _syncPinnedStuckState();
+      }).toJS,
+    );
+  }
+
+  void _syncPinnedStuckState() {
+    if (_activePinned.isEmpty || isMobileViewport()) return;
+    final scroller = _pinnedScroller;
+    final containerTop = scroller != null
+        ? scroller.getBoundingClientRect().top
+        : 0.0;
+    final scrollTop = scroller != null
+        ? scroller.scrollTop
+        : web.window.scrollY;
+
+    if (scrollTop <= 0.5) {
+      for (final item in _activePinned) {
+        item.el.classList
+          ..remove('nb-pinned-stuck')
+          ..remove('nb-pinned-stuck-tail');
+      }
+      return;
+    }
+
+    var lastStuckIdx = -1;
+    for (var i = 0; i < _activePinned.length; i++) {
+      final item = _activePinned[i];
+      final isStuck =
+          item.el.getBoundingClientRect().top <= containerTop + item.top + 1.5;
+      item.el.classList.toggle('nb-pinned-stuck', isStuck);
+      if (isStuck) lastStuckIdx = i;
+    }
+    for (var i = 0; i < _activePinned.length; i++) {
+      _activePinned[i].el.classList.toggle(
+        'nb-pinned-stuck-tail',
+        i == lastStuckIdx,
+      );
     }
   }
 }

@@ -378,7 +378,7 @@ void main() {
             check(
               html.contains('<a '),
               because:
-                  'Text guide link item "${item.title}" must render an <a> link: ${item.snippet}',
+                  'Text guide link item "${item.title}" must render an anchor: ${item.snippet}',
             ).isTrue;
           }
         }

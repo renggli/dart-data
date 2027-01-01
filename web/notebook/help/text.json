@@ -104,32 +104,9 @@
         },
         {
           "title": "Math code block",
-          "syntax": "```math [hide|silent] [pin]\nsin(x)^2 + cos(x)^2\n```",
-          "description": "Executable math cell block. Add `hide` to show only output, `silent` for setup cells, or `pin` to stick controls to the top.",
+          "syntax": "```math [hide-code] [hide-output] [pin]\nsin(x)^2 + cos(x)^2\n```",
+          "description": "Executable math cell block. Optional flags `hide-code` (collapse code at rest), `hide-output` (suppress output at rest), and `pin` (sticky at top while scrolling) apply live across Notebook mode, Presentation mode, and exports, and can be toggled in each cell's overflow menu.",
           "snippet": "```math\ntaylor(sin(x), x, order: 7)\n```"
-        }
-      ]
-    },
-    {
-      "title": "App layout & directives",
-      "items": [
-        {
-          "title": "YAML frontmatter",
-          "syntax": "---\ntitle: My App\nmode: app\nwidth: wide\nsidebar: catalog\n---",
-          "description": "Configures presentation mode (`app` or `notebook`), column width (`editorial` or `wide`), initial left sidebar tab, and optional sidebar `catalog` presets.",
-          "snippet": "---\ntitle: Interactive Explorer\nmode: app\nwidth: wide\n---"
-        },
-        {
-          "title": "Multi-column grid & cards",
-          "syntax": ":::grid 2\n:::card Title\n...\n:::\n:::",
-          "description": "Arranges prose, tables, controls, and plots into a responsive 1–4 column card grid (also supported in HTML and LaTeX export).",
-          "snippet": ":::grid 2\n:::card Left\nValue: {{1 + 1}}\n:::\n:::card Right\nValue: {{2 * 3}}\n:::\n:::"
-        },
-        {
-          "title": "Tabs & collapsible details",
-          "syntax": ":::tabs\n:::tab First\n...\n:::\n:::\n\n:::details More\n...\n:::",
-          "description": "Organizes multi-view notebooks into interactive tabs or collapsible disclosure sections while preserving live control and plot state.",
-          "snippet": ":::details Derivation\nExpand for intermediate algebraic steps.\n:::"
         }
       ]
     }

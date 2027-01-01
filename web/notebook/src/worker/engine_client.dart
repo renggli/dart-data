@@ -256,12 +256,18 @@ final class EngineClient {
     String? uid,
     int? index,
     bool forceApprox = false,
+    bool hideCode = false,
+    bool hideOutput = false,
+    bool pinned = false,
   }) async {
     final res = await _request('evalCell', {
       'source': source,
       'uid': ?uid,
       'index': ?index,
       'forceApprox': forceApprox,
+      if (hideCode) 'hideCode': true,
+      if (hideOutput) 'hideOutput': true,
+      if (pinned) 'pinned': true,
     });
     return res['evaluatedUid'] as String?;
   }
@@ -325,20 +331,6 @@ final class EngineClient {
     }
   }
 
-  Future<void> updateControls(
-    List<({String? uid, String key, Object? value})> updates, {
-    bool recordUndo = true,
-  }) {
-    _clearPendingControls();
-    return _request('updateControls', {
-      'recordUndo': recordUndo,
-      'updates': [
-        for (final u in updates)
-          {'uid': ?u.uid, 'key': u.key, 'value': u.value},
-      ],
-    });
-  }
-
   Future<String?> insertMarkdown(String source, {int? index}) async {
     final res = await _request('insertMarkdown', {
       'source': source,
@@ -388,6 +380,32 @@ final class EngineClient {
     _clearPendingControls();
     return _request('redo');
   }
+
+  Future<void> updateCellFlags(
+    String uid, {
+    bool? hideCode,
+    bool? hideOutput,
+    bool? pinned,
+  }) => _request('updateCellFlags', {
+    'uid': uid,
+    'hideCode': ?hideCode,
+    'hideOutput': ?hideOutput,
+    'pinned': ?pinned,
+  });
+
+  Future<void> updateFrontmatter({
+    String? title,
+    String? description,
+    String? author,
+    NotebookMode? mode,
+    NotebookWidth? width,
+  }) => _request('updateFrontmatter', {
+    'title': ?title,
+    'description': ?description,
+    'author': ?author,
+    if (mode != null) 'mode': mode.name,
+    if (width != null) 'width': width.name,
+  });
 
   Future<void> updateSettings(NotebookSettings settings) =>
       _request('updateSettings', {'settings': settings.toJson()});

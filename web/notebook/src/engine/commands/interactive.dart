@@ -94,8 +94,8 @@ final List<Command> interactiveCommands = [
               defaultEval.expr is! Relational)
           ? ExprValue(defaultEval.expr.simplify(assumptions: ctx.assumptions))
           : defaultEval;
-      final defaultSrc = defaultEval is StringValue && defaultEval.value.isEmpty
-          ? ''
+      final defaultSrc = defaultEval is StringValue
+          ? defaultEval.value
           : defaultEval.toCanonicalText();
       return InputValue(
         key: '',

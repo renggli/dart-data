@@ -6,25 +6,25 @@ import 'serialization.dart';
 import 'value.dart';
 
 /// Presentation mode of a [NotebookDocument].
-enum NotebookMode { notebook, app }
+enum NotebookMode { notebook, presentation }
 
 /// Content column width of a [NotebookDocument].
 enum NotebookWidth { editorial, wide }
 
-/// Preferred initial left-sidebar state declared in notebook frontmatter.
-enum NotebookSidebarMode { files, structure, catalog, settings, closed }
-
-/// Document-level presentation metadata parsed from YAML frontmatter.
+/// Document-level metadata and presentation settings synced with Settings.
 final class NotebookFrontmatter {
   const new({
     this.title,
+    this.description,
+    this.author,
     this.mode = NotebookMode.notebook,
     this.width = NotebookWidth.editorial,
-    this.sidebar,
   });
 
   factory fromJson(Map<String, Object?> json) => NotebookFrontmatter(
-    title: json['title'] as String?,
+    title: _normalizeOptionalString(json['title'] as String?),
+    description: _normalizeOptionalString(json['description'] as String?),
+    author: _normalizeOptionalString(json['author'] as String?),
     mode: NotebookMode.values.firstWhere(
       (m) => m.name == json['mode'],
       orElse: () => NotebookMode.notebook,
@@ -33,88 +33,72 @@ final class NotebookFrontmatter {
       (w) => w.name == json['width'],
       orElse: () => NotebookWidth.editorial,
     ),
-    sidebar: json['sidebar'] == null
-        ? null
-        : NotebookSidebarMode.values.cast<NotebookSidebarMode?>().firstWhere(
-            (s) => s?.name == json['sidebar'],
-            orElse: () => null,
-          ),
   );
 
+  static const Object _unset = Object();
+
   final String? title;
+  final String? description;
+  final String? author;
   final NotebookMode mode;
   final NotebookWidth width;
-  final NotebookSidebarMode? sidebar;
+
+  NotebookFrontmatter copyWith({
+    Object? title = _unset,
+    Object? description = _unset,
+    Object? author = _unset,
+    NotebookMode? mode,
+    NotebookWidth? width,
+  }) => NotebookFrontmatter(
+    title: identical(title, _unset) ? this.title : title as String?,
+    description: identical(description, _unset)
+        ? this.description
+        : description as String?,
+    author: identical(author, _unset) ? this.author : author as String?,
+    mode: mode ?? this.mode,
+    width: width ?? this.width,
+  );
 
   bool get isDefault =>
       title == null &&
+      description == null &&
+      author == null &&
       mode == NotebookMode.notebook &&
-      width == NotebookWidth.editorial &&
-      sidebar == null;
+      width == NotebookWidth.editorial;
 
   Map<String, Object?> toJson() => {
     if (title != null) 'title': title,
+    if (description != null) 'description': description,
+    if (author != null) 'author': author,
     if (mode != NotebookMode.notebook) 'mode': mode.name,
     if (width != NotebookWidth.editorial) 'width': width.name,
-    if (sidebar != null) 'sidebar': sidebar!.name,
   };
 
   @override
   bool operator ==(Object other) =>
       other is NotebookFrontmatter &&
       title == other.title &&
+      description == other.description &&
+      author == other.author &&
       mode == other.mode &&
-      width == other.width &&
-      sidebar == other.sidebar;
+      width == other.width;
 
   @override
-  int get hashCode => Object.hash(title, mode, width, sidebar);
-}
+  int get hashCode => Object.hash(title, description, author, mode, width);
 
-/// Structural layout container wrapping one or more consecutive cells via
-/// portable Markdown directives (`:::grid`, `:::card`, `:::tabs`, `:::tab`,
-/// `:::details`).
-final class LayoutContainer {
-  const new({required this.id, required this.kind, this.arg = ''});
-
-  factory fromJson(Map<String, Object?> json) => LayoutContainer(
-    id: json['id']! as String,
-    kind: json['kind']! as String,
-    arg: json['arg'] as String? ?? '',
-  );
-
-  final String id;
-  final String kind;
-  final String arg;
-
-  Map<String, Object?> toJson() => {
-    'id': id,
-    'kind': kind,
-    if (arg.isNotEmpty) 'arg': arg,
-  };
-
-  @override
-  bool operator ==(Object other) =>
-      other is LayoutContainer &&
-      id == other.id &&
-      kind == other.kind &&
-      arg == other.arg;
-
-  @override
-  int get hashCode => Object.hash(id, kind, arg);
+  static String? _normalizeOptionalString(String? raw) {
+    if (raw == null) return null;
+    final trimmed = raw.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
 }
 
 /// Base class for ordered cells in a [NotebookDocument].
 sealed class NotebookCell {
-  new({
-    required this.uid,
-    required this.source,
-    List<LayoutContainer>? layoutPath,
-  }) : layoutPath = layoutPath == null ? [] : List.of(layoutPath);
+  new({required this.uid, required this.source});
 
   final String uid;
   String source;
-  List<LayoutContainer> layoutPath;
 
   Map<String, Object?> toJson();
 }
@@ -124,7 +108,6 @@ final class MarkdownCell extends NotebookCell {
   new({
     required super.uid,
     required super.source,
-    super.layoutPath,
     this.referencedResults = const {},
     this.referencedSymbols = const {},
     Map<String, CalcValue>? interpolatedValues,
@@ -134,14 +117,9 @@ final class MarkdownCell extends NotebookCell {
   factory fromJson(Map<String, Object?> json) {
     final rawInterp =
         json['interpolatedValues'] as Map<String, Object?>? ?? const {};
-    final rawLayout = json['layoutPath'] as List<Object?>? ?? const [];
     return MarkdownCell(
       uid: json['uid']! as String,
       source: json['source']! as String,
-      layoutPath: [
-        for (final item in rawLayout)
-          LayoutContainer.fromJson((item! as Map).cast<String, Object?>()),
-      ],
       referencedResults: {
         for (final r in json['referencedResults'] as List<Object?>? ?? const [])
           (r! as num).toInt(),
@@ -174,8 +152,6 @@ final class MarkdownCell extends NotebookCell {
     'kind': 'markdown',
     'uid': uid,
     'source': source,
-    if (layoutPath.isNotEmpty)
-      'layoutPath': [for (final c in layoutPath) c.toJson()],
     'referencedResults': referencedResults.toList(),
     'referencedSymbols': referencedSymbols.toList(),
     if (interpolatedValues.isNotEmpty)
@@ -193,7 +169,6 @@ final class MathCell extends NotebookCell {
     required super.uid,
     required super.source,
     required this.id,
-    super.layoutPath,
     this.value,
     Set<String>? assignedSymbols,
     String? assignedSymbol,
@@ -206,8 +181,8 @@ final class MathCell extends NotebookCell {
     Map<String, Object?>? controlValues,
     this.stale = false,
     this.preserveForm = false,
-    this.hideInput = false,
-    this.silent = false,
+    this.hideCode = false,
+    this.hideOutput = false,
     this.pinned = false,
   }) : assignedSymbols = assignedSymbols ?? {?assignedSymbol},
        definedFunctions = definedFunctions ?? {?definedFunction},
@@ -233,15 +208,10 @@ final class MathCell extends NotebookCell {
     }
     final rawControls =
         json['controlValues'] as Map<String, Object?>? ?? const {};
-    final rawLayout = json['layoutPath'] as List<Object?>? ?? const [];
     return MathCell(
       uid: json['uid']! as String,
       source: json['source']! as String,
       id: (json['id']! as num).toInt(),
-      layoutPath: [
-        for (final item in rawLayout)
-          LayoutContainer.fromJson((item! as Map).cast<String, Object?>()),
-      ],
       value: rawVal == null ? null : valueFromJson(rawVal),
       assignedSymbols: rawAssigned != null
           ? {for (final s in rawAssigned) s! as String}
@@ -268,8 +238,8 @@ final class MathCell extends NotebookCell {
       controlValues: Map<String, Object?>.of(rawControls),
       stale: json['stale'] as bool? ?? false,
       preserveForm: json['preserveForm'] as bool? ?? false,
-      hideInput: json['hideInput'] as bool? ?? false,
-      silent: json['silent'] as bool? ?? false,
+      hideCode: json['hideCode'] as bool? ?? false,
+      hideOutput: json['hideOutput'] as bool? ?? false,
       pinned: json['pinned'] as bool? ?? false,
     );
   }
@@ -285,8 +255,8 @@ final class MathCell extends NotebookCell {
   Map<String, Object?> controlValues;
   bool stale;
   bool preserveForm;
-  bool hideInput;
-  bool silent;
+  bool hideCode;
+  bool hideOutput;
   bool pinned;
 
   String? get assignedSymbol => assignedSymbols.firstOrNull;
@@ -301,8 +271,6 @@ final class MathCell extends NotebookCell {
     'uid': uid,
     'id': id,
     'source': source,
-    if (layoutPath.isNotEmpty)
-      'layoutPath': [for (final c in layoutPath) c.toJson()],
     if (value != null) 'value': valueToJson(value!),
     if (assignedSymbols.isNotEmpty) 'assignedSymbols': assignedSymbols.toList(),
     if (definedFunctions.isNotEmpty)
@@ -319,44 +287,9 @@ final class MathCell extends NotebookCell {
     if (controlValues.isNotEmpty) 'controlValues': controlValues,
     'stale': stale,
     'preserveForm': preserveForm,
-    if (hideInput) 'hideInput': true,
-    if (silent) 'silent': true,
+    if (hideCode) 'hideCode': true,
+    if (hideOutput) 'hideOutput': true,
     if (pinned) 'pinned': true,
-  };
-}
-
-/// Preset catalog item displayed in the left sidebar `Catalog` tab.
-final class NotebookCatalogItem {
-  const new({
-    required this.title,
-    this.group = 'Presets',
-    this.formula,
-    this.description,
-    this.controls = const {},
-  });
-
-  factory fromJson(Map<String, Object?> json) => NotebookCatalogItem(
-    title: json['title']! as String,
-    group: json['group'] as String? ?? 'Presets',
-    formula: json['formula'] as String?,
-    description: json['description'] as String?,
-    controls: Map<String, Object?>.of(
-      json['controls'] as Map<String, Object?>? ?? const {},
-    ),
-  );
-
-  final String title;
-  final String group;
-  final String? formula;
-  final String? description;
-  final Map<String, Object?> controls;
-
-  Map<String, Object?> toJson() => {
-    'title': title,
-    'group': group,
-    'formula': ?formula,
-    'description': ?description,
-    'controls': controls,
   };
 }
 
@@ -366,19 +299,16 @@ final class NotebookDocument {
   new({
     List<NotebookCell>? cells,
     Environment? env,
-    List<NotebookCatalogItem>? catalog,
     this.frontmatter = const NotebookFrontmatter(),
     this._nextMathId = 1,
     this._nextUid = 1,
     Map<int, CalcValue>? tombstones,
   }) : cells = cells ?? [],
        env = env ?? Environment(),
-       catalog = catalog ?? [],
        _tombstones = tombstones ?? {};
 
   final List<NotebookCell> cells;
   final Environment env;
-  final List<NotebookCatalogItem> catalog;
   NotebookFrontmatter frontmatter;
   int _nextMathId;
   int _nextUid;
@@ -414,35 +344,26 @@ final class NotebookDocument {
   MathCell insertMathCell(
     String source, {
     int? index,
-    bool hideInput = false,
-    bool silent = false,
+    bool hideCode = false,
+    bool hideOutput = false,
     bool pinned = false,
-    List<LayoutContainer>? layoutPath,
   }) {
     final cell = MathCell(
       uid: _allocUid(),
       source: source,
       id: _allocMathId(),
-      hideInput: hideInput,
-      silent: silent,
+      hideCode: hideCode,
+      hideOutput: hideOutput,
       pinned: pinned,
-      layoutPath: layoutPath,
     );
     final at = index == null ? cells.length : index.clamp(0, cells.length);
     cells.insert(at, cell);
     return cell;
   }
 
-  MarkdownCell insertMarkdownCell(
-    String source, {
-    int? index,
-    List<LayoutContainer>? layoutPath,
-  }) {
-    final cell = MarkdownCell(
-      uid: _allocUid(),
-      source: source,
-      layoutPath: layoutPath,
-    )..refreshReferences();
+  MarkdownCell insertMarkdownCell(String source, {int? index}) {
+    final cell = MarkdownCell(uid: _allocUid(), source: source)
+      ..refreshReferences();
     final at = index == null ? cells.length : index.clamp(0, cells.length);
     cells.insert(at, cell);
     return cell;
@@ -489,16 +410,14 @@ final class NotebookDocument {
     if (idx < 0) return null;
     final current = cells[idx];
     final replacement = switch (current) {
-      MathCell(:final source, :final uid, :final layoutPath) => MarkdownCell(
+      MathCell(:final source, :final uid) => MarkdownCell(
         uid: uid,
         source: source,
-        layoutPath: layoutPath,
       )..refreshReferences(),
-      MarkdownCell(:final source, :final uid, :final layoutPath) => MathCell(
+      MarkdownCell(:final source, :final uid) => MathCell(
         uid: uid,
         source: source,
         id: _allocMathId(),
-        layoutPath: layoutPath,
       ),
     };
     cells[idx] = replacement;
@@ -540,9 +459,8 @@ final class NotebookDocument {
     }
   }
 
-  /// Exports the notebook as portable Markdown with optional YAML frontmatter,
-  /// layout directives (`:::grid`, `:::card`, `:::tabs`, `:::tab`,
-  /// `:::details`), and fenced ```` ```math ```` blocks.
+  /// Exports the notebook as portable Markdown with optional minimal
+  /// frontmatter (`mode`, `width`) and fenced ```` ```math ```` blocks.
   String toMarkdown() {
     final parts = <String>[];
     final frontmatterText = _emitFrontmatter();
@@ -550,19 +468,19 @@ final class NotebookDocument {
       parts.add(frontmatterText);
     }
 
-    final openLayout = <LayoutContainer>[];
     for (final cell in cells) {
       final rendered = switch (cell) {
         MarkdownCell(:final source) => source.trim(),
         MathCell(
           :final source,
-          :final hideInput,
-          :final silent,
+          :final hideCode,
+          :final hideOutput,
           :final pinned,
         ) =>
           () {
             final mods = <String>[
-              if (silent) 'silent' else if (hideInput) 'hide',
+              if (hideCode) 'hide-code',
+              if (hideOutput) 'hide-output',
               if (pinned) 'pin',
             ];
             final info = mods.isEmpty ? 'math' : 'math ${mods.join(' ')}';
@@ -570,40 +488,19 @@ final class NotebookDocument {
           }(),
       };
       if (rendered.isEmpty) continue;
-
-      final targetLayout = cell.layoutPath;
-      var common = 0;
-      while (common < openLayout.length &&
-          common < targetLayout.length &&
-          openLayout[common] == targetLayout[common]) {
-        common++;
-      }
-      while (openLayout.length > common) {
-        openLayout.removeLast();
-        parts.add(':::');
-      }
-      for (var k = common; k < targetLayout.length; k++) {
-        final c = targetLayout[k];
-        openLayout.add(c);
-        parts.add(c.arg.isEmpty ? ':::${c.kind}' : ':::${c.kind} ${c.arg}');
-      }
       parts.add(rendered);
     }
 
-    while (openLayout.isNotEmpty) {
-      openLayout.removeLast();
-      parts.add(':::');
-    }
     return parts.join('\n\n');
   }
 
-  /// Replaces the document's cells, frontmatter, and catalog by parsing
-  /// portable Markdown with optional YAML frontmatter, layout directives, and
-  /// fenced ```` ```math ```` blocks.
+  /// Replaces the document's cells and frontmatter by parsing portable
+  /// Markdown with optional minimal frontmatter (`mode`, `width`) and fenced
+  /// ```` ```math ```` blocks.
   void loadFromMarkdown(String markdown) {
     cells.clear();
-    catalog.clear();
     frontmatter = const NotebookFrontmatter();
+    env.settings = const NotebookSettings();
     _tombstones.clear();
     _nextMathId = 1;
     _nextUid = 1;
@@ -611,8 +508,6 @@ final class NotebookDocument {
     final lines = markdown.replaceAll('\r\n', '\n').split('\n');
     var i = _parseFrontmatter(lines);
 
-    final activeLayout = <LayoutContainer>[];
-    var nextLayoutId = 1;
     final mdBuf = <String>[];
     var inCodeFence = false;
     var inDisplayMath = false;
@@ -621,7 +516,7 @@ final class NotebookDocument {
       final text = mdBuf.join('\n').trim();
       mdBuf.clear();
       if (text.isNotEmpty) {
-        insertMarkdownCell(text, layoutPath: List.of(activeLayout));
+        insertMarkdownCell(text);
       }
     }
 
@@ -650,8 +545,8 @@ final class NotebookDocument {
         final modSet = rawMods.isEmpty
             ? const <String>{}
             : rawMods.split(RegExp(r'\s+')).toSet();
-        final isSilent = modSet.contains('silent');
-        final isHide = isSilent || modSet.contains('hide');
+        final isHideCode = modSet.contains('hide-code');
+        final isHideOutput = modSet.contains('hide-output');
         final isPinned = modSet.contains('pin');
         i++;
         final mathLines = <String>[];
@@ -664,37 +559,12 @@ final class NotebookDocument {
         if (code.isNotEmpty) {
           insertMathCell(
             code,
-            hideInput: isHide,
-            silent: isSilent,
+            hideCode: isHideCode,
+            hideOutput: isHideOutput,
             pinned: isPinned,
-            layoutPath: List.of(activeLayout),
           );
         }
         continue;
-      }
-      final openDir = _openDirectivePattern.firstMatch(trimmed);
-      if (openDir != null) {
-        flushMarkdown();
-        final kind = openDir.group(1)!.toLowerCase();
-        final arg = openDir.group(2)?.trim() ?? '';
-        if (kind == 'tab' &&
-            activeLayout.isNotEmpty &&
-            activeLayout.last.kind == 'tab') {
-          activeLayout.removeLast();
-        }
-        activeLayout.add(
-          LayoutContainer(id: 'lay-${nextLayoutId++}', kind: kind, arg: arg),
-        );
-        i++;
-        continue;
-      }
-      if (trimmed == ':::') {
-        if (activeLayout.isNotEmpty) {
-          flushMarkdown();
-          activeLayout.removeLast();
-          i++;
-          continue;
-        }
       }
       if (trimmed.startsWith('```')) {
         inCodeFence = true;
@@ -710,10 +580,29 @@ final class NotebookDocument {
   }
 
   String? _emitFrontmatter() {
-    if (frontmatter.isDefault && catalog.isEmpty) return null;
+    const defaults = NotebookSettings();
+    final s = env.settings;
+    final timeoutSec = (s.timeoutMs / 1000).round();
+    final hasSettings =
+        s.domain != defaults.domain ||
+        s.digits != defaults.digits ||
+        s.complexDisplay != defaults.complexDisplay ||
+        timeoutSec != (defaults.timeoutMs / 1000).round() ||
+        s.autoSimplify != defaults.autoSimplify ||
+        s.approxMode != defaults.approxMode ||
+        s.implicitMultiplication != defaults.implicitMultiplication;
+    if (frontmatter.isDefault && !hasSettings) return null;
     final buf = StringBuffer()..writeln('---');
     if (frontmatter.title != null) {
-      buf.writeln('title: ${_yamlString(frontmatter.title!)}');
+      buf.writeln('title: ${_formatYamlScalar(frontmatter.title!)}');
+    }
+    if (frontmatter.description != null) {
+      buf.writeln(
+        'description: ${_formatYamlScalar(frontmatter.description!)}',
+      );
+    }
+    if (frontmatter.author != null) {
+      buf.writeln('author: ${_formatYamlScalar(frontmatter.author!)}');
     }
     if (frontmatter.mode != NotebookMode.notebook) {
       buf.writeln('mode: ${frontmatter.mode.name}');
@@ -721,29 +610,26 @@ final class NotebookDocument {
     if (frontmatter.width != NotebookWidth.editorial) {
       buf.writeln('width: ${frontmatter.width.name}');
     }
-    if (frontmatter.sidebar != null) {
-      buf.writeln('sidebar: ${frontmatter.sidebar!.name}');
+    if (s.domain != defaults.domain) {
+      buf.writeln('domain: ${s.domain.name}');
     }
-    if (catalog.isNotEmpty) {
-      buf.writeln('catalog:');
-      for (final item in catalog) {
-        buf.writeln('  - title: ${_yamlString(item.title)}');
-        if (item.group != 'Presets') {
-          buf.writeln('    group: ${_yamlString(item.group)}');
-        }
-        if (item.formula != null) {
-          buf.writeln('    formula: ${_yamlString(item.formula!)}');
-        }
-        if (item.description != null) {
-          buf.writeln('    description: ${_yamlString(item.description!)}');
-        }
-        if (item.controls.isNotEmpty) {
-          buf.writeln('    controls:');
-          for (final entry in item.controls.entries) {
-            buf.writeln('      ${entry.key}: ${_yamlScalar(entry.value)}');
-          }
-        }
-      }
+    if (s.digits != defaults.digits) {
+      buf.writeln('digits: ${s.digits}');
+    }
+    if (s.complexDisplay != defaults.complexDisplay) {
+      buf.writeln('complex: ${s.complexDisplay.name}');
+    }
+    if (timeoutSec != (defaults.timeoutMs / 1000).round()) {
+      buf.writeln('timeout: $timeoutSec');
+    }
+    if (!s.autoSimplify) {
+      buf.writeln('autoSimplify: false');
+    }
+    if (s.approxMode) {
+      buf.writeln('approx: true');
+    }
+    if (!s.implicitMultiplication) {
+      buf.writeln('implicitMultiplication: false');
     }
     buf.write('---');
     return buf.toString();
@@ -761,200 +647,127 @@ final class NotebookDocument {
     if (endIdx < 0) return 0;
 
     String? title;
+    String? description;
+    String? author;
     var mode = NotebookMode.notebook;
     var width = NotebookWidth.editorial;
-    NotebookSidebarMode? sidebar;
+    const defaults = NotebookSettings();
+    var domain = defaults.domain;
+    var digits = defaults.digits;
+    var complexDisplay = defaults.complexDisplay;
+    var timeoutMs = defaults.timeoutMs;
+    var autoSimplify = defaults.autoSimplify;
+    var approxMode = defaults.approxMode;
+    var implicitMultiplication = defaults.implicitMultiplication;
 
-    var j = 1;
-    while (j < endIdx) {
-      final raw = lines[j];
-      final trimmed = raw.trim();
-      if (trimmed.isEmpty || trimmed.startsWith('#')) {
-        j++;
-        continue;
-      }
-      if (trimmed == 'catalog:') {
-        j++;
-        j = _parseYamlCatalog(lines, j, endIdx);
-        continue;
-      }
+    for (var j = 1; j < endIdx; j++) {
+      final trimmed = lines[j].trim();
+      if (trimmed.isEmpty || trimmed.startsWith('#')) continue;
       final colon = trimmed.indexOf(':');
-      if (colon > 0) {
-        final key = trimmed.substring(0, colon).trim();
-        final val = _unquoteYaml(trimmed.substring(colon + 1).trim());
-        switch (key) {
-          case 'title':
-            if (val.isNotEmpty) title = val;
-          case 'mode':
-            mode = NotebookMode.values.firstWhere(
-              (m) => m.name == val.toLowerCase(),
-              orElse: () => NotebookMode.notebook,
-            );
-          case 'width':
-            width = NotebookWidth.values.firstWhere(
-              (w) => w.name == val.toLowerCase(),
-              orElse: () => NotebookWidth.editorial,
-            );
-          case 'sidebar':
-            sidebar = NotebookSidebarMode.values
-                .cast<NotebookSidebarMode?>()
-                .firstWhere(
-                  (s) => s?.name == val.toLowerCase(),
-                  orElse: () => null,
-                );
-        }
+      if (colon <= 0) continue;
+      final key = trimmed.substring(0, colon).trim();
+      final rawVal = trimmed.substring(colon + 1).trim();
+      switch (key) {
+        case 'title':
+          final parsed = _parseYamlScalar(rawVal).trim();
+          title = parsed.isEmpty ? null : parsed;
+        case 'description':
+          final parsed = _parseYamlScalar(rawVal).trim();
+          description = parsed.isEmpty ? null : parsed;
+        case 'author':
+          final parsed = _parseYamlScalar(rawVal).trim();
+          author = parsed.isEmpty ? null : parsed;
+        case 'mode':
+          final lower = _parseYamlScalar(rawVal).trim().toLowerCase();
+          mode = NotebookMode.values.firstWhere(
+            (m) => m.name == lower,
+            orElse: () => NotebookMode.notebook,
+          );
+        case 'width':
+          final lower = _parseYamlScalar(rawVal).trim().toLowerCase();
+          width = NotebookWidth.values.firstWhere(
+            (w) => w.name == lower,
+            orElse: () => NotebookWidth.editorial,
+          );
+        case 'domain':
+          final lower = _parseYamlScalar(rawVal).trim().toLowerCase();
+          domain = VariableDomain.values.firstWhere(
+            (d) => d.name == lower,
+            orElse: () => domain,
+          );
+        case 'digits':
+          final parsed = int.tryParse(_parseYamlScalar(rawVal).trim());
+          if (parsed != null) digits = parsed.clamp(2, 16);
+        case 'complex':
+          final lower = _parseYamlScalar(rawVal).trim().toLowerCase();
+          complexDisplay = ComplexDisplayMode.values.firstWhere(
+            (c) => c.name == lower,
+            orElse: () => complexDisplay,
+          );
+        case 'timeout':
+          final parsed = int.tryParse(_parseYamlScalar(rawVal).trim());
+          if (parsed != null) timeoutMs = parsed.clamp(1, 60) * 1000;
+        case 'autoSimplify':
+          final parsed = _parseYamlBool(rawVal);
+          if (parsed != null) autoSimplify = parsed;
+        case 'approx':
+          final parsed = _parseYamlBool(rawVal);
+          if (parsed != null) approxMode = parsed;
+        case 'implicitMultiplication':
+          final parsed = _parseYamlBool(rawVal);
+          if (parsed != null) implicitMultiplication = parsed;
       }
-      j++;
     }
 
     frontmatter = NotebookFrontmatter(
       title: title,
+      description: description,
+      author: author,
       mode: mode,
       width: width,
-      sidebar: sidebar,
+    );
+    env.settings = NotebookSettings(
+      domain: domain,
+      digits: digits,
+      complexDisplay: complexDisplay,
+      timeoutMs: timeoutMs,
+      autoSimplify: autoSimplify,
+      approxMode: approxMode,
+      implicitMultiplication: implicitMultiplication,
     );
     return endIdx + 1;
   }
 
-  int _parseYamlCatalog(List<String> lines, int start, int endIdx) {
-    var j = start;
-    Map<String, Object?>? current;
-    Map<String, Object?>? currentControls;
-    var controlsIndent = -1;
+  static bool? _parseYamlBool(String raw) =>
+      switch (_parseYamlScalar(raw).trim().toLowerCase()) {
+        'true' => true,
+        'false' => false,
+        _ => null,
+      };
 
-    void flushItem() {
-      if (current == null) return;
-      final itemTitle = current!['title'] as String?;
-      if (itemTitle != null && itemTitle.isNotEmpty) {
-        catalog.add(
-          NotebookCatalogItem(
-            title: itemTitle,
-            group: (current!['group'] as String?) ?? 'Presets',
-            formula: current!['formula'] as String?,
-            description: current!['description'] as String?,
-            controls: Map<String, Object?>.of(currentControls ?? const {}),
-          ),
-        );
-      }
-      current = null;
-      currentControls = null;
-      controlsIndent = -1;
-    }
+  static final RegExp _yamlSafePlainRe = RegExp(
+    r'^[A-Za-z0-9][A-Za-z0-9 .,_/+()—–-]*$',
+  );
 
-    while (j < endIdx) {
-      final raw = lines[j];
-      final trimmed = raw.trim();
-      if (trimmed.isEmpty || trimmed.startsWith('#')) {
-        j++;
-        continue;
-      }
-      final indent = raw.length - raw.trimLeft().length;
-      if (indent == 0 && !trimmed.startsWith('-')) {
-        break;
-      }
-      if (trimmed.startsWith('- ') || trimmed == '-') {
-        flushItem();
-        current = <String, Object?>{};
-        currentControls = <String, Object?>{};
-        controlsIndent = -1;
-        final rest = trimmed.length > 1 ? trimmed.substring(1).trim() : '';
-        if (rest.isNotEmpty) {
-          _applyCatalogField(rest, current!, currentControls!);
-        }
-        j++;
-        continue;
-      }
-      if (current != null) {
-        if (controlsIndent >= 0 && indent >= controlsIndent) {
-          final colon = trimmed.indexOf(':');
-          if (colon > 0) {
-            final k = trimmed.substring(0, colon).trim();
-            final rawVal = trimmed.substring(colon + 1).trim();
-            currentControls![k] = _parseYamlTypedValue(rawVal);
-          }
-          j++;
-          continue;
-        }
-        controlsIndent = -1;
-        if (trimmed == 'controls:') {
-          controlsIndent = indent + 1;
-          j++;
-          continue;
-        }
-        _applyCatalogField(trimmed, current!, currentControls!);
-      }
-      j++;
+  static String _formatYamlScalar(String value) {
+    final normalized = value.replaceAll('\r\n', '\n');
+    if (normalized.isNotEmpty &&
+        !normalized.contains('\n') &&
+        !normalized.contains(':') &&
+        !normalized.contains('#') &&
+        normalized.trim() == normalized &&
+        _yamlSafePlainRe.hasMatch(normalized)) {
+      return normalized;
     }
-    flushItem();
-    return j;
+    final escaped = normalized
+        .replaceAll(r'\', r'\\')
+        .replaceAll('"', r'\"')
+        .replaceAll('\n', r'\n')
+        .replaceAll('\t', r'\t');
+    return '"$escaped"';
   }
 
-  static void _applyCatalogField(
-    String line,
-    Map<String, Object?> item,
-    Map<String, Object?> controls,
-  ) {
-    final colon = line.indexOf(':');
-    if (colon <= 0) return;
-    final key = line.substring(0, colon).trim();
-    final rawVal = line.substring(colon + 1).trim();
-    if (key == 'controls') {
-      if (rawVal.startsWith('{') && rawVal.endsWith('}')) {
-        final inner = rawVal.substring(1, rawVal.length - 1).trim();
-        if (inner.isNotEmpty) {
-          for (final entry in _splitFlowMapEntries(inner)) {
-            final c = entry.indexOf(':');
-            if (c <= 0) continue;
-            final k = _unquoteYaml(entry.substring(0, c).trim());
-            final v = _parseYamlTypedValue(entry.substring(c + 1).trim());
-            controls[k] = v;
-          }
-        }
-      }
-      return;
-    }
-    item[key] = _unquoteYaml(rawVal);
-  }
-
-  static List<String> _splitFlowMapEntries(String input) {
-    final parts = <String>[];
-    final buf = StringBuffer();
-    String? quote;
-    var depth = 0;
-    for (var i = 0; i < input.length; i++) {
-      final ch = input[i];
-      if (quote != null) {
-        buf.write(ch);
-        if (ch == r'\' && quote == '"' && i + 1 < input.length) {
-          buf.write(input[++i]);
-        } else if (ch == quote) {
-          quote = null;
-        }
-        continue;
-      }
-      if (ch == '"' || ch == "'") {
-        quote = ch;
-        buf.write(ch);
-      } else if (ch == '(' || ch == '[' || ch == '{') {
-        depth++;
-        buf.write(ch);
-      } else if (ch == ')' || ch == ']' || ch == '}') {
-        if (depth > 0) depth--;
-        buf.write(ch);
-      } else if (ch == ',' && depth == 0) {
-        final s = buf.toString().trim();
-        if (s.isNotEmpty) parts.add(s);
-        buf.clear();
-      } else {
-        buf.write(ch);
-      }
-    }
-    final tail = buf.toString().trim();
-    if (tail.isNotEmpty) parts.add(tail);
-    return parts;
-  }
-
-  static String _unquoteYaml(String raw) {
+  static String _parseYamlScalar(String raw) {
     if (raw.length >= 2 && raw.startsWith('"') && raw.endsWith('"')) {
       final inner = raw.substring(1, raw.length - 1);
       final buf = StringBuffer();
@@ -963,16 +776,16 @@ final class NotebookDocument {
         if (ch == r'\' && i + 1 < inner.length) {
           final next = inner[++i];
           switch (next) {
+            case 'n':
+              buf.write('\n');
+            case 'r':
+              buf.write('\r');
+            case 't':
+              buf.write('\t');
             case '"':
               buf.write('"');
             case r'\':
               buf.write(r'\');
-            case 'n':
-              buf.write('\n');
-            case 't':
-              buf.write('\t');
-            case 'r':
-              buf.write('\r');
             default:
               buf
                 ..write(r'\')
@@ -989,57 +802,6 @@ final class NotebookDocument {
     }
     return raw;
   }
-
-  static Object? _parseYamlTypedValue(String raw) {
-    if (raw.isEmpty || raw == 'null' || raw == '~') return null;
-    if ((raw.startsWith('"') && raw.endsWith('"')) ||
-        (raw.startsWith("'") && raw.endsWith("'"))) {
-      return _unquoteYaml(raw);
-    }
-    if (raw == 'true') return true;
-    if (raw == 'false') return false;
-    final asInt = int.tryParse(raw);
-    if (asInt != null) return asInt;
-    final asDouble = double.tryParse(raw);
-    if (asDouble != null && asDouble.isFinite) return asDouble;
-    return raw;
-  }
-
-  static String _yamlString(String s) {
-    final needsQuote =
-        s.isEmpty ||
-        s != s.trim() ||
-        s.contains(':') ||
-        s.contains('#') ||
-        s.contains('\n') ||
-        s.contains('\r') ||
-        s.contains('\t') ||
-        s.contains(r'\') ||
-        s.contains('"') ||
-        s.contains("'") ||
-        s.startsWith('{') ||
-        s.startsWith('[') ||
-        s.startsWith('-') ||
-        s == 'true' ||
-        s == 'false' ||
-        s == 'null' ||
-        s == '~' ||
-        num.tryParse(s) != null;
-    if (!needsQuote) return s;
-    final escaped = s
-        .replaceAll(r'\', r'\\')
-        .replaceAll('"', r'\"')
-        .replaceAll('\n', r'\n')
-        .replaceAll('\r', r'\r')
-        .replaceAll('\t', r'\t');
-    return '"$escaped"';
-  }
-
-  static String _yamlScalar(Object? v) => switch (v) {
-    null => 'null',
-    bool() || num() => '$v',
-    _ => _yamlString('$v'),
-  };
 
   /// Computes variable-to-cell UID references for variables whose runtime
   /// value is already stored on a [MathCell], avoiding duplicate serialization.
@@ -1165,14 +927,11 @@ final class NotebookDocument {
       },
       'env': env.toJson(omitVariables: varRefs.keys.toSet()),
       if (varRefs.isNotEmpty) 'varRefs': varRefs,
-      if (catalog.isNotEmpty)
-        'catalog': [for (final item in catalog) item.toJson()],
     };
   }
 
   void loadFromJson(Map<String, Object?> json) {
     cells.clear();
-    catalog.clear();
     _tombstones.clear();
     _nextMathId = (json['nextMathId'] as num?)?.toInt() ?? 1;
     _nextUid = (json['nextUid'] as num?)?.toInt() ?? 1;
@@ -1221,21 +980,8 @@ final class NotebookDocument {
         }
       }
     }
-
-    final rawCatalog = json['catalog'] as List<Object?>?;
-    if (rawCatalog != null) {
-      for (final item in rawCatalog) {
-        catalog.add(
-          NotebookCatalogItem.fromJson((item! as Map).cast<String, Object?>()),
-        );
-      }
-    }
   }
 
   static final RegExp _atxHeadingPattern = RegExp(r'^#{1,6}\s+');
   static final RegExp _mathFencePattern = RegExp(r'^```math(?:\s+(.*))?$');
-  static final RegExp _openDirectivePattern = RegExp(
-    r'^:::\s*(grid|card|tabs|tab|details)(?:\s+(.*))?$',
-    caseSensitive: false,
-  );
 }

@@ -639,6 +639,19 @@ diff(sin(x), x)
           var maxOptions = 0;
           {
             final doc = NotebookDocument()..loadFromMarkdown(markdown);
+            check(
+              doc.frontmatter.mode,
+              because: '$relPath must use mode: presentation',
+            ).equals(NotebookMode.presentation);
+            final mathCells = doc.cells.whereType<MathCell>().toList();
+            check(
+              mathCells.any((c) => c.hideCode && c.pinned),
+              because: '$relPath should have a pinned hide-code control bar',
+            ).isTrue;
+            check(
+              mathCells.any((c) => c.hideCode && c.hideOutput),
+              because: '$relPath should have hidden setup cells',
+            ).isTrue;
             final evaluator = NotebookEvaluator(env: doc.env);
             for (final cell in doc.cells) {
               if (cell is! MathCell) continue;
@@ -780,7 +793,9 @@ diff(sin(x), x)
             );
           }
 
-          // Sweep every sidebar catalog preset atomically via WorkerDispatcher.
+          // Sweep every primary selector option (`fam` in distributions.md,
+          // `preset` in expressions.md) via single `updateControl` + real JSON
+          // delta round-trip through WorkerDispatcher.
           final dispatcher = WorkerDispatcher();
           final impRes = dispatcher.handle({
             'id': 1,
@@ -793,27 +808,57 @@ diff(sin(x), x)
               ((jsonDecode(jsonEncode(impRes)) as Map)['snapshot']! as Map)
                   .cast<String, Object?>(),
             );
-          final catalog = List<NotebookCatalogItem>.of(
-            dispatcher.document.catalog,
-          );
+          final primaryKey = relPath.contains('distributions')
+              ? 'fam'
+              : 'preset';
+          final expectedCount = relPath.contains('distributions') ? 30 : 27;
+          String? primaryUid;
+          SelectValue? primarySelect;
+          for (final c in mirror.cells) {
+            if (c is! MathCell) continue;
+            final val = c.value;
+            if (val is SelectValue && val.key == primaryKey) {
+              primaryUid = c.uid;
+              primarySelect = val;
+              break;
+            }
+            if (val is ControlGroupValue) {
+              for (final ctrl in val.controls) {
+                if (ctrl is SelectValue && ctrl.key == primaryKey) {
+                  primaryUid = c.uid;
+                  primarySelect = ctrl;
+                  break;
+                }
+              }
+            }
+            if (primaryUid != null) break;
+          }
           check(
-            catalog,
-            because: '$relPath should declare sidebar catalog presets',
-          ).isNotEmpty;
+            primaryUid,
+            because: '$relPath missing $primaryKey selector',
+          ).isNotNull();
+          check(
+            primarySelect!.options.length,
+            because: '$relPath $primaryKey option count mismatch',
+          ).equals(expectedCount);
           var reqId = 2;
-          for (final item in catalog) {
+          for (
+            var optIdx = 0;
+            optIdx < primarySelect.options.length;
+            optIdx++
+          ) {
+            final label = primarySelect.labelAt(optIdx);
             final res = dispatcher.handle({
               'id': reqId++,
-              'type': 'updateControls',
+              'type': 'updateControl',
+              'uid': primaryUid,
+              'key': primaryKey,
+              'value': optIdx,
               'recordUndo': false,
-              'updates': [
-                for (final entry in item.controls.entries)
-                  {'key': entry.key, 'value': entry.value},
-              ],
             });
             check(
               res['ok'],
-              because: '$relPath [catalog:${item.title}]: ${res['error']}',
+              because: '$relPath [$primaryKey:$label]: ${res['error']}',
             ).equals(true);
             // Round-trip worker delta response through real JSON encoding.
             final decodedRes = (jsonDecode(jsonEncode(res)) as Map)
@@ -826,17 +871,17 @@ diff(sin(x), x)
                 check(
                   cell.value is ErrorValue,
                   because:
-                      '$relPath [catalog:${item.title}]: ${cell.source} -> ${cell.value}',
+                      '$relPath [$primaryKey:$label]: ${cell.source} -> ${cell.value}',
                 ).isFalse;
                 if (cell.value case final PlotValue plot) {
-                  _verifyPlotClean(plot, '$relPath [catalog:${item.title}]');
+                  _verifyPlotClean(plot, '$relPath [$primaryKey:$label]');
                 }
               } else if (cell is MarkdownCell) {
                 for (final entry in cell.interpolatedValues.entries) {
                   check(
                     entry.value is ErrorValue || entry.value is PlotValue,
                     because:
-                        '$relPath [catalog:${item.title}] invalid {{${entry.key}}} -> ${entry.value}',
+                        '$relPath [$primaryKey:$label] invalid {{${entry.key}}} -> ${entry.value}',
                   ).isFalse;
                 }
               }
@@ -997,6 +1042,27 @@ diff(sin(x), x)
     );
 
     test(
+      'pinned cells use state-aware stuck border and scroll-padding-top in CSS',
+      testOn: 'vm',
+      () {
+        final css = File('web/notebook/style.css').readAsStringSync();
+        check(css).contains(
+          'scroll-padding-top: calc(var(--nb-pinned-stack-height, 0px) + 12px);',
+        );
+        check(css).contains('top: var(--nb-pin-top, 0px);');
+        check(css).contains(
+          '.nb-cell-pinned.nb-pinned-stuck-tail:not(.focused)::before',
+        );
+        final pinnedRule = RegExp(
+          r'\.nb-cell-pinned:not\(\.focused\)\s*\{([^}]*)\}',
+        ).firstMatch(css);
+        check(pinnedRule).isNotNull();
+        check(pinnedRule!.group(1)!.contains('border-bottom')).isFalse;
+        check(pinnedRule.group(1)!.contains('margin-bottom')).isFalse;
+      },
+    );
+
+    test(
       'parses external links with balanced parens, titles, and autolinks',
       () {
         const md =
@@ -1143,5 +1209,14 @@ diff(sin(x), x)
         '<span class="tok-command">[the calculation in r[1]]</span><span class="tok-string">(#r[1])</span>',
       );
     });
+
+    test(
+      'notebook header omits standalone Presentation mode toggle button',
+      testOn: 'vm',
+      () {
+        final html = File('web/notebook/index.html').readAsStringSync();
+        check(html.contains('nb-mode-toggle')).isFalse;
+      },
+    );
   });
 }

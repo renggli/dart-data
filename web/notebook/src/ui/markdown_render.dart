@@ -56,7 +56,7 @@ final class MarkdownRenderer {
       switch (block) {
         case MdHeading(:final inlines):
           MarkdownParser.allocateHeadingSlug(inlines, slugs);
-        case MdBlockquote(:final blocks) || MdContainer(:final blocks):
+        case MdBlockquote(:final blocks):
           _collectHeadingSlugs(blocks, slugs);
         default:
           break;
@@ -104,23 +104,6 @@ final class MarkdownRenderer {
     MdHorizontalRule() => '<hr>',
     MdDisplayMath(:final exprText) =>
       '<div class="nb-md-display-math">${_renderMathMl(exprText, display: true)}</div>',
-    MdContainer(:final kind, :final arg, :final blocks) => () {
-      final inner = [
-        for (final b in blocks)
-          _renderBlock(b, doc, registry, precomputed, headingSlugCounts),
-      ].join('\n');
-      return switch (kind) {
-        'details' =>
-          '<details class="nb-layout-details"><summary class="nb-layout-details-summary">${escapeHtml(arg.isEmpty ? 'Details' : arg)}</summary><div class="nb-layout-details-body">$inner</div></details>',
-        'card' =>
-          '<section class="nb-layout-card">${arg.isEmpty ? '' : '<header class="nb-layout-card-title">${escapeHtml(arg)}</header>'}<div class="nb-layout-card-body">$inner</div></section>',
-        'grid' => () {
-          final cols = (int.tryParse(arg) ?? 2).clamp(1, 4);
-          return '<div class="nb-layout-grid" style="--nb-grid-cols: $cols">$inner</div>';
-        }(),
-        _ => '<div class="nb-layout-$kind">$inner</div>',
-      };
-    }(),
   };
 
   static String _renderInlines(

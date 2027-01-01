@@ -555,6 +555,67 @@ void main() {
         bar.root.remove();
       }
     });
+
+    test('hides replace row, blocks mutations, and skips hide-code cells in read-only Presentation mode', () async {
+      final client = EngineClient();
+      final hidden = client.document.insertMathCell(
+        'alpha := 1',
+        hideCode: true,
+      );
+      final visible = client.document.insertMathCell('alpha + 2');
+      final prose = client.document.insertMarkdownCell('See alpha here.');
+      final view = NotebookView(client);
+
+      var readOnly = true;
+      var replaceCalls = 0;
+      final bar = FindBar(
+        getCells: () => client.document.cells,
+        onHighlightMatches: view.highlightSearchMatches,
+        onReplaceCell: (cell, nextSource) async {
+          replaceCalls++;
+          cell.source = nextSource;
+        },
+        isReadOnly: () => readOnly,
+      );
+
+      web.document.body!.append(view.root);
+      web.document.body!.append(bar.root);
+      try {
+        bar.open();
+        final rows = bar.root.querySelectorAll('.nb-find-row');
+        final replaceRow = rows.item(1)! as web.HTMLElement;
+        check(replaceRow.hasAttribute('hidden')).isTrue;
+
+        final findInput =
+            bar.root.querySelectorAll('input.nb-find-input').item(0)!
+                as web.HTMLInputElement;
+        final replaceInput =
+            bar.root.querySelectorAll('input.nb-find-input').item(1)!
+                as web.HTMLInputElement;
+        findInput.value = 'alpha';
+        replaceInput.value = 'beta';
+        bar.refreshMatches(navigate: true);
+
+        // Skips hide-code math cell in Presentation mode
+        check(bar.matchedUids).deepEquals([visible.uid, prose.uid]);
+
+        // Replace actions are no-ops in Presentation mode
+        await bar.replaceCurrent();
+        await bar.replaceAll();
+        check(replaceCalls).equals(0);
+        check(visible.source).equals('alpha + 2');
+        check(prose.source).equals('See alpha here.');
+
+        // Switching back to Notebook mode reveals replace row and includes hide-code cells
+        readOnly = false;
+        bar.syncMode();
+        check(replaceRow.hasAttribute('hidden')).isFalse;
+        check(bar.matchedUids).deepEquals([hidden.uid, visible.uid, prose.uid]);
+      } finally {
+        view.root.remove();
+        bar.root.remove();
+      }
+    });
   });
 
   group('NotebookView scrolling', () {
@@ -667,6 +728,87 @@ void main() {
         }
       },
     );
+
+    test('syncs Presentation mode, FindBar read-only state, and Undo/Redo end-to-end', () async {
+      await NotebookPersistence.init();
+      await NotebookPersistence.clearAll();
+
+      final mounted = <web.Element>[];
+      web.Element mount(String tag, String id) {
+        final el = web.document.createElement(tag)..id = id;
+        web.document.body!.append(el);
+        mounted.add(el);
+        return el;
+      }
+
+      mount('span', 'nb-busy');
+      mount('button', 'nb-palette-btn');
+      final undoBtn = mount('button', 'nb-undo') as web.HTMLButtonElement;
+      final redoBtn = mount('button', 'nb-redo') as web.HTMLButtonElement;
+      mount('button', 'nb-help-btn');
+      final left = mount('aside', 'nb-left-sidebar');
+      mount('aside', 'nb-right-sidebar');
+      mount('div', 'notebook-mount');
+
+      try {
+        final app = NotebookApp();
+        await app.ready;
+
+        // Open Settings tab and toggle Presentation mode ON
+        final tabs = left.querySelectorAll('[role="tab"]');
+        (tabs.item(2)! as web.HTMLButtonElement).click();
+        final presToggle =
+            left.querySelector('.toggle-input')! as web.HTMLInputElement;
+        check(presToggle.checked).isFalse;
+        presToggle.click();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+
+        check(web.document.body!.classList.contains('nb-presentation-mode'))
+            .isTrue;
+        final replaceRow =
+            web.document.querySelectorAll('.nb-find-bar .nb-find-row').item(1)!
+                as web.HTMLElement;
+        check(replaceRow.hasAttribute('hidden')).isTrue;
+
+        // Structure tab hides add/delete buttons in Presentation mode
+        (tabs.item(1)! as web.HTMLButtonElement).click();
+        final structurePane = left.querySelector(
+          '[id^="nb-left-panel-structure-"]',
+        )!;
+        check(structurePane.querySelector('.nb-structure-actions')).isNull;
+        check(structurePane.querySelectorAll('.nb-row-actions').length)
+            .equals(0);
+
+        // Undo reverts Presentation mode and re-enables editing chrome
+        check(undoBtn.disabled).isFalse;
+        undoBtn.click();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+
+        check(web.document.body!.classList.contains('nb-presentation-mode'))
+            .isFalse;
+        check(replaceRow.hasAttribute('hidden')).isFalse;
+        check(structurePane.querySelector('.nb-structure-actions')).isNotNull();
+
+        // Redo re-applies Presentation mode cleanly
+        check(redoBtn.disabled).isFalse;
+        redoBtn.click();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+
+        check(web.document.body!.classList.contains('nb-presentation-mode'))
+            .isTrue;
+        check(replaceRow.hasAttribute('hidden')).isTrue;
+      } finally {
+        web.document.body!.classList
+          ..remove('nb-presentation-mode')
+          ..remove('nb-wide-layout');
+        for (final el in mounted) {
+          el.remove();
+        }
+        web.document.querySelector('.modal-backdrop')?.remove();
+        web.document.querySelector('.nb-find-bar')?.remove();
+        await NotebookPersistence.clearAll();
+      }
+    });
 
     test('orders reference tabs Guide, Math, Text and renders icons on empty-state buttons', () {
       final sidebar = RightSidebar(
@@ -908,7 +1050,7 @@ void main() {
         try {
           check(sidebar.activeTab).equals(LeftSidebarTab.files);
           final tabs = sidebar.root.querySelectorAll('[role="tab"]');
-          check(tabs.length).equals(4);
+          check(tabs.length).equals(3);
           for (var i = 0; i < tabs.length; i++) {
             final tab = tabs.item(i)! as web.HTMLButtonElement;
             final panelId = tab.getAttribute('aria-controls');
@@ -917,22 +1059,6 @@ void main() {
             check(panel).isNotNull();
             check(panel!.getAttribute('aria-labelledby')).equals(tab.id);
           }
-
-          // Catalog tab becomes visible when catalog items exist
-          client.document.catalog.add(
-            const NotebookCatalogItem(
-              title: 'Sine Wave',
-              group: 'Trig',
-              formula: 'sin(x)',
-              controls: {'x': 1},
-            ),
-          );
-          sidebar
-            ..render()
-            ..setTab(LeftSidebarTab.catalog);
-          check(sidebar.activeTab).equals(LeftSidebarTab.catalog);
-          check(sidebar.root.querySelector('.nb-catalog-title')?.textContent)
-              .equals('Sine Wave');
 
           sidebar.setTab(LeftSidebarTab.structure);
           check(sidebar.activeTab).equals(LeftSidebarTab.structure);
@@ -996,7 +1122,7 @@ void main() {
               .equals('${domainLabel.id} ${domainValue.id}');
 
           // Keyboard navigation across sidebar tabs updates roving tabindex.
-          final settingsTab = tabs.item(3)! as web.HTMLButtonElement;
+          final settingsTab = tabs.item(2)! as web.HTMLButtonElement;
           check(settingsTab.tabIndex).equals(0);
           check((tabs.item(0)! as web.HTMLButtonElement).tabIndex).equals(-1);
           settingsTab.dispatchEvent(
@@ -1359,7 +1485,7 @@ void main() {
     });
   });
 
-  group('Dynamic ControlView and Catalog sidebar', () {
+  group('Dynamic ControlView and Presentation Mode', () {
     test('reconciles dynamic slider bounds, segmented/grouped select, and button in place', () {
       String? lastKey;
       Object? lastVal;
@@ -1471,114 +1597,126 @@ void main() {
       groupedView.dispose();
     });
 
-    test('NotebookView mounts layout directives, switches tabs in-place, pins cells, and protects prose in App View', () async {
+    test('NotebookView enforces read-only Presentation mode on prose, math, and keyboard navigation', () async {
       final client = EngineClient();
       await client.importMarkdown('''
 ---
-title: Layout Test
-mode: app
+mode: presentation
 width: wide
 ---
 
-```math hide pin
+```math hide-code pin
 a := slider(0..5, default: 2)
 ```
 
-:::tabs
-
-:::tab First
-:::grid 2
-:::card Alpha
-Value is {{a}}.
-:::
-:::card Beta
-:::details More
 ```math
-a^2
+a + 1
 ```
-:::
-:::
-:::
-:::
 
-:::tab Second
-Second tab body.
-:::
-
-:::
+Value is {{a}}.
 ''');
       final view = NotebookView(client);
       web.document.body!.append(view.root);
       try {
-        check(
-          NotebookPersistence.extractNotebookTitle(
-            '---\ntitle: Frontmatter Title\n---\n# Heading',
-            fallback: 'Fallback',
-          ),
-        ).equals('Frontmatter Title');
-
         // Pinned math cell gets nb-cell-pinned class
         final pinned = view.root.querySelector('.nb-cell-pinned');
         check(pinned).isNotNull();
 
-        // Layout directives render grid, cards, details, and tabs
-        check(view.root.querySelectorAll('.nb-layout-grid').length).equals(1);
-        check(view.root.querySelectorAll('.nb-layout-card').length).equals(2);
-        check(view.root.querySelectorAll('.nb-layout-details').length)
-            .equals(1);
-        final tabBtns = view.root.querySelectorAll('.nb-layout-tab-btn');
-        final tabPanels = view.root.querySelectorAll('.nb-layout-tab-panel');
-        check(tabBtns.length).equals(2);
-        check(tabPanels.length).equals(2);
-        check(
-          (tabPanels.item(0)! as web.HTMLElement).classList.contains(
-            'nb-layout-tab-hidden',
-          ),
-        ).isFalse;
-        check(
-          (tabPanels.item(1)! as web.HTMLElement).classList.contains(
-            'nb-layout-tab-hidden',
-          ),
-        ).isTrue;
-
-        // Clicking second tab reveals second panel and hides first
-        (tabBtns.item(1)! as web.HTMLButtonElement).click();
-        check(
-          (tabPanels.item(0)! as web.HTMLElement).classList.contains(
-            'nb-layout-tab-hidden',
-          ),
-        ).isTrue;
-        check(
-          (tabPanels.item(1)! as web.HTMLElement).classList.contains(
-            'nb-layout-tab-hidden',
-          ),
-        ).isFalse;
-
-        // Updating a control preserves layout DOM & active tab in-place
-        final tabsElBefore = view.root.querySelector('.nb-layout-tabs');
-        await client.updateControls([
-          (uid: client.document.cells.first.uid, key: 'a', value: 4),
-        ]);
-        view.render();
-        check(
-          identical(tabsElBefore, view.root.querySelector('.nb-layout-tabs')),
-        ).isTrue;
-        check(
-          (tabPanels.item(1)! as web.HTMLElement).classList.contains(
-            'nb-layout-tab-hidden',
-          ),
-        ).isFalse;
-
-        // In App View, clicking Markdown prose does NOT open raw editor
-        web.document.body!.classList.add('nb-app-mode');
+        // In Presentation mode, clicking prose, clicking math code, clicking
+        // r[id], and Alt+Arrow navigation do NOT focus/edit any cell.
+        web.document.body!.classList.add('nb-presentation-mode');
         try {
           final prose =
               view.root.querySelector('.nb-md-prose')! as web.HTMLElement;
           prose.click();
           check(view.focusedUid).isNull;
+
+          final codeRest =
+              view.root.querySelectorAll('.nb-math-input-rest').item(1)!
+                  as web.HTMLElement;
+          codeRest.click();
+          check(view.focusedUid).isNull;
+
+          final marginId =
+              view.root.querySelector('.nb-margin-id')! as web.HTMLElement;
+          marginId.click();
+          check(view.focusedUid).isNull;
+
+          view.focusAdjacentCell(1);
+          check(view.focusedUid).isNull;
+          view.focusAdjacentCell(-1);
+          check(view.focusedUid).isNull;
+
+          // scrollToAndFocusCell scrolls without opening editor in Presentation mode
+          view.scrollToAndFocusCell(client.document.cells.first.uid);
+          check(view.focusedUid).isNull;
         } finally {
-          web.document.body!.classList.remove('nb-app-mode');
+          web.document.body!.classList.remove('nb-presentation-mode');
         }
+
+        // Outside Presentation mode, clicking r[id] focuses a hide-code cell
+        final marginId =
+            view.root.querySelector('.nb-margin-id')! as web.HTMLElement;
+        marginId.click();
+        check(view.focusedUid).equals(client.document.cells.first.uid);
+      } finally {
+        view.root.remove();
+      }
+    });
+
+    test('NotebookView reveals hide-code cells on Find matches and preserves flags on Duplicate', () async {
+      final client = EngineClient();
+      await client.importMarkdown('''
+```math hide-code hide-output pin
+secretVar := 42
+```
+''');
+      final view = NotebookView(client);
+      web.document.body!.append(view.root);
+      try {
+        final origUid = client.document.cells.first.uid;
+        final cellEl = view.root.querySelector('[data-uid="$origUid"]')!;
+
+        // Find match marks the cell with nb-find-match and highlights inside .nb-math-code-rest
+        view.highlightSearchMatches(
+          query: 'secretVar',
+          matchedUids: {origUid},
+          activeUid: origUid,
+        );
+        check(cellEl.classList.contains('nb-find-match')).isTrue;
+        check(cellEl.querySelectorAll('mark.nb-find-mark').length).equals(1);
+
+        // Clearing Find removes nb-find-match so the cell collapses back
+        view.highlightSearchMatches(
+          query: '',
+          matchedUids: const {},
+          activeUid: null,
+        );
+        check(cellEl.classList.contains('nb-find-match')).isFalse;
+
+        // Duplicating a math cell via overflow menu preserves hideCode, hideOutput, pinned
+        final moreBtn =
+            cellEl.querySelector('.nb-cell-more-btn')! as web.HTMLButtonElement;
+        moreBtn.click();
+        final menuBtns = cellEl.querySelectorAll('.dropdown-menu-item');
+        web.HTMLButtonElement? dupBtn;
+        for (var i = 0; i < menuBtns.length; i++) {
+          final b = menuBtns.item(i)! as web.HTMLButtonElement;
+          if ((b.textContent ?? '').contains('Duplicate cell')) {
+            dupBtn = b;
+            break;
+          }
+        }
+        check(dupBtn).isNotNull();
+        dupBtn!.click();
+        await Future<void>.delayed(Duration.zero);
+
+        check(client.document.cells.length).equals(2);
+        final dup = client.document.cells[1] as MathCell;
+        check(dup.source).equals('secretVar := 42');
+        check(dup.hideCode).isTrue;
+        check(dup.hideOutput).isTrue;
+        check(dup.pinned).isTrue;
       } finally {
         view.root.remove();
       }
@@ -1627,10 +1765,16 @@ Second tab body.
       },
     );
 
-    test('extractNotebookTitle ignores indented catalog titles and ControlView resets slider to null', () {
+    test('extractNotebookTitle prefers frontmatter title with heading fallback and ControlView resets slider to null', () {
       check(
         NotebookPersistence.extractNotebookTitle(
-          '---\ncatalog:\n  - group: Continuous\n    title: Normal\n---\n\n# Real Heading\n',
+          '---\ntitle: "Frontmatter: Title"\nmode: presentation\n---\n\n# Real Heading\n',
+          fallback: 'Fallback',
+        ),
+      ).equals('Frontmatter: Title');
+      check(
+        NotebookPersistence.extractNotebookTitle(
+          '---\nmode: presentation\nwidth: wide\n---\n\n# Real Heading\n',
           fallback: 'Fallback',
         ),
       ).equals('Real Heading');
@@ -1699,6 +1843,504 @@ Second tab body.
       } finally {
         cv.dispose();
         cv.root.remove();
+      }
+    });
+
+    test('LeftSidebar Settings renders Presentation mode toggle and Structure shows muted flag glyphs', () {
+      final client = EngineClient()
+        ..document.frontmatter = const NotebookFrontmatter(
+          title: 'Initial Title',
+          description: 'Initial summary',
+          author: 'Ada',
+        );
+      client.document.insertMathCell(
+        'setup := 1',
+        hideCode: true,
+        hideOutput: true,
+        pinned: true,
+      );
+      bool? toggledPresentation;
+      bool? toggledWide;
+      ({String? title, String? description, String? author})? updatedMeta;
+      final sidebar = LeftSidebar(
+        client: client,
+        getActiveFileId: () => null,
+        getFocusedUid: () => null,
+        onNewFile: () {},
+        onOpenFile: (_) {},
+        onRenameFile: (_, _) {},
+        onDeleteFile: (_) {},
+        onImportFile: (_, _) {},
+        onExportMarkdown: () {},
+        onCopyShareUrl: () {},
+        onSelectCell: (_) {},
+        onDeleteCell: (_) {},
+        onInsertMathCell: () {},
+        onInsertTextCell: () {},
+        onTerminalAction: () {},
+        getPresentationMode: () => false,
+        onTogglePresentationMode: (v) => toggledPresentation = v,
+        onToggleWideLayout: (v) => toggledWide = v,
+        onUpdateMetadata: ({title, description, author}) => updatedMeta = (
+          title: title,
+          description: description,
+          author: author,
+        ),
+      );
+      web.document.body!.append(sidebar.root);
+      try {
+        sidebar.setTab(LeftSidebarTab.structure);
+        final flagGlyphs = sidebar.root.querySelectorAll('.nb-structure-flag');
+        check(flagGlyphs.length).equals(3);
+
+        sidebar.setTab(LeftSidebarTab.settings);
+
+        final headings = sidebar.root.querySelectorAll('.nb-pane-heading');
+        final headingTexts = [
+          for (var i = 0; i < headings.length; i++)
+            headings.item(i)?.textContent,
+        ];
+        check(headingTexts).deepEquals(['Notebook', 'Evaluation', 'Session']);
+        check(sidebar.root.textContent ?? '').contains('Presentation mode');
+        check((sidebar.root.textContent ?? '').contains('App view')).isFalse;
+
+        final metaInputs = sidebar.root.querySelectorAll('.nb-setting-input');
+        check(metaInputs.length).equals(2);
+        final titleEl = metaInputs.item(0)! as web.HTMLInputElement;
+        final authorEl = metaInputs.item(1)! as web.HTMLInputElement;
+        final descEl =
+            sidebar.root.querySelector('.nb-setting-textarea')!
+                as web.HTMLTextAreaElement;
+        check(descEl.rows).equals(3);
+        check(titleEl.value).equals('Initial Title');
+        check(descEl.value).equals('Initial summary');
+        check(authorEl.value).equals('Ada');
+
+        titleEl
+          ..value = 'Renamed'
+          ..dispatchEvent(web.Event('change'));
+        check(updatedMeta)
+            .equals((title: 'Renamed', description: null, author: null));
+
+        descEl
+          ..value = 'Updated desc'
+          ..dispatchEvent(web.Event('change'));
+        check(updatedMeta)
+            .equals((title: null, description: 'Updated desc', author: null));
+
+        authorEl
+          ..value = 'Grace'
+          ..dispatchEvent(web.Event('change'));
+        check(updatedMeta)
+            .equals((title: null, description: null, author: 'Grace'));
+
+        final inputs = sidebar.root.querySelectorAll('.toggle-input');
+        check(inputs.length).isGreaterOrEqual(2);
+        (inputs.item(0)! as web.HTMLInputElement).click();
+        check(toggledPresentation).equals(true);
+        (inputs.item(1)! as web.HTMLInputElement).click();
+        check(toggledWide).equals(true);
+
+        final buttons = sidebar.root.querySelectorAll('button');
+        for (var i = 0; i < buttons.length; i++) {
+          final b = buttons.item(i)! as web.HTMLButtonElement;
+          check(b.textContent == 'Edit Markdown source').isFalse;
+        }
+      } finally {
+        sidebar.root.remove();
+      }
+    });
+
+    test('MathCellView omits flag pills, renders toggle strip, hidden stub, bracket dblclick, and error visibility', () {
+      final cell = MathCell(
+        uid: 'm-flags',
+        source: 'setup := 123\nb := 456',
+        id: 1,
+        value: ExprValue(IntegerNumber.of(123)),
+        hideCode: true,
+        hideOutput: true,
+        pinned: true,
+      );
+      var focusCount = 0;
+      final flagUpdates =
+          <({bool? hideCode, bool? hideOutput, bool? pinned})>[];
+      final view = MathCellView(
+        cell: cell,
+        env: Environment(),
+        registry: registry,
+        isFocused: false,
+        onFocus: () => focusCount++,
+        onRun: (_, {required advance, required approx}) {},
+        onControlChanged: (_, _, {required recordUndo}) {},
+        onInsertFollowUp: (_) {},
+        onInsertMathBelow: () {},
+        onInsertTextBelow: () {},
+        onMoveUp: () {},
+        onMoveDown: () {},
+        onDuplicate: () {},
+        onConvertToText: () {},
+        onDelete: () {},
+        onBlurExit: () {},
+        onUpdateFlags: ({hideCode, hideOutput, pinned}) => flagUpdates.add((
+          hideCode: hideCode,
+          hideOutput: hideOutput,
+          pinned: pinned,
+        )),
+      );
+      web.document.body!.append(view.root);
+      try {
+        // Decoupled controls (no .nb-cell-row wrapper on MathCellView) and no resting flag pills
+        check(view.root.querySelector('.nb-cell-row')).isNull;
+        check(view.root.querySelectorAll('.nb-cell-flag-pill').length)
+            .equals(0);
+
+        // Live classes applied directly
+        check(view.root.classList.contains('nb-hide-code')).isTrue;
+        check(view.root.classList.contains('nb-hide-output')).isTrue;
+        check(view.root.classList.contains('nb-cell-pinned')).isTrue;
+        check(view.root.classList.contains('nb-has-error')).isFalse;
+
+        // Real source still present in DOM for Find & Replace
+        final restText =
+            view.root.querySelector('.nb-math-code-rest')?.textContent ?? '';
+        check(restText).contains('setup');
+        check(restText).contains('123');
+
+        // Slim clickable stub shows first line + line count and focuses on click
+        final stub =
+            view.root.querySelector('.nb-hidden-stub')! as web.HTMLElement;
+        check(stub.textContent ?? '').contains('setup := 123 (2 lines)');
+        stub.click();
+        check(focusCount).equals(1);
+
+        // Clicking r[id] badge also focuses hide-code cell
+        final badge =
+            view.root.querySelector('.nb-margin-id')! as web.HTMLElement;
+        badge.click();
+        check(focusCount).equals(2);
+
+        // Double-clicking .nb-cell-bracket toggles hideCode
+        final bracket =
+            view.root.querySelector('.nb-cell-bracket')! as web.HTMLElement;
+        bracket.dispatchEvent(web.MouseEvent('dblclick'));
+        check(flagUpdates.last)
+            .equals((hideCode: false, hideOutput: null, pinned: null));
+
+        // Overflow menu renders compact affirmative toggle strip with aria-pressed
+        final moreBtn =
+            view.root.querySelector('.nb-cell-more-btn')!
+                as web.HTMLButtonElement;
+        moreBtn.click();
+        final toggles = view.root.querySelectorAll('.nb-cell-toggle-btn');
+        check(toggles.length).equals(3);
+        for (var i = 0; i < 3; i++) {
+          final btn = toggles.item(i)! as web.HTMLButtonElement;
+          check(btn.getAttribute('aria-pressed')).equals('true');
+        }
+        (toggles.item(1)! as web.HTMLButtonElement).click();
+        check(
+          (toggles.item(1)! as web.HTMLButtonElement).getAttribute(
+            'aria-pressed',
+          ),
+        ).equals('false');
+        check(flagUpdates.last)
+            .equals((hideCode: null, hideOutput: false, pinned: null));
+
+        // ErrorValue sets nb-has-error so errors remain visible even when hideOutput is true
+        final errCell = MathCell(
+          uid: cell.uid,
+          source: cell.source,
+          id: cell.id,
+          value: const ErrorValue('Boom'),
+          hideCode: true,
+          hideOutput: true,
+          pinned: true,
+        );
+        view.update(errCell, Environment());
+        check(view.root.classList.contains('nb-has-error')).isTrue;
+        check(view.root.querySelector('.nb-output-error')?.textContent)
+            .equals('Boom');
+      } finally {
+        view.dispose();
+        view.root.remove();
+      }
+    });
+
+    test('MathCellView preserves unsaved editor text when flags update and syncs on external source change', () {
+      final cell = MathCell(
+        uid: 'm-edit-flags',
+        source: 'a := 1',
+        id: 1,
+        value: ExprValue(IntegerNumber.one),
+      );
+      final view = MathCellView(
+        cell: cell,
+        env: Environment(),
+        registry: registry,
+        isFocused: true,
+        onFocus: () {},
+        onRun: (_, {required advance, required approx}) {},
+        onControlChanged: (_, _, {required recordUndo}) {},
+        onInsertFollowUp: (_) {},
+        onInsertMathBelow: () {},
+        onInsertTextBelow: () {},
+        onMoveUp: () {},
+        onMoveDown: () {},
+        onDuplicate: () {},
+        onConvertToText: () {},
+        onDelete: () {},
+        onBlurExit: () {},
+      );
+      web.document.body!.append(view.root);
+      try {
+        final textarea =
+            view.root.querySelector('textarea')! as web.HTMLTextAreaElement;
+        textarea
+          ..value = 'a := 2'
+          ..dispatchEvent(web.Event('input'));
+        check(view.currentSource).equals('a := 2');
+
+        // Flag-only update from worker must NOT clobber unsaved editor text
+        view.update(
+          MathCell(
+            uid: cell.uid,
+            source: 'a := 1',
+            id: cell.id,
+            value: cell.value,
+            pinned: true,
+            hideOutput: true,
+          ),
+          Environment(),
+        );
+        check(view.currentSource).equals('a := 2');
+        check(view.root.classList.contains('nb-cell-pinned')).isTrue;
+        check(view.root.classList.contains('nb-hide-output')).isTrue;
+
+        // Genuine persisted source change (e.g. Undo/Replace) DOES sync editor
+        view.update(
+          MathCell(
+            uid: cell.uid,
+            source: 'a := 99',
+            id: cell.id,
+            value: ExprValue(IntegerNumber.of(99)),
+            pinned: true,
+          ),
+          Environment(),
+        );
+        check(view.currentSource).equals('a := 99');
+      } finally {
+        view.dispose();
+        view.root.remove();
+      }
+    });
+
+    test('MathCellView resizes PlotView when hideOutput toggles off or cell gains focus', () {
+      final plotVal = PlotValue(
+        expressions: [Expr.parse('sin(x)')],
+        variable: 'x',
+        minX: -3.0,
+        maxX: 3.0,
+      );
+      final cell = MathCell(
+        uid: 'm-hide-out-plot',
+        source: 'plot(sin(x), x: -3..3)',
+        id: 1,
+        value: plotVal,
+        hideOutput: true,
+      );
+      final view = buildMathView(cell, Environment());
+      view.root.style.width = '500px';
+      web.document.body!.append(view.root);
+      try {
+        // Simulate CSS hiding output while unfocused
+        final output =
+            view.root.querySelector('.nb-math-output')! as web.HTMLElement;
+        output.style.display = 'none';
+        view.mountRenderables();
+        final canvas =
+            view.root.querySelector('canvas')! as web.HTMLCanvasElement;
+        check(canvas.width).isLessOrEqual(1);
+
+        // Reveal output and focus cell -> PlotView resizes to container width
+        output.style.display = 'block';
+        view.setFocused(true);
+        check(canvas.width).isGreaterThan(100);
+
+        // Collapse again, hide output, then toggle hideOutput OFF while unfocused
+        view.setFocused(false);
+        output.style.display = 'none';
+        view.resizeRenderables();
+        check(canvas.width).isLessOrEqual(1);
+        output.style.display = 'block';
+        view.update(
+          MathCell(
+            uid: cell.uid,
+            source: cell.source,
+            id: cell.id,
+            value: plotVal,
+            hideOutput: false,
+          ),
+          Environment(),
+        );
+        check(canvas.width).isGreaterThan(100);
+      } finally {
+        view.dispose();
+        view.root.remove();
+      }
+    });
+
+    test('LeftSidebar Structure tab is read-only in Presentation mode', () {
+      final client = EngineClient()
+        ..document.frontmatter = const NotebookFrontmatter(
+          mode: NotebookMode.presentation,
+        );
+      client.document.insertMarkdownCell('# Intro');
+      client.document.insertMathCell('x := 1', hideCode: true, pinned: true);
+      final sidebar = LeftSidebar(
+        client: client,
+        getActiveFileId: () => null,
+        getFocusedUid: () => null,
+        onNewFile: () {},
+        onOpenFile: (_) {},
+        onRenameFile: (_, _) {},
+        onDeleteFile: (_) {},
+        onImportFile: (_, _) {},
+        onExportMarkdown: () {},
+        onCopyShareUrl: () {},
+        onSelectCell: (_) {},
+        onDeleteCell: (_) {},
+        onInsertMathCell: () {},
+        onInsertTextCell: () {},
+        onTerminalAction: () {},
+        getPresentationMode: () => true,
+      );
+      web.document.body!.append(sidebar.root);
+      try {
+        sidebar.setTab(LeftSidebarTab.structure);
+        check(sidebar.root.querySelector('.nb-structure-actions')).isNull;
+        check(sidebar.root.querySelectorAll('.nb-row-actions').length)
+            .equals(0);
+        check(sidebar.root.querySelectorAll('.nb-structure-heading').length)
+            .equals(1);
+        check(sidebar.root.querySelectorAll('.nb-structure-flag').length)
+            .equals(2);
+      } finally {
+        sidebar.root.remove();
+      }
+    });
+
+    test('ControlView hides redundant numeric/empty input previews and shows symbolic previews', () {
+      final cv = ControlView(
+        ControlGroupValue([
+          InputValue(
+            key: 'n',
+            defaultSource: '0',
+            source: '0',
+            evaluated: ExprValue(IntegerNumber.zero),
+            label: 'Point',
+          ),
+          const InputValue(
+            key: 'empty',
+            defaultSource: '',
+            source: '',
+            evaluated: StringValue(''),
+            label: 'Constraint',
+          ),
+          InputValue(
+            key: 'sym',
+            defaultSource: 'pi / 2',
+            source: 'pi / 2',
+            evaluated: ExprValue(Constant.pi / IntegerNumber.two),
+            label: 'Angle',
+          ),
+        ]),
+        digits: 6,
+        onChanged: (_, _, {required recordUndo}) {},
+      );
+      web.document.body!.append(cv.root);
+      try {
+        final previews = cv.root.querySelectorAll('.nb-ctrl-preview');
+        check(previews.length).equals(3);
+        check((previews.item(0)! as web.HTMLElement).hasAttribute('hidden'))
+            .isTrue;
+        check((previews.item(1)! as web.HTMLElement).hasAttribute('hidden'))
+            .isTrue;
+        check((previews.item(2)! as web.HTMLElement).hasAttribute('hidden'))
+            .isFalse;
+      } finally {
+        cv.dispose();
+        cv.root.remove();
+      }
+    });
+
+    test('NotebookView stacks multiple pinned cells and marks only the bottom-most stuck cell', () async {
+      final client = EngineClient();
+      await client.importMarkdown('''
+```math hide-code pin
+a := slider(0..5, default: 1)
+```
+
+```math hide-code pin
+b := slider(0..5, default: 2)
+```
+
+${List.filled(18, 'Filler paragraph for scrolling test.\n').join('\n')}
+''');
+      final styleEl = web.document.createElement('style')
+        ..textContent = '''
+          .nb-pin-test-scroller { height: 220px; overflow-y: auto; position: relative; }
+          .nb-pin-test-scroller .nb-cell-pinned:not(.focused) { position: sticky; top: var(--nb-pin-top, 0px); z-index: var(--nb-pin-z, 20); }
+        ''';
+      final scroller = createDiv(
+        className: 'main-content nb-main nb-pin-test-scroller',
+      );
+      final view = NotebookView(client);
+      scroller.append(view.root);
+      web.document.head!.append(styleEl);
+      web.document.body!.append(scroller);
+      try {
+        view.syncPinnedLayout();
+        final pinnedCells = view.root.querySelectorAll('.nb-cell-pinned');
+        check(pinnedCells.length).equals(2);
+        final c1 = pinnedCells.item(0)! as web.HTMLElement;
+        final c2 = pinnedCells.item(1)! as web.HTMLElement;
+        final h1 = c1.getBoundingClientRect().height;
+        final h2 = c2.getBoundingClientRect().height;
+        check(h1).isGreaterThan(0);
+        check(h2).isGreaterThan(0);
+
+        check(c1.style.getPropertyValue('--nb-pin-top')).equals('0.0px');
+        check(c2.style.getPropertyValue('--nb-pin-top'))
+            .equals('${h1.toStringAsFixed(1)}px');
+        final z1 = int.parse(c1.style.getPropertyValue('--nb-pin-z'));
+        final z2 = int.parse(c2.style.getPropertyValue('--nb-pin-z'));
+        check(z1).isGreaterThan(z2);
+        check(scroller.style.getPropertyValue('--nb-pinned-stack-height'))
+            .equals('${(h1 + h2).toStringAsFixed(1)}px');
+
+        // At scrollTop == 0, neither pinned cell is stuck.
+        check(c1.classList.contains('nb-pinned-stuck')).isFalse;
+        check(c2.classList.contains('nb-pinned-stuck')).isFalse;
+        check(c1.classList.contains('nb-pinned-stuck-tail')).isFalse;
+        check(c2.classList.contains('nb-pinned-stuck-tail')).isFalse;
+
+        // Scroll past both cells: both stuck, only the bottom-most gets tail.
+        scroller.scrollTop = 260;
+        scroller.dispatchEvent(web.Event('scroll'));
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        view.syncPinnedLayout();
+        check(c1.classList.contains('nb-pinned-stuck')).isTrue;
+        check(c2.classList.contains('nb-pinned-stuck')).isTrue;
+        check(c1.classList.contains('nb-pinned-stuck-tail')).isFalse;
+        check(c2.classList.contains('nb-pinned-stuck-tail')).isTrue;
+
+        // Focusing Cell 1 unsticks it and promotes Cell 2 to top 0.0px.
+        view.focusCell(client.document.cells.first.uid);
+        check(c1.style.getPropertyValue('--nb-pin-top')).equals('');
+        check(c2.style.getPropertyValue('--nb-pin-top')).equals('0.0px');
+      } finally {
+        scroller.remove();
+        styleEl.remove();
       }
     });
   });

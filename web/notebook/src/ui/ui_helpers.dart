@@ -57,10 +57,15 @@ web.HTMLElement createElement(String tag, {String? className, String? text}) {
 
 /// Builds the draggable Mathematica-style right-edge bracket for a notebook
 /// cell, wiring drag-start and drag-end state on [cellRoot].
-web.HTMLDivElement buildCellBracket(String cellUid, web.HTMLElement cellRoot) {
+web.HTMLDivElement buildCellBracket(
+  String cellUid,
+  web.HTMLElement cellRoot, {
+  String title = 'Drag to reorder cell',
+  void Function()? onDoubleClick,
+}) {
   final bracket = createDiv(className: 'nb-cell-bracket')
     ..draggable = true
-    ..title = 'Drag to reorder cell';
+    ..title = title;
   bracket.ondragstart = ((web.DragEvent e) {
     e.dataTransfer?.setData('text/plain', cellUid);
     cellRoot.classList.add('dragging');
@@ -68,6 +73,13 @@ web.HTMLDivElement buildCellBracket(String cellUid, web.HTMLElement cellRoot) {
   bracket.ondragend = ((web.DragEvent _) {
     cellRoot.classList.remove('dragging');
   }).toJS;
+  if (onDoubleClick != null) {
+    bracket.ondblclick = ((web.MouseEvent e) {
+      e.preventDefault();
+      e.stopPropagation();
+      onDoubleClick();
+    }).toJS;
+  }
   return bracket;
 }
 

@@ -450,64 +450,45 @@ void main() {
       check(identical(mdB.interpolatedValues, originalBMap)).isTrue;
     });
 
-    test(
-      'handles intra-cell dependent sliders and atomic updateControls batch',
-      () {
-        final d = WorkerDispatcher();
-        final rCtrl = d.handle({
-          'id': 1,
-          'type': 'evalCell',
-          'source': 'lo := slider(0..5, default: 1, step: 1)\nhi := slider(lo..10, default: 6, step: 1)',
-        });
-        final ctrlUid = rCtrl['evaluatedUid']! as String;
-        final rFam = d.handle({
-          'id': 2,
-          'type': 'evalCell',
-          'source': "fam := select(['normal', 'beta'], default: 0)",
-        });
-        final famUid = rFam['evaluatedUid']! as String;
-        final rOut = d.handle({
-          'id': 3,
-          'type': 'evalCell',
-          'source': 'span := hi - lo',
-        });
-        final outUid = rOut['evaluatedUid']! as String;
+    test('handles intra-cell dependent sliders cleanly', () {
+      final d = WorkerDispatcher();
+      final rCtrl = d.handle({
+        'id': 1,
+        'type': 'evalCell',
+        'source': 'lo := slider(0..5, default: 1, step: 1)\nhi := slider(lo..10, default: 6, step: 1)',
+      });
+      final ctrlUid = rCtrl['evaluatedUid']! as String;
+      final rOut = d.handle({
+        'id': 2,
+        'type': 'evalCell',
+        'source': 'span := hi - lo',
+      });
+      final outUid = rOut['evaluatedUid']! as String;
 
-        // Intra-cell dependency must not trigger false circular error
-        final ctrlCell = d.document.cellByUid(ctrlUid)! as MathCell;
-        check(ctrlCell.value).isA<ControlGroupValue>();
-        check(
-          (d.document.cellByUid(outUid)! as MathCell).value?.toCanonicalText(),
-        ).equals('5');
+      // Intra-cell dependency must not trigger false circular error
+      final ctrlCell = d.document.cellByUid(ctrlUid)! as MathCell;
+      check(ctrlCell.value).isA<ControlGroupValue>();
+      check(
+        (d.document.cellByUid(outUid)! as MathCell).value?.toCanonicalText(),
+      ).equals('5');
 
-        // Atomic batch update by symbol key (including string select match)
-        d.handle({
-          'id': 4,
-          'type': 'updateControls',
-          'recordUndo': true,
-          'updates': [
-            {'key': 'lo', 'value': 3},
-            {'key': 'hi', 'value': 9},
-            {'key': 'fam', 'value': 'beta'},
-          ],
-        });
-        check(
-          (d.document.cellByUid(outUid)! as MathCell).value?.toCanonicalText(),
-        ).equals('6');
-        final famVal =
-            (d.document.cellByUid(famUid)! as MathCell).value! as SelectValue;
-        check(famVal.selectedIndex).equals(1);
+      d.handle({
+        'id': 3,
+        'type': 'updateControl',
+        'uid': ctrlUid,
+        'key': 'lo',
+        'value': 3,
+        'recordUndo': true,
+      });
+      check(
+        (d.document.cellByUid(outUid)! as MathCell).value?.toCanonicalText(),
+      ).equals('3');
 
-        // Single undo reverts entire atomic batch
-        d.handle({'id': 5, 'type': 'undo'});
-        check(
-          (d.document.cellByUid(outUid)! as MathCell).value?.toCanonicalText(),
-        ).equals('5');
-        final undoneFam =
-            (d.document.cellByUid(famUid)! as MathCell).value! as SelectValue;
-        check(undoneFam.selectedIndex).equals(0);
-      },
-    );
+      d.handle({'id': 4, 'type': 'undo'});
+      check(
+        (d.document.cellByUid(outUid)! as MathCell).value?.toCanonicalText(),
+      ).equals('5');
+    });
 
     test('supports all 11 variable assumptions and relational assume() constraints', () {
       final d = WorkerDispatcher();
@@ -747,37 +728,66 @@ z := y * 4
           .equals('y > 0');
     });
 
-    test('resets relabeled dynamic sliders on upstream change while preserving same-label overrides', () {
+    test('resets control overrides when upstream control default changes while preserving unchanged defaults', () {
       final d = WorkerDispatcher();
       d.handle({
         'id': 1,
         'type': 'importMarkdown',
         'markdown': '''
 ```math
+preset := select(['sin(x)', 'cos(x)'], default: 0)
+```
+
+```math
+f := input(preset, label: 'f(x)', simplify: false)
+```
+
+```math
 fam := select(['normal', 'beta'], default: 0)
 ```
 
 ```math
-p1 := match(fam, 'normal', slider(-10..10, default: 0, label: 'Mean'), 'beta', slider(0.1..10, default: 2, label: 'Alpha'), 0)
+p1 := match(fam, 'normal', slider(-10..10, default: 0, label: 'Value'), 'beta', slider(0.1..10, default: 2, label: 'Value'), 0)
 ```
 
 ```math
-lo := slider(0..5, default: 0, label: 'Lower')
+unrelated := slider(0..5, default: 0, label: 'Unrelated')
 ```
 
 ```math
-val := slider(lo..10, default: 5, label: 'BoundValue')
+kept := input(1 + unrelated, label: 'Kept')
 ```
 ''',
       });
-      final famUid = d.document.cells[0].uid;
-      final p1Uid = d.document.cells[1].uid;
-      final loUid = d.document.cells[2].uid;
-      final valUid = d.document.cells[3].uid;
+      final presetUid = d.document.cells[0].uid;
+      final fUid = d.document.cells[1].uid;
+      final famUid = d.document.cells[2].uid;
+      final p1Uid = d.document.cells[3].uid;
 
-      // Override p1 = 8 under Normal, then switch fam -> Beta: p1 resets to Beta's default 2.
+      // Override f manually, then change preset -> f resets cleanly to new plain string default.
       d.handle({
         'id': 2,
+        'type': 'updateControl',
+        'uid': fUid,
+        'key': 'f',
+        'value': 'x^2',
+      });
+      check(d.document.env.variables['f']?.toCanonicalText()).equals('x ^ 2');
+      d.handle({
+        'id': 3,
+        'type': 'updateControl',
+        'uid': presetUid,
+        'key': 'preset',
+        'value': 1,
+      });
+      final fCtrl =
+          (d.document.cellByUid(fUid)! as MathCell).value! as InputValue;
+      check(fCtrl.source).equals('cos(x)');
+      check(d.document.env.variables['f']?.toCanonicalText()).equals('cos(x)');
+
+      // Even with identical slider label 'Value', changed default/bounds reset override.
+      d.handle({
+        'id': 4,
         'type': 'updateControl',
         'uid': p1Uid,
         'key': 'p1',
@@ -785,63 +795,178 @@ val := slider(lo..10, default: 5, label: 'BoundValue')
       });
       check(d.document.env.variables['p1']?.toCanonicalText()).equals('8');
       d.handle({
-        'id': 3,
+        'id': 5,
         'type': 'updateControl',
         'uid': famUid,
         'key': 'fam',
-        'value': 'beta',
+        'value': 1,
       });
       check(d.document.env.variables['p1']?.toCanonicalText()).equals('2');
 
-      // Override val = 7, then raise lo -> 3: label stayed 'BoundValue', so 7 is preserved.
+      // Changing an unrelated control leaves `kept` override intact.
+      final keptUid = d.document.cells[5].uid;
       d.handle({
-        'id': 4,
+        'id': 6,
         'type': 'updateControl',
-        'uid': valUid,
-        'key': 'val',
-        'value': 7.0,
+        'uid': keptUid,
+        'key': 'kept',
+        'value': '99',
       });
       d.handle({
-        'id': 5,
+        'id': 7,
         'type': 'updateControl',
-        'uid': loUid,
-        'key': 'lo',
-        'value': 3.0,
+        'uid': famUid,
+        'key': 'fam',
+        'value': 0,
       });
-      check(d.document.env.variables['val']?.toCanonicalText()).equals('7');
+      check(d.document.env.variables['kept']?.toCanonicalText()).equals('99');
     });
 
-    test('updateControls evaluates intermediate cells before downstream updated control cells', () {
+    test(
+      'updateCellFlags toggles hideCode/hideOutput/pinned with Undo/Redo',
+      () {
+        final d = WorkerDispatcher();
+        final res = d.handle({
+          'id': 1,
+          'type': 'evalCell',
+          'source': 'x := 42',
+        });
+        final uid =
+            res['evaluatedUid'] as String? ?? d.document.cells.first.uid;
+        var cell = d.document.cellByUid(uid)! as MathCell;
+        check(cell.hideCode).isFalse;
+        check(cell.hideOutput).isFalse;
+        check(cell.pinned).isFalse;
+
+        final upd = d.handle({
+          'id': 2,
+          'type': 'updateCellFlags',
+          'uid': uid,
+          'hideCode': true,
+          'hideOutput': true,
+          'pinned': true,
+        });
+        check(upd['ok']).equals(true);
+        check(upd.containsKey('delta')).isTrue;
+        cell = d.document.cellByUid(uid)! as MathCell;
+        check(cell.hideCode).isTrue;
+        check(cell.hideOutput).isTrue;
+        check(cell.pinned).isTrue;
+
+        d.handle({'id': 3, 'type': 'undo'});
+        cell = d.document.cellByUid(uid)! as MathCell;
+        check(cell.hideCode).isFalse;
+        check(cell.hideOutput).isFalse;
+        check(cell.pinned).isFalse;
+
+        d.handle({'id': 4, 'type': 'redo'});
+        cell = d.document.cellByUid(uid)! as MathCell;
+        check(cell.hideCode).isTrue;
+        check(cell.hideOutput).isTrue;
+        check(cell.pinned).isTrue;
+      },
+    );
+
+    test('evalCell preserves hideCode/hideOutput/pinned flags on newly inserted cells', () {
+      final d = WorkerDispatcher();
+      final res = d.handle({
+        'id': 1,
+        'type': 'evalCell',
+        'source': 'k := 7',
+        'hideCode': true,
+        'hideOutput': true,
+        'pinned': true,
+      });
+      check(res['ok']).equals(true);
+      final uid = res['evaluatedUid']! as String;
+      final cell = d.document.cellByUid(uid)! as MathCell;
+      check(cell.hideCode).isTrue;
+      check(cell.hideOutput).isTrue;
+      check(cell.pinned).isTrue;
+      check(cell.value?.toCanonicalText()).equals('7');
+    });
+
+    test('updateFrontmatter updates and clears title, description, author, mode, and width with Undo/Redo', () {
+      final d = WorkerDispatcher();
+      check(d.document.frontmatter.title).isNull;
+      check(d.document.frontmatter.description).isNull;
+      check(d.document.frontmatter.author).isNull;
+      check(d.document.frontmatter.mode).equals(NotebookMode.notebook);
+      check(d.document.frontmatter.width).equals(NotebookWidth.editorial);
+
+      final upd = d.handle({
+        'id': 1,
+        'type': 'updateFrontmatter',
+        'title': '  Wave Lab  ',
+        'description': 'Interactive PDE notes',
+        'author': 'Leonhard Euler',
+        'mode': 'presentation',
+        'width': 'wide',
+      });
+      check(upd['ok']).equals(true);
+      check(d.document.frontmatter.title).equals('Wave Lab');
+      check(d.document.frontmatter.description).equals('Interactive PDE notes');
+      check(d.document.frontmatter.author).equals('Leonhard Euler');
+      check(d.document.frontmatter.mode).equals(NotebookMode.presentation);
+      check(d.document.frontmatter.width).equals(NotebookWidth.wide);
+
+      // Clearing title via empty string leaves other fields intact.
+      d.handle({'id': 2, 'type': 'updateFrontmatter', 'title': '   '});
+      check(d.document.frontmatter.title).isNull;
+      check(d.document.frontmatter.author).equals('Leonhard Euler');
+
+      d.handle({'id': 3, 'type': 'undo'});
+      check(d.document.frontmatter.title).equals('Wave Lab');
+
+      d.handle({'id': 4, 'type': 'undo'});
+      check(d.document.frontmatter.title).isNull;
+      check(d.document.frontmatter.description).isNull;
+      check(d.document.frontmatter.author).isNull;
+      check(d.document.frontmatter.mode).equals(NotebookMode.notebook);
+      check(d.document.frontmatter.width).equals(NotebookWidth.editorial);
+
+      d.handle({'id': 5, 'type': 'redo'});
+      check(d.document.frontmatter.title).equals('Wave Lab');
+      check(d.document.frontmatter.mode).equals(NotebookMode.presentation);
+      check(d.document.frontmatter.width).equals(NotebookWidth.wide);
+    });
+
+    test('importMarkdown applies frontmatter evaluation settings and resets to defaults', () {
       final d = WorkerDispatcher();
       d.handle({
         'id': 1,
         'type': 'importMarkdown',
         'markdown': '''
-```math
-mode := select(['narrow', 'wide'], default: 0)
-```
+---
+domain: positive
+digits: 5
+complex: polar
+timeout: 15
+autoSimplify: false
+approx: true
+implicitMultiplication: false
+---
 
 ```math
-hi := if(mode == 'wide', 100, 10)
-```
-
-```math
-x := slider(0..hi, default: 5, label: 'x')
+1 + 2
 ```
 ''',
       });
-      // Switch to wide (hi = 100) and set x = 50 in one atomic batch:
-      // `hi` MUST update to 100 BEFORE `x` clamps to 0..hi.
+      check(d.document.env.settings.domain).equals(VariableDomain.positive);
+      check(d.document.env.settings.digits).equals(5);
+      check(d.document.env.settings.complexDisplay)
+          .equals(ComplexDisplayMode.polar);
+      check(d.document.env.settings.timeoutMs).equals(15000);
+      check(d.document.env.settings.autoSimplify).isFalse;
+      check(d.document.env.settings.approxMode).isTrue;
+      check(d.document.env.settings.implicitMultiplication).isFalse;
+
       d.handle({
         'id': 2,
-        'type': 'updateControls',
-        'updates': [
-          {'key': 'mode', 'value': 'wide'},
-          {'key': 'x', 'value': 50.0},
-        ],
+        'type': 'importMarkdown',
+        'markdown': '```math\n2 + 3\n```',
       });
-      check(d.document.env.variables['hi']?.toCanonicalText()).equals('100');
-      check(d.document.env.variables['x']?.toCanonicalText()).equals('50');
+      check(d.document.env.settings).equals(const NotebookSettings());
     });
   });
 }

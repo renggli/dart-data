@@ -48,6 +48,10 @@ final class NbIcons {
       '<svg viewBox="0 0 16 16"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg>';
   static const String copy =
       '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
-  static const String grid =
-      '<svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></svg>';
+  static const String codeOff =
+      '<svg viewBox="0 0 16 16"><path d="M5 5L2 8l3 3M11 5l3 3-3 3M2.5 2.5l11 11"/></svg>';
+  static const String eyeOff =
+      '<svg viewBox="0 0 16 16"><path d="M2 8s2.2-4 6-4c1.2 0 2.3.4 3.2 1M14 8s-2.2 4-6 4c-1.2 0-2.3-.4-3.2-1M6.6 6.6a2 2 0 0 0 2.8 2.8M2.5 2.5l11 11"/></svg>';
+  static const String pin =
+      '<svg viewBox="0 0 16 16"><path d="M6 2.5h4l-.8 3.5 2.3 2v1H4.5V8l2.3-2L6 2.5zM8 9v4.5"/></svg>';
 }

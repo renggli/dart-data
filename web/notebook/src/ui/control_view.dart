@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:js_interop';
 import 'dart:math' as math;
 
+import 'package:data/symbolic.dart';
 import 'package:web/web.dart' as web;
 
+import '../../../shared/utils.dart';
 import '../model/value.dart';
 import 'icons.dart';
 import 'ui_helpers.dart';
@@ -435,16 +437,32 @@ final class _InputEntry implements _ControlEntry {
   void _syncPreview() {
     final val = _current.evaluated;
     if (val is ErrorValue) {
+      setHidden(_previewEl, false);
       _previewEl
         ..className = 'nb-ctrl-error'
         ..textContent = val.message;
       _textInput.classList.add('has-error');
-    } else {
-      _textInput.classList.remove('has-error');
-      _previewEl
-        ..className = 'nb-ctrl-preview'
-        ..innerHTML = val.toMathMl(display: false).toJS;
+      return;
     }
+    _textInput.classList.remove('has-error');
+    final trimmedSource = _current.source.trim();
+    final isRedundant = switch (val) {
+      StringValue(:final value) =>
+        value.isEmpty || value == _current.source || value == trimmedSource,
+      ExprValue(:final expr) =>
+        (expr is IntegerNumber || expr is RealNumber) &&
+            val.toCanonicalText() == trimmedSource,
+      _ => false,
+    };
+    if (isRedundant) {
+      setHidden(_previewEl, true);
+      _previewEl.innerHTML = ''.toJS;
+      return;
+    }
+    setHidden(_previewEl, false);
+    _previewEl
+      ..className = 'nb-ctrl-preview'
+      ..innerHTML = val.toMathMl(display: false).toJS;
   }
 
   void _syncResetVisibility() {

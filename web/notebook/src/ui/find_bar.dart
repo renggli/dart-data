@@ -13,6 +13,7 @@ final class FindBar {
     required this.getCells,
     required this.onHighlightMatches,
     required this.onReplaceCell,
+    this.isReadOnly,
   }) {
     _buildDom();
   }
@@ -26,9 +27,11 @@ final class FindBar {
   onHighlightMatches;
   final Future<void> Function(NotebookCell cell, String nextSource)
   onReplaceCell;
+  final bool Function()? isReadOnly;
 
   late final web.HTMLDivElement root;
   late final web.HTMLInputElement _findInput;
+  late final web.HTMLDivElement _replaceRow;
   late final web.HTMLInputElement _replaceInput;
   late final web.HTMLSpanElement _countEl;
 
@@ -36,11 +39,22 @@ final class FindBar {
   int _matchIndex = -1;
   bool _isOpen = false;
 
+  bool get _readOnly => isReadOnly?.call() ?? false;
   bool get isOpen => _isOpen;
   List<String> get matchedUids => List.unmodifiable(_matches);
 
+  /// Updates replace-row visibility and recomputes matches when switching
+  /// between Notebook and read-only Presentation mode.
+  void syncMode() {
+    setHidden(_replaceRow, _readOnly);
+    if (_isOpen) {
+      refreshMatches(navigate: false);
+    }
+  }
+
   void open() {
     _isOpen = true;
+    setHidden(_replaceRow, _readOnly);
     setHidden(root, false);
     _findInput
       ..focus()
@@ -59,7 +73,9 @@ final class FindBar {
     final query = _findInput.value.toLowerCase();
     _matches.clear();
     if (query.isNotEmpty) {
+      final readOnly = _readOnly;
       for (final cell in getCells()) {
+        if (readOnly && cell is MathCell && cell.hideCode) continue;
         if (cell.source.toLowerCase().contains(query)) {
           _matches.add(cell.uid);
         }
@@ -100,6 +116,7 @@ final class FindBar {
   }
 
   Future<void> replaceCurrent() async {
+    if (_readOnly) return;
     final query = _findInput.value;
     if (query.isEmpty || _matchIndex < 0 || _matchIndex >= _matches.length) {
       return;
@@ -122,6 +139,7 @@ final class FindBar {
   }
 
   Future<void> replaceAll() async {
+    if (_readOnly) return;
     final query = _findInput.value;
     if (query.isEmpty) return;
     final pattern = RegExp(RegExp.escape(query), caseSensitive: false);
@@ -194,7 +212,8 @@ final class FindBar {
       ..append(nextBtn)
       ..append(closeBtn);
 
-    final replaceRow = createDiv(className: 'nb-find-row');
+    _replaceRow = createDiv(className: 'nb-find-row');
+    setHidden(_replaceRow, _readOnly);
 
     _replaceInput =
         createInput(type: 'text', className: 'custom-text-input nb-find-input')
@@ -208,14 +227,14 @@ final class FindBar {
     final repAllBtn = createButton(className: 'nb-tool-btn', text: 'All')
       ..onclick = ((web.MouseEvent _) => replaceAll()).toJS;
 
-    replaceRow
+    _replaceRow
       ..append(_replaceInput)
       ..append(repBtn)
       ..append(repAllBtn);
 
     root
       ..append(findRow)
-      ..append(replaceRow);
+      ..append(_replaceRow);
 
     _findInput.oninput = ((web.Event _) => refreshMatches(navigate: true)).toJS;
     _findInput.onkeydown = ((web.KeyboardEvent e) {

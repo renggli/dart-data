@@ -63,14 +63,6 @@ final class MdDisplayMath extends MdBlock {
   final String exprText;
 }
 
-final class MdContainer extends MdBlock {
-  const new(this.kind, this.arg, this.blocks);
-
-  final String kind;
-  final String arg;
-  final List<MdBlock> blocks;
-}
-
 /// Inline-level Markdown AST node.
 sealed class MdInline {
   const new();
@@ -133,10 +125,6 @@ final class MarkdownParser {
   const new _();
 
   static final RegExp _headingRe = RegExp(r'^(#{1,6})\s+(.*)$');
-  static final RegExp _containerOpenRe = RegExp(
-    r'^:::\s*(grid|card|tabs|tab|details)(?:\s+(.*))?$',
-    caseSensitive: false,
-  );
   static final RegExp _hrRe = RegExp(r'^(\*{3,}|-{3,}|_{3,})\s*$');
   static final RegExp _ulRe = RegExp(r'^[-*+]\s+(.*)$');
   static final RegExp _olRe = RegExp(r'^(\d+)\.\s+(.*)$');
@@ -288,37 +276,6 @@ final class MarkdownParser {
         continue;
       }
 
-      // Portable container directive :::kind [arg] ... :::
-      final cMatch = _containerOpenRe.firstMatch(trimmed);
-      if (cMatch != null) {
-        final kind = cMatch.group(1)!.toLowerCase();
-        final arg = cMatch.group(2)?.trim() ?? '';
-        i++;
-        final innerLines = <String>[];
-        var depth = 1;
-        var inFence = false;
-        while (i < lines.length) {
-          final t = lines[i].trim();
-          if (t.startsWith('```')) {
-            inFence = !inFence;
-          } else if (!inFence) {
-            if (_containerOpenRe.hasMatch(t)) {
-              depth++;
-            } else if (t == ':::') {
-              depth--;
-              if (depth == 0) {
-                i++;
-                break;
-              }
-            }
-          }
-          innerLines.add(lines[i]);
-          i++;
-        }
-        blocks.add(MdContainer(kind, arg, parseBlocks(innerLines.join('\n'))));
-        continue;
-      }
-
       // Horizontal rule
       if (_hrRe.hasMatch(trimmed)) {
         blocks.add(const MdHorizontalRule());
@@ -402,8 +359,6 @@ final class MarkdownParser {
             next.startsWith('```') ||
             next.startsWith(r'$$') ||
             next.startsWith('>') ||
-            _containerOpenRe.hasMatch(next) ||
-            next == ':::' ||
             _headingRe.hasMatch(next) ||
             _hrRe.hasMatch(next) ||
             _ulRe.hasMatch(next) ||
@@ -666,20 +621,21 @@ final class MarkdownParser {
     );
 
     final link =
-        seq9(
-          char('['),
-          linkLabelPart.plus().map((parts) => [for (final p in parts) ...p]),
-          char(']'),
+        seq6(
+          seq3(
+            char('['),
+            linkLabelPart.plus().map((parts) => [for (final p in parts) ...p]),
+            char(']'),
+          ),
           char('('),
           pattern(' \t').star(),
           <Parser<String>>[angleUrl, bareUrl].toChoiceParser(),
           linkTitle.optional(),
-          pattern(' \t').star(),
-          char(')'),
-        ).map9(
-          (_, label, _, _, _, url, title, _, _) =>
-              MdLink(_coalesceText(label), url, title: title),
-        );
+          seq2(pattern(' \t').star(), char(')')),
+        ).map6((labelPart, _, _, url, title, _) {
+          final (_, label, _) = labelPart;
+          return MdLink(_coalesceText(label), url, title: title);
+        });
 
     final autolink =
         seq3(

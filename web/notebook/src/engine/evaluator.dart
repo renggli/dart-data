@@ -408,8 +408,13 @@ final class NotebookEvaluator implements EvaluatorContext {
     final overrideVal = controlOverrides[key];
     switch (raw) {
       case SliderValue():
-        final nextVal = overrideVal is num
-            ? overrideVal.toDouble().clamp(raw.min, raw.max)
+        final parsed = switch (overrideVal) {
+          num() => overrideVal.toDouble(),
+          String() => double.tryParse(overrideVal.trim()),
+          _ => null,
+        };
+        final nextVal = parsed != null && parsed.isFinite
+            ? parsed.clamp(raw.min, raw.max)
             : raw.value;
         return raw.copyWith(
           key: key,
@@ -418,9 +423,10 @@ final class NotebookEvaluator implements EvaluatorContext {
           value: nextVal,
         );
       case InputValue():
-        if (overrideVal is String) {
+        if (overrideVal is String || overrideVal is num) {
+          final src = overrideVal is String ? overrideVal : '$overrideVal';
           final evaluated = _evalInputFormula(
-            overrideVal,
+            src,
             grammar: grammar,
             resolveRef: resolveRef,
             referencedSymbols: referencedSymbols,
@@ -432,7 +438,26 @@ final class NotebookEvaluator implements EvaluatorContext {
             key: key,
             symbol: symbol,
             label: raw.label ?? symbol ?? key,
-            source: overrideVal,
+            source: src,
+            evaluated: evaluated,
+          );
+        }
+        if (overrideVal == null &&
+            raw.evaluated is StringValue &&
+            raw.defaultSource.isNotEmpty) {
+          final evaluated = _evalInputFormula(
+            raw.defaultSource,
+            grammar: grammar,
+            resolveRef: resolveRef,
+            referencedSymbols: referencedSymbols,
+            onPreserveForm: onPreserveForm,
+            simplify: raw.simplify,
+          );
+          return raw.copyWith(
+            key: key,
+            symbol: symbol,
+            label: raw.label ?? symbol ?? key,
+            source: raw.defaultSource,
             evaluated: evaluated,
           );
         }
@@ -442,7 +467,12 @@ final class NotebookEvaluator implements EvaluatorContext {
           label: raw.label ?? symbol ?? key,
         );
       case ToggleValue():
-        final nextVal = overrideVal is bool ? overrideVal : raw.value;
+        final nextVal = switch (overrideVal) {
+          bool() => overrideVal,
+          String() when overrideVal.trim().toLowerCase() == 'true' => true,
+          String() when overrideVal.trim().toLowerCase() == 'false' => false,
+          _ => raw.value,
+        };
         return raw.copyWith(
           key: key,
           symbol: symbol,
@@ -471,12 +501,16 @@ final class NotebookEvaluator implements EvaluatorContext {
           selectedIndex: nextIdx,
         );
       case ButtonValue():
-        final nextVal = overrideVal is num ? overrideVal.toInt() : raw.value;
+        final parsed = switch (overrideVal) {
+          num() => overrideVal.toInt(),
+          String() => int.tryParse(overrideVal.trim()),
+          _ => null,
+        };
         return raw.copyWith(
           key: key,
           symbol: symbol,
           label: raw.label ?? symbol ?? key,
-          value: nextVal,
+          value: parsed ?? raw.value,
         );
     }
   }

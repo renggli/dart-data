@@ -13,7 +13,7 @@ import 'persistence.dart';
 import 'ui_helpers.dart';
 
 /// Active tab of [LeftSidebar].
-enum LeftSidebarTab { files, structure, catalog, settings }
+enum LeftSidebarTab { files, structure, settings }
 
 /// Tabbed left sidebar providing local file management, document structure
 /// navigation, and evaluation settings.
@@ -34,6 +34,10 @@ final class LeftSidebar {
     required this.onInsertMathCell,
     required this.onInsertTextCell,
     required this.onTerminalAction,
+    this.getPresentationMode,
+    this.onTogglePresentationMode,
+    this.onToggleWideLayout,
+    this.onUpdateMetadata,
   }) {
     _buildDom();
   }
@@ -53,13 +57,15 @@ final class LeftSidebar {
   final void Function() onInsertMathCell;
   final void Function() onInsertTextCell;
   final void Function() onTerminalAction;
+  final bool Function()? getPresentationMode;
+  final void Function(bool presentationMode)? onTogglePresentationMode;
+  final void Function(bool wide)? onToggleWideLayout;
+  final void Function({String? title, String? description, String? author})?
+  onUpdateMetadata;
 
   late final web.HTMLDivElement root;
   late final web.HTMLDivElement _filesPane;
   late final web.HTMLDivElement _structurePane;
-  late final web.HTMLDivElement _catalogPane;
-  late final web.HTMLInputElement _catalogSearch;
-  late final web.HTMLDivElement _catalogList;
   late final web.HTMLDivElement _settingsPane;
   late final web.HTMLInputElement _importInput;
 
@@ -67,8 +73,6 @@ final class LeftSidebar {
   final int _instanceId = ++_nextInstanceId;
   LeftSidebarTab _activeTab = LeftSidebarTab.files;
   String? _renamingFileId;
-  String _catalogQuery = '';
-  String? _activeCatalogTitle;
 
   static int _nextInstanceId = 0;
 
@@ -80,29 +84,17 @@ final class LeftSidebar {
     activateSidebarTab(tab, _tabButtons, {
       LeftSidebarTab.files: _filesPane,
       LeftSidebarTab.structure: _structurePane,
-      LeftSidebarTab.catalog: _catalogPane,
       LeftSidebarTab.settings: _settingsPane,
     });
     render();
   }
 
   void render() {
-    final hasCatalog = client.document.catalog.isNotEmpty;
-    final catalogBtn = _tabButtons[LeftSidebarTab.catalog];
-    if (catalogBtn != null) {
-      setHidden(catalogBtn, !hasCatalog);
-    }
-    if (!hasCatalog && _activeTab == LeftSidebarTab.catalog) {
-      setTab(LeftSidebarTab.files);
-      return;
-    }
     switch (_activeTab) {
       case LeftSidebarTab.files:
         _renderFiles();
       case LeftSidebarTab.structure:
         _renderStructure();
-      case LeftSidebarTab.catalog:
-        _renderCatalog();
       case LeftSidebarTab.settings:
         _renderSettings();
     }
@@ -126,12 +118,6 @@ final class LeftSidebar {
       'Structure',
       NbIcons.list,
     );
-    final catalogTabBtn = _buildTabButton(
-      LeftSidebarTab.catalog,
-      'Catalog',
-      NbIcons.grid,
-    );
-    setHidden(catalogTabBtn, client.document.catalog.isEmpty);
     final settingsTabBtn = _buildTabButton(
       LeftSidebarTab.settings,
       'Settings',
@@ -141,7 +127,6 @@ final class LeftSidebar {
     tabs
       ..append(filesTabBtn)
       ..append(structureTabBtn)
-      ..append(catalogTabBtn)
       ..append(settingsTabBtn);
 
     header.append(tabs);
@@ -172,25 +157,6 @@ final class LeftSidebar {
       ..setAttribute('role', 'tabpanel')
       ..setAttribute('aria-labelledby', _tabId(LeftSidebarTab.structure));
 
-    _catalogSearch =
-        createInput(
-            type: 'search',
-            className: 'custom-text-input nb-catalog-search',
-          )
-          ..placeholder = 'Filter presets...'
-          ..setAttribute('aria-label', 'Filter presets');
-    _catalogSearch.oninput = ((web.Event _) {
-      _catalogQuery = _catalogSearch.value.trim().toLowerCase();
-      _renderCatalog();
-    }).toJS;
-    _catalogList = createDiv(className: 'nb-pane-list nb-catalog-list');
-    _catalogPane = createDiv(className: 'nb-sidebar-pane nb-catalog-pane')
-      ..id = _panelId(LeftSidebarTab.catalog)
-      ..setAttribute('role', 'tabpanel')
-      ..setAttribute('aria-labelledby', _tabId(LeftSidebarTab.catalog))
-      ..append(_catalogSearch)
-      ..append(_catalogList);
-
     _settingsPane = createDiv(className: 'nb-sidebar-pane')
       ..id = _panelId(LeftSidebarTab.settings)
       ..setAttribute('role', 'tabpanel')
@@ -201,7 +167,6 @@ final class LeftSidebar {
       ..append(_importInput)
       ..append(_filesPane)
       ..append(_structurePane)
-      ..append(_catalogPane)
       ..append(_settingsPane);
 
     web.document.addEventListener(
@@ -389,32 +354,37 @@ final class LeftSidebar {
 
   void _renderStructure() {
     _structurePane.replaceChildren(<JSAny>[].toJS);
+    final isPresentation =
+        getPresentationMode?.call() ??
+        client.document.frontmatter.mode == NotebookMode.presentation;
 
-    final addRow = createDiv(className: 'nb-structure-actions')
-      ..append(
-        _miniActionBtn(
-          'Add Math cell (Alt+Shift+M)',
-          NbIcons.math,
-          'Math cell',
-          () {
-            onInsertMathCell();
-            onTerminalAction();
-          },
-          primary: true,
-        ),
-      )
-      ..append(
-        _miniActionBtn(
-          'Add Text cell (Alt+Shift+T)',
-          NbIcons.text,
-          'Text cell',
-          () {
-            onInsertTextCell();
-            onTerminalAction();
-          },
-        ),
-      );
-    _structurePane.append(addRow);
+    if (!isPresentation) {
+      final addRow = createDiv(className: 'nb-structure-actions')
+        ..append(
+          _miniActionBtn(
+            'Add Math cell (Alt+Shift+M)',
+            NbIcons.math,
+            'Math cell',
+            () {
+              onInsertMathCell();
+              onTerminalAction();
+            },
+            primary: true,
+          ),
+        )
+        ..append(
+          _miniActionBtn(
+            'Add Text cell (Alt+Shift+T)',
+            NbIcons.text,
+            'Text cell',
+            () {
+              onInsertTextCell();
+              onTerminalAction();
+            },
+          ),
+        );
+      _structurePane.append(addRow);
+    }
 
     final cells = client.document.cells;
     final list = createDiv(className: 'nb-pane-list');
@@ -423,7 +393,9 @@ final class LeftSidebar {
       list.append(
         createDiv(
           className: 'nb-outline-empty',
-          text: 'Document is empty. Add a cell above.',
+          text: isPresentation
+              ? 'Document is empty.'
+              : 'Document is empty. Add a cell above.',
         ),
       );
       _structurePane.append(list);
@@ -456,7 +428,7 @@ final class LeftSidebar {
                       text: heading.title,
                     ),
                   );
-              if (i == 0) {
+              if (i == 0 && !isPresentation) {
                 row.append(_structureDeleteActions(cell.uid));
               }
               row.onclick = ((web.MouseEvent _) {
@@ -484,15 +456,25 @@ final class LeftSidebar {
             );
             row
               ..append(tag)
-              ..append(label)
-              ..append(_structureDeleteActions(cell.uid))
-              ..onclick = ((web.MouseEvent _) {
-                onSelectCell(cell.uid);
-                onTerminalAction();
-              }).toJS;
+              ..append(label);
+            if (!isPresentation) {
+              row.append(_structureDeleteActions(cell.uid));
+            }
+            row.onclick = ((web.MouseEvent _) {
+              onSelectCell(cell.uid);
+              onTerminalAction();
+            }).toJS;
             list.append(row);
           }
-        case MathCell(:final id, :final source, :final stale, :final value):
+        case MathCell(
+          :final id,
+          :final source,
+          :final stale,
+          :final value,
+          :final hideCode,
+          :final hideOutput,
+          :final pinned,
+        ):
           final row = createDiv(
             className:
                 'sidebar-item nb-structure-cell$depthClass'
@@ -514,12 +496,39 @@ final class LeftSidebar {
           );
           row
             ..append(tag)
-            ..append(label)
-            ..append(_structureDeleteActions(cell.uid))
-            ..onclick = ((web.MouseEvent _) {
-              onSelectCell(cell.uid);
-              onTerminalAction();
-            }).toJS;
+            ..append(label);
+          if (hideCode || hideOutput || pinned) {
+            final flags = createSpan(className: 'nb-structure-flags');
+            if (hideCode) {
+              flags.append(
+                createSpan(className: 'nb-structure-flag')
+                  ..title = 'Code hidden'
+                  ..innerHTML = NbIcons.codeOff.toJS,
+              );
+            }
+            if (hideOutput) {
+              flags.append(
+                createSpan(className: 'nb-structure-flag')
+                  ..title = 'Output hidden'
+                  ..innerHTML = NbIcons.eyeOff.toJS,
+              );
+            }
+            if (pinned) {
+              flags.append(
+                createSpan(className: 'nb-structure-flag')
+                  ..title = 'Pinned to top'
+                  ..innerHTML = NbIcons.pin.toJS,
+              );
+            }
+            row.append(flags);
+          }
+          if (!isPresentation) {
+            row.append(_structureDeleteActions(cell.uid));
+          }
+          row.onclick = ((web.MouseEvent _) {
+            onSelectCell(cell.uid);
+            onTerminalAction();
+          }).toJS;
           list.append(row);
       }
     }
@@ -560,85 +569,62 @@ final class LeftSidebar {
     return wrap;
   }
 
-  void _renderCatalog() {
-    _catalogList.replaceChildren(<JSAny>[].toJS);
-    final items = client.document.catalog;
-    if (items.isEmpty) {
-      _catalogList.append(
-        createDiv(
-          className: 'nb-outline-empty',
-          text: 'No presets defined for this notebook.',
-        ),
-      );
-      return;
-    }
-
-    final query = _catalogQuery;
-    final grouped = <String, List<NotebookCatalogItem>>{};
-    for (final item in items) {
-      if (query.isNotEmpty) {
-        final hay =
-            '${item.title} ${item.group} ${item.formula ?? ''} ${item.description ?? ''}'
-                .toLowerCase();
-        if (!hay.contains(query)) continue;
-      }
-      grouped.putIfAbsent(item.group, () => []).add(item);
-    }
-
-    if (grouped.isEmpty) {
-      _catalogList.append(
-        createDiv(
-          className: 'nb-outline-empty',
-          text: 'No presets match "$query".',
-        ),
-      );
-      return;
-    }
-
-    for (final entry in grouped.entries) {
-      _catalogList.append(
-        createDiv(
-          className: 'nb-pane-heading nb-catalog-group',
-          text: entry.key,
-        ),
-      );
-      for (final item in entry.value) {
-        final isActive = _activeCatalogTitle == item.title;
-        final row = createDiv(
-          className: isActive
-              ? 'sidebar-item nb-catalog-item active'
-              : 'sidebar-item nb-catalog-item',
-        );
-        final info = createDiv(className: 'nb-catalog-info')
-          ..append(createDiv(className: 'nb-catalog-title', text: item.title));
-        if (item.formula != null && item.formula!.isNotEmpty) {
-          info.append(
-            createDiv(className: 'nb-catalog-formula', text: item.formula),
-          );
-        } else if (item.description != null && item.description!.isNotEmpty) {
-          info.append(
-            createDiv(className: 'nb-catalog-desc', text: item.description),
-          );
-        }
-        row
-          ..append(info)
-          ..onclick = ((web.MouseEvent _) {
-            _activeCatalogTitle = item.title;
-            client.updateControls([
-              for (final e in item.controls.entries)
-                (uid: null, key: e.key, value: e.value),
-            ]);
-            _renderCatalog();
-            onTerminalAction();
-          }).toJS;
-        _catalogList.append(row);
-      }
-    }
-  }
-
   void _renderSettings() {
     _settingsPane.replaceChildren(<JSAny>[].toJS);
     final settings = client.env.settings;
+    final frontmatter = client.document.frontmatter;
+
+    final titleId = 'nb-meta-title-$_instanceId';
+    final descId = 'nb-meta-description-$_instanceId';
+    final authorId = 'nb-meta-author-$_instanceId';
+
+    final titleInput = createInput(type: 'text', className: 'nb-setting-input')
+      ..id = titleId
+      ..placeholder = 'Untitled notebook'
+      ..value = frontmatter.title ?? '';
+    titleInput.onchange = ((web.Event _) {
+      onUpdateMetadata?.call(title: titleInput.value);
+    }).toJS;
+
+    final descInput =
+        (web.document.createElement('textarea') as web.HTMLTextAreaElement)
+          ..id = descId
+          ..className = 'nb-setting-textarea'
+          ..rows = 3
+          ..placeholder = 'Short summary'
+          ..value = frontmatter.description ?? '';
+    descInput.onchange = ((web.Event _) {
+      onUpdateMetadata?.call(description: descInput.value);
+    }).toJS;
+
+    final authorInput = createInput(type: 'text', className: 'nb-setting-input')
+      ..id = authorId
+      ..placeholder = 'Author name'
+      ..value = frontmatter.author ?? '';
+    authorInput.onchange = ((web.Event _) {
+      onUpdateMetadata?.call(author: authorInput.value);
+    }).toJS;
+
+    final notebookSection = createDiv(className: 'nb-settings-section')
+      ..append(createDiv(className: 'nb-pane-heading', text: 'Notebook'))
+      ..append(_settingField('Title', titleInput, forId: titleId))
+      ..append(_settingField('Description', descInput, forId: descId))
+      ..append(_settingField('Author', authorInput, forId: authorId))
+      ..append(
+        _toggleRow(
+          'Presentation mode',
+          getPresentationMode?.call() ??
+              frontmatter.mode == NotebookMode.presentation,
+          (v) => onTogglePresentationMode?.call(v),
+        ),
+      )
+      ..append(
+        _toggleRow(
+          'Wide layout',
+          frontmatter.width == NotebookWidth.wide,
+          (v) => onToggleWideLayout?.call(v),
+        ),
+      );
 
     final list = createDiv(className: 'nb-settings-list');
 
@@ -723,7 +709,9 @@ final class LeftSidebar {
       )
       ..append(_settingRow('Timeout (s)', timeoutInput, forId: timeoutId));
 
-    final toggles = createDiv(className: 'nb-settings-group')
+    final evaluationSection = createDiv(className: 'nb-settings-section')
+      ..append(createDiv(className: 'nb-pane-heading', text: 'Evaluation'))
+      ..append(list)
       ..append(
         _toggleRow(
           'Auto-simplify expressions',
@@ -778,9 +766,8 @@ final class LeftSidebar {
       ..append(recomputeBtn)
       ..append(clearBtn);
 
-    _settingsPane
-      ..append(list)
-      ..append(toggles)
+    final sessionSection = createDiv(className: 'nb-settings-section')
+      ..append(createDiv(className: 'nb-pane-heading', text: 'Session'))
       ..append(actions);
 
     final env = client.env;
@@ -788,11 +775,6 @@ final class LeftSidebar {
         env.functions.isNotEmpty ||
         env.settings.variableAssumptions.isNotEmpty ||
         env.settings.assumedRelations.isNotEmpty) {
-      final sessionSection = createDiv(className: 'nb-settings-group')
-        ..append(
-          createDiv(className: 'nb-pane-heading', text: 'Active session'),
-        );
-
       final stateList = createDiv(className: 'nb-session-list');
       for (final entry in env.variables.entries) {
         final raw = entry.value.toCanonicalText();
@@ -823,8 +805,19 @@ final class LeftSidebar {
         );
       }
       sessionSection.append(stateList);
-      _settingsPane.append(sessionSection);
+    } else {
+      sessionSection.append(
+        createDiv(
+          className: 'nb-outline-empty',
+          text: 'No active variables or assumptions.',
+        ),
+      );
     }
+
+    _settingsPane
+      ..append(notebookSection)
+      ..append(evaluationSection)
+      ..append(sessionSection);
   }
 
   String _domainLabel(VariableDomain d) => switch (d) {
@@ -957,6 +950,18 @@ final class LeftSidebar {
                   .toJS;
     btn.onclick = ((web.MouseEvent _) => onTap()).toJS;
     return btn;
+  }
+
+  web.HTMLDivElement _settingField(
+    String label,
+    web.HTMLElement control, {
+    required String forId,
+  }) {
+    final labelEl = createElement('label', text: label)
+      ..setAttribute('for', forId);
+    return createDiv(className: 'nb-setting-field')
+      ..append(labelEl)
+      ..append(control);
   }
 
   web.HTMLDivElement _settingRow(

@@ -114,6 +114,39 @@ final class CellActionMenu {
             createDiv(className: 'dropdown-menu-divider')
               ..setAttribute('role', 'separator'),
           );
+        case CellMenuToggleStrip(:final toggles):
+          final strip = createDiv(className: 'nb-cell-menu-toggles')
+            ..setAttribute('role', 'group')
+            ..setAttribute('aria-label', 'Cell display options');
+          for (final toggle in toggles) {
+            var active = toggle.active;
+            final btn =
+                createButton(
+                    className: active
+                        ? 'nb-cell-toggle-btn active'
+                        : 'nb-cell-toggle-btn',
+                    title: toggle.title,
+                  )
+                  ..setAttribute('aria-pressed', active ? 'true' : 'false')
+                  ..innerHTML =
+                      '<span class="nb-cell-toggle-icon" aria-hidden="true">${toggle.iconSvg}</span>'
+                              '<span class="nb-cell-toggle-label">${toggle.label}</span>'
+                          .toJS;
+            btn.onmousedown = ((web.MouseEvent e) {
+              e.preventDefault();
+              e.stopPropagation();
+            }).toJS;
+            btn.onclick = ((web.MouseEvent e) {
+              e.stopPropagation();
+              active = !active;
+              btn
+                ..classList.toggle('active', active)
+                ..setAttribute('aria-pressed', active ? 'true' : 'false');
+              toggle.onToggle(active);
+            }).toJS;
+            strip.append(btn);
+          }
+          popup.append(strip);
         case CellMenuAction(
           :final label,
           :final iconSvg,
@@ -169,6 +202,30 @@ final class CellMenuAction extends CellMenuEntry {
   final void Function() onTap;
   final String? shortcut;
   final bool danger;
+}
+
+/// Toggle button inside a [CellMenuToggleStrip].
+final class CellMenuToggle {
+  const new({
+    required this.label,
+    required this.iconSvg,
+    required this.active,
+    required this.onToggle,
+    this.title,
+  });
+
+  final String label;
+  final String iconSvg;
+  final bool active;
+  final void Function(bool nextValue) onToggle;
+  final String? title;
+}
+
+/// Compact horizontal toggle strip inside a [CellActionMenu].
+final class CellMenuToggleStrip extends CellMenuEntry {
+  const new(this.toggles);
+
+  final List<CellMenuToggle> toggles;
 }
 
 /// Horizontal separator inside a [CellActionMenu].

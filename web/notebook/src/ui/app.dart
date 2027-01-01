@@ -41,14 +41,13 @@ final class NotebookApp {
   late final RightSidebar _rightSidebar;
 
   late final web.HTMLSpanElement _busyBadge;
-  web.HTMLButtonElement? _modeToggleBtn;
   late final web.HTMLButtonElement _undoBtn;
   late final web.HTMLButtonElement _redoBtn;
   late final web.HTMLButtonElement _helpBtn;
 
   String? _activeFileId;
   String? _ephemeralTitle;
-  bool _appMode = false;
+  bool _presentationMode = false;
   bool _suppressAutoSave = false;
   Timer? _saveDebounceTimer;
   int _progressCompleted = 0;
@@ -71,6 +70,7 @@ final class NotebookApp {
         MathCell() => _client.evalCell(nextSource, uid: cell.uid),
         MarkdownCell() => _client.updateMarkdown(cell.uid, nextSource),
       },
+      isReadOnly: () => _presentationMode,
     );
 
     _leftSidebar = LeftSidebar(
@@ -147,28 +147,49 @@ final class NotebookApp {
       onExportMarkdown: _exportMarkdown,
       onCopyShareUrl: _copyShareUrl,
       onSelectCell: (uid) => _notebookView.scrollToAndFocusCell(uid),
-      onDeleteCell: (uid) => _client.deleteCell(uid),
+      onDeleteCell: (uid) {
+        if (_presentationMode) return;
+        unawaited(_client.deleteCell(uid));
+      },
       onInsertMathCell: () async {
+        if (_presentationMode) return;
         final uid = await _client.evalCell('');
         _notebookView.focusCell(uid);
       },
       onInsertTextCell: () async {
+        if (_presentationMode) return;
         final uid = await _client.insertMarkdown('');
         _notebookView.focusCell(uid);
       },
       onTerminalAction: () {
         if (isMobileViewport()) setSidebarCollapsed(true);
       },
+      getPresentationMode: () => _presentationMode,
+      onTogglePresentationMode: (v) =>
+          unawaited(_setPresentationMode(v, syncFrontmatter: true)),
+      onToggleWideLayout: (wide) =>
+          unawaited(_setWideLayout(wide, syncFrontmatter: true)),
+      onUpdateMetadata: ({title, description, author}) => unawaited(
+        _updateMetadata(title: title, description: description, author: author),
+      ),
     );
 
     _rightSidebar = RightSidebar(
       registry: _client.registry,
       env: _client.env,
       onInsertMathExample: (code) async {
+        if (_presentationMode) {
+          showToast('Switch to Notebook mode to edit cells');
+          return;
+        }
         final uid = await _client.evalCell(code);
         _notebookView.focusCell(uid);
       },
       onInsertTextExample: (md) async {
+        if (_presentationMode) {
+          showToast('Switch to Notebook mode to edit cells');
+          return;
+        }
         final uid = await _client.insertMarkdown(md);
         _notebookView.focusCell(uid);
       },
@@ -182,6 +203,10 @@ final class NotebookApp {
       env: _client.env,
       actions: _buildPaletteActions(),
       onInsert: (snippet) async {
+        if (_presentationMode) {
+          showToast('Switch to Notebook mode to edit cells');
+          return;
+        }
         final uid = await _client.evalCell(snippet);
         _notebookView.focusCell(uid);
       },
@@ -272,10 +297,12 @@ final class NotebookApp {
       onUndo: () => _client.undo(),
       onRedo: () => _client.redo(),
       onNewMathCell: () async {
+        if (_presentationMode) return;
         final uid = await _client.evalCell('');
         _notebookView.focusCell(uid);
       },
       onNewTextCell: () async {
+        if (_presentationMode) return;
         final uid = await _client.insertMarkdown('');
         _notebookView.focusCell(uid);
       },
@@ -470,6 +497,10 @@ final class NotebookApp {
       category: 'Cells',
       shortcut: '⇧⌥M',
       onRun: () async {
+        if (_presentationMode) {
+          showToast('Switch to Notebook mode to edit cells');
+          return;
+        }
         final uid = await _client.evalCell('');
         _notebookView.focusCell(uid);
       },
@@ -481,6 +512,10 @@ final class NotebookApp {
       category: 'Cells',
       shortcut: '⇧⌥T',
       onRun: () async {
+        if (_presentationMode) {
+          showToast('Switch to Notebook mode to edit cells');
+          return;
+        }
         final uid = await _client.insertMarkdown('');
         _notebookView.focusCell(uid);
       },
@@ -635,12 +670,35 @@ final class NotebookApp {
       },
     ),
     PaletteAction(
-      id: 'toggle-app-mode',
-      label: 'Toggle App View / Edit Notebook',
+      id: 'toggle-hide-code',
+      label: 'Toggle Hide Code (Current Cell)',
+      description: 'Collapse or show input code on the focused math cell.',
+      category: 'Cells',
+      onRun: () => unawaited(_toggleFocusedCellFlag(hideCode: true)),
+    ),
+    PaletteAction(
+      id: 'toggle-hide-output',
+      label: 'Toggle Hide Output (Current Cell)',
+      description: 'Hide or show evaluated output on the focused math cell.',
+      category: 'Cells',
+      onRun: () => unawaited(_toggleFocusedCellFlag(hideOutput: true)),
+    ),
+    PaletteAction(
+      id: 'toggle-pin-cell',
+      label: 'Toggle Pin to Top (Current Cell)',
+      description: 'Pin or unpin the focused math cell while scrolling.',
+      category: 'Cells',
+      onRun: () => unawaited(_toggleFocusedCellFlag(pinned: true)),
+    ),
+    PaletteAction(
+      id: 'toggle-presentation-mode',
+      label: 'Toggle Presentation / Notebook Mode',
       description:
-          'Switch between clean interactive App View and Notebook Editor.',
+          'Switch between read-only Presentation Mode and Notebook Editor.',
       category: 'View',
-      onRun: () => _setAppMode(!_appMode),
+      onRun: () => unawaited(
+        _setPresentationMode(!_presentationMode, syncFrontmatter: true),
+      ),
     ),
     PaletteAction(
       id: 'toggle-help',
@@ -677,49 +735,103 @@ final class NotebookApp {
     _leftSidebar.render();
   }
 
-  void _setAppMode(bool appMode) {
-    _appMode = appMode;
-    if (appMode) {
+  Future<void> _toggleFocusedCellFlag({
+    bool hideCode = false,
+    bool hideOutput = false,
+    bool pinned = false,
+  }) async {
+    if (_presentationMode) {
+      showToast('Switch to Notebook mode to edit cells');
+      return;
+    }
+    final uid = _notebookView.focusedUid;
+    final cell = uid == null ? null : _client.document.cellByUid(uid);
+    if (cell is! MathCell) {
+      showToast('Focus a math cell first');
+      return;
+    }
+    if (hideCode && !cell.hideCode) {
       _notebookView.focusCell(null);
     }
-    web.document.body?.classList.toggle('nb-app-mode', appMode);
-    _modeToggleBtn
-      ?..textContent = appMode ? 'Edit Notebook' : 'App View'
-      ..classList.toggle('active', appMode)
-      ..setAttribute('aria-pressed', appMode ? 'true' : 'false');
+    await _client.updateCellFlags(
+      cell.uid,
+      hideCode: hideCode ? !cell.hideCode : null,
+      hideOutput: hideOutput ? !cell.hideOutput : null,
+      pinned: pinned ? !cell.pinned : null,
+    );
+  }
+
+  Future<void> _setPresentationMode(
+    bool presentationMode, {
+    bool syncFrontmatter = false,
+  }) async {
+    _presentationMode = presentationMode;
+    if (presentationMode) {
+      _notebookView.focusCell(null);
+    }
+    web.document.body?.classList.toggle(
+      'nb-presentation-mode',
+      presentationMode,
+    );
+    _findBar.syncMode();
+    if (syncFrontmatter) {
+      await _client.updateFrontmatter(
+        mode: presentationMode
+            ? NotebookMode.presentation
+            : NotebookMode.notebook,
+      );
+    }
+    _leftSidebar.render();
     Timer(const Duration(milliseconds: 60), () {
       web.window.dispatchEvent(web.Event('resize'));
     });
   }
 
-  void _applyDocumentFrontmatter() {
-    final doc = _client.document;
-    final fm = doc.frontmatter;
-    _setAppMode(fm.mode == NotebookMode.app);
-    web.document.body?.classList.toggle(
-      'nb-wide-layout',
-      fm.width == NotebookWidth.wide,
-    );
-    switch (fm.sidebar) {
-      case NotebookSidebarMode.closed:
-        setSidebarCollapsed(true, persist: false);
-      case NotebookSidebarMode.catalog:
-        if (doc.catalog.isNotEmpty) {
-          _leftSidebar.setTab(LeftSidebarTab.catalog);
-          if (!isMobileViewport()) setSidebarCollapsed(false, persist: false);
-        }
-      case NotebookSidebarMode.files:
-        _leftSidebar.setTab(LeftSidebarTab.files);
-        if (!isMobileViewport()) setSidebarCollapsed(false, persist: false);
-      case NotebookSidebarMode.structure:
-        _leftSidebar.setTab(LeftSidebarTab.structure);
-        if (!isMobileViewport()) setSidebarCollapsed(false, persist: false);
-      case NotebookSidebarMode.settings:
-        _leftSidebar.setTab(LeftSidebarTab.settings);
-        if (!isMobileViewport()) setSidebarCollapsed(false, persist: false);
-      case null:
-        break;
+  Future<void> _setWideLayout(bool wide, {bool syncFrontmatter = false}) async {
+    web.document.body?.classList.toggle('nb-wide-layout', wide);
+    if (syncFrontmatter) {
+      await _client.updateFrontmatter(
+        width: wide ? NotebookWidth.wide : NotebookWidth.editorial,
+      );
     }
+    _leftSidebar.render();
+    Timer(const Duration(milliseconds: 60), () {
+      web.window.dispatchEvent(web.Event('resize'));
+    });
+  }
+
+  Future<void> _updateMetadata({
+    String? title,
+    String? description,
+    String? author,
+  }) async {
+    await _client.updateFrontmatter(
+      title: title,
+      description: description,
+      author: author,
+    );
+    final savedTitle = _client.document.frontmatter.title;
+    if (_activeFileId != null && savedTitle != null) {
+      NotebookPersistence.renameFile(_activeFileId!, savedTitle);
+    }
+    _syncDocumentTitle();
+    _leftSidebar.render();
+  }
+
+  void _syncDocumentTitle() {
+    final fmTitle = _client.document.frontmatter.title;
+    if (fmTitle != null) {
+      web.document.title = fmTitle;
+    } else if (_activeFileId != null || _ephemeralTitle != null) {
+      web.document.title = _activeFileName();
+    }
+  }
+
+  void _applyDocumentFrontmatter() {
+    final fm = _client.document.frontmatter;
+    unawaited(_setPresentationMode(fm.mode == NotebookMode.presentation));
+    unawaited(_setWideLayout(fm.width == NotebookWidth.wide));
+    _syncDocumentTitle();
   }
 
   String _downloadBaseName() {
@@ -741,10 +853,6 @@ final class NotebookApp {
         _client.cancel();
         showToast('Evaluation cancelled');
       }).toJS;
-    _modeToggleBtn =
-        (web.document.getElementById('nb-mode-toggle')
-              as web.HTMLButtonElement?)
-          ?..onclick = ((web.MouseEvent _) => _setAppMode(!_appMode)).toJS;
     web.document.getElementById('nb-palette-btn')
       ?..innerHTML = NbIcons.commandPalette.toJS
       ..addEventListener('click', ((web.Event _) => _palette.open()).toJS);
@@ -817,9 +925,43 @@ final class NotebookApp {
         : 'Computing (${secs}s) · Cancel';
   }
 
+  void _syncPresentationFromFrontmatter() {
+    final fm = _client.document.frontmatter;
+    final nextPresentation = fm.mode == NotebookMode.presentation;
+    final nextWide = fm.width == NotebookWidth.wide;
+    final body = web.document.body;
+    final prevWide = body?.classList.contains('nb-wide-layout') ?? false;
+    var layoutChanged = false;
+
+    if (_presentationMode != nextPresentation ||
+        (body?.classList.contains('nb-presentation-mode') ?? false) !=
+            nextPresentation) {
+      _presentationMode = nextPresentation;
+      if (nextPresentation) {
+        _notebookView.focusCell(null);
+      }
+      body?.classList.toggle('nb-presentation-mode', nextPresentation);
+      _findBar.syncMode();
+      layoutChanged = true;
+    }
+    if (prevWide != nextWide) {
+      body?.classList.toggle('nb-wide-layout', nextWide);
+      layoutChanged = true;
+    }
+    _syncDocumentTitle();
+    if (layoutChanged) {
+      Timer(const Duration(milliseconds: 60), () {
+        web.window.dispatchEvent(web.Event('resize'));
+      });
+    }
+  }
+
   void _onStateUpdated({bool liveControl = false}) {
     _undoBtn.disabled = !_client.canUndo;
     _redoBtn.disabled = !_client.canRedo;
+    if (!liveControl) {
+      _syncPresentationFromFrontmatter();
+    }
     if (!_suppressAutoSave && _activeFileId != null) {
       final fileId = _activeFileId!;
       _saveDebounceTimer?.cancel();

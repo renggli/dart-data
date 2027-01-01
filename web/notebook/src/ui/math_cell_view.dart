@@ -41,6 +41,7 @@ final class MathCellView {
     required this.onConvertToText,
     required this.onDelete,
     required this.onBlurExit,
+    this.onUpdateFlags,
     this.initialPlotHeight,
     this.onPlotHeightChanged,
   }) {
@@ -72,12 +73,16 @@ final class MathCellView {
   final void Function() onConvertToText;
   final void Function() onDelete;
   final void Function() onBlurExit;
+  final void Function({bool? hideCode, bool? hideOutput, bool? pinned})?
+  onUpdateFlags;
 
   late final web.HTMLDivElement root;
   late final web.HTMLSpanElement _badge;
   late final web.HTMLButtonElement _staleBtn;
   late final CellActionMenu _menu;
   late final web.HTMLDivElement _inputSlot;
+  late final web.HTMLDivElement _hiddenStub;
+  late final web.HTMLSpanElement _hiddenStubText;
   late final web.HTMLDivElement _outputSlot;
   late final web.HTMLDivElement _chipsSlot;
 
@@ -111,12 +116,16 @@ final class MathCellView {
       _menu.close();
       if (_editor != null) {
         cell.source = _editor!.value;
+        _syncHiddenStub();
       }
     }
     isFocused = focused;
     root.classList.toggle('focused', focused);
     _rebuildInputSlot();
     _rebuildChipsSlot();
+    if (cell.hideCode || cell.hideOutput) {
+      _plotView?.resize();
+    }
     if (focused && focusInput) {
       focusEditor(moveToEnd: moveToEnd);
     }
@@ -125,7 +134,8 @@ final class MathCellView {
   /// Updates the cell data in-place, preserving mounted [PlotView] instances
   /// whenever `nextCell.value` is unchanged.
   void update(MathCell nextCell, Environment nextEnv, {double? plotHeight}) {
-    final prevSource = currentSource;
+    final prevHideCode = cell.hideCode;
+    final prevHideOutput = cell.hideOutput;
     final valueChanged = _renderedValue != nextCell.value;
     cell = nextCell;
     env = nextEnv;
@@ -133,20 +143,23 @@ final class MathCellView {
 
     root.id = 'r${cell.id}';
     root.classList.toggle('stale', cell.stale);
-    root.classList.toggle('nb-hide-input', cell.hideInput);
-    root.classList.toggle('nb-cell-silent', cell.silent);
+    root.classList.toggle('nb-hide-code', cell.hideCode);
+    root.classList.toggle('nb-hide-output', cell.hideOutput);
     root.classList.toggle('nb-cell-pinned', cell.pinned);
+    root.classList.toggle('nb-has-error', cell.value is ErrorValue);
+    root.classList.toggle('nb-no-output', _isOutputEmpty(cell.value));
     _staleBtn.style.display = cell.stale ? 'inline-flex' : 'none';
-    _badge
-      ..textContent = 'r[${cell.id}]'
-      ..title = 'Reference this result as r[${cell.id}]';
+    _syncBadge();
+    _syncHiddenStub();
 
     if (!isFocused) {
       if (_renderedSource != cell.source) {
         _rebuildInputSlot();
       }
-    } else if (_editor != null && prevSource != cell.source) {
-      _editor!.value = cell.source;
+    } else if (_editor != null && _renderedSource != cell.source) {
+      if (_editor!.value != cell.source) {
+        _editor!.value = cell.source;
+      }
       _renderedSource = cell.source;
     }
 
@@ -177,10 +190,18 @@ final class MathCellView {
         (isFocused && _renderedChipsValue != cell.value)) {
       _rebuildChipsSlot();
     }
+    if ((prevHideCode != cell.hideCode || prevHideOutput != cell.hideOutput) &&
+        !isFocused) {
+      _plotView?.resize();
+    }
   }
 
   void mountRenderables() {
     _plotView?.render();
+  }
+
+  void resizeRenderables() {
+    _plotView?.resize();
   }
 
   void dispose() {
@@ -191,42 +212,104 @@ final class MathCellView {
     _plotView = null;
   }
 
+  bool get _isPresentationMode =>
+      web.document.body?.classList.contains('nb-presentation-mode') ?? false;
+
+  static bool _isOutputEmpty(CalcValue? val) =>
+      val == null || (val is InfoValue && val.message.isEmpty);
+
+  void _syncBadge() {
+    _badge
+      ..textContent = 'r[${cell.id}]'
+      ..title = cell.hideCode
+          ? 'Click to edit code (r[${cell.id}])'
+          : 'Reference this result as r[${cell.id}] — click to edit';
+  }
+
+  void _syncHiddenStub() {
+    final trimmed = cell.source.trim();
+    if (trimmed.isEmpty) {
+      _hiddenStubText.textContent = 'Empty hidden cell — click to edit';
+      return;
+    }
+    final lines = trimmed.split('\n');
+    final first = lines.first.trim();
+    _hiddenStubText.textContent = lines.length > 1
+        ? '$first (${lines.length} lines)'
+        : first;
+  }
+
   void _buildDom() {
     final classes = <String>[
       'nb-cell',
       'nb-cell-math',
       if (isFocused) 'focused',
       if (cell.stale) 'stale',
-      if (cell.hideInput) 'nb-hide-input',
-      if (cell.silent) 'nb-cell-silent',
+      if (cell.hideCode) 'nb-hide-code',
+      if (cell.hideOutput) 'nb-hide-output',
       if (cell.pinned) 'nb-cell-pinned',
+      if (cell.value is ErrorValue) 'nb-has-error',
+      if (_isOutputEmpty(cell.value)) 'nb-no-output',
     ];
     root = createDiv(className: classes.join(' '))
       ..id = 'r${cell.id}'
       ..setAttribute('data-uid', cell.uid);
 
-    _badge = createSpan(className: 'nb-margin-id', text: 'r[${cell.id}]')
-      ..title = 'Reference this result as r[${cell.id}]';
-
-    final row = createDiv(className: 'nb-cell-row');
+    _badge = createSpan(className: 'nb-margin-id');
+    _syncBadge();
+    _badge.onclick = ((web.MouseEvent _) {
+      if (_isPresentationMode) return;
+      onFocus();
+    }).toJS;
 
     _inputSlot = createDiv(className: 'nb-math-input-slot');
 
-    final controls = _buildControls();
+    _hiddenStub = createDiv(className: 'nb-hidden-stub')
+      ..title = 'Hidden cell — click to edit';
+    _hiddenStub.append(
+      createSpan(className: 'nb-hidden-stub-icon')
+        ..setAttribute('aria-hidden', 'true')
+        ..innerHTML = NbIcons.codeOff.toJS,
+    );
+    _hiddenStubText = createSpan(className: 'nb-hidden-stub-text');
+    _hiddenStub
+      ..append(_hiddenStubText)
+      ..onclick = ((web.MouseEvent _) {
+        if (_isPresentationMode) return;
+        onFocus();
+      }).toJS;
+    _syncHiddenStub();
 
-    row
-      ..append(_inputSlot)
-      ..append(controls);
+    final controls = _buildControls();
 
     _outputSlot = createDiv(className: 'nb-math-output');
     _chipsSlot = createDiv(className: 'nb-chips-slot');
 
     root
       ..append(_badge)
-      ..append(row)
+      ..append(_inputSlot)
+      ..append(_hiddenStub)
+      ..append(controls)
       ..append(_outputSlot)
       ..append(_chipsSlot)
-      ..append(buildCellBracket(cell.uid, root));
+      ..append(
+        buildCellBracket(
+          cell.uid,
+          root,
+          title: onUpdateFlags == null
+              ? 'Drag to reorder cell'
+              : 'Drag to reorder · Double-click to toggle Hide code',
+          onDoubleClick: onUpdateFlags == null
+              ? null
+              : () {
+                  if (_isPresentationMode) return;
+                  if (!cell.hideCode && isFocused) {
+                    onBlurExit();
+                  }
+                  onUpdateFlags!(hideCode: !cell.hideCode);
+                },
+        ),
+      );
 
     _rebuildInputSlot();
     _rebuildOutputSlot();
@@ -260,9 +343,7 @@ final class MathCellView {
       final pre = (web.document.createElement('pre') as web.HTMLPreElement)
         ..className = 'nb-math-code-rest'
         ..innerHTML =
-            (cell.silent
-                    ? '<span class="tok-comment">Silent setup cell (r[${cell.id}]) — click to inspect</span>'
-                    : cell.source.trim().isEmpty
+            (cell.source.trim().isEmpty
                     ? '<span class="tok-comment">Empty math cell — click to edit</span>'
                     : SyntaxHighlighter.highlightMathHtml(
                         cell.source,
@@ -272,7 +353,10 @@ final class MathCellView {
                 .toJS;
       inputPreview
         ..append(pre)
-        ..onclick = ((web.MouseEvent _) => onFocus()).toJS;
+        ..onclick = ((web.MouseEvent _) {
+          if (_isPresentationMode) return;
+          onFocus();
+        }).toJS;
       _inputSlot.append(inputPreview);
     }
   }
@@ -476,6 +560,32 @@ final class MathCellView {
             v is! ErrorValue &&
             !(v is InfoValue && v.message.isEmpty);
         return [
+          if (onUpdateFlags != null) ...[
+            CellMenuToggleStrip([
+              CellMenuToggle(
+                label: 'Hide code',
+                iconSvg: NbIcons.codeOff,
+                active: cell.hideCode,
+                title: 'Collapse code at rest (show output only)',
+                onToggle: (next) => onUpdateFlags!(hideCode: next),
+              ),
+              CellMenuToggle(
+                label: 'Hide output',
+                iconSvg: NbIcons.eyeOff,
+                active: cell.hideOutput,
+                title: 'Hide output at rest (errors remain visible)',
+                onToggle: (next) => onUpdateFlags!(hideOutput: next),
+              ),
+              CellMenuToggle(
+                label: 'Pin',
+                iconSvg: NbIcons.pin,
+                active: cell.pinned,
+                title: 'Pin to top while scrolling',
+                onToggle: (next) => onUpdateFlags!(pinned: next),
+              ),
+            ]),
+            const CellMenuDivider(),
+          ],
           CellMenuAction(
             'Evaluate',
             NbIcons.play,

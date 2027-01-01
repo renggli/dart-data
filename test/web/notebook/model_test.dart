@@ -7,6 +7,7 @@ import 'package:data/symbolic.dart';
 import 'package:test/scaffolding.dart';
 
 import '../../../web/notebook/src/engine/evaluator.dart';
+import '../../../web/notebook/src/model/environment.dart';
 import '../../../web/notebook/src/model/export.dart';
 import '../../../web/notebook/src/model/notebook.dart';
 import '../../../web/notebook/src/model/plot_svg.dart';
@@ -314,16 +315,24 @@ Follow-up prose.
       check(matFmt.meta).equals('Matrix · 15 × 15');
     });
 
-    test('round-trips math fence hide and silent modifiers across Markdown, JSON, and export', () {
+    test('round-trips math fence hide-code and hide-output modifiers across Markdown, JSON, and export', () {
       const md = '''
 # Demo
 
-```math silent
+```math hide-code hide-output
 a := 2
 ```
 
-```math hide
+```math hide-code
 plot(sin(a*x), x, x: 0..pi)
+```
+
+```math hide-output
+b := a + 10
+```
+
+```math hide-output
+1 / 0
 ```
 
 ```math
@@ -338,27 +347,63 @@ a + 1
         }
       }
       final mathCells = doc.cells.whereType<MathCell>().toList();
-      check(mathCells[0].silent).isTrue;
-      check(mathCells[0].hideInput).isTrue;
-      check(mathCells[1].silent).isFalse;
-      check(mathCells[1].hideInput).isTrue;
-      check(mathCells[2].silent).isFalse;
-      check(mathCells[2].hideInput).isFalse;
+      // hide-code hide-output
+      check(mathCells[0].hideCode).isTrue;
+      check(mathCells[0].hideOutput).isTrue;
+      // hide-code only
+      check(mathCells[1].hideCode).isTrue;
+      check(mathCells[1].hideOutput).isFalse;
+      // hide-output only (normal value)
+      check(mathCells[2].hideCode).isFalse;
+      check(mathCells[2].hideOutput).isTrue;
+      // hide-output only (error value stays visible)
+      check(mathCells[3].hideCode).isFalse;
+      check(mathCells[3].hideOutput).isTrue;
+      // default cell
+      check(mathCells[4].hideCode).isFalse;
+      check(mathCells[4].hideOutput).isFalse;
+
+      // Force an ErrorValue on mathCells[3] to verify errors always stay visible
+      mathCells[3].value = const ErrorValue('Division by zero');
 
       final exportedMd = doc.toMarkdown();
-      check(exportedMd).contains('```math silent\na := 2\n```');
-      check(exportedMd).contains('```math hide\nplot(sin(a*x)');
+      check(exportedMd).contains('```math hide-code hide-output\na := 2\n```');
+      check(exportedMd).contains('```math hide-code\nplot(sin(a*x)');
+      check(exportedMd).contains('```math hide-output\nb := a + 10\n```');
 
       final restored = NotebookDocument()..loadFromJson(doc.toJson());
       final restoredMath = restored.cells.whereType<MathCell>().toList();
-      check(restoredMath[0].silent).isTrue;
-      check(restoredMath[1].hideInput).isTrue;
+      check(restoredMath[0].hideCode).isTrue;
+      check(restoredMath[0].hideOutput).isTrue;
+      check(restoredMath[1].hideCode).isTrue;
+      check(restoredMath[1].hideOutput).isFalse;
+      check(restoredMath[2].hideCode).isFalse;
+      check(restoredMath[2].hideOutput).isTrue;
 
       final html = NotebookExporter.toHtml(doc, title: 'Mods');
+      // hide-code + hide-output omitted completely
       check(html.contains('a := 2')).isFalse;
+      check(html.contains('id="r1"')).isFalse;
+      // hide-code hides source, keeps plot output
       check(html.contains('plot(sin(a*x)')).isFalse;
       check(html).contains('<figure class="output-plot">');
+      // hide-output keeps code, omits evaluated output
+      check(html).contains('b := a + 10');
+      check(html.contains('<mn>12</mn>')).isFalse;
+      // hide-output keeps ErrorValue visible
+      check(html).contains('Division by zero');
+      // default cell shows both
       check(html).contains('a + 1');
+
+      final tex = NotebookExporter.toLatex(doc, title: 'Mods');
+      check(tex.contains('a := 2')).isFalse;
+      check(tex.contains(r'\label{r1}')).isFalse;
+      check(tex.contains('plot(sin(a*x)')).isFalse;
+      check(tex).contains(r'\textit{Plot: }');
+      check(tex).contains('b := a + 10');
+      check(tex.contains('12')).isFalse;
+      check(tex).contains(r'\textit{Error: Division by zero}');
+      check(tex).contains('a + 1');
     });
 
     test(
@@ -455,151 +500,117 @@ a + 1
       }
     });
 
-    test('round-trips YAML frontmatter, catalog, pin modifier, and Markdown layout directives across Markdown, JSON, and export', () {
+    test('round-trips frontmatter metadata (title, description, author, mode, width) and pin modifier across Markdown, JSON, and export', () {
       const md = '''
 ---
-title: Interactive Explorer
-mode: app
+title: "Interactive: Explorer"
+description: "Summary with #hash and \\"quotes\\""
+author: Ada Lovelace
+mode: presentation
 width: wide
-sidebar: catalog
-catalog:
-  - title: Normal
-    group: Continuous
-    formula: "N(μ, σ)"
-    description: Gaussian bell curve
-    controls:
-      fam: normal
-      p1: 0
-      p2: 1.5
-      flag: true
-  - title: Inline Controls
-    controls: { fam: gamma, p1: 2 }
 ---
 
-```math hide pin
+```math hide-code pin
 x := slider(0..5, default: 1)
 ```
 
-:::tabs
-
-:::tab Explore
-
-:::grid 2
-
-:::card Summary
 Value is {{x}}.
-:::
-
-:::card Details
-:::details Extra
-```math
-x^2
-```
-:::
-:::
-
-:::
-
-:::
-
-:::tab Compare
-Comparison prose.
-:::
-
-:::
 ''';
       final doc = NotebookDocument()..loadFromMarkdown(md);
-      check(doc.frontmatter.title).equals('Interactive Explorer');
-      check(doc.frontmatter.mode).equals(NotebookMode.app);
+      check(doc.frontmatter.title).equals('Interactive: Explorer');
+      check(doc.frontmatter.description)
+          .equals('Summary with #hash and "quotes"');
+      check(doc.frontmatter.author).equals('Ada Lovelace');
+      check(doc.frontmatter.mode).equals(NotebookMode.presentation);
       check(doc.frontmatter.width).equals(NotebookWidth.wide);
-      check(doc.frontmatter.sidebar).equals(NotebookSidebarMode.catalog);
-      check(doc.catalog.length).equals(2);
-      check(doc.catalog[0].title).equals('Normal');
-      check(doc.catalog[0].group).equals('Continuous');
-      check(doc.catalog[0].formula).equals('N(μ, σ)');
-      check(doc.catalog[0].controls['p2']).equals(1.5);
-      check(doc.catalog[0].controls['flag']).equals(true);
-      check(doc.catalog[1].controls['fam']).equals('gamma');
-      check(doc.catalog[1].controls['p1']).equals(2);
 
       final firstMath = doc.cells.first as MathCell;
-      check(firstMath.hideInput).isTrue;
+      check(firstMath.hideCode).isTrue;
+      check(firstMath.hideOutput).isFalse;
       check(firstMath.pinned).isTrue;
 
-      // Verify layout paths on nested cells
-      final summaryCell = doc.cells.firstWhere(
-        (c) => c.source.contains('Value is'),
-      );
-      check(summaryCell.layoutPath.map((l) => l.kind).toList())
-          .deepEquals(['tabs', 'tab', 'grid', 'card']);
-      check(summaryCell.layoutPath[1].arg).equals('Explore');
-      check(summaryCell.layoutPath[2].arg).equals('2');
-      check(summaryCell.layoutPath[3].arg).equals('Summary');
-
-      final detailsMath = doc.cells.firstWhere((c) => c.source == 'x^2');
-      check(detailsMath.layoutPath.map((l) => l.kind).toList())
-          .deepEquals(['tabs', 'tab', 'grid', 'card', 'details']);
-
-      // Markdown round-trip preserves frontmatter, catalog, pin, and directives
       final exportedMd = doc.toMarkdown();
-      check(exportedMd).contains('mode: app');
+      check(exportedMd).contains('title: "Interactive: Explorer"');
+      check(exportedMd)
+          .contains('description: "Summary with #hash and \\"quotes\\""');
+      check(exportedMd).contains('author: Ada Lovelace');
+      check(exportedMd).contains('mode: presentation');
       check(exportedMd).contains('width: wide');
-      check(exportedMd).contains('sidebar: catalog');
-      check(exportedMd).contains('```math hide pin');
-      check(exportedMd).contains(':::tabs');
-      check(exportedMd).contains(':::grid 2');
-      check(exportedMd).contains(':::card Summary');
-      check(exportedMd).contains(':::details Extra');
+      check(exportedMd).contains('```math hide-code pin');
 
       final reparsed = NotebookDocument()..loadFromMarkdown(exportedMd);
       check(reparsed.frontmatter).equals(doc.frontmatter);
-      check(reparsed.catalog.length).equals(2);
       check((reparsed.cells.first as MathCell).pinned).isTrue;
       check(reparsed.cells.length).equals(doc.cells.length);
 
-      // JSON round-trip preserves frontmatter and layoutPath
       final restored = NotebookDocument()..loadFromJson(doc.toJson());
       check(restored.frontmatter).equals(doc.frontmatter);
       check(restored.cells.length).equals(doc.cells.length);
-      check(restored.cells[1].layoutPath.map((l) => l.kind).toList())
-          .deepEquals(['tabs', 'tab', 'grid', 'card']);
 
-      // HTML & LaTeX export render layout containers cleanly
-      final html = NotebookExporter.toHtml(doc);
-      check(html).contains('<title>Interactive Explorer</title>');
-      check(html).contains('class="nb-layout-grid"');
-      check(html).contains('class="nb-layout-card-title">Summary</header>');
-      check(html).contains('<details class="nb-layout-details"');
-      check(html).contains('class="nb-layout-tab-heading">Compare</h3>');
+      final html = NotebookExporter.toHtml(doc, title: 'Fallback Title');
+      check(html).contains('<title>Interactive: Explorer</title>');
+      check(html).contains(
+        '<meta name="description" content="Summary with #hash and &quot;quotes&quot;">',
+      );
+      check(html).contains('<meta name="author" content="Ada Lovelace">');
 
-      final tex = NotebookExporter.toLatex(doc);
-      check(tex).contains(r'\title{Interactive Explorer}');
-      check(tex).contains(r'\subsection*{Summary}');
-      check(tex).contains(r'\subsection*{Compare}');
+      final tex = NotebookExporter.toLatex(doc, title: 'Fallback Title');
+      check(tex).contains(r'\title{Interactive: Explorer}');
+      check(tex).contains(r'\author{Ada Lovelace}');
+
+      // Clearing fields via copyWith returns null/defaults cleanly.
+      final cleared = doc.frontmatter.copyWith(
+        title: null,
+        description: null,
+        author: null,
+      );
+      check(cleared.title).isNull;
+      check(cleared.description).isNull;
+      check(cleared.author).isNull;
+      check(cleared.mode).equals(NotebookMode.presentation);
+      check(cleared.width).equals(NotebookWidth.wide);
     });
 
-    test('round-trips YAML frontmatter escapes and tilde literals', () {
-      const md = r'''---
-title: "LaTeX \\nabla \\neq \"quoted\" \\t"
-catalog:
-  - title: "Tilde ~ and \\nu"
-    controls: { f: "\\nabla", raw: "~" }
+    test('round-trips non-default evaluation settings in frontmatter and omits defaults', () {
+      const md = '''
+---
+domain: real
+digits: 6
+complex: polar
+timeout: 12
+autoSimplify: false
+approx: true
+implicitMultiplication: false
 ---
 
-Body.
+```math
+1 + 1
+```
 ''';
       final doc = NotebookDocument()..loadFromMarkdown(md);
-      check(doc.frontmatter.title).equals(r'LaTeX \nabla \neq "quoted" \t');
-      check(doc.catalog.single.title).equals(r'Tilde ~ and \nu');
-      check(doc.catalog.single.controls['f']).equals(r'\nabla');
-      check(doc.catalog.single.controls['raw']).equals('~');
+      check(doc.env.settings.domain).equals(VariableDomain.real);
+      check(doc.env.settings.digits).equals(6);
+      check(doc.env.settings.complexDisplay).equals(ComplexDisplayMode.polar);
+      check(doc.env.settings.timeoutMs).equals(12000);
+      check(doc.env.settings.autoSimplify).isFalse;
+      check(doc.env.settings.approxMode).isTrue;
+      check(doc.env.settings.implicitMultiplication).isFalse;
 
       final exported = doc.toMarkdown();
+      check(exported).contains('domain: real');
+      check(exported).contains('digits: 6');
+      check(exported).contains('complex: polar');
+      check(exported).contains('timeout: 12');
+      check(exported).contains('autoSimplify: false');
+      check(exported).contains('approx: true');
+      check(exported).contains('implicitMultiplication: false');
+
       final reparsed = NotebookDocument()..loadFromMarkdown(exported);
-      check(reparsed.frontmatter.title).equals(doc.frontmatter.title);
-      check(reparsed.catalog.single.title).equals(doc.catalog.single.title);
-      check(reparsed.catalog.single.controls['f']).equals(r'\nabla');
-      check(reparsed.catalog.single.controls['raw']).equals('~');
+      check(reparsed.env.settings).equals(doc.env.settings);
+
+      // Default evaluation settings are omitted cleanly.
+      final defaultDoc = NotebookDocument()..insertMathCell('1 + 1');
+      check(defaultDoc.toMarkdown().startsWith('---')).isFalse;
     });
 
     test('encodes non-finite plot coordinates safely through jsonEncode', () {

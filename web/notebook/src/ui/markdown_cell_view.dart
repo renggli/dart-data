@@ -206,7 +206,8 @@ final class MarkdownCellView {
           return;
         }
       }
-      if (web.document.body?.classList.contains('nb-app-mode') ?? false) {
+      if (web.document.body?.classList.contains('nb-presentation-mode') ??
+          false) {
         return;
       }
       onStartEdit();
