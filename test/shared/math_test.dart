@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:checks/checks.dart';
 import 'package:data/src/shared/math.dart';
+import 'package:more/number.dart' show Complex;
 import 'package:test/scaffolding.dart';
 
 void main() {
@@ -72,6 +73,18 @@ void main() {
       check(intGcd(0, 5)).equals(5);
       check(intGcd(5, 0)).equals(5);
       check(intGcd(0, 0)).equals(0);
+    });
+  });
+
+  group('normalizeComplexZero', () {
+    test('normalizes negative zero components to positive zero', () {
+      final norm = normalizeComplexZero(const Complex(-0.0, -0.0));
+      check(norm.a.isNegative).isFalse;
+      check(norm.b.isNegative).isFalse;
+      check(norm).equals(Complex.zero);
+
+      final preserved = normalizeComplexZero(const Complex(-2.5, 3.0));
+      check(preserved).equals(const Complex(-2.5, 3.0));
     });
   });
 }

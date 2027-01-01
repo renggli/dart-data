@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:more/number.dart' show Complex;
+
 /// Computes `sqrt(a^2 + b^2)` without spurious overflow or underflow.
 double hypot(double a, double b) {
   final absA = a.abs();
@@ -42,3 +44,9 @@ int intGcd(int a, int b) {
   }
   return x;
 }
+
+/// Normalizes negative zeros (`-0.0`) on real and imaginary parts of [z] to
+/// `+0.0` so complex branch-cut and root operations follow principal-branch
+/// semantics consistently across VM, JavaScript, and WebAssembly.
+Complex normalizeComplexZero(Complex z) =>
+    Complex(z.a == 0.0 ? 0.0 : z.a, z.b == 0.0 ? 0.0 : z.b);

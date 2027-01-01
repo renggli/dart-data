@@ -3,11 +3,8 @@ import 'dart:math' as math;
 import 'package:more/math.dart';
 import 'package:more/number.dart' show Complex;
 
+import '../../shared/math.dart';
 import '../ast.dart';
-
-/// Shared helper normalizing negative zero in [Complex] branch-cut inputs.
-Complex normalizeComplexZero(Complex z) =>
-    Complex(z.a == 0.0 ? 0.0 : z.a, z.b == 0.0 ? 0.0 : z.b);
 
 /// Spec for `sin(x)`.
 const sinSpec = UnaryFunctionSpec(

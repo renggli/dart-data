@@ -5,6 +5,7 @@ import 'package:more/number.dart' show Complex;
 import '../../numeric/calculus/derivative.dart' as numeric_derivative;
 import '../../numeric/integration/integration.dart' as numeric_integration;
 import '../../polynomial/polynomial.dart';
+import '../../shared/math.dart';
 import '../../type/data_type.dart';
 import '../algebra/expand.dart';
 import '../algebra/helpers.dart';
@@ -224,12 +225,6 @@ double realPow(double base, double exponent, [int oddRootMode = 0]) {
   }
   return math.pow(base, exponent).toDouble();
 }
-
-/// Normalizes negative zeros (`-0.0`) on real and imaginary parts to `+0.0`
-/// so complex branch-cut operations (`log`, `sqrt`, `pow`, inverse
-/// trigonometric/hyperbolic functions) follow principal-branch semantics.
-Complex normalizeComplexZero(Complex z) =>
-    Complex(z.a == 0.0 ? 0.0 : z.a, z.b == 0.0 ? 0.0 : z.b);
 
 Complex complexPow(Complex base, Complex exponent) {
   base = normalizeComplexZero(base);

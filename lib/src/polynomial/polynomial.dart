@@ -4,6 +4,7 @@ import 'package:more/number.dart' show Complex;
 
 import '../linear/decomposition/eigenvalue.dart';
 import '../linear/matrix.dart';
+import '../shared/math.dart';
 import '../type/data_type.dart';
 import '../type/types/complex.dart';
 import 'impl/compressed_polynomial.dart';
@@ -685,7 +686,7 @@ abstract base class Polynomial<T> {
       return [
         ...zeroRoots,
         for (final z in rawRoots)
-          _normalizeComplexZero(_scaleComplexPow2(z, exp2.exp2)),
+          normalizeComplexZero(_scaleComplexPow2(z, exp2.exp2)),
       ];
     }
 
@@ -715,7 +716,7 @@ abstract base class Polynomial<T> {
     return [
       ...zeroRoots,
       for (final z in rawRoots)
-        _normalizeComplexZero(_scaleComplexPow2(z, exp2.exp2)),
+        normalizeComplexZero(_scaleComplexPow2(z, exp2.exp2)),
     ];
   }
 
@@ -847,11 +848,6 @@ abstract base class Polynomial<T> {
     );
   }
 
-  static Complex _normalizeComplexZero(Complex z) => Complex(
-    _normalizeZeroDouble(z.a.toDouble()),
-    _normalizeZeroDouble(z.b.toDouble()),
-  );
-
   static const double _pow2Pos512 = 1.3407807929942597e154;
   static const double _pow2Neg512 = 7.458340731200207e-155;
 
@@ -862,9 +858,9 @@ abstract base class Polynomial<T> {
 
   static Complex _complexDiv(Complex numVal, Complex denVal) {
     if (denVal.a == 0.0 && denVal.b == 0.0) return Complex.zero;
-    return _normalizeComplexZero(const ComplexField().div(numVal, denVal));
+    return normalizeComplexZero(const ComplexField().div(numVal, denVal));
   }
 
   static Complex _complexSqrt(Complex z) =>
-      _normalizeComplexZero(const ComplexField().sqrt(z));
+      normalizeComplexZero(const ComplexField().sqrt(z));
 }

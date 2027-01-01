@@ -34,6 +34,7 @@ digraph {
   8 -> 3 [arrowsize="0.8"];
   8 -> 2 [arrowsize="0.8"];
   8 -> 0 [arrowsize="0.8"];
+  8 -> 1 [arrowsize="0.8"];
   9 -> 0 [arrowsize="0.8"];
   9 -> 2 [arrowsize="0.8"];
   9 -> 4 [arrowsize="0.8"];

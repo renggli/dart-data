@@ -1,5 +1,6 @@
 import 'package:more/number.dart' show Complex;
 
+import '../../shared/math.dart';
 import '../../special/bessel.dart' as special_bessel;
 import '../../special/beta.dart' as special_beta;
 import '../../special/digamma.dart' as special_digamma;
