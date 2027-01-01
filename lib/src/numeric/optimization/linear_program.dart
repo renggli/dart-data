@@ -27,8 +27,8 @@ final class LinearProgramResult {
   const new({
     required this.status,
     required this.iterations,
-    this.x,
-    this.objectiveValue,
+    this.point,
+    this.value,
   });
 
   /// Solver termination status.
@@ -36,11 +36,11 @@ final class LinearProgramResult {
 
   /// Optimal primal variable vector when [isOptimal] is `true`, otherwise
   /// `null`.
-  final Vector<double>? x;
+  final Vector<double>? point;
 
-  /// Optimal objective value `c^T x` when [isOptimal] is `true`, otherwise
-  /// `null`.
-  final double? objectiveValue;
+  /// Optimal objective value `objective^T x` when [isOptimal] is `true`,
+  /// otherwise `null`.
+  final double? value;
 
   /// Total simplex pivots executed across Phase I and Phase II.
   final int iterations;
@@ -53,25 +53,25 @@ final class LinearProgramResult {
       identical(this, other) ||
       other is LinearProgramResult &&
           other.status == status &&
-          other.x == x &&
-          other.objectiveValue == objectiveValue &&
+          other.point == point &&
+          other.value == value &&
           other.iterations == iterations;
 
   @override
-  int get hashCode => Object.hash(status, x, objectiveValue, iterations);
+  int get hashCode => Object.hash(status, point, value, iterations);
 
   @override
   String toString() =>
-      'LinearProgramResult(status: $status, objectiveValue: $objectiveValue, iterations: $iterations)';
+      'LinearProgramResult(status: $status, value: $value, iterations: $iterations)';
 }
 
 /// Solves a linear programming problem in canonical form using a two-phase
 /// revised simplex algorithm with Bland's anti-cycling rule and LU basis
 /// factorizations:
 ///
-/// `minimize    c^T x`
-/// `subject to  aUb * x <= bUb`
-/// `            aEq * x == bEq`
+/// `minimize    objective^T x`
+/// `subject to  inequalityMatrix * x <= inequalityBounds`
+/// `            equalityMatrix * x == equalityValues`
 /// `            bounds[j].lower <= x[j] <= bounds[j].upper`
 ///
 /// When [bounds] is omitted, variables default to non-negative `[0, +infinity)`.
@@ -80,22 +80,25 @@ final class LinearProgramResult {
 /// invalid bounds (`NaN`, `lower == +inf`, `upper == -inf`), or non-positive
 /// parameters.
 LinearProgramResult solveLinearProgram({
-  required Vector<double> c,
-  Matrix<double>? aUb,
-  Vector<double>? bUb,
-  Matrix<double>? aEq,
-  Vector<double>? bEq,
+  required Vector<double> objective,
+  Matrix<double>? inequalityMatrix,
+  Vector<double>? inequalityBounds,
+  Matrix<double>? equalityMatrix,
+  Vector<double>? equalityValues,
   List<BoxBound>? bounds,
   double tolerance = 1e-9,
   int maxIterations = 10000,
 }) {
+  final c = objective;
   final n = c.length;
   if (n == 0) {
-    throw ArgumentError('Objective vector c cannot be empty.');
+    throw ArgumentError('Objective vector cannot be empty.');
   }
   for (var j = 0; j < n; j++) {
     if (!c.getUnchecked(j).isFinite) {
-      throw ArgumentError('Objective coefficient c[$j] must be finite.');
+      throw ArgumentError(
+        'Objective coefficient objective[$j] must be finite.',
+      );
     }
   }
   if (tolerance <= 0.0 || !tolerance.isFinite) {
@@ -112,39 +115,43 @@ LinearProgramResult solveLinearProgram({
       'Max iterations must be positive.',
     );
   }
-  if ((aUb == null) != (bUb == null)) {
-    throw ArgumentError('aUb and bUb must both be provided or both omitted.');
+  if ((inequalityMatrix == null) != (inequalityBounds == null)) {
+    throw ArgumentError(
+      'inequalityMatrix and inequalityBounds must both be provided or both omitted.',
+    );
   }
-  if (aUb != null && bUb != null) {
-    if (aUb.columnCount != n) {
+  if (inequalityMatrix != null && inequalityBounds != null) {
+    if (inequalityMatrix.columnCount != n) {
       throw ArgumentError(
-        'aUb column count (${aUb.columnCount}) must match c length ($n).',
+        'inequalityMatrix column count (${inequalityMatrix.columnCount}) must match objective length ($n).',
       );
     }
-    if (aUb.rowCount != bUb.length) {
+    if (inequalityMatrix.rowCount != inequalityBounds.length) {
       throw ArgumentError(
-        'aUb row count (${aUb.rowCount}) must match bUb length (${bUb.length}).',
+        'inequalityMatrix row count (${inequalityMatrix.rowCount}) must match inequalityBounds length (${inequalityBounds.length}).',
       );
     }
-    _checkFiniteMatrix(aUb, 'aUb');
-    _checkFiniteVector(bUb, 'bUb');
+    _checkFiniteMatrix(inequalityMatrix, 'inequalityMatrix');
+    _checkFiniteVector(inequalityBounds, 'inequalityBounds');
   }
-  if ((aEq == null) != (bEq == null)) {
-    throw ArgumentError('aEq and bEq must both be provided or both omitted.');
+  if ((equalityMatrix == null) != (equalityValues == null)) {
+    throw ArgumentError(
+      'equalityMatrix and equalityValues must both be provided or both omitted.',
+    );
   }
-  if (aEq != null && bEq != null) {
-    if (aEq.columnCount != n) {
+  if (equalityMatrix != null && equalityValues != null) {
+    if (equalityMatrix.columnCount != n) {
       throw ArgumentError(
-        'aEq column count (${aEq.columnCount}) must match c length ($n).',
+        'equalityMatrix column count (${equalityMatrix.columnCount}) must match objective length ($n).',
       );
     }
-    if (aEq.rowCount != bEq.length) {
+    if (equalityMatrix.rowCount != equalityValues.length) {
       throw ArgumentError(
-        'aEq row count (${aEq.rowCount}) must match bEq length (${bEq.length}).',
+        'equalityMatrix row count (${equalityMatrix.rowCount}) must match equalityValues length (${equalityValues.length}).',
       );
     }
-    _checkFiniteMatrix(aEq, 'aEq');
-    _checkFiniteVector(bEq, 'bEq');
+    _checkFiniteMatrix(equalityMatrix, 'equalityMatrix');
+    _checkFiniteVector(equalityValues, 'equalityValues');
   }
   if (bounds != null && bounds.isNotEmpty && bounds.length != n) {
     throw ArgumentError(
@@ -225,7 +232,7 @@ LinearProgramResult solveLinearProgram({
 
   final nShifted = stdCosts.length;
 
-  // Build rows from aEq, aUb, and finite upper-bound constraints z_k <= u - l.
+  // Build rows from equalityMatrix, inequalityMatrix, and finite upper-bound constraints z_k <= u - l.
   final rows = <List<double>>[];
   final rhs = <double>[];
   final isInequality = <bool>[];
@@ -259,8 +266,8 @@ LinearProgramResult solveLinearProgram({
     }
   }
 
-  addMatrixRows(aEq, bEq, false);
-  addMatrixRows(aUb, bUb, true);
+  addMatrixRows(equalityMatrix, equalityValues, false);
+  addMatrixRows(inequalityMatrix, inequalityBounds, true);
   for (final ub in boundUbRows) {
     final row = List<double>.filled(nShifted, 0.0);
     row[ub.stdCol] = 1.0;
@@ -506,8 +513,8 @@ LinearProgramResult solveLinearProgram({
   final xVec = Vector<double>.fromList(xOpt, type: DataType.float64);
   return LinearProgramResult(
     status: LinearProgramStatus.optimal,
-    x: xVec,
-    objectiveValue: c.dot(xVec),
+    point: xVec,
+    value: c.dot(xVec),
     iterations: totalIters,
   );
 }
@@ -548,8 +555,8 @@ LinearProgramResult _finalizeZeroBasic({
   final xVec = Vector<double>.fromList(xOpt, type: DataType.float64);
   return LinearProgramResult(
     status: LinearProgramStatus.optimal,
-    x: xVec,
-    objectiveValue: c.dot(xVec),
+    point: xVec,
+    value: c.dot(xVec),
     iterations: totalIters,
   );
 }

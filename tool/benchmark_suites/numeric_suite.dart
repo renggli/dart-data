@@ -501,7 +501,11 @@ List<BenchmarkSpec> _buildSpecs() {
       name: 'solveLinearProgram Klee-Minty 4D',
       category: 'Quadrature, ODEs & Optimization',
       isNativeSupported: () => Lapack.isAvailable,
-      action: () => solveLinearProgram(c: kmC4, aUb: kmA4, bUb: kmB4),
+      action: () => solveLinearProgram(
+        objective: kmC4,
+        inequalityMatrix: kmA4,
+        inequalityBounds: kmB4,
+      ),
       runs: 15,
       inner: 5,
     ),

@@ -29,19 +29,19 @@ final class QuadraticProgramResult {
   const new({
     required this.status,
     required this.iterations,
-    this.x,
-    this.objectiveValue,
+    this.point,
+    this.value,
   });
 
   /// Solver termination status.
   final QuadraticProgramStatus status;
 
   /// Optimal primal vector when [isOptimal] is `true`, otherwise `null`.
-  final Vector<double>? x;
+  final Vector<double>? point;
 
-  /// Optimal objective value `0.5 * x^T * Q * x + c^T * x` when [isOptimal] is
-  /// `true`, otherwise `null`.
-  final double? objectiveValue;
+  /// Optimal objective value `0.5 * x^T * hessian * x + linear^T * x` when
+  /// [isOptimal] is `true`, otherwise `null`.
+  final double? value;
 
   /// Total active-set iterations executed.
   final int iterations;
@@ -54,95 +54,105 @@ final class QuadraticProgramResult {
       identical(this, other) ||
       other is QuadraticProgramResult &&
           other.status == status &&
-          other.x == x &&
-          other.objectiveValue == objectiveValue &&
+          other.point == point &&
+          other.value == value &&
           other.iterations == iterations;
 
   @override
-  int get hashCode => Object.hash(status, x, objectiveValue, iterations);
+  int get hashCode => Object.hash(status, point, value, iterations);
 
   @override
   String toString() =>
-      'QuadraticProgramResult(status: $status, objectiveValue: $objectiveValue, iterations: $iterations)';
+      'QuadraticProgramResult(status: $status, value: $value, iterations: $iterations)';
 }
 
 /// Solves a convex quadratic programming problem using a primal active-set
 /// algorithm initialized via two-phase revised simplex feasibility:
 ///
-/// `minimize    0.5 * x^T * q * x + c^T * x`
-/// `subject to  aUb * x <= bUb`
-/// `            aEq * x == bEq`
+/// `minimize    0.5 * x^T * hessian * x + linear^T * x`
+/// `subject to  inequalityMatrix * x <= inequalityBounds`
+/// `            equalityMatrix * x == equalityValues`
 /// `            bounds[j].lower <= x[j] <= bounds[j].upper`
 ///
-/// [q] must be a symmetric positive-definite (or positive-semidefinite) `n x n`
-/// Hessian matrix; `0.5 * (q + q^T)` is used internally. When [bounds] is
-/// omitted, variables are unbounded `(-infinity, +infinity)`.
+/// [hessian] must be a symmetric positive-definite (or positive-semidefinite)
+/// `n x n` Hessian matrix; `0.5 * (hessian + hessian^T)` is used internally.
+/// When [bounds] is omitted, variables are unbounded `(-infinity, +infinity)`.
 ///
 /// Throws [ArgumentError] on empty/non-finite inputs, mismatched dimensions, or
 /// invalid parameters.
 ///
 /// ```dart
 /// // Minimize (x - 2)^2 + (y - 2)^2 subject to x + y <= 2, x >= 0, y >= 0.
-/// final q = Matrix<double>.fromRows([
+/// final hessian = Matrix<double>.fromRows([
 ///   [2.0, 0.0],
 ///   [0.0, 2.0],
 /// ]);
-/// final c = Vector<double>.fromList([-4.0, -4.0]);
+/// final linear = Vector<double>.fromList([-4.0, -4.0]);
 /// final res = solveQuadraticProgram(
-///   q: q,
-///   c: c,
-///   aUb: Matrix<double>.fromRows([
+///   hessian: hessian,
+///   linear: linear,
+///   inequalityMatrix: Matrix<double>.fromRows([
 ///     [1.0, 1.0],
 ///   ]),
-///   bUb: Vector<double>.fromList([2.0]),
+///   inequalityBounds: Vector<double>.fromList([2.0]),
 ///   bounds: const [BoxBound(lower: 0.0), BoxBound(lower: 0.0)],
 /// );
-/// print(res.x); // [1.0, 1.0]
+/// print(res.point); // [1.0, 1.0]
 /// ```
 QuadraticProgramResult solveQuadraticProgram({
-  required Matrix<double> q,
-  required Vector<double> c,
-  Matrix<double>? aUb,
-  Vector<double>? bUb,
-  Matrix<double>? aEq,
-  Vector<double>? bEq,
+  required Matrix<double> hessian,
+  required Vector<double> linear,
+  Matrix<double>? inequalityMatrix,
+  Vector<double>? inequalityBounds,
+  Matrix<double>? equalityMatrix,
+  Vector<double>? equalityValues,
   List<BoxBound>? bounds,
   double tolerance = 1e-9,
   int maxIterations = 500,
 }) {
+  final q = hessian;
+  final c = linear;
   final n = c.length;
   if (n == 0) {
-    throw ArgumentError('Objective vector c cannot be empty.');
+    throw ArgumentError('Linear objective vector cannot be empty.');
   }
   if (q.rowCount != n || q.columnCount != n) {
     throw ArgumentError(
-      'Hessian matrix q must be $n x $n, got ${q.rowCount} x ${q.columnCount}.',
+      'Hessian matrix must be $n x $n, got ${q.rowCount} x ${q.columnCount}.',
     );
   }
   for (var i = 0; i < n; i++) {
     if (!c.getUnchecked(i).isFinite) {
-      throw ArgumentError('Objective vector c[$i] must be finite.');
+      throw ArgumentError('Linear objective entry linear[$i] must be finite.');
     }
     for (var j = 0; j < n; j++) {
       if (!q.getUnchecked(i, j).isFinite) {
-        throw ArgumentError('Hessian entry q[$i, $j] must be finite.');
+        throw ArgumentError('Hessian entry hessian[$i, $j] must be finite.');
       }
     }
   }
-  if ((aUb == null) != (bUb == null)) {
-    throw ArgumentError('Both aUb and bUb must be provided together.');
-  }
-  if ((aEq == null) != (bEq == null)) {
-    throw ArgumentError('Both aEq and bEq must be provided together.');
-  }
-  if (aUb != null && (aUb.columnCount != n || aUb.rowCount != bUb!.length)) {
+  if ((inequalityMatrix == null) != (inequalityBounds == null)) {
     throw ArgumentError(
-      'aUb (${aUb.rowCount} x ${aUb.columnCount}) and bUb (${bUb!.length}) dimensions are incompatible with n = $n.',
+      'Both inequalityMatrix and inequalityBounds must be provided together.',
     );
   }
-  if (aEq != null && (aEq.columnCount != n || aEq.rowCount != bEq!.length)) {
+  if ((equalityMatrix == null) != (equalityValues == null)) {
     throw ArgumentError(
-      'aEq (${aEq.rowCount} x ${aEq.columnCount}) and bEq (${bEq!.length}) dimensions are incompatible with n = $n.',
+      'Both equalityMatrix and equalityValues must be provided together.',
+    );
+  }
+  if (inequalityMatrix != null &&
+      (inequalityMatrix.columnCount != n ||
+          inequalityMatrix.rowCount != inequalityBounds!.length)) {
+    throw ArgumentError(
+      'inequalityMatrix (${inequalityMatrix.rowCount} x ${inequalityMatrix.columnCount}) and inequalityBounds (${inequalityBounds!.length}) dimensions are incompatible with n = $n.',
+    );
+  }
+  if (equalityMatrix != null &&
+      (equalityMatrix.columnCount != n ||
+          equalityMatrix.rowCount != equalityValues!.length)) {
+    throw ArgumentError(
+      'equalityMatrix (${equalityMatrix.rowCount} x ${equalityMatrix.columnCount}) and equalityValues (${equalityValues!.length}) dimensions are incompatible with n = $n.',
     );
   }
   if (bounds != null && bounds.length != n) {
@@ -180,16 +190,20 @@ QuadraticProgramResult solveQuadraticProgram({
   final ineqRows = <List<double>>[];
   final ineqRhs = <double>[];
 
-  if (aEq != null && bEq != null) {
-    for (var r = 0; r < aEq.rowCount; r++) {
-      eqRows.add([for (var j = 0; j < n; j++) aEq.getUnchecked(r, j)]);
-      eqRhs.add(bEq.getUnchecked(r));
+  if (equalityMatrix != null && equalityValues != null) {
+    for (var r = 0; r < equalityMatrix.rowCount; r++) {
+      eqRows.add([
+        for (var j = 0; j < n; j++) equalityMatrix.getUnchecked(r, j),
+      ]);
+      eqRhs.add(equalityValues.getUnchecked(r));
     }
   }
-  if (aUb != null && bUb != null) {
-    for (var r = 0; r < aUb.rowCount; r++) {
-      ineqRows.add([for (var j = 0; j < n; j++) aUb.getUnchecked(r, j)]);
-      ineqRhs.add(bUb.getUnchecked(r));
+  if (inequalityMatrix != null && inequalityBounds != null) {
+    for (var r = 0; r < inequalityMatrix.rowCount; r++) {
+      ineqRows.add([
+        for (var j = 0; j < n; j++) inequalityMatrix.getUnchecked(r, j),
+      ]);
+      ineqRhs.add(inequalityBounds.getUnchecked(r));
     }
   }
   if (bounds != null) {
@@ -275,8 +289,8 @@ QuadraticProgramResult solveQuadraticProgram({
     }
     return QuadraticProgramResult(
       status: QuadraticProgramStatus.optimal,
-      x: xOpt,
-      objectiveValue: evalObj(xOpt),
+      point: xOpt,
+      value: evalObj(xOpt),
       iterations: 1,
     );
   }
@@ -284,11 +298,11 @@ QuadraticProgramResult solveQuadraticProgram({
   // Phase I: Find an initial feasible point via linear programming.
   final lpBounds = bounds ?? List<BoxBound>.filled(n, const BoxBound());
   final lpRes = solveLinearProgram(
-    c: Vector<double>.filled(n, 0.0, type: DataType.float64),
-    aUb: aUb,
-    bUb: bUb,
-    aEq: aEq,
-    bEq: bEq,
+    objective: Vector<double>.filled(n, 0.0, type: DataType.float64),
+    inequalityMatrix: inequalityMatrix,
+    inequalityBounds: inequalityBounds,
+    equalityMatrix: equalityMatrix,
+    equalityValues: equalityValues,
     bounds: lpBounds,
     tolerance: tolerance,
   );
@@ -298,14 +312,14 @@ QuadraticProgramResult solveQuadraticProgram({
       iterations: 0,
     );
   }
-  if (lpRes.x == null) {
+  if (lpRes.point == null) {
     return const QuadraticProgramResult(
       status: QuadraticProgramStatus.iterationLimit,
       iterations: 0,
     );
   }
 
-  var x = lpRes.x!.copy();
+  var x = lpRes.point!.copy();
 
   // Build linearly independent subset of equality rows plus active inequality
   // rows into the initial working set.
@@ -400,8 +414,8 @@ QuadraticProgramResult solveQuadraticProgram({
       if (dropPos < 0) {
         return QuadraticProgramResult(
           status: QuadraticProgramStatus.optimal,
-          x: x,
-          objectiveValue: evalObj(x),
+          point: x,
+          value: evalObj(x),
           iterations: iter,
         );
       }
@@ -454,8 +468,8 @@ QuadraticProgramResult solveQuadraticProgram({
 
   return QuadraticProgramResult(
     status: QuadraticProgramStatus.iterationLimit,
-    x: x,
-    objectiveValue: evalObj(x),
+    point: x,
+    value: evalObj(x),
     iterations: maxIterations,
   );
 }

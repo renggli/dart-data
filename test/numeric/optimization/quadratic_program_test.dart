@@ -12,12 +12,12 @@ void main() {
         [1.0, 2.0],
       ]);
       final c = Vector<double>.fromList([-5.0, -3.0], type: DataType.float64);
-      final res = solveQuadraticProgram(q: q, c: c);
+      final res = solveQuadraticProgram(hessian: q, linear: c);
       check(res.isOptimal).isTrue;
       // Q * x = -c => 4x + y = 5, x + 2y = 3 => x = 1, y = 1.
-      check(res.x![0]).isCloseTo(1.0, 1e-10);
-      check(res.x![1]).isCloseTo(1.0, 1e-10);
-      check(res.objectiveValue!).isCloseTo(-4.0, 1e-10);
+      check(res.point![0]).isCloseTo(1.0, 1e-10);
+      check(res.point![1]).isCloseTo(1.0, 1e-10);
+      check(res.value!).isCloseTo(-4.0, 1e-10);
     });
 
     test('solves inequality and box-constrained QP', () {
@@ -29,18 +29,20 @@ void main() {
       ]);
       final c = Vector<double>.fromList([-4.0, -4.0], type: DataType.float64);
       final res = solveQuadraticProgram(
-        q: q,
-        c: c,
-        aUb: Matrix<double>.fromRows([
+        hessian: q,
+        linear: c,
+        inequalityMatrix: Matrix<double>.fromRows([
           [1.0, 1.0],
         ]),
-        bUb: Vector<double>.fromList([2.0], type: DataType.float64),
+        inequalityBounds: Vector<double>.fromList([
+          2.0,
+        ], type: DataType.float64),
         bounds: const [BoxBound(lower: 0.0), BoxBound(lower: 0.0)],
       );
       check(res.isOptimal).isTrue;
-      check(res.x![0]).isCloseTo(1.0, 1e-9);
-      check(res.x![1]).isCloseTo(1.0, 1e-9);
-      check(res.objectiveValue!).isCloseTo(-6.0, 1e-9);
+      check(res.point![0]).isCloseTo(1.0, 1e-9);
+      check(res.point![1]).isCloseTo(1.0, 1e-9);
+      check(res.value!).isCloseTo(-6.0, 1e-9);
     });
 
     test(
@@ -53,12 +55,14 @@ void main() {
           [0.00, 0.02, 0.16],
         ]);
         final res = solveQuadraticProgram(
-          q: sigma,
-          c: Vector<double>.filled(3, 0.0, type: DataType.float64),
-          aEq: Matrix<double>.fromRows([
+          hessian: sigma,
+          linear: Vector<double>.filled(3, 0.0, type: DataType.float64),
+          equalityMatrix: Matrix<double>.fromRows([
             [1.0, 1.0, 1.0],
           ]),
-          bEq: Vector<double>.fromList([1.0], type: DataType.float64),
+          equalityValues: Vector<double>.fromList([
+            1.0,
+          ], type: DataType.float64),
           bounds: const [
             BoxBound(lower: 0.0),
             BoxBound(lower: 0.0),
@@ -66,7 +70,7 @@ void main() {
           ],
         );
         check(res.isOptimal).isTrue;
-        final w = res.x!;
+        final w = res.point!;
         check(w[0] + w[1] + w[2]).isCloseTo(1.0, 1e-9);
         for (var i = 0; i < 3; i++) {
           check(w[i]).isGreaterOrEqual(-1e-9);
@@ -86,46 +90,53 @@ void main() {
       final q = Matrix<double>.identity(2);
       final c = Vector<double>.fromList([0.0, 0.0], type: DataType.float64);
       final infeas = solveQuadraticProgram(
-        q: q,
-        c: c,
-        aUb: Matrix<double>.fromRows([
+        hessian: q,
+        linear: c,
+        inequalityMatrix: Matrix<double>.fromRows([
           [1.0, 1.0],
           [-1.0, -1.0],
         ]),
-        bUb: Vector<double>.fromList([1.0, -3.0], type: DataType.float64),
+        inequalityBounds: Vector<double>.fromList([
+          1.0,
+          -3.0,
+        ], type: DataType.float64),
       );
       check(infeas.status).equals(QuadraticProgramStatus.infeasible);
-      check(infeas.x).isNull;
+      check(infeas.point).isNull;
 
-      check(() => solveQuadraticProgram(q: Matrix<double>.identity(3), c: c))
-          .throws<ArgumentError>();
+      check(
+        () => solveQuadraticProgram(
+          hessian: Matrix<double>.identity(3),
+          linear: c,
+        ),
+      ).throws<ArgumentError>();
     });
   });
 
   group('solveQuadraticProgram positive-semidefinite edge cases', () {
     test('solves unconstrained PSD QP when c lies in range(Q)', () {
       final res = solveQuadraticProgram(
-        q: Matrix<double>.fromRows([
+        hessian: Matrix<double>.fromRows([
           [2.0, 0.0],
           [0.0, 0.0],
         ]),
-        c: Vector<double>.fromList([-4.0, 0.0]),
+        linear: Vector<double>.fromList([-4.0, 0.0]),
       );
       check(res.status).equals(QuadraticProgramStatus.optimal);
-      check(res.x![0]).isCloseTo(2.0, 1e-9);
-      check(res.x![1]).isCloseTo(0.0, 1e-9);
-      check(res.objectiveValue!).isCloseTo(-4.0, 1e-9);
+      check(res.point![0]).isCloseTo(2.0, 1e-9);
+      check(res.point![1]).isCloseTo(0.0, 1e-9);
+      check(res.value!).isCloseTo(-4.0, 1e-9);
     });
 
     test(
       'detects unbounded unconstrained PSD QP when c is outside range(Q)',
       () {
         final res = solveQuadraticProgram(
-          q: Matrix<double>.fromRows([
+          hessian: Matrix<double>.fromRows([
             [2.0, 0.0],
             [0.0, 0.0],
           ]),
-          c: Vector<double>.fromList([-4.0, -1.0]),
+          linear: Vector<double>.fromList([-4.0, -1.0]),
         );
         check(res.status).equals(QuadraticProgramStatus.unbounded);
       },
@@ -135,28 +146,31 @@ void main() {
       // Minimize (x - 5)^2 + (y - 5)^2 with x == 2 (pinned bound), 0 <= y <= 3,
       // plus a zero equality row and redundant active inequalities at corner.
       final res = solveQuadraticProgram(
-        q: Matrix<double>.fromRows([
+        hessian: Matrix<double>.fromRows([
           [2.0, 0.0],
           [0.0, 2.0],
         ]),
-        c: Vector<double>.fromList([-10.0, -10.0], type: DataType.float64),
-        aEq: Matrix<double>.fromRows([
+        linear: Vector<double>.fromList([-10.0, -10.0], type: DataType.float64),
+        equalityMatrix: Matrix<double>.fromRows([
           [0.0, 0.0],
         ]),
-        bEq: Vector<double>.fromList([0.0], type: DataType.float64),
-        aUb: Matrix<double>.fromRows([
+        equalityValues: Vector<double>.fromList([0.0], type: DataType.float64),
+        inequalityMatrix: Matrix<double>.fromRows([
           [1.0, 1.0],
           [0.0, 1.0],
         ]),
-        bUb: Vector<double>.fromList([5.0, 3.0], type: DataType.float64),
+        inequalityBounds: Vector<double>.fromList([
+          5.0,
+          3.0,
+        ], type: DataType.float64),
         bounds: const [
           BoxBound(lower: 2.0, upper: 2.0),
           BoxBound(lower: 0.0, upper: 3.0),
         ],
       );
       check(res.isOptimal).isTrue;
-      check(res.x![0]).isCloseTo(2.0, 1e-8);
-      check(res.x![1]).isCloseTo(3.0, 1e-8);
+      check(res.point![0]).isCloseTo(2.0, 1e-8);
+      check(res.point![1]).isCloseTo(3.0, 1e-8);
     });
 
     test('detects infeasible inverted bounds and iterationLimit', () {
@@ -164,8 +178,8 @@ void main() {
       final c = Vector<double>.fromList([-5.0, -5.0], type: DataType.float64);
 
       final inverted = solveQuadraticProgram(
-        q: q,
-        c: c,
+        hessian: q,
+        linear: c,
         bounds: const [
           BoxBound(lower: 3.0, upper: 1.0),
           BoxBound(lower: 0.0, upper: 2.0),
@@ -174,15 +188,17 @@ void main() {
       check(inverted.status).equals(QuadraticProgramStatus.infeasible);
 
       final limited = solveQuadraticProgram(
-        q: Matrix<double>.fromRows([
+        hessian: Matrix<double>.fromRows([
           [2.0, 0.0],
           [0.0, 2.0],
         ]),
-        c: Vector<double>.fromList([-4.0, -4.0], type: DataType.float64),
-        aUb: Matrix<double>.fromRows([
+        linear: Vector<double>.fromList([-4.0, -4.0], type: DataType.float64),
+        inequalityMatrix: Matrix<double>.fromRows([
           [1.0, 1.0],
         ]),
-        bUb: Vector<double>.fromList([2.0], type: DataType.float64),
+        inequalityBounds: Vector<double>.fromList([
+          2.0,
+        ], type: DataType.float64),
         bounds: const [BoxBound(lower: 0.0), BoxBound(lower: 0.0)],
         maxIterations: 1,
       );
@@ -191,8 +207,8 @@ void main() {
 
     test('detects constrained unbounded semidefinite QP', () {
       final res = solveQuadraticProgram(
-        q: Matrix<double>.filled(2, 2, 0.0, type: DataType.float64),
-        c: Vector<double>.fromList([-1.0, -1.0], type: DataType.float64),
+        hessian: Matrix<double>.filled(2, 2, 0.0, type: DataType.float64),
+        linear: Vector<double>.fromList([-1.0, -1.0], type: DataType.float64),
         bounds: const [BoxBound(lower: 0.0), BoxBound(lower: 0.0)],
       );
       check(res.status).equals(QuadraticProgramStatus.unbounded);
@@ -209,59 +225,89 @@ void main() {
 
       check(
         () => solveQuadraticProgram(
-          q: Matrix<double>.filled(0, 0, 0.0, type: DataType.float64),
-          c: Vector<double>.filled(0, 0.0, type: DataType.float64),
+          hessian: Matrix<double>.filled(0, 0, 0.0, type: DataType.float64),
+          linear: Vector<double>.filled(0, 0.0, type: DataType.float64),
         ),
       ).throws<ArgumentError>();
       check(
         () => solveQuadraticProgram(
-          q: q2,
-          c: Vector<double>.fromList([double.nan, 0.0], type: DataType.float64),
+          hessian: q2,
+          linear: Vector<double>.fromList([
+            double.nan,
+            0.0,
+          ], type: DataType.float64),
         ),
       ).throws<ArgumentError>();
       check(
         () => solveQuadraticProgram(
-          q: Matrix<double>.fromRows([
+          hessian: Matrix<double>.fromRows([
             [double.infinity, 0.0],
             [0.0, 1.0],
           ]),
-          c: c2,
+          linear: c2,
         ),
       ).throws<ArgumentError>();
-      check(() => solveQuadraticProgram(q: q2, c: c2, aUb: m12))
-          .throws<ArgumentError>();
-      check(() => solveQuadraticProgram(q: q2, c: c2, aEq: m12))
-          .throws<ArgumentError>();
-      check(() => solveQuadraticProgram(q: q2, c: c2, aUb: m12, bUb: v2))
-          .throws<ArgumentError>();
-      check(() => solveQuadraticProgram(q: q2, c: c2, aEq: m12, bEq: v2))
-          .throws<ArgumentError>();
       check(
         () => solveQuadraticProgram(
-          q: q2,
-          c: c2,
+          hessian: q2,
+          linear: c2,
+          inequalityMatrix: m12,
+        ),
+      ).throws<ArgumentError>();
+      check(
+        () =>
+            solveQuadraticProgram(hessian: q2, linear: c2, equalityMatrix: m12),
+      ).throws<ArgumentError>();
+      check(
+        () => solveQuadraticProgram(
+          hessian: q2,
+          linear: c2,
+          inequalityMatrix: m12,
+          inequalityBounds: v2,
+        ),
+      ).throws<ArgumentError>();
+      check(
+        () => solveQuadraticProgram(
+          hessian: q2,
+          linear: c2,
+          equalityMatrix: m12,
+          equalityValues: v2,
+        ),
+      ).throws<ArgumentError>();
+      check(
+        () => solveQuadraticProgram(
+          hessian: q2,
+          linear: c2,
           bounds: const [BoxBound(lower: 0.0)],
         ),
       ).throws<ArgumentError>();
-      check(() => solveQuadraticProgram(q: q2, c: c2, tolerance: 0.0))
-          .throws<ArgumentError>();
-      check(() => solveQuadraticProgram(q: q2, c: c2, maxIterations: 0))
-          .throws<ArgumentError>();
-      check(() => solveQuadraticProgram(q: q2, c: c2, aUb: m12, bUb: v1))
-          .returnsNormally();
+      check(
+        () => solveQuadraticProgram(hessian: q2, linear: c2, tolerance: 0.0),
+      ).throws<ArgumentError>();
+      check(
+        () => solveQuadraticProgram(hessian: q2, linear: c2, maxIterations: 0),
+      ).throws<ArgumentError>();
+      check(
+        () => solveQuadraticProgram(
+          hessian: q2,
+          linear: c2,
+          inequalityMatrix: m12,
+          inequalityBounds: v1,
+        ),
+      ).returnsNormally();
     });
 
     test('QuadraticProgramResult equality, hashCode, and toString', () {
       final a = QuadraticProgramResult(
         status: QuadraticProgramStatus.optimal,
-        x: Vector<double>.fromList([1.0], type: DataType.float64),
-        objectiveValue: 2.0,
+        point: Vector<double>.fromList([1.0], type: DataType.float64),
+        value: 2.0,
         iterations: 3,
       );
       final b = QuadraticProgramResult(
         status: QuadraticProgramStatus.optimal,
-        x: Vector<double>.fromList([1.0], type: DataType.float64),
-        objectiveValue: 2.0,
+        point: Vector<double>.fromList([1.0], type: DataType.float64),
+        value: 2.0,
         iterations: 3,
       );
       const c = QuadraticProgramResult(

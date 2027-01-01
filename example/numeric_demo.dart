@@ -108,19 +108,19 @@ void main() {
   // Minimize 1/2 x^T Q x + c^T x = x^2 + y^2 - 4x - 4y (= (x - 2)^2 + (y - 2)^2 - 8)
   // subject to x + y <= 2, x >= 0, y >= 0 (optimum x = [1, 1], obj = -6).
   final qp = solveQuadraticProgram(
-    q: Matrix<double>.fromRows([
+    hessian: Matrix<double>.fromRows([
       [2.0, 0.0],
       [0.0, 2.0],
     ], type: DataType.float64),
-    c: Vector<double>.fromList([-4.0, -4.0], type: DataType.float64),
-    aUb: Matrix<double>.fromRows([
+    linear: Vector<double>.fromList([-4.0, -4.0], type: DataType.float64),
+    inequalityMatrix: Matrix<double>.fromRows([
       [1.0, 1.0],
     ], type: DataType.float64),
-    bUb: Vector<double>.fromList([2.0], type: DataType.float64),
+    inequalityBounds: Vector<double>.fromList([2.0], type: DataType.float64),
     bounds: const [BoxBound(lower: 0.0), BoxBound(lower: 0.0)],
   );
   stdout.writeln(
-    '   Active-set QP status: ${qp.status.name}, x = ${qp.x}, obj = ${qp.objectiveValue?.toStringAsFixed(6)}',
+    '   Active-set QP status: ${qp.status.name}, x = ${qp.point}, obj = ${qp.value?.toStringAsFixed(6)}',
   );
 
   // Global minimum of the multimodal 2D Rastrigin function via Differential Evolution.
