@@ -1,13 +1,13 @@
 ---
 title: Probability Distributions Explorer
-description: Interactive explorer for 30 continuous, discrete, and multivariate probability distributions with MLE fitting and comparison.
+description: Interactive explorer for 30 continuous, discrete, and multivariate probability distributions with MLE fitting.
 mode: presentation
 width: wide
 ---
 
 # Probability Distributions Explorer
 
-Explore all **30** probability distributions — 16 continuous, 9 discrete, and 5 multivariate (including 2-simplex and 2×2 Wishart) — with per-family dynamic parameters, multi-layer interactive plots, quantile & Mahalanobis calculators, MLE fitting, and side-by-side comparison. Jump to [Explore](#explore), [Fit (MLE)](#fit-mle), or [Compare](#compare).
+Explore all **30** probability distributions — 16 continuous, 9 discrete, and 5 multivariate (including 2-simplex and 2×2 Wishart) — with per-family dynamic parameters, multi-layer interactive plots, quantile & Mahalanobis calculators, and MLE fitting. Jump to [Explore](#explore) or [Fit (MLE)](#fit-mle).
 
 ```math hide-code pin
 fam := select(
@@ -306,47 +306,88 @@ Symbolic / Analytic Form: {{symPdf}}
 
 ## Fit (MLE)
 
-Generate or edit a sample and fit any supported probability family via Maximum Likelihood Estimation (MLE) or Method of Moments.
+Draw a sample from the selected distribution above and recover its parameters via Maximum Likelihood Estimation (MLE) or Method of Moments.
 
 ```math hide-code pin
-fitFamily := select(
-  ['NormalDistribution', 'GammaDistribution', 'ExponentialDistribution', 'WeibullDistribution', 'LogNormalDistribution', 'LaplaceDistribution', 'LogisticDistribution', 'BetaDistribution', 'PoissonDistribution'],
-  labels: ['Normal', 'Gamma', 'Exponential', 'Weibull', 'Log-Normal', 'Laplace', 'Logistic', 'Beta', 'Poisson'],
-  default: 0,
-  label: 'Fit target family'
-);
 fitN := slider(100..10000, default: 1000, step: 100, label: 'Sample size');
 fitSeed := slider(1..100, default: 7, step: 1, label: 'Random seed')
 ```
 
 ```math hide-code hide-output
-trueFitDist := match(
-  fitFamily,
-  'NormalDistribution', NormalDistribution(2.5, 1.2),
-  'GammaDistribution', GammaDistribution(3, 1.5),
-  'ExponentialDistribution', ExponentialDistribution(1.5),
-  'WeibullDistribution', WeibullDistribution(2.2, 1.8),
-  'LogNormalDistribution', LogNormalDistribution(0.4, 0.5),
-  'LaplaceDistribution', LaplaceDistribution(1, 1.2),
-  'LogisticDistribution', LogisticDistribution(0.5, 1.1),
-  'BetaDistribution', BetaDistribution(2.5, 4),
-  'PoissonDistribution', PoissonDistribution(5),
-  NormalDistribution(0, 1)
+fitName := match(
+  fam,
+  'normal', 'NormalDistribution',
+  'beta', 'BetaDistribution',
+  'gamma', 'GammaDistribution',
+  'exponential', 'ExponentialDistribution',
+  'chi_squared', 'ChiSquaredDistribution',
+  'student_t', 'StudentDistribution',
+  'f', 'FDistribution',
+  'log_normal', 'LogNormalDistribution',
+  'weibull', 'WeibullDistribution',
+  'inverse_gamma', 'InverseGammaDistribution',
+  'cauchy', 'CauchyDistribution',
+  'laplace', 'LaplaceDistribution',
+  'logistic', 'LogisticDistribution',
+  'pareto', 'ParetoDistribution',
+  'uniform_continuous', 'UniformDistribution',
+  'degenerate', 'DegenerateDistribution',
+  'binomial', 'BinomialDistribution',
+  'poisson', 'PoissonDistribution',
+  'bernoulli', 'BernoulliDistribution',
+  'geometric', 'GeometricDistribution',
+  'negative_binomial', 'NegativeBinomialDistribution',
+  'uniform_discrete', 'DiscreteUniformDistribution',
+  'categorical', 'CategoricalDistribution',
+  'rademacher', 'RademacherDistribution',
+  'dirichlet', 'DirichletDistribution',
+  'multivariate_normal', 'MultivariateNormalDistribution',
+  ''
 );
-fitSample := sample(trueFitDist, fitN, seed: fitSeed);
-fitted := fit(fitFamily, fitSample)
+fitSample := sample(d, fitN, seed: fitSeed);
+fitted := if(
+  fitName == '',
+  'Not supported for this family',
+  try(
+    match(
+      fam,
+      'binomial', fit('BinomialDistribution', fitSample, n: max(1, round(p1))),
+      'negative_binomial', fit('NegativeBinomialDistribution', fitSample, r: p1),
+      fit(fitName, fitSample)
+    ),
+    '—'
+  )
+)
 ```
 
 ```math hide-code
-plot(
-  [
-    layer(fitSample, mode: 'histogram', density: true, bins: 22, label: 'Observed Sample', color: '#94a3b8'),
-    layer(fitted, label: 'MLE Fit', fill: true, color: '#3b82f6'),
-    layer(trueFitDist, label: 'True Generator', dashed: true, color: '#10b981')
-  ],
-  title: 'MLE Fit vs Observed Sample Density',
-  ylabel: 'Density',
-  height: 380
+if(
+  isMulti,
+  try(
+    heatmap(fitted, grid: 28, title: 'MLE Fit 2D Density Heatmap / Simplex Projection', height: 380),
+    'MLE fitting is not available for this multivariate family.'
+  ),
+  try(
+    plot(
+      [
+        layer(fitSample, mode: 'histogram', density: true, bins: 22, label: 'Observed Sample', color: '#94a3b8'),
+        layer(fitted, label: 'MLE Fit', fill: true, color: '#3b82f6'),
+        layer(d, label: 'True Generator', dashed: true, color: '#10b981')
+      ],
+      title: 'MLE Fit vs Observed Sample Density',
+      ylabel: if(isDiscrete, 'Probability Mass', 'Density'),
+      height: 380
+    ),
+    plot(
+      [
+        layer(fitSample, mode: 'histogram', density: true, bins: 22, label: 'Observed Sample', color: '#94a3b8'),
+        layer(d, label: 'True Generator', dashed: true, color: '#10b981')
+      ],
+      title: 'Observed Sample vs Selected Distribution (MLE Fit Unavailable)',
+      ylabel: if(isDiscrete, 'Probability Mass', 'Density'),
+      height: 380
+    )
+  )
 )
 ```
 
@@ -354,88 +395,14 @@ plot(
 
 | Model | Distribution | Mean | Std Dev |
 | --- | --- | --- | --- |
-| True Generator | {{trueFitDist}} | {{mean(trueFitDist)}} | {{std(trueFitDist)}} |
-| Fitted (MLE) | {{fitted}} | {{mean(fitted)}} | {{std(fitted)}} |
-| Sample ($n$ = {{fitN}}) | Empirical | {{mean(fitSample)}} | {{std(fitSample)}} |
+| True Generator | {{d}} | {{try(mean(d), '—')}} | {{try(std(d), '—')}} |
+| Fitted (MLE) | {{fitted}} | {{try(mean(fitted), '—')}} | {{try(std(fitted), '—')}} |
+| Sample ($n$ = {{fitN}}) | Empirical | {{try(mean(fitSample), '—')}} | {{try(std(fitSample), '—')}} |
 
 ### Fitted Tail & Quantiles
 
 | Quantile | True | Fitted (MLE) |
 | --- | --- | --- |
-| 5th Percentile $Q(0.05)$ | {{quantile(trueFitDist, 0.05)}} | {{quantile(fitted, 0.05)}} |
-| Median $Q(0.50)$ | {{quantile(trueFitDist, 0.5)}} | {{quantile(fitted, 0.5)}} |
-| 95th Percentile $Q(0.95)$ | {{quantile(trueFitDist, 0.95)}} | {{quantile(fitted, 0.95)}} |
-
-## Compare
-
-Overlay two univariate distributions side-by-side to compare shape, tail decay, and cumulative probabilities.
-
-```math hide-code pin
-cmpA := select(
-  ['normal', 'student', 'laplace', 'logistic', 'gamma', 'weibull', 'lognormal'],
-  labels: ['Normal(μ, σ)', 'Student-t(ν)', 'Laplace(μ, b)', 'Logistic(μ, s)', 'Gamma(k, θ)', 'Weibull(k, λ)', 'Log-Normal(μ, σ)'],
-  default: 0,
-  label: 'Distribution A'
-);
-cmpB := select(
-  ['student', 'laplace', 'logistic', 'normal', 'gamma', 'weibull', 'lognormal'],
-  labels: ['Student-t(ν)', 'Laplace(μ, b)', 'Logistic(μ, s)', 'Normal(μ, σ)', 'Gamma(k, θ)', 'Weibull(k, λ)', 'Log-Normal(μ, σ)'],
-  default: 0,
-  label: 'Distribution B'
-);
-cmpP1 := slider(0.5..6, default: 2, step: 0.25, label: 'Parameter 1');
-cmpP2 := slider(0.5..4, default: 1, step: 0.25, label: 'Parameter 2')
-```
-
-```math hide-code hide-output
-distA := match(
-  cmpA,
-  'normal', NormalDistribution(0, cmpP2),
-  'student', StudentDistribution(cmpP1),
-  'laplace', LaplaceDistribution(0, cmpP2),
-  'logistic', LogisticDistribution(0, cmpP2),
-  'gamma', GammaDistribution(cmpP1, cmpP2),
-  'weibull', WeibullDistribution(cmpP1, cmpP2),
-  'lognormal', LogNormalDistribution(0, cmpP2),
-  NormalDistribution(0, 1)
-);
-distB := match(
-  cmpB,
-  'student', StudentDistribution(cmpP1),
-  'laplace', LaplaceDistribution(0, cmpP2),
-  'logistic', LogisticDistribution(0, cmpP2),
-  'normal', NormalDistribution(0, cmpP2),
-  'gamma', GammaDistribution(cmpP1, cmpP2),
-  'weibull', WeibullDistribution(cmpP1, cmpP2),
-  'lognormal', LogNormalDistribution(0, cmpP2),
-  StudentDistribution(3)
-)
-```
-
-```math hide-code
-plot(
-  [
-    layer(distA, label: 'A: PDF', fill: true, color: '#3b82f6'),
-    layer(distB, label: 'B: PDF', fill: true, color: '#ef4444'),
-    layer(distA, curve: 'cdf', label: 'A: CDF', axis: 'right', dashed: true, color: '#2563eb', visible: false),
-    layer(distB, curve: 'cdf', label: 'B: CDF', axis: 'right', dashed: true, color: '#dc2626', visible: false)
-  ],
-  title: 'Side-by-Side Distribution Comparison',
-  ylabel: 'Density',
-  y2label: 'Cumulative',
-  height: 390
-)
-```
-
-### Moments Comparison
-
-| Metric | Distribution A | Distribution B |
-| --- | --- | --- |
-| Family | {{distA}} | {{distB}} |
-| Support | {{support(distA)}} | {{support(distB)}} |
-| Mean | {{try(mean(distA), '—')}} | {{try(mean(distB), '—')}} |
-| Median | {{try(median(distA), '—')}} | {{try(median(distB), '—')}} |
-| Std Deviation | {{try(std(distA), '—')}} | {{try(std(distB), '—')}} |
-| Skewness | {{try(skewness(distA), '—')}} | {{try(skewness(distB), '—')}} |
-| Excess Kurtosis | {{try(kurtosis(distA), '—')}} | {{try(kurtosis(distB), '—')}} |
-| 95th Percentile | {{try(quantile(distA, 0.95), '—')}} | {{try(quantile(distB, 0.95), '—')}} |
+| 5th Percentile $Q(0.05)$ | {{try(quantile(d, 0.05), '—')}} | {{try(quantile(fitted, 0.05), '—')}} |
+| Median $Q(0.50)$ | {{try(quantile(d, 0.50), '—')}} | {{try(quantile(fitted, 0.50), '—')}} |
+| 95th Percentile $Q(0.95)$ | {{try(quantile(d, 0.95), '—')}} | {{try(quantile(fitted, 0.95), '—')}} |
