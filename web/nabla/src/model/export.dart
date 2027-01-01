@@ -265,7 +265,7 @@ ${body.toString().trimRight()}
             : MarkdownParser.slugifyHeading(normalized);
         return '\\hyperref[$target]{$labelLatex}';
       }
-      return '\\href{${escapeLatexText(sanitized.href)}}{$labelLatex}';
+      return '\\href{${_escapeLatexUrl(sanitized.href)}}{$labelLatex}';
     }(),
     MdInlineMath(:final exprText) => () {
       if (exprText.contains(r'\')) return '\$$exprText\$';
@@ -285,6 +285,18 @@ ${body.toString().trimRight()}
     }(),
   };
 
+  static String _escapeLatexUrl(String url) => url.replaceAllMapped(
+    _latexUrlEscapePattern,
+    (m) => switch (m[0]!) {
+      r'\' => r'\%5C',
+      '{' => r'\%7B',
+      '}' => r'\%7D',
+      '#' => r'\#',
+      '%' => r'\%',
+      final ch => ch,
+    },
+  );
+
   static ({bool showCode, bool showOutput}) _mathCellVisibility(MathCell cell) {
     final value = cell.value;
     final hasError = value is ErrorValue;
@@ -297,3 +309,5 @@ ${body.toString().trimRight()}
     );
   }
 }
+
+final RegExp _latexUrlEscapePattern = RegExp(r'[\\{}#%]');
