@@ -116,7 +116,7 @@ final List<Command> linearCommands = [
     name: 'nullSpace',
     category: CommandCategory.linear,
     signature: _matrixSignature,
-    doc: 'Computes a basis for the nullspace (kernel) of a matrix.',
+    doc: 'Computes a basis for the null space (kernel) of a matrix.',
     examples: ['nullSpace([[1, 2], [2, 4]])'],
     run: (args, _) {
       final basis = args.matrix('matrix').nullSpace();
@@ -157,7 +157,7 @@ final List<Command> linearCommands = [
     signature: const FunctionSignature(
       positional: [ParamSpec.positional('size', type: ParamType.integer)],
     ),
-    doc: 'Constructs a size x size symbolic identity matrix.',
+    doc: 'Constructs an n×n symbolic identity matrix.',
     examples: ['identity(3)'],
     run: (args, _) {
       final n = args.integer('size');

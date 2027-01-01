@@ -133,7 +133,11 @@ Expr _inverseFourierTransform(
         [
           for (final (:relation, :expr) in branches)
             (
-              relation: _normalizeNegatedRelation(relation, tVar),
+              relation: _normalizeNegatedRelation(
+                relation,
+                tVar,
+                realAssumptions,
+              ),
               expr: (expr * factor).simplify(assumptions: realAssumptions),
             ),
         ],
@@ -837,8 +841,14 @@ bool _isPositive(Expr expr, DomainOracle oracle) =>
 
 bool _isZero(Expr expr) => expr is Number && expr.isZero;
 
-Relational _normalizeNegatedRelation(Relational rel, Variable tVar) {
-  if (rel.left == -tVar && _isZero(rel.right)) {
+Relational _normalizeNegatedRelation(
+  Relational rel,
+  Variable tVar,
+  Assumptions assumptions,
+) {
+  final left = rel.left.simplify(assumptions: assumptions);
+  final right = rel.right.simplify(assumptions: assumptions);
+  if (left == -tVar) {
     final flipped = switch (rel.op) {
       RelationalOp.lessThan => RelationalOp.greaterThan,
       RelationalOp.lessEqual => RelationalOp.greaterEqual,
@@ -847,7 +857,11 @@ Relational _normalizeNegatedRelation(Relational rel, Variable tVar) {
       RelationalOp.equal => RelationalOp.equal,
       RelationalOp.notEqual => RelationalOp.notEqual,
     };
-    return Relational(flipped, tVar, IntegerNumber.zero);
+    return Relational(
+      flipped,
+      tVar,
+      (-right).simplify(assumptions: assumptions),
+    );
   }
-  return rel;
+  return Relational(rel.op, left, right);
 }

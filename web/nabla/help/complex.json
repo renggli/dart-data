@@ -143,9 +143,9 @@
   },
   {
     "name": "polarCoordinates",
-    "summary": "Converts a complex expression into polar form [r, theta].",
-    "description": "Returns a two-element list containing the modulus r = |z| and principal argument theta = arg(z).",
-    "returns": "Two-element list `[r, theta]`.",
+    "summary": "Converts a complex expression into polar coordinates [radius, angle].",
+    "description": "Returns a two-element list containing the modulus radius = |z| and principal argument angle = arg(z).",
+    "returns": "Two-element list `[radius, angle]`.",
     "parameters": [
       {
         "name": "z",
@@ -169,8 +169,8 @@
   },
   {
     "name": "fromPolar",
-    "summary": "Converts polar coordinates (r, theta) to rectangular form a + b*i.",
-    "description": "Evaluates r * (cos(theta) + i * sin(theta)) and simplifies into Cartesian rectangular form.",
+    "summary": "Converts polar coordinates (radius, angle) to rectangular form a + b*i.",
+    "description": "Evaluates radius * (cos(angle) + i * sin(angle)) and simplifies into Cartesian rectangular form.",
     "returns": "Rectangular complex expression.",
     "parameters": [
       {
@@ -191,7 +191,7 @@
     "examples": [
       {
         "code": "fromPolar(sqrt(2), pi/4)",
-        "explanation": "Converts polarCoordinates (sqrt(2), pi/4) back to 1 + i."
+        "explanation": "Converts polar coordinates (sqrt(2), pi/4) back to 1 + i."
       }
     ],
     "related": [

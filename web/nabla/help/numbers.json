@@ -1,7 +1,7 @@
 [
   {
     "name": "approximate",
-    "summary": "Evaluates an expression numerically to floating-point precision.",
+    "summary": "Evaluates an expression numerically to floating-point precision, optionally rounded to significant digits.",
     "description": "Converts exact symbolic constants, fractions, radicals, and special functions into IEEE-754 floating-point values.",
     "returns": "Floating-point `RealNumber` or complex numeric expression.",
     "parameters": [
@@ -23,15 +23,15 @@
     "examples": [
       {
         "code": "approximate(pi)",
-        "explanation": "Evaluates pi numerically to 3.1415926536."
+        "explanation": "Evaluates pi to IEEE-754 floating-point precision (~3.1416)."
       },
       {
         "code": "approximate(sqrt(2))",
-        "explanation": "Evaluates sqrt(2) numerically to 1.4142135624."
+        "explanation": "Evaluates sqrt(2) numerically (~1.4142)."
       },
       {
-        "code": "approximate(sqrt(2), digits: 5)",
-        "explanation": "Evaluates sqrt(2) rounded to 5 significant digits (1.4142)."
+        "code": "approximate(sqrt(2), digits: 3)",
+        "explanation": "Evaluates sqrt(2) rounded to 3 significant digits (1.41)."
       }
     ],
     "related": [
@@ -459,8 +459,8 @@
   {
     "name": "linearSpaced",
     "summary": "Generates evenly spaced numbers over start..end.",
-    "description": "Creates a vector of n linearly spaced floating-point grid samples spanning start to end inclusive.",
-    "returns": "Numeric `Vector` of length `n`.",
+    "description": "Creates a vector of `count` linearly spaced floating-point grid samples spanning start to end inclusive.",
+    "returns": "Numeric `Vector` of length `count`.",
     "parameters": [
       {
         "name": "range",
@@ -475,7 +475,7 @@
         "required": false,
         "type": "integer",
         "default": "50",
-        "description": "Number of sample points (n >= 1)."
+        "description": "Number of sample points (count >= 1)."
       }
     ],
     "examples": [

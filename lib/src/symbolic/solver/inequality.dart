@@ -36,13 +36,25 @@ List<VariableBounds> _solveInequality(
   String variable, {
   required Assumptions assumptions,
 }) {
-  final realAssumptions = assumptions.withReal(variable);
+  final realAssumptions = assumptions.isReal(variable)
+      ? assumptions
+      : assumptions.withReal(variable);
+  final rootAssumptions = assumptions.without(variable).withReal(variable);
   final oracle = DomainOracle(realAssumptions);
+  final domainIntervals = _domainIntervalsFromAssumptions(
+    variable,
+    relation,
+    assumptions,
+    rootAssumptions,
+    oracle,
+    realAssumptions,
+  );
+  if (domainIntervals.isEmpty) return const [];
+
   final op = relation.op;
   final diff = (relation.left - relation.right).simplify(
     assumptions: realAssumptions,
   );
-  final existingBounds = assumptions.boundsOf(variable);
 
   // Constant relation independent of [variable].
   if (!diff.dependsOn(variable)) {
@@ -52,7 +64,7 @@ List<VariableBounds> _solveInequality(
         'Cannot determine truth value of constant relation $relation.',
       );
     }
-    return _satisfiesOp(op, sign) ? [existingBounds] : const [];
+    return _satisfiesOp(op, sign) ? domainIntervals : const [];
   }
 
   // Parametric linear fast path when the leading coefficient has a known sign.
@@ -83,7 +95,12 @@ List<VariableBounds> _solveInequality(
           VariableBounds(lower: bound),
         ],
       };
-      return _intersectWithBounds(raw, existingBounds, oracle, realAssumptions);
+      return _intersectIntervalLists(
+        raw,
+        domainIntervals,
+        oracle,
+        realAssumptions,
+      );
     }
   }
 
@@ -93,13 +110,6 @@ List<VariableBounds> _solveInequality(
       .simplify(assumptions: realAssumptions);
   final (numExpr, denExpr) = splitNumeratorDenominator(combined);
 
-  final rootAssumptions = realAssumptions.copyWith(
-    bounds: {variable: VariableBounds.unbounded},
-    relations: [
-      for (final r in realAssumptions.relations)
-        if (!r.dependsOn(variable)) r,
-    ],
-  );
   final candidateExprs = <Expr>[
     ...solveEquation(diff, variable, assumptions: rootAssumptions),
     ...solveEquation(numExpr, variable, assumptions: rootAssumptions),
@@ -271,12 +281,114 @@ List<VariableBounds> _solveInequality(
     intervals.add(VariableBounds(lower: curLower, lowerInclusive: curLowerInc));
   }
 
-  return _intersectWithBounds(
+  return _intersectIntervalLists(
     intervals,
-    existingBounds,
+    domainIntervals,
     oracle,
     realAssumptions,
   );
+}
+
+List<VariableBounds> _domainIntervalsFromAssumptions(
+  String variable,
+  Relational relation,
+  Assumptions assumptions,
+  Assumptions rootAssumptions,
+  DomainOracle oracle,
+  Assumptions realAssumptions,
+) {
+  var intervals = <VariableBounds>[assumptions.boundsOf(variable)];
+
+  if (assumptions.isPositive(variable)) {
+    intervals = _intersectWithBounds(
+      intervals,
+      VariableBounds(lower: IntegerNumber.zero),
+      oracle,
+      realAssumptions,
+    );
+  } else if (assumptions.isNonNegative(variable)) {
+    intervals = _intersectWithBounds(
+      intervals,
+      VariableBounds(lower: IntegerNumber.zero, lowerInclusive: true),
+      oracle,
+      realAssumptions,
+    );
+  }
+
+  if (assumptions.isNegative(variable)) {
+    intervals = _intersectWithBounds(
+      intervals,
+      VariableBounds(upper: IntegerNumber.zero),
+      oracle,
+      realAssumptions,
+    );
+  } else if (assumptions.isNonPositive(variable)) {
+    intervals = _intersectWithBounds(
+      intervals,
+      VariableBounds(upper: IntegerNumber.zero, upperInclusive: true),
+      oracle,
+      realAssumptions,
+    );
+  }
+
+  if (assumptions.isNonZero(variable) &&
+      !assumptions.isPositive(variable) &&
+      !assumptions.isNegative(variable)) {
+    intervals = _intersectIntervalLists(
+      intervals,
+      [
+        VariableBounds(upper: IntegerNumber.zero),
+        VariableBounds(lower: IntegerNumber.zero),
+      ],
+      oracle,
+      realAssumptions,
+    );
+  }
+
+  for (final rel in assumptions.relations) {
+    if (intervals.isEmpty) break;
+    if (!rel.dependsOn(variable)) continue;
+    final relFree = rel.freeVariables;
+    if (relFree.any(
+      (v) => v != variable && !relation.freeVariables.contains(v),
+    )) {
+      continue;
+    }
+    try {
+      final relIntervals = _solveInequality(
+        rel,
+        variable,
+        assumptions: rootAssumptions,
+      );
+      intervals = _intersectIntervalLists(
+        intervals,
+        relIntervals,
+        oracle,
+        realAssumptions,
+      );
+    } on UnsupportedError {
+      // Ignore indeterminate relational assumptions.
+    }
+  }
+
+  return intervals;
+}
+
+List<VariableBounds> _intersectIntervalLists(
+  List<VariableBounds> left,
+  List<VariableBounds> right,
+  DomainOracle oracle,
+  Assumptions assumptions,
+) {
+  if (left.isEmpty || right.isEmpty) return const [];
+  if (right.length == 1) {
+    return _intersectWithBounds(left, right.first, oracle, assumptions);
+  }
+  final out = <VariableBounds>[];
+  for (final mask in right) {
+    out.addAll(_intersectWithBounds(left, mask, oracle, assumptions));
+  }
+  return out;
 }
 
 List<Expr> _collectDomainBoundaries(

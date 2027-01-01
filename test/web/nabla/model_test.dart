@@ -1021,5 +1021,242 @@ autoSimplify: false
       check(examples.first.file).equals('notebooks/demo.md');
       check(examples.first.presentation).isTrue;
     });
+
+    test('covers frontmatter copyWith/hashCode, YAML unescape/fallbacks, tombstones, and applyCellProgress', () {
+      final fm = const NotebookFrontmatter().copyWith(
+        title: 'T',
+        description: 'D',
+        author: 'A',
+      );
+      check(fm.title).equals('T');
+      check(fm.description).equals('D');
+      check(fm.author).equals('A');
+      check(fm.hashCode).equals(
+        const NotebookFrontmatter(
+          title: 'T',
+          description: 'D',
+          author: 'A',
+        ).hashCode,
+      );
+
+      // Unknown frontmatter enum values + escaped double-quoted & single-quoted strings
+      const mdWithEscapes =
+          '---\n'
+          'title: "Line1\\nLine2\\r\\t\\\\\\x"\n'
+          "author: 'O''Brien'\n"
+          'mode: bogus\n'
+          'width: bogus\n'
+          'domain: bogus\n'
+          'complexDisplay: bogus\n'
+          '---\n\n'
+          'Hello\n';
+      final parsed = NotebookDocument()..loadFromMarkdown(mdWithEscapes);
+      check(parsed.frontmatter.title).equals('Line1\nLine2\r\t\\\\x');
+      check(parsed.frontmatter.author).equals("O'Brien");
+      check(parsed.frontmatter.mode).equals(NotebookMode.notebook);
+      check(parsed.frontmatter.width).equals(NotebookWidth.editorial);
+      check(parsed.environment.settings.domain).equals(VariableDomain.complex);
+      check(parsed.environment.settings.complexDisplay)
+          .equals(ComplexDisplayMode.rectangular);
+
+      // No-op markDependentsStale when nothing changed
+      parsed.markDependentsStale();
+
+      // Tombstones serialize & restore in toJson/loadFromJson + applyCellProgress on MarkdownCell
+      final doc = NotebookDocument();
+      final mCell = doc.insertMathCell('a := 42')
+        ..value = ExprValue(IntegerNumber.of(42));
+      doc.insertMathCell('r[${mCell.id}] + 1').referencedResults = {mCell.id};
+      final mdCell = doc.insertMarkdownCell('Old');
+      doc.deleteCell(mCell.uid);
+      final json = doc.toJson();
+      final restored = NotebookDocument()..loadFromJson(json);
+      check(restored.lookupResult(mCell.id))
+          .equals(ExprValue(IntegerNumber.of(42)));
+      restored.applyCellProgress(
+        MarkdownCell(uid: mdCell.uid, source: 'Updated').toJson(),
+      );
+      check((restored.cellByUid(mdCell.uid)! as MarkdownCell).source)
+          .equals('Updated');
+    });
+
+    test('covers CalcValue equality, IntervalSet point formatting, valueToExprList, and serialization edge cases', () {
+      // IntervalSetValue point formatting (lo == hi inclusive)
+      final ptIv = IntervalSetValue('x', [
+        VariableBounds(
+          lower: IntegerNumber.of(3),
+          lowerInclusive: true,
+          upper: IntegerNumber.of(3),
+          upperInclusive: true,
+        ),
+      ]);
+      check(ptIv.toMathMl()).contains('<mo>=</mo>');
+      check(ptIv.toLatex()).equals('x = 3');
+
+      // PlotLayerValue, ControlGroupValue, ErrorValue equality
+      final layerVal = PlotLayerValue(
+        PlotLayer(
+          kind: PlotLayerKind.curve,
+          distribution: DistributionValue(DistributionKind.normal, [
+            ExprValue(IntegerNumber.zero),
+            ExprValue(IntegerNumber.one),
+          ]),
+          density: true,
+        ),
+      );
+      check(layerVal == PlotLayerValue(layerVal.layer)).isTrue;
+      check(valueFromJson(valueToJson(layerVal))).equals(layerVal);
+
+      const ctrl1 = SliderValue(
+        key: 'k',
+        min: 0,
+        max: 1,
+        step: 0.1,
+        defaultValue: 0.5,
+        value: 0.5,
+      );
+      const grpA = ControlGroupValue([ctrl1]);
+      const grpB = ControlGroupValue([ctrl1]);
+      check(grpA == grpB).isTrue;
+
+      const errA = ErrorValue('msg', offset: 1, suggestion: 'fix', source: 's');
+      const errB = ErrorValue('msg', offset: 1, suggestion: 'fix', source: 's');
+      check(errA == errB).isTrue;
+      check(valueFromJson(valueToJson(errA))).equals(errA);
+
+      // valueToExprList with ListValue of ExprValue
+      check(
+        valueToExprList(
+          ListValue([
+            ExprValue(IntegerNumber.one),
+            ExprValue(IntegerNumber.two),
+          ]),
+        ),
+      ).deepEquals([IntegerNumber.one, IntegerNumber.two]);
+
+      // Unknown PlotKind defaults to function2d; unknown CalcValue type & bad expr throw
+      final plotFallback = valueFromJson({
+        'type': 'plot',
+        'plotKind': 'bogusKind',
+        'expressions': <Object?>[],
+        'variable': 'x',
+        'minX': -1.0,
+        'maxX': 1.0,
+      }) as PlotValue;
+      check(plotFallback.plotKind).equals(PlotKind.function2d);
+      check(() => valueFromJson({'type': 'bogusType'}))
+          .throws<FormatException>();
+      check(
+        () => valueFromJson({
+          'type': 'expr',
+          'expr': {'k': 'bogus'},
+        }),
+      ).throws<FormatException>();
+      check(
+        () => valueFromJson({
+          'type': 'series',
+          'variable': 'x',
+          'point': 0,
+          'order': 'x',
+          'coefficients': <String, Object?>{},
+        }),
+      ).throws<FormatException>();
+      final psWithExprOrder = valueFromJson({
+        'type': 'series',
+        'variable': 'x',
+        'point': 0,
+        'order': '1 + 2',
+        'coefficients': <String, Object?>{},
+      });
+      check(psWithExprOrder).isA<SeriesValue>();
+    });
+
+    test('renders PlotSvg edge cases (step fill, discontinuity fill, log clamp, labeled markers, flat bounds, empty 3D)', () {
+      final eval = NablaEvaluator();
+
+      // Step curve with fill + discontinuity with fill + log scale clamping non-positive x
+      final stepFill =
+          eval
+                  .evaluate(
+                    "plot([layer(PoissonDistribution(3), curve: 'cdf', fill: true), layer(1 / x, fill: true)], x, x: -2..5)",
+                  )
+                  .value
+              as PlotValue;
+      check(renderPlotToSvg(stepFill)).contains('<svg');
+
+      final logClamp =
+          eval.evaluate("plot(x^2, x, x: -2..5, xScale: 'log')").value
+              as PlotValue;
+      check(renderPlotToSvg(logClamp)).contains('<svg');
+
+      // Labeled point markers via extrema(...)
+      final extPlot =
+          eval
+                  .evaluate(
+                    'plot([x^3 - 3*x, markers(extrema(x^3 - 3*x, x))], x, x: -3..3)',
+                  )
+                  .value
+              as PlotValue;
+      check(renderPlotToSvg(extPlot)).contains('<text');
+
+      // Flat y bounds (constant function) + single-point scatter (degenerate x/y bounds)
+      final flatPlot = eval.evaluate('plot(5, x, x: 0..2)').value as PlotValue;
+      check(renderPlotToSvg(flatPlot)).contains('<svg');
+      final singleScatter =
+          eval.evaluate('scatter([2], [3])').value as PlotValue;
+      check(renderPlotToSvg(singleScatter)).contains('<svg');
+
+      // Empty 2D plot & empty 3D plot (NaN everywhere)
+      const empty2d = PlotValue(
+        plotKind: PlotKind.function2d,
+        expressions: [],
+        variable: 'x',
+        minX: -1,
+        maxX: 1,
+      );
+      check(renderPlotToSvg(empty2d)).contains('<svg');
+      final empty3d =
+          eval
+                  .evaluate(
+                    'plot3D(sqrt(-x^2 - y^2 - 1), x, y, x: -1..1, y: -1..1, grid: 12)',
+                  )
+                  .value
+              as PlotValue;
+      check(renderPlotToSvg(empty3d)).contains('</svg>');
+
+      // Heatmap with custom gridSize and inferred second variable
+      final hm = eval.evaluate('heatmap(a + b, grid: 20)').value as PlotValue;
+      check(renderPlotToSvg(hm)).contains('<svg');
+
+      // Discrete distribution plotted on explicit positive domain
+      final discreteRange =
+          eval.evaluate('plot(BinomialDistribution(5, 0.5), x: 1..4)').value
+              as PlotValue;
+      check(renderPlotToSvg(discreteRange)).contains('<svg');
+
+      // ControlGroupValue hashCode and NotebookFrontmatter copyWith default fallbacks
+      const cg1 = ControlGroupValue([
+        SliderValue(
+          key: 'a',
+          label: 'a',
+          min: 0,
+          max: 10,
+          step: 1,
+          value: 2,
+          defaultValue: 2,
+        ),
+        ToggleValue(key: 'b', label: 'b', value: true, defaultValue: true),
+      ]);
+      final cg2 = ControlGroupValue(cg1.controls);
+      check(cg1.hashCode).equals(cg2.hashCode);
+      final fmDefault = const NotebookFrontmatter(
+        title: 'Title',
+        description: 'Desc',
+        author: 'Author',
+      ).copyWith();
+      check(fmDefault.title).equals('Title');
+      check(fmDefault.description).equals('Desc');
+      check(fmDefault.author).equals('Author');
+    });
   });
 }

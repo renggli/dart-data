@@ -1,8 +1,8 @@
 [
   {
     "name": "plot",
-    "summary": "Plots one or more expressions or univariate probability distributions over a 1D interval.",
-    "description": "Renders an interactive 2D plot with zoom, pan, hover inspection, discontinuity handling, optional logarithmic axes, and automatic support bounds when given probability distributions.",
+    "summary": "Plots expressions, composable plot layers, or univariate/multivariate probability distributions.",
+    "description": "Renders an interactive 2D plot with zoom, pan, hover inspection, discontinuity handling, optional logarithmic axes, multi-layer composition (`layer`, `markers`, `verticalLine`, `horizontalLine`), dual Y-axes, and automatic support bounds for probability distributions (or a density heatmap for multivariate distributions).",
     "returns": "Interactive 2D `PlotValue`.",
     "parameters": [
       {
@@ -10,7 +10,7 @@
         "kind": "positional",
         "required": true,
         "type": "any",
-        "description": "Single expression, list of expressions, univariate distribution, or list of continuous distributions."
+        "description": "Single expression, list of expressions, composable layers (`layer`, `markers`, `verticalLine`, `horizontalLine`), probability distribution, or list of distributions."
       },
       {
         "name": "variable",
@@ -110,6 +110,7 @@
       }
     ],
     "related": [
+      "layer",
       "plotParametric",
       "plotPolar",
       "plot3D",
@@ -149,7 +150,7 @@
         "kind": "named",
         "required": false,
         "type": "range",
-        "default": "0..6.283185307179586",
+        "default": "0..2*pi",
         "description": "Parameter range `t0..t1` (defaults to `0..2*pi`)."
       },
       {
@@ -192,8 +193,8 @@
   },
   {
     "name": "plot3D",
-    "summary": "Plots a 3D surface z = f(x, y).",
-    "description": "Renders an interactive WebGL 3D height-colored surface over a rectangular (x, y) grid with orbit/zoom camera controls.",
+    "summary": "Plots a 3D surface z = f(x, y) or a 3D multivariate distribution density.",
+    "description": "Renders an interactive WebGL 3D height-colored surface over a rectangular (x, y) grid with orbit/zoom camera controls, accepting scalar expressions or multivariate probability distributions directly.",
     "returns": "Interactive 3D surface `PlotValue`.",
     "parameters": [
       {
@@ -598,8 +599,8 @@
   },
   {
     "name": "heatmap",
-    "summary": "Plots a 2D scalar heatmap z = f(x, y).",
-    "description": "Maps scalar field values over a 2D (x, y) grid to a continuous perceptually uniform color scale.",
+    "summary": "Plots a 2D scalar heatmap z = f(x, y) or a multivariate distribution density heatmap.",
+    "description": "Maps scalar field values or multivariate probability densities over a 2D (x, y) grid to a continuous perceptually uniform color scale.",
     "returns": "Interactive 2D heatmap `PlotValue`.",
     "parameters": [
       {
@@ -806,7 +807,7 @@
         "kind": "named",
         "required": false,
         "type": "range",
-        "default": "0..6.283185307179586",
+        "default": "0..2*pi",
         "description": "Angle range `theta0..theta1` (defaults to `0..2*pi`)."
       },
       {
@@ -845,7 +846,7 @@
   },
   {
     "name": "scatter",
-    "summary": "Plots a 2D scatter plot of (x[i], y[i]) points.",
+    "summary": "Plots a 2D scatter plot of (x[i], y[i]) points or a list/matrix of 2D point vectors.",
     "description": "Displays discrete paired numerical observations as markers with optional logarithmic horizontal or vertical axes.",
     "returns": "Interactive 2D scatter `PlotValue`.",
     "parameters": [
@@ -925,8 +926,8 @@
   },
   {
     "name": "histogram",
-    "summary": "Plots a frequency histogram of a numeric vector or list.",
-    "description": "Bins numerical observations into equal-width intervals and displays empirical counts, pairing directly with sample(...) outputs.",
+    "summary": "Plots a frequency or probability density histogram of a numeric vector or list.",
+    "description": "Bins numerical observations into equal-width intervals and displays empirical counts (or normalized density when `density: true`), pairing directly with `sample(...)` outputs.",
     "returns": "Interactive 2D histogram `PlotValue`.",
     "parameters": [
       {
@@ -1098,7 +1099,7 @@
         "kind": "named",
         "required": false,
         "type": "number",
-        "default": "2.0",
+        "default": "2",
         "description": "Stroke width in pixels."
       },
       {

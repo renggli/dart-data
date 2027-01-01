@@ -364,8 +364,8 @@
     ],
     "examples": [
       {
-        "code": "bytecode(sin(x)^2 + cos(x)^2, [x])",
-        "explanation": "Displays the compiled bytecode register program for the expression."
+        "code": "bytecode((x^2 + 1) * sin(x^2 + 1), [x])",
+        "explanation": "Displays the compiled bytecode register program with CSE sharing for the expression."
       }
     ],
     "related": [

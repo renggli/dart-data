@@ -2,7 +2,7 @@
   {
     "name": "simplify",
     "summary": "Simplifies an expression algebraically under optional domain assumptions.",
-    "description": "Combines like terms and exponents, cancels rational factors, extracts integer radicals, and applies trigonometric/logarithmic identities respecting session or explicit domain assumptions.",
+    "description": "Combines like terms and exponents, extracts integer radicals, and applies algebraic, trigonometric, and logarithmic identities respecting session or explicit domain assumptions (use `cancel` for polynomial GCD cancellation in rational fractions).",
     "returns": "Simplified symbolic expression.",
     "parameters": [
       {
@@ -35,8 +35,8 @@
     ],
     "examples": [
       {
-        "code": "simplify((x^2 - 1)/(x - 1))",
-        "explanation": "Cancels the common linear factor (x - 1) to obtain x + 1."
+        "code": "simplify(sqrt(12) + sqrt(27))",
+        "explanation": "Extracts square factors and combines like radicals to obtain 5 * sqrt(3)."
       },
       {
         "code": "simplify(sqrt(x^2), domain: 'positive')",
@@ -157,7 +157,7 @@
     "examples": [
       {
         "code": "solve(x^2 - 5*x + 6 = 0, x)",
-        "explanation": "Solves a quadratic equation, returning [2, 3]."
+        "explanation": "Solves a quadratic equation, returning roots 3 and 2."
       },
       {
         "code": "solve(x^2 - 4 < 0, x)",
@@ -576,9 +576,9 @@
   },
   {
     "name": "rootSum",
-    "summary": "Represents or evaluates the sum of body over all complex roots of polynomial(variable) = 0.",
-    "description": "Constructs a symbolic RootSum(P, t, f(t)) representing Σ_{P(t)=0} f(t), automatically evaluating symmetric sums of polynomial powers via Newton's identities when possible.",
-    "returns": "Evaluated expression or canonical `RootSum` node.",
+    "summary": "Represents the symbolic sum of body over all complex roots of polynomial(variable) = 0.",
+    "description": "Constructs a symbolic RootSum(P, t, f(t)) representing Σ_{P(t)=0} f(t), supporting symbolic differentiation and numerical evaluation via `approximate(...)`.",
+    "returns": "Canonical `RootSum` symbolic node.",
     "parameters": [
       {
         "name": "polynomial",
@@ -605,7 +605,11 @@
     "examples": [
       {
         "code": "rootSum(t^2 - 2, t, t^2)",
-        "explanation": "Evaluates the sum of squares of roots of t^2 - 2 = 0, giving 4."
+        "explanation": "Represents the sum of squares of the roots of t^2 - 2 = 0 (evaluates to 4 under approximate)."
+      },
+      {
+        "code": "approximate(rootSum(t^2 - 2, t, t^2))",
+        "explanation": "Numerically sums t^2 over the roots of t^2 - 2 = 0, yielding 4."
       },
       {
         "code": "rootSum(t^3 + t + 1, t, t * ln(x - t))",

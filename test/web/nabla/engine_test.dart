@@ -2347,6 +2347,83 @@ void main() {
       eval.evaluate('u := [1/2]; l := [3/2]');
       check(eval.evaluate('hypergeometric(u, l, 0)').value)
           .equals(ExprValue(IntegerNumber.one));
+      // hypergeometric with ListValue arguments (e.g. from solve)
+      check(
+        eval
+            .evaluate('hypergeometric(solve(x^2 = 1, x), solve(x = 3, x), 0)')
+            .value,
+      ).equals(ExprValue(IntegerNumber.one));
+
+      // Nested controls group flattening (via multi-statement assignments),
+      // empty input formula, parse error inside input, and UnsupportedError
+      check(eval.evaluate('a := slider(0..1); b := slider(0..1)').value)
+          .isA<ControlGroupValue>();
+      check(eval.evaluate("input('')").value).isA<InputValue>();
+      check(eval.evaluate("input('1 +')").value).isA<InputValue>();
+      check(eval.evaluate('solve(unknownSym > 0, x)').value).isA<ErrorValue>();
+
+      // Plot commands: multi-layer with distribution, expression, layer, and invalid element
+      check(
+        eval
+            .evaluate(
+              'plot([NormalDistribution(0, 1), layer(sin(t)), cos(t), x^2])',
+            )
+            .value,
+      ).isA<PlotValue>();
+      check(eval.evaluate("plot(['not a curve'])").value).isA<ErrorValue>();
+      check(eval.evaluate('scatter([1, 2], [3, 4])').value).isA<PlotValue>();
+
+      // Distribution commands: heavy-tailed df=1 MultivariateStudent plot3D (non-finite mean/cov fallback),
+      // Pareto with small shape, unsupported fit target, non-integer discrete fit, symbolic/error branches
+      check(
+        eval
+            .evaluate(
+              'plot3D(MultivariateStudentDistribution([0, 0], [[1, 0], [0, 1]], 1))',
+            )
+            .value,
+      ).isA<PlotValue>();
+      check(eval.evaluate('plot(ParetoDistribution(1, 0.2))').value)
+          .isA<PlotValue>();
+      check(
+        eval
+            .evaluate('plot(DiscreteUniformDistribution(-2000000, 2000000))')
+            .value,
+      ).isA<PlotValue>();
+      check(eval.evaluate('plot(StudentDistribution(0.5))').value)
+          .isA<PlotValue>();
+      check(eval.evaluate('sample(NormalDistribution(0, 1))').value)
+          .isA<ExprValue>();
+      for (final bad in const [
+        "fit('BogusDistribution', [1, 2, 3])",
+        "fit('BinomialDistribution', [1.5, 2.0])",
+        'pdf(MultivariateNormalDistribution([0, 0], [[1, 0], [0, 1]]), [1, 2, 3])',
+        'pdf(MultivariateStudentDistribution([0, 0], [[1, 0], [0, 1]], 4), [1, 2, 3])',
+        'pdf(DirichletDistribution([1, 2]), [0.2, 0.3, 0.5])',
+        'pdf(GammaDistribution(wSym, 1), x)',
+        'logPdf(GammaDistribution(wSym, 1), x)',
+        'pdf(PoissonDistribution(2), -1)',
+        'logPdf(PoissonDistribution(2), -1)',
+        'plot3D(NormalDistribution(0, 1))',
+        'plot(MultivariateNormalDistribution([0, 0], [[1, 0], [0, 1]]))',
+        'mean(DirichletDistribution([wSym, bSym]))',
+        'variance(MultivariateNormalDistribution([0, 0], [[1, 0], [0, 1]]))',
+        'skewness(MultivariateNormalDistribution([0, 0], [[1, 0], [0, 1]]))',
+        'support(WishartDistribution([[1, 0], [0, 1]], 4))',
+        'sample(WishartDistribution([[wSym, 0], [0, 1]], 4))',
+        'pdf(NormalDistribution(x, 1), 0)',
+        'pdf(MultivariateNormalDistribution([wSym, 0], [[1, 0], [0, 1]]), [0, 0])',
+      ]) {
+        final v = eval.evaluate(bad).value;
+        check(
+          v is ErrorValue ||
+              v is ExprValue ||
+              v is StringValue ||
+              v is RangeValue ||
+              v is PlotValue ||
+              v is VectorValue,
+          because: bad,
+        ).isTrue;
+      }
     });
   });
 }

@@ -244,7 +244,7 @@ final List<Command> calculusCommands = [
     name: 'sum',
     category: CommandCategory.calculus,
     signature: _indexedRangeSignature,
-    doc: 'Evaluates a symbolic summation over `start..end`.',
+    doc: 'Evaluates a symbolic summation over start..end.',
     examples: ['sum(k^2, k, 1..n)'],
     run: (args, ctx) {
       final expr = args.expr('expression');
@@ -261,7 +261,7 @@ final List<Command> calculusCommands = [
     name: 'product',
     category: CommandCategory.calculus,
     signature: _indexedRangeSignature,
-    doc: 'Represents or evaluates a symbolic product over `start..end`.',
+    doc: 'Represents or evaluates a symbolic product over start..end.',
     examples: ['product(k, k, 1..n)'],
     run: (args, ctx) {
       final expr = args.expr('expression');

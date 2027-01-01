@@ -121,7 +121,7 @@ final List<Command> plotCommands = [
       ],
       named: [_range2PiParam, _titleParam, _heightParam, _gridBoolParam],
     ),
-    doc: 'Plots a 2D parametric curve `(x(t), y(t))`.',
+    doc: 'Plots a 2D parametric curve (x(t), y(t)).',
     examples: ['plotParametric(cos(t), sin(t), t, range: 0..2*pi)'],
     run: (args, _) {
       final xExpr = args.expr('x');
@@ -147,7 +147,7 @@ final List<Command> plotCommands = [
         _heightParam,
       ],
     ),
-    doc: 'Plots a 3D surface `z = f(x, y)` or a 3D multivariate distribution density.',
+    doc: 'Plots a 3D surface z = f(x, y) or a 3D multivariate distribution density.',
     examples: ['plot3D(sin(x) * cos(y), x, y, x: -pi..pi, y: -pi..pi)'],
     appliesTo: (v) =>
         (v is ExprValue && v.expr.freeVariables.length == 2) ||
@@ -182,7 +182,7 @@ final List<Command> plotCommands = [
         _heightParam,
       ],
     ),
-    doc: 'Renders a 2D domain-coloring plot of a complex function `f(z)` (hue = phase angle, brightness = modulus, contours = powers of 2).',
+    doc: 'Renders a 2D domain-coloring plot of a complex function f(z) (hue = phase angle, brightness = modulus, contours = powers of 2).',
     examples: [
       'plotComplex((z^2 - 1)/(z + 2), z, real: -3..3, imaginary: -3..3)',
     ],
@@ -204,7 +204,7 @@ final List<Command> plotCommands = [
         _heightParam,
       ],
     ),
-    doc: 'Renders a 3D analytic landscape of `|f(z)|` colored by `arg(f(z))`.',
+    doc: 'Renders a 3D analytic landscape of |f(z)| colored by arg(f(z)).',
     examples: ['plotComplex3D(1/(z^2 + 1), z, real: -2..2, imaginary: -2..2)'],
     run: (args, _) => _buildComplexPlot(args, kind: PlotKind.complex3d),
   ),
@@ -239,7 +239,7 @@ final List<Command> plotCommands = [
         _gridBoolParam,
       ],
     ),
-    doc: 'Numerically solves and plots `dy/dt = expression(t, y)` over `range: t0..t1` from `y(t0) = initialValue`.',
+    doc: 'Numerically solves and plots dy/dt = expression(t, y) over range: t0..t1 from y(t0) = initialValue.',
     examples: ['plotOde(-y, y, t, initialValue: 1, range: 0..5)'],
     run: (args, _) {
       var rhs = args.expr('expression');
@@ -321,7 +321,7 @@ final List<Command> plotCommands = [
         _heightParam,
       ],
     ),
-    doc: 'Plots a 2D vector field `(vx(x, y), vy(x, y))`.',
+    doc: 'Plots a 2D vector field (vx(x, y), vy(x, y)).',
     examples: ['plotVectorField(-y, x, x, y, x: -3..3, y: -3..3)'],
     run: (args, _) => _buildGrid2DPlot(
       args,
@@ -348,7 +348,7 @@ final List<Command> plotCommands = [
         _heightParam,
       ],
     ),
-    doc: 'Plots a 2D scalar heatmap `z = f(x, y)` or a multivariate distribution density heatmap.',
+    doc: 'Plots a 2D scalar heatmap z = f(x, y) or a multivariate distribution density heatmap.',
     examples: ['heatmap(sin(x)*cos(y), x, y, x: -pi..pi, y: -pi..pi)'],
     run: (args, _) => _runSurfaceOrHeatmap(
       args,
@@ -391,7 +391,7 @@ final List<Command> plotCommands = [
         _heightParam,
       ],
     ),
-    doc: 'Plots a 3D vector field `(vx, vy, vz)`.',
+    doc: 'Plots a 3D vector field (vx, vy, vz).',
     examples: [
       'plotVectorField3D(-y, x, z, x, y, z, x: -2..2, y: -2..2, z: -2..2)',
     ],
@@ -443,7 +443,7 @@ final List<Command> plotCommands = [
       ],
       named: [_range2PiParam, _titleParam, _heightParam, _gridBoolParam],
     ),
-    doc: 'Plots a polar curve `r = radius(theta)`.',
+    doc: 'Plots a polar curve r = radius(theta).',
     examples: ['plotPolar(1 + cos(theta), theta, range: 0..2*pi)'],
     run: (args, _) {
       final rExpr = args.expr('radius');
@@ -471,7 +471,7 @@ final List<Command> plotCommands = [
         _yScaleParam,
       ],
     ),
-    doc: 'Plots a 2D scatter plot of `(x[i], y[i])` points or a list/matrix of 2D point vectors.',
+    doc: 'Plots a 2D scatter plot of (x[i], y[i]) points or a list/matrix of 2D point vectors.',
     examples: ['scatter([1, 2, 3, 4], [1, 4, 9, 16])'],
     run: (args, _) {
       final rawXs = args.raw('x')! as CalcValue;
@@ -646,7 +646,7 @@ final List<Command> plotCommands = [
         ParamSpec.named('density', type: ParamType.boolean, defaultValue: true),
       ],
     ),
-    doc: 'Creates a composable 2D plot layer from an expression, distribution, or sample vector for use inside `plot([...])`.',
+    doc: 'Creates a composable 2D plot layer from an expression, distribution, or sample vector for use inside plot([...]).',
     examples: [
       "plot([layer(sin(x), label: 'sin(x)', fill: true), layer(cos(x), label: 'cos(x)', dashed: true, visible: false)], x, x: -pi..pi)",
     ],
@@ -739,7 +739,7 @@ final List<Command> plotCommands = [
         ParamSpec.named('visible', type: ParamType.boolean, defaultValue: true),
       ],
     ),
-    doc: 'Creates an annotated point-marker layer from `[[x, y], ...]` pairs, `(x, y)` vectors, or `extrema(...)` output for use inside `plot([...])`.',
+    doc: 'Creates an annotated point-marker layer from [[x, y], ...] pairs, (x, y) vectors, or extrema(...) output for use inside plot([...]).',
     examples: [
       "plot([x^2 - 1, markers([[-1, 0], [1, 0]], label: 'Roots')], x, x: -3..3)",
     ],
@@ -826,7 +826,7 @@ final List<Command> plotCommands = [
       positional: [ParamSpec.positional('x', type: ParamType.any)],
       named: _refLineNamedParams,
     ),
-    doc: 'Creates a vertical reference line `x = value` for use inside `plot([...])`.',
+    doc: 'Creates a vertical reference line x = value for use inside plot([...]).',
     examples: ["plot([sin(x), verticalLine(pi/2, label: 'π/2')], x, x: 0..pi)"],
     run: (args, _) => _buildRefLine(args, 'x', PlotLayerKind.verticalLine),
   ),
@@ -837,7 +837,7 @@ final List<Command> plotCommands = [
       positional: [ParamSpec.positional('y', type: ParamType.any)],
       named: _refLineNamedParams,
     ),
-    doc: 'Creates a horizontal reference line `y = value` for use inside `plot([...])`.',
+    doc: 'Creates a horizontal reference line y = value for use inside plot([...]).',
     examples: [
       "plot([exp(-x), horizontalLine(0.5, label: 'half')], x, x: 0..4)",
     ],
@@ -1460,7 +1460,7 @@ const _rangeImaginaryParam = ParamSpec.named(
 const _range2PiParam = ParamSpec.named(
   'range',
   type: ParamType.range,
-  defaultValue: NumericRange(0.0, 6.283185307179586),
+  defaultValue: NumericRange(0.0, 6.283185307179586, label: '0..2*pi'),
 );
 const _refLineNamedParams = [
   ParamSpec.named('label', type: ParamType.string),

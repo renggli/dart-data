@@ -410,5 +410,135 @@ void main() {
       ).isTrue;
       check(catalog.search('zzz_no_such_entry')).isEmpty;
     });
+
+    test('validates prose formatting across all help entries, guide, and text docs', () {
+      final catalog = _loadCatalogFromDisk();
+
+      void checkProse(String text, String label, {bool allowBackticks = true}) {
+        final trimmed = text.trim();
+        check(trimmed, because: '$label must not be empty').isNotEmpty;
+        check(
+          trimmed.contains('  '),
+          because: '$label must not contain double spaces: "$trimmed"',
+        ).isFalse;
+        final backtickCount = '`'.allMatches(trimmed).length;
+        if (!allowBackticks) {
+          check(
+            backtickCount,
+            because: '$label renders plain text and must not contain backticks',
+          ).equals(0);
+        } else {
+          check(
+            backtickCount.isEven,
+            because: '$label has unbalanced backticks: "$trimmed"',
+          ).isTrue;
+        }
+      }
+
+      for (final entry in catalog.entries) {
+        checkProse(
+          entry.summary,
+          '${entry.name}.summary',
+          allowBackticks: false,
+        );
+        checkProse(entry.description, '${entry.name}.description');
+        checkProse(entry.returns, '${entry.name}.returns');
+        for (final p in entry.parameters) {
+          checkProse(p.description, '${entry.name}.${p.name}.description');
+          if (p.defaultValue != null) {
+            check(
+              p.defaultValue!.endsWith('.0'),
+              because:
+                  '${entry.name}.${p.name} default "${p.defaultValue}" should omit trailing .0',
+            ).isFalse;
+          }
+        }
+        for (final ex in entry.examples) {
+          checkProse(ex.explanation, '${entry.name} example "${ex.code}"');
+        }
+      }
+
+      final guide = catalog.guide!;
+      checkProse(guide.intro, 'guide.intro');
+      for (final cap in guide.capabilities) {
+        checkProse(
+          cap.title,
+          'guide.capabilities.title',
+          allowBackticks: false,
+        );
+        checkProse(cap.description, 'guide.capabilities.${cap.title}');
+      }
+      for (final item in guide.syntax) {
+        checkProse(item.description, 'guide.syntax.${item.code}');
+      }
+      for (final group in guide.shortcutGroups) {
+        checkProse(group.title, 'guide.shortcuts.title', allowBackticks: false);
+        for (final item in group.items) {
+          checkProse(
+            item.description,
+            'guide.shortcuts.${group.title}.${item.description}',
+            allowBackticks: false,
+          );
+        }
+      }
+      for (final starter in guide.starters) {
+        checkProse(
+          starter.title,
+          'guide.starters.title',
+          allowBackticks: false,
+        );
+        checkProse(starter.description, 'guide.starters.${starter.title}');
+      }
+
+      final textGuide = catalog.textGuide!;
+      for (final section in textGuide.sections) {
+        checkProse(section.title, 'text.section.title', allowBackticks: false);
+        for (final item in section.items) {
+          checkProse(item.title, 'text.item.title', allowBackticks: false);
+          checkProse(item.description, 'text.${item.title}.description');
+        }
+      }
+
+      // Command.doc renders as plain text in signature hints, help(), and
+      // offline fallback cards, so it must not contain raw backticks.
+      final registry = CommandRegistry();
+      for (final cmd in registry.all) {
+        checkProse(cmd.doc, 'command ${cmd.name}.doc', allowBackticks: false);
+        for (final p in [...cmd.signature.positional, ...cmd.signature.named]) {
+          if (p.doc.isNotEmpty) {
+            checkProse(
+              p.doc,
+              'command ${cmd.name}.${p.name}.doc',
+              allowBackticks: false,
+            );
+          }
+        }
+        for (final ex in cmd.examples) {
+          final res = NablaEvaluator().evaluate(ex);
+          check(
+            res.value is ErrorValue,
+            because: 'Command ${cmd.name} example "$ex" -> ${res.value}',
+          ).isFalse;
+        }
+      }
+
+      // Symbolic range defaults render concisely instead of raw 2*pi floats.
+      check(catalog.lookup('plotParametric')!.formatSignature())
+          .contains('range: 0..2*pi');
+      check(catalog.lookup('plotPolar')!.formatSignature())
+          .contains('range: 0..2*pi');
+
+      // Spot-check key help examples match their advertised behavior.
+      final simplifyEx = catalog.lookup('simplify')!.examples.first.code;
+      check(NablaEvaluator().evaluate(simplifyEx).value.toString())
+          .equals('5 * sqrt(3)');
+      final bytecodeEx = catalog.lookup('bytecode')!.examples.first.code;
+      final bytecodeOut = NablaEvaluator()
+          .evaluate(bytecodeEx)
+          .value
+          .toString();
+      check(bytecodeOut.contains('Instructions: 0')).isFalse;
+      check(bytecodeOut).contains('Shared (CSE): 1');
+    });
   });
 }

@@ -152,15 +152,12 @@ void main() {
             .simplify(),
       ).equals(IntegerNumber.zero);
 
-      // Phase-shifted frequency modulation exp(i*3*t + 1) * exp(-abs(t)) (stays Mul)
+      // Phase-shifted frequency modulation exp(i*3*t + 1) / (1 + t^2) (stays Mul)
       // and additive product expansion (1 + t) * exp(-t^2).
-      final phaseMod = Expr.parse('exp(i * 3 * t + 1) * exp(-abs(t))')
+      final phaseMod = Expr.parse('exp(i * 3 * t + 1) / (1 + t^2)')
           .fourierTransform('t', 'w');
-      check(
-        (phaseMod - Expr.parse('2 * e / (1 + (w - 3)^2)'))
-            .together()
-            .simplify(),
-      ).equals(IntegerNumber.zero);
+      check((phaseMod - Expr.parse('e * pi * exp(-abs(w - 3))')).simplify())
+          .equals(IntegerNumber.zero);
 
       final expandedProd = Expr.parse('(1 + t) * exp(-t^2)')
           .fourierTransform('t', 'w');
@@ -254,6 +251,14 @@ void main() {
         w,
       ]).inverseFourierTransform('w', 't');
       check(unknownIft.anyNode((n) => n is Integral)).isTrue;
+
+      // Inverse FT of sinc simplifies negated Piecewise relation abs(-t) -> abs(t).
+      final sincIft = Expr.parse('sin(2 * w) / w')
+          .inverseFourierTransform('w', 't');
+      check(sincIft).isA<Piecewise>();
+      final sincPw = sincIft as Piecewise;
+      check(sincPw.branches.first.relation.toString()).equals('abs(t) < 2');
+      check(sincPw.branches.first.expr).equals(FractionNumber.half);
     });
   });
 }

@@ -82,12 +82,16 @@
     ],
     "examples": [
       {
-        "code": "b := input(pi, label: 'value: b')",
+        "code": "b := input(pi, label: 'value b')",
         "explanation": "Creates a formula box prefilled with pi."
       },
       {
         "code": "f := input(sin(x), label: 'formula')",
         "explanation": "Allows editing a symbolic formula live without rewriting cells."
+      },
+      {
+        "code": "f := input((x - 1) * (x + 1), label: 'raw', simplify: false)",
+        "explanation": "Preserves the unexpanded expression without auto-simplifying."
       }
     ],
     "related": [

@@ -1070,10 +1070,7 @@ final class NablaEvaluator implements EvaluatorContext {
       final nextScope = <String, CalcValue>{
         ...localScope,
         for (final p in userFn.params)
-          if (bound.raw(p.name) is CalcValue)
-            p.name: bound.raw(p.name)! as CalcValue
-          else if (bound.raw(p.name) case final raw?)
-            p.name: raw is Expr ? ExprValue(raw) : InfoValue('$raw'),
+          if (bound.raw(p.name) case final CalcValue val) p.name: val,
       };
       return _evalNode(
         userFn.body,
@@ -1159,19 +1156,39 @@ final class NablaEvaluator implements EvaluatorContext {
     if (unwrapped case ExprValue(
       expr: Relational(:final op, :final left, :final right),
     )) {
-      if (op == RelationalOp.equal) return _exprsEqual(left, right);
-      if (op == RelationalOp.notEqual) return !_exprsEqual(left, right);
-      final l = exprToDouble(left);
-      final r = exprToDouble(right);
-      if (l != null && r != null) {
-        return switch (op) {
-          RelationalOp.lessThan => l < r,
-          RelationalOp.lessEqual => l <= r,
-          RelationalOp.greaterThan => l > r,
-          RelationalOp.greaterEqual => l >= r,
-          RelationalOp.equal ||
-          RelationalOp.notEqual => throw StateError('Unreachable'),
-        };
+      switch (op) {
+        case RelationalOp.equal:
+          return _exprsEqual(left, right);
+        case RelationalOp.notEqual:
+          return !_exprsEqual(left, right);
+        case RelationalOp.lessThan:
+          if ((exprToDouble(left), exprToDouble(right)) case (
+            final l?,
+            final r?,
+          )) {
+            return l < r;
+          }
+        case RelationalOp.lessEqual:
+          if ((exprToDouble(left), exprToDouble(right)) case (
+            final l?,
+            final r?,
+          )) {
+            return l <= r;
+          }
+        case RelationalOp.greaterThan:
+          if ((exprToDouble(left), exprToDouble(right)) case (
+            final l?,
+            final r?,
+          )) {
+            return l > r;
+          }
+        case RelationalOp.greaterEqual:
+          if ((exprToDouble(left), exprToDouble(right)) case (
+            final l?,
+            final r?,
+          )) {
+            return l >= r;
+          }
       }
     }
     throw ArgumentBindingException(

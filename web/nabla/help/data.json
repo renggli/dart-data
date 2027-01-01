@@ -97,7 +97,7 @@
   },
   {
     "name": "head",
-    "summary": "Returns the first n rows of a table.",
+    "summary": "Returns the first rows of a table.",
     "description": "Slices the leading rows of a DataFrame for quick inspection.",
     "returns": "Sliced `TableValue`.",
     "parameters": [
@@ -131,7 +131,7 @@
   },
   {
     "name": "tail",
-    "summary": "Returns the last n rows of a table.",
+    "summary": "Returns the last rows of a table.",
     "description": "Slices the trailing rows of a DataFrame for quick inspection.",
     "returns": "Sliced `TableValue`.",
     "parameters": [

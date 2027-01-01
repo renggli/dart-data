@@ -12,7 +12,7 @@
       "id": "calculus",
       "label": "Calculus",
       "file": "help/calculus.json",
-      "description": "Differentiation, symbolic integration, Taylor/Laurent series, limits, sums, ODEs, Laplace transforms, and vector calculus."
+      "description": "Differentiation, symbolic integration, power/Puiseux series, limits, sums, ODEs, Laplace & Fourier transforms, extrema, and vector calculus."
     },
     {
       "id": "distributions",
@@ -24,7 +24,7 @@
       "id": "plot",
       "label": "Plotting",
       "file": "help/plot.json",
-      "description": "Interactive 2D/3D plots, parametric & polar curves, vector fields, heatmaps, ODE trajectories, complex domain coloring, scatter plots, and histograms."
+      "description": "Interactive 2D/3D plots, composable layers, parametric & polar curves, vector fields, heatmaps, ODE trajectories, complex domain coloring, scatter plots, and histograms."
     },
     {
       "id": "interactive",
@@ -72,7 +72,7 @@
       "id": "session",
       "label": "Session",
       "file": "help/session.json",
-      "description": "Variable domain assumptions, session inspection, cleanup, and inline command lookup."
+      "description": "Session inspection, variable assumptions, lazy control flow, LaTeX/MathML formatting, bytecode disassembly, and inline command lookup."
     },
     {
       "id": "elementary",

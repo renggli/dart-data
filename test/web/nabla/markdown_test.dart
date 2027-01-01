@@ -1961,6 +1961,29 @@ diff(sin(x), x)
       check(html).contains('<code class="nb-math-fallback">1 + +</code>');
       check(html).contains('title="broken"');
       check(html).contains('{{bad}}');
+
+      // Multi-line paragraph, heading with inline math & interpolation, LaTeX
+      // normalization (\displaystyle, \{ \}, \mathrm, \ , relational <=/>=/!=)
+      final blocks = MarkdownParser.parseBlocks(
+        '# Heading \$x^2\$ {{a}}\n\n'
+        'Line one\nLine two\n1. ordered item\n\n'
+        '\$\$\\displaystyle \\mathrm{sin}\\, x \\{a + b\\} <= 1\$\$\n\n'
+        '\$\$\\text{f} != 0\$\$\n',
+      );
+      check(blocks.length).isGreaterOrEqual(4);
+      final plain = MarkdownParser.plainTextOf(
+        (blocks.first as MdHeading).inlines,
+      );
+      check(plain).contains('x^2');
+      check(plain).contains('a');
+      final latexHtml = MarkdownRenderer.renderToHtml(
+        '\$\$\\displaystyle \\mathrm{x}\\; + \\{1 + 2\\} <= 5\$\$\n\n'
+        '\$\$\\text{a}\\ b >= 0\$\$\n\n'
+        '\$\$\\sin x != 1\$\$\n\n'
+        '\$\$\\frac{d}{dx} x^2\$\$',
+        doc,
+      );
+      check(latexHtml).contains('<math');
     });
 
     test(

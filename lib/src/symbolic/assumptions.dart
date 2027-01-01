@@ -273,8 +273,63 @@ final class Assumptions {
       _withPropertyMask(name, _kPropNonZero);
 
   /// Returns a new [Assumptions] marking [name] as real-valued (`∈ R`).
-  Assumptions withReal(String name) =>
-      _withPropertyMask(name, _kPropReal, domain: VariableDomain.real);
+  ///
+  /// Preserves narrower real domains ([VariableDomain.positive],
+  /// [VariableDomain.integer]) already recorded for [name].
+  Assumptions withReal(String name) {
+    final existingDomain = domains[name];
+    final nextDomain =
+        existingDomain == VariableDomain.positive ||
+            existingDomain == VariableDomain.integer
+        ? existingDomain!
+        : VariableDomain.real;
+    final nextMask = ((_properties[name] ?? 0) & ~_kPropComplex) | _kPropReal;
+    return Assumptions._(
+      Map<String, VariableDomain>.unmodifiable({...domains, name: nextDomain}),
+      defaultDomain,
+      bounds,
+      Map<String, int>.unmodifiable({..._properties, name: nextMask}),
+      relations,
+    );
+  }
+
+  /// Returns a new [Assumptions] with all explicit domain, interval bound,
+  /// property, and relational constraints mentioning [name] removed.
+  ///
+  /// Preserves [defaultDomain] and all constraints on other variables.
+  Assumptions without(String name) {
+    final nextDomains = domains.containsKey(name)
+        ? Map<String, VariableDomain>.unmodifiable({
+            for (final entry in domains.entries)
+              if (entry.key != name) entry.key: entry.value,
+          })
+        : domains;
+    final nextBounds = bounds.containsKey(name)
+        ? Map<String, VariableBounds>.unmodifiable({
+            for (final entry in bounds.entries)
+              if (entry.key != name) entry.key: entry.value,
+          })
+        : bounds;
+    final nextProperties = _properties.containsKey(name)
+        ? Map<String, int>.unmodifiable({
+            for (final entry in _properties.entries)
+              if (entry.key != name) entry.key: entry.value,
+          })
+        : _properties;
+    final nextRelations = relations.any((r) => r.dependsOn(name))
+        ? List<Relational>.unmodifiable([
+            for (final r in relations)
+              if (!r.dependsOn(name)) r,
+          ])
+        : relations;
+    return Assumptions._(
+      nextDomains,
+      defaultDomain,
+      nextBounds,
+      nextProperties,
+      nextRelations,
+    );
+  }
 
   /// Returns a new [Assumptions] marking [name] as complex-valued (`∈ C`).
   Assumptions withComplex(String name) =>

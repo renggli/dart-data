@@ -17,7 +17,7 @@ final List<Command> numbersCommands = [
       named: [ParamSpec.named('digits', type: ParamType.integer)],
     ),
     doc: 'Evaluates an expression numerically to floating-point precision, optionally rounded to significant digits.',
-    examples: ['approximate(pi)', 'approximate(sqrt(2), digits: 5)'],
+    examples: ['approximate(pi)', 'approximate(sqrt(2), digits: 3)'],
     chipLabel: 'Approximate',
     appliesTo: (v) => v is ExprValue && v.isExact,
     buildChipCall: (input, _) => 'approximate($input)',
@@ -178,7 +178,7 @@ final List<Command> numbersCommands = [
         ParamSpec.optional('count', type: ParamType.integer, defaultValue: 50),
       ],
     ),
-    doc: 'Generates evenly spaced numbers over `start..end`.',
+    doc: 'Generates evenly spaced numbers over start..end.',
     examples: ['linearSpaced(0..1, 5)', 'linearSpaced(-pi..pi, 11)'],
     run: (args, _) {
       final range = args.numericRange('range', requireOrdered: false);

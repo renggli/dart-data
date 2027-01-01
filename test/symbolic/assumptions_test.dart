@@ -301,5 +301,36 @@ void main() {
         ).equals('(-oo, 1]');
       },
     );
+
+    test('without strips all explicit constraints on a variable while preserving others', () {
+      const x = Variable('x');
+      const y = Variable('y');
+      final full = Assumptions.none
+          .withPositive('x')
+          .withBounds('x', lower: IntegerNumber.one, upper: IntegerNumber.of(5))
+          .withRelation(Relational.greaterThan(x, IntegerNumber.two))
+          .withPositive('y')
+          .withRelation(Relational.greaterThan(y, IntegerNumber.one));
+
+      final stripped = full.without('x');
+      check(stripped.domainOf('x')).equals(VariableDomain.unknown);
+      check(stripped.isPositive('x')).isFalse;
+      check(stripped.isReal('x')).isFalse;
+      check(stripped.boundsOf('x')).equals(VariableBounds.unbounded);
+      check(stripped.relations.length).equals(1);
+      check(stripped.isPositive('y')).isTrue;
+
+      // withReal preserves narrower real domains and clears complex property.
+      final keptPositive = Assumptions.none.withPositive('x').withReal('x');
+      check(keptPositive.domainOf('x')).equals(VariableDomain.positive);
+      check(keptPositive.isPositive('x')).isTrue;
+
+      final overriddenComplex = Assumptions.none.withComplex('x').withReal('x');
+      check(overriddenComplex.domainOf('x')).equals(VariableDomain.real);
+      check(overriddenComplex.isReal('x')).isTrue;
+
+      // without on an absent variable leaves assumptions equivalent.
+      check(Assumptions.none.without('z')).equals(Assumptions.none);
+    });
   });
 }

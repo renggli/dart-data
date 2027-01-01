@@ -226,8 +226,8 @@
   },
   {
     "name": "ChiSquaredDistribution",
-    "summary": "Creates a Chi-squared distribution χ²(dof) with dof > 0.",
-    "description": "Sum of squares of dof independent standard normal variables; equivalent to GammaDistribution(dof / 2, 2).",
+    "summary": "Creates a Chi-squared distribution χ²(k) with degrees of freedom k > 0.",
+    "description": "Sum of squares of k independent standard normal variables; equivalent to GammaDistribution(k / 2, 2).",
     "returns": "`DistributionValue`.",
     "parameters": [
       {
@@ -256,8 +256,8 @@
   },
   {
     "name": "StudentDistribution",
-    "summary": "Creates Student's t-distribution with dof > 0 degrees of freedom.",
-    "description": "Heavy-tailed symmetric distribution arising in small-sample inference for normal means, approaching NormalDistribution(0, 1) as dof → ∞.",
+    "summary": "Creates Student's t-distribution with degrees of freedom ν > 0.",
+    "description": "Heavy-tailed symmetric distribution arising in small-sample inference for normal means, approaching NormalDistribution(0, 1) as ν → ∞.",
     "returns": "`DistributionValue`.",
     "parameters": [
       {
@@ -547,8 +547,8 @@
   },
   {
     "name": "DegenerateDistribution",
-    "summary": "Creates a Degenerate point-mass distribution concentrated at k.",
-    "description": "Deterministic distribution placing probability mass 1 at the single real value k with variance 0.",
+    "summary": "Creates a Degenerate point-mass distribution concentrated at value.",
+    "description": "Deterministic distribution placing probability mass 1 at the single real location `value` with variance 0.",
     "returns": "`DistributionValue`.",
     "parameters": [
       {
@@ -556,7 +556,7 @@
         "kind": "positional",
         "required": false,
         "type": "expr",
-        "description": "Point mass location k (defaults to 0)."
+        "description": "Point mass location (defaults to 0)."
       }
     ],
     "examples": [
@@ -877,7 +877,7 @@
   {
     "name": "MultivariateNormalDistribution",
     "summary": "Creates a Multivariate Normal distribution N(mean, covariance).",
-    "description": "Joint Gaussian distribution in R^p parameterized by mean vector μ and symmetric positive-definite covariance matrix Σ. Passing a symbolic point `[x, y]` to `pdf` yields the exact multivariable Gaussian density for `plot3D`, `heatmap`, and `gradient`.",
+    "description": "Joint Gaussian distribution in ℝ^p parameterized by mean vector μ and symmetric positive-definite covariance matrix Σ. Passing a symbolic point `[x, y]` to `pdf` yields the exact multivariable Gaussian density for `plot3D`, `heatmap`, and `gradient`.",
     "returns": "`DistributionValue`.",
     "parameters": [
       {
@@ -915,8 +915,8 @@
   },
   {
     "name": "MultivariateStudentDistribution",
-    "summary": "Creates a Multivariate Student's t-distribution with location, SPD shape matrix, and dof > 0.",
-    "description": "Heavy-tailed elliptical distribution in R^p generalizing StudentDistribution(dof), supporting symbolic joint densities via `pdf(dist, [x, y])`.",
+    "summary": "Creates a Multivariate Student's t-distribution with location, SPD shape matrix, and degrees of freedom ν > 0.",
+    "description": "Heavy-tailed elliptical distribution in ℝ^p generalizing StudentDistribution(ν), supporting symbolic joint densities via `pdf(d, [x, y])`.",
     "returns": "`DistributionValue`.",
     "parameters": [
       {
@@ -1026,8 +1026,8 @@
   },
   {
     "name": "WishartDistribution",
-    "summary": "Creates a Wishart distribution W_p(scale, dof) over symmetric positive-definite matrices.",
-    "description": "Matrix-valued distribution of sample covariance matrices with mean dof * scale, supporting density evaluation on SPD matrices and Bartlett sampling.",
+    "summary": "Creates a Wishart distribution W_p(scale, ν) over symmetric positive-definite matrices.",
+    "description": "Matrix-valued distribution of sample covariance matrices with mean ν * scale, supporting density evaluation on SPD matrices and Bartlett sampling.",
     "returns": "`DistributionValue`.",
     "parameters": [
       {

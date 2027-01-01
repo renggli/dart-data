@@ -161,19 +161,74 @@ final class RightSidebar {
 
     final intro = createDiv(className: 'nb-guide-intro')
       ..innerHTML = _formatInlineCode(
-        guide?.intro ?? 'An interactive, reactive mathematics notebook powered by `package:data`. Combine live symbolic computation, probability distributions, interactive plots, and linked Markdown prose in one document.',
+        guide?.intro ?? 'Nabla is an interactive, reactive mathematics notebook powered by `package:data`. Everything runs locally in your browser — combine live symbolic computation, probability distributions, interactive plots, and linked Markdown prose in one document.',
       ).toJS;
     _guidePane.append(intro);
 
     final cards = createDiv(className: 'nb-guide-cards');
 
-    // 1. Notebook Syntax (open by default)
+    // 1. Capabilities (immediately follows intro text, collapsed by default)
+    final capabilities =
+        guide?.capabilities ??
+        const [
+          (
+            title: 'Symbolic algebra & calculus',
+            description: 'Simplify, factor, differentiate, integrate, expand power/Puiseux series, compute limits and Laplace/Fourier transforms, and solve algebraic equations, inequalities, and ODEs.',
+          ),
+          (
+            title: 'Probability distributions',
+            description: 'Construct all 30 continuous, discrete, and multivariate distributions (`NormalDistribution`, `BinomialDistribution`, `MultivariateNormalDistribution`, ...) and compose `pdf`/`cdf` directly with `diff`, `integrate`, `limit`, `plot`, `sample`, and `fit`.',
+          ),
+          (
+            title: 'Reactive cells & controls',
+            description: 'Bind variables with `:=`, index vectors/tables via `v[0]` or `df[\'col\']`, reference outputs via `r[1]`, and add `slider(...)`, `input(...)`, `toggle(...)`, or `select(...)` controls.',
+          ),
+          (
+            title: 'Interactive & multi-layer plots',
+            description: 'Compose multi-layer 2D plots (`layer`, `markers`, `verticalLine`, `horizontalLine`, dual Y-axes, clickable legend toggles), 3D surfaces, all 30 distributions (including 2-simplex & Wishart), polar curves, density histograms, heatmaps, vector fields, ODEs (`radau5`), and complex domain colorings.',
+          ),
+          (
+            title: 'Linear algebra, stats & DataFrames',
+            description: 'Run `svd`/`qr`/`lu`/`cholesky`/`expm`, `fft`/`ifft`/`psd`, `mean`/`standardDeviation`/`correlation`/`tTest`/`linearRegression`, and import CSV/TSV files into DataFrame tables with `describe`, `sortBy`, and `groupBy`.',
+          ),
+          (
+            title: 'Markdown, links & live math',
+            description: 'Mix formatted prose with internal section/cell links (`[Section](#heading)`, `[r[1]](#r1)`), external links, inline `\$...\$` and display `\$\$...\$\$` math, and live `{{r[1]}}` or `{{expr}}` interpolations.',
+          ),
+          (
+            title: 'Local files, sharing & export',
+            description: 'Notebooks auto-save locally in IndexedDB, share via compact `#nb=` Markdown URLs, and export to `.md`, `.json`, standalone `.html` (with inline SVG plots), or compilable `.tex`.',
+          ),
+        ];
+    final capBody = createDiv(className: 'nb-guide-cap-list');
+    for (final cap in capabilities) {
+      capBody.append(
+        createDiv(className: 'nb-guide-cap-item')
+          ..innerHTML =
+              '<div class="nb-help-item-title">${escapeHtml(cap.title)}</div>'
+                      '<div class="nb-help-doc">${_formatInlineCode(cap.description)}</div>'
+                  .toJS,
+      );
+    }
+    cards.append(
+      _buildGuideCard(
+        title: 'Capabilities',
+        subtitle: 'Algebra, calculus, distributions, plots, stats, DataFrames, export',
+        body: capBody,
+      ),
+    );
+
+    // 2. Notebook syntax (collapsed by default)
     final syntaxItems =
         guide?.syntax ??
         const [
           (
             code: 'a := expr',
-            description: 'Bind a variable (use `=` inside equations).',
+            description: 'Bind a variable (use `=` for symbolic equations, `==` / `!=` for value equality).',
+          ),
+          (
+            code: 'and, or, not',
+            description: 'Short-circuiting boolean operators (`if`, `match`, `try` evaluate branches lazily).',
           ),
           (
             code: 'f(x, [a = 1], {k: 2}) := ...',
@@ -222,22 +277,27 @@ final class RightSidebar {
     cards.append(
       _buildGuideCard(
         title: 'Notebook syntax',
-        subtitle:
-            'Assignments, functions, ranges, indexing, cell refs, constants',
+        subtitle: 'Assignments, operators, functions, ranges, indexing, cell refs, constants',
         body: syntaxBody,
-        open: true,
         extraClass: 'nb-help-syntax-card',
       ),
     );
 
-    // 2. Keyboard shortcuts (open by default, grouped)
+    // 3. Keyboard shortcuts (collapsed by default, grouped)
     final shortcutGroups =
         guide?.shortcutGroups ??
         const [
           (
             title: 'Evaluate',
             items: [
-              (keys: ['Shift', 'Enter'], description: 'Evaluate active cell'),
+              (
+                keys: ['Shift', 'Enter'],
+                description: 'Evaluate active cell & advance',
+              ),
+              (
+                keys: ['Cmd/Ctrl', 'Enter'],
+                description: 'Evaluate active cell in place',
+              ),
               (keys: ['Alt', 'Enter'], description: 'Evaluate numerically'),
             ],
           ),
@@ -298,11 +358,10 @@ final class RightSidebar {
         title: 'Keyboard shortcuts',
         subtitle: 'Evaluation, cells, navigation, and workspace actions',
         body: shortcutsBody,
-        open: true,
       ),
     );
 
-    // 3. Try It (open by default when starters exist)
+    // 4. Try it (collapsed by default when starters exist)
     final starters = guide?.starters;
     if (starters != null && starters.isNotEmpty) {
       final exRow = createDiv(className: 'nb-help-examples');
@@ -312,7 +371,8 @@ final class RightSidebar {
             createDiv(className: 'nb-help-item-title', text: starter.title),
           )
           ..append(
-            createDiv(className: 'nb-help-doc', text: starter.description),
+            createDiv(className: 'nb-help-doc')
+              ..innerHTML = _formatInlineCode(starter.description).toJS,
           );
         final previewHtml = [
           for (final cell in starter.cells)
@@ -351,46 +411,9 @@ final class RightSidebar {
           title: 'Try it',
           subtitle: 'Click any recipe to insert and run it in your notebook',
           body: exRow,
-          open: true,
         ),
       );
     }
-
-    // 4. Capabilities (collapsed by default to keep actionable reference visible)
-    final capabilities =
-        guide?.capabilities ??
-        const [
-          (
-            title: 'Symbolic algebra & calculus',
-            description: 'Simplify, factor, differentiate, integrate, expand Taylor series, and solve algebraic or differential equations.',
-          ),
-          (
-            title: 'Probability distributions',
-            description: 'Construct continuous, discrete, and multivariate distributions and compose `pdf`/`cdf` with `diff`, `integrate`, `limit`, `plot`, `sample`, and `fit`.',
-          ),
-          (
-            title: 'Reactive cells & interactive plots',
-            description: 'Bind variables with `:=`, add `slider`/`input`/`toggle`/`select` controls, and plot 2D/3D surfaces, vector fields, ODEs, and domain colorings.',
-          ),
-        ];
-    final capBody = createDiv(className: 'nb-guide-cap-list');
-    for (final cap in capabilities) {
-      capBody.append(
-        createDiv(className: 'nb-guide-cap-item')
-          ..innerHTML =
-              '<div class="nb-help-item-title">${escapeHtml(cap.title)}</div>'
-                      '<div class="nb-help-doc">${_formatInlineCode(cap.description)}</div>'
-                  .toJS,
-      );
-    }
-    cards.append(
-      _buildGuideCard(
-        title: 'Capabilities',
-        subtitle: 'Algebra, calculus, distributions, plots, stats, DataFrames, export',
-        body: capBody,
-        open: false,
-      ),
-    );
 
     _guidePane.append(cards);
   }
@@ -399,7 +422,7 @@ final class RightSidebar {
     required String title,
     required String subtitle,
     required web.HTMLElement body,
-    required bool open,
+    bool open = false,
     String? extraClass,
   }) {
     final cls = extraClass == null

@@ -36,7 +36,7 @@ final List<Command> numericCommands = [
         ),
       ],
     ),
-    doc: 'Computes a definite integral numerically over `start..end`.',
+    doc: 'Computes a definite integral numerically over start..end.',
     examples: ['numericIntegrate(exp(-x^2), x, 0..1)'],
     run: (args, _) {
       final expr = args.expr('expression');

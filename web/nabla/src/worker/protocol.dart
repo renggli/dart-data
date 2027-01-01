@@ -815,8 +815,6 @@ final class WorkerDispatcher {
         extraChangedResults: {existing.id},
         assumptionsChanged: assumptionsChanged,
       );
-    } else if (converted is MarkdownCell) {
-      _refreshMarkdownCell(converted);
     }
     return {'convertedUid': converted?.uid, ..._snapshotPayload()};
   }

@@ -223,5 +223,154 @@ void main() {
       // Non-compilable expression (uninterpreted symbol) falls back to substitute.
       check(rel('x^2 + f(0) > 0').solveInequality('x')).isEmpty;
     });
+
+    test(
+      'enforces sign, domain, non-zero, and relational assumptions on variable',
+      () {
+        // Positive/negative/non-negative/non-positive assumptions restrict solution intervals.
+        check(
+          rel('x^2 - 4 <= 0').solveInequality(
+            'x',
+            assumptions: Assumptions.none.withPositive('x'),
+          ),
+        ).deepEquals([
+          VariableBounds(
+            lower: IntegerNumber.zero,
+            lowerInclusive: false,
+            upper: IntegerNumber.two,
+            upperInclusive: true,
+          ),
+        ]);
+        check(
+          rel('x^2 - 4 <= 0').solveInequality(
+            'x',
+            assumptions: Assumptions.none.withNegative('x'),
+          ),
+        ).deepEquals([
+          VariableBounds(
+            lower: IntegerNumber.of(-2),
+            lowerInclusive: true,
+            upper: IntegerNumber.zero,
+            upperInclusive: false,
+          ),
+        ]);
+        check(
+          rel('x^2 - 4 <= 0').solveInequality(
+            'x',
+            assumptions: Assumptions.none.withNonNegative('x'),
+          ),
+        ).deepEquals([
+          VariableBounds(
+            lower: IntegerNumber.zero,
+            lowerInclusive: true,
+            upper: IntegerNumber.two,
+            upperInclusive: true,
+          ),
+        ]);
+        check(
+          rel('x^2 - 4 <= 0').solveInequality(
+            'x',
+            assumptions: Assumptions.none.withNonPositive('x'),
+          ),
+        ).deepEquals([
+          VariableBounds(
+            lower: IntegerNumber.of(-2),
+            lowerInclusive: true,
+            upper: IntegerNumber.zero,
+            upperInclusive: true,
+          ),
+        ]);
+        check(
+          rel('x^2 - 4 <= 0').solveInequality(
+            'x',
+            assumptions: Assumptions.none.withNonZero('x'),
+          ),
+        ).deepEquals([
+          VariableBounds(
+            lower: IntegerNumber.of(-2),
+            lowerInclusive: true,
+            upper: IntegerNumber.zero,
+            upperInclusive: false,
+          ),
+          VariableBounds(
+            lower: IntegerNumber.zero,
+            lowerInclusive: false,
+            upper: IntegerNumber.two,
+            upperInclusive: true,
+          ),
+        ]);
+
+        // Default positive domain applies to target variable as well.
+        check(
+          rel('x^2 - 4 <= 0')
+              .solveInequality('x', assumptions: Assumptions.positive),
+        ).deepEquals([
+          VariableBounds(
+            lower: IntegerNumber.zero,
+            lowerInclusive: false,
+            upper: IntegerNumber.two,
+            upperInclusive: true,
+          ),
+        ]);
+
+        // abs(x) - 2 <= 0 with x > 0 simplifies abs(x) -> x and intersects with (0, oo).
+        check(
+          rel('abs(x) - 2 <= 0').solveInequality(
+            'x',
+            assumptions: Assumptions.none.withPositive('x'),
+          ),
+        ).deepEquals([
+          VariableBounds(
+            lower: IntegerNumber.zero,
+            lowerInclusive: false,
+            upper: IntegerNumber.two,
+            upperInclusive: true,
+          ),
+        ]);
+
+        // Negative root close to zero must not be dropped before interval sampling.
+        check(
+          rel('x^2 - 1/100 >= 0').solveInequality(
+            'x',
+            assumptions: Assumptions.none.withPositive('x'),
+          ),
+        ).deepEquals([
+          VariableBounds(lower: Expr.parse('1/10'), lowerInclusive: true),
+        ]);
+
+        // Relational assumptions on variable restrict solution intervals.
+        check(
+          rel('x^2 - 4 <= 0').solveInequality(
+            'x',
+            assumptions: Assumptions.none.withRelation(rel('x > 1')),
+          ),
+        ).deepEquals([
+          VariableBounds(
+            lower: IntegerNumber.one,
+            lowerInclusive: false,
+            upper: IntegerNumber.two,
+            upperInclusive: true,
+          ),
+        ]);
+
+        // Constant true relation returns the assumed domain intervals.
+        check(
+          rel('1 < 2').solveInequality(
+            'x',
+            assumptions: Assumptions.none.withPositive('x'),
+          ),
+        ).deepEquals([
+          VariableBounds(lower: IntegerNumber.zero, lowerInclusive: false),
+        ]);
+
+        // Contradictory assumptions yield no solutions.
+        check(
+          rel('x^2 - 4 <= 0').solveInequality(
+            'x',
+            assumptions: Assumptions.none.withPositive('x').withNegative('x'),
+          ),
+        ).isEmpty;
+      },
+    );
   });
 }

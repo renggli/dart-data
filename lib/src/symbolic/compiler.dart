@@ -53,12 +53,12 @@ extension CompilerExtension on Expr {
   /// final y = f(3.0); // 10.0
   /// ```
   double Function(double x) toFunction1D(
-    String varName, {
+    String variable, {
     bool optimize = true,
     Assumptions assumptions = Assumptions.none,
   }) {
     final evaluator = toBytecode(
-      variables: [varName],
+      variables: [variable],
       optimize: optimize,
       assumptions: assumptions,
     )..checkRealSupported();

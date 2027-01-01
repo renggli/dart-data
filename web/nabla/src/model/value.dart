@@ -448,14 +448,15 @@ final class IntervalSetValue extends CalcValue {
 
 /// Lightweight compile-time range specification for parameter defaults.
 final class NumericRange {
-  const new(this.start, this.end);
+  const new(this.start, this.end, {this.label});
 
   final double start;
   final double end;
+  final String? label;
 
   @override
   String toString() =>
-      '${PlotValue.formatBound(start)}..${PlotValue.formatBound(end)}';
+      label ?? '${PlotValue.formatBound(start)}..${PlotValue.formatBound(end)}';
 }
 
 /// Truncated formal series value wrapping [PuiseuxSeries] (power, Laurent,
@@ -1494,9 +1495,7 @@ double? exprToDouble(Expr expr, {bool allowInfinite = false}) {
   return switch (approx) {
     RealNumber(:final value) =>
       value.isFinite || (allowInfinite && value.isInfinite) ? value : null,
-    IntegerNumber(:final value) => value.toDouble(),
-    FractionNumber(:final numerator, :final denominator) =>
-      numerator.toDouble() / denominator.toDouble(),
+    RealNumeric() => approx.toDouble(),
     _ => null,
   };
 }

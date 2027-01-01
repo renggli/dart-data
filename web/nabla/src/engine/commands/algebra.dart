@@ -22,7 +22,7 @@ final List<Command> algebraCommands = [
     ),
     doc: 'Simplifies an expression algebraically under optional domain assumptions.',
     examples: [
-      'simplify((x^2 - 1)/(x - 1))',
+      'simplify(sqrt(12) + sqrt(27))',
       "simplify(sqrt(x^2), domain: 'positive')",
     ],
     chipLabel: 'Simplify',
@@ -116,7 +116,7 @@ final List<Command> algebraCommands = [
       variadic: true,
       variadicType: ParamType.equation,
     ),
-    doc: 'Substitutes variables using `variable = value` equations.',
+    doc: 'Substitutes variables using variable = value equations.',
     examples: ['substitute(x^2 + y, x = 3, y = 1)'],
     run: (args, ctx) {
       var expr = args.expr('expression');
@@ -337,7 +337,7 @@ final List<Command> algebraCommands = [
         ParamSpec.positional('body'),
       ],
     ),
-    doc: 'Represents or evaluates the sum of body over all complex roots of polynomial(variable) = 0.',
+    doc: 'Represents the symbolic sum of body over all complex roots of polynomial(variable) = 0.',
     examples: [
       'rootSum(t^2 - 2, t, t^2)',
       'rootSum(t^3 + t + 1, t, t * ln(x - t))',

@@ -6,7 +6,7 @@
         {
           "title": "Inline math",
           "syntax": "$sin(x)^2 + cos(x)^2 = 1$",
-          "description": "Renders inline MathML parsed with symbolic syntax or common LaTeX commands (\\frac, \\sqrt, Greek letters).",
+          "description": "Renders inline MathML parsed with symbolic syntax or common LaTeX commands (`\\frac`, `\\sqrt`, Greek letters).",
           "snippet": "By Pythagoras, $sin(x)^2 + cos(x)^2 = 1$ for all real $x$."
         },
         {
@@ -18,7 +18,7 @@
         {
           "title": "Live cell output",
           "syntax": "{{r[1]}}",
-          "description": "Embeds the evaluated result of cell r[n] inline and updates automatically when upstream cells change.",
+          "description": "Embeds the evaluated result of cell `r[n]` inline and updates automatically when upstream cells change.",
           "snippet": "The evaluated result of cell 1 is {{r[1]}}."
         },
         {
@@ -47,7 +47,7 @@
         {
           "title": "External hyperlink",
           "syntax": "[Label](https://example.com \"Optional title\")",
-          "description": "Opens an external http, https, or mailto link safely in a new browser tab. Supports balanced parentheses in URLs.",
+          "description": "Opens an external `http`, `https`, or `mailto` link safely in a new browser tab. Supports balanced parentheses in URLs.",
           "snippet": "See [Normal distribution](https://en.wikipedia.org/wiki/Normal_distribution \"Wikipedia\") for background."
         },
         {
@@ -99,13 +99,13 @@
         {
           "title": "Tables",
           "syntax": "| Method | Order |\n| --- | --- |\n| RK4 | 4 |",
-          "description": "Pipe-delimited Markdown tables (escape literal pipes as \\|).",
+          "description": "Pipe-delimited Markdown tables (escape literal pipes as `\\|`).",
           "snippet": "| Method | Convergence | Domain |\n| --- | --- | --- |\n| Bisection | Linear | Bracketed |\n| Brent | Superlinear | Bracketed |"
         },
         {
           "title": "Math code block",
           "syntax": "```math [hide-code] [hide-output] [pin]\nsin(x)^2 + cos(x)^2\n```",
-          "description": "Executable math cell block. Optional flags `hide-code` (collapse code at rest), `hide-output` (suppress output at rest), and `pin` (sticky at top while scrolling) apply live across Notebook mode, Presentation mode, and exports, and can be toggled in each cell's overflow menu.",
+          "description": "Renders a syntax-highlighted math code block inside text cells. In `.md` notebook files, fenced `math` blocks define executable math cells with optional `hide-code` (collapse code at rest), `hide-output` (suppress output at rest), and `pin` (sticky at top while scrolling) flags, which can also be toggled in each cell's overflow menu.",
           "snippet": "```math\ntaylor(sin(x), x, order: 7)\n```"
         }
       ]

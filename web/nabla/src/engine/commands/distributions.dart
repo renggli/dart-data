@@ -106,7 +106,7 @@ final List<Command> distributionCommands = [
     name: 'ChiSquaredDistribution',
     category: CommandCategory.distributions,
     signature: _dofSig,
-    doc: 'Creates a Chi-squared distribution χ²(degreesOfFreedom) with degreesOfFreedom > 0.',
+    doc: 'Creates a Chi-squared distribution χ²(k) with degrees of freedom k > 0.',
     examples: [
       'ChiSquaredDistribution(5)',
       'cdf(ChiSquaredDistribution(5), 3)',
@@ -119,7 +119,7 @@ final List<Command> distributionCommands = [
     name: 'StudentDistribution',
     category: CommandCategory.distributions,
     signature: _dofSig,
-    doc: "Creates Student's t-distribution with degreesOfFreedom > 0 degrees of freedom.",
+    doc: "Creates Student's t-distribution with degrees of freedom ν > 0.",
     examples: [
       'StudentDistribution(10)',
       'quantile(StudentDistribution(10), 0.975)',
@@ -295,7 +295,7 @@ final List<Command> distributionCommands = [
         ParamSpec.positional('probability', type: ParamType.expr),
       ],
     ),
-    doc: 'Creates a Negative Binomial distribution (successes before failures) with failures > 0 and probability ∈ (0, 1).',
+    doc: 'Creates a Negative Binomial distribution (successes before r failures) with r > 0 and p ∈ (0, 1).',
     examples: [
       'NegativeBinomialDistribution(5, 0.4)',
       'mean(NegativeBinomialDistribution(5, 0.4))',
@@ -406,7 +406,7 @@ final List<Command> distributionCommands = [
         ParamSpec.positional('degreesOfFreedom', type: ParamType.expr),
       ],
     ),
-    doc: "Creates a Multivariate Student's t-distribution with location, SPD shape matrix, and degreesOfFreedom > 0.",
+    doc: "Creates a Multivariate Student's t-distribution with location, SPD shape matrix, and degrees of freedom ν > 0.",
     examples: [
       'MultivariateStudentDistribution([0, 0], [[1, 0], [0, 1]], 5)',
       'pdf(MultivariateStudentDistribution([0, 0], [[1, 0], [0, 1]], 5), [0, 0])',
@@ -460,7 +460,7 @@ final List<Command> distributionCommands = [
         ParamSpec.positional('degreesOfFreedom', type: ParamType.expr),
       ],
     ),
-    doc: 'Creates a Wishart distribution W_p(scale, degreesOfFreedom) over symmetric positive-definite matrices.',
+    doc: 'Creates a Wishart distribution W_p(scale, ν) over symmetric positive-definite matrices.',
     examples: [
       'WishartDistribution([[1, 0], [0, 1]], 5)',
       'mean(WishartDistribution([[1, 0], [0, 1]], 5))',

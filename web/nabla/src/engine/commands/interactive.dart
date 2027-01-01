@@ -18,7 +18,7 @@ final List<Command> interactiveCommands = [
         ParamSpec.named('label', type: ParamType.string),
       ],
     ),
-    doc: 'Creates an interactive numeric slider over `min..max` whose value updates dependent cells and plots live.',
+    doc: 'Creates an interactive numeric slider over min..max whose value updates dependent cells and plots live.',
     examples: [
       "a := slider(-1..1, default: 0, label: 'value a')",
       "n := slider(1..10, default: 3, step: 1, label: 'order')",
@@ -64,7 +64,7 @@ final List<Command> interactiveCommands = [
     preserveForm: true,
     doc: 'Creates an interactive formula input box whose parsed expression or numeric value updates dependent cells live.',
     examples: [
-      "b := input(pi, label: 'value: b')",
+      "b := input(pi, label: 'value b')",
       "f := input(sin(x), label: 'formula')",
       "f := input((x - 1) * (x + 1), label: 'raw', simplify: false)",
     ],

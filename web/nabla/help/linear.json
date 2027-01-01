@@ -111,8 +111,8 @@
   },
   {
     "name": "characteristicPolynomial",
-    "summary": "Computes the characteristic polynomial determinant(lambda*I - A).",
-    "description": "Computes the monic polynomial p(λ) = determinant(λI - A) whose roots are the eigenvalues of A.",
+    "summary": "Computes the characteristic polynomial det(lambda*I - A).",
+    "description": "Computes the monic polynomial p(λ) = det(λI - A) whose roots are the eigenvalues of A.",
     "returns": "Polynomial expression in `variable`.",
     "parameters": [
       {
@@ -198,7 +198,7 @@
   },
   {
     "name": "nullSpace",
-    "summary": "Computes a basis for the nullSpace (kernel) of a matrix.",
+    "summary": "Computes a basis for the null space (kernel) of a matrix.",
     "description": "Returns a list of linearly independent symbolic vectors spanning {x : A*x = 0}.",
     "returns": "List of basis `Vector`s.",
     "parameters": [
@@ -225,7 +225,7 @@
   {
     "name": "eigenvalues",
     "summary": "Computes the symbolic eigenvalues of a square matrix.",
-    "description": "Finds exact roots of the characteristic polynomial determinant(λI - A) = 0.",
+    "description": "Finds exact roots of the characteristic polynomial det(λI - A) = 0.",
     "returns": "List of symbolic eigenvalue expressions.",
     "parameters": [
       {
@@ -239,7 +239,7 @@
     "examples": [
       {
         "code": "eigenvalues([[2, 1], [1, 2]])",
-        "explanation": "Returns eigenvalues [1, 3]."
+        "explanation": "Returns eigenvalues [3, 1]."
       }
     ],
     "related": [
@@ -266,7 +266,7 @@
     "examples": [
       {
         "code": "eigenvectors([[2, 1], [1, 2]])",
-        "explanation": "Returns orthogonal eigenvectors for eigenvalues 1 and 3."
+        "explanation": "Returns orthogonal eigenvectors for eigenvalues 3 and 1."
       }
     ],
     "related": [
@@ -277,7 +277,7 @@
   },
   {
     "name": "identity",
-    "summary": "Constructs an n x n symbolic identity matrix.",
+    "summary": "Constructs an n×n symbolic identity matrix.",
     "description": "Creates the n×n matrix with 1s on the main diagonal and 0s elsewhere.",
     "returns": "n×n identity `Matrix`.",
     "parameters": [
@@ -304,7 +304,7 @@
   {
     "name": "zeros",
     "summary": "Constructs a zero vector or zero matrix.",
-    "description": "Creates a length-rows zero vector when given one argument, or a rows×columns zero matrix when given two arguments.",
+    "description": "Creates a length-`rows` zero vector when given one argument, or a `rows`×`columns` zero matrix when given two arguments.",
     "returns": "Zero `Vector` or `Matrix`.",
     "parameters": [
       {
@@ -601,7 +601,7 @@
   {
     "name": "expm",
     "summary": "Computes the matrix exponential exp(A).",
-    "description": "Evaluates e^A = ∑ A^k / k! numerically via Padé approximation with scaling and squaring, solving linear ODE systems x' = A*x.",
+    "description": "Evaluates e^A = ∑ A^k / k! numerically via Padé approximation with scaling and squaring, solving linear ODE systems dx/dt = A*x.",
     "returns": "Numeric `Matrix` exp(A).",
     "parameters": [
       {

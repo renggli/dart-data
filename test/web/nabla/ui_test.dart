@@ -1264,6 +1264,24 @@ void main() {
       web.document.body!.append(sidebar.root);
       try {
         final tabs = sidebar.root.querySelectorAll('[role="tab"]');
+        // Guide pane fallback cards are all collapsed by default and start with
+        // Capabilities right after the intro text.
+        final guidePane = sidebar.root.querySelector('.nb-guide-pane')!;
+        check(guidePane.children.item(0)?.className).equals('nb-guide-intro');
+        final guideCards = guidePane.querySelectorAll('details.nb-guide-card');
+        check(guideCards.length).equals(3);
+        check(
+          [
+            for (var i = 0; i < guideCards.length; i++)
+              (guideCards.item(i)! as web.Element)
+                  .querySelector('.nb-guide-card-title')
+                  ?.textContent,
+          ],
+        ).deepEquals(['Capabilities', 'Notebook syntax', 'Keyboard shortcuts']);
+        for (var i = 0; i < guideCards.length; i++) {
+          check((guideCards.item(i)! as web.HTMLDetailsElement).open).isFalse;
+        }
+
         (tabs.item(1)! as web.HTMLButtonElement).click();
         final search =
             sidebar.root.querySelector('input[type="search"]')!
@@ -1419,6 +1437,43 @@ void main() {
             related: ['integrate'],
           ),
         ],
+        guide: const GuideDoc(
+          intro: 'Interactive notebook.',
+          capabilities: [
+            (
+              title: 'Symbolic calculus',
+              description: 'Differentiate and integrate.',
+            ),
+          ],
+          syntax: [(code: 'a := expr', description: 'Bind a variable.')],
+          shortcutGroups: [
+            (
+              title: 'Evaluate',
+              items: [
+                (keys: ['Shift', 'Enter'], description: 'Evaluate cell'),
+              ],
+            ),
+            (
+              title: 'Cells',
+              items: [
+                (keys: ['Alt', '↑ / ↓'], description: 'Navigate cells'),
+              ],
+            ),
+            (
+              title: 'Workspace',
+              items: [
+                (keys: ['Cmd/Ctrl', 'F'], description: 'Find in cells'),
+              ],
+            ),
+          ],
+          starters: [
+            GuideStarterDoc(
+              title: 'Quick integral',
+              description: 'Run `integrate(x^2, x)` symbolically.',
+              cells: [(isMarkdown: false, source: 'integrate(x^2, x)')],
+            ),
+          ],
+        ),
       );
 
       final sidebar = RightSidebar(
@@ -1431,8 +1486,26 @@ void main() {
       );
       web.document.body!.append(sidebar.root);
       try {
-        // Guide pane hosts Notebook syntax, grouped shortcuts, and capabilities.
+        // Guide pane starts with intro followed by Capabilities, and all
+        // expandable cards are collapsed by default.
         final guidePane = sidebar.root.querySelector('.nb-guide-pane')!;
+        check(guidePane.children.item(0)?.className).equals('nb-guide-intro');
+        final guideCards = guidePane.querySelectorAll('details.nb-guide-card');
+        check(guideCards.length).equals(4);
+        check([
+          for (var i = 0; i < guideCards.length; i++)
+            (guideCards.item(i)! as web.Element)
+                .querySelector('.nb-guide-card-title')
+                ?.textContent,
+        ]).deepEquals([
+          'Capabilities',
+          'Notebook syntax',
+          'Keyboard shortcuts',
+          'Try it',
+        ]);
+        for (var i = 0; i < guideCards.length; i++) {
+          check((guideCards.item(i)! as web.HTMLDetailsElement).open).isFalse;
+        }
         final syntaxCard = guidePane.querySelector('.nb-help-syntax-card');
         check(syntaxCard).isNotNull();
         check(syntaxCard!.querySelector('.nb-guide-card-title')?.textContent)
@@ -1442,11 +1515,22 @@ void main() {
             .equals(3);
         check(guidePane.querySelectorAll('.nb-guide-cap-item').length)
             .isGreaterThan(0);
+        check(
+          guidePane
+              .querySelector('.nb-help-starter .nb-help-doc code')
+              ?.textContent,
+        ).equals('integrate(x^2, x)');
 
-        // Math pane no longer renders Notebook Syntax.
+        // Math pane no longer renders Notebook Syntax, and all cards start collapsed.
         sidebar.setTab(RightSidebarTab.math);
         check(sidebar.root.querySelectorAll('.nb-help-syntax-card').length)
             .equals(1); // Only the one inside the hidden Guide pane.
+        final allMathCards = sidebar.root.querySelectorAll(
+          'details.nb-help-card[data-help-name]',
+        );
+        for (var i = 0; i < allMathCards.length; i++) {
+          check((allMathCards.item(i)! as web.HTMLDetailsElement).open).isFalse;
+        }
         final chips = sidebar.root.querySelectorAll('.nb-ref-chip');
         check(chips.length).equals(3); // All, Calculus, Distributions
 

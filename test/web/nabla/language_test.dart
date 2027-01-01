@@ -538,6 +538,42 @@ void main() {
         environment: richEnv,
       );
       check(mathFnRes.signatureHint?.functionName).equals('sin');
+
+      // Right after numeric literal suppresses completions
+      final afterNum = NablaCompletion.suggest(
+        '42',
+        2,
+        registry: registry,
+        environment: richEnv,
+      );
+      check(afterNum.items).isEmpty;
+
+      // Enum value completion both unquoted (wraps quotes) and quoted, plus
+      // user-function positional parameter signature hint
+      final unquotedEnum = NablaCompletion.suggest(
+        'rewrite(sin(x), e',
+        'rewrite(sin(x), e'.length,
+        registry: registry,
+        environment: richEnv,
+      );
+      check(unquotedEnum.items.any((i) => i.insertText == "'exp'")).isTrue;
+
+      final namedEnum = NablaCompletion.suggest(
+        'plot(sin(x), xScale: l',
+        'plot(sin(x), xScale: l'.length,
+        registry: registry,
+        environment: richEnv,
+      );
+      check(namedEnum.items.any((i) => i.insertText == "'log'")).isTrue;
+
+      final userFnHint = NablaCompletion.suggest(
+        'myFn(x',
+        'myFn(x'.length,
+        registry: registry,
+        environment: richEnv,
+      );
+      check(userFnHint.signatureHint?.functionName).equals('myFn');
+      check(userFnHint.signatureHint?.activeParamName).equals('x');
     });
   });
 

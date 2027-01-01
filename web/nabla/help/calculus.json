@@ -192,7 +192,7 @@
   {
     "name": "taylor",
     "summary": "Computes the truncated Taylor polynomial (without O-term).",
-    "description": "Expands an expression into a finite Taylor (or Maclaurin) polynomial up to the specified degree around point `at`, returning a plain polynomial ready for plotting or evaluation.",
+    "description": "Expands an expression into a finite Taylor (or Maclaurin) polynomial around point `at`, retaining terms of degree strictly below `order` and returning a plain polynomial ready for plotting or evaluation.",
     "returns": "Truncated polynomial symbolic expression.",
     "parameters": [
       {
@@ -222,17 +222,17 @@
         "required": false,
         "type": "integer",
         "default": "5",
-        "description": "Maximum polynomial degree included in the truncation."
+        "description": "Truncation order `n`: retains terms of degree strictly less than `n` (matching `O((x - at)^n)`)."
       }
     ],
     "examples": [
       {
         "code": "taylor(sin(x), x, order: 7)",
-        "explanation": "Maclaurin polynomial of sin(x) through degree 7."
+        "explanation": "Maclaurin polynomial of sin(x) truncated below x^7 (x - x^3/6 + x^5/120)."
       },
       {
         "code": "taylor(ln(x), x, at: 1, order: 4)",
-        "explanation": "Taylor polynomial of ln(x) centered at x = 1."
+        "explanation": "Taylor polynomial of ln(x) centered at x = 1 truncated below (x - 1)^4."
       }
     ],
     "related": [
@@ -244,9 +244,9 @@
   },
   {
     "name": "series",
-    "summary": "Computes a formal PowerSeries expansion with asymptotic O-term.",
-    "description": "Expands an expression into a formal power/Laurent series retaining the Big-O truncation remainder term `O((x - a)^n)`.",
-    "returns": "Formal `PowerSeries` value with asymptotic order term.",
+    "summary": "Computes a formal power, Laurent, or Puiseux series expansion with asymptotic O-term.",
+    "description": "Expands an expression into a formal power, Laurent, or fractional Puiseux series retaining the Big-O truncation remainder term `O((x - a)^n)`.",
+    "returns": "Formal `SeriesValue` (power, Laurent, or Puiseux series) with asymptotic order term.",
     "parameters": [
       {
         "name": "expression",
@@ -282,6 +282,10 @@
       {
         "code": "series(exp(x), x, order: 5)",
         "explanation": "Returns 1 + x + x^2/2 + x^3/6 + x^4/24 + O(x^5)."
+      },
+      {
+        "code": "series(sqrt(x) * exp(x), x, order: 3)",
+        "explanation": "Computes a fractional-power Puiseux expansion around x = 0."
       }
     ],
     "related": [
@@ -516,7 +520,7 @@
         "kind": "named",
         "required": false,
         "type": "exprList",
-        "description": "Initial values `[y(x_0), y'(x_0), ...]` to eliminate integration constants."
+        "description": "Initial values `[y(x_0), dy/dx(x_0), ...]` to eliminate integration constants."
       },
       {
         "name": "constant",
@@ -584,6 +588,7 @@
     ],
     "related": [
       "inverseLaplaceTransform",
+      "fourierTransform",
       "solveOde",
       "integrate"
     ]
@@ -628,6 +633,7 @@
     ],
     "related": [
       "laplaceTransform",
+      "inverseFourierTransform",
       "apart",
       "solveOde"
     ]
@@ -968,7 +974,8 @@
     "related": [
       "diff",
       "solve",
-      "minimize"
+      "minimize",
+      "markers"
     ]
   }
 ]

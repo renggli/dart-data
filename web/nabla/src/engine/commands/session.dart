@@ -93,7 +93,7 @@ final List<Command> sessionCommands = [
         ),
       ],
     ),
-    doc: 'Sets a domain/property assumption (`assume(x, \'positive\')`) or relational constraint (`assume(x > 2)`).',
+    doc: 'Sets a variable domain/property assumption or relational constraint.',
     examples: ["assume(x, 'positive')", "assume(n, 'even')", 'assume(x > 2)'],
     run: (_, _) => throw StateError('assume() is handled by NablaEvaluator'),
   ),
@@ -178,7 +178,10 @@ final List<Command> sessionCommands = [
       ],
     ),
     doc: 'Compiles an expression to the flat-register bytecode VM and returns its disassembly.',
-    examples: ['bytecode(sin(x)^2 + cos(x)^2, [x])', 'bytecode(x^2 + y^2)'],
+    examples: [
+      'bytecode((x^2 + 1) * sin(x^2 + 1), [x])',
+      'bytecode(x^2 + y^2)',
+    ],
     run: (args, ctx) {
       final expr = args.expr('expression');
       final vars = args.has('variables')

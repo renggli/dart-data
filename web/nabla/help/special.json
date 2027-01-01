@@ -99,7 +99,7 @@
     "examples": [
       {
         "code": "fresnelS(1)",
-        "explanation": "Evaluates S(1) (~0.4383)."
+        "explanation": "Represents S(1) (~0.4383)."
       }
     ],
     "related": [
@@ -125,7 +125,7 @@
     "examples": [
       {
         "code": "fresnelC(1)",
-        "explanation": "Evaluates C(1) (~0.7799)."
+        "explanation": "Represents C(1) (~0.7799)."
       }
     ],
     "related": [
@@ -450,7 +450,7 @@
   {
     "name": "digamma",
     "summary": "Digamma function psi(z).",
-    "description": "Logarithmic derivative of the gamma function ψ(z) = Γ'(z) / Γ(z).",
+    "description": "Logarithmic derivative of the gamma function ψ(z) = d/dz ln(Γ(z)).",
     "returns": "Symbolic expression.",
     "parameters": [
       {
@@ -497,7 +497,7 @@
     "examples": [
       {
         "code": "polygamma(1, 1)",
-        "explanation": "Evaluates the trigamma value ψ'(1) = pi^2 / 6."
+        "explanation": "Represents the trigamma value ψ^(1)(1) = pi^2 / 6 (~1.6449)."
       }
     ],
     "related": [
@@ -645,7 +645,7 @@
   {
     "name": "besselJ",
     "summary": "Bessel function of the first kind J_n(z).",
-    "description": "Regular solution at the origin to Bessel's differential equation z² y'' + z y' + (z² - n²) y = 0.",
+    "description": "Regular solution at the origin to Bessel's differential equation z² d²y/dz² + z dy/dz + (z² - n²) y = 0.",
     "returns": "Symbolic expression.",
     "parameters": [
       {
@@ -711,7 +711,7 @@
   {
     "name": "besselI",
     "summary": "Modified Bessel function of the first kind I_n(z).",
-    "description": "Exponentially growing solution to the modified Bessel equation z² y'' + z y' - (z² + n²) y = 0.",
+    "description": "Exponentially growing solution to the modified Bessel equation z² d²y/dz² + z dy/dz - (z² + n²) y = 0.",
     "returns": "Symbolic expression.",
     "parameters": [
       {
@@ -857,7 +857,7 @@
     "examples": [
       {
         "code": "ellipticF(pi / 4, 0.5)",
-        "explanation": "Evaluates F(pi/4, 0.5)."
+        "explanation": "Represents F(pi/4, 0.5) (~0.8044)."
       }
     ],
     "related": [
@@ -897,7 +897,7 @@
     "examples": [
       {
         "code": "ellipticPi(0.5, pi / 4, 0.5)",
-        "explanation": "Evaluates Π(0.5; pi/4 | 0.5)."
+        "explanation": "Represents Π(0.5; pi/4 | 0.5) (~0.8931)."
       }
     ],
     "related": [
@@ -1106,7 +1106,7 @@
   },
   {
     "name": "hermiteH",
-    "summary": "Physicists Hermite polynomial H_n(x).",
+    "summary": "Physicists' Hermite polynomial H_n(x).",
     "description": "Computes physicists' Hermite polynomials orthogonal with weight exp(-x²), appearing in quantum harmonic oscillator eigenstates.",
     "returns": "Expanded polynomial expression.",
     "parameters": [
@@ -1139,7 +1139,7 @@
   },
   {
     "name": "hermiteHe",
-    "summary": "Probabilists Hermite polynomial He_n(x).",
+    "summary": "Probabilists' Hermite polynomial He_n(x).",
     "description": "Computes probabilists' Hermite polynomials orthogonal with respect to the standard normal density exp(-x²/2) / √(2π).",
     "returns": "Expanded polynomial expression.",
     "parameters": [
@@ -1252,6 +1252,7 @@
     ],
     "related": [
       "abs",
+      "if",
       "plot",
       "diff"
     ]

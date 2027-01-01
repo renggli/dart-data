@@ -1,5 +1,35 @@
 {
   "intro": "Nabla is an interactive, reactive mathematics notebook powered by `package:data`. Everything runs locally in your browser — combine live symbolic computation, probability distributions, interactive plots, and linked Markdown prose in one document.",
+  "capabilities": [
+    {
+      "title": "Symbolic algebra & calculus",
+      "description": "Simplify, factor, differentiate, integrate, expand power/Puiseux series, compute limits and Laplace/Fourier transforms, and solve algebraic equations, inequalities, and ODEs."
+    },
+    {
+      "title": "Probability distributions",
+      "description": "Construct all 30 continuous, discrete, and multivariate distributions (`NormalDistribution`, `BinomialDistribution`, `MultivariateNormalDistribution`, ...) and compose `pdf`/`cdf` directly with `diff`, `integrate`, `limit`, `plot`, `sample`, and `fit`."
+    },
+    {
+      "title": "Reactive cells & controls",
+      "description": "Bind variables with `:=`, index vectors/tables via `v[0]` or `df['col']`, reference outputs via `r[1]`, and add `slider(...)`, `input(...)`, `toggle(...)`, or `select(...)` controls."
+    },
+    {
+      "title": "Interactive & multi-layer plots",
+      "description": "Compose multi-layer 2D plots (`layer`, `markers`, `verticalLine`, `horizontalLine`, dual Y-axes, clickable legend toggles), 3D surfaces, all 30 distributions (including 2-simplex & Wishart), polar curves, density histograms, heatmaps, vector fields, ODEs (`radau5`), and complex domain colorings."
+    },
+    {
+      "title": "Linear algebra, stats & DataFrames",
+      "description": "Run `svd`/`qr`/`lu`/`cholesky`/`expm`, `fft`/`ifft`/`psd`, `mean`/`standardDeviation`/`correlation`/`tTest`/`linearRegression`, and import CSV/TSV files into DataFrame tables with `describe`, `sortBy`, and `groupBy`."
+    },
+    {
+      "title": "Markdown, links & live math",
+      "description": "Mix formatted prose with internal section/cell links (`[Section](#heading)`, `[r[1]](#r1)`), external links, inline `$...$` and display `$$...$$` math, and live `{{r[1]}}` or `{{expr}}` interpolations."
+    },
+    {
+      "title": "Local files, sharing & export",
+      "description": "Notebooks auto-save locally in IndexedDB, share via compact `#nb=` Markdown URLs, and export to `.md`, `.json`, standalone `.html` (with inline SVG plots), or compilable `.tex`."
+    }
+  ],
   "syntax": [
     {
       "code": "a := expr",
@@ -51,7 +81,14 @@
             "Shift",
             "Enter"
           ],
-          "description": "Evaluate active cell"
+          "description": "Evaluate active cell & advance"
+        },
+        {
+          "keys": [
+            "Cmd/Ctrl",
+            "Enter"
+          ],
+          "description": "Evaluate active cell in place"
         },
         {
           "keys": [
@@ -140,36 +177,6 @@
           "description": "Redo edit"
         }
       ]
-    }
-  ],
-  "capabilities": [
-    {
-      "title": "Symbolic algebra & calculus",
-      "description": "Simplify, factor, differentiate, integrate, expand Taylor series, compute limits and Laplace transforms, and solve algebraic or differential equations."
-    },
-    {
-      "title": "Probability distributions",
-      "description": "Construct all 30 continuous, discrete, and multivariate distributions (`NormalDistribution`, `BinomialDistribution`, `MultivariateNormalDistribution`, ...) and compose `pdf`/`cdf` directly with `diff`, `integrate`, `limit`, `plot`, `sample`, and `fit`."
-    },
-    {
-      "title": "Reactive cells & controls",
-      "description": "Bind variables with `:=`, index vectors/tables via `v[0]` or `df['col']`, reference outputs via `r[1]`, and add `slider(...)`, `input(...)`, `toggle(...)`, or `select(...)` controls."
-    },
-    {
-      "title": "Interactive & multi-layer plots",
-      "description": "Compose multi-layer 2D plots (`layer`, `markers`, `verticalLine`, `horizontalLine`, dual Y-axes, clickable legend toggles), 3D surfaces, all 30 distributions (including 2-simplex & Wishart), polar curves, density histograms, heatmaps, vector fields, ODEs (`radau5`), and complex domain colorings."
-    },
-    {
-      "title": "Linear algebra, stats & DataFrames",
-      "description": "Run `svd`/`qr`/`lu`/`cholesky`/`expm`, `fft`/`ifft`/`psd`, `mean`/`standardDeviation`/`correlation`/`tTest`/`linearRegression`, and import CSV/TSV files into DataFrame tables with `describe`, `sortBy`, and `groupBy`."
-    },
-    {
-      "title": "Markdown, links & live math",
-      "description": "Mix formatted prose with internal section/cell links (`[Section](#heading)`, `[r[1]](#r1)`), external links, inline `$...$` and display `$$...$$` math, and live `{{r[1]}}` or `{{expr}}` interpolations."
-    },
-    {
-      "title": "Local files, sharing & export",
-      "description": "Notebooks auto-save locally in IndexedDB, share via compact `#nb=` Markdown URLs, and export to `.md`, `.json`, standalone `.html` (with inline SVG plots), or compilable `.tex`."
     }
   ],
   "starters": [

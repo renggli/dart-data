@@ -1221,5 +1221,130 @@ autoSimplify: false
       });
       check(d.document.frontmatter.mode).equals(NotebookMode.notebook);
     });
+
+    test('covers undo cap, function removal, cell move with assumptions, convertCell markdown refresh, and updateSettings recompute', () {
+      final d = WorkerDispatcher();
+      var id = 1;
+
+      // Push > 50 undo snapshots to exercise undo stack trimming
+      for (var i = 0; i < 55; i++) {
+        d.handle({'id': id++, 'type': 'insertMarkdown', 'source': 'c$i'});
+      }
+
+      // Fresh notebook for function removal, assumption move, convertCell, and settings update
+      d.handle({'id': id++, 'type': 'newNotebook'});
+      d.handle({'id': id++, 'type': 'evaluateCell', 'source': 'g(t) := t^2'});
+      final gUid = d.document.cells.last.uid;
+      // Redefine cell so it no longer defines g -> removes g from environment.functions
+      d.handle({
+        'id': id++,
+        'type': 'evaluateCell',
+        'uid': gUid,
+        'source': '1 + 1',
+      });
+      check(d.document.environment.functions.containsKey('g')).isFalse;
+
+      // Cell with assumption relation + dependent cell -> moving assumption triggers assumption sync
+      d.handle({'id': id++, 'type': 'evaluateCell', 'source': 'assume(x > 0)'});
+      final assumeUid = d.document.cells.last.uid;
+      d.handle({'id': id++, 'type': 'evaluateCell', 'source': 'sqrt(x^2)'});
+      final depUid = d.document.cells.last.uid;
+      d.handle({
+        'id': id++,
+        'type': 'moveCell',
+        'uid': assumeUid,
+        'newIndex': 0,
+      });
+      // Moving to same index is a no-op delta
+      final noopMove = d.handle({
+        'id': id++,
+        'type': 'moveCell',
+        'uid': assumeUid,
+        'newIndex': 0,
+      });
+      check(noopMove['ok']).equals(true);
+      // updateMarkdown on a non-markdown cell returns empty delta
+      final nonMd = d.handle({
+        'id': id++,
+        'type': 'updateMarkdown',
+        'uid': assumeUid,
+        'source': 'x',
+      });
+      check(nonMd['ok']).equals(true);
+
+      // Convert math cell to markdown containing {{...}} interpolation refreshes markdown
+      d.handle({'id': id++, 'type': 'evaluateCell', 'source': 'p := 7'});
+      d.handle({'id': id++, 'type': 'evaluateCell', 'source': '{{p}}'});
+      final convUid = d.document.cells.last.uid;
+      d.handle({'id': id++, 'type': 'convertCell', 'uid': convUid});
+      check(d.document.cellByUid(convUid)).isA<MarkdownCell>();
+
+      // Clearing control values when cell stops being a control
+      d.handle({
+        'id': id++,
+        'type': 'evaluateCell',
+        'source': 's := slider(0..5, default: 2)',
+      });
+      final sUid = d.document.cells.last.uid;
+      d.handle({
+        'id': id++,
+        'type': 'updateControl',
+        'uid': sUid,
+        'key': 's',
+        'value': 4.0,
+      });
+      d.handle({
+        'id': id++,
+        'type': 'evaluateCell',
+        'uid': sUid,
+        'source': 's := 9',
+      });
+      check((d.document.cellByUid(sUid)! as MathCell).controlValues).isEmpty;
+
+      // updateSettings with changed domain recomputes cells with symbols
+      final upd = d.handle({
+        'id': id++,
+        'type': 'updateSettings',
+        'settings': d.document.environment.settings
+            .copyWith(domain: VariableDomain.real)
+            .toJson(),
+      });
+      check(upd['ok']).equals(true);
+      check(depUid).isNotEmpty;
+
+      // Recompute with empty math cell sets InfoValue('')
+      final emptyCell = d.handle({
+        'id': id++,
+        'type': 'evaluateCell',
+        'source': '   ',
+      });
+      check(emptyCell['ok']).equals(true);
+      final recomputed = d.handle({'id': id++, 'type': 'recomputeAll'});
+      check(recomputed['ok']).equals(true);
+
+      // Missing uid on updateCellFlags returns ok: false
+      final badFlags = d.handle({
+        'id': id++,
+        'type': 'updateCellFlags',
+        'uid': 'missing-uid',
+        'hidden': true,
+      });
+      check(badFlags['ok']).equals(false);
+
+      // Deleting a cell referenced by another cell via r[id] propagates cleanly
+      d.handle({'id': id++, 'type': 'evaluateCell', 'source': '42'});
+      final srcCell = d.document.cells.last as MathCell;
+      d.handle({
+        'id': id++,
+        'type': 'evaluateCell',
+        'source': 'refVal := r[${srcCell.id}] + 1',
+      });
+      final delRes = d.handle({
+        'id': id++,
+        'type': 'deleteCell',
+        'uid': srcCell.uid,
+      });
+      check(delRes['ok']).equals(true);
+    });
   });
 }

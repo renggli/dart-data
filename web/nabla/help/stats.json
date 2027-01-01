@@ -145,7 +145,7 @@
   },
   {
     "name": "quantile",
-    "summary": "Computes the empirical quantile of a sample or the inverse CDF of a distribution at p ∈ [0, 1].",
+    "summary": "Computes the empirical quantile of a sample or the inverse CDF of a distribution at probability ∈ [0, 1].",
     "description": "For sample data, interpolates the empirical quantile at probability p. For univariate probability distributions, evaluates the percent-point function F⁻¹(p) symbolically (when closed form exists) or numerically.",
     "returns": "Scalar `Expr` quantile.",
     "parameters": [
@@ -219,23 +219,23 @@
   },
   {
     "name": "covariance",
-    "summary": "Computes sample/population covariance between two samples or the covariance matrix of a multivariate distribution.",
-    "description": "With two sample vectors (x, y), returns their scalar covariance. With a single multivariate distribution argument, returns its covariance matrix.",
-    "returns": "Scalar `Expr` (for two samples) or covariance `Matrix` (for a multivariate distribution).",
+    "summary": "Computes sample/population covariance between two samples, a multivariate sample, or a multivariate distribution.",
+    "description": "With two sample vectors (x, y), returns their scalar covariance. With a single multivariate sample matrix/list or multivariate distribution, returns its covariance matrix.",
+    "returns": "Scalar `Expr` (for two samples) or covariance `Matrix` (for a multivariate sample or distribution).",
     "parameters": [
       {
         "name": "x",
         "kind": "positional",
         "required": true,
         "type": "any",
-        "description": "First numeric sample vector or a multivariate probability distribution."
+        "description": "First numeric sample vector, multivariate sample matrix/list, or multivariate probability distribution."
       },
       {
         "name": "y",
         "kind": "positional",
         "required": false,
         "type": "any",
-        "description": "Second numeric sample vector (omit when x is a multivariate distribution)."
+        "description": "Second numeric sample vector (omit for a multivariate sample or distribution)."
       },
       {
         "name": "population",
@@ -265,7 +265,7 @@
   {
     "name": "tTest",
     "summary": "Runs a one- or two-sample t-test, returning [statistic, pValue].",
-    "description": "Performs a two-sided one-sample Student's t-test against hypothesized mean mu, or a two-sample Welch's t-test when a second sample y is provided.",
+    "description": "Performs a two-sided one-sample Student's t-test against hypothesized `mean` (default 0), or a two-sample Welch's t-test when a second sample `y` is provided.",
     "returns": "Two-element list `[tStatistic, pValue]`.",
     "parameters": [
       {
@@ -325,7 +325,7 @@
         "kind": "positional",
         "required": true,
         "type": "any",
-        "description": "Response vector matching the row count of X."
+        "description": "Response vector matching the row count of `features`."
       },
       {
         "name": "intercept",
@@ -624,7 +624,7 @@
   },
   {
     "name": "sample",
-    "summary": "Draws one or count pseudo-random samples from a probability distribution.",
+    "summary": "Draws one or more pseudo-random samples from a probability distribution.",
     "description": "Generates a single draw (when count is omitted) or a vector/list of count independent samples from any concrete continuous, discrete, or multivariate distribution, with an optional integer seed for reproducible notebooks.",
     "returns": "Single draw (`Expr`/`Vector`/`Matrix`) or `Vector`/`List` of `count` draws.",
     "parameters": [
