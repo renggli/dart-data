@@ -140,19 +140,6 @@ class Bounds2D {
     y2Min: y2Min ?? this.y2Min,
     y2Max: y2Max ?? this.y2Max,
   );
-
-  /// Returns bounds expanded to include `(x, y)` if finite.
-  Bounds2D expandToInclude(double x, double y) {
-    if (!x.isFinite || !y.isFinite) return this;
-    return Bounds2D(
-      xMin: x < xMin ? x : xMin,
-      xMax: x > xMax ? x : xMax,
-      yMin: y < yMin ? y : yMin,
-      yMax: y > yMax ? y : yMax,
-      y2Min: y2Min,
-      y2Max: y2Max,
-    );
-  }
 }
 
 /// Box 3D data bounds.
@@ -166,6 +153,24 @@ class Bounds3D {
     required this.zMin,
     required this.zMax,
   });
+
+  /// Creates padded [Bounds3D] from raw finite min/max extents, expanding any
+  /// degenerate zero-span axis by `±0.5`.
+  static Bounds3D padded({
+    required double xMin,
+    required double xMax,
+    required double yMin,
+    required double yMax,
+    required double zMin,
+    required double zMax,
+  }) => Bounds3D(
+    xMin: xMin == xMax ? xMin - 0.5 : xMin,
+    xMax: xMin == xMax ? xMax + 0.5 : xMax,
+    yMin: yMin == yMax ? yMin - 0.5 : yMin,
+    yMax: yMin == yMax ? yMax + 0.5 : yMax,
+    zMin: zMin == zMax ? zMin - 0.5 : zMin,
+    zMax: zMin == zMax ? zMax + 0.5 : zMax,
+  );
 
   /// Combines multiple 3D bounds into their minimal enclosing bounding box.
   static Bounds3D? union(Iterable<Bounds3D?> bounds) {

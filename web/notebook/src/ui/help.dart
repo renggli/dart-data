@@ -113,28 +113,30 @@ final class RightSidebar {
   void _buildDom() {
     root = createDiv(className: 'nb-sidebar-shell');
 
-    final header = createDiv(className: 'nb-sidebar-tabs-bar');
+    final header = buildSidebarTabsBar(
+      tabs: const [
+        (tab: RightSidebarTab.guide, label: 'Guide', iconSvg: NbIcons.help),
+        (tab: RightSidebarTab.math, label: 'Math', iconSvg: NbIcons.math),
+        (tab: RightSidebarTab.text, label: 'Text', iconSvg: NbIcons.text),
+      ],
+      activeTab: _activeTab,
+      buttons: _tabButtons,
+      onSelect: setTab,
+      tabId: _tabId,
+      panelId: _panelId,
+    );
 
-    final tabs = createDiv(className: 'segmented-control nb-tabs-group')
-      ..setAttribute('role', 'tablist');
-
-    tabs
-      ..append(_buildTabButton(RightSidebarTab.guide, 'Guide', NbIcons.help))
-      ..append(_buildTabButton(RightSidebarTab.math, 'Math', NbIcons.math))
-      ..append(_buildTabButton(RightSidebarTab.text, 'Text', NbIcons.text));
-
-    header.append(tabs);
-
-    _guidePane =
-        createDiv(className: 'nb-sidebar-pane nb-ref-pane nb-guide-pane')
-          ..id = _panelId(RightSidebarTab.guide)
-          ..setAttribute('role', 'tabpanel')
-          ..setAttribute('aria-labelledby', _tabId(RightSidebarTab.guide));
+    _guidePane = createSidebarTabPanel(
+      id: _panelId(RightSidebarTab.guide),
+      labelledBy: _tabId(RightSidebarTab.guide),
+      className: 'nb-sidebar-pane nb-ref-pane nb-guide-pane',
+    );
     _mathPane = _buildMathPane();
-    _textPane = createDiv(className: 'nb-sidebar-pane nb-ref-pane')
-      ..id = _panelId(RightSidebarTab.text)
-      ..setAttribute('role', 'tabpanel')
-      ..setAttribute('aria-labelledby', _tabId(RightSidebarTab.text));
+    _textPane = createSidebarTabPanel(
+      id: _panelId(RightSidebarTab.text),
+      labelledBy: _tabId(RightSidebarTab.text),
+      className: 'nb-sidebar-pane nb-ref-pane',
+    );
 
     _renderGuidePane();
     _renderTextPane();
@@ -152,21 +154,6 @@ final class RightSidebar {
 
   String _panelId(RightSidebarTab tab) =>
       'nb-right-panel-${tab.name}-$_instanceId';
-
-  web.HTMLButtonElement _buildTabButton(
-    RightSidebarTab tab,
-    String label,
-    String iconSvg,
-  ) => buildSidebarTabButton(
-    tab: tab,
-    isSelected: tab == _activeTab,
-    label: label,
-    iconSvg: iconSvg,
-    buttons: _tabButtons,
-    onSelect: setTab,
-    tabId: _tabId(tab),
-    panelId: _panelId(tab),
-  );
 
   // ---------------------------------------------------------------------------
   // Guide Tab

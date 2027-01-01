@@ -1,5 +1,6 @@
 import 'package:data/symbolic.dart';
 
+import '../../../shared/assumptions.dart';
 import '../language/markdown.dart';
 import 'environment.dart';
 import 'serialization.dart';
@@ -95,10 +96,19 @@ final class NotebookFrontmatter {
 
 /// Base class for ordered cells in a [NotebookDocument].
 sealed class NotebookCell {
-  new({required this.uid, required this.source});
+  new({
+    required this.uid,
+    required this.source,
+    this.referencedResults = const {},
+    this.referencedSymbols = const {},
+    this.stale = false,
+  });
 
   final String uid;
   String source;
+  Set<int> referencedResults;
+  Set<String> referencedSymbols;
+  bool stale;
 
   Map<String, Object?> toJson();
 }
@@ -108,10 +118,10 @@ final class MarkdownCell extends NotebookCell {
   new({
     required super.uid,
     required super.source,
-    this.referencedResults = const {},
-    this.referencedSymbols = const {},
+    super.referencedResults,
+    super.referencedSymbols,
     Map<String, CalcValue>? interpolatedValues,
-    this.stale = false,
+    super.stale,
   }) : interpolatedValues = interpolatedValues ?? {};
 
   factory fromJson(Map<String, Object?> json) {
@@ -120,14 +130,8 @@ final class MarkdownCell extends NotebookCell {
     return MarkdownCell(
       uid: json['uid']! as String,
       source: json['source']! as String,
-      referencedResults: {
-        for (final r in json['referencedResults'] as List<Object?>? ?? const [])
-          (r! as num).toInt(),
-      },
-      referencedSymbols: {
-        for (final s in json['referencedSymbols'] as List<Object?>? ?? const [])
-          s! as String,
-      },
+      referencedResults: _parseIntSet(json['referencedResults']),
+      referencedSymbols: _parseStringSet(json['referencedSymbols']),
       interpolatedValues: {
         for (final entry in rawInterp.entries)
           entry.key: valueFromJson(entry.value! as Map<String, Object?>),
@@ -136,10 +140,7 @@ final class MarkdownCell extends NotebookCell {
     );
   }
 
-  Set<int> referencedResults;
-  Set<String> referencedSymbols;
   Map<String, CalcValue> interpolatedValues;
-  bool stale;
 
   void refreshReferences() {
     final refs = MarkdownParser.extractReferences(source);
@@ -171,41 +172,25 @@ final class MathCell extends NotebookCell {
     required this.id,
     this.value,
     Set<String>? assignedSymbols,
-    String? assignedSymbol,
     Set<String>? definedFunctions,
-    String? definedFunction,
     Map<String, VariableAssumption>? assumedVariables,
     List<Relational>? assumedRelations,
-    this.referencedResults = const {},
-    this.referencedSymbols = const {},
+    super.referencedResults,
+    super.referencedSymbols,
     Map<String, Object?>? controlValues,
-    this.stale = false,
+    super.stale,
     this.preserveForm = false,
     this.hideCode = false,
     this.hideOutput = false,
     this.pinned = false,
-  }) : assignedSymbols = assignedSymbols ?? {?assignedSymbol},
-       definedFunctions = definedFunctions ?? {?definedFunction},
+  }) : assignedSymbols = assignedSymbols ?? {},
+       definedFunctions = definedFunctions ?? {},
        assumedVariables = assumedVariables ?? {},
        assumedRelations = assumedRelations ?? [],
        controlValues = controlValues ?? {};
 
   factory fromJson(Map<String, Object?> json) {
     final rawVal = json['value'] as Map<String, Object?>?;
-    final rawAssigned = json['assignedSymbols'] as List<Object?>?;
-    final singleAssigned = json['assignedSymbol'] as String?;
-    final rawDefined = json['definedFunctions'] as List<Object?>?;
-    final singleDefined = json['definedFunction'] as String?;
-    final rawAssumed =
-        json['assumedVariables'] as Map<String, Object?>? ?? const {};
-    final rawRelations = json['assumedRelations'] as List<Object?>? ?? const [];
-    final relations = <Relational>[];
-    for (final raw in rawRelations) {
-      if (raw is String) {
-        final parsed = Expr.tryParse(raw);
-        if (parsed is Relational) relations.add(parsed);
-      }
-    }
     final rawControls =
         json['controlValues'] as Map<String, Object?>? ?? const {};
     return MathCell(
@@ -213,28 +198,18 @@ final class MathCell extends NotebookCell {
       source: json['source']! as String,
       id: (json['id']! as num).toInt(),
       value: rawVal == null ? null : valueFromJson(rawVal),
-      assignedSymbols: rawAssigned != null
-          ? {for (final s in rawAssigned) s! as String}
-          : {?singleAssigned},
-      definedFunctions: rawDefined != null
-          ? {for (final f in rawDefined) f! as String}
-          : {?singleDefined},
-      assumedVariables: {
-        for (final entry in rawAssumed.entries)
-          entry.key: VariableAssumption.values.firstWhere(
-            (a) => a.name == entry.value,
-            orElse: () => VariableAssumption.unknown,
-          ),
-      },
-      assumedRelations: relations,
-      referencedResults: {
-        for (final r in json['referencedResults'] as List<Object?>? ?? const [])
-          (r! as num).toInt(),
-      },
-      referencedSymbols: {
-        for (final s in json['referencedSymbols'] as List<Object?>? ?? const [])
-          s! as String,
-      },
+      assignedSymbols: _parseStringSet(json['assignedSymbols']),
+      definedFunctions: _parseStringSet(json['definedFunctions']),
+      assumedVariables: Map<String, VariableAssumption>.of(
+        parseVariableAssumptions(
+          json['assumedVariables'] as Map<String, Object?>?,
+        ),
+      ),
+      assumedRelations: List<Relational>.of(
+        parseAssumedRelations(json['assumedRelations'] as List<Object?>?),
+      ),
+      referencedResults: _parseIntSet(json['referencedResults']),
+      referencedSymbols: _parseStringSet(json['referencedSymbols']),
       controlValues: Map<String, Object?>.of(rawControls),
       stale: json['stale'] as bool? ?? false,
       preserveForm: json['preserveForm'] as bool? ?? false,
@@ -250,20 +225,11 @@ final class MathCell extends NotebookCell {
   Set<String> definedFunctions;
   Map<String, VariableAssumption> assumedVariables;
   List<Relational> assumedRelations;
-  Set<int> referencedResults;
-  Set<String> referencedSymbols;
   Map<String, Object?> controlValues;
-  bool stale;
   bool preserveForm;
   bool hideCode;
   bool hideOutput;
   bool pinned;
-
-  String? get assignedSymbol => assignedSymbols.firstOrNull;
-  set assignedSymbol(String? name) => assignedSymbols = {?name};
-
-  String? get definedFunction => definedFunctions.firstOrNull;
-  set definedFunction(String? name) => definedFunctions = {?name};
 
   @override
   Map<String, Object?> toJson() => {
@@ -399,7 +365,10 @@ final class NotebookDocument {
       }
       markDependentsStale(
         changedResultId: removed.id,
-        changedSymbol: removed.assignedSymbol ?? removed.definedFunction,
+        changedSymbols: {
+          ...removed.assignedSymbols,
+          ...removed.definedFunctions,
+        },
       );
     }
     return true;
@@ -425,36 +394,31 @@ final class NotebookDocument {
   }
 
   /// Marks downstream [MathCell]s and [MarkdownCell]s stale when a result ID or
-  /// symbol changes.
-  void markDependentsStale({int? changedResultId, String? changedSymbol}) {
-    if (changedResultId == null && changedSymbol == null) return;
+  /// symbols change.
+  void markDependentsStale({
+    int? changedResultId,
+    Set<String> changedSymbols = const {},
+  }) {
+    if (changedResultId == null && changedSymbols.isEmpty) return;
     final dirtyResults = <int>{?changedResultId};
-    final dirtySymbols = <String>{?changedSymbol};
+    final dirtySymbols = Set<String>.of(changedSymbols);
 
     var changed = true;
     while (changed) {
       changed = false;
       for (final cell in cells) {
-        if (cell is MathCell && !cell.stale) {
-          final hit =
-              cell.referencedResults.any(dirtyResults.contains) ||
-              cell.referencedSymbols.any(dirtySymbols.contains);
-          if (hit) {
-            cell.stale = true;
-            dirtyResults.add(cell.id);
-            dirtySymbols.addAll(cell.assignedSymbols);
-            dirtySymbols.addAll(cell.definedFunctions);
-            changed = true;
-          }
-        } else if (cell is MarkdownCell && !cell.stale) {
-          final hit =
-              cell.referencedResults.any(dirtyResults.contains) ||
-              cell.referencedSymbols.any(dirtySymbols.contains);
-          if (hit) {
-            cell.stale = true;
-            changed = true;
-          }
+        if (cell.stale) continue;
+        final hit =
+            cell.referencedResults.any(dirtyResults.contains) ||
+            cell.referencedSymbols.any(dirtySymbols.contains);
+        if (!hit) continue;
+        cell.stale = true;
+        if (cell is MathCell) {
+          dirtyResults.add(cell.id);
+          dirtySymbols.addAll(cell.assignedSymbols);
+          dirtySymbols.addAll(cell.definedFunctions);
         }
+        changed = true;
       }
     }
   }
@@ -877,28 +841,7 @@ final class NotebookDocument {
         ..addAll(ordered);
     }
 
-    final rawEnv = delta['env'] as Map<String, Object?>?;
-    if (rawEnv != null) {
-      final loaded = Environment.fromJson(rawEnv);
-      env.variables
-        ..clear()
-        ..addAll(loaded.variables);
-      env.functions
-        ..clear()
-        ..addAll(loaded.functions);
-      env.settings = loaded.settings;
-    }
-
-    final rawVarRefs = delta['varRefs'] as Map<String, Object?>?;
-    if (rawVarRefs != null) {
-      for (final entry in rawVarRefs.entries) {
-        final cell = cellByUid(entry.value! as String);
-        if (cell is MathCell && cell.value != null) {
-          final v = cell.value!;
-          env.variables[entry.key] = v is ControlValue ? v.unwrapped : v;
-        }
-      }
-    }
+    _applyEnvAndVarRefs(delta);
   }
 
   /// Applies a single streamed cell update during progressive evaluation.
@@ -958,7 +901,11 @@ final class NotebookDocument {
       );
     }
 
-    final rawEnv = json['env'] as Map<String, Object?>?;
+    _applyEnvAndVarRefs(json);
+  }
+
+  void _applyEnvAndVarRefs(Map<String, Object?> payload) {
+    final rawEnv = payload['env'] as Map<String, Object?>?;
     if (rawEnv != null) {
       final loaded = Environment.fromJson(rawEnv);
       env.variables
@@ -970,7 +917,7 @@ final class NotebookDocument {
       env.settings = loaded.settings;
     }
 
-    final rawVarRefs = json['varRefs'] as Map<String, Object?>?;
+    final rawVarRefs = payload['varRefs'] as Map<String, Object?>?;
     if (rawVarRefs != null) {
       for (final entry in rawVarRefs.entries) {
         final cell = cellByUid(entry.value! as String);
@@ -985,3 +932,11 @@ final class NotebookDocument {
   static final RegExp _atxHeadingPattern = RegExp(r'^#{1,6}\s+');
   static final RegExp _mathFencePattern = RegExp(r'^```math(?:\s+(.*))?$');
 }
+
+Set<int> _parseIntSet(Object? raw) => {
+  for (final r in raw as List<Object?>? ?? const []) (r! as num).toInt(),
+};
+
+Set<String> _parseStringSet(Object? raw) => {
+  for (final s in raw as List<Object?>? ?? const []) s! as String,
+};

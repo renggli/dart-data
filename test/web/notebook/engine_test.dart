@@ -93,7 +93,7 @@ void main() {
       final pParam = eval
           .evaluate('parametric(cos(t), sin(t), t, t: 0..6.28)')
           .value;
-      check((pParam as PlotValue).isParametric).isTrue;
+      check((pParam as PlotValue).plotKind).equals(PlotKind.parametric2d);
 
       final p3d = eval
           .evaluate(
@@ -114,7 +114,7 @@ void main() {
             'plotcomplex(z^2, z, re: -2..2, im: -2..2, contours: false)',
           )
           .value;
-      check((pC as PlotValue).isComplex).isTrue;
+      check((pC as PlotValue).plotKind).equals(PlotKind.complex2d);
       check(pC.minX).equals(-2.0);
       check(pC.maxX).equals(2.0);
       check(pC.showContours).isFalse;
@@ -124,7 +124,7 @@ void main() {
       final pOde = eval
           .evaluate("ode(-y, y, t, y0: 1, t: 0..2, method: 'rk4')")
           .value;
-      check((pOde as PlotValue).isOde).isTrue;
+      check((pOde as PlotValue).plotKind).equals(PlotKind.ode2d);
       check(pOde.odeMethod).equals('rk4');
       check(pOde.xs).isNotNull().length.equals(400);
       check(pOde.ys).isNotNull().length.equals(400);
@@ -137,7 +137,7 @@ void main() {
       final pOdeStiff = eval
           .evaluate("ode(-10*y, y, t, y0: 1, t: 0..2, method: 'radau5')")
           .value;
-      check((pOdeStiff as PlotValue).isOde).isTrue;
+      check((pOdeStiff as PlotValue).plotKind).equals(PlotKind.ode2d);
       check(pOdeStiff.odeMethod).equals('radau5');
       check(pOdeStiff.xs).isNotNull().length.equals(400);
       check(pOdeStiff.ys).isNotNull().length.equals(400);
@@ -1712,6 +1712,45 @@ void main() {
 
       final multi = eval.evaluate('(\n  2 + 3\n) * 4').value;
       check(multi).equals(ExprValue(IntegerNumber.of(20)));
+    });
+
+    test('quantile and invsurvival handle boundaries, discrete distributions, and symbolic params', () {
+      final eval = NotebookEvaluator();
+      // Continuous boundaries
+      check(eval.evaluate('quantile(ExponentialDistribution(2), 0)').value)
+          .equals(ExprValue(RealNumber.fromDouble(0.0)));
+      check(eval.evaluate('invsurvival(ExponentialDistribution(2), 1)').value)
+          .equals(ExprValue(RealNumber.fromDouble(0.0)));
+      check(eval.evaluate('invsurvival(ExponentialDistribution(2), 0)').value)
+          .equals(const ExprValue(Constant.infinity));
+
+      // Discrete distribution inverse CDF & inverse survival
+      final binomQ =
+          eval.evaluate('quantile(BinomialDistribution(10, 0.5), 0.5)').value
+              as ExprValue;
+      check(binomQ.expr).equals(IntegerNumber.of(5));
+      final binomInvS =
+          eval.evaluate('invsurvival(BinomialDistribution(10, 0.5), 0.5)').value
+              as ExprValue;
+      check(binomInvS.expr).equals(IntegerNumber.of(5));
+
+      // Symbolic quantile & invsurvival
+      final symQ =
+          eval.evaluate('quantile(ExponentialDistribution(lambda), p)').value
+              as ExprValue;
+      check(symQ.expr.freeVariables).contains('lambda');
+      check(symQ.expr.freeVariables).contains('p');
+      final symInvS =
+          eval.evaluate('invsurvival(ExponentialDistribution(lambda), p)').value
+              as ExprValue;
+      check(symInvS.expr.freeVariables).contains('lambda');
+      check(symInvS.expr.freeVariables).contains('p');
+
+      // Out-of-range probability returns ErrorValue
+      check(eval.evaluate('quantile(NormalDistribution(0, 1), 1.5)').value)
+          .isA<ErrorValue>();
+      check(eval.evaluate('invsurvival(NormalDistribution(0, 1), -0.1)').value)
+          .isA<ErrorValue>();
     });
   });
 }

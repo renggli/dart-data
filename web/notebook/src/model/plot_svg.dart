@@ -244,44 +244,45 @@ Scene2D buildPlotScene2D(
     );
   }
 
-  if (plot.plotKind == PlotKind.heatmap2d && plot.distribution != null) {
-    final field = buildMultivariateDistributionField(
-      plot.distribution!,
-      xRange: (start: plot.minX, end: plot.maxX),
-      yRange: (start: yMin, end: yMax),
-    );
-    final grid = lazyFields
-        ? plot.gridSize.clamp(16, 200)
-        : math.min(
-            plot.gridSize.clamp(16, 200),
-            math.max(fieldCols, fieldRows),
-          );
-    final ds = sampleScalarField2D(
-      id: 'hm2d',
-      label: plot.title ?? plot.distribution!.displayName,
-      fn: field.fn,
-      domain: Bounds2D(
+  if (plot.plotKind == PlotKind.heatmap2d &&
+      (plot.distribution != null || plot.expressions.isNotEmpty)) {
+    final double Function(double x, double y) fn;
+    final Bounds2D domain;
+    final String label;
+    final String xLabel;
+    final String yLabel;
+    if (plot.distribution != null) {
+      final field = buildMultivariateDistributionField(
+        plot.distribution!,
+        xRange: (start: plot.minX, end: plot.maxX),
+        yRange: (start: yMin, end: yMax),
+      );
+      fn = field.fn;
+      domain = Bounds2D(
         xMin: field.minX,
         xMax: field.maxX,
         yMin: field.minY,
         yMax: field.maxY,
-      ),
-      cols: lazyFields ? grid : fieldCols,
-      rows: lazyFields ? grid : fieldRows,
-      lazy: lazyFields,
-    );
-    return Scene2D(
-      datasets: [ds],
-      xAxis: AxisConfig(label: field.xLabel),
-      yAxis: AxisConfig(label: field.yLabel),
-      showGrid: plot.showGrid,
-    );
-  }
-
-  if (plot.plotKind == PlotKind.heatmap2d && plot.expressions.isNotEmpty) {
-    final xVar = plot.variable;
-    final yVar = plot.yVariable ?? 'y';
-    final fn = plot.expressions.first.toVectorFunction([xVar, yVar]);
+      );
+      label = plot.title ?? plot.distribution!.displayName;
+      xLabel = field.xLabel;
+      yLabel = field.yLabel;
+    } else {
+      xLabel = plot.variable;
+      yLabel = plot.yVariable ?? 'y';
+      final compiled = plot.expressions.first.toVectorFunction([
+        xLabel,
+        yLabel,
+      ]);
+      fn = (x, y) => compiled(Vector.fromList([x, y]));
+      domain = Bounds2D(
+        xMin: plot.minX,
+        xMax: plot.maxX,
+        yMin: yMin,
+        yMax: yMax,
+      );
+      label = plot.expressions.first.toString();
+    }
     final grid = lazyFields
         ? plot.gridSize.clamp(16, 200)
         : math.min(
@@ -290,22 +291,17 @@ Scene2D buildPlotScene2D(
           );
     final ds = sampleScalarField2D(
       id: 'hm2d',
-      label: plot.expressions.first.toString(),
-      fn: (x, y) => fn(Vector.fromList([x, y])),
-      domain: Bounds2D(
-        xMin: plot.minX,
-        xMax: plot.maxX,
-        yMin: yMin,
-        yMax: yMax,
-      ),
+      label: label,
+      fn: fn,
+      domain: domain,
       cols: lazyFields ? grid : fieldCols,
       rows: lazyFields ? grid : fieldRows,
       lazy: lazyFields,
     );
     return Scene2D(
       datasets: [ds],
-      xAxis: AxisConfig(label: xVar),
-      yAxis: AxisConfig(label: yVar),
+      xAxis: AxisConfig(label: xLabel),
+      yAxis: AxisConfig(label: yLabel),
       showGrid: plot.showGrid,
     );
   }

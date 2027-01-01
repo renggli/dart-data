@@ -247,8 +247,8 @@ diff(sin(x), x)
                 );
                 cell
                   ..value = res.value
-                  ..assignedSymbol = res.assignedSymbol
-                  ..definedFunction = res.definedFunction;
+                  ..assignedSymbols = res.assignedSymbols
+                  ..definedFunctions = res.definedFunctions;
                 check(
                   res.value is ErrorValue,
                   because: '${example.id}: ${cell.source} (${res.value})',
@@ -339,7 +339,8 @@ diff(sin(x), x)
                     ).equals(plot.expressions.length);
                   }
                   for (final expr in plot.expressions) {
-                    if (plot.isComplex) {
+                    if (plot.plotKind == PlotKind.complex2d ||
+                        plot.plotKind == PlotKind.complex3d) {
                       expr.toComplexFunction1D(plot.variable);
                     } else if (plot.plotKind == PlotKind.surface3d ||
                         plot.plotKind == PlotKind.heatmap2d ||
@@ -485,8 +486,8 @@ diff(sin(x), x)
                       );
                 cell
                   ..value = res.value
-                  ..assignedSymbol = res.assignedSymbol
-                  ..definedFunction = res.definedFunction;
+                  ..assignedSymbols = res.assignedSymbols
+                  ..definedFunctions = res.definedFunctions;
                 check(
                   res.value is ErrorValue,
                   because:
@@ -662,8 +663,8 @@ diff(sin(x), x)
               );
               cell
                 ..value = res.value
-                ..assignedSymbol = res.assignedSymbol
-                ..definedFunction = res.definedFunction;
+                ..assignedSymbols = res.assignedSymbols
+                ..definedFunctions = res.definedFunctions;
               if (res.value case final SelectValue sel) {
                 if (sel.options.length > maxOptions) {
                   maxOptions = sel.options.length;
@@ -707,8 +708,8 @@ diff(sin(x), x)
                       );
                 cell
                   ..value = res.value
-                  ..assignedSymbol = res.assignedSymbol
-                  ..definedFunction = res.definedFunction;
+                  ..assignedSymbols = res.assignedSymbols
+                  ..definedFunctions = res.definedFunctions;
                 check(
                   res.value is ErrorValue,
                   because: '$relPath [$label]: ${cell.source} (${res.value})',
@@ -908,8 +909,8 @@ diff(sin(x), x)
             );
             cell
               ..value = res.value
-              ..assignedSymbol = res.assignedSymbol
-              ..definedFunction = res.definedFunction;
+              ..assignedSymbols = res.assignedSymbols
+              ..definedFunctions = res.definedFunctions;
           }
           return doc.env.variables[symbol]!;
         }

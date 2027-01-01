@@ -1,5 +1,6 @@
 import 'package:data/symbolic.dart';
 
+import '../../../shared/assumptions.dart';
 import '../engine/evaluator.dart';
 import '../language/markdown.dart';
 import '../model/environment.dart';

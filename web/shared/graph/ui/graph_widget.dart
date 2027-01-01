@@ -23,16 +23,12 @@ class GraphWidget {
     double height = 360,
     bool showLegend = true,
     bool showToolbar = true,
-  }) {
-    final widget = GraphWidget._(
-      theme: theme ?? _detectDocumentTheme(),
-      height: height,
-      showLegend: showLegend,
-      showToolbar: showToolbar,
-    );
-    widget._mount2D(scene);
-    return widget;
-  }
+  }) => GraphWidget._(
+    theme: theme ?? _detectDocumentTheme(),
+    height: height,
+    showLegend: showLegend,
+    showToolbar: showToolbar,
+  ).._mount2D(scene);
 
   /// Creates a 3D graph widget for [scene].
   factory view3d(
@@ -41,16 +37,12 @@ class GraphWidget {
     double height = 400,
     bool showLegend = true,
     bool showToolbar = true,
-  }) {
-    final widget = GraphWidget._(
-      theme: theme ?? _detectDocumentTheme(),
-      height: height,
-      showLegend: showLegend,
-      showToolbar: showToolbar,
-    );
-    widget._mount3D(scene);
-    return widget;
-  }
+  }) => GraphWidget._(
+    theme: theme ?? _detectDocumentTheme(),
+    height: height,
+    showLegend: showLegend,
+    showToolbar: showToolbar,
+  ).._mount3D(scene);
 
   new _({
     required this._theme,

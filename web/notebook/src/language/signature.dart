@@ -341,15 +341,6 @@ final class BoundArgs {
       "Expected probability distribution for '$name'",
     );
   }
-
-  DistributionValue? distributionOrNull(String name) {
-    final v = _values[name];
-    if (v == null) return null;
-    if (v is DistributionValue) return v;
-    throw ArgumentBindingException(
-      "Expected probability distribution for '$name'",
-    );
-  }
 }
 
 /// Callback used by [ArgumentBinder] to evaluate an argument AST node.

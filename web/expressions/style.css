@@ -88,17 +88,21 @@
   gap: 8px;
 }
 
+.domain-dropdown-header,
+.domain-relations-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
 .domain-dropdown-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 4px 6px 6px;
   border-bottom: 1px solid var(--border-color);
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
 }
 
 .domain-dropdown-actions {
@@ -202,14 +206,6 @@
   justify-content: space-between;
   gap: 8px;
   padding: 0 2px;
-}
-
-.domain-relations-title {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
 }
 
 .domain-relations-hint {

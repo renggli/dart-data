@@ -136,16 +136,7 @@ final List<Command> calculusCommands = [
   Command(
     name: 'taylor',
     category: CommandCategory.calculus,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('expr'),
-        ParamSpec.optional('var', type: ParamType.symbol),
-      ],
-      named: [
-        ParamSpec.named('at', type: ParamType.expr),
-        ParamSpec.named('order', type: ParamType.integer, defaultValue: 5),
-      ],
-    ),
+    signature: _seriesSignature,
     doc: 'Computes the truncated Taylor polynomial (without O-term).',
     examples: [
       'taylor(sin(x), x, order: 7)',
@@ -180,16 +171,7 @@ final List<Command> calculusCommands = [
   Command(
     name: 'series',
     category: CommandCategory.calculus,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('expr'),
-        ParamSpec.optional('var', type: ParamType.symbol),
-      ],
-      named: [
-        ParamSpec.named('at', type: ParamType.expr),
-        ParamSpec.named('order', type: ParamType.integer, defaultValue: 5),
-      ],
-    ),
+    signature: _seriesSignature,
     doc: 'Computes a formal power, Laurent, or Puiseux series expansion with asymptotic O-term.',
     examples: [
       'series(exp(x), x, order: 5)',
@@ -260,13 +242,7 @@ final List<Command> calculusCommands = [
   Command(
     name: 'sum',
     category: CommandCategory.calculus,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('expr'),
-        ParamSpec.positional('var', type: ParamType.symbol),
-        ParamSpec.positional('range', type: ParamType.range),
-      ],
-    ),
+    signature: _indexedRangeSignature,
     doc: 'Evaluates a symbolic summation over `start..end`.',
     examples: ['sum(k^2, k, 1..n)'],
     run: (args, ctx) {
@@ -283,13 +259,7 @@ final List<Command> calculusCommands = [
   Command(
     name: 'product',
     category: CommandCategory.calculus,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('expr'),
-        ParamSpec.positional('var', type: ParamType.symbol),
-        ParamSpec.positional('range', type: ParamType.range),
-      ],
-    ),
+    signature: _indexedRangeSignature,
     doc: 'Represents or evaluates a symbolic product over `start..end`.',
     examples: ['product(k, k, 1..n)'],
     run: (args, ctx) {
@@ -376,13 +346,14 @@ final List<Command> calculusCommands = [
     examples: ['laplace(sin(a*t), t, s)', 'laplace(t^2 * exp(-3*t), t, s)'],
     run: (args, ctx) {
       final expr = args.expr('expr');
-      final vars = expr.freeVariables;
-      final t =
-          args.symbolOrNull('t') ??
-          (vars.isEmpty || vars.contains('t') ? 't' : inferVariable(expr));
-      final s = args.symbolOrNull('s') ?? (t == 's' ? 'u' : 's');
+      final (:from, :to) = _resolveTransformVars(
+        expr,
+        args,
+        fromParam: 't',
+        toParam: 's',
+      );
       return ExprValue(
-        expr.laplaceTransform(t, s, assumptions: ctx.assumptions),
+        expr.laplaceTransform(from, to, assumptions: ctx.assumptions),
       );
     },
   ),
@@ -400,13 +371,14 @@ final List<Command> calculusCommands = [
     examples: ['ilaplace(1 / (s^2 + 1), s, t)', 'ilaplace(1 / (s + 3), s, t)'],
     run: (args, ctx) {
       final expr = args.expr('expr');
-      final vars = expr.freeVariables;
-      final s =
-          args.symbolOrNull('s') ??
-          (vars.isEmpty || vars.contains('s') ? 's' : inferVariable(expr));
-      final t = args.symbolOrNull('t') ?? (s == 't' ? 'u' : 't');
+      final (:from, :to) = _resolveTransformVars(
+        expr,
+        args,
+        fromParam: 's',
+        toParam: 't',
+      );
       return ExprValue(
-        expr.inverseLaplaceTransform(s, t, assumptions: ctx.assumptions),
+        expr.inverseLaplaceTransform(from, to, assumptions: ctx.assumptions),
       );
     },
   ),
@@ -424,13 +396,14 @@ final List<Command> calculusCommands = [
     examples: ['fourier(exp(-t^2), t, w)', 'fourier(exp(-2*abs(t)), t, w)'],
     run: (args, ctx) {
       final expr = args.expr('expr');
-      final vars = expr.freeVariables;
-      final t =
-          args.symbolOrNull('t') ??
-          (vars.isEmpty || vars.contains('t') ? 't' : inferVariable(expr));
-      final w = args.symbolOrNull('w') ?? (t == 'w' ? 'u' : 'w');
+      final (:from, :to) = _resolveTransformVars(
+        expr,
+        args,
+        fromParam: 't',
+        toParam: 'w',
+      );
       return ExprValue(
-        expr.fourierTransform(t, w, assumptions: ctx.assumptions),
+        expr.fourierTransform(from, to, assumptions: ctx.assumptions),
       );
     },
   ),
@@ -448,13 +421,14 @@ final List<Command> calculusCommands = [
     examples: ['ifourier(exp(-w^2 / 4), w, t)'],
     run: (args, ctx) {
       final expr = args.expr('expr');
-      final vars = expr.freeVariables;
-      final w =
-          args.symbolOrNull('w') ??
-          (vars.isEmpty || vars.contains('w') ? 'w' : inferVariable(expr));
-      final t = args.symbolOrNull('t') ?? (w == 't' ? 'u' : 't');
+      final (:from, :to) = _resolveTransformVars(
+        expr,
+        args,
+        fromParam: 'w',
+        toParam: 't',
+      );
       return ExprValue(
-        expr.inverseFourierTransform(w, t, assumptions: ctx.assumptions),
+        expr.inverseFourierTransform(from, to, assumptions: ctx.assumptions),
       );
     },
   ),
@@ -500,36 +474,26 @@ final List<Command> calculusCommands = [
   Command(
     name: 'gradient',
     category: CommandCategory.calculus,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('expr'),
-        ParamSpec.positional('vars', type: ParamType.symbolList),
-      ],
-    ),
+    signature: _scalarFieldSignature,
     doc: 'Computes the gradient vector of a scalar field.',
     examples: ['gradient(x^2 + y^2 + z^2, [x, y, z])'],
-    run: (args, ctx) {
-      final expr = args.expr('expr');
-      final vars = args.symbolList('vars');
-      return VectorValue(expr.gradient(vars, assumptions: ctx.assumptions));
-    },
+    run: (args, ctx) => VectorValue(
+      args
+          .expr('expr')
+          .gradient(args.symbolList('vars'), assumptions: ctx.assumptions),
+    ),
   ),
   Command(
     name: 'hessian',
     category: CommandCategory.calculus,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('expr'),
-        ParamSpec.positional('vars', type: ParamType.symbolList),
-      ],
-    ),
+    signature: _scalarFieldSignature,
     doc: 'Computes the Hessian matrix of second partial derivatives.',
     examples: ['hessian(x^2*y + sin(y), [x, y])'],
-    run: (args, ctx) {
-      final expr = args.expr('expr');
-      final vars = args.symbolList('vars');
-      return MatrixValue(expr.hessian(vars, assumptions: ctx.assumptions));
-    },
+    run: (args, ctx) => MatrixValue(
+      args
+          .expr('expr')
+          .hessian(args.symbolList('vars'), assumptions: ctx.assumptions),
+    ),
   ),
   Command(
     name: 'jacobian',
@@ -542,55 +506,40 @@ final List<Command> calculusCommands = [
     ),
     doc: 'Computes the Jacobian matrix of a vector-valued function.',
     examples: ['jacobian([r*cos(theta), r*sin(theta)], [r, theta])'],
-    run: (args, ctx) {
-      final exprs = args.exprList('exprs');
-      final vars = args.symbolList('vars');
-      return MatrixValue(exprs.jacobian(vars, assumptions: ctx.assumptions));
-    },
+    run: (args, ctx) => MatrixValue(
+      args
+          .exprList('exprs')
+          .jacobian(args.symbolList('vars'), assumptions: ctx.assumptions),
+    ),
   ),
   Command(
     name: 'laplacian',
     category: CommandCategory.calculus,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('expr'),
-        ParamSpec.positional('vars', type: ParamType.symbolList),
-      ],
-    ),
+    signature: _scalarFieldSignature,
     doc: 'Computes the Laplacian (sum of unmixed second partial derivatives).',
     examples: ['laplacian(x^2 + y^2, [x, y])'],
-    run: (args, ctx) {
-      final expr = args.expr('expr');
-      final vars = args.symbolList('vars');
-      return ExprValue(expr.laplacian(vars, assumptions: ctx.assumptions));
-    },
+    run: (args, ctx) => ExprValue(
+      args
+          .expr('expr')
+          .laplacian(args.symbolList('vars'), assumptions: ctx.assumptions),
+    ),
   ),
   Command(
     name: 'divergence',
     category: CommandCategory.calculus,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('field', type: ParamType.exprList),
-        ParamSpec.positional('vars', type: ParamType.symbolList),
-      ],
-    ),
+    signature: _vectorFieldSignature,
     doc: 'Computes the divergence of a vector field.',
     examples: ['divergence([x^2, y^2, z^2], [x, y, z])'],
-    run: (args, ctx) {
-      final field = args.exprList('field');
-      final vars = args.symbolList('vars');
-      return ExprValue(field.divergence(vars, assumptions: ctx.assumptions));
-    },
+    run: (args, ctx) => ExprValue(
+      args
+          .exprList('field')
+          .divergence(args.symbolList('vars'), assumptions: ctx.assumptions),
+    ),
   ),
   Command(
     name: 'curl',
     category: CommandCategory.calculus,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('field', type: ParamType.exprList),
-        ParamSpec.positional('vars', type: ParamType.symbolList),
-      ],
-    ),
+    signature: _vectorFieldSignature,
     doc: 'Computes the 3D curl of a 3-component vector field.',
     examples: ['curl([-y, x, 0], [x, y, z])'],
     run: (args, ctx) {
@@ -743,4 +692,53 @@ CalcValue _computeExtrema(
     for (final r in results)
       ListValue([StringValue(r.cls), ExprValue(r.x), ExprValue(r.y)]),
   ]);
+}
+
+const _seriesSignature = FunctionSignature(
+  positional: [
+    ParamSpec.positional('expr'),
+    ParamSpec.optional('var', type: ParamType.symbol),
+  ],
+  named: [
+    ParamSpec.named('at', type: ParamType.expr),
+    ParamSpec.named('order', type: ParamType.integer, defaultValue: 5),
+  ],
+);
+
+const _indexedRangeSignature = FunctionSignature(
+  positional: [
+    ParamSpec.positional('expr'),
+    ParamSpec.positional('var', type: ParamType.symbol),
+    ParamSpec.positional('range', type: ParamType.range),
+  ],
+);
+
+const _scalarFieldSignature = FunctionSignature(
+  positional: [
+    ParamSpec.positional('expr'),
+    ParamSpec.positional('vars', type: ParamType.symbolList),
+  ],
+);
+
+const _vectorFieldSignature = FunctionSignature(
+  positional: [
+    ParamSpec.positional('field', type: ParamType.exprList),
+    ParamSpec.positional('vars', type: ParamType.symbolList),
+  ],
+);
+
+({String from, String to}) _resolveTransformVars(
+  Expr expr,
+  BoundArgs args, {
+  required String fromParam,
+  required String toParam,
+}) {
+  final vars = expr.freeVariables;
+  final from =
+      args.symbolOrNull(fromParam) ??
+      (vars.isEmpty || vars.contains(fromParam)
+          ? fromParam
+          : inferVariable(expr));
+  final to = args.symbolOrNull(toParam) ?? (from == toParam ? 'u' : toParam);
+  return (from: from, to: to);
 }

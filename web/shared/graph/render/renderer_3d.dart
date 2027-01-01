@@ -112,16 +112,8 @@ final class Renderer3D extends GraphRenderer {
 
   bool _isVisible(Dataset3D ds) => isDatasetVisible(ds.id, ds.visible);
 
-  web.WebGL2RenderingContext? get _gl => gl;
-  web.CanvasRenderingContext2D? get _hud => hud;
-  web.HTMLCanvasElement get _glCanvas => glCanvas;
-  web.HTMLCanvasElement get _hudCanvas => hudCanvas;
-  GraphTheme get _theme => theme;
-  int get _width => width;
-  int get _height => height;
-
   void _initGl() {
-    final gl = _gl;
+    final gl = this.gl;
     if (gl == null) return;
 
     const meshVert = '''#version 300 es
@@ -189,7 +181,7 @@ void main() {
   }
 
   void _clearGpuBuffers() {
-    final gl = _gl;
+    final gl = this.gl;
     if (gl == null) return;
     for (final m in _surfaceMeshes.values) {
       gl.deleteBuffer(m.vbo);
@@ -204,7 +196,7 @@ void main() {
   }
 
   void _rebuildBuffers() {
-    final gl = _gl;
+    final gl = this.gl;
     if (gl == null) return;
     _clearGpuBuffers();
 
@@ -370,19 +362,7 @@ void main() {
         rgb.b,
       ]);
     }
-    if (floats.isEmpty) return;
-    final vbo = gl.createBuffer();
-    if (vbo == null) return;
-    gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, vbo);
-    gl.bufferData(
-      web.WebGLRenderingContext.ARRAY_BUFFER,
-      Float32List.fromList(floats).toJS,
-      web.WebGLRenderingContext.STATIC_DRAW,
-    );
-    _lineBuffers[ds.id] = _LineBuffers(
-      vbo: vbo,
-      vertexCount: floats.length ~/ 6,
-    );
+    _uploadLineBuffer(gl, ds.id, floats);
   }
 
   void _buildVectorFieldBuffers(
@@ -462,6 +442,14 @@ void main() {
       }
     }
 
+    _uploadLineBuffer(gl, ds.id, floats);
+  }
+
+  void _uploadLineBuffer(
+    web.WebGL2RenderingContext gl,
+    String id,
+    List<double> floats,
+  ) {
     if (floats.isEmpty) return;
     final vbo = gl.createBuffer();
     if (vbo == null) return;
@@ -471,17 +459,32 @@ void main() {
       Float32List.fromList(floats).toJS,
       web.WebGLRenderingContext.STATIC_DRAW,
     );
-    _lineBuffers[ds.id] = _LineBuffers(
-      vbo: vbo,
-      vertexCount: floats.length ~/ 6,
+    _lineBuffers[id] = _LineBuffers(vbo: vbo, vertexCount: floats.length ~/ 6);
+  }
+
+  void _bindFloatAttrib(
+    web.WebGL2RenderingContext gl,
+    int location,
+    int stride,
+    int offset,
+  ) {
+    if (location < 0) return;
+    gl.enableVertexAttribArray(location);
+    gl.vertexAttribPointer(
+      location,
+      3,
+      web.WebGLRenderingContext.FLOAT,
+      false,
+      stride,
+      offset,
     );
   }
 
   void _renderGl(Float32List mvp) {
-    final gl = _gl;
+    final gl = this.gl;
     if (gl == null) return;
 
-    gl.viewport(0, 0, _glCanvas.width, _glCanvas.height);
+    gl.viewport(0, 0, glCanvas.width, glCanvas.height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(
       web.WebGLRenderingContext.COLOR_BUFFER_BIT |
@@ -508,39 +511,9 @@ void main() {
         if (mesh == null || mesh.indexCount == 0) continue;
 
         gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, mesh.vbo);
-        if (aPos >= 0) {
-          gl.enableVertexAttribArray(aPos);
-          gl.vertexAttribPointer(
-            aPos,
-            3,
-            web.WebGLRenderingContext.FLOAT,
-            false,
-            36,
-            0,
-          );
-        }
-        if (aNormal >= 0) {
-          gl.enableVertexAttribArray(aNormal);
-          gl.vertexAttribPointer(
-            aNormal,
-            3,
-            web.WebGLRenderingContext.FLOAT,
-            false,
-            36,
-            12,
-          );
-        }
-        if (aColor >= 0) {
-          gl.enableVertexAttribArray(aColor);
-          gl.vertexAttribPointer(
-            aColor,
-            3,
-            web.WebGLRenderingContext.FLOAT,
-            false,
-            36,
-            24,
-          );
-        }
+        _bindFloatAttrib(gl, aPos, 36, 0);
+        _bindFloatAttrib(gl, aNormal, 36, 12);
+        _bindFloatAttrib(gl, aColor, 36, 24);
         gl.bindBuffer(web.WebGLRenderingContext.ELEMENT_ARRAY_BUFFER, mesh.ibo);
         gl.drawElements(
           web.WebGLRenderingContext.TRIANGLES,
@@ -573,17 +546,7 @@ void main() {
           continue;
         }
         gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, mesh.vbo);
-        if (aPos >= 0) {
-          gl.enableVertexAttribArray(aPos);
-          gl.vertexAttribPointer(
-            aPos,
-            3,
-            web.WebGLRenderingContext.FLOAT,
-            false,
-            36,
-            0,
-          );
-        }
+        _bindFloatAttrib(gl, aPos, 36, 0);
         gl.bindBuffer(
           web.WebGLRenderingContext.ELEMENT_ARRAY_BUFFER,
           mesh.wireIbo,
@@ -612,74 +575,54 @@ void main() {
         if (buf == null || buf.vertexCount == 0) continue;
 
         gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, buf.vbo);
-        if (aPos >= 0) {
-          gl.enableVertexAttribArray(aPos);
-          gl.vertexAttribPointer(
-            aPos,
-            3,
-            web.WebGLRenderingContext.FLOAT,
-            false,
-            24,
-            0,
-          );
-        }
-        if (aColor >= 0) {
-          gl.enableVertexAttribArray(aColor);
-          gl.vertexAttribPointer(
-            aColor,
-            3,
-            web.WebGLRenderingContext.FLOAT,
-            false,
-            24,
-            12,
-          );
-        }
+        _bindFloatAttrib(gl, aPos, 24, 0);
+        _bindFloatAttrib(gl, aColor, 24, 12);
         gl.drawArrays(web.WebGLRenderingContext.LINES, 0, buf.vertexCount);
       }
     }
   }
 
   void _renderHud(Float32List mvp) {
-    final ctx = _hud;
+    final ctx = hud;
     if (ctx == null) return;
 
-    beginHudFrame(ctx, _hudCanvas);
+    beginHudFrame(ctx, hudCanvas);
 
     // Bounding box wireframe in data-normalized [-1, 1]^3.
-    const corners = <(double, double, double)>[
-      (-1, -1, -1),
-      (1, -1, -1),
-      (1, 1, -1),
-      (-1, 1, -1),
-      (-1, -1, 1),
-      (1, -1, 1),
-      (1, 1, 1),
-      (-1, 1, 1),
+    const corners = <({double x, double y, double z})>[
+      (x: -1, y: -1, z: -1),
+      (x: 1, y: -1, z: -1),
+      (x: 1, y: 1, z: -1),
+      (x: -1, y: 1, z: -1),
+      (x: -1, y: -1, z: 1),
+      (x: 1, y: -1, z: 1),
+      (x: 1, y: 1, z: 1),
+      (x: -1, y: 1, z: 1),
     ];
-    const edges = <(int, int)>[
-      (0, 1),
-      (1, 2),
-      (2, 3),
-      (3, 0),
-      (4, 5),
-      (5, 6),
-      (6, 7),
-      (7, 4),
-      (0, 4),
-      (1, 5),
-      (2, 6),
-      (3, 7),
+    const edges = <({int from, int to})>[
+      (from: 0, to: 1),
+      (from: 1, to: 2),
+      (from: 2, to: 3),
+      (from: 3, to: 0),
+      (from: 4, to: 5),
+      (from: 5, to: 6),
+      (from: 6, to: 7),
+      (from: 7, to: 4),
+      (from: 0, to: 4),
+      (from: 1, to: 5),
+      (from: 2, to: 6),
+      (from: 3, to: 7),
     ];
 
     final projected = corners
-        .map((c) => _project(c.$1, c.$2, c.$3, mvp))
+        .map((c) => _project(c.x, c.y, c.z, mvp))
         .toList(growable: false);
 
-    ctx.strokeStyle = _theme.gridColor.toJS;
+    ctx.strokeStyle = theme.gridColor.toJS;
     ctx.lineWidth = 1.0;
     for (final e in edges) {
-      final p0 = projected[e.$1];
-      final p1 = projected[e.$2];
+      final p0 = projected[e.from];
+      final p1 = projected[e.to];
       if (p0 == null || p1 == null) continue;
       ctx.beginPath();
       ctx.moveTo(p0.x, p0.y);
@@ -740,7 +683,7 @@ void main() {
         mvp,
       );
       if (p != null) {
-        ctx.fillStyle = _theme.textColor.toJS;
+        ctx.fillStyle = theme.textColor.toJS;
         ctx.beginPath();
         ctx.arc(p.x, p.y, 4.0, 0, math.pi * 2);
         ctx.fill();
@@ -757,10 +700,12 @@ void main() {
     (double, double, double) end,
     String label,
   ) {
-    final p0 = _project(start.$1, start.$2, start.$3, mvp);
-    final p1 = _project(end.$1, end.$2, end.$3, mvp);
+    final (sx, sy, sz) = start;
+    final (ex, ey, ez) = end;
+    final p0 = _project(sx, sy, sz, mvp);
+    final p1 = _project(ex, ey, ez, mvp);
     if (p0 == null || p1 == null) return;
-    ctx.strokeStyle = _theme.axisColor.toJS;
+    ctx.strokeStyle = theme.axisColor.toJS;
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(p0.x, p0.y);
@@ -769,7 +714,7 @@ void main() {
 
     final mx = 0.5 * (p0.x + p1.x);
     final my = 0.5 * (p0.y + p1.y);
-    ctx.fillStyle = _theme.mutedTextColor.toJS;
+    ctx.fillStyle = theme.mutedTextColor.toJS;
     ctx.font = '11px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -777,7 +722,7 @@ void main() {
   }
 
   Float32List _computeMvpMatrix() {
-    final aspect = _width / math.max(1, _height);
+    final aspect = width / math.max(1, height);
     final proj = _perspective(0.75, aspect, 0.1, 50.0);
 
     final cosP = math.cos(_pitch);
@@ -805,7 +750,7 @@ void main() {
     if (cw <= 1e-4) return null;
     final ndcX = cx / cw;
     final ndcY = cy / cw;
-    return (x: (ndcX * 0.5 + 0.5) * _width, y: (0.5 - ndcY * 0.5) * _height);
+    return (x: (ndcX * 0.5 + 0.5) * width, y: (0.5 - ndcY * 0.5) * height);
   }
 
   double _normX(double x) => ((x - _bounds.xMin) / _bounds.xSpan) * 2.0 - 1.0;
@@ -819,6 +764,19 @@ void main() {
     Probe3D? best;
     var bestD2 = 400.0; // 20px threshold
 
+    void consider(double x, double y, double z) {
+      if (!x.isFinite || !y.isFinite || !z.isFinite) return;
+      final p = _project(_normX(x), _normY(y), _normZ(z), mvp);
+      if (p == null) return;
+      final dx = p.x - offsetX;
+      final dy = p.y - offsetY;
+      final d2 = dx * dx + dy * dy;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        best = Probe3D(x: x, y: y, z: z);
+      }
+    }
+
     for (final ds in _scene.datasets) {
       if (!_isVisible(ds)) continue;
       switch (ds) {
@@ -827,22 +785,7 @@ void main() {
           final stepJ = math.max(1, ds.ny ~/ 16);
           for (var j = 0; j < ds.ny; j += stepJ) {
             for (var i = 0; i < ds.nx; i += stepI) {
-              final z = ds.zs[j * ds.nx + i];
-              if (!z.isFinite) continue;
-              final p = _project(
-                _normX(ds.xs[i]),
-                _normY(ds.ys[j]),
-                _normZ(z),
-                mvp,
-              );
-              if (p == null) continue;
-              final dx = p.x - offsetX;
-              final dy = p.y - offsetY;
-              final d2 = dx * dx + dy * dy;
-              if (d2 < bestD2) {
-                bestD2 = d2;
-                best = Probe3D(x: ds.xs[i], y: ds.ys[j], z: z);
-              }
+              consider(ds.xs[i], ds.ys[j], ds.zs[j * ds.nx + i]);
             }
           }
         case Parametric3DDataset():
@@ -852,31 +795,11 @@ void main() {
           );
           final step = math.max(1, n ~/ 64);
           for (var i = 0; i < n; i += step) {
-            final x = ds.xs[i];
-            final y = ds.ys[i];
-            final z = ds.zs[i];
-            if (!x.isFinite || !y.isFinite || !z.isFinite) continue;
-            final p = _project(_normX(x), _normY(y), _normZ(z), mvp);
-            if (p == null) continue;
-            final dx = p.x - offsetX;
-            final dy = p.y - offsetY;
-            final d2 = dx * dx + dy * dy;
-            if (d2 < bestD2) {
-              bestD2 = d2;
-              best = Probe3D(x: x, y: y, z: z);
-            }
+            consider(ds.xs[i], ds.ys[i], ds.zs[i]);
           }
         case VectorField3DDataset():
           for (final s in ds.samples) {
-            final p = _project(_normX(s.x), _normY(s.y), _normZ(s.z), mvp);
-            if (p == null) continue;
-            final dx = p.x - offsetX;
-            final dy = p.y - offsetY;
-            final d2 = dx * dx + dy * dy;
-            if (d2 < bestD2) {
-              bestD2 = d2;
-              best = Probe3D(x: s.x, y: s.y, z: s.z);
-            }
+            consider(s.x, s.y, s.z);
           }
       }
     }
@@ -896,7 +819,7 @@ void main() {
         _dragStartY = e.offsetY;
         _dragStartYaw = _yaw;
         _dragStartPitch = _pitch;
-        _hudCanvas.setPointerCapture(e.pointerId);
+        hudCanvas.setPointerCapture(e.pointerId);
       },
       onPointerMove: (web.PointerEvent e) {
         if (_dragging) {
@@ -912,8 +835,8 @@ void main() {
       },
       onPointerUp: (web.PointerEvent e) {
         _dragging = false;
-        if (_hudCanvas.hasPointerCapture(e.pointerId)) {
-          _hudCanvas.releasePointerCapture(e.pointerId);
+        if (hudCanvas.hasPointerCapture(e.pointerId)) {
+          hudCanvas.releasePointerCapture(e.pointerId);
         }
       },
       onPointerLeave: (web.Event _) {

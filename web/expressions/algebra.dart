@@ -1,57 +1,6 @@
 import 'package:data/symbolic.dart';
 
-/// Selectable per-variable domain and property assumption for the Expressions app.
-enum VariableAssumption {
-  unknown('unknown', 'Unknown'),
-  complex('complex', 'ℂ (Complex)'),
-  real('real', 'ℝ (Real)'),
-  positive('positive', 'ℝ⁺ (Positive)'),
-  nonNegative('nonNegative', 'ℝ≥0 (Non-negative)'),
-  negative('negative', 'ℝ⁻ (Negative)'),
-  nonPositive('nonPositive', 'ℝ≤0 (Non-positive)'),
-  nonZero('nonZero', '≠ 0 (Non-zero)'),
-  integer('integer', 'ℤ (Integer)'),
-  even('even', '2ℤ (Even)'),
-  odd('odd', '2ℤ+1 (Odd)');
-
-  new(this.key, this.label);
-
-  /// URL/DOM serialization key for this assumption.
-  final String key;
-
-  /// Human-readable display label for the dropdown menu.
-  final String label;
-
-  /// Parses a serialized [key], defaulting to [VariableAssumption.unknown].
-  static VariableAssumption parse(String value) => switch (value) {
-    'complex' => VariableAssumption.complex,
-    'real' => VariableAssumption.real,
-    'positive' => VariableAssumption.positive,
-    'nonNegative' => VariableAssumption.nonNegative,
-    'negative' => VariableAssumption.negative,
-    'nonPositive' => VariableAssumption.nonPositive,
-    'nonZero' => VariableAssumption.nonZero,
-    'integer' => VariableAssumption.integer,
-    'even' => VariableAssumption.even,
-    'odd' => VariableAssumption.odd,
-    _ => VariableAssumption.unknown,
-  };
-
-  /// Applies this assumption for [variable] onto [base].
-  Assumptions applyTo(Assumptions base, String variable) => switch (this) {
-    VariableAssumption.unknown => base,
-    VariableAssumption.complex => base.withComplex(variable),
-    VariableAssumption.real => base.withReal(variable),
-    VariableAssumption.positive => base.withPositive(variable),
-    VariableAssumption.nonNegative => base.withNonNegative(variable),
-    VariableAssumption.negative => base.withNegative(variable),
-    VariableAssumption.nonPositive => base.withNonPositive(variable),
-    VariableAssumption.nonZero => base.withNonZero(variable),
-    VariableAssumption.integer => base.withInteger(variable),
-    VariableAssumption.even => base.withEven(variable),
-    VariableAssumption.odd => base.withOdd(variable),
-  };
-}
+import '../shared/assumptions.dart';
 
 /// Recursively checks whether [expr] explicitly references a non-real complex number.
 bool containsImaginary(Expr expr) =>
@@ -61,22 +10,14 @@ bool containsImaginary(Expr expr) =>
 String formatIntervalSetText(List<VariableBounds> intervals) {
   if (intervals.isEmpty) return '∅';
   return intervals
-      .map((b) {
-        final lo = b.lower;
-        final hi = b.upper;
-        if (lo != null &&
-            hi != null &&
-            lo == hi &&
-            b.lowerInclusive &&
-            b.upperInclusive) {
-          return '{${lo.format()}}';
-        }
-        final lBracket = (lo != null && b.lowerInclusive) ? '[' : '(';
-        final rBracket = (hi != null && b.upperInclusive) ? ']' : ')';
-        final loText = lo?.format() ?? '-∞';
-        final hiText = hi?.format() ?? '∞';
-        return '$lBracket$loText, $hiText$rBracket';
-      })
+      .map(
+        (b) => _formatInterval(
+          b,
+          formatSingleton: (lo) => '{${lo.format()}}',
+          formatRange: (lBracket, lo, hi, rBracket) =>
+              '$lBracket${lo?.format() ?? '-∞'}, ${hi?.format() ?? '∞'}$rBracket',
+        ),
+      )
       .join(' ∪ ');
 }
 
@@ -85,26 +26,20 @@ String formatIntervalSetMathMl(List<VariableBounds> intervals) {
   if (intervals.isEmpty) return '<math><mo>&#x2205;</mo></math>';
   final parts = [
     for (final b in intervals)
-      () {
-        final lo = b.lower;
-        final hi = b.upper;
-        if (lo != null &&
-            hi != null &&
-            lo == hi &&
-            b.lowerInclusive &&
-            b.upperInclusive) {
-          return '<mrow><mo>{</mo>${lo.toMathMl(root: false)}<mo>}</mo></mrow>';
-        }
-        final lBracket = (lo != null && b.lowerInclusive) ? '[' : '(';
-        final rBracket = (hi != null && b.upperInclusive) ? ']' : ')';
-        final loMl = lo != null
-            ? lo.toMathMl(root: false)
-            : '<mrow><mo>&#x2212;</mo><mi>&#x221E;</mi></mrow>';
-        final hiMl = hi != null
-            ? hi.toMathMl(root: false)
-            : '<mi>&#x221E;</mi>';
-        return '<mrow><mo>$lBracket</mo>$loMl<mo>,</mo><mspace width="0.2em"/>$hiMl<mo>$rBracket</mo></mrow>';
-      }(),
+      _formatInterval(
+        b,
+        formatSingleton: (lo) =>
+            '<mrow><mo>{</mo>${lo.toMathMl(root: false)}<mo>}</mo></mrow>',
+        formatRange: (lBracket, lo, hi, rBracket) {
+          final loMl = lo != null
+              ? lo.toMathMl(root: false)
+              : '<mrow><mo>&#x2212;</mo><mi>&#x221E;</mi></mrow>';
+          final hiMl = hi != null
+              ? hi.toMathMl(root: false)
+              : '<mi>&#x221E;</mi>';
+          return '<mrow><mo>$lBracket</mo>$loMl<mo>,</mo><mspace width="0.2em"/>$hiMl<mo>$rBracket</mo></mrow>';
+        },
+      ),
   ];
   if (parts.length == 1) return '<math>${parts.single}</math>';
   return '<math><mrow>${parts.join('<mo>&#x222A;</mo>')}</mrow></math>';
@@ -240,3 +175,28 @@ RelationalOp _flipRelOp(RelationalOp op) => switch (op) {
   RelationalOp.equal => RelationalOp.equal,
   RelationalOp.notEqual => RelationalOp.notEqual,
 };
+
+String _formatInterval(
+  VariableBounds bounds, {
+  required String Function(Expr singleton) formatSingleton,
+  required String Function(
+    String leftBracket,
+    Expr? lower,
+    Expr? upper,
+    String rightBracket,
+  )
+  formatRange,
+}) {
+  final lo = bounds.lower;
+  final hi = bounds.upper;
+  if (lo != null &&
+      hi != null &&
+      lo == hi &&
+      bounds.lowerInclusive &&
+      bounds.upperInclusive) {
+    return formatSingleton(lo);
+  }
+  final lBracket = (lo != null && bounds.lowerInclusive) ? '[' : '(';
+  final rBracket = (hi != null && bounds.upperInclusive) ? ']' : ')';
+  return formatRange(lBracket, lo, hi, rBracket);
+}

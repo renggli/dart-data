@@ -121,50 +121,7 @@ final class Renderer2D extends GraphRenderer {
   @override
   void zoomBy(double factor) {
     _cancelRefinement();
-    final (uMin, uMax) = _axisRange(
-      _viewBounds.xMin,
-      _viewBounds.xMax,
-      _scene.xAxis.scale,
-    );
-    final (vMin, vMax) = _axisRange(
-      _viewBounds.yMin,
-      _viewBounds.yMax,
-      _scene.yAxis.scale,
-    );
-    final cu = 0.5 * (uMin + uMax);
-    final cv = 0.5 * (vMin + vMax);
-    final halfW = 0.5 * (uMax - uMin) * factor;
-    final halfH = 0.5 * (vMax - vMin) * factor;
-    double? y2Min;
-    double? y2Max;
-    if (_viewBounds.y2Min != null && _viewBounds.y2Max != null) {
-      final y2Scale = _scene.y2Axis?.scale ?? AxisScale.linear;
-      final (v2Min, v2Max) = _axisRange(
-        _viewBounds.y2Min!,
-        _viewBounds.y2Max!,
-        y2Scale,
-      );
-      final cv2 = 0.5 * (v2Min + v2Max);
-      final halfH2 = 0.5 * (v2Max - v2Min) * factor;
-      y2Min = _fromAxis(cv2 - halfH2, y2Scale);
-      y2Max = _fromAxis(cv2 + halfH2, y2Scale);
-    }
-    _userModifiedView = true;
-    _viewBounds = Bounds2D(
-      xMin: _fromAxis(cu - halfW, _scene.xAxis.scale),
-      xMax: _fromAxis(cu + halfW, _scene.xAxis.scale),
-      yMin: _fromAxis(cv - halfH, _scene.yAxis.scale),
-      yMax: _fromAxis(cv + halfH, _scene.yAxis.scale),
-      y2Min: y2Min,
-      y2Max: y2Max,
-    );
-    _staticHudDirty = true;
-    if (_hasResamplableRaster) {
-      _scheduleProgressiveRefinement();
-      return;
-    }
-    _resampleForViewport(resampleFields: _hasResamplableField);
-    render();
+    _zoomAround(factor, 0.5, 0.5);
   }
 
   /// Synchronizes canvas pixel dimensions to the container's CSS layout box.
@@ -222,6 +179,51 @@ final class Renderer2D extends GraphRenderer {
       if (_texProgram != null) glCtx.deleteProgram(_texProgram);
     }
     super.dispose();
+  }
+
+  void _zoomAround(double factor, double fx, double fy) {
+    final (uMin, uMax) = _axisRange(
+      _viewBounds.xMin,
+      _viewBounds.xMax,
+      _scene.xAxis.scale,
+    );
+    final (vMin, vMax) = _axisRange(
+      _viewBounds.yMin,
+      _viewBounds.yMax,
+      _scene.yAxis.scale,
+    );
+    final anchorU = uMin + fx * (uMax - uMin);
+    final anchorV = vMax - fy * (vMax - vMin);
+    final newUSpan = (uMax - uMin) * factor;
+    final newVSpan = (vMax - vMin) * factor;
+
+    var y2Min = _viewBounds.y2Min;
+    var y2Max = _viewBounds.y2Max;
+    if (y2Min != null && y2Max != null) {
+      final y2Scale = _scene.y2Axis?.scale ?? AxisScale.linear;
+      final (v2Min, v2Max) = _axisRange(y2Min, y2Max, y2Scale);
+      final anchorV2 = v2Max - fy * (v2Max - v2Min);
+      final newV2Span = (v2Max - v2Min) * factor;
+      y2Min = _fromAxis(anchorV2 - (1.0 - fy) * newV2Span, y2Scale);
+      y2Max = _fromAxis(anchorV2 + fy * newV2Span, y2Scale);
+    }
+
+    _userModifiedView = true;
+    _viewBounds = Bounds2D(
+      xMin: _fromAxis(anchorU - fx * newUSpan, _scene.xAxis.scale),
+      xMax: _fromAxis(anchorU + (1.0 - fx) * newUSpan, _scene.xAxis.scale),
+      yMin: _fromAxis(anchorV - (1.0 - fy) * newVSpan, _scene.yAxis.scale),
+      yMax: _fromAxis(anchorV + fy * newVSpan, _scene.yAxis.scale),
+      y2Min: y2Min,
+      y2Max: y2Max,
+    );
+    _staticHudDirty = true;
+    if (_hasResamplableRaster) {
+      _scheduleProgressiveRefinement();
+      return;
+    }
+    _resampleForViewport(resampleFields: _hasResamplableField);
+    render();
   }
 
   void _cancelRefinement() {
@@ -319,15 +321,6 @@ final class Renderer2D extends GraphRenderer {
 
   bool _isVisible(Dataset2D ds) => isDatasetVisible(ds.id, ds.visible);
 
-  web.WebGL2RenderingContext? get _gl => gl;
-  web.CanvasRenderingContext2D? get _hud => hud;
-  web.HTMLCanvasElement get _glCanvas => glCanvas;
-  web.HTMLCanvasElement get _hudCanvas => hudCanvas;
-  GraphTheme get _theme => theme;
-  int get _width => width;
-  int get _height => height;
-  double get _dpr => dpr;
-
   _PlotRect _plotRect() {
     final hasY2 =
         _scene.y2Axis != null ||
@@ -336,13 +329,13 @@ final class Renderer2D extends GraphRenderer {
     final right = hasY2 ? 54.0 : 18.0;
     const top = 16.0;
     final bottom = _scene.xAxis.label.isNotEmpty ? 42.0 : 30.0;
-    final w = math.max(10.0, _width - left - right);
-    final h = math.max(10.0, _height - top - bottom);
+    final w = math.max(10.0, width - left - right);
+    final h = math.max(10.0, height - top - bottom);
     return _PlotRect(left: left, top: top, width: w, height: h);
   }
 
   void _initGl() {
-    final gl = _gl;
+    final gl = this.gl;
     if (gl == null) return;
     const vertSrc = '''#version 300 es
 in vec2 aPos;
@@ -365,7 +358,7 @@ void main() {
   }
 
   void _syncTextures() {
-    final gl = _gl;
+    final gl = this.gl;
     if (gl == null) return;
     final activeIds = <String>{};
     for (final ds in _scene.datasets) {
@@ -418,20 +411,20 @@ void main() {
   }
 
   void _renderGl(_PlotRect plot) {
-    final gl = _gl;
+    final gl = this.gl;
     final prog = _texProgram;
     final buf = _quadBuffer;
     if (gl == null || prog == null || buf == null) return;
 
-    gl.viewport(0, 0, _glCanvas.width, _glCanvas.height);
+    gl.viewport(0, 0, glCanvas.width, glCanvas.height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(web.WebGLRenderingContext.COLOR_BUFFER_BIT);
 
     gl.enable(web.WebGLRenderingContext.SCISSOR_TEST);
-    final sx = (plot.left * _dpr).round();
-    final sy = ((_height - plot.top - plot.height) * _dpr).round();
-    final sw = (plot.width * _dpr).round();
-    final sh = (plot.height * _dpr).round();
+    final sx = (plot.left * dpr).round();
+    final sy = ((height - plot.top - plot.height) * dpr).round();
+    final sw = (plot.width * dpr).round();
+    final sh = (plot.height * dpr).round();
     gl.scissor(sx, sy, math.max(1, sw), math.max(1, sh));
 
     gl.enable(web.WebGLRenderingContext.BLEND);
@@ -557,49 +550,45 @@ void main() {
     );
 
     if (_scene.showGrid) {
-      ctx.strokeStyle = _theme.gridColor.toJS;
+      ctx.strokeStyle = theme.gridColor.toJS;
       ctx.lineWidth = 1.0;
+      ctx.beginPath();
       for (final x in xTicks) {
         final px = _dataToPxX(x, plot);
         if (!px.isFinite) continue;
-        ctx.beginPath();
         ctx.moveTo(px, plot.top);
         ctx.lineTo(px, plot.top + plot.height);
-        ctx.stroke();
       }
       for (final y in yTicks) {
         final py = _dataToPxY(y, plot, YAxisSide.left);
         if (!py.isFinite) continue;
-        ctx.beginPath();
         ctx.moveTo(plot.left, py);
         ctx.lineTo(plot.left + plot.width, py);
-        ctx.stroke();
       }
+      ctx.stroke();
     }
 
-    ctx.strokeStyle = _theme.axisColor.toJS;
+    ctx.strokeStyle = theme.axisColor.toJS;
     ctx.lineWidth = 1.25;
+    ctx.beginPath();
     if (_scene.xAxis.scale == AxisScale.linear &&
         _viewBounds.xMin < 0 &&
         _viewBounds.xMax > 0) {
       final px = _dataToPxX(0, plot);
-      ctx.beginPath();
       ctx.moveTo(px, plot.top);
       ctx.lineTo(px, plot.top + plot.height);
-      ctx.stroke();
     }
     if (_scene.yAxis.scale == AxisScale.linear &&
         _viewBounds.yMin < 0 &&
         _viewBounds.yMax > 0) {
       final py = _dataToPxY(0, plot, YAxisSide.left);
-      ctx.beginPath();
       ctx.moveTo(plot.left, py);
       ctx.lineTo(plot.left + plot.width, py);
-      ctx.stroke();
     }
+    ctx.stroke();
 
     // Fallback 2D raster rendering if WebGL2 was unavailable.
-    if (_gl == null) {
+    if (gl == null) {
       for (final ds in _scene.datasets) {
         if (_isVisible(ds) && ds is Field2DDataset && ds.showRaster) {
           _drawFallbackRaster(ctx, ds, plot);
@@ -634,7 +623,7 @@ void main() {
     ctx.restore(); // end clip
 
     // Ticks & axis labels.
-    ctx.fillStyle = _theme.mutedTextColor.toJS;
+    ctx.fillStyle = theme.mutedTextColor.toJS;
     ctx.font = '11px system-ui, -apple-system, sans-serif';
     final xTickPrec = _tickPrecision(xTicks);
     ctx.textAlign = 'center';
@@ -690,19 +679,19 @@ void main() {
     }
 
     if (_scene.xAxis.label.isNotEmpty) {
-      ctx.fillStyle = _theme.textColor.toJS;
+      ctx.fillStyle = theme.textColor.toJS;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
       ctx.fillText(
         _scene.xAxis.label,
         plot.left + plot.width * 0.5,
-        _height - 4,
+        height - 4,
       );
     }
 
     if (_scene.yAxis.label.isNotEmpty) {
       ctx.save();
-      ctx.fillStyle = _theme.textColor.toJS;
+      ctx.fillStyle = theme.textColor.toJS;
       ctx.translate(14, plot.top + plot.height * 0.5);
       ctx.rotate(-math.pi * 0.5);
       ctx.textAlign = 'center';
@@ -713,8 +702,8 @@ void main() {
 
     if (_scene.y2Axis != null && _scene.y2Axis!.label.isNotEmpty) {
       ctx.save();
-      ctx.fillStyle = _theme.textColor.toJS;
-      ctx.translate(_width - 14, plot.top + plot.height * 0.5);
+      ctx.fillStyle = theme.textColor.toJS;
+      ctx.translate(width - 14, plot.top + plot.height * 0.5);
       ctx.rotate(math.pi * 0.5);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
@@ -726,7 +715,7 @@ void main() {
   }
 
   void _compositeHudAndCrosshair(_PlotRect plot) {
-    final ctx = _hud;
+    final ctx = hud;
     if (ctx == null) return;
 
     ctx.save();
@@ -734,20 +723,20 @@ void main() {
     ctx.clearRect(
       0,
       0,
-      _hudCanvas.width.toDouble(),
-      _hudCanvas.height.toDouble(),
+      hudCanvas.width.toDouble(),
+      hudCanvas.height.toDouble(),
     );
     ctx.drawImage(_staticHudCanvas, 0, 0);
 
     final probe = _probe;
     if (probe != null) {
-      ctx.scale(_dpr, _dpr);
+      ctx.scale(dpr, dpr);
       ctx.beginPath();
       ctx.rect(plot.left, plot.top, plot.width, plot.height);
       ctx.clip();
       final px = _dataToPxX(probe.x, plot);
       final py = _dataToPxY(probe.y, plot, YAxisSide.left);
-      ctx.strokeStyle = _theme.mutedTextColor.toJS;
+      ctx.strokeStyle = theme.mutedTextColor.toJS;
       ctx.lineWidth = 1.0;
       ctx.setLineDash([4.0.toJS, 4.0.toJS].toJS);
       ctx.beginPath();
@@ -961,9 +950,8 @@ void main() {
           }
           ctx.stroke();
         case CurveRenderMode.stem:
-          final basePy = _dataToPxY(0, plot, ds.yAxis).isFinite
-              ? _dataToPxY(0, plot, ds.yAxis)
-              : plot.top + plot.height;
+          final zeroPy = _dataToPxY(0, plot, ds.yAxis);
+          final basePy = zeroPy.isFinite ? zeroPy : plot.top + plot.height;
           for (var i = 0; i < n; i++) {
             final px = _dataToPxX(ds.xs[i], plot);
             final py = _dataToPxY(ds.ys[i], plot, ds.yAxis);
@@ -977,9 +965,8 @@ void main() {
             ctx.fill();
           }
         case CurveRenderMode.histogram:
-          final basePy = _dataToPxY(0, plot, ds.yAxis).isFinite
-              ? _dataToPxY(0, plot, ds.yAxis)
-              : plot.top + plot.height;
+          final zeroPy = _dataToPxY(0, plot, ds.yAxis);
+          final basePy = zeroPy.isFinite ? zeroPy : plot.top + plot.height;
           ctx.globalAlpha = 0.75;
           for (var i = 0; i < n; i++) {
             final px = _dataToPxX(ds.xs[i], plot);
@@ -1016,7 +1003,7 @@ void main() {
       final py = _dataToPxY(m.y, plot, ds.yAxis);
       ctx.save();
       ctx.fillStyle = (m.color ?? ds.color).toJS;
-      ctx.strokeStyle = _theme.background.toJS;
+      ctx.strokeStyle = theme.background.toJS;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.arc(px, py, m.radius, 0, math.pi * 2);
@@ -1028,10 +1015,10 @@ void main() {
         ctx.font = '11px system-ui, -apple-system, sans-serif';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'bottom';
-        ctx.strokeStyle = _theme.background.toJS;
+        ctx.strokeStyle = theme.background.toJS;
         ctx.lineWidth = 3.0;
         ctx.strokeText(m.label!, tx, ty);
-        ctx.fillStyle = _theme.textColor.toJS;
+        ctx.fillStyle = theme.textColor.toJS;
         ctx.fillText(m.label!, tx, ty);
       }
       ctx.restore();
@@ -1121,7 +1108,7 @@ void main() {
           placedVerticalLabels.add((x: lx, y: ly, w: boxW));
         }
 
-        ctx.fillStyle = _theme.surface.toJS;
+        ctx.fillStyle = theme.surface.toJS;
         ctx.globalAlpha = 0.88;
         ctx.beginPath();
         ctx.roundRect(lx, ly, boxW, boxH, 4.0.toJS);
@@ -1181,12 +1168,12 @@ void main() {
 
   double _dataToNdcX(double x, _PlotRect plot) {
     final px = _dataToPxX(x, plot);
-    return (px / _width) * 2.0 - 1.0;
+    return (px / width) * 2.0 - 1.0;
   }
 
   double _dataToNdcY(double y, _PlotRect plot, YAxisSide side) {
     final py = _dataToPxY(y, plot, side);
-    return 1.0 - (py / _height) * 2.0;
+    return 1.0 - (py / height) * 2.0;
   }
 
   Bounds2D _padBounds(Bounds2D b) {
@@ -1261,7 +1248,7 @@ void main() {
         _dragStartX = e.offsetX;
         _dragStartY = e.offsetY;
         _dragStartBounds = _viewBounds;
-        _hudCanvas.setPointerCapture(e.pointerId);
+        hudCanvas.setPointerCapture(e.pointerId);
       },
       onPointerMove: (web.PointerEvent e) {
         final plot = _plotRect();
@@ -1359,8 +1346,8 @@ void main() {
         final wasDragging = _dragging;
         _dragging = false;
         _dragStartBounds = null;
-        if (_hudCanvas.hasPointerCapture(e.pointerId)) {
-          _hudCanvas.releasePointerCapture(e.pointerId);
+        if (hudCanvas.hasPointerCapture(e.pointerId)) {
+          hudCanvas.releasePointerCapture(e.pointerId);
         }
         if (wasDragging && _hasResamplableRaster) {
           _scheduleProgressiveRefinement();
@@ -1382,50 +1369,7 @@ void main() {
         final factor = e.deltaY > 0 ? 1.12 : 1.0 / 1.12;
         final fx = ((e.offsetX - plot.left) / plot.width).clamp(0.0, 1.0);
         final fy = ((e.offsetY - plot.top) / plot.height).clamp(0.0, 1.0);
-
-        final (uMin, uMax) = _axisRange(
-          _viewBounds.xMin,
-          _viewBounds.xMax,
-          _scene.xAxis.scale,
-        );
-        final (vMin, vMax) = _axisRange(
-          _viewBounds.yMin,
-          _viewBounds.yMax,
-          _scene.yAxis.scale,
-        );
-        final anchorU = uMin + fx * (uMax - uMin);
-        final anchorV = vMax - fy * (vMax - vMin);
-
-        final newUSpan = (uMax - uMin) * factor;
-        final newVSpan = (vMax - vMin) * factor;
-
-        var y2Min = _viewBounds.y2Min;
-        var y2Max = _viewBounds.y2Max;
-        if (y2Min != null && y2Max != null) {
-          final y2Scale = _scene.y2Axis?.scale ?? AxisScale.linear;
-          final (v2Min, v2Max) = _axisRange(y2Min, y2Max, y2Scale);
-          final anchorV2 = v2Max - fy * (v2Max - v2Min);
-          final newV2Span = (v2Max - v2Min) * factor;
-          y2Min = _fromAxis(anchorV2 - (1.0 - fy) * newV2Span, y2Scale);
-          y2Max = _fromAxis(anchorV2 + fy * newV2Span, y2Scale);
-        }
-
-        _userModifiedView = true;
-        _viewBounds = Bounds2D(
-          xMin: _fromAxis(anchorU - fx * newUSpan, _scene.xAxis.scale),
-          xMax: _fromAxis(anchorU + (1.0 - fx) * newUSpan, _scene.xAxis.scale),
-          yMin: _fromAxis(anchorV - (1.0 - fy) * newVSpan, _scene.yAxis.scale),
-          yMax: _fromAxis(anchorV + fy * newVSpan, _scene.yAxis.scale),
-          y2Min: y2Min,
-          y2Max: y2Max,
-        );
-        _staticHudDirty = true;
-        if (_hasResamplableRaster) {
-          _scheduleProgressiveRefinement();
-          return;
-        }
-        _resampleForViewport(resampleFields: _hasResamplableField);
-        render();
+        _zoomAround(factor, fx, fy);
       },
     );
   }

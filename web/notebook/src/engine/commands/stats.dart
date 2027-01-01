@@ -23,18 +23,7 @@ final List<Command> statsCommands = [
     run: (args, ctx) {
       final raw = args.raw('data')! as CalcValue;
       if (raw is DistributionValue) return evalDistributionMean(raw, ctx);
-      final mv = _tryExtractMultivariateSample(raw);
-      if (mv != null) {
-        final d = mv.first.length;
-        return VectorValue(
-          Vector<Expr>.generate(
-            d,
-            (j) => RealNumber.fromDouble(mean([for (final row in mv) row[j]])),
-            type: exprDataType,
-          ),
-        );
-      }
-      return ExprValue(RealNumber.fromDouble(mean(valueToDoubleList(raw))));
+      return _evalSampleColumnwise(raw, mean);
     },
   ),
   Command(
@@ -57,16 +46,7 @@ final List<Command> statsCommands = [
   Command(
     name: 'variance',
     category: CommandCategory.stats,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('data', type: ParamType.any)],
-      named: [
-        ParamSpec.named(
-          'population',
-          type: ParamType.boolean,
-          defaultValue: false,
-        ),
-      ],
-    ),
+    signature: _dataPopSignature,
     doc: 'Computes sample/population variance of a vector/list or the theoretical variance of a distribution.',
     examples: [
       'variance([1, 2, 3, 4, 5])',
@@ -82,64 +62,22 @@ final List<Command> statsCommands = [
       final raw = args.raw('data')! as CalcValue;
       if (raw is DistributionValue) return evalDistributionVariance(raw, ctx);
       final pop = args.boolVal('population', fallback: false);
-      final mv = _tryExtractMultivariateSample(raw);
-      if (mv != null) {
-        final d = mv.first.length;
-        return VectorValue(
-          Vector<Expr>.generate(
-            d,
-            (j) => RealNumber.fromDouble(
-              variance([for (final row in mv) row[j]], population: pop),
-            ),
-            type: exprDataType,
-          ),
-        );
-      }
-      return ExprValue(
-        RealNumber.fromDouble(
-          variance(valueToDoubleList(raw), population: pop),
-        ),
-      );
+      return _evalSampleColumnwise(raw, (xs) => variance(xs, population: pop));
     },
   ),
   Command(
     name: 'std',
     category: CommandCategory.stats,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('data', type: ParamType.any)],
-      named: [
-        ParamSpec.named(
-          'population',
-          type: ParamType.boolean,
-          defaultValue: false,
-        ),
-      ],
-    ),
+    signature: _dataPopSignature,
     doc: 'Computes sample/population standard deviation of a vector/list or a univariate distribution.',
     examples: ['std([1, 2, 3, 4, 5])', 'std(NormalDistribution(0, 3))'],
     run: (args, ctx) {
       final raw = args.raw('data')! as CalcValue;
       if (raw is DistributionValue) return evalDistributionStd(raw, ctx);
       final pop = args.boolVal('population', fallback: false);
-      final mv = _tryExtractMultivariateSample(raw);
-      if (mv != null) {
-        final d = mv.first.length;
-        return VectorValue(
-          Vector<Expr>.generate(
-            d,
-            (j) => RealNumber.fromDouble(
-              standardDeviation([
-                for (final row in mv) row[j],
-              ], population: pop),
-            ),
-            type: exprDataType,
-          ),
-        );
-      }
-      return ExprValue(
-        RealNumber.fromDouble(
-          standardDeviation(valueToDoubleList(raw), population: pop),
-        ),
+      return _evalSampleColumnwise(
+        raw,
+        (xs) => standardDeviation(xs, population: pop),
       );
     },
   ),
@@ -343,74 +281,41 @@ final List<Command> statsCommands = [
   Command(
     name: 'skewness',
     category: CommandCategory.stats,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('data', type: ParamType.any)],
-      named: [
-        ParamSpec.named(
-          'population',
-          type: ParamType.boolean,
-          defaultValue: false,
-        ),
-      ],
-    ),
+    signature: _dataPopSignature,
     doc: 'Computes sample/population skewness of a vector/list or the theoretical skewness of a distribution.',
     examples: [
       'skewness([1, 2, 2, 3, 10])',
       'skewness(ExponentialDistribution(2))',
       'skewness(PoissonDistribution(lambda))',
     ],
-    run: (args, ctx) {
-      final raw = args.raw('data')! as CalcValue;
-      if (raw is DistributionValue) return evalDistributionSkewness(raw, ctx);
-      final val = skewness(
-        valueToDoubleList(raw),
-        bias: args.boolVal('population', fallback: false),
-      );
-      return ExprValue(
-        val.isNaN ? Constant.undefined : RealNumber.fromDouble(val),
-      );
-    },
+    run: (args, ctx) => _evalHigherMoment(
+      args,
+      ctx,
+      onDist: evalDistributionSkewness,
+      onSample: (xs, pop) => skewness(xs, bias: pop),
+    ),
   ),
   Command(
     name: 'kurtosis',
     category: CommandCategory.stats,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('data', type: ParamType.any)],
-      named: [
-        ParamSpec.named(
-          'population',
-          type: ParamType.boolean,
-          defaultValue: false,
-        ),
-      ],
-    ),
+    signature: _dataPopSignature,
     doc: 'Computes sample/population excess kurtosis of a vector/list or the theoretical excess kurtosis of a distribution.',
     examples: [
       'kurtosis([1, 2, 3, 4, 10])',
       'kurtosis(NormalDistribution(0, 1))',
       'kurtosis(ExponentialDistribution(2))',
     ],
-    run: (args, ctx) {
-      final raw = args.raw('data')! as CalcValue;
-      if (raw is DistributionValue) return evalDistributionKurtosis(raw, ctx);
-      final val = kurtosis(
-        valueToDoubleList(raw),
-        bias: args.boolVal('population', fallback: false),
-      );
-      return ExprValue(
-        val.isNaN ? Constant.undefined : RealNumber.fromDouble(val),
-      );
-    },
+    run: (args, ctx) => _evalHigherMoment(
+      args,
+      ctx,
+      onDist: evalDistributionKurtosis,
+      onSample: (xs, pop) => kurtosis(xs, bias: pop),
+    ),
   ),
   Command(
     name: 'pdf',
     category: CommandCategory.stats,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('dist', type: ParamType.distribution),
-        ParamSpec.positional('x', type: ParamType.any),
-      ],
-    ),
+    signature: _distAnyXSignature,
     doc: 'Evaluates the probability density (PDF) or probability mass (PMF) of a distribution at x, returning a symbolic expression when x or parameters are symbolic.',
     examples: [
       'pdf(NormalDistribution(0, 1), x)',
@@ -435,12 +340,7 @@ final List<Command> statsCommands = [
   Command(
     name: 'logpdf',
     category: CommandCategory.stats,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('dist', type: ParamType.distribution),
-        ParamSpec.positional('x', type: ParamType.any),
-      ],
-    ),
+    signature: _distAnyXSignature,
     doc: 'Evaluates the natural logarithm of the PDF or PMF of a distribution at x.',
     examples: [
       'logpdf(NormalDistribution(0, 1), x)',
@@ -455,12 +355,7 @@ final List<Command> statsCommands = [
   Command(
     name: 'cdf',
     category: CommandCategory.stats,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('dist', type: ParamType.distribution),
-        ParamSpec.positional('x', type: ParamType.expr),
-      ],
-    ),
+    signature: _distExprXSignature,
     doc: 'Evaluates the cumulative distribution function P(X ≤ x), returning a symbolic expression when x or parameters are symbolic.',
     examples: [
       'cdf(NormalDistribution(0, 1), x)',
@@ -476,12 +371,7 @@ final List<Command> statsCommands = [
   Command(
     name: 'survival',
     category: CommandCategory.stats,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('dist', type: ParamType.distribution),
-        ParamSpec.positional('x', type: ParamType.expr),
-      ],
-    ),
+    signature: _distExprXSignature,
     doc: 'Evaluates the survival (complementary CDF) function S(x) = P(X > x) = 1 - F(x).',
     examples: [
       'survival(ExponentialDistribution(2), x)',
@@ -583,12 +473,7 @@ final List<Command> statsCommands = [
   Command(
     name: 'mahalanobis',
     category: CommandCategory.stats,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('dist', type: ParamType.distribution),
-        ParamSpec.positional('x', type: ParamType.any),
-      ],
-    ),
+    signature: _distAnyXSignature,
     doc: 'Computes the Mahalanobis distance sqrt((x - μ)ᵀ Σ⁻¹ (x - μ)) for a multivariate Normal or Student-t distribution.',
     examples: [
       'mahalanobis(MultivariateNormalDistribution([0, 0], [[1, 0.5], [0.5, 1]]), [1, -1])',
@@ -599,6 +484,39 @@ final List<Command> statsCommands = [
     ),
   ),
 ];
+
+CalcValue _evalSampleColumnwise(
+  CalcValue raw,
+  double Function(List<double>) fn,
+) {
+  final mv = _tryExtractMultivariateSample(raw);
+  if (mv != null) {
+    final d = mv.first.length;
+    return VectorValue(
+      Vector<Expr>.generate(
+        d,
+        (j) => RealNumber.fromDouble(fn([for (final row in mv) row[j]])),
+        type: exprDataType,
+      ),
+    );
+  }
+  return ExprValue(RealNumber.fromDouble(fn(valueToDoubleList(raw))));
+}
+
+CalcValue _evalHigherMoment(
+  BoundArgs args,
+  EvaluatorContext ctx, {
+  required CalcValue Function(DistributionValue, EvaluatorContext) onDist,
+  required double Function(List<double>, bool) onSample,
+}) {
+  final raw = args.raw('data')! as CalcValue;
+  if (raw is DistributionValue) return onDist(raw, ctx);
+  final val = onSample(
+    valueToDoubleList(raw),
+    args.boolVal('population', fallback: false),
+  );
+  return ExprValue(val.isNaN ? Constant.undefined : RealNumber.fromDouble(val));
+}
 
 List<List<double>>? _tryExtractMultivariateSample(CalcValue val) {
   if (val case ListValue(:final elements)
@@ -635,3 +553,24 @@ List<List<double>>? _tryExtractMultivariateSample(CalcValue val) {
   }
   return null;
 }
+
+const _dataPopSignature = FunctionSignature(
+  positional: [ParamSpec.positional('data', type: ParamType.any)],
+  named: [
+    ParamSpec.named('population', type: ParamType.boolean, defaultValue: false),
+  ],
+);
+
+const _distAnyXSignature = FunctionSignature(
+  positional: [
+    ParamSpec.positional('dist', type: ParamType.distribution),
+    ParamSpec.positional('x', type: ParamType.any),
+  ],
+);
+
+const _distExprXSignature = FunctionSignature(
+  positional: [
+    ParamSpec.positional('dist', type: ParamType.distribution),
+    ParamSpec.positional('x', type: ParamType.expr),
+  ],
+);

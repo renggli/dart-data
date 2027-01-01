@@ -154,12 +154,7 @@ final class NotebookPersistence {
       snapshot: snapshot ?? NotebookDocument().toJson(),
     );
     _files.insert(0, entry);
-    _activeId = id;
-    final encoded = jsonEncode(entry.toJson()).toJS;
-    _enqueueWrite((tx) {
-      tx.objectStore(_filesStore).put(encoded, id.toJS);
-      tx.objectStore(_metaStore).put(id.toJS, _activeKey.toJS);
-    });
+    _persistFile(entry, setActive: true);
     return entry;
   }
 
@@ -181,12 +176,7 @@ final class NotebookPersistence {
       );
       _files.insert(0, entry);
     }
-    _activeId = id;
-    final encoded = jsonEncode(entry.toJson()).toJS;
-    _enqueueWrite((tx) {
-      tx.objectStore(_filesStore).put(encoded, id.toJS);
-      tx.objectStore(_metaStore).put(id.toJS, _activeKey.toJS);
-    });
+    _persistFile(entry, setActive: true);
   }
 
   static StoredNotebookEntry? findFile(String id) {
@@ -202,10 +192,7 @@ final class NotebookPersistence {
     final entry = findFile(id);
     if (entry == null) return;
     entry.name = trimmed;
-    final encoded = jsonEncode(entry.toJson()).toJS;
-    _enqueueWrite((tx) {
-      tx.objectStore(_filesStore).put(encoded, id.toJS);
-    });
+    _persistFile(entry, setActive: false);
   }
 
   static StoredNotebookEntry deleteFile(String id) {
@@ -343,8 +330,22 @@ final class NotebookPersistence {
     return '$base$_hashPrefix$encoded';
   }
 
-  static Future<web.IDBDatabase> _openDatabase() {
-    final completer = Completer<web.IDBDatabase>();
+  static void _persistFile(
+    StoredNotebookEntry entry, {
+    required bool setActive,
+  }) {
+    if (setActive) _activeId = entry.id;
+    final idJs = entry.id.toJS;
+    final encoded = jsonEncode(entry.toJson()).toJS;
+    _enqueueWrite((tx) {
+      tx.objectStore(_filesStore).put(encoded, idJs);
+      if (setActive) {
+        tx.objectStore(_metaStore).put(idJs, _activeKey.toJS);
+      }
+    });
+  }
+
+  static Future<web.IDBDatabase> _openDatabase() async {
     final req = web.window.indexedDB.open(_dbName, _dbVersion);
     req.onupgradeneeded = ((web.IDBVersionChangeEvent _) {
       final db = req.result! as web.IDBDatabase;
@@ -355,22 +356,14 @@ final class NotebookPersistence {
         db.createObjectStore(_metaStore);
       }
     }).toJS;
-    req.onsuccess = ((web.Event _) {
-      if (!completer.isCompleted) {
-        completer.complete(req.result! as web.IDBDatabase);
-      }
-    }).toJS;
-    req.onerror = ((web.Event _) {
-      if (!completer.isCompleted) {
-        completer.completeError(
-          StateError(req.error?.message ?? 'Failed to open IndexedDB'),
-        );
-      }
-    }).toJS;
-    return completer.future;
+    return (await _awaitRequest(req, errorMessage: 'Failed to open IndexedDB'))!
+        as web.IDBDatabase;
   }
 
-  static Future<JSAny?> _awaitRequest(web.IDBRequest req) {
+  static Future<JSAny?> _awaitRequest(
+    web.IDBRequest req, {
+    String errorMessage = 'IndexedDB request failed',
+  }) {
     final completer = Completer<JSAny?>();
     req.onsuccess = ((web.Event _) {
       if (!completer.isCompleted) {
@@ -379,9 +372,7 @@ final class NotebookPersistence {
     }).toJS;
     req.onerror = ((web.Event _) {
       if (!completer.isCompleted) {
-        completer.completeError(
-          StateError(req.error?.message ?? 'IndexedDB request failed'),
-        );
+        completer.completeError(StateError(req.error?.message ?? errorMessage));
       }
     }).toJS;
     return completer.future;
@@ -392,20 +383,18 @@ final class NotebookPersistence {
       final db = _db;
       if (db == null) return;
       final completer = Completer<void>();
+      final done = ((web.Event _) {
+        if (!completer.isCompleted) completer.complete();
+      }).toJS;
       try {
         final tx = db.transaction(
           [_filesStore.toJS, _metaStore.toJS].toJS,
           'readwrite',
         );
-        tx.oncomplete = ((web.Event _) {
-          if (!completer.isCompleted) completer.complete();
-        }).toJS;
-        tx.onerror = ((web.Event _) {
-          if (!completer.isCompleted) completer.complete();
-        }).toJS;
-        tx.onabort = ((web.Event _) {
-          if (!completer.isCompleted) completer.complete();
-        }).toJS;
+        tx
+          ..oncomplete = done
+          ..onerror = done
+          ..onabort = done;
         action(tx);
       } on Object {
         if (!completer.isCompleted) completer.complete();

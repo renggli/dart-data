@@ -716,11 +716,6 @@ final class PlotValue extends CalcValue {
   final List<PlotLayer> layers;
   final DistributionValue? distribution;
 
-  bool get isParametric => plotKind == PlotKind.parametric2d;
-  bool get isComplex =>
-      plotKind == PlotKind.complex2d || plotKind == PlotKind.complex3d;
-  bool get isOde => plotKind == PlotKind.ode2d;
-
   bool get is3d =>
       plotKind == PlotKind.surface3d ||
       plotKind == PlotKind.complex3d ||
@@ -883,6 +878,16 @@ sealed class ControlValue extends CalcValue {
 
   /// Underlying mathematical value exposed to dependents and `r[id]`.
   CalcValue get unwrapped;
+
+  @override
+  String toCanonicalText() => unwrapped.toCanonicalText();
+
+  @override
+  String toMathMl({bool display = false, bool root = true}) =>
+      unwrapped.toMathMl(display: display, root: root);
+
+  @override
+  String toLatex() => unwrapped.toLatex();
 }
 
 /// Interactive numeric slider control (`slider(min..max, default: ..., step: ..., label: ...)`).
@@ -938,16 +943,6 @@ final class SliderValue extends ControlValue {
     defaultValue: defaultValue,
     value: (value ?? this.value).clamp(min, max),
   );
-
-  @override
-  String toCanonicalText() => unwrapped.toCanonicalText();
-
-  @override
-  String toMathMl({bool display = false, bool root = true}) =>
-      unwrapped.toMathMl(display: display, root: root);
-
-  @override
-  String toLatex() => unwrapped.toLatex();
 
   @override
   bool operator ==(Object other) =>
@@ -1020,16 +1015,6 @@ final class InputValue extends ControlValue {
   );
 
   @override
-  String toCanonicalText() => evaluated.toCanonicalText();
-
-  @override
-  String toMathMl({bool display = false, bool root = true}) =>
-      evaluated.toMathMl(display: display, root: root);
-
-  @override
-  String toLatex() => evaluated.toLatex();
-
-  @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is InputValue &&
@@ -1088,16 +1073,6 @@ final class ToggleValue extends ControlValue {
     defaultValue: defaultValue,
     value: value ?? this.value,
   );
-
-  @override
-  String toCanonicalText() => unwrapped.toCanonicalText();
-
-  @override
-  String toMathMl({bool display = false, bool root = true}) =>
-      unwrapped.toMathMl(display: display, root: root);
-
-  @override
-  String toLatex() => unwrapped.toLatex();
 
   @override
   bool operator ==(Object other) =>
@@ -1179,16 +1154,6 @@ final class SelectValue extends ControlValue {
   );
 
   @override
-  String toCanonicalText() => unwrapped.toCanonicalText();
-
-  @override
-  String toMathMl({bool display = false, bool root = true}) =>
-      unwrapped.toMathMl(display: display, root: root);
-
-  @override
-  String toLatex() => unwrapped.toLatex();
-
-  @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is SelectValue &&
@@ -1255,16 +1220,6 @@ final class ButtonValue extends ControlValue {
     value: value ?? this.value,
     step: step,
   );
-
-  @override
-  String toCanonicalText() => unwrapped.toCanonicalText();
-
-  @override
-  String toMathMl({bool display = false, bool root = true}) =>
-      unwrapped.toMathMl(display: display, root: root);
-
-  @override
-  String toLatex() => unwrapped.toLatex();
 
   @override
   bool operator ==(Object other) =>
@@ -1423,15 +1378,6 @@ enum DistributionKind {
 
   final String displayName;
   final DistributionFamily family;
-
-  /// Looks up a [DistributionKind] by its canonical constructor [name] (such
-  /// as `'NormalDistribution'`), or returns `null`.
-  static DistributionKind? byDisplayName(String name) {
-    for (final kind in values) {
-      if (kind.displayName == name) return kind;
-    }
-    return null;
-  }
 }
 
 /// First-class probability distribution value (continuous, discrete, or
@@ -1550,7 +1496,8 @@ final class ErrorValue extends CalcValue {
           source == other.source);
 
   @override
-  int get hashCode => Object.hash(ErrorValue, message, offset, suggestion);
+  int get hashCode =>
+      Object.hash(ErrorValue, message, offset, suggestion, source);
 }
 
 /// Formats a finite double to [digits] significant digits, stripping trailing
@@ -1561,25 +1508,13 @@ String formatRealDigits(double v, int digits) {
   if (abs >= 1e12 || abs < 1e-6) {
     return v
         .toStringAsExponential(math.max(1, digits - 1))
-        .replaceFirst(RegExp(r'\.?0+(?=e)'), '');
+        .replaceFirst(_trailingExpZerosPattern, '');
   }
   final s = v.toStringAsPrecision(digits);
   if (s.contains('e') || s.contains('E')) return s;
   if (!s.contains('.')) return s;
-  return s.replaceFirst(RegExp(r'\.?0+$'), '');
+  return s.replaceFirst(_trailingDecZerosPattern, '');
 }
-
-String _formatComplexDigits(double re, double im, int digits) {
-  if (im.abs() < 1e-12) return formatRealDigits(re, digits);
-  final imStr = formatRealDigits(im.abs(), digits);
-  if (re.abs() < 1e-12) {
-    return im < 0 ? '-${imStr}i' : '${imStr}i';
-  }
-  final reStr = formatRealDigits(re, digits);
-  return im < 0 ? '$reStr - ${imStr}i' : '$reStr + ${imStr}i';
-}
-
-bool _containsRealNumber(Expr expr) => expr.anyNode((n) => n is RealNumber);
 
 /// Evaluates [expr] to a real `double`, or returns `null` if it does not
 /// approximate to a finite real number (or infinity when [allowInfinite] is
@@ -1642,37 +1577,20 @@ List<double> valueToDoubleList(CalcValue value) => [
 }) {
   if (value case VectorValue(:final vector)
       when vector.length > maxVectorLength) {
-    const head = 6;
-    const tail = 3;
-    final parts = <String>[
-      for (var i = 0; i < head; i++)
-        vector.getUnchecked(i).toMathMl(root: false),
-      '<mo>&#x2026;</mo>',
-      for (var i = vector.length - tail; i < vector.length; i++)
-        vector.getUnchecked(i).toMathMl(root: false),
-    ];
-    final inner =
-        '<mrow><mo>[</mo>${parts.join('<mo>,</mo>')}<mo>]</mo></mrow>';
-    return (
-      mathMl: _wrapMathMl(inner, display: display, root: true),
+    return _formatTruncatedSequence(
+      length: vector.length,
+      itemMathMl: (i) => vector.getUnchecked(i).toMathMl(root: false),
       meta: 'Vector · ${vector.length} elements',
+      display: display,
     );
   }
   if (value case ListValue(:final elements)
       when elements.length > maxVectorLength) {
-    const head = 6;
-    const tail = 3;
-    final parts = <String>[
-      for (var i = 0; i < head; i++) elements[i].toMathMl(root: false),
-      '<mo>&#x2026;</mo>',
-      for (var i = elements.length - tail; i < elements.length; i++)
-        elements[i].toMathMl(root: false),
-    ];
-    final inner =
-        '<mrow><mo>[</mo>${parts.join('<mo>,</mo>')}<mo>]</mo></mrow>';
-    return (
-      mathMl: _wrapMathMl(inner, display: display, root: true),
+    return _formatTruncatedSequence(
+      length: elements.length,
+      itemMathMl: (i) => elements[i].toMathMl(root: false),
       meta: 'List · ${elements.length} items',
+      display: display,
     );
   }
   if (value case MatrixValue(:final matrix)
@@ -1725,6 +1643,23 @@ List<double> valueToDoubleList(CalcValue value) => [
   return (mathMl: value.toMathMl(display: display), meta: null);
 }
 
+({String mathMl, String meta}) _formatTruncatedSequence({
+  required int length,
+  required String Function(int index) itemMathMl,
+  required String meta,
+  required bool display,
+}) {
+  const head = 6;
+  const tail = 3;
+  final parts = <String>[
+    for (var i = 0; i < head; i++) itemMathMl(i),
+    '<mo>&#x2026;</mo>',
+    for (var i = length - tail; i < length; i++) itemMathMl(i),
+  ];
+  final inner = '<mrow><mo>[</mo>${parts.join('<mo>,</mo>')}<mo>]</mo></mrow>';
+  return (mathMl: _wrapMathMl(inner, display: display, root: true), meta: meta);
+}
+
 String _wrapMathMl(String inner, {required bool display, required bool root}) {
   if (!root) return inner;
   final attr = display ? ' display="block"' : '';
@@ -1752,3 +1687,18 @@ String _escapeLatexText(String text) => text
     .replaceAll('_', r'\_')
     .replaceAll('%', r'\%')
     .replaceAll('&', r'\&');
+
+String _formatComplexDigits(double re, double im, int digits) {
+  if (im.abs() < 1e-12) return formatRealDigits(re, digits);
+  final imStr = formatRealDigits(im.abs(), digits);
+  if (re.abs() < 1e-12) {
+    return im < 0 ? '-${imStr}i' : '${imStr}i';
+  }
+  final reStr = formatRealDigits(re, digits);
+  return im < 0 ? '$reStr - ${imStr}i' : '$reStr + ${imStr}i';
+}
+
+bool _containsRealNumber(Expr expr) => expr.anyNode((n) => n is RealNumber);
+
+final RegExp _trailingExpZerosPattern = RegExp(r'\.?0+(?=e)');
+final RegExp _trailingDecZerosPattern = RegExp(r'\.?0+$');

@@ -1527,8 +1527,8 @@ void main() {
       final rangeBefore =
           view.root.querySelector('input[type="range"]')!
               as web.HTMLInputElement;
-      check(rangeBefore.min).equals('0');
-      check(rangeBefore.max).equals('10');
+      check(double.parse(rangeBefore.min)).equals(0);
+      check(double.parse(rangeBefore.max)).equals(10);
 
       // Updating bounds/label in-place preserves the exact range DOM element
       final updated = view.tryUpdateInPlace(
@@ -1565,9 +1565,9 @@ void main() {
       final rangeAfter =
           view.root.querySelector('input[type="range"]')!
               as web.HTMLInputElement;
-      check(identical(rangeBefore, rangeAfter)).isTrue;
-      check(rangeAfter.min).equals('-5');
-      check(rangeAfter.max).equals('5');
+      check(rangeAfter).equals(rangeBefore);
+      check(double.parse(rangeAfter.min)).equals(-5);
+      check(double.parse(rangeAfter.max)).equals(5);
       check(view.root.querySelector('.nb-ctrl-label')!.textContent)
           .equals('mu');
 
@@ -1746,8 +1746,7 @@ secretVar := 42
           check(pv.update(p2)).isTrue;
           check(pv.root.querySelector('.nb-plot-title')?.textContent)
               .equals('Updated Title');
-          check(identical(canvasBefore, pv.root.querySelector('canvas')))
-              .isTrue;
+          check(pv.root.querySelector('canvas')).equals(canvasBefore);
 
           // Removing title deletes the header without rebuilding
           final p3 = PlotValue(
@@ -1942,10 +1941,34 @@ secretVar := 42
         check(toggledWide).equals(true);
 
         final buttons = sidebar.root.querySelectorAll('button');
+        web.HTMLButtonElement? clearBtn;
         for (var i = 0; i < buttons.length; i++) {
           final b = buttons.item(i)! as web.HTMLButtonElement;
           check(b.textContent == 'Edit Markdown source').isFalse;
+          if (b.textContent == 'Clear session variables') clearBtn = b;
         }
+        check(clearBtn).isNotNull();
+        check(clearBtn!.disabled).isTrue;
+        check(
+          (sidebar.root.textContent ?? '').contains(
+            'No active variables or assumptions.',
+          ),
+        ).isFalse;
+        check(sidebar.root.querySelector('.nb-session-list')).isNull;
+
+        client.env.variables['x'] = ExprValue(IntegerNumber.of(42));
+        sidebar.render();
+        final buttonsAfter = sidebar.root.querySelectorAll('button');
+        web.HTMLButtonElement? clearBtnAfter;
+        for (var i = 0; i < buttonsAfter.length; i++) {
+          final b = buttonsAfter.item(i)! as web.HTMLButtonElement;
+          if (b.textContent == 'Clear session variables') clearBtnAfter = b;
+        }
+        check(clearBtnAfter).isNotNull();
+        check(clearBtnAfter!.disabled).isFalse;
+        check(sidebar.root.querySelector('.nb-session-list')?.textContent)
+            .isNotNull()
+            .contains('x := 42');
       } finally {
         sidebar.root.remove();
       }

@@ -926,7 +926,7 @@ final class NotebookView {
   /// math cells in document order.
   void syncPinnedLayout() {
     final scroller = root.closest('.nb-main') as web.HTMLElement?;
-    if (!identical(scroller, _pinnedScroller)) {
+    if (scroller != _pinnedScroller) {
       if (_pinnedScrollJs != null) {
         if (_pinnedScroller != null) {
           _pinnedScroller!.removeEventListener('scroll', _pinnedScrollJs);

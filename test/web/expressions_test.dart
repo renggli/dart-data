@@ -4,6 +4,7 @@ import 'package:test/test.dart';
 
 import '../../web/expressions/algebra.dart';
 import '../../web/expressions/presets.dart';
+import '../../web/shared/assumptions.dart';
 
 Expr _sliceFor1DPlot(Expr expr) {
   final freeVars = expr.freeVariables;

@@ -647,17 +647,11 @@ final class NotebookCompletion {
     int cursor,
   ) {
     var i = cursor;
-    while (i > 0 && _isIdentChar(source.codeUnitAt(i - 1))) {
+    while (i > 0 && CalcLexer.isIdentPart(source.codeUnitAt(i - 1))) {
       i--;
     }
     return (start: i, prefix: source.substring(i, cursor));
   }
-
-  static bool _isIdentChar(int ch) =>
-      (ch >= 65 && ch <= 90) ||
-      (ch >= 97 && ch <= 122) ||
-      (ch >= 48 && ch <= 57) ||
-      ch == 95;
 }
 
 final class _CallFrame {

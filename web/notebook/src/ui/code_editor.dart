@@ -7,6 +7,7 @@ import '../../../shared/html.dart';
 import '../engine/commands.dart';
 import '../language/completion.dart';
 import '../language/grammar.dart';
+import '../language/lexer.dart';
 import '../model/environment.dart';
 import 'highlighter.dart';
 import 'ui_helpers.dart';
@@ -268,7 +269,7 @@ final class CodeEditor {
           start == text.length || _isAutoCloseRightChar(text.codeUnitAt(start));
       if (!nextOk) return false;
       if (key == "'" || key == '"') {
-        if (start > 0 && _isWordOrNumChar(text.codeUnitAt(start - 1))) {
+        if (start > 0 && CalcLexer.isIdentPart(text.codeUnitAt(start - 1))) {
           return false;
         }
         if (_isInsideUnclosedQuote(text.substring(0, start), key)) {
@@ -305,12 +306,6 @@ final class CodeEditor {
       ch == 44 /* , */ ||
       ch == 59 /* ; */ ||
       ch == 58 /* : */;
-
-  static bool _isWordOrNumChar(int ch) =>
-      (ch >= 65 && ch <= 90) ||
-      (ch >= 97 && ch <= 122) ||
-      (ch >= 48 && ch <= 57) ||
-      ch == 95;
 
   static bool _isInsideUnclosedQuote(String before, String quote) {
     final code = quote.codeUnitAt(0);

@@ -925,29 +925,11 @@ final List<MultivariateDistributionConfig> multivariateDistributions = [
         defaultValue: 1.0,
         step: 0.1,
       ),
-      const ParameterConfig(
-        name: 'rho',
-        label: 'Correlation (ρ)',
-        min: -0.95,
-        max: 0.95,
-        defaultValue: 0.5,
-        step: 0.05,
-      ),
+      _rhoParam,
     ],
     creator: (p) {
-      final s1 = math.max(0.2, p[2]);
-      final s2 = math.max(0.2, p[3]);
-      final rho = p[4].clamp(-0.95, 0.95);
-      final cov12 = rho * s1 * s2;
-      final mean = Vector<double>.fromList([
-        p[0],
-        p[1],
-      ], type: DataType.float64);
-      final cov = Matrix<double>.fromRows([
-        [s1 * s1, cov12],
-        [cov12, s2 * s2],
-      ], type: DataType.float64);
-      return MultivariateNormalDistribution(mean, cov);
+      final (:loc, :matrix) = _bivariateLocationAndMatrix(p);
+      return MultivariateNormalDistribution(loc, matrix);
     },
     supportLabel: (_) => 'ℝ²',
   ),
@@ -994,14 +976,7 @@ final List<MultivariateDistributionConfig> multivariateDistributions = [
         defaultValue: 1.0,
         step: 0.1,
       ),
-      const ParameterConfig(
-        name: 'rho',
-        label: 'Correlation (ρ)',
-        min: -0.95,
-        max: 0.95,
-        defaultValue: 0.5,
-        step: 0.05,
-      ),
+      _rhoParam,
       const ParameterConfig(
         name: 'dof',
         label: 'Deg. of Freedom (ν)',
@@ -1012,16 +987,8 @@ final List<MultivariateDistributionConfig> multivariateDistributions = [
       ),
     ],
     creator: (p) {
-      final s1 = math.max(0.2, p[2]);
-      final s2 = math.max(0.2, p[3]);
-      final rho = p[4].clamp(-0.95, 0.95);
-      final shape12 = rho * s1 * s2;
-      final loc = Vector<double>.fromList([p[0], p[1]], type: DataType.float64);
-      final shape = Matrix<double>.fromRows([
-        [s1 * s1, shape12],
-        [shape12, s2 * s2],
-      ], type: DataType.float64);
-      return MultivariateStudentDistribution(loc, shape, p[5]);
+      final (:loc, :matrix) = _bivariateLocationAndMatrix(p);
+      return MultivariateStudentDistribution(loc, matrix, p[5]);
     },
     supportLabel: (_) => 'ℝ²',
   ),
@@ -1177,4 +1144,29 @@ final class Wishart2DAdapter extends MultivariateDistribution<double> {
       m.getUnchecked(1, 1),
     ], type: DataType.float64);
   }
+}
+
+const _rhoParam = ParameterConfig(
+  name: 'rho',
+  label: 'Correlation (ρ)',
+  min: -0.95,
+  max: 0.95,
+  defaultValue: 0.5,
+  step: 0.05,
+);
+
+({Vector<double> loc, Matrix<double> matrix}) _bivariateLocationAndMatrix(
+  List<double> p,
+) {
+  final s1 = math.max(0.2, p[2]);
+  final s2 = math.max(0.2, p[3]);
+  final rho = p[4].clamp(-0.95, 0.95);
+  final off = rho * s1 * s2;
+  return (
+    loc: Vector<double>.fromList([p[0], p[1]], type: DataType.float64),
+    matrix: Matrix<double>.fromRows([
+      [s1 * s1, off],
+      [off, s2 * s2],
+    ], type: DataType.float64),
+  );
 }

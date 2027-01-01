@@ -33,65 +33,29 @@ final List<Command> numbersCommands = [
       args.expr('expr').rationalize().simplify(assumptions: ctx.assumptions),
     ),
   ),
-  Command(
+  _variadicExprCommand(
     name: 'gcd',
-    category: CommandCategory.numbers,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('a')],
-      variadic: true,
-      variadicType: ParamType.expr,
-    ),
     doc: 'Computes the greatest common divisor.',
-    examples: ['gcd(48, 180)'],
-    run: (args, ctx) => ExprValue(
-      Fn.gcd([args.expr('a'), ...args.rest.cast<Expr>()])
-          .simplify(assumptions: ctx.assumptions),
-    ),
+    examples: const ['gcd(48, 180)'],
+    build: Fn.gcd.call,
   ),
-  Command(
+  _variadicExprCommand(
     name: 'lcm',
-    category: CommandCategory.numbers,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('a')],
-      variadic: true,
-      variadicType: ParamType.expr,
-    ),
     doc: 'Computes the least common multiple.',
-    examples: ['lcm(12, 18)'],
-    run: (args, ctx) => ExprValue(
-      Fn.lcm([args.expr('a'), ...args.rest.cast<Expr>()])
-          .simplify(assumptions: ctx.assumptions),
-    ),
+    examples: const ['lcm(12, 18)'],
+    build: Fn.lcm.call,
   ),
-  Command(
+  _variadicExprCommand(
     name: 'min',
-    category: CommandCategory.numbers,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('a')],
-      variadic: true,
-      variadicType: ParamType.expr,
-    ),
     doc: 'Computes the minimum of expressions.',
-    examples: ['min(3, -1, 7)'],
-    run: (args, ctx) => ExprValue(
-      Fn.min([args.expr('a'), ...args.rest.cast<Expr>()])
-          .simplify(assumptions: ctx.assumptions),
-    ),
+    examples: const ['min(3, -1, 7)'],
+    build: Fn.min.call,
   ),
-  Command(
+  _variadicExprCommand(
     name: 'max',
-    category: CommandCategory.numbers,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('a')],
-      variadic: true,
-      variadicType: ParamType.expr,
-    ),
     doc: 'Computes the maximum of expressions.',
-    examples: ['max(3, -1, 7)'],
-    run: (args, ctx) => ExprValue(
-      Fn.max([args.expr('a'), ...args.rest.cast<Expr>()])
-          .simplify(assumptions: ctx.assumptions),
-    ),
+    examples: const ['max(3, -1, 7)'],
+    build: Fn.max.call,
   ),
   Command(
     name: 'mod',
@@ -244,3 +208,24 @@ bool _isPrime(int n) {
   }
   return true;
 }
+
+Command _variadicExprCommand({
+  required String name,
+  required String doc,
+  required List<String> examples,
+  required Expr Function(List<Expr>) build,
+}) => Command(
+  name: name,
+  category: CommandCategory.numbers,
+  signature: const FunctionSignature(
+    positional: [ParamSpec.positional('a')],
+    variadic: true,
+    variadicType: ParamType.expr,
+  ),
+  doc: doc,
+  examples: examples,
+  run: (args, ctx) => ExprValue(
+    build([args.expr('a'), ...args.rest.cast<Expr>()])
+        .simplify(assumptions: ctx.assumptions),
+  ),
+);

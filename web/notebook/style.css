@@ -122,7 +122,8 @@ body.nb-body.nb-right-open .nb-right-sidebar {
   flex-shrink: 0;
 }
 
-.nb-tab-icon svg {
+.nb-tab-icon svg,
+.nb-tool-icon svg {
   width: 13px;
   height: 13px;
   stroke: currentColor;
@@ -211,16 +212,6 @@ body.nb-body.nb-right-open .nb-right-sidebar {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-}
-
-.nb-tool-icon svg {
-  width: 13px;
-  height: 13px;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .nb-left-sidebar .sidebar-item {
@@ -585,8 +576,6 @@ body.nb-body.nb-right-open .nb-right-sidebar {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding-top: 12px;
-  border-top: 1px solid var(--nb-hairline);
 }
 
 .nb-full-btn {
@@ -869,15 +858,7 @@ body.nb-body.nb-right-open .nb-right-sidebar {
   color: var(--text-secondary);
 }
 
-.nb-guide-intro code {
-  font-family: var(--font-mono);
-  font-size: var(--nb-text-sm);
-  background: var(--bg-tertiary);
-  color: var(--text-primary);
-  padding: 1px 4px;
-  border-radius: 4px;
-}
-
+.nb-guide-intro code,
 .nb-syntax-desc code,
 .nb-help-param-desc code,
 .nb-help-doc code,
@@ -888,6 +869,10 @@ body.nb-body.nb-right-open .nb-right-sidebar {
   color: var(--text-primary);
   padding: 1px 4px;
   border-radius: 4px;
+}
+
+.nb-guide-intro code {
+  font-size: var(--nb-text-sm);
 }
 
 .nb-help-param-values {

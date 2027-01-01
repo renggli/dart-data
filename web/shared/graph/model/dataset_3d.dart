@@ -68,46 +68,17 @@ final class Surface3DDataset extends Dataset3D {
   @override
   Bounds3D? get bounds {
     if (nx <= 0 || ny <= 0 || xs.length < nx || ys.length < ny) return null;
-    var xMin = double.infinity;
-    var xMax = double.negativeInfinity;
-    var yMin = double.infinity;
-    var yMax = double.negativeInfinity;
-    var zMin = double.infinity;
-    var zMax = double.negativeInfinity;
-
-    for (var i = 0; i < nx; i++) {
-      final x = xs[i];
-      if (!x.isFinite) continue;
-      if (x < xMin) xMin = x;
-      if (x > xMax) xMax = x;
-    }
-    for (var j = 0; j < ny; j++) {
-      final y = ys[j];
-      if (!y.isFinite) continue;
-      if (y < yMin) yMin = y;
-      if (y > yMax) yMax = y;
-    }
-    final count = math.min(nx * ny, zs.length);
-    var finiteZ = 0;
-    for (var k = 0; k < count; k++) {
-      final z = zs[k];
-      if (!z.isFinite) continue;
-      finiteZ++;
-      if (z < zMin) zMin = z;
-      if (z > zMax) zMax = z;
-    }
-    if (finiteZ == 0 || !xMin.isFinite || !yMin.isFinite) return null;
-    if (zMin == zMax) {
-      zMin -= 0.5;
-      zMax += 0.5;
-    }
-    return Bounds3D(
-      xMin: xMin,
-      xMax: xMax,
-      yMin: yMin,
-      yMax: yMax,
-      zMin: zMin,
-      zMax: zMax,
+    final xRange = _finiteRange(xs, nx);
+    final yRange = _finiteRange(ys, ny);
+    final zRange = _finiteRange(zs, math.min(nx * ny, zs.length));
+    if (xRange == null || yRange == null || zRange == null) return null;
+    return Bounds3D.padded(
+      xMin: xRange.min,
+      xMax: xRange.max,
+      yMin: yRange.min,
+      yMax: yRange.max,
+      zMin: zRange.min,
+      zMax: zRange.max,
     );
   }
 
@@ -177,48 +148,7 @@ final class Parametric3DDataset extends Dataset3D {
   @override
   Bounds3D? get bounds {
     final n = math.min(xs.length, math.min(ys.length, zs.length));
-    var xMin = double.infinity;
-    var xMax = double.negativeInfinity;
-    var yMin = double.infinity;
-    var yMax = double.negativeInfinity;
-    var zMin = double.infinity;
-    var zMax = double.negativeInfinity;
-    var count = 0;
-
-    for (var i = 0; i < n; i++) {
-      final x = xs[i];
-      final y = ys[i];
-      final z = zs[i];
-      if (!x.isFinite || !y.isFinite || !z.isFinite) continue;
-      count++;
-      if (x < xMin) xMin = x;
-      if (x > xMax) xMax = x;
-      if (y < yMin) yMin = y;
-      if (y > yMax) yMax = y;
-      if (z < zMin) zMin = z;
-      if (z > zMax) zMax = z;
-    }
-    if (count == 0) return null;
-    if (xMin == xMax) {
-      xMin -= 0.5;
-      xMax += 0.5;
-    }
-    if (yMin == yMax) {
-      yMin -= 0.5;
-      yMax += 0.5;
-    }
-    if (zMin == zMax) {
-      zMin -= 0.5;
-      zMax += 0.5;
-    }
-    return Bounds3D(
-      xMin: xMin,
-      xMax: xMax,
-      yMin: yMin,
-      yMax: yMax,
-      zMin: zMin,
-      zMax: zMax,
-    );
+    return _boundsFrom3DCoords(n, (i) => (x: xs[i], y: ys[i], z: zs[i]));
   }
 
   @override
@@ -312,47 +242,10 @@ final class VectorField3DDataset extends Dataset3D {
   LegendSwatch get swatch => GradientSwatch(colormap: colormap);
 
   @override
-  Bounds3D? get bounds {
-    var xMin = double.infinity;
-    var xMax = double.negativeInfinity;
-    var yMin = double.infinity;
-    var yMax = double.negativeInfinity;
-    var zMin = double.infinity;
-    var zMax = double.negativeInfinity;
-    var count = 0;
-
-    for (final s in samples) {
-      if (!s.x.isFinite || !s.y.isFinite || !s.z.isFinite) continue;
-      count++;
-      if (s.x < xMin) xMin = s.x;
-      if (s.x > xMax) xMax = s.x;
-      if (s.y < yMin) yMin = s.y;
-      if (s.y > yMax) yMax = s.y;
-      if (s.z < zMin) zMin = s.z;
-      if (s.z > zMax) zMax = s.z;
-    }
-    if (count == 0) return null;
-    if (xMin == xMax) {
-      xMin -= 0.5;
-      xMax += 0.5;
-    }
-    if (yMin == yMax) {
-      yMin -= 0.5;
-      yMax += 0.5;
-    }
-    if (zMin == zMax) {
-      zMin -= 0.5;
-      zMax += 0.5;
-    }
-    return Bounds3D(
-      xMin: xMin,
-      xMax: xMax,
-      yMin: yMin,
-      yMax: yMax,
-      zMin: zMin,
-      zMax: zMax,
-    );
-  }
+  Bounds3D? get bounds => _boundsFrom3DCoords(
+    samples.length,
+    (i) => (x: samples[i].x, y: samples[i].y, z: samples[i].z),
+  );
 
   @override
   LegendReadout? readout(GraphProbe? probe) {
@@ -413,4 +306,49 @@ class Scene3D {
       datasets.where((d) => d.visible).map((d) => d.bounds),
     );
   }
+}
+
+({double min, double max})? _finiteRange(List<double> values, int count) {
+  var lo = double.infinity;
+  var hi = double.negativeInfinity;
+  for (var i = 0; i < count; i++) {
+    final v = values[i];
+    if (!v.isFinite) continue;
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
+  return lo.isFinite ? (min: lo, max: hi) : null;
+}
+
+Bounds3D? _boundsFrom3DCoords(
+  int count,
+  ({double x, double y, double z}) Function(int index) at,
+) {
+  var xMin = double.infinity;
+  var xMax = double.negativeInfinity;
+  var yMin = double.infinity;
+  var yMax = double.negativeInfinity;
+  var zMin = double.infinity;
+  var zMax = double.negativeInfinity;
+  var finiteCount = 0;
+  for (var i = 0; i < count; i++) {
+    final p = at(i);
+    if (!p.x.isFinite || !p.y.isFinite || !p.z.isFinite) continue;
+    finiteCount++;
+    if (p.x < xMin) xMin = p.x;
+    if (p.x > xMax) xMax = p.x;
+    if (p.y < yMin) yMin = p.y;
+    if (p.y > yMax) yMax = p.y;
+    if (p.z < zMin) zMin = p.z;
+    if (p.z > zMax) zMax = p.z;
+  }
+  if (finiteCount == 0) return null;
+  return Bounds3D.padded(
+    xMin: xMin,
+    xMax: xMax,
+    yMin: yMin,
+    yMax: yMax,
+    zMin: zMin,
+    zMax: zMax,
+  );
 }

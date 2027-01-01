@@ -22,7 +22,7 @@ void main() {
       final m1 = doc.insertMathCell('a := 5');
       m1
         ..value = ExprValue(IntegerNumber.of(5))
-        ..assignedSymbol = 'a';
+        ..assignedSymbols = {'a'};
       final md = doc.insertMarkdownCell('Result is {{r[1]}} and {{a}}.');
       final m2 = doc.insertMathCell('r[1] + a');
       m2
@@ -43,6 +43,26 @@ void main() {
       final converted = doc.convertCellType(md.uid);
       check(converted).isA<MathCell>();
     });
+
+    test(
+      'deleteCell marks downstream dependents stale for all assigned symbols',
+      () {
+        final doc = NotebookDocument();
+        final multi = doc.insertMathCell('a := 1; b := 2');
+        multi
+          ..value = ExprValue(IntegerNumber.of(2))
+          ..assignedSymbols = {'a', 'b'};
+        final usesB = doc.insertMathCell('b + 10')..referencedSymbols = {'b'};
+        final mdUsesB = doc.insertMarkdownCell('b = {{b}}');
+        final unrelated = doc.insertMathCell('c + 1')
+          ..referencedSymbols = {'c'};
+
+        doc.deleteCell(multi.uid);
+        check(usesB.stale).isTrue;
+        check(mdUsesB.stale).isTrue;
+        check(unrelated.stale).isFalse;
+      },
+    );
 
     test('exports and imports portable Markdown and JSON snapshots', () {
       final doc = NotebookDocument();
@@ -277,7 +297,7 @@ Follow-up prose.
       final doc = NotebookDocument();
       final cell = doc.insertMathCell('v := [1.0, 2.0]')
         ..value = realVec
-        ..assignedSymbol = 'v';
+        ..assignedSymbols = {'v'};
       doc.env.variables['v'] = realVec;
       final docJson = doc.toJson();
       final envVars =

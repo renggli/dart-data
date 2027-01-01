@@ -74,16 +74,16 @@ Field2DDataset sampleComplexDomainGrid({
   bool showContours = true,
   bool lazy = false,
 }) {
-  Field2DSample evalAt(double x, double y) {
-    final z = fn(x, y);
-    return Field2DSample(
-      x: x,
-      y: y,
-      u: z.re,
-      v: z.im,
-      scalar: math.sqrt(z.re * z.re + z.im * z.im),
-    );
-  }
+  Field2DSample sampleFor(double x, double y, ({double re, double im}) z) =>
+      Field2DSample(
+        x: x,
+        y: y,
+        u: z.re,
+        v: z.im,
+        scalar: math.sqrt(z.re * z.re + z.im * z.im),
+      );
+
+  Field2DSample evalAt(double x, double y) => sampleFor(x, y, fn(x, y));
 
   Field2DDataset resample(Bounds2D nextDomain, {int? cols, int? rows}) =>
       sampleComplexDomainGrid(
@@ -97,16 +97,11 @@ Field2DDataset sampleComplexDomainGrid({
       );
 
   if (lazy) {
-    return Field2DDataset(
+    return Field2DDataset.lazy(
       id: id,
       label: label,
-      cols: 0,
-      rows: 0,
       domain: domain,
-      samples: const <Field2DSample>[],
       colormap: Colormap.oklchPhase,
-      showRaster: true,
-      showVectors: false,
       evaluator: evalAt,
       resampler: resample,
     );
@@ -134,15 +129,7 @@ Field2DDataset sampleComplexDomainGrid({
       pixels[base + 2] = rgba.b;
       pixels[base + 3] = rgba.a;
       if (storeSamples) {
-        samples.add(
-          Field2DSample(
-            x: x,
-            y: y,
-            u: z.re,
-            v: z.im,
-            scalar: math.sqrt(z.re * z.re + z.im * z.im),
-          ),
-        );
+        samples.add(sampleFor(x, y, z));
       }
     }
   }

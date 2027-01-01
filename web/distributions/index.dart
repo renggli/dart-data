@@ -342,46 +342,49 @@ void buildSidebar() {
   discreteGroup.innerHTML = ''.toJS;
   multivariateGroup.innerHTML = ''.toJS;
 
+  web.HTMLElement buildItem({
+    required String id,
+    required String name,
+    required String badgeClass,
+    required String badgeText,
+    required void Function() onTap,
+  }) {
+    final item = web.document.createElement('div') as web.HTMLElement
+      ..className = 'sidebar-item'
+      ..setAttribute('data-id', id);
+    final nameSpan = web.document.createElement('span') as web.HTMLElement
+      ..textContent = name;
+    final typeSpan = web.document.createElement('span') as web.HTMLElement
+      ..className = 'badge $badgeClass'
+      ..textContent = badgeText;
+    item
+      ..appendChild(nameSpan)
+      ..appendChild(typeSpan);
+    item.onClick.listen((_) => onTap());
+    return item;
+  }
+
   for (final def in distributions) {
-    final item = web.document.createElement('div') as web.HTMLElement;
-    item.className = 'sidebar-item';
-    item.setAttribute('data-id', def.id);
-
-    final nameSpan = web.document.createElement('span') as web.HTMLElement;
-    nameSpan.textContent = def.name;
-    item.appendChild(nameSpan);
-
-    final typeSpan = web.document.createElement('span') as web.HTMLElement;
-    typeSpan.className =
-        'badge ${def.isContinuous ? 'badge-continuous' : 'badge-discrete'}';
-    typeSpan.textContent = def.isContinuous ? 'Cont' : 'Disc';
-    item.appendChild(typeSpan);
-
-    item.onClick.listen((_) => selectDistribution(def));
-
-    if (def.isContinuous) {
-      continuousGroup.appendChild(item);
-    } else {
-      discreteGroup.appendChild(item);
-    }
+    final item = buildItem(
+      id: def.id,
+      name: def.name,
+      badgeClass: def.isContinuous ? 'badge-continuous' : 'badge-discrete',
+      badgeText: def.isContinuous ? 'Cont' : 'Disc',
+      onTap: () => selectDistribution(def),
+    );
+    (def.isContinuous ? continuousGroup : discreteGroup).appendChild(item);
   }
 
   for (final def in multivariateDistributions) {
-    final item = web.document.createElement('div') as web.HTMLElement;
-    item.className = 'sidebar-item';
-    item.setAttribute('data-id', def.id);
-
-    final nameSpan = web.document.createElement('span') as web.HTMLElement;
-    nameSpan.textContent = def.name;
-    item.appendChild(nameSpan);
-
-    final typeSpan = web.document.createElement('span') as web.HTMLElement;
-    typeSpan.className = 'badge badge-multivariate';
-    typeSpan.textContent = 'Multi';
-    item.appendChild(typeSpan);
-
-    item.onClick.listen((_) => selectMultivariateDistribution(def));
-    multivariateGroup.appendChild(item);
+    multivariateGroup.appendChild(
+      buildItem(
+        id: def.id,
+        name: def.name,
+        badgeClass: 'badge-multivariate',
+        badgeText: 'Multi',
+        onTap: () => selectMultivariateDistribution(def),
+      ),
+    );
   }
 }
 
@@ -1023,6 +1026,21 @@ void _clearQuantileReadouts() {
   }
 }
 
+({double x1Max, double x2Max, double mean0, double mean1}) _wishartUpperBounds(
+  Wishart2DAdapter w,
+) {
+  final m = w.mean;
+  final c = w.covariance;
+  final mean0 = m.getUnchecked(0);
+  final mean1 = m.getUnchecked(1);
+  return (
+    x1Max: math.max(2.0, mean0 + 3.2 * math.sqrt(c.getUnchecked(0, 0))),
+    x2Max: math.max(2.0, mean1 + 3.2 * math.sqrt(c.getUnchecked(1, 1))),
+    mean0: mean0,
+    mean1: mean1,
+  );
+}
+
 void _configureMvPointControls(
   MultivariateDistributionConfig def,
   MultivariateDistribution<num> dist, {
@@ -1061,23 +1079,14 @@ void _configureMvPointControls(
     lblMvExtra.textContent = 'Mahalanobis d';
   } else if (def.id == 'wishart') {
     final w = dist as Wishart2DAdapter;
-    final m = w.mean;
-    final c = w.covariance;
-    final x1Max = math.max(
-      2.0,
-      m.getUnchecked(0) + 3.2 * math.sqrt(c.getUnchecked(0, 0)),
-    );
-    final x2Max = math.max(
-      2.0,
-      m.getUnchecked(1) + 3.2 * math.sqrt(c.getUnchecked(1, 1)),
-    );
+    final (:x1Max, :x2Max, :mean0, :mean1) = _wishartUpperBounds(w);
     lblMvX1.textContent = 'Diagonal x₁₁ > 0';
     lblMvX2.textContent = 'Diagonal x₂₂ > 0';
     _setRangeConfig(mvEvalX1Slider, mvEvalX1Input, 0.1, x1Max, 0.1);
     _setRangeConfig(mvEvalX2Slider, mvEvalX2Input, 0.1, x2Max, 0.1);
     if (resetPoint) {
-      mvEvalX1 = m.getUnchecked(0).clamp(0.1, x1Max);
-      mvEvalX2 = m.getUnchecked(1).clamp(0.1, x2Max);
+      mvEvalX1 = mean0.clamp(0.1, x1Max);
+      mvEvalX2 = mean1.clamp(0.1, x2Max);
     } else {
       mvEvalX1 = mvEvalX1.clamp(0.1, x1Max);
       mvEvalX2 = mvEvalX2.clamp(0.1, x2Max);
@@ -1647,16 +1656,7 @@ void drawMultivariateChart() {
     zLabel = 'f(x₁, x₂)';
   } else if (def.id == 'wishart') {
     final w = dist as Wishart2DAdapter;
-    final m = w.mean;
-    final c = w.covariance;
-    final x1Max = math.max(
-      2.0,
-      m.getUnchecked(0) + 3.2 * math.sqrt(c.getUnchecked(0, 0)),
-    );
-    final x2Max = math.max(
-      2.0,
-      m.getUnchecked(1) + 3.2 * math.sqrt(c.getUnchecked(1, 1)),
-    );
+    final (:x1Max, :x2Max, mean0: _, mean1: _) = _wishartUpperBounds(w);
     xLabel = 'x₁₁';
     yLabel = 'x₂₂';
     domain = Bounds2D(xMin: 0.05, xMax: x1Max, yMin: 0.05, yMax: x2Max);

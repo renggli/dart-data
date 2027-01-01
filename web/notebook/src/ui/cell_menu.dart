@@ -132,10 +132,7 @@ final class CellActionMenu {
                       '<span class="nb-cell-toggle-icon" aria-hidden="true">${toggle.iconSvg}</span>'
                               '<span class="nb-cell-toggle-label">${toggle.label}</span>'
                           .toJS;
-            btn.onmousedown = ((web.MouseEvent e) {
-              e.preventDefault();
-              e.stopPropagation();
-            }).toJS;
+            btn.onmousedown = _suppressMouseDownJs;
             btn.onclick = ((web.MouseEvent e) {
               e.stopPropagation();
               active = !active;
@@ -167,10 +164,7 @@ final class CellActionMenu {
                       '<span class="dropdown-menu-label">$label</span>'
                       '$kbdHtml'
                   .toJS;
-          btn.onmousedown = ((web.MouseEvent e) {
-            e.preventDefault();
-            e.stopPropagation();
-          }).toJS;
+          btn.onmousedown = _suppressMouseDownJs;
           btn.onclick = ((web.MouseEvent e) {
             e.stopPropagation();
             close();
@@ -180,6 +174,11 @@ final class CellActionMenu {
       }
     }
   }
+
+  static final JSFunction _suppressMouseDownJs = ((web.MouseEvent e) {
+    e.preventDefault();
+    e.stopPropagation();
+  }).toJS;
 }
 
 /// Entry inside a [CellActionMenu].

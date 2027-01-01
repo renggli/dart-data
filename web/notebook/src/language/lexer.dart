@@ -60,6 +60,14 @@ final class CalcLexer {
 
   static final RegExp _resultRefPattern = RegExp(r'r\[-?\d+\]');
 
+  /// Returns `true` if [ch] is an ASCII identifier or digit code unit
+  /// (`A-Z`, `a-z`, `0-9`, or `_`).
+  static bool isIdentPart(int ch) =>
+      (ch >= 65 && ch <= 90) ||
+      (ch >= 97 && ch <= 122) ||
+      (ch >= 48 && ch <= 57) ||
+      ch == 95;
+
   /// Tokenizes [source] into contiguous [Token] spans.
   static List<Token> tokenize(
     String source, {

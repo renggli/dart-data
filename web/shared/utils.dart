@@ -247,11 +247,9 @@ void initGlobalCopyHandler() {
   );
 }
 
-final _fixedIntPrinter = FixedNumberPrinter<num>(
-  precision: 0,
-  infinity: '∞',
-  nan: 'Undefined',
-);
+final _fixedPrinters = <int, FixedNumberPrinter<num>>{
+  0: FixedNumberPrinter<num>(precision: 0, infinity: '∞', nan: 'Undefined'),
+};
 
 /// Prettily formats numeric values using `package:more` printers.
 String formatNumber(num value, {int precision = 4}) {
@@ -261,13 +259,17 @@ String formatNumber(num value, {int precision = 4}) {
   if (value == DataType.integer.safeMax) return '∞';
   if (value.abs() < 1e-12) return '0';
   if (value % 1 == 0 && value.abs() < 1e12) {
-    return _fixedIntPrinter.print(value.toInt());
+    return _fixedPrinters[0]!.print(value.toInt());
   }
-  return FixedNumberPrinter<num>(
-    precision: precision,
-    infinity: '∞',
-    nan: 'Undefined',
-  ).print(value);
+  final printer = _fixedPrinters.putIfAbsent(
+    precision,
+    () => FixedNumberPrinter<num>(
+      precision: precision,
+      infinity: '∞',
+      nan: 'Undefined',
+    ),
+  );
+  return printer.print(value);
 }
 
 /// Safe getter for numeric computations that may be undefined on a domain.

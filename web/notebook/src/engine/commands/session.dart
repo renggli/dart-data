@@ -1,7 +1,7 @@
 import 'package:data/symbolic.dart';
 
+import '../../../../shared/assumptions.dart';
 import '../../language/signature.dart';
-import '../../model/environment.dart';
 import '../../model/value.dart';
 import '../commands.dart';
 
@@ -86,7 +86,7 @@ final List<Command> sessionCommands = [
         ParamSpec.optional(
           'assumption',
           type: ParamType.string,
-          enumValues: allAssumptionNames,
+          enumValues: VariableAssumption.allNames,
         ),
       ],
     ),

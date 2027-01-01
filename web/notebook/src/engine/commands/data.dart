@@ -121,12 +121,7 @@ final List<Command> dataCommands = [
   Command(
     name: 'head',
     category: CommandCategory.data,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('df', type: ParamType.any),
-        ParamSpec.optional('n', type: ParamType.integer, defaultValue: 5),
-      ],
-    ),
+    signature: _tableSliceSignature,
     doc: 'Returns the first n rows of a table.',
     examples: ["head(table(['x'], [[1], [2], [3], [4]]), 2)"],
     run: (args, _) =>
@@ -135,12 +130,7 @@ final List<Command> dataCommands = [
   Command(
     name: 'tail',
     category: CommandCategory.data,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('df', type: ParamType.any),
-        ParamSpec.optional('n', type: ParamType.integer, defaultValue: 5),
-      ],
-    ),
+    signature: _tableSliceSignature,
     doc: 'Returns the last n rows of a table.',
     examples: ["tail(table(['x'], [[1], [2], [3], [4]]), 2)"],
     run: (args, _) =>
@@ -150,10 +140,7 @@ final List<Command> dataCommands = [
     name: 'sortby',
     category: CommandCategory.data,
     signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('df', type: ParamType.any),
-        ParamSpec.positional('col', type: ParamType.string),
-      ],
+      positional: _dfColPositional,
       named: [
         ParamSpec.named(
           'descending',
@@ -177,10 +164,7 @@ final List<Command> dataCommands = [
     name: 'groupby',
     category: CommandCategory.data,
     signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('df', type: ParamType.any),
-        ParamSpec.positional('col', type: ParamType.string),
-      ],
+      positional: _dfColPositional,
       named: [
         ParamSpec.named(
           'agg',
@@ -232,3 +216,15 @@ Object? _calcToCellValue(CalcValue val) => switch (val) {
   InfoValue(message: 'null') => null,
   _ => val.toCanonicalText(),
 };
+
+const _tableSliceSignature = FunctionSignature(
+  positional: [
+    ParamSpec.positional('df', type: ParamType.any),
+    ParamSpec.optional('n', type: ParamType.integer, defaultValue: 5),
+  ],
+);
+
+const _dfColPositional = [
+  ParamSpec.positional('df', type: ParamType.any),
+  ParamSpec.positional('col', type: ParamType.string),
+];

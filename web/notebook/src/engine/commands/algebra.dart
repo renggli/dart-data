@@ -1,7 +1,7 @@
 import 'package:data/symbolic.dart';
 
+import '../../../../shared/assumptions.dart';
 import '../../language/signature.dart';
-import '../../model/environment.dart';
 import '../../model/value.dart';
 import '../commands.dart';
 
@@ -15,7 +15,7 @@ final List<Command> algebraCommands = [
         ParamSpec.named(
           'domain',
           type: ParamType.string,
-          enumValues: allAssumptionNames,
+          enumValues: VariableAssumption.allNames,
         ),
       ],
     ),
@@ -78,7 +78,7 @@ final List<Command> algebraCommands = [
         ParamSpec.named(
           'domain',
           type: ParamType.string,
-          enumValues: allAssumptionNames,
+          enumValues: VariableAssumption.allNames,
         ),
       ],
     ),

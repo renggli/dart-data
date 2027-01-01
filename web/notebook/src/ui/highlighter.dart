@@ -41,7 +41,9 @@ final class SyntaxHighlighter {
       final tok = tokens[i];
       final escaped = escapeHtml(tok.text);
 
-      if (_isOpenBracket(tok.kind)) {
+      if (_isOpenBracket(tok.kind) || _isCloseBracket(tok.kind)) {
+        final isOpen = _isOpenBracket(tok.kind);
+        if (!isOpen && depth > 0) depth--;
         final cls = StringBuffer('tok-bracket-${depth % 3}');
         if (matchPair.matchedIndices.contains(i)) {
           cls.write(' tok-bracket-match');
@@ -50,20 +52,7 @@ final class SyntaxHighlighter {
           cls.write(' tok-bracket-mismatch');
         }
         buf.write('<span class="$cls">$escaped</span>');
-        depth++;
-        continue;
-      }
-
-      if (_isCloseBracket(tok.kind)) {
-        if (depth > 0) depth--;
-        final cls = StringBuffer('tok-bracket-${depth % 3}');
-        if (matchPair.matchedIndices.contains(i)) {
-          cls.write(' tok-bracket-match');
-        }
-        if (matchPair.mismatchedIndices.contains(i)) {
-          cls.write(' tok-bracket-mismatch');
-        }
-        buf.write('<span class="$cls">$escaped</span>');
+        if (isOpen) depth++;
         continue;
       }
 

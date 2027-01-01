@@ -68,37 +68,21 @@ final List<Command> distributionCommands = [
   Command(
     name: 'GammaDistribution',
     category: CommandCategory.distributions,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('shape', type: ParamType.expr),
-        ParamSpec.optional('scale', type: ParamType.expr),
-      ],
-    ),
+    signature: _shapeScaleSig,
     doc: 'Creates a Gamma distribution with shape α > 0 and scale β > 0.',
     examples: ['GammaDistribution(3, 2)', 'mean(GammaDistribution(3, 2))'],
-    run: (args, _) => _makeDistribution(DistributionKind.gamma, [
-      ExprValue(args.expr('shape')),
-      ExprValue(args.exprOrNull('scale') ?? IntegerNumber.one),
-    ]),
+    run: (args, _) => _shapeScaleDist(DistributionKind.gamma, args),
   ),
   Command(
     name: 'InverseGammaDistribution',
     category: CommandCategory.distributions,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('shape', type: ParamType.expr),
-        ParamSpec.optional('scale', type: ParamType.expr),
-      ],
-    ),
+    signature: _shapeScaleSig,
     doc: 'Creates an Inverse-Gamma distribution with shape α > 0 and scale β > 0.',
     examples: [
       'InverseGammaDistribution(3, 2)',
       'mean(InverseGammaDistribution(3, 2))',
     ],
-    run: (args, _) => _makeDistribution(DistributionKind.inverseGamma, [
-      ExprValue(args.expr('shape')),
-      ExprValue(args.exprOrNull('scale') ?? IntegerNumber.one),
-    ]),
+    run: (args, _) => _shapeScaleDist(DistributionKind.inverseGamma, args),
   ),
   Command(
     name: 'BetaDistribution',
@@ -120,9 +104,7 @@ final List<Command> distributionCommands = [
   Command(
     name: 'ChiSquaredDistribution',
     category: CommandCategory.distributions,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('dof', type: ParamType.expr)],
-    ),
+    signature: _dofSig,
     doc: 'Creates a Chi-squared distribution χ²(dof) with dof > 0.',
     examples: [
       'ChiSquaredDistribution(5)',
@@ -135,9 +117,7 @@ final List<Command> distributionCommands = [
   Command(
     name: 'StudentDistribution',
     category: CommandCategory.distributions,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('dof', type: ParamType.expr)],
-    ),
+    signature: _dofSig,
     doc: "Creates Student's t-distribution with dof > 0 degrees of freedom.",
     examples: [
       'StudentDistribution(10)',
@@ -185,91 +165,51 @@ final List<Command> distributionCommands = [
   Command(
     name: 'WeibullDistribution',
     category: CommandCategory.distributions,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.optional('shape', type: ParamType.expr),
-        ParamSpec.optional('scale', type: ParamType.expr),
-      ],
-    ),
+    signature: _optShapeScaleSig,
     doc: 'Creates a Weibull distribution with shape k > 0 and scale λ > 0.',
     examples: [
       'WeibullDistribution(2, 1)',
       'cdf(WeibullDistribution(2, 1), x)',
     ],
-    run: (args, _) => _makeDistribution(DistributionKind.weibull, [
-      ExprValue(args.exprOrNull('shape') ?? IntegerNumber.one),
-      ExprValue(args.exprOrNull('scale') ?? IntegerNumber.one),
-    ]),
+    run: (args, _) => _optShapeScaleDist(DistributionKind.weibull, args),
   ),
   Command(
     name: 'CauchyDistribution',
     category: CommandCategory.distributions,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.optional('location', type: ParamType.expr),
-        ParamSpec.optional('scale', type: ParamType.expr),
-      ],
-    ),
+    signature: _optLocScaleSig,
     doc: 'Creates a Cauchy (Lorentz) distribution with location x₀ and scale γ > 0.',
     examples: ['CauchyDistribution(0, 1)', 'cdf(CauchyDistribution(0, 1), x)'],
-    run: (args, _) => _makeDistribution(DistributionKind.cauchy, [
-      ExprValue(args.exprOrNull('location') ?? IntegerNumber.zero),
-      ExprValue(args.exprOrNull('scale') ?? IntegerNumber.one),
-    ]),
+    run: (args, _) => _optLocScaleDist(DistributionKind.cauchy, args),
   ),
   Command(
     name: 'LaplaceDistribution',
     category: CommandCategory.distributions,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.optional('location', type: ParamType.expr),
-        ParamSpec.optional('scale', type: ParamType.expr),
-      ],
-    ),
+    signature: _optLocScaleSig,
     doc: 'Creates a Laplace (double exponential) distribution with location μ and scale b > 0.',
     examples: [
       'LaplaceDistribution(0, 1)',
       'variance(LaplaceDistribution(0, 2))',
     ],
-    run: (args, _) => _makeDistribution(DistributionKind.laplace, [
-      ExprValue(args.exprOrNull('location') ?? IntegerNumber.zero),
-      ExprValue(args.exprOrNull('scale') ?? IntegerNumber.one),
-    ]),
+    run: (args, _) => _optLocScaleDist(DistributionKind.laplace, args),
   ),
   Command(
     name: 'LogisticDistribution',
     category: CommandCategory.distributions,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.optional('location', type: ParamType.expr),
-        ParamSpec.optional('scale', type: ParamType.expr),
-      ],
-    ),
+    signature: _optLocScaleSig,
     doc: 'Creates a Logistic distribution with location μ and scale s > 0.',
     examples: [
       'LogisticDistribution(0, 1)',
       'cdf(LogisticDistribution(0, 1), x)',
     ],
-    run: (args, _) => _makeDistribution(DistributionKind.logistic, [
-      ExprValue(args.exprOrNull('location') ?? IntegerNumber.zero),
-      ExprValue(args.exprOrNull('scale') ?? IntegerNumber.one),
-    ]),
+    run: (args, _) => _optLocScaleDist(DistributionKind.logistic, args),
   ),
   Command(
     name: 'ParetoDistribution',
     category: CommandCategory.distributions,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.optional('shape', type: ParamType.expr),
-        ParamSpec.optional('scale', type: ParamType.expr),
-      ],
-    ),
+    signature: _optShapeScaleSig,
     doc: 'Creates a Pareto power-law distribution with shape α > 0 and scale x₀ > 0.',
     examples: ['ParetoDistribution(3, 1)', 'mean(ParetoDistribution(3, 1))'],
-    run: (args, _) => _makeDistribution(DistributionKind.pareto, [
-      ExprValue(args.exprOrNull('shape') ?? IntegerNumber.one),
-      ExprValue(args.exprOrNull('scale') ?? IntegerNumber.one),
-    ]),
+    run: (args, _) => _optShapeScaleDist(DistributionKind.pareto, args),
   ),
   Command(
     name: 'DegenerateDistribution',
@@ -589,19 +529,16 @@ CalcValue evalDistributionMean(DistributionValue dist, EvaluatorContext ctx) {
 }
 
 /// Computes the median of [dist].
-CalcValue evalDistributionMedian(DistributionValue dist, EvaluatorContext ctx) {
-  if (dist.family == DistributionFamily.multivariate) {
-    throw ArgumentBindingException(
-      'median() is only defined for univariate distributions (got ${dist.displayName})',
-    );
-  }
-  final sym = _symbolicMedian(dist);
-  if (sym != null && (_hasSymbolicParams(dist) || dist.isExact)) {
-    return ExprValue(sym.simplify(assumptions: ctx.assumptions));
-  }
-  final concrete = _instantiateUnivariate(dist);
-  return ExprValue(_doubleToExpr(concrete.median));
-}
+CalcValue evalDistributionMedian(
+  DistributionValue dist,
+  EvaluatorContext ctx,
+) => _evalUnivariateSummary(
+  dist,
+  ctx,
+  fnName: 'median()',
+  symbolic: _symbolicMedian,
+  numeric: (d) => d.median,
+);
 
 /// Computes the variance of [dist].
 CalcValue evalDistributionVariance(
@@ -612,79 +549,35 @@ CalcValue evalDistributionVariance(
     final w = _instantiateWishart(dist);
     return MatrixValue(_doubleMatrixToExpr(w.variance));
   }
-  if (dist.family == DistributionFamily.multivariate) {
-    throw ArgumentBindingException(
-      'Use cov() for multivariate distribution ${dist.displayName}',
-    );
-  }
-  final sym = _symbolicVariance(dist);
-  if (sym != null && (_hasSymbolicParams(dist) || dist.isExact)) {
-    return ExprValue(sym.simplify(assumptions: ctx.assumptions));
-  }
-  final concrete = _instantiateUnivariate(dist);
-  return ExprValue(_doubleToExpr(concrete.variance));
+  return _evalUnivariateSummary(
+    dist,
+    ctx,
+    multivariateError:
+        'Use cov() for multivariate distribution ${dist.displayName}',
+    symbolic: _symbolicVariance,
+    numeric: (d) => d.variance,
+  );
 }
 
 /// Computes the standard deviation of [dist].
-CalcValue evalDistributionStd(DistributionValue dist, EvaluatorContext ctx) {
-  if (dist.family == DistributionFamily.multivariate) {
-    throw ArgumentBindingException(
-      'std() is only defined for univariate distributions (got ${dist.displayName})',
+CalcValue evalDistributionStd(DistributionValue dist, EvaluatorContext ctx) =>
+    _evalUnivariateSummary(
+      dist,
+      ctx,
+      fnName: 'std()',
+      symbolic: (d) {
+        final v = _symbolicVariance(d);
+        return v == null ? null : _sqrt(v);
+      },
+      numeric: (d) => d.standardDeviation,
     );
-  }
-  final sym = _symbolicVariance(dist);
-  if (sym != null && (_hasSymbolicParams(dist) || dist.isExact)) {
-    return ExprValue(_sqrt(sym).simplify(assumptions: ctx.assumptions));
-  }
-  final concrete = _instantiateUnivariate(dist);
-  return ExprValue(_doubleToExpr(concrete.standardDeviation));
-}
 
 /// Computes the quantile (inverse CDF) of [dist] at probability [p].
 CalcValue evalDistributionQuantile(
   DistributionValue dist,
   Expr p,
   EvaluatorContext ctx,
-) {
-  if (dist.family == DistributionFamily.multivariate) {
-    throw ArgumentBindingException(
-      'quantile() is only defined for univariate distributions (got ${dist.displayName})',
-    );
-  }
-  final hasSym = _hasSymbolicParams(dist) || p.freeVariables.isNotEmpty;
-  final pNum = hasSym
-      ? exprToDouble(p)
-      : _requireRealDouble(p, 'quantile() probability p');
-  if (pNum != null && (pNum < 0.0 || pNum > 1.0)) {
-    throw ArgumentBindingException('Probability p must be in [0, 1] (got $p)');
-  }
-  final sym = _symbolicQuantile(dist, p);
-  final useSymbolic =
-      sym != null &&
-      (hasSym ||
-          (dist.isExact && !_isRealExpr(p) && pNum != 0.0 && pNum != 1.0));
-  if (useSymbolic) {
-    return ExprValue(sym.simplify(assumptions: ctx.assumptions));
-  }
-  if (hasSym) {
-    throw ArgumentBindingException(
-      'No symbolic closed-form quantile for ${dist.displayName}; supply numeric parameters and probability.',
-    );
-  }
-  final concrete = _instantiateUnivariate(dist);
-  final pv = pNum!;
-  return switch (concrete) {
-    final ContinuousDistribution d => ExprValue(
-      _doubleToExpr(d.inverseCumulativeProbability(pv)),
-    ),
-    final DiscreteDistribution d => ExprValue(
-      IntegerNumber.of(d.inverseCumulativeProbability(pv)),
-    ),
-    _ => throw ArgumentBindingException(
-      'Cannot compute quantile for ${dist.displayName}',
-    ),
-  };
-}
+) => _evalDistributionInverseCdf(dist, p, ctx, survival: false);
 
 /// Computes the covariance matrix of a multivariate [dist].
 CalcValue evalDistributionCov(DistributionValue dist, EvaluatorContext ctx) {
@@ -777,46 +670,7 @@ CalcValue evalDistributionInvSurvival(
   DistributionValue dist,
   Expr p,
   EvaluatorContext ctx,
-) {
-  if (dist.family == DistributionFamily.multivariate) {
-    throw ArgumentBindingException(
-      'invsurvival() is only defined for univariate distributions (got ${dist.displayName})',
-    );
-  }
-  final hasSym = _hasSymbolicParams(dist) || p.freeVariables.isNotEmpty;
-  final pNum = hasSym
-      ? exprToDouble(p)
-      : _requireRealDouble(p, 'invsurvival() probability p');
-  if (pNum != null && (pNum < 0.0 || pNum > 1.0)) {
-    throw ArgumentBindingException('Probability p must be in [0, 1] (got $p)');
-  }
-  final sym = _symbolicQuantile(dist, IntegerNumber.one - p);
-  final useSymbolic =
-      sym != null &&
-      (hasSym ||
-          (dist.isExact && !_isRealExpr(p) && pNum != 0.0 && pNum != 1.0));
-  if (useSymbolic) {
-    return ExprValue(sym.simplify(assumptions: ctx.assumptions));
-  }
-  if (hasSym) {
-    throw ArgumentBindingException(
-      'No symbolic closed-form inverse survival for ${dist.displayName}; supply numeric parameters and probability.',
-    );
-  }
-  final concrete = _instantiateUnivariate(dist);
-  final pv = pNum!;
-  return switch (concrete) {
-    final ContinuousDistribution d => ExprValue(
-      _doubleToExpr(d.inverseSurvival(pv)),
-    ),
-    final DiscreteDistribution d => ExprValue(
-      IntegerNumber.of(d.inverseSurvival(pv)),
-    ),
-    _ => throw ArgumentBindingException(
-      'Cannot compute inverse survival for ${dist.displayName}',
-    ),
-  };
-}
+) => _evalDistributionInverseCdf(dist, p, ctx, survival: true);
 
 /// Computes the Mahalanobis distance `sqrt((x - μ)ᵀ Σ⁻¹ (x - μ))` for a
 /// multivariate Normal or Student-t distribution at vector [xVal].
@@ -903,31 +757,18 @@ buildDistributionPlotSpec(
   }
 
   if (concrete is DiscreteDistribution) {
-    final rangeLo = bounds.start.floor();
-    final rangeHi = bounds.end.ceil();
-    var lo = math.max(concrete.lowerBound, rangeLo);
-    var hi = math.min(concrete.upperBound, rangeHi);
-    if (lo > hi) {
-      lo = rangeLo;
-      hi = math.max(rangeLo, rangeHi);
-    }
-    final span = hi - lo;
-    final step = span > 200 ? (span / 200).ceil() : 1;
-    final xs = <double>[];
-    final ys = <double>[];
-    for (var k = lo; k <= hi; k += step) {
-      final p = concrete.probability(k);
-      if (p.isFinite) {
-        xs.add(k.toDouble());
-        ys.add(p);
-      }
-    }
+    final sampled = _sampleDiscreteSupport(
+      concrete,
+      bounds,
+      concrete.probability,
+      skipNonFinite: true,
+    );
     return (
       expr: null,
-      xs: xs,
-      ys: ys,
-      minX: lo.toDouble() - 0.5,
-      maxX: hi.toDouble() + 0.5,
+      xs: sampled.xs,
+      ys: sampled.ys,
+      minX: sampled.minX,
+      maxX: sampled.maxX,
       isDiscrete: true,
     );
   }
@@ -982,31 +823,10 @@ sampleDistributionCurve(
 
   double evalAt(double x) {
     if (concrete is ContinuousDistribution) {
-      return switch (curve) {
-        'cdf' => concrete.cumulativeProbability(x),
-        'survival' => concrete.survival(x),
-        'logpdf' => concrete.logProbability(x),
-        'hazard' => () {
-          final s = concrete.survival(x);
-          if (s <= 1e-15) return double.nan;
-          return concrete.probability(x) / s;
-        }(),
-        _ => concrete.probability(x),
-      };
+      return _evalCurveOnDistribution(concrete, x, curve);
     }
     if (concrete is DiscreteDistribution) {
-      final k = x.round();
-      return switch (curve) {
-        'cdf' => concrete.cumulativeProbability(k),
-        'survival' => concrete.survival(k),
-        'logpdf' => concrete.logProbability(k),
-        'hazard' => () {
-          final s = concrete.survival(k);
-          if (s <= 1e-15) return double.nan;
-          return concrete.probability(k) / s;
-        }(),
-        _ => concrete.probability(k),
-      };
+      return _evalCurveOnDistribution(concrete, x.round(), curve);
     }
     return double.nan;
   }
@@ -1040,29 +860,18 @@ sampleDistributionCurve(
   }
 
   if (concrete is DiscreteDistribution) {
-    final rangeLo = bounds.start.floor();
-    final rangeHi = bounds.end.ceil();
-    var lo = math.max(concrete.lowerBound, rangeLo);
-    var hi = math.min(concrete.upperBound, rangeHi);
-    if (lo > hi) {
-      lo = rangeLo;
-      hi = math.max(rangeLo, rangeHi);
-    }
-    final span = hi - lo;
-    final step = span > 200 ? (span / 200).ceil() : 1;
-    final xs = <double>[];
-    final ys = <double>[];
-    for (var k = lo; k <= hi; k += step) {
-      final y = evalAt(k.toDouble());
-      xs.add(k.toDouble());
-      ys.add(y.isFinite ? y : double.nan);
-    }
+    final sampled = _sampleDiscreteSupport(
+      concrete,
+      bounds,
+      (k) => evalAt(k.toDouble()),
+      skipNonFinite: false,
+    );
     final isStep = curve == 'cdf' || curve == 'survival';
     return (
-      xs: xs,
-      ys: ys,
-      minX: lo.toDouble() - 0.5,
-      maxX: hi.toDouble() + 0.5,
+      xs: sampled.xs,
+      ys: sampled.ys,
+      minX: sampled.minX,
+      maxX: sampled.maxX,
       isDiscrete: true,
       defaultMode: isStep ? 'step' : 'stem',
     );
@@ -1288,34 +1097,16 @@ CalcValue evalDistributionPdf(
       'pdf(${dist.displayName}, x) expects a scalar expression for x (got ${xVal.kind})',
     );
   }
-  final x = xVal.expr;
-  final hasSym = _hasSymbolicParams(dist) || x.freeVariables.isNotEmpty;
-  if (hasSym) {
-    final sym = _symbolicPdf(dist, x);
-    if (sym == null) {
-      throw ArgumentBindingException(
-        'No symbolic PDF formula for ${dist.displayName}; supply numeric parameters and point x.',
-      );
-    }
-    return ExprValue(sym.simplify(assumptions: ctx.assumptions));
-  }
-
-  final concrete = _instantiateUnivariate(dist);
-  final xv = _requireRealDouble(
-    x,
-    'pdf(${dist.displayName}, x)',
-    allowInfinite: true,
+  return _evalUnivariateAtX(
+    dist,
+    xVal.expr,
+    ctx,
+    fnName: 'pdf',
+    formulaLabel: 'PDF',
+    symbolic: _symbolicPdf,
+    numeric: _evalUnivariateProb,
+    zeroOutsideSupport: true,
   );
-  if (!ctx.env.settings.approxMode && dist.isExact && !_isRealExpr(x)) {
-    if (!_isInsideSupport(concrete, xv)) {
-      return ExprValue(IntegerNumber.zero);
-    }
-    final sym = _symbolicPdf(dist, x);
-    if (sym != null && _canEvalSymbolicAt(concrete, xv)) {
-      return ExprValue(sym.simplify(assumptions: ctx.assumptions));
-    }
-  }
-  return ExprValue(_doubleToExpr(_evalUnivariateProb(concrete, xv)));
 }
 
 /// Evaluates the natural logarithm of the PDF or PMF of [dist] at [xVal].
@@ -1332,31 +1123,15 @@ CalcValue evalDistributionLogPdf(
       'logpdf(${dist.displayName}, x) expects a scalar expression for x (got ${xVal.kind})',
     );
   }
-  final x = xVal.expr;
-  final hasSym = _hasSymbolicParams(dist) || x.freeVariables.isNotEmpty;
-  if (hasSym) {
-    final sym = _symbolicLogPdf(dist, x);
-    if (sym == null) {
-      throw ArgumentBindingException(
-        'No symbolic log-PDF formula for ${dist.displayName}; supply numeric parameters and point x.',
-      );
-    }
-    return ExprValue(sym.simplify(assumptions: ctx.assumptions));
-  }
-
-  final concrete = _instantiateUnivariate(dist);
-  final xv = _requireRealDouble(
-    x,
-    'logpdf(${dist.displayName}, x)',
-    allowInfinite: true,
+  return _evalUnivariateAtX(
+    dist,
+    xVal.expr,
+    ctx,
+    fnName: 'logpdf',
+    formulaLabel: 'log-PDF',
+    symbolic: _symbolicLogPdf,
+    numeric: _evalUnivariateLogProb,
   );
-  if (!ctx.env.settings.approxMode && dist.isExact && !_isRealExpr(x)) {
-    final sym = _symbolicLogPdf(dist, x);
-    if (sym != null && _canEvalSymbolicAt(concrete, xv)) {
-      return ExprValue(sym.simplify(assumptions: ctx.assumptions));
-    }
-  }
-  return ExprValue(_doubleToExpr(_evalUnivariateLogProb(concrete, xv)));
 }
 
 /// Evaluates the cumulative distribution function `P(X <= x)` of [dist].
@@ -1370,30 +1145,15 @@ CalcValue evalDistributionCdf(
       'cdf() is only defined for univariate distributions (got ${dist.displayName})',
     );
   }
-  final hasSym = _hasSymbolicParams(dist) || x.freeVariables.isNotEmpty;
-  if (hasSym) {
-    final sym = _symbolicCdf(dist, x);
-    if (sym == null) {
-      throw ArgumentBindingException(
-        'No symbolic CDF formula for ${dist.displayName}; supply numeric parameters and point x.',
-      );
-    }
-    return ExprValue(sym.simplify(assumptions: ctx.assumptions));
-  }
-
-  final concrete = _instantiateUnivariate(dist);
-  final xv = _requireRealDouble(
+  return _evalUnivariateAtX(
+    dist,
     x,
-    'cdf(${dist.displayName}, x)',
-    allowInfinite: true,
+    ctx,
+    fnName: 'cdf',
+    formulaLabel: 'CDF',
+    symbolic: _symbolicCdf,
+    numeric: _evalUnivariateCdf,
   );
-  if (!ctx.env.settings.approxMode && dist.isExact && !_isRealExpr(x)) {
-    final sym = _symbolicCdf(dist, x);
-    if (sym != null && _canEvalSymbolicAt(concrete, xv)) {
-      return ExprValue(sym.simplify(assumptions: ctx.assumptions));
-    }
-  }
-  return ExprValue(_doubleToExpr(_evalUnivariateCdf(concrete, xv)));
 }
 
 /// Evaluates the survival function `S(x) = P(X > x) = 1 - F(x)` of [dist].
@@ -1407,30 +1167,15 @@ CalcValue evalDistributionSurvival(
       'survival() is only defined for univariate distributions (got ${dist.displayName})',
     );
   }
-  final hasSym = _hasSymbolicParams(dist) || x.freeVariables.isNotEmpty;
-  if (hasSym) {
-    final sym = _symbolicSurvival(dist, x);
-    if (sym == null) {
-      throw ArgumentBindingException(
-        'No symbolic survival formula for ${dist.displayName}; supply numeric parameters and point x.',
-      );
-    }
-    return ExprValue(sym.simplify(assumptions: ctx.assumptions));
-  }
-
-  final concrete = _instantiateUnivariate(dist);
-  final xv = _requireRealDouble(
+  return _evalUnivariateAtX(
+    dist,
     x,
-    'survival(${dist.displayName}, x)',
-    allowInfinite: true,
+    ctx,
+    fnName: 'survival',
+    formulaLabel: 'survival',
+    symbolic: _symbolicSurvival,
+    numeric: _evalUnivariateSurvival,
   );
-  if (!ctx.env.settings.approxMode && dist.isExact && !_isRealExpr(x)) {
-    final sym = _symbolicSurvival(dist, x);
-    if (sym != null && _canEvalSymbolicAt(concrete, xv)) {
-      return ExprValue(sym.simplify(assumptions: ctx.assumptions));
-    }
-  }
-  return ExprValue(_doubleToExpr(_evalUnivariateSurvival(concrete, xv)));
 }
 
 /// Computes the mode (most likely value) of [dist].
@@ -1439,54 +1184,38 @@ CalcValue evalDistributionMode(DistributionValue dist, EvaluatorContext ctx) {
     final w = _instantiateWishart(dist);
     return MatrixValue(_doubleMatrixToExpr(w.mode));
   }
-  if (dist.family == DistributionFamily.multivariate) {
-    throw ArgumentBindingException(
-      'mode() is not defined for ${dist.displayName}',
-    );
-  }
-  final sym = _symbolicMode(dist);
-  if (sym != null && (_hasSymbolicParams(dist) || dist.isExact)) {
-    return ExprValue(sym.simplify(assumptions: ctx.assumptions));
-  }
-  final concrete = _instantiateUnivariate(dist);
-  return ExprValue(_doubleToExpr(concrete.mode));
+  return _evalUnivariateSummary(
+    dist,
+    ctx,
+    multivariateError: 'mode() is not defined for ${dist.displayName}',
+    symbolic: _symbolicMode,
+    numeric: (d) => d.mode,
+  );
 }
 
 /// Computes the theoretical skewness of [dist].
 CalcValue evalDistributionSkewness(
   DistributionValue dist,
   EvaluatorContext ctx,
-) {
-  if (dist.family == DistributionFamily.multivariate) {
-    throw ArgumentBindingException(
-      'skewness() is only defined for univariate distributions (got ${dist.displayName})',
-    );
-  }
-  final sym = _symbolicSkewness(dist);
-  if (sym != null && (_hasSymbolicParams(dist) || dist.isExact)) {
-    return ExprValue(sym.simplify(assumptions: ctx.assumptions));
-  }
-  final concrete = _instantiateUnivariate(dist);
-  return ExprValue(_doubleToExpr(concrete.skewness));
-}
+) => _evalUnivariateSummary(
+  dist,
+  ctx,
+  fnName: 'skewness()',
+  symbolic: _symbolicSkewness,
+  numeric: (d) => d.skewness,
+);
 
 /// Computes the theoretical excess kurtosis of [dist].
 CalcValue evalDistributionKurtosis(
   DistributionValue dist,
   EvaluatorContext ctx,
-) {
-  if (dist.family == DistributionFamily.multivariate) {
-    throw ArgumentBindingException(
-      'kurtosis() is only defined for univariate distributions (got ${dist.displayName})',
-    );
-  }
-  final sym = _symbolicKurtosis(dist);
-  if (sym != null && (_hasSymbolicParams(dist) || dist.isExact)) {
-    return ExprValue(sym.simplify(assumptions: ctx.assumptions));
-  }
-  final concrete = _instantiateUnivariate(dist);
-  return ExprValue(_doubleToExpr(concrete.excessKurtosis));
-}
+) => _evalUnivariateSummary(
+  dist,
+  ctx,
+  fnName: 'kurtosis()',
+  symbolic: _symbolicKurtosis,
+  numeric: (d) => d.excessKurtosis,
+);
 
 /// Draws one or [count] pseudo-random samples from [dist].
 CalcValue evalDistributionSample(
@@ -1531,42 +1260,26 @@ CalcValue evalDistributionSample(
       ),
     );
   }
-  if (concrete is MultivariateDistribution<double>) {
-    VectorValue draw() {
+  if (concrete is MultivariateDistribution<num>) {
+    final isInt = concrete is MultivariateDistribution<int>;
+    return _drawSamples(count, () {
       final s = concrete.sample(random: rng);
       return VectorValue(
         Vector<Expr>.generate(
           s.length,
-          (i) => RealNumber.fromDouble(s[i]),
+          (i) => isInt
+              ? IntegerNumber.of(s[i].toInt())
+              : RealNumber.fromDouble(s[i].toDouble()),
           type: exprDataType,
         ),
       );
-    }
-
-    if (count == null) return draw();
-    return ListValue([for (var i = 0; i < count; i++) draw()]);
-  }
-  if (concrete is MultivariateDistribution<int>) {
-    VectorValue draw() {
-      final s = concrete.sample(random: rng);
-      return VectorValue(
-        Vector<Expr>.generate(
-          s.length,
-          (i) => IntegerNumber.of(s[i]),
-          type: exprDataType,
-        ),
-      );
-    }
-
-    if (count == null) return draw();
-    return ListValue([for (var i = 0; i < count; i++) draw()]);
+    });
   }
   if (concrete is WishartDistribution) {
-    MatrixValue draw() =>
-        MatrixValue(_doubleMatrixToExpr(concrete.sample(random: rng)));
-
-    if (count == null) return draw();
-    return ListValue([for (var i = 0; i < count; i++) draw()]);
+    return _drawSamples(
+      count,
+      () => MatrixValue(_doubleMatrixToExpr(concrete.sample(random: rng))),
+    );
   }
   throw ArgumentBindingException('Cannot sample from ${dist.displayName}');
 }
@@ -1792,8 +1505,215 @@ CalcValue evalDistributionFit(
 }
 
 // -----------------------------------------------------------------------------
-// Constructor validation, instantiation & multivariate PDF helper
+// Constructor validation, instantiation & private helpers
 // -----------------------------------------------------------------------------
+
+const _shapeScaleSig = FunctionSignature(
+  positional: [
+    ParamSpec.positional('shape', type: ParamType.expr),
+    ParamSpec.optional('scale', type: ParamType.expr),
+  ],
+);
+
+const _optShapeScaleSig = FunctionSignature(
+  positional: [
+    ParamSpec.optional('shape', type: ParamType.expr),
+    ParamSpec.optional('scale', type: ParamType.expr),
+  ],
+);
+
+const _optLocScaleSig = FunctionSignature(
+  positional: [
+    ParamSpec.optional('location', type: ParamType.expr),
+    ParamSpec.optional('scale', type: ParamType.expr),
+  ],
+);
+
+const _dofSig = FunctionSignature(
+  positional: [ParamSpec.positional('dof', type: ParamType.expr)],
+);
+
+DistributionValue _shapeScaleDist(DistributionKind kind, BoundArgs args) =>
+    _makeDistribution(kind, [
+      ExprValue(args.expr('shape')),
+      ExprValue(args.exprOrNull('scale') ?? IntegerNumber.one),
+    ]);
+
+DistributionValue _optShapeScaleDist(DistributionKind kind, BoundArgs args) =>
+    _makeDistribution(kind, [
+      ExprValue(args.exprOrNull('shape') ?? IntegerNumber.one),
+      ExprValue(args.exprOrNull('scale') ?? IntegerNumber.one),
+    ]);
+
+DistributionValue _optLocScaleDist(DistributionKind kind, BoundArgs args) =>
+    _makeDistribution(kind, [
+      ExprValue(args.exprOrNull('location') ?? IntegerNumber.zero),
+      ExprValue(args.exprOrNull('scale') ?? IntegerNumber.one),
+    ]);
+
+CalcValue _evalUnivariateSummary(
+  DistributionValue dist,
+  EvaluatorContext ctx, {
+  String? fnName,
+  String? multivariateError,
+  required Expr? Function(DistributionValue) symbolic,
+  required num Function(Distribution<num>) numeric,
+}) {
+  if (dist.family == DistributionFamily.multivariate) {
+    throw ArgumentBindingException(
+      multivariateError ??
+          '$fnName is only defined for univariate distributions (got ${dist.displayName})',
+    );
+  }
+  final sym = symbolic(dist);
+  if (sym != null && (_hasSymbolicParams(dist) || dist.isExact)) {
+    return ExprValue(sym.simplify(assumptions: ctx.assumptions));
+  }
+  final concrete = _instantiateUnivariate(dist);
+  return ExprValue(_doubleToExpr(numeric(concrete).toDouble()));
+}
+
+CalcValue _evalUnivariateAtX(
+  DistributionValue dist,
+  Expr x,
+  EvaluatorContext ctx, {
+  required String fnName,
+  required String formulaLabel,
+  required Expr? Function(DistributionValue, Expr) symbolic,
+  required double Function(Distribution<num>, double) numeric,
+  bool zeroOutsideSupport = false,
+}) {
+  final hasSym = _hasSymbolicParams(dist) || x.freeVariables.isNotEmpty;
+  if (hasSym) {
+    final sym = symbolic(dist, x);
+    if (sym == null) {
+      throw ArgumentBindingException(
+        'No symbolic $formulaLabel formula for ${dist.displayName}; supply numeric parameters and point x.',
+      );
+    }
+    return ExprValue(sym.simplify(assumptions: ctx.assumptions));
+  }
+
+  final concrete = _instantiateUnivariate(dist);
+  final xv = _requireRealDouble(
+    x,
+    '$fnName(${dist.displayName}, x)',
+    allowInfinite: true,
+  );
+  if (!ctx.env.settings.approxMode && dist.isExact && !_isRealExpr(x)) {
+    if (zeroOutsideSupport && !_isInsideSupport(concrete, xv)) {
+      return ExprValue(IntegerNumber.zero);
+    }
+    final sym = symbolic(dist, x);
+    if (sym != null && _canEvalSymbolicAt(concrete, xv)) {
+      return ExprValue(sym.simplify(assumptions: ctx.assumptions));
+    }
+  }
+  return ExprValue(_doubleToExpr(numeric(concrete, xv)));
+}
+
+CalcValue _evalDistributionInverseCdf(
+  DistributionValue dist,
+  Expr p,
+  EvaluatorContext ctx, {
+  required bool survival,
+}) {
+  final fnName = survival ? 'invsurvival()' : 'quantile()';
+  final label = survival ? 'inverse survival' : 'quantile';
+  if (dist.family == DistributionFamily.multivariate) {
+    throw ArgumentBindingException(
+      '$fnName is only defined for univariate distributions (got ${dist.displayName})',
+    );
+  }
+  final hasSym = _hasSymbolicParams(dist) || p.freeVariables.isNotEmpty;
+  final pNum = hasSym
+      ? exprToDouble(p)
+      : _requireRealDouble(p, '$fnName probability p');
+  if (pNum != null && (pNum < 0.0 || pNum > 1.0)) {
+    throw ArgumentBindingException('Probability p must be in [0, 1] (got $p)');
+  }
+  final sym = _symbolicQuantile(dist, survival ? IntegerNumber.one - p : p);
+  final useSymbolic =
+      sym != null &&
+      (hasSym ||
+          (dist.isExact && !_isRealExpr(p) && pNum != 0.0 && pNum != 1.0));
+  if (useSymbolic) {
+    return ExprValue(sym.simplify(assumptions: ctx.assumptions));
+  }
+  if (hasSym) {
+    throw ArgumentBindingException(
+      'No symbolic closed-form $label for ${dist.displayName}; supply numeric parameters and probability.',
+    );
+  }
+  final concrete = _instantiateUnivariate(dist);
+  final pv = pNum!;
+  return switch (concrete) {
+    final ContinuousDistribution d => ExprValue(
+      _doubleToExpr(
+        survival ? d.inverseSurvival(pv) : d.inverseCumulativeProbability(pv),
+      ),
+    ),
+    final DiscreteDistribution d => ExprValue(
+      IntegerNumber.of(
+        survival ? d.inverseSurvival(pv) : d.inverseCumulativeProbability(pv),
+      ),
+    ),
+    _ => throw ArgumentBindingException(
+      'Cannot compute $label for ${dist.displayName}',
+    ),
+  };
+}
+
+CalcValue _drawSamples(int? count, CalcValue Function() draw) => count == null
+    ? draw()
+    : ListValue([for (var i = 0; i < count; i++) draw()]);
+
+double _evalCurveOnDistribution<T extends num>(
+  Distribution<T> dist,
+  T x,
+  String curve,
+) => switch (curve) {
+  'cdf' => dist.cumulativeProbability(x),
+  'survival' => dist.survival(x),
+  'logpdf' => dist.logProbability(x),
+  'hazard' => () {
+    final s = dist.survival(x);
+    return s <= 1e-15 ? double.nan : dist.probability(x) / s;
+  }(),
+  _ => dist.probability(x),
+};
+
+({List<double> xs, List<double> ys, double minX, double maxX})
+_sampleDiscreteSupport(
+  DiscreteDistribution dist,
+  ({double start, double end}) bounds,
+  double Function(int k) eval, {
+  required bool skipNonFinite,
+}) {
+  final rangeLo = bounds.start.floor();
+  final rangeHi = bounds.end.ceil();
+  var lo = math.max(dist.lowerBound, rangeLo);
+  var hi = math.min(dist.upperBound, rangeHi);
+  if (lo > hi) {
+    lo = rangeLo;
+    hi = math.max(rangeLo, rangeHi);
+  }
+  final span = hi - lo;
+  final step = span > 200 ? (span / 200).ceil() : 1;
+  final xs = <double>[];
+  final ys = <double>[];
+  for (var k = lo; k <= hi; k += step) {
+    final y = eval(k);
+    if (y.isFinite) {
+      xs.add(k.toDouble());
+      ys.add(y);
+    } else if (!skipNonFinite) {
+      xs.add(k.toDouble());
+      ys.add(double.nan);
+    }
+  }
+  return (xs: xs, ys: ys, minX: lo.toDouble() - 0.5, maxX: hi.toDouble() + 0.5);
+}
 
 DistributionValue _makeDistribution(
   DistributionKind kind,

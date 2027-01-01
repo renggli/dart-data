@@ -350,8 +350,8 @@ void main() {
           );
           mathCell
             ..value = res.value
-            ..assignedSymbol = res.assignedSymbol
-            ..definedFunction = res.definedFunction;
+            ..assignedSymbols = res.assignedSymbols
+            ..definedFunctions = res.definedFunctions;
           check(
             res.value is ErrorValue,
             because:

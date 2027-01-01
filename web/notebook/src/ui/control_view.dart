@@ -348,21 +348,13 @@ final class _InputEntry implements _ControlEntry {
   new(InputValue initial, {required this.onChanged}) : _current = initial {
     row = createDiv(className: 'nb-ctrl-row nb-ctrl-input-row');
 
-    final header = createDiv(className: 'nb-ctrl-header');
-
-    _labelEl = createSpan(
-      className: 'nb-ctrl-label',
-      text: initial.label ?? initial.symbol ?? initial.key,
+    final header = _buildControlHeader(
+      label: initial.label ?? initial.symbol ?? initial.key,
+      resetTitle: 'Reset to default (${initial.defaultSource})',
+      resetAriaLabel: 'Reset formula input',
     );
-
-    _resetBtn = _buildResetButton(
-      title: 'Reset to default (${initial.defaultSource})',
-      ariaLabel: 'Reset formula input',
-    );
-
-    header
-      ..append(_labelEl)
-      ..append(_resetBtn);
+    _labelEl = header.labelEl;
+    _resetBtn = header.resetBtn;
 
     final body = createDiv(className: 'nb-ctrl-input-body');
 
@@ -380,7 +372,7 @@ final class _InputEntry implements _ControlEntry {
       ..append(_previewEl);
 
     row
-      ..append(header)
+      ..append(header.element)
       ..append(body);
 
     _syncPreview();
@@ -577,23 +569,15 @@ final class _SelectEntry implements _ControlEntry {
   new(SelectValue initial, {required this.onChanged}) : _current = initial {
     row = createDiv(className: 'nb-ctrl-row nb-ctrl-select-row');
 
-    final header = createDiv(className: 'nb-ctrl-header');
-
-    _labelEl = createSpan(
-      className: 'nb-ctrl-label',
-      text: initial.label ?? initial.symbol ?? initial.key,
+    final header = _buildControlHeader(
+      label: initial.label ?? initial.symbol ?? initial.key,
+      resetTitle: 'Reset to default',
+      resetAriaLabel: 'Reset selection',
     );
+    _labelEl = header.labelEl;
+    _resetBtn = header.resetBtn;
 
-    _resetBtn = _buildResetButton(
-      title: 'Reset to default',
-      ariaLabel: 'Reset selection',
-    );
-
-    header
-      ..append(_labelEl)
-      ..append(_resetBtn);
-
-    row.append(header);
+    row.append(header.element);
 
     if (initial.style == 'segmented') {
       _segmented = createDiv(className: 'nb-ctrl-segmented')
@@ -816,6 +800,28 @@ final class _ButtonEntry implements _ControlEntry {
 
   @override
   void dispose() {}
+}
+
+({
+  web.HTMLDivElement element,
+  web.HTMLSpanElement labelEl,
+  web.HTMLButtonElement resetBtn,
+})
+_buildControlHeader({
+  required String label,
+  required String resetTitle,
+  required String resetAriaLabel,
+}) {
+  final element = createDiv(className: 'nb-ctrl-header');
+  final labelEl = createSpan(className: 'nb-ctrl-label', text: label);
+  final resetBtn = _buildResetButton(
+    title: resetTitle,
+    ariaLabel: resetAriaLabel,
+  );
+  element
+    ..append(labelEl)
+    ..append(resetBtn);
+  return (element: element, labelEl: labelEl, resetBtn: resetBtn);
 }
 
 web.HTMLButtonElement _buildResetButton({

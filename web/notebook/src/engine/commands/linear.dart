@@ -205,12 +205,7 @@ final List<Command> linearCommands = [
   Command(
     name: 'dot',
     category: CommandCategory.linear,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('u', type: ParamType.vector),
-        ParamSpec.positional('v', type: ParamType.vector),
-      ],
-    ),
+    signature: _twoVectorSignature,
     doc: 'Computes the dot product of two symbolic vectors.',
     examples: ['dot([1, 2, 3], [4, 5, 6])'],
     run: (args, ctx) => ExprValue(
@@ -223,12 +218,7 @@ final List<Command> linearCommands = [
   Command(
     name: 'cross',
     category: CommandCategory.linear,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('u', type: ParamType.vector),
-        ParamSpec.positional('v', type: ParamType.vector),
-      ],
-    ),
+    signature: _twoVectorSignature,
     doc: 'Computes the 3D cross product of two 3-element vectors.',
     examples: ['cross([1, 0, 0], [0, 1, 0])'],
     run: (args, _) =>
@@ -427,4 +417,11 @@ Vector<Expr> _fromDoubleVector(Vector<double> v) => Vector<Expr>.generate(
   v.length,
   (i) => RealNumber.fromDouble(v.getUnchecked(i)),
   type: exprDataType,
+);
+
+const _twoVectorSignature = FunctionSignature(
+  positional: [
+    ParamSpec.positional('u', type: ParamType.vector),
+    ParamSpec.positional('v', type: ParamType.vector),
+  ],
 );

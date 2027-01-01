@@ -10,21 +10,6 @@ import '../../language/signature.dart';
 import '../../model/value.dart';
 import '../commands.dart';
 
-const List<String> _filterTypeEnum = [
-  'lowPass',
-  'highPass',
-  'bandPass',
-  'bandStop',
-];
-
-const List<String> _windowTypeEnum = [
-  'rectangular',
-  'hann',
-  'hamming',
-  'blackman',
-  'kaiser',
-];
-
 final List<Command> numericCommands = [
   Command(
     name: 'nintegrate',
@@ -309,16 +294,7 @@ final List<Command> numericCommands = [
         ParamSpec.positional('order', type: ParamType.integer),
         ParamSpec.positional('cutoff', type: ParamType.number),
       ],
-      named: [
-        ParamSpec.named('highCutoff', type: ParamType.number),
-        ParamSpec.named(
-          'type',
-          type: ParamType.string,
-          defaultValue: 'lowPass',
-          enumValues: _filterTypeEnum,
-        ),
-        ParamSpec.named('sampleRate', type: ParamType.number, defaultValue: 2),
-      ],
+      named: _filterDesignCommonNamed,
     ),
     doc: 'Designs a digital Butterworth IIR filter returning [b, a] coefficient vectors.',
     examples: [
@@ -348,14 +324,7 @@ final List<Command> numericCommands = [
         ParamSpec.positional('cutoff', type: ParamType.number),
       ],
       named: [
-        ParamSpec.named('highCutoff', type: ParamType.number),
-        ParamSpec.named(
-          'type',
-          type: ParamType.string,
-          defaultValue: 'lowPass',
-          enumValues: _filterTypeEnum,
-        ),
-        ParamSpec.named('sampleRate', type: ParamType.number, defaultValue: 2),
+        ..._filterDesignCommonNamed,
         ParamSpec.named(
           'window',
           type: ParamType.string,
@@ -547,3 +516,29 @@ VectorValue _runFft(CalcValue value, {required bool inverse}) {
     }, type: exprDataType),
   );
 }
+
+const List<String> _filterTypeEnum = [
+  'lowPass',
+  'highPass',
+  'bandPass',
+  'bandStop',
+];
+
+const List<String> _windowTypeEnum = [
+  'rectangular',
+  'hann',
+  'hamming',
+  'blackman',
+  'kaiser',
+];
+
+const _filterDesignCommonNamed = [
+  ParamSpec.named('highCutoff', type: ParamType.number),
+  ParamSpec.named(
+    'type',
+    type: ParamType.string,
+    defaultValue: 'lowPass',
+    enumValues: _filterTypeEnum,
+  ),
+  ParamSpec.named('sampleRate', type: ParamType.number, defaultValue: 2),
+];

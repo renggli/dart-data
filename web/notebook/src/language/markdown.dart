@@ -148,24 +148,6 @@ final class MarkdownParser {
     'infty': 'infinity',
     'pi': 'pi',
   };
-  static const Set<String> _latexFunctions = {
-    'arcsin',
-    'arccos',
-    'arctan',
-    'sinh',
-    'cosh',
-    'tanh',
-    'sin',
-    'cos',
-    'tan',
-    'sec',
-    'csc',
-    'cot',
-    'ln',
-    'log',
-    'exp',
-    'abs',
-  };
   static const Set<String> _ignoredCommands = {
     'left',
     'right',
@@ -743,42 +725,30 @@ final class MarkdownParser {
     return cells;
   }
 
-  static ({String content, int next})? _readBraceGroup(String s, int start) {
-    var i = start;
-    while (i < s.length && s[i] == ' ') {
-      i++;
-    }
-    if (i >= s.length || s[i] != '{') return null;
-    var depth = 0;
-    final bodyStart = i + 1;
-    while (i < s.length) {
-      final ch = s[i];
-      if (ch == '{') {
-        depth++;
-      } else if (ch == '}') {
-        depth--;
-        if (depth == 0) {
-          return (content: s.substring(bodyStart, i), next: i + 1);
-        }
-      }
-      i++;
-    }
-    return null;
-  }
+  static ({String content, int next})? _readBraceGroup(String s, int start) =>
+      _readDelimitedGroup(s, start, '{', '}');
 
-  static ({String content, int next})? _readBracketGroup(String s, int start) {
+  static ({String content, int next})? _readBracketGroup(String s, int start) =>
+      _readDelimitedGroup(s, start, '[', ']');
+
+  static ({String content, int next})? _readDelimitedGroup(
+    String s,
+    int start,
+    String open,
+    String close,
+  ) {
     var i = start;
     while (i < s.length && s[i] == ' ') {
       i++;
     }
-    if (i >= s.length || s[i] != '[') return null;
+    if (i >= s.length || s[i] != open) return null;
     var depth = 0;
     final bodyStart = i + 1;
     while (i < s.length) {
       final ch = s[i];
-      if (ch == '[') {
+      if (ch == open) {
         depth++;
-      } else if (ch == ']') {
+      } else if (ch == close) {
         depth--;
         if (depth == 0) {
           return (content: s.substring(bodyStart, i), next: i + 1);
@@ -796,8 +766,9 @@ final class MarkdownParser {
       final ch = input[i];
       if (ch == r'\') {
         if (i + 1 >= input.length) break;
-        final nextCh = input[i + 1];
-        if (!RegExp('[a-zA-Z]').hasMatch(nextCh)) {
+        final nextCu = input.codeUnitAt(i + 1);
+        if (!_isAsciiLetter(nextCu)) {
+          final nextCh = input[i + 1];
           // Skip spacing commands like \, \; \! or emit literal delimiter.
           if (nextCh == '{' || nextCh == '}') {
             out.write(nextCh == '{' ? '(' : ')');
@@ -808,7 +779,7 @@ final class MarkdownParser {
           continue;
         }
         var end = i + 1;
-        while (end < input.length && RegExp('[a-zA-Z]').hasMatch(input[end])) {
+        while (end < input.length && _isAsciiLetter(input.codeUnitAt(end))) {
           end++;
         }
         final cmd = input.substring(i + 1, end);
@@ -864,18 +835,9 @@ final class MarkdownParser {
           i = end;
           continue;
         }
-        if (_latexFunctions.contains(cmd)) {
-          out.write(cmd);
-          if (end < input.length &&
-              RegExp('[a-zA-Z0-9]').hasMatch(input[end])) {
-            out.write(' ');
-          }
-          i = end;
-          continue;
-        }
-        // Remaining Greek/symbol identifiers (e.g. \alpha, \theta, \Delta).
+        // Standard functions (e.g. \sin, \ln) and Greek/symbol identifiers.
         out.write(cmd);
-        if (end < input.length && RegExp('[a-zA-Z0-9]').hasMatch(input[end])) {
+        if (end < input.length && _isAsciiAlphaNum(input.codeUnitAt(end))) {
           out.write(' ');
         }
         i = end;
@@ -937,7 +899,7 @@ final class MarkdownParser {
   }
 
   static bool _isCommandBoundary(String s, int end) =>
-      end >= s.length || !RegExp('[a-zA-Z]').hasMatch(s[end]);
+      end >= s.length || !_isAsciiLetter(s.codeUnitAt(end));
 
   static ({RelationalOp op, String left, String right})? _splitTopLevelRelation(
     String s,
@@ -996,33 +958,19 @@ final class MarkdownParser {
         continue;
       }
       if (braceDepth == 0 && parenDepth == 0 && envDepth == 0) {
-        if (s.startsWith('<=', i)) {
-          return (
-            op: RelationalOp.lessEqual,
-            left: s.substring(0, i).trim(),
-            right: s.substring(i + 2).trim(),
-          );
-        }
-        if (s.startsWith('>=', i)) {
-          return (
-            op: RelationalOp.greaterEqual,
-            left: s.substring(0, i).trim(),
-            right: s.substring(i + 2).trim(),
-          );
-        }
-        if (s.startsWith('!=', i)) {
-          return (
-            op: RelationalOp.notEqual,
-            left: s.substring(0, i).trim(),
-            right: s.substring(i + 2).trim(),
-          );
-        }
-        if (s.startsWith('==', i)) {
-          return (
-            op: RelationalOp.equal,
-            left: s.substring(0, i).trim(),
-            right: s.substring(i + 2).trim(),
-          );
+        for (final (:token, :op) in const <({String token, RelationalOp op})>[
+          (token: '<=', op: RelationalOp.lessEqual),
+          (token: '>=', op: RelationalOp.greaterEqual),
+          (token: '!=', op: RelationalOp.notEqual),
+          (token: '==', op: RelationalOp.equal),
+        ]) {
+          if (s.startsWith(token, i)) {
+            return (
+              op: op,
+              left: s.substring(0, i).trim(),
+              right: s.substring(i + 2).trim(),
+            );
+          }
         }
         if (ch == '=' || ch == '<' || ch == '>') {
           final left = s.substring(0, i).trim();
@@ -1075,12 +1023,9 @@ final class MarkdownParser {
   static String _cleanCaseCondition(String raw) {
     var s = raw.trim();
     // Strip leading `\text{if }` / `\text{for }` / `\text{otherwise}` wrappers.
-    s = s.replaceAllMapped(
-      RegExp(r'\\(?:text|mathrm)\{([^}]*)\}'),
-      (m) => ' ${m.group(1)!} ',
-    );
+    s = s.replaceAllMapped(_latexTextWrapperPattern, (m) => ' ${m.group(1)!} ');
     s = s.trim();
-    s = s.replaceFirst(RegExp(r'^(?:if|for)\s+', caseSensitive: false), '');
+    s = s.replaceFirst(_leadingCaseKeywordPattern, '');
     return s.trim();
   }
 
@@ -1120,7 +1065,7 @@ final class MarkdownParser {
     if (s[i] == '{') return _readBraceGroup(s, i);
     if (s[i] == r'\') {
       var end = i + 1;
-      while (end < s.length && RegExp('[a-zA-Z]').hasMatch(s[end])) {
+      while (end < s.length && _isAsciiLetter(s.codeUnitAt(end))) {
         end++;
       }
       return (content: s.substring(i, end), next: end);
@@ -1134,7 +1079,7 @@ final class MarkdownParser {
     final eqIdx = limits.sub!.indexOf('=');
     if (eqIdx <= 0) return null;
     final varName = limits.sub!.substring(0, eqIdx).trim();
-    if (!RegExp(r'^[a-zA-Z_]\w*$').hasMatch(varName)) return null;
+    if (!_identPattern.hasMatch(varName)) return null;
     final lower = parseMathSnippet(limits.sub!.substring(eqIdx + 1));
     final upper = parseMathSnippet(limits.sup!);
     final bodyText = rest.substring(limits.next).trim();
@@ -1151,9 +1096,7 @@ final class MarkdownParser {
     if (bodyRaw.isEmpty) return null;
 
     // Match trailing differential: `\, dx`, `\mathrm{d}x`, `dx`, `d x`.
-    final diffMatch = RegExp(
-      r'(?:\\[,;!]|\\quad|\s)*(?:\\mathrm\{d\}|d)\s*([a-zA-Z])\s*$',
-    ).firstMatch(bodyRaw);
+    final diffMatch = _latexDiffPattern.firstMatch(bodyRaw);
     if (diffMatch == null) return null;
     final varName = diffMatch.group(1)!;
     final integrandRaw = bodyRaw.substring(0, diffMatch.start).trim();
@@ -1177,18 +1120,18 @@ final class MarkdownParser {
   static Expr? _parseLatexLimit(String rest) {
     final limits = _readScriptLimits(rest);
     if (limits.sub == null) return null;
-    final arrowMatch = RegExp(r'\\rightarrow|\\to|->').firstMatch(limits.sub!);
+    final arrowMatch = _latexArrowPattern.firstMatch(limits.sub!);
     if (arrowMatch == null) return null;
     final varName = limits.sub!.substring(0, arrowMatch.start).trim();
-    if (!RegExp(r'^[a-zA-Z_]\w*$').hasMatch(varName)) return null;
+    if (!_identPattern.hasMatch(varName)) return null;
     var pointRaw = limits.sub!.substring(arrowMatch.end).trim();
     var direction = LimitDirection.both;
     if (pointRaw.endsWith('^{+}') || pointRaw.endsWith('^+')) {
       direction = LimitDirection.fromAbove;
-      pointRaw = pointRaw.replaceFirst(RegExp(r'\^\{\+\}$|\^\+$'), '').trim();
+      pointRaw = pointRaw.replaceFirst(_trailingPlusSupPattern, '').trim();
     } else if (pointRaw.endsWith('^{-}') || pointRaw.endsWith('^-')) {
       direction = LimitDirection.fromBelow;
-      pointRaw = pointRaw.replaceFirst(RegExp(r'\^\{-\}$|\^-$'), '').trim();
+      pointRaw = pointRaw.replaceFirst(_trailingMinusSupPattern, '').trim();
     }
     final point = parseMathSnippet(pointRaw);
     final body = parseMathSnippet(rest.substring(limits.next).trim());
@@ -1199,21 +1142,17 @@ final class MarkdownParser {
   static String? _tryNormalizeLeibnizDerivative(String numRaw, String denRaw) {
     final num = numRaw.replaceAll(r'\mathrm{d}', 'd').trim();
     final den = denRaw.replaceAll(r'\mathrm{d}', 'd').trim();
-    final denMatch = RegExp(r'^d\s*([a-zA-Z])(?:\^\{?([1-9]\d*)\}?)?$')
-        .firstMatch(den);
+    final denMatch = _leibnizDenPattern.firstMatch(den);
     if (denMatch == null) return null;
     final varName = denMatch.group(1)!;
     final order = denMatch.group(2) == null ? 1 : int.parse(denMatch.group(2)!);
     final String targetRaw;
     if (order == 1) {
-      final numMatch = RegExp(
-        r'^d(?:\s+([a-zA-Z\\(].*)|([a-zA-Z](?:\([^)]*\))?))$',
-      ).firstMatch(num);
+      final numMatch = _leibnizNum1Pattern.firstMatch(num);
       if (numMatch == null) return null;
       targetRaw = (numMatch.group(1) ?? numMatch.group(2))!.trim();
     } else {
-      final numMatch = RegExp(r'^d\^\{?([1-9]\d*)\}?\s*([a-zA-Z\\(].*)$')
-          .firstMatch(num);
+      final numMatch = _leibnizNumNPattern.firstMatch(num);
       if (numMatch == null) return null;
       if (int.parse(numMatch.group(1)!) != order) return null;
       targetRaw = numMatch.group(2)!.trim();
@@ -1224,4 +1163,34 @@ final class MarkdownParser {
         ? 'diff($target, $varName)'
         : 'diff($target, $varName, $order)';
   }
+
+  static bool _isAsciiLetter(int cu) =>
+      (cu >= 65 && cu <= 90) || (cu >= 97 && cu <= 122);
+
+  static bool _isAsciiAlphaNum(int cu) =>
+      _isAsciiLetter(cu) || (cu >= 48 && cu <= 57);
+
+  static final RegExp _latexTextWrapperPattern = RegExp(
+    r'\\(?:text|mathrm)\{([^}]*)\}',
+  );
+  static final RegExp _leadingCaseKeywordPattern = RegExp(
+    r'^(?:if|for)\s+',
+    caseSensitive: false,
+  );
+  static final RegExp _identPattern = RegExp(r'^[a-zA-Z_]\w*$');
+  static final RegExp _latexDiffPattern = RegExp(
+    r'(?:\\[,;!]|\\quad|\s)*(?:\\mathrm\{d\}|d)\s*([a-zA-Z])\s*$',
+  );
+  static final RegExp _latexArrowPattern = RegExp(r'\\rightarrow|\\to|->');
+  static final RegExp _trailingPlusSupPattern = RegExp(r'\^\{\+\}$|\^\+$');
+  static final RegExp _trailingMinusSupPattern = RegExp(r'\^\{-\}$|\^-$');
+  static final RegExp _leibnizDenPattern = RegExp(
+    r'^d\s*([a-zA-Z])(?:\^\{?([1-9]\d*)\}?)?$',
+  );
+  static final RegExp _leibnizNum1Pattern = RegExp(
+    r'^d(?:\s+([a-zA-Z\\(].*)|([a-zA-Z](?:\([^)]*\))?))$',
+  );
+  static final RegExp _leibnizNumNPattern = RegExp(
+    r'^d\^\{?([1-9]\d*)\}?\s*([a-zA-Z\\(].*)$',
+  );
 }

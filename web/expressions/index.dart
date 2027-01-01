@@ -8,6 +8,7 @@ import 'package:data/type.dart';
 import 'package:more/number.dart' show Complex;
 import 'package:web/web.dart' as web;
 
+import '../shared/assumptions.dart';
 import '../shared/graph/model/axis.dart';
 import '../shared/graph/model/dataset_2d.dart';
 import '../shared/graph/model/dataset_3d.dart';

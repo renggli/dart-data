@@ -6,6 +6,7 @@ import '../../../web/notebook/src/model/environment.dart';
 import '../../../web/notebook/src/model/notebook.dart';
 import '../../../web/notebook/src/model/value.dart';
 import '../../../web/notebook/src/worker/protocol.dart';
+import '../../../web/shared/assumptions.dart';
 
 void main() {
   group('WorkerDispatcher', () {

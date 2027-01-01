@@ -103,33 +103,26 @@ final class LeftSidebar {
   void _buildDom() {
     root = createDiv(className: 'nb-sidebar-shell');
 
-    final header = createDiv(className: 'nb-sidebar-tabs-bar');
-
-    final tabs = createDiv(className: 'segmented-control nb-tabs-group')
-      ..setAttribute('role', 'tablist');
-
-    final filesTabBtn = _buildTabButton(
-      LeftSidebarTab.files,
-      'Files',
-      NbIcons.files,
+    final header = buildSidebarTabsBar(
+      tabs: const [
+        (tab: LeftSidebarTab.files, label: 'Files', iconSvg: NbIcons.files),
+        (
+          tab: LeftSidebarTab.structure,
+          label: 'Structure',
+          iconSvg: NbIcons.list,
+        ),
+        (
+          tab: LeftSidebarTab.settings,
+          label: 'Settings',
+          iconSvg: NbIcons.sliders,
+        ),
+      ],
+      activeTab: _activeTab,
+      buttons: _tabButtons,
+      onSelect: setTab,
+      tabId: _tabId,
+      panelId: _panelId,
     );
-    final structureTabBtn = _buildTabButton(
-      LeftSidebarTab.structure,
-      'Structure',
-      NbIcons.list,
-    );
-    final settingsTabBtn = _buildTabButton(
-      LeftSidebarTab.settings,
-      'Settings',
-      NbIcons.sliders,
-    );
-
-    tabs
-      ..append(filesTabBtn)
-      ..append(structureTabBtn)
-      ..append(settingsTabBtn);
-
-    header.append(tabs);
 
     _importInput = createInput(type: 'file')
       ..accept = '.md,.markdown,.json,.csv,.tsv,.txt'
@@ -148,19 +141,18 @@ final class LeftSidebar {
       reader.readAsText(file);
     }).toJS;
 
-    _filesPane = createDiv(className: 'nb-sidebar-pane')
-      ..id = _panelId(LeftSidebarTab.files)
-      ..setAttribute('role', 'tabpanel')
-      ..setAttribute('aria-labelledby', _tabId(LeftSidebarTab.files));
-    _structurePane = createDiv(className: 'nb-sidebar-pane')
-      ..id = _panelId(LeftSidebarTab.structure)
-      ..setAttribute('role', 'tabpanel')
-      ..setAttribute('aria-labelledby', _tabId(LeftSidebarTab.structure));
-
-    _settingsPane = createDiv(className: 'nb-sidebar-pane')
-      ..id = _panelId(LeftSidebarTab.settings)
-      ..setAttribute('role', 'tabpanel')
-      ..setAttribute('aria-labelledby', _tabId(LeftSidebarTab.settings));
+    _filesPane = createSidebarTabPanel(
+      id: _panelId(LeftSidebarTab.files),
+      labelledBy: _tabId(LeftSidebarTab.files),
+    );
+    _structurePane = createSidebarTabPanel(
+      id: _panelId(LeftSidebarTab.structure),
+      labelledBy: _tabId(LeftSidebarTab.structure),
+    );
+    _settingsPane = createSidebarTabPanel(
+      id: _panelId(LeftSidebarTab.settings),
+      labelledBy: _tabId(LeftSidebarTab.settings),
+    );
 
     root
       ..append(header)
@@ -196,21 +188,6 @@ final class LeftSidebar {
 
   String _panelId(LeftSidebarTab tab) =>
       'nb-left-panel-${tab.name}-$_instanceId';
-
-  web.HTMLButtonElement _buildTabButton(
-    LeftSidebarTab tab,
-    String label,
-    String iconSvg,
-  ) => buildSidebarTabButton(
-    tab: tab,
-    isSelected: tab == _activeTab,
-    label: label,
-    iconSvg: iconSvg,
-    buttons: _tabButtons,
-    onSelect: setTab,
-    tabId: _tabId(tab),
-    panelId: _panelId(tab),
-  );
 
   void _renderFiles() {
     _filesPane.replaceChildren(<JSAny>[].toJS);
@@ -428,14 +405,12 @@ final class LeftSidebar {
                       text: heading.title,
                     ),
                   );
-              if (i == 0 && !isPresentation) {
-                row.append(_structureDeleteActions(cell.uid));
-              }
-              row.onclick = ((web.MouseEvent _) {
-                onSelectCell(cell.uid);
-                onTerminalAction();
-              }).toJS;
-              list.append(row);
+              _appendStructureRow(
+                list,
+                row,
+                cell.uid,
+                allowDelete: i == 0 && !isPresentation,
+              );
             }
           } else {
             final row = createDiv(
@@ -457,14 +432,12 @@ final class LeftSidebar {
             row
               ..append(tag)
               ..append(label);
-            if (!isPresentation) {
-              row.append(_structureDeleteActions(cell.uid));
-            }
-            row.onclick = ((web.MouseEvent _) {
-              onSelectCell(cell.uid);
-              onTerminalAction();
-            }).toJS;
-            list.append(row);
+            _appendStructureRow(
+              list,
+              row,
+              cell.uid,
+              allowDelete: !isPresentation,
+            );
           }
         case MathCell(
           :final id,
@@ -500,41 +473,48 @@ final class LeftSidebar {
           if (hideCode || hideOutput || pinned) {
             final flags = createSpan(className: 'nb-structure-flags');
             if (hideCode) {
-              flags.append(
-                createSpan(className: 'nb-structure-flag')
-                  ..title = 'Code hidden'
-                  ..innerHTML = NbIcons.codeOff.toJS,
-              );
+              flags.append(_flagIcon('Code hidden', NbIcons.codeOff));
             }
             if (hideOutput) {
-              flags.append(
-                createSpan(className: 'nb-structure-flag')
-                  ..title = 'Output hidden'
-                  ..innerHTML = NbIcons.eyeOff.toJS,
-              );
+              flags.append(_flagIcon('Output hidden', NbIcons.eyeOff));
             }
             if (pinned) {
-              flags.append(
-                createSpan(className: 'nb-structure-flag')
-                  ..title = 'Pinned to top'
-                  ..innerHTML = NbIcons.pin.toJS,
-              );
+              flags.append(_flagIcon('Pinned to top', NbIcons.pin));
             }
             row.append(flags);
           }
-          if (!isPresentation) {
-            row.append(_structureDeleteActions(cell.uid));
-          }
-          row.onclick = ((web.MouseEvent _) {
-            onSelectCell(cell.uid);
-            onTerminalAction();
-          }).toJS;
-          list.append(row);
+          _appendStructureRow(
+            list,
+            row,
+            cell.uid,
+            allowDelete: !isPresentation,
+          );
       }
     }
 
     _structurePane.append(list);
   }
+
+  void _appendStructureRow(
+    web.HTMLElement list,
+    web.HTMLElement row,
+    String uid, {
+    required bool allowDelete,
+  }) {
+    if (allowDelete) {
+      row.append(_structureDeleteActions(uid));
+    }
+    row.onclick = ((web.MouseEvent _) {
+      onSelectCell(uid);
+      onTerminalAction();
+    }).toJS;
+    list.append(row);
+  }
+
+  web.HTMLSpanElement _flagIcon(String title, String iconSvg) =>
+      createSpan(className: 'nb-structure-flag')
+        ..title = title
+        ..innerHTML = iconSvg.toJS;
 
   static final RegExp _headingPattern = RegExp(r'^(#{1,3})\s+(.+?)\s*$');
 
@@ -740,6 +720,13 @@ final class LeftSidebar {
         ),
       );
 
+    final env = client.env;
+    final hasSessionState =
+        env.variables.isNotEmpty ||
+        env.functions.isNotEmpty ||
+        env.settings.variableAssumptions.isNotEmpty ||
+        env.settings.assumedRelations.isNotEmpty;
+
     final actions = createDiv(className: 'nb-settings-actions');
 
     final recomputeBtn =
@@ -757,6 +744,7 @@ final class LeftSidebar {
             className: 'nb-tool-btn nb-full-btn',
             text: 'Clear session variables',
           )
+          ..disabled = !hasSessionState
           ..onclick = ((web.MouseEvent _) {
             client.clearSession();
             onTerminalAction();
@@ -770,11 +758,7 @@ final class LeftSidebar {
       ..append(createDiv(className: 'nb-pane-heading', text: 'Session'))
       ..append(actions);
 
-    final env = client.env;
-    if (env.variables.isNotEmpty ||
-        env.functions.isNotEmpty ||
-        env.settings.variableAssumptions.isNotEmpty ||
-        env.settings.assumedRelations.isNotEmpty) {
+    if (hasSessionState) {
       final stateList = createDiv(className: 'nb-session-list');
       for (final entry in env.variables.entries) {
         final raw = entry.value.toCanonicalText();
@@ -805,13 +789,6 @@ final class LeftSidebar {
         );
       }
       sessionSection.append(stateList);
-    } else {
-      sessionSection.append(
-        createDiv(
-          className: 'nb-outline-empty',
-          text: 'No active variables or assumptions.',
-        ),
-      );
     }
 
     _settingsPane

@@ -241,7 +241,7 @@ final class NotebookApp {
       web.window.history.replaceState(null, '', base);
       loadedFromOpenPath = true;
     } else if (openPath != null) {
-      final md = await _fetchRelativeMarkdown(openPath);
+      final md = await _fetchText(openPath);
       if (md != null) {
         final stem = openPath
             .split('/')
@@ -346,9 +346,9 @@ final class NotebookApp {
   }
 
   Future<String?> _fetchExampleMarkdown(NotebookExample ex) =>
-      _fetchRelativeMarkdown(ex.file);
+      _fetchText(ex.file);
 
-  Future<String?> _fetchRelativeMarkdown(String path) async {
+  Future<String?> _fetchText(String path) async {
     try {
       final response = await web.window.fetch(path.toJS).toDart;
       if (!response.ok) return null;
@@ -359,32 +359,22 @@ final class NotebookApp {
   }
 
   Future<void> _loadHelpCatalog() async {
-    Future<String?> fetchText(String path) async {
-      try {
-        final response = await web.window.fetch(path.toJS).toDart;
-        if (!response.ok) return null;
-        return (await response.text().toDart).toDart;
-      } on Object {
-        return null;
-      }
-    }
-
     try {
-      final rawIndex = await fetchText('help/index.json');
+      final rawIndex = await _fetchText('help/index.json');
       if (rawIndex == null) return;
       final index = HelpIndex.parseJson(rawIndex);
 
       final catFutures = [
         for (final cat in index.categories)
-          fetchText(cat.file).then(
+          _fetchText(cat.file).then(
             (raw) => raw == null
                 ? const <HelpEntryDoc>[]
                 : HelpEntryDoc.parseListJson(raw, category: cat.id),
           ),
       ];
-      final guideFuture = fetchText(index.guideFile)
+      final guideFuture = _fetchText(index.guideFile)
           .then((raw) => raw == null ? null : GuideDoc.parseJson(raw));
-      final textFuture = fetchText(index.textFile)
+      final textFuture = _fetchText(index.textFile)
           .then((raw) => raw == null ? null : TextGuideDoc.parseJson(raw));
 
       final catLists = await Future.wait(catFutures);
@@ -489,6 +479,27 @@ final class NotebookApp {
     }
   }
 
+  Future<void> _runEditable(Future<void> Function() action) async {
+    if (_presentationMode) {
+      showToast('Switch to Notebook mode to edit cells');
+      return;
+    }
+    await action();
+  }
+
+  Future<void> _runFocusedEditable(
+    Future<bool> Function() action, {
+    String emptyMessage = 'Focus a cell first',
+  }) async {
+    if (_presentationMode) {
+      showToast('Switch to Notebook mode to edit cells');
+      return;
+    }
+    if (!await action()) {
+      showToast(emptyMessage);
+    }
+  }
+
   List<PaletteAction> _buildPaletteActions() => [
     PaletteAction(
       id: 'new-math',
@@ -496,13 +507,9 @@ final class NotebookApp {
       description: 'Insert a math cell below the focused cell (or at the end).',
       category: 'Cells',
       shortcut: '⇧⌥M',
-      onRun: () async {
-        if (_presentationMode) {
-          showToast('Switch to Notebook mode to edit cells');
-          return;
-        }
-        await _notebookView.insertCellBelowFocused(isMath: true);
-      },
+      onRun: () => _runEditable(
+        () => _notebookView.insertCellBelowFocused(isMath: true),
+      ),
     ),
     PaletteAction(
       id: 'new-text',
@@ -510,13 +517,9 @@ final class NotebookApp {
       description: 'Insert a text cell below the focused cell (or at the end).',
       category: 'Cells',
       shortcut: '⇧⌥T',
-      onRun: () async {
-        if (_presentationMode) {
-          showToast('Switch to Notebook mode to edit cells');
-          return;
-        }
-        await _notebookView.insertCellBelowFocused(isMath: false);
-      },
+      onRun: () => _runEditable(
+        () => _notebookView.insertCellBelowFocused(isMath: false),
+      ),
     ),
     PaletteAction(
       id: 'eval-cell',
@@ -524,15 +527,7 @@ final class NotebookApp {
       description: 'Run the focused math cell or render the focused text cell.',
       category: 'Cells',
       shortcut: '⇧↵',
-      onRun: () async {
-        if (_presentationMode) {
-          showToast('Switch to Notebook mode to edit cells');
-          return;
-        }
-        if (!await _notebookView.evaluateFocusedCell()) {
-          showToast('Focus a cell first');
-        }
-      },
+      onRun: () => _runFocusedEditable(_notebookView.evaluateFocusedCell),
     ),
     PaletteAction(
       id: 'approx-cell',
@@ -540,15 +535,10 @@ final class NotebookApp {
       description: 'Numerically evaluate the focused math cell.',
       category: 'Cells',
       shortcut: '⌥↵',
-      onRun: () async {
-        if (_presentationMode) {
-          showToast('Switch to Notebook mode to edit cells');
-          return;
-        }
-        if (!await _notebookView.evaluateFocusedCell(approx: true)) {
-          showToast('Focus a math cell first');
-        }
-      },
+      onRun: () => _runFocusedEditable(
+        () => _notebookView.evaluateFocusedCell(approx: true),
+        emptyMessage: 'Focus a math cell first',
+      ),
     ),
     PaletteAction(
       id: 'copy-result',
@@ -599,17 +589,11 @@ final class NotebookApp {
       description: 'Move the focused cell one position upward.',
       category: 'Cells',
       shortcut: '⇧⌥↑',
-      onRun: () async {
-        if (_presentationMode) {
-          showToast('Switch to Notebook mode to edit cells');
-          return;
-        }
-        if (_notebookView.focusedUid == null) {
-          showToast('Focus a cell first');
-          return;
-        }
+      onRun: () => _runFocusedEditable(() async {
+        if (_notebookView.focusedUid == null) return false;
         await _notebookView.moveFocusedCell(-1);
-      },
+        return true;
+      }),
     ),
     PaletteAction(
       id: 'move-cell-down',
@@ -617,62 +601,32 @@ final class NotebookApp {
       description: 'Move the focused cell one position downward.',
       category: 'Cells',
       shortcut: '⇧⌥↓',
-      onRun: () async {
-        if (_presentationMode) {
-          showToast('Switch to Notebook mode to edit cells');
-          return;
-        }
-        if (_notebookView.focusedUid == null) {
-          showToast('Focus a cell first');
-          return;
-        }
+      onRun: () => _runFocusedEditable(() async {
+        if (_notebookView.focusedUid == null) return false;
         await _notebookView.moveFocusedCell(1);
-      },
+        return true;
+      }),
     ),
     PaletteAction(
       id: 'duplicate-cell',
       label: 'Duplicate Current Cell',
       description: 'Create a copy of the focused cell below it.',
       category: 'Cells',
-      onRun: () async {
-        if (_presentationMode) {
-          showToast('Switch to Notebook mode to edit cells');
-          return;
-        }
-        if (!await _notebookView.duplicateFocusedCell()) {
-          showToast('Focus a cell first');
-        }
-      },
+      onRun: () => _runFocusedEditable(_notebookView.duplicateFocusedCell),
     ),
     PaletteAction(
       id: 'convert-cell',
       label: 'Convert Cell Type (Math / Text)',
       description: 'Switch the focused cell between Math and Text.',
       category: 'Cells',
-      onRun: () async {
-        if (_presentationMode) {
-          showToast('Switch to Notebook mode to edit cells');
-          return;
-        }
-        if (!await _notebookView.convertFocusedCell()) {
-          showToast('Focus a cell first');
-        }
-      },
+      onRun: () => _runFocusedEditable(_notebookView.convertFocusedCell),
     ),
     PaletteAction(
       id: 'delete-cell',
       label: 'Delete Current Cell',
       description: 'Remove the focused cell from the notebook.',
       category: 'Cells',
-      onRun: () async {
-        if (_presentationMode) {
-          showToast('Switch to Notebook mode to edit cells');
-          return;
-        }
-        if (!await _notebookView.deleteFocusedCell()) {
-          showToast('Focus a cell first');
-        }
-      },
+      onRun: () => _runFocusedEditable(_notebookView.deleteFocusedCell),
     ),
     PaletteAction(
       id: 'new-notebook',
@@ -926,10 +880,7 @@ final class NotebookApp {
             : NotebookMode.notebook,
       );
     }
-    _leftSidebar.render();
-    Timer(const Duration(milliseconds: 60), () {
-      web.window.dispatchEvent(web.Event('resize'));
-    });
+    _refreshLayoutAfterModeChange();
   }
 
   Future<void> _setWideLayout(bool wide, {bool syncFrontmatter = false}) async {
@@ -939,6 +890,10 @@ final class NotebookApp {
         width: wide ? NotebookWidth.wide : NotebookWidth.editorial,
       );
     }
+    _refreshLayoutAfterModeChange();
+  }
+
+  void _refreshLayoutAfterModeChange() {
     _leftSidebar.render();
     Timer(const Duration(milliseconds: 60), () {
       web.window.dispatchEvent(web.Event('resize'));

@@ -141,6 +141,47 @@ web.HTMLButtonElement buildSidebarTabButton<T>({
   return btn;
 }
 
+/// Creates a sidebar `tabpanel` container wired with [id] and `aria-labelledby`.
+web.HTMLDivElement createSidebarTabPanel({
+  required String id,
+  required String labelledBy,
+  String className = 'nb-sidebar-pane',
+}) => createDiv(className: className)
+  ..id = id
+  ..setAttribute('role', 'tabpanel')
+  ..setAttribute('aria-labelledby', labelledBy);
+
+/// Builds the segmented sidebar tab bar header for [tabs], populating [buttons]
+/// and wiring click + arrow-key navigation to [onSelect].
+web.HTMLDivElement buildSidebarTabsBar<T extends Enum>({
+  required List<({T tab, String label, String iconSvg})> tabs,
+  required T activeTab,
+  required Map<T, web.HTMLButtonElement> buttons,
+  required void Function(T tab) onSelect,
+  required String Function(T tab) tabId,
+  required String Function(T tab) panelId,
+}) {
+  final header = createDiv(className: 'nb-sidebar-tabs-bar');
+  final tabList = createDiv(className: 'segmented-control nb-tabs-group')
+    ..setAttribute('role', 'tablist');
+  for (final spec in tabs) {
+    tabList.append(
+      buildSidebarTabButton(
+        tab: spec.tab,
+        isSelected: spec.tab == activeTab,
+        label: spec.label,
+        iconSvg: spec.iconSvg,
+        buttons: buttons,
+        onSelect: onSelect,
+        tabId: tabId(spec.tab),
+        panelId: panelId(spec.tab),
+      ),
+    );
+  }
+  header.append(tabList);
+  return header;
+}
+
 /// Updates `active`/`aria-selected`/roving `tabindex` state across [buttons]
 /// and toggles `display: flex`/`none` across [panes] for [activeTab].
 void activateSidebarTab<T>(

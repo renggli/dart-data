@@ -347,6 +347,26 @@ final class Field2DDataset extends Dataset2D {
     super.yAxis = YAxisSide.left,
   });
 
+  /// Creates a lazy raster [Field2DDataset] whose pixels are populated on
+  /// demand via [resampler].
+  const new lazy({
+    required super.id,
+    required super.label,
+    required this.domain,
+    required this.colormap,
+    required this.evaluator,
+    required this.resampler,
+    super.visible = true,
+    super.yAxis = YAxisSide.left,
+  }) : cols = 0,
+       rows = 0,
+       samples = const <Field2DSample>[],
+       showVectors = false,
+       showRaster = true,
+       rgbaPixels = null,
+       minLabel = '',
+       maxLabel = '';
+
   /// Grid width in columns.
   final int cols;
 

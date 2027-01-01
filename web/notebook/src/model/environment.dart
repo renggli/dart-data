@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:data/symbolic.dart';
 
+import '../../../shared/assumptions.dart';
 import '../language/ast.dart';
 import '../language/grammar.dart';
 import '../language/signature.dart';
@@ -10,78 +11,40 @@ import 'value.dart';
 /// How complex numbers are formatted in the notebook.
 enum ComplexDisplayMode { rectangular, polar }
 
-/// All 11 per-variable symbolic assumptions supported by [Assumptions].
-enum VariableAssumption {
-  unknown,
-  complex,
-  real,
-  positive,
-  nonNegative,
-  negative,
-  nonPositive,
-  nonZero,
-  integer,
-  even,
-  odd,
+/// Parses a [VariableAssumption] name case-insensitively, throwing
+/// [ArgumentBindingException] on unknown names.
+VariableAssumption parseVariableAssumption(String name) =>
+    VariableAssumption.tryParse(name) ??
+    (throw ArgumentBindingException(
+      "Unknown assumption '$name'. Expected one of: ${VariableAssumption.allNames.join(', ')}",
+    ));
+
+/// Parses serialized [Relational] expressions from a JSON list.
+List<Relational> parseAssumedRelations(List<Object?>? rawRelations) {
+  if (rawRelations == null || rawRelations.isEmpty) return const [];
+  final relations = <Relational>[];
+  for (final raw in rawRelations) {
+    if (raw is String) {
+      final parsed = Expr.tryParse(raw);
+      if (parsed is Relational) relations.add(parsed);
+    }
+  }
+  return relations;
 }
 
-/// Canonical list of all 11 variable assumption names for help and validation.
-const List<String> allAssumptionNames = [
-  'unknown',
-  'complex',
-  'real',
-  'positive',
-  'nonNegative',
-  'negative',
-  'nonPositive',
-  'nonZero',
-  'integer',
-  'even',
-  'odd',
-];
-
-/// Parses a [VariableAssumption] name case-insensitively.
-VariableAssumption parseVariableAssumption(String name) => switch (name
-    .trim()
-    .toLowerCase()
-    .replaceAll(RegExp(r'[-_\s]'), '')) {
-  'unknown' => VariableAssumption.unknown,
-  'complex' => VariableAssumption.complex,
-  'real' => VariableAssumption.real,
-  'positive' => VariableAssumption.positive,
-  'nonnegative' => VariableAssumption.nonNegative,
-  'negative' => VariableAssumption.negative,
-  'nonpositive' => VariableAssumption.nonPositive,
-  'nonzero' => VariableAssumption.nonZero,
-  'integer' => VariableAssumption.integer,
-  'even' => VariableAssumption.even,
-  'odd' => VariableAssumption.odd,
-  _ => throw ArgumentBindingException(
-    "Unknown assumption '$name'. Expected one of: ${allAssumptionNames.join(', ')}",
-  ),
-};
-
-/// Applies [assumption] for [variable] onto [base].
-Assumptions applyVariableAssumption(
-  Assumptions base,
-  String variable,
-  VariableAssumption assumption,
-) => switch (assumption) {
-  VariableAssumption.unknown => base.withDomain(
-    variable,
-    VariableDomain.unknown,
-  ),
-  VariableAssumption.complex => base.withComplex(variable),
-  VariableAssumption.real => base.withReal(variable),
-  VariableAssumption.positive => base.withPositive(variable),
-  VariableAssumption.nonNegative => base.withNonNegative(variable),
-  VariableAssumption.negative => base.withNegative(variable),
-  VariableAssumption.nonPositive => base.withNonPositive(variable),
-  VariableAssumption.nonZero => base.withNonZero(variable),
-  VariableAssumption.integer => base.withInteger(variable),
-  VariableAssumption.even => base.withEven(variable),
-  VariableAssumption.odd => base.withOdd(variable),
-};
+/// Parses serialized per-variable assumptions from a JSON map.
+Map<String, VariableAssumption> parseVariableAssumptions(
+  Map<String, Object?>? rawAssumptions,
+) {
+  if (rawAssumptions == null || rawAssumptions.isEmpty) return const {};
+  return {
+    for (final entry in rawAssumptions.entries)
+      entry.key: VariableAssumption.values.firstWhere(
+        (a) => a.name == entry.value,
+        orElse: () => VariableAssumption.unknown,
+      ),
+  };
+}
 
 /// Persistent notebook evaluation and display settings.
 final class NotebookSettings {
@@ -97,41 +60,27 @@ final class NotebookSettings {
     this.timeoutMs = 5000,
   });
 
-  factory fromJson(Map<String, Object?> json) {
-    final rawAssumptions =
-        json['variableAssumptions'] as Map<String, Object?>? ?? const {};
-    final rawRelations = json['assumedRelations'] as List<Object?>? ?? const [];
-    final relations = <Relational>[];
-    for (final raw in rawRelations) {
-      if (raw is String) {
-        final parsed = Expr.tryParse(raw);
-        if (parsed is Relational) relations.add(parsed);
-      }
-    }
-    return NotebookSettings(
-      autoSimplify: json['autoSimplify'] as bool? ?? true,
-      implicitMultiplication: json['implicitMultiplication'] as bool? ?? true,
-      approxMode: json['approxMode'] as bool? ?? false,
-      digits: (json['digits'] as num?)?.toInt() ?? 10,
-      complexDisplay: ComplexDisplayMode.values.firstWhere(
-        (m) => m.name == json['complexDisplay'],
-        orElse: () => ComplexDisplayMode.rectangular,
-      ),
-      domain: VariableDomain.values.firstWhere(
-        (d) => d.name == json['domain'],
-        orElse: () => VariableDomain.complex,
-      ),
-      variableAssumptions: {
-        for (final entry in rawAssumptions.entries)
-          entry.key: VariableAssumption.values.firstWhere(
-            (a) => a.name == entry.value,
-            orElse: () => VariableAssumption.unknown,
-          ),
-      },
-      assumedRelations: relations,
-      timeoutMs: (json['timeoutMs'] as num?)?.toInt() ?? 5000,
-    );
-  }
+  factory fromJson(Map<String, Object?> json) => NotebookSettings(
+    autoSimplify: json['autoSimplify'] as bool? ?? true,
+    implicitMultiplication: json['implicitMultiplication'] as bool? ?? true,
+    approxMode: json['approxMode'] as bool? ?? false,
+    digits: (json['digits'] as num?)?.toInt() ?? 10,
+    complexDisplay: ComplexDisplayMode.values.firstWhere(
+      (m) => m.name == json['complexDisplay'],
+      orElse: () => ComplexDisplayMode.rectangular,
+    ),
+    domain: VariableDomain.values.firstWhere(
+      (d) => d.name == json['domain'],
+      orElse: () => VariableDomain.complex,
+    ),
+    variableAssumptions: parseVariableAssumptions(
+      json['variableAssumptions'] as Map<String, Object?>?,
+    ),
+    assumedRelations: parseAssumedRelations(
+      json['assumedRelations'] as List<Object?>?,
+    ),
+    timeoutMs: (json['timeoutMs'] as num?)?.toInt() ?? 5000,
+  );
 
   final bool autoSimplify;
   final bool implicitMultiplication;
@@ -146,7 +95,7 @@ final class NotebookSettings {
   Assumptions toAssumptions() {
     var result = Assumptions(defaultDomain: domain);
     for (final entry in variableAssumptions.entries) {
-      result = applyVariableAssumption(result, entry.key, entry.value);
+      result = entry.value.applyTo(result, entry.key, resetUnknown: true);
     }
     for (final rel in assumedRelations) {
       result = result.withRelation(rel);

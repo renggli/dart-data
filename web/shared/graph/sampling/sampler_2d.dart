@@ -183,16 +183,11 @@ Field2DDataset sampleScalarField2D({
       Field2DSample(x: x, y: y, scalar: _safeEval2(fn, x, y));
 
   if (lazy) {
-    return Field2DDataset(
+    return Field2DDataset.lazy(
       id: id,
       label: label,
-      cols: 0,
-      rows: 0,
       domain: domain,
-      samples: const <Field2DSample>[],
       colormap: colormap,
-      showRaster: true,
-      showVectors: false,
       evaluator: evalAt,
       resampler: resample,
     );

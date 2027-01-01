@@ -127,6 +127,24 @@ void main() {
       check(resampled.rows).equals(5);
       check(resampled.samples.length).equals(25);
     });
+
+    test('sampleComplexDomainGrid evaluates fn once per grid point', () {
+      var calls = 0;
+      final ds = sampleComplexDomainGrid(
+        id: 'c',
+        label: 'z',
+        fn: (x, y) {
+          calls++;
+          return (re: x, im: y);
+        },
+        domain: const Bounds2D(xMin: -1, xMax: 1, yMin: -1, yMax: 1),
+        cols: 6,
+        rows: 5,
+      );
+      check(calls).equals(30);
+      check(ds.samples.length).equals(30);
+      check(ds.rgbaPixels!.length).equals(30 * 4);
+    });
   });
 
   group('3D Samplers', () {

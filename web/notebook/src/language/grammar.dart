@@ -104,22 +104,23 @@ final class CalcGrammar {
     final ident = ExprSyntax.identifierTokenParser;
 
     // Parameter definition in `f(x, [a = 1], {scale: 2}) := body`
-    final optParam = seq2(ident, seq2(_trim(char('=')), exprParser).optional())
-        .skip(before: _trim(char('[')), after: _trim(char(']')))
-        .map2(
-          (pair1, pair2) => ParamDef(
-            pair1,
-            isOptionalPositional: true,
-            defaultExpr: pair2?.$2,
-          ),
-        );
+    final optParam =
+        seq2(ident, exprParser.skip(before: _trim(char('='))).optional())
+            .skip(before: _trim(char('[')), after: _trim(char(']')))
+            .map2(
+              (name, defaultExpr) => ParamDef(
+                name,
+                isOptionalPositional: true,
+                defaultExpr: defaultExpr,
+              ),
+            );
 
     final namedParam =
-        seq2(ident, seq2(_trim(char(':')), exprParser).optional())
+        seq2(ident, exprParser.skip(before: _trim(char(':'))).optional())
             .skip(before: _trim(char('{')), after: _trim(char('}')))
             .map2(
-              (pair1, pair2) =>
-                  ParamDef(pair1, isNamed: true, defaultExpr: pair2?.$2),
+              (name, defaultExpr) =>
+                  ParamDef(name, isNamed: true, defaultExpr: defaultExpr),
             );
 
     final reqParam = ident.map(ParamDef.new);
@@ -187,31 +188,27 @@ final class CalcGrammar {
     final builder = ExpressionBuilder<CalcNode>();
 
     // String literal
-    final singleQuoted = seq3(
-      char("'"),
-      <Parser<String>>[
-        seq2(char(r'\'), any()).map2((_, c) => _unescape(c)),
-        noneOf("'\\\r\n"),
-      ].toChoiceParser().star().map((chars) => chars.join()),
-      char("'"),
-    ).token().map((tok) => StringLiteralNode(tok.value.$2, tok.start));
+    Parser<StringLiteralNode> quotedString(String quote) =>
+        <Parser<String>>[
+              seq2(char(r'\'), any()).map2((_, c) => _unescape(c)),
+              noneOf('$quote\\\r\n'),
+            ]
+            .toChoiceParser()
+            .star()
+            .map((chars) => chars.join())
+            .skip(before: char(quote), after: char(quote))
+            .token()
+            .map((tok) => StringLiteralNode(tok.value, tok.start));
 
-    final doubleQuoted = seq3(
-      char('"'),
-      <Parser<String>>[
-        seq2(char(r'\'), any()).map2((_, c) => _unescape(c)),
-        noneOf('"\\\r\n'),
-      ].toChoiceParser().star().map((chars) => chars.join()),
-      char('"'),
-    ).token().map((tok) => StringLiteralNode(tok.value.$2, tok.start));
+    final singleQuoted = quotedString("'");
+    final doubleQuoted = quotedString('"');
 
     // Result reference: r[n] or r[-n]
-    final resultRef = seq4(
-      char('r'),
-      char('['),
-      seq2(char('-').optional(), digit().plusString()).flatten(),
-      char(']'),
-    ).token().map((tok) => ResultRefNode(int.parse(tok.value.$3), tok.start));
+    final resultRef = seq2(char('-').optional(), digit().plusString())
+        .flatten()
+        .skip(before: string('r['), after: char(']'))
+        .token()
+        .map((tok) => ResultRefNode(int.parse(tok.value), tok.start));
 
     // Number literal (avoid swallowing the first `.` of a `..` range operator)
     final numberLit = _numberParser().token().map(

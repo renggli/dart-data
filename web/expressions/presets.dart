@@ -1,5 +1,6 @@
 import 'package:data/symbolic.dart';
 
+import '../shared/assumptions.dart';
 import 'algebra.dart' as algebra;
 
 /// Preset configuration for symbolic mathematical expressions.
@@ -14,7 +15,7 @@ class ExpressionPreset {
   final String defaultPointX;
   final String defaultIntA;
   final String defaultIntB;
-  final algebra.VariableAssumption defaultAssumption;
+  final VariableAssumption defaultAssumption;
   final String defaultRelations;
   final String? defaultMvVars;
 
@@ -29,14 +30,14 @@ class ExpressionPreset {
     this.defaultPointX = '1',
     this.defaultIntA = '0',
     this.defaultIntB = '2',
-    this.defaultAssumption = algebra.VariableAssumption.unknown,
+    this.defaultAssumption = VariableAssumption.unknown,
     this.defaultRelations = '',
     this.defaultMvVars,
   });
 
   /// Builds the [Assumptions] context configured for [variables].
   Assumptions buildAssumptions(Iterable<String> variables) {
-    final map = <String, algebra.VariableAssumption>{
+    final map = <String, VariableAssumption>{
       for (final v in variables) v: defaultAssumption,
     };
     return algebra
@@ -170,7 +171,7 @@ final List<ExpressionPreset> expressionPresets = [
     defaultPointX: '2',
     defaultIntA: '-2',
     defaultIntB: '2',
-    defaultAssumption: algebra.VariableAssumption.real,
+    defaultAssumption: VariableAssumption.real,
   ),
   const ExpressionPreset(
     id: 'bounded_abs_radical',
@@ -196,7 +197,7 @@ final List<ExpressionPreset> expressionPresets = [
     defaultPointX: '1',
     defaultIntA: '0',
     defaultIntB: '2',
-    defaultAssumption: algebra.VariableAssumption.odd,
+    defaultAssumption: VariableAssumption.odd,
   ),
 
   // --- 3. Trigonometric, Hyperbolic & Complex ---
@@ -295,7 +296,7 @@ final List<ExpressionPreset> expressionPresets = [
     defaultPointX: 'pi / 2',
     defaultIntA: '0',
     defaultIntB: 'pi',
-    defaultAssumption: algebra.VariableAssumption.real,
+    defaultAssumption: VariableAssumption.real,
   ),
   const ExpressionPreset(
     id: 'complex_binomial',
@@ -308,7 +309,7 @@ final List<ExpressionPreset> expressionPresets = [
     defaultPointX: '1',
     defaultIntA: '-1',
     defaultIntB: '1',
-    defaultAssumption: algebra.VariableAssumption.real,
+    defaultAssumption: VariableAssumption.real,
   ),
 
   // --- 4. Limits, Piecewise & Discrete ---

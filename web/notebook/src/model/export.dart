@@ -48,19 +48,8 @@ abstract final class NotebookExporter {
             headingSlugCounts: slugCounts,
           );
           body.writeln('<section class="cell-md">$rendered</section>');
-        case MathCell(
-          :final id,
-          :final source,
-          :final value,
-          :final hideCode,
-          :final hideOutput,
-        ):
-          final hasError = value is ErrorValue;
-          final showCode = !hideCode;
-          final showOutput =
-              value != null &&
-              !(value is InfoValue && value.message.isEmpty) &&
-              (!hideOutput || hasError);
+        case MathCell(:final id, :final source, :final value):
+          final (:showCode, :showOutput) = _mathCellVisibility(cell);
           if (!showCode && !showOutput) continue;
           body.writeln('<section id="r$id" class="cell-math">');
           if (showCode) {
@@ -70,7 +59,7 @@ abstract final class NotebookExporter {
           }
           if (showOutput) {
             body.writeln(
-              '<div class="output">${_htmlOutput(value, clipIdPrefix: 'nb-plot-r$id')}</div>',
+              '<div class="output">${_htmlOutput(value!, clipIdPrefix: 'nb-plot-r$id')}</div>',
             );
           }
           body.writeln('</section>');
@@ -146,19 +135,8 @@ ${body.toString().trimRight()}
               )
               ..writeln();
           }
-        case MathCell(
-          :final id,
-          :final source,
-          :final value,
-          :final hideCode,
-          :final hideOutput,
-        ):
-          final hasError = value is ErrorValue;
-          final showCode = !hideCode;
-          final showOutput =
-              value != null &&
-              !(value is InfoValue && value.message.isEmpty) &&
-              (!hideOutput || hasError);
+        case MathCell(:final id, :final source, :final value):
+          final (:showCode, :showOutput) = _mathCellVisibility(cell);
           if (!showCode && !showOutput) continue;
           buf
             ..writeln('% r[$id]')
@@ -177,7 +155,7 @@ ${body.toString().trimRight()}
             } else {
               buf
                 ..writeln(r'\[')
-                ..writeln(value.toLatex())
+                ..writeln(value!.toLatex())
                 ..writeln(r'\]');
             }
           }
@@ -312,4 +290,16 @@ ${body.toString().trimRight()}
       .replaceAll('%', r'\%')
       .replaceAll('&', r'\&')
       .replaceAll('_', r'\_');
+
+  static ({bool showCode, bool showOutput}) _mathCellVisibility(MathCell cell) {
+    final value = cell.value;
+    final hasError = value is ErrorValue;
+    return (
+      showCode: !cell.hideCode,
+      showOutput:
+          value != null &&
+          !(value is InfoValue && value.message.isEmpty) &&
+          (!cell.hideOutput || hasError),
+    );
+  }
 }

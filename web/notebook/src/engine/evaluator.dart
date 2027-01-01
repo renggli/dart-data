@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:data/linear.dart';
 import 'package:data/symbolic.dart';
 
+import '../../../shared/assumptions.dart';
 import '../language/ast.dart';
 import '../language/grammar.dart';
 import '../language/signature.dart';
@@ -15,17 +16,14 @@ import 'commands.dart';
 final class EvalResult {
   new({
     required this.value,
-    Set<String>? assignedSymbols,
-    String? assignedSymbol,
-    Set<String>? definedFunctions,
-    String? definedFunction,
+    this.assignedSymbols = const {},
+    this.definedFunctions = const {},
     this.assumedVariables = const {},
     this.assumedRelations = const [],
     this.preserveForm = false,
     this.referencedResults = const {},
     this.referencedSymbols = const {},
-  }) : assignedSymbols = assignedSymbols ?? {?assignedSymbol},
-       definedFunctions = definedFunctions ?? {?definedFunction};
+  });
 
   final CalcValue value;
   final Set<String> assignedSymbols;
@@ -35,9 +33,6 @@ final class EvalResult {
   final bool preserveForm;
   final Set<int> referencedResults;
   final Set<String> referencedSymbols;
-
-  String? get assignedSymbol => assignedSymbols.firstOrNull;
-  String? get definedFunction => definedFunctions.firstOrNull;
 }
 
 /// Callback resolving `r[n]` / `r[-n]` cell references during evaluation.
@@ -163,6 +158,20 @@ final class NotebookEvaluator implements EvaluatorContext {
     final prevAssumedRelations = _activeAssumedRelations;
     _activeAssumedVariables = assumedVariables;
     _activeAssumedRelations = assumedRelations;
+    EvalResult errorResult(String message, {int? offset, String? suggestion}) =>
+        EvalResult(
+          value: ErrorValue(
+            message,
+            offset: offset,
+            suggestion: suggestion,
+            source: trimmed,
+          ),
+          assumedVariables: assumedVariables,
+          assumedRelations: assumedRelations,
+          referencedResults: referencedResults,
+          referencedSymbols: referencedSymbols,
+        );
+
     try {
       final stmt = grammar.parse(trimmed);
       var controlCounter = 0;
@@ -200,63 +209,17 @@ final class NotebookEvaluator implements EvaluatorContext {
         referencedSymbols: referencedSymbols,
       );
     } on CalcParseException catch (e) {
-      return EvalResult(
-        value: ErrorValue(
-          e.message,
-          offset: e.offset,
-          suggestion: e.suggestion,
-          source: trimmed,
-        ),
-        assumedVariables: assumedVariables,
-        assumedRelations: assumedRelations,
-        referencedResults: referencedResults,
-        referencedSymbols: referencedSymbols,
-      );
+      return errorResult(e.message, offset: e.offset, suggestion: e.suggestion);
     } on ArgumentBindingException catch (e) {
-      return EvalResult(
-        value: ErrorValue(
-          e.message,
-          offset: e.offset,
-          suggestion: e.suggestion,
-          source: trimmed,
-        ),
-        assumedVariables: assumedVariables,
-        assumedRelations: assumedRelations,
-        referencedResults: referencedResults,
-        referencedSymbols: referencedSymbols,
-      );
+      return errorResult(e.message, offset: e.offset, suggestion: e.suggestion);
     } on FormatException catch (e) {
-      return EvalResult(
-        value: ErrorValue(e.message, offset: e.offset, source: trimmed),
-        assumedVariables: assumedVariables,
-        assumedRelations: assumedRelations,
-        referencedResults: referencedResults,
-        referencedSymbols: referencedSymbols,
-      );
+      return errorResult(e.message, offset: e.offset);
     } on ArgumentError catch (e) {
-      return EvalResult(
-        value: ErrorValue('${e.message ?? e}', source: trimmed),
-        assumedVariables: assumedVariables,
-        assumedRelations: assumedRelations,
-        referencedResults: referencedResults,
-        referencedSymbols: referencedSymbols,
-      );
+      return errorResult('${e.message ?? e}');
     } on StateError catch (e) {
-      return EvalResult(
-        value: ErrorValue(e.message, source: trimmed),
-        assumedVariables: assumedVariables,
-        assumedRelations: assumedRelations,
-        referencedResults: referencedResults,
-        referencedSymbols: referencedSymbols,
-      );
+      return errorResult(e.message);
     } on UnsupportedError catch (e) {
-      return EvalResult(
-        value: ErrorValue(e.message ?? '$e', source: trimmed),
-        assumedVariables: assumedVariables,
-        assumedRelations: assumedRelations,
-        referencedResults: referencedResults,
-        referencedSymbols: referencedSymbols,
-      );
+      return errorResult(e.message ?? '$e');
     } finally {
       _activeAssumedVariables = prevAssumedVariables;
       _activeAssumedRelations = prevAssumedRelations;
@@ -721,62 +684,22 @@ final class NotebookEvaluator implements EvaluatorContext {
         );
 
       case BinaryOpNode(:final op, :final left, :final right):
-        if (op == 'and') {
-          final lv = _evalNode(
-            left,
-            resolveRef: resolveRef,
-            referencedSymbols: referencedSymbols,
-            onPreserveForm: onPreserveForm,
-            localScope: localScope,
-            boundSymbols: boundSymbols,
-          );
-          if (!_toBool(lv, left.offset)) return const BoolValue(false);
-          final rv = _evalNode(
-            right,
-            resolveRef: resolveRef,
-            referencedSymbols: referencedSymbols,
-            onPreserveForm: onPreserveForm,
-            localScope: localScope,
-            boundSymbols: boundSymbols,
-          );
-          return BoolValue(_toBool(rv, right.offset));
-        }
-        if (op == 'or') {
-          final lv = _evalNode(
-            left,
-            resolveRef: resolveRef,
-            referencedSymbols: referencedSymbols,
-            onPreserveForm: onPreserveForm,
-            localScope: localScope,
-            boundSymbols: boundSymbols,
-          );
-          if (_toBool(lv, left.offset)) return const BoolValue(true);
-          final rv = _evalNode(
-            right,
-            resolveRef: resolveRef,
-            referencedSymbols: referencedSymbols,
-            onPreserveForm: onPreserveForm,
-            localScope: localScope,
-            boundSymbols: boundSymbols,
-          );
-          return BoolValue(_toBool(rv, right.offset));
-        }
-        final lv = _evalNode(
-          left,
+        CalcValue evalSub(CalcNode n) => _evalNode(
+          n,
           resolveRef: resolveRef,
           referencedSymbols: referencedSymbols,
           onPreserveForm: onPreserveForm,
           localScope: localScope,
           boundSymbols: boundSymbols,
         );
-        final rv = _evalNode(
-          right,
-          resolveRef: resolveRef,
-          referencedSymbols: referencedSymbols,
-          onPreserveForm: onPreserveForm,
-          localScope: localScope,
-          boundSymbols: boundSymbols,
-        );
+        if (op == 'and' || op == 'or') {
+          final isAnd = op == 'and';
+          final lb = _toBool(evalSub(left), left.offset);
+          if (isAnd ? !lb : lb) return BoolValue(!isAnd);
+          return BoolValue(_toBool(evalSub(right), right.offset));
+        }
+        final lv = evalSub(left);
+        final rv = evalSub(right);
         return _evalBinary(op, lv, rv, node.offset);
 
       case CallNode(:final name, :final positionalArgs, :final namedArgs):

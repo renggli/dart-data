@@ -1,5 +1,6 @@
 import 'package:data/symbolic.dart';
 
+import '../../../shared/assumptions.dart';
 import '../language/signature.dart';
 import '../model/environment.dart';
 import '../model/value.dart';
@@ -139,7 +140,7 @@ Assumptions assumptionsForName(String name, Iterable<String> variables) {
     _ => const Assumptions(defaultDomain: VariableDomain.real),
   };
   for (final v in variables) {
-    base = applyVariableAssumption(base, v, parsed);
+    base = parsed.applyTo(base, v, resetUnknown: true);
   }
   return base;
 }
