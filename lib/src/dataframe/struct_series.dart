@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'package:meta/meta.dart';
 
 import '../type/data_type.dart';
+import '../type/types/object.dart';
 import 'bitmask.dart';
 import 'dataframe.dart';
 import 'series.dart';
@@ -213,7 +214,7 @@ final class StructSeries extends Series<Map<String, Object?>> {
 
   @override
   DataType<Map<String, Object?>> get type =>
-      DataType.fromType<Map<String, Object?>>();
+      const ObjectDataType<Map<String, Object?>>(<String, Object?>{});
 
   @override
   int get nullCount => mask?.nullCount ?? 0;

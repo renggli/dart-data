@@ -75,6 +75,7 @@ final class NotebookView {
   double? _pinnedGuardScrollTop;
   int _pinnedGuardToken = 0;
 
+  /// UID of the currently focused cell, or `null` when no cell is focused.
   String? get focusedUid => _focusedUid;
 
   bool get _isPresentationMode =>
@@ -205,21 +206,21 @@ final class NotebookView {
 
   /// Evaluates the currently focused cell, returning `false` when no compatible
   /// cell is focused.
-  Future<bool> evaluateFocusedCell({bool approx = false}) async {
+  Future<bool> evaluateFocusedCell({bool approximate = false}) async {
     final uid = _focusedUid;
     if (uid == null) return false;
     final mathView = _mathViews[uid];
     if (mathView != null) {
-      await client.evalCell(
+      await client.evaluateCell(
         mathView.currentSource,
         uid: uid,
-        forceApprox: approx,
+        forceApproximate: approximate,
       );
       focusCell(uid);
       return true;
     }
     final mdView = _mdViews[uid];
-    if (mdView != null && !approx) {
+    if (mdView != null && !approximate) {
       await client.updateMarkdown(uid, mdView.currentSource);
       focusCell(null);
       return true;
@@ -236,7 +237,7 @@ final class NotebookView {
       return;
     }
     final nextUid = isMath
-        ? await client.evalCell('')
+        ? await client.evaluateCell('')
         : await client.insertMarkdown('');
     focusCell(nextUid);
   }
@@ -407,7 +408,11 @@ final class NotebookView {
               ..setEditing(isActive);
           case MathCell():
             _mathViews[cell.uid]
-              ?..update(cell, doc.env, plotHeight: _plotHeights[cell.uid])
+              ?..update(
+                cell,
+                doc.environment,
+                plotHeight: _plotHeights[cell.uid],
+              )
               ..setFocused(isActive);
         }
       }
@@ -541,20 +546,29 @@ final class NotebookView {
         if (mathView == null) {
           mathView = MathCellView(
             cell: cell,
-            env: doc.env,
+            environment: doc.environment,
             registry: client.registry,
             isFocused: isActive,
             initialPlotHeight: _plotHeights[cell.uid],
             onPlotHeightChanged: (h) => _plotHeights[cell.uid] = h,
             onFocus: () => focusCell(cell.uid),
-            onRun: (src, {required bool advance, required bool approx}) async {
-              await client.evalCell(src, uid: cell.uid, forceApprox: approx);
-              if (advance) {
-                await _advanceFocusAfter(cell.uid);
-              } else {
-                focusCell(cell.uid);
-              }
-            },
+            onRun:
+                (
+                  src, {
+                  required bool advance,
+                  required bool approximate,
+                }) async {
+                  await client.evaluateCell(
+                    src,
+                    uid: cell.uid,
+                    forceApproximate: approximate,
+                  );
+                  if (advance) {
+                    await _advanceFocusAfter(cell.uid);
+                  } else {
+                    focusCell(cell.uid);
+                  }
+                },
             onControlChanged: (key, value, {required recordUndo}) => client
                 .updateControl(cell.uid, key, value, recordUndo: recordUndo),
             onInsertFollowUp: (call) =>
@@ -577,7 +591,11 @@ final class NotebookView {
           _mathViews[cell.uid] = mathView;
           newlyMountedMath.add(mathView);
         } else {
-          mathView.update(cell, doc.env, plotHeight: _plotHeights[cell.uid]);
+          mathView.update(
+            cell,
+            doc.environment,
+            plotHeight: _plotHeights[cell.uid],
+          );
           mathView.setFocused(isActive);
         }
         parent.append(mathView.root);
@@ -590,7 +608,7 @@ final class NotebookView {
     if (idx >= 0 && idx + 1 < client.document.cells.length) {
       focusCell(client.document.cells[idx + 1].uid);
     } else {
-      final nextUid = await client.evalCell('');
+      final nextUid = await client.evaluateCell('');
       focusCell(nextUid);
     }
   }
@@ -606,7 +624,7 @@ final class NotebookView {
     final idx = client.document.indexOfUid(uid);
     final insertAt = idx >= 0 ? idx + 1 : client.document.cells.length;
     final nextUid = isMath
-        ? await client.evalCell(
+        ? await client.evaluateCell(
             source,
             index: insertAt,
             hideCode: hideCode,
@@ -717,7 +735,7 @@ final class NotebookView {
   void _appendAddCellButtons(web.HTMLElement target, int index) {
     final addMath = createButton(className: 'nb-insert-btn', text: '+ Math');
     addMath.onclick = ((web.MouseEvent _) async {
-      final uid = await client.evalCell('', index: index);
+      final uid = await client.evaluateCell('', index: index);
       focusCell(uid);
     }).toJS;
 
@@ -779,7 +797,7 @@ final class NotebookView {
           '<span class="nb-tool-icon">${NablaIcons.math}</span><span>New Math Cell</span>'
               .toJS;
     startMath.onclick = ((web.MouseEvent _) async {
-      final uid = await client.evalCell('');
+      final uid = await client.evaluateCell('');
       focusCell(uid);
     }).toJS;
 

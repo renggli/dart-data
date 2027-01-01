@@ -277,7 +277,7 @@ ${body.toString().trimRight()}
           interpolated[target] ??
           (resultId != null
               ? doc.lookupResult(resultId)
-              : (symbol != null ? doc.env.variables[symbol] : null));
+              : (symbol != null ? doc.environment.variables[symbol] : null));
       if (val == null || val is ErrorValue) return _escapeLatex('{{$target}}');
       return '\$${val.toLatex()}\$';
     }(),

@@ -1,36 +1,45 @@
+---
+title: Optimization, Critical Points & Convexity
+description: Interactive tilted double-well potentials, symbolic critical points and convexity intervals, feasibility inequalities, and the 2D Rosenbrock banana valley.
+---
+
 # Optimization, Critical Points & Convexity
 
-Finding minima of nonlinear objectives blends symbolic calculus — where critical points satisfy $\frac{df}{dx} = 0$ and convexity holds wherever $\frac{d^2 f}{dx^2} > 0$ — with numerical search algorithms (`nminimize`) capable of locating optima on non-convex multi-well and curved-valley landscapes.
+Finding minima of nonlinear objectives blends symbolic calculus — where critical points satisfy $\frac{df}{dx} = 0$ and convexity holds wherever $\frac{d^2 f}{dx^2} > 0$ — with numerical search algorithms (`minimize`) capable of locating optima on non-convex multi-well and curved-valley landscapes.
 
-## 1. Interactive Asymmetric Double-Well Potential
+## Interactive Asymmetric Double-Well Potential
 
-Consider the quartic double-well energy landscape $f(x) = x^4 - 4 x^2 + c x$. At $c = 0$, the two wells are symmetric; tilting $c$ breaks symmetry so one well deepens into the global minimum while the other becomes a metastable local minimum. Sweep the tilt $c$ directly above the plot and global minimum search:
+Consider the quartic double-well energy landscape $f(x) = x^4 - 4 x^2 + c x$. At $c = 0$, the two wells are symmetric; tilting $c$ breaks symmetry so one well deepens into the global minimum while the other becomes a metastable local minimum. Sweep the tilt $c$ below to watch Brent's method track both minima live:
 
 ```math
-c := slider(-2..2, default: 1, step: 0.25, label: 'asymmetry tilt c')
+c := slider(-2..2, default: 1, step: 0.25, label: 'Asymmetry tilt c')
 ```
 
 ```math
-f(x) := x^4 - 4 * x^2 + c * x
+f(x) := x^4 - 4 * x^2 + c * x;
+minLeft := minimize(f(x), x, range: -3..0);
+minRight := minimize(f(x), x, range: 0..3)
 ```
 
 ```math
-plot(f(x), x, x: -2.5..2.5, y: -7..4, title: 'Asymmetric Double-Well Potential f(x) = x⁴ − 4x² + c·x', height: 380)
+plot(
+  [
+    layer(f(x), label: 'f(x) = x⁴ − 4x² + c·x', color: '#3b82f6'),
+    markers([minLeft, minRight], label: 'Local minima', color: '#ef4444')
+  ],
+  x,
+  x: -2.5..2.5,
+  y: -7..4,
+  title: 'Asymmetric Double-Well Potential',
+  height: 380
+)
 ```
 
-```math
-minLeft := nminimize(f(x), x, range: -3..0)
-```
+At tilt $c$ = {{c}}, the left well reaches its minimum at {{minLeft}} and the right well reaches its minimum at {{minRight}}.
 
-```math
-minRight := nminimize(f(x), x, range: 0..3)
-```
+## Exact Critical Points, Convexity & Feasibility Inequalities
 
-With tilt $c$ = {{c}}, Brent's method locates the left well minimum at {{minLeft}} and the right well minimum at {{minRight}}.
-
-## 2. Exact Critical Points, Convexity & Feasibility Inequalities
-
-Fix the canonical asymmetric well $g(x) = x^4 - 4 x^2 + x$ to compute its exact critical points symbolically and solve for the regions where $g$ is strictly convex ($\frac{d^2 g}{dx^2} > 0$):
+Fix the canonical asymmetric well $g(x) = x^4 - 4 x^2 + x$ to compute its exact critical points symbolically and solve for the regions where $g$ is strictly convex ($\frac{d^2 g}{dx^2} > 0$) alongside a rational feasibility inequality:
 
 ```math
 g(x) := x^4 - 4 * x^2 + x
@@ -41,27 +50,25 @@ solve(diff(g(x), x) = 0, x)
 ```
 
 ```math
-convexSet := solve(diff(g(x), x, order: 2) > 0, x)
+solve(diff(g(x), x, order: 2) > 0, x)
 ```
 
 ```math
-feasibleSet := solve((x - 1) / (x + 2) >= 0, x)
+solve((x - 1) / (x + 2) >= 0, x)
 ```
 
-The double-well is strictly convex on {{convexSet}} (between the two inflection points `±√(2/3)` lies the non-convex central barrier), while the rational constraint $\frac{x - 1}{x + 2} \ge 0$ holds on {{feasibleSet}}.
-
-Piecewise convex penalty functions such as the hinge loss are expressed cleanly with `cases`:
+Between the two inflection points `±√(2/3)` lies the non-convex central barrier. Piecewise convex penalty functions such as the hinge loss take the two-branch form:
 
 $$
 h(x) = \begin{cases} 0 & x \le 1 \\ x - 1 & x > 1 \end{cases}
 $$
 
-## 3. The 2D Rosenbrock Banana Valley
+## The 2D Rosenbrock Banana Valley
 
-In two dimensions, the classical **Rosenbrock function** $R(x, y) = (1 - x)^2 + b (y - x^2)^2$ bends its global minimum inside a narrow, parabolic banana-shaped valley where gradient descent zig-zags slowly. Because the canyon walls climb rapidly into the hundreds while the valley floor sits near zero, plotting the monotone log-transform $ln(1 + R(x, y))$ preserves every level contour and critical point while making the curved valley crisp. Adjust steepness $b$ directly above the contour heatmap and 3D surface:
+In two dimensions, the classical **Rosenbrock function** $R(x, y) = (1 - x)^2 + b (y - x^2)^2$ bends its global minimum inside a narrow, parabolic banana-shaped valley where gradient descent zig-zags slowly. Because the canyon walls climb rapidly into the hundreds while the valley floor sits near zero, plotting the monotone log-transform $\ln(1 + R(x, y))$ preserves every level contour and critical point while making the curved valley crisp. Adjust steepness $b$ below:
 
 ```math
-b := slider(5..40, default: 20, step: 5, label: 'valley steepness b')
+b := slider(5..40, default: 20, step: 5, label: 'Valley steepness b')
 ```
 
 ```math
@@ -73,25 +80,19 @@ heatmap(ln(1 + rosenbrock(x, y)), x, y, x: -2..2, y: -1..3, title: 'Rosenbrock V
 ```
 
 ```math
-plot3d(ln(1 + rosenbrock(x, y)), x, y, x: -1.8..1.8, y: -0.5..2.5, title: 'Rosenbrock 3D Banana Landscape ln(1 + R(x, y))', height: 420)
+plot3D(ln(1 + rosenbrock(x, y)), x, y, x: -1.8..1.8, y: -0.5..2.5, title: 'Rosenbrock 3D Banana Landscape ln(1 + R(x, y))', height: 420)
 ```
 
 Verify symbolically that `(1, 1)` is a stationary point with strictly positive-definite Hessian for every $b > 0$:
 
 ```math
-gradR := gradient(rosenbrock(x, y), [x, y])
+gradR := gradient(rosenbrock(x, y), [x, y]);
+[substitute(gradR[0], x = 1, y = 1), substitute(gradR[1], x = 1, y = 1)]
 ```
 
 ```math
-[subs(gradR[0], x = 1, y = 1), subs(gradR[1], x = 1, y = 1)]
+hessR := hessian(rosenbrock(x, y), [x, y]);
+detAtMin := substitute(determinant(hessR), x = 1, y = 1)
 ```
 
-```math
-hessR := hessian(rosenbrock(x, y), [x, y])
-```
-
-```math
-detAtMin := subs(det(hessR), x = 1, y = 1)
-```
-
-At `(1, 1)`, the gradient vanishes identically and the Hessian determinant simplifies cleanly to $4 * b$ = {{detAtMin}} `> 0`, proving `(1, 1)` is the unique strict global minimum regardless of how steep the curved canyon walls become.
+At `(1, 1)`, the gradient vanishes identically and the Hessian determinant simplifies cleanly to $4 b$ = {{detAtMin}} `> 0`, proving `(1, 1)` is the unique strict global minimum regardless of how steep the curved canyon walls become.

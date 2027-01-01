@@ -17,7 +17,7 @@ import 'linear_form.dart';
 extension FourierTransformExtension on Expr {
   /// Computes the continuous Fourier transform
   /// `F{f(t)}(w) = ∫_{-∞}^{∞} f(t) * exp(-i * w * t) dt` with respect to
-  /// [timeVar] into angular frequency variable [freqVar].
+  /// [timeVariable] into angular frequency variable [frequencyVariable].
   ///
   /// Handles linearity, constant factors, Gaussians `exp(-a * t^2 + b * t + c)`
   /// (`a > 0`), bilateral decaying exponentials `exp(-a * |t|)` (`a > 0`),
@@ -29,7 +29,7 @@ extension FourierTransformExtension on Expr {
   /// `t^n * g(t)` (`1 <= n <= 6`). Falls back to definite symbolic integration
   /// and returns an unevaluated [Integral] node when no closed form is found.
   ///
-  /// Throws [ArgumentError] if [timeVar] equals [freqVar].
+  /// Throws [ArgumentError] if [timeVariable] equals [frequencyVariable].
   ///
   /// ```dart
   /// final f = Expr.parse('exp(-t^2)');
@@ -37,27 +37,32 @@ extension FourierTransformExtension on Expr {
   /// // sqrt(pi) * exp(-w^2 / 4)
   /// ```
   Expr fourierTransform(
-    String timeVar,
-    String freqVar, {
+    String timeVariable,
+    String frequencyVariable, {
     Assumptions assumptions = Assumptions.none,
-  }) => _fourierTransform(this, timeVar, freqVar, assumptions: assumptions);
+  }) => _fourierTransform(
+    this,
+    timeVariable,
+    frequencyVariable,
+    assumptions: assumptions,
+  );
 
   /// Computes the inverse continuous Fourier transform
   /// `F^-1{F(w)}(t) = (1 / (2 * pi)) * ∫_{-∞}^{∞} F(w) * exp(i * w * t) dw`
-  /// with respect to [freqVar] into [timeVar].
+  /// with respect to [frequencyVariable] into [timeVariable].
   ///
   /// Uses Fourier duality `F^-1{F(w)}(t) = (1 / (2 * pi)) * F{F(w)}(-t)` and
   /// returns an unevaluated [Integral] node when no closed form is found.
   ///
-  /// Throws [ArgumentError] if [freqVar] equals [timeVar].
+  /// Throws [ArgumentError] if [frequencyVariable] equals [timeVariable].
   Expr inverseFourierTransform(
-    String freqVar,
-    String timeVar, {
+    String frequencyVariable,
+    String timeVariable, {
     Assumptions assumptions = Assumptions.none,
   }) => _inverseFourierTransform(
     this,
-    freqVar,
-    timeVar,
+    frequencyVariable,
+    timeVariable,
     assumptions: assumptions,
   );
 }

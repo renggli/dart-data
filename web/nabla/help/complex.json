@@ -5,13 +5,30 @@
     "description": "Computes Re(z) for numeric or symbolic complex expressions, honoring domain assumptions on free variables.",
     "returns": "Real symbolic expression.",
     "parameters": [
-      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Complex expression." }
+      {
+        "name": "z",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Complex expression."
+      }
     ],
     "examples": [
-      { "code": "re(3 + 4*i)", "explanation": "Extracts the real component 3." },
-      { "code": "re(exp(i*x))", "explanation": "Extracts the symbolic real part of exp(i*x)." }
+      {
+        "code": "re(3 + 4*i)",
+        "explanation": "Extracts the real component 3."
+      },
+      {
+        "code": "re(exp(i*x))",
+        "explanation": "Extracts the symbolic real part of exp(i*x)."
+      }
     ],
-    "related": ["im", "conj", "abs", "arg"]
+    "related": [
+      "im",
+      "conj",
+      "abs",
+      "arg"
+    ]
   },
   {
     "name": "im",
@@ -19,12 +36,26 @@
     "description": "Computes Im(z) as a real expression representing the coefficient of i.",
     "returns": "Real symbolic expression.",
     "parameters": [
-      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Complex expression." }
+      {
+        "name": "z",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Complex expression."
+      }
     ],
     "examples": [
-      { "code": "im(3 + 4*i)", "explanation": "Extracts the imaginary component 4." }
+      {
+        "code": "im(3 + 4*i)",
+        "explanation": "Extracts the imaginary component 4."
+      }
     ],
-    "related": ["re", "conj", "abs", "arg"]
+    "related": [
+      "re",
+      "conj",
+      "abs",
+      "arg"
+    ]
   },
   {
     "name": "conj",
@@ -32,12 +63,25 @@
     "description": "Negates the imaginary part of z, mapping a + b*i to a - b*i.",
     "returns": "Conjugated symbolic expression.",
     "parameters": [
-      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Complex expression." }
+      {
+        "name": "z",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Complex expression."
+      }
     ],
     "examples": [
-      { "code": "conj(3 + 4*i)", "explanation": "Returns 3 - 4*i." }
+      {
+        "code": "conj(3 + 4*i)",
+        "explanation": "Returns 3 - 4*i."
+      }
     ],
-    "related": ["re", "im", "abs"]
+    "related": [
+      "re",
+      "im",
+      "abs"
+    ]
   },
   {
     "name": "arg",
@@ -45,12 +89,26 @@
     "description": "Returns the principal phase angle θ = atan2(Im(z), Re(z)) in radians.",
     "returns": "Angle expression in (-pi, pi].",
     "parameters": [
-      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Non-zero complex expression." }
+      {
+        "name": "z",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Non-zero complex expression."
+      }
     ],
     "examples": [
-      { "code": "arg(1 + i)", "explanation": "Returns pi/4 for the first-quadrant diagonal." }
+      {
+        "code": "arg(1 + i)",
+        "explanation": "Returns pi/4 for the first-quadrant diagonal."
+      }
     ],
-    "related": ["abs", "polar", "atan2", "plotcomplex"]
+    "related": [
+      "abs",
+      "polarCoordinates",
+      "atan2",
+      "plotComplex"
+    ]
   },
   {
     "name": "abs",
@@ -58,65 +116,142 @@
     "description": "Returns |x| for real values and sqrt(a^2 + b^2) for complex values a + b*i.",
     "returns": "Non-negative real expression.",
     "parameters": [
-      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Real or complex expression." }
+      {
+        "name": "z",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Real or complex expression."
+      }
     ],
     "examples": [
-      { "code": "abs(3 + 4*i)", "explanation": "Computes the modulus sqrt(3^2 + 4^2) = 5." },
-      { "code": "abs(-7)", "explanation": "Returns the real absolute value 7." }
+      {
+        "code": "abs(3 + 4*i)",
+        "explanation": "Computes the modulus sqrt(3^2 + 4^2) = 5."
+      },
+      {
+        "code": "abs(-7)",
+        "explanation": "Returns the real absolute value 7."
+      }
     ],
-    "related": ["arg", "sign", "norm", "polar"]
+    "related": [
+      "arg",
+      "sign",
+      "norm",
+      "polarCoordinates"
+    ]
   },
   {
-    "name": "polar",
+    "name": "polarCoordinates",
     "summary": "Converts a complex expression into polar form [r, theta].",
     "description": "Returns a two-element list containing the modulus r = |z| and principal argument theta = arg(z).",
     "returns": "Two-element list `[r, theta]`.",
     "parameters": [
-      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Complex expression to convert." }
+      {
+        "name": "z",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Complex expression to convert."
+      }
     ],
     "examples": [
-      { "code": "polar(1 + i)", "explanation": "Returns [sqrt(2), pi/4]." }
+      {
+        "code": "polarCoordinates(1 + i)",
+        "explanation": "Returns [sqrt(2), pi/4]."
+      }
     ],
-    "related": ["rect", "abs", "arg"]
+    "related": [
+      "fromPolar",
+      "abs",
+      "arg"
+    ]
   },
   {
-    "name": "rect",
+    "name": "fromPolar",
     "summary": "Converts polar coordinates (r, theta) to rectangular form a + b*i.",
     "description": "Evaluates r * (cos(theta) + i * sin(theta)) and simplifies into Cartesian rectangular form.",
     "returns": "Rectangular complex expression.",
     "parameters": [
-      { "name": "r", "kind": "positional", "required": true, "type": "expr", "description": "Radial magnitude r >= 0." },
-      { "name": "theta", "kind": "positional", "required": true, "type": "expr", "description": "Phase angle in radians." }
+      {
+        "name": "radius",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Radial magnitude r >= 0."
+      },
+      {
+        "name": "angle",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Phase angle in radians."
+      }
     ],
     "examples": [
-      { "code": "rect(sqrt(2), pi/4)", "explanation": "Converts polar (sqrt(2), pi/4) back to 1 + i." }
+      {
+        "code": "fromPolar(sqrt(2), pi/4)",
+        "explanation": "Converts polarCoordinates (sqrt(2), pi/4) back to 1 + i."
+      }
     ],
-    "related": ["polar", "re", "im"]
+    "related": [
+      "polarCoordinates",
+      "re",
+      "im"
+    ]
   },
   {
-    "name": "torect",
+    "name": "toRectangular",
     "summary": "Rewrites a complex expression into rectangular form a + b*i.",
     "description": "Applies symbolic complex expansion and Euler's formula to rewrite `z` explicitly into Cartesian `a + b*i` form.",
     "returns": "Complex expression in rectangular form.",
     "parameters": [
-      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Complex expression to rewrite." }
+      {
+        "name": "z",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Complex expression to rewrite."
+      }
     ],
     "examples": [
-      { "code": "torect(exp(i*pi/4))", "explanation": "Rewrites exp(i*pi/4) as sqrt(2)/2 + i*sqrt(2)/2." }
+      {
+        "code": "toRectangular(exp(i*pi/4))",
+        "explanation": "Rewrites exp(i*pi/4) as sqrt(2)/2 + i*sqrt(2)/2."
+      }
     ],
-    "related": ["topolar", "rect", "re", "im"]
+    "related": [
+      "toPolar",
+      "fromPolar",
+      "re",
+      "im"
+    ]
   },
   {
-    "name": "topolar",
+    "name": "toPolar",
     "summary": "Rewrites a complex expression into polar exponential form r * exp(i * theta).",
     "description": "Rewrites a complex expression into symbolic modulus-argument exponential form `r * exp(i * theta)`.",
     "returns": "Complex expression in polar exponential form.",
     "parameters": [
-      { "name": "z", "kind": "positional", "required": true, "type": "expr", "description": "Complex expression to rewrite." }
+      {
+        "name": "z",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Complex expression to rewrite."
+      }
     ],
     "examples": [
-      { "code": "topolar(1 + i)", "explanation": "Rewrites 1 + i as sqrt(2) * exp(i*pi/4)." }
+      {
+        "code": "toPolar(1 + i)",
+        "explanation": "Rewrites 1 + i as sqrt(2) * exp(i*pi/4)."
+      }
     ],
-    "related": ["torect", "polar", "abs", "arg"]
+    "related": [
+      "toRectangular",
+      "polarCoordinates",
+      "abs",
+      "arg"
+    ]
   }
 ]

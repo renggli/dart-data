@@ -5,14 +5,35 @@
     "description": "Polymorphic expectation operator: returns the empirical sample mean for a numeric vector/list, or the exact symbolic/numeric expected value (scalar, vector, or matrix) for any probability distribution.",
     "returns": "Scalar `Expr`, mean `Vector`, or mean `Matrix`.",
     "parameters": [
-      { "name": "data", "kind": "positional", "required": true, "type": "any", "description": "Numeric vector/list of observations or a probability distribution." }
+      {
+        "name": "data",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Numeric vector/list of observations or a probability distribution."
+      }
     ],
     "examples": [
-      { "code": "mean([1, 2, 3, 4, 5])", "explanation": "Computes the sample average 3." },
-      { "code": "mean(NormalDistribution(mu, sigma))", "explanation": "Returns the symbolic mean mu." },
-      { "code": "mean(DirichletDistribution([2, 3, 5]))", "explanation": "Returns the multivariate expectation vector [1/5, 3/10, 1/2]." }
+      {
+        "code": "mean([1, 2, 3, 4, 5])",
+        "explanation": "Computes the sample average 3."
+      },
+      {
+        "code": "mean(NormalDistribution(mu, sigma))",
+        "explanation": "Returns the symbolic mean mu."
+      },
+      {
+        "code": "mean(DirichletDistribution([2, 3, 5]))",
+        "explanation": "Returns the multivariate expectation vector [1/5, 3/10, 1/2]."
+      }
     ],
-    "related": ["median", "variance", "std", "mode", "cov"]
+    "related": [
+      "median",
+      "variance",
+      "standardDeviation",
+      "mode",
+      "covariance"
+    ]
   },
   {
     "name": "median",
@@ -20,13 +41,29 @@
     "description": "Returns the middle order statistic of a sample vector, or the theoretical 50th percentile (symbolic when closed form exists) of a univariate probability distribution.",
     "returns": "Scalar `Expr`.",
     "parameters": [
-      { "name": "data", "kind": "positional", "required": true, "type": "any", "description": "Numeric vector/list of observations or a univariate distribution." }
+      {
+        "name": "data",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Numeric vector/list of observations or a univariate distribution."
+      }
     ],
     "examples": [
-      { "code": "median([1, 2, 10, 4, 5])", "explanation": "Returns the sample median 4." },
-      { "code": "median(ExponentialDistribution(2))", "explanation": "Returns the exact median ln(2)/2." }
+      {
+        "code": "median([1, 2, 10, 4, 5])",
+        "explanation": "Returns the sample median 4."
+      },
+      {
+        "code": "median(ExponentialDistribution(2))",
+        "explanation": "Returns the exact median ln(2)/2."
+      }
     ],
-    "related": ["mean", "quantile", "mode"]
+    "related": [
+      "mean",
+      "quantile",
+      "mode"
+    ]
   },
   {
     "name": "variance",
@@ -34,29 +71,77 @@
     "description": "Computes unbiased sample variance (n - 1 denominator) or population variance (n denominator) for data vectors, or exact/numeric variance for univariate and Wishart distributions.",
     "returns": "Scalar `Expr` (or entrywise variance `Matrix` for WishartDistribution).",
     "parameters": [
-      { "name": "data", "kind": "positional", "required": true, "type": "any", "description": "Numeric vector/list of observations or a distribution." },
-      { "name": "population", "kind": "named", "required": false, "type": "boolean", "default": "false", "description": "When true (for sample data), divides by n instead of n - 1." }
+      {
+        "name": "data",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Numeric vector/list of observations or a distribution."
+      },
+      {
+        "name": "population",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "false",
+        "description": "When true (for sample data), divides by n instead of n - 1."
+      }
     ],
     "examples": [
-      { "code": "variance([1, 2, 3, 4, 5])", "explanation": "Computes sample variance 2.5." },
-      { "code": "variance(BinomialDistribution(n, p))", "explanation": "Returns the symbolic variance n * p * (1 - p)." }
+      {
+        "code": "variance([1, 2, 3, 4, 5])",
+        "explanation": "Computes sample variance 2.5."
+      },
+      {
+        "code": "variance(BinomialDistribution(n, p))",
+        "explanation": "Returns the symbolic variance n * p * (1 - p)."
+      }
     ],
-    "related": ["std", "mean", "cov", "skewness", "kurtosis"]
+    "related": [
+      "standardDeviation",
+      "mean",
+      "covariance",
+      "skewness",
+      "kurtosis"
+    ]
   },
   {
-    "name": "std",
+    "name": "standardDeviation",
     "summary": "Computes sample/population standard deviation of a vector/list or a univariate distribution.",
     "description": "Returns the square root of variance for either empirical sample data or a univariate probability distribution.",
     "returns": "Scalar `Expr`.",
     "parameters": [
-      { "name": "data", "kind": "positional", "required": true, "type": "any", "description": "Numeric vector/list of observations or a univariate distribution." },
-      { "name": "population", "kind": "named", "required": false, "type": "boolean", "default": "false", "description": "When true (for sample data), uses population denominator n." }
+      {
+        "name": "data",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Numeric vector/list of observations or a univariate distribution."
+      },
+      {
+        "name": "population",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "false",
+        "description": "When true (for sample data), uses population denominator n."
+      }
     ],
     "examples": [
-      { "code": "std([1, 2, 3, 4, 5])", "explanation": "Computes sample standard deviation (~1.5811)." },
-      { "code": "std(NormalDistribution(0, 3))", "explanation": "Returns the exact standard deviation 3." }
+      {
+        "code": "standardDeviation([1, 2, 3, 4, 5])",
+        "explanation": "Computes sample standard deviation (~1.5811)."
+      },
+      {
+        "code": "standardDeviation(NormalDistribution(0, 3))",
+        "explanation": "Returns the exact standard deviation 3."
+      }
     ],
-    "related": ["variance", "mean", "quantile"]
+    "related": [
+      "variance",
+      "mean",
+      "quantile"
+    ]
   },
   {
     "name": "quantile",
@@ -64,76 +149,205 @@
     "description": "For sample data, interpolates the empirical quantile at probability p. For univariate probability distributions, evaluates the percent-point function F⁻¹(p) symbolically (when closed form exists) or numerically.",
     "returns": "Scalar `Expr` quantile.",
     "parameters": [
-      { "name": "data", "kind": "positional", "required": true, "type": "any", "description": "Numeric vector/list of observations or a univariate distribution." },
-      { "name": "p", "kind": "positional", "required": true, "type": "expr", "description": "Cumulative probability in [0, 1] (may be symbolic for closed-form distributions)." }
+      {
+        "name": "data",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Numeric vector/list of observations or a univariate distribution."
+      },
+      {
+        "name": "probability",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Cumulative probability in [0, 1] (may be symbolic for closed-form distributions)."
+      }
     ],
     "examples": [
-      { "code": "quantile([1, 2, 3, 4, 5], 0.75)", "explanation": "Computes the 75th empirical percentile (4)." },
-      { "code": "quantile(NormalDistribution(0, 1), 0.975)", "explanation": "Computes the critical z-score ~1.96." },
-      { "code": "quantile(ExponentialDistribution(lambda), p)", "explanation": "Returns the symbolic quantile function -ln(1 - p) / lambda." }
+      {
+        "code": "quantile([1, 2, 3, 4, 5], 0.75)",
+        "explanation": "Computes the 75th empirical percentile (4)."
+      },
+      {
+        "code": "quantile(NormalDistribution(0, 1), 0.975)",
+        "explanation": "Computes the critical z-score ~1.96."
+      },
+      {
+        "code": "quantile(ExponentialDistribution(lambda), p)",
+        "explanation": "Returns the symbolic quantile function -ln(1 - p) / lambda."
+      }
     ],
-    "related": ["cdf", "survival", "median"]
+    "related": [
+      "cdf",
+      "survival",
+      "median"
+    ]
   },
   {
-    "name": "corr",
+    "name": "correlation",
     "summary": "Computes the Pearson correlation coefficient between two samples.",
     "description": "Computes the linear correlation r ∈ [-1, 1] between paired numeric vectors x and y.",
     "returns": "Floating-point `RealNumber` in [-1, 1].",
     "parameters": [
-      { "name": "x", "kind": "positional", "required": true, "type": "any", "description": "First numeric vector or list." },
-      { "name": "y", "kind": "positional", "required": true, "type": "any", "description": "Second numeric vector or list of equal length." }
+      {
+        "name": "x",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "First numeric vector or list."
+      },
+      {
+        "name": "y",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Second numeric vector or list of equal length."
+      }
     ],
     "examples": [
-      { "code": "corr([1, 2, 3, 4], [2, 4, 6, 8])", "explanation": "Returns 1.0 for perfectly collinear data." }
+      {
+        "code": "correlation([1, 2, 3, 4], [2, 4, 6, 8])",
+        "explanation": "Returns 1.0 for perfectly collinear data."
+      }
     ],
-    "related": ["cov", "ols", "scatter"]
+    "related": [
+      "covariance",
+      "linearRegression",
+      "scatter"
+    ]
   },
   {
-    "name": "cov",
+    "name": "covariance",
     "summary": "Computes sample/population covariance between two samples or the covariance matrix of a multivariate distribution.",
     "description": "With two sample vectors (x, y), returns their scalar covariance. With a single multivariate distribution argument, returns its covariance matrix.",
     "returns": "Scalar `Expr` (for two samples) or covariance `Matrix` (for a multivariate distribution).",
     "parameters": [
-      { "name": "x", "kind": "positional", "required": true, "type": "any", "description": "First numeric sample vector or a multivariate probability distribution." },
-      { "name": "y", "kind": "positional", "required": false, "type": "any", "description": "Second numeric sample vector (omit when x is a multivariate distribution)." },
-      { "name": "population", "kind": "named", "required": false, "type": "boolean", "default": "false", "description": "When true (for sample data), uses population denominator n." }
+      {
+        "name": "x",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "First numeric sample vector or a multivariate probability distribution."
+      },
+      {
+        "name": "y",
+        "kind": "positional",
+        "required": false,
+        "type": "any",
+        "description": "Second numeric sample vector (omit when x is a multivariate distribution)."
+      },
+      {
+        "name": "population",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "false",
+        "description": "When true (for sample data), uses population denominator n."
+      }
     ],
     "examples": [
-      { "code": "cov([1, 2, 3, 4], [2, 4, 5, 8])", "explanation": "Computes sample covariance between x and y." },
-      { "code": "cov(MultivariateNormalDistribution([0, 0], [[1, 0.5], [0.5, 1]]))", "explanation": "Returns the 2×2 covariance matrix of the distribution." }
+      {
+        "code": "covariance([1, 2, 3, 4], [2, 4, 5, 8])",
+        "explanation": "Computes sample covariance between x and y."
+      },
+      {
+        "code": "covariance(MultivariateNormalDistribution([0, 0], [[1, 0.5], [0.5, 1]]))",
+        "explanation": "Returns the 2×2 covariance matrix of the distribution."
+      }
     ],
-    "related": ["corr", "variance", "MultivariateNormalDistribution"]
+    "related": [
+      "correlation",
+      "variance",
+      "MultivariateNormalDistribution"
+    ]
   },
   {
-    "name": "ttest",
+    "name": "tTest",
     "summary": "Runs a one- or two-sample t-test, returning [statistic, pValue].",
     "description": "Performs a two-sided one-sample Student's t-test against hypothesized mean mu, or a two-sample Welch's t-test when a second sample y is provided.",
     "returns": "Two-element list `[tStatistic, pValue]`.",
     "parameters": [
-      { "name": "x", "kind": "positional", "required": true, "type": "any", "description": "Primary numeric sample vector or list." },
-      { "name": "y", "kind": "positional", "required": false, "type": "any", "description": "Optional second sample for a two-sample Welch's t-test." },
-      { "name": "mu", "kind": "named", "required": false, "type": "number", "default": "0", "description": "Null hypothesis mean for a one-sample t-test." }
+      {
+        "name": "x",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Primary numeric sample vector or list."
+      },
+      {
+        "name": "y",
+        "kind": "positional",
+        "required": false,
+        "type": "any",
+        "description": "Optional second sample for a two-sample Welch's t-test."
+      },
+      {
+        "name": "mean",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "default": "0",
+        "description": "Null hypothesis mean for a one-sample t-test."
+      }
     ],
     "examples": [
-      { "code": "ttest([10.1, 10.4, 9.8, 10.2], mu: 10)", "explanation": "Tests whether the sample mean differs significantly from 10." },
-      { "code": "ttest([1, 2, 3], [4, 5, 6])", "explanation": "Runs a two-sample Welch's t-test comparing two groups." }
+      {
+        "code": "tTest([10.1, 10.4, 9.8, 10.2], mean: 10)",
+        "explanation": "Tests whether the sample mean differs significantly from 10."
+      },
+      {
+        "code": "tTest([1, 2, 3], [4, 5, 6])",
+        "explanation": "Runs a two-sample Welch's t-test comparing two groups."
+      }
     ],
-    "related": ["mean", "std", "StudentDistribution"]
+    "related": [
+      "mean",
+      "standardDeviation",
+      "StudentDistribution"
+    ]
   },
   {
-    "name": "ols",
+    "name": "linearRegression",
     "summary": "Fits ordinary least-squares regression and returns fitted coefficients.",
     "description": "Fits the linear model y ≈ X*β (with an automatic leading intercept column when intercept: true) via QR/SVD least squares and returns the estimated coefficient vector.",
     "returns": "Numeric `Vector` of fitted regression coefficients (intercept first when enabled).",
     "parameters": [
-      { "name": "X", "kind": "positional", "required": true, "type": "matrix", "description": "Design matrix of predictor observations (rows = observations, cols = features)." },
-      { "name": "y", "kind": "positional", "required": true, "type": "any", "description": "Response vector matching the row count of X." },
-      { "name": "intercept", "kind": "named", "required": false, "type": "boolean", "default": "true", "description": "Whether to include a constant intercept term." }
+      {
+        "name": "features",
+        "kind": "positional",
+        "required": true,
+        "type": "matrix",
+        "description": "Design matrix of predictor observations (rows = observations, columns = features)."
+      },
+      {
+        "name": "response",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Response vector matching the row count of X."
+      },
+      {
+        "name": "intercept",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "true",
+        "description": "Whether to include a constant intercept term."
+      }
     ],
     "examples": [
-      { "code": "ols([[1], [2], [3], [4]], [3, 5, 7, 9])", "explanation": "Recovers exact linear fit [intercept = 1, slope = 2] for y = 1 + 2x." }
+      {
+        "code": "linearRegression([[1], [2], [3], [4]], [3, 5, 7, 9])",
+        "explanation": "Recovers exact linear fit [intercept = 1, slope = 2] for y = 1 + 2x."
+      }
     ],
-    "related": ["corr", "cov", "pinv", "scatter"]
+    "related": [
+      "correlation",
+      "covariance",
+      "pseudoinverse",
+      "scatter"
+    ]
   },
   {
     "name": "mode",
@@ -141,13 +355,29 @@
     "description": "Returns the point where the density or mass achieves its maximum (symbolic when closed form exists, or undefined when non-unique).",
     "returns": "Scalar `Expr` (or `Matrix` for WishartDistribution).",
     "parameters": [
-      { "name": "dist", "kind": "positional", "required": true, "type": "distribution", "description": "Univariate or Wishart probability distribution." }
+      {
+        "name": "distribution",
+        "kind": "positional",
+        "required": true,
+        "type": "distribution",
+        "description": "Univariate or Wishart probability distribution."
+      }
     ],
     "examples": [
-      { "code": "mode(GammaDistribution(3, 2))", "explanation": "Returns exact mode (3 - 1) * 2 = 4." },
-      { "code": "mode(NormalDistribution(mu, sigma))", "explanation": "Returns symbolic mode mu." }
+      {
+        "code": "mode(GammaDistribution(3, 2))",
+        "explanation": "Returns exact mode (3 - 1) * 2 = 4."
+      },
+      {
+        "code": "mode(NormalDistribution(mu, sigma))",
+        "explanation": "Returns symbolic mode mu."
+      }
     ],
-    "related": ["mean", "median", "variance"]
+    "related": [
+      "mean",
+      "median",
+      "variance"
+    ]
   },
   {
     "name": "skewness",
@@ -155,15 +385,41 @@
     "description": "Measures asymmetry as the standardized third central moment: 0 for symmetric distributions, positive for right-skewed tails, or undefined when insufficient samples exist, variance is zero, or the 3rd moment diverges.",
     "returns": "Scalar `Expr`.",
     "parameters": [
-      { "name": "data", "kind": "positional", "required": true, "type": "any", "description": "Numeric vector/list of observations or a univariate probability distribution." },
-      { "name": "population", "kind": "named", "required": false, "type": "boolean", "default": "false", "description": "When true (for sample data), computes the biased population skewness instead of the unbiased sample estimator." }
+      {
+        "name": "data",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Numeric vector/list of observations or a univariate probability distribution."
+      },
+      {
+        "name": "population",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "false",
+        "description": "When true (for sample data), computes the biased population skewness instead of the unbiased sample estimator."
+      }
     ],
     "examples": [
-      { "code": "skewness([1, 2, 2, 3, 10])", "explanation": "Computes unbiased sample skewness for a right-skewed dataset." },
-      { "code": "skewness(ExponentialDistribution(2))", "explanation": "Returns the constant exponential skewness 2." },
-      { "code": "skewness(PoissonDistribution(lambda))", "explanation": "Returns the symbolic formula 1 / sqrt(lambda)." }
+      {
+        "code": "skewness([1, 2, 2, 3, 10])",
+        "explanation": "Computes unbiased sample skewness for a right-skewed dataset."
+      },
+      {
+        "code": "skewness(ExponentialDistribution(2))",
+        "explanation": "Returns the constant exponential skewness 2."
+      },
+      {
+        "code": "skewness(PoissonDistribution(lambda))",
+        "explanation": "Returns the symbolic formula 1 / sqrt(lambda)."
+      }
     ],
-    "related": ["kurtosis", "variance", "mean"]
+    "related": [
+      "kurtosis",
+      "variance",
+      "mean"
+    ]
   },
   {
     "name": "kurtosis",
@@ -171,46 +427,120 @@
     "description": "Measures tail heaviness relative to a Normal distribution (excess kurtosis = 0 for Normal, > 0 for leptokurtic heavy tails, < 0 for platykurtic light tails). Returns undefined when insufficient samples exist, variance is zero, or the 4th moment diverges.",
     "returns": "Scalar `Expr`.",
     "parameters": [
-      { "name": "data", "kind": "positional", "required": true, "type": "any", "description": "Numeric vector/list of observations or a univariate probability distribution." },
-      { "name": "population", "kind": "named", "required": false, "type": "boolean", "default": "false", "description": "When true (for sample data), computes the biased population excess kurtosis instead of the unbiased sample estimator." }
+      {
+        "name": "data",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Numeric vector/list of observations or a univariate probability distribution."
+      },
+      {
+        "name": "population",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "false",
+        "description": "When true (for sample data), computes the biased population excess kurtosis instead of the unbiased sample estimator."
+      }
     ],
     "examples": [
-      { "code": "kurtosis([1, 2, 3, 4, 10])", "explanation": "Computes unbiased sample excess kurtosis for a heavy-tailed sample." },
-      { "code": "kurtosis(NormalDistribution(0, 1))", "explanation": "Returns 0 (normal baseline)." },
-      { "code": "kurtosis(ExponentialDistribution(2))", "explanation": "Returns excess kurtosis 6." }
+      {
+        "code": "kurtosis([1, 2, 3, 4, 10])",
+        "explanation": "Computes unbiased sample excess kurtosis for a heavy-tailed sample."
+      },
+      {
+        "code": "kurtosis(NormalDistribution(0, 1))",
+        "explanation": "Returns 0 (normal baseline)."
+      },
+      {
+        "code": "kurtosis(ExponentialDistribution(2))",
+        "explanation": "Returns excess kurtosis 6."
+      }
     ],
-    "related": ["skewness", "variance"]
+    "related": [
+      "skewness",
+      "variance"
+    ]
   },
   {
     "name": "pdf",
     "summary": "Evaluates the probability density (PDF) or probability mass (PMF) of a distribution at x.",
-    "description": "Returns an exact symbolic expression when x or distribution parameters are symbolic (enabling direct use with diff, integrate, limit, solve, taylor, plot, and plot3d), or evaluates numerically at concrete points respecting exact support.",
+    "description": "Returns an exact symbolic expression when x or distribution parameters are symbolic (enabling direct use with diff, integrate, limit, solve, taylor, plot, and plot3D), or evaluates numerically at concrete points respecting exact support.",
     "returns": "Symbolic or numeric density/mass `Expr`.",
     "parameters": [
-      { "name": "dist", "kind": "positional", "required": true, "type": "distribution", "description": "Continuous, discrete, or multivariate probability distribution." },
-      { "name": "x", "kind": "positional", "required": true, "type": "any", "description": "Evaluation point (scalar expression, vector for multivariate distributions, or matrix for WishartDistribution)." }
+      {
+        "name": "distribution",
+        "kind": "positional",
+        "required": true,
+        "type": "distribution",
+        "description": "Continuous, discrete, or multivariate probability distribution."
+      },
+      {
+        "name": "x",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Evaluation point (scalar expression, vector for multivariate distributions, or matrix for WishartDistribution)."
+      }
     ],
     "examples": [
-      { "code": "pdf(NormalDistribution(0, 1), x)", "explanation": "Produces the symbolic standard normal density." },
-      { "code": "pdf(BinomialDistribution(10, 0.3), 4)", "explanation": "Evaluates the discrete binomial probability mass at k = 4." },
-      { "code": "diff(pdf(NormalDistribution(0, 1), x), x)", "explanation": "Composes seamlessly with symbolic differentiation." }
+      {
+        "code": "pdf(NormalDistribution(0, 1), x)",
+        "explanation": "Produces the symbolic standard normal density."
+      },
+      {
+        "code": "pdf(BinomialDistribution(10, 0.3), 4)",
+        "explanation": "Evaluates the discrete binomial probability mass at k = 4."
+      },
+      {
+        "code": "diff(pdf(NormalDistribution(0, 1), x), x)",
+        "explanation": "Composes seamlessly with symbolic differentiation."
+      }
     ],
-    "related": ["logpdf", "cdf", "survival", "integrate", "diff"]
+    "related": [
+      "logPdf",
+      "cdf",
+      "survival",
+      "integrate",
+      "diff"
+    ]
   },
   {
-    "name": "logpdf",
+    "name": "logPdf",
     "summary": "Evaluates the natural logarithm of the PDF or PMF of a distribution at x.",
     "description": "Computes ln(f(x)) symbolically for log-likelihood analysis or numerically with overflow/underflow stability for extreme tails.",
     "returns": "Symbolic or numeric log-density `Expr`.",
     "parameters": [
-      { "name": "dist", "kind": "positional", "required": true, "type": "distribution", "description": "Continuous, discrete, or multivariate probability distribution." },
-      { "name": "x", "kind": "positional", "required": true, "type": "any", "description": "Evaluation point (scalar, vector, or matrix)." }
+      {
+        "name": "distribution",
+        "kind": "positional",
+        "required": true,
+        "type": "distribution",
+        "description": "Continuous, discrete, or multivariate probability distribution."
+      },
+      {
+        "name": "x",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Evaluation point (scalar, vector, or matrix)."
+      }
     ],
     "examples": [
-      { "code": "logpdf(NormalDistribution(0, 1), x)", "explanation": "Returns the quadratic log-density -x^2/2 - ln(2*pi)/2." },
-      { "code": "logpdf(PoissonDistribution(5), 3)", "explanation": "Evaluates the exact log probability mass at k = 3." }
+      {
+        "code": "logPdf(NormalDistribution(0, 1), x)",
+        "explanation": "Returns the quadratic log-density -x^2/2 - ln(2*pi)/2."
+      },
+      {
+        "code": "logPdf(PoissonDistribution(5), 3)",
+        "explanation": "Evaluates the exact log probability mass at k = 3."
+      }
     ],
-    "related": ["pdf", "ln", "fit"]
+    "related": [
+      "pdf",
+      "ln",
+      "fit"
+    ]
   },
   {
     "name": "cdf",
@@ -218,15 +548,41 @@
     "description": "Returns the symbolic CDF expression (using erf, lowerGamma, upperGamma, atan, exp, etc.) when symbolic, or evaluates numerically via package:data/stats.dart.",
     "returns": "Symbolic or numeric cumulative probability `Expr`.",
     "parameters": [
-      { "name": "dist", "kind": "positional", "required": true, "type": "distribution", "description": "Univariate continuous or discrete distribution." },
-      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Scalar evaluation point or symbolic variable." }
+      {
+        "name": "distribution",
+        "kind": "positional",
+        "required": true,
+        "type": "distribution",
+        "description": "Univariate continuous or discrete distribution."
+      },
+      {
+        "name": "x",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Scalar evaluation point or symbolic variable."
+      }
     ],
     "examples": [
-      { "code": "cdf(NormalDistribution(0, 1), x)", "explanation": "Returns 1/2 * (1 + erf(x / sqrt(2)))." },
-      { "code": "cdf(BinomialDistribution(10, 0.3), 4)", "explanation": "Computes P(X <= 4) numerically." },
-      { "code": "limit(cdf(ExponentialDistribution(2), x), x, infinity)", "explanation": "Verifies the upper tail limit equals 1." }
+      {
+        "code": "cdf(NormalDistribution(0, 1), x)",
+        "explanation": "Returns 1/2 * (1 + erf(x / sqrt(2)))."
+      },
+      {
+        "code": "cdf(BinomialDistribution(10, 0.3), 4)",
+        "explanation": "Computes P(X <= 4) numerically."
+      },
+      {
+        "code": "limit(cdf(ExponentialDistribution(2), x), x, infinity)",
+        "explanation": "Verifies the upper tail limit equals 1."
+      }
     ],
-    "related": ["pdf", "survival", "quantile", "limit"]
+    "related": [
+      "pdf",
+      "survival",
+      "quantile",
+      "limit"
+    ]
   },
   {
     "name": "survival",
@@ -234,30 +590,82 @@
     "description": "Computes upper-tail probabilities directly without catastrophic cancellation near 1, returning symbolic formulas (such as erfc or exp(-λx)) when symbolic.",
     "returns": "Symbolic or numeric upper-tail probability `Expr`.",
     "parameters": [
-      { "name": "dist", "kind": "positional", "required": true, "type": "distribution", "description": "Univariate continuous or discrete distribution." },
-      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Threshold point or symbolic variable." }
+      {
+        "name": "distribution",
+        "kind": "positional",
+        "required": true,
+        "type": "distribution",
+        "description": "Univariate continuous or discrete distribution."
+      },
+      {
+        "name": "x",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Threshold point or symbolic variable."
+      }
     ],
     "examples": [
-      { "code": "survival(ExponentialDistribution(2), x)", "explanation": "Returns the exact exponential tail exp(-2x)." },
-      { "code": "survival(NormalDistribution(0, 1), 1.96)", "explanation": "Computes the upper 2.5% tail probability (~0.025)." }
+      {
+        "code": "survival(ExponentialDistribution(2), x)",
+        "explanation": "Returns the exact exponential tail exp(-2x)."
+      },
+      {
+        "code": "survival(NormalDistribution(0, 1), 1.96)",
+        "explanation": "Computes the upper 2.5% tail probability (~0.025)."
+      }
     ],
-    "related": ["cdf", "pdf", "quantile", "erfc"]
+    "related": [
+      "cdf",
+      "pdf",
+      "quantile",
+      "erfc"
+    ]
   },
   {
     "name": "sample",
-    "summary": "Draws one or n pseudo-random samples from a probability distribution.",
-    "description": "Generates a single draw (when n is omitted) or a vector/list of n independent samples from any concrete continuous, discrete, or multivariate distribution, with an optional integer seed for reproducible notebooks.",
-    "returns": "Single draw (`Expr`/`Vector`/`Matrix`) or `Vector`/`List` of `n` draws.",
+    "summary": "Draws one or count pseudo-random samples from a probability distribution.",
+    "description": "Generates a single draw (when count is omitted) or a vector/list of count independent samples from any concrete continuous, discrete, or multivariate distribution, with an optional integer seed for reproducible notebooks.",
+    "returns": "Single draw (`Expr`/`Vector`/`Matrix`) or `Vector`/`List` of `count` draws.",
     "parameters": [
-      { "name": "dist", "kind": "positional", "required": true, "type": "distribution", "description": "Concrete numeric probability distribution." },
-      { "name": "n", "kind": "positional", "required": false, "type": "integer", "description": "Optional sample count in 1..100000 (draws one value when omitted)." },
-      { "name": "seed", "kind": "named", "required": false, "type": "integer", "description": "Optional RNG seed for deterministic reproducible draws." }
+      {
+        "name": "distribution",
+        "kind": "positional",
+        "required": true,
+        "type": "distribution",
+        "description": "Concrete numeric probability distribution."
+      },
+      {
+        "name": "count",
+        "kind": "positional",
+        "required": false,
+        "type": "integer",
+        "description": "Optional sample count in 1..100000 (draws one value when omitted)."
+      },
+      {
+        "name": "seed",
+        "kind": "named",
+        "required": false,
+        "type": "integer",
+        "description": "Optional RNG seed for deterministic reproducible draws."
+      }
     ],
     "examples": [
-      { "code": "sample(NormalDistribution(0, 1), 5, seed: 42)", "explanation": "Draws 5 reproducible standard normal values." },
-      { "code": "sample(BinomialDistribution(10, 0.5), 8, seed: 7)", "explanation": "Draws 8 integer binomial counts." }
+      {
+        "code": "sample(NormalDistribution(0, 1), 5, seed: 42)",
+        "explanation": "Draws 5 reproducible standard normal values."
+      },
+      {
+        "code": "sample(BinomialDistribution(10, 0.5), 8, seed: 7)",
+        "explanation": "Draws 8 integer binomial counts."
+      }
     ],
-    "related": ["histogram", "fit", "mean", "std"]
+    "related": [
+      "histogram",
+      "fit",
+      "mean",
+      "standardDeviation"
+    ]
   },
   {
     "name": "fit",
@@ -265,16 +673,79 @@
     "description": "Estimates distribution parameters from empirical scalar or vector samples using maximum likelihood or method-of-moments estimators, returning a fitted `DistributionValue`.",
     "returns": "Fitted `DistributionValue`.",
     "parameters": [
-      { "name": "distribution", "kind": "positional", "required": true, "type": "string", "values": ["NormalDistribution", "UniformDistribution", "ExponentialDistribution", "GammaDistribution", "InverseGammaDistribution", "BetaDistribution", "ChiSquaredDistribution", "StudentDistribution", "FDistribution", "LogNormalDistribution", "WeibullDistribution", "CauchyDistribution", "LaplaceDistribution", "LogisticDistribution", "ParetoDistribution", "DegenerateDistribution", "BernoulliDistribution", "BinomialDistribution", "PoissonDistribution", "GeometricDistribution", "NegativeBinomialDistribution", "DiscreteUniformDistribution", "CategoricalDistribution", "RademacherDistribution", "DirichletDistribution", "MultivariateNormalDistribution"], "description": "Name of the target distribution family to fit." },
-      { "name": "data", "kind": "positional", "required": true, "type": "any", "description": "Sample vector/list (or matrix/list of vectors for multivariate distributions)." },
-      { "name": "n", "kind": "named", "required": false, "type": "integer", "description": "Optional fixed trial count n when fitting BinomialDistribution." },
-      { "name": "r", "kind": "named", "required": false, "type": "number", "description": "Optional fixed failure parameter r when fitting NegativeBinomialDistribution." }
+      {
+        "name": "distribution",
+        "kind": "positional",
+        "required": true,
+        "type": "string",
+        "values": [
+          "NormalDistribution",
+          "UniformDistribution",
+          "ExponentialDistribution",
+          "GammaDistribution",
+          "InverseGammaDistribution",
+          "BetaDistribution",
+          "ChiSquaredDistribution",
+          "StudentDistribution",
+          "FDistribution",
+          "LogNormalDistribution",
+          "WeibullDistribution",
+          "CauchyDistribution",
+          "LaplaceDistribution",
+          "LogisticDistribution",
+          "ParetoDistribution",
+          "DegenerateDistribution",
+          "BernoulliDistribution",
+          "BinomialDistribution",
+          "PoissonDistribution",
+          "GeometricDistribution",
+          "NegativeBinomialDistribution",
+          "DiscreteUniformDistribution",
+          "CategoricalDistribution",
+          "RademacherDistribution",
+          "DirichletDistribution",
+          "MultivariateNormalDistribution"
+        ],
+        "description": "Name of the target distribution family to fit."
+      },
+      {
+        "name": "data",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Sample vector/list (or matrix/list of vectors for multivariate distributions)."
+      },
+      {
+        "name": "trials",
+        "kind": "named",
+        "required": false,
+        "type": "integer",
+        "description": "Optional fixed trial count n when fitting BinomialDistribution."
+      },
+      {
+        "name": "failures",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "description": "Optional fixed failure parameter r when fitting NegativeBinomialDistribution."
+      }
     ],
     "examples": [
-      { "code": "fit('NormalDistribution', [1.1, 1.4, 0.9, 1.6, 1.2])", "explanation": "Fits a Gaussian distribution by MLE." },
-      { "code": "fit('ExponentialDistribution', [0.5, 1.2, 0.8, 2.1, 0.4])", "explanation": "Estimates the exponential rate λ = 1 / sample mean." }
+      {
+        "code": "fit('NormalDistribution', [1.1, 1.4, 0.9, 1.6, 1.2])",
+        "explanation": "Fits a Gaussian distribution by MLE."
+      },
+      {
+        "code": "fit('ExponentialDistribution', [0.5, 1.2, 0.8, 2.1, 0.4])",
+        "explanation": "Estimates the exponential rate λ = 1 / sample mean."
+      }
     ],
-    "related": ["sample", "NormalDistribution", "ExponentialDistribution", "histogram"]
+    "related": [
+      "sample",
+      "NormalDistribution",
+      "ExponentialDistribution",
+      "histogram"
+    ]
   },
   {
     "name": "support",
@@ -282,27 +753,62 @@
     "description": "Computes the closed/open domain range `lower..upper` for continuous and discrete distributions, or a symbolic domain summary (`ℝ^d`, simplex, SPD) for multivariate distributions.",
     "returns": "`RangeValue` for univariate distributions, `StringValue` for multivariate distributions.",
     "parameters": [
-      { "name": "dist", "kind": "positional", "required": true, "type": "distribution", "description": "Probability distribution to inspect." }
+      {
+        "name": "distribution",
+        "kind": "positional",
+        "required": true,
+        "type": "distribution",
+        "description": "Probability distribution to inspect."
+      }
     ],
     "examples": [
-      { "code": "support(BetaDistribution(2, 5))", "explanation": "Returns 0..1." },
-      { "code": "support(BinomialDistribution(10, 0.4))", "explanation": "Returns 0..10." }
+      {
+        "code": "support(BetaDistribution(2, 5))",
+        "explanation": "Returns 0..1."
+      },
+      {
+        "code": "support(BinomialDistribution(10, 0.4))",
+        "explanation": "Returns 0..10."
+      }
     ],
-    "related": ["quantile", "cdf", "pdf"]
+    "related": [
+      "quantile",
+      "cdf",
+      "pdf"
+    ]
   },
   {
-    "name": "invsurvival",
+    "name": "inverseSurvival",
     "summary": "Computes the inverse survival function S⁻¹(p) = Q(1 - p) of a univariate distribution.",
     "description": "Evaluates the upper-tail quantile x such that P(X > x) = p directly without catastrophic cancellation near p → 0.",
     "returns": "Upper-tail quantile expression.",
     "parameters": [
-      { "name": "dist", "kind": "positional", "required": true, "type": "distribution", "description": "Univariate probability distribution." },
-      { "name": "p", "kind": "positional", "required": true, "type": "expr", "description": "Upper-tail probability p ∈ [0, 1]." }
+      {
+        "name": "distribution",
+        "kind": "positional",
+        "required": true,
+        "type": "distribution",
+        "description": "Univariate probability distribution."
+      },
+      {
+        "name": "probability",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Upper-tail probability p ∈ [0, 1]."
+      }
     ],
     "examples": [
-      { "code": "invsurvival(NormalDistribution(0, 1), 0.025)", "explanation": "Returns the 97.5% upper critical value ≈ 1.96." }
+      {
+        "code": "inverseSurvival(NormalDistribution(0, 1), 0.025)",
+        "explanation": "Returns the 97.5% upper critical value ≈ 1.96."
+      }
     ],
-    "related": ["survival", "quantile", "cdf"]
+    "related": [
+      "survival",
+      "quantile",
+      "cdf"
+    ]
   },
   {
     "name": "mahalanobis",
@@ -310,12 +816,31 @@
     "description": "Evaluates d_M(x) = sqrt((x - μ)ᵀ Σ⁻¹ (x - μ)) measuring standardized distance from the distribution center accounting for covariance structure.",
     "returns": "Non-negative real distance (`ExprValue`).",
     "parameters": [
-      { "name": "dist", "kind": "positional", "required": true, "type": "distribution", "description": "Multivariate Normal or Student-t distribution." },
-      { "name": "x", "kind": "positional", "required": true, "type": "any", "description": "Evaluation point vector matching the distribution dimension." }
+      {
+        "name": "distribution",
+        "kind": "positional",
+        "required": true,
+        "type": "distribution",
+        "description": "Multivariate Normal or Student-t distribution."
+      },
+      {
+        "name": "x",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Evaluation point vector matching the distribution dimension."
+      }
     ],
     "examples": [
-      { "code": "mahalanobis(MultivariateNormalDistribution([0, 0], [[1, 0.5], [0.5, 1]]), [1, -1])", "explanation": "Computes the Mahalanobis distance of [1, -1] from the bivariate normal origin." }
+      {
+        "code": "mahalanobis(MultivariateNormalDistribution([0, 0], [[1, 0.5], [0.5, 1]]), [1, -1])",
+        "explanation": "Computes the Mahalanobis distance of [1, -1] from the bivariate normal origin."
+      }
     ],
-    "related": ["MultivariateNormalDistribution", "MultivariateStudentDistribution", "cov"]
+    "related": [
+      "MultivariateNormalDistribution",
+      "MultivariateStudentDistribution",
+      "covariance"
+    ]
   }
 ]

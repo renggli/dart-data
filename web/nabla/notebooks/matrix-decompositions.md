@@ -1,17 +1,22 @@
+---
+title: Matrix Factorizations & Least Squares
+description: RREF, LU elimination, Cholesky SPD factorization, interactive condition-number explosion, and overdetermined QR, SVD, and Moore-Penrose pseudoinverses.
+---
+
 # Matrix Factorizations & Least Squares
 
 Solving linear systems $A x = b$ cleanly and stably depends on exploiting matrix structure. Square general systems factor via **LU** elimination, symmetric positive-definite (SPD) matrices admit a fast **Cholesky** factorization `P = L · Lᵀ`, and overdetermined rectangular systems are projected onto their closest least-squares solution via **QR**, **SVD**, and the Moore–Penrose **pseudoinverse**.
 
-## 1. Exact Elimination: RREF, LU & Coupled Systems
+## Exact Elimination: RREF, LU & Coupled Systems
 
-Row-reduced echelon form (`rref`) and symbolic linear solving (`solvesystem`) find the exact solution to a coupled 3×3 linear system, while `lu` factors the coefficient matrix into lower- and upper-triangular factors:
+Row-reduced echelon form (`rref`) and symbolic linear solving (`solveSystem`) find the exact solution to a coupled 3×3 linear system, while `lu` factors the coefficient matrix into lower- and upper-triangular factors:
 
 ```math
 rref([[1, 2, -1, 3], [2, -1, 3, 7], [-1, 1, 2, 4]])
 ```
 
 ```math
-solvesystem([x + 2 * y - z = 3, 2 * x - y + 3 * z = 7, -x + y + 2 * z = 4], [x, y, z])
+solveSystem([x + 2 * y - z = 3, 2 * x - y + 3 * z = 7, -x + y + 2 * z = 4], [x, y, z])
 ```
 
 ```math
@@ -23,23 +28,15 @@ lu(B)
 ```
 
 ```math
-B * inv(B)
+B * inverse(B)
 ```
 
-## 2. Symmetric Positive-Definite Systems & Cholesky
+## Symmetric Positive-Definite Systems & Cholesky
 
 When $P$ is symmetric and positive definite (`xᵀ P x > 0` for all $x \ne 0$), Cholesky factorization `P = L · Lᵀ` computes a unique lower-triangular square root in half the operations of LU without needing pivoting:
 
 ```math
 P := [[4, 1], [1, 3]]
-```
-
-```math
-P[0, 1]
-```
-
-```math
-P[0]
 ```
 
 ```math
@@ -50,14 +47,14 @@ L := cholesky(P)
 L * transpose(L)
 ```
 
-Zero-based indexing retrieves the off-diagonal entry `P[0, 1]` = {{P[0, 1]}}, and multiplying `L · Lᵀ` reconstructs $P$ exactly.
+Zero-based indexing extracts individual entries (`P[0, 1]` = {{P[0, 1]}}) or full rows (`P[0]` = {{P[0]}}), and multiplying `L · Lᵀ` reconstructs $P$ exactly.
 
-## 3. Conditioning & Near-Singularity Sensitivity
+## Conditioning & Near-Singularity Sensitivity
 
-The 2-norm **condition number** `κ(H) = σ_max / σ_min` measures how severely small perturbations in $b$ get amplified in `x = H⁻¹ b`. Consider the nearly collinear 2×2 matrix `H(ε) = [[1, 1], [1, 1 + ε]]`. Slide $epsilon$ toward zero directly above `cond(H)` and `inv(H)` to watch numerical sensitivity explode:
+The 2-norm **condition number** `κ(H) = σ_max / σ_min` measures how severely small perturbations in $b$ get amplified in `x = H⁻¹ b`. Consider the nearly collinear 2×2 matrix `H(ε) = [[1, 1], [1, 1 + ε]]`. Slide $\epsilon$ toward zero below to watch numerical sensitivity explode:
 
 ```math
-eps := slider(0.01..1, default: 0.1, step: 0.01, label: 'perturbation ε')
+eps := slider(0.01..1, default: 0.1, step: 0.01, label: 'Perturbation ε')
 ```
 
 ```math
@@ -65,16 +62,12 @@ H := [[1, 1], [1, 1 + eps]]
 ```
 
 ```math
-condH := cond(H)
+inverse(H)
 ```
 
-```math
-inv(H)
-```
+At $\epsilon$ = {{eps}}, the condition number `conditionNumber(H)` = {{conditionNumber(H)}} — growing inversely with $\epsilon$ as the two rows approach linear dependence.
 
-At $epsilon$ = {{eps}}, the condition number `cond(H)` = {{condH}} — growing inversely with $epsilon$ as the two rows approach linear dependence.
-
-## 4. Overdetermined Systems: QR, SVD & Pseudoinverse
+## Overdetermined Systems: QR, SVD & Pseudoinverse
 
 A tall 3×2 matrix $M$ has more equations than unknowns, so $M x = b$ rarely has an exact solution. Orthogonal **QR** factorization ($M = Q R$) and the **Singular Value Decomposition** (`M = U Σ Vᵀ`) both yield the unique minimum-norm least-squares solution via the Moore–Penrose pseudoinverse `M⁺ = (Mᵀ M)⁻¹ Mᵀ`:
 
@@ -91,11 +84,11 @@ svd(M)
 ```
 
 ```math
-Mpinv := pinv(M)
+Mpinv := pseudoinverse(M)
 ```
 
 ```math
 Mpinv * M
 ```
 
-Multiplying the pseudoinverse `M⁺` on the left recovers the 2×2 identity matrix, confirming that `M⁺` acts as an exact left-inverse projecting 3D observations cleanly onto the 2D column space of $M$.
+Multiplying the pseudoinverse `M⁺` on the left recovers the 2×2 identity matrix, confirming that `M⁺` projects 3D observations cleanly onto the 2D column space of $M$.

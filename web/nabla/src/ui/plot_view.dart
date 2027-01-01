@@ -48,6 +48,7 @@ final class PlotView {
   web.HTMLDivElement? _titleEl;
   late final GraphWidget _widget;
 
+  /// Current rendered height of the embedded graph widget in CSS pixels.
   double get height => _widget.height;
 
   void _syncTitle(String? title) {

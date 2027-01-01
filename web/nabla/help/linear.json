@@ -1,30 +1,61 @@
 [
   {
-    "name": "det",
+    "name": "determinant",
     "summary": "Computes the symbolic determinant of a square matrix.",
     "description": "Evaluates the exact determinant of an n×n numeric or symbolic matrix using fraction-free elimination and Laplace expansion.",
     "returns": "Scalar symbolic expression.",
     "parameters": [
-      { "name": "matrix", "kind": "positional", "required": true, "type": "matrix", "description": "Square n×n matrix." }
+      {
+        "name": "matrix",
+        "kind": "positional",
+        "required": true,
+        "type": "matrix",
+        "description": "Square n×n matrix."
+      }
     ],
     "examples": [
-      { "code": "det([[1, 2], [3, 4]])", "explanation": "Evaluates the 2×2 determinant 1*4 - 2*3 = -2." },
-      { "code": "det([[a, b], [c, d]])", "explanation": "Returns the symbolic formula a*d - b*c." }
+      {
+        "code": "determinant([[1, 2], [3, 4]])",
+        "explanation": "Evaluates the 2×2 determinant 1*4 - 2*3 = -2."
+      },
+      {
+        "code": "determinant([[a, b], [c, d]])",
+        "explanation": "Returns the symbolic formula a*d - b*c."
+      }
     ],
-    "related": ["inv", "trace", "rank", "charpoly"]
+    "related": [
+      "inverse",
+      "trace",
+      "rank",
+      "characteristicPolynomial"
+    ]
   },
   {
-    "name": "inv",
+    "name": "inverse",
     "summary": "Computes the symbolic inverse of an invertible square matrix.",
     "description": "Computes A⁻¹ exactly over the field of symbolic expressions, returning an error if the matrix is singular.",
     "returns": "Inverse `Matrix`.",
     "parameters": [
-      { "name": "matrix", "kind": "positional", "required": true, "type": "matrix", "description": "Invertible square matrix." }
+      {
+        "name": "matrix",
+        "kind": "positional",
+        "required": true,
+        "type": "matrix",
+        "description": "Invertible square matrix."
+      }
     ],
     "examples": [
-      { "code": "inv([[1, 2], [3, 4]])", "explanation": "Computes the exact rational inverse [[-2, 1], [3/2, -1/2]]." }
+      {
+        "code": "inverse([[1, 2], [3, 4]])",
+        "explanation": "Computes the exact rational inverse [[-2, 1], [3/2, -1/2]]."
+      }
     ],
-    "related": ["det", "pinv", "rref", "lu"]
+    "related": [
+      "determinant",
+      "pseudoinverse",
+      "rref",
+      "lu"
+    ]
   },
   {
     "name": "transpose",
@@ -32,12 +63,25 @@
     "description": "Swaps rows and columns of an m×n matrix to produce an n×m matrix Aᵀ.",
     "returns": "Transposed `Matrix`.",
     "parameters": [
-      { "name": "matrix", "kind": "positional", "required": true, "type": "matrix", "description": "Any m×n matrix." }
+      {
+        "name": "matrix",
+        "kind": "positional",
+        "required": true,
+        "type": "matrix",
+        "description": "Any m×n matrix."
+      }
     ],
     "examples": [
-      { "code": "transpose([[1, 2, 3], [4, 5, 6]])", "explanation": "Converts a 2×3 matrix into a 3×2 matrix." }
+      {
+        "code": "transpose([[1, 2, 3], [4, 5, 6]])",
+        "explanation": "Converts a 2×3 matrix into a 3×2 matrix."
+      }
     ],
-    "related": ["inv", "det", "trace"]
+    "related": [
+      "inverse",
+      "determinant",
+      "trace"
+    ]
   },
   {
     "name": "trace",
@@ -45,26 +89,59 @@
     "description": "Sums the main diagonal elements ∑ A_{ii}, equal to the sum of eigenvalues.",
     "returns": "Scalar symbolic expression.",
     "parameters": [
-      { "name": "matrix", "kind": "positional", "required": true, "type": "matrix", "description": "Square matrix." }
+      {
+        "name": "matrix",
+        "kind": "positional",
+        "required": true,
+        "type": "matrix",
+        "description": "Square matrix."
+      }
     ],
     "examples": [
-      { "code": "trace([[1, 2], [3, 4]])", "explanation": "Returns 1 + 4 = 5." }
+      {
+        "code": "trace([[1, 2], [3, 4]])",
+        "explanation": "Returns 1 + 4 = 5."
+      }
     ],
-    "related": ["det", "eigenvals", "charpoly"]
+    "related": [
+      "determinant",
+      "eigenvalues",
+      "characteristicPolynomial"
+    ]
   },
   {
-    "name": "charpoly",
-    "summary": "Computes the characteristic polynomial det(lambda*I - A).",
-    "description": "Computes the monic polynomial p(λ) = det(λI - A) whose roots are the eigenvalues of A.",
-    "returns": "Polynomial expression in `var`.",
+    "name": "characteristicPolynomial",
+    "summary": "Computes the characteristic polynomial determinant(lambda*I - A).",
+    "description": "Computes the monic polynomial p(λ) = determinant(λI - A) whose roots are the eigenvalues of A.",
+    "returns": "Polynomial expression in `variable`.",
     "parameters": [
-      { "name": "matrix", "kind": "positional", "required": true, "type": "matrix", "description": "Square matrix." },
-      { "name": "var", "kind": "positional", "required": false, "type": "symbol", "description": "Polynomial indeterminate (defaults to `lambda`)." }
+      {
+        "name": "matrix",
+        "kind": "positional",
+        "required": true,
+        "type": "matrix",
+        "description": "Square matrix."
+      },
+      {
+        "name": "variable",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Polynomial indeterminate (defaults to `lambda`)."
+      }
     ],
     "examples": [
-      { "code": "charpoly([[1, 2], [3, 4]], lambda)", "explanation": "Computes lambda^2 - 5*lambda - 2." }
+      {
+        "code": "characteristicPolynomial([[1, 2], [3, 4]], lambda)",
+        "explanation": "Computes lambda^2 - 5*lambda - 2."
+      }
     ],
-    "related": ["eigenvals", "eigenvects", "det", "trace"]
+    "related": [
+      "eigenvalues",
+      "eigenvectors",
+      "determinant",
+      "trace"
+    ]
   },
   {
     "name": "rank",
@@ -72,12 +149,25 @@
     "description": "Determines the dimension of the column/row space via exact Gaussian elimination.",
     "returns": "Non-negative integer expression.",
     "parameters": [
-      { "name": "matrix", "kind": "positional", "required": true, "type": "matrix", "description": "Any m×n matrix." }
+      {
+        "name": "matrix",
+        "kind": "positional",
+        "required": true,
+        "type": "matrix",
+        "description": "Any m×n matrix."
+      }
     ],
     "examples": [
-      { "code": "rank([[1, 2], [2, 4]])", "explanation": "Detects linear dependence and returns rank 1." }
+      {
+        "code": "rank([[1, 2], [2, 4]])",
+        "explanation": "Detects linear dependence and returns rank 1."
+      }
     ],
-    "related": ["rref", "nullspace", "det"]
+    "related": [
+      "rref",
+      "nullSpace",
+      "determinant"
+    ]
   },
   {
     "name": "rref",
@@ -85,51 +175,105 @@
     "description": "Performs exact Gauss-Jordan elimination to produce the unique reduced row echelon form of a symbolic or numeric matrix.",
     "returns": "RREF `Matrix`.",
     "parameters": [
-      { "name": "matrix", "kind": "positional", "required": true, "type": "matrix", "description": "Any m×n matrix." }
+      {
+        "name": "matrix",
+        "kind": "positional",
+        "required": true,
+        "type": "matrix",
+        "description": "Any m×n matrix."
+      }
     ],
     "examples": [
-      { "code": "rref([[1, 2, 3], [4, 5, 6]])", "explanation": "Reduces a 2×3 matrix to [[1, 0, -1], [0, 1, 2]]." }
+      {
+        "code": "rref([[1, 2, 3], [4, 5, 6]])",
+        "explanation": "Reduces a 2×3 matrix to [[1, 0, -1], [0, 1, 2]]."
+      }
     ],
-    "related": ["rank", "nullspace", "lu", "inv"]
+    "related": [
+      "rank",
+      "nullSpace",
+      "lu",
+      "inverse"
+    ]
   },
   {
-    "name": "nullspace",
-    "summary": "Computes a basis for the nullspace (kernel) of a matrix.",
+    "name": "nullSpace",
+    "summary": "Computes a basis for the nullSpace (kernel) of a matrix.",
     "description": "Returns a list of linearly independent symbolic vectors spanning {x : A*x = 0}.",
     "returns": "List of basis `Vector`s.",
     "parameters": [
-      { "name": "matrix", "kind": "positional", "required": true, "type": "matrix", "description": "Any m×n matrix." }
+      {
+        "name": "matrix",
+        "kind": "positional",
+        "required": true,
+        "type": "matrix",
+        "description": "Any m×n matrix."
+      }
     ],
     "examples": [
-      { "code": "nullspace([[1, 2], [2, 4]])", "explanation": "Returns the 1D kernel basis [[-2, 1]]." }
+      {
+        "code": "nullSpace([[1, 2], [2, 4]])",
+        "explanation": "Returns the 1D kernel basis [[-2, 1]]."
+      }
     ],
-    "related": ["rref", "rank", "eigenvects"]
+    "related": [
+      "rref",
+      "rank",
+      "eigenvectors"
+    ]
   },
   {
-    "name": "eigenvals",
+    "name": "eigenvalues",
     "summary": "Computes the symbolic eigenvalues of a square matrix.",
-    "description": "Finds exact roots of the characteristic polynomial det(λI - A) = 0.",
+    "description": "Finds exact roots of the characteristic polynomial determinant(λI - A) = 0.",
     "returns": "List of symbolic eigenvalue expressions.",
     "parameters": [
-      { "name": "matrix", "kind": "positional", "required": true, "type": "matrix", "description": "Square matrix." }
+      {
+        "name": "matrix",
+        "kind": "positional",
+        "required": true,
+        "type": "matrix",
+        "description": "Square matrix."
+      }
     ],
     "examples": [
-      { "code": "eigenvals([[2, 1], [1, 2]])", "explanation": "Returns eigenvalues [1, 3]." }
+      {
+        "code": "eigenvalues([[2, 1], [1, 2]])",
+        "explanation": "Returns eigenvalues [1, 3]."
+      }
     ],
-    "related": ["eigenvects", "charpoly", "det", "trace"]
+    "related": [
+      "eigenvectors",
+      "characteristicPolynomial",
+      "determinant",
+      "trace"
+    ]
   },
   {
-    "name": "eigenvects",
+    "name": "eigenvectors",
     "summary": "Computes the symbolic eigenvectors of a square matrix.",
     "description": "Computes basis eigenvectors spanning the eigenspaces of each symbolic eigenvalue of A.",
     "returns": "List of eigenvector `Vector`s.",
     "parameters": [
-      { "name": "matrix", "kind": "positional", "required": true, "type": "matrix", "description": "Square matrix." }
+      {
+        "name": "matrix",
+        "kind": "positional",
+        "required": true,
+        "type": "matrix",
+        "description": "Square matrix."
+      }
     ],
     "examples": [
-      { "code": "eigenvects([[2, 1], [1, 2]])", "explanation": "Returns orthogonal eigenvectors for eigenvalues 1 and 3." }
+      {
+        "code": "eigenvectors([[2, 1], [1, 2]])",
+        "explanation": "Returns orthogonal eigenvectors for eigenvalues 1 and 3."
+      }
     ],
-    "related": ["eigenvals", "nullspace", "charpoly"]
+    "related": [
+      "eigenvalues",
+      "nullSpace",
+      "characteristicPolynomial"
+    ]
   },
   {
     "name": "identity",
@@ -137,27 +281,61 @@
     "description": "Creates the n×n matrix with 1s on the main diagonal and 0s elsewhere.",
     "returns": "n×n identity `Matrix`.",
     "parameters": [
-      { "name": "n", "kind": "positional", "required": true, "type": "integer", "description": "Positive matrix dimension n." }
+      {
+        "name": "size",
+        "kind": "positional",
+        "required": true,
+        "type": "integer",
+        "description": "Positive matrix dimension n."
+      }
     ],
     "examples": [
-      { "code": "identity(3)", "explanation": "Constructs the 3×3 identity matrix I_3." }
+      {
+        "code": "identity(3)",
+        "explanation": "Constructs the 3×3 identity matrix I_3."
+      }
     ],
-    "related": ["zeros", "inv", "det"]
+    "related": [
+      "zeros",
+      "inverse",
+      "determinant"
+    ]
   },
   {
     "name": "zeros",
     "summary": "Constructs a zero vector or zero matrix.",
-    "description": "Creates a length-rows zero vector when given one argument, or a rows×cols zero matrix when given two arguments.",
+    "description": "Creates a length-rows zero vector when given one argument, or a rows×columns zero matrix when given two arguments.",
     "returns": "Zero `Vector` or `Matrix`.",
     "parameters": [
-      { "name": "rows", "kind": "positional", "required": true, "type": "integer", "description": "Vector length (if cols omitted) or matrix row count." },
-      { "name": "cols", "kind": "positional", "required": false, "type": "integer", "description": "Optional matrix column count." }
+      {
+        "name": "rows",
+        "kind": "positional",
+        "required": true,
+        "type": "integer",
+        "description": "Vector length (if columns is omitted) or matrix row count."
+      },
+      {
+        "name": "columns",
+        "kind": "positional",
+        "required": false,
+        "type": "integer",
+        "description": "Optional matrix column count."
+      }
     ],
     "examples": [
-      { "code": "zeros(3)", "explanation": "Creates the zero vector [0, 0, 0]." },
-      { "code": "zeros(2, 3)", "explanation": "Creates a 2×3 zero matrix." }
+      {
+        "code": "zeros(3)",
+        "explanation": "Creates the zero vector [0, 0, 0]."
+      },
+      {
+        "code": "zeros(2, 3)",
+        "explanation": "Creates a 2×3 zero matrix."
+      }
     ],
-    "related": ["identity", "linspace"]
+    "related": [
+      "identity",
+      "linearSpaced"
+    ]
   },
   {
     "name": "dot",
@@ -165,13 +343,31 @@
     "description": "Evaluates the inner product ∑ u_i * v_i for two equal-length vectors.",
     "returns": "Scalar symbolic expression.",
     "parameters": [
-      { "name": "u", "kind": "positional", "required": true, "type": "vector", "description": "First vector." },
-      { "name": "v", "kind": "positional", "required": true, "type": "vector", "description": "Second vector of the same length." }
+      {
+        "name": "u",
+        "kind": "positional",
+        "required": true,
+        "type": "vector",
+        "description": "First vector."
+      },
+      {
+        "name": "v",
+        "kind": "positional",
+        "required": true,
+        "type": "vector",
+        "description": "Second vector of the same length."
+      }
     ],
     "examples": [
-      { "code": "dot([1, 2, 3], [4, 5, 6])", "explanation": "Returns 1*4 + 2*5 + 3*6 = 32." }
+      {
+        "code": "dot([1, 2, 3], [4, 5, 6])",
+        "explanation": "Returns 1*4 + 2*5 + 3*6 = 32."
+      }
     ],
-    "related": ["cross", "norm"]
+    "related": [
+      "cross",
+      "norm"
+    ]
   },
   {
     "name": "cross",
@@ -179,13 +375,32 @@
     "description": "Returns the vector u × v orthogonal to both 3D input vectors with magnitude |u||v|sin(θ).",
     "returns": "3-element symbolic `Vector`.",
     "parameters": [
-      { "name": "u", "kind": "positional", "required": true, "type": "vector", "description": "First 3D vector." },
-      { "name": "v", "kind": "positional", "required": true, "type": "vector", "description": "Second 3D vector." }
+      {
+        "name": "u",
+        "kind": "positional",
+        "required": true,
+        "type": "vector",
+        "description": "First 3D vector."
+      },
+      {
+        "name": "v",
+        "kind": "positional",
+        "required": true,
+        "type": "vector",
+        "description": "Second 3D vector."
+      }
     ],
     "examples": [
-      { "code": "cross([1, 0, 0], [0, 1, 0])", "explanation": "Returns the unit z-vector [0, 0, 1]." }
+      {
+        "code": "cross([1, 0, 0], [0, 1, 0])",
+        "explanation": "Returns the unit z-vector [0, 0, 1]."
+      }
     ],
-    "related": ["dot", "norm", "curl"]
+    "related": [
+      "dot",
+      "norm",
+      "curl"
+    ]
   },
   {
     "name": "norm",
@@ -193,14 +408,37 @@
     "description": "Computes (∑ |v_i|^p)^(1/p), returning exact symbolic radicals for p = 2 and exact sums for p = 1.",
     "returns": "Non-negative scalar expression.",
     "parameters": [
-      { "name": "v", "kind": "positional", "required": true, "type": "vector", "description": "Input vector." },
-      { "name": "p", "kind": "named", "required": false, "type": "number", "default": "2", "description": "Norm order p > 0 (default 2 = Euclidean norm, 1 = Manhattan norm)." }
+      {
+        "name": "vector",
+        "kind": "positional",
+        "required": true,
+        "type": "vector",
+        "description": "Input vector."
+      },
+      {
+        "name": "p",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "default": "2",
+        "description": "Norm order p > 0 (default 2 = Euclidean norm, 1 = Manhattan norm)."
+      }
     ],
     "examples": [
-      { "code": "norm([3, 4])", "explanation": "Computes the exact Euclidean norm 5." },
-      { "code": "norm([1, -2, 3], p: 1)", "explanation": "Computes the L1 Manhattan norm 6." }
+      {
+        "code": "norm([3, 4])",
+        "explanation": "Computes the exact Euclidean norm 5."
+      },
+      {
+        "code": "norm([1, -2, 3], p: 1)",
+        "explanation": "Computes the L1 Manhattan norm 6."
+      }
     ],
-    "related": ["dot", "abs", "cond"]
+    "related": [
+      "dot",
+      "abs",
+      "conditionNumber"
+    ]
   },
   {
     "name": "svd",
@@ -208,12 +446,26 @@
     "description": "Factorizes an m×n numeric matrix A = U * diag(s) * Vᵀ using LAPACK/divide-and-conquer economy SVD.",
     "returns": "Three-element list `[U, s, Vt]`.",
     "parameters": [
-      { "name": "matrix", "kind": "positional", "required": true, "type": "matrix", "description": "Real numeric m×n matrix." }
+      {
+        "name": "matrix",
+        "kind": "positional",
+        "required": true,
+        "type": "matrix",
+        "description": "Real numeric m×n matrix."
+      }
     ],
     "examples": [
-      { "code": "svd([[1, 2], [3, 4]])", "explanation": "Returns orthogonal U, singular value vector s, and Vᵀ." }
+      {
+        "code": "svd([[1, 2], [3, 4]])",
+        "explanation": "Returns orthogonal U, singular value vector s, and Vᵀ."
+      }
     ],
-    "related": ["qr", "lu", "pinv", "cond"]
+    "related": [
+      "qr",
+      "lu",
+      "pseudoinverse",
+      "conditionNumber"
+    ]
   },
   {
     "name": "qr",
@@ -221,12 +473,25 @@
     "description": "Decomposes a real numeric matrix A = Q * R into an orthogonal matrix Q and upper-triangular matrix R.",
     "returns": "Two-element list `[Q, R]`.",
     "parameters": [
-      { "name": "matrix", "kind": "positional", "required": true, "type": "matrix", "description": "Real numeric matrix." }
+      {
+        "name": "matrix",
+        "kind": "positional",
+        "required": true,
+        "type": "matrix",
+        "description": "Real numeric matrix."
+      }
     ],
     "examples": [
-      { "code": "qr([[1, 2], [3, 4]])", "explanation": "Returns orthogonal Q and upper-triangular R." }
+      {
+        "code": "qr([[1, 2], [3, 4]])",
+        "explanation": "Returns orthogonal Q and upper-triangular R."
+      }
     ],
-    "related": ["svd", "lu", "cholesky"]
+    "related": [
+      "svd",
+      "lu",
+      "cholesky"
+    ]
   },
   {
     "name": "lu",
@@ -234,12 +499,26 @@
     "description": "Factorizes a real matrix with partial pivoting into unit lower-triangular L, upper-triangular U, and permutation matrix P.",
     "returns": "Three-element list `[L, U, P]`.",
     "parameters": [
-      { "name": "matrix", "kind": "positional", "required": true, "type": "matrix", "description": "Real numeric matrix." }
+      {
+        "name": "matrix",
+        "kind": "positional",
+        "required": true,
+        "type": "matrix",
+        "description": "Real numeric matrix."
+      }
     ],
     "examples": [
-      { "code": "lu([[2, 1], [4, 3]])", "explanation": "Computes L, U, and permutation P satisfying P*A = L*U." }
+      {
+        "code": "lu([[2, 1], [4, 3]])",
+        "explanation": "Computes L, U, and permutation P satisfying P*A = L*U."
+      }
     ],
-    "related": ["qr", "cholesky", "svd", "rref"]
+    "related": [
+      "qr",
+      "cholesky",
+      "svd",
+      "rref"
+    ]
   },
   {
     "name": "cholesky",
@@ -247,38 +526,77 @@
     "description": "Factorizes a symmetric positive-definite matrix A = L * Lᵀ into its lower-triangular Cholesky factor L.",
     "returns": "Lower-triangular `Matrix` L.",
     "parameters": [
-      { "name": "matrix", "kind": "positional", "required": true, "type": "matrix", "description": "Symmetric positive-definite real matrix." }
+      {
+        "name": "matrix",
+        "kind": "positional",
+        "required": true,
+        "type": "matrix",
+        "description": "Symmetric positive-definite real matrix."
+      }
     ],
     "examples": [
-      { "code": "cholesky([[4, 2], [2, 3]])", "explanation": "Computes lower-triangular L such that L * transpose(L) = A." }
+      {
+        "code": "cholesky([[4, 2], [2, 3]])",
+        "explanation": "Computes lower-triangular L such that L * transpose(L) = A."
+      }
     ],
-    "related": ["lu", "qr", "sqrtm"]
+    "related": [
+      "lu",
+      "qr",
+      "sqrtm"
+    ]
   },
   {
-    "name": "pinv",
+    "name": "pseudoinverse",
     "summary": "Computes the Moore-Penrose pseudoinverse of a numeric matrix.",
     "description": "Computes A⁺ via SVD, providing minimum-norm least-squares inverses for rectangular or rank-deficient matrices.",
     "returns": "Pseudoinverse `Matrix` A⁺.",
     "parameters": [
-      { "name": "matrix", "kind": "positional", "required": true, "type": "matrix", "description": "Real numeric matrix of any shape." }
+      {
+        "name": "matrix",
+        "kind": "positional",
+        "required": true,
+        "type": "matrix",
+        "description": "Real numeric matrix of any shape."
+      }
     ],
     "examples": [
-      { "code": "pinv([[1, 2], [3, 4], [5, 6]])", "explanation": "Computes the 2×3 Moore-Penrose pseudoinverse." }
+      {
+        "code": "pseudoinverse([[1, 2], [3, 4], [5, 6]])",
+        "explanation": "Computes the 2×3 Moore-Penrose pseudoinverse."
+      }
     ],
-    "related": ["inv", "svd", "ols"]
+    "related": [
+      "inverse",
+      "svd",
+      "linearRegression"
+    ]
   },
   {
-    "name": "cond",
+    "name": "conditionNumber",
     "summary": "Computes the 2-norm condition number of a numeric matrix.",
     "description": "Returns σ_max / σ_min, measuring sensitivity of linear solves A*x = b to numerical perturbations.",
     "returns": "Floating-point `RealNumber` condition number >= 1.",
     "parameters": [
-      { "name": "matrix", "kind": "positional", "required": true, "type": "matrix", "description": "Real numeric matrix." }
+      {
+        "name": "matrix",
+        "kind": "positional",
+        "required": true,
+        "type": "matrix",
+        "description": "Real numeric matrix."
+      }
     ],
     "examples": [
-      { "code": "cond([[1, 2], [3, 4]])", "explanation": "Returns the spectral condition number (~14.933)." }
+      {
+        "code": "conditionNumber([[1, 2], [3, 4]])",
+        "explanation": "Returns the spectral condition number (~14.933)."
+      }
     ],
-    "related": ["svd", "norm", "inv"]
+    "related": [
+      "svd",
+      "norm",
+      "inverse"
+    ]
   },
   {
     "name": "expm",
@@ -286,12 +604,25 @@
     "description": "Evaluates e^A = ∑ A^k / k! numerically via Padé approximation with scaling and squaring, solving linear ODE systems x' = A*x.",
     "returns": "Numeric `Matrix` exp(A).",
     "parameters": [
-      { "name": "matrix", "kind": "positional", "required": true, "type": "matrix", "description": "Square real numeric matrix." }
+      {
+        "name": "matrix",
+        "kind": "positional",
+        "required": true,
+        "type": "matrix",
+        "description": "Square real numeric matrix."
+      }
     ],
     "examples": [
-      { "code": "expm([[0, 1], [-1, 0]])", "explanation": "Produces the 2D rotation matrix by 1 radian." }
+      {
+        "code": "expm([[0, 1], [-1, 0]])",
+        "explanation": "Produces the 2D rotation matrix by 1 radian."
+      }
     ],
-    "related": ["logm", "sqrtm", "exp"]
+    "related": [
+      "logm",
+      "sqrtm",
+      "exp"
+    ]
   },
   {
     "name": "sqrtm",
@@ -299,12 +630,25 @@
     "description": "Finds the unique matrix X with eigenvalues in the open right half-plane satisfying X^2 = A.",
     "returns": "Numeric `Matrix` sqrt(A).",
     "parameters": [
-      { "name": "matrix", "kind": "positional", "required": true, "type": "matrix", "description": "Square real numeric matrix without non-positive real eigenvalues." }
+      {
+        "name": "matrix",
+        "kind": "positional",
+        "required": true,
+        "type": "matrix",
+        "description": "Square real numeric matrix without non-positive real eigenvalues."
+      }
     ],
     "examples": [
-      { "code": "sqrtm([[4, 0], [0, 9]])", "explanation": "Returns the diagonal square root [[2, 0], [0, 3]]." }
+      {
+        "code": "sqrtm([[4, 0], [0, 9]])",
+        "explanation": "Returns the diagonal square root [[2, 0], [0, 3]]."
+      }
     ],
-    "related": ["expm", "logm", "cholesky"]
+    "related": [
+      "expm",
+      "logm",
+      "cholesky"
+    ]
   },
   {
     "name": "logm",
@@ -312,11 +656,24 @@
     "description": "Computes the matrix X whose exponential is A (inverse of expm) with eigenvalue imaginary parts in (-pi, pi].",
     "returns": "Numeric `Matrix` log(A).",
     "parameters": [
-      { "name": "matrix", "kind": "positional", "required": true, "type": "matrix", "description": "Square real numeric matrix without non-positive real eigenvalues." }
+      {
+        "name": "matrix",
+        "kind": "positional",
+        "required": true,
+        "type": "matrix",
+        "description": "Square real numeric matrix without non-positive real eigenvalues."
+      }
     ],
     "examples": [
-      { "code": "logm([[1, 0], [0, e]])", "explanation": "Returns [[0, 0], [0, 1]]." }
+      {
+        "code": "logm([[1, 0], [0, e]])",
+        "explanation": "Returns [[0, 0], [0, 1]]."
+      }
     ],
-    "related": ["expm", "sqrtm", "ln"]
+    "related": [
+      "expm",
+      "sqrtm",
+      "ln"
+    ]
   }
 ]

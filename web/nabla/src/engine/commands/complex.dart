@@ -4,6 +4,7 @@ import '../../language/signature.dart';
 import '../../model/value.dart';
 import '../commands.dart';
 
+/// Complex number decomposition and polar/rectangular conversion commands.
 final List<Command> complexCommands = [
   Command(
     name: 're',
@@ -54,11 +55,12 @@ final List<Command> complexCommands = [
     ),
   ),
   Command(
-    name: 'polar',
+    name: 'polarCoordinates',
     category: CommandCategory.complex,
     signature: _complexZSignature,
-    doc: 'Converts a complex expression into polar form [r, theta].',
-    examples: ['polar(1 + i)'],
+    doc:
+        'Converts a complex expression into polar coordinates [radius, angle].',
+    examples: ['polarCoordinates(1 + i)'],
     run: (args, ctx) {
       final z = args.expr('z');
       final r = Fn.abs(z).simplify(assumptions: ctx.assumptions);
@@ -67,36 +69,39 @@ final List<Command> complexCommands = [
     },
   ),
   Command(
-    name: 'rect',
+    name: 'fromPolar',
     category: CommandCategory.complex,
     signature: const FunctionSignature(
-      positional: [ParamSpec.positional('r'), ParamSpec.positional('theta')],
+      positional: [
+        ParamSpec.positional('radius'),
+        ParamSpec.positional('angle'),
+      ],
     ),
-    doc: 'Converts polar coordinates (r, theta) to rectangular form a + b*i.',
-    examples: ['rect(sqrt(2), pi/4)'],
+    doc: 'Converts polar coordinates (radius, angle) to rectangular form a + b*i.',
+    examples: ['fromPolar(sqrt(2), pi/4)'],
     run: (args, ctx) {
-      final r = args.expr('r');
-      final theta = args.expr('theta');
+      final r = args.expr('radius');
+      final theta = args.expr('angle');
       final expr = r * (Fn.cos(theta) + ComplexNumber.i * Fn.sin(theta));
       return ExprValue(expr.simplify(assumptions: ctx.assumptions));
     },
   ),
   Command(
-    name: 'torect',
+    name: 'toRectangular',
     category: CommandCategory.complex,
     signature: _complexZSignature,
     doc: 'Rewrites a complex expression into rectangular form a + b*i.',
-    examples: ['torect(exp(i*pi/4))', 'torect((1 + i)^3)'],
+    examples: ['toRectangular(exp(i*pi/4))', 'toRectangular((1 + i)^3)'],
     preserveForm: true,
     run: (args, ctx) =>
         ExprValue(args.expr('z').toRectangular(assumptions: ctx.assumptions)),
   ),
   Command(
-    name: 'topolar',
+    name: 'toPolar',
     category: CommandCategory.complex,
     signature: _complexZSignature,
     doc: 'Rewrites a complex expression into polar exponential form r * exp(i * theta).',
-    examples: ['topolar(1 + i)', 'topolar(3 + 4*i)'],
+    examples: ['toPolar(1 + i)', 'toPolar(3 + 4*i)'],
     preserveForm: true,
     run: (args, ctx) =>
         ExprValue(args.expr('z').toPolar(assumptions: ctx.assumptions)),

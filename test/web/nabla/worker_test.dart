@@ -15,7 +15,7 @@ void main() {
 
       final r1 = dispatcher.handle({
         'id': 1,
-        'type': 'evalCell',
+        'type': 'evaluateCell',
         'source': 'a := 3',
       });
       check(r1['ok']).equals(true);
@@ -23,7 +23,7 @@ void main() {
 
       final r2 = dispatcher.handle({
         'id': 2,
-        'type': 'evalCell',
+        'type': 'evaluateCell',
         'source': 'a^2 + 1',
       });
       check(r2['ok']).equals(true);
@@ -33,7 +33,7 @@ void main() {
       // Update cell 1 -> cell 2 updates automatically without going stale
       dispatcher.handle({
         'id': 3,
-        'type': 'evalCell',
+        'type': 'evaluateCell',
         'uid': uid1,
         'source': 'a := 4',
       });
@@ -62,19 +62,19 @@ void main() {
       // Add plot with unbound variable BEFORE defining variable -> error, sibling intact
       final pRes = dispatcher.handle({
         'id': 1,
-        'type': 'evalCell',
+        'type': 'evaluateCell',
         'source': 'plot(a * sin(x) + b, x, x: -pi..pi)',
       });
       final plotUid = pRes['evaluatedUid']! as String;
       check(dispatcher.document.mathCellById(1)?.value).isA<ErrorValue>();
 
-      dispatcher.handle({'id': 2, 'type': 'evalCell', 'source': '1 + 1'});
+      dispatcher.handle({'id': 2, 'type': 'evaluateCell', 'source': '1 + 1'});
       check(dispatcher.document.mathCellById(2)?.value.toString()).equals('2');
 
       // Insert interactive controls above plot -> plot automatically recovers
       final cRes = dispatcher.handle({
         'id': 3,
-        'type': 'evalCell',
+        'type': 'evaluateCell',
         'index': 0,
         'source': "a := slider(-1..1, default: 0, label: 'value a');\nb := input(pi, label: 'value: b');",
       });
@@ -113,28 +113,28 @@ void main() {
       final topUid =
           dispatcher.handle({
                 'id': 7,
-                'type': 'evalCell',
+                'type': 'evaluateCell',
                 'source': 'x0 := 2',
               })['evaluatedUid']!
               as String;
       final d1 =
           dispatcher.handle({
                 'id': 8,
-                'type': 'evalCell',
+                'type': 'evaluateCell',
                 'source': 'x1 := x0 + 1',
               })['evaluatedUid']!
               as String;
       final d2 =
           dispatcher.handle({
                 'id': 9,
-                'type': 'evalCell',
+                'type': 'evaluateCell',
                 'source': 'x2 := x0 * 3',
               })['evaluatedUid']!
               as String;
       final d3 =
           dispatcher.handle({
                 'id': 10,
-                'type': 'evalCell',
+                'type': 'evaluateCell',
                 'source': 'x1 + x2',
               })['evaluatedUid']!
               as String;
@@ -142,7 +142,7 @@ void main() {
           .equals('9');
       dispatcher.handle({
         'id': 11,
-        'type': 'evalCell',
+        'type': 'evaluateCell',
         'uid': topUid,
         'source': 'x0 := 5',
       });
@@ -157,14 +157,14 @@ void main() {
       final cyc1 =
           dispatcher.handle({
                 'id': 12,
-                'type': 'evalCell',
+                'type': 'evaluateCell',
                 'source': 'p0 := q0 + 1',
               })['evaluatedUid']!
               as String;
       final cyc2 =
           dispatcher.handle({
                 'id': 13,
-                'type': 'evalCell',
+                'type': 'evaluateCell',
                 'source': 'q0 := p0 + 1',
               })['evaluatedUid']!
               as String;
@@ -190,15 +190,15 @@ void main() {
 
     test('recomputes shadowed definitions when cells are moved', () {
       final dispatcher = WorkerDispatcher();
-      dispatcher.handle({'id': 1, 'type': 'evalCell', 'source': 'a := 1'});
+      dispatcher.handle({'id': 1, 'type': 'evaluateCell', 'source': 'a := 1'});
       final c2 =
           dispatcher.handle({
                 'id': 2,
-                'type': 'evalCell',
+                'type': 'evaluateCell',
                 'source': 'a := 2',
               })['evaluatedUid']!
               as String;
-      dispatcher.handle({'id': 3, 'type': 'evalCell', 'source': 'a + 10'});
+      dispatcher.handle({'id': 3, 'type': 'evaluateCell', 'source': 'a + 10'});
       check(dispatcher.document.mathCellById(3)?.value.toString()).equals('12');
 
       // Moving `a := 2` above `a := 1` makes `a := 1` the nearest preceding def
@@ -215,7 +215,11 @@ void main() {
       'marks cells stale only for evaluation-affecting settings changes',
       () {
         final dispatcher = WorkerDispatcher();
-        dispatcher.handle({'id': 1, 'type': 'evalCell', 'source': 'sqrt(x^2)'});
+        dispatcher.handle({
+          'id': 1,
+          'type': 'evaluateCell',
+          'source': 'sqrt(x^2)',
+        });
         dispatcher.handle({
           'id': 2,
           'type': 'insertMarkdown',
@@ -263,20 +267,20 @@ void main() {
         final togUid =
             dispatcher.handle({
                   'id': 1,
-                  'type': 'evalCell',
+                  'type': 'evaluateCell',
                   'source': 'show := toggle(false)',
                 })['evaluatedUid']!
                 as String;
         final selUid =
             dispatcher.handle({
                   'id': 2,
-                  'type': 'evalCell',
+                  'type': 'evaluateCell',
                   'source': 'fn := select([sin(x), cos(x)])',
                 })['evaluatedUid']!
                 as String;
         dispatcher.handle({
           'id': 3,
-          'type': 'evalCell',
+          'type': 'evaluateCell',
           'source': 'diff(fn, x)',
         });
         check(dispatcher.document.mathCellById(3)?.value.toString())
@@ -318,7 +322,7 @@ void main() {
       final aUid =
           dispatcher.handle({
                 'id': 1,
-                'type': 'evalCell',
+                'type': 'evaluateCell',
                 'source': 'k := 3',
               })['evaluatedUid']!
               as String;
@@ -339,7 +343,7 @@ void main() {
       // Updating upstream cell refreshes cached interpolations automatically
       dispatcher.handle({
         'id': 3,
-        'type': 'evalCell',
+        'type': 'evaluateCell',
         'uid': aUid,
         'source': 'k := 10',
       });
@@ -368,19 +372,19 @@ void main() {
       final d = WorkerDispatcher();
       final rDom = d.handle({
         'id': 1,
-        'type': 'evalCell',
+        'type': 'evaluateCell',
         'source': "dom := select(['unknown', 'positive'], default: 0)",
       });
       final domUid = rDom['evaluatedUid']! as String;
       final rAssume = d.handle({
         'id': 2,
-        'type': 'evalCell',
+        'type': 'evaluateCell',
         'source': 'assume(x, dom)',
       });
       final assumeUid = rAssume['evaluatedUid']! as String;
       final rExpr = d.handle({
         'id': 3,
-        'type': 'evalCell',
+        'type': 'evaluateCell',
         'source': 'y := sqrt(x^2)',
       });
       final exprUid = rExpr['evaluatedUid']! as String;
@@ -397,7 +401,7 @@ void main() {
         'key': 'dom',
         'value': 1,
       });
-      check(d.document.env.settings.variableAssumptions['x'])
+      check(d.document.environment.settings.variableAssumptions['x'])
           .equals(VariableAssumption.positive);
       check(
         (d.document.cellByUid(exprUid)! as MathCell).value?.toCanonicalText(),
@@ -405,8 +409,9 @@ void main() {
 
       // Deleting the assume cell cleans up the variable assumption and recomputes
       d.handle({'id': 5, 'type': 'deleteCell', 'uid': assumeUid});
-      check(d.document.env.settings.variableAssumptions.containsKey('x'))
-          .isFalse;
+      check(
+        d.document.environment.settings.variableAssumptions.containsKey('x'),
+      ).isFalse;
       check(
         (d.document.cellByUid(exprUid)! as MathCell).value?.toCanonicalText(),
       ).equals('sqrt(x ^ 2)');
@@ -416,11 +421,11 @@ void main() {
       final d = WorkerDispatcher();
       final rA = d.handle({
         'id': 1,
-        'type': 'evalCell',
+        'type': 'evaluateCell',
         'source': 'a := slider(1..10, default: 2, step: 1)',
       });
       final aUid = rA['evaluatedUid']! as String;
-      d.handle({'id': 2, 'type': 'evalCell', 'source': 'b := 5'});
+      d.handle({'id': 2, 'type': 'evaluateCell', 'source': 'b := 5'});
       final rMdA = d.handle({
         'id': 3,
         'type': 'insertMarkdown',
@@ -455,13 +460,13 @@ void main() {
       final d = WorkerDispatcher();
       final rCtrl = d.handle({
         'id': 1,
-        'type': 'evalCell',
+        'type': 'evaluateCell',
         'source': 'lo := slider(0..5, default: 1, step: 1)\nhi := slider(lo..10, default: 6, step: 1)',
       });
       final ctrlUid = rCtrl['evaluatedUid']! as String;
       final rOut = d.handle({
         'id': 2,
-        'type': 'evalCell',
+        'type': 'evaluateCell',
         'source': 'span := hi - lo',
       });
       final outUid = rOut['evaluatedUid']! as String;
@@ -495,21 +500,29 @@ void main() {
       final d = WorkerDispatcher();
       final rNeg = d.handle({
         'id': 1,
-        'type': 'evalCell',
+        'type': 'evaluateCell',
         'source': "assume(x, 'negative')",
       });
       final negUid = rNeg['evaluatedUid']! as String;
-      final rAbs = d.handle({'id': 2, 'type': 'evalCell', 'source': 'abs(x)'});
+      final rAbs = d.handle({
+        'id': 2,
+        'type': 'evaluateCell',
+        'source': 'abs(x)',
+      });
       final absUid = rAbs['evaluatedUid']! as String;
       check(
         (d.document.cellByUid(absUid)! as MathCell).value?.toCanonicalText(),
       ).equals('-x');
 
       // Even / odd parity assumptions
-      d.handle({'id': 3, 'type': 'evalCell', 'source': "assume(n, 'even')"});
+      d.handle({
+        'id': 3,
+        'type': 'evaluateCell',
+        'source': "assume(n, 'even')",
+      });
       final rParity = d.handle({
         'id': 4,
-        'type': 'evalCell',
+        'type': 'evaluateCell',
         'source': '(-1)^n',
       });
       check(
@@ -521,14 +534,14 @@ void main() {
       // Relational assumption + cleanup on delete
       final rRel = d.handle({
         'id': 5,
-        'type': 'evalCell',
+        'type': 'evaluateCell',
         'source': 'assume(y > 2)',
       });
       final relUid = rRel['evaluatedUid']! as String;
-      check(d.document.env.settings.assumedRelations.length).equals(1);
+      check(d.document.environment.settings.assumedRelations.length).equals(1);
       final rRelExpr = d.handle({
         'id': 6,
-        'type': 'evalCell',
+        'type': 'evaluateCell',
         'source': 'abs(y - 2)',
       });
       final relExprUid = rRelExpr['evaluatedUid']! as String;
@@ -539,7 +552,7 @@ void main() {
 
       // Deleting relational assume cell cleans it up and recomputes
       d.handle({'id': 7, 'type': 'deleteCell', 'uid': relUid});
-      check(d.document.env.settings.assumedRelations).isEmpty;
+      check(d.document.environment.settings.assumedRelations).isEmpty;
       check(
         (d.document.cellByUid(relExprUid)! as MathCell).value
             ?.toCanonicalText(),
@@ -548,7 +561,7 @@ void main() {
       // Editing negative assumption to nonNegative updates abs(x) -> x
       d.handle({
         'id': 8,
-        'type': 'evalCell',
+        'type': 'evaluateCell',
         'uid': negUid,
         'source': "assume(x, 'nonNegative')",
       });
@@ -610,13 +623,13 @@ Summary: {{b}}
         (mirror.cells[3] as MarkdownCell).interpolatedValues['b']
             ?.toCanonicalText(),
       ).equals('10');
-      check(mirror.env.variables['unrelated']).isNotNull();
-      check(mirror.env.variables['b']?.toCanonicalText()).equals('10');
+      check(mirror.environment.variables['unrelated']).isNotNull();
+      check(mirror.environment.variables['b']?.toCanonicalText()).equals('10');
 
       // Inserting a new cell includes cellOrder in delta
       final ins = d.handle({
         'id': 3,
-        'type': 'evalCell',
+        'type': 'evaluateCell',
         'source': 'b + 1',
         'index': 2,
       });
@@ -686,11 +699,15 @@ z := y * 4
       'converts MathCell referenced via r[id] and propagates to dependents',
       () {
         final d = WorkerDispatcher();
-        final r1 = d.handle({'id': 1, 'type': 'evalCell', 'source': '2 + 3'});
+        final r1 = d.handle({
+          'id': 1,
+          'type': 'evaluateCell',
+          'source': '2 + 3',
+        });
         final uid1 = r1['evaluatedUid']! as String;
         final r2 = d.handle({
           'id': 2,
-          'type': 'evalCell',
+          'type': 'evaluateCell',
           'source': 'r[1] * 10',
         });
         final uid2 = r2['evaluatedUid']! as String;
@@ -710,22 +727,22 @@ z := y * 4
       d.handle({
         'id': 1,
         'type': 'updateSettings',
-        'settings': d.document.env.settings
+        'settings': d.document.environment.settings
             .copyWith(assumedRelations: [Expr.parse('y > 0') as Relational])
             .toJson(),
       });
       final addRes = d.handle({
         'id': 2,
-        'type': 'evalCell',
+        'type': 'evaluateCell',
         'source': 'assume(x > 2)',
       });
       final uid = addRes['evaluatedUid']! as String;
-      check(d.document.env.settings.assumedRelations.length).equals(2);
+      check(d.document.environment.settings.assumedRelations.length).equals(2);
 
       // Removing the cell-owned relation leaves the settings-owned `y > 0` intact.
       d.handle({'id': 3, 'type': 'deleteCell', 'uid': uid});
-      check(d.document.env.settings.assumedRelations.length).equals(1);
-      check(d.document.env.settings.assumedRelations.single.toString())
+      check(d.document.environment.settings.assumedRelations.length).equals(1);
+      check(d.document.environment.settings.assumedRelations.single.toString())
           .equals('y > 0');
     });
 
@@ -773,7 +790,8 @@ kept := input(1 + unrelated, label: 'Kept')
         'key': 'f',
         'value': 'x^2',
       });
-      check(d.document.env.variables['f']?.toCanonicalText()).equals('x ^ 2');
+      check(d.document.environment.variables['f']?.toCanonicalText())
+          .equals('x ^ 2');
       d.handle({
         'id': 3,
         'type': 'updateControl',
@@ -784,7 +802,8 @@ kept := input(1 + unrelated, label: 'Kept')
       final fCtrl =
           (d.document.cellByUid(fUid)! as MathCell).value! as InputValue;
       check(fCtrl.source).equals('cos(x)');
-      check(d.document.env.variables['f']?.toCanonicalText()).equals('cos(x)');
+      check(d.document.environment.variables['f']?.toCanonicalText())
+          .equals('cos(x)');
 
       // Even with identical slider label 'Value', changed default/bounds reset override.
       d.handle({
@@ -794,7 +813,8 @@ kept := input(1 + unrelated, label: 'Kept')
         'key': 'p1',
         'value': 8.0,
       });
-      check(d.document.env.variables['p1']?.toCanonicalText()).equals('8');
+      check(d.document.environment.variables['p1']?.toCanonicalText())
+          .equals('8');
       d.handle({
         'id': 5,
         'type': 'updateControl',
@@ -802,7 +822,8 @@ kept := input(1 + unrelated, label: 'Kept')
         'key': 'fam',
         'value': 1,
       });
-      check(d.document.env.variables['p1']?.toCanonicalText()).equals('2');
+      check(d.document.environment.variables['p1']?.toCanonicalText())
+          .equals('2');
 
       // Changing an unrelated control leaves `kept` override intact.
       final keptUid = d.document.cells[5].uid;
@@ -820,7 +841,8 @@ kept := input(1 + unrelated, label: 'Kept')
         'key': 'fam',
         'value': 0,
       });
-      check(d.document.env.variables['kept']?.toCanonicalText()).equals('99');
+      check(d.document.environment.variables['kept']?.toCanonicalText())
+          .equals('99');
     });
 
     test('resets same-cell, transitive, and identical-default dependent controls when upstream control changes', () {
@@ -850,13 +872,13 @@ tOut := input(cfg, label: 'tOut')
 ```
 
 ```math
-fam := select(['laplace', 'logistic'], default: 0)
+fam := select(['laplaceTransform', 'logistic'], default: 0)
 ```
 
 ```math
 p1 := match(
   fam,
-  'laplace', slider(-10..10, default: 0, label: 'Location'),
+  'laplaceTransform', slider(-10..10, default: 0, label: 'Location'),
   'logistic', slider(-10..10, default: 0, label: 'Location'),
   0
 )
@@ -892,10 +914,12 @@ p1 := match(
         'key': 'dom',
         'value': 2,
       });
-      check(d.document.env.variables['f']?.toCanonicalText()).equals('x ^ 3');
-      check(d.document.env.variables['dom']?.toCanonicalText())
+      check(d.document.environment.variables['f']?.toCanonicalText())
+          .equals('x ^ 3');
+      check(d.document.environment.variables['dom']?.toCanonicalText())
           .equals("'even'");
-      check(d.document.env.variables['x0']?.toCanonicalText()).equals('9');
+      check(d.document.environment.variables['x0']?.toCanonicalText())
+          .equals('9');
 
       // Editing f preserves dom override.
       d.handle({
@@ -905,9 +929,10 @@ p1 := match(
         'key': 'f',
         'value': 'x^4',
       });
-      check(d.document.env.variables['dom']?.toCanonicalText())
+      check(d.document.environment.variables['dom']?.toCanonicalText())
           .equals("'even'");
-      check(d.document.env.variables['x0']?.toCanonicalText()).equals('9');
+      check(d.document.environment.variables['x0']?.toCanonicalText())
+          .equals('9');
 
       // Changing preset overrides BOTH same-cell dependents (f, dom) and
       // downstream dependent (x0), including when the new default is 'unknown'.
@@ -918,10 +943,12 @@ p1 := match(
         'key': 'preset',
         'value': 2,
       });
-      check(d.document.env.variables['f']?.toCanonicalText()).equals('gamma');
-      check(d.document.env.variables['dom']?.toCanonicalText())
+      check(d.document.environment.variables['f']?.toCanonicalText())
+          .equals('gamma');
+      check(d.document.environment.variables['dom']?.toCanonicalText())
           .equals("'unknown'");
-      check(d.document.env.variables['x0']?.toCanonicalText()).equals('0');
+      check(d.document.environment.variables['x0']?.toCanonicalText())
+          .equals('0');
       final cell1 = d.document.cellByUid(cell1Uid)! as MathCell;
       check(cell1.controlValues.containsKey('f')).isFalse;
       check(cell1.controlValues.containsKey('dom')).isFalse;
@@ -936,7 +963,8 @@ p1 := match(
         'key': 'tOut',
         'value': 'z',
       });
-      check(d.document.env.variables['tOut']?.toCanonicalText()).equals('z');
+      check(d.document.environment.variables['tOut']?.toCanonicalText())
+          .equals('z');
       d.handle({
         'id': 8,
         'type': 'updateControl',
@@ -944,7 +972,8 @@ p1 := match(
         'key': 'tSrc',
         'value': 1,
       });
-      check(d.document.env.variables['tOut']?.toCanonicalText()).equals('y');
+      check(d.document.environment.variables['tOut']?.toCanonicalText())
+          .equals('y');
 
       // Cross-cell slider with identical bounds/default/label still resets on
       // upstream selector change.
@@ -955,7 +984,8 @@ p1 := match(
         'key': 'p1',
         'value': 6.0,
       });
-      check(d.document.env.variables['p1']?.toCanonicalText()).equals('6');
+      check(d.document.environment.variables['p1']?.toCanonicalText())
+          .equals('6');
       d.handle({
         'id': 10,
         'type': 'updateControl',
@@ -963,7 +993,8 @@ p1 := match(
         'key': 'fam',
         'value': 1,
       });
-      check(d.document.env.variables['p1']?.toCanonicalText()).equals('0');
+      check(d.document.environment.variables['p1']?.toCanonicalText())
+          .equals('0');
       final p1Cell = d.document.cellByUid(p1Uid)! as MathCell;
       check(p1Cell.controlValues.containsKey('p1')).isFalse;
     });
@@ -974,7 +1005,7 @@ p1 := match(
         final d = WorkerDispatcher();
         final res = d.handle({
           'id': 1,
-          'type': 'evalCell',
+          'type': 'evaluateCell',
           'source': 'x := 42',
         });
         final uid =
@@ -1013,11 +1044,11 @@ p1 := match(
       },
     );
 
-    test('evalCell preserves hideCode/hideOutput/pinned flags on newly inserted cells', () {
+    test('evaluateCell preserves hideCode/hideOutput/pinned flags on newly inserted cells', () {
       final d = WorkerDispatcher();
       final res = d.handle({
         'id': 1,
-        'type': 'evalCell',
+        'type': 'evaluateCell',
         'source': 'k := 7',
         'hideCode': true,
         'hideOutput': true,
@@ -1096,19 +1127,99 @@ autoSimplify: false
 ```
 ''',
       });
-      check(d.document.env.settings.domain).equals(VariableDomain.positive);
-      check(d.document.env.settings.digits).equals(5);
-      check(d.document.env.settings.complexDisplay)
+      check(d.document.environment.settings.domain)
+          .equals(VariableDomain.positive);
+      check(d.document.environment.settings.digits).equals(5);
+      check(d.document.environment.settings.complexDisplay)
           .equals(ComplexDisplayMode.polar);
-      check(d.document.env.settings.timeoutMs).equals(15000);
-      check(d.document.env.settings.autoSimplify).isFalse;
+      check(d.document.environment.settings.timeoutMs).equals(15000);
+      check(d.document.environment.settings.autoSimplify).isFalse;
 
       d.handle({
         'id': 2,
         'type': 'importMarkdown',
         'markdown': '```math\n2 + 3\n```',
       });
-      check(d.document.env.settings).equals(const NotebookSettings());
+      check(d.document.environment.settings).equals(const NotebookSettings());
+    });
+
+    test('handles clearSession, loadSnapshot, convertCell, moveCell assumptions, and error requests', () {
+      final d = WorkerDispatcher();
+      d.handle({'id': 1, 'type': 'evaluateCell', 'source': 'a := 5'});
+      final uid1 = d.document.cells.last.uid;
+      d.handle({'id': 2, 'type': 'evaluateCell', 'source': 'f(t) := t + 1'});
+      d.handle({
+        'id': 3,
+        'type': 'evaluateCell',
+        'source': "assume(x, 'positive')",
+      });
+      final uid3 = d.document.cells.last.uid;
+      d.handle({
+        'id': 4,
+        'type': 'evaluateCell',
+        'source': 'k := slider(0..10, default: 2)',
+      });
+      final uid4 = d.document.cells.last.uid;
+
+      // Move assumption cell and clear control override with null
+      d.handle({'id': 5, 'type': 'moveCell', 'uid': uid3, 'toIndex': 0});
+      d.handle({
+        'id': 6,
+        'type': 'updateControl',
+        'uid': uid4,
+        'key': 'k',
+        'value': 7.0,
+      });
+      d.handle({
+        'id': 7,
+        'type': 'updateControl',
+        'uid': uid4,
+        'key': 'k',
+        'value': null,
+      });
+      check(d.document.environment.variables['k'])
+          .equals(ExprValue(IntegerNumber.two));
+
+      // Convert math cell -> markdown -> math and delete definition cell
+      d.handle({'id': 8, 'type': 'convertCell', 'uid': uid1});
+      check(d.document.cellByUid(uid1)).isA<MarkdownCell>();
+      d.handle({'id': 9, 'type': 'convertCell', 'uid': uid1});
+      check(d.document.cellByUid(uid1)).isA<MathCell>();
+      d.handle({'id': 10, 'type': 'deleteCell', 'uid': uid1});
+      check(d.document.environment.variables.containsKey('a')).isFalse;
+
+      // loadSnapshot round-trip
+      final snap = d.document.toJson();
+      final loaded = d.handle({
+        'id': 11,
+        'type': 'loadSnapshot',
+        'snapshot': snap,
+      });
+      check(loaded['ok']).equals(true);
+
+      // clearSession clears environment
+      final cleared = d.handle({'id': 12, 'type': 'clearSession'});
+      check(cleared['ok']).equals(true);
+      check(d.document.environment.variables).isEmpty;
+
+      // Unknown request type and missing math cell uid return ok: false
+      final unknown = d.handle({'id': 13, 'type': 'bogusRequest'});
+      check(unknown['ok']).equals(false);
+      final missingUid = d.handle({
+        'id': 14,
+        'type': 'reevalCell',
+        'uid': 'nonexistent',
+      });
+      check(missingUid['ok']).equals(false);
+
+      // Frontmatter fallback on invalid mode/width
+      d.handle({
+        'id': 15,
+        'type': 'updateFrontmatter',
+        'mode': 'invalidMode',
+        'width': 'invalidWidth',
+      });
+      check(d.document.frontmatter.mode).equals(NotebookMode.notebook);
     });
   });
 }

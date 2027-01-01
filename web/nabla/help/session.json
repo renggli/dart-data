@@ -5,34 +5,60 @@
     "description": "Removes specific named symbols from the active notebook session environment so they revert to free symbolic variables.",
     "returns": "Informational summary of removed names.",
     "parameters": [
-      { "name": "names", "kind": "variadic", "required": false, "type": "symbol", "description": "One or more variable or function names to clear." }
+      {
+        "name": "names",
+        "kind": "variadic",
+        "required": false,
+        "type": "symbol",
+        "description": "One or more variable or function names to clear."
+      }
     ],
     "examples": [
-      { "code": "clear(a, b)", "explanation": "Unbinds variables or functions named a and b." }
+      {
+        "code": "clear(a, b)",
+        "explanation": "Unbinds variables or functions named a and b."
+      }
     ],
-    "related": ["clearall", "vars", "assume"]
+    "related": [
+      "clearAll",
+      "variables",
+      "assume"
+    ]
   },
   {
-    "name": "clearall",
+    "name": "clearAll",
     "summary": "Clears all variables, user functions, and variable assumptions.",
     "description": "Resets the active session environment completely without deleting notebook cells.",
     "returns": "Confirmation message.",
     "parameters": [],
     "examples": [
-      { "code": "clearall()", "explanation": "Clears every bound variable, user function, and assumption." }
+      {
+        "code": "clearAll()",
+        "explanation": "Clears every bound variable, user function, and assumption."
+      }
     ],
-    "related": ["clear", "vars"]
+    "related": [
+      "clear",
+      "variables"
+    ]
   },
   {
-    "name": "vars",
+    "name": "variables",
     "summary": "Lists all bound variables, user functions, and assumptions.",
     "description": "Displays the current session symbol table including variable bindings, user-defined functions, and active domain assumptions.",
     "returns": "Formatted session summary.",
     "parameters": [],
     "examples": [
-      { "code": "vars()", "explanation": "Prints all active bindings in the current notebook." }
+      {
+        "code": "variables()",
+        "explanation": "Prints all active bindings in the current notebook."
+      }
     ],
-    "related": ["clear", "clearall", "assume"]
+    "related": [
+      "clear",
+      "clearAll",
+      "assume"
+    ]
   },
   {
     "name": "assume",
@@ -40,15 +66,53 @@
     "description": "Registers any of the 11 mathematical properties (`unknown`, `complex`, `real`, `positive`, `nonNegative`, `negative`, `nonPositive`, `nonZero`, `integer`, `even`, `odd`) on a variable, or records a symbolic relational constraint (`assume(x > 2)`, `assume(x >= 0)`, `assume(x != 0)`) used by downstream simplify, integrate, limit, and solve calls.",
     "returns": "Confirmation message.",
     "parameters": [
-      { "name": "target", "kind": "positional", "required": true, "type": "any", "description": "Variable symbol (when paired with `assumption`) or relational constraint such as `x > 2`." },
-      { "name": "assumption", "kind": "positional", "required": false, "type": "string", "values": ["unknown", "complex", "real", "positive", "nonNegative", "negative", "nonPositive", "nonZero", "integer", "even", "odd"], "description": "Property assigned to the target variable." }
+      {
+        "name": "target",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Variable symbol (when paired with `assumption`) or relational constraint such as `x > 2`."
+      },
+      {
+        "name": "assumption",
+        "kind": "positional",
+        "required": false,
+        "type": "string",
+        "values": [
+          "unknown",
+          "complex",
+          "real",
+          "positive",
+          "nonNegative",
+          "negative",
+          "nonPositive",
+          "nonZero",
+          "integer",
+          "even",
+          "odd"
+        ],
+        "description": "Property assigned to the target variable."
+      }
     ],
     "examples": [
-      { "code": "assume(x, 'positive')", "explanation": "Marks x > 0 so sqrt(x^2) simplifies to x." },
-      { "code": "assume(n, 'even')", "explanation": "Marks n as an even integer so (-1)^n simplifies to 1." },
-      { "code": "assume(x > 2)", "explanation": "Adds a relational constraint x > 2 so sqrt((x - 2)^2) simplifies to x - 2." }
+      {
+        "code": "assume(x, 'positive')",
+        "explanation": "Marks x > 0 so sqrt(x^2) simplifies to x."
+      },
+      {
+        "code": "assume(n, 'even')",
+        "explanation": "Marks n as an even integer so (-1)^n simplifies to 1."
+      },
+      {
+        "code": "assume(x > 2)",
+        "explanation": "Adds a relational constraint x > 2 so sqrt((x - 2)^2) simplifies to x - 2."
+      }
     ],
-    "related": ["simplify", "clear", "vars"]
+    "related": [
+      "simplify",
+      "clear",
+      "variables"
+    ]
   },
   {
     "name": "help",
@@ -56,30 +120,75 @@
     "description": "Prints inline usage, signature, description, and examples for a single notebook command or built-in symbolic function, or lists all available commands and functions grouped by category.",
     "returns": "Formatted reference text (`InfoValue`).",
     "parameters": [
-      { "name": "name", "kind": "positional", "required": false, "type": "string", "description": "Optional command or built-in function name to inspect (lists all commands and functions when omitted)." }
+      {
+        "name": "name",
+        "kind": "positional",
+        "required": false,
+        "type": "string",
+        "description": "Optional command or built-in function name to inspect (lists all commands and functions when omitted)."
+      }
     ],
     "examples": [
-      { "code": "help()", "explanation": "Lists all notebook commands and built-in symbolic functions." },
-      { "code": "help('integrate')", "explanation": "Shows the signature and quick examples for integrate." },
-      { "code": "help('besselJ')", "explanation": "Shows the signature and description for the built-in Bessel function besselJ." }
+      {
+        "code": "help()",
+        "explanation": "Lists all notebook commands and built-in symbolic functions."
+      },
+      {
+        "code": "help('integrate')",
+        "explanation": "Shows the signature and quick examples for integrate."
+      },
+      {
+        "code": "help('besselJ')",
+        "explanation": "Shows the signature and description for the built-in Bessel function besselJ."
+      }
     ],
-    "related": ["vars", "assume"]
+    "related": [
+      "variables",
+      "assume"
+    ]
   },
   {
     "name": "if",
     "summary": "Evaluates one of two branches lazily based on a boolean condition.",
-    "description": "Short-circuits so only the selected branch (`thenExpr` when `cond` is true, `elseExpr` when false) is evaluated. Supports boolean expressions (`==`, `!=`, `and`, `or`, `not`) and concrete numeric comparisons (`<`, `<=`, `>`, `>=`).",
+    "description": "Short-circuits so only the selected branch (`thenValue` when `condition` is true, `elseValue` when false) is evaluated. Supports boolean expressions (`==`, `!=`, `and`, `or`, `not`) and concrete numeric comparisons (`<`, `<=`, `>`, `>=`).",
     "returns": "The evaluated result of the selected branch.",
     "parameters": [
-      { "name": "cond", "kind": "positional", "required": true, "type": "any", "description": "Boolean or concrete numeric comparison condition." },
-      { "name": "thenExpr", "kind": "positional", "required": true, "type": "any", "description": "Expression evaluated when cond is true." },
-      { "name": "elseExpr", "kind": "positional", "required": true, "type": "any", "description": "Expression evaluated when cond is false." }
+      {
+        "name": "condition",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Boolean or concrete numeric comparison condition."
+      },
+      {
+        "name": "thenValue",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Expression evaluated when condition is true."
+      },
+      {
+        "name": "elseValue",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Expression evaluated when condition is false."
+      }
     ],
     "examples": [
-      { "code": "if(1 + 1 == 2, 'ok', 'bad')", "explanation": "Returns 'ok' without evaluating the else branch." },
-      { "code": "if(3 > 1, 10, 1/0)", "explanation": "Short-circuits so the division in the unused branch is never evaluated." }
+      {
+        "code": "if(1 + 1 == 2, 'ok', 'bad')",
+        "explanation": "Returns 'ok' without evaluating the else branch."
+      },
+      {
+        "code": "if(3 > 1, 10, 1/0)",
+        "explanation": "Short-circuits so the division in the unused branch is never evaluated."
+      }
     ],
-    "related": ["match", "try"]
+    "related": [
+      "match",
+      "try"
+    ]
   },
   {
     "name": "match",
@@ -87,29 +196,75 @@
     "description": "Compares `value` against each `pattern` using value equality (`==`), evaluating and returning only the first matching `result` branch. Supply an optional trailing fallback argument or `default:` named argument when no case matches.",
     "returns": "The evaluated result of the first matching case or fallback.",
     "parameters": [
-      { "name": "value", "kind": "positional", "required": true, "type": "any", "description": "Discriminant value to match." },
-      { "name": "cases", "kind": "variadic", "required": false, "type": "any", "description": "Alternating `pattern, result` pairs followed by an optional trailing fallback expression." },
-      { "name": "default", "kind": "named", "required": false, "type": "any", "description": "Optional fallback expression evaluated if no pattern matches." }
+      {
+        "name": "value",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Discriminant value to match."
+      },
+      {
+        "name": "cases",
+        "kind": "variadic",
+        "required": false,
+        "type": "any",
+        "description": "Alternating `pattern, result` pairs followed by an optional trailing fallback expression."
+      },
+      {
+        "name": "default",
+        "kind": "named",
+        "required": false,
+        "type": "any",
+        "description": "Optional fallback expression evaluated if no pattern matches."
+      }
     ],
     "examples": [
-      { "code": "match('exp', 'normal', NormalDistribution(0, 1), 'exp', ExponentialDistribution(1), UniformDistribution(0, 1))", "explanation": "Dispatches lazily by string key to construct the chosen distribution." }
+      {
+        "code": "match('exp', 'normal', NormalDistribution(0, 1), 'exp', ExponentialDistribution(1), UniformDistribution(0, 1))",
+        "explanation": "Dispatches lazily by string key to construct the chosen distribution."
+      }
     ],
-    "related": ["if", "try", "select"]
+    "related": [
+      "if",
+      "try",
+      "select"
+    ]
   },
   {
     "name": "try",
     "summary": "Evaluates an expression and returns a fallback value on error.",
-    "description": "Catches evaluation, domain, or binding errors raised while evaluating `expr` and returns `fallback` (defaulting to `'—'`), useful for optional analyses in tables and dashboards.",
-    "returns": "The value of `expr`, or `fallback` if evaluation fails.",
+    "description": "Catches evaluation, domain, or binding errors raised while evaluating `expression` and returns `fallback` (defaulting to `'—'`), useful for optional analyses in tables and dashboards.",
+    "returns": "The value of `expression`, or `fallback` if evaluation fails.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "any", "description": "Expression to attempt evaluating." },
-      { "name": "fallback", "kind": "positional", "required": false, "type": "any", "description": "Fallback value evaluated lazily if `expr` fails (defaults to `'—'`)." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Expression to attempt evaluating."
+      },
+      {
+        "name": "fallback",
+        "kind": "positional",
+        "required": false,
+        "type": "any",
+        "description": "Fallback value evaluated lazily if `expression` fails (defaults to `'—'`)."
+      }
     ],
     "examples": [
-      { "code": "try(solve(x^2 = 4, x), 'none')", "explanation": "Returns the solutions when solving succeeds." },
-      { "code": "try(inv([[1, 1], [1, 1]]), 'singular')", "explanation": "Returns 'singular' instead of an error for a singular matrix." }
+      {
+        "code": "try(solve(x^2 = 4, x), 'none')",
+        "explanation": "Returns the solutions when solving succeeds."
+      },
+      {
+        "code": "try(inverse([[1, 1], [1, 1]]), 'singular')",
+        "explanation": "Returns 'singular' instead of an error for a singular matrix."
+      }
     ],
-    "related": ["if", "match"]
+    "related": [
+      "if",
+      "match"
+    ]
   },
   {
     "name": "latex",
@@ -117,25 +272,49 @@
     "description": "Serializes a symbolic expression, matrix, vector, series, or distribution to LaTeX markup as a string value.",
     "returns": "LaTeX markup string (`StringValue`).",
     "parameters": [
-      { "name": "value", "kind": "positional", "required": true, "type": "any", "description": "Notebook value to serialize." }
+      {
+        "name": "value",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Notebook value to serialize."
+      }
     ],
     "examples": [
-      { "code": "latex(integrate(sin(x), x))", "explanation": "Returns '-\\cos(x)'." }
+      {
+        "code": "latex(integrate(sin(x), x))",
+        "explanation": "Returns '-\\cos(x)'."
+      }
     ],
-    "related": ["mathml", "format"]
+    "related": [
+      "mathMl",
+      "format"
+    ]
   },
   {
-    "name": "mathml",
+    "name": "mathMl",
     "summary": "Returns the W3C MathML markup string of any notebook value.",
     "description": "Serializes any notebook value to W3C MathML XML markup as a string value.",
     "returns": "MathML XML string (`StringValue`).",
     "parameters": [
-      { "name": "value", "kind": "positional", "required": true, "type": "any", "description": "Notebook value to serialize." }
+      {
+        "name": "value",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Notebook value to serialize."
+      }
     ],
     "examples": [
-      { "code": "mathml(x^2 / (x + 1))", "explanation": "Returns the `<math>...</math>` representation." }
+      {
+        "code": "mathMl(x^2 / (x + 1))",
+        "explanation": "Returns the `<math>...</math>` representation."
+      }
     ],
-    "related": ["latex", "format"]
+    "related": [
+      "latex",
+      "format"
+    ]
   },
   {
     "name": "format",
@@ -143,25 +322,55 @@
     "description": "Formats any notebook value using its canonical parser-round-trippable plain-text syntax.",
     "returns": "Canonical plain-text string (`StringValue`).",
     "parameters": [
-      { "name": "value", "kind": "positional", "required": true, "type": "any", "description": "Notebook value to format." }
+      {
+        "name": "value",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Notebook value to format."
+      }
     ],
     "examples": [
-      { "code": "format((x + 1)^2)", "explanation": "Returns the canonical text representation of the expression." }
+      {
+        "code": "format((x + 1)^2)",
+        "explanation": "Returns the canonical text representation of the expression."
+      }
     ],
-    "related": ["latex", "mathml"]
+    "related": [
+      "latex",
+      "mathMl"
+    ]
   },
   {
     "name": "bytecode",
     "summary": "Compiles an expression to the flat-register bytecode VM and returns its disassembly.",
-    "description": "Runs the symbolic CSE bytecode compiler on `expr` and displays register count, instruction count, constant pool, shared CSE count, and 3-address instruction listing.",
+    "description": "Runs the symbolic CSE bytecode compiler on `expression` and displays register count, instruction count, constant pool, shared CSE count, and 3-address instruction listing.",
     "returns": "Formatted VM disassembly (`InfoValue`).",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Symbolic expression to compile." },
-      { "name": "vars", "kind": "positional", "required": false, "type": "symbolList", "description": "Optional explicit variable ordering (defaults to sorted free variables)." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Symbolic expression to compile."
+      },
+      {
+        "name": "variables",
+        "kind": "positional",
+        "required": false,
+        "type": "symbolList",
+        "description": "Optional explicit variable ordering (defaults to sorted free variables)."
+      }
     ],
     "examples": [
-      { "code": "bytecode(sin(x)^2 + cos(x)^2, [x])", "explanation": "Displays the compiled bytecode register program for the expression." }
+      {
+        "code": "bytecode(sin(x)^2 + cos(x)^2, [x])",
+        "explanation": "Displays the compiled bytecode register program for the expression."
+      }
     ],
-    "related": ["freevars", "simplify"]
+    "related": [
+      "freeVariables",
+      "simplify"
+    ]
   }
 ]

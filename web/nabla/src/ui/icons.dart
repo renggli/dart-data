@@ -1,10 +1,8 @@
 /// Monochrome 1.5px-stroke inline SVG icons for the notebook UI.
-final class NablaIcons {
-  const new _();
-
+abstract final class NablaIcons {
   static const String play =
       '<svg viewBox="0 0 16 16"><polygon points="4,3 13,8 4,13"/></svg>';
-  static const String approx =
+  static const String approximate =
       '<svg viewBox="0 0 16 16"><path d="M2.5 6.5c1.5-2 3.5-2 5.5 0s4 2 5.5 0"/><path d="M2.5 10.5c1.5-2 3.5-2 5.5 0s4 2 5.5 0"/></svg>';
   static const String arrowUp =
       '<svg viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4"/></svg>';

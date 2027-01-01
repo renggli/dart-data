@@ -41,18 +41,18 @@ typedef ResultLookup = CalcValue? Function(int id);
 /// Evaluates notebook math statements against an [Environment] and
 /// [CommandRegistry].
 final class NablaEvaluator implements EvaluatorContext {
-  new({Environment? env, CommandRegistry? registry})
-    : env = env ?? Environment(),
+  new({Environment? environment, CommandRegistry? registry})
+    : environment = environment ?? Environment(),
       registry = registry ?? CommandRegistry();
 
   @override
-  final Environment env;
+  final Environment environment;
 
   @override
   final CommandRegistry registry;
 
   @override
-  Assumptions get assumptions => env.settings.toAssumptions();
+  Assumptions get assumptions => environment.settings.toAssumptions();
 
   Map<String, VariableAssumption>? _activeAssumedVariables;
   List<Relational>? _activeAssumedRelations;
@@ -60,19 +60,23 @@ final class NablaEvaluator implements EvaluatorContext {
   @override
   void recordAssumption(String variable, VariableAssumption assumption) {
     final next = Map<String, VariableAssumption>.of(
-      env.settings.variableAssumptions,
+      environment.settings.variableAssumptions,
     )..[variable] = assumption;
-    env.settings = env.settings.copyWith(variableAssumptions: next);
+    environment.settings = environment.settings.copyWith(
+      variableAssumptions: next,
+    );
     _activeAssumedVariables?[variable] = assumption;
   }
 
   @override
   void recordRelationAssumption(Relational relation) {
-    final next = List<Relational>.of(env.settings.assumedRelations);
+    final next = List<Relational>.of(environment.settings.assumedRelations);
     if (!next.contains(relation)) {
       next.add(relation);
     }
-    env.settings = env.settings.copyWith(assumedRelations: next);
+    environment.settings = environment.settings.copyWith(
+      assumedRelations: next,
+    );
     if (_activeAssumedRelations != null &&
         !_activeAssumedRelations!.contains(relation)) {
       _activeAssumedRelations!.add(relation);
@@ -80,7 +84,7 @@ final class NablaEvaluator implements EvaluatorContext {
   }
 
   /// Evaluates a Markdown `{{target}}` interpolation against [doc] without
-  /// mutating `doc.env`. Returns `null` when [target] is an unresolved `r[n]`
+  /// mutating `doc.environment`. Returns `null` when [target] is an unresolved `r[n]`
   /// reference or unbound bare identifier.
   static CalcValue? evaluateInterpolation(
     String target,
@@ -91,13 +95,16 @@ final class NablaEvaluator implements EvaluatorContext {
     if (rMatch != null) {
       return doc.lookupResult(int.parse(rMatch.group(1)!));
     }
-    if (doc.env.variables.containsKey(target)) {
-      return doc.env.variables[target];
+    if (doc.environment.variables.containsKey(target)) {
+      return doc.environment.variables[target];
     }
     if (_bareIdentRe.hasMatch(target) && !_builtinConstants.contains(target)) {
       return null;
     }
-    final evaluator = NablaEvaluator(env: doc.env.clone(), registry: registry);
+    final evaluator = NablaEvaluator(
+      environment: doc.environment.clone(),
+      registry: registry,
+    );
     return evaluator.evaluate(target, lookupResult: doc.lookupResult).value;
   }
 
@@ -108,12 +115,12 @@ final class NablaEvaluator implements EvaluatorContext {
 
   /// Evaluates [source] and returns an [EvalResult].
   ///
-  /// When [forceApprox] is `true`, exact symbolic results are numerically
+  /// When [forceApproximate] is `true`, exact symbolic results are numerically
   /// approximated.
   EvalResult evaluate(
     String source, {
     ResultLookup? lookupResult,
-    bool forceApprox = false,
+    bool forceApproximate = false,
     int? currentMathId,
     Map<String, Object?> controlOverrides = const {},
     Set<String> invalidatedSymbols = const {},
@@ -192,15 +199,15 @@ final class NablaEvaluator implements EvaluatorContext {
           );
 
           var val = result.value;
-          if (forceApprox && val is ExprValue) {
+          if (forceApproximate && val is ExprValue) {
             val = ExprValue(val.expr.approximate());
           } else if (!preserveForm &&
-              env.settings.autoSimplify &&
+              environment.settings.autoSimplify &&
               val is ExprValue &&
               val.expr is! Relational) {
             val = ExprValue(val.expr.simplify(assumptions: assumptions));
           }
-          if (!forceApprox && !preserveForm) {
+          if (!forceApproximate && !preserveForm) {
             val = _applyComplexDisplay(val);
           }
 
@@ -289,7 +296,7 @@ final class NablaEvaluator implements EvaluatorContext {
             clearedControlKeys?.add(name);
             dirtySymbols.add(name);
           }
-          env.variables[name] = bound.unwrapped;
+          environment.variables[name] = bound.unwrapped;
           return (
             value: bound,
             assignedSymbols: {name},
@@ -301,12 +308,12 @@ final class NablaEvaluator implements EvaluatorContext {
         }
         final simplified =
             (!rhsPreserveForm &&
-                env.settings.autoSimplify &&
+                environment.settings.autoSimplify &&
                 evaluated is ExprValue &&
                 evaluated.expr is! Relational)
             ? ExprValue(evaluated.expr.simplify(assumptions: assumptions))
             : evaluated;
-        env.variables[name] = simplified;
+        environment.variables[name] = simplified;
         return (
           value: simplified,
           assignedSymbols: {name},
@@ -320,7 +327,7 @@ final class NablaEvaluator implements EvaluatorContext {
           body: body,
           source: stmt.toString(),
         );
-        env.functions[name] = fn;
+        environment.functions[name] = fn;
         return (
           value: InfoValue('Defined ${fn.formatSignature()}'),
           assignedSymbols: const {},
@@ -556,7 +563,7 @@ final class NablaEvaluator implements EvaluatorContext {
           );
         }
         if (simplify &&
-            env.settings.autoSimplify &&
+            environment.settings.autoSimplify &&
             evaluated is ExprValue &&
             evaluated.expr is! Relational) {
           return ExprValue(evaluated.expr.simplify(assumptions: assumptions));
@@ -607,7 +614,9 @@ final class NablaEvaluator implements EvaluatorContext {
   }
 
   CalcValue _applyComplexDisplay(CalcValue val) {
-    if (env.settings.complexDisplay != ComplexDisplayMode.polar) return val;
+    if (environment.settings.complexDisplay != ComplexDisplayMode.polar) {
+      return val;
+    }
     if (val is ExprValue &&
         val.expr is! Relational &&
         val.expr.anyNode((n) => n is ComplexNumber)) {
@@ -641,8 +650,8 @@ final class NablaEvaluator implements EvaluatorContext {
         if (localScope.containsKey(name)) return localScope[name]!;
         if (boundSymbols.contains(name)) return ExprValue(Variable(name));
         referencedSymbols.add(name);
-        if (env.variables.containsKey(name)) {
-          return env.variables[name]!;
+        if (environment.variables.containsKey(name)) {
+          return environment.variables[name]!;
         }
         return ExprValue(Variable(name));
 
@@ -668,38 +677,50 @@ final class NablaEvaluator implements EvaluatorContext {
         return ListValue(vals);
 
       case MatrixLiteralNode(:final rows):
-        final rowCount = rows.length;
+        final evaluatedRows = [
+          for (final row in rows)
+            [
+              for (final cell in row)
+                _evalNode(
+                  cell,
+                  resolveRef: resolveRef,
+                  referencedSymbols: referencedSymbols,
+                  onPreserveForm: onPreserveForm,
+                  localScope: localScope,
+                  boundSymbols: boundSymbols,
+                ),
+            ],
+        ];
+        final allExpr = evaluatedRows.every(
+          (row) => row.every((cell) => cell is ExprValue),
+        );
+        if (!allExpr) {
+          return ListValue([
+            for (final row in evaluatedRows)
+              if (row.every((cell) => cell is ExprValue))
+                VectorValue(
+                  Vector<Expr>.fromList([
+                    for (final cell in row) (cell as ExprValue).expr,
+                  ], type: exprDataType),
+                )
+              else
+                ListValue(row),
+          ]);
+        }
         final columnCount = rows.first.length;
-        for (var r = 1; r < rowCount; r++) {
+        for (var r = 1; r < rows.length; r++) {
           if (rows[r].length != columnCount) {
             throw FormatException(
               'Inconsistent matrix row lengths: expected $columnCount, got ${rows[r].length}',
             );
           }
         }
-        final exprRows = <List<Expr>>[];
-        for (final row in rows) {
-          final exprRow = <Expr>[];
-          for (final cell in row) {
-            final v = _evalNode(
-              cell,
-              resolveRef: resolveRef,
-              referencedSymbols: referencedSymbols,
-              onPreserveForm: onPreserveForm,
-              localScope: localScope,
-              boundSymbols: boundSymbols,
-            );
-            if (v is! ExprValue) {
-              throw ArgumentBindingException(
-                'Matrix entries must be scalar expressions',
-                offset: cell.offset,
-              );
-            }
-            exprRow.add(v.expr);
-          }
-          exprRows.add(exprRow);
-        }
-        return MatrixValue(Matrix<Expr>.fromRows(exprRows, type: exprDataType));
+        return MatrixValue(
+          Matrix<Expr>.fromRows([
+            for (final row in evaluatedRows)
+              [for (final cell in row) (cell as ExprValue).expr],
+          ], type: exprDataType),
+        );
 
       case UnaryOpNode(:final op, :final operand):
         final val = _evalNode(
@@ -871,7 +892,7 @@ final class NablaEvaluator implements EvaluatorContext {
     if (name == 'if') {
       if (namedArgs.isNotEmpty || positionalArgs.length != 3) {
         throw ArgumentBindingException(
-          'if(cond, thenExpr, elseExpr) expects exactly 3 positional arguments',
+          'if(condition, thenValue, elseValue) expects exactly 3 positional arguments',
           offset: offset,
         );
       }
@@ -934,7 +955,7 @@ final class NablaEvaluator implements EvaluatorContext {
           positionalArgs.isEmpty ||
           positionalArgs.length > 2) {
         throw ArgumentBindingException(
-          'try(expr, [fallback]) expects 1 or 2 positional arguments',
+          'try(expression, [fallback]) expects 1 or 2 positional arguments',
           offset: offset,
         );
       }
@@ -1034,7 +1055,7 @@ final class NablaEvaluator implements EvaluatorContext {
     }
 
     // 1. User-defined function
-    final userFn = env.functions[name];
+    final userFn = environment.functions[name];
     if (userFn != null) {
       referencedSymbols.add(name);
       final sig = userFn.toSignature(evalArg);
@@ -1148,8 +1169,8 @@ final class NablaEvaluator implements EvaluatorContext {
           RelationalOp.lessEqual => l <= r,
           RelationalOp.greaterThan => l > r,
           RelationalOp.greaterEqual => l >= r,
-          RelationalOp.equal => l == r,
-          RelationalOp.notEqual => l != r,
+          RelationalOp.equal ||
+          RelationalOp.notEqual => throw StateError('Unreachable'),
         };
       }
     }
@@ -1415,14 +1436,8 @@ final class NablaEvaluator implements EvaluatorContext {
         }
         return ListValue([for (final v in values) cellToCalc(v)]);
       }
-      if (key is int) {
-        final r = normalize(key, df.rowCount, 'table row');
-        return ListValue([for (final col in df.columns) cellToCalc(col[r])]);
-      }
-      throw ArgumentBindingException(
-        'Table index must be a column name string or integer row index',
-        offset: offset,
-      );
+      final r = normalize(key as int, df.rowCount, 'table row');
+      return ListValue([for (final col in df.columns) cellToCalc(col[r])]);
     }
 
     final indices = <int>[

@@ -38,11 +38,11 @@ void main() {
 
   MathCellView buildMathView(MathCell cell, Environment env) => MathCellView(
     cell: cell,
-    env: env,
+    environment: env,
     registry: registry,
     isFocused: false,
     onFocus: () {},
-    onRun: (_, {required advance, required approx}) {},
+    onRun: (_, {required advance, required approximate}) {},
     onControlChanged: (_, _, {required recordUndo}) {},
     onInsertFollowUp: (_) {},
     onMoveUp: () {},
@@ -330,7 +330,7 @@ void main() {
         await client.insertMarkdown(
           '# Introduction\n\nSee [Details](#details) and [Result](#r[1]) and [Dart](https://dart.dev).',
         );
-        await client.evalCell('2 + 3');
+        await client.evaluateCell('2 + 3');
         await client.insertMarkdown('## Details\n\nMore info.');
 
         final view = NotebookView(client);
@@ -382,7 +382,7 @@ void main() {
           check(view.focusedUid).isNull;
 
           // Em-dash placeholders patch in-place to/from real values without rebuilding .nb-md-prose.
-          await client.evalCell("v := '—'");
+          await client.evaluateCell("v := '—'");
           final dashMdUid = (await client.insertMarkdown('Status: {{v}}'))!;
           view.render();
           final mdEl = view.root.querySelector('[data-uid="$dashMdUid"]')!;
@@ -396,7 +396,7 @@ void main() {
           check(spanBefore.textContent).equals('—');
           check(spanBefore.querySelector('math')).isNull;
 
-          await client.evalCell('v := 42');
+          await client.evaluateCell('v := 42');
           view.render();
           check(mdEl.querySelector('.nb-md-prose')).equals(proseBefore);
           check(spanBefore.className).equals('nb-interp');
@@ -404,7 +404,7 @@ void main() {
           check(spanBefore.hasAttribute('title')).isTrue;
           check(spanBefore.querySelector('math')).isNotNull();
 
-          await client.evalCell("v := '—'");
+          await client.evaluateCell("v := '—'");
           view.render();
           check(mdEl.querySelector('.nb-md-prose')).equals(proseBefore);
           check(spanBefore.className).equals('nb-interp nb-interp-empty');
@@ -678,9 +678,9 @@ void main() {
 
     test('moveFocusedCell reorders the focused cell up and down', () async {
       final client = EngineClient();
-      final uid1 = await client.evalCell('1 + 1');
-      final uid2 = await client.evalCell('2 + 2');
-      final uid3 = await client.evalCell('3 + 3');
+      final uid1 = await client.evaluateCell('1 + 1');
+      final uid2 = await client.evaluateCell('2 + 2');
+      final uid3 = await client.evaluateCell('3 + 3');
       final view = NotebookView(client);
       web.document.body!.append(view.root);
       try {
@@ -849,7 +849,7 @@ void main() {
     test('orders reference tabs Guide, Math, Text and renders icons on empty-state buttons', () {
       final sidebar = RightSidebar(
         registry: registry,
-        env: Environment(),
+        environment: Environment(),
         onInsertMathExample: (_) {},
         onInsertTextExample: (_) {},
         onMobileExampleInserted: () {},
@@ -880,9 +880,9 @@ void main() {
       final view = NotebookView(client);
       web.document.body!.append(view.root);
       try {
-        final mathUid = await client.evalCell('1 + 1');
+        final mathUid = await client.evaluateCell('1 + 1');
         view.render();
-        await client.evalCell('2 + 3', uid: mathUid);
+        await client.evaluateCell('2 + 3', uid: mathUid);
         view.render();
 
         final mathMoreBtn =
@@ -1256,7 +1256,7 @@ void main() {
       String? insertedText;
       final sidebar = RightSidebar(
         registry: registry,
-        env: Environment(),
+        environment: Environment(),
         onInsertMathExample: (ex) => insertedMath = ex,
         onInsertTextExample: (ex) => insertedText = ex,
         onMobileExampleInserted: () {},
@@ -1423,7 +1423,7 @@ void main() {
 
       final sidebar = RightSidebar(
         registry: registry,
-        env: Environment(),
+        environment: Environment(),
         catalog: catalog,
         onInsertMathExample: (ex) => insertedMath = ex,
         onInsertTextExample: (_) {},
@@ -2135,7 +2135,7 @@ secretVar := 42
         ).isFalse;
         check(sidebar.root.querySelector('.nb-session-list')).isNull;
 
-        client.env.variables['x'] = ExprValue(IntegerNumber.of(42));
+        client.environment.variables['x'] = ExprValue(IntegerNumber.of(42));
         sidebar.render();
         final buttonsAfter = sidebar.root.querySelectorAll('button');
         web.HTMLButtonElement? clearBtnAfter;
@@ -2168,11 +2168,11 @@ secretVar := 42
           <({bool? hideCode, bool? hideOutput, bool? pinned})>[];
       final view = MathCellView(
         cell: cell,
-        env: Environment(),
+        environment: Environment(),
         registry: registry,
         isFocused: false,
         onFocus: () => focusCount++,
-        onRun: (_, {required advance, required approx}) {},
+        onRun: (_, {required advance, required approximate}) {},
         onControlChanged: (_, _, {required recordUndo}) {},
         onInsertFollowUp: (_) {},
         onMoveUp: () {},
@@ -2275,11 +2275,11 @@ secretVar := 42
       );
       final view = MathCellView(
         cell: cell,
-        env: Environment(),
+        environment: Environment(),
         registry: registry,
         isFocused: true,
         onFocus: () {},
-        onRun: (_, {required advance, required approx}) {},
+        onRun: (_, {required advance, required approximate}) {},
         onControlChanged: (_, _, {required recordUndo}) {},
         onInsertFollowUp: (_) {},
         onMoveUp: () {},

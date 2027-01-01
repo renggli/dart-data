@@ -6,9 +6,7 @@ import '../language/lexer.dart';
 import '../model/environment.dart';
 
 /// Shared HTML syntax highlighter for math expressions and Markdown prose.
-final class SyntaxHighlighter {
-  const new _();
-
+abstract final class SyntaxHighlighter {
   static final Set<String> _mathFuncNames = {
     for (final f in ExprSyntax.standardFunctions) f.name,
     ...ExprSyntax.standardUnaryFunctions.keys,
@@ -21,7 +19,7 @@ final class SyntaxHighlighter {
   static String highlightMathHtml(
     String source, {
     CommandRegistry? registry,
-    Environment? env,
+    Environment? environment,
     int? cursorOffset,
   }) {
     if (source.isEmpty) return '';
@@ -29,7 +27,7 @@ final class SyntaxHighlighter {
       source,
       commands: registry?.allNames ?? const {},
       mathFuncs: _mathFuncNames,
-      userFuncs: env?.functions.keys.toSet() ?? const {},
+      userFuncs: environment?.functions.keys.toSet() ?? const {},
     );
 
     final matchPair = _computeBracketMatches(tokens, cursorOffset);

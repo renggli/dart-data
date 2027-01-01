@@ -5,6 +5,7 @@ import '../../language/signature.dart';
 import '../../model/value.dart';
 import '../commands.dart';
 
+/// Live reactive UI control commands (`slider`, `input`, `toggle`, `select`).
 final List<Command> interactiveCommands = [
   Command(
     name: 'slider',
@@ -26,17 +27,12 @@ final List<Command> interactiveCommands = [
       final range = args.numericRange('range');
       final minVal = range.start;
       final maxVal = range.end;
-      if (!minVal.isFinite || !maxVal.isFinite || minVal >= maxVal) {
-        throw const ArgumentBindingException(
-          'slider requires a finite ascending range min..max with min < max',
-        );
-      }
-      final rawDefault = args.doubleOrNull('default');
+      final rawDefault = args.numberOrNull('default');
       final defaultVal = (rawDefault ?? 0.5 * (minVal + maxVal)).clamp(
         minVal,
         maxVal,
       );
-      final rawStep = args.doubleOrNull('step');
+      final rawStep = args.numberOrNull('step');
       final step = rawStep != null && rawStep.isFinite && rawStep > 0
           ? rawStep
           : computeNiceStep(maxVal - minVal, 200);
@@ -73,23 +69,16 @@ final List<Command> interactiveCommands = [
       "f := input((x - 1) * (x + 1), label: 'raw', simplify: false)",
     ],
     run: (args, ctx) {
-      final rawDefault = args.raw('default');
-      final shouldSimplify = args.boolVal('simplify', fallback: true);
-      final CalcValue defaultEval;
-      if (rawDefault == null) {
-        defaultEval = ExprValue(IntegerNumber.zero);
-      } else if (rawDefault is CalcValue) {
-        defaultEval = switch (rawDefault) {
-          ControlValue(:final unwrapped) => unwrapped,
-          ControlGroupValue() => ExprValue(IntegerNumber.zero),
-          _ => rawDefault,
-        };
-      } else {
-        defaultEval = ExprValue(IntegerNumber.zero);
-      }
+      final rawDefault = args.raw('default') as CalcValue?;
+      final shouldSimplify = args.boolean('simplify');
+      final defaultEval = switch (rawDefault) {
+        null || ControlGroupValue() => ExprValue(IntegerNumber.zero),
+        ControlValue(:final unwrapped) => unwrapped,
+        final value => value,
+      };
       final evaluated =
           (shouldSimplify &&
-              ctx.env.settings.autoSimplify &&
+              ctx.environment.settings.autoSimplify &&
               defaultEval is ExprValue &&
               defaultEval.expr is! Relational)
           ? ExprValue(defaultEval.expr.simplify(assumptions: ctx.assumptions))
@@ -123,7 +112,7 @@ final List<Command> interactiveCommands = [
     doc: 'Creates an interactive boolean toggle switch whose value updates dependent cells live.',
     examples: ["show := toggle(true, label: 'show grid')"],
     run: (args, _) {
-      final def = args.boolVal('default', fallback: false);
+      final def = args.boolean('default');
       return ToggleValue(
         key: '',
         defaultValue: def,
@@ -203,7 +192,7 @@ final List<Command> interactiveCommands = [
 
       final labels = parseStringList('labels');
       final groups = parseStringList('groups');
-      final style = args.stringVal('style');
+      final style = args.string('style');
 
       var defaultIndex = 0;
       final rawDef = args.raw('default');

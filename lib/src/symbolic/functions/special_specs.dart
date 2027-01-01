@@ -368,7 +368,7 @@ const ellipticKSpec = UnaryFunctionSpec(
 const ellipticESpec = OptionalBinaryFunctionSpec(
   id: FunctionId.ellipticE,
   name: 'ellipticE',
-  params: ['phi_or_k', '[k]'],
+  params: ['phiOrK', '[k]'],
   doc: 'Complete or incomplete elliptic integral of the second kind',
   category: FunctionCategory.special,
   latexName: 'E',

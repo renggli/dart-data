@@ -80,7 +80,7 @@ final class NablaApp {
       getCells: () => _client.document.cells,
       onHighlightMatches: _notebookView.highlightSearchMatches,
       onReplaceCell: (cell, nextSource) => switch (cell) {
-        MathCell() => _client.evalCell(nextSource, uid: cell.uid),
+        MathCell() => _client.evaluateCell(nextSource, uid: cell.uid),
         MarkdownCell() => _client.updateMarkdown(cell.uid, nextSource),
       },
       isReadOnly: () => _presentationMode,
@@ -129,8 +129,8 @@ final class NablaApp {
               .replaceAll('\r\n', r'\n')
               .replaceAll('\n', r'\n');
           final sepArg = lower.endsWith('.tsv') ? r", separator: '\t'" : '';
-          final uid = await _client.evalCell(
-            "$varName := fromcsv('$escaped'$sepArg)",
+          final uid = await _client.evaluateCell(
+            "$varName := fromCsv('$escaped'$sepArg)",
           );
           _notebookView.focusCell(uid);
           return;
@@ -179,7 +179,7 @@ final class NablaApp {
 
     _rightSidebar = RightSidebar(
       registry: _client.registry,
-      env: _client.env,
+      environment: _client.environment,
       onInsertMathExample: (code) =>
           _runEditable(() => _insertCell(isMath: true, source: code)),
       onInsertTextExample: (md) =>
@@ -456,7 +456,7 @@ final class NablaApp {
 
   Future<void> _insertCell({required bool isMath, String source = ''}) async {
     final uid = isMath
-        ? await _client.evalCell(source)
+        ? await _client.evaluateCell(source)
         : await _client.insertMarkdown(source);
     _notebookView.focusCell(uid);
   }
@@ -515,7 +515,7 @@ final class NablaApp {
       category: 'Cells',
       shortcut: '⌥↵',
       onRun: () => _runFocusedEditable(
-        () => _notebookView.evaluateFocusedCell(approx: true),
+        () => _notebookView.evaluateFocusedCell(approximate: true),
         emptyMessage: 'Focus a math cell first',
       ),
     ),

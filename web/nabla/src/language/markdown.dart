@@ -7,6 +7,7 @@ sealed class MdBlock {
   const new();
 }
 
+/// ATX heading block (`#` through `######`).
 final class MdHeading extends MdBlock {
   const new(this.level, this.inlines);
 
@@ -14,12 +15,14 @@ final class MdHeading extends MdBlock {
   final List<MdInline> inlines;
 }
 
+/// Paragraph block containing inline Markdown elements.
 final class MdParagraph extends MdBlock {
   const new(this.inlines);
 
   final List<MdInline> inlines;
 }
 
+/// Fenced code block (` ```language ... ``` `).
 final class MdCodeBlock extends MdBlock {
   const new(this.language, this.code);
 
@@ -27,18 +30,21 @@ final class MdCodeBlock extends MdBlock {
   final String code;
 }
 
+/// Blockquote container wrapping nested block elements (`> ...`).
 final class MdBlockquote extends MdBlock {
   const new(this.blocks);
 
   final List<MdBlock> blocks;
 }
 
+/// Unordered bullet list block (`-`, `*`, or `+`).
 final class MdUnorderedList extends MdBlock {
   const new(this.items);
 
   final List<List<MdInline>> items;
 }
 
+/// Ordered numbered list block (`1.`, `2.`, ...).
 final class MdOrderedList extends MdBlock {
   const new(this.items, {this.start = 1});
 
@@ -46,6 +52,7 @@ final class MdOrderedList extends MdBlock {
   final int start;
 }
 
+/// Pipe-delimited Markdown table block with header and body rows.
 final class MdTable extends MdBlock {
   const new(this.headers, this.rows);
 
@@ -53,10 +60,12 @@ final class MdTable extends MdBlock {
   final List<List<List<MdInline>>> rows;
 }
 
+/// Horizontal thematic break (`---`, `***`, or `___`).
 final class MdHorizontalRule extends MdBlock {
   const new();
 }
 
+/// Display-mode mathematical formula block (`$$ ... $$`).
 final class MdDisplayMath extends MdBlock {
   const new(this.exprText);
 
@@ -68,36 +77,42 @@ sealed class MdInline {
   const new();
 }
 
+/// Plain text inline run.
 final class MdText extends MdInline {
   const new(this.text);
 
   final String text;
 }
 
+/// Strong emphasis inline span (`**...**` or `__...__`).
 final class MdBold extends MdInline {
   const new(this.children);
 
   final List<MdInline> children;
 }
 
+/// Italic emphasis inline span (`*...*` or `_..._`).
 final class MdItalic extends MdInline {
   const new(this.children);
 
   final List<MdInline> children;
 }
 
+/// Strikethrough inline span (`~~...~~`).
 final class MdStrike extends MdInline {
   const new(this.children);
 
   final List<MdInline> children;
 }
 
+/// Inline monospace code span (`` `...` ``).
 final class MdCodeSpan extends MdInline {
   const new(this.code);
 
   final String code;
 }
 
+/// Hyperlink inline span (`[label](url "title")`).
 final class MdLink extends MdInline {
   const new(this.label, this.url, {this.title});
 
@@ -106,12 +121,14 @@ final class MdLink extends MdInline {
   final String? title;
 }
 
+/// Inline mathematical formula span (`$...$`).
 final class MdInlineMath extends MdInline {
   const new(this.exprText);
 
   final String exprText;
 }
 
+/// Live evaluated interpolation span (`{{expr}}`, `{{symbol}}`, or `{{r[n]}}`).
 final class MdInterpolation extends MdInline {
   const new(this.target, {this.resultId, this.symbol});
 
@@ -121,9 +138,7 @@ final class MdInterpolation extends MdInline {
 }
 
 /// Pure-Dart Markdown + inline/display math + live interpolation parser.
-final class MarkdownParser {
-  const new _();
-
+abstract final class MarkdownParser {
   static final RegExp _headingRe = RegExp(r'^(#{1,6})\s+(.*)$');
   static final RegExp _hrRe = RegExp(r'^(\*{3,}|-{3,}|_{3,})\s*$');
   static final RegExp _ulRe = RegExp(r'^[-*+]\s+(.*)$');

@@ -5,9 +5,10 @@ import '../../language/signature.dart';
 import '../../model/value.dart';
 import '../commands.dart';
 
+/// Tabular DataFrame ingestion, inspection, sorting, and grouping commands.
 final List<Command> dataCommands = [
   Command(
-    name: 'fromcsv',
+    name: 'fromCsv',
     category: CommandCategory.data,
     signature: const FunctionSignature(
       positional: [ParamSpec.positional('text', type: ParamType.string)],
@@ -16,11 +17,11 @@ final List<Command> dataCommands = [
       ],
     ),
     doc: 'Parses CSV/TSV text into a DataFrame table.',
-    examples: ["fromcsv('name,age\\nAlice,30\\nBob,25')"],
+    examples: ["fromCsv('name,age\\nAlice,30\\nBob,25')"],
     run: (args, _) => TableValue(
       DataFrame.fromCsv(
-        args.stringVal('text'),
-        separator: args.stringVal('separator'),
+        args.string('text'),
+        separator: args.string('separator'),
       ),
     ),
   ),
@@ -112,35 +113,37 @@ final List<Command> dataCommands = [
     name: 'describe',
     category: CommandCategory.data,
     signature: const FunctionSignature(
-      positional: [ParamSpec.positional('df', type: ParamType.any)],
+      positional: [ParamSpec.positional('table', type: ParamType.any)],
     ),
     doc: 'Computes summary statistics for numeric columns of a table.',
     examples: ["describe(table(['x', 'y'], [[1, 2], [3, 6], [5, 10]]))"],
-    run: (args, _) => TableValue(_requireTable(args.raw('df')).describe()),
+    run: (args, _) => TableValue(_requireTable(args.raw('table')).describe()),
   ),
   Command(
     name: 'head',
     category: CommandCategory.data,
     signature: _tableSliceSignature,
-    doc: 'Returns the first n rows of a table.',
+    doc: 'Returns the first rows of a table.',
     examples: ["head(table(['x'], [[1], [2], [3], [4]]), 2)"],
-    run: (args, _) =>
-        TableValue(_requireTable(args.raw('df')).head(count: args.intVal('n'))),
+    run: (args, _) => TableValue(
+      _requireTable(args.raw('table')).head(count: args.integer('count')),
+    ),
   ),
   Command(
     name: 'tail',
     category: CommandCategory.data,
     signature: _tableSliceSignature,
-    doc: 'Returns the last n rows of a table.',
+    doc: 'Returns the last rows of a table.',
     examples: ["tail(table(['x'], [[1], [2], [3], [4]]), 2)"],
-    run: (args, _) =>
-        TableValue(_requireTable(args.raw('df')).tail(count: args.intVal('n'))),
+    run: (args, _) => TableValue(
+      _requireTable(args.raw('table')).tail(count: args.integer('count')),
+    ),
   ),
   Command(
-    name: 'sortby',
+    name: 'sortBy',
     category: CommandCategory.data,
     signature: const FunctionSignature(
-      positional: _dfColPositional,
+      positional: _tableColumnPositional,
       named: [
         ParamSpec.named(
           'descending',
@@ -151,23 +154,23 @@ final List<Command> dataCommands = [
     ),
     doc: 'Sorts a table by a column name.',
     examples: [
-      "sortby(fromcsv('name,age\\nAlice,30\\nBob,25'), 'age', descending: true)",
+      "sortBy(fromCsv('name,age\\nAlice,30\\nBob,25'), 'age', descending: true)",
     ],
     run: (args, _) => TableValue(
-      _requireTable(args.raw('df')).sortBy(
-        [args.stringVal('col')],
-        ascending: [!args.boolVal('descending', fallback: false)],
+      _requireTable(args.raw('table')).sortBy(
+        [args.string('column')],
+        ascending: [!args.boolean('descending')],
       ),
     ),
   ),
   Command(
-    name: 'groupby',
+    name: 'groupBy',
     category: CommandCategory.data,
     signature: const FunctionSignature(
-      positional: _dfColPositional,
+      positional: _tableColumnPositional,
       named: [
         ParamSpec.named(
-          'agg',
+          'aggregation',
           type: ParamType.string,
           defaultValue: 'mean',
           enumValues: ['mean', 'sum', 'count', 'min', 'max', 'median'],
@@ -176,12 +179,12 @@ final List<Command> dataCommands = [
     ),
     doc: 'Groups rows by a column and aggregates remaining columns.',
     examples: [
-      "groupby(fromcsv('dept,sal\\nEng,100\\nEng,120\\nSales,80'), 'dept', agg: 'mean')",
+      "groupBy(fromCsv('dept,sal\\nEng,100\\nEng,120\\nSales,80'), 'dept', aggregation: 'mean')",
     ],
     run: (args, _) {
-      final grouped = _requireTable(args.raw('df'))
-          .groupBy([args.stringVal('col')]);
-      final result = switch (args.stringVal('agg')) {
+      final grouped = _requireTable(args.raw('table'))
+          .groupBy([args.string('column')]);
+      final result = switch (args.string('aggregation')) {
         'sum' => grouped.sum(),
         'count' => grouped.count(),
         'min' => grouped.min(),
@@ -213,18 +216,17 @@ Object? _calcToCellValue(CalcValue val) => switch (val) {
   ExprValue(:final expr) => _exprToCellValue(expr),
   StringValue(:final value) => value,
   BoolValue(:final value) => value,
-  InfoValue(message: 'null') => null,
   _ => val.toCanonicalText(),
 };
 
 const _tableSliceSignature = FunctionSignature(
   positional: [
-    ParamSpec.positional('df', type: ParamType.any),
-    ParamSpec.optional('n', type: ParamType.integer, defaultValue: 5),
+    ParamSpec.positional('table', type: ParamType.any),
+    ParamSpec.optional('count', type: ParamType.integer, defaultValue: 5),
   ],
 );
 
-const _dfColPositional = [
-  ParamSpec.positional('df', type: ParamType.any),
-  ParamSpec.positional('col', type: ParamType.string),
+const _tableColumnPositional = [
+  ParamSpec.positional('table', type: ParamType.any),
+  ParamSpec.positional('column', type: ParamType.string),
 ];

@@ -11,9 +11,9 @@ import 'highlighter.dart';
 /// Renders [MdBlock] / [MdInline] ASTs into clean semantic HTML with native
 /// MathML (`$...$`, `$$...$$`), syntax-highlighted `math` code blocks, and
 /// live `{{...}}` document interpolations.
-final class MarkdownRenderer {
-  const new _();
-
+abstract final class MarkdownRenderer {
+  /// Parses [source] Markdown and renders it into HTML with MathML and live
+  /// interpolations resolved against [doc].
   static String renderToHtml(
     String source,
     NotebookDocument doc, {
@@ -82,7 +82,7 @@ final class MarkdownRenderer {
       '<p>${_renderInlines(inlines, doc, registry, precomputed)}</p>',
     MdCodeBlock(:final language, :final code) =>
       language == 'math'
-          ? '<pre class="nb-md-code"><code>${SyntaxHighlighter.highlightMathHtml(code, registry: registry, env: doc.env)}</code></pre>'
+          ? '<pre class="nb-md-code"><code>${SyntaxHighlighter.highlightMathHtml(code, registry: registry, environment: doc.environment)}</code></pre>'
           : '<pre class="nb-md-code"><code>${escapeHtml(code)}</code></pre>',
     MdBlockquote(:final blocks) =>
       '<blockquote>${[for (final b in blocks) _renderBlock(b, doc, registry, precomputed, headingSlugCounts)].join('\n')}</blockquote>',

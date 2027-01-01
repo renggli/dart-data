@@ -53,6 +53,8 @@ final class CellActionMenu {
   JSFunction? _outsideJs;
   JSFunction? _keyJs;
 
+  /// Opens the cell action menu popup and registers outside-click/Escape
+  /// dismissal listeners.
   void open() {
     if (_activeMenu != null && _activeMenu != this) {
       _activeMenu!.close();
@@ -83,6 +85,7 @@ final class CellActionMenu {
     web.document.addEventListener('keydown', _keyJs);
   }
 
+  /// Closes the popup menu, optionally returning focus to its trigger button.
   void close({bool returnFocus = false}) {
     if (!_isOpen) return;
     _isOpen = false;
@@ -99,6 +102,7 @@ final class CellActionMenu {
     if (returnFocus) button.focus();
   }
 
+  /// Closes the menu and removes any global document listeners.
   void dispose() => close();
 
   void _populate() {

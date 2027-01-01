@@ -27,7 +27,7 @@ enum RightSidebarTab { guide, math, text }
 final class RightSidebar {
   new({
     required this.registry,
-    required this.env,
+    required this.environment,
     required this.onInsertMathExample,
     required this.onInsertTextExample,
     required this.onMobileExampleInserted,
@@ -38,7 +38,7 @@ final class RightSidebar {
   }
 
   final CommandRegistry registry;
-  final Environment env;
+  final Environment environment;
   final FutureOr<void> Function(String code) onInsertMathExample;
   final FutureOr<void> Function(String markdown) onInsertTextExample;
   final void Function() onMobileExampleInserted;
@@ -73,6 +73,7 @@ final class RightSidebar {
     _renderMathSections(_mathSearch.value);
   }
 
+  /// Switches the right-hand reference sidebar to [tab].
   void setTab(RightSidebarTab tab) {
     _activeTab = tab;
     activateSidebarTab(tab, _tabButtons, {
@@ -321,7 +322,7 @@ final class RightSidebar {
               SyntaxHighlighter.highlightMathHtml(
                 cell.source,
                 registry: registry,
-                env: env,
+                environment: environment,
               ),
         ].join('\n');
         final btn =
@@ -698,7 +699,7 @@ final class RightSidebar {
                 title: 'Insert and run example',
               )
               ..innerHTML =
-                  '<code>${SyntaxHighlighter.highlightMathHtml(ex.code, registry: registry, env: env)}</code>'
+                  '<code>${SyntaxHighlighter.highlightMathHtml(ex.code, registry: registry, environment: environment)}</code>'
                       .toJS;
         exBtn.onclick = ((web.MouseEvent _) {
           onInsertMathExample(ex.code);

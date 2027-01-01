@@ -5,12 +5,13 @@ import '../../language/signature.dart';
 import '../../model/value.dart';
 import '../commands.dart';
 
+/// Algebraic simplification, factoring, solving, and rewriting commands.
 final List<Command> algebraCommands = [
   Command(
     name: 'simplify',
     category: CommandCategory.algebra,
     signature: const FunctionSignature(
-      positional: [ParamSpec.positional('expr')],
+      positional: [ParamSpec.positional('expression')],
       named: [
         ParamSpec.named(
           'domain',
@@ -28,7 +29,7 @@ final List<Command> algebraCommands = [
     appliesTo: (v) => v is ExprValue,
     buildChipCall: (input, _) => 'simplify($input)',
     run: (args, ctx) {
-      final expr = args.expr('expr');
+      final expr = args.expr('expression');
       final domName = args.stringOrNull('domain');
       final assumptions = domName == null
           ? ctx.assumptions
@@ -39,7 +40,7 @@ final List<Command> algebraCommands = [
   Command(
     name: 'expand',
     category: CommandCategory.algebra,
-    signature: _exprSignature,
+    signature: _expressionSignature,
     doc: 'Expands products and integer powers in an expression.',
     examples: ['expand((x + 1)^4)'],
     preserveForm: true,
@@ -47,12 +48,12 @@ final List<Command> algebraCommands = [
     appliesTo: (v) => v is ExprValue,
     buildChipCall: (input, _) => 'expand($input)',
     run: (args, ctx) =>
-        ExprValue(args.expr('expr').expand(assumptions: ctx.assumptions)),
+        ExprValue(args.expr('expression').expand(assumptions: ctx.assumptions)),
   ),
   Command(
     name: 'factor',
     category: CommandCategory.algebra,
-    signature: _exprSignature,
+    signature: _expressionSignature,
     doc: 'Factors an integer, rational, or polynomial over the integers/rationals.',
     examples: ['factor(360)', 'factor(x^3 - 1)', 'factor(x^2 - 5*x + 6)'],
     preserveForm: true,
@@ -60,15 +61,15 @@ final List<Command> algebraCommands = [
     appliesTo: (v) => v is ExprValue,
     buildChipCall: (input, _) => 'factor($input)',
     run: (args, ctx) =>
-        ExprValue(args.expr('expr').factor(assumptions: ctx.assumptions)),
+        ExprValue(args.expr('expression').factor(assumptions: ctx.assumptions)),
   ),
   Command(
     name: 'solve',
     category: CommandCategory.algebra,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('eq', type: ParamType.equation),
-        ParamSpec.optional('var', type: ParamType.symbol),
+        ParamSpec.positional('equation', type: ParamType.equation),
+        ParamSpec.optional('variable', type: ParamType.symbol),
       ],
       named: [
         ParamSpec.named(
@@ -92,8 +93,8 @@ final List<Command> algebraCommands = [
       return 'solve($input, $vName)';
     },
     run: (args, ctx) {
-      final eq = args.expr('eq');
-      final v = inferVariable(eq, args.symbolOrNull('var'));
+      final eq = args.expr('equation');
+      final v = inferVariable(eq, args.symbolOrNull('variable'));
       final domName = args.stringOrNull('domain');
       final assumptions = domName == null
           ? ctx.assumptions
@@ -108,17 +109,17 @@ final List<Command> algebraCommands = [
     },
   ),
   Command(
-    name: 'subs',
+    name: 'substitute',
     category: CommandCategory.algebra,
     signature: const FunctionSignature(
-      positional: [ParamSpec.positional('expr')],
+      positional: [ParamSpec.positional('expression')],
       variadic: true,
       variadicType: ParamType.equation,
     ),
-    doc: 'Substitutes variables using `var = value` equations.',
-    examples: ['subs(x^2 + y, x = 3, y = 1)'],
+    doc: 'Substitutes variables using `variable = value` equations.',
+    examples: ['substitute(x^2 + y, x = 3, y = 1)'],
     run: (args, ctx) {
-      var expr = args.expr('expr');
+      var expr = args.expr('expression');
       for (final item in args.rest) {
         if (item is Relational && item.op == RelationalOp.equal) {
           if (item.left case Variable(:final name)) {
@@ -127,7 +128,7 @@ final List<Command> algebraCommands = [
           }
         }
         throw const ArgumentBindingException(
-          'subs replacements must have the form variable = value',
+          'substitute() replacements must have the form variable = value',
         );
       }
       return ExprValue(expr.simplify(assumptions: ctx.assumptions));
@@ -138,8 +139,8 @@ final List<Command> algebraCommands = [
     category: CommandCategory.algebra,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr'),
-        ParamSpec.optional('var', type: ParamType.symbol),
+        ParamSpec.positional('expression'),
+        ParamSpec.optional('variable', type: ParamType.symbol),
       ],
     ),
     doc:
@@ -147,37 +148,38 @@ final List<Command> algebraCommands = [
     examples: ['apart(1 / (x^2 - 1), x)'],
     preserveForm: true,
     run: (args, ctx) {
-      final expr = args.expr('expr');
-      final v = inferVariable(expr, args.symbolOrNull('var'));
+      final expr = args.expr('expression');
+      final v = inferVariable(expr, args.symbolOrNull('variable'));
       return ExprValue(expr.apart(v, assumptions: ctx.assumptions));
     },
   ),
   Command(
     name: 'together',
     category: CommandCategory.algebra,
-    signature: _exprSignature,
+    signature: _expressionSignature,
     doc: 'Combines sums of fractions over a common denominator.',
     examples: ['together(1/x + 1/(x + 1))'],
     preserveForm: true,
-    run: (args, ctx) =>
-        ExprValue(args.expr('expr').together(assumptions: ctx.assumptions)),
+    run: (args, ctx) => ExprValue(
+      args.expr('expression').together(assumptions: ctx.assumptions),
+    ),
   ),
   Command(
     name: 'cancel',
     category: CommandCategory.algebra,
-    signature: _exprSignature,
+    signature: _expressionSignature,
     doc: 'Cancels common polynomial factors in numerator and denominator.',
     examples: ['cancel((x^2 - 4)/(x - 2))'],
     run: (args, ctx) =>
-        ExprValue(args.expr('expr').cancel(assumptions: ctx.assumptions)),
+        ExprValue(args.expr('expression').cancel(assumptions: ctx.assumptions)),
   ),
   Command(
     name: 'collect',
     category: CommandCategory.algebra,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr'),
-        ParamSpec.positional('var', type: ParamType.symbol),
+        ParamSpec.positional('expression'),
+        ParamSpec.positional('variable', type: ParamType.symbol),
       ],
     ),
     doc: 'Collects terms by powers of a variable.',
@@ -185,51 +187,53 @@ final List<Command> algebraCommands = [
     preserveForm: true,
     run: (args, ctx) => ExprValue(
       args
-          .expr('expr')
-          .collect(args.symbol('var'), assumptions: ctx.assumptions),
+          .expr('expression')
+          .collect(args.symbol('variable'), assumptions: ctx.assumptions),
     ),
   ),
   Command(
-    name: 'numer',
+    name: 'numerator',
     category: CommandCategory.algebra,
-    signature: _exprSignature,
+    signature: _expressionSignature,
     doc: 'Extracts the numerator of a rational expression.',
-    examples: ['numer((x + 1)/(x - 2))'],
-    run: (args, _) => ExprValue(args.expr('expr').numerator),
+    examples: ['numerator((x + 1)/(x - 2))'],
+    run: (args, _) => ExprValue(args.expr('expression').numerator),
   ),
   Command(
-    name: 'denom',
+    name: 'denominator',
     category: CommandCategory.algebra,
-    signature: _exprSignature,
+    signature: _expressionSignature,
     doc: 'Extracts the denominator of a rational expression.',
-    examples: ['denom((x + 1)/(x - 2))'],
-    run: (args, _) => ExprValue(args.expr('expr').denominator),
+    examples: ['denominator((x + 1)/(x - 2))'],
+    run: (args, _) => ExprValue(args.expr('expression').denominator),
   ),
   Command(
-    name: 'trigexpand',
+    name: 'expandTrig',
     category: CommandCategory.algebra,
-    signature: _exprSignature,
+    signature: _expressionSignature,
     doc: 'Expands trigonometric functions of sums and multiples.',
-    examples: ['trigexpand(sin(2*x))'],
+    examples: ['expandTrig(sin(2*x))'],
     preserveForm: true,
-    run: (args, ctx) =>
-        ExprValue(args.expr('expr').expandTrig(assumptions: ctx.assumptions)),
+    run: (args, ctx) => ExprValue(
+      args.expr('expression').expandTrig(assumptions: ctx.assumptions),
+    ),
   ),
   Command(
-    name: 'trigsimplify',
+    name: 'simplifyTrig',
     category: CommandCategory.algebra,
-    signature: _exprSignature,
+    signature: _expressionSignature,
     doc: 'Simplifies trigonometric expressions using Pythagorean and angle identities.',
-    examples: ['trigsimplify(sin(x)^2 + cos(x)^2)'],
-    run: (args, ctx) =>
-        ExprValue(args.expr('expr').simplifyTrig(assumptions: ctx.assumptions)),
+    examples: ['simplifyTrig(sin(x)^2 + cos(x)^2)'],
+    run: (args, ctx) => ExprValue(
+      args.expr('expression').simplifyTrig(assumptions: ctx.assumptions),
+    ),
   ),
   Command(
     name: 'rewrite',
     category: CommandCategory.algebra,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr'),
+        ParamSpec.positional('expression'),
         ParamSpec.positional(
           'target',
           type: ParamType.string,
@@ -241,7 +245,7 @@ final List<Command> algebraCommands = [
     examples: ["rewrite(sin(x), 'exp')", "rewrite(exp(i*x), 'trig')"],
     preserveForm: true,
     run: (args, ctx) {
-      final target = switch (args.stringVal('target')) {
+      final target = switch (args.string('target')) {
         'exp' => RewriteTarget.exp,
         'trig' => RewriteTarget.trig,
         'sinCos' => RewriteTarget.sinCos,
@@ -250,27 +254,27 @@ final List<Command> algebraCommands = [
         ),
       };
       return ExprValue(
-        args.expr('expr').rewrite(target, assumptions: ctx.assumptions),
+        args.expr('expression').rewrite(target, assumptions: ctx.assumptions),
       );
     },
   ),
   Command(
-    name: 'polydiv',
+    name: 'polynomialDivide',
     category: CommandCategory.algebra,
     signature: const FunctionSignature(
       positional: [
         ParamSpec.positional('dividend'),
         ParamSpec.positional('divisor'),
-        ParamSpec.optional('var', type: ParamType.symbol),
+        ParamSpec.optional('variable', type: ParamType.symbol),
       ],
     ),
     doc: 'Computes polynomial Euclidean division [quotient, remainder] over the variable.',
-    examples: ['polydiv(x^3 - 1, x - 1, x)'],
+    examples: ['polynomialDivide(x^3 - 1, x - 1, x)'],
     preserveForm: true,
     run: (args, ctx) {
       final dividend = args.expr('dividend');
       final divisor = args.expr('divisor');
-      final v = inferVariable(dividend, args.symbolOrNull('var'));
+      final v = inferVariable(dividend, args.symbolOrNull('variable'));
       final res = dividend.polynomialDivide(
         divisor,
         v,
@@ -280,12 +284,12 @@ final List<Command> algebraCommands = [
     },
   ),
   Command(
-    name: 'solvesystem',
+    name: 'solveSystem',
     category: CommandCategory.algebra,
     signature: const FunctionSignature(
       positional: [
         ParamSpec.positional('equations', type: ParamType.exprList),
-        ParamSpec.positional('vars', type: ParamType.symbolList),
+        ParamSpec.positional('variables', type: ParamType.symbolList),
       ],
       named: [
         ParamSpec.named(
@@ -298,13 +302,13 @@ final List<Command> algebraCommands = [
     ),
     doc: 'Solves a system of algebraic or polynomial equations symbolically.',
     examples: [
-      'solvesystem([x + y = 10, x - y = 2], [x, y])',
-      'solvesystem([x^2 + y^2 = 5, x*y = 2], [x, y])',
+      'solveSystem([x + y = 10, x - y = 2], [x, y])',
+      'solveSystem([x^2 + y^2 = 5, x*y = 2], [x, y])',
     ],
     run: (args, ctx) {
       final eqs = args.exprList('equations');
-      final vars = args.symbolList('vars');
-      final method = switch (args.stringVal('method')) {
+      final vars = args.symbolList('variables');
+      final method = switch (args.string('method')) {
         'resultant' => PolynomialSystemMethod.resultant,
         'groebner' => PolynomialSystemMethod.groebner,
         _ => PolynomialSystemMethod.auto,
@@ -324,23 +328,23 @@ final List<Command> algebraCommands = [
     },
   ),
   Command(
-    name: 'rootsum',
+    name: 'rootSum',
     category: CommandCategory.algebra,
     signature: const FunctionSignature(
       positional: [
         ParamSpec.positional('polynomial'),
-        ParamSpec.positional('var', type: ParamType.symbol),
+        ParamSpec.positional('variable', type: ParamType.symbol),
         ParamSpec.positional('body'),
       ],
     ),
-    doc: 'Represents or evaluates the sum of body over all complex roots of polynomial(var) = 0.',
+    doc: 'Represents or evaluates the sum of body over all complex roots of polynomial(variable) = 0.',
     examples: [
-      'rootsum(t^2 - 2, t, t^2)',
-      'rootsum(t^3 + t + 1, t, t * ln(x - t))',
+      'rootSum(t^2 - 2, t, t^2)',
+      'rootSum(t^3 + t + 1, t, t * ln(x - t))',
     ],
     run: (args, ctx) {
       final poly = args.expr('polynomial');
-      final v = args.symbol('var');
+      final v = args.symbol('variable');
       final body = args.expr('body');
       return ExprValue(
         RootSum(poly, v, body).simplify(assumptions: ctx.assumptions),
@@ -348,18 +352,18 @@ final List<Command> algebraCommands = [
     },
   ),
   Command(
-    name: 'freevars',
+    name: 'freeVariables',
     category: CommandCategory.algebra,
-    signature: _exprSignature,
+    signature: _expressionSignature,
     doc: 'Returns the sorted list of free variable names in an expression.',
-    examples: ['freevars(x^2 + y*z)', 'freevars(sin(t) + pi)'],
+    examples: ['freeVariables(x^2 + y*z)', 'freeVariables(sin(t) + pi)'],
     run: (args, _) {
-      final vars = args.expr('expr').freeVariables.toList()..sort();
+      final vars = args.expr('expression').freeVariables.toList()..sort();
       return ListValue([for (final v in vars) StringValue(v)]);
     },
   ),
 ];
 
-const _exprSignature = FunctionSignature(
-  positional: [ParamSpec.positional('expr')],
+const _expressionSignature = FunctionSignature(
+  positional: [ParamSpec.positional('expression')],
 );

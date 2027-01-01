@@ -445,15 +445,15 @@ Scene2D _buildLayeredScene2D(PlotValue plot, {required List<String> palette}) {
 
   for (var i = 0; i < plot.layers.length; i++) {
     final layer = plot.layers[i];
-    if (layer.kind == PlotLayerKind.vline ||
-        layer.kind == PlotLayerKind.hline) {
+    if (layer.kind == PlotLayerKind.verticalLine ||
+        layer.kind == PlotLayerKind.horizontalLine) {
       if (!layer.visible) continue;
       final v = layer.refValue;
       if (v != null && v.isFinite) {
         references.add(
           ReferenceLine(
             value: v,
-            isVertical: layer.kind == PlotLayerKind.vline,
+            isVertical: layer.kind == PlotLayerKind.verticalLine,
             label: layer.label,
             color: layer.color ?? '#94a3b8',
             dashed: layer.dashed,

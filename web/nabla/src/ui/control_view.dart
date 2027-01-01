@@ -177,7 +177,7 @@ final class _SliderEntry implements _ControlEntry {
 
     _minEl = createSpan(
       className: 'nb-ctrl-bound',
-      text: PlotValue.fmtBound(initial.min),
+      text: PlotValue.formatBound(initial.min),
     );
 
     _rangeInput =
@@ -190,7 +190,7 @@ final class _SliderEntry implements _ControlEntry {
 
     _maxEl = createSpan(
       className: 'nb-ctrl-bound',
-      text: PlotValue.fmtBound(initial.max),
+      text: PlotValue.formatBound(initial.max),
     );
 
     sliderWrap
@@ -315,8 +315,8 @@ final class _SliderEntry implements _ControlEntry {
     _resetBtn.title = 'Reset to default (${s.defaultValue})';
 
     if (boundsChanged) {
-      _minEl.textContent = PlotValue.fmtBound(s.min);
-      _maxEl.textContent = PlotValue.fmtBound(s.max);
+      _minEl.textContent = PlotValue.formatBound(s.min);
+      _maxEl.textContent = PlotValue.formatBound(s.max);
       _rangeInput
         ..min = '${s.min}'
         ..max = '${s.max}'

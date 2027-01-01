@@ -149,6 +149,91 @@ void main() {
     test('throws FormatException on truncated input', () {
       final r = ThriftCompactReader(Uint8List(0));
       check(r.readByte).throws<FormatException>();
+      check(r.readDouble).throws<FormatException>();
+    });
+
+    test('reads doubles, maps, and skips bool/double/map/bool-list fields', () {
+      // Encode Thrift Compact struct bytes directly to exercise double, map,
+      // bool-list skipping, and unknown wire types in ThriftCompactReader.
+      final b = BytesBuilder();
+      void addDouble(double v) {
+        final bd = ByteData(8)..setFloat64(0, v, Endian.little);
+        b.add(bd.buffer.asUint8List());
+      }
+
+      // Field 1 (delta=1): bool true (skipped)
+      b.addByte((1 << 4) | ThriftType.boolTrue);
+      // Field 2 (delta=1): bool false (skipped)
+      b.addByte((1 << 4) | ThriftType.boolFalse);
+      // Field 3 (delta=1): byte = 7 (skipped)
+      b.addByte((1 << 4) | ThriftType.byte);
+      b.addByte(7);
+      // Field 4 (delta=1): double = 3.14159 (skipped)
+      b.addByte((1 << 4) | ThriftType.doubleType);
+      addDouble(3.14159);
+      // Field 5 (delta=1): list<bool> len=2 (skipped via _skipCollectionElement)
+      b.addByte((1 << 4) | ThriftType.list);
+      b.addByte((2 << 4) | ThriftType.boolTrue);
+      b.addByte(1);
+      b.addByte(0);
+      // Field 6 (delta=1): map<i32, bool> len=2 (skipped)
+      b.addByte((1 << 4) | ThriftType.map);
+      b.addByte(2);
+      b.addByte((ThriftType.i32 << 4) | ThriftType.boolTrue);
+      b.addByte(20); // zigzag(10)
+      b.addByte(1);
+      b.addByte(40); // zigzag(20)
+      b.addByte(0);
+      // Field 7 (delta=1): empty map len=0 (skipped)
+      b.addByte((1 << 4) | ThriftType.map);
+      b.addByte(0);
+      // Field 8 (delta=1): double = -2.5 (read)
+      b.addByte((1 << 4) | ThriftType.doubleType);
+      addDouble(-2.5);
+      // Field 9 (delta=1): map<string, i32> len=1 (read)
+      b.addByte((1 << 4) | ThriftType.map);
+      b.addByte(1);
+      b.addByte((ThriftType.binary << 4) | ThriftType.i32);
+      b.addByte(1);
+      b.addByte(0x6B); // 'k'
+      b.addByte(84); // zigzag(42)
+      // Field 10 (delta=1): empty map len=0 (read)
+      b.addByte((1 << 4) | ThriftType.map);
+      b.addByte(0);
+      // STOP
+      b.addByte(ThriftType.stop);
+
+      final r = ThriftCompactReader(b.toBytes());
+      double? f8;
+      Map<String, int>? f9;
+      int? f10Len;
+      r.readStruct((id, _) {
+        if (id == 8) {
+          f8 = r.readDouble();
+          return true;
+        }
+        if (id == 9) {
+          final hdr = r.readMapHeader();
+          check(hdr.keyType).equals(ThriftType.binary);
+          check(hdr.valueType).equals(ThriftType.i32);
+          f9 = {
+            for (var i = 0; i < hdr.length; i++)
+              r.readString(): r.readZigZagVarInt32(),
+          };
+          return true;
+        }
+        if (id == 10) {
+          f10Len = r.readMapHeader().length;
+          return true;
+        }
+        return false;
+      });
+      check(f8).equals(-2.5);
+      check(f9).isNotNull().deepEquals({'k': 42});
+      check(f10Len).equals(0);
+
+      // Unknown wire type throws FormatException.
+      check(() => r.skipField(15)).throws<FormatException>();
     });
   });
 }

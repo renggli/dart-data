@@ -8,6 +8,8 @@ import '../../model/value.dart';
 import '../commands.dart';
 import 'distributions.dart';
 
+/// Descriptive statistics, distribution evaluation/fitting, hypothesis testing,
+/// and linear regression commands.
 final List<Command> statsCommands = [
   Command(
     name: 'mean',
@@ -61,20 +63,25 @@ final List<Command> statsCommands = [
     run: (args, ctx) {
       final raw = args.raw('data')! as CalcValue;
       if (raw is DistributionValue) return evalDistributionVariance(raw, ctx);
-      final pop = args.boolVal('population', fallback: false);
+      final pop = args.boolean('population');
       return _evalSampleColumnwise(raw, (xs) => variance(xs, population: pop));
     },
   ),
   Command(
-    name: 'std',
+    name: 'standardDeviation',
     category: CommandCategory.stats,
     signature: _dataPopSignature,
     doc: 'Computes sample/population standard deviation of a vector/list or a univariate distribution.',
-    examples: ['std([1, 2, 3, 4, 5])', 'std(NormalDistribution(0, 3))'],
+    examples: [
+      'standardDeviation([1, 2, 3, 4, 5])',
+      'standardDeviation(NormalDistribution(0, 3))',
+    ],
     run: (args, ctx) {
       final raw = args.raw('data')! as CalcValue;
-      if (raw is DistributionValue) return evalDistributionStd(raw, ctx);
-      final pop = args.boolVal('population', fallback: false);
+      if (raw is DistributionValue) {
+        return evalDistributionStandardDeviation(raw, ctx);
+      }
+      final pop = args.boolean('population');
       return _evalSampleColumnwise(
         raw,
         (xs) => standardDeviation(xs, population: pop),
@@ -87,24 +94,24 @@ final List<Command> statsCommands = [
     signature: const FunctionSignature(
       positional: [
         ParamSpec.positional('data', type: ParamType.any),
-        ParamSpec.positional('p', type: ParamType.expr),
+        ParamSpec.positional('probability', type: ParamType.expr),
       ],
     ),
-    doc: 'Computes the empirical quantile of a sample or the inverse CDF of a distribution at p ∈ [0, 1].',
+    doc: 'Computes the empirical quantile of a sample or the inverse CDF of a distribution at probability ∈ [0, 1].',
     examples: [
       'quantile([1, 2, 3, 4, 5], 0.75)',
       'quantile(NormalDistribution(0, 1), 0.975)',
     ],
     run: (args, ctx) {
       final raw = args.raw('data')! as CalcValue;
-      final pExpr = args.expr('p');
+      final pExpr = args.expr('probability');
       if (raw is DistributionValue) {
         return evalDistributionQuantile(raw, pExpr, ctx);
       }
       final p = exprToDouble(pExpr);
       if (p == null) {
         throw ArgumentBindingException(
-          'Empirical quantile() expects a real probability p in [0, 1] (got $pExpr)',
+          'Empirical quantile() expects a real probability in [0, 1] (got $pExpr)',
         );
       }
       return ExprValue(
@@ -113,7 +120,7 @@ final List<Command> statsCommands = [
     },
   ),
   Command(
-    name: 'corr',
+    name: 'correlation',
     category: CommandCategory.stats,
     signature: const FunctionSignature(
       positional: [
@@ -122,7 +129,7 @@ final List<Command> statsCommands = [
       ],
     ),
     doc: 'Computes the Pearson correlation coefficient between two samples.',
-    examples: ['corr([1, 2, 3, 4], [2, 4, 6, 8])'],
+    examples: ['correlation([1, 2, 3, 4], [2, 4, 6, 8])'],
     run: (args, _) => ExprValue(
       RealNumber.fromDouble(
         pearsonCorrelation(
@@ -133,7 +140,7 @@ final List<Command> statsCommands = [
     ),
   ),
   Command(
-    name: 'cov',
+    name: 'covariance',
     category: CommandCategory.stats,
     signature: const FunctionSignature(
       positional: [
@@ -150,15 +157,15 @@ final List<Command> statsCommands = [
     ),
     doc: 'Computes sample/population covariance between two samples or the covariance matrix of a multivariate distribution.',
     examples: [
-      'cov([1, 2, 3, 4], [2, 4, 5, 8])',
-      'cov(MultivariateNormalDistribution([0, 0], [[1, 0.5], [0.5, 1]]))',
+      'covariance([1, 2, 3, 4], [2, 4, 5, 8])',
+      'covariance(MultivariateNormalDistribution([0, 0], [[1, 0.5], [0.5, 1]]))',
     ],
     run: (args, ctx) {
       final rawX = args.raw('x')! as CalcValue;
       final rawY = args.raw('y');
-      final pop = args.boolVal('population', fallback: false);
+      final pop = args.boolean('population');
       if (rawX is DistributionValue && rawY == null) {
-        return evalDistributionCov(rawX, ctx);
+        return evalDistributionCovariance(rawX, ctx);
       }
       if (rawY == null) {
         final mv = _tryExtractMultivariateSample(rawX);
@@ -179,7 +186,7 @@ final List<Command> statsCommands = [
           );
         }
         throw const ArgumentBindingException(
-          'cov() expects two sample vectors (x, y), a multivariate sample matrix/list, or a multivariate distribution.',
+          'covariance() expects two sample vectors (x, y), a multivariate sample matrix/list, or a multivariate distribution.',
         );
       }
       return ExprValue(
@@ -194,25 +201,27 @@ final List<Command> statsCommands = [
     },
   ),
   Command(
-    name: 'ttest',
+    name: 'tTest',
     category: CommandCategory.stats,
     signature: const FunctionSignature(
       positional: [
         ParamSpec.positional('x', type: ParamType.any),
         ParamSpec.optional('y', type: ParamType.any),
       ],
-      named: [ParamSpec.named('mu', type: ParamType.number, defaultValue: 0.0)],
+      named: [
+        ParamSpec.named('mean', type: ParamType.number, defaultValue: 0.0),
+      ],
     ),
     doc: 'Runs a one- or two-sample t-test, returning [statistic, pValue].',
     examples: [
-      'ttest([10.1, 10.4, 9.8, 10.2], mu: 10)',
-      'ttest([1, 2, 3], [4, 5, 6])',
+      'tTest([10.1, 10.4, 9.8, 10.2], mean: 10)',
+      'tTest([1, 2, 3], [4, 5, 6])',
     ],
     run: (args, _) {
       final x = valueToDoubleList(args.raw('x')! as CalcValue);
       final rawY = args.raw('y');
       final res = rawY == null
-          ? oneSampleTTest(x, mu0: args.doubleVal('mu'))
+          ? oneSampleTTest(x, mu0: args.number('mean'))
           : twoSampleTTest(x, valueToDoubleList(rawY as CalcValue));
       return ListValue([
         ExprValue(RealNumber.fromDouble(res.statistic)),
@@ -221,12 +230,12 @@ final List<Command> statsCommands = [
     },
   ),
   Command(
-    name: 'ols',
+    name: 'linearRegression',
     category: CommandCategory.stats,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('X', type: ParamType.matrix),
-        ParamSpec.positional('y', type: ParamType.any),
+        ParamSpec.positional('features', type: ParamType.matrix),
+        ParamSpec.positional('response', type: ParamType.any),
       ],
       named: [
         ParamSpec.named(
@@ -236,21 +245,21 @@ final List<Command> statsCommands = [
         ),
       ],
     ),
-    doc: 'Fits ordinary least-squares regression and returns fitted coefficients.',
-    examples: ['ols([[1], [2], [3], [4]], [3, 5, 7, 9])'],
+    doc: 'Fits ordinary least-squares linear regression and returns fitted coefficients.',
+    examples: ['linearRegression([[1], [2], [3], [4]], [3, 5, 7, 9])'],
     run: (args, _) {
       final x = exprMatrixToDouble(
-        args.matrix('X'),
-        label: 'ols() design matrix',
+        args.matrix('features'),
+        label: 'linearRegression() feature matrix',
       );
       final y = Vector<double>.fromList(
-        valueToDoubleList(args.raw('y')! as CalcValue),
+        valueToDoubleList(args.raw('response')! as CalcValue),
         type: DataType.float64,
       );
       final fit = OrdinaryLeastSquares.fit(
         x,
         y,
-        intercept: args.boolVal('intercept', fallback: true),
+        intercept: args.boolean('intercept'),
       );
       return VectorValue(
         Vector<Expr>.generate(
@@ -265,14 +274,17 @@ final List<Command> statsCommands = [
     name: 'mode',
     category: CommandCategory.stats,
     signature: const FunctionSignature(
-      positional: [ParamSpec.positional('dist', type: ParamType.distribution)],
+      positional: [
+        ParamSpec.positional('distribution', type: ParamType.distribution),
+      ],
     ),
     doc: 'Computes the mode (most likely value) of a probability distribution.',
     examples: [
       'mode(GammaDistribution(3, 2))',
       'mode(NormalDistribution(mu, sigma))',
     ],
-    run: (args, ctx) => evalDistributionMode(args.distribution('dist'), ctx),
+    run: (args, ctx) =>
+        evalDistributionMode(args.distribution('distribution'), ctx),
   ),
   Command(
     name: 'skewness',
@@ -328,22 +340,22 @@ final List<Command> statsCommands = [
       return 'pdf($input, x)';
     },
     run: (args, ctx) => evalDistributionPdf(
-      args.distribution('dist'),
+      args.distribution('distribution'),
       args.raw('x')! as CalcValue,
       ctx,
     ),
   ),
   Command(
-    name: 'logpdf',
+    name: 'logPdf',
     category: CommandCategory.stats,
     signature: _distAnyXSignature,
     doc: 'Evaluates the natural logarithm of the PDF or PMF of a distribution at x.',
     examples: [
-      'logpdf(NormalDistribution(0, 1), x)',
-      'logpdf(PoissonDistribution(5), 3)',
+      'logPdf(NormalDistribution(0, 1), x)',
+      'logPdf(PoissonDistribution(5), 3)',
     ],
     run: (args, ctx) => evalDistributionLogPdf(
-      args.distribution('dist'),
+      args.distribution('distribution'),
       args.raw('x')! as CalcValue,
       ctx,
     ),
@@ -361,8 +373,11 @@ final List<Command> statsCommands = [
     appliesTo: (v) =>
         v is DistributionValue && v.family != DistributionFamily.multivariate,
     buildChipCall: (input, _) => 'cdf($input, x)',
-    run: (args, ctx) =>
-        evalDistributionCdf(args.distribution('dist'), args.expr('x'), ctx),
+    run: (args, ctx) => evalDistributionCdf(
+      args.distribution('distribution'),
+      args.expr('x'),
+      ctx,
+    ),
   ),
   Command(
     name: 'survival',
@@ -374,7 +389,7 @@ final List<Command> statsCommands = [
       'survival(NormalDistribution(0, 1), 1.96)',
     ],
     run: (args, ctx) => evalDistributionSurvival(
-      args.distribution('dist'),
+      args.distribution('distribution'),
       args.expr('x'),
       ctx,
     ),
@@ -384,12 +399,12 @@ final List<Command> statsCommands = [
     category: CommandCategory.stats,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('dist', type: ParamType.distribution),
-        ParamSpec.optional('n', type: ParamType.integer),
+        ParamSpec.positional('distribution', type: ParamType.distribution),
+        ParamSpec.optional('count', type: ParamType.integer),
       ],
       named: [ParamSpec.named('seed', type: ParamType.integer)],
     ),
-    doc: 'Draws one or n pseudo-random samples from a probability distribution (with optional integer seed).',
+    doc: 'Draws one or more pseudo-random samples from a probability distribution (with optional integer seed).',
     examples: [
       'sample(NormalDistribution(0, 1), 5, seed: 42)',
       'sample(BinomialDistribution(10, 0.5), 8, seed: 7)',
@@ -398,9 +413,9 @@ final List<Command> statsCommands = [
     appliesTo: (v) => v is DistributionValue,
     buildChipCall: (input, _) => 'sample($input, 10, seed: 42)',
     run: (args, _) => evalDistributionSample(
-      args.distribution('dist'),
-      count: args.intOrNull('n'),
-      seed: args.intOrNull('seed'),
+      args.distribution('distribution'),
+      count: args.integerOrNull('count'),
+      seed: args.integerOrNull('seed'),
     ),
   ),
   Command(
@@ -416,8 +431,8 @@ final List<Command> statsCommands = [
         ParamSpec.positional('data', type: ParamType.any),
       ],
       named: [
-        ParamSpec.named('n', type: ParamType.integer),
-        ParamSpec.named('r', type: ParamType.number),
+        ParamSpec.named('trials', type: ParamType.integer),
+        ParamSpec.named('failures', type: ParamType.number),
       ],
     ),
     doc: 'Fits a named probability distribution to sample data via MLE or method of moments.',
@@ -426,17 +441,19 @@ final List<Command> statsCommands = [
       "fit('ExponentialDistribution', [0.5, 1.2, 0.8, 2.1, 0.4])",
     ],
     run: (args, _) => evalDistributionFit(
-      args.stringVal('distribution'),
+      args.string('distribution'),
       args.raw('data')! as CalcValue,
-      n: args.intOrNull('n'),
-      r: args.doubleOrNull('r'),
+      trials: args.integerOrNull('trials'),
+      failures: args.numberOrNull('failures'),
     ),
   ),
   Command(
     name: 'support',
     category: CommandCategory.stats,
     signature: const FunctionSignature(
-      positional: [ParamSpec.positional('dist', type: ParamType.distribution)],
+      positional: [
+        ParamSpec.positional('distribution', type: ParamType.distribution),
+      ],
     ),
     doc: 'Returns the support interval (or domain summary for multivariate distributions) of a distribution.',
     examples: [
@@ -444,25 +461,26 @@ final List<Command> statsCommands = [
       'support(BinomialDistribution(10, 0.4))',
       'support(NormalDistribution(0, 1))',
     ],
-    run: (args, _) => evalDistributionSupport(args.distribution('dist')),
+    run: (args, _) =>
+        evalDistributionSupport(args.distribution('distribution')),
   ),
   Command(
-    name: 'invsurvival',
+    name: 'inverseSurvival',
     category: CommandCategory.stats,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('dist', type: ParamType.distribution),
-        ParamSpec.positional('p', type: ParamType.expr),
+        ParamSpec.positional('distribution', type: ParamType.distribution),
+        ParamSpec.positional('probability', type: ParamType.expr),
       ],
     ),
-    doc: 'Computes the inverse survival function S⁻¹(p) = Q(1 - p) of a univariate distribution at p ∈ [0, 1].',
+    doc: 'Computes the inverse survival function S⁻¹(p) = Q(1 - p) of a univariate distribution at probability ∈ [0, 1].',
     examples: [
-      'invsurvival(NormalDistribution(0, 1), 0.025)',
-      'invsurvival(ExponentialDistribution(2), 0.1)',
+      'inverseSurvival(NormalDistribution(0, 1), 0.025)',
+      'inverseSurvival(ExponentialDistribution(2), 0.1)',
     ],
-    run: (args, ctx) => evalDistributionInvSurvival(
-      args.distribution('dist'),
-      args.expr('p'),
+    run: (args, ctx) => evalDistributionInverseSurvival(
+      args.distribution('distribution'),
+      args.expr('probability'),
       ctx,
     ),
   ),
@@ -475,7 +493,7 @@ final List<Command> statsCommands = [
       'mahalanobis(MultivariateNormalDistribution([0, 0], [[1, 0.5], [0.5, 1]]), [1, -1])',
     ],
     run: (args, _) => evalDistributionMahalanobis(
-      args.distribution('dist'),
+      args.distribution('distribution'),
       args.raw('x')! as CalcValue,
     ),
   ),
@@ -507,10 +525,7 @@ CalcValue _evalHigherMoment(
 }) {
   final raw = args.raw('data')! as CalcValue;
   if (raw is DistributionValue) return onDist(raw, ctx);
-  final val = onSample(
-    valueToDoubleList(raw),
-    args.boolVal('population', fallback: false),
-  );
+  final val = onSample(valueToDoubleList(raw), args.boolean('population'));
   return ExprValue(val.isNaN ? Constant.undefined : RealNumber.fromDouble(val));
 }
 
@@ -559,14 +574,14 @@ const _dataPopSignature = FunctionSignature(
 
 const _distAnyXSignature = FunctionSignature(
   positional: [
-    ParamSpec.positional('dist', type: ParamType.distribution),
+    ParamSpec.positional('distribution', type: ParamType.distribution),
     ParamSpec.positional('x', type: ParamType.any),
   ],
 );
 
 const _distExprXSignature = FunctionSignature(
   positional: [
-    ParamSpec.positional('dist', type: ParamType.distribution),
+    ParamSpec.positional('distribution', type: ParamType.distribution),
     ParamSpec.positional('x', type: ParamType.expr),
   ],
 );

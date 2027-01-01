@@ -144,8 +144,8 @@ plotView := if(
     0,
     if(
       isDiscrete,
-      select(['profile', 'logpdf'], labels: ['PMF & CDF', 'Log-PMF'], style: 'segmented', default: 0, label: 'View'),
-      select(['profile', 'hazard', 'logpdf'], labels: ['PDF & CDF', 'Hazard', 'Log-Density'], style: 'segmented', default: 0, label: 'View')
+      select(['profile', 'logPdf'], labels: ['PMF & CDF', 'Log-PMF'], style: 'segmented', default: 0, label: 'View'),
+      select(['profile', 'hazard', 'logPdf'], labels: ['PDF & CDF', 'Hazard', 'Log-Density'], style: 'segmented', default: 0, label: 'View')
     )
   )
 )
@@ -201,7 +201,7 @@ if(
   isMulti,
   if(
     plotView == 'surface',
-    plot3d(d, grid: 28, title: '3D Joint Density Surface', height: 410),
+    plot3D(d, grid: 28, title: '3D Joint Density Surface', height: 410),
     heatmap(d, grid: 28, title: '2D Density Heatmap / Simplex Projection', height: 410)
   ),
   match(
@@ -209,19 +209,19 @@ if(
     'hazard', plot(
       [
         layer(d, curve: 'hazard', label: 'Hazard h(x)', color: '#ec4899'),
-        vline(try(mean(d), '—'), label: 'Mean', color: '#ef4444')
+        verticalLine(try(mean(d), '—'), label: 'Mean', color: '#ef4444')
       ],
       title: 'Hazard Rate h(x) = f(x) / S(x)',
-      ylabel: 'Hazard Rate',
+      yLabel: 'Hazard Rate',
       height: 410
     ),
-    'logpdf', plot(
+    'logPdf', plot(
       [
-        layer(d, curve: 'logpdf', label: if(isDiscrete, 'Log-PMF', 'Log-Density'), color: '#64748b'),
-        vline(try(mean(d), '—'), label: 'Mean', color: '#ef4444')
+        layer(d, curve: 'logPdf', label: if(isDiscrete, 'Log-PMF', 'Log-Density'), color: '#64748b'),
+        verticalLine(try(mean(d), '—'), label: 'Mean', color: '#ef4444')
       ],
       title: if(isDiscrete, 'Log-Probability Mass ln(P(X = k))', 'Log-Density ln(f(x))'),
-      ylabel: if(isDiscrete, 'ln P(X = k)', 'ln f(x)'),
+      yLabel: if(isDiscrete, 'ln P(X = k)', 'ln f(x)'),
       height: 410
     ),
     plot(
@@ -229,11 +229,11 @@ if(
         layer(d, label: if(isDiscrete or fam == 'DegenerateDistribution', 'PMF', 'PDF'), fill: true, color: '#3b82f6'),
         layer(d, curve: 'cdf', label: 'CDF', axis: 'right', dashed: true, color: '#10b981'),
         layer(d, curve: 'survival', label: 'Survival', axis: 'right', dashed: true, visible: false, color: '#f59e0b'),
-        vline(try(mean(d), '—'), label: 'Mean', color: '#ef4444')
+        verticalLine(try(mean(d), '—'), label: 'Mean', color: '#ef4444')
       ],
       title: 'Distribution Profile (Click Legend to Toggle Layers)',
-      ylabel: if(isDiscrete or fam == 'DegenerateDistribution', 'Probability Mass', 'Density'),
-      y2label: 'Cumulative / Survival',
+      yLabel: if(isDiscrete or fam == 'DegenerateDistribution', 'Probability Mass', 'Density'),
+      y2Label: 'Cumulative / Survival',
       height: 410
     )
   )
@@ -249,8 +249,8 @@ if(
 | Mean | {{try(mean(d), '—')}} |
 | Median | {{try(median(d), '—')}} |
 | Mode | {{try(mode(d), '—')}} |
-| Variance / Covariance | {{try(if(isMulti and fam != 'WishartDistribution', cov(d), variance(d)), '—')}} |
-| Std Deviation | {{try(std(d), '—')}} |
+| Variance / Covariance | {{try(if(isMulti and fam != 'WishartDistribution', covariance(d), variance(d)), '—')}} |
+| Std Deviation | {{try(standardDeviation(d), '—')}} |
 | Skewness | {{try(skewness(d), '—')}} |
 | Excess Kurtosis | {{try(kurtosis(d), '—')}} |
 
@@ -295,17 +295,17 @@ pProb := if(isMulti, 0.95, slider(0.01..0.99, default: 0.95, step: 0.01, label: 
 
 | Point Quantity (at $x$ = {{xEval}}) | Exact | Numeric |
 | --- | --- | --- |
-| Density / Mass $f(x)$ | {{try(pdf(d, xEval), '—')}} | {{try(approx(pdf(d, xEval)), '—')}} |
-| Log-Density $\ln(f(x))$ | {{try(logpdf(d, xEval), '—')}} | {{try(approx(logpdf(d, xEval)), '—')}} |
-| Cumulative $F(x) = P(X \le x)$ | {{if(isMulti, '—', try(cdf(d, xEval), '—'))}} | {{if(isMulti, '—', try(approx(cdf(d, xEval)), '—'))}} |
-| Survival $S(x) = P(X > x)$ | {{if(isMulti, '—', try(survival(d, xEval), '—'))}} | {{if(isMulti, '—', try(approx(survival(d, xEval)), '—'))}} |
-| Hazard Rate $h(x)$ | {{if(isMulti, '—', if(isDiscrete or fam == 'DegenerateDistribution', try(if(pdf(d, xEval) + survival(d, xEval) > 0, pdf(d, xEval) / (pdf(d, xEval) + survival(d, xEval)), '—'), '—'), try(if(survival(d, xEval) > 0, pdf(d, xEval) / survival(d, xEval), '—'), '—')))}} | {{if(isMulti, '—', if(isDiscrete or fam == 'DegenerateDistribution', try(if(pdf(d, xEval) + survival(d, xEval) > 0, approx(pdf(d, xEval) / (pdf(d, xEval) + survival(d, xEval))), '—'), '—'), try(if(survival(d, xEval) > 0, approx(pdf(d, xEval) / survival(d, xEval)), '—'), '—')))}} |
-| Mahalanobis Distance | {{if(fam == 'MultivariateNormalDistribution' or fam == 'MultivariateStudentDistribution', try(mahalanobis(d, xEval), '—'), '—')}} | {{if(fam == 'MultivariateNormalDistribution' or fam == 'MultivariateStudentDistribution', try(approx(mahalanobis(d, xEval)), '—'), '—')}} |
+| Density / Mass $f(x)$ | {{try(pdf(d, xEval), '—')}} | {{try(approximate(pdf(d, xEval)), '—')}} |
+| Log-Density $\ln(f(x))$ | {{try(logPdf(d, xEval), '—')}} | {{try(approximate(logPdf(d, xEval)), '—')}} |
+| Cumulative $F(x) = P(X \le x)$ | {{if(isMulti, '—', try(cdf(d, xEval), '—'))}} | {{if(isMulti, '—', try(approximate(cdf(d, xEval)), '—'))}} |
+| Survival $S(x) = P(X > x)$ | {{if(isMulti, '—', try(survival(d, xEval), '—'))}} | {{if(isMulti, '—', try(approximate(survival(d, xEval)), '—'))}} |
+| Hazard Rate $h(x)$ | {{if(isMulti, '—', if(isDiscrete or fam == 'DegenerateDistribution', try(if(pdf(d, xEval) + survival(d, xEval) > 0, pdf(d, xEval) / (pdf(d, xEval) + survival(d, xEval)), '—'), '—'), try(if(survival(d, xEval) > 0, pdf(d, xEval) / survival(d, xEval), '—'), '—')))}} | {{if(isMulti, '—', if(isDiscrete or fam == 'DegenerateDistribution', try(if(pdf(d, xEval) + survival(d, xEval) > 0, approximate(pdf(d, xEval) / (pdf(d, xEval) + survival(d, xEval))), '—'), '—'), try(if(survival(d, xEval) > 0, approximate(pdf(d, xEval) / survival(d, xEval)), '—'), '—')))}} |
+| Mahalanobis Distance | {{if(fam == 'MultivariateNormalDistribution' or fam == 'MultivariateStudentDistribution', try(mahalanobis(d, xEval), '—'), '—')}} | {{if(fam == 'MultivariateNormalDistribution' or fam == 'MultivariateStudentDistribution', try(approximate(mahalanobis(d, xEval)), '—'), '—')}} |
 
 | Tail / Quantile (at $p$ = {{pProb}}) | Value |
 | --- | --- |
 | Quantile $Q(p)$ | {{if(isMulti, '—', try(quantile(d, pProb), '—'))}} |
-| Upper Quantile $Q(1 - p)$ | {{if(isMulti, '—', try(invsurvival(d, pProb), '—'))}} |
+| Upper Quantile $Q(1 - p)$ | {{if(isMulti, '—', try(inverseSurvival(d, pProb), '—'))}} |
 | Central Interval $[Q(\frac{1-p}{2}), Q(\frac{1+p}{2})]$ | {{if(isMulti, '—', try(quantile(d, (1 - pProb) / 2)..quantile(d, (1 + pProb) / 2), '—'))}} |
 | Odds $p / (1 - p)$ | {{if(isMulti, '—', pProb / (1 - pProb))}} |
 
@@ -327,8 +327,8 @@ fitted := if(
   try(
     match(
       fam,
-      'BinomialDistribution', fit('BinomialDistribution', draws, n: max(1, round(p1))),
-      'NegativeBinomialDistribution', fit('NegativeBinomialDistribution', draws, r: p1),
+      'BinomialDistribution', fit('BinomialDistribution', draws, trials: max(1, round(p1))),
+      'NegativeBinomialDistribution', fit('NegativeBinomialDistribution', draws, failures: p1),
       fit(fam, draws)
     ),
     '—'
@@ -344,7 +344,7 @@ if(
     try(
       if(
         plotView == 'surface',
-        plot3d(fitted, grid: 28, title: 'MLE Fit 3D Joint Density Surface', height: 390),
+        plot3D(fitted, grid: 28, title: 'MLE Fit 3D Joint Density Surface', height: 390),
         heatmap(fitted, grid: 28, title: 'MLE Fit 2D Density Heatmap / Simplex Projection', height: 390)
       ),
       'MLE fit could not be plotted for this sample.'
@@ -363,7 +363,7 @@ if(
         layer(d, label: 'True Generator', dashed: true, color: '#10b981')
       ],
       title: 'Observed Sample vs MLE Fit',
-      ylabel: if(isDiscrete or fam == 'DegenerateDistribution', 'Probability Mass', 'Density'),
+      yLabel: if(isDiscrete or fam == 'DegenerateDistribution', 'Probability Mass', 'Density'),
       height: 390
     ),
     plot(
@@ -372,7 +372,7 @@ if(
         layer(d, label: 'True Generator', dashed: true, color: '#10b981')
       ],
       title: 'Observed Sample vs True Distribution (MLE Fit Unavailable)',
-      ylabel: if(isDiscrete or fam == 'DegenerateDistribution', 'Probability Mass', 'Density'),
+      yLabel: if(isDiscrete or fam == 'DegenerateDistribution', 'Probability Mass', 'Density'),
       height: 390
     )
   )
@@ -384,8 +384,8 @@ if(
 | Distribution | {{d}} | Empirical (seed {{seed}}) | {{fitted}} |
 | Mean | {{try(mean(d), '—')}} | {{try(mean(draws), '—')}} | {{try(mean(fitted), '—')}} |
 | Median | {{try(median(d), '—')}} | {{if(isMulti, '—', try(median(draws), '—'))}} | {{if(isMulti, '—', try(median(fitted), '—'))}} |
-| Std Deviation | {{try(std(d), '—')}} | {{try(std(draws), '—')}} | {{try(std(fitted), '—')}} |
-| Variance / Covariance | {{try(if(isMulti and fam != 'WishartDistribution', cov(d), variance(d)), '—')}} | {{if(isMulti, if(fam == 'WishartDistribution', '—', try(cov(draws), '—')), try(variance(draws), '—'))}} | {{try(if(isMulti, cov(fitted), variance(fitted)), '—')}} |
+| Std Deviation | {{try(standardDeviation(d), '—')}} | {{try(standardDeviation(draws), '—')}} | {{try(standardDeviation(fitted), '—')}} |
+| Variance / Covariance | {{try(if(isMulti and fam != 'WishartDistribution', covariance(d), variance(d)), '—')}} | {{if(isMulti, if(fam == 'WishartDistribution', '—', try(covariance(draws), '—')), try(variance(draws), '—'))}} | {{try(if(isMulti, covariance(fitted), variance(fitted)), '—')}} |
 | Skewness | {{try(skewness(d), '—')}} | {{if(isMulti, '—', try(skewness(draws), '—'))}} | {{if(isMulti, '—', try(skewness(fitted), '—'))}} |
 | Excess Kurtosis | {{try(kurtosis(d), '—')}} | {{if(isMulti, '—', try(kurtosis(draws), '—'))}} | {{if(isMulti, '—', try(kurtosis(fitted), '—'))}} |
 | 5th Percentile $Q(0.05)$ | {{if(isMulti, '—', try(quantile(d, 0.05), '—'))}} | {{if(isMulti, '—', try(quantile(draws, 0.05), '—'))}} | {{if(isMulti, '—', try(quantile(fitted, 0.05), '—'))}} |

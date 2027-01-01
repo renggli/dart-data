@@ -66,9 +66,7 @@ final class CompletionResult {
 }
 
 /// Metadata-driven autocomplete & active-parameter signature engine.
-final class NablaCompletion {
-  const new _();
-
+abstract final class NablaCompletion {
   static final List<({String name, String doc})> _constants = [
     (name: 'pi', doc: 'Archimedes constant 3.14159...'),
     (name: 'e', doc: 'Euler number 2.71828...'),
@@ -84,7 +82,7 @@ final class NablaCompletion {
     String source,
     int cursor, {
     required CommandRegistry registry,
-    required Environment env,
+    required Environment environment,
   }) {
     final pos = cursor.clamp(0, source.length);
     final tokens = CalcLexer.tokenize(source);
@@ -124,7 +122,7 @@ final class NablaCompletion {
     final callCtx = _analyzeCallContext(tokens, pos);
     final sigHint = callCtx == null
         ? null
-        : _buildSignatureHint(callCtx, registry, env);
+        : _buildSignatureHint(callCtx, registry, environment);
 
     // Check if cursor is inside a string literal (either open/unclosed or closed).
     final stringSpan = _findEnclosingString(tokens, pos);
@@ -274,7 +272,7 @@ final class NablaCompletion {
             }
           }
         }
-      } else if (env.functions[callCtx.name] case final userFn?) {
+      } else if (environment.functions[callCtx.name] case final userFn?) {
         final reqPos = userFn.params
             .where((p) => !p.isNamed && !p.isOptionalPositional)
             .length;
@@ -317,19 +315,19 @@ final class NablaCompletion {
     final inParamValue = callCtx?.inParamValueSlot ?? false;
 
     // 6. Bound variables & user functions
-    for (final v in env.variables.keys) {
+    for (final v in environment.variables.keys) {
       if (v.toLowerCase().startsWith(q)) {
         addItem(
           CompletionItem(
             label: v,
             insertText: v,
             kind: CompletionKind.variable,
-            detail: env.variables[v]!.kind,
+            detail: environment.variables[v]!.kind,
           ),
         );
       }
     }
-    for (final fn in env.functions.values) {
+    for (final fn in environment.functions.values) {
       if (fn.name.toLowerCase().startsWith(q)) {
         addItem(
           CompletionItem(
@@ -494,7 +492,7 @@ final class NablaCompletion {
   static SignatureHint? _buildSignatureHint(
     _CallContext ctx,
     CommandRegistry registry,
-    Environment env,
+    Environment environment,
   ) {
     final cmd = registry.lookup(ctx.name);
     if (cmd != null) {
@@ -511,7 +509,7 @@ final class NablaCompletion {
       );
     }
 
-    final userFn = env.functions[ctx.name];
+    final userFn = environment.functions[ctx.name];
     if (userFn != null) {
       final posParams = [
         for (final p in userFn.params)

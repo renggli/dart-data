@@ -41,10 +41,19 @@ enum CommandCategory {
 
 /// Execution context passed to every command handler.
 abstract interface class EvaluatorContext {
-  Environment get env;
+  /// Mutable session environment storing variables, functions, and settings.
+  Environment get environment;
+
+  /// Effective symbolic domain and relational assumptions for evaluation.
   Assumptions get assumptions;
+
+  /// Registry of all built-in notebook commands.
   CommandRegistry get registry;
+
+  /// Records a domain or property [assumption] for [variable].
   void recordAssumption(String variable, VariableAssumption assumption);
+
+  /// Records a relational constraint [relation] (e.g. `x > 0`).
   void recordRelationAssumption(Relational relation);
 }
 
@@ -100,10 +109,13 @@ final class CommandRegistry {
   final Map<String, Command> _byName = {};
   final List<Command> _canonical = [];
 
+  /// Unmodifiable list of all registered commands in canonical order.
   List<Command> get all => List.unmodifiable(_canonical);
 
+  /// Unmodifiable set of all registered command names.
   Set<String> get allNames => Set.unmodifiable(_byName.keys);
 
+  /// Looks up a command by its canonical [name], or returns `null`.
   Command? lookup(String name) => _byName[name];
 }
 

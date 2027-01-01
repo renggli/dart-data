@@ -36,10 +36,7 @@ final class NotebookExample {
     if (decoded is! List) return const [];
     return [
       for (final item in decoded)
-        if (item is Map<String, Object?>)
-          NotebookExample.fromJson(item)
-        else if (item is Map)
-          NotebookExample.fromJson(item.cast<String, Object?>()),
+        if (item is Map<String, Object?>) NotebookExample.fromJson(item),
     ];
   }
 }

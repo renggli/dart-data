@@ -16,17 +16,17 @@ import '../vector.dart';
 /// arithmetic operations.
 ///
 /// The tridiagonal system `A * x = d` is defined by:
-/// - [sub]: subdiagonal elements `a_0, ..., a_{N-2}` of length `N - 1` (`0` when `N = 0`).
-/// - [diag]: main diagonal elements `b_0, ..., b_{N-1}` of length `N`.
-/// - [sup]: superdiagonal elements `c_0, ..., c_{N-2}` of length `N - 1` (`0` when `N = 0`).
-/// - [rhs]: right-hand side vector `d_0, ..., d_{N-1}` of length `N`.
+/// - [subDiagonal]: subdiagonal elements `a_0, ..., a_{N-2}` of length `N - 1` (`0` when `N = 0`).
+/// - [diagonal]: main diagonal elements `b_0, ..., b_{N-1}` of length `N`.
+/// - [superDiagonal]: superdiagonal elements `c_0, ..., c_{N-2}` of length `N - 1` (`0` when `N = 0`).
+/// - [rightHandSide]: right-hand side vector `d_0, ..., d_{N-1}` of length `N`.
 ///
 /// ```dart
-/// final sub = Vector<double>.fromList([1.0, 2.0]);
-/// final diag = Vector<double>.fromList([2.0, 4.0, 3.0]);
-/// final sup = Vector<double>.fromList([1.0, 1.0]);
-/// final rhs = Vector<double>.fromList([4.0, 11.0, 11.0]);
-/// final x = solveTridiagonal(sub, diag, sup, rhs);
+/// final subDiagonal = Vector<double>.fromList([1.0, 2.0]);
+/// final diagonal = Vector<double>.fromList([2.0, 4.0, 3.0]);
+/// final superDiagonal = Vector<double>.fromList([1.0, 1.0]);
+/// final rightHandSide = Vector<double>.fromList([4.0, 11.0, 11.0]);
+/// final x = solveTridiagonal(subDiagonal, diagonal, superDiagonal, rightHandSide);
 /// print(x); // Vector([1.0588..., 1.8823..., 2.4117...])
 /// ```
 ///
@@ -34,26 +34,26 @@ import '../vector.dart';
 /// [StateError] if the matrix is singular (a zero or non-finite pivot is
 /// encountered during elimination).
 Vector<double> solveTridiagonal(
-  Vector<num> sub,
-  Vector<num> diag,
-  Vector<num> sup,
-  Vector<num> rhs,
+  Vector<num> subDiagonal,
+  Vector<num> diagonal,
+  Vector<num> superDiagonal,
+  Vector<num> rightHandSide,
 ) {
-  final n = diag.length;
-  if (rhs.length != n) {
+  final n = diagonal.length;
+  if (rightHandSide.length != n) {
     throw ArgumentError(
-      'rhs length (${rhs.length}) must match diag length ($n).',
+      'rightHandSide length (${rightHandSide.length}) must match diagonal length ($n).',
     );
   }
   final expectedOffDiag = n == 0 ? 0 : n - 1;
-  if (sub.length != expectedOffDiag) {
+  if (subDiagonal.length != expectedOffDiag) {
     throw ArgumentError(
-      'sub length (${sub.length}) must be $expectedOffDiag for diag length $n.',
+      'subDiagonal length (${subDiagonal.length}) must be $expectedOffDiag for diagonal length $n.',
     );
   }
-  if (sup.length != expectedOffDiag) {
+  if (superDiagonal.length != expectedOffDiag) {
     throw ArgumentError(
-      'sup length (${sup.length}) must be $expectedOffDiag for diag length $n.',
+      'superDiagonal length (${superDiagonal.length}) must be $expectedOffDiag for diagonal length $n.',
     );
   }
   if (n == 0) {
@@ -61,19 +61,19 @@ Vector<double> solveTridiagonal(
   }
 
   if (n == 1) {
-    final b0 = diag.getUnchecked(0).toDouble();
+    final b0 = diagonal.getUnchecked(0).toDouble();
     if (!b0.isFinite || b0 == 0.0) {
       throw StateError('Matrix is singular (invalid pivot $b0 at index 0).');
     }
     return Vector<double>.fromList([
-      rhs.getUnchecked(0).toDouble() / b0,
+      rightHandSide.getUnchecked(0).toDouble() / b0,
     ], type: DataType.float64);
   }
 
-  final subData = _asFloat64List(sub);
-  final diagData = _asFloat64List(diag);
-  final supData = _asFloat64List(sup);
-  final rhsData = _asFloat64List(rhs);
+  final subData = _asFloat64List(subDiagonal);
+  final diagData = _asFloat64List(diagonal);
+  final supData = _asFloat64List(superDiagonal);
+  final rhsData = _asFloat64List(rightHandSide);
 
   final cp = Float64List(n - 1);
   final xData = Float64List(n);

@@ -79,7 +79,7 @@ final class FunctionSignature {
   final ParamType variadicType;
 
   /// Formats a human-readable signature string such as
-  /// `plot(expr, [var], {from: -5, to: 5})`.
+  /// `plot(target, [variable], {x: -10..10})`.
   String format(String name) {
     final parts = <String>[];
     for (final p in positional) {
@@ -142,10 +142,13 @@ final class BoundArgs {
   final Map<String, Object?> _values;
   final List<Object?> rest;
 
+  /// Returns `true` if a non-null argument was bound for [name].
   bool has(String name) => _values[name] != null;
 
+  /// Returns the raw bound value for [name], or `null` if omitted.
   Object? raw(String name) => _values[name];
 
+  /// Returns the symbolic [Expr] bound to [name].
   Expr expr(String name) {
     final v = _values[name];
     if (v is Expr) return v;
@@ -153,6 +156,7 @@ final class BoundArgs {
     throw ArgumentBindingException("Expected expression for '$name'");
   }
 
+  /// Returns the optional symbolic [Expr] bound to [name], or `null`.
   Expr? exprOrNull(String name) {
     final v = _values[name];
     if (v == null) return null;
@@ -161,12 +165,14 @@ final class BoundArgs {
     throw ArgumentBindingException("Expected expression for '$name'");
   }
 
+  /// Returns the variable symbol name bound to [name].
   String symbol(String name) {
     final v = _values[name];
     if (v is String) return v;
     throw ArgumentBindingException("Expected symbol name for '$name'");
   }
 
+  /// Returns the optional variable symbol name bound to [name], or `null`.
   String? symbolOrNull(String name) {
     final v = _values[name];
     if (v == null) return null;
@@ -174,14 +180,16 @@ final class BoundArgs {
     throw ArgumentBindingException("Expected symbol name for '$name'");
   }
 
-  double doubleVal(String name) {
+  /// Returns the numeric `double` bound to [name].
+  double number(String name) {
     final v = _values[name];
     if (v is double) return v;
     if (v is int) return v.toDouble();
     throw ArgumentBindingException("Expected number for '$name'");
   }
 
-  double? doubleOrNull(String name) {
+  /// Returns the optional numeric `double` bound to [name], or `null`.
+  double? numberOrNull(String name) {
     final v = _values[name];
     if (v == null) return null;
     if (v is double) return v;
@@ -189,14 +197,16 @@ final class BoundArgs {
     throw ArgumentBindingException("Expected number for '$name'");
   }
 
-  int intVal(String name) {
+  /// Returns the integer bound to [name].
+  int integer(String name) {
     final v = _values[name];
     if (v is int) return v;
     if (v is double && v % 1 == 0) return v.toInt();
     throw ArgumentBindingException("Expected integer for '$name'");
   }
 
-  int? intOrNull(String name) {
+  /// Returns the optional integer bound to [name], or `null`.
+  int? integerOrNull(String name) {
     final v = _values[name];
     if (v == null) return null;
     if (v is int) return v;
@@ -204,12 +214,14 @@ final class BoundArgs {
     throw ArgumentBindingException("Expected integer for '$name'");
   }
 
-  String stringVal(String name) {
+  /// Returns the string bound to [name].
+  String string(String name) {
     final v = _values[name];
     if (v is String) return v;
     throw ArgumentBindingException("Expected string for '$name'");
   }
 
+  /// Returns the optional string bound to [name], or `null`.
   String? stringOrNull(String name) {
     final v = _values[name];
     if (v == null) return null;
@@ -217,13 +229,22 @@ final class BoundArgs {
     throw ArgumentBindingException("Expected string for '$name'");
   }
 
-  bool boolVal(String name, {bool fallback = false}) {
+  /// Returns the boolean bound to [name].
+  bool boolean(String name) {
     final v = _values[name];
-    if (v == null) return fallback;
     if (v is bool) return v;
     throw ArgumentBindingException("Expected boolean for '$name'");
   }
 
+  /// Returns the optional boolean bound to [name], or `null`.
+  bool? booleanOrNull(String name) {
+    final v = _values[name];
+    if (v == null) return null;
+    if (v is bool) return v;
+    throw ArgumentBindingException("Expected boolean for '$name'");
+  }
+
+  /// Returns the symbolic [Matrix] bound to [name].
   Matrix<Expr> matrix(String name) {
     final v = _values[name];
     if (v is Matrix<Expr>) return v;
@@ -231,6 +252,7 @@ final class BoundArgs {
     throw ArgumentBindingException("Expected matrix for '$name'");
   }
 
+  /// Returns the symbolic [Vector] bound to [name].
   Vector<Expr> vector(String name) {
     final v = _values[name];
     if (v is Vector<Expr>) return v;
@@ -238,18 +260,21 @@ final class BoundArgs {
     throw ArgumentBindingException("Expected vector for '$name'");
   }
 
+  /// Returns the list of symbolic [Expr] values bound to [name].
   List<Expr> exprList(String name) {
     final v = _values[name];
     if (v is List<Expr>) return v;
     throw ArgumentBindingException("Expected list of expressions for '$name'");
   }
 
+  /// Returns the list of symbol names bound to [name].
   List<String> symbolList(String name) {
     final v = _values[name];
     if (v is List<String>) return v;
     throw ArgumentBindingException("Expected list of symbols for '$name'");
   }
 
+  /// Returns the symbolic [RangeValue] bound to [name].
   RangeValue range(String name) {
     final r = rangeOrNull(name);
     if (r == null) {
@@ -258,6 +283,7 @@ final class BoundArgs {
     return r;
   }
 
+  /// Returns the optional symbolic [RangeValue] bound to [name], or `null`.
   RangeValue? rangeOrNull(String name) {
     final v = _values[name];
     if (v == null) return null;
@@ -271,6 +297,7 @@ final class BoundArgs {
     throw ArgumentBindingException("Expected range for '$name'");
   }
 
+  /// Returns the numeric `(start, end)` bounds for [name].
   ({double start, double end}) numericRange(
     String name, {
     bool allowInfinite = false,
@@ -287,6 +314,7 @@ final class BoundArgs {
     return bounds;
   }
 
+  /// Returns the optional numeric `(start, end)` bounds for [name], or `null`.
   ({double start, double end})? numericRangeOrNull(
     String name, {
     bool allowInfinite = false,
@@ -315,18 +343,13 @@ final class BoundArgs {
     }
     if (requireOrdered && bounds.start >= bounds.end) {
       throw ArgumentBindingException(
-        "Range '$name' must have start < end (got ${PlotValue.fmtBound(bounds.start)}..${PlotValue.fmtBound(bounds.end)})",
+        "Range '$name' must have start < end (got ${PlotValue.formatBound(bounds.start)}..${PlotValue.formatBound(bounds.end)})",
       );
     }
     return bounds;
   }
 
-  List<RangeValue> rangeList(String name) {
-    final v = _values[name];
-    if (v is List<RangeValue>) return v;
-    throw ArgumentBindingException("Expected list of ranges for '$name'");
-  }
-
+  /// Returns the optional list of [RangeValue] bounds for [name], or `null`.
   List<RangeValue>? rangeListOrNull(String name) {
     final v = _values[name];
     if (v == null) return null;
@@ -334,6 +357,7 @@ final class BoundArgs {
     throw ArgumentBindingException("Expected list of ranges for '$name'");
   }
 
+  /// Returns the [DistributionValue] bound to [name].
   DistributionValue distribution(String name) {
     final v = _values[name];
     if (v is DistributionValue) return v;
@@ -351,9 +375,8 @@ typedef NodeEvaluator = CalcValue Function(
 
 /// Binds raw [CallNode] positional & named arguments against a
 /// [FunctionSignature].
-final class ArgumentBinder {
-  const new _();
-
+abstract final class ArgumentBinder {
+  /// Validates and binds [positionalArgs] and [namedArgs] against [sig].
   static BoundArgs bind(
     String callName,
     FunctionSignature sig,
@@ -648,16 +671,8 @@ final class ArgumentBinder {
       case ParamType.number:
         final val = eval(node, boundSymbols: scopedSymbols);
         if (val is ExprValue) {
-          final approx = val.expr.approximate();
-          if (approx is RealNumber && approx.value.isFinite) {
-            return approx.value;
-          }
-          if (approx is IntegerNumber) return approx.value.toDouble();
-          if (approx is FractionNumber) {
-            return approx.numerator.toDouble() / approx.denominator.toDouble();
-          }
-          if (approx == Constant.infinity) return double.infinity;
-          if (approx == -Constant.infinity) return double.negativeInfinity;
+          final numVal = exprToDouble(val.expr, allowInfinite: true);
+          if (numVal != null) return numVal;
         }
         throw ArgumentBindingException(
           "Argument '$name' must evaluate to a real number",

@@ -6,29 +6,33 @@ import '../../language/signature.dart';
 import '../../model/value.dart';
 import '../commands.dart';
 
+/// Symbolic and numerical linear algebra commands.
 final List<Command> linearCommands = [
   Command(
-    name: 'det',
+    name: 'determinant',
     category: CommandCategory.linear,
     signature: _matrixSignature,
     doc: 'Computes the symbolic determinant of a square matrix.',
-    examples: ['det([[1, 2], [3, 4]])', 'det([[a, b], [c, d]])'],
+    examples: [
+      'determinant([[1, 2], [3, 4]])',
+      'determinant([[a, b], [c, d]])',
+    ],
     chipLabel: 'det',
     appliesTo: (v) => v is MatrixValue && v.matrix.isSquare,
-    buildChipCall: (input, _) => 'det($input)',
+    buildChipCall: (input, _) => 'determinant($input)',
     run: (args, ctx) => ExprValue(
       args.matrix('matrix').determinant(assumptions: ctx.assumptions),
     ),
   ),
   Command(
-    name: 'inv',
+    name: 'inverse',
     category: CommandCategory.linear,
     signature: _matrixSignature,
     doc: 'Computes the symbolic inverse of an invertible square matrix.',
-    examples: ['inv([[1, 2], [3, 4]])'],
-    chipLabel: 'inv',
+    examples: ['inverse([[1, 2], [3, 4]])'],
+    chipLabel: 'Inverse',
     appliesTo: (v) => v is MatrixValue && v.matrix.isSquare,
-    buildChipCall: (input, _) => 'inv($input)',
+    buildChipCall: (input, _) => 'inverse($input)',
     run: (args, _) {
       final inv = args.matrix('matrix').inverse();
       if (inv == null) {
@@ -43,7 +47,7 @@ final List<Command> linearCommands = [
     signature: _matrixSignature,
     doc: 'Computes the transpose of a matrix.',
     examples: ['transpose([[1, 2, 3], [4, 5, 6]])'],
-    chipLabel: 'transpose',
+    chipLabel: 'Transpose',
     appliesTo: (v) => v is MatrixValue,
     buildChipCall: (input, _) => 'transpose($input)',
     run: (args, _) {
@@ -69,18 +73,18 @@ final List<Command> linearCommands = [
     ),
   ),
   Command(
-    name: 'charpoly',
+    name: 'characteristicPolynomial',
     category: CommandCategory.linear,
     signature: const FunctionSignature(
       positional: [
         ParamSpec.positional('matrix', type: ParamType.matrix),
-        ParamSpec.optional('var', type: ParamType.symbol),
+        ParamSpec.optional('variable', type: ParamType.symbol),
       ],
     ),
     doc: 'Computes the characteristic polynomial det(lambda*I - A).',
-    examples: ['charpoly([[1, 2], [3, 4]], lambda)'],
+    examples: ['characteristicPolynomial([[1, 2], [3, 4]], lambda)'],
     run: (args, ctx) {
-      final v = args.symbolOrNull('var') ?? 'lambda';
+      final v = args.symbolOrNull('variable') ?? 'lambda';
       return ExprValue(
         args
             .matrix('matrix')
@@ -109,36 +113,36 @@ final List<Command> linearCommands = [
         MatrixValue(args.matrix('matrix').rowEchelon().simplify()),
   ),
   Command(
-    name: 'nullspace',
+    name: 'nullSpace',
     category: CommandCategory.linear,
     signature: _matrixSignature,
     doc: 'Computes a basis for the nullspace (kernel) of a matrix.',
-    examples: ['nullspace([[1, 2], [2, 4]])'],
+    examples: ['nullSpace([[1, 2], [2, 4]])'],
     run: (args, _) {
       final basis = args.matrix('matrix').nullSpace();
       return ListValue([for (final v in basis) VectorValue(v.simplify())]);
     },
   ),
   Command(
-    name: 'eigenvals',
+    name: 'eigenvalues',
     category: CommandCategory.linear,
     signature: _matrixSignature,
     doc: 'Computes the symbolic eigenvalues of a square matrix.',
-    examples: ['eigenvals([[2, 1], [1, 2]])'],
-    chipLabel: 'eigenvals',
+    examples: ['eigenvalues([[2, 1], [1, 2]])'],
+    chipLabel: 'Eigenvalues',
     appliesTo: (v) => v is MatrixValue && v.matrix.isSquare,
-    buildChipCall: (input, _) => 'eigenvals($input)',
+    buildChipCall: (input, _) => 'eigenvalues($input)',
     run: (args, _) {
       final vals = args.matrix('matrix').eigenvalues();
       return ListValue([for (final e in vals) ExprValue(e)]);
     },
   ),
   Command(
-    name: 'eigenvects',
+    name: 'eigenvectors',
     category: CommandCategory.linear,
     signature: _matrixSignature,
     doc: 'Computes the symbolic eigenvectors of a square matrix.',
-    examples: ['eigenvects([[2, 1], [1, 2]])'],
+    examples: ['eigenvectors([[2, 1], [1, 2]])'],
     run: (args, _) {
       final pairs = args.matrix('matrix').eigenvectors();
       return ListValue([
@@ -151,12 +155,12 @@ final List<Command> linearCommands = [
     name: 'identity',
     category: CommandCategory.linear,
     signature: const FunctionSignature(
-      positional: [ParamSpec.positional('n', type: ParamType.integer)],
+      positional: [ParamSpec.positional('size', type: ParamType.integer)],
     ),
-    doc: 'Constructs an n x n symbolic identity matrix.',
+    doc: 'Constructs a size x size symbolic identity matrix.',
     examples: ['identity(3)'],
     run: (args, _) {
-      final n = args.intVal('n');
+      final n = args.integer('size');
       return MatrixValue(Matrix<Expr>.identity(n, type: exprDataType));
     },
   ),
@@ -166,14 +170,14 @@ final List<Command> linearCommands = [
     signature: const FunctionSignature(
       positional: [
         ParamSpec.positional('rows', type: ParamType.integer),
-        ParamSpec.optional('cols', type: ParamType.integer),
+        ParamSpec.optional('columns', type: ParamType.integer),
       ],
     ),
     doc: 'Constructs a zero vector or zero matrix.',
     examples: ['zeros(3)', 'zeros(2, 3)'],
     run: (args, _) {
-      final rows = args.intVal('rows');
-      final cols = args.intOrNull('cols');
+      final rows = args.integer('rows');
+      final cols = args.integerOrNull('columns');
       if (cols == null) {
         return VectorValue(
           Vector<Expr>.filled(rows, IntegerNumber.zero, type: exprDataType),
@@ -210,14 +214,14 @@ final List<Command> linearCommands = [
     name: 'norm',
     category: CommandCategory.linear,
     signature: const FunctionSignature(
-      positional: [ParamSpec.positional('v', type: ParamType.vector)],
+      positional: [ParamSpec.positional('vector', type: ParamType.vector)],
       named: [ParamSpec.named('p', type: ParamType.number, defaultValue: 2.0)],
     ),
     doc: 'Computes the p-norm (default Euclidean 2-norm) of a vector.',
     examples: ['norm([3, 4])', 'norm([1, -2, 3], p: 1)'],
     run: (args, ctx) {
-      final v = args.vector('v');
-      final p = args.doubleVal('p');
+      final v = args.vector('vector');
+      final p = args.number('p');
       if (p == 2.0) {
         Expr sumSq = IntegerNumber.zero;
         for (var i = 0; i < v.length; i++) {
@@ -308,11 +312,11 @@ final List<Command> linearCommands = [
     ),
   ),
   Command(
-    name: 'pinv',
+    name: 'pseudoinverse',
     category: CommandCategory.linear,
     signature: _matrixSignature,
     doc: 'Computes the Moore-Penrose pseudoinverse of a numeric matrix.',
-    examples: ['pinv([[1, 2], [3, 4], [5, 6]])'],
+    examples: ['pseudoinverse([[1, 2], [3, 4], [5, 6]])'],
     run: (args, _) => MatrixValue(
       _fromDoubleMatrix(
         exprMatrixToDouble(args.matrix('matrix')).pseudoinverse(),
@@ -320,11 +324,11 @@ final List<Command> linearCommands = [
     ),
   ),
   Command(
-    name: 'cond',
+    name: 'conditionNumber',
     category: CommandCategory.linear,
     signature: _matrixSignature,
     doc: 'Computes the 2-norm condition number of a numeric matrix.',
-    examples: ['cond([[1, 2], [3, 4]])'],
+    examples: ['conditionNumber([[1, 2], [3, 4]])'],
     run: (args, _) => ExprValue(
       RealNumber.fromDouble(
         exprMatrixToDouble(args.matrix('matrix')).conditionNumber,

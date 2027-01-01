@@ -128,5 +128,100 @@ void main() {
         ),
       ]);
     });
+
+    test('handles linear equal/notEqual, unknown constant relation, transcendental signs, and full bound intersections', () {
+      // Unknown constant relation throws UnsupportedError.
+      check(() => rel('a > 0').solveInequality('x')).throws<UnsupportedError>();
+
+      // Linear fast path with == and != and negative leading coefficient.
+      check(rel('-2 * x + 6 == 0').solveInequality('x')).deepEquals([
+        VariableBounds(
+          lower: IntegerNumber.of(3),
+          lowerInclusive: true,
+          upper: IntegerNumber.of(3),
+          upperInclusive: true,
+        ),
+      ]);
+      check(rel('-2 * x + 6 != 0').solveInequality('x')).deepEquals([
+        VariableBounds(upper: IntegerNumber.of(3)),
+        VariableBounds(lower: IntegerNumber.of(3)),
+      ]);
+
+      // Transcendental constant where oracle.signOf is unknown and falls back
+      // to _tryRealValue / approximate().
+      check(rel('erf(1) - 1/2 > 0').solveInequality('x'))
+          .deepEquals([VariableBounds.unbounded]);
+      check(rel('erf(1) - 1 > 0').solveInequality('x')).isEmpty;
+
+      // Intersecting two-sided intervals with existing two-sided bounds
+      // covering lower > maskLower, lower < maskLower, lower == maskLower,
+      // upper < maskUpper, upper > maskUpper, upper == maskUpper, and disjoint.
+      check(
+        rel('x^2 - 9 <= 0').solveInequality(
+          'x',
+          assumptions: Assumptions.none.withBounds(
+            'x',
+            lower: IntegerNumber.of(-5),
+            lowerInclusive: true,
+            upper: IntegerNumber.of(1),
+            upperInclusive: false,
+          ),
+        ),
+      ).deepEquals([
+        VariableBounds(
+          lower: IntegerNumber.of(-3),
+          lowerInclusive: true,
+          upper: IntegerNumber.one,
+          upperInclusive: false,
+        ),
+      ]);
+
+      check(
+        rel('x^2 - 9 <= 0').solveInequality(
+          'x',
+          assumptions: Assumptions.none.withBounds(
+            'x',
+            lower: IntegerNumber.of(-3),
+            lowerInclusive: false,
+            upper: IntegerNumber.of(3),
+            upperInclusive: false,
+          ),
+        ),
+      ).deepEquals([
+        VariableBounds(
+          lower: IntegerNumber.of(-3),
+          lowerInclusive: false,
+          upper: IntegerNumber.of(3),
+          upperInclusive: false,
+        ),
+      ]);
+
+      // Disjoint and touch-at-open-endpoint intersections return empty.
+      check(
+        rel('x^2 - 4 <= 0').solveInequality(
+          'x',
+          assumptions: Assumptions.none.withBounds(
+            'x',
+            lower: IntegerNumber.of(2),
+            lowerInclusive: false,
+            upper: IntegerNumber.of(5),
+            upperInclusive: true,
+          ),
+        ),
+      ).isEmpty;
+      check(
+        rel('x^2 - 4 <= 0').solveInequality(
+          'x',
+          assumptions: Assumptions.none.withBounds(
+            'x',
+            lower: IntegerNumber.of(5),
+            lowerInclusive: true,
+          ),
+        ),
+      ).isEmpty;
+
+      // Non-compilable expression (uninterpreted symbol) falls back to substitute.
+      check(rel('x^2 + f(0) > 0').solveInequality('x')).isEmpty;
+    });
   });
 }

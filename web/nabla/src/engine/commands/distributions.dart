@@ -21,17 +21,18 @@ final List<Command> distributionCommands = [
     signature: const FunctionSignature(
       positional: [
         ParamSpec.optional('mean', type: ParamType.expr),
-        ParamSpec.optional('std', type: ParamType.expr),
+        ParamSpec.optional('standardDeviation', type: ParamType.expr),
       ],
     ),
-    doc: 'Creates a Normal (Gaussian) distribution N(mean, std²).',
+    doc:
+        'Creates a Normal (Gaussian) distribution N(mean, standardDeviation²).',
     examples: [
       'NormalDistribution(0, 1)',
       'pdf(NormalDistribution(mu, sigma), x)',
     ],
     run: (args, _) => _makeDistribution(DistributionKind.normal, [
       ExprValue(args.exprOrNull('mean') ?? IntegerNumber.zero),
-      ExprValue(args.exprOrNull('std') ?? IntegerNumber.one),
+      ExprValue(args.exprOrNull('standardDeviation') ?? IntegerNumber.one),
     ]),
   ),
   Command(
@@ -105,26 +106,26 @@ final List<Command> distributionCommands = [
     name: 'ChiSquaredDistribution',
     category: CommandCategory.distributions,
     signature: _dofSig,
-    doc: 'Creates a Chi-squared distribution χ²(dof) with dof > 0.',
+    doc: 'Creates a Chi-squared distribution χ²(degreesOfFreedom) with degreesOfFreedom > 0.',
     examples: [
       'ChiSquaredDistribution(5)',
       'cdf(ChiSquaredDistribution(5), 3)',
     ],
     run: (args, _) => _makeDistribution(DistributionKind.chiSquared, [
-      ExprValue(args.expr('dof')),
+      ExprValue(args.expr('degreesOfFreedom')),
     ]),
   ),
   Command(
     name: 'StudentDistribution',
     category: CommandCategory.distributions,
     signature: _dofSig,
-    doc: "Creates Student's t-distribution with dof > 0 degrees of freedom.",
+    doc: "Creates Student's t-distribution with degreesOfFreedom > 0 degrees of freedom.",
     examples: [
       'StudentDistribution(10)',
       'quantile(StudentDistribution(10), 0.975)',
     ],
     run: (args, _) => _makeDistribution(DistributionKind.student, [
-      ExprValue(args.expr('dof')),
+      ExprValue(args.expr('degreesOfFreedom')),
     ]),
   ),
   Command(
@@ -215,12 +216,12 @@ final List<Command> distributionCommands = [
     name: 'DegenerateDistribution',
     category: CommandCategory.distributions,
     signature: const FunctionSignature(
-      positional: [ParamSpec.optional('k', type: ParamType.expr)],
+      positional: [ParamSpec.optional('value', type: ParamType.expr)],
     ),
-    doc: 'Creates a Degenerate point-mass distribution concentrated at k.',
+    doc: 'Creates a Degenerate point-mass distribution concentrated at value.',
     examples: ['DegenerateDistribution(3)', 'mean(DegenerateDistribution(3))'],
     run: (args, _) => _makeDistribution(DistributionKind.degenerate, [
-      ExprValue(args.exprOrNull('k') ?? IntegerNumber.zero),
+      ExprValue(args.exprOrNull('value') ?? IntegerNumber.zero),
     ]),
   ),
 
@@ -231,15 +232,15 @@ final List<Command> distributionCommands = [
     name: 'BernoulliDistribution',
     category: CommandCategory.distributions,
     signature: const FunctionSignature(
-      positional: [ParamSpec.positional('p', type: ParamType.expr)],
+      positional: [ParamSpec.positional('probability', type: ParamType.expr)],
     ),
-    doc: 'Creates a Bernoulli distribution over {0, 1} with success probability p ∈ [0, 1].',
+    doc: 'Creates a Bernoulli distribution over {0, 1} with success probability ∈ [0, 1].',
     examples: [
       'BernoulliDistribution(0.3)',
       'variance(BernoulliDistribution(p))',
     ],
     run: (args, _) => _makeDistribution(DistributionKind.bernoulli, [
-      ExprValue(args.expr('p')),
+      ExprValue(args.expr('probability')),
     ]),
   ),
   Command(
@@ -247,18 +248,18 @@ final List<Command> distributionCommands = [
     category: CommandCategory.distributions,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('n', type: ParamType.expr),
-        ParamSpec.positional('p', type: ParamType.expr),
+        ParamSpec.positional('trials', type: ParamType.expr),
+        ParamSpec.positional('probability', type: ParamType.expr),
       ],
     ),
-    doc: 'Creates a Binomial distribution with n trials and success probability p ∈ [0, 1].',
+    doc: 'Creates a Binomial distribution with trials and success probability ∈ [0, 1].',
     examples: [
       'BinomialDistribution(10, 0.3)',
       'pdf(BinomialDistribution(10, 0.3), 3)',
     ],
     run: (args, _) => _makeDistribution(DistributionKind.binomial, [
-      ExprValue(args.expr('n')),
-      ExprValue(args.expr('p')),
+      ExprValue(args.expr('trials')),
+      ExprValue(args.expr('probability')),
     ]),
   ),
   Command(
@@ -277,12 +278,12 @@ final List<Command> distributionCommands = [
     name: 'GeometricDistribution',
     category: CommandCategory.distributions,
     signature: const FunctionSignature(
-      positional: [ParamSpec.positional('p', type: ParamType.expr)],
+      positional: [ParamSpec.positional('probability', type: ParamType.expr)],
     ),
-    doc: 'Creates a Geometric distribution (failures before first success) with p ∈ (0, 1].',
+    doc: 'Creates a Geometric distribution (failures before first success) with probability ∈ (0, 1].',
     examples: ['GeometricDistribution(0.25)', 'mean(GeometricDistribution(p))'],
     run: (args, _) => _makeDistribution(DistributionKind.geometric, [
-      ExprValue(args.expr('p')),
+      ExprValue(args.expr('probability')),
     ]),
   ),
   Command(
@@ -290,18 +291,18 @@ final List<Command> distributionCommands = [
     category: CommandCategory.distributions,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('r', type: ParamType.expr),
-        ParamSpec.positional('p', type: ParamType.expr),
+        ParamSpec.positional('failures', type: ParamType.expr),
+        ParamSpec.positional('probability', type: ParamType.expr),
       ],
     ),
-    doc: 'Creates a Negative Binomial distribution (successes before r failures) with r > 0 and p ∈ (0, 1).',
+    doc: 'Creates a Negative Binomial distribution (successes before failures) with failures > 0 and probability ∈ (0, 1).',
     examples: [
       'NegativeBinomialDistribution(5, 0.4)',
       'mean(NegativeBinomialDistribution(5, 0.4))',
     ],
     run: (args, _) => _makeDistribution(DistributionKind.negativeBinomial, [
-      ExprValue(args.expr('r')),
-      ExprValue(args.expr('p')),
+      ExprValue(args.expr('failures')),
+      ExprValue(args.expr('probability')),
     ]),
   ),
   Command(
@@ -402,10 +403,10 @@ final List<Command> distributionCommands = [
       positional: [
         ParamSpec.positional('location', type: ParamType.vector),
         ParamSpec.positional('shape', type: ParamType.matrix),
-        ParamSpec.positional('dof', type: ParamType.expr),
+        ParamSpec.positional('degreesOfFreedom', type: ParamType.expr),
       ],
     ),
-    doc: "Creates a Multivariate Student's t-distribution with location, SPD shape matrix, and dof > 0.",
+    doc: "Creates a Multivariate Student's t-distribution with location, SPD shape matrix, and degreesOfFreedom > 0.",
     examples: [
       'MultivariateStudentDistribution([0, 0], [[1, 0], [0, 1]], 5)',
       'pdf(MultivariateStudentDistribution([0, 0], [[1, 0], [0, 1]], 5), [0, 0])',
@@ -413,7 +414,7 @@ final List<Command> distributionCommands = [
     run: (args, _) => _makeDistribution(DistributionKind.multivariateStudent, [
       VectorValue(args.vector('location')),
       MatrixValue(args.matrix('shape')),
-      ExprValue(args.expr('dof')),
+      ExprValue(args.expr('degreesOfFreedom')),
     ]),
   ),
   Command(
@@ -456,17 +457,17 @@ final List<Command> distributionCommands = [
     signature: const FunctionSignature(
       positional: [
         ParamSpec.positional('scale', type: ParamType.matrix),
-        ParamSpec.positional('dof', type: ParamType.expr),
+        ParamSpec.positional('degreesOfFreedom', type: ParamType.expr),
       ],
     ),
-    doc: 'Creates a Wishart distribution W_p(scale, dof) over symmetric positive-definite matrices.',
+    doc: 'Creates a Wishart distribution W_p(scale, degreesOfFreedom) over symmetric positive-definite matrices.',
     examples: [
       'WishartDistribution([[1, 0], [0, 1]], 5)',
       'mean(WishartDistribution([[1, 0], [0, 1]], 5))',
     ],
     run: (args, _) => _makeDistribution(DistributionKind.wishart, [
       MatrixValue(args.matrix('scale')),
-      ExprValue(args.expr('dof')),
+      ExprValue(args.expr('degreesOfFreedom')),
     ]),
   ),
 ];
@@ -553,24 +554,26 @@ CalcValue evalDistributionVariance(
     dist,
     ctx,
     multivariateError:
-        'Use cov() for multivariate distribution ${dist.displayName}',
+        'Use covariance() for multivariate distribution ${dist.displayName}',
     symbolic: _symbolicVariance,
     numeric: (d) => d.variance,
   );
 }
 
 /// Computes the standard deviation of [dist].
-CalcValue evalDistributionStd(DistributionValue dist, EvaluatorContext ctx) =>
-    _evalUnivariateSummary(
-      dist,
-      ctx,
-      fnName: 'std()',
-      symbolic: (d) {
-        final v = _symbolicVariance(d);
-        return v == null ? null : _sqrt(v);
-      },
-      numeric: (d) => d.standardDeviation,
-    );
+CalcValue evalDistributionStandardDeviation(
+  DistributionValue dist,
+  EvaluatorContext ctx,
+) => _evalUnivariateSummary(
+  dist,
+  ctx,
+  fnName: 'standardDeviation()',
+  symbolic: (d) {
+    final v = _symbolicVariance(d);
+    return v == null ? null : _sqrt(v);
+  },
+  numeric: (d) => d.standardDeviation,
+);
 
 /// Computes the quantile (inverse CDF) of [dist] at probability [p].
 CalcValue evalDistributionQuantile(
@@ -580,7 +583,10 @@ CalcValue evalDistributionQuantile(
 ) => _evalDistributionInverseCdf(dist, p, ctx, survival: false);
 
 /// Computes the covariance matrix of a multivariate [dist].
-CalcValue evalDistributionCov(DistributionValue dist, EvaluatorContext ctx) {
+CalcValue evalDistributionCovariance(
+  DistributionValue dist,
+  EvaluatorContext ctx,
+) {
   if (dist.distribution == DistributionKind.multivariateNormal) {
     final sigma = dist.params[1] as MatrixValue;
     if (_hasSymbolicParams(dist) || dist.isExact) return sigma;
@@ -608,7 +614,7 @@ CalcValue evalDistributionCov(DistributionValue dist, EvaluatorContext ctx) {
     return MatrixValue(_doubleMatrixToExpr(concrete.covariance));
   }
   throw ArgumentBindingException(
-    'cov() expects a multivariate distribution or two sample vectors (got ${dist.displayName})',
+    'covariance() expects a multivariate distribution or two sample vectors (got ${dist.displayName})',
   );
 }
 
@@ -666,7 +672,7 @@ CalcValue evalDistributionSupport(DistributionValue dist) {
 
 /// Computes the inverse survival function (upper quantile `S⁻¹(p) = Q(1 - p)`)
 /// of a univariate distribution [dist] at probability [p] ∈ \[0, 1\].
-CalcValue evalDistributionInvSurvival(
+CalcValue evalDistributionInverseSurvival(
   DistributionValue dist,
   Expr p,
   EvaluatorContext ctx,
@@ -731,7 +737,7 @@ buildDistributionPlotSpec(
 }) {
   if (dist.family == DistributionFamily.multivariate) {
     throw const ArgumentBindingException(
-      'plot() supports univariate distributions; for 2D multivariate densities use plot3d(pdf(dist, [x, y]), x, y) or heatmap(pdf(dist, [x, y]), x, y).',
+      'plot() supports univariate distributions; for 2D multivariate densities use plot3D(pdf(dist, [x, y]), x, y) or heatmap(pdf(dist, [x, y]), x, y).',
     );
   }
   if (_hasSymbolicParams(dist)) {
@@ -789,7 +795,7 @@ buildDistributionPlotSpec(
 }
 
 /// Evaluates a univariate [dist] curve (`'pdf'`, `'cdf'`, `'survival'`,
-/// `'logpdf'`, or `'hazard'`) numerically over [explicitRange] or its default
+/// `'logPdf'`, or `'hazard'`) numerically over [explicitRange] or its default
 /// plotting window.
 ({
   List<double> xs,
@@ -848,7 +854,7 @@ sampleDistributionCurve(
     }
     return (
       xs: [k],
-      ys: [if (curve == 'logpdf') 0.0 else 1.0],
+      ys: [if (curve == 'logPdf') 0.0 else 1.0],
       minX: bounds.start,
       maxX: bounds.end,
       isDiscrete: true,
@@ -1076,7 +1082,7 @@ buildMultivariateDistributionField(
 }
 
 // -----------------------------------------------------------------------------
-// Evaluation of pdf, logpdf, cdf, survival, mode, skewness, kurtosis, sample, fit
+// Evaluation of pdf, logPdf, cdf, survival, mode, skewness, kurtosis, sample, fit
 // -----------------------------------------------------------------------------
 
 /// Evaluates the probability density (PDF) or probability mass (PMF) of [dist]
@@ -1117,14 +1123,14 @@ CalcValue evalDistributionLogPdf(
   }
   if (xVal is! ExprValue) {
     throw ArgumentBindingException(
-      'logpdf(${dist.displayName}, x) expects a scalar expression for x (got ${xVal.kind})',
+      'logPdf(${dist.displayName}, x) expects a scalar expression for x (got ${xVal.kind})',
     );
   }
   return _evalUnivariateAtX(
     dist,
     xVal.expr,
     ctx,
-    fnName: 'logpdf',
+    fnName: 'logPdf',
     formulaLabel: 'log-PDF',
     symbolic: _symbolicLogPdf,
     numeric: _evalUnivariateLogProb,
@@ -1227,7 +1233,7 @@ CalcValue evalDistributionSample(
   }
   if (count != null && (count < 1 || count > 100000)) {
     throw ArgumentBindingException(
-      'sample() count n must be between 1 and 100000 (got $count)',
+      'sample() count must be between 1 and 100000 (got $count)',
     );
   }
   final rng = seed != null ? math.Random(seed) : null;
@@ -1285,8 +1291,8 @@ CalcValue evalDistributionSample(
 CalcValue evalDistributionFit(
   String name,
   CalcValue dataVal, {
-  int? n,
-  double? r,
+  int? trials,
+  double? failures,
 }) {
   List<double> doubles() => valueToDoubleList(dataVal);
   List<int> ints() => [
@@ -1431,7 +1437,7 @@ CalcValue evalDistributionFit(
       return DistributionValue(DistributionKind.bernoulli, [numVal(d.p)]);
     }(),
     'BinomialDistribution' => () {
-      final d = BinomialDistribution.fit(ints(), n: n);
+      final d = BinomialDistribution.fit(ints(), n: trials);
       return DistributionValue(DistributionKind.binomial, [
         intVal(d.n),
         numVal(d.p),
@@ -1446,7 +1452,7 @@ CalcValue evalDistributionFit(
       return DistributionValue(DistributionKind.geometric, [numVal(d.p)]);
     }(),
     'NegativeBinomialDistribution' => () {
-      final d = NegativeBinomialDistribution.fit(doubles(), r: r);
+      final d = NegativeBinomialDistribution.fit(doubles(), r: failures);
       return DistributionValue(DistributionKind.negativeBinomial, [
         numVal(d.r),
         numVal(d.p),
@@ -1527,7 +1533,7 @@ const _optLocScaleSig = FunctionSignature(
 );
 
 const _dofSig = FunctionSignature(
-  positional: [ParamSpec.positional('dof', type: ParamType.expr)],
+  positional: [ParamSpec.positional('degreesOfFreedom', type: ParamType.expr)],
 );
 
 DistributionValue _shapeScaleDist(DistributionKind kind, BoundArgs args) =>
@@ -1615,7 +1621,7 @@ CalcValue _evalDistributionInverseCdf(
   EvaluatorContext ctx, {
   required bool survival,
 }) {
-  final fnName = survival ? 'invsurvival()' : 'quantile()';
+  final fnName = survival ? 'inverseSurvival()' : 'quantile()';
   final label = survival ? 'inverse survival' : 'quantile';
   if (dist.family == DistributionFamily.multivariate) {
     throw ArgumentBindingException(
@@ -1672,7 +1678,7 @@ double _evalCurveOnDistribution<T extends num>(
 ) => switch (curve) {
   'cdf' => dist.cumulativeProbability(x),
   'survival' => dist.survival(x),
-  'logpdf' => dist.logProbability(x),
+  'logPdf' => dist.logProbability(x),
   'hazard' => () {
     final s = dist.survival(x);
     return s <= 1e-15 ? double.nan : dist.probability(x) / s;
@@ -1895,7 +1901,7 @@ CalcValue _evalMultivariatePdf(
   if (dist.distribution == DistributionKind.wishart) {
     if (xVal is! MatrixValue) {
       throw ArgumentBindingException(
-        '${isLog ? 'logpdf' : 'pdf'}(WishartDistribution, X) expects a matrix X (got ${xVal.kind})',
+        '${isLog ? 'logPdf' : 'pdf'}(WishartDistribution, X) expects a matrix X (got ${xVal.kind})',
       );
     }
     final w = _instantiateWishart(dist);
@@ -1921,7 +1927,7 @@ CalcValue _evalMultivariatePdf(
   }
 
   final concrete = _instantiateDistribution(dist);
-  final opName = isLog ? 'logpdf' : 'pdf';
+  final opName = isLog ? 'logPdf' : 'pdf';
   if (concrete is MultivariateDistribution<double>) {
     final vec = Vector<double>.fromList([
       for (final e in exprs)

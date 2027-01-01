@@ -35,6 +35,7 @@ final class Token {
   final int end;
   final String text;
 
+  /// Character length of this token span.
   int get length => end - start;
 
   @override
@@ -45,9 +46,8 @@ final class Token {
 ///
 /// Never throws; every character in `[0, source.length)` is covered by exactly
 /// one [Token] in order.
-final class CalcLexer {
-  const new _();
-
+abstract final class CalcLexer {
+  /// Built-in mathematical constant identifiers highlighted by the lexer.
   static const Set<String> defaultConstants = {
     'pi',
     'π',

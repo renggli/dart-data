@@ -7,12 +7,15 @@ import 'package:data/symbolic.dart';
 import 'package:test/scaffolding.dart';
 
 import '../../../web/nabla/src/engine/evaluator.dart';
+import '../../../web/nabla/src/language/signature.dart';
 import '../../../web/nabla/src/model/environment.dart';
+import '../../../web/nabla/src/model/examples.dart';
 import '../../../web/nabla/src/model/export.dart';
 import '../../../web/nabla/src/model/notebook.dart';
 import '../../../web/nabla/src/model/plot_svg.dart';
 import '../../../web/nabla/src/model/serialization.dart';
 import '../../../web/nabla/src/model/value.dart';
+import '../../../web/shared/assumptions.dart';
 import '../../../web/shared/graph/model/dataset_2d.dart';
 
 void main() {
@@ -189,15 +192,15 @@ Follow-up prose.
 
       final cases = <String>[
         "plot([sin(x), cos(x)], x, x: -pi..pi, title: 'Trig')",
-        'parametric(cos(t), sin(t), t, t: 0..2*pi)',
+        'plotParametric(cos(t), sin(t), t, range: 0..2*pi)',
         'scatter([1, 2, 3, 4], [1, 4, 9, 16])',
         'histogram([1, 1, 2, 2, 2, 3, 4], bins: 4)',
-        'vectorfield(-y, x, x, y, x: -2..2, y: -2..2, grid: 6)',
+        'plotVectorField(-y, x, x, y, x: -2..2, y: -2..2, grid: 6)',
         'heatmap(x^2 - y^2, x, y, x: -2..2, y: -2..2, grid: 16)',
-        'plotcomplex(z^2 - 1, z, re: -2..2, im: -2..2)',
-        'ode(-y, y, t, y0: 1, t: 0..2)',
-        'plot3d(x^2 + y^2, x, y, x: -2..2, y: -2..2, grid: 12)',
-        'vectorfield3d(-y, x, z, x, y, z, x: -1..1, y: -1..1, z: -1..1, grid: 3)',
+        'plotComplex(z^2 - 1, z, real: -2..2, imaginary: -2..2)',
+        'plotOde(-y, y, t, initialValue: 1, range: 0..2)',
+        'plot3D(x^2 + y^2, x, y, x: -2..2, y: -2..2, grid: 12)',
+        'plotVectorField3D(-y, x, z, x, y, z, x: -1..1, y: -1..1, z: -1..1, grid: 3)',
       ];
 
       for (final src in cases) {
@@ -298,17 +301,17 @@ Follow-up prose.
       final cell = doc.insertMathCell('v := [1.0, 2.0]')
         ..value = realVec
         ..assignedSymbols = {'v'};
-      doc.env.variables['v'] = realVec;
+      doc.environment.variables['v'] = realVec;
       final docJson = doc.toJson();
       final envVars =
-          (docJson['env']! as Map<String, Object?>)['variables']!
+          (docJson['environment']! as Map<String, Object?>)['variables']!
               as Map<String, Object?>;
       check(envVars.containsKey('v')).isFalse;
       check((docJson['varRefs']! as Map<String, Object?>)['v'])
           .equals(cell.uid);
 
       final restored = NotebookDocument()..loadFromJson(docJson);
-      check(restored.env.variables['v']).equals(realVec);
+      check(restored.environment.variables['v']).equals(realVec);
     });
 
     test('truncates large vectors, matrices, and lists for MathML display', () {
@@ -360,7 +363,7 @@ a + 1
 ```
 ''';
       final doc = NotebookDocument()..loadFromMarkdown(md);
-      final eval = NablaEvaluator(env: doc.env);
+      final eval = NablaEvaluator(environment: doc.environment);
       for (final cell in doc.cells) {
         if (cell is MathCell) {
           cell.value = eval.evaluate(cell.source).value;
@@ -454,7 +457,7 @@ a + 1
       final layered =
           eval
                   .evaluate(
-                    "plot([layer(draws, mode: 'histogram', density: true, bins: 15, label: 'Sample'), layer(d, label: 'PDF', fill: true), layer(d, curve: 'cdf', label: 'CDF', axis: 'right', dashed: true), layer(d, curve: 'survival', label: 'Survival', axis: 'right', visible: false), markers([[0, 0.3989]], label: 'Peak'), vline(0, label: 'Mean'), hline(0.2, label: 'Ref')], title: 'Normal Multi-Layer')",
+                    "plot([layer(draws, mode: 'histogram', density: true, bins: 15, label: 'Sample'), layer(d, label: 'PDF', fill: true), layer(d, curve: 'cdf', label: 'CDF', axis: 'right', dashed: true), layer(d, curve: 'survival', label: 'Survival', axis: 'right', visible: false), markers([[0, 0.3989]], label: 'Peak'), verticalLine(0, label: 'Mean'), horizontalLine(0.2, label: 'Ref')], title: 'Normal Multi-Layer')",
                   )
                   .value
               as PlotValue;
@@ -513,7 +516,7 @@ a + 1
         final svg2 = renderPlotToSvg(hm);
         check(svg2, because: expr).startsWith('<svg ');
 
-        final s3 = eval.evaluate('plot3d($expr, grid: 16)').value as PlotValue;
+        final s3 = eval.evaluate('plot3D($expr, grid: 16)').value as PlotValue;
         check(s3.plotKind).equals(PlotKind.surface3d);
         final scene3 = buildPlotScene3D(s3, maxGrid: 16);
         check(scene3, because: expr).isNotNull();
@@ -606,11 +609,12 @@ autoSimplify: false
 ```
 ''';
       final doc = NotebookDocument()..loadFromMarkdown(md);
-      check(doc.env.settings.domain).equals(VariableDomain.real);
-      check(doc.env.settings.digits).equals(6);
-      check(doc.env.settings.complexDisplay).equals(ComplexDisplayMode.polar);
-      check(doc.env.settings.timeoutMs).equals(12000);
-      check(doc.env.settings.autoSimplify).isFalse;
+      check(doc.environment.settings.domain).equals(VariableDomain.real);
+      check(doc.environment.settings.digits).equals(6);
+      check(doc.environment.settings.complexDisplay)
+          .equals(ComplexDisplayMode.polar);
+      check(doc.environment.settings.timeoutMs).equals(12000);
+      check(doc.environment.settings.autoSimplify).isFalse;
 
       final exported = doc.toMarkdown();
       check(exported).contains('domain: real');
@@ -620,7 +624,7 @@ autoSimplify: false
       check(exported).contains('autoSimplify: false');
 
       final reparsed = NotebookDocument()..loadFromMarkdown(exported);
-      check(reparsed.env.settings).equals(doc.env.settings);
+      check(reparsed.environment.settings).equals(doc.environment.settings);
 
       // Default evaluation settings are omitted cleanly.
       final defaultDoc = NotebookDocument()..insertMathCell('1 + 1');
@@ -642,7 +646,7 @@ autoSimplify: false
             label: 'Beta(0.1, 0.1)',
           ),
           PlotLayer(
-            kind: PlotLayerKind.vline,
+            kind: PlotLayerKind.verticalLine,
             refValue: double.nan,
             label: 'Undefined mean',
           ),
@@ -736,7 +740,7 @@ autoSimplify: false
             label: 'Opaque',
           ),
           const PlotLayer(
-            kind: PlotLayerKind.vline,
+            kind: PlotLayerKind.verticalLine,
             refValue: 1.0,
             label: 'Hidden ref',
             visible: false,
@@ -748,6 +752,274 @@ autoSimplify: false
       final host = scene.datasets.first as Function2DDataset;
       check(host.references).isEmpty;
       check(renderPlotToSvg(plot)).contains('<svg');
+    });
+  });
+
+  group('CalcValue Formatting, Equality & Summaries', () {
+    test('covers kind, isExact, toMathMl, toLatex, equality, and hashCode across value types', () {
+      final vec = Vector<Expr>.fromList([
+        IntegerNumber.one,
+        IntegerNumber.two,
+      ], type: exprDataType);
+      final mat = Matrix<Expr>.identity(2, type: exprDataType);
+      final df = DataFrame.fromColumns({
+        'a': [1, 2],
+        'b': ['x', null],
+      });
+      const slider = SliderValue(
+        key: 'a',
+        symbol: 'a',
+        label: 'A',
+        min: 0.0,
+        max: 1.0,
+        step: 0.1,
+        defaultValue: 0.5,
+        value: 0.5,
+      );
+      const input = InputValue(
+        key: 'f',
+        symbol: 'f',
+        label: 'F',
+        defaultSource: 'x',
+        source: 'x',
+        evaluated: ExprValue(Variable('x')),
+      );
+      const toggle = ToggleValue(
+        key: 'g',
+        symbol: 'g',
+        label: 'G',
+        defaultValue: true,
+        value: true,
+      );
+      const select = SelectValue(
+        key: 'm',
+        symbol: 'm',
+        label: 'M',
+        options: [StringValue('a'), StringValue('b')],
+        defaultIndex: 0,
+        selectedIndex: 0,
+        labels: ['A', 'B'],
+        groups: ['G1', 'G1'],
+      );
+      const group = ControlGroupValue([slider, toggle]);
+      const layer = PlotLayer(
+        kind: PlotLayerKind.markers,
+        xs: [1.0],
+        ys: [2.0],
+        markerLabels: ['P'],
+        label: 'Pts',
+      );
+      const layerVal = PlotLayerValue(layer);
+      final plot = PlotValue(
+        expressions: [Expr.parse('sin(x)')],
+        variable: 'x',
+        minX: -1.0,
+        maxX: 1.0,
+        xs: const [0.0],
+        ys: const [0.0],
+      );
+      final ps = PuiseuxSeries('x', IntegerNumber.zero, {
+        IntegerNumber.zero: IntegerNumber.one,
+      }, IntegerNumber.two);
+      final dist = DistributionValue(DistributionKind.normal, [
+        ExprValue(IntegerNumber.zero),
+        ExprValue(IntegerNumber.one),
+      ]);
+      final intervals = IntervalSetValue('x', [
+        VariableBounds(lower: IntegerNumber.one, upper: IntegerNumber.one),
+      ]);
+      const allReals = IntervalSetValue('x', [VariableBounds()]);
+
+      final values = <CalcValue>[
+        ExprValue(Relational.equal(const Variable('x'), IntegerNumber.one)),
+        const StringValue('hello'),
+        const BoolValue(true),
+        const BoolValue(false),
+        VectorValue(vec),
+        MatrixValue(mat),
+        ListValue([ExprValue(IntegerNumber.one), const StringValue('a')]),
+        RangeValue(IntegerNumber.zero, IntegerNumber.one),
+        intervals,
+        allReals,
+        SeriesValue(ps),
+        layerVal,
+        plot,
+        slider,
+        input,
+        toggle,
+        select,
+        group,
+        TableValue(df),
+        dist,
+        const InfoValue('ok', title: 'Status'),
+        const ErrorValue('bad', offset: 1, suggestion: 'fix', source: 'x'),
+      ];
+
+      for (final v in values) {
+        check(v.kind).isNotEmpty;
+        check(v.isExact).isA<bool>();
+        check(v.toCanonicalText()).isNotEmpty;
+        check(v.toMathMl()).contains('<math');
+        check(v.toLatex()).isNotEmpty;
+        check(v == v).isTrue;
+        check(v.hashCode).isA<int>();
+      }
+
+      check(const StringValue('hi').approximateSummary()).isNull;
+      check(slider.copyWith(value: 0.8) == slider).isFalse;
+      check(slider.copyWith() == slider).isTrue;
+      check(input.copyWith(source: 'y') == input).isFalse;
+      check(input.copyWith() == input).isTrue;
+      check(toggle.copyWith(value: false) == toggle).isFalse;
+      check(toggle.copyWith() == toggle).isTrue;
+      check(select.copyWith(selectedIndex: 1) == select).isFalse;
+      check(select.copyWith() == select).isTrue;
+      check(const ControlGroupValue([slider, toggle]) == group).isTrue;
+      check(const PlotLayerValue(layer) == layerVal).isTrue;
+      check(
+        const ErrorValue('bad', offset: 1, suggestion: 'fix', source: 'x') ==
+            const ErrorValue('bad', offset: 1, suggestion: 'fix', source: 'x'),
+      ).isTrue;
+    });
+
+    test('formats approximateSummary for real, complex, polar, and scientific values', () {
+      check(const ExprValue(Constant.pi).approximateSummary(digits: 5))
+          .equals('3.1416');
+      check(
+        ExprValue(RationalNumber.of(BigInt.one, BigInt.from(10000000)))
+            .approximateSummary(digits: 4),
+      ).isNotNull().contains('e');
+      check(
+        ExprValue(ComplexNumber.of(IntegerNumber.of(3), IntegerNumber.of(4)))
+            .approximateSummary(digits: 4),
+      ).equals('3 + 4i');
+      check(
+        ExprValue(ComplexNumber.of(IntegerNumber.of(3), IntegerNumber.of(-4)))
+            .approximateSummary(digits: 4),
+      ).equals('3 - 4i');
+      check(
+        ExprValue(ComplexNumber.of(IntegerNumber.zero, IntegerNumber.of(2)))
+            .approximateSummary(digits: 4),
+      ).equals('2i');
+      check(
+        ExprValue(ComplexNumber.of(IntegerNumber.zero, IntegerNumber.of(-2)))
+            .approximateSummary(digits: 4),
+      ).equals('-2i');
+      check(
+        ExprValue(ComplexNumber.of(IntegerNumber.of(1), IntegerNumber.of(1)))
+            .approximateSummary(digits: 4, polar: true),
+      ).isNotNull().contains('∠');
+    });
+
+    test('truncates large list and matrix MathML previews cleanly', () {
+      final bigList = ListValue([
+        for (var i = 0; i < 40; i++) ExprValue(IntegerNumber.of(i)),
+      ]);
+      final listPreview = formatDisplayMathMl(bigList);
+      check(listPreview.meta).equals('List · 40 items');
+      check(listPreview.mathMl).contains('&#x2026;');
+
+      final tallMat = Matrix<Expr>.generate(
+        15,
+        2,
+        (r, c) => IntegerNumber.of(r + c),
+        type: exprDataType,
+      );
+      check(formatDisplayMathMl(MatrixValue(tallMat)).mathMl)
+          .contains('&#x22EE;');
+
+      final wideMat = Matrix<Expr>.generate(
+        2,
+        15,
+        (r, c) => IntegerNumber.of(r + c),
+        type: exprDataType,
+      );
+      check(formatDisplayMathMl(MatrixValue(wideMat)).mathMl)
+          .contains('&#x22EF;');
+    });
+  });
+
+  group('NotebookExporter, Environment & Examples Coverage', () {
+    test('exports all Markdown block and inline constructs to LaTeX', () {
+      final doc = NotebookDocument();
+      doc.frontmatter = const NotebookFrontmatter(
+        title: 'Full Export',
+        author: 'Nabla',
+        description: 'Demo',
+      );
+      final m = doc.insertMathCell('a := 2');
+      m
+        ..value = ExprValue(IntegerNumber.two)
+        ..assignedSymbols = {'a'};
+      doc.environment.variables['a'] = ExprValue(IntegerNumber.two);
+      doc.insertMarkdownCell(
+        '# Title\n\n'
+        '## Subtitle\n\n'
+        '### Deep\n\n'
+        '**Bold**, *italic*, ~~strike~~, `code`, '
+        '[ext](https://example.com), [sec](#title), [bad](javascript:alert(1)), '
+        r'$x^2$, $\frac{1}{2}$, {{a}}.'
+        '\n\n'
+        '```dart\nfinal x = 1;\n```\n\n'
+        '> Quoted line\n\n'
+        '- one\n- two\n\n'
+        '1. first\n2. second\n\n'
+        '| H1 | H2 |\n| --- | --- |\n| 1 | 2 |\n\n'
+        '---\n\n'
+        r'$$\int_0^1 x \, dx$$'
+        '\n\n'
+        '??\n\n'
+        '\$\$x^2 + 1\$\$',
+      );
+      final tex = NotebookExporter.toLatex(doc);
+      check(tex).contains(r'\author{Nabla}');
+      check(tex).contains(r'\textbf{Bold}');
+      check(tex).contains(r'\emph{italic}');
+      check(tex).contains(r'\texttt{code}');
+      check(tex).contains(r'\href{https://example.com}{ext}');
+      check(tex).contains(r'\hyperref[title]{sec}');
+      check(tex).contains(r'\begin{verbatim}');
+      check(tex).contains(r'\begin{quote}');
+      check(tex).contains(r'\begin{itemize}');
+      check(tex).contains(r'\begin{enumerate}');
+      check(tex).contains(r'\begin{tabular}');
+      check(tex).contains(r'\hrulefill');
+    });
+
+    test('handles unknown assumptions, settings fallbacks, hashCode, and clearNames relations', () {
+      check(() => parseVariableAssumption('bogus'))
+          .throws<ArgumentBindingException>();
+      check(parseVariableAssumptions({'x': 'invalid'})['x'])
+          .equals(VariableAssumption.unknown);
+      final settings = NotebookSettings.fromJson({
+        'complexDisplay': 'invalid',
+        'domain': 'invalid',
+      });
+      check(settings.complexDisplay).equals(ComplexDisplayMode.rectangular);
+      check(settings.domain).equals(VariableDomain.complex);
+      check(settings.hashCode).equals(const NotebookSettings().hashCode);
+
+      final env = Environment(
+        settings: NotebookSettings(
+          assumedRelations: [
+            Relational.greaterThan(const Variable('x'), IntegerNumber.zero),
+            Relational.greaterThan(const Variable('y'), IntegerNumber.zero),
+          ],
+        ),
+      );
+      final removed = env.clearNames(['x']);
+      check(removed).deepEquals(['x']);
+      check(env.settings.assumedRelations.length).equals(1);
+    });
+
+    test('parses NotebookExample JSON arrays and non-list fallbacks', () {
+      check(NotebookExample.parseJson('{}')).isEmpty;
+      final examples = NotebookExample.parseJson(
+        '[{"id":"demo","title":"Demo","description":"Desc","presentation":true}]',
+      );
+      check(examples.length).equals(1);
+      check(examples.first.file).equals('notebooks/demo.md');
+      check(examples.first.presentation).isTrue;
     });
   });
 }

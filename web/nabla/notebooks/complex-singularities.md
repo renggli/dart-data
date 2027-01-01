@@ -1,102 +1,105 @@
+---
+title: Zeros, Poles & Essential Singularities
+description: Visual domain-coloring color key and monomial guide, complex polynomial factorization, interactive zero-pole topology, 3D pole chimneys, essential singularities, and logarithmic branch cuts.
+---
+
 # Zeros, Poles & Essential Singularities
 
-A complex function $w = f(z)$ maps a 2D input plane ($z = x + iy$) to a 2D output plane, so a complete graph would require four dimensions. **Domain coloring** displays the entire 2D output at each point $z$ using color:
+A complex function $w = f(z)$ maps a 2D input plane ($z = x + i y$) to a 2D output plane, so a complete graph would require four dimensions. **Domain coloring** displays the entire 2D output at each point $z$ using color:
 
 - **Hue (color wheel)** encodes the phase angle $arg(f(z))$ on a perceptually uniform color wheel, so brightness reflects magnitude alone rather than making yellow look brighter than blue.
-- **Brightness (lightness)** encodes the magnitude $abs(f(z))$, darkening smoothly to **black** at $0$ (zeros) and brightening toward **white** as $abs(f(z))$ grows toward `∞` (poles).
+- **Brightness (lightness)** encodes the magnitude $abs(f(z))$, darkening smoothly to **black** at $0$ (zeros) and brightening toward **white** as $abs(f(z))$ grows toward $\infty$ (poles).
 - **Contour rings** (`contours: true`) mark every power-of-2 doubling in magnitude (`|f(z)| = …, 1/4, 1/2, 1, 2, 4, …`), providing a logarithmic elevation scale.
 - **Winding direction** distinguishes zeros from poles: tracing a small counterclockwise loop around a **zero** of multiplicity $k$ cycles through all hues $k$ times counterclockwise, whereas looping around a **pole** of order $k$ cycles through all hues $k$ times in the **opposite (clockwise)** direction.
 
-## 1. Reading Domain Coloring: Color Key & Monomials
+## Reading Domain Coloring: Color Key & Monomials
 
 Before analyzing complicated functions, plot the identity map $f(z) = z$. Because every output equals its own input position, this graph serves as the exact color legend for every domain-coloring plot in the notebook:
 
 ```math
-showKeyContours := toggle(true, label: 'power-of-2 contours')
+showKeyContours := toggle(true, label: 'Power-of-2 contours')
 ```
 
 ```math
-plotcomplex(z, z, re: -3..3, im: -3..3, contours: showKeyContours, title: 'Color Key: Identity Map f(z) = z', height: 520)
+plotComplex(z, z, real: -3..3, imaginary: -3..3, contours: showKeyContours, title: 'Color Key: Identity Map f(z) = z', height: 520)
 ```
 
-Read the four compass directions directly off the color wheel: positive real values (`+1`, angle `0`) are warm magenta-red, positive imaginary values (`+i`, angle `+π/2`) are yellow-green, negative real values (`−1`, angle `±π`) are cyan-teal, and negative imaginary values (`−i`, angle `−π/2`) are blue-violet. The origin $z = 0$ is pure black, brightness rises outward, and the concentric sawtooth rings sit at radii `|z| = 1/2, 1, 2` (toggle contours off to see smooth phase and modulus shading alone).
+Read the four compass directions directly off the color wheel: positive real values (`+1`, angle `0`) are warm magenta-red, positive imaginary values (`+i`, angle `+π/2`) are yellow-green, negative real values (`−1`, angle `±π`) are cyan-teal, and negative imaginary values (`−i`, angle `−π/2`) are blue-violet. The origin $z = 0$ is pure black, brightness rises outward, and the concentric sawtooth rings sit at radii `|z| = 1/2, 1, 2`.
 
-Now switch between monomial zeros ($z^k$) and poles ($1/z^k$) directly above the plot to see multiplicity and winding direction in action:
+Switch between monomial zeros ($z^k$) and poles ($1/z^k$) to see multiplicity and winding direction in action:
 
 ```math
-monomial := select([z, z^2, z^3, 1 / z, 1 / z^2], default: 1, label: 'monomial f(z)')
+monomial := select([z, z^2, z^3, 1 / z, 1 / z^2], labels: ['z', 'z²', 'z³', '1/z', '1/z²'], style: 'segmented', default: 1, label: 'Monomial f(z)')
 ```
 
 ```math
-plotcomplex(monomial, z, re: -2.5..2.5, im: -2.5..2.5, title: 'Zeros (zᵏ) vs. Poles (1 / zᵏ)', height: 520)
+plotComplex(monomial, z, real: -2.5..2.5, imaginary: -2.5..2.5, title: 'Zeros (zᵏ) vs. Poles (1 / zᵏ)', height: 520)
 ```
 
 Compare how the patterns change:
 
-- For `z^2` and `z^3`, the full rainbow repeats $2$ and $3$ times counterclockwise around the black zero at $0$, and the power-of-2 contour rings pack closer together as the modulus grows faster.
-- For `1 / z` and `1 / z^2`, brightness inverts — the origin erupts into a bright **white** pole fading outward toward dark infinity — and the rainbow winds **clockwise**.
+- For $z^2$ and $z^3$, the full rainbow repeats $2$ and $3$ times counterclockwise around the black zero at $0$, and the power-of-2 contour rings pack closer together as the modulus grows faster.
+- For $1 / z$ and $1 / z^2$, brightness inverts — the origin erupts into a bright **white** pole fading outward toward dark infinity — and the rainbow winds **clockwise**.
 
-## 2. Fundamental Theorem of Algebra & Conjugate Roots
+## Fundamental Theorem of Algebra & Conjugate Roots
 
-Every non-constant polynomial factors completely over the complex numbers. Define $p(z) = z^4 + 4$, solve $p(z) = 0$ for its four complex roots, and verify its factorization over real quadratics (Sophie Germain's identity):
+Every non-constant polynomial factors completely over the complex numbers. Define $p(z) = z^4 + 4$, find its four complex roots on the vertices of a square, factor it over real quadratics (Sophie Germain's identity), and express $1 + i$ in polar coordinates `[r, θ]`:
 
 ```math
 p(z) := z^4 + 4
 ```
 
 ```math
-roots := solve(p(z) = 0, z)
+solve(p(z) = 0, z)
 ```
 
 ```math
-factored := factor(p(z))
+factor(p(z))
 ```
 
 ```math
-polar(1 + i)
+polarCoordinates(1 + i)
 ```
 
-The four roots sit at the vertices of a square {{roots}}, with real quadratic factorization {{factored}} and polar form of $1 + i$ equal to {{polar(1 + i)}}.
+## Interactive Zero–Pole Topology
 
-## 3. Interactive Zero–Pole Topology
-
-Consider the rational function $w(z) = \frac{z^n - 1}{z^2 + 1}$, which places $n$ simple zeros symmetrically at the $n$-th roots of unity on the unit circle $abs(z) = 1$ and two fixed simple poles at $i$ and $-i$. Sweep $n$ or toggle iso-modulus contour rings directly above the domain coloring:
+Consider the rational function $w(z) = \frac{z^n - 1}{z^2 + 1}$, which places $n$ simple zeros symmetrically at the $n$-th roots of unity on the unit circle $abs(z) = 1$ and two fixed simple poles at $i$ and $-i$. Sweep $n$ or toggle iso-modulus contour rings below:
 
 ```math
-n := slider(2..7, default: 3, step: 1, label: 'root order n');
-showContours := toggle(true, label: 'modulus contours');
-```
-
-```math
-plotcomplex((z^n - 1) / (z^2 + 1), z, re: -2.5..2.5, im: -2.5..2.5, contours: showContours, title: 'Zeros and Poles of (zⁿ − 1) / (z² + 1)', height: 550)
-```
-
-Watch what happens when $n = 4$: two of the four zeros land directly on top of the poles at `±i`, canceling them out and leaving only two zeros at `±1`!
-
-## 4. 3D Analytic Modulus Landscape
-
-In three dimensions, simple poles erupt into vertical chimneys of height $abs(f(z))$. Sweep the pole order $m$ of $f(z) = \frac{1}{z^m - 1}$ directly above the 3D landscape to watch $m$ evenly spaced chimneys arrange themselves around the unit circle:
-
-```math
-m := slider(2..6, default: 3, step: 1, label: 'pole order m')
+n := slider(2..7, default: 3, step: 1, label: 'Root order n');
+showContours := toggle(true, label: 'Modulus contours')
 ```
 
 ```math
-plotcomplex3d(1 / (z^m - 1), z, re: -2..2, im: -2..2, title: '3D Analytic Landscape |1 / (zᵐ − 1)|', height: 420)
+plotComplex((z^n - 1) / (z^2 + 1), z, real: -2.5..2.5, imaginary: -2.5..2.5, contours: showContours, title: 'Zeros and Poles of (zⁿ − 1) / (z² + 1)', height: 550)
 ```
 
-## 5. Essential Singularities & Picard's Great Theorem
+Watch what happens when $n = 4$: two of the four zeros land directly on top of the poles at `±i`, canceling them out and leaving only two zeros at `±1`.
 
-Unlike a pole of finite order where $abs(f(z))$ grows cleanly to infinity from every direction, the function $exp(1 / z)$ has an **essential singularity** at $z = 0$: approaching from the positive real axis shoots to `+∞` (white), approaching from the negative real axis collapses to $0$ (black), and along the imaginary axis it oscillates infinitely fast around $abs(w) = 1$. By Picard's Great Theorem, every punctured neighborhood of $z = 0$ assumes every complex value (except $0$) infinitely many times:
+## 3D Analytic Modulus Landscape
+
+In three dimensions, simple poles erupt into vertical chimneys of height $abs(f(z))$. Sweep the pole order $m$ of $f(z) = \frac{1}{z^m - 1}$ to watch $m$ evenly spaced chimneys arrange themselves around the unit circle:
 
 ```math
-plotcomplex(exp(1 / z), z, re: -1.5..1.5, im: -1.5..1.5, title: 'Essential Singularity exp(1/z)', height: 550)
+m := slider(2..6, default: 3, step: 1, label: 'Pole order m')
 ```
 
-## 6. Multi-Valued Branch Cuts
+```math
+plotComplex3D(1 / (z^m - 1), z, real: -2..2, imaginary: -2..2, title: '3D Analytic Landscape |1 / (zᵐ − 1)|', height: 420)
+```
 
-The complex logarithm $ln(z) = ln(abs(z)) + i * arg(z)$ is inherently multi-valued because looping once around the origin increases $arg(z)$ by $2 * pi$. Choosing the principal branch `-π < arg(z) ≤ π` introduces a sharp **branch cut** discontinuity along the negative real axis, clearly visible as a seam in the color field:
+## Essential Singularities & Picard's Great Theorem
+
+Unlike a pole of finite order where $abs(f(z))$ grows uniformly to infinity from every direction, $exp(1 / z)$ has an **essential singularity** at $z = 0$: approaching from the positive real axis shoots to $+\infty$ (white), approaching from the negative real axis collapses to $0$ (black), and along the imaginary axis it oscillates infinitely fast around $abs(w) = 1$. By Picard's Great Theorem, every punctured neighborhood of $z = 0$ assumes every complex value (except $0$) infinitely many times:
 
 ```math
-plotcomplex(ln(z), z, re: -3..3, im: -3..3, title: 'Principal Branch Cut of ln(z)', height: 520)
+plotComplex(exp(1 / z), z, real: -1.5..1.5, imaginary: -1.5..1.5, title: 'Essential Singularity exp(1/z)', height: 550)
+```
+
+## Multi-Valued Branch Cuts
+
+The complex logarithm $\ln(z) = \ln(abs(z)) + i \cdot arg(z)$ is inherently multi-valued because looping once around the origin increases $arg(z)$ by $2 \pi$. Choosing the principal branch `-π < arg(z) ≤ π` introduces a sharp **branch cut** discontinuity along the negative real axis, clearly visible as a seam in the color field:
+
+```math
+plotComplex(ln(z), z, real: -3..3, imaginary: -3..3, title: 'Principal Branch Cut of ln(z)', height: 520)
 ```

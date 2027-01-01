@@ -86,6 +86,8 @@ final class NotebookSettings {
   final List<Relational> assumedRelations;
   final int timeoutMs;
 
+  /// Builds symbolic [Assumptions] from the active default domain, variable
+  /// assumptions, and relational constraints.
   Assumptions toAssumptions() {
     var result = Assumptions(defaultDomain: domain);
     for (final entry in variableAssumptions.entries) {
@@ -97,6 +99,7 @@ final class NotebookSettings {
     return result;
   }
 
+  /// Returns a copy of these settings with the specified fields replaced.
   NotebookSettings copyWith({
     bool? autoSimplify,
     int? digits,
@@ -115,6 +118,7 @@ final class NotebookSettings {
     timeoutMs: timeoutMs ?? this.timeoutMs,
   );
 
+  /// Serializes these settings to a JSON-compatible map.
   Map<String, Object?> toJson() => {
     'autoSimplify': autoSimplify,
     'digits': digits,
@@ -210,8 +214,10 @@ final class UserFunction {
     return FunctionSignature(positional: positional, named: named);
   }
 
+  /// Formats this function's declaration signature (e.g. `f(x, [a = 1])`).
   String formatSignature() => '$name(${params.join(', ')})';
 
+  /// Serializes this user function to a JSON-compatible map.
   Map<String, Object?> toJson() => {'name': name, 'source': source};
 }
 
@@ -251,6 +257,7 @@ final class Environment {
   final Map<String, UserFunction> functions;
   NotebookSettings settings;
 
+  /// Clears all bound variables, user functions, and variable assumptions.
   void clear() {
     variables.clear();
     functions.clear();
@@ -260,6 +267,8 @@ final class Environment {
     );
   }
 
+  /// Clears the specified variable, function, or assumption [names] and returns
+  /// the names that were actually removed.
   List<String> clearNames(Iterable<String> names) {
     final nameSet = names.toSet();
     final removed = <String>[];
@@ -291,12 +300,16 @@ final class Environment {
     return removed;
   }
 
+  /// Returns a shallow copy of this environment with independent variable and
+  /// function maps.
   Environment clone() => Environment(
     variables: Map<String, CalcValue>.of(variables),
     functions: Map<String, UserFunction>.of(functions),
     settings: settings,
   );
 
+  /// Serializes this environment to a JSON-compatible map, optionally skipping
+  /// variable names in [omitVariables].
   Map<String, Object?> toJson({Set<String> omitVariables = const {}}) => {
     'variables': {
       for (final entry in variables.entries)

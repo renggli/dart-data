@@ -6,31 +6,46 @@ import '../../language/signature.dart';
 import '../../model/value.dart';
 import '../commands.dart';
 
+/// Numeric approximation, rationalization, divisibility, combinatorics, and
+/// grid generation commands.
 final List<Command> numbersCommands = [
   Command(
-    name: 'approx',
+    name: 'approximate',
     category: CommandCategory.numbers,
     signature: const FunctionSignature(
-      positional: [ParamSpec.positional('expr')],
+      positional: [ParamSpec.positional('expression')],
       named: [ParamSpec.named('digits', type: ParamType.integer)],
     ),
-    doc: 'Evaluates an expression numerically to floating-point precision.',
-    examples: ['approx(pi)', 'approx(sqrt(2))'],
-    chipLabel: 'Approx',
+    doc: 'Evaluates an expression numerically to floating-point precision, optionally rounded to significant digits.',
+    examples: ['approximate(pi)', 'approximate(sqrt(2), digits: 5)'],
+    chipLabel: 'Approximate',
     appliesTo: (v) => v is ExprValue && v.isExact,
-    buildChipCall: (input, _) => 'approx($input)',
-    run: (args, _) => ExprValue(args.expr('expr').approximate()),
+    buildChipCall: (input, _) => 'approximate($input)',
+    run: (args, _) {
+      final approx = args.expr('expression').approximate();
+      final digits = args.integerOrNull('digits');
+      if (digits == null) return ExprValue(approx);
+      if (digits < 1 || digits > 15) {
+        throw const ArgumentBindingException(
+          'approximate() digits must be between 1 and 15',
+        );
+      }
+      return ExprValue(_roundSignificantDigits(approx, digits));
+    },
   ),
   Command(
-    name: 'exact',
+    name: 'rationalize',
     category: CommandCategory.numbers,
     signature: const FunctionSignature(
-      positional: [ParamSpec.positional('expr')],
+      positional: [ParamSpec.positional('expression')],
     ),
     doc: 'Converts floating-point numbers in an expression to exact rationals.',
-    examples: ['exact(0.75)', 'exact(1.25 * x)'],
+    examples: ['rationalize(0.75)', 'rationalize(1.25 * x)'],
     run: (args, ctx) => ExprValue(
-      args.expr('expr').rationalize().simplify(assumptions: ctx.assumptions),
+      args
+          .expr('expression')
+          .rationalize()
+          .simplify(assumptions: ctx.assumptions),
     ),
   ),
   _variadicExprCommand(
@@ -73,14 +88,14 @@ final List<Command> numbersCommands = [
     ),
   ),
   Command(
-    name: 'isprime',
+    name: 'isPrime',
     category: CommandCategory.numbers,
     signature: const FunctionSignature(
       positional: [ParamSpec.positional('n', type: ParamType.integer)],
     ),
     doc: 'Tests whether an integer is prime.',
-    examples: ['isprime(97)', 'isprime(91)'],
-    run: (args, _) => BoolValue(_isPrime(args.intVal('n'))),
+    examples: ['isPrime(97)', 'isPrime(91)'],
+    run: (args, _) => BoolValue(_isPrime(args.integer('n'))),
   ),
   Command(
     name: 'factorial',
@@ -135,12 +150,12 @@ final List<Command> numbersCommands = [
     name: 'length',
     category: CommandCategory.numbers,
     signature: const FunctionSignature(
-      positional: [ParamSpec.positional('x', type: ParamType.any)],
+      positional: [ParamSpec.positional('value', type: ParamType.any)],
     ),
-    doc: 'Returns the element count of a vector, list, string, or matrix row count.',
+    doc: 'Returns the element count of a vector, list, string, or matrix/table row count.',
     examples: ['length([1, 2, 3])', 'length([[1, 2], [3, 4]])'],
     run: (args, _) {
-      final raw = args.raw('x');
+      final raw = args.raw('value');
       final len = switch (raw) {
         VectorValue(:final vector) => vector.length,
         ListValue(:final elements) => elements.length,
@@ -155,21 +170,23 @@ final List<Command> numbersCommands = [
     },
   ),
   Command(
-    name: 'linspace',
+    name: 'linearSpaced',
     category: CommandCategory.numbers,
     signature: const FunctionSignature(
       positional: [
         ParamSpec.positional('range', type: ParamType.range),
-        ParamSpec.optional('n', type: ParamType.integer, defaultValue: 50),
+        ParamSpec.optional('count', type: ParamType.integer, defaultValue: 50),
       ],
     ),
     doc: 'Generates evenly spaced numbers over `start..end`.',
-    examples: ['linspace(0..1, 5)', 'linspace(-pi..pi, 11)'],
+    examples: ['linearSpaced(0..1, 5)', 'linearSpaced(-pi..pi, 11)'],
     run: (args, _) {
       final range = args.numericRange('range', requireOrdered: false);
-      final n = args.intVal('n');
+      final n = args.integer('count');
       if (n < 1) {
-        throw const ArgumentBindingException('linspace count n must be >= 1');
+        throw const ArgumentBindingException(
+          'linearSpaced() count must be >= 1',
+        );
       }
       final vals = linearSpaced(range.start, range.end, count: n);
       return VectorValue(
@@ -182,6 +199,28 @@ final List<Command> numbersCommands = [
     },
   ),
 ];
+
+double _roundDoubleSignificant(double value, int digits) {
+  if (!value.isFinite || value == 0.0) return value;
+  return double.parse(value.toStringAsPrecision(digits));
+}
+
+Expr _roundSignificantDigits(Expr expr, int digits) => switch (expr) {
+  RealNumber(:final value) => RealNumber.fromDouble(
+    _roundDoubleSignificant(value, digits),
+  ),
+  ComplexNumber(:final real, :final imaginary) => () {
+    final re = _roundDoubleSignificant(real.toDouble(), digits);
+    final im = _roundDoubleSignificant(imaginary.toDouble(), digits);
+    if (!re.isFinite || !im.isFinite) return Constant.undefined;
+    return ComplexNumber.of(RealNumber(re), RealNumber(im));
+  }(),
+  RationalNumber() || Constant() || Variable() || OrderTerm() => expr,
+  _ =>
+    expr
+        .mapChildren((child) => _roundSignificantDigits(child, digits))
+        .simplify(),
+};
 
 bool _isPrime(int n) {
   if (n < 2) return false;

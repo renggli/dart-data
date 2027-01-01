@@ -5,32 +5,95 @@
     "description": "Differentiates symbolic expressions (including special functions, piecewise functions, and distribution densities/CDFs) to arbitrary positive integer order using chain, product, and quotient rules.",
     "returns": "Simplified symbolic derivative expression.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Expression to differentiate." },
-      { "name": "var", "kind": "positional", "required": false, "type": "symbol", "description": "Variable of differentiation. Inferred automatically when omitted." },
-      { "name": "order", "kind": "named", "required": false, "type": "integer", "default": "1", "description": "Positive integer derivative order (1 = first derivative, 2 = second, ...)." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Expression to differentiate."
+      },
+      {
+        "name": "variable",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Variable of differentiation. Inferred automatically when omitted."
+      },
+      {
+        "name": "order",
+        "kind": "named",
+        "required": false,
+        "type": "integer",
+        "default": "1",
+        "description": "Positive integer derivative order (1 = first derivative, 2 = second, ...)."
+      }
     ],
     "examples": [
-      { "code": "diff(x^3 * sin(x), x)", "explanation": "Differentiates a product using the product rule." },
-      { "code": "diff(exp(-x^2), x, order: 2)", "explanation": "Computes the second derivative of the Gaussian kernel." },
-      { "code": "diff(cdf(NormalDistribution(0, 1), x), x)", "explanation": "Differentiating the normal CDF recovers the Gaussian density." }
+      {
+        "code": "diff(x^3 * sin(x), x)",
+        "explanation": "Differentiates a product using the product rule."
+      },
+      {
+        "code": "diff(exp(-x^2), x, order: 2)",
+        "explanation": "Computes the second derivative of the Gaussian kernel."
+      },
+      {
+        "code": "diff(cdf(NormalDistribution(0, 1), x), x)",
+        "explanation": "Differentiating the normal CDF recovers the Gaussian density."
+      }
     ],
-    "related": ["D", "integrate", "nderivative", "gradient", "hessian"]
+    "related": [
+      "D",
+      "integrate",
+      "numericDerivative",
+      "gradient",
+      "hessian"
+    ]
   },
   {
     "name": "D",
     "summary": "Constructs an unevaluated symbolic derivative for ODE specification.",
-    "description": "Creates a formal Derivative(expr, var, order) node without immediately evaluating it, enabling differential equation specifications passed to dsolve.",
+    "description": "Creates a formal Derivative(expression, variable, order) node without immediately evaluating it, enabling differential equation specifications passed to solveOde.",
     "returns": "Unevaluated `Derivative` symbolic node.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Dependent variable or expression being differentiated." },
-      { "name": "var", "kind": "positional", "required": true, "type": "symbol", "description": "Independent differentiation variable." },
-      { "name": "order", "kind": "named", "required": false, "type": "integer", "default": "1", "description": "Positive integer derivative order." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Dependent variable or expression being differentiated."
+      },
+      {
+        "name": "variable",
+        "kind": "positional",
+        "required": true,
+        "type": "symbol",
+        "description": "Independent differentiation variable."
+      },
+      {
+        "name": "order",
+        "kind": "named",
+        "required": false,
+        "type": "integer",
+        "default": "1",
+        "description": "Positive integer derivative order."
+      }
     ],
     "examples": [
-      { "code": "D(y, x)", "explanation": "Represents the first derivative dy/dx formally." },
-      { "code": "dsolve(D(y, x) + 2*y = 0, y, x)", "explanation": "Specifies a first-order linear homogeneous ODE for dsolve." }
+      {
+        "code": "D(y, x)",
+        "explanation": "Represents the first derivative dy/dx formally."
+      },
+      {
+        "code": "solveOde(D(y, x) + 2*y = 0, y, x)",
+        "explanation": "Specifies a first-order linear homogeneous ODE for solveOde."
+      }
     ],
-    "related": ["dsolve", "diff", "ode"]
+    "related": [
+      "solveOde",
+      "diff",
+      "plotOde"
+    ]
   },
   {
     "name": "integrate",
@@ -38,32 +101,93 @@
     "description": "Computes exact antiderivatives and definite integrals (including improper bounds -infinity..infinity) via Hermite reduction, partial fractions, radical substitutions, special-function rules, and Risch-style transcendental towers. Returns an unevaluated Integral node if no closed form exists.",
     "returns": "Symbolic antiderivative or definite integral value.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Integrand expression." },
-      { "name": "var", "kind": "positional", "required": false, "type": "symbol", "description": "Variable of integration. Inferred automatically when omitted." },
-      { "name": "range", "kind": "positional", "required": false, "type": "range", "description": "Optional definite integration interval `a..b` (supports `-infinity` and `infinity`)." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Integrand expression."
+      },
+      {
+        "name": "variable",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Variable of integration. Inferred automatically when omitted."
+      },
+      {
+        "name": "range",
+        "kind": "positional",
+        "required": false,
+        "type": "range",
+        "description": "Optional definite integration interval `a..b` (supports `-infinity` and `infinity`)."
+      }
     ],
     "examples": [
-      { "code": "integrate(x * exp(x), x)", "explanation": "Evaluates an indefinite integral by parts." },
-      { "code": "integrate(sin(x), x, 0..pi)", "explanation": "Computes the definite integral over [0, pi], yielding 2." },
-      { "code": "integrate(pdf(NormalDistribution(0, 1), x), x, -infinity..infinity)", "explanation": "Verifies that the standard normal density integrates to 1." }
+      {
+        "code": "integrate(x * exp(x), x)",
+        "explanation": "Evaluates an indefinite integral by parts."
+      },
+      {
+        "code": "integrate(sin(x), x, 0..pi)",
+        "explanation": "Computes the definite integral over [0, pi], yielding 2."
+      },
+      {
+        "code": "integrate(pdf(NormalDistribution(0, 1), x), x, -infinity..infinity)",
+        "explanation": "Verifies that the standard normal density integrates to 1."
+      }
     ],
-    "related": ["mintegrate", "nintegrate", "diff", "antidiff", "sum"]
+    "related": [
+      "integrateMultiple",
+      "numericIntegrate",
+      "diff",
+      "indefiniteSum",
+      "sum"
+    ]
   },
   {
-    "name": "mintegrate",
+    "name": "integrateMultiple",
     "summary": "Computes an iterated (multiple) indefinite or definite integral.",
-    "description": "Integrates a multivariable expression successively over each variable in vars (innermost first), with optional per-variable integration ranges that may depend on outer variables.",
+    "description": "Integrates a multivariable expression successively over each variable in variables (innermost first), with optional per-variable integration ranges that may depend on outer variables.",
     "returns": "Symbolic result of the iterated integral.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Multivariable integrand." },
-      { "name": "vars", "kind": "positional", "required": true, "type": "symbolList", "description": "Ordered list of integration variables (innermost first)." },
-      { "name": "ranges", "kind": "positional", "required": false, "type": "rangeList", "description": "Optional list of `a..b` ranges matching the length of vars." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Multivariable integrand."
+      },
+      {
+        "name": "variables",
+        "kind": "positional",
+        "required": true,
+        "type": "symbolList",
+        "description": "Ordered list of integration variables (innermost first)."
+      },
+      {
+        "name": "ranges",
+        "kind": "positional",
+        "required": false,
+        "type": "rangeList",
+        "description": "Optional list of `a..b` ranges matching the length of variables."
+      }
     ],
     "examples": [
-      { "code": "mintegrate(x * y, [x, y])", "explanation": "Computes an iterated indefinite double integral." },
-      { "code": "mintegrate(x * y, [y, x], [0..x, 0..1])", "explanation": "Integrates over the triangular region 0 <= y <= x <= 1, yielding 1/8." }
+      {
+        "code": "integrateMultiple(x * y, [x, y])",
+        "explanation": "Computes an iterated indefinite double integral."
+      },
+      {
+        "code": "integrateMultiple(x * y, [y, x], [0..x, 0..1])",
+        "explanation": "Integrates over the triangular region 0 <= y <= x <= 1, yielding 1/8."
+      }
     ],
-    "related": ["integrate", "nintegrate", "jacobian"]
+    "related": [
+      "integrate",
+      "numericIntegrate",
+      "jacobian"
+    ]
   },
   {
     "name": "taylor",
@@ -71,16 +195,52 @@
     "description": "Expands an expression into a finite Taylor (or Maclaurin) polynomial up to the specified degree around point `at`, returning a plain polynomial ready for plotting or evaluation.",
     "returns": "Truncated polynomial symbolic expression.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Expression to expand." },
-      { "name": "var", "kind": "positional", "required": false, "type": "symbol", "description": "Expansion variable. Inferred automatically when omitted." },
-      { "name": "at", "kind": "named", "required": false, "type": "expr", "description": "Center point of the expansion (defaults to 0)." },
-      { "name": "order", "kind": "named", "required": false, "type": "integer", "default": "5", "description": "Maximum polynomial degree included in the truncation." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Expression to expand."
+      },
+      {
+        "name": "variable",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Expansion variable. Inferred automatically when omitted."
+      },
+      {
+        "name": "at",
+        "kind": "named",
+        "required": false,
+        "type": "expr",
+        "description": "Center point of the expansion (defaults to 0)."
+      },
+      {
+        "name": "order",
+        "kind": "named",
+        "required": false,
+        "type": "integer",
+        "default": "5",
+        "description": "Maximum polynomial degree included in the truncation."
+      }
     ],
     "examples": [
-      { "code": "taylor(sin(x), x, order: 7)", "explanation": "Maclaurin polynomial of sin(x) through degree 7." },
-      { "code": "taylor(ln(x), x, at: 1, order: 4)", "explanation": "Taylor polynomial of ln(x) centered at x = 1." }
+      {
+        "code": "taylor(sin(x), x, order: 7)",
+        "explanation": "Maclaurin polynomial of sin(x) through degree 7."
+      },
+      {
+        "code": "taylor(ln(x), x, at: 1, order: 4)",
+        "explanation": "Taylor polynomial of ln(x) centered at x = 1."
+      }
     ],
-    "related": ["series", "diff", "limit", "O"]
+    "related": [
+      "series",
+      "diff",
+      "limit",
+      "O"
+    ]
   },
   {
     "name": "series",
@@ -88,15 +248,47 @@
     "description": "Expands an expression into a formal power/Laurent series retaining the Big-O truncation remainder term `O((x - a)^n)`.",
     "returns": "Formal `PowerSeries` value with asymptotic order term.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Expression to expand." },
-      { "name": "var", "kind": "positional", "required": false, "type": "symbol", "description": "Expansion variable. Inferred automatically when omitted." },
-      { "name": "at", "kind": "named", "required": false, "type": "expr", "description": "Expansion center (defaults to 0)." },
-      { "name": "order", "kind": "named", "required": false, "type": "integer", "default": "5", "description": "Truncation order of the O-term." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Expression to expand."
+      },
+      {
+        "name": "variable",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Expansion variable. Inferred automatically when omitted."
+      },
+      {
+        "name": "at",
+        "kind": "named",
+        "required": false,
+        "type": "expr",
+        "description": "Expansion center (defaults to 0)."
+      },
+      {
+        "name": "order",
+        "kind": "named",
+        "required": false,
+        "type": "integer",
+        "default": "5",
+        "description": "Truncation order of the O-term."
+      }
     ],
     "examples": [
-      { "code": "series(exp(x), x, order: 5)", "explanation": "Returns 1 + x + x^2/2 + x^3/6 + x^4/24 + O(x^5)." }
+      {
+        "code": "series(exp(x), x, order: 5)",
+        "explanation": "Returns 1 + x + x^2/2 + x^3/6 + x^4/24 + O(x^5)."
+      }
     ],
-    "related": ["taylor", "O", "limit"]
+    "related": [
+      "taylor",
+      "O",
+      "limit"
+    ]
   },
   {
     "name": "limit",
@@ -104,17 +296,61 @@
     "description": "Evaluates finite, infinite, and one-sided symbolic limits using direct substitution, Gruntz asymptotic series expansion, and L'Hôpital-style dominant-term cancellation.",
     "returns": "Limit value (symbolic expression, infinity, -infinity, or undefined).",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Expression whose limit is evaluated." },
-      { "name": "var", "kind": "positional", "required": true, "type": "symbol", "description": "Approaching variable." },
-      { "name": "to", "kind": "positional", "required": true, "type": "expr", "description": "Target point (finite expression, `infinity`, or `-infinity`)." },
-      { "name": "direction", "kind": "named", "required": false, "type": "string", "default": "both", "values": ["both", "left", "right"], "description": "Approach side: 'both' (two-sided), 'left' (from below), or 'right' (from above)." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Expression whose limit is evaluated."
+      },
+      {
+        "name": "variable",
+        "kind": "positional",
+        "required": true,
+        "type": "symbol",
+        "description": "Approaching variable."
+      },
+      {
+        "name": "to",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Target point (finite expression, `infinity`, or `-infinity`)."
+      },
+      {
+        "name": "direction",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "default": "both",
+        "values": [
+          "both",
+          "left",
+          "right"
+        ],
+        "description": "Approach side: 'both' (two-sided), 'left' (from below), or 'right' (from above)."
+      }
     ],
     "examples": [
-      { "code": "limit(sin(x)/x, x, 0)", "explanation": "Evaluates the classic sinc indeterminate limit to 1." },
-      { "code": "limit(1/x, x, 0, direction: 'right')", "explanation": "Evaluates the right-hand pole limit to +infinity." },
-      { "code": "limit(cdf(NormalDistribution(0, 1), x), x, infinity)", "explanation": "Verifies the asymptotic upper limit of the normal CDF is 1." }
+      {
+        "code": "limit(sin(x)/x, x, 0)",
+        "explanation": "Evaluates the classic sinc indeterminate limit to 1."
+      },
+      {
+        "code": "limit(1/x, x, 0, direction: 'right')",
+        "explanation": "Evaluates the right-hand pole limit to +infinity."
+      },
+      {
+        "code": "limit(cdf(NormalDistribution(0, 1), x), x, infinity)",
+        "explanation": "Verifies the asymptotic upper limit of the normal CDF is 1."
+      }
     ],
-    "related": ["series", "taylor", "diff", "integrate"]
+    "related": [
+      "series",
+      "taylor",
+      "diff",
+      "integrate"
+    ]
   },
   {
     "name": "sum",
@@ -122,15 +358,44 @@
     "description": "Computes closed-form finite and infinite symbolic summations (Faulhaber polynomials, geometric/hypergeometric/telescoping series, Basel sums) or concrete finite sums.",
     "returns": "Closed-form expression or canonical `Sum` node.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Summand expression." },
-      { "name": "var", "kind": "positional", "required": true, "type": "symbol", "description": "Summation index variable." },
-      { "name": "range", "kind": "positional", "required": true, "type": "range", "description": "Index bounds `start..end` (supports `infinity`)." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Summand expression."
+      },
+      {
+        "name": "variable",
+        "kind": "positional",
+        "required": true,
+        "type": "symbol",
+        "description": "Summation index variable."
+      },
+      {
+        "name": "range",
+        "kind": "positional",
+        "required": true,
+        "type": "range",
+        "description": "Index bounds `start..end` (supports `infinity`)."
+      }
     ],
     "examples": [
-      { "code": "sum(k^2, k, 1..n)", "explanation": "Computes the closed-form Faulhaber sum n(n + 1)(2n + 1)/6." },
-      { "code": "sum(1/k^2, k, 1..infinity)", "explanation": "Evaluates the Basel series to pi^2 / 6." }
+      {
+        "code": "sum(k^2, k, 1..n)",
+        "explanation": "Computes the closed-form Faulhaber sum n(n + 1)(2n + 1)/6."
+      },
+      {
+        "code": "sum(1/k^2, k, 1..infinity)",
+        "explanation": "Evaluates the Basel series to pi^2 / 6."
+      }
     ],
-    "related": ["product", "antidiff", "integrate", "zeta"]
+    "related": [
+      "product",
+      "indefiniteSum",
+      "integrate",
+      "zeta"
+    ]
   },
   {
     "name": "product",
@@ -138,81 +403,234 @@
     "description": "Evaluates closed-form finite or telescoping products (such as factorials and rational telescopes) or preserves an unevaluated Product node.",
     "returns": "Closed-form expression or canonical `Product` node.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Factor expression." },
-      { "name": "var", "kind": "positional", "required": true, "type": "symbol", "description": "Product index variable." },
-      { "name": "range", "kind": "positional", "required": true, "type": "range", "description": "Index bounds `start..end`." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Factor expression."
+      },
+      {
+        "name": "variable",
+        "kind": "positional",
+        "required": true,
+        "type": "symbol",
+        "description": "Product index variable."
+      },
+      {
+        "name": "range",
+        "kind": "positional",
+        "required": true,
+        "type": "range",
+        "description": "Index bounds `start..end`."
+      }
     ],
     "examples": [
-      { "code": "product(k, k, 1..n)", "explanation": "Evaluates the product of 1..n to n!." },
-      { "code": "product(k, k, 1..5)", "explanation": "Evaluates 5! = 120." }
+      {
+        "code": "product(k, k, 1..n)",
+        "explanation": "Evaluates the product of 1..n to n!."
+      },
+      {
+        "code": "product(k, k, 1..5)",
+        "explanation": "Evaluates 5! = 120."
+      }
     ],
-    "related": ["sum", "factorial", "gamma"]
+    "related": [
+      "sum",
+      "factorial",
+      "gamma"
+    ]
   },
   {
-    "name": "antidiff",
+    "name": "indefiniteSum",
     "summary": "Computes the indefinite antidifference Δ⁻¹ f(x) for discrete summation.",
     "description": "Finds a closed-form function g(x) satisfying g(x + 1) - g(x) = f(x) using Gosper's algorithm and polynomial/rational antidifferencing.",
     "returns": "Closed-form antidifference expression, or an informational note if none exists.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Discrete summand expression f(x)." },
-      { "name": "var", "kind": "positional", "required": false, "type": "symbol", "description": "Discrete index variable. Inferred automatically when omitted." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Discrete summand expression f(x)."
+      },
+      {
+        "name": "variable",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Discrete index variable. Inferred automatically when omitted."
+      }
     ],
     "examples": [
-      { "code": "antidiff(x * x!, x)", "explanation": "Finds the Gosper antidifference x!." },
-      { "code": "antidiff(1 / (x * (x + 1)), x)", "explanation": "Computes the telescoping antidifference -1/x." }
+      {
+        "code": "indefiniteSum(x * x!, x)",
+        "explanation": "Finds the Gosper antidifference x!."
+      },
+      {
+        "code": "indefiniteSum(1 / (x * (x + 1)), x)",
+        "explanation": "Computes the telescoping antidifference -1/x."
+      }
     ],
-    "related": ["sum", "integrate"]
+    "related": [
+      "sum",
+      "integrate"
+    ]
   },
   {
-    "name": "dsolve",
+    "name": "solveOde",
     "summary": "Solves first-order and constant-coefficient linear ODEs symbolically.",
     "description": "Finds general or initial-value symbolic solutions for separable, exact, linear, Bernoulli, Euler-Cauchy, and constant-coefficient higher-order ODEs written with D(y, x).",
     "returns": "Symbolic solution expression y(x).",
     "parameters": [
-      { "name": "eq", "kind": "positional", "required": true, "type": "equation", "description": "Differential equation written using `D(y, x)` (or expression equal to 0)." },
-      { "name": "y", "kind": "positional", "required": true, "type": "symbol", "description": "Dependent function variable." },
-      { "name": "x", "kind": "positional", "required": true, "type": "symbol", "description": "Independent variable." },
-      { "name": "at", "kind": "named", "required": false, "type": "expr", "description": "Initial-condition evaluation point x_0." },
-      { "name": "init", "kind": "named", "required": false, "type": "exprList", "description": "Initial values `[y(x_0), y'(x_0), ...]` to eliminate integration constants." },
-      { "name": "constant", "kind": "named", "required": false, "type": "string", "default": "C1", "description": "Base symbol name for arbitrary integration constants." }
+      {
+        "name": "equation",
+        "kind": "positional",
+        "required": true,
+        "type": "equation",
+        "description": "Differential equation written using `D(y, x)` (or expression equal to 0)."
+      },
+      {
+        "name": "dependent",
+        "kind": "positional",
+        "required": true,
+        "type": "symbol",
+        "description": "Dependent function variable."
+      },
+      {
+        "name": "independent",
+        "kind": "positional",
+        "required": true,
+        "type": "symbol",
+        "description": "Independent variable."
+      },
+      {
+        "name": "at",
+        "kind": "named",
+        "required": false,
+        "type": "expr",
+        "description": "Initial-condition evaluation point x_0."
+      },
+      {
+        "name": "initialValues",
+        "kind": "named",
+        "required": false,
+        "type": "exprList",
+        "description": "Initial values `[y(x_0), y'(x_0), ...]` to eliminate integration constants."
+      },
+      {
+        "name": "constant",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "default": "C1",
+        "description": "Base symbol name for arbitrary integration constants."
+      }
     ],
     "examples": [
-      { "code": "dsolve(D(y, x) - 2*y = 0, y, x)", "explanation": "General solution C1 * exp(2*x) of exponential growth." },
-      { "code": "dsolve(D(y, x, order: 2) + y = 0, y, x, at: 0, init: [1, 0])", "explanation": "Solves the harmonic oscillator IVP to obtain cos(x)." }
+      {
+        "code": "solveOde(D(y, x) - 2*y = 0, y, x)",
+        "explanation": "General solution C1 * exp(2*x) of exponential growth."
+      },
+      {
+        "code": "solveOde(D(y, x, order: 2) + y = 0, y, x, at: 0, initialValues: [1, 0])",
+        "explanation": "Solves the harmonic oscillator IVP to obtain cos(x)."
+      }
     ],
-    "related": ["D", "ode", "laplace", "ilaplace"]
+    "related": [
+      "D",
+      "plotOde",
+      "laplaceTransform",
+      "inverseLaplaceTransform"
+    ]
   },
   {
-    "name": "laplace",
+    "name": "laplaceTransform",
     "summary": "Computes the unilateral Laplace transform L{f(t)}(s).",
     "description": "Transforms time-domain expressions f(t) into the complex frequency domain F(s) = ∫_0^∞ exp(-s*t) f(t) dt.",
     "returns": "Transformed frequency-domain expression in `s`.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Time-domain expression f(t)." },
-      { "name": "t", "kind": "positional", "required": false, "type": "symbol", "description": "Time variable (defaults to `t`)." },
-      { "name": "s", "kind": "positional", "required": false, "type": "symbol", "description": "Laplace frequency variable (defaults to `s`)." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Time-domain expression f(t)."
+      },
+      {
+        "name": "t",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Time variable (defaults to `t`)."
+      },
+      {
+        "name": "s",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Laplace frequency variable (defaults to `s`)."
+      }
     ],
     "examples": [
-      { "code": "laplace(sin(a*t), t, s)", "explanation": "Computes a / (s^2 + a^2)." },
-      { "code": "laplace(t^2 * exp(-3*t), t, s)", "explanation": "Applies frequency shifting to yield 2 / (s + 3)^3." }
+      {
+        "code": "laplaceTransform(sin(a*t), t, s)",
+        "explanation": "Computes a / (s^2 + a^2)."
+      },
+      {
+        "code": "laplaceTransform(t^2 * exp(-3*t), t, s)",
+        "explanation": "Applies frequency shifting to yield 2 / (s + 3)^3."
+      }
     ],
-    "related": ["ilaplace", "dsolve", "integrate"]
+    "related": [
+      "inverseLaplaceTransform",
+      "solveOde",
+      "integrate"
+    ]
   },
   {
-    "name": "ilaplace",
+    "name": "inverseLaplaceTransform",
     "summary": "Computes the inverse Laplace transform L⁻¹{F(s)}(t).",
     "description": "Inverts rational and shifted s-domain expressions back into time-domain functions f(t) via partial fractions and standard transform pairs.",
     "returns": "Time-domain symbolic expression in `t`.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Frequency-domain expression F(s)." },
-      { "name": "s", "kind": "positional", "required": false, "type": "symbol", "description": "Laplace variable (defaults to `s`)." },
-      { "name": "t", "kind": "positional", "required": false, "type": "symbol", "description": "Target time variable (defaults to `t`)." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Frequency-domain expression F(s)."
+      },
+      {
+        "name": "s",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Laplace variable (defaults to `s`)."
+      },
+      {
+        "name": "t",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Target time variable (defaults to `t`)."
+      }
     ],
     "examples": [
-      { "code": "ilaplace(1 / (s^2 + 1), s, t)", "explanation": "Inverts 1/(s^2 + 1) back to sin(t)." },
-      { "code": "ilaplace(1 / (s + 3), s, t)", "explanation": "Inverts a simple pole at s = -3 to exp(-3*t)." }
+      {
+        "code": "inverseLaplaceTransform(1 / (s^2 + 1), s, t)",
+        "explanation": "Inverts 1/(s^2 + 1) back to sin(t)."
+      },
+      {
+        "code": "inverseLaplaceTransform(1 / (s + 3), s, t)",
+        "explanation": "Inverts a simple pole at s = -3 to exp(-3*t)."
+      }
     ],
-    "related": ["laplace", "apart", "dsolve"]
+    "related": [
+      "laplaceTransform",
+      "apart",
+      "solveOde"
+    ]
   },
   {
     "name": "gradient",
@@ -220,13 +638,34 @@
     "description": "Returns the vector of first-order partial derivatives [∂f/∂x_1, ..., ∂f/∂x_n] of a multivariable scalar expression.",
     "returns": "Symbolic `Vector` of partial derivatives.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Scalar field expression f(x_1, ..., x_n)." },
-      { "name": "vars", "kind": "positional", "required": true, "type": "symbolList", "description": "Coordinate variable list `[x, y, ...]`." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Scalar field expression f(x_1, ..., x_n)."
+      },
+      {
+        "name": "variables",
+        "kind": "positional",
+        "required": true,
+        "type": "symbolList",
+        "description": "Coordinate variable list `[x, y, ...]`."
+      }
     ],
     "examples": [
-      { "code": "gradient(x^2 + y^2 + z^2, [x, y, z])", "explanation": "Computes the radial gradient [2x, 2y, 2z]." }
+      {
+        "code": "gradient(x^2 + y^2 + z^2, [x, y, z])",
+        "explanation": "Computes the radial gradient [2x, 2y, 2z]."
+      }
     ],
-    "related": ["hessian", "jacobian", "laplacian", "divergence", "diff"]
+    "related": [
+      "hessian",
+      "jacobian",
+      "laplacian",
+      "divergence",
+      "diff"
+    ]
   },
   {
     "name": "hessian",
@@ -234,13 +673,33 @@
     "description": "Constructs the symmetric n×n matrix H_{ij} = ∂²f / (∂x_i ∂x_j) used to classify critical points and curvature.",
     "returns": "Symbolic `Matrix` of second partial derivatives.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Scalar field expression." },
-      { "name": "vars", "kind": "positional", "required": true, "type": "symbolList", "description": "Coordinate variable list `[x, y, ...]`." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Scalar field expression."
+      },
+      {
+        "name": "variables",
+        "kind": "positional",
+        "required": true,
+        "type": "symbolList",
+        "description": "Coordinate variable list `[x, y, ...]`."
+      }
     ],
     "examples": [
-      { "code": "hessian(x^2*y + sin(y), [x, y])", "explanation": "Returns the 2×2 second-derivative matrix." }
+      {
+        "code": "hessian(x^2*y + sin(y), [x, y])",
+        "explanation": "Returns the 2×2 second-derivative matrix."
+      }
     ],
-    "related": ["gradient", "jacobian", "det", "eigenvals"]
+    "related": [
+      "gradient",
+      "jacobian",
+      "determinant",
+      "eigenvalues"
+    ]
   },
   {
     "name": "jacobian",
@@ -248,13 +707,32 @@
     "description": "Constructs the m×n matrix J_{ij} = ∂f_i / ∂x_j for a list of m scalar component expressions with respect to n variables.",
     "returns": "Symbolic `Matrix` of first partial derivatives.",
     "parameters": [
-      { "name": "exprs", "kind": "positional", "required": true, "type": "exprList", "description": "List of component expressions `[f_1, ..., f_m]`." },
-      { "name": "vars", "kind": "positional", "required": true, "type": "symbolList", "description": "List of input variables `[x_1, ..., x_n]`." }
+      {
+        "name": "expressions",
+        "kind": "positional",
+        "required": true,
+        "type": "exprList",
+        "description": "List of component expressions `[f_1, ..., f_m]`."
+      },
+      {
+        "name": "variables",
+        "kind": "positional",
+        "required": true,
+        "type": "symbolList",
+        "description": "List of input variables `[x_1, ..., x_n]`."
+      }
     ],
     "examples": [
-      { "code": "jacobian([r*cos(theta), r*sin(theta)], [r, theta])", "explanation": "Computes the polar coordinate transformation Jacobian (whose determinant is r)." }
+      {
+        "code": "jacobian([r*cos(theta), r*sin(theta)], [r, theta])",
+        "explanation": "Computes the polar coordinate transformation Jacobian (whose determinant is r)."
+      }
     ],
-    "related": ["gradient", "hessian", "det"]
+    "related": [
+      "gradient",
+      "hessian",
+      "determinant"
+    ]
   },
   {
     "name": "laplacian",
@@ -262,13 +740,32 @@
     "description": "Computes Δf = ∑ ∂²f/∂x_i², the divergence of the gradient of a scalar field.",
     "returns": "Scalar symbolic expression.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Scalar field expression." },
-      { "name": "vars", "kind": "positional", "required": true, "type": "symbolList", "description": "Cartesian coordinate variable list." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Scalar field expression."
+      },
+      {
+        "name": "variables",
+        "kind": "positional",
+        "required": true,
+        "type": "symbolList",
+        "description": "Cartesian coordinate variable list."
+      }
     ],
     "examples": [
-      { "code": "laplacian(x^2 + y^2, [x, y])", "explanation": "Computes ∂²/∂x² + ∂²/∂y² of x^2 + y^2, yielding 4." }
+      {
+        "code": "laplacian(x^2 + y^2, [x, y])",
+        "explanation": "Computes ∂²/∂x² + ∂²/∂y² of x^2 + y^2, yielding 4."
+      }
     ],
-    "related": ["gradient", "divergence", "hessian"]
+    "related": [
+      "gradient",
+      "divergence",
+      "hessian"
+    ]
   },
   {
     "name": "divergence",
@@ -276,13 +773,33 @@
     "description": "Computes ∇ · F = ∑ ∂F_i/∂x_i measuring net outward flux density of an n-dimensional vector field.",
     "returns": "Scalar symbolic expression.",
     "parameters": [
-      { "name": "field", "kind": "positional", "required": true, "type": "exprList", "description": "Vector field components `[F_1, ..., F_n]`." },
-      { "name": "vars", "kind": "positional", "required": true, "type": "symbolList", "description": "Matching coordinate variable list `[x_1, ..., x_n]`." }
+      {
+        "name": "field",
+        "kind": "positional",
+        "required": true,
+        "type": "exprList",
+        "description": "Vector field components `[F_1, ..., F_n]`."
+      },
+      {
+        "name": "variables",
+        "kind": "positional",
+        "required": true,
+        "type": "symbolList",
+        "description": "Matching coordinate variable list `[x_1, ..., x_n]`."
+      }
     ],
     "examples": [
-      { "code": "divergence([x^2, y^2, z^2], [x, y, z])", "explanation": "Returns 2x + 2y + 2z." }
+      {
+        "code": "divergence([x^2, y^2, z^2], [x, y, z])",
+        "explanation": "Returns 2x + 2y + 2z."
+      }
     ],
-    "related": ["curl", "laplacian", "gradient", "vectorfield"]
+    "related": [
+      "curl",
+      "laplacian",
+      "gradient",
+      "plotVectorField"
+    ]
   },
   {
     "name": "curl",
@@ -290,43 +807,111 @@
     "description": "Computes ∇ × F = [∂F_z/∂y - ∂F_y/∂z, ∂F_x/∂z - ∂F_z/∂x, ∂F_y/∂x - ∂F_x/∂y] measuring local infinitesimal rotation.",
     "returns": "3-element symbolic `Vector`.",
     "parameters": [
-      { "name": "field", "kind": "positional", "required": true, "type": "exprList", "description": "3-component vector field `[F_x, F_y, F_z]`." },
-      { "name": "vars", "kind": "positional", "required": true, "type": "symbolList", "description": "3 coordinate variables `[x, y, z]`." }
+      {
+        "name": "field",
+        "kind": "positional",
+        "required": true,
+        "type": "exprList",
+        "description": "3-component vector field `[F_x, F_y, F_z]`."
+      },
+      {
+        "name": "variables",
+        "kind": "positional",
+        "required": true,
+        "type": "symbolList",
+        "description": "3 coordinate variables `[x, y, z]`."
+      }
     ],
     "examples": [
-      { "code": "curl([-y, x, 0], [x, y, z])", "explanation": "Computes the curl of a uniform rotation field, yielding [0, 0, 2]." }
+      {
+        "code": "curl([-y, x, 0], [x, y, z])",
+        "explanation": "Computes the curl of a uniform rotation field, yielding [0, 0, 2]."
+      }
     ],
-    "related": ["divergence", "vectorfield3d", "cross"]
+    "related": [
+      "divergence",
+      "plotVectorField3D",
+      "cross"
+    ]
   },
   {
-    "name": "fourier",
+    "name": "fourierTransform",
     "summary": "Computes the continuous Fourier transform F{f(t)}(w).",
     "description": "Transforms a time-domain expression `f(t)` into frequency-domain `F(w) = ∫_{-∞}^{∞} f(t) exp(-i w t) dt`.",
     "returns": "Frequency-domain symbolic expression.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Time-domain expression f(t)." },
-      { "name": "t", "kind": "positional", "required": false, "type": "symbol", "description": "Time variable (defaults to `t` or inferred variable)." },
-      { "name": "w", "kind": "positional", "required": false, "type": "symbol", "description": "Frequency variable (defaults to `w`)." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Time-domain expression f(t)."
+      },
+      {
+        "name": "t",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Time variable (defaults to `t` or inferred variable)."
+      },
+      {
+        "name": "w",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Frequency variable (defaults to `w`)."
+      }
     ],
     "examples": [
-      { "code": "fourier(exp(-t^2), t, w)", "explanation": "Computes the Gaussian Fourier transform sqrt(pi) * exp(-w^2 / 4)." }
+      {
+        "code": "fourierTransform(exp(-t^2), t, w)",
+        "explanation": "Computes the Gaussian Fourier transform sqrt(pi) * exp(-w^2 / 4)."
+      }
     ],
-    "related": ["ifourier", "laplace", "integrate"]
+    "related": [
+      "inverseFourierTransform",
+      "laplaceTransform",
+      "integrate"
+    ]
   },
   {
-    "name": "ifourier",
+    "name": "inverseFourierTransform",
     "summary": "Computes the inverse continuous Fourier transform F⁻¹{F(w)}(t).",
     "description": "Inverts a frequency-domain expression `F(w)` back into time-domain `f(t) = (1 / 2π) ∫_{-∞}^{∞} F(w) exp(i w t) dw`.",
     "returns": "Time-domain symbolic expression.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Frequency-domain expression F(w)." },
-      { "name": "w", "kind": "positional", "required": false, "type": "symbol", "description": "Frequency variable (defaults to `w` or inferred variable)." },
-      { "name": "t", "kind": "positional", "required": false, "type": "symbol", "description": "Time variable (defaults to `t`)." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Frequency-domain expression F(w)."
+      },
+      {
+        "name": "w",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Frequency variable (defaults to `w` or inferred variable)."
+      },
+      {
+        "name": "t",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Time variable (defaults to `t`)."
+      }
     ],
     "examples": [
-      { "code": "ifourier(exp(-w^2 / 4), w, t)", "explanation": "Inverts the Gaussian spectrum back to time domain." }
+      {
+        "code": "inverseFourierTransform(exp(-w^2 / 4), w, t)",
+        "explanation": "Inverts the Gaussian spectrum back to time domain."
+      }
     ],
-    "related": ["fourier", "ilaplace"]
+    "related": [
+      "fourierTransform",
+      "inverseLaplaceTransform"
+    ]
   },
   {
     "name": "extrema",
@@ -334,15 +919,56 @@
     "description": "Solves `df/dx = 0` symbolically (with numeric bracketed root fallback over `range`) and classifies each real critical point via the second-derivative or sign-change test. Returns `[['min'|'max', x, y], ...]` for `kind: 'all'` or `[[x, y], ...]` for `kind: 'min'` / `'max'`.",
     "returns": "List of classified extrema points.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Univariate expression to analyze." },
-      { "name": "var", "kind": "positional", "required": false, "type": "symbol", "description": "Differentiation variable (inferred when omitted)." },
-      { "name": "range", "kind": "named", "required": false, "type": "range", "default": "-10..10", "description": "Search interval for numeric fallback." },
-      { "name": "kind", "kind": "named", "required": false, "type": "string", "default": "all", "values": ["all", "min", "max"], "description": "Filter by `'all'`, `'min'`, or `'max'`." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Univariate expression to analyze."
+      },
+      {
+        "name": "variable",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Differentiation variable (inferred when omitted)."
+      },
+      {
+        "name": "range",
+        "kind": "named",
+        "required": false,
+        "type": "range",
+        "default": "-10..10",
+        "description": "Search interval for numeric fallback."
+      },
+      {
+        "name": "kind",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "default": "all",
+        "values": [
+          "all",
+          "min",
+          "max"
+        ],
+        "description": "Filter by `'all'`, `'min'`, or `'max'`."
+      }
     ],
     "examples": [
-      { "code": "extrema(x^3 - 3*x, x)", "explanation": "Finds local maximum at (-1, 2) and local minimum at (1, -2)." },
-      { "code": "extrema(x^4 - 4*x^2, x, kind: 'min')", "explanation": "Returns only the local minima [x, y] pairs." }
+      {
+        "code": "extrema(x^3 - 3*x, x)",
+        "explanation": "Finds local maximum at (-1, 2) and local minimum at (1, -2)."
+      },
+      {
+        "code": "extrema(x^4 - 4*x^2, x, kind: 'min')",
+        "explanation": "Returns only the local minima [x, y] pairs."
+      }
     ],
-    "related": ["diff", "solve", "nminimize"]
+    "related": [
+      "diff",
+      "solve",
+      "minimize"
+    ]
   }
 ]

@@ -187,7 +187,7 @@ diff(sin(x), x)
 
     test('evaluates arbitrary live expressions inside {{...}} without mutating env', () {
       final doc = NotebookDocument();
-      final eval = NablaEvaluator(env: doc.env);
+      final eval = NablaEvaluator(environment: doc.environment);
       final c1 = doc.insertMathCell('a := 3');
       c1.value = eval.evaluate(c1.source, currentMathId: c1.id).value;
       final c2 = doc.insertMathCell('f(x) := x^3');
@@ -201,7 +201,7 @@ diff(sin(x), x)
       check(html).contains('<msup><mi>x</mi><mn>2</mn></msup>');
       check(html).contains('nb-interp-missing');
       check(html).contains('{{nope}}');
-      check(doc.env.variables.containsKey('nope')).isFalse;
+      check(doc.environment.variables.containsKey('nope')).isFalse;
     });
 
     test(
@@ -244,7 +244,7 @@ diff(sin(x), x)
           ).isTrue;
           final markdown = mdFile.readAsStringSync();
           final doc = NotebookDocument()..loadFromMarkdown(markdown);
-          final evaluator = NablaEvaluator(env: doc.env);
+          final evaluator = NablaEvaluator(environment: doc.environment);
           for (final cell in doc.cells) {
             switch (cell) {
               case MathCell():
@@ -467,7 +467,7 @@ diff(sin(x), x)
             Map<String, Object?> Function(ControlValue c) pickOverride,
           ) {
             final doc = NotebookDocument()..loadFromMarkdown(markdown);
-            final evaluator = NablaEvaluator(env: doc.env);
+            final evaluator = NablaEvaluator(environment: doc.environment);
             for (final cell in doc.cells) {
               if (cell is MathCell) {
                 final initial = evaluator.evaluate(
@@ -661,7 +661,7 @@ diff(sin(x), x)
             mathCells.any((c) => c.hideCode && c.hideOutput),
             because: '$relPath should have hidden setup cells',
           ).isTrue;
-          final evaluator = NablaEvaluator(env: doc.env);
+          final evaluator = NablaEvaluator(environment: doc.environment);
           for (final cell in doc.cells) {
             if (cell is! MathCell) continue;
             final res = evaluator.evaluate(
@@ -686,7 +686,7 @@ diff(sin(x), x)
           Map<String, Object?> Function(ControlValue c) pickOverride,
         ) {
           final doc = NotebookDocument()..loadFromMarkdown(markdown);
-          final evaluator = NablaEvaluator(env: doc.env);
+          final evaluator = NablaEvaluator(environment: doc.environment);
           for (final cell in doc.cells) {
             if (cell is MathCell) {
               final initial = evaluator.evaluate(
@@ -990,44 +990,61 @@ diff(sin(x), x)
         setCtrl('order', 7);
         setCtrl('x0', '3');
 
-        check(d.document.env.variables['f']?.toCanonicalText())
+        check(d.document.environment.variables['f']?.toCanonicalText())
             .equals('1 + x ^ 5');
-        check(d.document.env.variables['dom']?.toCanonicalText())
+        check(d.document.environment.variables['dom']?.toCanonicalText())
             .equals("'positive'");
-        check(d.document.env.variables['rel']?.toCanonicalText())
+        check(d.document.environment.variables['rel']?.toCanonicalText())
             .equals('x > 5');
-        check(d.document.env.variables['xmin']?.toCanonicalText())
+        check(d.document.environment.variables['xmin']?.toCanonicalText())
             .equals('-10');
-        check(d.document.env.variables['xmax']?.toCanonicalText()).equals('10');
-        check(d.document.env.variables['intA']?.toCanonicalText()).equals('1');
-        check(d.document.env.variables['intB']?.toCanonicalText()).equals('7');
-        check(d.document.env.variables['s0']?.toCanonicalText()).equals('2');
-        check(d.document.env.variables['order']?.toCanonicalText()).equals('7');
-        check(d.document.env.variables['x0']?.toCanonicalText()).equals('3');
+        check(d.document.environment.variables['xmax']?.toCanonicalText())
+            .equals('10');
+        check(d.document.environment.variables['intA']?.toCanonicalText())
+            .equals('1');
+        check(d.document.environment.variables['intB']?.toCanonicalText())
+            .equals('7');
+        check(d.document.environment.variables['s0']?.toCanonicalText())
+            .equals('2');
+        check(d.document.environment.variables['order']?.toCanonicalText())
+            .equals('7');
+        check(d.document.environment.variables['x0']?.toCanonicalText())
+            .equals('3');
 
         // Editing dom alone must NOT reset custom f or section settings.
         setCtrl('dom', 2); // real
-        check(d.document.env.variables['f']?.toCanonicalText())
+        check(d.document.environment.variables['f']?.toCanonicalText())
             .equals('1 + x ^ 5');
-        check(d.document.env.variables['s0']?.toCanonicalText()).equals('2');
-        check(d.document.env.variables['x0']?.toCanonicalText()).equals('3');
-        check(d.document.env.variables['intA']?.toCanonicalText()).equals('1');
+        check(d.document.environment.variables['s0']?.toCanonicalText())
+            .equals('2');
+        check(d.document.environment.variables['x0']?.toCanonicalText())
+            .equals('3');
+        check(d.document.environment.variables['intA']?.toCanonicalText())
+            .equals('1');
 
         // Selecting preset 4 ('Domain-Aware Radical √(x²)') resets all
         // dependent controls across every section to that preset's defaults.
         setCtrl('preset', 4);
-        check(d.document.env.variables['f']?.toCanonicalText())
+        check(d.document.environment.variables['f']?.toCanonicalText())
             .equals('abs(x) + sqrt(x ^ 2)');
-        check(d.document.env.variables['dom']?.toCanonicalText())
+        check(d.document.environment.variables['dom']?.toCanonicalText())
             .equals("'positive'");
-        check(d.document.env.variables['rel']?.toCanonicalText()).equals("''");
-        check(d.document.env.variables['xmin']?.toCanonicalText()).equals('-3');
-        check(d.document.env.variables['xmax']?.toCanonicalText()).equals('3');
-        check(d.document.env.variables['intA']?.toCanonicalText()).equals('-2');
-        check(d.document.env.variables['intB']?.toCanonicalText()).equals('2');
-        check(d.document.env.variables['s0']?.toCanonicalText()).equals('0');
-        check(d.document.env.variables['order']?.toCanonicalText()).equals('4');
-        check(d.document.env.variables['x0']?.toCanonicalText()).equals('0');
+        check(d.document.environment.variables['rel']?.toCanonicalText())
+            .equals("''");
+        check(d.document.environment.variables['xmin']?.toCanonicalText())
+            .equals('-3');
+        check(d.document.environment.variables['xmax']?.toCanonicalText())
+            .equals('3');
+        check(d.document.environment.variables['intA']?.toCanonicalText())
+            .equals('-2');
+        check(d.document.environment.variables['intB']?.toCanonicalText())
+            .equals('2');
+        check(d.document.environment.variables['s0']?.toCanonicalText())
+            .equals('0');
+        check(d.document.environment.variables['order']?.toCanonicalText())
+            .equals('4');
+        check(d.document.environment.variables['x0']?.toCanonicalText())
+            .equals('0');
 
         // Customize again, then switch to preset 1 ('Sophie Germain Quartic').
         setCtrl('f', 'cos(x)');
@@ -1036,13 +1053,16 @@ diff(sin(x), x)
         setCtrl('intA', '0');
         setCtrl('x0', '5');
         setCtrl('preset', 1);
-        check(d.document.env.variables['f']?.toCanonicalText())
+        check(d.document.environment.variables['f']?.toCanonicalText())
             .equals('4 + x ^ 4');
-        check(d.document.env.variables['dom']?.toCanonicalText())
+        check(d.document.environment.variables['dom']?.toCanonicalText())
             .equals("'unknown'");
-        check(d.document.env.variables['order']?.toCanonicalText()).equals('4');
-        check(d.document.env.variables['intA']?.toCanonicalText()).equals('-2');
-        check(d.document.env.variables['x0']?.toCanonicalText()).equals('0');
+        check(d.document.environment.variables['order']?.toCanonicalText())
+            .equals('4');
+        check(d.document.environment.variables['intA']?.toCanonicalText())
+            .equals('-2');
+        check(d.document.environment.variables['x0']?.toCanonicalText())
+            .equals('0');
         for (final key in [
           'f',
           'dom',
@@ -1185,13 +1205,13 @@ diff(sin(x), x)
             check(
               findInterp(
                 ed.document,
-                'try(gradient(f, freevars(f))',
+                'try(gradient(f, freeVariables(f))',
               ).toCanonicalText(),
             ).equals('[2 * x, 2 * y, 2 * z]');
             check(
               findInterp(
                 ed.document,
-                'solvesystem(gradient(f, freevars(f))',
+                'solveSystem(gradient(f, freeVariables(f))',
               ).toCanonicalText(),
             ).equals('[[x == 0, y == 0, z == 0]]');
           } else {
@@ -1329,7 +1349,7 @@ diff(sin(x), x)
             'value': '2.5',
           })['ok'],
         ).equals(true);
-        check(dd.document.env.variables['xEval']?.toCanonicalText())
+        check(dd.document.environment.variables['xEval']?.toCanonicalText())
             .equals('2.5');
 
         // Sweep every secondary plotView across all 30 distributions
@@ -1362,7 +1382,7 @@ diff(sin(x), x)
           }
           if (i == 29) {
             // Wishart exposes 2x2 variance matrix
-            check(findInterp(dd.document, 'cov(d), variance(d)'))
+            check(findInterp(dd.document, 'covariance(d), variance(d)'))
                 .isA<MatrixValue>();
           }
           final pvCell = dd.document.cellByUid(plotViewDistUid)! as MathCell;
@@ -1411,7 +1431,7 @@ diff(sin(x), x)
         CalcValue evalFinal(String file, String symbol) {
           final md = File('web/nabla/notebooks/$file').readAsStringSync();
           final doc = NotebookDocument()..loadFromMarkdown(md);
-          final evaluator = NablaEvaluator(env: doc.env);
+          final evaluator = NablaEvaluator(environment: doc.environment);
           for (final cell in doc.cells) {
             if (cell is! MathCell) continue;
             final res = evaluator.evaluate(
@@ -1424,7 +1444,7 @@ diff(sin(x), x)
               ..assignedSymbols = res.assignedSymbols
               ..definedFunctions = res.definedFunctions;
           }
-          return doc.env.variables[symbol]!;
+          return doc.environment.variables[symbol]!;
         }
 
         check(evalFinal('combinatorics-series.md', 'binet').toCanonicalText())
@@ -1566,7 +1586,7 @@ diff(sin(x), x)
         check(html).contains('.nb-interp-empty');
 
         final doc = NotebookDocument();
-        doc.env.variables['emptyVal'] = const StringValue('—');
+        doc.environment.variables['emptyVal'] = const StringValue('—');
         final rendered = MarkdownRenderer.renderToHtml(
           "Dash: {{emptyVal}} and literal {{'—'}}",
           doc,
@@ -1918,6 +1938,29 @@ diff(sin(x), x)
       check(highlighted).contains(
         '<span class="tok-command">[the calculation in r[1]]</span><span class="tok-string">(#r[1])</span>',
       );
+    });
+
+    test('renders blockquote headings, generic code blocks, strikethrough, precomputed errors, and math fallback', () {
+      final doc = NotebookDocument();
+      final c1 = doc.insertMarkdownCell('> # Quoted Heading');
+      final c2 = doc.insertMarkdownCell('# Quoted Heading');
+      final slugs = MarkdownRenderer.computeHeadingSlugCountsBefore(
+        doc,
+        c2.uid,
+      );
+      check(slugs['quoted-heading']).equals(1);
+
+      final html = MarkdownRenderer.renderToHtml(
+        '```dart\nfinal x = 1;\n```\n\n~~removed~~ and \$1 + +\$\n\n{{bad}}',
+        doc,
+        precomputed: {'bad': const ErrorValue('broken')},
+      );
+      check(c1.source).contains('Quoted Heading');
+      check(html).contains('<pre class="nb-md-code"><code>final x = 1;');
+      check(html).contains('<del>removed</del>');
+      check(html).contains('<code class="nb-math-fallback">1 + +</code>');
+      check(html).contains('title="broken"');
+      check(html).contains('{{bad}}');
     });
 
     test(

@@ -111,35 +111,10 @@ Expr? tryIntegrationByParts(
     }
   }
 
-  // exp(a*x + b) * ln(c*x + d)
-  if (pExpr case Pow(base: Constant.e, exponent: final expInner)) {
-    if (expInner.matchLinear(variable) case (a: final a, b: _)) {
-      if (vExpr case Call(id: FunctionId.ln, args: [final lnInner])
-          when lnInner.matchLinear(variable) != null) {
-        final v = (pExpr / a).simplify();
-        final rem = antiDerivative(
-          (v * vExpr.derivative(variable)).simplify(assumptions: assumptions),
-          variable,
-          assumptions: assumptions,
-          depth: depth + 1,
-        );
-        if (!hasUnevaluatedIntegral(rem, variable)) {
-          return (v * vExpr - rem).simplify();
-        }
-      }
-    }
-  }
-
   final linP = pExpr.matchLinear(variable);
   if (linP != null) {
     final p = linP.a;
     final linRes = switch (vExpr) {
-      Call(id: FunctionId.ln, args: [final expr]) => switch (expr.matchLinear(
-        variable,
-      )) {
-        (:final a, :final b) => _ibpLogarithm(pExpr, vExpr, expr, linP, a, b),
-        null => null,
-      },
       Pow(:final base, :final exponent) when base == Constant.e =>
         switch (exponent.matchLinear(variable)) {
           (:final a, b: _) => _ibpExponential(pExpr, vExpr, p, a),
@@ -179,42 +154,16 @@ Expr? tryIntegrationByParts(
     if (linRes != null) return linRes;
   }
 
-  // Higher-degree polynomial P(x) * vExpr (e.g. x^n * exp(ax+b), x^n * sin(ax+b), x^n * ln(x), x^n * exp(-a*x^2)):
+  // Higher-degree polynomial P(x) * vExpr (e.g. x^n * exp(ax+b), x^n * sin(ax+b), x^n * ln(ax+b)^4, x^n * exp(-a*x^2)):
   final degP = polynomialDegree(pExpr, variable);
   if (degP != null && degP >= 1 && degP <= 10) {
-    // 1. P(x) * ln(R(x)) where u = ln(R(x)), dv = P(x) dx
-    if (vExpr case Call(id: FunctionId.ln, args: [final expr])
-        when (degP >= 2 && expr.matchLinear(variable) != null) || degP <= 6) {
-      final uPrime = vExpr
-          .derivative(variable)
-          .simplify(assumptions: assumptions);
-      final (uNum, uDen) = splitNumeratorDenominator(uPrime);
-      final uNumExp = uNum.expand().simplify(assumptions: assumptions);
-      final uDenExp = uDen.expand().simplify(assumptions: assumptions);
-      if (expr.matchLinear(variable) != null ||
-          (polynomialDegree(uNumExp, variable) != null &&
-              polynomialDegree(uDenExp, variable) != null)) {
-        final v = antiDerivative(pExpr, variable, assumptions: assumptions);
-        final remIntegrand = (v * uNumExp / uDenExp).simplify(
-          assumptions: assumptions,
-        );
-        final remIntegral = antiDerivative(
-          remIntegrand,
-          variable,
-          assumptions: assumptions,
-        );
-        if (!hasUnevaluatedIntegral(v, variable) &&
-            !hasUnevaluatedIntegral(remIntegral, variable)) {
-          return (v * vExpr - remIntegral).simplify(assumptions: assumptions);
-        }
-      }
-    }
+    // 1. P(x) * ln(a*x + b)^k for k = 4, 5 (k = 1..3 handled above by _applySingleStepIbp).
     if (vExpr
         case Pow(
           base: Call(id: FunctionId.ln, args: [final inner]),
           exponent: IntegerNumber(asInt: final k?),
         )
-        when k >= 1 && k <= 5 && inner.matchLinear(variable) != null) {
+        when k >= 4 && k <= 5 && inner.matchLinear(variable) != null) {
       final v = antiDerivative(pExpr, variable, assumptions: assumptions);
       final uPrime = vExpr
           .derivative(variable)
@@ -412,32 +361,6 @@ Expr? tryIntegrationByParts(
   }
 
   return null;
-}
-
-Expr _ibpLogarithm(
-  Expr pExpr,
-  Expr vExpr,
-  Expr expr,
-  ({Expr a, Expr b}) linP,
-  Expr c,
-  Expr d,
-) {
-  final p = linP.a;
-  final q = linP.b;
-  final cSquared = (c * c).simplify();
-  final aCap = (p / cSquared).simplify();
-  final numB = (q * c - p * d).simplify();
-  final bCap = (numB / cSquared).simplify();
-  final w = expr;
-  final wSquared = Pow.of(w, IntegerNumber.two).simplify();
-  final termA1 = ((aCap * wSquared) / IntegerNumber.two).simplify();
-  final termB1 = (bCap * w).simplify();
-  final coeff1 = (termA1 + termB1).simplify();
-
-  final termA2 = ((aCap * wSquared) / IntegerNumber.of(4)).simplify();
-  final coeff2 = (termA2 + termB1).simplify();
-
-  return (coeff1 * vExpr - coeff2).simplify();
 }
 
 Expr _ibpExponential(Expr pExpr, Expr vExpr, Expr p, Expr c) {

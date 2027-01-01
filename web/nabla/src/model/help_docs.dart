@@ -46,6 +46,7 @@ final class HelpIndex {
   final String guideFile;
   final String textFile;
 
+  /// Decodes a JSON string into a [HelpIndex].
   static HelpIndex parseJson(String raw) =>
       HelpIndex.fromJson((jsonDecode(raw) as Map).cast<String, Object?>());
 }
@@ -288,6 +289,7 @@ final class GuideDoc {
   final List<({String title, String description})> capabilities;
   final List<GuideStarterDoc> starters;
 
+  /// Decodes a JSON string into a [GuideDoc].
   static GuideDoc parseJson(String raw) =>
       GuideDoc.fromJson((jsonDecode(raw) as Map).cast<String, Object?>());
 }
@@ -343,6 +345,7 @@ final class TextGuideDoc {
 
   final List<TextGuideSectionDoc> sections;
 
+  /// Decodes a JSON string into a [TextGuideDoc].
   static TextGuideDoc parseJson(String raw) =>
       TextGuideDoc.fromJson((jsonDecode(raw) as Map).cast<String, Object?>());
 }
@@ -365,10 +368,13 @@ final class HelpCatalog {
   final Map<String, HelpEntryDoc> _byName;
   final Map<String, List<HelpEntryDoc>> _byCategory;
 
+  /// Unmodifiable list of all loaded documentation entries.
   List<HelpEntryDoc> get entries => _entries;
 
+  /// Looks up a documentation entry by canonical command or function [name].
   HelpEntryDoc? lookup(String name) => _byName[name];
 
+  /// Returns all documentation entries belonging to [categoryId].
   List<HelpEntryDoc> entriesInCategory(String categoryId) =>
       _byCategory[categoryId] ?? const [];
 

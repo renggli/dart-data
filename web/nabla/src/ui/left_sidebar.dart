@@ -76,8 +76,10 @@ final class LeftSidebar {
 
   static int _nextInstanceId = 0;
 
+  /// Currently selected left sidebar tab.
   LeftSidebarTab get activeTab => _activeTab;
 
+  /// Switches the left sidebar to [tab] and re-renders its active pane.
   void setTab(LeftSidebarTab tab) {
     _closeDropdowns();
     _activeTab = tab;
@@ -89,6 +91,7 @@ final class LeftSidebar {
     render();
   }
 
+  /// Re-renders the currently active left sidebar pane.
   void render() {
     switch (_activeTab) {
       case LeftSidebarTab.files:
@@ -562,7 +565,7 @@ final class LeftSidebar {
 
   void _renderSettings() {
     _settingsPane.replaceChildren(<JSAny>[].toJS);
-    final settings = client.env.settings;
+    final settings = client.environment.settings;
     final frontmatter = client.document.frontmatter;
 
     final titleId = 'nb-meta-title-$_instanceId';
@@ -637,7 +640,9 @@ final class LeftSidebar {
       options: VariableDomain.values,
       labelFor: _domainLabel,
       onChanged: (chosen) {
-        client.updateSettings(client.env.settings.copyWith(domain: chosen));
+        client.updateSettings(
+          client.environment.settings.copyWith(domain: chosen),
+        );
       },
     );
 
@@ -649,7 +654,7 @@ final class LeftSidebar {
           ..value = '${settings.digits}';
     digitsInput.onchange = ((web.Event _) {
       final d = (int.tryParse(digitsInput.value) ?? 10).clamp(2, 16);
-      client.updateSettings(client.env.settings.copyWith(digits: d));
+      client.updateSettings(client.environment.settings.copyWith(digits: d));
     }).toJS;
 
     final complexDropdown = _dropdownControl<ComplexDisplayMode>(
@@ -662,7 +667,7 @@ final class LeftSidebar {
       labelFor: _complexDisplayLabel,
       onChanged: (chosen) {
         client.updateSettings(
-          client.env.settings.copyWith(complexDisplay: chosen),
+          client.environment.settings.copyWith(complexDisplay: chosen),
         );
       },
     );
@@ -676,7 +681,7 @@ final class LeftSidebar {
     timeoutInput.onchange = ((web.Event _) {
       final secs = (int.tryParse(timeoutInput.value) ?? 5).clamp(1, 60);
       client.updateSettings(
-        client.env.settings.copyWith(timeoutMs: secs * 1000),
+        client.environment.settings.copyWith(timeoutMs: secs * 1000),
       );
     }).toJS;
 
@@ -708,17 +713,17 @@ final class LeftSidebar {
           'Auto-simplify expressions',
           settings.autoSimplify,
           (v) => client.updateSettings(
-            client.env.settings.copyWith(autoSimplify: v),
+            client.environment.settings.copyWith(autoSimplify: v),
           ),
         ),
       );
 
-    final env = client.env;
+    final environment = client.environment;
     final hasSessionState =
-        env.variables.isNotEmpty ||
-        env.functions.isNotEmpty ||
-        env.settings.variableAssumptions.isNotEmpty ||
-        env.settings.assumedRelations.isNotEmpty;
+        environment.variables.isNotEmpty ||
+        environment.functions.isNotEmpty ||
+        environment.settings.variableAssumptions.isNotEmpty ||
+        environment.settings.assumedRelations.isNotEmpty;
 
     final actions = createDiv(className: 'nb-settings-actions');
 
@@ -753,7 +758,7 @@ final class LeftSidebar {
 
     if (hasSessionState) {
       final stateList = createDiv(className: 'nb-session-list');
-      for (final entry in env.variables.entries) {
+      for (final entry in environment.variables.entries) {
         final raw = entry.value.toCanonicalText();
         final summary = raw.length > 96 ? '${raw.substring(0, 93)}...' : raw;
         stateList.append(
@@ -763,12 +768,12 @@ final class LeftSidebar {
           ),
         );
       }
-      for (final fn in env.functions.values) {
+      for (final fn in environment.functions.values) {
         stateList.append(
           createDiv(className: 'nb-session-item', text: fn.source),
         );
       }
-      for (final entry in env.settings.variableAssumptions.entries) {
+      for (final entry in environment.settings.variableAssumptions.entries) {
         stateList.append(
           createDiv(
             className: 'nb-session-item',
@@ -776,7 +781,7 @@ final class LeftSidebar {
           ),
         );
       }
-      for (final rel in env.settings.assumedRelations) {
+      for (final rel in environment.settings.assumedRelations) {
         stateList.append(
           createDiv(className: 'nb-session-item', text: 'assume($rel)'),
         );

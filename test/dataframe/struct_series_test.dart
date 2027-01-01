@@ -296,5 +296,101 @@ void main() {
       );
       check(rt == df).isTrue;
     });
+
+    test('supports explicit fieldNames, iterable inputs, nested unnest/fillNull, sort nulls, and mismatched concat/filter', () {
+      // Non-list Iterable records + explicit fieldNames.
+      final fromIter = StructSeries.fromRecords(
+        's',
+        [
+          {'b': 2, 'a': 1},
+          null,
+        ].map((e) => e),
+        fieldNames: const ['a', 'b'],
+      );
+      check(fromIter.fieldNames).deepEquals(['a', 'b']);
+
+      // Duplicate fieldNames error.
+      check(
+        () => StructSeries.fromRecords(
+          's',
+          const [],
+          fieldNames: const ['a', 'a'],
+        ),
+      ).throws<ArgumentError>();
+
+      // Non-list Iterable fields + empty fields with mask.
+      final emptyMask = ValidityMask(2)..setNull(0);
+      final emptyStruct = StructSeries(
+        name: 'empty',
+        fields: const <Series<Object?>>[].map((f) => f),
+        mask: emptyMask,
+      );
+      check(emptyStruct.length).equals(2);
+      check(emptyStruct.isNull(0)).isTrue;
+
+      // Filter length mismatch error.
+      check(() => fromIter.filter(BoolSeries.fromList('c', const [true])))
+          .throws<ArgumentError>();
+
+      // fillNull on non-null struct returns identical, and DataFrame.fillNull invokes tryFillNull.
+      final noNulls = StructSeries.fromRecords('clean', [
+        {'x': 1},
+      ]);
+      check(identical(noNulls.fillNull({'x': 0}), noNulls)).isTrue;
+
+      // Nested struct unnest with parent nulls + nested struct fillNull.
+      final nested = StructSeries.fromRecords('outer', [
+        {
+          'a': 1,
+          'inner': {'x': 10, 'y': 'ok'},
+        },
+        null,
+        {'a': 2, 'inner': null},
+      ]);
+      final unnested = nested.unnest();
+      check(unnested.column('a')[1]).isNull;
+      final innerCol = unnested.column('inner') as StructSeries;
+      check(innerCol.isNull(1)).isTrue;
+      check(innerCol.isNull(2)).isTrue;
+
+      final filled = nested.fillNull({
+        'a': 0,
+        'inner': {'x': -1, 'y': 'none'},
+      });
+      check(filled[1]).isNotNull().deepEquals({
+        'a': 0,
+        'inner': {'x': -1, 'y': 'none'},
+      });
+      final dfFilled = DataFrame([nested]).fillNull({
+        'outer': {
+          'a': 0,
+          'inner': {'x': -1, 'y': 'none'},
+        },
+      });
+      check((dfFilled.column('outer') as StructSeries).nullCount).equals(0);
+
+      // concat with non-matching schema falls back to ObjectSeries via super.concat.
+      final otherSchema = StructSeries.fromRecords('other', [
+        {'z': 9},
+      ]);
+      final concated = noNulls.concat(otherSchema);
+      check(concated.length).equals(2);
+
+      // sort with multiple null rows and null child fields (nullsLast true & false).
+      final withNulls = StructSeries.fromRecords('s', [
+        null,
+        {'a': null, 'b': 2},
+        {'a': 1, 'b': 1},
+        null,
+        {'a': null, 'b': 1},
+        {'a': 1, 'b': null},
+      ]);
+      final sortedLast = withNulls.sort(ascending: true, nullsLast: true);
+      check(sortedLast.isNull(4)).isTrue;
+      check(sortedLast.isNull(5)).isTrue;
+      final sortedFirst = withNulls.sort(ascending: false, nullsLast: false);
+      check(sortedFirst.isNull(0)).isTrue;
+      check(sortedFirst.isNull(1)).isTrue;
+    });
   });
 }

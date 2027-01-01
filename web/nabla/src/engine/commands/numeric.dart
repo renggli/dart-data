@@ -10,14 +10,16 @@ import '../../language/signature.dart';
 import '../../model/value.dart';
 import '../commands.dart';
 
+/// Numerical quadrature, root-finding, optimization, differentiation, FFT,
+/// digital filter design, and spectral estimation commands.
 final List<Command> numericCommands = [
   Command(
-    name: 'nintegrate',
+    name: 'numericIntegrate',
     category: CommandCategory.numeric,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr'),
-        ParamSpec.positional('var', type: ParamType.symbol),
+        ParamSpec.positional('expression'),
+        ParamSpec.positional('variable', type: ParamType.symbol),
         ParamSpec.positional('range', type: ParamType.range),
       ],
       named: [
@@ -27,21 +29,25 @@ final List<Command> numericCommands = [
           defaultValue: 'gaussKronrod',
           enumValues: ['gaussKronrod', 'simpson'],
         ),
-        ParamSpec.named('tol', type: ParamType.number, defaultValue: 1e-10),
+        ParamSpec.named(
+          'tolerance',
+          type: ParamType.number,
+          defaultValue: 1e-10,
+        ),
       ],
     ),
     doc: 'Computes a definite integral numerically over `start..end`.',
-    examples: ['nintegrate(exp(-x^2), x, 0..1)'],
+    examples: ['numericIntegrate(exp(-x^2), x, 0..1)'],
     run: (args, _) {
-      final expr = args.expr('expr');
-      final v = args.symbol('var');
+      final expr = args.expr('expression');
+      final v = args.symbol('variable');
       final range = args.numericRange(
         'range',
         allowInfinite: true,
         requireOrdered: false,
       );
       final fn = expr.toFunction1D(v);
-      final method = switch (args.stringVal('method')) {
+      final method = switch (args.string('method')) {
         'simpson' => IntegrationMethod.simpson,
         _ => IntegrationMethod.gaussKronrod,
       };
@@ -52,7 +58,7 @@ final List<Command> numericCommands = [
           range.start,
           range.end,
           method: method,
-          tolerance: args.doubleVal('tol'),
+          tolerance: args.number('tolerance'),
         );
       } on IntegrateError catch (e) {
         return ErrorValue('$e');
@@ -64,12 +70,12 @@ final List<Command> numericCommands = [
     },
   ),
   Command(
-    name: 'nsolve',
+    name: 'numericSolve',
     category: CommandCategory.numeric,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('eq', type: ParamType.equation),
-        ParamSpec.optional('var', type: ParamType.symbol),
+        ParamSpec.positional('equation', type: ParamType.equation),
+        ParamSpec.optional('variable', type: ParamType.symbol),
       ],
       named: [
         ParamSpec.named('range', type: ParamType.range),
@@ -80,22 +86,26 @@ final List<Command> numericCommands = [
           defaultValue: 'brent',
           enumValues: ['brent', 'bisection', 'newtonRaphson'],
         ),
-        ParamSpec.named('tol', type: ParamType.number, defaultValue: 1e-12),
+        ParamSpec.named(
+          'tolerance',
+          type: ParamType.number,
+          defaultValue: 1e-12,
+        ),
       ],
     ),
     doc: 'Finds a numerical root of an equation or expression.',
-    examples: ['nsolve(cos(x) = x, x, range: 0..1)'],
+    examples: ['numericSolve(cos(x) = x, x, range: 0..1)'],
     run: (args, _) {
-      final raw = args.expr('eq');
+      final raw = args.expr('equation');
       final expr = raw is Relational && raw.op == RelationalOp.equal
           ? raw.left - raw.right
           : raw;
-      final v = inferVariable(expr, args.symbolOrNull('var'));
+      final v = inferVariable(expr, args.symbolOrNull('variable'));
       final fn = expr.toFunction1D(v);
       final range = args.numericRangeOrNull('range');
-      final a = range?.start ?? args.doubleOrNull('guess') ?? 0.0;
+      final a = range?.start ?? args.numberOrNull('guess') ?? 0.0;
       final b = range?.end;
-      final method = switch (args.stringVal('method')) {
+      final method = switch (args.string('method')) {
         'bisection' => RootMethod.bisection,
         'newtonRaphson' => RootMethod.newtonRaphson,
         _ => RootMethod.brent,
@@ -105,18 +115,18 @@ final List<Command> numericCommands = [
         a,
         b: b,
         method: method,
-        tolerance: args.doubleVal('tol'),
+        tolerance: args.number('tolerance'),
       );
       return ExprValue(RealNumber.fromDouble(root));
     },
   ),
   Command(
-    name: 'nminimize',
+    name: 'minimize',
     category: CommandCategory.numeric,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr'),
-        ParamSpec.optional('var', type: ParamType.symbol),
+        ParamSpec.positional('expression'),
+        ParamSpec.optional('variable', type: ParamType.symbol),
       ],
       named: [
         ParamSpec.named(
@@ -131,19 +141,23 @@ final List<Command> numericCommands = [
           defaultValue: 'brent',
           enumValues: ['brent', 'nelderMead', 'bfgs', 'lbfgs'],
         ),
-        ParamSpec.named('tol', type: ParamType.number, defaultValue: 1e-10),
+        ParamSpec.named(
+          'tolerance',
+          type: ParamType.number,
+          defaultValue: 1e-10,
+        ),
       ],
     ),
     doc: 'Finds a local minimum of a 1D expression numerically.',
-    examples: ['nminimize(x^2 - 4*x + 5, x, range: 0..5)'],
+    examples: ['minimize(x^2 - 4*x + 5, x, range: 0..5)'],
     run: (args, _) {
-      final expr = args.expr('expr');
-      final v = inferVariable(expr, args.symbolOrNull('var'));
+      final expr = args.expr('expression');
+      final v = inferVariable(expr, args.symbolOrNull('variable'));
       final fn = expr.toFunction1D(v);
       final range = args.numericRange('range');
       final guess =
-          args.doubleOrNull('guess') ?? 0.5 * (range.start + range.end);
-      final method = switch (args.stringVal('method')) {
+          args.numberOrNull('guess') ?? 0.5 * (range.start + range.end);
+      final method = switch (args.string('method')) {
         'nelderMead' => OptimizationMethod.nelderMead,
         'bfgs' => OptimizationMethod.bfgs,
         'lbfgs' => OptimizationMethod.lbfgs,
@@ -155,7 +169,7 @@ final List<Command> numericCommands = [
         a: range.start,
         b: range.end,
         method: method,
-        tolerance: args.doubleVal('tol'),
+        tolerance: args.number('tolerance'),
       );
       return ListValue([
         ExprValue(RealNumber.fromDouble(res.point[0])),
@@ -164,27 +178,33 @@ final List<Command> numericCommands = [
     },
   ),
   Command(
-    name: 'nsolvesystem',
+    name: 'numericSolveSystem',
     category: CommandCategory.numeric,
     signature: const FunctionSignature(
       positional: [
         ParamSpec.positional('equations', type: ParamType.exprList),
-        ParamSpec.positional('vars', type: ParamType.symbolList),
+        ParamSpec.positional('variables', type: ParamType.symbolList),
         ParamSpec.positional('guess', type: ParamType.exprList),
       ],
       named: [
-        ParamSpec.named('tol', type: ParamType.number, defaultValue: 1e-10),
+        ParamSpec.named(
+          'tolerance',
+          type: ParamType.number,
+          defaultValue: 1e-10,
+        ),
       ],
     ),
     doc: 'Solves a nonlinear system F(x) = 0 numerically via multivariate Newton-Raphson.',
-    examples: ['nsolvesystem([x^2 + y^2 - 5, x - y - 1], [x, y], [2, 1])'],
+    examples: [
+      'numericSolveSystem([x^2 + y^2 - 5, x - y - 1], [x, y], [2, 1])',
+    ],
     run: (args, _) {
       final rawEqs = args.exprList('equations');
-      final vars = args.symbolList('vars');
+      final vars = args.symbolList('variables');
       final guessExprs = args.exprList('guess');
       if (rawEqs.length != vars.length || guessExprs.length != vars.length) {
         throw ArgumentBindingException(
-          'nsolvesystem requires matching counts for equations (${rawEqs.length}), '
+          'numericSolveSystem requires matching counts for equations (${rawEqs.length}), '
           'variables (${vars.length}), and initial guess (${guessExprs.length})',
         );
       }
@@ -205,7 +225,7 @@ final List<Command> numericCommands = [
       final sol = solveSystem(
         fns,
         Vector<double>.fromList(guessVals, type: DataType.float64),
-        tolerance: args.doubleVal('tol'),
+        tolerance: args.number('tolerance'),
       );
       return VectorValue(
         Vector<Expr>.generate(
@@ -217,12 +237,12 @@ final List<Command> numericCommands = [
     },
   ),
   Command(
-    name: 'nderivative',
+    name: 'numericDerivative',
     category: CommandCategory.numeric,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr'),
-        ParamSpec.positional('varOrAt', type: ParamType.any),
+        ParamSpec.positional('expression'),
+        ParamSpec.positional('variableOrPoint', type: ParamType.any),
         ParamSpec.optional('at', type: ParamType.number),
       ],
       named: [
@@ -230,38 +250,41 @@ final List<Command> numericCommands = [
       ],
     ),
     doc: 'Computes the numerical derivative at a point.',
-    examples: ['nderivative(sin(x), x, 0)', 'nderivative(sin(x), 0)'],
+    examples: [
+      'numericDerivative(sin(x), x, 0)',
+      'numericDerivative(sin(x), 0)',
+    ],
     run: (args, _) {
-      final expr = args.expr('expr');
-      final atOpt = args.doubleOrNull('at');
+      final expr = args.expr('expression');
+      final atOpt = args.numberOrNull('at');
       final String v;
       final double at;
       if (atOpt != null) {
-        final rawVar = args.raw('varOrAt');
+        final rawVar = args.raw('variableOrPoint');
         if (rawVar is ExprValue && rawVar.expr is Variable) {
           v = (rawVar.expr as Variable).name;
         } else {
           throw const ArgumentBindingException(
-            'nderivative second argument must be a variable symbol',
+            'numericDerivative second argument must be a variable symbol',
           );
         }
         at = atOpt;
       } else {
         v = inferVariable(expr);
-        final rawAt = args.raw('varOrAt');
+        final rawAt = args.raw('variableOrPoint');
         if (rawAt is ExprValue) {
           at =
               exprToDouble(rawAt.expr) ??
               (throw const ArgumentBindingException(
-                'nderivative evaluation point must be a real number',
+                'numericDerivative evaluation point must be a real number',
               ));
         } else {
           throw const ArgumentBindingException(
-            'nderivative evaluation point must be a real number',
+            'numericDerivative evaluation point must be a real number',
           );
         }
       }
-      final order = args.intVal('order');
+      final order = args.integer('order');
       final val = derivative(expr.toFunction1D(v), at, order: order);
       return ExprValue(RealNumber.fromDouble(val));
     },
@@ -270,21 +293,22 @@ final List<Command> numericCommands = [
     name: 'fft',
     category: CommandCategory.numeric,
     signature: const FunctionSignature(
-      positional: [ParamSpec.positional('data', type: ParamType.any)],
+      positional: [ParamSpec.positional('signal', type: ParamType.any)],
     ),
     doc: 'Computes the 1D discrete Fourier transform of a numeric vector.',
     examples: ['fft([1, 0, -1, 0])'],
-    run: (args, _) => _runFft(args.raw('data')! as CalcValue, inverse: false),
+    run: (args, _) => _runFft(args.raw('signal')! as CalcValue, inverse: false),
   ),
   Command(
     name: 'ifft',
     category: CommandCategory.numeric,
     signature: const FunctionSignature(
-      positional: [ParamSpec.positional('data', type: ParamType.any)],
+      positional: [ParamSpec.positional('spectrum', type: ParamType.any)],
     ),
     doc: 'Computes the 1D inverse discrete Fourier transform of a numeric vector.',
     examples: ['ifft(fft([1, 2, 3, 4]))'],
-    run: (args, _) => _runFft(args.raw('data')! as CalcValue, inverse: true),
+    run: (args, _) =>
+        _runFft(args.raw('spectrum')! as CalcValue, inverse: true),
   ),
   Command(
     name: 'butterworth',
@@ -303,11 +327,11 @@ final List<Command> numericCommands = [
     ],
     run: (args, _) {
       final coeffs = designButterworth(
-        args.intVal('order'),
-        cutoff: args.doubleVal('cutoff'),
-        highCutoff: args.doubleOrNull('highCutoff'),
-        type: _parseFilterType(args.stringVal('type')),
-        sampleRate: args.doubleVal('sampleRate'),
+        args.integer('order'),
+        cutoff: args.number('cutoff'),
+        highCutoff: args.numberOrNull('highCutoff'),
+        type: _parseFilterType(args.string('type')),
+        sampleRate: args.number('sampleRate'),
       );
       return ListValue([
         _float64ToVector(coeffs.b),
@@ -320,7 +344,7 @@ final List<Command> numericCommands = [
     category: CommandCategory.numeric,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('numTaps', type: ParamType.integer),
+        ParamSpec.positional('taps', type: ParamType.integer),
         ParamSpec.positional('cutoff', type: ParamType.number),
       ],
       named: [
@@ -341,13 +365,13 @@ final List<Command> numericCommands = [
     ],
     run: (args, _) {
       final taps = designFir(
-        args.intVal('numTaps'),
-        cutoff: args.doubleVal('cutoff'),
-        highCutoff: args.doubleOrNull('highCutoff'),
-        type: _parseFilterType(args.stringVal('type')),
-        sampleRate: args.doubleVal('sampleRate'),
-        windowType: _parseWindowType(args.stringVal('window')),
-        beta: args.doubleVal('beta'),
+        args.integer('taps'),
+        cutoff: args.number('cutoff'),
+        highCutoff: args.numberOrNull('highCutoff'),
+        type: _parseFilterType(args.string('type')),
+        sampleRate: args.number('sampleRate'),
+        windowType: _parseWindowType(args.string('window')),
+        beta: args.number('beta'),
       );
       return _float64ToVector(taps);
     },
@@ -357,8 +381,8 @@ final List<Command> numericCommands = [
     category: CommandCategory.numeric,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('coeffs', type: ParamType.any),
-        ParamSpec.positional('signalOrA', type: ParamType.any),
+        ParamSpec.positional('coefficients', type: ParamType.any),
+        ParamSpec.positional('signalOrDenominator', type: ParamType.any),
         ParamSpec.optional('signal', type: ParamType.any),
       ],
       named: [
@@ -375,8 +399,8 @@ final List<Command> numericCommands = [
       'filter(butterworth(2, 0.25), [1, 0, -1, 0, 1, 0, -1, 0], zeroPhase: true)',
     ],
     run: (args, _) {
-      final first = args.raw('coeffs')! as CalcValue;
-      final second = args.raw('signalOrA')! as CalcValue;
+      final first = args.raw('coefficients')! as CalcValue;
+      final second = args.raw('signalOrDenominator')! as CalcValue;
       final third = args.raw('signal') as CalcValue?;
       final Float64List b;
       final Float64List a;
@@ -395,7 +419,7 @@ final List<Command> numericCommands = [
         a = Float64List.fromList([1.0]);
         x = _toFloat64List(second, 'signal');
       }
-      final zeroPhase = args.boolVal('zeroPhase');
+      final zeroPhase = args.boolean('zeroPhase');
       final out = zeroPhase ? filterZeroPhase(b, a, x) : filterSignal(b, a, x);
       return _float64ToVector(out);
     },
@@ -425,12 +449,12 @@ final List<Command> numericCommands = [
       final signal = _toFloat64List(args.raw('signal')! as CalcValue, 'signal');
       final result = welchPsd(
         signal,
-        sampleRate: args.doubleVal('sampleRate'),
-        segmentLength: args.intOrNull('segmentLength'),
-        overlap: args.intOrNull('overlap'),
-        windowType: _parseWindowType(args.stringVal('window')),
-        detrendMean: args.boolVal('detrend', fallback: true),
-        beta: args.doubleVal('beta'),
+        sampleRate: args.number('sampleRate'),
+        segmentLength: args.integerOrNull('segmentLength'),
+        overlap: args.integerOrNull('overlap'),
+        windowType: _parseWindowType(args.string('window')),
+        detrendMean: args.boolean('detrend'),
+        beta: args.number('beta'),
       );
       return TableValue(
         DataFrame.fromColumns({

@@ -63,6 +63,8 @@ final class MarkdownCellView {
   /// Latest edited source text (falling back to persisted `cell.source`).
   String get currentSource => _editor?.value ?? cell.source;
 
+  /// Focuses the embedded Markdown [CodeEditor], optionally moving the caret to
+  /// the end.
   void focusEditor({bool moveToEnd = true}) {
     _editor?.focus(moveToEnd: moveToEnd);
   }
@@ -123,6 +125,7 @@ final class MarkdownCellView {
     _mountProse(nextHtml, slugCounts: nextSlugCounts, usesPrecomputed: true);
   }
 
+  /// Disposes the cell action menu and releases its event listeners.
   void dispose() => _menu.dispose();
 
   void _buildDom() {
@@ -162,7 +165,7 @@ final class MarkdownCellView {
       final editor = CodeEditor(
         mode: CodeEditorMode.markdown,
         registry: registry,
-        env: document.env,
+        environment: document.environment,
         initialText: cell.source,
         placeholder: 'Write Markdown prose, \$inline math\$, or {{r[1]}}...',
         onRunAndAdvance: (val) => onCommit(val, advance: true),

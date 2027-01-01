@@ -1,20 +1,25 @@
+---
+title: The Damped Harmonic Oscillator
+description: Interactive underdamped envelopes, symbolic velocity and first turning point, semi-log energy decay, phase-space spirals, damped pendulum portraits, and s-plane poles.
+---
+
 # The Damped Harmonic Oscillator
 
-A mass-spring-damper system with viscous damping coefficient $gamma$ and angular frequency $omega$ obeys the second-order linear equation of motion:
+A mass-spring-damper system with viscous damping coefficient $\gamma$ and angular frequency $\omega$ obeys the second-order linear equation of motion:
 
 $$
 \frac{d^2 x}{dt^2} + 2 \gamma \frac{dx}{dt} + (\gamma^2 + \omega^2) x = 0
 $$
 
-Starting from rest at equilibrium with an initial impulse, the underdamped displacement oscillates inside the decaying exponential envelope `±exp(-γt)`.
+Starting from equilibrium with an initial impulse, the underdamped displacement oscillates inside the decaying exponential envelope ±$e^{-\gamma t}$.
 
-## 1. Interactive Displacement & Decay Envelope
+## Interactive Displacement & Decay Envelope
 
-Adjust damping $gamma$ and angular frequency $omega$ directly above the trajectory to watch the oscillation squeeze inside its exponential envelope $exp(-gamma * t)$:
+Adjust damping $\gamma$ and angular frequency $\omega$ to watch the oscillation squeeze inside its exponential envelope $e^{-\gamma t}$:
 
 ```math
-gamma := slider(0.05..1, default: 0.2, step: 0.05, label: 'damping γ');
-omega := slider(0.5..5, default: 2, step: 0.25, label: 'frequency ω');
+gamma := slider(0.05..1, default: 0.2, step: 0.05, label: 'Damping γ');
+omega := slider(0.5..5, default: 2, step: 0.25, label: 'Frequency ω')
 ```
 
 ```math
@@ -22,10 +27,20 @@ f(t) := exp(-gamma * t) * sin(omega * t)
 ```
 
 ```math
-plot([f(t), exp(-gamma * t), -exp(-gamma * t)], t, x: 0..12, title: 'Underdamped Displacement & Exponential Envelope', height: 400)
+plot(
+  [
+    layer(f(t), label: 'Displacement x(t)', color: '#3b82f6'),
+    layer(exp(-gamma * t), label: '+e⁻ᵞᵗ envelope', dashed: true, color: '#94a3b8'),
+    layer(-exp(-gamma * t), label: '−e⁻ᵞᵗ envelope', dashed: true, color: '#94a3b8')
+  ],
+  t,
+  x: 0..12,
+  title: 'Underdamped Displacement & Exponential Envelope',
+  height: 400
+)
 ```
 
-## 2. Velocity, Acceleration & First Turning Point
+## Velocity, Acceleration & First Turning Point
 
 Differentiate $f(t)$ symbolically to obtain instantaneous velocity $v(t) = \frac{df}{dt}$ and acceleration $a(t) = \frac{d^2 f}{dt^2}$:
 
@@ -37,55 +52,55 @@ v(t) := diff(f(t), t)
 diff(f(t), t, order: 2)
 ```
 
-With live symbolic evaluation, velocity is $v(t)$ = {{v(t)}}. The first peak occurs where velocity crosses zero on `0..pi/omega`:
+The first peak occurs where velocity crosses zero on `[0, π/ω]`:
 
 ```math
-tPeak := nsolve(diff(f(t), t) = 0, t, range: 0..pi/omega)
+tPeak := numericSolve(v(t) = 0, t, range: 0..pi/omega)
 ```
 
-At $t_p$ = {{tPeak}}, the oscillator reaches its maximum deflection before reversing direction.
+At $t_p$ = {{tPeak}}, the oscillator reaches its maximum deflection $f(t_p)$ = {{f(tPeak)}} before reversing direction.
 
-## 3. Energy Dissipation on a Semi-Log Scale
+## Energy Dissipation on a Semi-Log Scale
 
-Because the oscillation amplitude decays as $exp(-gamma * t)$, the mechanical energy envelope falls proportionally to $exp(-2 * gamma * t)$. Plotting the envelope on a logarithmic vertical scale (`yscale: 'log'`) converts exponential dissipation into a straight line of slope $-2 * gamma$:
+Because the oscillation amplitude decays as $e^{-\gamma t}$, the mechanical energy envelope falls proportionally to $e^{-2 \gamma t}$. Plotting the envelope on a logarithmic vertical scale (`yScale: 'log'`) converts exponential dissipation into a straight line of slope $-2 \gamma$:
 
 ```math
-plot(exp(-2 * gamma * t), t, x: 0..10, yscale: 'log', title: 'Exponential Energy Envelope e^(-2γt) (Semi-Log)', height: 360)
+plot(exp(-2 * gamma * t), t, x: 0..10, yScale: 'log', yLabel: 'Energy Envelope', title: 'Exponential Energy Decay (Semi-Log)', height: 360)
 ```
 
-## 4. Phase-Space Spiral & Nonlinear Pendulum Portrait
+## Phase-Space Spiral & Nonlinear Pendulum Portrait
 
-Plotting position against velocity `(f(t), v(t))` reveals an inward phase-space spiral converging onto the stable equilibrium at the origin `(0, 0)`:
+Plotting position against velocity `(f(t), v(t))` traces an inward phase-space spiral converging onto the stable equilibrium at the origin `(0, 0)`:
 
 ```math
-parametric(f(t), diff(f(t), t), t, t: 0..12, title: 'Phase-Space Trajectory (x(t), v(t))', height: 480)
+plotParametric(f(t), v(t), t, range: 0..12, title: 'Phase-Space Trajectory (x(t), v(t))', height: 480)
 ```
 
-For large deflections, a physical pendulum replaces the linear restoring force $-x$ with $-sin(x)$. Sweep friction $c$ below to inspect how the damped pendulum's phase portrait transitions from undamped closed orbits ($c = 0$) into spiral attractors separated by unstable upright saddles at `±π`:
+For large deflections, a physical pendulum replaces the linear restoring force $-x$ with $-\sin(x)$. Sweep friction $c$ below to see how the damped pendulum's phase portrait transitions from undamped closed orbits ($c = 0$) into spiral attractors separated by unstable upright saddles at ±$\pi$:
 
 ```math
-c := slider(0..1.5, default: 0.3, step: 0.05, label: 'pendulum friction c')
-```
-
-```math
-vectorfield(y, -sin(x) - c * y, x, y, x: -5..5, y: -3..3, title: 'Damped Pendulum Phase Portrait (θ, dθ/dt)', height: 450)
-```
-
-## 5. Frequency-Domain Transfer Function & s-Plane Poles
-
-Transforming the impulse response $exp(-gamma_s * t) * sin(omega_s * t)$ into the complex frequency plane via the Laplace transform exposes the oscillator's conjugate poles at `s = -γ ± iω`. Adjust $gamma_s$ and $omega_s$ directly above the symbolic Laplace transform and s-plane domain coloring to move the two bright white poles deeper into the stable left half-plane:
-
-```math
-gammaS := slider(0.1..2, default: 0.5, step: 0.1, label: 'pole damping γ');
-omegaS := slider(0.5..5, default: 2.5, step: 0.25, label: 'pole frequency ω');
+c := slider(0..1.5, default: 0.3, step: 0.05, label: 'Pendulum friction c')
 ```
 
 ```math
-H := laplace(exp(-gammaS * t) * sin(omegaS * t), t, s)
+plotVectorField(y, -sin(x) - c * y, x, y, x: -5..5, y: -3..3, title: 'Damped Pendulum Phase Portrait (θ, dθ/dt)', height: 450)
+```
+
+## Frequency-Domain Transfer Function & s-Plane Poles
+
+Transforming the impulse response $e^{-\gamma t} \sin(\omega t)$ into the complex frequency plane via the Laplace transform exposes the oscillator's conjugate poles at `s = -γ ± iω`. Adjust damping and frequency below to move the two bright white poles deeper into the stable left half-plane:
+
+```math
+gammaS := slider(0.1..2, default: 0.5, step: 0.1, label: 'Pole damping γ');
+omegaS := slider(0.5..5, default: 2.5, step: 0.25, label: 'Pole frequency ω')
 ```
 
 ```math
-plotcomplex(omegaS / ((s + gammaS)^2 + omegaS^2), s, re: -3..1, im: -6..6, title: 's-Plane Transfer Function H(s) Poles', height: 560)
+H := laplaceTransform(exp(-gammaS * t) * sin(omegaS * t), t, s)
 ```
 
-With Laplace transform $H(s)$ = {{H}}, both poles remain strictly in the left half-plane whenever damping is positive.
+```math
+plotComplex(H, s, real: -3..1, imaginary: -6..6, title: 's-Plane Transfer Function H(s) Poles', height: 560)
+```
+
+Both poles of $H(s)$ stay strictly in the left half-plane whenever damping is positive.

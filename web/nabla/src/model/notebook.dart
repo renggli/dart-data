@@ -44,6 +44,7 @@ final class NotebookFrontmatter {
   final NotebookMode mode;
   final NotebookWidth width;
 
+  /// Returns a copy of this frontmatter with the provided fields replaced.
   NotebookFrontmatter copyWith({
     Object? title = _unset,
     Object? description = _unset,
@@ -60,6 +61,7 @@ final class NotebookFrontmatter {
     width: width ?? this.width,
   );
 
+  /// Whether all frontmatter fields match default values and can be omitted.
   bool get isDefault =>
       title == null &&
       description == null &&
@@ -67,6 +69,7 @@ final class NotebookFrontmatter {
       mode == NotebookMode.notebook &&
       width == NotebookWidth.editorial;
 
+  /// Serializes non-default frontmatter fields into a JSON map.
   Map<String, Object?> toJson() => {
     if (title != null) 'title': title,
     if (description != null) 'description': description,
@@ -110,6 +113,7 @@ sealed class NotebookCell {
   Set<String> referencedSymbols;
   bool stale;
 
+  /// Serializes this cell to a JSON map for worker sync and persistence.
   Map<String, Object?> toJson();
 }
 
@@ -142,6 +146,7 @@ final class MarkdownCell extends NotebookCell {
 
   Map<String, CalcValue> interpolatedValues;
 
+  /// Re-extracts `r[n]` and symbol interpolation dependencies from [source].
   void refreshReferences() {
     final refs = MarkdownParser.extractReferences(source);
     referencedResults = refs.results;
@@ -264,17 +269,17 @@ final class MathCell extends NotebookCell {
 final class NotebookDocument {
   new({
     List<NotebookCell>? cells,
-    Environment? env,
+    Environment? environment,
     this.frontmatter = const NotebookFrontmatter(),
     this._nextMathId = 1,
     this._nextUid = 1,
     Map<int, CalcValue>? tombstones,
   }) : cells = cells ?? [],
-       env = env ?? Environment(),
+       environment = environment ?? Environment(),
        _tombstones = tombstones ?? {};
 
   final List<NotebookCell> cells;
-  final Environment env;
+  final Environment environment;
   NotebookFrontmatter frontmatter;
   int _nextMathId;
   int _nextUid;
@@ -284,6 +289,7 @@ final class NotebookDocument {
 
   int _allocMathId() => _nextMathId++;
 
+  /// Returns the cell with [uid], or `null` if not found.
   NotebookCell? cellByUid(String uid) {
     for (final c in cells) {
       if (c.uid == uid) return c;
@@ -291,6 +297,7 @@ final class NotebookDocument {
     return null;
   }
 
+  /// Returns the [MathCell] assigned result ID [id], or `null` if not found.
   MathCell? mathCellById(int id) {
     for (final c in cells) {
       if (c is MathCell && c.id == id) return c;
@@ -298,11 +305,13 @@ final class NotebookDocument {
     return null;
   }
 
+  /// Returns the zero-based position of [uid] in [cells], or `-1` if absent.
   int indexOfUid(String uid) => cells.indexWhere((c) => c.uid == uid);
 
   /// Looks up a result value for `r[id]` from live [MathCell]s or tombstones.
   CalcValue? lookupResult(int id) => mathCellById(id)?.value ?? _tombstones[id];
 
+  /// Inserts and returns a new [MathCell] with [source] at [index] (or the end).
   MathCell insertMathCell(
     String source, {
     int? index,
@@ -323,6 +332,7 @@ final class NotebookDocument {
     return cell;
   }
 
+  /// Inserts and returns a new [MarkdownCell] with [source] at [index] (or the end).
   MarkdownCell insertMarkdownCell(String source, {int? index}) {
     final cell = MarkdownCell(uid: _allocUid(), source: source)
       ..refreshReferences();
@@ -331,6 +341,7 @@ final class NotebookDocument {
     return cell;
   }
 
+  /// Moves the cell with [uid] to [newIndex], returning `true` if moved.
   bool moveCell(String uid, int newIndex) {
     final oldIndex = indexOfUid(uid);
     if (oldIndex < 0) return false;
@@ -341,6 +352,8 @@ final class NotebookDocument {
     return true;
   }
 
+  /// Deletes the cell with [uid], tombstoning referenced outputs and marking
+  /// dependents stale.
   bool deleteCell(String uid) {
     final idx = indexOfUid(uid);
     if (idx < 0) return false;
@@ -363,6 +376,8 @@ final class NotebookDocument {
     return true;
   }
 
+  /// Toggles the cell with [uid] between [MathCell] and [MarkdownCell],
+  /// returning the replacement cell or `null` if [uid] does not exist.
   NotebookCell? convertCellType(String uid) {
     final idx = indexOfUid(uid);
     if (idx < 0) return null;
@@ -453,7 +468,7 @@ final class NotebookDocument {
   void loadFromMarkdown(String markdown) {
     cells.clear();
     frontmatter = const NotebookFrontmatter();
-    env.settings = const NotebookSettings();
+    environment.settings = const NotebookSettings();
     _tombstones.clear();
     _nextMathId = 1;
     _nextUid = 1;
@@ -534,7 +549,7 @@ final class NotebookDocument {
 
   String? _emitFrontmatter() {
     const defaults = NotebookSettings();
-    final s = env.settings;
+    final s = environment.settings;
     final timeoutSec = (s.timeoutMs / 1000).round();
     final hasSettings =
         s.domain != defaults.domain ||
@@ -663,7 +678,7 @@ final class NotebookDocument {
       mode: mode,
       width: width,
     );
-    env.settings = NotebookSettings(
+    environment.settings = NotebookSettings(
       domain: domain,
       digits: digits,
       complexDisplay: complexDisplay,
@@ -746,7 +761,7 @@ final class NotebookDocument {
       if (c is! MathCell || c.value == null) continue;
       final cellVal = c.value!;
       for (final sym in c.assignedSymbols) {
-        final envVal = env.variables[sym];
+        final envVal = environment.variables[sym];
         if (envVal == null) continue;
         if (identical(cellVal, envVal)) {
           varRefs[sym] = c.uid;
@@ -774,7 +789,7 @@ final class NotebookDocument {
           if (changedUids.contains(c.uid)) c.toJson(),
       ],
       if (includeOrder) 'cellOrder': [for (final c in cells) c.uid],
-      'env': env.toJson(omitVariables: varRefs.keys.toSet()),
+      'environment': environment.toJson(omitVariables: varRefs.keys.toSet()),
       if (varRefs.isNotEmpty) 'varRefs': varRefs,
     };
   }
@@ -826,6 +841,7 @@ final class NotebookDocument {
     }
   }
 
+  /// Serializes the full notebook document, environment, and tombstones to JSON.
   Map<String, Object?> toJson() {
     // Avoid duplicating values already serialized on a MathCell.
     final varRefs = _computeVarRefs();
@@ -839,11 +855,12 @@ final class NotebookDocument {
         for (final entry in _tombstones.entries)
           entry.key.toString(): valueToJson(entry.value),
       },
-      'env': env.toJson(omitVariables: varRefs.keys.toSet()),
+      'environment': environment.toJson(omitVariables: varRefs.keys.toSet()),
       if (varRefs.isNotEmpty) 'varRefs': varRefs,
     };
   }
 
+  /// Replaces this document's cells, metadata, and environment from [json].
   void loadFromJson(Map<String, Object?> json) {
     cells.clear();
     _tombstones.clear();
@@ -876,16 +893,16 @@ final class NotebookDocument {
   }
 
   void _applyEnvAndVarRefs(Map<String, Object?> payload) {
-    final rawEnv = payload['env'] as Map<String, Object?>?;
+    final rawEnv = payload['environment'] as Map<String, Object?>?;
     if (rawEnv != null) {
       final loaded = Environment.fromJson(rawEnv);
-      env.variables
+      environment.variables
         ..clear()
         ..addAll(loaded.variables);
-      env.functions
+      environment.functions
         ..clear()
         ..addAll(loaded.functions);
-      env.settings = loaded.settings;
+      environment.settings = loaded.settings;
     }
 
     final rawVarRefs = payload['varRefs'] as Map<String, Object?>?;
@@ -894,7 +911,9 @@ final class NotebookDocument {
         final cell = cellByUid(entry.value! as String);
         if (cell is MathCell && cell.value != null) {
           final v = cell.value!;
-          env.variables[entry.key] = v is ControlValue ? v.unwrapped : v;
+          environment.variables[entry.key] = v is ControlValue
+              ? v.unwrapped
+              : v;
         }
       }
     }

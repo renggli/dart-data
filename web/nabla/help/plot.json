@@ -5,146 +5,596 @@
     "description": "Renders an interactive 2D plot with zoom, pan, hover inspection, discontinuity handling, optional logarithmic axes, and automatic support bounds when given probability distributions.",
     "returns": "Interactive 2D `PlotValue`.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "any", "description": "Single expression, list of expressions, univariate distribution, or list of continuous distributions." },
-      { "name": "var", "kind": "positional", "required": false, "type": "symbol", "description": "Independent variable (inferred automatically when omitted)." },
-      { "name": "x", "kind": "named", "required": false, "type": "range", "default": "-10..10", "description": "Horizontal viewing domain `xmin..xmax` (auto-selected from quantiles for distributions if omitted)." },
-      { "name": "y", "kind": "named", "required": false, "type": "range", "description": "Optional explicit vertical range `ymin..ymax`." },
-      { "name": "title", "kind": "named", "required": false, "type": "string", "description": "Optional plot title displayed above the canvas." },
-      { "name": "ylabel", "kind": "named", "required": false, "type": "string", "description": "Optional left Y-axis label." },
-      { "name": "y2label", "kind": "named", "required": false, "type": "string", "description": "Optional right Y-axis label when secondary-axis layers are present." },
-      { "name": "height", "kind": "named", "required": false, "type": "number", "description": "Plot height in CSS pixels (clamped to 160..900)." },
-      { "name": "grid", "kind": "named", "required": false, "type": "boolean", "default": "true", "description": "Whether to draw background coordinate gridlines." },
-      { "name": "xscale", "kind": "named", "required": false, "type": "string", "default": "linear", "values": ["linear", "log"], "description": "Horizontal axis scale ('linear' or 'log')." },
-      { "name": "yscale", "kind": "named", "required": false, "type": "string", "default": "linear", "values": ["linear", "log"], "description": "Vertical axis scale ('linear' or 'log')." }
+      {
+        "name": "target",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Single expression, list of expressions, univariate distribution, or list of continuous distributions."
+      },
+      {
+        "name": "variable",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Independent variable (inferred automatically when omitted)."
+      },
+      {
+        "name": "x",
+        "kind": "named",
+        "required": false,
+        "type": "range",
+        "default": "-10..10",
+        "description": "Horizontal viewing domain `xmin..xmax` (auto-selected from quantiles for distributions if omitted)."
+      },
+      {
+        "name": "y",
+        "kind": "named",
+        "required": false,
+        "type": "range",
+        "description": "Optional explicit vertical range `ymin..ymax`."
+      },
+      {
+        "name": "title",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Optional plot title displayed above the canvas."
+      },
+      {
+        "name": "yLabel",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Optional left Y-axis label."
+      },
+      {
+        "name": "y2Label",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Optional right Y-axis label when secondary-axis layers are present."
+      },
+      {
+        "name": "height",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "description": "Plot height in CSS pixels (clamped to 160..900)."
+      },
+      {
+        "name": "grid",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "true",
+        "description": "Whether to draw background coordinate gridlines."
+      },
+      {
+        "name": "xScale",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "default": "linear",
+        "values": [
+          "linear",
+          "log"
+        ],
+        "description": "Horizontal axis scale ('linear' or 'log')."
+      },
+      {
+        "name": "yScale",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "default": "linear",
+        "values": [
+          "linear",
+          "log"
+        ],
+        "description": "Vertical axis scale ('linear' or 'log')."
+      }
     ],
     "examples": [
-      { "code": "plot(sin(x), x, x: -pi..pi)", "explanation": "Plots a single sine wave over [-pi, pi]." },
-      { "code": "plot([sin(x), cos(x)], x, x: 0..2*pi, y: -1.5..1.5, title: 'Trig')", "explanation": "Overlays multiple curves with explicit vertical limits and title." },
-      { "code": "plot(NormalDistribution(0, 1))", "explanation": "Plots a probability distribution directly with automatic support bounds." }
+      {
+        "code": "plot(sin(x), x, x: -pi..pi)",
+        "explanation": "Plots a single sine wave over [-pi, pi]."
+      },
+      {
+        "code": "plot([sin(x), cos(x)], x, x: 0..2*pi, y: -1.5..1.5, title: 'Trig')",
+        "explanation": "Overlays multiple curves with explicit vertical limits and title."
+      },
+      {
+        "code": "plot(NormalDistribution(0, 1))",
+        "explanation": "Plots a probability distribution directly with automatic support bounds."
+      }
     ],
-    "related": ["parametric", "polarplot", "plot3d", "histogram", "scatter"]
+    "related": [
+      "plotParametric",
+      "plotPolar",
+      "plot3D",
+      "histogram",
+      "scatter"
+    ]
   },
   {
-    "name": "parametric",
+    "name": "plotParametric",
     "summary": "Plots a 2D parametric curve (x(t), y(t)).",
     "description": "Samples and renders a plane curve defined by coordinate functions x(t) and y(t) over a parameter interval t0..t1.",
     "returns": "Interactive 2D parametric `PlotValue`.",
     "parameters": [
-      { "name": "xExpr", "kind": "positional", "required": true, "type": "expr", "description": "Horizontal coordinate expression x(t)." },
-      { "name": "yExpr", "kind": "positional", "required": true, "type": "expr", "description": "Vertical coordinate expression y(t)." },
-      { "name": "var", "kind": "positional", "required": false, "type": "symbol", "description": "Curve parameter variable (inferred from xExpr when omitted)." },
-      { "name": "t", "kind": "named", "required": false, "type": "range", "default": "0..6.283185307179586", "description": "Parameter range `t0..t1` (defaults to `0..2*pi`)." },
-      { "name": "title", "kind": "named", "required": false, "type": "string", "description": "Optional plot title." },
-      { "name": "height", "kind": "named", "required": false, "type": "number", "description": "Plot height in CSS pixels." },
-      { "name": "grid", "kind": "named", "required": false, "type": "boolean", "default": "true", "description": "Whether to show background gridlines." }
+      {
+        "name": "x",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Horizontal coordinate expression x(t)."
+      },
+      {
+        "name": "y",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Vertical coordinate expression y(t)."
+      },
+      {
+        "name": "variable",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Curve parameter variable (inferred from x when omitted)."
+      },
+      {
+        "name": "range",
+        "kind": "named",
+        "required": false,
+        "type": "range",
+        "default": "0..6.283185307179586",
+        "description": "Parameter range `t0..t1` (defaults to `0..2*pi`)."
+      },
+      {
+        "name": "title",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Optional plot title."
+      },
+      {
+        "name": "height",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "description": "Plot height in CSS pixels."
+      },
+      {
+        "name": "grid",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "true",
+        "description": "Whether to show background gridlines."
+      }
     ],
     "examples": [
-      { "code": "parametric(cos(t), sin(t), t, t: 0..2*pi)", "explanation": "Plots the unit circle." },
-      { "code": "parametric(sin(3*t), sin(2*t), t, t: 0..2*pi)", "explanation": "Plots a 3:2 Lissajous figure." }
+      {
+        "code": "plotParametric(cos(t), sin(t), t, range: 0..2*pi)",
+        "explanation": "Plots the unit circle."
+      },
+      {
+        "code": "plotParametric(sin(3*t), sin(2*t), t, range: 0..2*pi)",
+        "explanation": "Plots a 3:2 Lissajous figure."
+      }
     ],
-    "related": ["polarplot", "plot"]
+    "related": [
+      "plotPolar",
+      "plot"
+    ]
   },
   {
-    "name": "plot3d",
+    "name": "plot3D",
     "summary": "Plots a 3D surface z = f(x, y).",
     "description": "Renders an interactive WebGL 3D height-colored surface over a rectangular (x, y) grid with orbit/zoom camera controls.",
     "returns": "Interactive 3D surface `PlotValue`.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "any", "description": "Height expression f(x, y) or multivariate probability distribution." },
-      { "name": "xVar", "kind": "positional", "required": false, "type": "symbol", "description": "First horizontal variable (defaults to `x`)." },
-      { "name": "yVar", "kind": "positional", "required": false, "type": "symbol", "description": "Second horizontal variable (defaults to `y`)." },
-      { "name": "x", "kind": "named", "required": false, "type": "range", "default": "-3..3", "description": "Domain range along xVar." },
-      { "name": "y", "kind": "named", "required": false, "type": "range", "default": "-3..3", "description": "Domain range along yVar." },
-      { "name": "grid", "kind": "named", "required": false, "type": "integer", "default": "48", "description": "Grid resolution per axis (clamped to 12..128)." },
-      { "name": "title", "kind": "named", "required": false, "type": "string", "description": "Optional plot title." },
-      { "name": "height", "kind": "named", "required": false, "type": "number", "description": "Plot height in CSS pixels." }
+      {
+        "name": "target",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Height expression f(x, y) or multivariate probability distribution."
+      },
+      {
+        "name": "xVariable",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "First horizontal variable (defaults to `x`)."
+      },
+      {
+        "name": "yVariable",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Second horizontal variable (defaults to `y`)."
+      },
+      {
+        "name": "x",
+        "kind": "named",
+        "required": false,
+        "type": "range",
+        "default": "-3..3",
+        "description": "Domain range along xVariable."
+      },
+      {
+        "name": "y",
+        "kind": "named",
+        "required": false,
+        "type": "range",
+        "default": "-3..3",
+        "description": "Domain range along yVariable."
+      },
+      {
+        "name": "grid",
+        "kind": "named",
+        "required": false,
+        "type": "integer",
+        "default": "48",
+        "description": "Grid resolution per axis (clamped to 12..128)."
+      },
+      {
+        "name": "title",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Optional plot title."
+      },
+      {
+        "name": "height",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "description": "Plot height in CSS pixels."
+      }
     ],
     "examples": [
-      { "code": "plot3d(sin(x) * cos(y), x, y, x: -pi..pi, y: -pi..pi)", "explanation": "Plots a 3D standing wave surface." },
-      { "code": "plot3d(pdf(MultivariateNormalDistribution([0, 0], [[1, 0.5], [0.5, 1]]), [x, y]), x, y, x: -3..3, y: -3..3)", "explanation": "Plots the 3D density surface of a correlated bivariate normal distribution." }
+      {
+        "code": "plot3D(sin(x) * cos(y), x, y, x: -pi..pi, y: -pi..pi)",
+        "explanation": "Plots a 3D standing wave surface."
+      },
+      {
+        "code": "plot3D(pdf(MultivariateNormalDistribution([0, 0], [[1, 0.5], [0.5, 1]]), [x, y]), x, y, x: -3..3, y: -3..3)",
+        "explanation": "Plots the 3D density surface of a correlated bivariate normal distribution."
+      }
     ],
-    "related": ["heatmap", "plotcomplex3d", "vectorfield3d", "plot"]
+    "related": [
+      "heatmap",
+      "plotComplex3D",
+      "plotVectorField3D",
+      "plot"
+    ]
   },
   {
-    "name": "plotcomplex",
+    "name": "plotComplex",
     "summary": "Renders a 2D domain-coloring plot of a complex function f(z).",
     "description": "Visualizes complex functions by mapping phase arg(f(z)) to perceptually uniform OKLCH hue and modulus |f(z)| to lightness with optional power-of-2 modulus contour lines.",
     "returns": "Interactive 2D domain-coloring `PlotValue`.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Complex-valued expression f(z)." },
-      { "name": "var", "kind": "positional", "required": false, "type": "symbol", "description": "Complex variable name (inferred when omitted)." },
-      { "name": "re", "kind": "named", "required": false, "type": "range", "default": "-3..3", "description": "Real-axis window." },
-      { "name": "im", "kind": "named", "required": false, "type": "range", "default": "-3..3", "description": "Imaginary-axis window." },
-      { "name": "contours", "kind": "named", "required": false, "type": "boolean", "default": "true", "description": "Whether to draw power-of-2 modulus contour bands." },
-      { "name": "title", "kind": "named", "required": false, "type": "string", "description": "Optional plot title." },
-      { "name": "height", "kind": "named", "required": false, "type": "number", "description": "Plot height in CSS pixels." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Complex-valued expression f(z)."
+      },
+      {
+        "name": "variable",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Complex variable name (inferred when omitted)."
+      },
+      {
+        "name": "real",
+        "kind": "named",
+        "required": false,
+        "type": "range",
+        "default": "-3..3",
+        "description": "Real-axis window."
+      },
+      {
+        "name": "imaginary",
+        "kind": "named",
+        "required": false,
+        "type": "range",
+        "default": "-3..3",
+        "description": "Imaginary-axis window."
+      },
+      {
+        "name": "contours",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "true",
+        "description": "Whether to draw power-of-2 modulus contour bands."
+      },
+      {
+        "name": "title",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Optional plot title."
+      },
+      {
+        "name": "height",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "description": "Plot height in CSS pixels."
+      }
     ],
     "examples": [
-      { "code": "plotcomplex((z^2 - 1)/(z + 2), z, re: -3..3, im: -3..3)", "explanation": "Shows zeros at ±1 and a simple pole at -2 via phase winding." }
+      {
+        "code": "plotComplex((z^2 - 1)/(z + 2), z, real: -3..3, imaginary: -3..3)",
+        "explanation": "Shows zeros at ±1 and a simple pole at -2 via phase winding."
+      }
     ],
-    "related": ["plotcomplex3d", "arg", "abs"]
+    "related": [
+      "plotComplex3D",
+      "arg",
+      "abs"
+    ]
   },
   {
-    "name": "plotcomplex3d",
+    "name": "plotComplex3D",
     "summary": "Renders a 3D analytic landscape of |f(z)| colored by arg(f(z)).",
     "description": "Plots the modulus surface |f(z)| in 3D WebGL while coloring each point by its complex phase angle arg(f(z)) so zeros become valleys and poles rise as colored chimneys.",
     "returns": "Interactive 3D complex landscape `PlotValue`.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Complex-valued expression f(z)." },
-      { "name": "var", "kind": "positional", "required": false, "type": "symbol", "description": "Complex variable name (inferred when omitted)." },
-      { "name": "re", "kind": "named", "required": false, "type": "range", "default": "-3..3", "description": "Real-axis domain." },
-      { "name": "im", "kind": "named", "required": false, "type": "range", "default": "-3..3", "description": "Imaginary-axis domain." },
-      { "name": "grid", "kind": "named", "required": false, "type": "integer", "default": "64", "description": "Grid resolution per axis (clamped to 12..128)." },
-      { "name": "title", "kind": "named", "required": false, "type": "string", "description": "Optional plot title." },
-      { "name": "height", "kind": "named", "required": false, "type": "number", "description": "Plot height in CSS pixels." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Complex-valued expression f(z)."
+      },
+      {
+        "name": "variable",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Complex variable name (inferred when omitted)."
+      },
+      {
+        "name": "real",
+        "kind": "named",
+        "required": false,
+        "type": "range",
+        "default": "-3..3",
+        "description": "Real-axis domain."
+      },
+      {
+        "name": "imaginary",
+        "kind": "named",
+        "required": false,
+        "type": "range",
+        "default": "-3..3",
+        "description": "Imaginary-axis domain."
+      },
+      {
+        "name": "grid",
+        "kind": "named",
+        "required": false,
+        "type": "integer",
+        "default": "64",
+        "description": "Grid resolution per axis (clamped to 12..128)."
+      },
+      {
+        "name": "title",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Optional plot title."
+      },
+      {
+        "name": "height",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "description": "Plot height in CSS pixels."
+      }
     ],
     "examples": [
-      { "code": "plotcomplex3d(1/(z^2 + 1), z, re: -2..2, im: -2..2)", "explanation": "Visualizes conjugate poles at z = ±i as twin phase-colored peaks." }
+      {
+        "code": "plotComplex3D(1/(z^2 + 1), z, real: -2..2, imaginary: -2..2)",
+        "explanation": "Visualizes conjugate poles at z = ±i as twin phase-colored peaks."
+      }
     ],
-    "related": ["plotcomplex", "plot3d"]
+    "related": [
+      "plotComplex",
+      "plot3D"
+    ]
   },
   {
-    "name": "ode",
-    "summary": "Numerically solves and plots dy/dt = rhs(t, y) over t: t0..t1 from y(t0) = y0.",
+    "name": "plotOde",
+    "summary": "Numerically solves and plots dy/dt = expression(t, y) over range: t0..t1 from y(t0) = initialValue.",
     "description": "Integrates a scalar first-order ODE initial value problem using Dormand-Prince RK45, classical RK4, implicit BDF2, or stiff 5th-order Radau5 with dense output and renders the trajectory.",
     "returns": "Interactive 2D ODE trajectory `PlotValue`.",
     "parameters": [
-      { "name": "rhs", "kind": "positional", "required": true, "type": "expr", "description": "Right-hand side expression f(t, y) (or equation `dy/dt = f(t, y)`)." },
-      { "name": "yVar", "kind": "positional", "required": false, "type": "symbol", "description": "Dependent state variable name (defaults to `y`)." },
-      { "name": "tVar", "kind": "positional", "required": false, "type": "symbol", "description": "Independent time variable name (defaults to `t`)." },
-      { "name": "y0", "kind": "named", "required": false, "type": "number", "default": "1", "description": "Initial condition y(t0)." },
-      { "name": "t", "kind": "named", "required": false, "type": "range", "default": "0..10", "description": "Integration time span `t0..t1`." },
-      { "name": "method", "kind": "named", "required": false, "type": "string", "default": "dormandPrince45", "values": ["dormandPrince45", "rk4", "bdf2", "radau5"], "description": "Numerical ODE integration method ('radau5' or 'bdf2' for stiff systems)." },
-      { "name": "title", "kind": "named", "required": false, "type": "string", "description": "Optional plot title." },
-      { "name": "height", "kind": "named", "required": false, "type": "number", "description": "Plot height in CSS pixels." },
-      { "name": "grid", "kind": "named", "required": false, "type": "boolean", "default": "true", "description": "Whether to show background gridlines." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Right-hand side expression f(t, y) (or equation `dy/dt = f(t, y)`)."
+      },
+      {
+        "name": "dependent",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Dependent state variable name (defaults to `y`)."
+      },
+      {
+        "name": "independent",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Independent time variable name (defaults to `t`)."
+      },
+      {
+        "name": "initialValue",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "default": "1",
+        "description": "Initial condition y(t0)."
+      },
+      {
+        "name": "range",
+        "kind": "named",
+        "required": false,
+        "type": "range",
+        "default": "0..10",
+        "description": "Integration time span `t0..t1`."
+      },
+      {
+        "name": "method",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "default": "dormandPrince45",
+        "values": [
+          "dormandPrince45",
+          "rk4",
+          "bdf2",
+          "radau5"
+        ],
+        "description": "Numerical ODE integration method ('radau5' or 'bdf2' for stiff systems)."
+      },
+      {
+        "name": "title",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Optional plot title."
+      },
+      {
+        "name": "height",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "description": "Plot height in CSS pixels."
+      },
+      {
+        "name": "grid",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "true",
+        "description": "Whether to show background gridlines."
+      }
     ],
     "examples": [
-      { "code": "ode(-y, y, t, y0: 1, t: 0..5)", "explanation": "Integrates exponential decay dy/dt = -y from y(0) = 1." },
-      { "code": "ode(-20 * (y - cos(t)), y, t, y0: 0, t: 0..6, method: 'radau5')", "explanation": "Solves a stiff relaxation equation using implicit Radau5." }
+      {
+        "code": "plotOde(-y, y, t, initialValue: 1, range: 0..5)",
+        "explanation": "Integrates exponential decay dy/dt = -y from y(0) = 1."
+      },
+      {
+        "code": "plotOde(-20 * (y - cos(t)), y, t, initialValue: 0, range: 0..6, method: 'radau5')",
+        "explanation": "Solves a stiff relaxation equation using implicit Radau5."
+      }
     ],
-    "related": ["dsolve", "D", "vectorfield"]
+    "related": [
+      "solveOde",
+      "D",
+      "plotVectorField"
+    ]
   },
   {
-    "name": "vectorfield",
-    "summary": "Plots a 2D vector field (u(x, y), v(x, y)).",
+    "name": "plotVectorField",
+    "summary": "Plots a 2D vector field (vx(x, y), vy(x, y)).",
     "description": "Evaluates a 2D vector field on a uniform grid and renders magnitude-colored directional arrows.",
     "returns": "Interactive 2D vector field `PlotValue`.",
     "parameters": [
-      { "name": "uExpr", "kind": "positional", "required": true, "type": "expr", "description": "Horizontal vector component u(x, y)." },
-      { "name": "vExpr", "kind": "positional", "required": true, "type": "expr", "description": "Vertical vector component v(x, y)." },
-      { "name": "xVar", "kind": "positional", "required": false, "type": "symbol", "description": "Horizontal coordinate variable (defaults to `x`)." },
-      { "name": "yVar", "kind": "positional", "required": false, "type": "symbol", "description": "Vertical coordinate variable (defaults to `y`)." },
-      { "name": "x", "kind": "named", "required": false, "type": "range", "default": "-3..3", "description": "Horizontal domain range." },
-      { "name": "y", "kind": "named", "required": false, "type": "range", "default": "-3..3", "description": "Vertical domain range." },
-      { "name": "grid", "kind": "named", "required": false, "type": "integer", "default": "18", "description": "Arrows per axis (clamped to 4..32)." },
-      { "name": "title", "kind": "named", "required": false, "type": "string", "description": "Optional plot title." },
-      { "name": "height", "kind": "named", "required": false, "type": "number", "description": "Plot height in CSS pixels." }
+      {
+        "name": "vx",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Horizontal vector component vx(x, y)."
+      },
+      {
+        "name": "vy",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Vertical vector component vy(x, y)."
+      },
+      {
+        "name": "xVariable",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Horizontal coordinate variable (defaults to `x`)."
+      },
+      {
+        "name": "yVariable",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Vertical coordinate variable (defaults to `y`)."
+      },
+      {
+        "name": "x",
+        "kind": "named",
+        "required": false,
+        "type": "range",
+        "default": "-3..3",
+        "description": "Horizontal domain range."
+      },
+      {
+        "name": "y",
+        "kind": "named",
+        "required": false,
+        "type": "range",
+        "default": "-3..3",
+        "description": "Vertical domain range."
+      },
+      {
+        "name": "grid",
+        "kind": "named",
+        "required": false,
+        "type": "integer",
+        "default": "18",
+        "description": "Arrows per axis (clamped to 4..32)."
+      },
+      {
+        "name": "title",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Optional plot title."
+      },
+      {
+        "name": "height",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "description": "Plot height in CSS pixels."
+      }
     ],
     "examples": [
-      { "code": "vectorfield(-y, x, x, y, x: -3..3, y: -3..3)", "explanation": "Plots a counterclockwise rotational flow field." }
+      {
+        "code": "plotVectorField(-y, x, x, y, x: -3..3, y: -3..3)",
+        "explanation": "Plots a counterclockwise rotational flow field."
+      }
     ],
-    "related": ["vectorfield3d", "gradient", "divergence", "curl"]
+    "related": [
+      "plotVectorField3D",
+      "gradient",
+      "divergence",
+      "curl"
+    ]
   },
   {
     "name": "heatmap",
@@ -152,80 +602,326 @@
     "description": "Maps scalar field values over a 2D (x, y) grid to a continuous perceptually uniform color scale.",
     "returns": "Interactive 2D heatmap `PlotValue`.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "any", "description": "Scalar field expression f(x, y) or multivariate probability distribution." },
-      { "name": "xVar", "kind": "positional", "required": false, "type": "symbol", "description": "Horizontal coordinate variable (defaults to `x`)." },
-      { "name": "yVar", "kind": "positional", "required": false, "type": "symbol", "description": "Vertical coordinate variable (defaults to `y`)." },
-      { "name": "x", "kind": "named", "required": false, "type": "range", "default": "-3..3", "description": "Horizontal domain range." },
-      { "name": "y", "kind": "named", "required": false, "type": "range", "default": "-3..3", "description": "Vertical domain range." },
-      { "name": "grid", "kind": "named", "required": false, "type": "integer", "default": "64", "description": "Sampling resolution per axis (clamped to 16..200)." },
-      { "name": "title", "kind": "named", "required": false, "type": "string", "description": "Optional plot title." },
-      { "name": "height", "kind": "named", "required": false, "type": "number", "description": "Plot height in CSS pixels." }
+      {
+        "name": "target",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Scalar field expression f(x, y) or multivariate probability distribution."
+      },
+      {
+        "name": "xVariable",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Horizontal coordinate variable (defaults to `x`)."
+      },
+      {
+        "name": "yVariable",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Vertical coordinate variable (defaults to `y`)."
+      },
+      {
+        "name": "x",
+        "kind": "named",
+        "required": false,
+        "type": "range",
+        "default": "-3..3",
+        "description": "Horizontal domain range."
+      },
+      {
+        "name": "y",
+        "kind": "named",
+        "required": false,
+        "type": "range",
+        "default": "-3..3",
+        "description": "Vertical domain range."
+      },
+      {
+        "name": "grid",
+        "kind": "named",
+        "required": false,
+        "type": "integer",
+        "default": "64",
+        "description": "Sampling resolution per axis (clamped to 16..200)."
+      },
+      {
+        "name": "title",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Optional plot title."
+      },
+      {
+        "name": "height",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "description": "Plot height in CSS pixels."
+      }
     ],
     "examples": [
-      { "code": "heatmap(sin(x)*cos(y), x, y, x: -pi..pi, y: -pi..pi)", "explanation": "Plots a top-down color map of sin(x)*cos(y)." }
+      {
+        "code": "heatmap(sin(x)*cos(y), x, y, x: -pi..pi, y: -pi..pi)",
+        "explanation": "Plots a top-down color map of sin(x)*cos(y)."
+      }
     ],
-    "related": ["plot3d", "vectorfield", "gradient"]
+    "related": [
+      "plot3D",
+      "plotVectorField",
+      "gradient"
+    ]
   },
   {
-    "name": "vectorfield3d",
+    "name": "plotVectorField3D",
     "summary": "Plots a 3D vector field (vx, vy, vz).",
     "description": "Renders a 3D lattice of directional arrows in WebGL colored by vector magnitude.",
     "returns": "Interactive 3D vector field `PlotValue`.",
     "parameters": [
-      { "name": "vxExpr", "kind": "positional", "required": true, "type": "expr", "description": "x-component of the vector field." },
-      { "name": "vyExpr", "kind": "positional", "required": true, "type": "expr", "description": "y-component of the vector field." },
-      { "name": "vzExpr", "kind": "positional", "required": true, "type": "expr", "description": "z-component of the vector field." },
-      { "name": "xVar", "kind": "positional", "required": false, "type": "symbol", "description": "First coordinate variable (defaults to `x`)." },
-      { "name": "yVar", "kind": "positional", "required": false, "type": "symbol", "description": "Second coordinate variable (defaults to `y`)." },
-      { "name": "zVar", "kind": "positional", "required": false, "type": "symbol", "description": "Third coordinate variable (defaults to `z`)." },
-      { "name": "x", "kind": "named", "required": false, "type": "range", "default": "-2..2", "description": "x-axis domain." },
-      { "name": "y", "kind": "named", "required": false, "type": "range", "default": "-2..2", "description": "y-axis domain." },
-      { "name": "z", "kind": "named", "required": false, "type": "range", "default": "-2..2", "description": "z-axis domain." },
-      { "name": "grid", "kind": "named", "required": false, "type": "integer", "default": "6", "description": "Grid samples per axis (clamped to 3..10)." },
-      { "name": "title", "kind": "named", "required": false, "type": "string", "description": "Optional plot title." },
-      { "name": "height", "kind": "named", "required": false, "type": "number", "description": "Plot height in CSS pixels." }
+      {
+        "name": "vx",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "x-component of the vector field."
+      },
+      {
+        "name": "vy",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "y-component of the vector field."
+      },
+      {
+        "name": "vz",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "z-component of the vector field."
+      },
+      {
+        "name": "xVariable",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "First coordinate variable (defaults to `x`)."
+      },
+      {
+        "name": "yVariable",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Second coordinate variable (defaults to `y`)."
+      },
+      {
+        "name": "zVariable",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Third coordinate variable (defaults to `z`)."
+      },
+      {
+        "name": "x",
+        "kind": "named",
+        "required": false,
+        "type": "range",
+        "default": "-2..2",
+        "description": "x-axis domain."
+      },
+      {
+        "name": "y",
+        "kind": "named",
+        "required": false,
+        "type": "range",
+        "default": "-2..2",
+        "description": "y-axis domain."
+      },
+      {
+        "name": "z",
+        "kind": "named",
+        "required": false,
+        "type": "range",
+        "default": "-2..2",
+        "description": "z-axis domain."
+      },
+      {
+        "name": "grid",
+        "kind": "named",
+        "required": false,
+        "type": "integer",
+        "default": "6",
+        "description": "Grid samples per axis (clamped to 3..10)."
+      },
+      {
+        "name": "title",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Optional plot title."
+      },
+      {
+        "name": "height",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "description": "Plot height in CSS pixels."
+      }
     ],
     "examples": [
-      { "code": "vectorfield3d(-y, x, z, x, y, z, x: -2..2, y: -2..2, z: -2..2)", "explanation": "Plots a 3D helical upward swirling field." }
+      {
+        "code": "plotVectorField3D(-y, x, z, x, y, z, x: -2..2, y: -2..2, z: -2..2)",
+        "explanation": "Plots a 3D helical upward swirling field."
+      }
     ],
-    "related": ["vectorfield", "curl", "divergence"]
+    "related": [
+      "plotVectorField",
+      "curl",
+      "divergence"
+    ]
   },
   {
-    "name": "polarplot",
+    "name": "plotPolar",
     "summary": "Plots a polar curve r = f(theta).",
     "description": "Converts the polar equation r = f(theta) to Cartesian parametric form (r*cos(theta), r*sin(theta)) and renders it interactively.",
     "returns": "Interactive 2D parametric `PlotValue`.",
     "parameters": [
-      { "name": "rExpr", "kind": "positional", "required": true, "type": "expr", "description": "Radial expression r(theta)." },
-      { "name": "var", "kind": "positional", "required": false, "type": "symbol", "description": "Angle variable (inferred from rExpr when omitted)." },
-      { "name": "t", "kind": "named", "required": false, "type": "range", "default": "0..6.283185307179586", "description": "Angle range `theta0..theta1` (defaults to `0..2*pi`)." },
-      { "name": "title", "kind": "named", "required": false, "type": "string", "description": "Optional plot title." },
-      { "name": "height", "kind": "named", "required": false, "type": "number", "description": "Plot height in CSS pixels." },
-      { "name": "grid", "kind": "named", "required": false, "type": "boolean", "default": "true", "description": "Whether to show background gridlines." }
+      {
+        "name": "radius",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Radial expression r(theta)."
+      },
+      {
+        "name": "variable",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Angle variable (inferred from radius when omitted)."
+      },
+      {
+        "name": "range",
+        "kind": "named",
+        "required": false,
+        "type": "range",
+        "default": "0..6.283185307179586",
+        "description": "Angle range `theta0..theta1` (defaults to `0..2*pi`)."
+      },
+      {
+        "name": "title",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Optional plot title."
+      },
+      {
+        "name": "height",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "description": "Plot height in CSS pixels."
+      },
+      {
+        "name": "grid",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "true",
+        "description": "Whether to show background gridlines."
+      }
     ],
     "examples": [
-      { "code": "polarplot(1 + cos(theta), theta, t: 0..2*pi)", "explanation": "Plots a cardioid curve over one full revolution." }
+      {
+        "code": "plotPolar(1 + cos(theta), theta, range: 0..2*pi)",
+        "explanation": "Plots a cardioid curve over one full revolution."
+      }
     ],
-    "related": ["parametric", "plot"]
+    "related": [
+      "plotParametric",
+      "plot"
+    ]
   },
   {
     "name": "scatter",
-    "summary": "Plots a 2D scatter plot of (xs[i], ys[i]) points.",
+    "summary": "Plots a 2D scatter plot of (x[i], y[i]) points.",
     "description": "Displays discrete paired numerical observations as markers with optional logarithmic horizontal or vertical axes.",
     "returns": "Interactive 2D scatter `PlotValue`.",
     "parameters": [
-      { "name": "xs", "kind": "positional", "required": true, "type": "any", "description": "Numeric vector of x-coordinates, or a list/matrix of 2D point vectors when `ys` is omitted." },
-      { "name": "ys", "kind": "positional", "required": false, "type": "any", "description": "Optional numeric vector of y-coordinates matching length of xs." },
-      { "name": "title", "kind": "named", "required": false, "type": "string", "description": "Optional plot title." },
-      { "name": "height", "kind": "named", "required": false, "type": "number", "description": "Plot height in CSS pixels." },
-      { "name": "grid", "kind": "named", "required": false, "type": "boolean", "default": "true", "description": "Whether to show background gridlines." },
-      { "name": "xscale", "kind": "named", "required": false, "type": "string", "default": "linear", "values": ["linear", "log"], "description": "Horizontal axis scale ('linear' or 'log')." },
-      { "name": "yscale", "kind": "named", "required": false, "type": "string", "default": "linear", "values": ["linear", "log"], "description": "Vertical axis scale ('linear' or 'log')." }
+      {
+        "name": "x",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Numeric vector of x-coordinates, or a list/matrix of 2D point vectors when `y` is omitted."
+      },
+      {
+        "name": "y",
+        "kind": "positional",
+        "required": false,
+        "type": "any",
+        "description": "Optional numeric vector of y-coordinates matching the length of x."
+      },
+      {
+        "name": "title",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Optional plot title."
+      },
+      {
+        "name": "height",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "description": "Plot height in CSS pixels."
+      },
+      {
+        "name": "grid",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "true",
+        "description": "Whether to show background gridlines."
+      },
+      {
+        "name": "xScale",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "default": "linear",
+        "values": [
+          "linear",
+          "log"
+        ],
+        "description": "Horizontal axis scale ('linear' or 'log')."
+      },
+      {
+        "name": "yScale",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "default": "linear",
+        "values": [
+          "linear",
+          "log"
+        ],
+        "description": "Vertical axis scale ('linear' or 'log')."
+      }
     ],
     "examples": [
-      { "code": "scatter([1, 2, 3, 4], [1, 4, 9, 16])", "explanation": "Plots four quadratic sample pairs." }
+      {
+        "code": "scatter([1, 2, 3, 4], [1, 4, 9, 16])",
+        "explanation": "Plots four quadratic sample pairs."
+      }
     ],
-    "related": ["histogram", "plot", "corr", "ols"]
+    "related": [
+      "histogram",
+      "plot",
+      "correlation",
+      "linearRegression"
+    ]
   },
   {
     "name": "histogram",
@@ -233,91 +929,360 @@
     "description": "Bins numerical observations into equal-width intervals and displays empirical counts, pairing directly with sample(...) outputs.",
     "returns": "Interactive 2D histogram `PlotValue`.",
     "parameters": [
-      { "name": "data", "kind": "positional", "required": true, "type": "any", "description": "Non-empty numeric vector or list of observations." },
-      { "name": "bins", "kind": "named", "required": false, "type": "integer", "default": "15", "description": "Number of histogram bins (clamped to 1..200)." },
-      { "name": "density", "kind": "named", "required": false, "type": "boolean", "default": "false", "description": "When `true`, normalizes bar heights to a probability density (total area = 1)." },
-      { "name": "title", "kind": "named", "required": false, "type": "string", "description": "Optional plot title." },
-      { "name": "height", "kind": "named", "required": false, "type": "number", "description": "Plot height in CSS pixels." },
-      { "name": "grid", "kind": "named", "required": false, "type": "boolean", "default": "true", "description": "Whether to show background gridlines." }
+      {
+        "name": "data",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Non-empty numeric vector or list of observations."
+      },
+      {
+        "name": "bins",
+        "kind": "named",
+        "required": false,
+        "type": "integer",
+        "default": "15",
+        "description": "Number of histogram bins (clamped to 1..200)."
+      },
+      {
+        "name": "density",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "false",
+        "description": "When `true`, normalizes bar heights to a probability density (total area = 1)."
+      },
+      {
+        "name": "title",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Optional plot title."
+      },
+      {
+        "name": "height",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "description": "Plot height in CSS pixels."
+      },
+      {
+        "name": "grid",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "true",
+        "description": "Whether to show background gridlines."
+      }
     ],
     "examples": [
-      { "code": "histogram([1, 2, 2, 3, 3, 3, 4, 5], bins: 5)", "explanation": "Plots a 5-bin frequency histogram." },
-      { "code": "histogram(sample(NormalDistribution(0, 1), 200, seed: 42), bins: 15, density: true)", "explanation": "Visualizes 200 random draws normalized as an empirical density." }
+      {
+        "code": "histogram([1, 2, 2, 3, 3, 3, 4, 5], bins: 5)",
+        "explanation": "Plots a 5-bin frequency histogram."
+      },
+      {
+        "code": "histogram(sample(NormalDistribution(0, 1), 200, seed: 42), bins: 15, density: true)",
+        "explanation": "Visualizes 200 random draws normalized as an empirical density."
+      }
     ],
-    "related": ["scatter", "sample", "plot", "layer", "mean"]
+    "related": [
+      "scatter",
+      "sample",
+      "plot",
+      "layer",
+      "mean"
+    ]
   },
   {
     "name": "layer",
     "summary": "Creates a composable 2D plot layer for multi-layer plot([...]) visualizations.",
-    "description": "Configures styling, rendering mode (`continuous`, `step`, `stem`, `histogram`, `scatter`), area fill, dashed line, right secondary axis (`axis: 'right'`), distribution curve selector (`pdf`, `cdf`, `survival`, `logpdf`, `hazard`), and initial legend visibility (`visible: false`).",
+    "description": "Configures styling, rendering mode (`continuous`, `step`, `stem`, `histogram`, `scatter`), area fill, dashed line, right secondary axis (`axis: 'right'`), distribution curve selector (`pdf`, `cdf`, `survival`, `logPdf`, `hazard`), and initial legend visibility (`visible: false`).",
     "returns": "Composable `PlotLayerValue`.",
     "parameters": [
-      { "name": "target", "kind": "positional", "required": true, "type": "any", "description": "Expression, univariate distribution, or numeric sample vector." },
-      { "name": "label", "kind": "named", "required": false, "type": "string", "description": "Legend label for this layer." },
-      { "name": "color", "kind": "named", "required": false, "type": "string", "description": "Optional CSS color override." },
-      { "name": "mode", "kind": "named", "required": false, "type": "string", "values": ["continuous", "step", "stem", "histogram", "scatter"], "description": "Rendering style override." },
-      { "name": "curve", "kind": "named", "required": false, "type": "string", "default": "pdf", "values": ["pdf", "cdf", "survival", "logpdf", "hazard"], "description": "Distribution function to plot when `target` is a distribution." },
-      { "name": "dashed", "kind": "named", "required": false, "type": "boolean", "default": "false", "description": "Render curve with a dashed stroke." },
-      { "name": "fill", "kind": "named", "required": false, "type": "boolean", "default": "false", "description": "Fill area between the curve and zero baseline." },
-      { "name": "fillOpacity", "kind": "named", "required": false, "type": "number", "default": "0.2", "description": "Opacity of the shaded area fill in 0..1." },
-      { "name": "axis", "kind": "named", "required": false, "type": "string", "default": "left", "values": ["left", "right"], "description": "Vertical axis binding (`'left'` or `'right'`)." },
-      { "name": "visible", "kind": "named", "required": false, "type": "boolean", "default": "true", "description": "Initial legend toggle visibility." },
-      { "name": "width", "kind": "named", "required": false, "type": "number", "default": "2.0", "description": "Stroke width in pixels." },
-      { "name": "bins", "kind": "named", "required": false, "type": "integer", "default": "20", "description": "Bin count when `target` is a sample vector." },
-      { "name": "density", "kind": "named", "required": false, "type": "boolean", "default": "true", "description": "Normalize histogram layers to density when `true`." }
+      {
+        "name": "target",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Expression, univariate distribution, or numeric sample vector."
+      },
+      {
+        "name": "label",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Legend label for this layer."
+      },
+      {
+        "name": "color",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Optional CSS color override."
+      },
+      {
+        "name": "mode",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "values": [
+          "continuous",
+          "step",
+          "stem",
+          "histogram",
+          "scatter"
+        ],
+        "description": "Rendering style override."
+      },
+      {
+        "name": "curve",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "default": "pdf",
+        "values": [
+          "pdf",
+          "cdf",
+          "survival",
+          "logPdf",
+          "hazard"
+        ],
+        "description": "Distribution function to plot when `target` is a distribution."
+      },
+      {
+        "name": "dashed",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "false",
+        "description": "Render curve with a dashed stroke."
+      },
+      {
+        "name": "fill",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "false",
+        "description": "Fill area between the curve and zero baseline."
+      },
+      {
+        "name": "fillOpacity",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "default": "0.2",
+        "description": "Opacity of the shaded area fill in 0..1."
+      },
+      {
+        "name": "axis",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "default": "left",
+        "values": [
+          "left",
+          "right"
+        ],
+        "description": "Vertical axis binding (`'left'` or `'right'`)."
+      },
+      {
+        "name": "visible",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "true",
+        "description": "Initial legend toggle visibility."
+      },
+      {
+        "name": "width",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "default": "2.0",
+        "description": "Stroke width in pixels."
+      },
+      {
+        "name": "bins",
+        "kind": "named",
+        "required": false,
+        "type": "integer",
+        "default": "20",
+        "description": "Bin count when `target` is a sample vector."
+      },
+      {
+        "name": "density",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "true",
+        "description": "Normalize histogram layers to density when `true`."
+      }
     ],
     "examples": [
-      { "code": "plot([layer(NormalDistribution(0, 1), label: 'PDF', fill: true), layer(NormalDistribution(0, 1), curve: 'cdf', label: 'CDF', axis: 'right', dashed: true)])", "explanation": "Overlays a shaded Gaussian PDF on the left axis and its CDF on the right axis." }
+      {
+        "code": "plot([layer(NormalDistribution(0, 1), label: 'PDF', fill: true), layer(NormalDistribution(0, 1), curve: 'cdf', label: 'CDF', axis: 'right', dashed: true)])",
+        "explanation": "Overlays a shaded Gaussian PDF on the left axis and its CDF on the right axis."
+      }
     ],
-    "related": ["plot", "markers", "vline", "hline"]
+    "related": [
+      "plot",
+      "markers",
+      "verticalLine",
+      "horizontalLine"
+    ]
   },
   {
     "name": "markers",
     "summary": "Creates an annotated point-marker layer for multi-layer plot([...]) visualizations.",
-    "description": "Displays highlighted point markers from `[[x, y], ...]` pairs, `(xs, ys)` vectors, root lists `[x1, x2, ...]`, or `extrema(...)` outputs.",
+    "description": "Displays highlighted point markers from `[[x, y], ...]` pairs, `(points, y)` vectors, root lists `[x1, x2, ...]`, or `extrema(...)` outputs.",
     "returns": "Composable `PlotLayerValue`.",
     "parameters": [
-      { "name": "points", "kind": "positional", "required": true, "type": "any", "description": "List of `[x, y]` pairs, `extrema(...)` triples, 1D root list, or x-vector." },
-      { "name": "ys", "kind": "positional", "required": false, "type": "any", "description": "Optional y-coordinate vector when `points` is an x-vector." },
-      { "name": "label", "kind": "named", "required": false, "type": "string", "description": "Legend label for the marker set." },
-      { "name": "color", "kind": "named", "required": false, "type": "string", "description": "Optional CSS color override." },
-      { "name": "visible", "kind": "named", "required": false, "type": "boolean", "default": "true", "description": "Initial legend toggle visibility." }
+      {
+        "name": "points",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "List of `[x, y]` pairs, `extrema(...)` triples, 1D root list, or x-vector."
+      },
+      {
+        "name": "y",
+        "kind": "positional",
+        "required": false,
+        "type": "any",
+        "description": "Optional y-coordinate vector when `points` is an x-vector."
+      },
+      {
+        "name": "label",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Legend label for the marker set."
+      },
+      {
+        "name": "color",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Optional CSS color override."
+      },
+      {
+        "name": "visible",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "true",
+        "description": "Initial legend toggle visibility."
+      }
     ],
     "examples": [
-      { "code": "plot([x^2 - 1, markers([[-1, 0], [1, 0]], label: 'Roots')], x, x: -3..3)", "explanation": "Highlights the roots of x^2 - 1 on the curve." }
+      {
+        "code": "plot([x^2 - 1, markers([[-1, 0], [1, 0]], label: 'Roots')], x, x: -3..3)",
+        "explanation": "Highlights the roots of x^2 - 1 on the curve."
+      }
     ],
-    "related": ["plot", "layer", "extrema", "vline"]
+    "related": [
+      "plot",
+      "layer",
+      "extrema",
+      "verticalLine"
+    ]
   },
   {
-    "name": "vline",
+    "name": "verticalLine",
     "summary": "Creates a vertical reference line x = value for multi-layer plot([...]) visualizations.",
     "description": "Draws a vertical dashed or solid reference line with an optional label (such as a distribution mean, median, or evaluation point x₀).",
     "returns": "Composable `PlotLayerValue`.",
     "parameters": [
-      { "name": "x", "kind": "positional", "required": true, "type": "any", "description": "Horizontal coordinate value." },
-      { "name": "label", "kind": "named", "required": false, "type": "string", "description": "Optional label drawn beside the line." },
-      { "name": "color", "kind": "named", "required": false, "type": "string", "description": "Optional CSS stroke color." },
-      { "name": "dashed", "kind": "named", "required": false, "type": "boolean", "default": "true", "description": "Whether the reference line is dashed." }
+      {
+        "name": "x",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Horizontal coordinate value."
+      },
+      {
+        "name": "label",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Optional label drawn beside the line."
+      },
+      {
+        "name": "color",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Optional CSS stroke color."
+      },
+      {
+        "name": "dashed",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "true",
+        "description": "Whether the reference line is dashed."
+      }
     ],
     "examples": [
-      { "code": "plot([sin(x), vline(pi/2, label: 'π/2')], x, x: 0..pi)", "explanation": "Marks the peak of sin(x) at x = π/2." }
+      {
+        "code": "plot([sin(x), verticalLine(pi/2, label: 'π/2')], x, x: 0..pi)",
+        "explanation": "Marks the peak of sin(x) at x = π/2."
+      }
     ],
-    "related": ["hline", "plot", "layer", "markers"]
+    "related": [
+      "horizontalLine",
+      "plot",
+      "layer",
+      "markers"
+    ]
   },
   {
-    "name": "hline",
+    "name": "horizontalLine",
     "summary": "Creates a horizontal reference line y = value for multi-layer plot([...]) visualizations.",
     "description": "Draws a horizontal dashed or solid reference line with an optional label.",
     "returns": "Composable `PlotLayerValue`.",
     "parameters": [
-      { "name": "y", "kind": "positional", "required": true, "type": "any", "description": "Vertical coordinate value." },
-      { "name": "label", "kind": "named", "required": false, "type": "string", "description": "Optional label drawn beside the line." },
-      { "name": "color", "kind": "named", "required": false, "type": "string", "description": "Optional CSS stroke color." },
-      { "name": "dashed", "kind": "named", "required": false, "type": "boolean", "default": "true", "description": "Whether the reference line is dashed." }
+      {
+        "name": "y",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Vertical coordinate value."
+      },
+      {
+        "name": "label",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Optional label drawn beside the line."
+      },
+      {
+        "name": "color",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Optional CSS stroke color."
+      },
+      {
+        "name": "dashed",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "true",
+        "description": "Whether the reference line is dashed."
+      }
     ],
     "examples": [
-      { "code": "plot([exp(-x), hline(0.5, label: 'half')], x, x: 0..4)", "explanation": "Marks the y = 0.5 threshold on an exponential decay curve." }
+      {
+        "code": "plot([exp(-x), horizontalLine(0.5, label: 'half')], x, x: 0..4)",
+        "explanation": "Marks the y = 0.5 threshold on an exponential decay curve."
+      }
     ],
-    "related": ["vline", "plot", "layer", "markers"]
+    "related": [
+      "verticalLine",
+      "plot",
+      "layer",
+      "markers"
+    ]
   }
 ]

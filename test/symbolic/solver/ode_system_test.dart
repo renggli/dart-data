@@ -178,6 +178,172 @@ void main() {
         [const Variable('t')],
       ], type: exprDataType);
       check(() => timeDep.expm('t')).throws<ArgumentError>();
+
+      // Empty 0x0 matrix expm and matrix ODE system.
+      final emptyMat = Matrix<Expr>.filled(
+        0,
+        0,
+        IntegerNumber.zero,
+        type: exprDataType,
+      );
+      check(emptyMat.expm('t').rowCount).equals(0);
+      check(emptyMat.solveOdeSystem(independent: 't').length).equals(0);
+
+      // Non-square, forcing mismatch, initialValues mismatch on solveOdeSystem.
+      check(() => nonSquare.solveOdeSystem(independent: 't'))
+          .throws<ArgumentError>();
+      final mat2 = Matrix<Expr>.identity(2, type: exprDataType);
+      check(
+        () => mat2.solveOdeSystem(
+          independent: 't',
+          forcing: Vector<Expr>.fromList([
+            IntegerNumber.one,
+          ], type: exprDataType),
+        ),
+      ).throws<ArgumentError>();
+      check(
+        () => mat2.solveOdeSystem(
+          independent: 't',
+          initialValues: Vector<Expr>.fromList([
+            IntegerNumber.one,
+          ], type: exprDataType),
+        ),
+      ).throws<ArgumentError>();
+    });
+
+    test(
+      'computes expm for complex matrix and 3x3 mixed-multiplicity matrix',
+      () {
+        // Complex matrix triggers expandEuler = false branch.
+        final cMat = Matrix<Expr>.fromRows([
+          [ComplexNumber.i, IntegerNumber.zero],
+          [IntegerNumber.zero, IntegerNumber.zero],
+        ], type: exprDataType);
+        final cExp = cMat.expm('t');
+        check(cExp.getUnchecked(0, 0).simplify())
+            .equals(Expr.parse('e^(i * t)').simplify());
+        check(cExp.getUnchecked(1, 1).simplify()).equals(IntegerNumber.one);
+
+        // 3x3 upper triangular with eigenvalues [1, 2, 1] merges Putzer terms.
+        final tri = Matrix<Expr>.fromRows([
+          [IntegerNumber.one, IntegerNumber.one, IntegerNumber.zero],
+          [IntegerNumber.zero, IntegerNumber.two, IntegerNumber.one],
+          [IntegerNumber.zero, IntegerNumber.zero, IntegerNumber.one],
+        ], type: exprDataType);
+        final triExp = tri.expm('t');
+        // Verify d/dt exp(A*t) == A * exp(A*t) at t = 0.3.
+        for (var r = 0; r < 3; r++) {
+          for (var c = 0; c < 3; c++) {
+            final lhs = triExp.getUnchecked(r, c).derivative('t');
+            Expr rhs = IntegerNumber.zero;
+            for (var k = 0; k < 3; k++) {
+              rhs = rhs + tri.getUnchecked(r, k) * triExp.getUnchecked(k, c);
+            }
+            final diff =
+                (lhs - rhs)
+                        .substitute('t', RealNumber.fromDouble(0.3))
+                        .approximate()
+                    as RealNumeric;
+            check(diff.toDouble().abs()).isLessThan(1e-9);
+          }
+        }
+      },
+    );
+
+    test('solves coupled equation systems with non-identity M, coerced initialValues, and validates errors', () {
+      // Empty dependents returns empty map.
+      check(
+        const <Expr>[].solveOdeSystem(dependents: const [], independent: 't'),
+      ).isEmpty;
+
+      // Non-identity derivative matrix M: 2*dx/dt + dy/dt = x, dx/dt + dy/dt = y
+      // plus implicit = 0 expression (not Relational) and BigInt/double/String initialValues.
+      const x = Variable('x');
+      const y = Variable('y');
+      const t = Variable('t');
+      final dx = Derivative(x, 't');
+      final dy = Derivative(y, 't');
+      final eqs = [
+        Relational.equal(IntegerNumber.two * dx + dy, x),
+        dx + dy - y,
+      ];
+      final sol = eqs.solveOdeSystem(
+        dependents: const ['x', 'y'],
+        independent: 't',
+        at: BigInt.zero,
+        initialValues: {'x': 1.0, 'y': '2'},
+      );
+      final x0 =
+          sol['x']!.substitute('t', IntegerNumber.zero).approximate()
+              as RealNumeric;
+      final y0 =
+          sol['y']!.substitute('t', IntegerNumber.zero).approximate()
+              as RealNumeric;
+      check(x0.toDouble()).isCloseTo(1.0, 1e-9);
+      check(y0.toDouble()).isCloseTo(2.0, 1e-9);
+
+      // Validation errors for solveOdeSystem.
+      check(
+        () =>
+            [Relational.equal(dx, x)]
+                .solveOdeSystem(dependents: const ['x', 'y'], independent: 't'),
+      ).throws<ArgumentError>();
+      check(
+        () => [
+          Relational.equal(dx, x),
+          Relational.equal(dx, x),
+        ].solveOdeSystem(dependents: const ['x', 'x'], independent: 't'),
+      ).throws<ArgumentError>();
+      check(
+        () =>
+            [Relational.equal(Derivative(t, 't'), t)]
+                .solveOdeSystem(dependents: const ['t'], independent: 't'),
+      ).throws<ArgumentError>();
+      check(
+        () =>
+            [Relational.lessThan(dx, x)]
+                .solveOdeSystem(dependents: const ['x'], independent: 't'),
+      ).throws<ArgumentError>();
+      check(
+        () =>
+            [Relational.equal(Pow.of(dx, IntegerNumber.two), x)]
+                .solveOdeSystem(dependents: const ['x'], independent: 't'),
+      ).throws<UnsupportedError>();
+      check(
+        () =>
+            [Relational.equal(dx, Pow.of(x, IntegerNumber.two))]
+                .solveOdeSystem(dependents: const ['x'], independent: 't'),
+      ).throws<UnsupportedError>();
+      check(
+        () =>
+            [Relational.equal(dx, t * x)]
+                .solveOdeSystem(dependents: const ['x'], independent: 't'),
+      ).throws<UnsupportedError>();
+      check(
+        () => [
+          Relational.equal(dx + dy, x),
+          Relational.equal(dx + dy, y),
+        ].solveOdeSystem(dependents: const ['x', 'y'], independent: 't'),
+      ).throws<UnsupportedError>();
+      check(
+        () =>
+            [Relational.equal(Derivative(x, 't', order: 2), x)]
+                .solveOdeSystem(dependents: const ['x'], independent: 't'),
+      ).throws<UnsupportedError>();
+      check(
+        () => [Relational.equal(dx, x)].solveOdeSystem(
+          dependents: const ['x'],
+          independent: 't',
+          initialValues: const {},
+        ),
+      ).throws<ArgumentError>();
+      check(
+        () => [Relational.equal(dx, x)].solveOdeSystem(
+          dependents: const ['x'],
+          independent: 't',
+          initialValues: {'x': Object()},
+        ),
+      ).throws<ArgumentError>();
     });
   });
 }

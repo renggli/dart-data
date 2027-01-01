@@ -319,7 +319,7 @@ void main() {
       check(guide.starters).isNotEmpty;
       for (final starter in guide.starters) {
         final doc = NotebookDocument();
-        final eval = NablaEvaluator(env: doc.env);
+        final eval = NablaEvaluator(environment: doc.environment);
         for (final cell in starter.cells) {
           if (cell.isMarkdown) {
             final html = MarkdownRenderer.renderToHtml(
@@ -387,7 +387,7 @@ void main() {
       () {
         final catalog = _loadCatalogFromDisk();
         check(catalog.lookup('piecewise')!.formatSignature())
-            .equals('piecewise(cond1, expr1, ..., [otherwise])');
+            .equals('piecewise(condition1, value1, ..., [otherwise])');
         check(catalog.lookup('clear')!.formatSignature()).equals('clear(...)');
         check(catalog.lookup('tuple')!.formatSignature())
             .equals('tuple(a, ...)');

@@ -1,32 +1,73 @@
 [
   {
-    "name": "approx",
+    "name": "approximate",
     "summary": "Evaluates an expression numerically to floating-point precision.",
     "description": "Converts exact symbolic constants, fractions, radicals, and special functions into IEEE-754 floating-point values.",
     "returns": "Floating-point `RealNumber` or complex numeric expression.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Expression to evaluate numerically." },
-      { "name": "digits", "kind": "named", "required": false, "type": "integer", "description": "Optional display precision hint." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Expression to evaluate numerically."
+      },
+      {
+        "name": "digits",
+        "kind": "named",
+        "required": false,
+        "type": "integer",
+        "description": "Optional number of significant digits (1 to 15) to round numeric results to."
+      }
     ],
     "examples": [
-      { "code": "approx(pi)", "explanation": "Evaluates pi numerically to 3.1415926536." },
-      { "code": "approx(sqrt(2))", "explanation": "Evaluates sqrt(2) numerically to 1.4142135624." }
+      {
+        "code": "approximate(pi)",
+        "explanation": "Evaluates pi numerically to 3.1415926536."
+      },
+      {
+        "code": "approximate(sqrt(2))",
+        "explanation": "Evaluates sqrt(2) numerically to 1.4142135624."
+      },
+      {
+        "code": "approximate(sqrt(2), digits: 5)",
+        "explanation": "Evaluates sqrt(2) rounded to 5 significant digits (1.4142)."
+      }
     ],
-    "related": ["exact", "round", "simplify"]
+    "related": [
+      "rationalize",
+      "round",
+      "simplify"
+    ]
   },
   {
-    "name": "exact",
+    "name": "rationalize",
     "summary": "Converts floating-point numbers in an expression to exact rationals.",
     "description": "Explicitly rationalizes RealNumber literals inside an expression using continued fractions and simplifies the resulting exact expression.",
     "returns": "Exact symbolic expression.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Expression containing floating-point numbers to rationalize." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Expression containing floating-point numbers to rationalize."
+      }
     ],
     "examples": [
-      { "code": "exact(0.75)", "explanation": "Converts 0.75 to the exact fraction 3/4." },
-      { "code": "exact(1.25 * x)", "explanation": "Converts 1.25 * x to 5/4 * x." }
+      {
+        "code": "rationalize(0.75)",
+        "explanation": "Converts 0.75 to the exact fraction 3/4."
+      },
+      {
+        "code": "rationalize(1.25 * x)",
+        "explanation": "Converts 1.25 * x to 5/4 * x."
+      }
     ],
-    "related": ["approx", "simplify"]
+    "related": [
+      "approximate",
+      "simplify"
+    ]
   },
   {
     "name": "gcd",
@@ -34,13 +75,32 @@
     "description": "Computes the exact greatest common divisor of two or more integers or symbolic expressions.",
     "returns": "Exact integer or symbolic GCD expression.",
     "parameters": [
-      { "name": "a", "kind": "positional", "required": true, "type": "expr", "description": "First integer or expression." },
-      { "name": "rest", "kind": "variadic", "required": false, "type": "expr", "description": "Additional integer or symbolic arguments." }
+      {
+        "name": "a",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "First integer or expression."
+      },
+      {
+        "name": "rest",
+        "kind": "variadic",
+        "required": false,
+        "type": "expr",
+        "description": "Additional integer or symbolic arguments."
+      }
     ],
     "examples": [
-      { "code": "gcd(48, 180)", "explanation": "Returns the greatest common divisor 12." }
+      {
+        "code": "gcd(48, 180)",
+        "explanation": "Returns the greatest common divisor 12."
+      }
     ],
-    "related": ["lcm", "mod", "factor"]
+    "related": [
+      "lcm",
+      "mod",
+      "factor"
+    ]
   },
   {
     "name": "lcm",
@@ -48,13 +108,32 @@
     "description": "Computes the smallest positive multiple common to all supplied integers or expressions.",
     "returns": "Exact integer or symbolic LCM expression.",
     "parameters": [
-      { "name": "a", "kind": "positional", "required": true, "type": "expr", "description": "First integer or expression." },
-      { "name": "rest", "kind": "variadic", "required": false, "type": "expr", "description": "Additional integer or symbolic arguments." }
+      {
+        "name": "a",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "First integer or expression."
+      },
+      {
+        "name": "rest",
+        "kind": "variadic",
+        "required": false,
+        "type": "expr",
+        "description": "Additional integer or symbolic arguments."
+      }
     ],
     "examples": [
-      { "code": "lcm(12, 18)", "explanation": "Returns the least common multiple 36." }
+      {
+        "code": "lcm(12, 18)",
+        "explanation": "Returns the least common multiple 36."
+      }
     ],
-    "related": ["gcd", "mod", "factor"]
+    "related": [
+      "gcd",
+      "mod",
+      "factor"
+    ]
   },
   {
     "name": "min",
@@ -62,13 +141,32 @@
     "description": "Returns the smallest value among one or more numeric or symbolic expressions.",
     "returns": "Minimum expression.",
     "parameters": [
-      { "name": "a", "kind": "positional", "required": true, "type": "expr", "description": "First value." },
-      { "name": "rest", "kind": "variadic", "required": false, "type": "expr", "description": "Additional candidate values." }
+      {
+        "name": "a",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "First value."
+      },
+      {
+        "name": "rest",
+        "kind": "variadic",
+        "required": false,
+        "type": "expr",
+        "description": "Additional candidate values."
+      }
     ],
     "examples": [
-      { "code": "min(3, -1, 7)", "explanation": "Returns -1." }
+      {
+        "code": "min(3, -1, 7)",
+        "explanation": "Returns -1."
+      }
     ],
-    "related": ["max", "abs", "sign"]
+    "related": [
+      "max",
+      "abs",
+      "sign"
+    ]
   },
   {
     "name": "max",
@@ -76,13 +174,32 @@
     "description": "Returns the largest value among one or more numeric or symbolic expressions.",
     "returns": "Maximum expression.",
     "parameters": [
-      { "name": "a", "kind": "positional", "required": true, "type": "expr", "description": "First value." },
-      { "name": "rest", "kind": "variadic", "required": false, "type": "expr", "description": "Additional candidate values." }
+      {
+        "name": "a",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "First value."
+      },
+      {
+        "name": "rest",
+        "kind": "variadic",
+        "required": false,
+        "type": "expr",
+        "description": "Additional candidate values."
+      }
     ],
     "examples": [
-      { "code": "max(3, -1, 7)", "explanation": "Returns 7." }
+      {
+        "code": "max(3, -1, 7)",
+        "explanation": "Returns 7."
+      }
     ],
-    "related": ["min", "abs", "sign"]
+    "related": [
+      "min",
+      "abs",
+      "sign"
+    ]
   },
   {
     "name": "mod",
@@ -90,27 +207,63 @@
     "description": "Evaluates the non-negative Euclidean remainder of a divided by b.",
     "returns": "Remainder expression.",
     "parameters": [
-      { "name": "a", "kind": "positional", "required": true, "type": "expr", "description": "Dividend." },
-      { "name": "b", "kind": "positional", "required": true, "type": "expr", "description": "Modulus divisor." }
+      {
+        "name": "a",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Dividend."
+      },
+      {
+        "name": "b",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Modulus divisor."
+      }
     ],
     "examples": [
-      { "code": "mod(17, 5)", "explanation": "Returns 2." }
+      {
+        "code": "mod(17, 5)",
+        "explanation": "Returns 2."
+      }
     ],
-    "related": ["gcd", "lcm", "floor", "polydiv"]
+    "related": [
+      "gcd",
+      "lcm",
+      "floor",
+      "polynomialDivide"
+    ]
   },
   {
-    "name": "isprime",
+    "name": "isPrime",
     "summary": "Tests whether an integer is prime.",
     "description": "Determines whether an integer n >= 2 has no positive divisors other than 1 and itself.",
     "returns": "Boolean (`true` or `false`).",
     "parameters": [
-      { "name": "n", "kind": "positional", "required": true, "type": "integer", "description": "Integer to test for primality." }
+      {
+        "name": "n",
+        "kind": "positional",
+        "required": true,
+        "type": "integer",
+        "description": "Integer to test for primality."
+      }
     ],
     "examples": [
-      { "code": "isprime(97)", "explanation": "Returns true because 97 is prime." },
-      { "code": "isprime(91)", "explanation": "Returns false because 91 = 7 * 13." }
+      {
+        "code": "isPrime(97)",
+        "explanation": "Returns true because 97 is prime."
+      },
+      {
+        "code": "isPrime(91)",
+        "explanation": "Returns false because 91 = 7 * 13."
+      }
     ],
-    "related": ["factor", "gcd", "mod"]
+    "related": [
+      "factor",
+      "gcd",
+      "mod"
+    ]
   },
   {
     "name": "factorial",
@@ -118,12 +271,25 @@
     "description": "Computes exact arbitrary-precision integer factorials n! = 1 * 2 * ... * n or symbolic factorial expressions (related to gamma(n + 1)).",
     "returns": "Exact integer or symbolic expression.",
     "parameters": [
-      { "name": "n", "kind": "positional", "required": true, "type": "expr", "description": "Non-negative integer or symbolic expression." }
+      {
+        "name": "n",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Non-negative integer or symbolic expression."
+      }
     ],
     "examples": [
-      { "code": "factorial(10)", "explanation": "Computes 10! = 3628800 exactly." }
+      {
+        "code": "factorial(10)",
+        "explanation": "Computes 10! = 3628800 exactly."
+      }
     ],
-    "related": ["binomial", "gamma", "product"]
+    "related": [
+      "binomial",
+      "gamma",
+      "product"
+    ]
   },
   {
     "name": "binomial",
@@ -131,13 +297,32 @@
     "description": "Computes the exact combinatorial choose function n! / (k! (n - k)!) for integers or generalized symbolic arguments.",
     "returns": "Exact integer or symbolic expression.",
     "parameters": [
-      { "name": "n", "kind": "positional", "required": true, "type": "expr", "description": "Upper index (total items)." },
-      { "name": "k", "kind": "positional", "required": true, "type": "expr", "description": "Lower index (chosen items)." }
+      {
+        "name": "n",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Upper index (total items)."
+      },
+      {
+        "name": "k",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Lower index (chosen items)."
+      }
     ],
     "examples": [
-      { "code": "binomial(10, 3)", "explanation": "Computes C(10, 3) = 120." }
+      {
+        "code": "binomial(10, 3)",
+        "explanation": "Computes C(10, 3) = 120."
+      }
     ],
-    "related": ["factorial", "BinomialDistribution", "gamma"]
+    "related": [
+      "factorial",
+      "BinomialDistribution",
+      "gamma"
+    ]
   },
   {
     "name": "floor",
@@ -145,12 +330,25 @@
     "description": "Rounds a real number downward toward -infinity, or preserves a symbolic floor(x) expression.",
     "returns": "Integer or symbolic expression.",
     "parameters": [
-      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Real or symbolic expression." }
+      {
+        "name": "x",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Real or symbolic expression."
+      }
     ],
     "examples": [
-      { "code": "floor(3.7)", "explanation": "Returns 3." }
+      {
+        "code": "floor(3.7)",
+        "explanation": "Returns 3."
+      }
     ],
-    "related": ["ceil", "round", "mod"]
+    "related": [
+      "ceil",
+      "round",
+      "mod"
+    ]
   },
   {
     "name": "ceil",
@@ -158,12 +356,24 @@
     "description": "Rounds a real number upward toward +infinity, or preserves a symbolic ceil(x) expression.",
     "returns": "Integer or symbolic expression.",
     "parameters": [
-      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Real or symbolic expression." }
+      {
+        "name": "x",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Real or symbolic expression."
+      }
     ],
     "examples": [
-      { "code": "ceil(3.2)", "explanation": "Returns 4." }
+      {
+        "code": "ceil(3.2)",
+        "explanation": "Returns 4."
+      }
     ],
-    "related": ["floor", "round"]
+    "related": [
+      "floor",
+      "round"
+    ]
   },
   {
     "name": "round",
@@ -171,12 +381,25 @@
     "description": "Rounds a numeric expression to its nearest integer value.",
     "returns": "Integer or symbolic expression.",
     "parameters": [
-      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Real or symbolic expression." }
+      {
+        "name": "x",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Real or symbolic expression."
+      }
     ],
     "examples": [
-      { "code": "round(3.6)", "explanation": "Returns 4." }
+      {
+        "code": "round(3.6)",
+        "explanation": "Returns 4."
+      }
     ],
-    "related": ["floor", "ceil", "approx"]
+    "related": [
+      "floor",
+      "ceil",
+      "approximate"
+    ]
   },
   {
     "name": "sign",
@@ -184,12 +407,25 @@
     "description": "Returns -1 for negative values, 0 for zero, and 1 for positive values (or z/|z| on non-zero complex numbers).",
     "returns": "Signum expression.",
     "parameters": [
-      { "name": "x", "kind": "positional", "required": true, "type": "expr", "description": "Numeric or symbolic expression." }
+      {
+        "name": "x",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Numeric or symbolic expression."
+      }
     ],
     "examples": [
-      { "code": "sign(-42)", "explanation": "Returns -1." }
+      {
+        "code": "sign(-42)",
+        "explanation": "Returns -1."
+      }
     ],
-    "related": ["abs", "min", "max"]
+    "related": [
+      "abs",
+      "min",
+      "max"
+    ]
   },
   {
     "name": "length",
@@ -197,27 +433,65 @@
     "description": "Inspects the size of composite notebook values (vector length, list length, matrix rows, string character count, or DataFrame row count).",
     "returns": "Non-negative integer expression.",
     "parameters": [
-      { "name": "x", "kind": "positional", "required": true, "type": "any", "description": "Vector, list, matrix, string, or table." }
+      {
+        "name": "value",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Vector, list, matrix, string, or table."
+      }
     ],
     "examples": [
-      { "code": "length([1, 2, 3])", "explanation": "Returns 3 for a 3-element vector." },
-      { "code": "length([[1, 2], [3, 4]])", "explanation": "Returns 2 (row count of the matrix)." }
+      {
+        "code": "length([1, 2, 3])",
+        "explanation": "Returns 3 for a 3-element vector."
+      },
+      {
+        "code": "length([[1, 2], [3, 4]])",
+        "explanation": "Returns 2 (row count of the matrix)."
+      }
     ],
-    "related": ["linspace", "zeros"]
+    "related": [
+      "linearSpaced",
+      "zeros"
+    ]
   },
   {
-    "name": "linspace",
+    "name": "linearSpaced",
     "summary": "Generates evenly spaced numbers over start..end.",
     "description": "Creates a vector of n linearly spaced floating-point grid samples spanning start to end inclusive.",
     "returns": "Numeric `Vector` of length `n`.",
     "parameters": [
-      { "name": "range", "kind": "positional", "required": true, "type": "range", "description": "Endpoint range `start..end`." },
-      { "name": "n", "kind": "positional", "required": false, "type": "integer", "default": "50", "description": "Number of sample points (n >= 1)." }
+      {
+        "name": "range",
+        "kind": "positional",
+        "required": true,
+        "type": "range",
+        "description": "Endpoint range `start..end`."
+      },
+      {
+        "name": "count",
+        "kind": "positional",
+        "required": false,
+        "type": "integer",
+        "default": "50",
+        "description": "Number of sample points (n >= 1)."
+      }
     ],
     "examples": [
-      { "code": "linspace(0..1, 5)", "explanation": "Produces [0, 0.25, 0.5, 0.75, 1]." },
-      { "code": "linspace(-pi..pi, 11)", "explanation": "Generates 11 evenly spaced angles over [-pi, pi]." }
+      {
+        "code": "linearSpaced(0..1, 5)",
+        "explanation": "Produces [0, 0.25, 0.5, 0.75, 1]."
+      },
+      {
+        "code": "linearSpaced(-pi..pi, 11)",
+        "explanation": "Generates 11 evenly spaced angles over [-pi, pi]."
+      }
     ],
-    "related": ["zeros", "length", "scatter"]
+    "related": [
+      "zeros",
+      "length",
+      "scatter"
+    ]
   }
 ]

@@ -111,10 +111,10 @@ assume(rel)
 xmin := slider(-15..5, default: match(preset, 'besselJ(0, x)', -10, 'exp(-x / 4) * cos(2 * x)', 0, 'lambertW(x)', -0.5, -3), step: 0.5, label: 'Min x');
 xmax := slider(-5..15, default: match(preset, 'besselJ(0, x)', 10, 'exp(-x / 4) * cos(2 * x)', 12, 'polylog(2, x)', 1, 3), step: 0.5, label: 'Max x');
 plotView := if(
-  freevars(f) == ['x', 'y'],
+  freeVariables(f) == ['x', 'y'],
   select(['surface', 'heatmap', 'gradient'], labels: ['3D Surface', '2D Heatmap', 'Gradient Field'], style: 'segmented', default: 0, label: 'View'),
   if(
-    length(freevars(f)) == 0 or freevars(f) == ['x'],
+    length(freeVariables(f)) == 0 or freeVariables(f) == ['x'],
     select(['real', 'complex2d', 'complex3d'], labels: ['Real Graph', 'Complex 2D', 'Complex 3D'], style: 'segmented', default: 0, label: 'View'),
     0
   )
@@ -123,29 +123,29 @@ plotView := if(
 
 ```math hide-code
 if(
-  freevars(f) == ['x', 'y'],
+  freeVariables(f) == ['x', 'y'],
   match(
     plotView,
     'heatmap', heatmap(f, x, y, x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, title: '2D Heatmap z = f(x, y)', height: 430),
-    'gradient', vectorfield(diff(f, x), diff(f, y), x, y, x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, title: 'Gradient Field ∇f(x, y)', height: 430),
-    plot3d(f, x, y, x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, title: '3D Surface z = f(x, y)', height: 430)
+    'gradient', plotVectorField(diff(f, x), diff(f, y), x, y, x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, title: 'Gradient Field ∇f(x, y)', height: 430),
+    plot3D(f, x, y, x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, title: '3D Surface z = f(x, y)', height: 430)
   ),
   if(
-    freevars(f) == ['x', 'y', 'z'],
+    freeVariables(f) == ['x', 'y', 'z'],
     try(
-      vectorfield3d(diff(f, x), diff(f, y), diff(f, z), x, y, z, x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, z: min(xmin, xmax - 0.5)..xmax, grid: 5, title: '3D Gradient Field ∇f(x, y, z)', height: 430),
+      plotVectorField3D(diff(f, x), diff(f, y), diff(f, z), x, y, z, x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, z: min(xmin, xmax - 0.5)..xmax, grid: 5, title: '3D Gradient Field ∇f(x, y, z)', height: 430),
       '3D gradient field is not available for this expression.'
     ),
     if(
-      length(freevars(f)) == 0 or freevars(f) == ['x'],
+      length(freeVariables(f)) == 0 or freeVariables(f) == ['x'],
       match(
         plotView,
         'complex2d', try(
-          plotcomplex(f, x, re: min(xmin, xmax - 0.5)..xmax, im: min(xmin, xmax - 0.5)..xmax, title: 'Complex Domain Coloring f(z)', height: 460),
+          plotComplex(f, x, real: min(xmin, xmax - 0.5)..xmax, imaginary: min(xmin, xmax - 0.5)..xmax, title: 'Complex Domain Coloring f(z)', height: 460),
           'Complex domain coloring is not available for this expression.'
         ),
         'complex3d', try(
-          plotcomplex3d(f, x, re: min(xmin, xmax - 0.5)..xmax, im: min(xmin, xmax - 0.5)..xmax, grid: 48, title: 'Complex Analytic Landscape |f(z)|', height: 460),
+          plotComplex3D(f, x, real: min(xmin, xmax - 0.5)..xmax, imaginary: min(xmin, xmax - 0.5)..xmax, grid: 48, title: 'Complex Analytic Landscape |f(z)|', height: 460),
           '3D complex landscape is not available for this expression.'
         ),
         try(
@@ -183,8 +183,8 @@ if(
 | Simplified | {{try(simplify(f), '—')}} |
 | Expanded | {{try(expand(f), '—')}} |
 | Factored | {{try(factor(f), '—')}} |
-| Approximated | {{try(approx(f), '—')}} |
-| Rationalized | {{try(exact(f), '—')}} |
+| Approximated | {{try(approximate(f), '—')}} |
+| Rationalized | {{try(rationalize(f), '—')}} |
 
 ### Rational and Polynomial
 
@@ -194,19 +194,19 @@ if(
 | Together | {{try(together(f), '—')}} |
 | Canceled (GCD) | {{try(cancel(f), '—')}} |
 | Collected in $x$ | {{try(collect(expand(f), x), '—')}} |
-| Numerator | {{try(numer(f), '—')}} |
-| Denominator | {{try(denom(f), '—')}} |
+| Numerator | {{try(numerator(f), '—')}} |
+| Denominator | {{try(denominator(f), '—')}} |
 
 ### Trigonometric and Complex
 
 | Operation | Result |
 | --- | --- |
-| Trig Expanded | {{try(trigexpand(f), '—')}} |
-| Trig Simplified | {{try(trigsimplify(f), '—')}} |
+| Trig Expanded | {{try(expandTrig(f), '—')}} |
+| Trig Simplified | {{try(simplifyTrig(f), '—')}} |
 | Exponential Form | {{try(rewrite(f, 'exp'), '—')}} |
 | Trigonometric Form | {{try(rewrite(f, 'trig'), '—')}} |
-| Rectangular Form | {{try(torect(f), '—')}} |
-| Polar Form | {{try(topolar(f), '—')}} |
+| Rectangular Form | {{try(toRectangular(f), '—')}} |
+| Polar Form | {{try(toPolar(f), '—')}} |
 
 ## Differentiation
 
@@ -227,18 +227,18 @@ intB := input(match(preset, '(3*x + 5) / (x^3 - x)', 4, 'cos(x) / x^2', 3, '1 / 
 | --- | --- |
 | Indefinite $\int f(x) \, dx$ | {{try(integrate(f, x), '—')}} |
 | Definite $\int_a^b f(x) \, dx$ | {{try(integrate(f, x, intA..intB), '—')}} |
-| Numerical $\int_a^b f(x) \, dx$ | {{if(length(freevars(f)) == 0 or freevars(f) == ['x'], try(nintegrate(f, x, intA..intB), '—'), '—')}} |
-| Half-Line $\int_0^\infty f(x) \, dx$ | {{if(length(freevars(f)) == 0 or freevars(f) == ['x'], try(integrate(f, x, 0..infinity), '—'), '—')}} |
-| Full-Line $\int_{-\infty}^\infty f(x) \, dx$ | {{if(length(freevars(f)) == 0 or freevars(f) == ['x'], try(integrate(f, x, -infinity..infinity), '—'), '—')}} |
+| Numerical $\int_a^b f(x) \, dx$ | {{if(length(freeVariables(f)) == 0 or freeVariables(f) == ['x'], try(numericIntegrate(f, x, intA..intB), '—'), '—')}} |
+| Half-Line $\int_0^\infty f(x) \, dx$ | {{if(length(freeVariables(f)) == 0 or freeVariables(f) == ['x'], try(integrate(f, x, 0..infinity), '—'), '—')}} |
+| Full-Line $\int_{-\infty}^\infty f(x) \, dx$ | {{if(length(freeVariables(f)) == 0 or freeVariables(f) == ['x'], try(integrate(f, x, -infinity..infinity), '—'), '—')}} |
 
 ## Integral Transforms
 
 | Transform | Result |
 | --- | --- |
-| Laplace ℒ{$f$}($s$) | {{if(length(freevars(f)) == 0 or freevars(f) == ['x'], try(laplace(f, x, s), '—'), '—')}} |
-| Inverse Laplace ℒ⁻¹{$f$}($t$) | {{if(length(freevars(f)) == 0 or freevars(f) == ['x'], try(ilaplace(f, x, t), '—'), '—')}} |
-| Fourier ℱ{$f$}($\omega$) | {{if(length(freevars(f)) == 0 or freevars(f) == ['x'], try(fourier(f, x, omega), '—'), '—')}} |
-| Inverse Fourier ℱ⁻¹{$f$}($t$) | {{if(length(freevars(f)) == 0 or freevars(f) == ['x'], try(ifourier(f, x, t), '—'), '—')}} |
+| Laplace ℒ{$f$}($s$) | {{if(length(freeVariables(f)) == 0 or freeVariables(f) == ['x'], try(laplaceTransform(f, x, s), '—'), '—')}} |
+| Inverse Laplace ℒ⁻¹{$f$}($t$) | {{if(length(freeVariables(f)) == 0 or freeVariables(f) == ['x'], try(inverseLaplaceTransform(f, x, t), '—'), '—')}} |
+| Fourier ℱ{$f$}($\omega$) | {{if(length(freeVariables(f)) == 0 or freeVariables(f) == ['x'], try(fourierTransform(f, x, omega), '—'), '—')}} |
+| Inverse Fourier ℱ⁻¹{$f$}($t$) | {{if(length(freeVariables(f)) == 0 or freeVariables(f) == ['x'], try(inverseFourierTransform(f, x, t), '—'), '—')}} |
 
 ## Power Series
 
@@ -249,17 +249,17 @@ order := slider(1..8, default: match(preset, '(exp(x) - 1 - x - x^2 / 2) / x^3',
 
 | Expansion (at $x_0$ = {{s0}}, order $n$ = {{order}}) | Result |
 | --- | --- |
-| Formal Series | {{if(length(freevars(f)) >= 2, '—', try(series(f, x, at: s0, order: order), '—'))}} |
-| Truncated Polynomial | {{if(length(freevars(f)) >= 2, '—', try(taylor(f, x, at: s0, order: order), '—'))}} |
+| Formal Series | {{if(length(freeVariables(f)) >= 2, '—', try(series(f, x, at: s0, order: order), '—'))}} |
+| Truncated Polynomial | {{if(length(freeVariables(f)) >= 2, '—', try(taylor(f, x, at: s0, order: order), '—'))}} |
 
 ## Sums and Products
 
 | Discrete Operator | Result |
 | --- | --- |
-| Finite Sum $\sum_{x=1}^n f(x)$ | {{if(length(freevars(f)) >= 2, '—', try(sum(f, x, 1..n), '—'))}} |
-| Infinite Sum $\sum_{x=1}^\infty f(x)$ | {{if(length(freevars(f)) >= 2, '—', try(sum(f, x, 1..infinity), '—'))}} |
-| Antidifference Δ⁻¹ $f(x)$ | {{if(length(freevars(f)) >= 2, '—', try(antidiff(f, x), '—'))}} |
-| Product $\prod_{x=1}^n f(x)$ | {{if(length(freevars(f)) >= 2, '—', try(product(f, x, 1..n), '—'))}} |
+| Finite Sum $\sum_{x=1}^n f(x)$ | {{if(length(freeVariables(f)) >= 2, '—', try(sum(f, x, 1..n), '—'))}} |
+| Infinite Sum $\sum_{x=1}^\infty f(x)$ | {{if(length(freeVariables(f)) >= 2, '—', try(sum(f, x, 1..infinity), '—'))}} |
+| Antidifference Δ⁻¹ $f(x)$ | {{if(length(freeVariables(f)) >= 2, '—', try(indefiniteSum(f, x), '—'))}} |
+| Product $\prod_{x=1}^n f(x)$ | {{if(length(freeVariables(f)) >= 2, '—', try(product(f, x, 1..n), '—'))}} |
 
 ## Evaluation and Limits
 
@@ -269,35 +269,35 @@ x0 := input(match(preset, '1 / (x * (x + 1))', 1, 'gamma(x)', 1, 0), label: 'Poi
 
 | Quantity | Result |
 | --- | --- |
-| Value $f(x_0)$ | {{try(subs(f, x = x0), '—')}} |
-| $\lim_{x \to x_0} f(x)$ | {{if(length(freevars(f)) >= 2, '—', try(limit(f, x, x0), '—'))}} |
-| $\lim_{x \to x_0^-} f(x)$ | {{if(length(freevars(f)) >= 2, '—', try(limit(f, x, x0, direction: 'left'), '—'))}} |
-| $\lim_{x \to x_0^+} f(x)$ | {{if(length(freevars(f)) >= 2, '—', try(limit(f, x, x0, direction: 'right'), '—'))}} |
-| $\lim_{x \to +\infty} f(x)$ | {{if(length(freevars(f)) >= 2, '—', try(limit(f, x, infinity), '—'))}} |
-| $\lim_{x \to -\infty} f(x)$ | {{if(length(freevars(f)) >= 2, '—', try(limit(f, x, -infinity), '—'))}} |
+| Value $f(x_0)$ | {{try(substitute(f, x = x0), '—')}} |
+| $\lim_{x \to x_0} f(x)$ | {{if(length(freeVariables(f)) >= 2, '—', try(limit(f, x, x0), '—'))}} |
+| $\lim_{x \to x_0^-} f(x)$ | {{if(length(freeVariables(f)) >= 2, '—', try(limit(f, x, x0, direction: 'left'), '—'))}} |
+| $\lim_{x \to x_0^+} f(x)$ | {{if(length(freeVariables(f)) >= 2, '—', try(limit(f, x, x0, direction: 'right'), '—'))}} |
+| $\lim_{x \to +\infty} f(x)$ | {{if(length(freeVariables(f)) >= 2, '—', try(limit(f, x, infinity), '—'))}} |
+| $\lim_{x \to -\infty} f(x)$ | {{if(length(freeVariables(f)) >= 2, '—', try(limit(f, x, -infinity), '—'))}} |
 
 ## Equations, Roots and Extrema
 
 | Condition | Result |
 | --- | --- |
-| Roots $f(x) = 0$ | {{if(length(freevars(f)) >= 2, '—', try(solve(f = 0, x), '—'))}} |
-| Positive $f(x) > 0$ | {{if(length(freevars(f)) >= 2, '—', try(solve(f > 0, x), '—'))}} |
-| Critical $\frac{df}{dx} = 0$ | {{if(length(freevars(f)) >= 2, '—', try(solve(diff(f, x) = 0, x), '—'))}} |
-| Inflection $\frac{d^2 f}{dx^2} = 0$ | {{if(length(freevars(f)) >= 2, '—', try(solve(diff(f, x, order: 2) = 0, x), '—'))}} |
-| Local Minima on $[x_min, x_max]$ | {{if(length(freevars(f)) == 0 or freevars(f) == ['x'], try(extrema(f, x, range: min(xmin, xmax - 0.5)..xmax, kind: 'min'), '—'), '—')}} |
-| Local Maxima on $[x_min, x_max]$ | {{if(length(freevars(f)) == 0 or freevars(f) == ['x'], try(extrema(f, x, range: min(xmin, xmax - 0.5)..xmax, kind: 'max'), '—'), '—')}} |
+| Roots $f(x) = 0$ | {{if(length(freeVariables(f)) >= 2, '—', try(solve(f = 0, x), '—'))}} |
+| Positive $f(x) > 0$ | {{if(length(freeVariables(f)) >= 2, '—', try(solve(f > 0, x), '—'))}} |
+| Critical $\frac{df}{dx} = 0$ | {{if(length(freeVariables(f)) >= 2, '—', try(solve(diff(f, x) = 0, x), '—'))}} |
+| Inflection $\frac{d^2 f}{dx^2} = 0$ | {{if(length(freeVariables(f)) >= 2, '—', try(solve(diff(f, x, order: 2) = 0, x), '—'))}} |
+| Local Minima on $[x_min, x_max]$ | {{if(length(freeVariables(f)) == 0 or freeVariables(f) == ['x'], try(extrema(f, x, range: min(xmin, xmax - 0.5)..xmax, kind: 'min'), '—'), '—')}} |
+| Local Maxima on $[x_min, x_max]$ | {{if(length(freeVariables(f)) == 0 or freeVariables(f) == ['x'], try(extrema(f, x, range: min(xmin, xmax - 0.5)..xmax, kind: 'max'), '—'), '—')}} |
 
 ## Multivariable Calculus
 
 | Operator | Result |
 | --- | --- |
-| Free Variables | {{freevars(f)}} |
-| Gradient $\nabla f$ | {{if(length(freevars(f)) >= 2, try(gradient(f, freevars(f)), '—'), '—')}} |
-| Laplacian $\Delta f$ | {{if(length(freevars(f)) >= 2, try(laplacian(f, freevars(f)), '—'), '—')}} |
-| Hessian $H$ | {{if(length(freevars(f)) >= 2, try(hessian(f, freevars(f)), '—'), '—')}} |
-| Hessian Determinant $\det(H)$ | {{if(length(freevars(f)) >= 2, try(det(hessian(f, freevars(f))), '—'), '—')}} |
-| Stationary $\nabla f = 0$ | {{if(length(freevars(f)) >= 2, try(solvesystem(gradient(f, freevars(f)), freevars(f)), '—'), '—')}} |
-| Iterated Integral | {{if(length(freevars(f)) >= 2, try(mintegrate(f, freevars(f)), '—'), '—')}} |
+| Free Variables | {{freeVariables(f)}} |
+| Gradient $\nabla f$ | {{if(length(freeVariables(f)) >= 2, try(gradient(f, freeVariables(f)), '—'), '—')}} |
+| Laplacian $\Delta f$ | {{if(length(freeVariables(f)) >= 2, try(laplacian(f, freeVariables(f)), '—'), '—')}} |
+| Hessian $H$ | {{if(length(freeVariables(f)) >= 2, try(hessian(f, freeVariables(f)), '—'), '—')}} |
+| Hessian Determinant $\det(H)$ | {{if(length(freeVariables(f)) >= 2, try(determinant(hessian(f, freeVariables(f))), '—'), '—')}} |
+| Stationary $\nabla f = 0$ | {{if(length(freeVariables(f)) >= 2, try(solveSystem(gradient(f, freeVariables(f)), freeVariables(f)), '—'), '—')}} |
+| Iterated Integral | {{if(length(freeVariables(f)) >= 2, try(integrateMultiple(f, freeVariables(f)), '—'), '—')}} |
 
 ## Output and Bytecode VM
 

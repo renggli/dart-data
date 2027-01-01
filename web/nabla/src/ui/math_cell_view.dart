@@ -26,7 +26,7 @@ import 'ui_helpers.dart';
 final class MathCellView {
   new({
     required this.cell,
-    required this.env,
+    required this.environment,
     required this.registry,
     required this.isFocused,
     required this.onFocus,
@@ -47,7 +47,7 @@ final class MathCellView {
   }
 
   MathCell cell;
-  Environment env;
+  Environment environment;
   final CommandRegistry registry;
   bool isFocused;
   double? initialPlotHeight;
@@ -57,7 +57,7 @@ final class MathCellView {
   final void Function(
     String source, {
     required bool advance,
-    required bool approx,
+    required bool approximate,
   })
   onRun;
   final void Function(String key, Object? value, {required bool recordUndo})
@@ -93,6 +93,7 @@ final class MathCellView {
   /// Latest edited source text (falling back to persisted `cell.source`).
   String get currentSource => _editor?.value ?? cell.source;
 
+  /// Focuses the embedded [CodeEditor], optionally moving the caret to the end.
   void focusEditor({bool moveToEnd = true}) {
     _editor?.focus(moveToEnd: moveToEnd);
   }
@@ -134,7 +135,7 @@ final class MathCellView {
     final prevHideOutput = cell.hideOutput;
     final valueChanged = _renderedValue != nextCell.value;
     cell = nextCell;
-    env = nextEnv;
+    environment = nextEnv;
     if (plotHeight != null) initialPlotHeight = plotHeight;
 
     root.id = 'r${cell.id}';
@@ -171,7 +172,7 @@ final class MathCellView {
       } else if (nextVal != null && _controlView != null) {
         updatedInPlace = _controlView!.tryUpdateInPlace(
           nextVal,
-          digits: env.settings.digits,
+          digits: environment.settings.digits,
         );
       }
 
@@ -192,10 +193,12 @@ final class MathCellView {
     }
   }
 
+  /// Resizes any mounted plot canvas after layout or sidebar width changes.
   void resizeRenderables() {
     _plotView?.resize();
   }
 
+  /// Disposes cell menus, interactive controls, and mounted WebGL plot views.
   void dispose() {
     _menu.dispose();
     _controlView?.dispose();
@@ -317,12 +320,12 @@ final class MathCellView {
       final editor = CodeEditor(
         mode: CodeEditorMode.math,
         registry: registry,
-        env: env,
+        environment: environment,
         initialText: cell.source,
         placeholder: 'Enter expression, assignment (a := ...), or command...',
-        onRunAndAdvance: (val) => onRun(val, advance: true, approx: false),
-        onRunInPlace: (val) => onRun(val, advance: false, approx: false),
-        onApprox: (val) => onRun(val, advance: false, approx: true),
+        onRunAndAdvance: (val) => onRun(val, advance: true, approximate: false),
+        onRunInPlace: (val) => onRun(val, advance: false, approximate: false),
+        onApproximate: (val) => onRun(val, advance: false, approximate: true),
         onEscape: onBlurExit,
       );
       _editor = editor;
@@ -337,7 +340,7 @@ final class MathCellView {
                     : SyntaxHighlighter.highlightMathHtml(
                         cell.source,
                         registry: registry,
-                        env: env,
+                        environment: environment,
                       ))
                 .toJS;
       inputPreview
@@ -387,7 +390,7 @@ final class MathCellView {
       case ControlValue() || ControlGroupValue():
         final cv = ControlView(
           val,
-          digits: env.settings.digits,
+          digits: environment.settings.digits,
           onChanged: onControlChanged,
         );
         _controlView = cv;
@@ -475,9 +478,10 @@ final class MathCellView {
           );
         }
 
-        final approx = val.approxSummary(
-          digits: env.settings.digits,
-          polar: env.settings.complexDisplay == ComplexDisplayMode.polar,
+        final approx = val.approximateSummary(
+          digits: environment.settings.digits,
+          polar:
+              environment.settings.complexDisplay == ComplexDisplayMode.polar,
         );
         if (approx != null) {
           final sub = createDiv(
@@ -525,7 +529,7 @@ final class MathCellView {
     _staleBtn.onmousedown = ((web.MouseEvent e) {
       e.preventDefault();
       e.stopPropagation();
-      onRun(currentSource, advance: false, approx: false);
+      onRun(currentSource, advance: false, approximate: false);
     }).toJS;
 
     final runBtn = createButton(
@@ -535,7 +539,7 @@ final class MathCellView {
     runBtn.onmousedown = ((web.MouseEvent e) {
       e.preventDefault();
       e.stopPropagation();
-      onRun(currentSource, advance: true, approx: false);
+      onRun(currentSource, advance: true, approximate: false);
     }).toJS;
 
     _menu = CellActionMenu(
@@ -577,13 +581,13 @@ final class MathCellView {
           CellMenuAction(
             'Evaluate',
             NablaIcons.play,
-            () => onRun(currentSource, advance: true, approx: false),
+            () => onRun(currentSource, advance: true, approximate: false),
             shortcut: '⇧↵',
           ),
           CellMenuAction(
             'Approximate',
-            NablaIcons.approx,
-            () => onRun(currentSource, advance: false, approx: true),
+            NablaIcons.approximate,
+            () => onRun(currentSource, advance: false, approximate: true),
             shortcut: '⌥↵',
           ),
           if (canCopy) ...[

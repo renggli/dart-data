@@ -401,44 +401,44 @@ void main() {
         check(replaced.evaluate(context: {'t': 1.0, 'y': 3.0}))
             .isCloseTo(8.0, 1e-9);
 
-        final a = Expr.parse('rootsum(t^2 - 1, t, t)');
-        final b = Expr.parse('rootsum(t^2 - 2, t, t)');
+        final a = Expr.parse('rootSum(t^2 - 1, t, t)');
+        final b = Expr.parse('rootSum(t^2 - 2, t, t)');
         check(a + b).isA<Add>();
 
-        final parsed = Expr.parse('rootsum(t^3 - 2, t, ln(x - t))');
+        final parsed = Expr.parse('rootSum(t^3 - 2, t, ln(x - t))');
         check(parsed).isA<RootSum>();
-        check(parsed.toString()).equals('rootsum(-2 + t ^ 3, t, ln(-t + x))');
+        check(parsed.toString()).equals('rootSum(-2 + t ^ 3, t, ln(-t + x))');
         final simplified = parsed.simplify();
         check(simplified.toLatex())
             .equals(r'\sum_{t : -2 + {t}^{3} = 0} \ln(-t + x)');
         check(simplified.toMathMl()).contains('<munder>');
 
-        final unboundE = Expr.parse('rootsum(e^2 - 1, e, e)');
+        final unboundE = Expr.parse('rootSum(e^2 - 1, e, e)');
         check(unboundE.freeVariables).isEmpty;
         check(unboundE.evaluate()).isCloseTo(0.0, 1e-12);
-        check(() => Expr.parse('rootsum(t^2 - 1, t)'))
+        check(() => Expr.parse('rootSum(t^2 - 1, t)'))
             .throws<FormatException>();
-        check(() => Expr.parse('rootsum(t^2 - 1, 2, t)'))
+        check(() => Expr.parse('rootSum(t^2 - 1, 2, t)'))
             .throws<FormatException>();
 
-        check(Expr.parse('rootsum(t^3 - 1, t, 0)').simplify())
+        check(Expr.parse('rootSum(t^3 - 1, t, 0)').simplify())
             .equals(IntegerNumber.zero);
-        check(Expr.parse('rootsum(5, t, t)').simplify())
+        check(Expr.parse('rootSum(5, t, t)').simplify())
             .equals(IntegerNumber.zero);
-        check(Expr.parse('rootsum(t - 3, t, t^2 + 1)').simplify())
+        check(Expr.parse('rootSum(t - 3, t, t^2 + 1)').simplify())
             .equals(IntegerNumber.of(10));
-        check(Expr.parse('rootsum(t^4 + t + 1, t, x)').simplify())
+        check(Expr.parse('rootSum(t^4 + t + 1, t, x)').simplify())
             .equals(Expr.parse('4 * x').simplify());
-        check(Expr.parse('rootsum(t^3 - 2, t, t)').simplify()).isA<RootSum>();
+        check(Expr.parse('rootSum(t^3 - 2, t, t)').simplify()).isA<RootSum>();
 
-        final param = Expr.parse('rootsum(t^2 - x, t, t^3)');
+        final param = Expr.parse('rootSum(t^2 - x, t, t^3)');
         check(param.derivative('x').evaluate(context: {'x': 4.0}))
             .isCloseTo(0.0, 1e-9);
-        check(Expr.parse('rootsum(x^2 - 2, x, x)').derivative('x'))
+        check(Expr.parse('rootSum(x^2 - 2, x, x)').derivative('x'))
             .equals(IntegerNumber.zero);
 
         final blakeIntegral = Expr.parse(
-          '1/8*rootsum(_Z1^8 - 4*_Z1^4 + 2, _Z1, (-ln(x) + ln((x^4 + 1)^(1/2) - x*_Z1))/_Z1)',
+          '1/8*rootSum(_Z1^8 - 4*_Z1^4 + 2, _Z1, (-ln(x) + ln((x^4 + 1)^(1/2) - x*_Z1))/_Z1)',
         );
         final blakeIntegrand = Expr.parse(
           '(x^16 - 1) / (x^4 + 1)^(1/2) / (x^16 + 1)',
@@ -452,17 +452,17 @@ void main() {
         check(deriv.a).isCloseTo(expected.a, 1e-8);
         check(deriv.b).isCloseTo(expected.b, 1e-8);
 
-        final realRoots = Expr.parse('rootsum(t^2 - 5*t + 6, t, t^2)');
+        final realRoots = Expr.parse('rootSum(t^2 - 5*t + 6, t, t^2)');
         check(realRoots.evaluate()).isCloseTo(13.0, 1e-9);
         check((realRoots.approximate() as RealNumber).value)
             .isCloseTo(13.0, 1e-9);
-        check(Expr.parse('rootsum(t^2 + 1, t, t^2)').evaluate())
+        check(Expr.parse('rootSum(t^2 + 1, t, t^2)').evaluate())
             .isCloseTo(-2.0, 1e-9);
         check(
-          Expr.parse('rootsum(t^3 - a*t - 1, t, t^2)')
+          Expr.parse('rootSum(t^3 - a*t - 1, t, t^2)')
               .evaluate(context: {'a': 3.5}),
         ).isCloseTo(7.0, 1e-9);
-        final complexVal = Expr.parse('rootsum(t^3 - i, t, t^3)')
+        final complexVal = Expr.parse('rootSum(t^3 - i, t, t^3)')
             .evaluateComplex();
         check(complexVal.a).isCloseTo(0.0, 1e-9);
         check(complexVal.b).isCloseTo(3.0, 1e-9);

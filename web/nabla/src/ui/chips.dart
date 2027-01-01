@@ -8,9 +8,8 @@ import 'ui_helpers.dart';
 
 /// Builds contextual math action chips strictly for the currently focused
 /// math cell.
-final class ActionChips {
-  const new _();
-
+abstract final class ActionChips {
+  /// Builds the contextual chip bar DOM element for [inputSource] and [value].
   static web.HTMLDivElement build(
     String inputSource,
     CalcValue? value,

@@ -22,12 +22,12 @@ final class CodeEditor {
   new({
     required this.mode,
     required this.registry,
-    required this.env,
+    required this.environment,
     String initialText = '',
     this.placeholder = '',
     this.onRunAndAdvance,
     this.onRunInPlace,
-    this.onApprox,
+    this.onApproximate,
     this.onEscape,
   }) {
     _buildDom(initialText);
@@ -35,12 +35,12 @@ final class CodeEditor {
 
   final CodeEditorMode mode;
   final CommandRegistry registry;
-  final Environment env;
+  final Environment environment;
   final String placeholder;
 
   final void Function(String value)? onRunAndAdvance;
   final void Function(String value)? onRunInPlace;
-  final void Function(String value)? onApprox;
+  final void Function(String value)? onApproximate;
   final void Function()? onEscape;
 
   late final web.HTMLDivElement root;
@@ -52,6 +52,7 @@ final class CodeEditor {
   CompletionResult? _activeCompletion;
   int _selectedIndex = 0;
 
+  /// Current raw text content of the editor textarea.
   String get value => _textarea.value;
 
   set value(String next) {
@@ -59,6 +60,7 @@ final class CodeEditor {
     _syncHighlightAndSize();
   }
 
+  /// Focuses the editor textarea, optionally moving the caret to the end.
   void focus({bool moveToEnd = true}) {
     _textarea.focus();
     if (moveToEnd) {
@@ -148,7 +150,7 @@ final class CodeEditor {
         if (e.altKey) {
           e.preventDefault();
           _hidePopup();
-          onApprox?.call(_textarea.value);
+          onApproximate?.call(_textarea.value);
           return;
         }
         if (e.shiftKey) {
@@ -337,7 +339,7 @@ final class CodeEditor {
         ? SyntaxHighlighter.highlightMathHtml(
             text,
             registry: registry,
-            env: env,
+            environment: environment,
             cursorOffset: cursor,
           )
         : SyntaxHighlighter.highlightMarkdownHtml(text);
@@ -362,7 +364,7 @@ final class CodeEditor {
       _textarea.value,
       cursor,
       registry: registry,
-      env: env,
+      environment: environment,
     );
     _activeCompletion = res;
     _selectedIndex = 0;

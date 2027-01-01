@@ -11,7 +11,7 @@ import '../model/value.dart';
 final class WorkerDispatcher {
   new({NotebookDocument? document})
     : document = document ?? NotebookDocument() {
-    _evaluator = NablaEvaluator(env: this.document.env);
+    _evaluator = NablaEvaluator(environment: this.document.environment);
   }
 
   final NotebookDocument document;
@@ -36,7 +36,7 @@ final class WorkerDispatcher {
 
     try {
       final payload = switch (type) {
-        'evalCell' => _handleEvalCell(request),
+        'evaluateCell' => _handleEvaluateCell(request),
         'updateCellFlags' => _handleUpdateCellFlags(request),
         'updateFrontmatter' => _handleUpdateFrontmatter(request),
         'updateControl' => _handleUpdateControl(request),
@@ -90,12 +90,12 @@ final class WorkerDispatcher {
     'canRedo': _redoStack.isNotEmpty,
   };
 
-  Map<String, Object?> _handleEvalCell(Map<String, Object?> req) {
+  Map<String, Object?> _handleEvaluateCell(Map<String, Object?> req) {
     _pushUndo();
     final source = req['source']! as String;
     final uid = req['uid'] as String?;
     final index = (req['index'] as num?)?.toInt();
-    final forceApprox = req['forceApprox'] as bool? ?? false;
+    final forceApproximate = req['forceApproximate'] as bool? ?? false;
 
     MathCell cell;
     var inserted = false;
@@ -119,7 +119,7 @@ final class WorkerDispatcher {
 
     final assumptionsChanged = _evaluateMathCell(
       cell,
-      forceApprox: forceApprox,
+      forceApproximate: forceApproximate,
     );
 
     removedSymbols = removedSymbols.difference(cell.assignedSymbols);
@@ -149,7 +149,8 @@ final class WorkerDispatcher {
     if (cell is! MathCell) return _deltaPayload(const {});
 
     final prevValues = <String, CalcValue?>{
-      for (final s in cell.assignedSymbols) s: document.env.variables[s],
+      for (final s in cell.assignedSymbols)
+        s: document.environment.variables[s],
     };
 
     if (value == null) {
@@ -168,7 +169,7 @@ final class WorkerDispatcher {
       if (cell.assignedSymbols.contains(key)) key,
       ...clearedKeys,
       for (final s in cell.assignedSymbols)
-        if (document.env.variables[s] != prevValues[s]) s,
+        if (document.environment.variables[s] != prevValues[s]) s,
     };
     final changedUids = _propagateDependents(
       origin: cell,
@@ -180,12 +181,12 @@ final class WorkerDispatcher {
 
   bool _evaluateMathCell(
     MathCell cell, {
-    bool forceApprox = false,
+    bool forceApproximate = false,
     Set<String> invalidatedSymbols = const {},
     Set<int> invalidatedResults = const {},
     Set<String>? clearedControlKeys,
   }) {
-    final prevAssumptions = document.env.settings.toAssumptions();
+    final prevAssumptions = document.environment.settings.toAssumptions();
     final prevCellVars = Map<String, VariableAssumption>.of(
       cell.assumedVariables,
     );
@@ -195,7 +196,7 @@ final class WorkerDispatcher {
     final res = _evaluator.evaluate(
       cell.source,
       lookupResult: document.lookupResult,
-      forceApprox: forceApprox,
+      forceApproximate: forceApproximate,
       currentMathId: cell.id,
       controlOverrides: cell.controlValues,
       invalidatedSymbols: invalidatedSymbols,
@@ -243,7 +244,7 @@ final class WorkerDispatcher {
         addedRelations: addedRels,
       );
     }
-    return prevAssumptions != document.env.settings.toAssumptions();
+    return prevAssumptions != document.environment.settings.toAssumptions();
   }
 
   bool _syncCellAssumptions({
@@ -256,8 +257,8 @@ final class WorkerDispatcher {
         addedRelations.isEmpty) {
       return false;
     }
-    final prevAssumptions = document.env.settings.toAssumptions();
-    var nextVars = document.env.settings.variableAssumptions;
+    final prevAssumptions = document.environment.settings.toAssumptions();
+    var nextVars = document.environment.settings.variableAssumptions;
     if (touchedVars.isNotEmpty) {
       final map = Map<String, VariableAssumption>.of(nextVars);
       for (final v in touchedVars) {
@@ -274,7 +275,7 @@ final class WorkerDispatcher {
       }
       nextVars = map;
     }
-    var nextRels = document.env.settings.assumedRelations;
+    var nextRels = document.environment.settings.assumedRelations;
     if (removedRelations.isNotEmpty || addedRelations.isNotEmpty) {
       final rels = List<Relational>.of(nextRels);
       for (final rel in removedRelations) {
@@ -290,11 +291,11 @@ final class WorkerDispatcher {
       }
       nextRels = rels;
     }
-    document.env.settings = document.env.settings.copyWith(
+    document.environment.settings = document.environment.settings.copyWith(
       variableAssumptions: nextVars,
       assumedRelations: nextRels,
     );
-    return prevAssumptions != document.env.settings.toAssumptions();
+    return prevAssumptions != document.environment.settings.toAssumptions();
   }
 
   void _pruneControlOverrides(MathCell cell) {
@@ -326,12 +327,12 @@ final class WorkerDispatcher {
     }
     for (final s in candidateSymbols) {
       if (!definedSymbols.contains(s)) {
-        document.env.variables.remove(s);
+        document.environment.variables.remove(s);
       }
     }
     for (final f in candidateFunctions) {
       if (!definedFunctions.contains(f)) {
-        document.env.functions.remove(f);
+        document.environment.functions.remove(f);
       }
     }
   }
@@ -555,7 +556,7 @@ final class WorkerDispatcher {
         ..stale = false;
       changedResults.add(cell.id);
       for (final sym in cell.assignedSymbols) {
-        document.env.variables[sym] = cell.value!;
+        document.environment.variables[sym] = cell.value!;
         changedSymbols.add(sym);
       }
     }
@@ -596,7 +597,7 @@ final class WorkerDispatcher {
     bool assumptionsChanged = false,
   }) {
     final refreshed = <String>{};
-    final userFnNames = document.env.functions.keys.toSet();
+    final userFnNames = document.environment.functions.keys.toSet();
     for (final c in document.cells) {
       if (c is! MarkdownCell) continue;
       if (!all) {
@@ -848,7 +849,7 @@ final class WorkerDispatcher {
     void Function(Map<String, Object?> event)? onProgress,
   }) {
     _pushUndo();
-    document.env.clear();
+    document.environment.clear();
     final totalMath = document.cells.whereType<MathCell>().length;
     var completed = 0;
     for (final cell in document.cells) {
@@ -883,7 +884,7 @@ final class WorkerDispatcher {
   }) {
     _pushUndo();
     final markdown = req['markdown']! as String;
-    document.env.clear();
+    document.environment.clear();
     document.loadFromMarkdown(markdown);
     final mathCells = document.cells
         .whereType<MathCell>()
@@ -936,10 +937,10 @@ final class WorkerDispatcher {
 
   Map<String, Object?> _handleUpdateSettings(Map<String, Object?> req) {
     _pushUndo();
-    final prev = document.env.settings;
+    final prev = document.environment.settings;
     final raw = req['settings']! as Map<String, Object?>;
     final next = NotebookSettings.fromJson(raw);
-    document.env.settings = next;
+    document.environment.settings = next;
 
     final evalChanged =
         prev.domain != next.domain ||
@@ -1016,7 +1017,7 @@ final class WorkerDispatcher {
 
   Map<String, Object?> _handleClearSession() {
     _pushUndo();
-    document.env.clear();
+    document.environment.clear();
     return _snapshotPayload();
   }
 }

@@ -3,9 +3,8 @@ import 'dart:js_interop';
 import 'package:web/web.dart' as web;
 
 /// Global keyboard shortcut bindings for the notebook.
-final class NablaShortcuts {
-  const new _();
-
+abstract final class NablaShortcuts {
+  /// Attaches global keyboard shortcut handlers to `window.onkeydown`.
   static void attach({
     required void Function() onOpenPalette,
     required void Function() onFind,

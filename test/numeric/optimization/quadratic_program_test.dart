@@ -208,5 +208,185 @@ void main() {
         check(res.status).equals(QuadraticProgramStatus.unbounded);
       },
     );
+
+    test('solves constrained QP with upper bounds, fixed bounds, and redundant rows', () {
+      // Minimize (x - 5)^2 + (y - 5)^2 with x == 2 (pinned bound), 0 <= y <= 3,
+      // plus a zero equality row and redundant active inequalities at corner.
+      final res = solveQuadraticProgram(
+        q: Matrix<double>.fromRows([
+          [2.0, 0.0],
+          [0.0, 2.0],
+        ]),
+        c: Vector<double>.fromList([-10.0, -10.0], type: DataType.float64),
+        aEq: Matrix<double>.fromRows([
+          [0.0, 0.0],
+        ]),
+        bEq: Vector<double>.fromList([0.0], type: DataType.float64),
+        aUb: Matrix<double>.fromRows([
+          [1.0, 1.0],
+          [0.0, 1.0],
+        ]),
+        bUb: Vector<double>.fromList([5.0, 3.0], type: DataType.float64),
+        bounds: const [
+          BoxBound(lower: 2.0, upper: 2.0),
+          BoxBound(lower: 0.0, upper: 3.0),
+        ],
+      );
+      check(res.isOptimal).isTrue;
+      check(res.x![0]).isCloseTo(2.0, 1e-8);
+      check(res.x![1]).isCloseTo(3.0, 1e-8);
+    });
+
+    test('detects infeasible inverted bounds and iterationLimit', () {
+      final q = Matrix<double>.identity(2);
+      final c = Vector<double>.fromList([-5.0, -5.0], type: DataType.float64);
+
+      final inverted = solveQuadraticProgram(
+        q: q,
+        c: c,
+        bounds: const [
+          BoxBound(lower: 3.0, upper: 1.0),
+          BoxBound(lower: 0.0, upper: 2.0),
+        ],
+      );
+      check(inverted.status).equals(QuadraticProgramStatus.infeasible);
+
+      final limited = solveQuadraticProgram(
+        q: Matrix<double>.fromRows([
+          [2.0, 0.0],
+          [0.0, 2.0],
+        ]),
+        c: Vector<double>.fromList([-4.0, -4.0], type: DataType.float64),
+        aUb: Matrix<double>.fromRows([
+          [1.0, 1.0],
+        ]),
+        bUb: Vector<double>.fromList([2.0], type: DataType.float64),
+        bounds: const [BoxBound(lower: 0.0), BoxBound(lower: 0.0)],
+        maxIterations: 1,
+      );
+      check(limited.status).equals(QuadraticProgramStatus.iterationLimit);
+    });
+
+    test('detects constrained unbounded semidefinite QP', () {
+      final res = solveQuadraticProgram(
+        q: Matrix<double>.filled(2, 2, 0.0, type: DataType.float64),
+        c: Vector<double>.fromList([-1.0, -1.0], type: DataType.float64),
+        bounds: const [BoxBound(lower: 0.0), BoxBound(lower: 0.0)],
+      );
+      check(res.status).equals(QuadraticProgramStatus.unbounded);
+    });
+
+    test('validates all invalid inputs to solveQuadraticProgram', () {
+      final q2 = Matrix<double>.identity(2);
+      final c2 = Vector<double>.fromList([1.0, 2.0], type: DataType.float64);
+      final m12 = Matrix<double>.fromRows([
+        [1.0, 1.0],
+      ]);
+      final v1 = Vector<double>.fromList([1.0], type: DataType.float64);
+      final v2 = Vector<double>.fromList([1.0, 2.0], type: DataType.float64);
+
+      check(
+        () => solveQuadraticProgram(
+          q: Matrix<double>.filled(0, 0, 0.0, type: DataType.float64),
+          c: Vector<double>.filled(0, 0.0, type: DataType.float64),
+        ),
+      ).throws<ArgumentError>();
+      check(
+        () => solveQuadraticProgram(
+          q: q2,
+          c: Vector<double>.fromList([double.nan, 0.0], type: DataType.float64),
+        ),
+      ).throws<ArgumentError>();
+      check(
+        () => solveQuadraticProgram(
+          q: Matrix<double>.fromRows([
+            [double.infinity, 0.0],
+            [0.0, 1.0],
+          ]),
+          c: c2,
+        ),
+      ).throws<ArgumentError>();
+      check(() => solveQuadraticProgram(q: q2, c: c2, aUb: m12))
+          .throws<ArgumentError>();
+      check(() => solveQuadraticProgram(q: q2, c: c2, aEq: m12))
+          .throws<ArgumentError>();
+      check(() => solveQuadraticProgram(q: q2, c: c2, aUb: m12, bUb: v2))
+          .throws<ArgumentError>();
+      check(() => solveQuadraticProgram(q: q2, c: c2, aEq: m12, bEq: v2))
+          .throws<ArgumentError>();
+      check(
+        () => solveQuadraticProgram(
+          q: q2,
+          c: c2,
+          bounds: const [BoxBound(lower: 0.0)],
+        ),
+      ).throws<ArgumentError>();
+      check(() => solveQuadraticProgram(q: q2, c: c2, tolerance: 0.0))
+          .throws<ArgumentError>();
+      check(() => solveQuadraticProgram(q: q2, c: c2, maxIterations: 0))
+          .throws<ArgumentError>();
+      check(() => solveQuadraticProgram(q: q2, c: c2, aUb: m12, bUb: v1))
+          .returnsNormally();
+    });
+
+    test('QuadraticProgramResult equality, hashCode, and toString', () {
+      final a = QuadraticProgramResult(
+        status: QuadraticProgramStatus.optimal,
+        x: Vector<double>.fromList([1.0], type: DataType.float64),
+        objectiveValue: 2.0,
+        iterations: 3,
+      );
+      final b = QuadraticProgramResult(
+        status: QuadraticProgramStatus.optimal,
+        x: Vector<double>.fromList([1.0], type: DataType.float64),
+        objectiveValue: 2.0,
+        iterations: 3,
+      );
+      const c = QuadraticProgramResult(
+        status: QuadraticProgramStatus.infeasible,
+        iterations: 0,
+      );
+      check(a).equals(b);
+      check(a.hashCode).equals(b.hashCode);
+      check(a == c).isFalse;
+      check(a.toString()).contains('optimal');
+    });
+  });
+
+  group('minimizeDifferentialEvolution constraints and edge cases', () {
+    test(
+      'handles initialPoint, inequalities, equalities, and non-finite values',
+      () {
+        // Minimize (x - 1)^2 + (y - 1)^2 subject to x + y == 1 and x <= 0.6.
+        final res = minimize(
+          (v) => (v[0] - 1.0) * (v[0] - 1.0) + (v[1] - 1.0) * (v[1] - 1.0),
+          initialPoint: Vector<double>.fromList([
+            0.5,
+            0.5,
+          ], type: DataType.float64),
+          bounds: const [
+            BoxBound(lower: 0.0, upper: 2.0),
+            BoxBound(lower: 0.0, upper: 2.0),
+          ],
+          inequalities: [(v) => v[0] > 1.9 ? double.nan : v[0] - 0.6],
+          equalities: [(v) => v[1] > 1.9 ? double.infinity : v[0] + v[1] - 1.0],
+          method: OptimizationMethod.differentialEvolution,
+          maxIterations: 80,
+          seed: 19,
+        );
+        check(res.point[0]).isCloseTo(0.5, 1e-2);
+        check(res.point[1]).isCloseTo(0.5, 1e-2);
+      },
+    );
+
+    test('throws ArgumentError on empty bounds', () {
+      check(
+        () => minimize(
+          (v) => 0.0,
+          bounds: const [],
+          method: OptimizationMethod.differentialEvolution,
+        ),
+      ).throws<ArgumentError>();
+    });
   });
 }

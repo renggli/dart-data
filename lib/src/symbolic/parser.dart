@@ -162,7 +162,7 @@ final class ExprSyntax {
       'limit': _parseLimitArgs,
       'sum': _parseSumArgs,
       'product': _parseProductArgs,
-      'rootsum': _parseRootSumArgs,
+      'rootSum': _parseRootSumArgs,
       'O': _parseOrderTermArgs,
       'laguerreL': _parseLaguerreLArgs,
     },
@@ -323,43 +323,43 @@ final class ExprSyntax {
     ),
     const ExprFunctionInfo(
       name: 'piecewise',
-      params: ['cond1', 'expr1', '...', '[otherwise]'],
+      params: ['condition1', 'value1', '...', '[otherwise]'],
       doc: 'Piecewise expression',
       category: 'calculus',
     ),
     const ExprFunctionInfo(
       name: 'integrate',
-      params: ['expr', 'x', '[a, b]'],
+      params: ['expression', 'variable', '[from, to]'],
       doc: 'Symbolic integral',
       category: 'calculus',
     ),
     const ExprFunctionInfo(
       name: 'diff',
-      params: ['expr', 'x', '[order, at]'],
+      params: ['expression', 'variable', '[order, at]'],
       doc: 'Symbolic derivative',
       category: 'calculus',
     ),
     const ExprFunctionInfo(
       name: 'limit',
-      params: ['expr', 'x', 'point', '[dir]'],
+      params: ['expression', 'variable', 'point', '[direction]'],
       doc: 'Symbolic limit',
       category: 'calculus',
     ),
     const ExprFunctionInfo(
       name: 'sum',
-      params: ['expr', 'k', 'a', 'b'],
+      params: ['expression', 'variable', 'from', 'to'],
       doc: 'Symbolic summation',
       category: 'calculus',
     ),
     const ExprFunctionInfo(
       name: 'product',
-      params: ['expr', 'k', 'a', 'b'],
+      params: ['expression', 'variable', 'from', 'to'],
       doc: 'Symbolic product',
       category: 'calculus',
     ),
     const ExprFunctionInfo(
-      name: 'rootsum',
-      params: ['poly', 't', 'body'],
+      name: 'rootSum',
+      params: ['polynomial', 'variable', 'body'],
       doc: 'Sum over polynomial roots',
       category: 'calculus',
     ),
@@ -934,10 +934,10 @@ final class ExprSyntax {
         );
       }
       throw FormatException(
-        'rootsum second argument must be a variable identifier, got: $v',
+        'rootSum second argument must be a variable identifier, got: $v',
       );
     }
-    throw FormatException('rootsum requires 3 arguments, got ${args.length}');
+    throw FormatException('rootSum requires 3 arguments, got ${args.length}');
   }
 
   static final Expando<bool> _isExpFunction = Expando<bool>('isExpFunction');

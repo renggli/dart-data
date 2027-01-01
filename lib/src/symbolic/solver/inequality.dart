@@ -93,14 +93,21 @@ List<VariableBounds> _solveInequality(
       .simplify(assumptions: realAssumptions);
   final (numExpr, denExpr) = splitNumeratorDenominator(combined);
 
+  final rootAssumptions = realAssumptions.copyWith(
+    bounds: {variable: VariableBounds.unbounded},
+    relations: [
+      for (final r in realAssumptions.relations)
+        if (!r.dependsOn(variable)) r,
+    ],
+  );
   final candidateExprs = <Expr>[
-    ...solveEquation(diff, variable, assumptions: realAssumptions),
-    ...solveEquation(numExpr, variable, assumptions: realAssumptions),
+    ...solveEquation(diff, variable, assumptions: rootAssumptions),
+    ...solveEquation(numExpr, variable, assumptions: rootAssumptions),
   ];
   final poleExprs = denExpr.dependsOn(variable)
-      ? solveEquation(denExpr, variable, assumptions: realAssumptions)
+      ? solveEquation(denExpr, variable, assumptions: rootAssumptions)
       : const <Expr>[];
-  final kinkExprs = _collectDomainBoundaries(diff, variable, realAssumptions);
+  final kinkExprs = _collectDomainBoundaries(diff, variable, rootAssumptions);
 
   final allCritical = <({Expr expr, double value})>[];
   void addCritical(Expr pt) {

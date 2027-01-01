@@ -40,7 +40,11 @@ final class FindBar {
   bool _isOpen = false;
 
   bool get _readOnly => isReadOnly?.call() ?? false;
+
+  /// Whether the find-and-replace bar is currently visible.
   bool get isOpen => _isOpen;
+
+  /// Unmodifiable list of cell UIDs matching the active search query.
   List<String> get matchedUids => List.unmodifiable(_matches);
 
   /// Updates replace-row visibility and recomputes matches when switching
@@ -52,6 +56,7 @@ final class FindBar {
     }
   }
 
+  /// Opens the find bar, focuses the search input, and refreshes matches.
   void open() {
     _isOpen = true;
     setHidden(_replaceRow, _readOnly);
@@ -62,6 +67,7 @@ final class FindBar {
     refreshMatches();
   }
 
+  /// Hides the find bar and clears active search highlights.
   void close() {
     _isOpen = false;
     setHidden(root, true);
@@ -94,6 +100,7 @@ final class FindBar {
     _emitHighlight();
   }
 
+  /// Advances the active match cursor by [delta] (wrapping around).
   void step(int delta) {
     if (_matches.isEmpty) {
       refreshMatches();
@@ -115,6 +122,7 @@ final class FindBar {
     );
   }
 
+  /// Replaces the first case-insensitive occurrence in the active matched cell.
   Future<void> replaceCurrent() async {
     if (_readOnly) return;
     final query = _findInput.value;
@@ -138,6 +146,7 @@ final class FindBar {
     refreshMatches();
   }
 
+  /// Replaces all case-insensitive occurrences across all editable cells.
   Future<void> replaceAll() async {
     if (_readOnly) return;
     final query = _findInput.value;

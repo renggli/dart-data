@@ -27,8 +27,10 @@ final class StoredNotebookEntry {
   int updatedAtMs;
   Map<String, Object?> snapshot;
 
+  /// Number of cells stored in [snapshot].
   int get cellCount => (snapshot['cells'] as List<Object?>?)?.length ?? 0;
 
+  /// Serializes this entry into a JSON-compatible map.
   Map<String, Object?> toJson() => {
     'id': id,
     'name': name,
@@ -41,9 +43,7 @@ final class StoredNotebookEntry {
 ///
 /// Hydrates an in-memory cache via [init] so synchronous UI reads stay fast
 /// while mutations persist asynchronously to IndexedDB.
-final class NablaPersistence {
-  const new _();
-
+abstract final class NablaPersistence {
   static const String _dbName = 'nabla_db';
   static const int _dbVersion = 1;
   static const String _filesStore = 'files';
@@ -119,8 +119,10 @@ final class NablaPersistence {
     await _pendingWrite;
   }
 
+  /// Whether the right-hand reference sidebar was last left open.
   static bool rightSidebarOpen() => _rightSidebarOpen;
 
+  /// Persists the open/collapsed state of the right-hand sidebar.
   static void setRightSidebarOpen(bool open) {
     _rightSidebarOpen = open;
     _enqueueWrite((tx) {
@@ -130,11 +132,14 @@ final class NablaPersistence {
     });
   }
 
+  /// Returns a snapshot copy of all locally saved notebooks.
   static List<StoredNotebookEntry> listFiles() =>
       List<StoredNotebookEntry>.of(_files);
 
+  /// Returns the identifier of the currently active notebook, if any.
   static String? activeFileId() => _activeId;
 
+  /// Sets and persists the active notebook identifier.
   static void setActiveFileId(String id) {
     _activeId = id;
     _enqueueWrite((tx) {
@@ -142,6 +147,7 @@ final class NablaPersistence {
     });
   }
 
+  /// Creates and persists a new local notebook entry with a unique [name].
   static StoredNotebookEntry createFile({
     required String name,
     Map<String, Object?>? snapshot,
@@ -158,6 +164,7 @@ final class NablaPersistence {
     return entry;
   }
 
+  /// Saves the serialized state of [doc] under [id], creating it if missing.
   static void saveFile(String id, NotebookDocument doc) {
     final idx = _files.indexWhere((f) => f.id == id);
     final snap = doc.toJson();
@@ -179,6 +186,7 @@ final class NablaPersistence {
     _persistFile(entry, setActive: true);
   }
 
+  /// Looks up a locally stored notebook entry by [id], or returns `null`.
   static StoredNotebookEntry? findFile(String id) {
     for (final f in _files) {
       if (f.id == id) return f;
@@ -186,6 +194,7 @@ final class NablaPersistence {
     return null;
   }
 
+  /// Renames the locally stored notebook identified by [id] to [newName].
   static void renameFile(String id, String newName) {
     final trimmed = newName.trim();
     if (trimmed.isEmpty) return;
@@ -195,6 +204,8 @@ final class NablaPersistence {
     _persistFile(entry, setActive: false);
   }
 
+  /// Deletes the locally stored notebook identified by [id] and returns the
+  /// next active notebook entry (creating a blank one if none remain).
   static StoredNotebookEntry deleteFile(String id) {
     _files.removeWhere((f) => f.id == id);
     StoredNotebookEntry? created;
@@ -319,6 +330,7 @@ final class NablaPersistence {
     return fallback;
   }
 
+  /// Encodes [doc] as a `#nb=` Markdown URL hash for browser sharing.
   static String buildShareUrl(NotebookDocument doc) {
     final encoded = Uri.encodeComponent(doc.toMarkdown());
     final base = web.window.location.href.split('#').first.split('?').first;

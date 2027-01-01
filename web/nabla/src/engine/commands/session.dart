@@ -5,6 +5,8 @@ import '../../language/signature.dart';
 import '../../model/value.dart';
 import '../commands.dart';
 
+/// Session state, assumptions, control flow, formatting, bytecode inspection,
+/// and inline help commands.
 final List<Command> sessionCommands = [
   Command(
     name: 'clear',
@@ -20,52 +22,53 @@ final List<Command> sessionCommands = [
       if (names.isEmpty) {
         return const InfoValue('Specify variable or function names to clear.');
       }
-      final removed = ctx.env.clearNames(names);
+      final removed = ctx.environment.clearNames(names);
       return InfoValue(
         removed.isEmpty ? 'Nothing cleared.' : 'Cleared: ${removed.join(', ')}',
       );
     },
   ),
   Command(
-    name: 'clearall',
+    name: 'clearAll',
     category: CommandCategory.session,
     signature: const FunctionSignature(),
     doc: 'Clears all variables, user functions, and variable assumptions.',
-    examples: ['clearall()'],
+    examples: ['clearAll()'],
     run: (_, ctx) {
-      ctx.env.clear();
+      ctx.environment.clear();
       return const InfoValue(
         'Cleared all variables, functions, and assumptions.',
       );
     },
   ),
   Command(
-    name: 'vars',
+    name: 'variables',
     category: CommandCategory.session,
     signature: const FunctionSignature(),
     doc: 'Lists all bound variables, user functions, and assumptions.',
-    examples: ['vars()'],
+    examples: ['variables()'],
     run: (_, ctx) {
       final buf = StringBuffer();
-      if (ctx.env.variables.isNotEmpty) {
+      if (ctx.environment.variables.isNotEmpty) {
         buf.writeln('Variables:');
-        for (final entry in ctx.env.variables.entries) {
+        for (final entry in ctx.environment.variables.entries) {
           buf.writeln('  ${entry.key} := ${entry.value.toCanonicalText()}');
         }
       }
-      if (ctx.env.functions.isNotEmpty) {
+      if (ctx.environment.functions.isNotEmpty) {
         buf.writeln('Functions:');
-        for (final fn in ctx.env.functions.values) {
+        for (final fn in ctx.environment.functions.values) {
           buf.writeln('  ${fn.source}');
         }
       }
-      if (ctx.env.settings.variableAssumptions.isNotEmpty ||
-          ctx.env.settings.assumedRelations.isNotEmpty) {
+      if (ctx.environment.settings.variableAssumptions.isNotEmpty ||
+          ctx.environment.settings.assumedRelations.isNotEmpty) {
         buf.writeln('Assumptions:');
-        for (final entry in ctx.env.settings.variableAssumptions.entries) {
+        for (final entry
+            in ctx.environment.settings.variableAssumptions.entries) {
           buf.writeln('  ${entry.key}: ${entry.value.name}');
         }
-        for (final rel in ctx.env.settings.assumedRelations) {
+        for (final rel in ctx.environment.settings.assumedRelations) {
           buf.writeln('  $rel');
         }
       }
@@ -99,12 +102,12 @@ final List<Command> sessionCommands = [
     category: CommandCategory.session,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('cond', type: ParamType.any),
-        ParamSpec.positional('thenExpr', type: ParamType.any),
-        ParamSpec.positional('elseExpr', type: ParamType.any),
+        ParamSpec.positional('condition', type: ParamType.any),
+        ParamSpec.positional('thenValue', type: ParamType.any),
+        ParamSpec.positional('elseValue', type: ParamType.any),
       ],
     ),
-    doc: 'Evaluates thenExpr when cond is true, otherwise evaluates elseExpr lazily.',
+    doc: 'Evaluates thenValue when condition is true, otherwise evaluates elseValue lazily.',
     examples: ["if(2 > 1, 'yes', 'no')", 'if(1 + 1 == 2, 10, 0)'],
     run: (_, _) => throw StateError('if() is evaluated lazily'),
   ),
@@ -128,13 +131,13 @@ final List<Command> sessionCommands = [
     category: CommandCategory.session,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr', type: ParamType.any),
+        ParamSpec.positional('expression', type: ParamType.any),
         ParamSpec.optional('fallback', type: ParamType.any),
       ],
     ),
-    doc: 'Evaluates expr and returns fallback (default \'—\') if evaluation fails.',
+    doc: 'Evaluates expression and returns fallback (default \'—\') if evaluation fails.',
     examples: [
-      "try(inv([[1, 1], [1, 1]]), 'singular')",
+      "try(inverse([[1, 1], [1, 1]]), 'singular')",
       "try(solve(x^2 = 4, x), 'none')",
     ],
     run: (_, _) => throw StateError('try() is evaluated lazily'),
@@ -148,11 +151,11 @@ final List<Command> sessionCommands = [
     run: (args, _) => StringValue((args.raw('value')! as CalcValue).toLatex()),
   ),
   Command(
-    name: 'mathml',
+    name: 'mathMl',
     category: CommandCategory.session,
     signature: _valueSignature,
     doc: 'Returns the W3C MathML markup string of any notebook value.',
-    examples: ['mathml(x^2 / (x + 1))'],
+    examples: ['mathMl(x^2 / (x + 1))'],
     run: (args, _) =>
         StringValue((args.raw('value')! as CalcValue).toMathMl(display: false)),
   ),
@@ -170,16 +173,16 @@ final List<Command> sessionCommands = [
     category: CommandCategory.session,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr'),
-        ParamSpec.optional('vars', type: ParamType.symbolList),
+        ParamSpec.positional('expression'),
+        ParamSpec.optional('variables', type: ParamType.symbolList),
       ],
     ),
     doc: 'Compiles an expression to the flat-register bytecode VM and returns its disassembly.',
     examples: ['bytecode(sin(x)^2 + cos(x)^2, [x])', 'bytecode(x^2 + y^2)'],
     run: (args, ctx) {
-      final expr = args.expr('expr');
-      final vars = args.has('vars')
-          ? args.symbolList('vars')
+      final expr = args.expr('expression');
+      final vars = args.has('variables')
+          ? args.symbolList('variables')
           : (expr.freeVariables.toList()..sort());
       final vm = expr.toBytecode(variables: vars, assumptions: ctx.assumptions);
       final buf = StringBuffer()

@@ -32,8 +32,11 @@ final class EngineClient {
   final WorkerDispatcher _local = WorkerDispatcher();
   final CommandRegistry registry = CommandRegistry();
 
+  /// Active notebook document mirrored from worker responses.
   NotebookDocument get document => _local.document;
-  Environment get env => _local.document.env;
+
+  /// Active session environment (variables, functions, and settings).
+  Environment get environment => _local.document.environment;
 
   web.Worker? _worker;
   bool _workerAvailable = false;
@@ -60,8 +63,13 @@ final class EngineClient {
   bool _canUndo = false;
   bool _canRedo = false;
 
+  /// Whether a worker request is currently in flight.
   bool get isBusy => _isBusy;
+
+  /// Whether an undo step is currently available.
   bool get canUndo => _canUndo;
+
+  /// Whether a redo step is currently available.
   bool get canRedo => _canRedo;
 
   void _spawnWorker() {
@@ -143,7 +151,7 @@ final class EngineClient {
   }
 
   void _resetTimeout() {
-    final timeoutMs = env.settings.timeoutMs;
+    final timeoutMs = environment.settings.timeoutMs;
     _timeoutTimer?.cancel();
     if (timeoutMs > 0) {
       _timeoutTimer = Timer(Duration(milliseconds: timeoutMs), cancel);
@@ -223,7 +231,7 @@ final class EngineClient {
 
     final completer = Completer<Map<String, Object?>>();
     _pending[req['id']! as int] = completer;
-    _startBusy(env.settings.timeoutMs, silent: liveControl);
+    _startBusy(environment.settings.timeoutMs, silent: liveControl);
     _worker!.postMessage(jsonEncode(req).toJS);
 
     final res = await completer.future;
@@ -251,20 +259,22 @@ final class EngineClient {
     onStateUpdated?.call(liveControl: liveControl);
   }
 
-  Future<String?> evalCell(
+  /// Evaluates [source] in an existing math cell ([uid]) or inserts a new math
+  /// cell at [index], returning the evaluated cell's UID.
+  Future<String?> evaluateCell(
     String source, {
     String? uid,
     int? index,
-    bool forceApprox = false,
+    bool forceApproximate = false,
     bool hideCode = false,
     bool hideOutput = false,
     bool pinned = false,
   }) async {
-    final res = await _request('evalCell', {
+    final res = await _request('evaluateCell', {
       'source': source,
       'uid': ?uid,
       'index': ?index,
-      'forceApprox': forceApprox,
+      'forceApproximate': forceApproximate,
       if (hideCode) 'hideCode': true,
       if (hideOutput) 'hideOutput': true,
       if (pinned) 'pinned': true,
@@ -272,6 +282,8 @@ final class EngineClient {
     return res['evaluatedUid'] as String?;
   }
 
+  /// Updates the live value of control [key] in cell [uid], coalescing rapid
+  /// slider drags while a worker update is already in flight.
   Future<void> updateControl(
     String uid,
     String key,
@@ -331,6 +343,7 @@ final class EngineClient {
     }
   }
 
+  /// Inserts a new Markdown text cell containing [source] at [index].
   Future<String?> insertMarkdown(String source, {int? index}) async {
     final res = await _request('insertMarkdown', {
       'source': source,
@@ -339,48 +352,60 @@ final class EngineClient {
     return res['insertedUid'] as String?;
   }
 
+  /// Replaces the Markdown [source] of cell [uid] and refreshes interpolations.
   Future<void> updateMarkdown(String uid, String source) =>
       _request('updateMarkdown', {'uid': uid, 'source': source});
 
+  /// Moves cell [uid] to [newIndex] and recomputes affected dependents.
   Future<void> moveCell(String uid, int newIndex) =>
       _request('moveCell', {'uid': uid, 'newIndex': newIndex});
 
+  /// Deletes cell [uid] and cleans up orphaned variable or function bindings.
   Future<void> deleteCell(String uid) => _request('deleteCell', {'uid': uid});
 
+  /// Converts cell [uid] between math and Markdown, returning the new UID.
   Future<String?> convertCell(String uid) async {
     final res = await _request('convertCell', {'uid': uid});
     return res['convertedUid'] as String?;
   }
 
+  /// Recomputes all cells currently marked stale.
   Future<void> recomputeStale() => _request('recomputeStale');
 
+  /// Resets the session environment and recomputes every cell from top to bottom.
   Future<void> recomputeAll() => _request('recomputeAll');
 
+  /// Parses [markdown] into cells and evaluates the imported notebook.
   Future<void> importMarkdown(String markdown) {
     _clearPendingControls();
     return _request('importMarkdown', {'markdown': markdown});
   }
 
+  /// Exports the active notebook as a Markdown document string.
   Future<String> exportMarkdown() async {
     final res = await _request('exportMarkdown');
     return res['markdown'] as String? ?? document.toMarkdown();
   }
 
+  /// Replaces the active document with a previously serialized [snapshot].
   Future<void> loadSnapshot(Map<String, Object?> snapshot) {
     _clearPendingControls();
     return _request('loadSnapshot', {'snapshot': snapshot});
   }
 
+  /// Restores the previous notebook snapshot from the undo stack.
   Future<void> undo() {
     _clearPendingControls();
     return _request('undo');
   }
 
+  /// Reapplies the next notebook snapshot from the redo stack.
   Future<void> redo() {
     _clearPendingControls();
     return _request('redo');
   }
 
+  /// Updates visibility or pinning flags on math cell [uid].
   Future<void> updateCellFlags(
     String uid, {
     bool? hideCode,
@@ -393,6 +418,7 @@ final class EngineClient {
     'pinned': ?pinned,
   });
 
+  /// Updates notebook frontmatter metadata and presentation layout options.
   Future<void> updateFrontmatter({
     String? title,
     String? description,
@@ -407,9 +433,11 @@ final class EngineClient {
     if (width != null) 'width': width.name,
   });
 
+  /// Applies updated evaluation and display [settings] and recomputes cells.
   Future<void> updateSettings(NotebookSettings settings) =>
       _request('updateSettings', {'settings': settings.toJson()});
 
+  /// Clears all bound variables, functions, assumptions, and result tombstones.
   Future<void> clearSession() {
     _clearPendingControls();
     return _request('clearSession');

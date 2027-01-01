@@ -140,5 +140,120 @@ void main() {
         check((rt - orig).simplify(), because: src).equals(IntegerNumber.zero);
       }
     });
+
+    test('handles zero, linearity, sine/exp modulation, higher t^n, shifted exponentials, partial fractions, quadratic poles, and unevaluated IFT', () {
+      // Zero and additive linearity.
+      check(IntegerNumber.zero.fourierTransform('t', 'w'))
+          .equals(IntegerNumber.zero);
+      final sumFt = Expr.parse('exp(-t^2) + exp(-abs(t))')
+          .fourierTransform('t', 'w');
+      check(
+        (sumFt - Expr.parse('sqrt(pi) * exp(-w^2 / 4) + 2 / (1 + w^2)'))
+            .simplify(),
+      ).equals(IntegerNumber.zero);
+
+      // Phase-shifted frequency modulation exp(i*3*t + 1) * exp(-abs(t)) (stays Mul)
+      // and additive product expansion (1 + t) * exp(-t^2).
+      final phaseMod = Expr.parse('exp(i * 3 * t + 1) * exp(-abs(t))')
+          .fourierTransform('t', 'w');
+      check(
+        (phaseMod - Expr.parse('2 * e / (1 + (w - 3)^2)'))
+            .together()
+            .simplify(),
+      ).equals(IntegerNumber.zero);
+
+      final expandedProd = Expr.parse('(1 + t) * exp(-t^2)')
+          .fourierTransform('t', 'w');
+      check(
+        (expandedProd -
+                Expr.parse('sqrt(pi) * exp(-w^2 / 4) * (1 - i * w / 2)'))
+            .expand()
+            .simplify(),
+      ).equals(IntegerNumber.zero);
+
+      // Sine modulation sin(2*t) * exp(-abs(t)) and higher power t^2 * exp(-t^2).
+      final sinMod = Expr.parse('sin(2 * t) * exp(-abs(t))')
+          .fourierTransform('t', 'w');
+      check(sinMod.anyNode((n) => n is Integral)).isFalse;
+      final t2Gauss = Expr.parse('t^2 * exp(-t^2)').fourierTransform('t', 'w');
+      check(
+        (t2Gauss - Expr.parse('sqrt(pi) / 4 * (2 - w^2) * exp(-w^2 / 4)'))
+            .expand()
+            .simplify(),
+      ).equals(IntegerNumber.zero);
+
+      // Shifted bilateral exponential exp(-2 * abs(t - 3) + 1).
+      final shiftedBi = Expr.parse('exp(-2 * abs(t - 3) + 1)')
+          .fourierTransform('t', 'w');
+      check(
+        (shiftedBi - Expr.parse('4 * e * exp(-3 * i * w) / (4 + w^2)'))
+            .simplify(),
+      ).equals(IntegerNumber.zero);
+
+      // Causal and anti-causal exponentials with constant offset b != 0.
+      const t = Variable('t');
+      final causalShift = Piecewise([
+        (
+          relation: Relational.greaterThan(t, IntegerNumber.zero),
+          expr: Expr.parse('exp(-2 * t + 1)'),
+        ),
+      ], otherwise: IntegerNumber.zero);
+      check(
+        (causalShift.fourierTransform('t', 'w') - Expr.parse('e / (2 + i * w)'))
+            .simplify(),
+      ).equals(IntegerNumber.zero);
+
+      final antiCausal = Piecewise([
+        (
+          relation: Relational.lessThan(t, IntegerNumber.zero),
+          expr: Expr.parse('exp(2 * t + 1)'),
+        ),
+      ], otherwise: IntegerNumber.zero);
+      check(
+        (antiCausal.fourierTransform('t', 'w') - Expr.parse('e / (2 - i * w)'))
+            .simplify(),
+      ).equals(IntegerNumber.zero);
+
+      // Partial fractions for 1 / ((t^2 + 1) * (t^2 + 4)).
+      final pf = Expr.parse('1 / ((t^2 + 1) * (t^2 + 4))')
+          .fourierTransform('t', 'w');
+      check(
+        (pf - Expr.parse('pi / 3 * exp(-abs(w)) - pi / 6 * exp(-2 * abs(w))'))
+            .simplify(),
+      ).equals(IntegerNumber.zero);
+
+      // Quadratic pole with negative leading coeff and linear numerator (t + 1) / (-t^2 - 2*t - 5).
+      final negQuad = Expr.parse('(t + 1) / (-t^2 - 2 * t - 5)')
+          .fourierTransform('t', 'w');
+      check(negQuad.anyNode((n) => n is Integral)).isFalse;
+
+      // Inverse FT of Piecewise with strict < / > relations and unevaluated fallback.
+      const w = Variable('w');
+      final strictPw = Piecewise([
+        (
+          relation: Relational.lessThan(w, IntegerNumber.zero),
+          expr: Expr.parse('exp(2 * w)'),
+        ),
+      ], otherwise: IntegerNumber.zero);
+      final strictIft = strictPw.inverseFourierTransform('w', 't');
+      check(strictIft.anyNode((n) => n is Integral)).isFalse;
+
+      final strictGtPw = Piecewise([
+        (
+          relation: Relational.greaterThan(w, IntegerNumber.zero),
+          expr: Expr.parse('exp(-2 * w)'),
+        ),
+      ], otherwise: IntegerNumber.zero);
+      check(
+        strictGtPw
+            .inverseFourierTransform('w', 't')
+            .anyNode((n) => n is Integral),
+      ).isFalse;
+
+      final unknownIft = Fn.symbolic('H', [
+        w,
+      ]).inverseFourierTransform('w', 't');
+      check(unknownIft.anyNode((n) => n is Integral)).isTrue;
+    });
   });
 }

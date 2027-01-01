@@ -5,14 +5,15 @@ import '../../language/signature.dart';
 import '../../model/value.dart';
 import '../commands.dart';
 
+/// Symbolic calculus, series, transform, ODE, and vector calculus commands.
 final List<Command> calculusCommands = [
   Command(
     name: 'diff',
     category: CommandCategory.calculus,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr'),
-        ParamSpec.optional('var', type: ParamType.symbol),
+        ParamSpec.positional('expression'),
+        ParamSpec.optional('variable', type: ParamType.symbol),
       ],
       named: [
         ParamSpec.named('order', type: ParamType.integer, defaultValue: 1),
@@ -27,9 +28,9 @@ final List<Command> calculusCommands = [
       return 'diff($input, $vName)';
     },
     run: (args, ctx) {
-      final expr = args.expr('expr');
-      final v = inferVariable(expr, args.symbolOrNull('var'));
-      final order = args.intVal('order');
+      final expr = args.expr('expression');
+      final v = inferVariable(expr, args.symbolOrNull('variable'));
+      final order = args.integer('order');
       if (order < 1) {
         throw const ArgumentBindingException('diff order must be >= 1');
       }
@@ -45,20 +46,20 @@ final List<Command> calculusCommands = [
     category: CommandCategory.calculus,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr'),
-        ParamSpec.positional('var', type: ParamType.symbol),
+        ParamSpec.positional('expression'),
+        ParamSpec.positional('variable', type: ParamType.symbol),
       ],
       named: [
         ParamSpec.named('order', type: ParamType.integer, defaultValue: 1),
       ],
     ),
     doc: 'Constructs an unevaluated symbolic derivative for ODE specification.',
-    examples: ['D(y, x)', 'dsolve(D(y, x) + 2*y = 0, y, x)'],
+    examples: ['D(y, x)', 'solveOde(D(y, x) + 2*y = 0, y, x)'],
     preserveForm: true,
     run: (args, _) {
-      final expr = args.expr('expr');
-      final v = args.symbol('var');
-      final order = args.intVal('order');
+      final expr = args.expr('expression');
+      final v = args.symbol('variable');
+      final order = args.integer('order');
       if (order < 1) {
         throw const ArgumentBindingException('D order must be >= 1');
       }
@@ -70,8 +71,8 @@ final List<Command> calculusCommands = [
     category: CommandCategory.calculus,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr'),
-        ParamSpec.optional('var', type: ParamType.symbol),
+        ParamSpec.positional('expression'),
+        ParamSpec.optional('variable', type: ParamType.symbol),
         ParamSpec.optional('range', type: ParamType.range),
       ],
     ),
@@ -84,8 +85,8 @@ final List<Command> calculusCommands = [
       return 'integrate($input, $vName)';
     },
     run: (args, ctx) {
-      final expr = args.expr('expr');
-      final v = inferVariable(expr, args.symbolOrNull('var'));
+      final expr = args.expr('expression');
+      final v = inferVariable(expr, args.symbolOrNull('variable'));
       final range = args.rangeOrNull('range');
       final res = range != null
           ? expr.integrate(
@@ -99,27 +100,27 @@ final List<Command> calculusCommands = [
     },
   ),
   Command(
-    name: 'mintegrate',
+    name: 'integrateMultiple',
     category: CommandCategory.calculus,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr'),
-        ParamSpec.positional('vars', type: ParamType.symbolList),
+        ParamSpec.positional('expression'),
+        ParamSpec.positional('variables', type: ParamType.symbolList),
         ParamSpec.optional('ranges', type: ParamType.rangeList),
       ],
     ),
     doc: 'Computes an iterated (multiple) indefinite or definite integral.',
     examples: [
-      'mintegrate(x * y, [x, y])',
-      'mintegrate(x * y, [y, x], [0..x, 0..1])',
+      'integrateMultiple(x * y, [x, y])',
+      'integrateMultiple(x * y, [y, x], [0..x, 0..1])',
     ],
     run: (args, ctx) {
-      final expr = args.expr('expr');
-      final vars = args.symbolList('vars');
+      final expr = args.expr('expression');
+      final vars = args.symbolList('variables');
       final ranges = args.rangeListOrNull('ranges');
       if (ranges != null && ranges.length != vars.length) {
         throw ArgumentBindingException(
-          'mintegrate ranges list must match variable count (${vars.length})',
+          'integrateMultiple ranges list must match variable count (${vars.length})',
         );
       }
       final bounds = <IntegrationBound>[
@@ -143,10 +144,10 @@ final List<Command> calculusCommands = [
       'taylor(ln(x), x, at: 1, order: 4)',
     ],
     run: (args, ctx) {
-      final expr = args.expr('expr');
-      final v = inferVariable(expr, args.symbolOrNull('var'));
+      final expr = args.expr('expression');
+      final v = inferVariable(expr, args.symbolOrNull('variable'));
       final at = args.exprOrNull('at') ?? IntegerNumber.zero;
-      final order = args.intVal('order');
+      final order = args.integer('order');
       try {
         return ExprValue(
           expr.series(
@@ -178,10 +179,10 @@ final List<Command> calculusCommands = [
       'series(sqrt(x) * exp(x), x, order: 3)',
     ],
     run: (args, ctx) {
-      final expr = args.expr('expr');
-      final v = inferVariable(expr, args.symbolOrNull('var'));
+      final expr = args.expr('expression');
+      final v = inferVariable(expr, args.symbolOrNull('variable'));
       final at = args.exprOrNull('at') ?? IntegerNumber.zero;
-      final order = args.intVal('order');
+      final order = args.integer('order');
       try {
         return SeriesValue(
           expr.toPuiseuxSeries(
@@ -210,8 +211,8 @@ final List<Command> calculusCommands = [
     category: CommandCategory.calculus,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr'),
-        ParamSpec.positional('var', type: ParamType.symbol),
+        ParamSpec.positional('expression'),
+        ParamSpec.positional('variable', type: ParamType.symbol),
         ParamSpec.positional('to', type: ParamType.expr),
       ],
       named: [
@@ -226,10 +227,10 @@ final List<Command> calculusCommands = [
     doc: 'Computes the symbolic limit of an expression.',
     examples: ['limit(sin(x)/x, x, 0)', "limit(1/x, x, 0, direction: 'right')"],
     run: (args, ctx) {
-      final expr = args.expr('expr');
-      final v = args.symbol('var');
+      final expr = args.expr('expression');
+      final v = args.symbol('variable');
       final to = args.expr('to');
-      final dir = switch (args.stringVal('direction')) {
+      final dir = switch (args.string('direction')) {
         'left' => LimitDirection.fromBelow,
         'right' => LimitDirection.fromAbove,
         _ => LimitDirection.both,
@@ -246,8 +247,8 @@ final List<Command> calculusCommands = [
     doc: 'Evaluates a symbolic summation over `start..end`.',
     examples: ['sum(k^2, k, 1..n)'],
     run: (args, ctx) {
-      final expr = args.expr('expr');
-      final v = args.symbol('var');
+      final expr = args.expr('expression');
+      final v = args.symbol('variable');
       final range = args.range('range');
       return ExprValue(
         expr
@@ -263,8 +264,8 @@ final List<Command> calculusCommands = [
     doc: 'Represents or evaluates a symbolic product over `start..end`.',
     examples: ['product(k, k, 1..n)'],
     run: (args, ctx) {
-      final expr = args.expr('expr');
-      final v = args.symbol('var');
+      final expr = args.expr('expression');
+      final v = args.symbol('variable');
       final range = args.range('range');
       return ExprValue(
         expr.product(v, range.start, range.end, assumptions: ctx.assumptions),
@@ -272,19 +273,22 @@ final List<Command> calculusCommands = [
     },
   ),
   Command(
-    name: 'antidiff',
+    name: 'indefiniteSum',
     category: CommandCategory.calculus,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr'),
-        ParamSpec.optional('var', type: ParamType.symbol),
+        ParamSpec.positional('expression'),
+        ParamSpec.optional('variable', type: ParamType.symbol),
       ],
     ),
     doc: 'Computes the indefinite antidifference Δ⁻¹ f(x) for discrete summation.',
-    examples: ['antidiff(x * x!, x)', 'antidiff(1 / (x * (x + 1)), x)'],
+    examples: [
+      'indefiniteSum(x * x!, x)',
+      'indefiniteSum(1 / (x * (x + 1)), x)',
+    ],
     run: (args, ctx) {
-      final expr = args.expr('expr');
-      final v = inferVariable(expr, args.symbolOrNull('var'));
+      final expr = args.expr('expression');
+      final v = inferVariable(expr, args.symbolOrNull('variable'));
       final res = expr.indefiniteSum(v, assumptions: ctx.assumptions);
       if (res == null) {
         return const InfoValue('No closed-form antidifference found.');
@@ -293,33 +297,35 @@ final List<Command> calculusCommands = [
     },
   ),
   Command(
-    name: 'dsolve',
+    name: 'solveOde',
     category: CommandCategory.calculus,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('eq', type: ParamType.equation),
-        ParamSpec.positional('y', type: ParamType.symbol),
-        ParamSpec.positional('x', type: ParamType.symbol),
+        ParamSpec.positional('equation', type: ParamType.equation),
+        ParamSpec.positional('dependent', type: ParamType.symbol),
+        ParamSpec.positional('independent', type: ParamType.symbol),
       ],
       named: [
         ParamSpec.named('at', type: ParamType.expr),
-        ParamSpec.named('init', type: ParamType.exprList),
+        ParamSpec.named('initialValues', type: ParamType.exprList),
         ParamSpec.named('constant', type: ParamType.string, defaultValue: 'C1'),
       ],
     ),
     doc:
         'Solves first-order and constant-coefficient linear ODEs symbolically.',
     examples: [
-      'dsolve(D(y, x) - 2*y = 0, y, x)',
-      'dsolve(D(y, x, order: 2) + y = 0, y, x, at: 0, init: [1, 0])',
+      'solveOde(D(y, x) - 2*y = 0, y, x)',
+      'solveOde(D(y, x, order: 2) + y = 0, y, x, at: 0, initialValues: [1, 0])',
     ],
     run: (args, ctx) {
-      final eq = args.expr('eq');
-      final dep = args.symbol('y');
-      final ind = args.symbol('x');
+      final eq = args.expr('equation');
+      final dep = args.symbol('dependent');
+      final ind = args.symbol('independent');
       final at = args.exprOrNull('at');
-      final init = args.has('init') ? args.exprList('init') : const <Expr>[];
-      final cName = args.stringVal('constant');
+      final init = args.has('initialValues')
+          ? args.exprList('initialValues')
+          : const <Expr>[];
+      final cName = args.string('constant');
       return ExprValue(
         eq.solveOde(
           dependent: dep,
@@ -333,19 +339,22 @@ final List<Command> calculusCommands = [
     },
   ),
   Command(
-    name: 'laplace',
+    name: 'laplaceTransform',
     category: CommandCategory.calculus,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr'),
+        ParamSpec.positional('expression'),
         ParamSpec.optional('t', type: ParamType.symbol),
         ParamSpec.optional('s', type: ParamType.symbol),
       ],
     ),
     doc: 'Computes the unilateral Laplace transform L{f(t)}(s).',
-    examples: ['laplace(sin(a*t), t, s)', 'laplace(t^2 * exp(-3*t), t, s)'],
+    examples: [
+      'laplaceTransform(sin(a*t), t, s)',
+      'laplaceTransform(t^2 * exp(-3*t), t, s)',
+    ],
     run: (args, ctx) {
-      final expr = args.expr('expr');
+      final expr = args.expr('expression');
       final (:from, :to) = _resolveTransformVars(
         expr,
         args,
@@ -358,19 +367,22 @@ final List<Command> calculusCommands = [
     },
   ),
   Command(
-    name: 'ilaplace',
+    name: 'inverseLaplaceTransform',
     category: CommandCategory.calculus,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr'),
+        ParamSpec.positional('expression'),
         ParamSpec.optional('s', type: ParamType.symbol),
         ParamSpec.optional('t', type: ParamType.symbol),
       ],
     ),
     doc: 'Computes the inverse Laplace transform L⁻¹{F(s)}(t).',
-    examples: ['ilaplace(1 / (s^2 + 1), s, t)', 'ilaplace(1 / (s + 3), s, t)'],
+    examples: [
+      'inverseLaplaceTransform(1 / (s^2 + 1), s, t)',
+      'inverseLaplaceTransform(1 / (s + 3), s, t)',
+    ],
     run: (args, ctx) {
-      final expr = args.expr('expr');
+      final expr = args.expr('expression');
       final (:from, :to) = _resolveTransformVars(
         expr,
         args,
@@ -383,19 +395,22 @@ final List<Command> calculusCommands = [
     },
   ),
   Command(
-    name: 'fourier',
+    name: 'fourierTransform',
     category: CommandCategory.calculus,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr'),
+        ParamSpec.positional('expression'),
         ParamSpec.optional('t', type: ParamType.symbol),
         ParamSpec.optional('w', type: ParamType.symbol),
       ],
     ),
     doc: 'Computes the continuous Fourier transform F{f(t)}(w).',
-    examples: ['fourier(exp(-t^2), t, w)', 'fourier(exp(-2*abs(t)), t, w)'],
+    examples: [
+      'fourierTransform(exp(-t^2), t, w)',
+      'fourierTransform(exp(-2*abs(t)), t, w)',
+    ],
     run: (args, ctx) {
-      final expr = args.expr('expr');
+      final expr = args.expr('expression');
       final (:from, :to) = _resolveTransformVars(
         expr,
         args,
@@ -408,19 +423,19 @@ final List<Command> calculusCommands = [
     },
   ),
   Command(
-    name: 'ifourier',
+    name: 'inverseFourierTransform',
     category: CommandCategory.calculus,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr'),
+        ParamSpec.positional('expression'),
         ParamSpec.optional('w', type: ParamType.symbol),
         ParamSpec.optional('t', type: ParamType.symbol),
       ],
     ),
     doc: 'Computes the inverse continuous Fourier transform F⁻¹{F(w)}(t).',
-    examples: ['ifourier(exp(-w^2 / 4), w, t)'],
+    examples: ['inverseFourierTransform(exp(-w^2 / 4), w, t)'],
     run: (args, ctx) {
-      final expr = args.expr('expr');
+      final expr = args.expr('expression');
       final (:from, :to) = _resolveTransformVars(
         expr,
         args,
@@ -437,8 +452,8 @@ final List<Command> calculusCommands = [
     category: CommandCategory.calculus,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr'),
-        ParamSpec.optional('var', type: ParamType.symbol),
+        ParamSpec.positional('expression'),
+        ParamSpec.optional('variable', type: ParamType.symbol),
       ],
       named: [
         ParamSpec.named(
@@ -457,9 +472,9 @@ final List<Command> calculusCommands = [
     doc: 'Finds and classifies local minima and maxima of a univariate expression.',
     examples: ['extrema(x^3 - 3*x, x)', "extrema(x^4 - 4*x^2, x, kind: 'min')"],
     run: (args, ctx) {
-      final expr = args.expr('expr');
-      final v = inferVariable(expr, args.symbolOrNull('var'));
-      final kind = args.stringVal('kind');
+      final expr = args.expr('expression');
+      final v = inferVariable(expr, args.symbolOrNull('variable'));
+      final kind = args.string('kind');
       final range = args.numericRange('range');
       return _computeExtrema(
         expr,
@@ -479,8 +494,8 @@ final List<Command> calculusCommands = [
     examples: ['gradient(x^2 + y^2 + z^2, [x, y, z])'],
     run: (args, ctx) => VectorValue(
       args
-          .expr('expr')
-          .gradient(args.symbolList('vars'), assumptions: ctx.assumptions),
+          .expr('expression')
+          .gradient(args.symbolList('variables'), assumptions: ctx.assumptions),
     ),
   ),
   Command(
@@ -491,8 +506,8 @@ final List<Command> calculusCommands = [
     examples: ['hessian(x^2*y + sin(y), [x, y])'],
     run: (args, ctx) => MatrixValue(
       args
-          .expr('expr')
-          .hessian(args.symbolList('vars'), assumptions: ctx.assumptions),
+          .expr('expression')
+          .hessian(args.symbolList('variables'), assumptions: ctx.assumptions),
     ),
   ),
   Command(
@@ -500,16 +515,16 @@ final List<Command> calculusCommands = [
     category: CommandCategory.calculus,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('exprs', type: ParamType.exprList),
-        ParamSpec.positional('vars', type: ParamType.symbolList),
+        ParamSpec.positional('expressions', type: ParamType.exprList),
+        ParamSpec.positional('variables', type: ParamType.symbolList),
       ],
     ),
     doc: 'Computes the Jacobian matrix of a vector-valued function.',
     examples: ['jacobian([r*cos(theta), r*sin(theta)], [r, theta])'],
     run: (args, ctx) => MatrixValue(
       args
-          .exprList('exprs')
-          .jacobian(args.symbolList('vars'), assumptions: ctx.assumptions),
+          .exprList('expressions')
+          .jacobian(args.symbolList('variables'), assumptions: ctx.assumptions),
     ),
   ),
   Command(
@@ -520,8 +535,11 @@ final List<Command> calculusCommands = [
     examples: ['laplacian(x^2 + y^2, [x, y])'],
     run: (args, ctx) => ExprValue(
       args
-          .expr('expr')
-          .laplacian(args.symbolList('vars'), assumptions: ctx.assumptions),
+          .expr('expression')
+          .laplacian(
+            args.symbolList('variables'),
+            assumptions: ctx.assumptions,
+          ),
     ),
   ),
   Command(
@@ -533,7 +551,10 @@ final List<Command> calculusCommands = [
     run: (args, ctx) => ExprValue(
       args
           .exprList('field')
-          .divergence(args.symbolList('vars'), assumptions: ctx.assumptions),
+          .divergence(
+            args.symbolList('variables'),
+            assumptions: ctx.assumptions,
+          ),
     ),
   ),
   Command(
@@ -544,7 +565,7 @@ final List<Command> calculusCommands = [
     examples: ['curl([-y, x, 0], [x, y, z])'],
     run: (args, ctx) {
       final field = args.exprList('field');
-      final vars = args.symbolList('vars');
+      final vars = args.symbolList('variables');
       if (field.length != 3 || vars.length != 3) {
         throw const ArgumentBindingException(
           'curl requires a 3-component vector field and 3 variables',
@@ -696,8 +717,8 @@ CalcValue _computeExtrema(
 
 const _seriesSignature = FunctionSignature(
   positional: [
-    ParamSpec.positional('expr'),
-    ParamSpec.optional('var', type: ParamType.symbol),
+    ParamSpec.positional('expression'),
+    ParamSpec.optional('variable', type: ParamType.symbol),
   ],
   named: [
     ParamSpec.named('at', type: ParamType.expr),
@@ -707,23 +728,23 @@ const _seriesSignature = FunctionSignature(
 
 const _indexedRangeSignature = FunctionSignature(
   positional: [
-    ParamSpec.positional('expr'),
-    ParamSpec.positional('var', type: ParamType.symbol),
+    ParamSpec.positional('expression'),
+    ParamSpec.positional('variable', type: ParamType.symbol),
     ParamSpec.positional('range', type: ParamType.range),
   ],
 );
 
 const _scalarFieldSignature = FunctionSignature(
   positional: [
-    ParamSpec.positional('expr'),
-    ParamSpec.positional('vars', type: ParamType.symbolList),
+    ParamSpec.positional('expression'),
+    ParamSpec.positional('variables', type: ParamType.symbolList),
   ],
 );
 
 const _vectorFieldSignature = FunctionSignature(
   positional: [
     ParamSpec.positional('field', type: ParamType.exprList),
-    ParamSpec.positional('vars', type: ParamType.symbolList),
+    ParamSpec.positional('variables', type: ParamType.symbolList),
   ],
 );
 

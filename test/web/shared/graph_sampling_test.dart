@@ -167,5 +167,50 @@ void main() {
       );
       check(vf.samples.length).equals(27);
     });
+
+    test('covers lazy field samplers, non-finite pixels, vector heatmaps, and complex lazy eval', () {
+      const domain = Bounds2D(xMin: -1, xMax: 1, yMin: -1, yMax: 1);
+
+      // Lazy scalar field + resample + evalAt + non-finite pixel
+      final lazyScalar = sampleScalarField2D(
+        id: 'ls',
+        label: 'ls',
+        fn: (x, y) => x == 0 ? double.nan : x + y,
+        domain: domain,
+        cols: 3,
+        rows: 3,
+        lazy: true,
+      );
+      check(lazyScalar.evaluator!(0.5, 0.5).scalar).equals(1.0);
+      final sampledScalar = lazyScalar.resampler!(domain, cols: 3, rows: 3);
+      check(sampledScalar.rgbaPixels).isNotNull();
+
+      // Vector field with heatmap enabled + non-finite point
+      final vecHeat = sampleVectorField2D(
+        id: 'vh',
+        label: 'vh',
+        fn: (x, y) => x == 0 ? (u: double.nan, v: 0.0) : (u: -y, v: x),
+        domain: domain,
+        cols: 3,
+        rows: 3,
+        showRaster: true,
+      );
+      check(vecHeat.rgbaPixels).isNotNull();
+      check(vecHeat.rgbaPixels!.length).equals(3 * 3 * 4);
+
+      // Lazy complex domain grid + evalAt + resample
+      final lazyComplex = sampleComplexDomainGrid(
+        id: 'lc',
+        label: 'lc',
+        fn: (x, y) => (re: x, im: y),
+        domain: domain,
+        cols: 4,
+        rows: 4,
+        lazy: true,
+      );
+      check(lazyComplex.evaluator!(1.0, 0.0).scalar).equals(1.0);
+      final resampledComplex = lazyComplex.resampler!(domain, cols: 4, rows: 4);
+      check(resampledComplex.rgbaPixels!.length).equals(4 * 4 * 4);
+    });
   });
 }

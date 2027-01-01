@@ -9,14 +9,16 @@ import '../../model/value.dart';
 import '../commands.dart';
 import 'distributions.dart';
 
+/// Interactive 2D/3D plotting, vector field, complex domain-coloring, ODE,
+/// scatter, histogram, and composable plot layer commands.
 final List<Command> plotCommands = [
   Command(
     name: 'plot',
     category: CommandCategory.plot,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr', type: ParamType.any),
-        ParamSpec.optional('var', type: ParamType.symbol),
+        ParamSpec.positional('target', type: ParamType.any),
+        ParamSpec.optional('variable', type: ParamType.symbol),
       ],
       named: [
         ParamSpec.named(
@@ -26,12 +28,12 @@ final List<Command> plotCommands = [
         ),
         ParamSpec.named('y', type: ParamType.range),
         _titleParam,
-        ParamSpec.named('ylabel', type: ParamType.string),
-        ParamSpec.named('y2label', type: ParamType.string),
+        ParamSpec.named('yLabel', type: ParamType.string),
+        ParamSpec.named('y2Label', type: ParamType.string),
         _heightParam,
         _gridBoolParam,
-        _xscaleParam,
-        _yscaleParam,
+        _xScaleParam,
+        _yScaleParam,
       ],
     ),
     doc: 'Plots expressions, composable plot layers, or univariate/multivariate probability distributions.',
@@ -50,7 +52,7 @@ final List<Command> plotCommands = [
       return 'plot($input, $vName)';
     },
     run: (args, _) {
-      final rawTarget = args.raw('expr')! as CalcValue;
+      final rawTarget = args.raw('target')! as CalcValue;
       final explicitX = args.raw('x') is RangeValue
           ? args.numericRange('x')
           : null;
@@ -93,7 +95,7 @@ final List<Command> plotCommands = [
       }
 
       final exprs = _extractPlotExprs(rawTarget);
-      final v = inferVariable(exprs.first, args.symbolOrNull('var'));
+      final v = inferVariable(exprs.first, args.symbolOrNull('variable'));
       final xRange = args.numericRange('x');
       _validatePlot(exprs, {v}, kind: PlotKind.function2d, xVar: v);
 
@@ -109,33 +111,33 @@ final List<Command> plotCommands = [
     },
   ),
   Command(
-    name: 'parametric',
+    name: 'plotParametric',
     category: CommandCategory.plot,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('xExpr'),
-        ParamSpec.positional('yExpr'),
-        ParamSpec.optional('var', type: ParamType.symbol),
+        ParamSpec.positional('x'),
+        ParamSpec.positional('y'),
+        ParamSpec.optional('variable', type: ParamType.symbol),
       ],
-      named: [_rangeT2PiParam, _titleParam, _heightParam, _gridBoolParam],
+      named: [_range2PiParam, _titleParam, _heightParam, _gridBoolParam],
     ),
     doc: 'Plots a 2D parametric curve `(x(t), y(t))`.',
-    examples: ['parametric(cos(t), sin(t), t, t: 0..2*pi)'],
+    examples: ['plotParametric(cos(t), sin(t), t, range: 0..2*pi)'],
     run: (args, _) {
-      final xExpr = args.expr('xExpr');
-      final yExpr = args.expr('yExpr');
-      final tVar = args.symbolOrNull('var') ?? inferVariable(xExpr);
+      final xExpr = args.expr('x');
+      final yExpr = args.expr('y');
+      final tVar = args.symbolOrNull('variable') ?? inferVariable(xExpr);
       return _buildParametric2DPlot(args, [xExpr, yExpr], tVar);
     },
   ),
   Command(
-    name: 'plot3d',
+    name: 'plot3D',
     category: CommandCategory.plot,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr', type: ParamType.any),
-        ParamSpec.optional('xVar', type: ParamType.symbol),
-        ParamSpec.optional('yVar', type: ParamType.symbol),
+        ParamSpec.positional('target', type: ParamType.any),
+        ParamSpec.optional('xVariable', type: ParamType.symbol),
+        ParamSpec.optional('yVariable', type: ParamType.symbol),
       ],
       named: [
         _range3XParam,
@@ -146,31 +148,31 @@ final List<Command> plotCommands = [
       ],
     ),
     doc: 'Plots a 3D surface `z = f(x, y)` or a 3D multivariate distribution density.',
-    examples: ['plot3d(sin(x) * cos(y), x, y, x: -pi..pi, y: -pi..pi)'],
+    examples: ['plot3D(sin(x) * cos(y), x, y, x: -pi..pi, y: -pi..pi)'],
     appliesTo: (v) =>
         (v is ExprValue && v.expr.freeVariables.length == 2) ||
         (v is DistributionValue && v.family == DistributionFamily.multivariate),
     chipLabel: 'Plot 3D',
-    buildChipCall: (input, _) => 'plot3d($input)',
+    buildChipCall: (input, _) => 'plot3D($input)',
     run: (args, _) => _runSurfaceOrHeatmap(
       args,
-      commandName: 'plot3d',
+      commandName: 'plot3D',
       kind: PlotKind.surface3d,
       minGrid: 12,
       maxGrid: 128,
     ),
   ),
   Command(
-    name: 'plotcomplex',
+    name: 'plotComplex',
     category: CommandCategory.plot,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr'),
-        ParamSpec.optional('var', type: ParamType.symbol),
+        ParamSpec.positional('expression'),
+        ParamSpec.optional('variable', type: ParamType.symbol),
       ],
       named: [
-        _rangeReParam,
-        _rangeImParam,
+        _rangeRealParam,
+        _rangeImaginaryParam,
         ParamSpec.named(
           'contours',
           type: ParamType.boolean,
@@ -181,42 +183,48 @@ final List<Command> plotCommands = [
       ],
     ),
     doc: 'Renders a 2D domain-coloring plot of a complex function `f(z)` (hue = phase angle, brightness = modulus, contours = powers of 2).',
-    examples: ['plotcomplex((z^2 - 1)/(z + 2), z, re: -3..3, im: -3..3)'],
+    examples: [
+      'plotComplex((z^2 - 1)/(z + 2), z, real: -3..3, imaginary: -3..3)',
+    ],
     run: (args, _) => _buildComplexPlot(args, kind: PlotKind.complex2d),
   ),
   Command(
-    name: 'plotcomplex3d',
+    name: 'plotComplex3D',
     category: CommandCategory.plot,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr'),
-        ParamSpec.optional('var', type: ParamType.symbol),
+        ParamSpec.positional('expression'),
+        ParamSpec.optional('variable', type: ParamType.symbol),
       ],
       named: [
-        _rangeReParam,
-        _rangeImParam,
+        _rangeRealParam,
+        _rangeImaginaryParam,
         ParamSpec.named('grid', type: ParamType.integer, defaultValue: 64),
         _titleParam,
         _heightParam,
       ],
     ),
     doc: 'Renders a 3D analytic landscape of `|f(z)|` colored by `arg(f(z))`.',
-    examples: ['plotcomplex3d(1/(z^2 + 1), z, re: -2..2, im: -2..2)'],
+    examples: ['plotComplex3D(1/(z^2 + 1), z, real: -2..2, imaginary: -2..2)'],
     run: (args, _) => _buildComplexPlot(args, kind: PlotKind.complex3d),
   ),
   Command(
-    name: 'ode',
+    name: 'plotOde',
     category: CommandCategory.plot,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('rhs'),
-        ParamSpec.optional('yVar', type: ParamType.symbol),
-        ParamSpec.optional('tVar', type: ParamType.symbol),
+        ParamSpec.positional('expression'),
+        ParamSpec.optional('dependent', type: ParamType.symbol),
+        ParamSpec.optional('independent', type: ParamType.symbol),
       ],
       named: [
-        ParamSpec.named('y0', type: ParamType.number, defaultValue: 1.0),
         ParamSpec.named(
-          't',
+          'initialValue',
+          type: ParamType.number,
+          defaultValue: 1.0,
+        ),
+        ParamSpec.named(
+          'range',
           type: ParamType.range,
           defaultValue: NumericRange(0.0, 10.0),
         ),
@@ -231,18 +239,18 @@ final List<Command> plotCommands = [
         _gridBoolParam,
       ],
     ),
-    doc: 'Numerically solves and plots `dy/dt = rhs(t, y)` over the interval `t: t0..t1` from `y(t0) = y0`.',
-    examples: ['ode(-y, y, t, y0: 1, t: 0..5)'],
+    doc: 'Numerically solves and plots `dy/dt = expression(t, y)` over `range: t0..t1` from `y(t0) = initialValue`.',
+    examples: ['plotOde(-y, y, t, initialValue: 1, range: 0..5)'],
     run: (args, _) {
-      var rhs = args.expr('rhs');
+      var rhs = args.expr('expression');
       if (rhs case Relational(op: RelationalOp.equal, :final right)) {
         rhs = right;
       }
-      final yVar = args.symbolOrNull('yVar') ?? 'y';
-      final tVar = args.symbolOrNull('tVar') ?? 't';
-      final y0 = args.doubleVal('y0');
-      final tRange = args.numericRange('t');
-      final method = args.stringVal('method');
+      final yVar = args.symbolOrNull('dependent') ?? 'y';
+      final tVar = args.symbolOrNull('independent') ?? 't';
+      final y0 = args.number('initialValue');
+      final tRange = args.numericRange('range');
+      final method = args.string('method');
       _validatePlot(
         [rhs],
         {tVar, yVar},
@@ -288,7 +296,7 @@ final List<Command> plotCommands = [
         odeMethod: method,
         xs: sol.t,
         ys: [for (final row in sol.y) row[0]],
-        showGrid: args.boolVal('grid', fallback: true),
+        showGrid: args.boolean('grid'),
         title: args.stringOrNull('title'),
         plotKind: PlotKind.ode2d,
         height: _parsePlotHeight(args),
@@ -296,14 +304,14 @@ final List<Command> plotCommands = [
     },
   ),
   Command(
-    name: 'vectorfield',
+    name: 'plotVectorField',
     category: CommandCategory.plot,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('uExpr'),
-        ParamSpec.positional('vExpr'),
-        ParamSpec.optional('xVar', type: ParamType.symbol),
-        ParamSpec.optional('yVar', type: ParamType.symbol),
+        ParamSpec.positional('vx'),
+        ParamSpec.positional('vy'),
+        ParamSpec.optional('xVariable', type: ParamType.symbol),
+        ParamSpec.optional('yVariable', type: ParamType.symbol),
       ],
       named: [
         _range3XParam,
@@ -313,11 +321,11 @@ final List<Command> plotCommands = [
         _heightParam,
       ],
     ),
-    doc: 'Plots a 2D vector field `(u(x, y), v(x, y))`.',
-    examples: ['vectorfield(-y, x, x, y, x: -3..3, y: -3..3)'],
+    doc: 'Plots a 2D vector field `(vx(x, y), vy(x, y))`.',
+    examples: ['plotVectorField(-y, x, x, y, x: -3..3, y: -3..3)'],
     run: (args, _) => _buildGrid2DPlot(
       args,
-      [args.expr('uExpr'), args.expr('vExpr')],
+      [args.expr('vx'), args.expr('vy')],
       kind: PlotKind.vectorField2d,
       minGrid: 4,
       maxGrid: 32,
@@ -328,9 +336,9 @@ final List<Command> plotCommands = [
     category: CommandCategory.plot,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('expr', type: ParamType.any),
-        ParamSpec.optional('xVar', type: ParamType.symbol),
-        ParamSpec.optional('yVar', type: ParamType.symbol),
+        ParamSpec.positional('target', type: ParamType.any),
+        ParamSpec.optional('xVariable', type: ParamType.symbol),
+        ParamSpec.optional('yVariable', type: ParamType.symbol),
       ],
       named: [
         _range3XParam,
@@ -351,16 +359,16 @@ final List<Command> plotCommands = [
     ),
   ),
   Command(
-    name: 'vectorfield3d',
+    name: 'plotVectorField3D',
     category: CommandCategory.plot,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('vxExpr'),
-        ParamSpec.positional('vyExpr'),
-        ParamSpec.positional('vzExpr'),
-        ParamSpec.optional('xVar', type: ParamType.symbol),
-        ParamSpec.optional('yVar', type: ParamType.symbol),
-        ParamSpec.optional('zVar', type: ParamType.symbol),
+        ParamSpec.positional('vx'),
+        ParamSpec.positional('vy'),
+        ParamSpec.positional('vz'),
+        ParamSpec.optional('xVariable', type: ParamType.symbol),
+        ParamSpec.optional('yVariable', type: ParamType.symbol),
+        ParamSpec.optional('zVariable', type: ParamType.symbol),
       ],
       named: [
         ParamSpec.named(
@@ -385,19 +393,19 @@ final List<Command> plotCommands = [
     ),
     doc: 'Plots a 3D vector field `(vx, vy, vz)`.',
     examples: [
-      'vectorfield3d(-y, x, z, x, y, z, x: -2..2, y: -2..2, z: -2..2)',
+      'plotVectorField3D(-y, x, z, x, y, z, x: -2..2, y: -2..2, z: -2..2)',
     ],
     run: (args, _) {
-      final vxExpr = args.expr('vxExpr');
-      final vyExpr = args.expr('vyExpr');
-      final vzExpr = args.expr('vzExpr');
-      final xVar = args.symbolOrNull('xVar') ?? 'x';
-      final yVar = args.symbolOrNull('yVar') ?? 'y';
-      final zVar = args.symbolOrNull('zVar') ?? 'z';
+      final vxExpr = args.expr('vx');
+      final vyExpr = args.expr('vy');
+      final vzExpr = args.expr('vz');
+      final xVar = args.symbolOrNull('xVariable') ?? 'x';
+      final yVar = args.symbolOrNull('yVariable') ?? 'y';
+      final zVar = args.symbolOrNull('zVariable') ?? 'z';
       final xRange = args.numericRange('x');
       final yRange = args.numericRange('y');
       final zRange = args.numericRange('z');
-      final grid = args.intVal('grid').clamp(3, 10);
+      final grid = args.integer('grid').clamp(3, 10);
       _validatePlot(
         [vxExpr, vyExpr, vzExpr],
         {xVar, yVar, zVar},
@@ -426,20 +434,20 @@ final List<Command> plotCommands = [
     },
   ),
   Command(
-    name: 'polarplot',
+    name: 'plotPolar',
     category: CommandCategory.plot,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('rExpr'),
-        ParamSpec.optional('var', type: ParamType.symbol),
+        ParamSpec.positional('radius'),
+        ParamSpec.optional('variable', type: ParamType.symbol),
       ],
-      named: [_rangeT2PiParam, _titleParam, _heightParam, _gridBoolParam],
+      named: [_range2PiParam, _titleParam, _heightParam, _gridBoolParam],
     ),
-    doc: 'Plots a polar curve `r = f(theta)`.',
-    examples: ['polarplot(1 + cos(theta), theta, t: 0..2*pi)'],
+    doc: 'Plots a polar curve `r = radius(theta)`.',
+    examples: ['plotPolar(1 + cos(theta), theta, range: 0..2*pi)'],
     run: (args, _) {
-      final rExpr = args.expr('rExpr');
-      final thetaVar = args.symbolOrNull('var') ?? inferVariable(rExpr);
+      final rExpr = args.expr('radius');
+      final thetaVar = args.symbolOrNull('variable') ?? inferVariable(rExpr);
       final theta = Variable(thetaVar);
       return _buildParametric2DPlot(args, [
         rExpr * Fn.cos(theta),
@@ -452,22 +460,22 @@ final List<Command> plotCommands = [
     category: CommandCategory.plot,
     signature: const FunctionSignature(
       positional: [
-        ParamSpec.positional('xs', type: ParamType.any),
-        ParamSpec.optional('ys', type: ParamType.any),
+        ParamSpec.positional('x', type: ParamType.any),
+        ParamSpec.optional('y', type: ParamType.any),
       ],
       named: [
         _titleParam,
         _heightParam,
         _gridBoolParam,
-        _xscaleParam,
-        _yscaleParam,
+        _xScaleParam,
+        _yScaleParam,
       ],
     ),
-    doc: 'Plots a 2D scatter plot of `(xs[i], ys[i])` points or a list/matrix of 2D point vectors.',
+    doc: 'Plots a 2D scatter plot of `(x[i], y[i])` points or a list/matrix of 2D point vectors.',
     examples: ['scatter([1, 2, 3, 4], [1, 4, 9, 16])'],
     run: (args, _) {
-      final rawXs = args.raw('xs')! as CalcValue;
-      final rawYs = args.raw('ys');
+      final rawXs = args.raw('x')! as CalcValue;
+      final rawYs = args.raw('y');
       final List<double> xs;
       final List<double> ys;
       if (rawYs == null) {
@@ -508,7 +516,7 @@ final List<Command> plotCommands = [
           }
         } else {
           throw const ArgumentBindingException(
-            'scatter() expects either (xs, ys) vectors or a list/matrix of 2D points',
+            'scatter() expects either (x, y) vectors or a list/matrix of 2D points',
           );
         }
       } else {
@@ -517,7 +525,7 @@ final List<Command> plotCommands = [
       }
       if (xs.length != ys.length || xs.isEmpty) {
         throw const ArgumentBindingException(
-          'scatter() requires non-empty xs and ys of equal length',
+          'scatter() requires non-empty x and y vectors of equal length',
         );
       }
       var xMin = xs.first;
@@ -538,12 +546,12 @@ final List<Command> plotCommands = [
         minY: yMin,
         maxY: yMax,
         title: args.stringOrNull('title'),
-        showGrid: args.boolVal('grid', fallback: true),
+        showGrid: args.boolean('grid'),
         plotKind: PlotKind.scatter2d,
         xs: xs,
         ys: ys,
-        logX: args.stringVal('xscale') == 'log',
-        logY: args.stringVal('yscale') == 'log',
+        logX: args.string('xScale') == 'log',
+        logY: args.string('yScale') == 'log',
         height: _parsePlotHeight(args),
       );
     },
@@ -577,8 +585,8 @@ final List<Command> plotCommands = [
           'histogram() requires a non-empty data sequence',
         );
       }
-      final bins = args.intVal('bins').clamp(1, 200);
-      final density = args.boolVal('density', fallback: false);
+      final bins = args.integer('bins').clamp(1, 200);
+      final density = args.boolean('density');
       var dMin = data.first;
       var dMax = data.first;
       for (final v in data) {
@@ -591,7 +599,7 @@ final List<Command> plotCommands = [
         minX: dMin,
         maxX: dMax,
         title: args.stringOrNull('title'),
-        showGrid: args.boolVal('grid', fallback: true),
+        showGrid: args.boolean('grid'),
         plotKind: PlotKind.histogram2d,
         xs: data,
         bins: bins,
@@ -617,7 +625,7 @@ final List<Command> plotCommands = [
           'curve',
           type: ParamType.string,
           defaultValue: 'pdf',
-          enumValues: ['pdf', 'cdf', 'survival', 'logpdf', 'hazard'],
+          enumValues: ['pdf', 'cdf', 'survival', 'logPdf', 'hazard'],
         ),
         ParamSpec.named('dashed', type: ParamType.boolean, defaultValue: false),
         ParamSpec.named('fill', type: ParamType.boolean, defaultValue: false),
@@ -647,15 +655,15 @@ final List<Command> plotCommands = [
       final label = args.stringOrNull('label');
       final color = args.stringOrNull('color');
       final explicitMode = args.stringOrNull('mode');
-      final curve = args.stringVal('curve');
-      final dashed = args.boolVal('dashed', fallback: false);
-      final fill = args.boolVal('fill', fallback: false);
-      final fillOpacity = args.doubleVal('fillOpacity').clamp(0.0, 1.0);
-      final yAxis = args.stringVal('axis');
-      final visible = args.boolVal('visible', fallback: true);
-      final width = args.doubleVal('width').clamp(0.5, 8.0);
-      final bins = args.intVal('bins').clamp(1, 200);
-      final density = args.boolVal('density', fallback: true);
+      final curve = args.string('curve');
+      final dashed = args.boolean('dashed');
+      final fill = args.boolean('fill');
+      final fillOpacity = args.number('fillOpacity').clamp(0.0, 1.0);
+      final yAxis = args.string('axis');
+      final visible = args.boolean('visible');
+      final width = args.number('width').clamp(0.5, 8.0);
+      final bins = args.integer('bins').clamp(1, 200);
+      final density = args.boolean('density');
 
       if (raw is ExprValue) {
         return PlotLayerValue(
@@ -723,7 +731,7 @@ final List<Command> plotCommands = [
     signature: const FunctionSignature(
       positional: [
         ParamSpec.positional('points', type: ParamType.any),
-        ParamSpec.optional('ys', type: ParamType.any),
+        ParamSpec.optional('y', type: ParamType.any),
       ],
       named: [
         ParamSpec.named('label', type: ParamType.string),
@@ -731,13 +739,13 @@ final List<Command> plotCommands = [
         ParamSpec.named('visible', type: ParamType.boolean, defaultValue: true),
       ],
     ),
-    doc: 'Creates an annotated point-marker layer from `[[x, y], ...]` pairs, `(xs, ys)` vectors, or `extrema(...)` output for use inside `plot([...])`.',
+    doc: 'Creates an annotated point-marker layer from `[[x, y], ...]` pairs, `(x, y)` vectors, or `extrema(...)` output for use inside `plot([...])`.',
     examples: [
       "plot([x^2 - 1, markers([[-1, 0], [1, 0]], label: 'Roots')], x, x: -3..3)",
     ],
     run: (args, _) {
       final rawPts = args.raw('points')! as CalcValue;
-      final rawYs = args.raw('ys');
+      final rawYs = args.raw('y');
       final xs = <double>[];
       final ys = <double>[];
       final labels = <String?>[];
@@ -806,32 +814,34 @@ final List<Command> plotCommands = [
           markerLabels: labels,
           label: args.stringOrNull('label') ?? 'Points',
           color: args.stringOrNull('color'),
-          visible: args.boolVal('visible', fallback: true),
+          visible: args.boolean('visible'),
         ),
       );
     },
   ),
   Command(
-    name: 'vline',
+    name: 'verticalLine',
     category: CommandCategory.plot,
     signature: const FunctionSignature(
       positional: [ParamSpec.positional('x', type: ParamType.any)],
       named: _refLineNamedParams,
     ),
     doc: 'Creates a vertical reference line `x = value` for use inside `plot([...])`.',
-    examples: ["plot([sin(x), vline(pi/2, label: 'π/2')], x, x: 0..pi)"],
-    run: (args, _) => _buildRefLine(args, 'x', PlotLayerKind.vline),
+    examples: ["plot([sin(x), verticalLine(pi/2, label: 'π/2')], x, x: 0..pi)"],
+    run: (args, _) => _buildRefLine(args, 'x', PlotLayerKind.verticalLine),
   ),
   Command(
-    name: 'hline',
+    name: 'horizontalLine',
     category: CommandCategory.plot,
     signature: const FunctionSignature(
       positional: [ParamSpec.positional('y', type: ParamType.any)],
       named: _refLineNamedParams,
     ),
     doc: 'Creates a horizontal reference line `y = value` for use inside `plot([...])`.',
-    examples: ["plot([exp(-x), hline(0.5, label: 'half')], x, x: 0..4)"],
-    run: (args, _) => _buildRefLine(args, 'y', PlotLayerKind.hline),
+    examples: [
+      "plot([exp(-x), horizontalLine(0.5, label: 'half')], x, x: 0..4)",
+    ],
+    run: (args, _) => _buildRefLine(args, 'y', PlotLayerKind.horizontalLine),
   ),
 ];
 
@@ -844,7 +854,7 @@ PlotLayerValue _buildRefLine(BoundArgs args, String param, PlotLayerKind kind) {
       refValue: val,
       label: args.stringOrNull('label'),
       color: args.stringOrNull('color'),
-      dashed: args.boolVal('dashed', fallback: true),
+      dashed: args.boolean('dashed'),
     ),
   );
 }
@@ -871,14 +881,14 @@ PlotValue _build2DPlotValue(
   minY: minY,
   maxY: maxY,
   title: args.stringOrNull('title') ?? titleOverride,
-  yLabel: includeYLabels ? args.stringOrNull('ylabel') : null,
-  y2Label: includeYLabels ? args.stringOrNull('y2label') : null,
-  showGrid: args.boolVal('grid', fallback: true),
+  yLabel: includeYLabels ? args.stringOrNull('yLabel') : null,
+  y2Label: includeYLabels ? args.stringOrNull('y2Label') : null,
+  showGrid: args.boolean('grid'),
   plotKind: plotKind,
   xs: xs,
   ys: ys,
-  logX: args.stringVal('xscale') == 'log',
-  logY: args.stringVal('yscale') == 'log',
+  logX: args.string('xScale') == 'log',
+  logY: args.string('yScale') == 'log',
   height: _parsePlotHeight(args),
   layers: layers,
 );
@@ -890,7 +900,7 @@ PlotValue _runSurfaceOrHeatmap(
   required int minGrid,
   required int maxGrid,
 }) {
-  final raw = args.raw('expr')! as CalcValue;
+  final raw = args.raw('target')! as CalcValue;
   if (raw is DistributionValue) {
     return _buildMultivariateDistPlot(
       raw,
@@ -915,10 +925,10 @@ PlotValue _runSurfaceOrHeatmap(
 }
 
 PlotValue _buildComplexPlot(BoundArgs args, {required PlotKind kind}) {
-  final expr = args.expr('expr');
-  final zVar = args.symbolOrNull('var') ?? inferVariable(expr);
-  final reRange = args.numericRange('re');
-  final imRange = args.numericRange('im');
+  final expr = args.expr('expression');
+  final zVar = args.symbolOrNull('variable') ?? inferVariable(expr);
+  final reRange = args.numericRange('real');
+  final imRange = args.numericRange('imaginary');
   _validatePlot([expr], {zVar}, kind: kind, xVar: zVar);
 
   return PlotValue(
@@ -928,13 +938,11 @@ PlotValue _buildComplexPlot(BoundArgs args, {required PlotKind kind}) {
     maxX: reRange.end,
     minY: imRange.start,
     maxY: imRange.end,
-    showContours: kind == PlotKind.complex2d
-        ? args.boolVal('contours', fallback: true)
-        : true,
+    showContours: kind == PlotKind.complex2d ? args.boolean('contours') : true,
     title: args.stringOrNull('title'),
     plotKind: kind,
     gridSize: kind == PlotKind.complex3d
-        ? args.intVal('grid').clamp(12, 128)
+        ? args.integer('grid').clamp(12, 128)
         : 48,
     height: _parsePlotHeight(args),
   );
@@ -950,14 +958,14 @@ PlotValue _buildGrid2DPlot(
   final freeVars = <String>{for (final e in exprs) ...e.freeVariables};
   final inferred = _inferVars2D(
     freeVars,
-    explicitX: args.symbolOrNull('xVar'),
-    explicitY: args.symbolOrNull('yVar'),
+    explicitX: args.symbolOrNull('xVariable'),
+    explicitY: args.symbolOrNull('yVariable'),
   );
   final xVar = inferred.xVar;
   final yVar = inferred.yVar;
   final xRange = args.numericRange('x');
   final yRange = args.numericRange('y');
-  final grid = args.intVal('grid').clamp(minGrid, maxGrid);
+  final grid = args.integer('grid').clamp(minGrid, maxGrid);
   _validatePlot(exprs, {xVar, yVar}, kind: kind, xVar: xVar, yVar: yVar);
 
   return PlotValue(
@@ -980,7 +988,7 @@ PlotValue _buildParametric2DPlot(
   List<Expr> exprs,
   String tVar,
 ) {
-  final tRange = args.numericRange('t');
+  final tRange = args.numericRange('range');
   _validatePlot(exprs, {tVar}, kind: PlotKind.parametric2d, xVar: tVar);
   return PlotValue(
     expressions: exprs,
@@ -992,7 +1000,7 @@ PlotValue _buildParametric2DPlot(
     minT: tRange.start,
     maxT: tRange.end,
     title: args.stringOrNull('title'),
-    showGrid: args.boolVal('grid', fallback: true),
+    showGrid: args.boolean('grid'),
     plotKind: PlotKind.parametric2d,
     height: _parsePlotHeight(args),
   );
@@ -1060,7 +1068,7 @@ void _validatePlot(
 }
 
 double? _parsePlotHeight(BoundArgs args) =>
-    args.doubleOrNull('height')?.clamp(160.0, 900.0);
+    args.numberOrNull('height')?.clamp(160.0, 900.0);
 
 List<Expr> _extractPlotExprs(CalcValue target) => switch (target) {
   ExprValue(:final expr) => [expr],
@@ -1073,11 +1081,11 @@ List<Expr> _extractPlotExprs(CalcValue target) => switch (target) {
         expr
       else
         throw ArgumentBindingException(
-          "All elements of 'expr' must be expressions (got ${el.kind})",
+          "All elements of 'target' must be expressions (got ${el.kind})",
         ),
   ],
   _ => throw ArgumentBindingException(
-    "Argument 'expr' must be an expression, distribution, or list (got ${target.kind})",
+    "Argument 'target' must be an expression, distribution, or list (got ${target.kind})",
   ),
 };
 
@@ -1087,7 +1095,7 @@ PlotValue _plotDistributions(
   ({double start, double end})? explicitX,
   ({double start, double end})? yRange,
 }) {
-  final v = args.symbolOrNull('var') ?? 'x';
+  final v = args.symbolOrNull('variable') ?? 'x';
   final targets = rawTarget is ListValue ? rawTarget.elements : [rawTarget];
 
   if (targets.length == 1 && targets.first is DistributionValue) {
@@ -1148,7 +1156,7 @@ PlotValue _plotDistributions(
       exprs.add(item.expr);
     } else {
       throw ArgumentBindingException(
-        "All elements of 'expr' must be expressions or continuous distributions (got ${item.kind})",
+        "All elements of 'target' must be expressions or continuous distributions (got ${item.kind})",
       );
     }
   }
@@ -1205,7 +1213,7 @@ PlotValue _buildLayeredPlot(
   ({double start, double end})? yRange,
 }) {
   final items = rawTarget is ListValue ? rawTarget.elements : [rawTarget];
-  final explicitVar = args.symbolOrNull('var');
+  final explicitVar = args.symbolOrNull('variable');
   var inferredVar = explicitVar;
   final rawLayers = <PlotLayer>[];
 
@@ -1417,14 +1425,14 @@ const _gridBoolParam = ParamSpec.named(
   type: ParamType.boolean,
   defaultValue: true,
 );
-const _xscaleParam = ParamSpec.named(
-  'xscale',
+const _xScaleParam = ParamSpec.named(
+  'xScale',
   type: ParamType.string,
   defaultValue: 'linear',
   enumValues: ['linear', 'log'],
 );
-const _yscaleParam = ParamSpec.named(
-  'yscale',
+const _yScaleParam = ParamSpec.named(
+  'yScale',
   type: ParamType.string,
   defaultValue: 'linear',
   enumValues: ['linear', 'log'],
@@ -1439,18 +1447,18 @@ const _range3YParam = ParamSpec.named(
   type: ParamType.range,
   defaultValue: NumericRange(-3.0, 3.0),
 );
-const _rangeReParam = ParamSpec.named(
-  're',
+const _rangeRealParam = ParamSpec.named(
+  'real',
   type: ParamType.range,
   defaultValue: NumericRange(-3.0, 3.0),
 );
-const _rangeImParam = ParamSpec.named(
-  'im',
+const _rangeImaginaryParam = ParamSpec.named(
+  'imaginary',
   type: ParamType.range,
   defaultValue: NumericRange(-3.0, 3.0),
 );
-const _rangeT2PiParam = ParamSpec.named(
-  't',
+const _range2PiParam = ParamSpec.named(
+  'range',
   type: ParamType.range,
   defaultValue: NumericRange(0.0, 6.283185307179586),
 );

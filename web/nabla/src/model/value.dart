@@ -25,7 +25,7 @@ sealed class CalcValue {
   String toLatex();
 
   /// Formatted numeric approximation summary when applicable, or `null`.
-  String? approxSummary({int digits = 10, bool polar = false}) => null;
+  String? approximateSummary({int digits = 10, bool polar = false}) => null;
 
   @override
   String toString() => toCanonicalText();
@@ -37,6 +37,7 @@ final class ExprValue extends CalcValue {
 
   final Expr expr;
 
+  /// Whether this expression is a relational equation or inequality.
   bool get isEquation => expr is Relational;
 
   @override
@@ -56,7 +57,7 @@ final class ExprValue extends CalcValue {
   String toLatex() => expr.toLatex();
 
   @override
-  String? approxSummary({int digits = 10, bool polar = false}) {
+  String? approximateSummary({int digits = 10, bool polar = false}) {
     if (!isExact) return null;
     if (expr is IntegerNumber || expr is Relational) return null;
     if (expr.freeVariables.isNotEmpty) return null;
@@ -454,7 +455,7 @@ final class NumericRange {
 
   @override
   String toString() =>
-      '${PlotValue.fmtBound(start)}..${PlotValue.fmtBound(end)}';
+      '${PlotValue.formatBound(start)}..${PlotValue.formatBound(end)}';
 }
 
 /// Truncated formal series value wrapping [PuiseuxSeries] (power, Laurent,
@@ -464,6 +465,8 @@ final class SeriesValue extends CalcValue {
 
   final PuiseuxSeries series;
 
+  /// Expression representation of this series including its asymptotic `O(...)`
+  /// remainder term.
   Expr get exprWithOrder => series.toExpr();
 
   @override
@@ -509,7 +512,7 @@ enum PlotKind {
 }
 
 /// Kind of composable layer inside a multi-layer 2D [PlotValue].
-enum PlotLayerKind { curve, points, markers, vline, hline }
+enum PlotLayerKind { curve, points, markers, verticalLine, horizontalLine }
 
 /// Serializable specification for a single composable 2D plot layer.
 final class PlotLayer {
@@ -618,7 +621,7 @@ final class PlotLayer {
 }
 
 /// First-class composable plot layer value produced by `layer(...)`,
-/// `markers(...)`, `vline(...)`, and `hline(...)`.
+/// `markers(...)`, `verticalLine(...)`, and `horizontalLine(...)`.
 final class PlotLayerValue extends CalcValue {
   const new(this.layer);
 
@@ -716,6 +719,7 @@ final class PlotValue extends CalcValue {
   final List<PlotLayer> layers;
   final DistributionValue? distribution;
 
+  /// Whether this plot renders in 3D WebGL space.
   bool get is3d =>
       plotKind == PlotKind.surface3d ||
       plotKind == PlotKind.complex3d ||
@@ -733,45 +737,45 @@ final class PlotValue extends CalcValue {
     final y1 = maxY ?? 3.0;
     switch (plotKind) {
       case PlotKind.complex3d when expressions.isNotEmpty:
-        return 'plotcomplex3d(${expressions.first}, $variable, re: ${fmtBound(minX)}..${fmtBound(maxX)}, im: ${fmtBound(y0)}..${fmtBound(y1)})';
+        return 'plotComplex3D(${expressions.first}, $variable, real: ${formatBound(minX)}..${formatBound(maxX)}, imaginary: ${formatBound(y0)}..${formatBound(y1)})';
       case PlotKind.surface3d when distribution != null:
-        return 'plot3d(${distribution!.toCanonicalText()})';
+        return 'plot3D(${distribution!.toCanonicalText()})';
       case PlotKind.surface3d when expressions.isNotEmpty:
-        return 'plot3d(${expressions.first}, $variable, ${yVariable ?? 'y'}, x: ${fmtBound(minX)}..${fmtBound(maxX)}, y: ${fmtBound(y0)}..${fmtBound(y1)})';
+        return 'plot3D(${expressions.first}, $variable, ${yVariable ?? 'y'}, x: ${formatBound(minX)}..${formatBound(maxX)}, y: ${formatBound(y0)}..${formatBound(y1)})';
       case PlotKind.vectorField3d when expressions.length >= 3:
         final z0 = minZ ?? minX;
         final z1 = maxZ ?? maxX;
-        return 'vectorfield3d(${expressions[0]}, ${expressions[1]}, ${expressions[2]}, $variable, ${yVariable ?? 'y'}, ${zVariable ?? 'z'}, x: ${fmtBound(minX)}..${fmtBound(maxX)}, y: ${fmtBound(y0)}..${fmtBound(y1)}, z: ${fmtBound(z0)}..${fmtBound(z1)})';
+        return 'plotVectorField3D(${expressions[0]}, ${expressions[1]}, ${expressions[2]}, $variable, ${yVariable ?? 'y'}, ${zVariable ?? 'z'}, x: ${formatBound(minX)}..${formatBound(maxX)}, y: ${formatBound(y0)}..${formatBound(y1)}, z: ${formatBound(z0)}..${formatBound(z1)})';
       case PlotKind.complex2d when expressions.isNotEmpty:
-        return 'plotcomplex(${expressions.first}, $variable, re: ${fmtBound(minX)}..${fmtBound(maxX)}, im: ${fmtBound(y0)}..${fmtBound(y1)})';
+        return 'plotComplex(${expressions.first}, $variable, real: ${formatBound(minX)}..${formatBound(maxX)}, imaginary: ${formatBound(y0)}..${formatBound(y1)})';
       case PlotKind.parametric2d when expressions.length >= 2:
         final t0 = minT ?? minX;
         final t1 = maxT ?? maxX;
-        return 'parametric(${expressions[0]}, ${expressions[1]}, $variable, t: ${fmtBound(t0)}..${fmtBound(t1)})';
+        return 'plotParametric(${expressions[0]}, ${expressions[1]}, $variable, range: ${formatBound(t0)}..${formatBound(t1)})';
       case PlotKind.vectorField2d when expressions.length >= 2:
-        return 'vectorfield(${expressions[0]}, ${expressions[1]}, $variable, ${yVariable ?? 'y'}, x: ${fmtBound(minX)}..${fmtBound(maxX)}, y: ${fmtBound(y0)}..${fmtBound(y1)})';
+        return 'plotVectorField(${expressions[0]}, ${expressions[1]}, $variable, ${yVariable ?? 'y'}, x: ${formatBound(minX)}..${formatBound(maxX)}, y: ${formatBound(y0)}..${formatBound(y1)})';
       case PlotKind.heatmap2d when distribution != null:
         return 'heatmap(${distribution!.toCanonicalText()})';
       case PlotKind.heatmap2d when expressions.isNotEmpty:
-        return 'heatmap(${expressions.first}, $variable, ${yVariable ?? 'y'}, x: ${fmtBound(minX)}..${fmtBound(maxX)}, y: ${fmtBound(y0)}..${fmtBound(y1)})';
+        return 'heatmap(${expressions.first}, $variable, ${yVariable ?? 'y'}, x: ${formatBound(minX)}..${formatBound(maxX)}, y: ${formatBound(y0)}..${formatBound(y1)})';
       case PlotKind.layered2d:
         return 'plot([${layers.map((l) => l.label ?? l.expr?.toString() ?? l.kind.name).join(', ')}])';
       case PlotKind.scatter2d when xs != null && ys != null:
-        return 'scatter([${xs!.map(fmtBound).join(', ')}], [${ys!.map(fmtBound).join(', ')}])';
+        return 'scatter([${xs!.map(formatBound).join(', ')}], [${ys!.map(formatBound).join(', ')}])';
       case PlotKind.stem2d when xs != null && ys != null:
-        return 'scatter([${xs!.map(fmtBound).join(', ')}], [${ys!.map(fmtBound).join(', ')}])';
+        return 'scatter([${xs!.map(formatBound).join(', ')}], [${ys!.map(formatBound).join(', ')}])';
       case PlotKind.histogram2d when xs != null:
-        return 'histogram([${xs!.map(fmtBound).join(', ')}], bins: ${bins ?? 15})';
+        return 'histogram([${xs!.map(formatBound).join(', ')}], bins: ${bins ?? 15})';
       case PlotKind.ode2d when expressions.isNotEmpty:
-        return 'ode(${expressions.first}, ${yVariable ?? 'y'}, $variable, y0: ${fmtBound(odeY0 ?? 1.0)}, t: ${fmtBound(minX)}..${fmtBound(maxX)})';
+        return 'plotOde(${expressions.first}, ${yVariable ?? 'y'}, $variable, initialValue: ${formatBound(odeY0 ?? 1.0)}, range: ${formatBound(minX)}..${formatBound(maxX)})';
       default:
         final yArg = minY != null && maxY != null
-            ? ', y: ${fmtBound(minY!)}..${fmtBound(maxY!)}'
+            ? ', y: ${formatBound(minY!)}..${formatBound(maxY!)}'
             : '';
         if (expressions.length == 1) {
-          return 'plot(${expressions.first}, $variable, x: ${fmtBound(minX)}..${fmtBound(maxX)}$yArg)';
+          return 'plot(${expressions.first}, $variable, x: ${formatBound(minX)}..${formatBound(maxX)}$yArg)';
         }
-        return 'plot([${expressions.join(', ')}], $variable, x: ${fmtBound(minX)}..${fmtBound(maxX)}$yArg)';
+        return 'plot([${expressions.join(', ')}], $variable, x: ${formatBound(minX)}..${formatBound(maxX)}$yArg)';
     }
   }
 
@@ -786,7 +790,8 @@ final class PlotValue extends CalcValue {
   @override
   String toLatex() => expressions.map((e) => e.toLatex()).join(', ');
 
-  static String fmtBound(double v) =>
+  /// Formats a numeric plot bound compactly, omitting `.0` for exact integers.
+  static String formatBound(double v) =>
       (v % 1 == 0 && v.abs() < 1e9) ? v.toInt().toString() : v.toString();
 
   @override
@@ -915,7 +920,8 @@ final class SliderValue extends ControlValue {
   @override
   bool get isExact => false;
 
-  /// Numeric expression representation of [value] for binding into `env`.
+  /// Numeric expression representation of [value] for binding into the session
+  /// environment.
   Expr get exprValue {
     final rounded = value.roundToDouble();
     if ((value - rounded).abs() <= 1e-12 * math.max(1.0, value.abs()) &&
@@ -928,6 +934,7 @@ final class SliderValue extends ControlValue {
   @override
   CalcValue get unwrapped => ExprValue(exprValue);
 
+  /// Returns a copy of this slider with updated metadata or clamped [value].
   SliderValue copyWith({
     String? key,
     String? symbol,
@@ -997,6 +1004,7 @@ final class InputValue extends ControlValue {
   @override
   CalcValue get unwrapped => evaluated;
 
+  /// Returns a copy of this input control with updated fields.
   InputValue copyWith({
     String? key,
     String? symbol,
@@ -1061,6 +1069,7 @@ final class ToggleValue extends ControlValue {
   @override
   CalcValue get unwrapped => BoolValue(value);
 
+  /// Returns a copy of this toggle control with updated fields.
   ToggleValue copyWith({
     String? key,
     String? symbol,
@@ -1130,6 +1139,7 @@ final class SelectValue extends ControlValue {
   @override
   CalcValue get unwrapped => options[selectedIndex];
 
+  /// Returns a copy of this selector control with updated fields.
   SelectValue copyWith({
     String? key,
     String? symbol,
@@ -1333,7 +1343,10 @@ final class DistributionValue extends CalcValue {
   final DistributionKind distribution;
   final List<CalcValue> params;
 
+  /// Canonical display name of this distribution (e.g. `'NormalDistribution'`).
   String get displayName => distribution.displayName;
+
+  /// Structural family of this distribution (continuous, discrete, or multivariate).
   DistributionFamily get family => distribution.family;
 
   @override

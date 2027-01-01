@@ -201,7 +201,7 @@
     "id": "plotting-guide",
     "category": "Visualization",
     "title": "Plotting & Visualization Guide",
-    "description": "Hands-on tour of all 12 plotting commands covering 1D curves, log axes, parametric and polar plots, scatter and histogram data views, ODEs, 2D/3D vector fields, heatmaps, surfaces, complex domain coloring, interactive controls, and SVG export.",
+    "description": "Hands-on tour of all plotting commands, composable layers, reference lines, distributions, interactive controls, and SVG export.",
     "file": "notebooks/plotting-guide.md"
   }
 ]

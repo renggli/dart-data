@@ -16,8 +16,8 @@ import 'linear_form.dart';
 /// [Expr].
 extension LaplaceTransformExtension on Expr {
   /// Computes the unilateral Laplace transform
-  /// `L{f(t)}(s) = ∫_0^∞ f(t) * exp(-s * t) dt` with respect to [timeVar] into
-  /// frequency variable [freqVar].
+  /// `L{f(t)}(s) = ∫_0^∞ f(t) * exp(-s * t) dt` with respect to [timeVariable]
+  /// into frequency variable [frequencyVariable].
   ///
   /// Handles linearity, constant factors, powers `t^p` (`p > -1`),
   /// exponentials `exp(a * t + b)`, trigonometric and hyperbolic functions,
@@ -26,15 +26,20 @@ extension LaplaceTransformExtension on Expr {
   /// symbolic integration and returns an unevaluated [Integral] node when no
   /// closed form is found.
   ///
-  /// Throws [ArgumentError] if [timeVar] equals [freqVar].
+  /// Throws [ArgumentError] if [timeVariable] equals [frequencyVariable].
   Expr laplaceTransform(
-    String timeVar,
-    String freqVar, {
+    String timeVariable,
+    String frequencyVariable, {
     Assumptions assumptions = Assumptions.none,
-  }) => _laplaceTransform(this, timeVar, freqVar, assumptions: assumptions);
+  }) => _laplaceTransform(
+    this,
+    timeVariable,
+    frequencyVariable,
+    assumptions: assumptions,
+  );
 
   /// Computes the inverse Laplace transform `L^-1{F(s)}(t)` with respect to
-  /// [freqVar] into time variable [timeVar].
+  /// [frequencyVariable] into time variable [timeVariable].
   ///
   /// Handles linearity, constant factors, time shifting
   /// (`exp(-a * s) * G(s)` for `a > 0`, returning a [Piecewise] step
@@ -42,16 +47,16 @@ extension LaplaceTransformExtension on Expr {
   /// fractions (`apart`), covering linear poles, distinct/repeated quadratic
   /// denominators, and repeated complex-conjugate quadratic factors.
   ///
-  /// Throws [ArgumentError] if [freqVar] equals [timeVar], and
+  /// Throws [ArgumentError] if [frequencyVariable] equals [timeVariable], and
   /// [UnsupportedError] when no closed-form inverse transform is found.
   Expr inverseLaplaceTransform(
-    String freqVar,
-    String timeVar, {
+    String frequencyVariable,
+    String timeVariable, {
     Assumptions assumptions = Assumptions.none,
   }) => _inverseLaplaceTransform(
     this,
-    freqVar,
-    timeVar,
+    frequencyVariable,
+    timeVariable,
     assumptions: assumptions,
   );
 }

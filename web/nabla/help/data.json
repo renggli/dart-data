@@ -1,17 +1,38 @@
 [
   {
-    "name": "fromcsv",
+    "name": "fromCsv",
     "summary": "Parses CSV/TSV text into a DataFrame table.",
     "description": "Reads delimiter-separated tabular text with headers, automatically inferring numeric, boolean, and string column types into a columnar DataFrame.",
     "returns": "`TableValue` (`DataFrame`).",
     "parameters": [
-      { "name": "text", "kind": "positional", "required": true, "type": "string", "description": "Delimited text string containing header and data rows." },
-      { "name": "separator", "kind": "named", "required": false, "type": "string", "default": ",", "description": "Column delimiter character (e.g. ',' for CSV or '\\t' for TSV)." }
+      {
+        "name": "text",
+        "kind": "positional",
+        "required": true,
+        "type": "string",
+        "description": "Delimited text string containing header and data rows."
+      },
+      {
+        "name": "separator",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "default": ",",
+        "description": "Column delimiter character (e.g. ',' for CSV or '\\t' for TSV)."
+      }
     ],
     "examples": [
-      { "code": "fromcsv('name,age\\nAlice,30\\nBob,25')", "explanation": "Parses a two-row CSV string into a DataFrame." }
+      {
+        "code": "fromCsv('name,age\\nAlice,30\\nBob,25')",
+        "explanation": "Parses a two-row CSV string into a DataFrame."
+      }
     ],
-    "related": ["table", "describe", "sortby", "groupby"]
+    "related": [
+      "table",
+      "describe",
+      "sortBy",
+      "groupBy"
+    ]
   },
   {
     "name": "table",
@@ -19,13 +40,33 @@
     "description": "Builds a typed DataFrame directly from a list of column names and a matrix or list of row lists.",
     "returns": "`TableValue` (`DataFrame`).",
     "parameters": [
-      { "name": "headers", "kind": "positional", "required": true, "type": "any", "description": "Non-empty list of column header names." },
-      { "name": "rows", "kind": "positional", "required": true, "type": "any", "description": "Matrix or list of equal-length row lists." }
+      {
+        "name": "headers",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Non-empty list of column header names."
+      },
+      {
+        "name": "rows",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Matrix or list of equal-length row lists."
+      }
     ],
     "examples": [
-      { "code": "table(['x', 'y'], [[1, 2], [3, 4]])", "explanation": "Constructs a 2×2 numeric DataFrame with columns x and y." }
+      {
+        "code": "table(['x', 'y'], [[1, 2], [3, 4]])",
+        "explanation": "Constructs a 2×2 numeric DataFrame with columns x and y."
+      }
     ],
-    "related": ["fromcsv", "describe", "head", "tail"]
+    "related": [
+      "fromCsv",
+      "describe",
+      "head",
+      "tail"
+    ]
   },
   {
     "name": "describe",
@@ -33,12 +74,26 @@
     "description": "Produces a summary DataFrame reporting count, mean, std, min, quartiles, and max for every numeric column.",
     "returns": "Summary `TableValue`.",
     "parameters": [
-      { "name": "df", "kind": "positional", "required": true, "type": "any", "description": "Input `TableValue` (DataFrame)." }
+      {
+        "name": "table",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Input `TableValue` (DataFrame)."
+      }
     ],
     "examples": [
-      { "code": "describe(table(['x', 'y'], [[1, 2], [3, 6], [5, 10]]))", "explanation": "Summarizes distribution statistics for columns x and y." }
+      {
+        "code": "describe(table(['x', 'y'], [[1, 2], [3, 6], [5, 10]]))",
+        "explanation": "Summarizes distribution statistics for columns x and y."
+      }
     ],
-    "related": ["table", "fromcsv", "mean", "std"]
+    "related": [
+      "table",
+      "fromCsv",
+      "mean",
+      "standardDeviation"
+    ]
   },
   {
     "name": "head",
@@ -46,13 +101,33 @@
     "description": "Slices the leading rows of a DataFrame for quick inspection.",
     "returns": "Sliced `TableValue`.",
     "parameters": [
-      { "name": "df", "kind": "positional", "required": true, "type": "any", "description": "Input `TableValue` (DataFrame)." },
-      { "name": "n", "kind": "positional", "required": false, "type": "integer", "default": "5", "description": "Maximum number of leading rows to keep." }
+      {
+        "name": "table",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Input `TableValue` (DataFrame)."
+      },
+      {
+        "name": "count",
+        "kind": "positional",
+        "required": false,
+        "type": "integer",
+        "default": "5",
+        "description": "Maximum number of leading rows to keep."
+      }
     ],
     "examples": [
-      { "code": "head(table(['x'], [[1], [2], [3], [4]]), 2)", "explanation": "Returns the first 2 rows." }
+      {
+        "code": "head(table(['x'], [[1], [2], [3], [4]]), 2)",
+        "explanation": "Returns the first 2 rows."
+      }
     ],
-    "related": ["tail", "sortby", "table"]
+    "related": [
+      "tail",
+      "sortBy",
+      "table"
+    ]
   },
   {
     "name": "tail",
@@ -60,42 +135,123 @@
     "description": "Slices the trailing rows of a DataFrame for quick inspection.",
     "returns": "Sliced `TableValue`.",
     "parameters": [
-      { "name": "df", "kind": "positional", "required": true, "type": "any", "description": "Input `TableValue` (DataFrame)." },
-      { "name": "n", "kind": "positional", "required": false, "type": "integer", "default": "5", "description": "Maximum number of trailing rows to keep." }
+      {
+        "name": "table",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Input `TableValue` (DataFrame)."
+      },
+      {
+        "name": "count",
+        "kind": "positional",
+        "required": false,
+        "type": "integer",
+        "default": "5",
+        "description": "Maximum number of trailing rows to keep."
+      }
     ],
     "examples": [
-      { "code": "tail(table(['x'], [[1], [2], [3], [4]]), 2)", "explanation": "Returns the last 2 rows." }
+      {
+        "code": "tail(table(['x'], [[1], [2], [3], [4]]), 2)",
+        "explanation": "Returns the last 2 rows."
+      }
     ],
-    "related": ["head", "sortby", "table"]
+    "related": [
+      "head",
+      "sortBy",
+      "table"
+    ]
   },
   {
-    "name": "sortby",
+    "name": "sortBy",
     "summary": "Sorts a table by a column name.",
     "description": "Returns a new DataFrame whose rows are ordered ascending or descending according to the values in the named column.",
     "returns": "Sorted `TableValue`.",
     "parameters": [
-      { "name": "df", "kind": "positional", "required": true, "type": "any", "description": "Input `TableValue` (DataFrame)." },
-      { "name": "col", "kind": "positional", "required": true, "type": "string", "description": "Column name to sort by." },
-      { "name": "descending", "kind": "named", "required": false, "type": "boolean", "default": "false", "description": "When true, sorts from largest to smallest." }
+      {
+        "name": "table",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Input `TableValue` (DataFrame)."
+      },
+      {
+        "name": "column",
+        "kind": "positional",
+        "required": true,
+        "type": "string",
+        "description": "Column name to sort by."
+      },
+      {
+        "name": "descending",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "false",
+        "description": "When true, sorts from largest to smallest."
+      }
     ],
     "examples": [
-      { "code": "sortby(fromcsv('name,age\\nAlice,30\\nBob,25'), 'age', descending: true)", "explanation": "Orders rows from oldest to youngest." }
+      {
+        "code": "sortBy(fromCsv('name,age\\nAlice,30\\nBob,25'), 'age', descending: true)",
+        "explanation": "Orders rows from oldest to youngest."
+      }
     ],
-    "related": ["groupby", "head", "tail", "fromcsv"]
+    "related": [
+      "groupBy",
+      "head",
+      "tail",
+      "fromCsv"
+    ]
   },
   {
-    "name": "groupby",
+    "name": "groupBy",
     "summary": "Groups rows by a column and aggregates remaining columns.",
-    "description": "Partitions a DataFrame by distinct values in `col` and computes a summary aggregation (mean, sum, count, min, max, or median) over each group.",
+    "description": "Partitions a DataFrame by distinct values in `column` and computes a summary aggregation (mean, sum, count, min, max, or median) over each group.",
     "returns": "Aggregated `TableValue`.",
     "parameters": [
-      { "name": "df", "kind": "positional", "required": true, "type": "any", "description": "Input `TableValue` (DataFrame)." },
-      { "name": "col", "kind": "positional", "required": true, "type": "string", "description": "Grouping key column name." },
-      { "name": "agg", "kind": "named", "required": false, "type": "string", "default": "mean", "values": ["mean", "sum", "count", "min", "max", "median"], "description": "Aggregation function applied to each group." }
+      {
+        "name": "table",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Input `TableValue` (DataFrame)."
+      },
+      {
+        "name": "column",
+        "kind": "positional",
+        "required": true,
+        "type": "string",
+        "description": "Grouping key column name."
+      },
+      {
+        "name": "aggregation",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "default": "mean",
+        "values": [
+          "mean",
+          "sum",
+          "count",
+          "min",
+          "max",
+          "median"
+        ],
+        "description": "Aggregation function applied to each group."
+      }
     ],
     "examples": [
-      { "code": "groupby(fromcsv('dept,sal\\nEng,100\\nEng,120\\nSales,80'), 'dept', agg: 'mean')", "explanation": "Computes average salary per department." }
+      {
+        "code": "groupBy(fromCsv('dept,sal\\nEng,100\\nEng,120\\nSales,80'), 'dept', aggregation: 'mean')",
+        "explanation": "Computes average salary per department."
+      }
     ],
-    "related": ["sortby", "describe", "fromcsv"]
+    "related": [
+      "sortBy",
+      "describe",
+      "fromCsv"
+    ]
   }
 ]

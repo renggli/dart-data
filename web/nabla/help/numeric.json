@@ -1,90 +1,304 @@
 [
   {
-    "name": "nintegrate",
+    "name": "numericIntegrate",
     "summary": "Computes a definite integral numerically over start..end.",
     "description": "Evaluates finite, semi-infinite, or doubly-infinite 1D definite integrals numerically via adaptive Gauss-Kronrod or Simpson quadrature.",
     "returns": "Floating-point `RealNumber` estimate of the integral.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Integrand expression." },
-      { "name": "var", "kind": "positional", "required": true, "type": "symbol", "description": "Integration variable." },
-      { "name": "range", "kind": "positional", "required": true, "type": "range", "description": "Definite integration interval `a..b` (supports `-infinity` and `infinity`)." },
-      { "name": "method", "kind": "named", "required": false, "type": "string", "default": "gaussKronrod", "values": ["gaussKronrod", "simpson"], "description": "Quadrature algorithm." },
-      { "name": "tol", "kind": "named", "required": false, "type": "number", "default": "1e-10", "description": "Target absolute/relative error tolerance." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Integrand expression."
+      },
+      {
+        "name": "variable",
+        "kind": "positional",
+        "required": true,
+        "type": "symbol",
+        "description": "Integration variable."
+      },
+      {
+        "name": "range",
+        "kind": "positional",
+        "required": true,
+        "type": "range",
+        "description": "Definite integration interval `a..b` (supports `-infinity` and `infinity`)."
+      },
+      {
+        "name": "method",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "default": "gaussKronrod",
+        "values": [
+          "gaussKronrod",
+          "simpson"
+        ],
+        "description": "Quadrature algorithm."
+      },
+      {
+        "name": "tolerance",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "default": "1e-10",
+        "description": "Target absolute/relative error tolerance."
+      }
     ],
     "examples": [
-      { "code": "nintegrate(exp(-x^2), x, 0..1)", "explanation": "Numerically integrates exp(-x^2) on [0, 1] (~0.746824)." },
-      { "code": "nintegrate(pdf(StudentDistribution(5), x), x, -2..2)", "explanation": "Computes P(-2 <= T <= 2) for Student's t(5) numerically." }
+      {
+        "code": "numericIntegrate(exp(-x^2), x, 0..1)",
+        "explanation": "Numerically integrates exp(-x^2) on [0, 1] (~0.746824)."
+      },
+      {
+        "code": "numericIntegrate(pdf(StudentDistribution(5), x), x, -2..2)",
+        "explanation": "Computes P(-2 <= T <= 2) for Student's t(5) numerically."
+      }
     ],
-    "related": ["integrate", "mintegrate", "nderivative"]
+    "related": [
+      "integrate",
+      "integrateMultiple",
+      "numericDerivative"
+    ]
   },
   {
-    "name": "nsolve",
+    "name": "numericSolve",
     "summary": "Finds a numerical root of an equation or expression.",
     "description": "Locates a real root f(x) = 0 numerically using Brent's method, bisection (with a bracket range), or Newton-Raphson (from an initial guess).",
     "returns": "Floating-point `RealNumber` root.",
     "parameters": [
-      { "name": "eq", "kind": "positional", "required": true, "type": "equation", "description": "Equation `lhs = rhs` or expression implicitly equal to 0." },
-      { "name": "var", "kind": "positional", "required": false, "type": "symbol", "description": "Unknown variable (inferred when omitted)." },
-      { "name": "range", "kind": "named", "required": false, "type": "range", "description": "Bracketing interval `a..b` where the function changes sign." },
-      { "name": "guess", "kind": "named", "required": false, "type": "number", "description": "Starting guess for open methods like newtonRaphson." },
-      { "name": "method", "kind": "named", "required": false, "type": "string", "default": "brent", "values": ["brent", "bisection", "newtonRaphson"], "description": "Root-finding algorithm." },
-      { "name": "tol", "kind": "named", "required": false, "type": "number", "default": "1e-12", "description": "Convergence tolerance." }
+      {
+        "name": "equation",
+        "kind": "positional",
+        "required": true,
+        "type": "equation",
+        "description": "Equation `lhs = rhs` or expression implicitly equal to 0."
+      },
+      {
+        "name": "variable",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Unknown variable (inferred when omitted)."
+      },
+      {
+        "name": "range",
+        "kind": "named",
+        "required": false,
+        "type": "range",
+        "description": "Bracketing interval `a..b` where the function changes sign."
+      },
+      {
+        "name": "guess",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "description": "Starting guess for open methods like newtonRaphson."
+      },
+      {
+        "name": "method",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "default": "brent",
+        "values": [
+          "brent",
+          "bisection",
+          "newtonRaphson"
+        ],
+        "description": "Root-finding algorithm."
+      },
+      {
+        "name": "tolerance",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "default": "1e-12",
+        "description": "Convergence tolerance."
+      }
     ],
     "examples": [
-      { "code": "nsolve(cos(x) = x, x, range: 0..1)", "explanation": "Finds the Dottie fixed point cos(x) = x (~0.739085)." }
+      {
+        "code": "numericSolve(cos(x) = x, x, range: 0..1)",
+        "explanation": "Finds the Dottie fixed point cos(x) = x (~0.739085)."
+      }
     ],
-    "related": ["solve", "nsolvesystem", "nminimize"]
+    "related": [
+      "solve",
+      "numericSolveSystem",
+      "minimize"
+    ]
   },
   {
-    "name": "nminimize",
+    "name": "minimize",
     "summary": "Finds a local minimum of a 1D expression numerically.",
     "description": "Minimizes a scalar univariate objective over a bounded bracket or from an initial point, returning both the minimizer x* and minimum value f(x*).",
     "returns": "Two-element list `[xMin, fMin]`.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Scalar objective function f(x)." },
-      { "name": "var", "kind": "positional", "required": false, "type": "symbol", "description": "Optimization variable (inferred when omitted)." },
-      { "name": "range", "kind": "named", "required": false, "type": "range", "default": "-5..5", "description": "Search interval `a..b`." },
-      { "name": "guess", "kind": "named", "required": false, "type": "number", "description": "Optional starting point (defaults to range midpoint)." },
-      { "name": "method", "kind": "named", "required": false, "type": "string", "default": "brent", "values": ["brent", "nelderMead", "bfgs", "lbfgs"], "description": "Optimization algorithm." },
-      { "name": "tol", "kind": "named", "required": false, "type": "number", "default": "1e-10", "description": "Stopping tolerance." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Scalar objective function f(x)."
+      },
+      {
+        "name": "variable",
+        "kind": "positional",
+        "required": false,
+        "type": "symbol",
+        "description": "Optimization variable (inferred when omitted)."
+      },
+      {
+        "name": "range",
+        "kind": "named",
+        "required": false,
+        "type": "range",
+        "default": "-5..5",
+        "description": "Search interval `a..b`."
+      },
+      {
+        "name": "guess",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "description": "Optional starting point (defaults to range midpoint)."
+      },
+      {
+        "name": "method",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "default": "brent",
+        "values": [
+          "brent",
+          "nelderMead",
+          "bfgs",
+          "lbfgs"
+        ],
+        "description": "Optimization algorithm."
+      },
+      {
+        "name": "tolerance",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "default": "1e-10",
+        "description": "Stopping tolerance."
+      }
     ],
     "examples": [
-      { "code": "nminimize(x^2 - 4*x + 5, x, range: 0..5)", "explanation": "Finds the minimum at x = 2 with value 1." }
+      {
+        "code": "minimize(x^2 - 4*x + 5, x, range: 0..5)",
+        "explanation": "Finds the minimum at x = 2 with value 1."
+      }
     ],
-    "related": ["nsolve", "diff", "solve"]
+    "related": [
+      "numericSolve",
+      "diff",
+      "solve"
+    ]
   },
   {
-    "name": "nsolvesystem",
+    "name": "numericSolveSystem",
     "summary": "Solves a nonlinear system F(x) = 0 numerically via multivariate Newton-Raphson.",
     "description": "Iteratively solves a square system of n nonlinear equations in n unknowns starting from an initial coordinate guess vector.",
     "returns": "Numeric solution `Vector`.",
     "parameters": [
-      { "name": "equations", "kind": "positional", "required": true, "type": "exprList", "description": "List of n equations (or expressions equal to 0)." },
-      { "name": "vars", "kind": "positional", "required": true, "type": "symbolList", "description": "List of n unknown variable symbols." },
-      { "name": "guess", "kind": "positional", "required": true, "type": "exprList", "description": "Initial numerical guess vector of length n." },
-      { "name": "tol", "kind": "named", "required": false, "type": "number", "default": "1e-10", "description": "Residual convergence tolerance." }
+      {
+        "name": "equations",
+        "kind": "positional",
+        "required": true,
+        "type": "exprList",
+        "description": "List of n equations (or expressions equal to 0)."
+      },
+      {
+        "name": "variables",
+        "kind": "positional",
+        "required": true,
+        "type": "symbolList",
+        "description": "List of n unknown variable symbols."
+      },
+      {
+        "name": "guess",
+        "kind": "positional",
+        "required": true,
+        "type": "exprList",
+        "description": "Initial numerical guess vector of length n."
+      },
+      {
+        "name": "tolerance",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "default": "1e-10",
+        "description": "Residual convergence tolerance."
+      }
     ],
     "examples": [
-      { "code": "nsolvesystem([x^2 + y^2 - 5, x - y - 1], [x, y], [2, 1])", "explanation": "Converges to the intersection [2, 1] of a circle and line." }
+      {
+        "code": "numericSolveSystem([x^2 + y^2 - 5, x - y - 1], [x, y], [2, 1])",
+        "explanation": "Converges to the intersection [2, 1] of a circle and line."
+      }
     ],
-    "related": ["solvesystem", "nsolve", "jacobian"]
+    "related": [
+      "solveSystem",
+      "numericSolve",
+      "jacobian"
+    ]
   },
   {
-    "name": "nderivative",
+    "name": "numericDerivative",
     "summary": "Computes the numerical derivative at a point.",
     "description": "Evaluates finite-difference derivatives (orders 1 to 6) of a univariate expression at a concrete real point using high-order centered stencils.",
     "returns": "Floating-point `RealNumber` derivative estimate.",
     "parameters": [
-      { "name": "expr", "kind": "positional", "required": true, "type": "expr", "description": "Univariate expression to differentiate." },
-      { "name": "varOrAt", "kind": "positional", "required": true, "type": "any", "description": "Either the differentiation variable symbol (when `at` is supplied) or the numeric evaluation point directly." },
-      { "name": "at", "kind": "positional", "required": false, "type": "number", "description": "Numeric evaluation point when `varOrAt` specifies the variable name." },
-      { "name": "order", "kind": "named", "required": false, "type": "integer", "default": "1", "description": "Derivative order (1 to 6)." }
+      {
+        "name": "expression",
+        "kind": "positional",
+        "required": true,
+        "type": "expr",
+        "description": "Univariate expression to differentiate."
+      },
+      {
+        "name": "variableOrPoint",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Either the differentiation variable symbol (when `at` is supplied) or the numeric evaluation point directly."
+      },
+      {
+        "name": "at",
+        "kind": "positional",
+        "required": false,
+        "type": "number",
+        "description": "Numeric evaluation point when `variableOrPoint` specifies the variable name."
+      },
+      {
+        "name": "order",
+        "kind": "named",
+        "required": false,
+        "type": "integer",
+        "default": "1",
+        "description": "Derivative order (1 to 6)."
+      }
     ],
     "examples": [
-      { "code": "nderivative(sin(x), x, 0)", "explanation": "Evaluates d/dx sin(x) at x = 0 (~1.0)." },
-      { "code": "nderivative(sin(x), 0)", "explanation": "Infers the variable x automatically and evaluates at 0." }
+      {
+        "code": "numericDerivative(sin(x), x, 0)",
+        "explanation": "Evaluates d/dx sin(x) at x = 0 (~1.0)."
+      },
+      {
+        "code": "numericDerivative(sin(x), 0)",
+        "explanation": "Infers the variable x automatically and evaluates at 0."
+      }
     ],
-    "related": ["diff", "nintegrate"]
+    "related": [
+      "diff",
+      "numericIntegrate"
+    ]
   },
   {
     "name": "fft",
@@ -92,12 +306,25 @@
     "description": "Transforms a real or complex signal vector into its discrete frequency-domain spectrum using hardware-accelerated or radix-2/Bluestein FFT.",
     "returns": "Complex-valued `Vector` of DFT bins.",
     "parameters": [
-      { "name": "data", "kind": "positional", "required": true, "type": "any", "description": "Real or complex vector or list of samples." }
+      {
+        "name": "signal",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Real or complex vector or list of samples."
+      }
     ],
     "examples": [
-      { "code": "fft([1, 0, -1, 0])", "explanation": "Computes the 4-point DFT of a single cosine cycle." }
+      {
+        "code": "fft([1, 0, -1, 0])",
+        "explanation": "Computes the 4-point DFT of a single cosine cycle."
+      }
     ],
-    "related": ["ifft", "psd", "filter"]
+    "related": [
+      "ifft",
+      "psd",
+      "filter"
+    ]
   },
   {
     "name": "ifft",
@@ -105,12 +332,24 @@
     "description": "Reconstructs a time-domain signal from its frequency-domain DFT spectrum with 1/N normalization.",
     "returns": "Reconstructed `Vector`.",
     "parameters": [
-      { "name": "data", "kind": "positional", "required": true, "type": "any", "description": "Vector or list of frequency-domain DFT bins." }
+      {
+        "name": "spectrum",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Vector or list of frequency-domain DFT bins."
+      }
     ],
     "examples": [
-      { "code": "ifft(fft([1, 2, 3, 4]))", "explanation": "Round-trips a signal cleanly through FFT and inverse FFT." }
+      {
+        "code": "ifft(fft([1, 2, 3, 4]))",
+        "explanation": "Round-trips a signal cleanly through FFT and inverse FFT."
+      }
     ],
-    "related": ["fft", "psd"]
+    "related": [
+      "fft",
+      "psd"
+    ]
   },
   {
     "name": "butterworth",
@@ -118,17 +357,65 @@
     "description": "Synthesizes a maximally flat Butterworth IIR digital filter via bilinear transformation for low-pass, high-pass, band-pass, or band-stop responses.",
     "returns": "Two-element list `[b, a]` of numerator and denominator filter coefficient vectors.",
     "parameters": [
-      { "name": "order", "kind": "positional", "required": true, "type": "integer", "description": "Filter order (positive integer)." },
-      { "name": "cutoff", "kind": "positional", "required": true, "type": "number", "description": "Cutoff frequency (or lower cutoff for band filters) in the same units as sampleRate." },
-      { "name": "highCutoff", "kind": "named", "required": false, "type": "number", "description": "Upper cutoff frequency required for 'bandPass' and 'bandStop' filters." },
-      { "name": "type", "kind": "named", "required": false, "type": "string", "default": "lowPass", "values": ["lowPass", "highPass", "bandPass", "bandStop"], "description": "Frequency response band type." },
-      { "name": "sampleRate", "kind": "named", "required": false, "type": "number", "default": "2", "description": "Sampling rate in Hz (default 2 corresponds to normalized Nyquist = 1)." }
+      {
+        "name": "order",
+        "kind": "positional",
+        "required": true,
+        "type": "integer",
+        "description": "Filter order (positive integer)."
+      },
+      {
+        "name": "cutoff",
+        "kind": "positional",
+        "required": true,
+        "type": "number",
+        "description": "Cutoff frequency (or lower cutoff for band filters) in the same units as sampleRate."
+      },
+      {
+        "name": "highCutoff",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "description": "Upper cutoff frequency required for 'bandPass' and 'bandStop' filters."
+      },
+      {
+        "name": "type",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "default": "lowPass",
+        "values": [
+          "lowPass",
+          "highPass",
+          "bandPass",
+          "bandStop"
+        ],
+        "description": "Frequency response band type."
+      },
+      {
+        "name": "sampleRate",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "default": "2",
+        "description": "Sampling rate in Hz (default 2 corresponds to normalized Nyquist = 1)."
+      }
     ],
     "examples": [
-      { "code": "butterworth(2, 0.25)", "explanation": "Designs a 2nd-order low-pass filter at 0.25 of Nyquist." },
-      { "code": "butterworth(2, 20, highCutoff: 60, type: 'bandPass', sampleRate: 200)", "explanation": "Designs a 20–60 Hz band-pass filter at 200 Hz sample rate." }
+      {
+        "code": "butterworth(2, 0.25)",
+        "explanation": "Designs a 2nd-order low-pass filter at 0.25 of Nyquist."
+      },
+      {
+        "code": "butterworth(2, 20, highCutoff: 60, type: 'bandPass', sampleRate: 200)",
+        "explanation": "Designs a 20–60 Hz band-pass filter at 200 Hz sample rate."
+      }
     ],
-    "related": ["fir", "filter", "psd"]
+    "related": [
+      "fir",
+      "filter",
+      "psd"
+    ]
   },
   {
     "name": "fir",
@@ -136,19 +423,88 @@
     "description": "Constructs finite impulse response filter taps using a windowed sinc kernel with configurable window shape and response type.",
     "returns": "Real `Vector` of FIR filter taps.",
     "parameters": [
-      { "name": "numTaps", "kind": "positional", "required": true, "type": "integer", "description": "Number of filter taps (odd recommended for Type I high-pass/band-stop)." },
-      { "name": "cutoff", "kind": "positional", "required": true, "type": "number", "description": "Cutoff frequency (or lower cutoff for band filters)." },
-      { "name": "highCutoff", "kind": "named", "required": false, "type": "number", "description": "Upper cutoff frequency for band-pass or band-stop filters." },
-      { "name": "type", "kind": "named", "required": false, "type": "string", "default": "lowPass", "values": ["lowPass", "highPass", "bandPass", "bandStop"], "description": "Frequency response band type." },
-      { "name": "sampleRate", "kind": "named", "required": false, "type": "number", "default": "2", "description": "Sampling rate in Hz." },
-      { "name": "window", "kind": "named", "required": false, "type": "string", "default": "hamming", "values": ["rectangular", "hann", "hamming", "blackman", "kaiser"], "description": "Window tapering function." },
-      { "name": "beta", "kind": "named", "required": false, "type": "number", "default": "14", "description": "Kaiser window shape parameter (used when window: 'kaiser')." }
+      {
+        "name": "taps",
+        "kind": "positional",
+        "required": true,
+        "type": "integer",
+        "description": "Number of filter taps (odd recommended for Type I high-pass/band-stop)."
+      },
+      {
+        "name": "cutoff",
+        "kind": "positional",
+        "required": true,
+        "type": "number",
+        "description": "Cutoff frequency (or lower cutoff for band filters)."
+      },
+      {
+        "name": "highCutoff",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "description": "Upper cutoff frequency for band-pass or band-stop filters."
+      },
+      {
+        "name": "type",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "default": "lowPass",
+        "values": [
+          "lowPass",
+          "highPass",
+          "bandPass",
+          "bandStop"
+        ],
+        "description": "Frequency response band type."
+      },
+      {
+        "name": "sampleRate",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "default": "2",
+        "description": "Sampling rate in Hz."
+      },
+      {
+        "name": "window",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "default": "hamming",
+        "values": [
+          "rectangular",
+          "hann",
+          "hamming",
+          "blackman",
+          "kaiser"
+        ],
+        "description": "Window tapering function."
+      },
+      {
+        "name": "beta",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "default": "14",
+        "description": "Kaiser window shape parameter (used when window: 'kaiser')."
+      }
     ],
     "examples": [
-      { "code": "fir(9, 0.3)", "explanation": "Designs a 9-tap Hamming-windowed low-pass FIR filter." },
-      { "code": "fir(11, 0.25, type: 'highPass', window: 'blackman')", "explanation": "Designs an 11-tap Blackman high-pass FIR filter." }
+      {
+        "code": "fir(9, 0.3)",
+        "explanation": "Designs a 9-tap Hamming-windowed low-pass FIR filter."
+      },
+      {
+        "code": "fir(11, 0.25, type: 'highPass', window: 'blackman')",
+        "explanation": "Designs an 11-tap Blackman high-pass FIR filter."
+      }
     ],
-    "related": ["butterworth", "filter", "psd"]
+    "related": [
+      "butterworth",
+      "filter",
+      "psd"
+    ]
   },
   {
     "name": "filter",
@@ -156,16 +512,52 @@
     "description": "Applies a causal direct-form II transposed IIR/FIR digital filter, or zero-phase forward-backward filtering (`zeroPhase: true`) with edge reflection padding.",
     "returns": "Filtered signal `Vector`.",
     "parameters": [
-      { "name": "coeffs", "kind": "positional", "required": true, "type": "any", "description": "FIR tap vector, `[b, a]` list returned by butterworth(), or numerator vector `b`." },
-      { "name": "signalOrA", "kind": "positional", "required": true, "type": "any", "description": "Signal vector (2-argument form) or denominator vector `a` (3-argument form)." },
-      { "name": "signal", "kind": "positional", "required": false, "type": "any", "description": "Input signal vector when `b` and `a` are passed separately." },
-      { "name": "zeroPhase", "kind": "named", "required": false, "type": "boolean", "default": "false", "description": "When true, applies forward-backward filtering for zero phase distortion." }
+      {
+        "name": "coefficients",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "FIR tap vector, `[b, a]` list returned by butterworth(), or numerator vector `b`."
+      },
+      {
+        "name": "signalOrDenominator",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Signal vector (2-argument form) or denominator vector `a` (3-argument form)."
+      },
+      {
+        "name": "signal",
+        "kind": "positional",
+        "required": false,
+        "type": "any",
+        "description": "Input signal vector when `b` and `a` are passed separately."
+      },
+      {
+        "name": "zeroPhase",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "false",
+        "description": "When true, applies forward-backward filtering for zero phase distortion."
+      }
     ],
     "examples": [
-      { "code": "filter([0.5, 0.5], [1, 3, 5, 7])", "explanation": "Applies a 2-point moving-average FIR filter." },
-      { "code": "filter(butterworth(2, 0.25), [1, 0, -1, 0, 1, 0, -1, 0], zeroPhase: true)", "explanation": "Smooths an alternating signal with zero phase lag." }
+      {
+        "code": "filter([0.5, 0.5], [1, 3, 5, 7])",
+        "explanation": "Applies a 2-point moving-average FIR filter."
+      },
+      {
+        "code": "filter(butterworth(2, 0.25), [1, 0, -1, 0, 1, 0, -1, 0], zeroPhase: true)",
+        "explanation": "Smooths an alternating signal with zero phase lag."
+      }
     ],
-    "related": ["butterworth", "fir", "fft", "psd"]
+    "related": [
+      "butterworth",
+      "fir",
+      "fft",
+      "psd"
+    ]
   },
   {
     "name": "psd",
@@ -173,17 +565,78 @@
     "description": "Splits a real signal into overlapping windowed segments, averages their periodograms, and returns a DataFrame table with `frequency` and `power` columns.",
     "returns": "`TableValue` (`DataFrame`) with columns `frequency` and `power`.",
     "parameters": [
-      { "name": "signal", "kind": "positional", "required": true, "type": "any", "description": "Real input time-series vector or list." },
-      { "name": "sampleRate", "kind": "named", "required": false, "type": "number", "default": "1", "description": "Sampling frequency in Hz." },
-      { "name": "segmentLength", "kind": "named", "required": false, "type": "integer", "description": "Samples per Welch segment (auto-selected when omitted)." },
-      { "name": "overlap", "kind": "named", "required": false, "type": "integer", "description": "Overlap sample count between consecutive segments (defaults to half segmentLength)." },
-      { "name": "window", "kind": "named", "required": false, "type": "string", "default": "hann", "values": ["rectangular", "hann", "hamming", "blackman", "kaiser"], "description": "Segment taper window." },
-      { "name": "detrend", "kind": "named", "required": false, "type": "boolean", "default": "true", "description": "Whether to subtract the segment mean before taking FFT." },
-      { "name": "beta", "kind": "named", "required": false, "type": "number", "default": "14", "description": "Kaiser window shape parameter." }
+      {
+        "name": "signal",
+        "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Real input time-series vector or list."
+      },
+      {
+        "name": "sampleRate",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "default": "1",
+        "description": "Sampling frequency in Hz."
+      },
+      {
+        "name": "segmentLength",
+        "kind": "named",
+        "required": false,
+        "type": "integer",
+        "description": "Samples per Welch segment (auto-selected when omitted)."
+      },
+      {
+        "name": "overlap",
+        "kind": "named",
+        "required": false,
+        "type": "integer",
+        "description": "Overlap sample count between consecutive segments (defaults to half segmentLength)."
+      },
+      {
+        "name": "window",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "default": "hann",
+        "values": [
+          "rectangular",
+          "hann",
+          "hamming",
+          "blackman",
+          "kaiser"
+        ],
+        "description": "Segment taper window."
+      },
+      {
+        "name": "detrend",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "true",
+        "description": "Whether to subtract the segment mean before taking FFT."
+      },
+      {
+        "name": "beta",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "default": "14",
+        "description": "Kaiser window shape parameter."
+      }
     ],
     "examples": [
-      { "code": "psd([0, 1, 0, -1, 0, 1, 0, -1], sampleRate: 8)", "explanation": "Detects a dominant 2 Hz spectral peak in an 8 Hz sampled sinusoid." }
+      {
+        "code": "psd([0, 1, 0, -1, 0, 1, 0, -1], sampleRate: 8)",
+        "explanation": "Detects a dominant 2 Hz spectral peak in an 8 Hz sampled sinusoid."
+      }
     ],
-    "related": ["fft", "ifft", "filter", "scatter"]
+    "related": [
+      "fft",
+      "ifft",
+      "filter",
+      "scatter"
+    ]
   }
 ]

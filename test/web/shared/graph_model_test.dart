@@ -223,78 +223,198 @@ void main() {
     );
   });
 
-  group(
-    'computeNiceStep, computeNiceTicks, boundsFromPoints, and safeEval',
-    () {
-      test(
-        'computeNiceStep chooses 1-2-5 steps and handles degenerate spans',
-        () {
-          check(computeNiceStep(10.0, 5)).equals(2.0);
-          check(computeNiceStep(100.0, 10)).equals(10.0);
-          check(computeNiceStep(0.0, 10)).equals(0.01);
-          check(computeNiceStep(0.0, 10, isInteger: true)).equals(1.0);
-          check(computeNiceStep(2.0, 10, isInteger: true)).equals(1.0);
-          check(computeNiceStep(double.infinity, 5)).equals(0.01);
-        },
-      );
+  group('computeNiceStep, computeNiceTicks, boundsFromPoints, and safeEval', () {
+    test(
+      'computeNiceStep chooses 1-2-5 steps and handles degenerate spans',
+      () {
+        check(computeNiceStep(10.0, 5)).equals(2.0);
+        check(computeNiceStep(100.0, 10)).equals(10.0);
+        check(computeNiceStep(0.0, 10)).equals(0.01);
+        check(computeNiceStep(0.0, 10, isInteger: true)).equals(1.0);
+        check(computeNiceStep(2.0, 10, isInteger: true)).equals(1.0);
+        check(computeNiceStep(double.infinity, 5)).equals(0.01);
+      },
+    );
 
-      test(
-        'computeNiceTicks generates linear, integer, and log10 ticks safely',
-        () {
-          check(computeNiceTicks(0.0, 10.0, 5))
-              .deepEquals([0.0, 2.0, 4.0, 6.0, 8.0, 10.0]);
-          check(computeNiceTicks(0.0, 3.0, 10, isInteger: true))
-              .deepEquals([0.0, 1.0, 2.0, 3.0]);
-          check(
-            computeNiceTicks(
-              1.0,
-              1000.0,
-              5,
-              scale: AxisScale.log10,
-              includeLogSubticks: false,
-            ),
-          ).deepEquals([1.0, 10.0, 100.0, 1000.0]);
-          final withSubticks = computeNiceTicks(
+    test(
+      'computeNiceTicks generates linear, integer, and log10 ticks safely',
+      () {
+        check(computeNiceTicks(0.0, 10.0, 5))
+            .deepEquals([0.0, 2.0, 4.0, 6.0, 8.0, 10.0]);
+        check(computeNiceTicks(0.0, 3.0, 10, isInteger: true))
+            .deepEquals([0.0, 1.0, 2.0, 3.0]);
+        check(
+          computeNiceTicks(
             1.0,
-            10.0,
+            1000.0,
             5,
             scale: AxisScale.log10,
-          );
-          check(withSubticks).deepEquals([1.0, 2.0, 5.0, 10.0]);
-          check(computeNiceTicks(5.0, 5.0, 5)).isEmpty;
-          check(computeNiceTicks(-1e308, 1e308, 5)).isEmpty;
-        },
-      );
+            includeLogSubticks: false,
+          ),
+        ).deepEquals([1.0, 10.0, 100.0, 1000.0]);
+        final withSubticks = computeNiceTicks(
+          1.0,
+          10.0,
+          5,
+          scale: AxisScale.log10,
+        );
+        check(withSubticks).deepEquals([1.0, 2.0, 5.0, 10.0]);
+        check(computeNiceTicks(5.0, 5.0, 5)).isEmpty;
+        check(computeNiceTicks(-1e308, 1e308, 5)).isEmpty;
+      },
+    );
 
-      test(
-        'boundsFromPoints ignores non-finite points and pads degenerate ranges',
-        () {
-          check(boundsFromPoints([double.nan], [1.0])).isNull;
-          final single = boundsFromPoints([2.0], [3.0]);
-          check(single).isNotNull();
-          check(single!.xMin).equals(1.5);
-          check(single.xMax).equals(2.5);
-          check(single.yMin).equals(2.5);
-          check(single.yMax).equals(3.5);
+    test(
+      'boundsFromPoints ignores non-finite points and pads degenerate ranges',
+      () {
+        check(boundsFromPoints([double.nan], [1.0])).isNull;
+        final single = boundsFromPoints([2.0], [3.0]);
+        check(single).isNotNull();
+        check(single!.xMin).equals(1.5);
+        check(single.xMax).equals(2.5);
+        check(single.yMin).equals(2.5);
+        check(single.yMax).equals(3.5);
 
-          final right = boundsFromPoints(
-            [0.0, 1.0],
-            [10.0, 20.0],
-            yAxis: YAxisSide.right,
-          );
-          check(right).isNotNull();
-          check(right!.y2Min).equals(10.0);
-          check(right.y2Max).equals(20.0);
-        },
-      );
+        final right = boundsFromPoints(
+          [0.0, 1.0],
+          [10.0, 20.0],
+          yAxis: YAxisSide.right,
+        );
+        check(right).isNotNull();
+        check(right!.y2Min).equals(10.0);
+        check(right.y2Max).equals(20.0);
+      },
+    );
 
-      test('safeEval returns value or null on expected domain errors', () {
-        check(safeEval(() => 42)).equals(42);
-        check(safeEval<int>(() => throw ArgumentError('bad'))).isNull;
-        check(safeEval<int>(() => throw StateError('bad'))).isNull;
-        check(safeEval<int>(() => throw UnsupportedError('bad'))).isNull;
-        check(safeEval<int>(() => throw const FormatException('bad'))).isNull;
-      });
-    },
-  );
+    test('safeEval returns value or null on expected domain errors', () {
+      check(safeEval(() => 42)).equals(42);
+      check(safeEval<int>(() => throw ArgumentError('bad'))).isNull;
+      check(safeEval<int>(() => throw StateError('bad'))).isNull;
+      check(safeEval<int>(() => throw UnsupportedError('bad'))).isNull;
+      check(safeEval<int>(() => throw const FormatException('bad'))).isNull;
+    });
+
+    test(
+      'covers formatting, swatches, Bounds2D.copyWith, and lazy field readouts',
+      () {
+        check(formatGraphNumber(1e-6)).contains('e');
+        check(formatGraphNumber(3.14159, precision: 2)).equals('3.14');
+
+        const b = Bounds2D(xMin: 0, xMax: 1, yMin: 2, yMax: 3);
+        final b2 = b.copyWith(xMax: 5, y2Min: 0, y2Max: 10);
+        check(b2.xMax).equals(5.0);
+        check(b2.y2Max).equals(10.0);
+
+        check(computeNiceStep(6.0, 1)).equals(5.0);
+        check(
+          computeNiceTicks(
+            1.0,
+            1e20,
+            4,
+            scale: AxisScale.log10,
+            maxTicks: 4,
+            includeLogSubticks: false,
+          ).length,
+        ).isLessOrEqual(4);
+
+        const scatter = Function2DDataset(
+          id: 'sc',
+          label: 'sc',
+          xs: [0.0, 2.0],
+          ys: [1.0, 5.0],
+          color: '#000',
+          mode: CurveRenderMode.scatter,
+          fill: AreaFill(color: '#000'),
+          markers: [PointMarker(x: 1.0, y: 2.0)],
+          references: [ReferenceLine(value: 1.0, isVertical: true)],
+        );
+        check(scatter.swatch).isA<MarkerSwatch>();
+        check(scatter.readout(const Probe2D(x: 1.9, y: 0.0))?.valueText)
+            .equals('5.0000');
+
+        final withEval = Function2DDataset(
+          id: 'ev',
+          label: 'ev',
+          xs: const [0.0, 1.0],
+          ys: const [0.0, 1.0],
+          color: '#000',
+          evaluator: (x) => x * 3,
+        );
+        check(withEval.readout(const Probe2D(x: 2.0, y: 0.0))?.valueText)
+            .equals('6.0000');
+
+        const stepDs = Function2DDataset(
+          id: 'st',
+          label: 'st',
+          xs: [0.0, 2.0],
+          ys: [10.0, 20.0],
+          color: '#000',
+          mode: CurveRenderMode.stem,
+        );
+        check(stepDs.readout(const Probe2D(x: 0.2, y: 0.0))?.valueText)
+            .equals('10.0000');
+        check(stepDs.readout(const Probe2D(x: 1.9, y: 0.0))?.valueText)
+            .equals('20.0000');
+
+        const param = Parametric2DDataset(
+          id: 'p',
+          label: 'p',
+          xs: [0.0, 1.0],
+          ys: [0.0, 1.0],
+          ts: [0.0, 1.0],
+          color: '#000',
+        );
+        check(param.swatch).isA<LineSwatch>();
+
+        late final Field2DDataset field;
+        field = Field2DDataset.lazy(
+          id: 'f',
+          label: 'f',
+          domain: const Bounds2D(xMin: -1, xMax: 1, yMin: -1, yMax: 1),
+          evaluator: (x, y) => Field2DSample(x: x, y: y, scalar: x + y),
+          resampler: (_, {cols, rows}) => field,
+          colormap: Colormap.viridis,
+        );
+        check(field.swatch).isA<GradientSwatch>();
+        check(field.bounds).isNotNull();
+        check(field.readout(const Probe2D(x: 0.5, y: 0.5))?.valueText)
+            .equals('1.0000');
+
+        const emptyScene2D = Scene2D(
+          datasets: [],
+          initialBounds: Bounds2D(xMin: -2, xMax: 2, yMin: -2, yMax: 2),
+        );
+        check(emptyScene2D.computeBounds()?.xMax).equals(2.0);
+
+        const surf = Surface3DDataset(
+          id: 's',
+          label: 's',
+          nx: 1,
+          ny: 1,
+          xs: [0.0],
+          ys: [0.0],
+          zs: [0.0],
+        );
+        check(surf.swatch).isA<GradientSwatch>();
+        const vf3 = VectorField3DDataset(
+          id: 'v',
+          label: 'v',
+          samples: [Field3DSample(x: 0, y: 0, z: 0, vx: 1, vy: 0, vz: 0)],
+        );
+        check(vf3.swatch).isA<GradientSwatch>();
+        const emptyScene3D = Scene3D(
+          datasets: [],
+          initialBounds: Bounds3D(
+            xMin: -1,
+            xMax: 1,
+            yMin: -1,
+            yMax: 1,
+            zMin: -1,
+            zMax: 1,
+          ),
+        );
+        check(emptyScene3D.computeBounds()?.zMax).equals(1.0);
+      },
+    );
+  });
 }

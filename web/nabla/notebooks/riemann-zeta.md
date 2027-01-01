@@ -1,62 +1,53 @@
+---
+title: The Riemann Zeta Function
+description: Basel values, analytic continuation, infinite series and Mellin integrals, interactive critical-strip spirals, and domain coloring of non-trivial zeros.
+---
+
 # The Riemann Zeta Function
 
-For $s > 1$, the Riemann zeta function $zeta(s) = 1 + 2^(-s) + 3^(-s) + 4^(-s)$ (summed over all $n >= 1$) extends meromorphically across the complex plane with a single simple pole at $s = 1$.
+For $s > 1$, the Riemann zeta function is defined by the Dirichlet series:
 
-## 1. The Basel Problem & Even Integers
+$$
+\zeta(s) = \sum_{n=1}^{\infty} \frac{1}{n^s}
+$$
 
-Euler proved that all even positive integers evaluate to rational multiples of powers of $pi$, whereas odd integers such as Apery's constant $zeta(3)$ are evaluated numerically:
+It extends meromorphically across the complex plane with a single simple pole at $s = 1$.
+
+## The Basel Problem & Even Integers
+
+Euler proved that all even positive integers evaluate to rational multiples of powers of $\pi$, whereas odd integers such as Apéry's constant $\zeta(3)$ have no known closed form in $\pi$ and are evaluated numerically:
 
 ```math
 zeta(2)
 ```
 
-```math
-zeta(4)
-```
+| Argument | Exact Value | Numeric |
+| --- | --- | --- |
+| $\zeta(2)$ | {{zeta(2)}} | {{approximate(zeta(2))}} |
+| $\zeta(3)$ | — | {{approximate(zeta(3))}} |
+| $\zeta(4)$ | {{zeta(4)}} | {{approximate(zeta(4))}} |
+| $\zeta(6)$ | {{zeta(6)}} | {{approximate(zeta(6))}} |
+| $\zeta(8)$ | {{zeta(8)}} | {{approximate(zeta(8))}} |
 
-```math
-zeta(6)
-```
+## Analytic Continuation & Trivial Zeros
 
-```math
-zeta(8)
-```
-
-```math
-approx(zeta(3))
-```
-
-Exact values: $zeta(2)$ = {{r[1]}}, $zeta(4)$ = {{r[2]}}, $zeta(6)$ = {{r[3]}}, $zeta(8)$ = {{r[4]}}, and numerically $zeta(3)$ ≈ {{r[5]}}.
-
-## 2. Analytic Continuation & Trivial Zeros
-
-Across Riemann's functional reflection equation, negative integers map cleanly to rational Bernoulli values, vanishing at all negative even integers:
-
-```math
-zeta(0)
-```
+Across Riemann's functional equation, negative integers map to rational Bernoulli values and vanish at every negative even integer:
 
 ```math
 zeta(-1)
 ```
 
-```math
-zeta(-2)
-```
+| Argument | Value | Role |
+| --- | --- | --- |
+| $\zeta(0)$ | {{zeta(0)}} | Continuation at the origin |
+| $\zeta(-1)$ | {{zeta(-1)}} | Regularized sum `1 + 2 + 3 + 4 + …` |
+| $\zeta(-2)$ | {{zeta(-2)}} | First trivial zero |
+| $\zeta(-3)$ | {{zeta(-3)}} | Bernoulli value $-B_4 / 4$ |
+| $\zeta(-5)$ | {{zeta(-5)}} | Bernoulli value $-B_6 / 6$ |
 
-```math
-zeta(-3)
-```
+## Infinite Series, Mellin Integral & Numerical Verification
 
-```math
-zeta(-5)
-```
-
-Thus $zeta(0)$ = {{r[6]}}, Ramanujan's regularized sum `1 + 2 + 3 + 4 + ...` gives $zeta(-1)$ = {{r[7]}}, the first trivial zero sits at $zeta(-2)$ = {{r[8]}}, while $zeta(-3)$ = {{r[9]}} and $zeta(-5)$ = {{r[10]}}.
-
-## 3. Infinite Series, Mellin Integral & Numerical Verification
-
-Define the Bose-Einstein integrand $bose(x) = x / (exp(x) - 1)$ once so both Dirichlet summation and Mellin integration agree with $zeta(2)$ = {{r[1]}} and $zeta(4)$ = {{r[2]}}:
+Define the Bose–Einstein integrand $bose(x) = \frac{x}{e^x - 1}$ once so Dirichlet summation and Mellin integration both agree with $\zeta(2)$ = {{zeta(2)}} and $\zeta(4)$ = {{zeta(4)}}:
 
 ```math
 bose(x) := x / (exp(x) - 1)
@@ -75,35 +66,44 @@ integrate(bose(x), x, 0..infinity)
 ```
 
 ```math
-nintegrate(bose(x), x, 0.0001..25)
+numericIntegrate(bose(x), x, 0.0001..25)
 ```
 
-Symbolic Mellin integration returns {{r[14]}} alongside adaptive quadrature {{r[15]}}.
+## Parametric Spirals Along the Critical Strip
 
-## 4. Parametric Spirals Along the Critical Strip
-
-Sweep $sigma$ across the critical strip `0..1` (defaulting to the critical line `Re(s) = 1/2`) via $zline(t) = zeta(sigma + i*t)$ to explore how the trajectory `(Re ζ(σ + it), Im ζ(σ + it))` spirals through the complex plane. Along `Re(s) = 1/2`, every loop passing through the origin marks a non-trivial zero of the Riemann hypothesis:
+Sweep $\sigma$ across the critical strip `[0, 1]` (defaulting to the critical line `Re(s) = 1/2`) to watch the trajectory `(Re ζ(σ + it), Im ζ(σ + it))` spiral through the complex plane. Along `Re(s) = 1/2`, every loop passing through the origin marks a non-trivial zero of the Riemann hypothesis:
 
 ```math
-sigma := slider(0..1, default: 0.5, step: 0.01, label: 'real part σ')
+sigma := slider(0..1, default: 0.5, step: 0.01, label: 'Real part σ')
 ```
 
 ```math
-parametric(re(zeta(sigma + i*t)), im(zeta(sigma + i*t)), t, t: 0..34, title: 'ζ(σ + it) Critical-Strip Spiral (t: 0..34)', height: 600)
+plotParametric(re(zeta(sigma + i*t)), im(zeta(sigma + i*t)), t, range: 0..34, title: 'ζ(σ + it) Critical-Strip Spiral (t: 0..34)', height: 600)
 ```
 
-Plotting $re(zeta(sigma + i*t))$, $im(zeta(sigma + i*t))$, and $abs(zeta(sigma + i*t))$ against $t$ pinpoints the simultaneous zero crossings at $t$ ≈ 14.135, 21.022, 25.011, and 30.425 when $sigma = 0.5$:
+Plotting the real part, imaginary part, and modulus against $t$ pinpoints the simultaneous zero crossings at $t$ ≈ 14.135, 21.022, 25.011, and 30.425 when $\sigma = 0.5$:
 
 ```math
-plot([re(zeta(sigma + i*t)), im(zeta(sigma + i*t)), abs(zeta(sigma + i*t))], t, x: 0..34, title: 'Re, Im & |ζ(σ + it)| Along Re(s) = σ', height: 400)
+plot(
+  [
+    layer(re(zeta(sigma + i*t)), label: 'Re ζ(σ + it)', color: '#3b82f6'),
+    layer(im(zeta(sigma + i*t)), label: 'Im ζ(σ + it)', color: '#10b981'),
+    layer(abs(zeta(sigma + i*t)), label: '|ζ(σ + it)|', color: '#f59e0b'),
+    markers([[14.1347, 0], [21.0220, 0], [25.0109, 0], [30.4249, 0]], label: 'Non-trivial zeros', color: '#ef4444')
+  ],
+  t,
+  x: 0..34,
+  title: 'Re, Im & |ζ(σ + it)| Along Re(s) = σ',
+  height: 400
+)
 ```
 
-## 5. Complex Plane & The Critical Strip
+## Complex Plane & the Critical Strip
 
-In domain coloring (where hue encodes phase angle $arg(\zeta(z))$, brightness encodes modulus $abs(\zeta(z))$, and contour rings mark powers of $2$), zeros appear as counterclockwise rainbow phase vortices converging on black points — such as the trivial zeros at negative even integers and the first three non-trivial zeros along `Re(z) = 1/2` — while the pole at $z = 1$ flares bright white:
+In domain coloring (hue encodes phase angle $arg(\zeta(z))$, brightness encodes modulus $abs(\zeta(z))$, and contour rings mark powers of $2$), zeros appear as counterclockwise rainbow vortices converging on black points — including the trivial zeros at negative even integers and the first three non-trivial zeros along `Re(z) = 1/2` — while the simple pole at $z = 1$ flares bright white:
 
 ```math
-plotcomplex(zeta(z), z, re: -6..4, im: -26..26, title: 'Complex Domain Coloring of ζ(z)', height: 600)
+plotComplex(zeta(z), z, real: -6..4, imaginary: -26..26, title: 'Complex Domain Coloring of ζ(z)', height: 600)
 ```
 
 Verify the first two non-trivial zeros numerically:
@@ -116,10 +116,10 @@ zeta(0.5 + 14.1347251417*i)
 zeta(0.5 + 21.0220396388*i)
 ```
 
-## 6. 3D Analytic Modulus Landscape
+## 3D Analytic Modulus Landscape
 
-Finally, view the modulus landscape $abs(zeta(z))$ colored by phase angle across the pole and critical strip:
+View the modulus landscape $abs(\zeta(z))$ colored by phase angle across the pole and critical strip:
 
 ```math
-plotcomplex3d(zeta(z), z, re: -3..3, im: -16..16, title: 'Analytic Landscape |ζ(z)|', height: 400)
+plotComplex3D(zeta(z), z, real: -3..3, imaginary: -16..16, title: 'Analytic Landscape |ζ(z)|', height: 400)
 ```
