@@ -25,7 +25,7 @@ Sweep $\alpha$ below to interpolate continuously across regimes:
 - $\alpha = \pi$: **radial sink** (negative divergence)
 
 ```math
-alpha := slider(0..pi, default: 0.8, step: 0.05, label: 'Mixing angle α')
+alpha := slider(0..pi, initial: 0.8, step: 0.05, label: 'Mixing angle α')
 ```
 
 Live 2D divergence `∇·F` = {{divergence([cos(alpha) * x - sin(alpha) * y, sin(alpha) * x + cos(alpha) * y], [x, y])}}.
@@ -59,7 +59,7 @@ curl([-y, x, 0.25 * z], [x, y, z])
 Adjust the vertical stretching rate $v_z$ to switch between a compressing vortex ($v_z < 0$), a flat planar swirl ($v_z = 0$), and an upward helical tornado ($v_z > 0$):
 
 ```math
-vz := slider(-1..1, default: 0.35, step: 0.05, label: 'Vertical stretch')
+vz := slider(-1..1, initial: 0.35, step: 0.05, label: 'Vertical stretch')
 ```
 
 ```math

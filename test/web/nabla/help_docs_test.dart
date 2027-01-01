@@ -401,7 +401,7 @@ void main() {
       check(
         catalog
             .search('zeroPhase', categoryId: 'numeric')
-            .any((e) => e.name == 'filter'),
+            .any((e) => e.name == 'filterSignal'),
       ).isTrue;
       check(
         catalog

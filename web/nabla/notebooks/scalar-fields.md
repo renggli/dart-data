@@ -30,7 +30,7 @@ The surface rises to twin symmetric peaks along the $x$-axis, plunges into twin 
 Slice the surface along a horizontal line $y = y_0$. Drag $y_0$ from $0$ toward ±2 to watch the profile shift from a symmetric double-hill curve with a central minimum at $x = 0$ into a deep central valley:
 
 ```math
-y0 := slider(-3..3, default: 0, step: 0.2, label: 'Slice coordinate y₀')
+y0 := slider(-3..3, initial: 0, step: 0.2, label: 'Slice coordinate y₀')
 ```
 
 ```math

@@ -18,8 +18,8 @@ Starting from equilibrium with an initial impulse, the underdamped displacement 
 Adjust damping $\gamma$ and angular frequency $\omega$ to watch the oscillation squeeze inside its exponential envelope $e^{-\gamma t}$:
 
 ```math
-gamma := slider(0.05..1, default: 0.2, step: 0.05, label: 'Damping γ');
-omega := slider(0.5..5, default: 2, step: 0.25, label: 'Frequency ω')
+gamma := slider(0.05..1, initial: 0.2, step: 0.05, label: 'Damping γ');
+omega := slider(0.5..5, initial: 2, step: 0.25, label: 'Frequency ω')
 ```
 
 ```math
@@ -45,11 +45,11 @@ plot(
 Differentiate $f(t)$ symbolically to obtain instantaneous velocity $v(t) = \frac{df}{dt}$ and acceleration $a(t) = \frac{d^2 f}{dt^2}$:
 
 ```math
-v(t) := diff(f(t), t)
+v(t) := derivative(f(t), t)
 ```
 
 ```math
-diff(f(t), t, order: 2)
+derivative(f(t), t, order: 2)
 ```
 
 The first peak occurs where velocity crosses zero on `[0, π/ω]`:
@@ -79,7 +79,7 @@ plotParametric(f(t), v(t), t, range: 0..12, title: 'Phase-Space Trajectory (x(t)
 For large deflections, a physical pendulum replaces the linear restoring force $-x$ with $-\sin(x)$. Sweep friction $c$ below to see how the damped pendulum's phase portrait transitions from undamped closed orbits ($c = 0$) into spiral attractors separated by unstable upright saddles at ±$\pi$:
 
 ```math
-c := slider(0..1.5, default: 0.3, step: 0.05, label: 'Pendulum friction c')
+c := slider(0..1.5, initial: 0.3, step: 0.05, label: 'Pendulum friction c')
 ```
 
 ```math
@@ -91,8 +91,8 @@ plotVectorField(y, -sin(x) - c * y, x, y, x: -5..5, y: -3..3, title: 'Damped Pen
 Transforming the impulse response $e^{-\gamma t} \sin(\omega t)$ into the complex frequency plane via the Laplace transform exposes the oscillator's conjugate poles at `s = -γ ± iω`. Adjust damping and frequency below to move the two bright white poles deeper into the stable left half-plane:
 
 ```math
-gammaS := slider(0.1..2, default: 0.5, step: 0.1, label: 'Pole damping γ');
-omegaS := slider(0.5..5, default: 2.5, step: 0.25, label: 'Pole frequency ω')
+gammaS := slider(0.1..2, initial: 0.5, step: 0.1, label: 'Pole damping γ');
+omegaS := slider(0.5..5, initial: 2.5, step: 0.25, label: 'Pole frequency ω')
 ```
 
 ```math

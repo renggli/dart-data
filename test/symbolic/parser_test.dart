@@ -191,13 +191,13 @@ void main() {
         check(() => syntax.parse('integrate(x, 2)')).throws<FormatException>();
         check(() => syntax.parse('integrate(x, y, 0)'))
             .throws<FormatException>();
-        check(syntax.parse('diff(x^2, x)'))
+        check(syntax.parse('derivative(x^2, x)'))
             .equals(Derivative(Pow.of(x, IntegerNumber.two), 'x'));
-        check(syntax.parse('diff(x^2, i)'))
+        check(syntax.parse('derivative(x^2, i)'))
             .equals(Derivative(Pow.of(x, IntegerNumber.two), 'i'));
-        check(syntax.parse('diff(x^2, e)'))
+        check(syntax.parse('derivative(x^2, e)'))
             .equals(Derivative(Pow.of(x, IntegerNumber.two), 'e'));
-        check(syntax.parse('diff(x^3, x, 2)'))
+        check(syntax.parse('derivative(x^3, x, 2)'))
             .equals(Derivative(Pow.of(x, IntegerNumber.of(3)), 'x', order: 2));
         check(syntax.parse('sum(2 * i, i, 1, n)')).equals(
           Sum(
@@ -219,9 +219,10 @@ void main() {
             .equals(Integral(Pow.of(Constant.e, const Variable('e')), 'e'));
         check(syntax.parse('limit(x + i, i, 0)'))
             .equals(Limit(x + const Variable('i'), 'i', IntegerNumber.zero));
-        check(() => syntax.parse('diff(x, x, 0)')).throws<FormatException>();
-        check(() => syntax.parse('diff(x, 2)')).throws<FormatException>();
-        check(() => syntax.parse('diff(x)')).throws<FormatException>();
+        check(() => syntax.parse('derivative(x, x, 0)'))
+            .throws<FormatException>();
+        check(() => syntax.parse('derivative(x, 2)')).throws<FormatException>();
+        check(() => syntax.parse('derivative(x)')).throws<FormatException>();
 
         check(syntax.parse('limit(x, x, 0)'))
             .equals(Limit(x, 'x', IntegerNumber.zero));
@@ -292,7 +293,7 @@ void main() {
         check(vec.length).equals(3);
         check(syntax.tryParseVector('[1, x]')!.length).equals(2);
         check(syntax.tryParseVector('[1, +]')).isNull;
-        check(syntax.tryParseVector('[diff(x)]')).isNull;
+        check(syntax.tryParseVector('[derivative(x)]')).isNull;
         check(() => syntax.parseVector('[1, +]')).throws<FormatException>();
 
         final mat = syntax.parseMatrix('[[1, 2], [3, 4]]');
@@ -306,7 +307,7 @@ void main() {
 
         check(() => syntax.parse('x +')).throws<FormatException>();
         check(syntax.tryParse('x +')).isNull;
-        check(syntax.tryParse('diff(x)')).isNull;
+        check(syntax.tryParse('derivative(x)')).isNull;
       },
     );
   });
@@ -400,17 +401,17 @@ void main() {
           .equals(IntegerNumber.of(24));
       check(Expr.parse('product(2 * i, i, 1, 3)').simplify())
           .equals(IntegerNumber.of(48));
-      check(Expr.parse('diff(2 * e, e, 1, 3)').simplify())
+      check(Expr.parse('derivative(2 * e, e, 1, 3)').simplify())
           .equals(IntegerNumber.two);
-      check(Expr.parse('diff(e^2, e, 1, 3)').simplify())
+      check(Expr.parse('derivative(e^2, e, 1, 3)').simplify())
           .equals(IntegerNumber.of(6));
-      final parsedDiffE2 = Expr.parse('diff(e^2, e)') as Derivative;
+      final parsedDiffE2 = Expr.parse('derivative(e^2, e)') as Derivative;
       check(parsedDiffE2.expr)
           .equals(Pow.of(const Variable('e'), IntegerNumber.two));
       check(parsedDiffE2.expr.derivative('e'))
           .equals(IntegerNumber.two * const Variable('e'));
 
-      final parsedDiffExpE = Expr.parse('diff(exp(e), e)') as Derivative;
+      final parsedDiffExpE = Expr.parse('derivative(exp(e), e)') as Derivative;
       check(parsedDiffExpE.expr)
           .equals(Pow.of(Constant.e, const Variable('e')));
       check(parsedDiffExpE.expr.derivative('e'))
@@ -436,15 +437,15 @@ void main() {
         ),
       );
       check(Expr.parse('integrate(-i, i, 0, 1)')).isA<Integral>();
-      check(Expr.parse('diff(2 * e, e, 2)')).isA<Derivative>();
+      check(Expr.parse('derivative(2 * e, e, 2)')).isA<Derivative>();
       check(Expr.parse('limit(e, e, 0, fromAbove)')).isA<Limit>();
       check(Expr.parse('sum(integrate(x, x, 0, i), i, 1, 3)')).isA<Sum>();
-      check(Expr.parse('sum(diff(x^2, x, 1, i), i, 1, 3)')).isA<Sum>();
+      check(Expr.parse('sum(derivative(x^2, x, 1, i), i, 1, 3)')).isA<Sum>();
       check(Expr.parse('sum(limit(x, x, i), i, 1, 3)')).isA<Sum>();
       check(Expr.parse('sum(sum(k, k, 1, i), i, 1, 3)')).isA<Sum>();
       check(Expr.parse('sum(product(k, k, 1, i), i, 1, 3)')).isA<Sum>();
       check(Expr.parse('sum(integrate(i, i, 0, i), i, 1, 3)')).isA<Sum>();
-      check(Expr.parse('sum(diff(i^2, i, 1, i), i, 1, 3)')).isA<Sum>();
+      check(Expr.parse('sum(derivative(i^2, i, 1, i), i, 1, 3)')).isA<Sum>();
       check(Expr.parse('sum(limit(i, i, i), i, 1, 3)')).isA<Sum>();
       check(Expr.parse('sum(sum(i, i, 1, i), i, 1, 3)')).isA<Sum>();
       check(Expr.parse('sum(product(i, i, 1, i), i, 1, 3)')).isA<Sum>();
@@ -507,7 +508,7 @@ void main() {
             .equals(OrderTerm('x', 2, point: IntegerNumber.one));
         check(() => Expr.parse('O(-x)')).throws<FormatException>();
         check(() => Expr.parse('integrate(x, 1)')).throws<FormatException>();
-        check(() => Expr.parse('diff(x, 1)')).throws<FormatException>();
+        check(() => Expr.parse('derivative(x, 1)')).throws<FormatException>();
         check((Expr.parse('ellipticPi(0.5, 0.3)') as Call).id)
             .equals(FunctionId.ellipticPi);
         check((Expr.parse('hypergeometric(1, 2, x)') as Call).id)
@@ -532,9 +533,12 @@ void main() {
         check(() => Expr.parse('O(sin(x) + 1)')).throws<FormatException>();
         check(() => Expr.parse('integrate(x, 1, 0, 1)'))
             .throws<FormatException>();
-        check(() => Expr.parse('diff(x, 1, 2)')).throws<FormatException>();
-        check(() => Expr.parse('diff(x, 1, 2, 0)')).throws<FormatException>();
-        check(() => Expr.parse('diff(x, x, 0, 1)')).throws<FormatException>();
+        check(() => Expr.parse('derivative(x, 1, 2)'))
+            .throws<FormatException>();
+        check(() => Expr.parse('derivative(x, 1, 2, 0)'))
+            .throws<FormatException>();
+        check(() => Expr.parse('derivative(x, x, 0, 1)'))
+            .throws<FormatException>();
         check(() => Expr.parse('limit(x, 1, 0, both)'))
             .throws<FormatException>();
         check(() => Expr.parse('laguerreL(-1, x, 1)'))

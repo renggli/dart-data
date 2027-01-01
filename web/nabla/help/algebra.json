@@ -213,7 +213,7 @@
     ]
   },
   {
-    "name": "apart",
+    "name": "partialFractions",
     "summary": "Computes the partial fraction decomposition of a rational expression.",
     "description": "Decomposes a univariate rational function P(x)/Q(x) into a polynomial quotient plus a sum of irreducible partial fractions.",
     "returns": "Sum of partial fraction terms.",
@@ -235,7 +235,7 @@
     ],
     "examples": [
       {
-        "code": "apart(1 / (x^2 - 1), x)",
+        "code": "partialFractions(1 / (x^2 - 1), x)",
         "explanation": "Splits 1/(x^2 - 1) into 1/(2(x - 1)) - 1/(2(x + 1))."
       }
     ],
@@ -267,7 +267,7 @@
       }
     ],
     "related": [
-      "apart",
+      "partialFractions",
       "cancel",
       "numerator",
       "denominator"
@@ -297,7 +297,7 @@
       "simplify",
       "factor",
       "together",
-      "apart"
+      "partialFractions"
     ]
   },
   {
@@ -519,7 +519,7 @@
     ],
     "related": [
       "factor",
-      "apart",
+      "partialFractions",
       "cancel",
       "mod"
     ]
@@ -571,7 +571,7 @@
     "related": [
       "solve",
       "numericSolveSystem",
-      "rref"
+      "rowEchelon"
     ]
   },
   {

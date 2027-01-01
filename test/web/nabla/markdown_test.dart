@@ -127,7 +127,7 @@ Paragraph with **bold**, *italic*, `code`, \$x^2 + 1\$, and {{r[1]}}.
 | 1 | 2 |
 
 ```math
-diff(sin(x), x)
+derivative(sin(x), x)
 ```
 ''';
       final blocks = MarkdownParser.parseBlocks(md);
@@ -194,7 +194,7 @@ diff(sin(x), x)
       c2.value = eval.evaluate(c2.source, currentMathId: c2.id).value;
 
       final html = MarkdownRenderer.renderToHtml(
-        'Double: {{2 * a + 1}}, deriv: {{diff(f(x), x)}}, sum: {{r[1] + 4}}, missing: {{nope}}.',
+        'Double: {{2 * a + 1}}, deriv: {{derivative(f(x), x)}}, sum: {{r[1] + 4}}, missing: {{nope}}.',
         doc,
       );
       check(html).contains('<mn>7</mn>');

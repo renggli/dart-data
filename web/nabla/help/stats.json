@@ -493,7 +493,7 @@
         "explanation": "Evaluates the discrete binomial probability mass at k = 4."
       },
       {
-        "code": "diff(pdf(NormalDistribution(0, 1), x), x)",
+        "code": "derivative(pdf(NormalDistribution(0, 1), x), x)",
         "explanation": "Composes seamlessly with symbolic differentiation."
       }
     ],
@@ -502,7 +502,7 @@
       "cdf",
       "survival",
       "integrate",
-      "diff"
+      "derivative"
     ]
   },
   {

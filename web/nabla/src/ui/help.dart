@@ -185,7 +185,7 @@ final class RightSidebar {
           ),
           (
             title: 'Probability distributions',
-            description: 'Construct all 30 continuous, discrete, and multivariate distributions (`NormalDistribution`, `BinomialDistribution`, `MultivariateNormalDistribution`, ...) and compose `pdf`/`cdf` directly with `diff`, `integrate`, `limit`, `plot`, `sample`, and `fit`.',
+            description: 'Construct all 30 continuous, discrete, and multivariate distributions (`NormalDistribution`, `BinomialDistribution`, `MultivariateNormalDistribution`, ...) and compose `pdf`/`cdf` directly with `derivative`, `integrate`, `limit`, `plot`, `sample`, and `fit`.',
           ),
           (
             title: 'Reactive cells & controls',

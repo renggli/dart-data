@@ -197,7 +197,7 @@
     ],
     "related": [
       "numericSolve",
-      "diff",
+      "derivative",
       "solve"
     ]
   },
@@ -263,18 +263,18 @@
         "description": "Univariate expression to differentiate."
       },
       {
-        "name": "variableOrPoint",
+        "name": "variable",
         "kind": "positional",
         "required": true,
-        "type": "any",
-        "description": "Either the differentiation variable symbol (when `at` is supplied) or the numeric evaluation point directly."
+        "type": "symbol",
+        "description": "Differentiation variable symbol."
       },
       {
         "name": "at",
         "kind": "positional",
-        "required": false,
+        "required": true,
         "type": "number",
-        "description": "Numeric evaluation point when `variableOrPoint` specifies the variable name."
+        "description": "Numeric evaluation point."
       },
       {
         "name": "order",
@@ -291,12 +291,12 @@
         "explanation": "Evaluates d/dx sin(x) at x = 0 (~1.0)."
       },
       {
-        "code": "numericDerivative(sin(x), 0)",
-        "explanation": "Infers the variable x automatically and evaluates at 0."
+        "code": "numericDerivative(x^3, x, 2, order: 2)",
+        "explanation": "Evaluates the second derivative of x^3 at x = 2 (~12.0)."
       }
     ],
     "related": [
-      "diff",
+      "derivative",
       "numericIntegrate"
     ]
   },
@@ -322,8 +322,8 @@
     ],
     "related": [
       "ifft",
-      "psd",
-      "filter"
+      "welchPsd",
+      "filterSignal"
     ]
   },
   {
@@ -348,11 +348,11 @@
     ],
     "related": [
       "fft",
-      "psd"
+      "welchPsd"
     ]
   },
   {
-    "name": "butterworth",
+    "name": "designButterworth",
     "summary": "Designs a digital Butterworth IIR filter returning [b, a] coefficient vectors.",
     "description": "Synthesizes a maximally flat Butterworth IIR digital filter via bilinear transformation for low-pass, high-pass, band-pass, or band-stop responses.",
     "returns": "Two-element list `[b, a]` of numerator and denominator filter coefficient vectors.",
@@ -403,22 +403,22 @@
     ],
     "examples": [
       {
-        "code": "butterworth(2, 0.25)",
+        "code": "designButterworth(2, 0.25)",
         "explanation": "Designs a 2nd-order low-pass filter at 0.25 of Nyquist."
       },
       {
-        "code": "butterworth(2, 20, highCutoff: 60, type: 'bandPass', sampleRate: 200)",
+        "code": "designButterworth(2, 20, highCutoff: 60, type: 'bandPass', sampleRate: 200)",
         "explanation": "Designs a 20–60 Hz band-pass filter at 200 Hz sample rate."
       }
     ],
     "related": [
-      "fir",
-      "filter",
-      "psd"
+      "designFir",
+      "filterSignal",
+      "welchPsd"
     ]
   },
   {
-    "name": "fir",
+    "name": "designFir",
     "summary": "Designs a linear-phase windowed-sinc FIR filter coefficient vector.",
     "description": "Constructs finite impulse response filter taps using a windowed sinc kernel with configurable window shape and response type.",
     "returns": "Real `Vector` of FIR filter taps.",
@@ -492,23 +492,23 @@
     ],
     "examples": [
       {
-        "code": "fir(9, 0.3)",
+        "code": "designFir(9, 0.3)",
         "explanation": "Designs a 9-tap Hamming-windowed low-pass FIR filter."
       },
       {
-        "code": "fir(11, 0.25, type: 'highPass', window: 'blackman')",
+        "code": "designFir(11, 0.25, type: 'highPass', window: 'blackman')",
         "explanation": "Designs an 11-tap Blackman high-pass FIR filter."
       }
     ],
     "related": [
-      "butterworth",
-      "filter",
-      "psd"
+      "designButterworth",
+      "filterSignal",
+      "welchPsd"
     ]
   },
   {
-    "name": "filter",
-    "summary": "Filters a signal with FIR taps, a [b, a] pair, or explicit b, a vectors.",
+    "name": "filterSignal",
+    "summary": "Filters a signal with FIR taps, a [b, a] pair, or numerator coefficients with an explicit denominator.",
     "description": "Applies a causal direct-form II transposed IIR/FIR digital filter, or zero-phase forward-backward filtering (`zeroPhase: true`) with edge reflection padding.",
     "returns": "Filtered signal `Vector`.",
     "parameters": [
@@ -517,21 +517,21 @@
         "kind": "positional",
         "required": true,
         "type": "any",
-        "description": "FIR tap vector, `[b, a]` list returned by butterworth(), or numerator vector `b`."
-      },
-      {
-        "name": "signalOrDenominator",
-        "kind": "positional",
-        "required": true,
-        "type": "any",
-        "description": "Signal vector (2-argument form) or denominator vector `a` (3-argument form)."
+        "description": "FIR tap vector, `[b, a]` list returned by designButterworth(), or numerator vector `b`."
       },
       {
         "name": "signal",
         "kind": "positional",
+        "required": true,
+        "type": "any",
+        "description": "Input signal vector."
+      },
+      {
+        "name": "denominator",
+        "kind": "named",
         "required": false,
         "type": "any",
-        "description": "Input signal vector when `b` and `a` are passed separately."
+        "description": "Optional IIR denominator coefficient vector `a` when `coefficients` supplies numerator taps `b`."
       },
       {
         "name": "zeroPhase",
@@ -544,23 +544,23 @@
     ],
     "examples": [
       {
-        "code": "filter([0.5, 0.5], [1, 3, 5, 7])",
+        "code": "filterSignal([0.5, 0.5], [1, 3, 5, 7])",
         "explanation": "Applies a 2-point moving-average FIR filter."
       },
       {
-        "code": "filter(butterworth(2, 0.25), [1, 0, -1, 0, 1, 0, -1, 0], zeroPhase: true)",
+        "code": "filterSignal(designButterworth(2, 0.25), [1, 0, -1, 0, 1, 0, -1, 0], zeroPhase: true)",
         "explanation": "Smooths an alternating signal with zero phase lag."
       }
     ],
     "related": [
-      "butterworth",
-      "fir",
+      "designButterworth",
+      "designFir",
       "fft",
-      "psd"
+      "welchPsd"
     ]
   },
   {
-    "name": "psd",
+    "name": "welchPsd",
     "summary": "Estimates one-sided power spectral density via Welch method.",
     "description": "Splits a real signal into overlapping windowed segments, averages their periodograms, and returns a DataFrame table with `frequency` and `power` columns.",
     "returns": "`TableValue` (`DataFrame`) with columns `frequency` and `power`.",
@@ -628,14 +628,14 @@
     ],
     "examples": [
       {
-        "code": "psd([0, 1, 0, -1, 0, 1, 0, -1], sampleRate: 8)",
+        "code": "welchPsd([0, 1, 0, -1, 0, 1, 0, -1], sampleRate: 8)",
         "explanation": "Detects a dominant 2 Hz spectral peak in an 8 Hz sampled sinusoid."
       }
     ],
     "related": [
       "fft",
       "ifft",
-      "filter",
+      "filterSignal",
       "scatter"
     ]
   }

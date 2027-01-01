@@ -507,7 +507,7 @@
     ],
     "related": [
       "solveOde",
-      "D",
+      "derivative",
       "plotVectorField"
     ]
   },

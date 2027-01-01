@@ -19,7 +19,7 @@ Enter any smooth expression $f(x)$ and sweep the polynomial degree $N$ (`taylor(
 
 ```math
 f := input(cos(x), label: 'Function f(x)');
-deg := slider(4..10, default: 6, step: 2, label: 'Polynomial degree N')
+deg := slider(4..10, initial: 6, step: 2, label: 'Polynomial degree N')
 ```
 
 ```math
@@ -46,7 +46,7 @@ plot(
 Near $x = 0$, the remainder of a degree-$N$ Taylor polynomial shrinks like `O(|x|^(N + 1))`. Viewing the absolute error $abs(\cos(x) - T_N(x))$ on a semi-log vertical axis (`yScale: 'log'`) against the quadratic baseline makes the order-by-order collapse visible across decades:
 
 ```math
-errDeg := slider(4..10, default: 6, step: 2, label: 'Comparison degree N')
+errDeg := slider(4..10, initial: 6, step: 2, label: 'Comparison degree N')
 ```
 
 ```math
@@ -69,7 +69,7 @@ plot(
 Even when a real function is infinitely smooth everywhere on the real line, its Taylor series can diverge past a finite radius of convergence. Consider the Witch of Agnesi $g(x) = \frac{1}{1 + x^2}$: although $g(x)$ has no real singularities, its complex poles at `z = ±i` sit at distance $1$ from the origin, restricting convergence strictly to $abs(x) < 1$. Raise degree $m$ below to watch the polynomial cling tightly inside `(-1, 1)` while exploding outside:
 
 ```math
-m := slider(2..14, default: 8, step: 2, label: 'Polynomial degree m')
+m := slider(2..14, initial: 8, step: 2, label: 'Polynomial degree m')
 ```
 
 ```math

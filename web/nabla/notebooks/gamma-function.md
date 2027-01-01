@@ -40,8 +40,8 @@ $$
 Sweep positive integers $a$ and $b$ below to verify the exact identity live:
 
 ```math
-a := slider(1..6, default: 3, step: 1, label: 'Parameter a');
-b := slider(1..6, default: 4, step: 1, label: 'Parameter b')
+a := slider(1..6, initial: 3, step: 1, label: 'Parameter a');
+b := slider(1..6, initial: 4, step: 1, label: 'Parameter b')
 ```
 
 ```math

@@ -192,8 +192,8 @@
   },
   {
     "name": "match",
-    "summary": "Matches a value against pattern/result pairs lazily with an optional default.",
-    "description": "Compares `value` against each `pattern` using value equality (`==`), evaluating and returning only the first matching `result` branch. Supply an optional trailing fallback argument or `default:` named argument when no case matches.",
+    "summary": "Matches a value against pattern/result pairs lazily with an optional fallback.",
+    "description": "Compares `value` against each `pattern` using value equality (`==`), evaluating and returning only the first matching `result` branch. Supply an optional trailing fallback argument or `fallback:` named argument when no case matches.",
     "returns": "The evaluated result of the first matching case or fallback.",
     "parameters": [
       {
@@ -211,7 +211,7 @@
         "description": "Alternating `pattern, result` pairs followed by an optional trailing fallback expression."
       },
       {
-        "name": "default",
+        "name": "fallback",
         "kind": "named",
         "required": false,
         "type": "any",

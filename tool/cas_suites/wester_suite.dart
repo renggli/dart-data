@@ -386,7 +386,7 @@ final CasTestSuite westerSuite = CasTestSuite(
     // Section Z: Ordinary Differential Equations
     odeCase(
       'wester_Z1',
-      'diff(y, x) - y',
+      'derivative(y, x) - y',
       'y',
       'x',
       'exp(x)',
@@ -395,7 +395,7 @@ final CasTestSuite westerSuite = CasTestSuite(
     ),
     odeCase(
       'wester_Z2',
-      'diff(y, x) + 2*x*y',
+      'derivative(y, x) + 2*x*y',
       'y',
       'x',
       'exp(-x^2)',

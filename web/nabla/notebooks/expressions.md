@@ -82,14 +82,14 @@ preset := select(
     '3D Surfaces', '3D Surfaces',
     'Special Functions', 'Special Functions', 'Special Functions', 'Special Functions'
   ],
-  default: 0,
+  initial: 0,
   label: 'Preset'
 );
 f := input(preset, label: 'f(x), f(x, y), or f(x, y, z)', simplify: false);
 dom := select(
   ['unknown', 'complex', 'real', 'positive', 'nonNegative', 'negative', 'nonPositive', 'nonZero', 'integer', 'even', 'odd'],
   labels: ['Unknown', 'Complex (ℂ)', 'Real (ℝ)', 'Positive (ℝ⁺)', 'Non-Negative (ℝ≥0)', 'Negative (ℝ⁻)', 'Non-Positive (ℝ≤0)', 'Non-Zero (≠0)', 'Integer (ℤ)', 'Even (2ℤ)', 'Odd (2ℤ+1)'],
-  default: match(
+  initial: match(
     preset,
     'sqrt(x^2) + abs(x)', 'positive',
     '(-1)^x + cos(pi * x) + sin(pi * x)', 'even',
@@ -108,14 +108,14 @@ assume(rel)
 ## Plot
 
 ```math hide-code
-xmin := slider(-15..5, default: match(preset, 'besselJ(0, x)', -10, 'exp(-x / 4) * cos(2 * x)', 0, 'lambertW(x)', -0.5, -3), step: 0.5, label: 'Min x');
-xmax := slider(-5..15, default: match(preset, 'besselJ(0, x)', 10, 'exp(-x / 4) * cos(2 * x)', 12, 'polylog(2, x)', 1, 3), step: 0.5, label: 'Max x');
+xmin := slider(-15..5, initial: match(preset, 'besselJ(0, x)', -10, 'exp(-x / 4) * cos(2 * x)', 0, 'lambertW(x)', -0.5, -3), step: 0.5, label: 'Min x');
+xmax := slider(-5..15, initial: match(preset, 'besselJ(0, x)', 10, 'exp(-x / 4) * cos(2 * x)', 12, 'polylog(2, x)', 1, 3), step: 0.5, label: 'Max x');
 plotView := if(
   freeVariables(f) == ['x', 'y'],
-  select(['surface', 'heatmap', 'gradient'], labels: ['3D Surface', '2D Heatmap', 'Gradient Field'], style: 'segmented', default: 0, label: 'View'),
+  select(['surface', 'heatmap', 'gradient'], labels: ['3D Surface', '2D Heatmap', 'Gradient Field'], style: 'segmented', initial: 0, label: 'View'),
   if(
     length(freeVariables(f)) == 0 or freeVariables(f) == ['x'],
-    select(['real', 'complex2d', 'complex3d'], labels: ['Real Graph', 'Complex 2D', 'Complex 3D'], style: 'segmented', default: 0, label: 'View'),
+    select(['real', 'complex2d', 'complex3d'], labels: ['Real Graph', 'Complex 2D', 'Complex 3D'], style: 'segmented', initial: 0, label: 'View'),
     0
   )
 )
@@ -127,13 +127,13 @@ if(
   match(
     plotView,
     'heatmap', heatmap(f, x, y, x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, title: '2D Heatmap z = f(x, y)', height: 430),
-    'gradient', plotVectorField(diff(f, x), diff(f, y), x, y, x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, title: 'Gradient Field ∇f(x, y)', height: 430),
+    'gradient', plotVectorField(derivative(f, x), derivative(f, y), x, y, x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, title: 'Gradient Field ∇f(x, y)', height: 430),
     plot3D(f, x, y, x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, title: '3D Surface z = f(x, y)', height: 430)
   ),
   if(
     freeVariables(f) == ['x', 'y', 'z'],
     try(
-      plotVectorField3D(diff(f, x), diff(f, y), diff(f, z), x, y, z, x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, z: min(xmin, xmax - 0.5)..xmax, grid: 5, title: '3D Gradient Field ∇f(x, y, z)', height: 430),
+      plotVectorField3D(derivative(f, x), derivative(f, y), derivative(f, z), x, y, z, x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, z: min(xmin, xmax - 0.5)..xmax, grid: 5, title: '3D Gradient Field ∇f(x, y, z)', height: 430),
       '3D gradient field is not available for this expression.'
     ),
     if(
@@ -152,9 +152,9 @@ if(
           plot(
             [
               layer(f, label: 'f(x)', color: '#3b82f6'),
-              try(layer(diff(f, x), label: 'df/dx', color: '#10b981'), ''),
-              try(layer(diff(f, x, order: 2), label: 'd²f/dx²', color: '#f59e0b', visible: false), ''),
-              try(layer(diff(f, x, order: 3), label: 'd³f/dx³', color: '#ec4899', visible: false), ''),
+              try(layer(derivative(f, x), label: 'df/dx', color: '#10b981'), ''),
+              try(layer(derivative(f, x, order: 2), label: 'd²f/dx²', color: '#f59e0b', visible: false), ''),
+              try(layer(derivative(f, x, order: 3), label: 'd³f/dx³', color: '#ec4899', visible: false), ''),
               try(layer(integrate(f, x), label: '∫ f(x) dx', color: '#06b6d4', visible: false), ''),
               try(markers(solve(f = 0, x), label: 'Roots', color: '#2563eb'), ''),
               try(markers(extrema(f, x, range: min(xmin, xmax - 0.5)..xmax, kind: 'min'), label: 'Local Min', color: '#10b981'), ''),
@@ -190,7 +190,7 @@ if(
 
 | Operation | Result |
 | --- | --- |
-| Partial Fractions | {{try(apart(f, x), '—')}} |
+| Partial Fractions | {{try(partialFractions(f, x), '—')}} |
 | Together | {{try(together(f), '—')}} |
 | Canceled (GCD) | {{try(cancel(f), '—')}} |
 | Collected in $x$ | {{try(collect(expand(f), x), '—')}} |
@@ -212,9 +212,9 @@ if(
 
 | Operator | Result |
 | --- | --- |
-| $\frac{df}{dx}$ | {{try(diff(f, x), '—')}} |
-| $\frac{d^2 f}{dx^2}$ | {{try(diff(f, x, order: 2), '—')}} |
-| $\frac{d^3 f}{dx^3}$ | {{try(diff(f, x, order: 3), '—')}} |
+| $\frac{df}{dx}$ | {{try(derivative(f, x), '—')}} |
+| $\frac{d^2 f}{dx^2}$ | {{try(derivative(f, x, order: 2), '—')}} |
+| $\frac{d^3 f}{dx^3}$ | {{try(derivative(f, x, order: 3), '—')}} |
 
 ## Integration and Improper Integrals
 
@@ -244,7 +244,7 @@ intB := input(match(preset, '(3*x + 5) / (x^3 - x)', 4, 'cos(x) / x^2', 3, '1 / 
 
 ```math hide-code
 s0 := input(match(preset, '1 / (x * (x + 1))', 1, 'gamma(x)', 1, 0), label: 'Expansion point x₀');
-order := slider(1..8, default: match(preset, '(exp(x) - 1 - x - x^2 / 2) / x^3', 5, 4), step: 1, label: 'Order n')
+order := slider(1..8, initial: match(preset, '(exp(x) - 1 - x - x^2 / 2) / x^3', 5, 4), step: 1, label: 'Order n')
 ```
 
 | Expansion (at $x_0$ = {{s0}}, order $n$ = {{order}}) | Result |
@@ -282,8 +282,8 @@ x0 := input(match(preset, '1 / (x * (x + 1))', 1, 'gamma(x)', 1, 0), label: 'Poi
 | --- | --- |
 | Roots $f(x) = 0$ | {{if(length(freeVariables(f)) >= 2, '—', try(solve(f = 0, x), '—'))}} |
 | Positive $f(x) > 0$ | {{if(length(freeVariables(f)) >= 2, '—', try(solve(f > 0, x), '—'))}} |
-| Critical $\frac{df}{dx} = 0$ | {{if(length(freeVariables(f)) >= 2, '—', try(solve(diff(f, x) = 0, x), '—'))}} |
-| Inflection $\frac{d^2 f}{dx^2} = 0$ | {{if(length(freeVariables(f)) >= 2, '—', try(solve(diff(f, x, order: 2) = 0, x), '—'))}} |
+| Critical $\frac{df}{dx} = 0$ | {{if(length(freeVariables(f)) >= 2, '—', try(solve(derivative(f, x) = 0, x), '—'))}} |
+| Inflection $\frac{d^2 f}{dx^2} = 0$ | {{if(length(freeVariables(f)) >= 2, '—', try(solve(derivative(f, x, order: 2) = 0, x), '—'))}} |
 | Local Minima on $[x_min, x_max]$ | {{if(length(freeVariables(f)) == 0 or freeVariables(f) == ['x'], try(extrema(f, x, range: min(xmin, xmax - 0.5)..xmax, kind: 'min'), '—'), '—')}} |
 | Local Maxima on $[x_min, x_max]$ | {{if(length(freeVariables(f)) == 0 or freeVariables(f) == ['x'], try(extrema(f, x, range: min(xmin, xmax - 0.5)..xmax, kind: 'max'), '—'), '—')}} |
 

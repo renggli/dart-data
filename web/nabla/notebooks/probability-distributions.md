@@ -5,7 +5,7 @@ description: Continuous, discrete, and multivariate probability distributions in
 
 # Probability Distributions & Symbolic Calculus
 
-Probability distributions are first-class values in the notebook. Every continuous, discrete, and multivariate distribution supports exact symbolic densities (`pdf`, `cdf`, `survival`), calculus (`diff`, `integrate`, `limit`, `taylor`), plotting (`plot`, `plot3D`), Monte Carlo sampling (`sample`), and parameter fitting (`fit`).
+Probability distributions are first-class values in the notebook. Every continuous, discrete, and multivariate distribution supports exact symbolic densities (`pdf`, `cdf`, `survival`), calculus (`derivative`, `integrate`, `limit`, `taylor`), plotting (`plot`, `plot3D`), Monte Carlo sampling (`sample`), and parameter fitting (`fit`).
 
 Quick jump: [Interactive Normal](#interactive-normal-distribution) · [Symbolic Calculus](#calculus-on-symbolic-densities) · [Discrete Distributions](#discrete-distributions) · [Sampling & Fitting](#monte-carlo-sampling-and-parameter-fitting) · [Bivariate Gaussian](#bivariate-gaussian-surface)
 
@@ -14,8 +14,8 @@ Quick jump: [Interactive Normal](#interactive-normal-distribution) · [Symbolic 
 Adjust the location $\mu$ and scale $\sigma$ to explore how the Gaussian density and cumulative distribution respond in real time:
 
 ```math
-mu := slider(-3..3, default: 0, step: 0.5, label: 'Mean μ');
-sigma := slider(0.5..3, default: 1, step: 0.25, label: 'Std dev σ')
+mu := slider(-3..3, initial: 0, step: 0.5, label: 'Mean μ');
+sigma := slider(0.5..3, initial: 1, step: 0.25, label: 'Std dev σ')
 ```
 
 ```math
@@ -41,7 +41,7 @@ plot(
 
 ## Calculus on Symbolic Densities
 
-Because `pdf` and `cdf` return standard symbolic expressions, `integrate`, `diff`, `limit`, `solve`, and `taylor` operate directly on them:
+Because `pdf` and `cdf` return standard symbolic expressions, `integrate`, `derivative`, `limit`, `solve`, and `taylor` operate directly on them:
 
 ```math
 symNorm := NormalDistribution(0, 1);
@@ -51,7 +51,7 @@ integrate(pdf(symNorm, x), x, -infinity..infinity)
 Differentiating the cumulative distribution recovers the Gaussian density:
 
 ```math
-diff(cdf(symNorm, x), x)
+derivative(cdf(symNorm, x), x)
 ```
 
 Its upper tail approaches $\lim_{x \to \infty} F(x)$ = {{limit(cdf(symNorm, x), x, infinity)}}, and its 6th-order Maclaurin expansion around $x = 0$ is:
@@ -88,8 +88,8 @@ plot(
 Discrete distributions compute exact symbolic PMFs and moments alongside numerical CDFs, quantiles, and stem PMF plots:
 
 ```math
-nTrials := slider(5..25, default: 12, step: 1, label: 'Trials n');
-pProb := slider(0.1..0.9, default: 0.4, step: 0.1, label: 'Probability p')
+nTrials := slider(5..25, initial: 12, step: 1, label: 'Trials n');
+pProb := slider(0.1..0.9, initial: 0.4, step: 0.1, label: 'Probability p')
 ```
 
 ```math
@@ -131,7 +131,7 @@ plot(
 Passing a symbolic vector `[x, y]` to `pdf` on a `MultivariateNormalDistribution` yields the exact 2D joint density expression for `plot3D`, `heatmap`, and `gradient`:
 
 ```math
-rho := slider(-0.8..0.8, default: 0.5, step: 0.2, label: 'Correlation ρ')
+rho := slider(-0.8..0.8, initial: 0.5, step: 0.2, label: 'Correlation ρ')
 ```
 
 ```math

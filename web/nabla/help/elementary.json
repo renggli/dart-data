@@ -174,7 +174,7 @@
         "explanation": "Simplifies directly to 3."
       },
       {
-        "code": "diff(ln(x), x)",
+        "code": "derivative(ln(x), x)",
         "explanation": "Differentiates to 1 / x."
       }
     ],

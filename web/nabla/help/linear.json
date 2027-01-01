@@ -53,7 +53,7 @@
     "related": [
       "determinant",
       "pseudoinverse",
-      "rref",
+      "rowEchelon",
       "lu"
     ]
   },
@@ -164,13 +164,13 @@
       }
     ],
     "related": [
-      "rref",
+      "rowEchelon",
       "nullSpace",
       "determinant"
     ]
   },
   {
-    "name": "rref",
+    "name": "rowEchelon",
     "summary": "Computes the reduced row echelon form (RREF) of a matrix.",
     "description": "Performs exact Gauss-Jordan elimination to produce the unique reduced row echelon form of a symbolic or numeric matrix.",
     "returns": "RREF `Matrix`.",
@@ -185,7 +185,7 @@
     ],
     "examples": [
       {
-        "code": "rref([[1, 2, 3], [4, 5, 6]])",
+        "code": "rowEchelon([[1, 2, 3], [4, 5, 6]])",
         "explanation": "Reduces a 2×3 matrix to [[1, 0, -1], [0, 1, 2]]."
       }
     ],
@@ -217,7 +217,7 @@
       }
     ],
     "related": [
-      "rref",
+      "rowEchelon",
       "rank",
       "eigenvectors"
     ]
@@ -517,7 +517,7 @@
       "qr",
       "cholesky",
       "svd",
-      "rref"
+      "rowEchelon"
     ]
   },
   {

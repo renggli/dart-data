@@ -236,8 +236,8 @@ final List<Command> numericCommands = [
     signature: const FunctionSignature(
       positional: [
         ParamSpec.positional('expression'),
-        ParamSpec.positional('variableOrPoint', type: ParamType.any),
-        ParamSpec.optional('at', type: ParamType.number),
+        ParamSpec.positional('variable', type: ParamType.symbol),
+        ParamSpec.positional('at', type: ParamType.number),
       ],
       named: [
         ParamSpec.named('order', type: ParamType.integer, defaultValue: 1),
@@ -246,38 +246,12 @@ final List<Command> numericCommands = [
     doc: 'Computes the numerical derivative at a point.',
     examples: [
       'numericDerivative(sin(x), x, 0)',
-      'numericDerivative(sin(x), 0)',
+      'numericDerivative(x^3, x, 2, order: 2)',
     ],
     run: (args, _) {
       final expr = args.expr('expression');
-      final atOpt = args.numberOrNull('at');
-      final String v;
-      final double at;
-      if (atOpt != null) {
-        final rawVar = args.raw('variableOrPoint');
-        if (rawVar is ExprValue && rawVar.expr is Variable) {
-          v = (rawVar.expr as Variable).name;
-        } else {
-          throw const ArgumentBindingException(
-            'numericDerivative second argument must be a variable symbol',
-          );
-        }
-        at = atOpt;
-      } else {
-        v = inferVariable(expr);
-        final rawAt = args.raw('variableOrPoint');
-        if (rawAt is ExprValue) {
-          at =
-              exprToDouble(rawAt.expr) ??
-              (throw const ArgumentBindingException(
-                'numericDerivative evaluation point must be a real number',
-              ));
-        } else {
-          throw const ArgumentBindingException(
-            'numericDerivative evaluation point must be a real number',
-          );
-        }
-      }
+      final v = args.symbol('variable');
+      final at = args.number('at');
       final order = args.integer('order');
       final val = derivative(expr.toFunction1D(v), at, order: order);
       return ExprValue(RealNumber.fromDouble(val));
@@ -306,7 +280,7 @@ final List<Command> numericCommands = [
         _runFft(args.raw('spectrum')! as NablaValue, inverse: true),
   ),
   Command(
-    name: 'butterworth',
+    name: 'designButterworth',
     category: CommandCategory.numeric,
     signature: const FunctionSignature(
       positional: [
@@ -317,8 +291,8 @@ final List<Command> numericCommands = [
     ),
     doc: 'Designs a digital Butterworth IIR filter returning [b, a] coefficient vectors.',
     examples: [
-      'butterworth(2, 0.25)',
-      "butterworth(2, 20, highCutoff: 60, type: 'bandPass', sampleRate: 200)",
+      'designButterworth(2, 0.25)',
+      "designButterworth(2, 20, highCutoff: 60, type: 'bandPass', sampleRate: 200)",
     ],
     run: (args, _) {
       final coeffs = designButterworth(
@@ -335,7 +309,7 @@ final List<Command> numericCommands = [
     },
   ),
   Command(
-    name: 'fir',
+    name: 'designFir',
     category: CommandCategory.numeric,
     signature: const FunctionSignature(
       positional: [
@@ -355,8 +329,8 @@ final List<Command> numericCommands = [
     ),
     doc: 'Designs a linear-phase windowed-sinc FIR filter coefficient vector.',
     examples: [
-      'fir(9, 0.3)',
-      "fir(11, 0.25, type: 'highPass', window: 'blackman')",
+      'designFir(9, 0.3)',
+      "designFir(11, 0.25, type: 'highPass', window: 'blackman')",
     ],
     run: (args, _) {
       final taps = designFir(
@@ -372,15 +346,15 @@ final List<Command> numericCommands = [
     },
   ),
   Command(
-    name: 'filter',
+    name: 'filterSignal',
     category: CommandCategory.numeric,
     signature: const FunctionSignature(
       positional: [
         ParamSpec.positional('coefficients', type: ParamType.any),
-        ParamSpec.positional('signalOrDenominator', type: ParamType.any),
-        ParamSpec.optional('signal', type: ParamType.any),
+        ParamSpec.positional('signal', type: ParamType.any),
       ],
       named: [
+        ParamSpec.named('denominator', type: ParamType.any),
         ParamSpec.named(
           'zeroPhase',
           type: ParamType.boolean,
@@ -388,39 +362,36 @@ final List<Command> numericCommands = [
         ),
       ],
     ),
-    doc: 'Filters a signal with FIR taps, a [b, a] pair (e.g. from butterworth), or explicit b, a vectors.',
+    doc: 'Filters a signal with FIR taps, a [b, a] pair (e.g. from designButterworth), or numerator coefficients with an explicit denominator.',
     examples: [
-      'filter([0.5, 0.5], [1, 3, 5, 7])',
-      'filter(butterworth(2, 0.25), [1, 0, -1, 0, 1, 0, -1, 0], zeroPhase: true)',
+      'filterSignal([0.5, 0.5], [1, 3, 5, 7])',
+      'filterSignal(designButterworth(2, 0.25), [1, 0, -1, 0, 1, 0, -1, 0], zeroPhase: true)',
     ],
     run: (args, _) {
       final first = args.raw('coefficients')! as NablaValue;
-      final second = args.raw('signalOrDenominator')! as NablaValue;
-      final third = args.raw('signal') as NablaValue?;
+      final sigVal = args.raw('signal')! as NablaValue;
+      final denomVal = args.raw('denominator') as NablaValue?;
       final Float64List b;
       final Float64List a;
-      final Float64List x;
-      if (third != null) {
-        b = _toFloat64List(first, 'b');
-        a = _toFloat64List(second, 'a');
-        x = _toFloat64List(third, 'signal');
+      if (denomVal != null) {
+        b = _toFloat64List(first, 'coefficients');
+        a = _toFloat64List(denomVal, 'denominator');
       } else if (first case ListValue(elements: [final bVal, final aVal])
           when bVal is VectorValue || bVal is ListValue) {
         b = _toFloat64List(bVal, 'b');
         a = _toFloat64List(aVal, 'a');
-        x = _toFloat64List(second, 'signal');
       } else {
-        b = _toFloat64List(first, 'b');
+        b = _toFloat64List(first, 'coefficients');
         a = Float64List.fromList([1.0]);
-        x = _toFloat64List(second, 'signal');
       }
+      final x = _toFloat64List(sigVal, 'signal');
       final zeroPhase = args.boolean('zeroPhase');
       final out = zeroPhase ? filterZeroPhase(b, a, x) : filterSignal(b, a, x);
       return VectorValue(doubleListToExprVector(out));
     },
   ),
   Command(
-    name: 'psd',
+    name: 'welchPsd',
     category: CommandCategory.numeric,
     signature: const FunctionSignature(
       positional: [ParamSpec.positional('signal', type: ParamType.any)],
@@ -439,7 +410,7 @@ final List<Command> numericCommands = [
       ],
     ),
     doc: 'Estimates one-sided power spectral density via Welch method, returning a table with frequency and power columns.',
-    examples: ['psd([0, 1, 0, -1, 0, 1, 0, -1], sampleRate: 8)'],
+    examples: ['welchPsd([0, 1, 0, -1, 0, 1, 0, -1], sampleRate: 8)'],
     run: (args, _) {
       final signal = _toFloat64List(
         args.raw('signal')! as NablaValue,

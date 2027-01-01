@@ -116,11 +116,11 @@ final List<Command> sessionCommands = [
     category: CommandCategory.session,
     signature: const FunctionSignature(
       positional: [ParamSpec.positional('value', type: ParamType.any)],
-      named: [ParamSpec.named('default', type: ParamType.any)],
+      named: [ParamSpec.named('fallback', type: ParamType.any)],
       variadic: true,
       variadicType: ParamType.any,
     ),
-    doc: 'Matches value against pattern/result pairs lazily, returning the first matching branch or an optional default.',
+    doc: 'Matches value against pattern/result pairs lazily, returning the first matching branch or an optional fallback.',
     examples: [
       "match('exp', 'normal', NormalDistribution(0, 1), 'exp', ExponentialDistribution(1), UniformDistribution(0, 1))",
     ],

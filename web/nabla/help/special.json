@@ -19,7 +19,7 @@
         "explanation": "Represents exact erf(1) (~0.8427)."
       },
       {
-        "code": "diff(erf(x), x)",
+        "code": "derivative(erf(x), x)",
         "explanation": "Differentiates to 2 * exp(-x^2) / sqrt(pi)."
       }
     ],
@@ -1254,7 +1254,7 @@
       "abs",
       "if",
       "plot",
-      "diff"
+      "derivative"
     ]
   },
   {

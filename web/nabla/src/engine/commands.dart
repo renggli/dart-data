@@ -55,6 +55,11 @@ abstract interface class EvaluatorContext {
 
   /// Records a relational constraint [relation] (e.g. `x > 0`).
   void recordRelationAssumption(Relational relation);
+
+  /// Whether [variable] is currently treated as an unknown dependent function
+  /// (e.g. inside `solveOde`), so `derivative(variable, ...)` constructs an
+  /// unevaluated [Derivative] node.
+  bool isUnevaluatedDerivativeTarget(String variable);
 }
 
 /// Declarative definition of a notebook command.

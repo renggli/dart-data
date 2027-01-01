@@ -5,7 +5,7 @@ description: Discrete FFT/IFFT round-trips, Welch power spectral density, intera
 
 # Discrete Fourier Transform & Digital Filtering
 
-Real-world sensors record signals at discrete sampling instants `x₀, x₁, ..., x_{N-1}`. The **Fast Fourier Transform** (`fft`) maps a time-domain sample vector into complex frequency bins, enabling spectral power estimation (`psd`) and digital low-pass filtering with IIR (`butterworth`) and windowed-sinc FIR (`fir`) filters.
+Real-world sensors record signals at discrete sampling instants `x₀, x₁, ..., x_{N-1}`. The **Fast Fourier Transform** (`fft`) maps a time-domain sample vector into complex frequency bins, enabling spectral power estimation (`welchPsd`) and digital low-pass filtering with IIR (`designButterworth`) and windowed-sinc FIR (`designFir`) filters.
 
 ## Discrete Spectrum & Exact FFT Inversion
 
@@ -27,7 +27,7 @@ The positive-frequency peak at bin `2` equals {{spec[2]}}, matching $N / 2 = 4$ 
 
 ## Separating Signal from High-Frequency Ripple
 
-Construct a 16-sample composite waveform combining a slow `±1` square-like carrier with a `±0.5` Nyquist alternating ripple, inspect the raw time-domain samples, and locate both spectral components via Welch's Power Spectral Density (`psd`):
+Construct a 16-sample composite waveform combining a slow `±1` square-like carrier with a `±0.5` Nyquist alternating ripple, inspect the raw time-domain samples, and locate both spectral components via Welch's Power Spectral Density (`welchPsd`):
 
 ```math
 idx := linearSpaced(0..15, 16);
@@ -39,21 +39,21 @@ scatter(idx, noisy, title: 'Raw 16-Sample Signal with Nyquist Ripple', height: 3
 ```
 
 ```math
-psd(noisy, sampleRate: 16, segmentLength: 8)
+welchPsd(noisy, sampleRate: 16, segmentLength: 8)
 ```
 
 ## Interactive Butterworth IIR Low-Pass Filtering
 
-A **Butterworth** IIR filter achieves a maximally flat passband below its normalized cutoff frequency $f_c$ in `(0, 0.5)`. Applying `filter(..., zeroPhase: true)` runs the filter forward and backward to cancel phase delay completely. Sweep the cutoff frequency and order below:
+A **Butterworth** IIR filter achieves a maximally flat passband below its normalized cutoff frequency $f_c$ in `(0, 0.5)`. Applying `filterSignal(..., zeroPhase: true)` runs the filter forward and backward to cancel phase delay completely. Sweep the cutoff frequency and order below:
 
 ```math
-fc := slider(0.1..0.45, default: 0.25, step: 0.05, label: 'Cutoff frequency');
-ord := slider(1..4, default: 2, step: 1, label: 'Butterworth order')
+fc := slider(0.1..0.45, initial: 0.25, step: 0.05, label: 'Cutoff frequency');
+ord := slider(1..4, initial: 2, step: 1, label: 'Butterworth order')
 ```
 
 ```math
-bw := butterworth(ord, fc);
-cleanBw := filter(bw, noisy, zeroPhase: true)
+bw := designButterworth(ord, fc);
+cleanBw := filterSignal(bw, noisy, zeroPhase: true)
 ```
 
 ```math
@@ -72,15 +72,15 @@ Lower cutoff frequencies aggressively suppress the Nyquist ripple while smoothin
 
 ## Windowed-Sinc FIR Filter Design
 
-Unlike recursive IIR filters, a symmetric **Finite Impulse Response** (`fir`) filter is unconditionally stable and guarantees exact linear phase (constant group delay). Switch window shapes below to inspect the 9-tap impulse response and causal filtered output:
+Unlike recursive IIR filters, a symmetric **Finite Impulse Response** (`designFir`) filter is unconditionally stable and guarantees exact linear phase (constant group delay). Switch window shapes below to inspect the 9-tap impulse response and causal filtered output:
 
 ```math
-win := select(['hamming', 'hann', 'blackman'], labels: ['Hamming', 'Hann', 'Blackman'], style: 'segmented', default: 0, label: 'FIR window')
+win := select(['hamming', 'hann', 'blackman'], labels: ['Hamming', 'Hann', 'Blackman'], style: 'segmented', initial: 0, label: 'FIR window')
 ```
 
 ```math
-h := fir(9, 0.3, window: win);
-cleanFir := filter(h, noisy)
+h := designFir(9, 0.3, window: win);
+cleanFir := filterSignal(h, noisy)
 ```
 
 ```math

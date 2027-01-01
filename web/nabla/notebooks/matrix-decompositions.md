@@ -9,10 +9,10 @@ Solving linear systems $A x = b$ cleanly and stably depends on exploiting matrix
 
 ## Exact Elimination: RREF, LU & Coupled Systems
 
-Row-reduced echelon form (`rref`) and symbolic linear solving (`solveSystem`) find the exact solution to a coupled 3×3 linear system, while `lu` factors the coefficient matrix into lower- and upper-triangular factors:
+Row-reduced echelon form (`rowEchelon`) and symbolic linear solving (`solveSystem`) find the exact solution to a coupled 3×3 linear system, while `lu` factors the coefficient matrix into lower- and upper-triangular factors:
 
 ```math
-rref([[1, 2, -1, 3], [2, -1, 3, 7], [-1, 1, 2, 4]])
+rowEchelon([[1, 2, -1, 3], [2, -1, 3, 7], [-1, 1, 2, 4]])
 ```
 
 ```math
@@ -54,7 +54,7 @@ Zero-based indexing extracts individual entries (`P[0, 1]` = {{P[0, 1]}}) or ful
 The 2-norm **condition number** `κ(H) = σ_max / σ_min` measures how severely small perturbations in $b$ get amplified in `x = H⁻¹ b`. Consider the nearly collinear 2×2 matrix `H(ε) = [[1, 1], [1, 1 + ε]]`. Slide $\epsilon$ toward zero below to watch numerical sensitivity explode:
 
 ```math
-eps := slider(0.01..1, default: 0.1, step: 0.01, label: 'Perturbation ε')
+eps := slider(0.01..1, initial: 0.1, step: 0.01, label: 'Perturbation ε')
 ```
 
 ```math

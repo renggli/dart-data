@@ -146,21 +146,20 @@ final List<Command> dataCommands = [
       positional: _tableColumnPositional,
       named: [
         ParamSpec.named(
-          'descending',
+          'ascending',
           type: ParamType.boolean,
-          defaultValue: false,
+          defaultValue: true,
         ),
       ],
     ),
     doc: 'Sorts a table by a column name.',
     examples: [
-      "sortBy(fromCsv('name,age\\nAlice,30\\nBob,25'), 'age', descending: true)",
+      "sortBy(fromCsv('name,age\\nAlice,30\\nBob,25'), 'age', ascending: false)",
     ],
     run: (args, _) => TableValue(
-      _requireTable(args.raw('table')).sortBy(
-        [args.string('column')],
-        ascending: [!args.boolean('descending')],
-      ),
+      _requireTable(
+        args.raw('table'),
+      ).sortBy([args.string('column')], ascending: [args.boolean('ascending')]),
     ),
   ),
   Command(

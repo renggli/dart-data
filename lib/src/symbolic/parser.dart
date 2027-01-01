@@ -158,7 +158,7 @@ final class ExprSyntax {
           spec.name: (args) => _buildFromSpec(spec, args),
       'piecewise': _parsePiecewiseArgs,
       'integrate': _parseIntegralArgs,
-      'diff': _parseDerivativeArgs,
+      'derivative': _parseDerivativeArgs,
       'limit': _parseLimitArgs,
       'sum': _parseSumArgs,
       'product': _parseProductArgs,
@@ -334,7 +334,7 @@ final class ExprSyntax {
       category: 'calculus',
     ),
     const ExprFunctionInfo(
-      name: 'diff',
+      name: 'derivative',
       params: ['expression', 'variable', '[order, at]'],
       doc: 'Symbolic derivative',
       category: 'calculus',

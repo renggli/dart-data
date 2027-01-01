@@ -29,7 +29,7 @@ Read the four compass directions directly off the color wheel: positive real val
 Switch between monomial zeros ($z^k$) and poles ($1/z^k$) to see multiplicity and winding direction in action:
 
 ```math
-monomial := select([z, z^2, z^3, 1 / z, 1 / z^2], labels: ['z', 'z²', 'z³', '1/z', '1/z²'], style: 'segmented', default: 1, label: 'Monomial f(z)')
+monomial := select([z, z^2, z^3, 1 / z, 1 / z^2], labels: ['z', 'z²', 'z³', '1/z', '1/z²'], style: 'segmented', initial: 1, label: 'Monomial f(z)')
 ```
 
 ```math
@@ -66,7 +66,7 @@ polarCoordinates(1 + i)
 Consider the rational function $w(z) = \frac{z^n - 1}{z^2 + 1}$, which places $n$ simple zeros symmetrically at the $n$-th roots of unity on the unit circle $abs(z) = 1$ and two fixed simple poles at $i$ and $-i$. Sweep $n$ or toggle iso-modulus contour rings below:
 
 ```math
-n := slider(2..7, default: 3, step: 1, label: 'Root order n');
+n := slider(2..7, initial: 3, step: 1, label: 'Root order n');
 showContours := toggle(true, label: 'Modulus contours')
 ```
 
@@ -81,7 +81,7 @@ Watch what happens when $n = 4$: two of the four zeros land directly on top of t
 In three dimensions, simple poles erupt into vertical chimneys of height $abs(f(z))$. Sweep the pole order $m$ of $f(z) = \frac{1}{z^m - 1}$ to watch $m$ evenly spaced chimneys arrange themselves around the unit circle:
 
 ```math
-m := slider(2..6, default: 3, step: 1, label: 'Pole order m')
+m := slider(2..6, initial: 3, step: 1, label: 'Pole order m')
 ```
 
 ```math

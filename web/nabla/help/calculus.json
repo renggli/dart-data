@@ -1,9 +1,9 @@
 [
   {
-    "name": "diff",
-    "summary": "Computes the symbolic derivative of an expression.",
-    "description": "Differentiates symbolic expressions (including special functions, piecewise functions, and distribution densities/CDFs) to arbitrary positive integer order using chain, product, and quotient rules.",
-    "returns": "Simplified symbolic derivative expression.",
+    "name": "derivative",
+    "summary": "Computes the symbolic derivative of an expression, or constructs an unevaluated Derivative when evaluate is false.",
+    "description": "Differentiates symbolic expressions (including special functions, piecewise functions, and distribution densities/CDFs) to arbitrary positive integer order using chain, product, and quotient rules. Pass `evaluate: false` (or use inside `solveOde` on the dependent variable) to construct an unevaluated formal `Derivative` node.",
+    "returns": "Simplified symbolic derivative expression or unevaluated `Derivative` node.",
     "parameters": [
       {
         "name": "expression",
@@ -26,73 +26,40 @@
         "type": "integer",
         "default": "1",
         "description": "Positive integer derivative order (1 = first derivative, 2 = second, ...)."
+      },
+      {
+        "name": "evaluate",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "true",
+        "description": "When `false`, constructs an unevaluated formal `Derivative` node without differentiating."
       }
     ],
     "examples": [
       {
-        "code": "diff(x^3 * sin(x), x)",
+        "code": "derivative(x^3 * sin(x), x)",
         "explanation": "Differentiates a product using the product rule."
       },
       {
-        "code": "diff(exp(-x^2), x, order: 2)",
+        "code": "derivative(exp(-x^2), x, order: 2)",
         "explanation": "Computes the second derivative of the Gaussian kernel."
       },
       {
-        "code": "diff(cdf(NormalDistribution(0, 1), x), x)",
+        "code": "derivative(y, x, evaluate: false)",
+        "explanation": "Constructs an unevaluated formal derivative dy/dx."
+      },
+      {
+        "code": "derivative(cdf(NormalDistribution(0, 1), x), x)",
         "explanation": "Differentiating the normal CDF recovers the Gaussian density."
       }
     ],
     "related": [
-      "D",
+      "solveOde",
       "integrate",
       "numericDerivative",
       "gradient",
       "hessian"
-    ]
-  },
-  {
-    "name": "D",
-    "summary": "Constructs an unevaluated symbolic derivative for ODE specification.",
-    "description": "Creates a formal Derivative(expression, variable, order) node without immediately evaluating it, enabling differential equation specifications passed to solveOde.",
-    "returns": "Unevaluated `Derivative` symbolic node.",
-    "parameters": [
-      {
-        "name": "expression",
-        "kind": "positional",
-        "required": true,
-        "type": "expr",
-        "description": "Dependent variable or expression being differentiated."
-      },
-      {
-        "name": "variable",
-        "kind": "positional",
-        "required": true,
-        "type": "symbol",
-        "description": "Independent differentiation variable."
-      },
-      {
-        "name": "order",
-        "kind": "named",
-        "required": false,
-        "type": "integer",
-        "default": "1",
-        "description": "Positive integer derivative order."
-      }
-    ],
-    "examples": [
-      {
-        "code": "D(y, x)",
-        "explanation": "Represents the first derivative dy/dx formally."
-      },
-      {
-        "code": "solveOde(D(y, x) + 2*y = 0, y, x)",
-        "explanation": "Specifies a first-order linear homogeneous ODE for solveOde."
-      }
-    ],
-    "related": [
-      "solveOde",
-      "diff",
-      "plotOde"
     ]
   },
   {
@@ -140,7 +107,7 @@
     "related": [
       "integrateMultiple",
       "numericIntegrate",
-      "diff",
+      "derivative",
       "indefiniteSum",
       "sum"
     ]
@@ -237,7 +204,7 @@
     ],
     "related": [
       "series",
-      "diff",
+      "derivative",
       "limit",
       "O"
     ]
@@ -352,7 +319,7 @@
     "related": [
       "series",
       "taylor",
-      "diff",
+      "derivative",
       "integrate"
     ]
   },
@@ -484,7 +451,7 @@
   {
     "name": "solveOde",
     "summary": "Solves first-order and constant-coefficient linear ODEs symbolically.",
-    "description": "Finds general or initial-value symbolic solutions for separable, exact, linear, Bernoulli, Euler-Cauchy, and constant-coefficient higher-order ODEs written with D(y, x).",
+    "description": "Finds general or initial-value symbolic solutions for separable, exact, linear, Bernoulli, Euler-Cauchy, and constant-coefficient higher-order ODEs written with derivative(y, x).",
     "returns": "Symbolic solution expression y(x).",
     "parameters": [
       {
@@ -492,7 +459,7 @@
         "kind": "positional",
         "required": true,
         "type": "equation",
-        "description": "Differential equation written using `D(y, x)` (or expression equal to 0)."
+        "description": "Differential equation written using `derivative(y, x)` (or expression equal to 0)."
       },
       {
         "name": "dependent",
@@ -533,16 +500,16 @@
     ],
     "examples": [
       {
-        "code": "solveOde(D(y, x) - 2*y = 0, y, x)",
+        "code": "solveOde(derivative(y, x) - 2*y = 0, y, x)",
         "explanation": "General solution C1 * exp(2*x) of exponential growth."
       },
       {
-        "code": "solveOde(D(y, x, order: 2) + y = 0, y, x, at: 0, initialValues: [1, 0])",
+        "code": "solveOde(derivative(y, x, order: 2) + y = 0, y, x, at: 0, initialValues: [1, 0])",
         "explanation": "Solves the harmonic oscillator IVP to obtain cos(x)."
       }
     ],
     "related": [
-      "D",
+      "derivative",
       "plotOde",
       "laplaceTransform",
       "inverseLaplaceTransform"
@@ -634,7 +601,7 @@
     "related": [
       "laplaceTransform",
       "inverseFourierTransform",
-      "apart",
+      "partialFractions",
       "solveOde"
     ]
   },
@@ -670,7 +637,7 @@
       "jacobian",
       "laplacian",
       "divergence",
-      "diff"
+      "derivative"
     ]
   },
   {
@@ -972,7 +939,7 @@
       }
     ],
     "related": [
-      "diff",
+      "derivative",
       "solve",
       "minimize",
       "markers"

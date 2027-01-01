@@ -127,7 +127,7 @@ final CasTestSuite solversLinearSuite = CasTestSuite(
     // Ordinary Differential Equations (1st & 2nd Order)
     odeCase(
       'ode_separable',
-      'diff(y, x) - x * y',
+      'derivative(y, x) - x * y',
       'y',
       'x',
       '2 * exp(x^2 / 2)',
@@ -136,7 +136,7 @@ final CasTestSuite solversLinearSuite = CasTestSuite(
     ),
     odeCase(
       'ode_linear_first_order',
-      'diff(y, x) + y - exp(x)',
+      'derivative(y, x) + y - exp(x)',
       'y',
       'x',
       '1/2 * exp(x) + 1/2 * exp(-x)',
@@ -145,14 +145,14 @@ final CasTestSuite solversLinearSuite = CasTestSuite(
     ),
     odeCase(
       'ode_harmonic_2nd_order',
-      'diff(y, x, 2) + y',
+      'derivative(y, x, 2) + y',
       'y',
       'x',
       'C1 * cos(x) + C2 * sin(x)',
     ),
     odeCase(
       'ode_damped_roots_2nd_order',
-      'diff(y, x, 2) - 3 * diff(y, x) + 2 * y',
+      'derivative(y, x, 2) - 3 * derivative(y, x) + 2 * y',
       'y',
       'x',
       'C1 * exp(x) + C2 * exp(2 * x)',

@@ -23,9 +23,9 @@
         },
         {
           "title": "Live expression interpolation",
-          "syntax": "{{2 * alpha + 1}} or {{diff(f(x), x)}}",
+          "syntax": "{{2 * alpha + 1}} or {{derivative(f(x), x)}}",
           "description": "Evaluates any notebook expression, command, or variable inline without mutating session state.",
-          "snippet": "The symbolic derivative of $x^3$ is {{diff(x^3, x)}} and $2 + 3$ evaluates to {{2 + 3}}."
+          "snippet": "The symbolic derivative of $x^3$ is {{derivative(x^3, x)}} and $2 + 3$ evaluates to {{2 + 3}}."
         }
       ]
     },
@@ -94,7 +94,7 @@
           "title": "Ordered & bullet lists",
           "syntax": "- Bullet item\n1. Numbered item",
           "description": "Unordered and ordered lists supporting inline math and links.",
-          "snippet": "1. Define $f(x)$\n2. Differentiate with `diff(f(x), x)`\n3. Plot over `-pi..pi`"
+          "snippet": "1. Define $f(x)$\n2. Differentiate with `derivative(f(x), x)`\n3. Plot over `-pi..pi`"
         },
         {
           "title": "Tables",

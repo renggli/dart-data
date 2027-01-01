@@ -42,9 +42,9 @@ void main() {
   });
 
   group('NablaEvaluator calculus & named options', () {
-    test('evaluates diff, integrate, limit, series, and gradient', () {
+    test('evaluates derivative, integrate, limit, series, and gradient', () {
       final eval = NablaEvaluator();
-      check(eval.evaluate('diff(x^3, x, order: 2)').value)
+      check(eval.evaluate('derivative(x^3, x, order: 2)').value)
           .equals(ExprValue(Expr.parse('6*x')));
       check(eval.evaluate('integrate(sin(x), x, 0..pi)').value)
           .equals(ExprValue(IntegerNumber.two));
@@ -275,6 +275,10 @@ void main() {
 
       final nd =
           eval.evaluate('numericDerivative(sin(x), x, 0)').value as ExprValue;
+      eval.evaluate('x := 5');
+      final ndBound =
+          eval.evaluate('numericDerivative(sin(x), x, 0)').value as ExprValue;
+      check((ndBound.expr as RealNumber).value).isCloseTo(1.0, 1e-6);
       check(((nd.expr as RealNumber).value - 1.0).abs() < 1e-5).isTrue;
     });
   });
@@ -507,7 +511,7 @@ void main() {
       final sel =
           eval
                   .evaluate(
-                    "fn := select([sin(x), cos(x), x^2], default: 1, label: 'curve')",
+                    "fn := select([sin(x), cos(x), x^2], initial: 1, label: 'curve')",
                   )
                   .value
               as SelectValue;
@@ -547,7 +551,7 @@ void main() {
       ).equals(1);
 
       final sorted =
-          eval.evaluate("sortBy(df, 'x', descending: true)").value
+          eval.evaluate("sortBy(df, 'x', ascending: false)").value
               as TableValue;
       check(sorted.dataFrame['x'][0]).equals(3);
 
@@ -630,16 +634,20 @@ void main() {
       check(((rsApprox.expr as RealNumber).value - 8.0).abs()).isLessThan(1e-9);
 
       eval.evaluate('y := 42'); // Ensure solveOde scopes y properly
-      final odeSol = eval.evaluate('solveOde(D(y, x) - 2*y = 0, y, x)').value;
+      final odeSol = eval
+          .evaluate('solveOde(derivative(y, x) - 2*y = 0, y, x)')
+          .value;
       check(odeSol).isA<ExprValue>();
       check(odeSol.toCanonicalText()).contains('exp(2 * x)');
 
       final ivp = eval
           .evaluate(
-            'solveOde(D(y, x) - 2*y = 0, y, x, at: 0, initialValues: [3])',
+            'solveOde(derivative(y, x) - 2*y = 0, y, x, at: 0, initialValues: [3])',
           )
           .value;
       check(ivp).equals(ExprValue(Expr.parse('3 * exp(2 * x)')));
+      check(eval.evaluate('derivative(y, x, evaluate: false)').value)
+          .isA<ExprValue>();
 
       check(eval.evaluate('indefiniteSum(1 / (x * (x + 1)), x)').value)
           .isA<ExprValue>();
@@ -686,7 +694,7 @@ void main() {
       check(semiRes).equals(ExprValue(IntegerNumber.of(3)));
 
       final sRes = eval.evaluate(
-        "a := slider(-1..1, default: 0, label: 'value a');",
+        "a := slider(-1..1, initial: 0, label: 'value a');",
       );
       check(sRes.assignedSymbols).unorderedEquals({'a'});
       final sVal = sRes.value as SliderValue;
@@ -696,7 +704,7 @@ void main() {
           .equals(ExprValue(IntegerNumber.zero));
 
       final multiRes = eval.evaluate(
-        "p := slider(1..5, default: 2, step: 1);\nq := input(pi, label: 'value: q');",
+        "p := slider(1..5, initial: 2, step: 1);\nq := input(pi, label: 'value: q');",
       );
       check(multiRes.assignedSymbols).unorderedEquals({'p', 'q'});
       check(multiRes.value).isA<ControlGroupValue>();
@@ -798,33 +806,38 @@ void main() {
           .equals(ExprValue(Expr.parse('e^(-2*t)')));
     });
 
-    test('butterworth, fir, filter, and psd expose signal processing', () {
+    test('designButterworth, designFir, filterSignal, and welchPsd expose signal processing', () {
       final eval = NablaEvaluator();
 
-      final bw = eval.evaluate('bw := butterworth(2, 0.25)').value as ListValue;
+      final bw =
+          eval.evaluate('bw := designButterworth(2, 0.25)').value as ListValue;
       check(bw.elements.length).equals(2);
       check((bw.elements[0] as VectorValue).vector.length).equals(3);
       check((bw.elements[1] as VectorValue).vector.length).equals(3);
 
-      final taps = eval.evaluate('h := fir(9, 0.3)').value as VectorValue;
+      final taps = eval.evaluate('h := designFir(9, 0.3)').value as VectorValue;
       check(taps.vector.length).equals(9);
 
       final filteredFir =
-          eval.evaluate('filter(h, [1, 0, -1, 0, 1, 0, -1, 0])').value
+          eval.evaluate('filterSignal(h, [1, 0, -1, 0, 1, 0, -1, 0])').value
               as VectorValue;
       check(filteredFir.vector.length).equals(8);
 
       final filteredIir =
           eval
                   .evaluate(
-                    'filter(bw, [1, 0, -1, 0, 1, 0, -1, 0], zeroPhase: true)',
+                    'filterSignal(bw, [1, 0, -1, 0, 1, 0, -1, 0], zeroPhase: true)',
                   )
                   .value
               as VectorValue;
       check(filteredIir.vector.length).equals(8);
 
       final filteredExplicit =
-          eval.evaluate('filter([0.5, 0.5], [1], [2, 4, 6])').value
+          eval
+                  .evaluate(
+                    'filterSignal([0.5, 0.5], [2, 4, 6], denominator: [1])',
+                  )
+                  .value
               as VectorValue;
       check(exprToDouble(filteredExplicit.vector.getUnchecked(1))!)
           .isCloseTo(3.0, 1e-12);
@@ -834,7 +847,7 @@ void main() {
       final spectrum =
           eval
                   .evaluate(
-                    'p := psd([0, 1, 0, -1, 0, 1, 0, -1], sampleRate: 8)',
+                    'p := welchPsd([0, 1, 0, -1, 0, 1, 0, -1], sampleRate: 8)',
                   )
                   .value
               as TableValue;
@@ -965,7 +978,7 @@ void main() {
 
       // Differentiating Normal CDF recovers Normal PDF
       final diffCdf =
-          eval.evaluate('diff(cdf(NormalDistribution(0, 1), x), x)').value
+          eval.evaluate('derivative(cdf(NormalDistribution(0, 1), x), x)').value
               as ExprValue;
       final normPdf =
           eval.evaluate('pdf(NormalDistribution(0, 1), x)').value as ExprValue;
@@ -1022,7 +1035,7 @@ void main() {
       check(
         eval
             .evaluate(
-              'solve(diff(pdf(NormalDistribution(mu, sigma), x), x) = 0, x)',
+              'solve(derivative(pdf(NormalDistribution(mu, sigma), x), x) = 0, x)',
             )
             .value
             .toCanonicalText(),
@@ -1506,7 +1519,13 @@ void main() {
 
     test('help(name) prefers command documentation for overlapping command/function names', () {
       final eval = NablaEvaluator();
-      for (final name in ['integrate', 'diff', 'limit', 'sum', 'product']) {
+      for (final name in [
+        'integrate',
+        'derivative',
+        'limit',
+        'sum',
+        'product',
+      ]) {
         final val = eval.evaluate("help('$name')").value;
         check(val).isA<InfoValue>();
         final info = val as InfoValue;
@@ -1634,7 +1653,7 @@ void main() {
             )
             .value,
       ).equals(ExprValue(IntegerNumber.of(99)));
-      check(eval.evaluate("match('z', 'a', 1, default: 'fallback')").value)
+      check(eval.evaluate("match('z', 'a', 1, fallback: 'fallback')").value)
           .equals(const StringValue('fallback'));
       check(eval.evaluate("match('z', 'a', 1)").value).isA<ErrorValue>();
 
@@ -1652,7 +1671,7 @@ void main() {
       final sel =
           eval
                   .evaluate(
-                    "fam := select(['normal', 'beta'], default: 'beta', labels: ['Normal', 'Beta'], groups: ['Continuous', 'Continuous'], style: 'segmented', label: 'Family')",
+                    "fam := select(['normal', 'beta'], initial: 'beta', labels: ['Normal', 'Beta'], groups: ['Continuous', 'Continuous'], style: 'segmented', label: 'Family')",
                   )
                   .value
               as SelectValue;
@@ -1995,7 +2014,7 @@ void main() {
       check(eval.evaluate('if(5, 1, 2)').value).isA<ErrorValue>();
       check(eval.evaluate('match(1, 1)').value).isA<ErrorValue>();
       check(eval.evaluate('match(1, 1, 2, bad: 3)').value).isA<ErrorValue>();
-      check(eval.evaluate('match(1, 1, 2, 3, default: 4)').value)
+      check(eval.evaluate('match(1, 1, 2, 3, fallback: 4)').value)
           .isA<ErrorValue>();
       check(eval.evaluate('try()').value).isA<ErrorValue>();
       check(eval.evaluate('unknownFn(x, bad: 1)').value).isA<ErrorValue>();
@@ -2148,10 +2167,10 @@ void main() {
           .isA<ErrorValue>();
       check(
         eval
-            .evaluate("select(['a', 'b'], labels: ['A', 2], default: '2')")
+            .evaluate("select(['a', 'b'], labels: ['A', 2], initial: '2')")
             .value,
       ).isA<SelectValue>();
-      check(eval.evaluate('select([sin(x), cos(x)], default: cos(x))').value)
+      check(eval.evaluate('select([sin(x), cos(x)], initial: cos(x))').value)
           .isA<SelectValue>();
 
       // session.dart: variables() with variables, functions, domain & relational assumptions
@@ -2184,13 +2203,14 @@ void main() {
       check(
         eval
             .evaluate(
-              "butterworth(2, 20, highCutoff: 60, type: 'bandStop', sampleRate: 200)",
+              "designButterworth(2, 20, highCutoff: 60, type: 'bandStop', sampleRate: 200)",
             )
             .value,
       ).isA<ListValue>();
-      check(eval.evaluate("fir(9, 0.25, window: 'kaiser', beta: 8)").value)
-          .isA<VectorValue>();
-      check(eval.evaluate('filter(42, [1, 2])').value).isA<ErrorValue>();
+      check(
+        eval.evaluate("designFir(9, 0.25, window: 'kaiser', beta: 8)").value,
+      ).isA<VectorValue>();
+      check(eval.evaluate('filterSignal(42, [1, 2])').value).isA<ErrorValue>();
       check(eval.evaluate('fft(42)').value).isA<ErrorValue>();
       check(eval.evaluate('fft([1/2, x])').value).isA<ErrorValue>();
       check(eval.evaluate('fft([1/2, 1/4])').value).isA<VectorValue>();

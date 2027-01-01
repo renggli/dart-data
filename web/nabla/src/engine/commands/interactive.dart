@@ -13,21 +13,21 @@ final List<Command> interactiveCommands = [
     signature: const FunctionSignature(
       positional: [ParamSpec.positional('range', type: ParamType.range)],
       named: [
-        ParamSpec.named('default', type: ParamType.number),
+        ParamSpec.named('initial', type: ParamType.number),
         ParamSpec.named('step', type: ParamType.number),
         ParamSpec.named('label', type: ParamType.string),
       ],
     ),
     doc: 'Creates an interactive numeric slider over min..max whose value updates dependent cells and plots live.',
     examples: [
-      "a := slider(-1..1, default: 0, label: 'value a')",
-      "n := slider(1..10, default: 3, step: 1, label: 'order')",
+      "a := slider(-1..1, initial: 0, label: 'value a')",
+      "n := slider(1..10, initial: 3, step: 1, label: 'order')",
     ],
     run: (args, _) {
       final range = args.numericRange('range');
       final minVal = range.start;
       final maxVal = range.end;
-      final rawDefault = args.numberOrNull('default');
+      final rawDefault = args.numberOrNull('initial');
       final defaultVal = (rawDefault ?? 0.5 * (minVal + maxVal)).clamp(
         minVal,
         maxVal,
@@ -51,7 +51,7 @@ final List<Command> interactiveCommands = [
     name: 'input',
     category: CommandCategory.interactive,
     signature: const FunctionSignature(
-      positional: [ParamSpec.optional('default', type: ParamType.any)],
+      positional: [ParamSpec.optional('initial', type: ParamType.any)],
       named: [
         ParamSpec.named('label', type: ParamType.string),
         ParamSpec.named(
@@ -69,7 +69,7 @@ final List<Command> interactiveCommands = [
       "f := input((x - 1) * (x + 1), label: 'raw', simplify: false)",
     ],
     run: (args, ctx) {
-      final rawDefault = args.raw('default') as NablaValue?;
+      final rawDefault = args.raw('initial') as NablaValue?;
       final shouldSimplify = args.boolean('simplify');
       final defaultEval = switch (rawDefault) {
         null || ControlGroupValue() => ExprValue(IntegerNumber.zero),
@@ -102,7 +102,7 @@ final List<Command> interactiveCommands = [
     signature: const FunctionSignature(
       positional: [
         ParamSpec.optional(
-          'default',
+          'initial',
           type: ParamType.boolean,
           defaultValue: false,
         ),
@@ -112,7 +112,7 @@ final List<Command> interactiveCommands = [
     doc: 'Creates an interactive boolean toggle switch whose value updates dependent cells live.',
     examples: ["show := toggle(true, label: 'show grid')"],
     run: (args, _) {
-      final def = args.boolean('default');
+      final def = args.boolean('initial');
       return ToggleValue(
         key: '',
         defaultValue: def,
@@ -127,7 +127,7 @@ final List<Command> interactiveCommands = [
     signature: const FunctionSignature(
       positional: [ParamSpec.positional('options', type: ParamType.any)],
       named: [
-        ParamSpec.named('default', type: ParamType.any),
+        ParamSpec.named('initial', type: ParamType.any),
         ParamSpec.named('label', type: ParamType.string),
         ParamSpec.named('labels', type: ParamType.any),
         ParamSpec.named('groups', type: ParamType.any),
@@ -142,7 +142,7 @@ final List<Command> interactiveCommands = [
     doc: 'Creates an interactive dropdown or segmented selector over a vector or list of options.',
     examples: [
       "fn := select([sin(x), cos(x), exp(-x^2)], label: 'function')",
-      "method := select(['rk4', 'bdf2', 'radau5'], default: 2, label: 'solver', style: 'segmented')",
+      "method := select(['rk4', 'bdf2', 'radau5'], initial: 2, label: 'solver', style: 'segmented')",
     ],
     run: (args, _) {
       final rawOpts = args.raw('options');
@@ -195,7 +195,7 @@ final List<Command> interactiveCommands = [
       final style = args.string('style');
 
       var defaultIndex = 0;
-      final rawDef = args.raw('default');
+      final rawDef = args.raw('initial');
       if (rawDef is ExprValue) {
         if (rawDef.expr case IntegerNumber(asInt: final idx?)) {
           defaultIndex = idx.clamp(0, opts.length - 1);

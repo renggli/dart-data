@@ -25,7 +25,7 @@ Sweep the cusp count $k$ below:
 - Higher $k$: symmetric multi-cusped gears
 
 ```math
-k := slider(1..7, default: 3, step: 1, label: 'Epicycloid cusps k')
+k := slider(1..7, initial: 3, step: 1, label: 'Epicycloid cusps k')
 ```
 
 ```math
@@ -37,7 +37,7 @@ plotParametric((k + 1) * cos(t) - cos((k + 1) * t), (k + 1) * sin(t) - sin((k + 
 Rolling the smaller circle *inside* a fixed circle of radius $m$ reverses the inner rotation and creates an **$m$-cusped hypocycloid** bounded inside $abs(z) \le m$. Sweep $m$ to inspect the triangular **deltoid** ($m = 3$), the diamond-like **astroid** ($m = 4$), and higher star polygons:
 
 ```math
-m := slider(3..7, default: 4, step: 1, label: 'Hypocycloid cusps m')
+m := slider(3..7, initial: 4, step: 1, label: 'Hypocycloid cusps m')
 ```
 
 ```math
@@ -49,8 +49,8 @@ plotParametric((m - 1) * cos(t) + cos((m - 1) * t), (m - 1) * sin(t) - sin((m - 
 Instead of placing the pen right on the rim ($d = 1$), offset the pen to radius $d$ from the rolling circle's center. Adjust the lobe count $m$ and pen offset $d$ to watch sharp cusps ($d = 1$) soften into rounded stars ($d < 1$) or unfurl into looped spirograph rosettes ($d > 1$):
 
 ```math
-lobes := slider(3..7, default: 5, step: 1, label: 'Lobes m');
-d := slider(0.2..2.2, default: 1.4, step: 0.1, label: 'Pen offset d')
+lobes := slider(3..7, initial: 5, step: 1, label: 'Lobes m');
+d := slider(0.2..2.2, initial: 1.4, step: 0.1, label: 'Pen offset d')
 ```
 
 ```math
@@ -62,8 +62,8 @@ plotParametric((lobes - 1) * cos(t) + d * cos((lobes - 1) * t), (lobes - 1) * si
 The 4-cusp astroid scaled to unit radius has the parameterization $x(t) = \cos(t)^3$, $y(t) = \sin(t)^3$. Differentiate both coordinates symbolically to verify that its speed simplifies to $3 \sin(t) \cos(t)$ on the first quadrant `[0, π/2]`:
 
 ```math
-dx := diff(cos(t)^3, t);
-dy := diff(sin(t)^3, t);
+dx := derivative(cos(t)^3, t);
+dy := derivative(sin(t)^3, t);
 speedSq := simplifyTrig(factor(dx^2 + dy^2))
 ```
 

@@ -42,8 +42,8 @@ $$
 Sweep eccentricity $e$ and mean anomaly $M$ below to track the graphical intersection and live numerical root:
 
 ```math
-ecc := slider(0..0.95, default: 0.5, step: 0.05, label: 'Eccentricity e');
-M := slider(0.2..2.8, default: 1, step: 0.2, label: 'Mean anomaly M')
+ecc := slider(0..0.95, initial: 0.5, step: 0.05, label: 'Eccentricity e');
+M := slider(0.2..2.8, initial: 1, step: 0.2, label: 'Mean anomaly M')
 ```
 
 ```math
@@ -70,14 +70,14 @@ For eccentricity $e$ = {{ecc}} and mean anomaly $M$ = {{M}}, the eccentric anoma
 
 ## Numerical vs. Symbolic Derivatives
 
-Newton's method linearizes a root problem using the local tangent slope $\frac{df}{dx}$. Compare high-order numerical differentiation (`numericDerivative`) against exact symbolic differentiation (`diff`) on $h(x) = e^{\sin(x)}$ at $x = 0$:
+Newton's method linearizes a root problem using the local tangent slope $\frac{df}{dx}$. Compare high-order numerical differentiation (`numericDerivative`) against exact symbolic differentiation (`derivative`) on $h(x) = e^{\sin(x)}$ at $x = 0$:
 
 ```math
 numericDerivative(exp(sin(x)), x, 0)
 ```
 
 ```math
-substitute(diff(exp(sin(x)), x), x = 0)
+substitute(derivative(exp(sin(x)), x), x = 0)
 ```
 
 ## Intersecting Nonlinear Curves in 2D

@@ -73,10 +73,10 @@ String _formatExpr(Expr expr, int parentPrec, int decimalPlaces) {
           : 'integrate(${_formatExpr(integrand, 0, decimalPlaces)}, $variable)',
     Derivative(:final expr, :final variable, :final order, :final point) =>
       point != null
-          ? 'diff(${_formatExpr(expr, 0, decimalPlaces)}, $variable, $order, ${_formatExpr(point, 0, decimalPlaces)})'
+          ? 'derivative(${_formatExpr(expr, 0, decimalPlaces)}, $variable, $order, ${_formatExpr(point, 0, decimalPlaces)})'
           : (order == 1
-                ? 'diff(${_formatExpr(expr, 0, decimalPlaces)}, $variable)'
-                : 'diff(${_formatExpr(expr, 0, decimalPlaces)}, $variable, $order)'),
+                ? 'derivative(${_formatExpr(expr, 0, decimalPlaces)}, $variable)'
+                : 'derivative(${_formatExpr(expr, 0, decimalPlaces)}, $variable, $order)'),
     Limit(:final expr, :final variable, :final point, :final direction) =>
       switch (direction) {
         LimitDirection.both =>

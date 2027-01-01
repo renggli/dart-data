@@ -18,7 +18,7 @@ $$
 which equals `cos(k * t / 2)^2`, stays strictly non-negative everywhere, and therefore traces **exactly $k$ petals** for every integer $k$ — even or odd. Sweep $k$ or toggle the polar grid (shared across the plots below):
 
 ```math
-k := slider(2..7, default: 4, step: 1, label: 'Petals k');
+k := slider(2..7, initial: 4, step: 1, label: 'Petals k');
 showGrid := toggle(true, label: 'Polar grid')
 ```
 
@@ -35,7 +35,7 @@ Adding a constant radial offset $a$ to a cosine circle generates the **limaçon 
 - $a \ge 2$: the curve becomes strictly **convex**
 
 ```math
-a := slider(0.2..2.2, default: 1, step: 0.1, label: 'Offset a')
+a := slider(0.2..2.2, initial: 1, step: 0.1, label: 'Offset a')
 ```
 
 ```math
@@ -47,7 +47,7 @@ plotPolar(a + cos(t), t, range: 0..2*pi, grid: showGrid, title: 'Limaçon Family
 An **Archimedean spiral** $r(\theta) = c \theta$ maintains constant radial spacing between successive turns, whereas a **logarithmic spiral** $r(\theta) = e^{b \theta}$ is self-similar at every scale and crosses every radial ray at a constant pitch angle. Sweep the logarithmic growth rate $b$ below:
 
 ```math
-b := slider(0.05..0.3, default: 0.15, step: 0.025, label: 'Spiral growth rate b')
+b := slider(0.05..0.3, initial: 0.15, step: 0.025, label: 'Spiral growth rate b')
 ```
 
 ```math
@@ -57,7 +57,7 @@ plotPolar(exp(b * t), t, range: 0..4*pi, grid: showGrid, title: 'Self-Similar Lo
 Compare four iconic polar curves over two full revolutions (`0..4*pi`) with the selector below:
 
 ```math
-curve := select([1 + cos(t), exp(0.15 * t), t / (2 * pi), 1 + 0.5 * cos(5 * t)], labels: ['Cardioid', 'Logarithmic Spiral', 'Archimedean Spiral', '5-Petal Star'], style: 'segmented', default: 2, label: 'Polar curve r(θ)')
+curve := select([1 + cos(t), exp(0.15 * t), t / (2 * pi), 1 + 0.5 * cos(5 * t)], labels: ['Cardioid', 'Logarithmic Spiral', 'Archimedean Spiral', '5-Petal Star'], style: 'segmented', initial: 2, label: 'Polar curve r(θ)')
 ```
 
 ```math

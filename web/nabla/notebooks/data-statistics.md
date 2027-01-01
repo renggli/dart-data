@@ -20,7 +20,7 @@ describe(df)
 ```
 
 ```math
-sortBy(df, 'length', descending: true)
+sortBy(df, 'length', ascending: false)
 ```
 
 ```math
@@ -47,7 +47,7 @@ ys := df['width']
 Adjust the bin count below to see how coarse vs. fine binning exposes the three variety clusters:
 
 ```math
-bins := slider(3..9, default: 5, step: 1, label: 'Histogram bins')
+bins := slider(3..9, initial: 5, step: 1, label: 'Histogram bins')
 ```
 
 ```math

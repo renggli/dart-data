@@ -18,7 +18,7 @@ Because the determinant is the product of the eigenvalues and the trace is their
 Consider the symmetric family `A = [[5, k], [k, 2]]`. As the unit vector `(cos t, sin t)` sweeps the unit circle, $A$ maps it onto an ellipse whose semi-axis lengths equal $abs(\lambda_1)$ and $abs(\lambda_2)$ aligned along its perpendicular eigenvectors. Sweep the off-diagonal coupling $k$ below:
 
 ```math
-k := slider(-4..4, default: 2, step: 0.5, label: 'Off-diagonal coupling k')
+k := slider(-4..4, initial: 2, step: 0.5, label: 'Off-diagonal coupling k')
 ```
 
 ```math
@@ -44,7 +44,7 @@ plotParametric(5 * cos(t) + k * sin(t), k * cos(t) + 2 * sin(t), t, range: 0..2*
 The symmetric matrix $A$ also defines the quadratic form $q(x, y) = 5 x^2 + 2 k x y + 2 y^2$. Sweep the cross-term coupling $k_q$: when both eigenvalues are positive ($abs(k_q) < \sqrt{10}$), level sets are nested ellipses forming a convex bowl; when one eigenvalue turns negative ($abs(k_q) > \sqrt{10}$), they split into hyperbolas forming an indefinite saddle:
 
 ```math
-kQ := slider(-4..4, default: 2, step: 0.5, label: 'Quadratic coupling k')
+kQ := slider(-4..4, initial: 2, step: 0.5, label: 'Quadratic coupling k')
 ```
 
 ```math

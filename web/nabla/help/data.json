@@ -184,17 +184,17 @@
         "description": "Column name to sort by."
       },
       {
-        "name": "descending",
+        "name": "ascending",
         "kind": "named",
         "required": false,
         "type": "boolean",
-        "default": "false",
-        "description": "When true, sorts from largest to smallest."
+        "default": "true",
+        "description": "When true (default), sorts from smallest to largest; set false for descending order."
       }
     ],
     "examples": [
       {
-        "code": "sortBy(fromCsv('name,age\\nAlice,30\\nBob,25'), 'age', descending: true)",
+        "code": "sortBy(fromCsv('name,age\\nAlice,30\\nBob,25'), 'age', ascending: false)",
         "explanation": "Orders rows from oldest to youngest."
       }
     ],

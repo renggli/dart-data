@@ -7,7 +7,7 @@
     },
     {
       "title": "Probability distributions",
-      "description": "Construct all 30 continuous, discrete, and multivariate distributions (`NormalDistribution`, `BinomialDistribution`, `MultivariateNormalDistribution`, ...) and compose `pdf`/`cdf` directly with `diff`, `integrate`, `limit`, `plot`, `sample`, and `fit`."
+      "description": "Construct all 30 continuous, discrete, and multivariate distributions (`NormalDistribution`, `BinomialDistribution`, `MultivariateNormalDistribution`, ...) and compose `pdf`/`cdf` directly with `derivative`, `integrate`, `limit`, `plot`, `sample`, and `fit`."
     },
     {
       "title": "Reactive cells & controls",
@@ -220,7 +220,7 @@
       "cells": [
         {
           "type": "math",
-          "source": "a := slider(1..5, default: 2, step: 1, label: 'frequency')"
+          "source": "a := slider(1..5, initial: 2, step: 1, label: 'frequency')"
         },
         {
           "type": "markdown",

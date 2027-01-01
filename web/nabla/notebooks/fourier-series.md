@@ -40,7 +40,7 @@ $$
 Sweep the number of odd harmonics $N$ below to watch the flat plateaus lock onto ±1 while sharp **Gibbs horns** squeeze toward $x = 0$ and $x$ = ±$\pi$ — yet never shrink below a permanent ≈ `9%` overshoot:
 
 ```math
-N := slider(1..15, default: 5, step: 1, label: 'Odd harmonics N')
+N := slider(1..15, initial: 5, step: 1, label: 'Odd harmonics N')
 ```
 
 ```math
@@ -66,7 +66,7 @@ Compare how discontinuity governs harmonic convergence by sweeping the harmonic 
 - **Triangle wave** ($1 / (2 k - 1)^2$ alternating decay): continuous everywhere, hugging the piecewise-linear roof with zero overshoot
 
 ```math
-M := slider(1..9, default: 5, step: 1, label: 'Harmonics M')
+M := slider(1..9, initial: 5, step: 1, label: 'Harmonics M')
 ```
 
 ```math

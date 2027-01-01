@@ -534,7 +534,7 @@ width: wide
 ---
 
 ```math hide-code pin
-x := slider(0..5, default: 1)
+x := slider(0..5, initial: 1)
 ```
 
 Value is {{x}}.

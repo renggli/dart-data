@@ -12,7 +12,7 @@ The monomial basis `1, x, x², x³, ...` becomes nearly linearly dependent on `[
 Both families coincide for degrees $0$ and $1$ ($P_0 = T_0 = 1$ and $P_1 = T_1 = x$) before separating sharply at degree $n \ge 2$. Sweep the polynomial degree $n$ below to compare the **Legendre** polynomial $P_n(x)$ (orthogonal with uniform weight $1$) against the **Chebyshev** polynomial of the first kind $T_n(x)$ (orthogonal with weight $(1 - x^2)^{-1/2}$):
 
 ```math
-n := slider(2..8, default: 4, step: 1, label: 'Degree n')
+n := slider(2..8, initial: 4, step: 1, label: 'Degree n')
 ```
 
 At degree $n$ = {{n}}: $P_n(x)$ = {{legendreP(n, x)}} and $T_n(x)$ = {{chebyshevT(n, x)}}.

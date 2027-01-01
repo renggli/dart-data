@@ -18,7 +18,7 @@ $$
 Sweep the decay rate $\mu$ above the numerical trajectory and closed-form general solution. Small $\mu$ allows a long transient and large steady-state amplitude; larger $\mu$ damps the transient quickly and shrinks the response:
 
 ```math
-mu := slider(0.1..1.5, default: 0.4, step: 0.05, label: 'Decay rate μ')
+mu := slider(0.1..1.5, initial: 0.4, step: 0.05, label: 'Decay rate μ')
 ```
 
 ```math
@@ -26,7 +26,7 @@ plotOde(-mu * y + cos(t), y, t, initialValue: 1, range: 0..14, title: 'Harmonica
 ```
 
 ```math
-solveOde(D(y, t) + mu * y = cos(t), y, t)
+solveOde(derivative(y, t) + mu * y = cos(t), y, t)
 ```
 
 ## Stiff Relaxation & Implicit Radau5 Integration
@@ -40,7 +40,7 @@ $$
 For modest $\lambda$, the state lags and low-pass filters $g(t)$; as $\lambda$ becomes large, the system turns **stiff** — fast transients decay in time $1 / \lambda$ while the solution tracks $g(t)$ tightly. Explicit steppers struggle under stiffness, whereas the implicit L-stable `radau5` method stays accurate across orders of magnitude. Switch forcing signals or increase $\lambda$ below:
 
 ```math
-forcing := select([cos(t), sin(3 * t), exp(-t / 2), t / 3], labels: ['cos(t)', 'sin(3t)', 'exp(−t/2)', 't/3'], style: 'segmented', default: 0, label: 'Forcing g(t)');
+forcing := select([cos(t), sin(3 * t), exp(-t / 2), t / 3], labels: ['cos(t)', 'sin(3t)', 'exp(−t/2)', 't/3'], style: 'segmented', initial: 0, label: 'Forcing g(t)');
 stiffness := input(5, label: 'Stiffness λ')
 ```
 
@@ -53,11 +53,11 @@ plotOde(-stiffness * (y - forcing), y, t, initialValue: 0, range: 0..6, method: 
 Beyond constant-coefficient linear equations, `solveOde` solves classical variable-coefficient and nonlinear equations in closed form. Compare an equidimensional second-order **Euler–Cauchy** equation (power-law basis solutions) against a nonlinear **Bernoulli** equation (linearized via $u = 1/y$):
 
 ```math
-solveOde(x^2 * D(y, x, order: 2) - 2 * y = 0, y, x)
+solveOde(x^2 * derivative(y, x, order: 2) - 2 * y = 0, y, x)
 ```
 
 ```math
-solveOde(D(y, x) - y / x = y^2, y, x)
+solveOde(derivative(y, x) - y / x = y^2, y, x)
 ```
 
 ## Laplace Transforms & Delayed Step Switching

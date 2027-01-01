@@ -135,7 +135,7 @@ final List<Command> algebraCommands = [
     },
   ),
   Command(
-    name: 'apart',
+    name: 'partialFractions',
     category: CommandCategory.algebra,
     signature: const FunctionSignature(
       positional: [
@@ -145,7 +145,7 @@ final List<Command> algebraCommands = [
     ),
     doc:
         'Computes the partial fraction decomposition of a rational expression.',
-    examples: ['apart(1 / (x^2 - 1), x)'],
+    examples: ['partialFractions(1 / (x^2 - 1), x)'],
     preserveForm: true,
     run: (args, ctx) {
       final expr = args.expr('expression');

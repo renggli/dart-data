@@ -13,7 +13,7 @@
         "description": "Finite ascending numeric bounds `min..max`."
       },
       {
-        "name": "default",
+        "name": "initial",
         "kind": "named",
         "required": false,
         "type": "number",
@@ -36,11 +36,11 @@
     ],
     "examples": [
       {
-        "code": "a := slider(-1..1, default: 0, label: 'value a')",
+        "code": "a := slider(-1..1, initial: 0, label: 'value a')",
         "explanation": "Creates a continuous slider from -1 to 1 centered at 0."
       },
       {
-        "code": "n := slider(1..10, default: 3, step: 1, label: 'order')",
+        "code": "n := slider(1..10, initial: 3, step: 1, label: 'order')",
         "explanation": "Creates an integer-stepped slider for series or polynomial degree."
       }
     ],
@@ -58,7 +58,7 @@
     "returns": "Interactive `InputValue` control exposing its evaluated value.",
     "parameters": [
       {
-        "name": "default",
+        "name": "initial",
         "kind": "positional",
         "required": false,
         "type": "any",
@@ -107,7 +107,7 @@
     "returns": "Interactive `ToggleValue` control exposing a boolean value.",
     "parameters": [
       {
-        "name": "default",
+        "name": "initial",
         "kind": "positional",
         "required": false,
         "type": "boolean",
@@ -148,7 +148,7 @@
         "description": "Non-empty vector or list of selectable values."
       },
       {
-        "name": "default",
+        "name": "initial",
         "kind": "named",
         "required": false,
         "type": "any",
@@ -194,7 +194,7 @@
         "explanation": "Lets the user switch between candidate expressions to plot or integrate."
       },
       {
-        "code": "method := select(['rk4', 'bdf2', 'radau5'], default: 2, label: 'solver', style: 'segmented')",
+        "code": "method := select(['rk4', 'bdf2', 'radau5'], initial: 2, label: 'solver', style: 'segmented')",
         "explanation": "Renders a segmented selector defaulting to 'radau5'."
       }
     ],

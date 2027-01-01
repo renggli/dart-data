@@ -61,8 +61,8 @@ Its eigenvalues are `λ = a ± i·b`: the real part $a$ controls radial stabilit
 - $a > 0$: trajectories spiral outward from an **unstable source**
 
 ```math
-a := slider(-1..0.6, default: -0.3, step: 0.1, label: 'Growth rate a');
-b := slider(0.5..3, default: 1.5, step: 0.25, label: 'Rotation speed b')
+a := slider(-1..0.6, initial: -0.3, step: 0.1, label: 'Growth rate a');
+b := slider(0.5..3, initial: 1.5, step: 0.25, label: 'Rotation speed b')
 ```
 
 ```math
@@ -74,7 +74,7 @@ plotVectorField(a * x - b * y, b * x + a * y, x, y, x: -3..3, y: -3..3, title: '
 Starting from `(x₀, y₀) = (1, 0)`, the exact state at time $t$ is given by multiplying the initial state by the **state transition matrix** `Φ(t) = exp(A·t)`, whose first column traces `(e^(a·t) cos(b·t), e^(a·t) sin(b·t))`. Slide the time horizon $t_0$ to watch the propagator matrix and the traced arc evolve together up to $t = t_0$:
 
 ```math
-t0 := slider(0.5..10, default: 4, step: 0.25, label: 'Time horizon t₀')
+t0 := slider(0.5..10, initial: 4, step: 0.25, label: 'Time horizon t₀')
 ```
 
 ```math

@@ -20,7 +20,7 @@ Quick jump: [1D & Log Axes](#1d-function-plots-and-logarithmic-axes-plot) · [Co
 Pass a single expression or a list `[f, g, ...]` to overlay multiple curves. Use `x:` and `y:` ranges to set the initial viewport, `grid:` to toggle background grid lines, and `height:` to control vertical size:
 
 ```math
-freq := slider(1..5, default: 2, step: 0.5, label: 'Frequency');
+freq := slider(1..5, initial: 2, step: 0.5, label: 'Frequency');
 showGrid := toggle(true, label: 'Grid')
 ```
 
@@ -72,7 +72,7 @@ plot(
 `plotParametric(x(t), y(t), t, range: a..b)` traces arbitrary 2D curves that cannot be written as $y = f(x)$, such as closed loops and Lissajous figures:
 
 ```math
-ky := slider(1..5, default: 3, step: 1, label: 'Vertical ratio')
+ky := slider(1..5, initial: 3, step: 1, label: 'Vertical ratio')
 ```
 
 ```math
@@ -82,7 +82,7 @@ plotParametric(sin(2 * t + pi / 4), sin(ky * t), t, range: 0..2*pi, title: 'Para
 `plotPolar(r(theta), theta, range: a..b)` interprets the expression as radius $r$ as a function of angle $\theta$ and converts it internally to `(r cos θ, r sin θ)`:
 
 ```math
-a := slider(0.4..1.8, default: 1.0, step: 0.2, label: 'Eccentricity a')
+a := slider(0.4..1.8, initial: 1.0, step: 0.2, label: 'Eccentricity a')
 ```
 
 ```math
@@ -106,7 +106,7 @@ scatter(orbitA, orbitT, xScale: 'log', yScale: 'log', title: 'Log-Log Scatter: P
 
 ```math
 samples := [1.2, 1.5, 1.7, 1.8, 1.9, 2.0, 2.0, 2.1, 2.2, 2.3, 2.5, 2.8, 5.1, 5.4, 5.6, 5.7, 5.8, 5.9, 6.0, 6.0, 6.1, 6.2, 6.4, 6.7];
-numBins := slider(4..16, default: 8, step: 2, label: 'Bins')
+numBins := slider(4..16, initial: 8, step: 2, label: 'Bins')
 ```
 
 ```math
@@ -118,8 +118,8 @@ histogram(samples, bins: numBins, title: 'Frequency Histogram with Adjustable Bi
 `plotOde(expression, y, t, initialValue: v, range: a..b, method: ...)` integrates a first-order ordinary differential equation $\frac{dy}{dt} = f(t, y)$ numerically. Choose between explicit solvers (`dormandPrince45`, `rk4`) and implicit stiff solvers (`bdf2`, `radau5`):
 
 ```math
-initY := slider(0.1..1.8, default: 0.2, step: 0.1, label: 'Initial y₀');
-odeMethod := select(['dormandPrince45', 'rk4', 'bdf2', 'radau5'], labels: ['Dormand-Prince 45', 'RK4', 'BDF2', 'Radau5'], style: 'segmented', default: 0, label: 'Solver')
+initY := slider(0.1..1.8, initial: 0.2, step: 0.1, label: 'Initial y₀');
+odeMethod := select(['dormandPrince45', 'rk4', 'bdf2', 'radau5'], labels: ['Dormand-Prince 45', 'RK4', 'BDF2', 'Radau5'], style: 'segmented', initial: 0, label: 'Solver')
 ```
 
 ```math
@@ -129,7 +129,7 @@ plotOde(y * (1 - y), y, t, initialValue: initY, range: 0..8, method: odeMethod, 
 `plotVectorField(vx, vy, x, y, x: ..., y: ..., grid: n)` draws arrows representing a 2D vector field `(vx(x, y), vy(x, y))` across an `n × n` lattice. Here the field swirls counterclockwise while spiraling inward toward the origin:
 
 ```math
-vfGrid := slider(10..24, default: 16, step: 2, label: 'Arrow density')
+vfGrid := slider(10..24, initial: 16, step: 2, label: 'Arrow density')
 ```
 
 ```math
@@ -151,7 +151,7 @@ heatmap(g(x, y), x, y, x: -pi..pi, y: -pi..pi, grid: 72, title: '2D Scalar Heatm
 Increase `grid` to refine the surface mesh smoothness (higher grids add triangles at the cost of extra rendering work):
 
 ```math
-meshN := slider(24..64, default: 44, step: 8, label: 'Surface grid')
+meshN := slider(24..64, initial: 44, step: 8, label: 'Surface grid')
 ```
 
 ```math
@@ -163,7 +163,7 @@ plot3D(g(x, y), x, y, x: -pi..pi, y: -pi..pi, grid: meshN, title: '3D Surface Pl
 `plotVectorField3D(vx, vy, vz, x, y, z, ...)` samples a 3D vector field on a cubic `grid × grid × grid` lattice. Drag to orbit around the helical flow and vary the vertical drift component:
 
 ```math
-vzPitch := slider(-1..1, default: 0.5, step: 0.25, label: 'Vertical drift')
+vzPitch := slider(-1..1, initial: 0.5, step: 0.25, label: 'Vertical drift')
 ```
 
 ```math

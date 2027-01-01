@@ -119,7 +119,7 @@ void main() {
     });
 
     test('IVP: second-order y\'\' + y = 0 with y(0) = 1, y\'(0) = 0', () {
-      final sol = Expr.parse('diff(y, x, 2) + y').solveOde(
+      final sol = Expr.parse('derivative(y, x, 2) + y').solveOde(
         dependent: 'y',
         independent: 'x',
         at: 0,
@@ -208,21 +208,21 @@ void main() {
   group('Second-order constant-coefficient linear homogeneous ODEs', () {
     test('solves distinct real characteristic roots', () {
       check(
-        Expr.parse('diff(y, x, 2) - 3 * diff(y, x) + 2 * y')
+        Expr.parse('derivative(y, x, 2) - 3 * derivative(y, x) + 2 * y')
             .solveOde(dependent: 'y', independent: 'x'),
       ).equals(Expr.parse('C1 * exp(x) + C2 * exp(2 * x)').simplify());
     });
 
     test('solves repeated characteristic root', () {
       check(
-        Expr.parse('diff(y, x, 2) - 2 * diff(y, x) + y')
+        Expr.parse('derivative(y, x, 2) - 2 * derivative(y, x) + y')
             .solveOde(dependent: 'y', independent: 'x'),
       ).equals(Expr.parse('(C1 + C2 * x) * exp(x)').simplify());
     });
 
     test('solves complex conjugate characteristic roots (harmonic)', () {
       check(
-        Expr.parse('diff(y, x, 2) + y')
+        Expr.parse('derivative(y, x, 2) + y')
             .solveOde(dependent: 'y', independent: 'x'),
       ).equals(Expr.parse('C1 * cos(x) + C2 * sin(x)').simplify());
     });
@@ -231,30 +231,31 @@ void main() {
       'solves inhomogeneous polynomial, exponential, and sinusoidal ODEs',
       () {
         check(
-          Expr.parse('diff(y, x, 2) + y - x')
+          Expr.parse('derivative(y, x, 2) + y - x')
               .solveOde(dependent: 'y', independent: 'x'),
         ).equals(Expr.parse('C1 * cos(x) + C2 * sin(x) + x').simplify());
         check(
-          Expr.parse('diff(y, x, 2) - y - exp(2 * x)')
+          Expr.parse('derivative(y, x, 2) - y - exp(2 * x)')
               .solveOde(dependent: 'y', independent: 'x'),
         ).equals(
           Expr.parse('C1 * exp(-x) + C2 * exp(x) + 1/3 * exp(2 * x)')
               .simplify(),
         );
         check(
-          Expr.parse('diff(y, x, 2) - 3 * diff(y, x) + 2 * y - exp(x)')
-              .solveOde(dependent: 'y', independent: 'x'),
+          Expr.parse(
+            'derivative(y, x, 2) - 3 * derivative(y, x) + 2 * y - exp(x)',
+          ).solveOde(dependent: 'y', independent: 'x'),
         ).equals(
           Expr.parse('C1 * exp(x) + C2 * exp(2 * x) - x * exp(x)').simplify(),
         );
         check(
-          Expr.parse('diff(y, x, 2) + y - cos(x)')
+          Expr.parse('derivative(y, x, 2) + y - cos(x)')
               .solveOde(dependent: 'y', independent: 'x'),
         ).equals(
           Expr.parse('C1 * cos(x) + C2 * sin(x) + 1/2 * x * sin(x)').simplify(),
         );
         check(
-          Expr.parse('diff(y, x, 2) - y - sin(2 * x)')
+          Expr.parse('derivative(y, x, 2) - y - sin(2 * x)')
               .solveOde(dependent: 'y', independent: 'x'),
         ).equals(
           Expr.parse('C1 * exp(-x) + C2 * exp(x) - 1/5 * sin(2 * x)')
@@ -265,14 +266,14 @@ void main() {
 
     test('solves polynomial * exponential and polynomial * trig forcing', () {
       check(
-        Expr.parse('diff(y, x, 2) - y - x * exp(2 * x)')
+        Expr.parse('derivative(y, x, 2) - y - x * exp(2 * x)')
             .solveOde(dependent: 'y', independent: 'x'),
       ).equals(
         Expr.parse('C1 * exp(-x) + C2 * exp(x) + (x / 3 - 4 / 9) * exp(2 * x)')
             .simplify(),
       );
       check(
-        Expr.parse('diff(y, x, 2) + y - x * sin(x)')
+        Expr.parse('derivative(y, x, 2) + y - x * sin(x)')
             .solveOde(dependent: 'y', independent: 'x')
             .expand(),
       ).equals(
@@ -284,7 +285,7 @@ void main() {
 
     test('solves higher-order constant-coefficient ODEs up to order 6', () {
       check(
-        Expr.parse('diff(y, x, 3) - y')
+        Expr.parse('derivative(y, x, 3) - y')
             .solveOde(dependent: 'y', independent: 'x'),
       ).equals(
         Expr.parse(
@@ -296,7 +297,7 @@ void main() {
     test('throws UnsupportedError for ODEs of order > 6', () {
       check(
         () =>
-            Expr.parse('diff(y, x, 7) + y')
+            Expr.parse('derivative(y, x, 7) + y')
                 .solveOde(dependent: 'y', independent: 'x'),
       ).throws<UnsupportedError>();
     });
@@ -313,7 +314,7 @@ void main() {
       'resolves partial initial conditions while keeping remaining constants',
       () {
         final sol = Expr.parse(
-          'diff(y, x, 2) + y',
+          'derivative(y, x, 2) + y',
         ).solveOde(dependent: 'y', independent: 'x', at: 0, initialValues: [3]);
         check(sol).equals(Expr.parse('3 * cos(x) + C2 * sin(x)').simplify());
       },
@@ -335,13 +336,14 @@ void main() {
         ).throws<StateError>();
 
         final secondSolved =
-            Expr.parse('diff(y, x, 2) - 3 * diff(y, x) + 2 * y').solveOde(
-              dependent: 'y',
-              independent: 'x',
-              constant: 'K',
-              at: 0,
-              initialValues: [2, 3],
-            );
+            Expr.parse('derivative(y, x, 2) - 3 * derivative(y, x) + 2 * y')
+                .solveOde(
+                  dependent: 'y',
+                  independent: 'x',
+                  constant: 'K',
+                  at: 0,
+                  initialValues: [2, 3],
+                );
         check(secondSolved)
             .equals(Expr.parse('exp(x) + exp(2 * x)').simplify());
       },
@@ -350,13 +352,14 @@ void main() {
     test(
       'solves higher-order ODE with symbolic conjugate characteristic roots',
       () {
-        final sol = Expr.parse('diff(y, x, 3) + a^2 * diff(y, x)').solveOde(
-          dependent: 'y',
-          independent: 'x',
-          assumptions: const Assumptions(
-            domains: {'a': VariableDomain.positive},
-          ),
-        );
+        final sol = Expr.parse('derivative(y, x, 3) + a^2 * derivative(y, x)')
+            .solveOde(
+              dependent: 'y',
+              independent: 'x',
+              assumptions: const Assumptions(
+                domains: {'a': VariableDomain.positive},
+              ),
+            );
         check(sol.dependsOn('C1')).isTrue;
         check(sol.dependsOn('C2')).isTrue;
         check(sol.dependsOn('C3')).isTrue;
@@ -378,7 +381,7 @@ void main() {
               ),
         ).returnsNormally();
         check(
-          () => Expr.parse('diff(y, x, 2) - y').solveOde(
+          () => Expr.parse('derivative(y, x, 2) - y').solveOde(
             dependent: 'y',
             independent: 'x',
             at: 0,
@@ -391,7 +394,7 @@ void main() {
     test('throws UnsupportedError on high-degree polynomial forcing', () {
       check(
         () =>
-            Expr.parse('diff(y, x, 2) + y - x^5')
+            Expr.parse('derivative(y, x, 2) + y - x^5')
                 .solveOde(dependent: 'y', independent: 'x'),
       ).throws<UnsupportedError>();
     });
@@ -427,7 +430,7 @@ void main() {
         ),
       ).throws<ArgumentError>();
       check(
-        () => Expr.parse('diff(y, x, 2) - y').solveOde(
+        () => Expr.parse('derivative(y, x, 2) - y').solveOde(
           dependent: 'y',
           independent: 'x',
           at: 0,
@@ -452,8 +455,9 @@ void main() {
       check(expSep.dependsOn('C1')).isTrue;
 
       // Repeated complex conjugate characteristic roots: (D^2 + 1)^2 y = 0
-      final repComplex = Expr.parse('diff(y, x, 4) + 2 * diff(y, x, 2) + y')
-          .solveOde(dependent: 'y', independent: 'x');
+      final repComplex = Expr.parse(
+        'derivative(y, x, 4) + 2 * derivative(y, x, 2) + y',
+      ).solveOde(dependent: 'y', independent: 'x');
       check(repComplex.dependsOn('C1')).isTrue;
       check(repComplex.dependsOn('C4')).isTrue;
     });
@@ -464,7 +468,7 @@ void main() {
       final dy = Derivative(y, 'x');
 
       // Coupled 2nd-order IVP (both ICs depend on C1 and C2)
-      final coupled = Expr.parse('diff(y, x, 2) - y').solveOde(
+      final coupled = Expr.parse('derivative(y, x, 2) - y').solveOde(
         dependent: 'y',
         independent: 'x',
         at: 0,
@@ -474,13 +478,13 @@ void main() {
 
       // Coupled partial IC (1 IC for 2 constants)
       final partialCoupled = Expr.parse(
-        'diff(y, x, 2) - y',
+        'derivative(y, x, 2) - y',
       ).solveOde(dependent: 'y', independent: 'x', at: 0, initialValues: [2]);
       check(partialCoupled.dependsOn('C2')).isTrue;
 
       // Unsolvable ICs (both empty-deps undefined and coupled unsolvable system) throw StateError
       check(
-        () => Expr.parse('diff(y, x, 2) - y').solveOde(
+        () => Expr.parse('derivative(y, x, 2) - y').solveOde(
           dependent: 'y',
           independent: 'x',
           at: 0,
@@ -488,7 +492,7 @@ void main() {
         ),
       ).throws<StateError>();
       check(
-        () => Expr.parse('diff(y, x, 2) - y').solveOde(
+        () => Expr.parse('derivative(y, x, 2) - y').solveOde(
           dependent: 'y',
           independent: 'x',
           at: 0,
@@ -535,38 +539,38 @@ void main() {
       // Higher-order error contracts
       check(
         () =>
-            Expr.parse('diff(y, x, 2)^2 + y')
+            Expr.parse('derivative(y, x, 2)^2 + y')
                 .solveOde(dependent: 'y', independent: 'x'),
       ).throws<UnsupportedError>();
       check(
         () =>
-            Expr.parse('diff(y, x, 2) + y^2')
+            Expr.parse('derivative(y, x, 2) + y^2')
                 .solveOde(dependent: 'y', independent: 'x'),
       ).throws<UnsupportedError>();
       check(
         () =>
-            Expr.parse('x * diff(y, x, 2) + y')
+            Expr.parse('x * derivative(y, x, 2) + y')
                 .solveOde(dependent: 'y', independent: 'x'),
       ).throws<UnsupportedError>();
       check(
         () =>
-            Expr.parse('diff(y, x, 5) - diff(y, x) - y')
+            Expr.parse('derivative(y, x, 5) - derivative(y, x) - y')
                 .solveOde(dependent: 'y', independent: 'x'),
       ).throws<UnsupportedError>();
       check(
-        () =>
-            Expr.parse('diff(y, x, 6) - diff(y, x, 2) - diff(y, x)')
-                .solveOde(dependent: 'y', independent: 'x'),
+        () => Expr.parse(
+          'derivative(y, x, 6) - derivative(y, x, 2) - derivative(y, x)',
+        ).solveOde(dependent: 'y', independent: 'x'),
       ).throws<UnsupportedError>();
       check(
         () =>
-            Expr.parse('diff(y, x, 2) + y - ln(x)')
+            Expr.parse('derivative(y, x, 2) + y - ln(x)')
                 .solveOde(dependent: 'y', independent: 'x'),
       ).throws<UnsupportedError>();
 
       // Multiplicity 3 real root: (D - 1)^3 y = 0 -> (C1 + C2*x + C3*x^2)*exp(x)
       final mult3Real = Expr.parse(
-        'diff(y, x, 3) - 3*diff(y, x, 2) + 3*diff(y, x) - y',
+        'derivative(y, x, 3) - 3*derivative(y, x, 2) + 3*derivative(y, x) - y',
       ).solveOde(dependent: 'y', independent: 'x');
       check(
         (mult3Real.derivative('x', order: 3) -
@@ -590,13 +594,14 @@ void main() {
       check(mult3Complex.dependsOn('C3')).isTrue;
 
       // RealNumber coefficients in _rootMultiplicity (repeated and distinct roots)
-      final realCoeffOde = Expr.parse('diff(y, x, 2) - 2.0*diff(y, x) + 1.0*y')
-          .solveOde(dependent: 'y', independent: 'x');
+      final realCoeffOde = Expr.parse(
+        'derivative(y, x, 2) - 2.0*derivative(y, x) + 1.0*y',
+      ).solveOde(dependent: 'y', independent: 'x');
       check(realCoeffOde.dependsOn('C1')).isTrue;
       check(realCoeffOde.dependsOn('C2')).isTrue;
 
       final distinctRealCoeffOde = Expr.parse(
-        'diff(y, x, 3) - 6.0*diff(y, x, 2) + 11.0*diff(y, x) - 6.0*y',
+        'derivative(y, x, 3) - 6.0*derivative(y, x, 2) + 11.0*derivative(y, x) - 6.0*y',
       ).solveOde(dependent: 'y', independent: 'x');
       check(distinctRealCoeffOde.dependsOn('C1')).isTrue;
       check(distinctRealCoeffOde.dependsOn('C3')).isTrue;
@@ -638,7 +643,7 @@ void main() {
       check(badBetaSym.dependsOn('C1')).isTrue;
 
       // Scaled and phase-shifted forcing terms: 2*sin(x), exp(2*x+1), cos(2*x+1), sin(2*x+1)
-      final scaledForcing = Expr.parse('diff(y, x, 2) + y - 2 * sin(x)')
+      final scaledForcing = Expr.parse('derivative(y, x, 2) + y - 2 * sin(x)')
           .solveOde(dependent: 'y', independent: 'x');
       check(
         (scaledForcing.derivative('x', order: 2) +
@@ -647,7 +652,7 @@ void main() {
             .simplify(),
       ).equals(IntegerNumber.zero);
 
-      final shiftedExp = Expr.parse('diff(y, x, 2) + y - exp(2*x + 1)')
+      final shiftedExp = Expr.parse('derivative(y, x, 2) + y - exp(2*x + 1)')
           .solveOde(dependent: 'y', independent: 'x');
       check(
         (shiftedExp.derivative('x', order: 2) +
@@ -656,7 +661,7 @@ void main() {
             .simplify(),
       ).equals(IntegerNumber.zero);
 
-      final shiftedCos = Expr.parse('diff(y, x, 2) + y - cos(2*x + 1)')
+      final shiftedCos = Expr.parse('derivative(y, x, 2) + y - cos(2*x + 1)')
           .solveOde(dependent: 'y', independent: 'x');
       check(
         (shiftedCos.derivative('x', order: 2) +
@@ -667,7 +672,7 @@ void main() {
             .simplify(),
       ).equals(IntegerNumber.zero);
 
-      final shiftedSin = Expr.parse('diff(y, x, 2) + y - sin(2*x + 1)')
+      final shiftedSin = Expr.parse('derivative(y, x, 2) + y - sin(2*x + 1)')
           .solveOde(dependent: 'y', independent: 'x');
       check(
         (shiftedSin.derivative('x', order: 2) +

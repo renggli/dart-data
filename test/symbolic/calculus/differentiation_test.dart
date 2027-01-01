@@ -146,14 +146,16 @@ void main() {
       check(Fn.zeta(x).derivative('x', order: 2))
           .equals(Derivative(Fn.zeta(x), 'x', order: 2));
       final fx = Expr.parse('f(x)');
-      check(fx.derivative('x').toString()).equals('diff(f(x), x)');
-      check(fx.derivative('x', order: 3).toString()).equals('diff(f(x), x, 3)');
-      check(Expr.parse('diff(f(x, y), x)').toString())
-          .equals('diff(f(x, y), x)');
-      check(Expr.parse('diff(f(x), x)').toLatex()).equals(r'\frac{d}{dx} f(x)');
-      check(Expr.parse('diff(f(x), x, 2)').toLatex())
+      check(fx.derivative('x').toString()).equals('derivative(f(x), x)');
+      check(fx.derivative('x', order: 3).toString())
+          .equals('derivative(f(x), x, 3)');
+      check(Expr.parse('derivative(f(x, y), x)').toString())
+          .equals('derivative(f(x, y), x)');
+      check(Expr.parse('derivative(f(x), x)').toLatex())
+          .equals(r'\frac{d}{dx} f(x)');
+      check(Expr.parse('derivative(f(x), x, 2)').toLatex())
           .equals(r'\frac{d^{2}}{dx^{2}} f(x)');
-      check(Expr.parse('diff(f(x), x)').toMathMl(root: false)).equals(
+      check(Expr.parse('derivative(f(x), x)').toMathMl(root: false)).equals(
         '<mrow><mfrac><mi>d</mi><mrow><mi>d</mi><mi>x</mi></mrow></mfrac><mrow><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo></mrow></mrow>',
       );
       check(Expr.parse(fx.derivative('x', order: 2).toString()))
@@ -170,14 +172,14 @@ void main() {
           'x',
           point: Pow.of(x, IntegerNumber.two),
         ).derivative('x').toString(),
-      ).equals('2 * x * diff(f(x), x, 2, x ^ 2)');
+      ).equals('2 * x * derivative(f(x), x, 2, x ^ 2)');
       check(
         Derivative(
           fxy,
           'x',
           point: IntegerNumber.one,
         ).derivative('y').toString(),
-      ).equals('diff(diff(f(x, y), y), x, 1, 1)');
+      ).equals('derivative(derivative(f(x, y), y), x, 1, 1)');
       check(Fn.mod(x * IntegerNumber.two, IntegerNumber.of(5)).derivative('x'))
           .equals(IntegerNumber.two);
       check(Fn.mod(x, x).derivative('x')).equals(Derivative(Fn.mod(x, x), 'x'));

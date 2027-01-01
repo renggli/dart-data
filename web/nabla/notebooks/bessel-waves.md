@@ -18,7 +18,7 @@ Its bounded solutions at the origin are the Bessel functions of the first kind, 
 Sweep the integer order $\nu$ to compare $besselJ(\nu, x)$ against the fundamental mode $besselJ(0, x)$ and the shared asymptotic envelope ±$\sqrt{\frac{2}{\pi x}}$:
 
 ```math
-nu := slider(1..6, default: 1, step: 1, label: 'Bessel order ν')
+nu := slider(1..6, initial: 1, step: 1, label: 'Bessel order ν')
 ```
 
 ```math
@@ -80,7 +80,7 @@ Unlike a guitar string whose overtone ratios are exact integers `2, 3, 4, ...`, 
 Select which radial eigenmode j₀,ₖ excites the axisymmetric Bessel standing wave `J₀(k·r)` across `[-1, 1] × [-1, 1]`, where the clamped unit circle $x^2 + y^2 = 1$ sits on the $k$-th zero contour enclosing $k - 1$ interior concentric nodal rings:
 
 ```math
-kMode := select([2.4048, 5.5201, 8.6537, 11.7915], labels: ['j₀,₁ (2.405)', 'j₀,₂ (5.520)', 'j₀,₃ (8.654)', 'j₀,₄ (11.792)'], style: 'segmented', default: 1, label: 'Radial mode')
+kMode := select([2.4048, 5.5201, 8.6537, 11.7915], labels: ['j₀,₁ (2.405)', 'j₀,₂ (5.520)', 'j₀,₃ (8.654)', 'j₀,₄ (11.792)'], style: 'segmented', initial: 1, label: 'Radial mode')
 ```
 
 ```math

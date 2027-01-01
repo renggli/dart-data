@@ -18,8 +18,8 @@ $$
 Sweep row $n$ and column $k$ below to inspect $binomial(n, k)$ and verify Pascal's rule live:
 
 ```math
-n := slider(4..14, default: 12, step: 1, label: 'Row n');
-k := slider(1..4, default: 3, step: 1, label: 'Column k')
+n := slider(4..14, initial: 12, step: 1, label: 'Row n');
+k := slider(1..4, initial: 3, step: 1, label: 'Column k')
 ```
 
 ```math
@@ -49,7 +49,7 @@ $$
 Sweep the index $m$ below to watch the irrational $\sqrt{5}$ terms cancel completely into exact integers:
 
 ```math
-m := slider(1..15, default: 10, step: 1, label: 'Fibonacci index m')
+m := slider(1..15, initial: 10, step: 1, label: 'Fibonacci index m')
 ```
 
 ```math
@@ -93,7 +93,7 @@ sum(j * (j + 1), j, 1..N)
 ```
 
 ```math
-apart(1 / (j * (j + 1)), j)
+partialFractions(1 / (j * (j + 1)), j)
 ```
 
 ```math

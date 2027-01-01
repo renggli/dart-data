@@ -1181,8 +1181,8 @@ abstract final class MarkdownParser {
     if (targetRaw.isEmpty) return null;
     final target = _normalizeLatex(targetRaw);
     return order == 1
-        ? 'diff($target, $varName)'
-        : 'diff($target, $varName, $order)';
+        ? 'derivative($target, $varName)'
+        : 'derivative($target, $varName, $order)';
   }
 
   static Expr? _parseLatexPrefixOp(String opName, String rest) {

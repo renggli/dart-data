@@ -12,12 +12,12 @@ Superposing simple harmonic oscillations $A \sin(\omega t + \phi)$ produces a wi
 Adjust amplitude $a$, angular frequency $\omega$, and phase shift $b$ above the live symbolic derivative readout and quadrature plot showing the wave alongside its 90°-shifted cosine partner:
 
 ```math
-a := slider(0.2..2, default: 1, step: 0.1, label: 'Amplitude a');
-w := slider(1..8, default: 2, step: 0.5, label: 'Frequency ω');
+a := slider(0.2..2, initial: 1, step: 0.1, label: 'Amplitude a');
+w := slider(1..8, initial: 2, step: 0.5, label: 'Frequency ω');
 b := input(pi / 4, label: 'Phase shift b')
 ```
 
-Wave $f(x)$ = {{a * sin(w * x + b)}}, instantaneous slope $\frac{df}{dx}$ = {{diff(a * sin(w * x + b), x)}}.
+Wave $f(x)$ = {{a * sin(w * x + b)}}, instantaneous slope $\frac{df}{dx}$ = {{derivative(a * sin(w * x + b), x)}}.
 
 ```math
 plot(
@@ -44,8 +44,8 @@ $$
 Tune $f_1$ and $f_2$ to see how the slow beat envelope stretches longer as the two frequencies converge:
 
 ```math
-f1 := slider(6..14, default: 10, step: 0.5, label: 'Frequency f₁');
-f2 := slider(6..14, default: 11, step: 0.5, label: 'Frequency f₂')
+f1 := slider(6..14, initial: 10, step: 0.5, label: 'Frequency f₁');
+f2 := slider(6..14, initial: 11, step: 0.5, label: 'Frequency f₂')
 ```
 
 ```math
@@ -68,8 +68,8 @@ plot(
 When two perpendicular oscillators share the same frequency with relative phase shift $\phi$, the trajectory `(rₓ·cos(t), cos(t + φ))` traces an ellipse. Adjust horizontal amplitude $r_x$ and sweep $\phi$ from $0$ through $\pi / 2$ to $\pi$ to watch the degenerate diagonal line open into a tilted ellipse, reach a circle (when $r_x = 1$), and collapse onto the opposite diagonal:
 
 ```math
-rx := slider(0.4..2, default: 1, step: 0.1, label: 'Horizontal amplitude rₓ');
-phi := slider(0..pi, default: 0.785, step: 0.05, label: 'Phase shift φ')
+rx := slider(0.4..2, initial: 1, step: 0.1, label: 'Horizontal amplitude rₓ');
+phi := slider(0..pi, initial: 0.785, step: 0.05, label: 'Phase shift φ')
 ```
 
 ```math
@@ -81,9 +81,9 @@ plotParametric(rx * cos(t), cos(t + phi), t, range: 0..2*pi, title: 'Lissajous P
 When the horizontal and vertical frequencies stand in an integer ratio `p : q`, the curve closes into an intricate Lissajous knot with $p$ horizontal lobes and $q$ vertical lobes. Vary $p$, $q$, and phase $\delta$:
 
 ```math
-p := slider(1..7, default: 3, step: 1, label: 'x-frequency p');
-q := slider(1..7, default: 4, step: 1, label: 'y-frequency q');
-delta := slider(0..pi/2, default: 0.5, step: 0.05, label: 'Phase offset δ')
+p := slider(1..7, initial: 3, step: 1, label: 'x-frequency p');
+q := slider(1..7, initial: 4, step: 1, label: 'y-frequency q');
+delta := slider(0..pi/2, initial: 0.5, step: 0.05, label: 'Phase offset δ')
 ```
 
 ```math
@@ -97,8 +97,8 @@ Setting $\delta = 0$ folds ratios with common factors (like `3 : 6` or `2 : 4`) 
 Extending harmonic waves to two spatial dimensions on a clamped rectangular drumhead `[0, π] × [0, π]` produces standing eigenmodes $\sin(m x) \sin(n y)$ partitioned by $m - 1$ vertical and $n - 1$ horizontal nodal lines:
 
 ```math
-m := slider(1..5, default: 2, step: 1, label: 'x-mode m');
-n := slider(1..5, default: 3, step: 1, label: 'y-mode n')
+m := slider(1..5, initial: 2, step: 1, label: 'x-mode m');
+n := slider(1..5, initial: 3, step: 1, label: 'y-mode n')
 ```
 
 ```math

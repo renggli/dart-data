@@ -57,6 +57,12 @@ final class NablaEvaluator implements EvaluatorContext {
   Map<String, VariableAssumption>? _activeAssumedVariables;
   List<Relational>? _activeAssumedRelations;
 
+  final List<String> _unevaluatedDerivativeTargets = [];
+
+  @override
+  bool isUnevaluatedDerivativeTarget(String variable) =>
+      _unevaluatedDerivativeTargets.contains(variable);
+
   @override
   void recordAssumption(String variable, VariableAssumption assumption) {
     final next = Map<String, VariableAssumption>.of(
@@ -908,10 +914,10 @@ final class NablaEvaluator implements EvaluatorContext {
     }
 
     if (name == 'match') {
-      NamedArg? defaultNamed;
+      NamedArg? fallbackNamed;
       for (final na in namedArgs) {
-        if (na.name == 'default') {
-          defaultNamed = na;
+        if (na.name == 'fallback') {
+          fallbackNamed = na;
         } else {
           throw ArgumentBindingException(
             "Unknown named argument '${na.name}' in match()",
@@ -921,19 +927,19 @@ final class NablaEvaluator implements EvaluatorContext {
       }
       if (positionalArgs.length < 3) {
         throw ArgumentBindingException(
-          'match(value, pat1, res1, ..., [default]) expects at least 3 positional arguments',
+          'match(value, pat1, res1, ..., [fallback]) expects at least 3 positional arguments',
           offset: offset,
         );
       }
-      final hasTrailingDefault = positionalArgs.length.isEven;
-      if (hasTrailingDefault && defaultNamed != null) {
+      final hasTrailingFallback = positionalArgs.length.isEven;
+      if (hasTrailingFallback && fallbackNamed != null) {
         throw ArgumentBindingException(
-          'match() cannot specify both a positional default and named default:',
-          offset: defaultNamed.offset,
+          'match() cannot specify both a positional fallback and named fallback:',
+          offset: fallbackNamed.offset,
         );
       }
       final targetVal = evalArg(positionalArgs[0]);
-      final pairEnd = hasTrailingDefault
+      final pairEnd = hasTrailingFallback
           ? positionalArgs.length - 1
           : positionalArgs.length;
       for (var i = 1; i + 1 < pairEnd; i += 2) {
@@ -942,11 +948,11 @@ final class NablaEvaluator implements EvaluatorContext {
           return evalArg(positionalArgs[i + 1]);
         }
       }
-      if (hasTrailingDefault) {
+      if (hasTrailingFallback) {
         return evalArg(positionalArgs.last);
       }
-      if (defaultNamed != null) {
-        return evalArg(defaultNamed.value);
+      if (fallbackNamed != null) {
+        return evalArg(fallbackNamed.value);
       }
       throw ArgumentBindingException(
         'No matching case in match() for ${targetVal.toCanonicalText()}',
@@ -1081,15 +1087,28 @@ final class NablaEvaluator implements EvaluatorContext {
     final cmd = registry.lookup(name);
     if (cmd != null) {
       if (cmd.preserveForm) onPreserveForm();
-      final bound = ArgumentBinder.bind(
-        name,
-        cmd.signature,
-        positionalArgs,
-        namedArgs,
-        evalArg,
-        callOffset: offset,
-      );
-      return cmd.run(bound, this);
+      String? odeDependentVar;
+      if (name == 'solveOde' &&
+          positionalArgs.length >= 2 &&
+          positionalArgs[1] is SymbolNode) {
+        odeDependentVar = (positionalArgs[1] as SymbolNode).name;
+        _unevaluatedDerivativeTargets.add(odeDependentVar);
+      }
+      try {
+        final bound = ArgumentBinder.bind(
+          name,
+          cmd.signature,
+          positionalArgs,
+          namedArgs,
+          evalArg,
+          callOffset: offset,
+        );
+        return cmd.run(bound, this);
+      } finally {
+        if (odeDependentVar != null) {
+          _unevaluatedDerivativeTargets.removeLast();
+        }
+      }
     }
 
     // 3. Built-in symbolic function (ExprSyntax) or symbolic VariableFunction

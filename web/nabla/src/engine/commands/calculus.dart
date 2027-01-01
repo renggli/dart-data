@@ -8,7 +8,7 @@ import '../commands.dart';
 /// Symbolic calculus, series, transform, ODE, and vector calculus commands.
 final List<Command> calculusCommands = [
   Command(
-    name: 'diff',
+    name: 'derivative',
     category: CommandCategory.calculus,
     signature: const FunctionSignature(
       positional: [
@@ -17,53 +17,43 @@ final List<Command> calculusCommands = [
       ],
       named: [
         ParamSpec.named('order', type: ParamType.integer, defaultValue: 1),
+        ParamSpec.named(
+          'evaluate',
+          type: ParamType.boolean,
+          defaultValue: true,
+        ),
       ],
     ),
-    doc: 'Computes the symbolic derivative of an expression.',
-    examples: ['diff(x^3 * sin(x), x)', 'diff(exp(-x^2), x, order: 2)'],
+    doc: 'Computes the symbolic derivative of an expression, or constructs an unevaluated Derivative when evaluate is false.',
+    examples: [
+      'derivative(x^3 * sin(x), x)',
+      'derivative(exp(-x^2), x, order: 2)',
+      'derivative(y, x, evaluate: false)',
+    ],
+    preserveForm: true,
     chipLabel: 'd/dx',
     appliesTo: (v) => v is ExprValue,
     buildChipCall: (input, v) {
       final vName = inferVariable((v as ExprValue).expr);
-      return 'diff($input, $vName)';
+      return 'derivative($input, $vName)';
     },
     run: (args, ctx) {
       final expr = args.expr('expression');
       final v = inferVariable(expr, args.symbolOrNull('variable'));
       final order = args.integer('order');
       if (order < 1) {
-        throw const ArgumentBindingException('diff order must be >= 1');
+        throw const ArgumentBindingException('derivative order must be >= 1');
+      }
+      final shouldEvaluate = args.boolean('evaluate');
+      if (!shouldEvaluate ||
+          (expr is Variable && ctx.isUnevaluatedDerivativeTarget(expr.name))) {
+        return ExprValue(Derivative(expr, v, order: order));
       }
       var cur = expr;
       for (var i = 0; i < order; i++) {
         cur = cur.derivative(v, assumptions: ctx.assumptions);
       }
       return ExprValue(cur.simplify(assumptions: ctx.assumptions));
-    },
-  ),
-  Command(
-    name: 'D',
-    category: CommandCategory.calculus,
-    signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('expression'),
-        ParamSpec.positional('variable', type: ParamType.symbol),
-      ],
-      named: [
-        ParamSpec.named('order', type: ParamType.integer, defaultValue: 1),
-      ],
-    ),
-    doc: 'Constructs an unevaluated symbolic derivative for ODE specification.',
-    examples: ['D(y, x)', 'solveOde(D(y, x) + 2*y = 0, y, x)'],
-    preserveForm: true,
-    run: (args, _) {
-      final expr = args.expr('expression');
-      final v = args.symbol('variable');
-      final order = args.integer('order');
-      if (order < 1) {
-        throw const ArgumentBindingException('D order must be >= 1');
-      }
-      return ExprValue(Derivative(expr, v, order: order));
     },
   ),
   Command(
@@ -314,8 +304,8 @@ final List<Command> calculusCommands = [
     doc:
         'Solves first-order and constant-coefficient linear ODEs symbolically.',
     examples: [
-      'solveOde(D(y, x) - 2*y = 0, y, x)',
-      'solveOde(D(y, x, order: 2) + y = 0, y, x, at: 0, initialValues: [1, 0])',
+      'solveOde(derivative(y, x) - 2*y = 0, y, x)',
+      'solveOde(derivative(y, x, order: 2) + y = 0, y, x, at: 0, initialValues: [1, 0])',
     ],
     run: (args, ctx) {
       final eq = args.expr('equation');

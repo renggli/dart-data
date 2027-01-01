@@ -76,7 +76,7 @@ void main() {
         'id': 3,
         'type': 'evaluateCell',
         'index': 0,
-        'source': "a := slider(-1..1, default: 0, label: 'value a');\nb := input(pi, label: 'value: b');",
+        'source': "a := slider(-1..1, initial: 0, label: 'value a');\nb := input(pi, label: 'value: b');",
       });
       final ctrlUid = cRes['evaluatedUid']! as String;
       final plotCell = dispatcher.document.cellByUid(plotUid)! as MathCell;
@@ -281,7 +281,7 @@ void main() {
         dispatcher.handle({
           'id': 3,
           'type': 'evaluateCell',
-          'source': 'diff(fn, x)',
+          'source': 'derivative(fn, x)',
         });
         check(dispatcher.document.mathCellById(3)?.value.toString())
             .equals('cos(x)');
@@ -373,7 +373,7 @@ void main() {
       final rDom = d.handle({
         'id': 1,
         'type': 'evaluateCell',
-        'source': "dom := select(['unknown', 'positive'], default: 0)",
+        'source': "dom := select(['unknown', 'positive'], initial: 0)",
       });
       final domUid = rDom['evaluatedUid']! as String;
       final rAssume = d.handle({
@@ -422,7 +422,7 @@ void main() {
       final rA = d.handle({
         'id': 1,
         'type': 'evaluateCell',
-        'source': 'a := slider(1..10, default: 2, step: 1)',
+        'source': 'a := slider(1..10, initial: 2, step: 1)',
       });
       final aUid = rA['evaluatedUid']! as String;
       d.handle({'id': 2, 'type': 'evaluateCell', 'source': 'b := 5'});
@@ -461,7 +461,7 @@ void main() {
       final rCtrl = d.handle({
         'id': 1,
         'type': 'evaluateCell',
-        'source': 'lo := slider(0..5, default: 1, step: 1)\nhi := slider(lo..10, default: 6, step: 1)',
+        'source': 'lo := slider(0..5, initial: 1, step: 1)\nhi := slider(lo..10, initial: 6, step: 1)',
       });
       final ctrlUid = rCtrl['evaluatedUid']! as String;
       final rOut = d.handle({
@@ -579,7 +579,7 @@ void main() {
         'type': 'importMarkdown',
         'markdown': '''
 ```math
-a := slider(0..10, default: 1)
+a := slider(0..10, initial: 1)
 ```
 
 ```math
@@ -753,7 +753,7 @@ z := y * 4
         'type': 'importMarkdown',
         'markdown': '''
 ```math
-preset := select(['sin(x)', 'cos(x)'], default: 0)
+preset := select(['sin(x)', 'cos(x)'], initial: 0)
 ```
 
 ```math
@@ -761,15 +761,15 @@ f := input(preset, label: 'f(x)', simplify: false)
 ```
 
 ```math
-fam := select(['normal', 'beta'], default: 0)
+fam := select(['normal', 'beta'], initial: 0)
 ```
 
 ```math
-p1 := match(fam, 'normal', slider(-10..10, default: 0, label: 'Value'), 'beta', slider(0.1..10, default: 2, label: 'Value'), 0)
+p1 := match(fam, 'normal', slider(-10..10, initial: 0, label: 'Value'), 'beta', slider(0.1..10, initial: 2, label: 'Value'), 0)
 ```
 
 ```math
-unrelated := slider(0..5, default: 0, label: 'Unrelated')
+unrelated := slider(0..5, initial: 0, label: 'Unrelated')
 ```
 
 ```math
@@ -852,11 +852,11 @@ kept := input(1 + unrelated, label: 'Kept')
         'type': 'importMarkdown',
         'markdown': '''
 ```math
-preset := select(['alpha', 'beta', 'gamma'], default: 0);
+preset := select(['alpha', 'beta', 'gamma'], initial: 0);
 f := input(preset, label: 'f', simplify: false);
 dom := select(
   ['unknown', 'positive', 'even'],
-  default: match(preset, 'beta', 'positive', 'unknown'),
+  initial: match(preset, 'beta', 'positive', 'unknown'),
   label: 'dom'
 )
 ```
@@ -866,20 +866,20 @@ x0 := input(match(preset, 'beta', 5, 0), label: 'x0')
 ```
 
 ```math
-tSrc := select(['one', 'two'], default: 0);
+tSrc := select(['one', 'two'], initial: 0);
 cfg := match(tSrc, 'one', 'x', 'y');
 tOut := input(cfg, label: 'tOut')
 ```
 
 ```math
-fam := select(['laplaceTransform', 'logistic'], default: 0)
+fam := select(['laplaceTransform', 'logistic'], initial: 0)
 ```
 
 ```math
 p1 := match(
   fam,
-  'laplaceTransform', slider(-10..10, default: 0, label: 'Location'),
-  'logistic', slider(-10..10, default: 0, label: 'Location'),
+  'laplaceTransform', slider(-10..10, initial: 0, label: 'Location'),
+  'logistic', slider(-10..10, initial: 0, label: 'Location'),
   0
 )
 ```
@@ -1157,7 +1157,7 @@ autoSimplify: false
       d.handle({
         'id': 4,
         'type': 'evaluateCell',
-        'source': 'k := slider(0..10, default: 2)',
+        'source': 'k := slider(0..10, initial: 2)',
       });
       final uid4 = d.document.cells.last.uid;
 
@@ -1283,7 +1283,7 @@ autoSimplify: false
       d.handle({
         'id': id++,
         'type': 'evaluateCell',
-        'source': 's := slider(0..5, default: 2)',
+        'source': 's := slider(0..5, initial: 2)',
       });
       final sUid = d.document.cells.last.uid;
       d.handle({

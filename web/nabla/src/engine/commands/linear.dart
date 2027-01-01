@@ -101,14 +101,14 @@ final List<Command> linearCommands = [
     run: (args, _) => ExprValue(IntegerNumber.of(args.matrix('matrix').rank())),
   ),
   Command(
-    name: 'rref',
+    name: 'rowEchelon',
     category: CommandCategory.linear,
     signature: _matrixSignature,
     doc: 'Computes the reduced row echelon form (RREF) of a matrix.',
-    examples: ['rref([[1, 2, 3], [4, 5, 6]])'],
-    chipLabel: 'RREF',
+    examples: ['rowEchelon([[1, 2, 3], [4, 5, 6]])'],
+    chipLabel: 'Row Echelon',
     appliesTo: (v) => v is MatrixValue,
-    buildChipCall: (input, _) => 'rref($input)',
+    buildChipCall: (input, _) => 'rowEchelon($input)',
     run: (args, _) =>
         MatrixValue(args.matrix('matrix').rowEchelon().simplify()),
   ),

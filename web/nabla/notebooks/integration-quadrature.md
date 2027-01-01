@@ -16,13 +16,13 @@ F := integrate(x^2 * exp(-x), x)
 ```
 
 ```math
-recovered := simplify(expand(diff(F, x)))
+recovered := simplify(expand(derivative(F, x)))
 ```
 
-For rational functions with reducible denominators, partial-fraction decomposition (`apart`) splits the integrand into elementary logarithms:
+For rational functions with reducible denominators, partial-fraction decomposition (`partialFractions`) splits the integrand into elementary logarithms:
 
 ```math
-apart(1 / (x^2 - 1), x)
+partialFractions(1 / (x^2 - 1), x)
 ```
 
 ```math
@@ -58,8 +58,8 @@ integrate(exp(-x^2), x, -infinity..infinity)
 Vary the decay rate $a$ and symmetric truncation window `[-L, L]` to see how rapidly finite quadrature saturates the exact total area $\sqrt{\frac{\pi}{a}}$:
 
 ```math
-a := slider(0.25..3, default: 1, step: 0.25, label: 'Width parameter a');
-L := slider(0.5..5, default: 3, step: 0.25, label: 'Truncation window L')
+a := slider(0.25..3, initial: 1, step: 0.25, label: 'Width parameter a');
+L := slider(0.5..5, initial: 3, step: 0.25, label: 'Truncation window L')
 ```
 
 ```math

@@ -59,8 +59,8 @@ lcm(18, 24, 30)
 In arithmetic modulo a prime $p$, Fermat's Little Theorem guarantees that every integer $c$ not divisible by $p$ returns to $1$ after $p - 1$ multiplications — that is, `c^(p - 1) ≡ 1 (mod p)`. Choose a base `c < p` and prime modulus $p$ below to verify Fermat's theorem live across every pair, alongside a larger modular power:
 
 ```math
-c := slider(2..10, default: 3, step: 1, label: 'Base c');
-p := select([11, 13, 17, 19], style: 'segmented', default: 1, label: 'Prime modulus p')
+c := slider(2..10, initial: 3, step: 1, label: 'Base c');
+p := select([11, 13, 17, 19], style: 'segmented', initial: 1, label: 'Prime modulus p')
 ```
 
 ```math

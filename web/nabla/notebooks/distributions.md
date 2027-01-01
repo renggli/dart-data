@@ -45,7 +45,7 @@ fam := select(
     'Discrete', 'Discrete', 'Discrete', 'Discrete',
     'Multivariate', 'Multivariate', 'Multivariate', 'Multivariate', 'Multivariate'
   ],
-  default: 0,
+  initial: 0,
   label: 'Distribution'
 )
 ```
@@ -60,92 +60,92 @@ isDiscrete := fam == 'BinomialDistribution' or fam == 'PoissonDistribution' or f
 ```math hide-code
 p1 := match(
   fam,
-  'NormalDistribution', slider(-10..10, default: 0, step: 0.1, label: 'Mean (μ)'),
-  'BetaDistribution', slider(0.1..10, default: 2, step: 0.1, label: 'Shape (α)'),
-  'GammaDistribution', slider(0.1..10, default: 2, step: 0.1, label: 'Shape (k)'),
-  'ExponentialDistribution', slider(0.1..10, default: 1, step: 0.1, label: 'Rate (λ)'),
-  'ChiSquaredDistribution', slider(0.5..30, default: 3, step: 0.5, label: 'Degrees of freedom (k)'),
-  'StudentDistribution', slider(0.5..30, default: 3, step: 0.5, label: 'Degrees of freedom (ν)'),
-  'FDistribution', slider(1..30, default: 5, step: 1, label: 'Numerator df (d₁)'),
-  'LogNormalDistribution', slider(-3..3, default: 0, step: 0.1, label: 'Log mean (μ)'),
-  'WeibullDistribution', slider(0.1..10, default: 2, step: 0.1, label: 'Shape (k)'),
-  'InverseGammaDistribution', slider(0.1..10, default: 3, step: 0.1, label: 'Shape (α)'),
-  'CauchyDistribution', slider(-10..10, default: 0, step: 0.1, label: 'Location (x₀)'),
-  'LaplaceDistribution', slider(-10..10, default: 0, step: 0.1, label: 'Location (μ)'),
-  'LogisticDistribution', slider(-10..10, default: 0, step: 0.1, label: 'Location (μ)'),
-  'ParetoDistribution', slider(0.5..10, default: 3, step: 0.1, label: 'Shape (α)'),
-  'UniformDistribution', slider(-10..10, default: -2, step: 0.1, label: 'Min (a)'),
-  'DegenerateDistribution', slider(-10..10, default: 0, step: 0.1, label: 'Location (k)'),
-  'BinomialDistribution', slider(1..50, default: 10, step: 1, label: 'Trials (n)'),
-  'PoissonDistribution', slider(0.2..30, default: 4, step: 0.2, label: 'Rate (λ)'),
-  'BernoulliDistribution', slider(0.05..0.95, default: 0.5, step: 0.05, label: 'Probability (p)'),
-  'GeometricDistribution', slider(0.05..0.95, default: 0.5, step: 0.05, label: 'Probability (p)'),
-  'NegativeBinomialDistribution', slider(0.5..20, default: 5, step: 0.5, label: 'Failures (r)'),
-  'HypergeometricDistribution', slider(10..100, default: 50, step: 1, label: 'Population (N)'),
-  'DiscreteUniformDistribution', slider(-20..20, default: 1, step: 1, label: 'Min (a)'),
-  'CategoricalDistribution', slider(0.1..5, default: 1, step: 0.1, label: 'Weight k = 0'),
-  'MultivariateNormalDistribution', slider(0.2..4, default: 1, step: 0.1, label: 'Std dev (σ₁)'),
-  'MultivariateStudentDistribution', slider(0.2..4, default: 1, step: 0.1, label: 'Scale (σ₁)'),
-  'DirichletDistribution', slider(0.5..10, default: 2, step: 0.1, label: 'Concentration (α₁)'),
-  'MultinomialDistribution', slider(2..30, default: 10, step: 1, label: 'Trials (n)'),
-  'WishartDistribution', slider(0.2..4, default: 1, step: 0.1, label: 'Scale (V₁₁)'),
+  'NormalDistribution', slider(-10..10, initial: 0, step: 0.1, label: 'Mean (μ)'),
+  'BetaDistribution', slider(0.1..10, initial: 2, step: 0.1, label: 'Shape (α)'),
+  'GammaDistribution', slider(0.1..10, initial: 2, step: 0.1, label: 'Shape (k)'),
+  'ExponentialDistribution', slider(0.1..10, initial: 1, step: 0.1, label: 'Rate (λ)'),
+  'ChiSquaredDistribution', slider(0.5..30, initial: 3, step: 0.5, label: 'Degrees of freedom (k)'),
+  'StudentDistribution', slider(0.5..30, initial: 3, step: 0.5, label: 'Degrees of freedom (ν)'),
+  'FDistribution', slider(1..30, initial: 5, step: 1, label: 'Numerator df (d₁)'),
+  'LogNormalDistribution', slider(-3..3, initial: 0, step: 0.1, label: 'Log mean (μ)'),
+  'WeibullDistribution', slider(0.1..10, initial: 2, step: 0.1, label: 'Shape (k)'),
+  'InverseGammaDistribution', slider(0.1..10, initial: 3, step: 0.1, label: 'Shape (α)'),
+  'CauchyDistribution', slider(-10..10, initial: 0, step: 0.1, label: 'Location (x₀)'),
+  'LaplaceDistribution', slider(-10..10, initial: 0, step: 0.1, label: 'Location (μ)'),
+  'LogisticDistribution', slider(-10..10, initial: 0, step: 0.1, label: 'Location (μ)'),
+  'ParetoDistribution', slider(0.5..10, initial: 3, step: 0.1, label: 'Shape (α)'),
+  'UniformDistribution', slider(-10..10, initial: -2, step: 0.1, label: 'Min (a)'),
+  'DegenerateDistribution', slider(-10..10, initial: 0, step: 0.1, label: 'Location (k)'),
+  'BinomialDistribution', slider(1..50, initial: 10, step: 1, label: 'Trials (n)'),
+  'PoissonDistribution', slider(0.2..30, initial: 4, step: 0.2, label: 'Rate (λ)'),
+  'BernoulliDistribution', slider(0.05..0.95, initial: 0.5, step: 0.05, label: 'Probability (p)'),
+  'GeometricDistribution', slider(0.05..0.95, initial: 0.5, step: 0.05, label: 'Probability (p)'),
+  'NegativeBinomialDistribution', slider(0.5..20, initial: 5, step: 0.5, label: 'Failures (r)'),
+  'HypergeometricDistribution', slider(10..100, initial: 50, step: 1, label: 'Population (N)'),
+  'DiscreteUniformDistribution', slider(-20..20, initial: 1, step: 1, label: 'Min (a)'),
+  'CategoricalDistribution', slider(0.1..5, initial: 1, step: 0.1, label: 'Weight k = 0'),
+  'MultivariateNormalDistribution', slider(0.2..4, initial: 1, step: 0.1, label: 'Std dev (σ₁)'),
+  'MultivariateStudentDistribution', slider(0.2..4, initial: 1, step: 0.1, label: 'Scale (σ₁)'),
+  'DirichletDistribution', slider(0.5..10, initial: 2, step: 0.1, label: 'Concentration (α₁)'),
+  'MultinomialDistribution', slider(2..30, initial: 10, step: 1, label: 'Trials (n)'),
+  'WishartDistribution', slider(0.2..4, initial: 1, step: 0.1, label: 'Scale (V₁₁)'),
   0
 );
 p2 := match(
   fam,
-  'NormalDistribution', slider(0.1..10, default: 1, step: 0.1, label: 'Std dev (σ)'),
-  'BetaDistribution', slider(0.1..10, default: 5, step: 0.1, label: 'Shape (β)'),
-  'GammaDistribution', slider(0.1..10, default: 2, step: 0.1, label: 'Scale (θ)'),
-  'FDistribution', slider(1..30, default: 5, step: 1, label: 'Denominator df (d₂)'),
-  'LogNormalDistribution', slider(0.1..2.5, default: 0.5, step: 0.1, label: 'Log std dev (σ)'),
-  'WeibullDistribution', slider(0.1..10, default: 1.5, step: 0.1, label: 'Scale (λ)'),
-  'InverseGammaDistribution', slider(0.1..10, default: 2, step: 0.1, label: 'Scale (β)'),
-  'CauchyDistribution', slider(0.1..10, default: 1, step: 0.1, label: 'Scale (γ)'),
-  'LaplaceDistribution', slider(0.1..10, default: 1, step: 0.1, label: 'Scale (b)'),
-  'LogisticDistribution', slider(0.1..10, default: 1, step: 0.1, label: 'Scale (s)'),
-  'ParetoDistribution', slider(0.5..5, default: 1, step: 0.1, label: 'Scale (x₀)'),
-  'UniformDistribution', slider(-9..15, default: 2, step: 0.1, label: 'Max (b)'),
-  'BinomialDistribution', slider(0.05..0.95, default: 0.5, step: 0.05, label: 'Probability (p)'),
-  'NegativeBinomialDistribution', slider(0.05..0.95, default: 0.5, step: 0.05, label: 'Probability (p)'),
-  'HypergeometricDistribution', slider(1..100, default: 20, step: 1, label: 'Successes (K)'),
-  'DiscreteUniformDistribution', slider(-19..40, default: 6, step: 1, label: 'Max (b)'),
-  'CategoricalDistribution', slider(0.1..5, default: 2, step: 0.1, label: 'Weight k = 1'),
-  'MultivariateNormalDistribution', slider(0.2..4, default: 1, step: 0.1, label: 'Std dev (σ₂)'),
-  'MultivariateStudentDistribution', slider(0.2..4, default: 1, step: 0.1, label: 'Scale (σ₂)'),
-  'DirichletDistribution', slider(0.5..10, default: 3, step: 0.1, label: 'Concentration (α₂)'),
-  'MultinomialDistribution', slider(0.05..0.85, default: 0.35, step: 0.05, label: 'Probability (p₁)'),
-  'WishartDistribution', slider(0.2..4, default: 1, step: 0.1, label: 'Scale (V₂₂)'),
+  'NormalDistribution', slider(0.1..10, initial: 1, step: 0.1, label: 'Std dev (σ)'),
+  'BetaDistribution', slider(0.1..10, initial: 5, step: 0.1, label: 'Shape (β)'),
+  'GammaDistribution', slider(0.1..10, initial: 2, step: 0.1, label: 'Scale (θ)'),
+  'FDistribution', slider(1..30, initial: 5, step: 1, label: 'Denominator df (d₂)'),
+  'LogNormalDistribution', slider(0.1..2.5, initial: 0.5, step: 0.1, label: 'Log std dev (σ)'),
+  'WeibullDistribution', slider(0.1..10, initial: 1.5, step: 0.1, label: 'Scale (λ)'),
+  'InverseGammaDistribution', slider(0.1..10, initial: 2, step: 0.1, label: 'Scale (β)'),
+  'CauchyDistribution', slider(0.1..10, initial: 1, step: 0.1, label: 'Scale (γ)'),
+  'LaplaceDistribution', slider(0.1..10, initial: 1, step: 0.1, label: 'Scale (b)'),
+  'LogisticDistribution', slider(0.1..10, initial: 1, step: 0.1, label: 'Scale (s)'),
+  'ParetoDistribution', slider(0.5..5, initial: 1, step: 0.1, label: 'Scale (x₀)'),
+  'UniformDistribution', slider(-9..15, initial: 2, step: 0.1, label: 'Max (b)'),
+  'BinomialDistribution', slider(0.05..0.95, initial: 0.5, step: 0.05, label: 'Probability (p)'),
+  'NegativeBinomialDistribution', slider(0.05..0.95, initial: 0.5, step: 0.05, label: 'Probability (p)'),
+  'HypergeometricDistribution', slider(1..100, initial: 20, step: 1, label: 'Successes (K)'),
+  'DiscreteUniformDistribution', slider(-19..40, initial: 6, step: 1, label: 'Max (b)'),
+  'CategoricalDistribution', slider(0.1..5, initial: 2, step: 0.1, label: 'Weight k = 1'),
+  'MultivariateNormalDistribution', slider(0.2..4, initial: 1, step: 0.1, label: 'Std dev (σ₂)'),
+  'MultivariateStudentDistribution', slider(0.2..4, initial: 1, step: 0.1, label: 'Scale (σ₂)'),
+  'DirichletDistribution', slider(0.5..10, initial: 3, step: 0.1, label: 'Concentration (α₂)'),
+  'MultinomialDistribution', slider(0.05..0.85, initial: 0.35, step: 0.05, label: 'Probability (p₁)'),
+  'WishartDistribution', slider(0.2..4, initial: 1, step: 0.1, label: 'Scale (V₂₂)'),
   0
 );
 p3 := match(
   fam,
-  'HypergeometricDistribution', slider(1..100, default: 10, step: 1, label: 'Draws (n)'),
-  'CategoricalDistribution', slider(0.1..5, default: 3, step: 0.1, label: 'Weight k = 2'),
-  'MultivariateNormalDistribution', slider(-0.9..0.9, default: 0.5, step: 0.05, label: 'Correlation (ρ)'),
-  'MultivariateStudentDistribution', slider(-0.9..0.9, default: 0.5, step: 0.05, label: 'Correlation (ρ)'),
-  'DirichletDistribution', slider(0.5..10, default: 5, step: 0.1, label: 'Concentration (α₃)'),
-  'MultinomialDistribution', slider(0.05..0.85, default: 0.35, step: 0.05, label: 'Probability (p₂)'),
-  'WishartDistribution', slider(-0.85..0.85, default: 0.3, step: 0.05, label: 'Correlation (ρ)'),
+  'HypergeometricDistribution', slider(1..100, initial: 10, step: 1, label: 'Draws (n)'),
+  'CategoricalDistribution', slider(0.1..5, initial: 3, step: 0.1, label: 'Weight k = 2'),
+  'MultivariateNormalDistribution', slider(-0.9..0.9, initial: 0.5, step: 0.05, label: 'Correlation (ρ)'),
+  'MultivariateStudentDistribution', slider(-0.9..0.9, initial: 0.5, step: 0.05, label: 'Correlation (ρ)'),
+  'DirichletDistribution', slider(0.5..10, initial: 5, step: 0.1, label: 'Concentration (α₃)'),
+  'MultinomialDistribution', slider(0.05..0.85, initial: 0.35, step: 0.05, label: 'Probability (p₂)'),
+  'WishartDistribution', slider(-0.85..0.85, initial: 0.3, step: 0.05, label: 'Correlation (ρ)'),
   0
 );
 p4 := match(
   fam,
-  'CategoricalDistribution', slider(0.1..5, default: 1.5, step: 0.1, label: 'Weight k = 3'),
-  'MultivariateNormalDistribution', slider(-4..4, default: 0, step: 0.2, label: 'Mean (μ₁)'),
-  'MultivariateStudentDistribution', slider(1..30, default: 5, step: 0.5, label: 'Degrees of freedom (ν)'),
-  'WishartDistribution', slider(3..20, default: 6, step: 0.5, label: 'Degrees of freedom (ν)'),
+  'CategoricalDistribution', slider(0.1..5, initial: 1.5, step: 0.1, label: 'Weight k = 3'),
+  'MultivariateNormalDistribution', slider(-4..4, initial: 0, step: 0.2, label: 'Mean (μ₁)'),
+  'MultivariateStudentDistribution', slider(1..30, initial: 5, step: 0.5, label: 'Degrees of freedom (ν)'),
+  'WishartDistribution', slider(3..20, initial: 6, step: 0.5, label: 'Degrees of freedom (ν)'),
   0
 );
 plotView := if(
   isMulti,
-  select(['heatmap', 'surface'], labels: ['2D Heatmap', '3D Surface'], style: 'segmented', default: 0, label: 'View'),
+  select(['heatmap', 'surface'], labels: ['2D Heatmap', '3D Surface'], style: 'segmented', initial: 0, label: 'View'),
   if(
     fam == 'DegenerateDistribution',
     0,
     if(
       isDiscrete,
-      select(['profile', 'logPdf'], labels: ['PMF & CDF', 'Log-PMF'], style: 'segmented', default: 0, label: 'View'),
-      select(['profile', 'hazard', 'logPdf'], labels: ['PDF & CDF', 'Hazard', 'Log-Density'], style: 'segmented', default: 0, label: 'View')
+      select(['profile', 'logPdf'], labels: ['PMF & CDF', 'Log-PMF'], style: 'segmented', initial: 0, label: 'View'),
+      select(['profile', 'hazard', 'logPdf'], labels: ['PDF & CDF', 'Hazard', 'Log-Density'], style: 'segmented', initial: 0, label: 'View')
     )
   )
 )
@@ -290,7 +290,7 @@ xEval := input(
   ),
   label: if(isMulti, 'Probe point x', 'Point x')
 );
-pProb := if(isMulti, 0.95, slider(0.01..0.99, default: 0.95, step: 0.01, label: 'Probability p'))
+pProb := if(isMulti, 0.95, slider(0.01..0.99, initial: 0.95, step: 0.01, label: 'Probability p'))
 ```
 
 | Point Quantity (at $x$ = {{xEval}}) | Exact | Numeric |
@@ -314,8 +314,8 @@ pProb := if(isMulti, 0.95, slider(0.01..0.99, default: 0.95, step: 0.01, label: 
 Draw a sample from the selected distribution and recover its parameters via Maximum Likelihood Estimation (MLE) or Method of Moments.
 
 ```math hide-code
-nSamples := slider(100..10000, default: 1000, step: 100, label: 'Sample size n');
-seed := slider(1..100, default: 42, step: 1, label: 'Random seed')
+nSamples := slider(100..10000, initial: 1000, step: 100, label: 'Sample size n');
+seed := slider(1..100, initial: 42, step: 1, label: 'Random seed')
 ```
 
 ```math hide-code hide-output

@@ -12,7 +12,7 @@ Finding minima of nonlinear objectives blends symbolic calculus — where critic
 Consider the quartic double-well energy landscape $f(x) = x^4 - 4 x^2 + c x$. At $c = 0$, the two wells are symmetric; tilting $c$ breaks symmetry so one well deepens into the global minimum while the other becomes a metastable local minimum. Sweep the tilt $c$ below to watch Brent's method track both minima live:
 
 ```math
-c := slider(-2..2, default: 1, step: 0.25, label: 'Asymmetry tilt c')
+c := slider(-2..2, initial: 1, step: 0.25, label: 'Asymmetry tilt c')
 ```
 
 ```math
@@ -46,11 +46,11 @@ g(x) := x^4 - 4 * x^2 + x
 ```
 
 ```math
-solve(diff(g(x), x) = 0, x)
+solve(derivative(g(x), x) = 0, x)
 ```
 
 ```math
-solve(diff(g(x), x, order: 2) > 0, x)
+solve(derivative(g(x), x, order: 2) > 0, x)
 ```
 
 ```math
@@ -68,7 +68,7 @@ $$
 In two dimensions, the classical **Rosenbrock function** $R(x, y) = (1 - x)^2 + b (y - x^2)^2$ bends its global minimum inside a narrow, parabolic banana-shaped valley where gradient descent zig-zags slowly. Because the canyon walls climb rapidly into the hundreds while the valley floor sits near zero, plotting the monotone log-transform $\ln(1 + R(x, y))$ preserves every level contour and critical point while making the curved valley crisp. Adjust steepness $b$ below:
 
 ```math
-b := slider(5..40, default: 20, step: 5, label: 'Valley steepness b')
+b := slider(5..40, initial: 20, step: 5, label: 'Valley steepness b')
 ```
 
 ```math

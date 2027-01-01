@@ -74,7 +74,7 @@ numericIntegrate(bose(x), x, 0.0001..25)
 Sweep $\sigma$ across the critical strip `[0, 1]` (defaulting to the critical line `Re(s) = 1/2`) to watch the trajectory `(Re ζ(σ + it), Im ζ(σ + it))` spiral through the complex plane. Along `Re(s) = 1/2`, every loop passing through the origin marks a non-trivial zero of the Riemann hypothesis:
 
 ```math
-sigma := slider(0..1, default: 0.5, step: 0.01, label: 'Real part σ')
+sigma := slider(0..1, initial: 0.5, step: 0.01, label: 'Real part σ')
 ```
 
 ```math
