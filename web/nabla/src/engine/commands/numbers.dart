@@ -1,5 +1,6 @@
 import 'package:data/numeric.dart';
 import 'package:data/symbolic.dart';
+import 'package:more/math.dart';
 
 import '../../language/signature.dart';
 import '../../model/value.dart';
@@ -94,7 +95,7 @@ final List<Command> numbersCommands = [
     ),
     doc: 'Tests whether an integer is prime.',
     examples: ['isPrime(97)', 'isPrime(91)'],
-    run: (args, _) => BoolValue(_isPrime(args.integer('n'))),
+    run: (args, _) => BoolValue(args.integer('n').isProbablyPrime),
   ),
   Command(
     name: 'factorial',
@@ -214,16 +215,6 @@ Expr _roundSignificantDigits(Expr expr, int digits) => switch (expr) {
         .mapChildren((child) => _roundSignificantDigits(child, digits))
         .simplify(),
 };
-
-bool _isPrime(int n) {
-  if (n < 2) return false;
-  if (n < 4) return true;
-  if (n.isEven || n % 3 == 0) return false;
-  for (var i = 5; i * i <= n; i += 6) {
-    if (n % i == 0 || n % (i + 2) == 0) return false;
-  }
-  return true;
-}
 
 Command _unaryExprCommand({
   required String name,

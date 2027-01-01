@@ -2455,5 +2455,22 @@ void main() {
       check((res as PlotValue).plotKind).equals(PlotKind.stem2d);
       check(res.toCanonicalText()).equals('plot(BinomialDistribution(4, 0.5))');
     });
+
+    test('tests primality across small, composite, Carmichael, and large 53-bit integers', () {
+      final eval = NablaEvaluator();
+      for (final n in [2, 3, 5, 97, 8191, 2147483647, 9007199254740881]) {
+        check(
+          eval.evaluate('isPrime($n)').value,
+          because: '$n',
+        ).equals(const BoolValue(true));
+      }
+      for (final n in [-7, -2, 0, 1, 4, 91, 561, 9007199254740991]) {
+        check(
+          eval.evaluate('isPrime($n)').value,
+          because: '$n',
+        ).equals(const BoolValue(false));
+      }
+      check(eval.evaluate('isPrime(3.5)').value).isA<ErrorValue>();
+    });
   });
 }
