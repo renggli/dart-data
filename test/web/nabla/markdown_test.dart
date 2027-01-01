@@ -476,7 +476,7 @@ diff(sin(x), x)
                   currentMathId: cell.id,
                 );
                 final overrides = <String, Object?>{};
-                void collect(CalcValue v) {
+                void collect(NablaValue v) {
                   if (v is ControlGroupValue) {
                     for (final child in v.controls) {
                       overrides.addAll(pickOverride(child));
@@ -695,7 +695,7 @@ diff(sin(x), x)
                 currentMathId: cell.id,
               );
               final overrides = <String, Object?>{};
-              void collect(CalcValue v) {
+              void collect(NablaValue v) {
                 if (v is ControlGroupValue) {
                   for (final child in v.controls) {
                     overrides.addAll(pickOverride(child));
@@ -1156,7 +1156,7 @@ diff(sin(x), x)
           }
         }
 
-        CalcValue findInterp(NotebookDocument doc, String pattern) {
+        NablaValue findInterp(NotebookDocument doc, String pattern) {
           for (final c in doc.cells.whereType<MarkdownCell>()) {
             for (final entry in c.interpolatedValues.entries) {
               if (entry.key.contains(pattern)) return entry.value;
@@ -1428,7 +1428,7 @@ diff(sin(x), x)
       'curated notebook mathematical identities simplify as advertised',
       testOn: 'vm',
       () {
-        CalcValue evalFinal(String file, String symbol) {
+        NablaValue evalFinal(String file, String symbol) {
           final md = File('web/nabla/notebooks/$file').readAsStringSync();
           final doc = NotebookDocument()..loadFromMarkdown(md);
           final evaluator = NablaEvaluator(environment: doc.environment);

@@ -69,7 +69,7 @@ final List<Command> interactiveCommands = [
       "f := input((x - 1) * (x + 1), label: 'raw', simplify: false)",
     ],
     run: (args, ctx) {
-      final rawDefault = args.raw('default') as CalcValue?;
+      final rawDefault = args.raw('default') as NablaValue?;
       final shouldSimplify = args.boolean('simplify');
       final defaultEval = switch (rawDefault) {
         null || ControlGroupValue() => ExprValue(IntegerNumber.zero),
@@ -146,7 +146,7 @@ final List<Command> interactiveCommands = [
     ],
     run: (args, _) {
       final rawOpts = args.raw('options');
-      final List<CalcValue> opts;
+      final List<NablaValue> opts;
       if (rawOpts is VectorValue) {
         opts = [
           for (var i = 0; i < rawOpts.vector.length; i++)
@@ -203,7 +203,7 @@ final List<Command> interactiveCommands = [
           final match = opts.indexOf(rawDef);
           if (match >= 0) defaultIndex = match;
         }
-      } else if (rawDef is CalcValue) {
+      } else if (rawDef is NablaValue) {
         final match = opts.indexOf(rawDef);
         if (match >= 0) {
           defaultIndex = match;

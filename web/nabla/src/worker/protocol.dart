@@ -148,7 +148,7 @@ final class WorkerDispatcher {
     final cell = document.cellByUid(uid);
     if (cell is! MathCell) return _deltaPayload(const {});
 
-    final prevValues = <String, CalcValue?>{
+    final prevValues = <String, NablaValue?>{
       for (final s in cell.assignedSymbols)
         s: document.environment.variables[s],
     };
@@ -625,7 +625,7 @@ final class WorkerDispatcher {
     cell
       ..refreshReferences()
       ..stale = false;
-    final next = <String, CalcValue>{};
+    final next = <String, NablaValue>{};
     for (final target in MarkdownParser.extractInterpolations(cell.source)) {
       final val = NablaEvaluator.evaluateInterpolation(
         target,

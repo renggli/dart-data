@@ -25,7 +25,7 @@ final class EvalResult {
     this.referencedSymbols = const {},
   });
 
-  final CalcValue value;
+  final NablaValue value;
   final Set<String> assignedSymbols;
   final Set<String> definedFunctions;
   final Map<String, VariableAssumption> assumedVariables;
@@ -36,7 +36,7 @@ final class EvalResult {
 }
 
 /// Callback resolving `r[n]` / `r[-n]` cell references during evaluation.
-typedef ResultLookup = CalcValue? Function(int id);
+typedef ResultLookup = NablaValue? Function(int id);
 
 /// Evaluates notebook math statements against an [Environment] and
 /// [CommandRegistry].
@@ -86,7 +86,7 @@ final class NablaEvaluator implements EvaluatorContext {
   /// Evaluates a Markdown `{{target}}` interpolation against [doc] without
   /// mutating `doc.environment`. Returns `null` when [target] is an unresolved `r[n]`
   /// reference or unbound bare identifier.
-  static CalcValue? evaluateInterpolation(
+  static NablaValue? evaluateInterpolation(
     String target,
     NotebookDocument doc, {
     CommandRegistry? registry,
@@ -109,7 +109,7 @@ final class NablaEvaluator implements EvaluatorContext {
     return evaluator.evaluate(target, lookupResult: doc.lookupResult).value;
   }
 
-  static final CalcGrammar _grammar = CalcGrammar();
+  static final NablaGrammar _grammar = NablaGrammar();
   static final RegExp _bareIdentRe = RegExp(r'^[a-zA-Z_]\w*$');
   static final RegExp _resultRefRe = RegExp(r'^r\[(\d+)\]$');
 
@@ -141,7 +141,7 @@ final class NablaEvaluator implements EvaluatorContext {
     final assumedRelations = <Relational>[];
     var preserveForm = false;
 
-    CalcValue runWithStmtResults(Set<int> bucket, CalcValue Function() body) {
+    NablaValue runWithStmtResults(Set<int> bucket, NablaValue Function() body) {
       final prev = activeStmtResults;
       activeStmtResults = bucket;
       try {
@@ -151,7 +151,7 @@ final class NablaEvaluator implements EvaluatorContext {
       }
     }
 
-    CalcValue resolveRef(int index, int offset) {
+    NablaValue resolveRef(int index, int offset) {
       final targetId = index < 0 && currentMathId != null
           ? currentMathId + index
           : index;
@@ -237,11 +237,15 @@ final class NablaEvaluator implements EvaluatorContext {
     }
   }
 
-  ({CalcValue value, Set<String> assignedSymbols, Set<String> definedFunctions})
+  ({
+    NablaValue value,
+    Set<String> assignedSymbols,
+    Set<String> definedFunctions,
+  })
   _evalStatement(
-    CalcStatement stmt, {
-    required CalcGrammar grammar,
-    required CalcValue Function(int index, int offset) resolveRef,
+    NablaStatement stmt, {
+    required NablaGrammar grammar,
+    required NablaValue Function(int index, int offset) resolveRef,
     required Set<String> referencedSymbols,
     required void Function() onPreserveForm,
     required Map<String, Object?> controlOverrides,
@@ -249,16 +253,16 @@ final class NablaEvaluator implements EvaluatorContext {
     required Set<String> dirtySymbols,
     required Set<int> dirtyResults,
     required Set<String>? clearedControlKeys,
-    required CalcValue Function(Set<int> bucket, CalcValue Function() body)
+    required NablaValue Function(Set<int> bucket, NablaValue Function() body)
     runWithStmtResults,
-    Map<String, CalcValue> localScope = const {},
+    Map<String, NablaValue> localScope = const {},
   }) {
     switch (stmt) {
       case AssignmentStatement(:final name, :final value):
         var rhsPreserveForm = false;
         final stmtSymbols = <String>{};
         final stmtResults = <int>{};
-        final CalcValue evaluated;
+        final NablaValue evaluated;
         try {
           evaluated = runWithStmtResults(
             stmtResults,
@@ -337,7 +341,7 @@ final class NablaEvaluator implements EvaluatorContext {
       case EvalStatement(:final node):
         final stmtSymbols = <String>{};
         final stmtResults = <int>{};
-        CalcValue val;
+        NablaValue val;
         try {
           val = runWithStmtResults(
             stmtResults,
@@ -383,7 +387,7 @@ final class NablaEvaluator implements EvaluatorContext {
         final assigned = <String>{};
         final defined = <String>{};
         final controls = <ControlValue>[];
-        late CalcValue lastVal;
+        late NablaValue lastVal;
         for (final s in statements) {
           final res = _evalStatement(
             s,
@@ -423,8 +427,8 @@ final class NablaEvaluator implements EvaluatorContext {
     ControlValue raw, {
     required String key,
     required String? symbol,
-    required CalcGrammar grammar,
-    required CalcValue Function(int index, int offset) resolveRef,
+    required NablaGrammar grammar,
+    required NablaValue Function(int index, int offset) resolveRef,
     required Set<String> referencedSymbols,
     required void Function() onPreserveForm,
     required Map<String, Object?> controlOverrides,
@@ -527,10 +531,10 @@ final class NablaEvaluator implements EvaluatorContext {
     }
   }
 
-  CalcValue _evalInputFormula(
+  NablaValue _evalInputFormula(
     String rawSource, {
-    required CalcGrammar grammar,
-    required CalcValue Function(int index, int offset) resolveRef,
+    required NablaGrammar grammar,
+    required NablaValue Function(int index, int offset) resolveRef,
     required Set<String> referencedSymbols,
     required void Function() onPreserveForm,
     bool simplify = true,
@@ -542,10 +546,10 @@ final class NablaEvaluator implements EvaluatorContext {
           ? const StringValue('')
           : ExprValue(IntegerNumber.zero);
     }
-    return _runCatchingEvalErrors<CalcValue>(
+    return _runCatchingEvalErrors<NablaValue>(
       () {
         final stmt = grammar.parse(trimmed);
-        final CalcNode node;
+        final NablaNode node;
         if (stmt is EvalStatement) {
           node = stmt.node;
         } else {
@@ -584,7 +588,7 @@ final class NablaEvaluator implements EvaluatorContext {
   }) {
     try {
       return body();
-    } on CalcParseException catch (e) {
+    } on NablaParseException catch (e) {
       return onError(
         ErrorValue(
           e.message,
@@ -613,7 +617,7 @@ final class NablaEvaluator implements EvaluatorContext {
     }
   }
 
-  CalcValue _applyComplexDisplay(CalcValue val) {
+  NablaValue _applyComplexDisplay(NablaValue val) {
     if (environment.settings.complexDisplay != ComplexDisplayMode.polar) {
       return val;
     }
@@ -625,12 +629,12 @@ final class NablaEvaluator implements EvaluatorContext {
     return val;
   }
 
-  CalcValue _evalNode(
-    CalcNode node, {
-    required CalcValue Function(int index, int offset) resolveRef,
+  NablaValue _evalNode(
+    NablaNode node, {
+    required NablaValue Function(int index, int offset) resolveRef,
     required Set<String> referencedSymbols,
     required void Function() onPreserveForm,
-    Map<String, CalcValue> localScope = const {},
+    Map<String, NablaValue> localScope = const {},
     Set<String> boundSymbols = const {},
   }) {
     switch (node) {
@@ -774,7 +778,7 @@ final class NablaEvaluator implements EvaluatorContext {
         );
 
       case BinaryOpNode(:final op, :final left, :final right):
-        CalcValue evalSub(CalcNode n) => _evalNode(
+        NablaValue evalSub(NablaNode n) => _evalNode(
           n,
           resolveRef: resolveRef,
           referencedSymbols: referencedSymbols,
@@ -864,20 +868,20 @@ final class NablaEvaluator implements EvaluatorContext {
     }
   }
 
-  CalcValue _evalCall(
+  NablaValue _evalCall(
     String name,
-    List<CalcNode> positionalArgs,
+    List<NablaNode> positionalArgs,
     List<NamedArg> namedArgs,
     int offset, {
-    required CalcValue Function(int index, int offset) resolveRef,
+    required NablaValue Function(int index, int offset) resolveRef,
     required Set<String> referencedSymbols,
     required void Function() onPreserveForm,
-    required Map<String, CalcValue> localScope,
+    required Map<String, NablaValue> localScope,
     required Set<String> boundSymbols,
   }) {
     final inheritedBound = boundSymbols;
-    CalcValue evalArg(
-      CalcNode argNode, {
+    NablaValue evalArg(
+      NablaNode argNode, {
       Set<String> boundSymbols = const {},
     }) => _evalNode(
       argNode,
@@ -962,7 +966,7 @@ final class NablaEvaluator implements EvaluatorContext {
       try {
         final val = evalArg(positionalArgs[0]);
         if (val is! ErrorValue) return val;
-      } on CalcParseException {
+      } on NablaParseException {
         // Fall through to fallback.
       } on ArgumentBindingException {
         // Fall through to fallback.
@@ -1067,10 +1071,10 @@ final class NablaEvaluator implements EvaluatorContext {
         evalArg,
         callOffset: offset,
       );
-      final nextScope = <String, CalcValue>{
+      final nextScope = <String, NablaValue>{
         ...localScope,
         for (final p in userFn.params)
-          if (bound.raw(p.name) case final CalcValue val) p.name: val,
+          if (bound.raw(p.name) case final NablaValue val) p.name: val,
       };
       return _evalNode(
         userFn.body,
@@ -1150,7 +1154,7 @@ final class NablaEvaluator implements EvaluatorContext {
     return ExprValue(Fn.symbolic(name, argExprs));
   }
 
-  bool _toBool(CalcValue val, int offset) {
+  bool _toBool(NablaValue val, int offset) {
     final unwrapped = val is ControlValue ? val.unwrapped : val;
     if (unwrapped is BoolValue) return unwrapped.value;
     if (unwrapped case ExprValue(
@@ -1213,7 +1217,7 @@ final class NablaEvaluator implements EvaluatorContext {
     return (a - b).simplify(assumptions: assumptions) == IntegerNumber.zero;
   }
 
-  bool _valuesEqual(CalcValue a, CalcValue b) {
+  bool _valuesEqual(NablaValue a, NablaValue b) {
     final ua = a is ControlValue ? a.unwrapped : a;
     final ub = b is ControlValue ? b.unwrapped : b;
     if (ua == ub) return true;
@@ -1223,7 +1227,7 @@ final class NablaEvaluator implements EvaluatorContext {
     return false;
   }
 
-  CalcValue _evalBinary(String op, CalcValue lv, CalcValue rv, int offset) {
+  NablaValue _evalBinary(String op, NablaValue lv, NablaValue rv, int offset) {
     if (op == '==') return BoolValue(_valuesEqual(lv, rv));
     if (op == '!=') return BoolValue(!_valuesEqual(lv, rv));
 
@@ -1409,7 +1413,11 @@ final class NablaEvaluator implements EvaluatorContext {
     );
   }
 
-  CalcValue _evalIndex(CalcValue target, List<Object> rawIndices, int offset) {
+  NablaValue _evalIndex(
+    NablaValue target,
+    List<Object> rawIndices,
+    int offset,
+  ) {
     int normalize(int raw, int length, String kind) {
       final idx = raw < 0 ? raw + length : raw;
       if (idx < 0 || idx >= length) {
@@ -1421,7 +1429,7 @@ final class NablaEvaluator implements EvaluatorContext {
       return idx;
     }
 
-    CalcValue cellToCalc(Object? raw) => switch (raw) {
+    NablaValue cellToCalc(Object? raw) => switch (raw) {
       null => const InfoValue('null'),
       final int v => ExprValue(IntegerNumber.of(v)),
       final double v => ExprValue(RealNumber.fromDouble(v)),

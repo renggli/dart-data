@@ -2,6 +2,7 @@ import 'package:data/symbolic.dart';
 
 import '../engine/commands.dart';
 import '../model/environment.dart';
+import 'ast.dart';
 import 'lexer.dart';
 import 'signature.dart';
 
@@ -85,7 +86,7 @@ abstract final class NablaCompletion {
     required Environment environment,
   }) {
     final pos = cursor.clamp(0, source.length);
-    final tokens = CalcLexer.tokenize(source);
+    final tokens = NablaLexer.tokenize(source);
 
     // 1. Suppress completions inside comments or right after numeric literals
     //    (e.g. `2.` or `42`).
@@ -274,14 +275,17 @@ abstract final class NablaCompletion {
         }
       } else if (environment.functions[callCtx.name] case final userFn?) {
         final reqPos = userFn.params
-            .where((p) => !p.isNamed && !p.isOptionalPositional)
+            .where((p) => p.kind == ParamKind.positional)
             .length;
         final showWhenEmpty =
             callCtx.usedNamedArgs.isNotEmpty ||
             callCtx.positionalIndex >= reqPos;
         if (q.isNotEmpty || showWhenEmpty) {
           for (final p in userFn.params) {
-            if (!p.isNamed || callCtx.usedNamedArgs.contains(p.name)) continue;
+            if (p.kind != ParamKind.named ||
+                callCtx.usedNamedArgs.contains(p.name)) {
+              continue;
+            }
             if (q.isEmpty || p.name.toLowerCase().startsWith(q)) {
               addItem(
                 CompletionItem(
@@ -513,7 +517,7 @@ abstract final class NablaCompletion {
     if (userFn != null) {
       final posParams = [
         for (final p in userFn.params)
-          if (!p.isNamed) p.name,
+          if (p.kind != ParamKind.named) p.name,
       ];
       final active =
           ctx.activeNamedParam ??
@@ -645,7 +649,7 @@ abstract final class NablaCompletion {
     int cursor,
   ) {
     var i = cursor;
-    while (i > 0 && CalcLexer.isIdentPart(source.codeUnitAt(i - 1))) {
+    while (i > 0 && NablaLexer.isIdentPart(source.codeUnitAt(i - 1))) {
       i--;
     }
     return (start: i, prefix: source.substring(i, cursor));

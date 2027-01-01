@@ -755,7 +755,7 @@ autoSimplify: false
     });
   });
 
-  group('CalcValue Formatting, Equality & Summaries', () {
+  group('NablaValue Formatting, Equality & Summaries', () {
     test('covers kind, isExact, toMathMl, toLatex, equality, and hashCode across value types', () {
       final vec = Vector<Expr>.fromList([
         IntegerNumber.one,
@@ -830,7 +830,7 @@ autoSimplify: false
       ]);
       const allReals = IntervalSetValue('x', [VariableBounds()]);
 
-      final values = <CalcValue>[
+      final values = <NablaValue>[
         ExprValue(Relational.equal(const Variable('x'), IntegerNumber.one)),
         const StringValue('hello'),
         const BoolValue(true),
@@ -1080,7 +1080,7 @@ autoSimplify: false
           .equals('Updated');
     });
 
-    test('covers CalcValue equality, IntervalSet point formatting, valueToExprList, and serialization edge cases', () {
+    test('covers NablaValue equality, IntervalSet point formatting, valueToExprList, and serialization edge cases', () {
       // IntervalSetValue point formatting (lo == hi inclusive)
       final ptIv = IntervalSetValue('x', [
         VariableBounds(
@@ -1134,7 +1134,7 @@ autoSimplify: false
         ),
       ).deepEquals([IntegerNumber.one, IntegerNumber.two]);
 
-      // Unknown PlotKind defaults to function2d; unknown CalcValue type & bad expr throw
+      // Unknown PlotKind defaults to function2d; unknown NablaValue type & bad expr throw
       final plotFallback = valueFromJson({
         'type': 'plot',
         'plotKind': 'bogusKind',
@@ -1305,7 +1305,7 @@ autoSimplify: false
       check(tex.contains(r'\verb|')).isFalse;
     });
 
-    test('detects floating-point complex numbers in CalcValue.isExact', () {
+    test('detects floating-point complex numbers in NablaValue.isExact', () {
       check(
         ExprValue(ComplexNumber(const RealNumber(1.5), const RealNumber(2.5)))
             .isExact,

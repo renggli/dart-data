@@ -6,7 +6,7 @@ import 'package:data/linear.dart';
 import 'package:data/symbolic.dart';
 
 /// Sealed hierarchy representing all evaluated values in Nabla.
-sealed class CalcValue {
+sealed class NablaValue {
   const new();
 
   /// Short string identifier for the value kind.
@@ -32,7 +32,7 @@ sealed class CalcValue {
 }
 
 /// Scalar symbolic expression or relational equation (`Expr`).
-final class ExprValue extends CalcValue {
+final class ExprValue extends NablaValue {
   const new(this.expr);
 
   final Expr expr;
@@ -96,7 +96,7 @@ final class ExprValue extends CalcValue {
 }
 
 /// String literal or text value.
-final class StringValue extends CalcValue {
+final class StringValue extends NablaValue {
   const new(this.value);
 
   final String value;
@@ -126,7 +126,7 @@ final class StringValue extends CalcValue {
 }
 
 /// Boolean value (`true` or `false`).
-final class BoolValue extends CalcValue {
+final class BoolValue extends NablaValue {
   const new(this.value);
 
   final bool value;
@@ -159,7 +159,7 @@ final class BoolValue extends CalcValue {
 }
 
 /// Symbolic vector value (`[e1, e2, ...]`).
-final class VectorValue extends CalcValue {
+final class VectorValue extends NablaValue {
   const new(this.vector);
 
   final Vector<Expr> vector;
@@ -196,7 +196,7 @@ final class VectorValue extends CalcValue {
 }
 
 /// Symbolic matrix value (`[[a, b], [c, d]]`).
-final class MatrixValue extends CalcValue {
+final class MatrixValue extends NablaValue {
   const new(this.matrix);
 
   final Matrix<Expr> matrix;
@@ -239,11 +239,11 @@ final class MatrixValue extends CalcValue {
   int get hashCode => Object.hash(MatrixValue, matrix);
 }
 
-/// Ordered list of [CalcValue] elements (e.g. equation solutions).
-final class ListValue extends CalcValue {
+/// Ordered list of [NablaValue] elements (e.g. equation solutions).
+final class ListValue extends NablaValue {
   const new(this.elements);
 
-  final List<CalcValue> elements;
+  final List<NablaValue> elements;
 
   @override
   String get kind => 'list';
@@ -275,14 +275,14 @@ final class ListValue extends CalcValue {
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is ListValue &&
-          const ListEquality<CalcValue>().equals(elements, other.elements));
+          const ListEquality<NablaValue>().equals(elements, other.elements));
 
   @override
   int get hashCode => Object.hash(ListValue, Object.hashAll(elements));
 }
 
 /// Interval/range value `start..end`.
-final class RangeValue extends CalcValue {
+final class RangeValue extends NablaValue {
   const new(this.start, this.end);
 
   final Expr start;
@@ -327,7 +327,7 @@ final class RangeValue extends CalcValue {
 }
 
 /// Real-line interval solution set returned by symbolic inequality solving.
-final class IntervalSetValue extends CalcValue {
+final class IntervalSetValue extends NablaValue {
   const new(this.variable, this.intervals);
 
   final String variable;
@@ -461,7 +461,7 @@ final class NumericRange {
 
 /// Truncated formal series value wrapping [PuiseuxSeries] (power, Laurent,
 /// and fractional Puiseux expansions).
-final class SeriesValue extends CalcValue {
+final class SeriesValue extends NablaValue {
   const new(this.series);
 
   final PuiseuxSeries series;
@@ -623,7 +623,7 @@ final class PlotLayer {
 
 /// First-class composable plot layer value produced by `layer(...)`,
 /// `markers(...)`, `verticalLine(...)`, and `horizontalLine(...)`.
-final class PlotLayerValue extends CalcValue {
+final class PlotLayerValue extends NablaValue {
   const new(this.layer);
 
   final PlotLayer layer;
@@ -655,7 +655,7 @@ final class PlotLayerValue extends CalcValue {
 }
 
 /// Interactive 2D, 3D, or complex domain-coloring plot value.
-final class PlotValue extends CalcValue {
+final class PlotValue extends NablaValue {
   const new({
     required this.expressions,
     required this.variable,
@@ -872,7 +872,7 @@ final class PlotValue extends CalcValue {
 
 /// Interactive control output binding a variable or expression in a notebook
 /// cell.
-sealed class ControlValue extends CalcValue {
+sealed class ControlValue extends NablaValue {
   const new({required this.key, this.symbol, this.label});
 
   /// Unique key within the containing cell's control map.
@@ -885,7 +885,7 @@ sealed class ControlValue extends CalcValue {
   final String? label;
 
   /// Underlying mathematical value exposed to dependents and `r[id]`.
-  CalcValue get unwrapped;
+  NablaValue get unwrapped;
 
   @override
   String toCanonicalText() => unwrapped.toCanonicalText();
@@ -935,7 +935,7 @@ final class SliderValue extends ControlValue {
   }
 
   @override
-  CalcValue get unwrapped => ExprValue(exprValue);
+  NablaValue get unwrapped => ExprValue(exprValue);
 
   /// Returns a copy of this slider with updated metadata or clamped [value].
   SliderValue copyWith({
@@ -995,7 +995,7 @@ final class InputValue extends ControlValue {
 
   final String defaultSource;
   final String source;
-  final CalcValue evaluated;
+  final NablaValue evaluated;
   final bool simplify;
 
   @override
@@ -1005,7 +1005,7 @@ final class InputValue extends ControlValue {
   bool get isExact => evaluated.isExact;
 
   @override
-  CalcValue get unwrapped => evaluated;
+  NablaValue get unwrapped => evaluated;
 
   /// Returns a copy of this input control with updated fields.
   InputValue copyWith({
@@ -1013,7 +1013,7 @@ final class InputValue extends ControlValue {
     String? symbol,
     String? label,
     String? source,
-    CalcValue? evaluated,
+    NablaValue? evaluated,
     bool? simplify,
   }) => InputValue(
     key: key ?? this.key,
@@ -1070,7 +1070,7 @@ final class ToggleValue extends ControlValue {
   bool get isExact => true;
 
   @override
-  CalcValue get unwrapped => BoolValue(value);
+  NablaValue get unwrapped => BoolValue(value);
 
   /// Returns a copy of this toggle control with updated fields.
   ToggleValue copyWith({
@@ -1116,7 +1116,7 @@ final class SelectValue extends ControlValue {
     super.label,
   });
 
-  final List<CalcValue> options;
+  final List<NablaValue> options;
   final int defaultIndex;
   final int selectedIndex;
   final List<String>? labels;
@@ -1140,7 +1140,7 @@ final class SelectValue extends ControlValue {
   bool get isExact => unwrapped.isExact;
 
   @override
-  CalcValue get unwrapped => options[selectedIndex];
+  NablaValue get unwrapped => options[selectedIndex];
 
   /// Returns a copy of this selector control with updated fields.
   SelectValue copyWith({
@@ -1176,7 +1176,7 @@ final class SelectValue extends ControlValue {
           defaultIndex == other.defaultIndex &&
           selectedIndex == other.selectedIndex &&
           style == other.style &&
-          const ListEquality<CalcValue>().equals(options, other.options) &&
+          const ListEquality<NablaValue>().equals(options, other.options) &&
           const ListEquality<String>().equals(labels, other.labels) &&
           const ListEquality<String>().equals(groups, other.groups));
 
@@ -1196,7 +1196,7 @@ final class SelectValue extends ControlValue {
 }
 
 /// Multiple interactive controls produced by statements within a single cell.
-final class ControlGroupValue extends CalcValue {
+final class ControlGroupValue extends NablaValue {
   const new(this.controls);
 
   final List<ControlValue> controls;
@@ -1228,7 +1228,7 @@ final class ControlGroupValue extends CalcValue {
 }
 
 /// Tabular DataFrame value wrapping [DataFrame].
-final class TableValue extends CalcValue {
+final class TableValue extends NablaValue {
   const new(this.dataFrame);
 
   final DataFrame dataFrame;
@@ -1340,11 +1340,11 @@ enum DistributionKind {
 
 /// First-class probability distribution value (continuous, discrete, or
 /// multivariate) holding symbolic or numeric constructor parameters.
-final class DistributionValue extends CalcValue {
+final class DistributionValue extends NablaValue {
   const new(this.distribution, this.params);
 
   final DistributionKind distribution;
-  final List<CalcValue> params;
+  final List<NablaValue> params;
 
   /// Canonical display name of this distribution (e.g. `'NormalDistribution'`).
   String get displayName => distribution.displayName;
@@ -1383,7 +1383,7 @@ final class DistributionValue extends CalcValue {
       identical(this, other) ||
       (other is DistributionValue &&
           distribution == other.distribution &&
-          const ListEquality<CalcValue>().equals(params, other.params));
+          const ListEquality<NablaValue>().equals(params, other.params));
 
   @override
   int get hashCode =>
@@ -1391,7 +1391,7 @@ final class DistributionValue extends CalcValue {
 }
 
 /// Informational text message value.
-final class InfoValue extends CalcValue {
+final class InfoValue extends NablaValue {
   const new(this.message, {this.title});
 
   final String message;
@@ -1423,7 +1423,7 @@ final class InfoValue extends CalcValue {
 }
 
 /// Structured error value with optional character offset and suggestion.
-final class ErrorValue extends CalcValue {
+final class ErrorValue extends NablaValue {
   const new(this.message, {this.offset, this.suggestion, this.source});
 
   final String message;
@@ -1505,7 +1505,7 @@ double? exprToDouble(Expr expr, {bool allowInfinite = false}) {
 /// Extracts the scalar [Expr] sequence from a [VectorValue] or [ListValue],
 /// throwing [ArgumentError] if [value] is another kind or contains non-scalar
 /// entries.
-List<Expr> valueToExprList(CalcValue value) => switch (value) {
+List<Expr> valueToExprList(NablaValue value) => switch (value) {
   VectorValue(:final vector) => [
     for (var i = 0; i < vector.length; i++) vector.getUnchecked(i),
   ],
@@ -1521,7 +1521,7 @@ List<Expr> valueToExprList(CalcValue value) => switch (value) {
 
 /// Converts a [VectorValue] or [ListValue] of real scalar expressions into a
 /// `List<double>`, throwing [ArgumentError] on non-numeric entries.
-List<double> valueToDoubleList(CalcValue value) => [
+List<double> valueToDoubleList(NablaValue value) => [
   for (final e in valueToExprList(value))
     exprToDouble(e) ?? (throw ArgumentError('Expected real number, got $e.')),
 ];
@@ -1529,7 +1529,7 @@ List<double> valueToDoubleList(CalcValue value) => [
 /// Renders [value] to MathML with display truncation for large vectors,
 /// matrices, and lists to avoid building huge DOM trees.
 ({String mathMl, String? meta}) formatDisplayMathMl(
-  CalcValue value, {
+  NablaValue value, {
   bool display = true,
   int maxVectorLength = 20,
   int maxMatrixDim = 10,

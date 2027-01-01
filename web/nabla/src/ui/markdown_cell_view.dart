@@ -361,6 +361,6 @@ final class _InterpSlot {
 
   final web.HTMLSpanElement el;
   final String target;
-  CalcValue? lastValue;
+  NablaValue? lastValue;
   bool hasValue;
 }

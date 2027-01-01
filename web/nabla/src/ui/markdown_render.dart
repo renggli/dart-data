@@ -18,7 +18,7 @@ abstract final class MarkdownRenderer {
     String source,
     NotebookDocument doc, {
     CommandRegistry? registry,
-    Map<String, CalcValue>? precomputed,
+    Map<String, NablaValue>? precomputed,
     Map<String, int>? headingSlugCounts,
   }) {
     final blocks = MarkdownParser.parseBlocks(source);
@@ -68,7 +68,7 @@ abstract final class MarkdownRenderer {
     MdBlock block,
     NotebookDocument doc,
     CommandRegistry? registry,
-    Map<String, CalcValue>? precomputed,
+    Map<String, NablaValue>? precomputed,
     Map<String, int> headingSlugCounts,
   ) => switch (block) {
     MdHeading(:final level, :final inlines) => () {
@@ -110,7 +110,7 @@ abstract final class MarkdownRenderer {
     List<MdInline> inlines,
     NotebookDocument doc,
     CommandRegistry? registry,
-    Map<String, CalcValue>? precomputed,
+    Map<String, NablaValue>? precomputed,
   ) =>
       [for (final i in inlines) _renderInline(i, doc, registry, precomputed)]
           .join();
@@ -119,7 +119,7 @@ abstract final class MarkdownRenderer {
     MdInline inline,
     NotebookDocument doc,
     CommandRegistry? registry,
-    Map<String, CalcValue>? precomputed,
+    Map<String, NablaValue>? precomputed,
   ) => switch (inline) {
     MdText(:final text) => escapeHtml(text),
     MdBold(:final children) =>
@@ -152,7 +152,7 @@ abstract final class MarkdownRenderer {
     String? title,
     NotebookDocument doc,
     CommandRegistry? registry,
-    Map<String, CalcValue>? precomputed,
+    Map<String, NablaValue>? precomputed,
   ) {
     final labelHtml = _renderInlines(label, doc, registry, precomputed);
     final sanitized = MarkdownParser.sanitizeLinkUrl(url);
@@ -177,7 +177,7 @@ abstract final class MarkdownRenderer {
     String target,
     NotebookDocument doc, {
     CommandRegistry? registry,
-    Map<String, CalcValue>? precomputed,
+    Map<String, NablaValue>? precomputed,
   }) {
     final val = precomputed != null
         ? precomputed[target]
@@ -218,7 +218,7 @@ abstract final class MarkdownRenderer {
     String target,
     NotebookDocument doc,
     CommandRegistry? registry,
-    Map<String, CalcValue>? precomputed,
+    Map<String, NablaValue>? precomputed,
   ) {
     final part = formatInterpolation(
       target,

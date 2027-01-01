@@ -576,7 +576,7 @@ final List<Command> calculusCommands = [
   ),
 ];
 
-CalcValue _computeExtrema(
+NablaValue _computeExtrema(
   Expr expr,
   String v, {
   required ({double start, double end}) range,

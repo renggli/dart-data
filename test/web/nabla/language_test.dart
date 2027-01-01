@@ -16,12 +16,12 @@ import '../../../web/nabla/src/model/value.dart';
 import '../../../web/nabla/src/ui/highlighter.dart';
 
 void main() {
-  group('CalcLexer', () {
+  group('NablaLexer', () {
     test('covers entire input without gaps and classifies tokens', () {
       const src =
           "plot(sin(x), x, x: -π..π, title: 'Wave') // comment\n"
           'r[1] + true + 2..5 + 2.5..5.5';
-      final tokens = CalcLexer.tokenize(
+      final tokens = NablaLexer.tokenize(
         src,
         commands: {'plot'},
         mathFuncs: {'sin'},
@@ -68,15 +68,15 @@ void main() {
     test(
       'does not merge unsupported -> sequence into a single operator token',
       () {
-        final tokens = CalcLexer.tokenize('a -> b');
+        final tokens = NablaLexer.tokenize('a -> b');
         final ops = tokens.where((t) => t.kind == TokenKind.operator).toList();
         check(ops.map((t) => t.text).toList()).deepEquals(['-', '>']);
       },
     );
   });
 
-  group('CalcGrammar', () {
-    final grammar = CalcGrammar();
+  group('NablaGrammar', () {
+    final grammar = NablaGrammar();
 
     test('parses range expressions, named arguments, and precedence', () {
       final stmt = grammar.parse(
@@ -96,7 +96,7 @@ void main() {
       check(rng.start).isA<BinaryOpNode>();
       check(rng.end).isA<BinaryOpNode>();
 
-      check(() => grammar.parse('1..2..3')).throws<CalcParseException>();
+      check(() => grammar.parse('1..2..3')).throws<NablaParseException>();
     });
 
     test(
@@ -109,19 +109,19 @@ void main() {
         final def = stmt as FunctionDefStatement;
         check(def.name).equals('wave');
         check(def.params.length).equals(3);
-        check(def.params[0].isOptionalPositional).isFalse;
-        check(def.params[1].isOptionalPositional).isTrue;
+        check(def.params[0].kind).equals(ParamKind.positional);
+        check(def.params[1].kind).equals(ParamKind.optionalPositional);
         check(def.params[1].defaultExpr).isNotNull();
-        check(def.params[2].isNamed).isTrue;
+        check(def.params[2].kind).equals(ParamKind.named);
         check(def.params[2].defaultExpr).isNotNull();
       },
     );
 
     test('rejects positional-after-named and duplicate named arguments', () {
       check(() => grammar.parse('plot(sin(x), from: 0, x)'))
-          .throws<CalcParseException>();
+          .throws<NablaParseException>();
       check(() => grammar.parse('plot(sin(x), from: 0, from: 1)'))
-          .throws<CalcParseException>();
+          .throws<NablaParseException>();
     });
 
     test('normalizes macOS dead keys and ignores line comments', () {
@@ -180,7 +180,7 @@ void main() {
     });
 
     test('parser is free of linter defects', () {
-      check(linter(CalcGrammar().parser)).isEmpty;
+      check(linter(NablaGrammar().parser)).isEmpty;
     });
 
     test('unescapes escape sequences in single- and double-quoted strings', () {
@@ -217,21 +217,23 @@ void main() {
       ],
     );
 
-    CalcValue evalNode(CalcNode node, {Set<String> boundSymbols = const {}}) =>
-        switch (node) {
-          ExprLeafNode(:final expr) => ExprValue(expr),
-          StringLiteralNode(:final value) => StringValue(value),
-          BoolLiteralNode(:final value) => BoolValue(value),
-          SymbolNode(:final name) => ExprValue(Variable(name)),
-          UnaryOpNode(op: '-', :final operand) => ExprValue(
-            -(evalNode(operand, boundSymbols: boundSymbols) as ExprValue).expr,
-          ),
-          RangeNode(:final start, :final end) => RangeValue(
-            (evalNode(start, boundSymbols: boundSymbols) as ExprValue).expr,
-            (evalNode(end, boundSymbols: boundSymbols) as ExprValue).expr,
-          ),
-          _ => throw ArgumentBindingException('Unsupported node: $node'),
-        };
+    NablaValue evalNode(
+      NablaNode node, {
+      Set<String> boundSymbols = const {},
+    }) => switch (node) {
+      ExprLeafNode(:final expr) => ExprValue(expr),
+      StringLiteralNode(:final value) => StringValue(value),
+      BoolLiteralNode(:final value) => BoolValue(value),
+      SymbolNode(:final name) => ExprValue(Variable(name)),
+      UnaryOpNode(op: '-', :final operand) => ExprValue(
+        -(evalNode(operand, boundSymbols: boundSymbols) as ExprValue).expr,
+      ),
+      RangeNode(:final start, :final end) => RangeValue(
+        (evalNode(start, boundSymbols: boundSymbols) as ExprValue).expr,
+        (evalNode(end, boundSymbols: boundSymbols) as ExprValue).expr,
+      ),
+      _ => throw ArgumentBindingException('Unsupported node: $node'),
+    };
 
     test('formats signature and binds defaults', () {
       check(sig.format('limit')).equals(
@@ -282,9 +284,9 @@ void main() {
     });
   });
 
-  group('CalcValue serialization', () {
+  group('NablaValue serialization', () {
     test('round-trips ExprValue, StringValue, BoolValue, RangeValue, and ListValue', () {
-      final values = <CalcValue>[
+      final values = <NablaValue>[
         ExprValue(Expr.parse('x^2 + 1')),
         const StringValue('hello'),
         const BoolValue(true),
@@ -466,7 +468,7 @@ void main() {
             const ParamDef('x'),
             ParamDef(
               'scale',
-              isNamed: true,
+              kind: ParamKind.named,
               defaultExpr: ExprLeafNode(IntegerNumber.two, 0),
             ),
           ],
@@ -638,7 +640,7 @@ void main() {
 
     test('lexes CRLF, escapes, brackets, scientific notation, and invalid characters', () {
       const src = "1.5e-3 + 2E+4; [a, {b}]; 'it\\'s' @\r\n";
-      final tokens = CalcLexer.tokenize(src);
+      final tokens = NablaLexer.tokenize(src);
       check(tokens.map((t) => t.text).join()).equals(src);
       check(tokens.first.length).equals(6);
       check(tokens.first.toString()).contains('TokenKind.number');
@@ -749,7 +751,7 @@ void main() {
     });
 
     test('binds and rejects all ArgumentBinder parameter types cleanly', () {
-      CalcValue evalNode(CalcNode n, {Set<String> boundSymbols = const {}}) =>
+      NablaValue evalNode(NablaNode n, {Set<String> boundSymbols = const {}}) =>
           switch (n) {
             ExprLeafNode(:final expr) => ExprValue(expr),
             StringLiteralNode(:final value) => StringValue(value),
@@ -818,7 +820,7 @@ void main() {
       // Type conversion errors across ParamType variants
       void expectBindError(
         ParamType type,
-        CalcNode node, {
+        NablaNode node, {
         List<String>? enums,
       }) {
         final sig = FunctionSignature(
@@ -968,7 +970,10 @@ void main() {
           ParamSpec.positional('vars', type: ParamType.symbolList),
         ],
       );
-      CalcValue customEval(CalcNode n, {Set<String> boundSymbols = const {}}) {
+      NablaValue customEval(
+        NablaNode n, {
+        Set<String> boundSymbols = const {},
+      }) {
         if (n case SymbolNode(name: 'vecVars')) {
           return VectorValue(
             Vector<Expr>.fromList(const [
@@ -1074,8 +1079,8 @@ void main() {
       ).throws<ArgumentBindingException>();
     });
 
-    test('parses Unicode constants, superscripts, implicit multiplication, and formats CalcParseException', () {
-      final grammar = CalcGrammar();
+    test('parses Unicode constants, superscripts, implicit multiplication, and formats NablaParseException', () {
+      final grammar = NablaGrammar();
       check(grammar.parse('π + ∞').toString()).equals('(pi + infinity)');
       check(grammar.parse('x² + x³ + x⁴').toString())
           .equals('(((x ^ 2) + (x ^ 3)) + (x ^ 4))');
@@ -1083,9 +1088,9 @@ void main() {
           .equals('((2 * x) + (3 * (x + 1)))');
       try {
         grammar.parse('1 + +');
-        check(false, because: 'expected CalcParseException').isTrue;
-      } on CalcParseException catch (e) {
-        check(e.toString()).contains('CalcParseException(');
+        check(false, because: 'expected NablaParseException').isTrue;
+      } on NablaParseException catch (e) {
+        check(e.toString()).contains('NablaParseException(');
       }
     });
 

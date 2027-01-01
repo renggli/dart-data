@@ -172,7 +172,7 @@ ${body.toString().trimRight()}
   }
 
   static String _htmlOutput(
-    CalcValue value, {
+    NablaValue value, {
     String clipIdPrefix = 'nb-plot',
   }) => switch (value) {
     ErrorValue(:final message) =>
@@ -198,7 +198,7 @@ ${body.toString().trimRight()}
   static String _blockToLatex(
     MdBlock block,
     NotebookDocument doc,
-    Map<String, CalcValue> interpolated,
+    Map<String, NablaValue> interpolated,
     Map<String, int> slugCounts,
   ) => switch (block) {
     MdHeading(:final level, :final inlines) => () {
@@ -241,13 +241,13 @@ ${body.toString().trimRight()}
   static String _inlinesToLatex(
     List<MdInline> inlines,
     NotebookDocument doc,
-    Map<String, CalcValue> interpolated,
+    Map<String, NablaValue> interpolated,
   ) => [for (final i in inlines) _inlineToLatex(i, doc, interpolated)].join();
 
   static String _inlineToLatex(
     MdInline inline,
     NotebookDocument doc,
-    Map<String, CalcValue> interpolated,
+    Map<String, NablaValue> interpolated,
   ) => switch (inline) {
     MdText(:final text) => escapeLatexText(text),
     MdBold(:final children) =>

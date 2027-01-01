@@ -1,18 +1,18 @@
 import 'package:data/symbolic.dart';
 
 /// Top-level statement in a notebook math cell.
-sealed class CalcStatement {
+sealed class NablaStatement {
   const new();
 
   int get offset;
 }
 
 /// Variable assignment statement: `x := expr`.
-final class AssignmentStatement extends CalcStatement {
+final class AssignmentStatement extends NablaStatement {
   const new(this.name, this.value, {required this.offset});
 
   final String name;
-  final CalcNode value;
+  final NablaNode value;
 
   @override
   final int offset;
@@ -21,39 +21,43 @@ final class AssignmentStatement extends CalcStatement {
   String toString() => '$name := $value';
 }
 
+/// Passing convention of a parameter in a [FunctionDefStatement].
+enum ParamKind {
+  /// Required positional parameter (`x`).
+  positional,
+
+  /// Optional positional parameter (`[a = 1]`).
+  optionalPositional,
+
+  /// Named parameter (`{scale: 2}`).
+  named,
+}
+
 /// Parameter definition in a [FunctionDefStatement].
 final class ParamDef {
-  const new(
-    this.name, {
-    this.isOptionalPositional = false,
-    this.isNamed = false,
-    this.defaultExpr,
-  });
+  const new(this.name, {this.kind = ParamKind.positional, this.defaultExpr});
 
   final String name;
-  final bool isOptionalPositional;
-  final bool isNamed;
-  final CalcNode? defaultExpr;
+  final ParamKind kind;
+  final NablaNode? defaultExpr;
 
   @override
-  String toString() {
-    if (isOptionalPositional) {
-      return defaultExpr == null ? '[$name]' : '[$name = $defaultExpr]';
-    }
-    if (isNamed) {
-      return defaultExpr == null ? '{$name}' : '{$name: $defaultExpr}';
-    }
-    return name;
-  }
+  String toString() => switch (kind) {
+    ParamKind.positional => name,
+    ParamKind.optionalPositional =>
+      defaultExpr == null ? '[$name]' : '[$name = $defaultExpr]',
+    ParamKind.named =>
+      defaultExpr == null ? '{$name}' : '{$name: $defaultExpr}',
+  };
 }
 
 /// User-defined function statement: `f(x, [a = 1], {scale: 2}) := body`.
-final class FunctionDefStatement extends CalcStatement {
+final class FunctionDefStatement extends NablaStatement {
   const new(this.name, this.params, this.body, {required this.offset});
 
   final String name;
   final List<ParamDef> params;
-  final CalcNode body;
+  final NablaNode body;
 
   @override
   final int offset;
@@ -63,10 +67,10 @@ final class FunctionDefStatement extends CalcStatement {
 }
 
 /// Expression or command evaluation statement.
-final class EvalStatement extends CalcStatement {
+final class EvalStatement extends NablaStatement {
   const new(this.node);
 
-  final CalcNode node;
+  final NablaNode node;
 
   @override
   int get offset => node.offset;
@@ -76,10 +80,10 @@ final class EvalStatement extends CalcStatement {
 }
 
 /// Multiple semicolon- or newline-separated statements in one cell.
-final class MultiStatement extends CalcStatement {
+final class MultiStatement extends NablaStatement {
   const new(this.statements, {required this.offset});
 
-  final List<CalcStatement> statements;
+  final List<NablaStatement> statements;
 
   @override
   final int offset;
@@ -93,7 +97,7 @@ final class NamedArg {
   const new(this.name, this.value, {required this.offset});
 
   final String name;
-  final CalcNode value;
+  final NablaNode value;
   final int offset;
 
   @override
@@ -101,14 +105,14 @@ final class NamedArg {
 }
 
 /// Expression AST node for the notebook language.
-sealed class CalcNode {
+sealed class NablaNode {
   const new(this.offset);
 
   final int offset;
 }
 
 /// Literal symbolic [Expr] leaf (number or constant).
-final class ExprLeafNode extends CalcNode {
+final class ExprLeafNode extends NablaNode {
   const new(this.expr, int offset) : super(offset);
 
   final Expr expr;
@@ -118,7 +122,7 @@ final class ExprLeafNode extends CalcNode {
 }
 
 /// String literal node: `'...'` or `"..."`.
-final class StringLiteralNode extends CalcNode {
+final class StringLiteralNode extends NablaNode {
   const new(this.value, int offset) : super(offset);
 
   final String value;
@@ -128,7 +132,7 @@ final class StringLiteralNode extends CalcNode {
 }
 
 /// Boolean literal node: `true` or `false`.
-final class BoolLiteralNode extends CalcNode {
+final class BoolLiteralNode extends NablaNode {
   const new(this.value, int offset) : super(offset);
 
   final bool value;
@@ -138,7 +142,7 @@ final class BoolLiteralNode extends CalcNode {
 }
 
 /// Identifier / symbol reference node.
-final class SymbolNode extends CalcNode {
+final class SymbolNode extends NablaNode {
   const new(this.name, int offset) : super(offset);
 
   final String name;
@@ -148,7 +152,7 @@ final class SymbolNode extends CalcNode {
 }
 
 /// Result reference node: `r[n]` or `r[-n]`.
-final class ResultRefNode extends CalcNode {
+final class ResultRefNode extends NablaNode {
   const new(this.index, int offset) : super(offset);
 
   final int index;
@@ -158,32 +162,32 @@ final class ResultRefNode extends CalcNode {
 }
 
 /// Vector literal node: `[a, b, c]`.
-final class VectorLiteralNode extends CalcNode {
+final class VectorLiteralNode extends NablaNode {
   const new(this.elements, int offset) : super(offset);
 
-  final List<CalcNode> elements;
+  final List<NablaNode> elements;
 
   @override
   String toString() => '[${elements.join(', ')}]';
 }
 
 /// Matrix literal node: `[[a, b], [c, d]]`.
-final class MatrixLiteralNode extends CalcNode {
+final class MatrixLiteralNode extends NablaNode {
   const new(this.rows, int offset) : super(offset);
 
-  final List<List<CalcNode>> rows;
+  final List<List<NablaNode>> rows;
 
   @override
   String toString() => '[${rows.map((r) => '[${r.join(', ')}]').join(', ')}]';
 }
 
 /// Function or command call node with positional and named arguments.
-final class CallNode extends CalcNode {
+final class CallNode extends NablaNode {
   const new(this.name, this.positionalArgs, this.namedArgs, int offset)
     : super(offset);
 
   final String name;
-  final List<CalcNode> positionalArgs;
+  final List<NablaNode> positionalArgs;
   final List<NamedArg> namedArgs;
 
   @override
@@ -197,56 +201,56 @@ final class CallNode extends CalcNode {
 }
 
 /// Prefix unary operation (`-`, `not`, `√`).
-final class UnaryOpNode extends CalcNode {
+final class UnaryOpNode extends NablaNode {
   const new(this.op, this.operand, int offset) : super(offset);
 
   final String op;
-  final CalcNode operand;
+  final NablaNode operand;
 
   @override
   String toString() => '$op$operand';
 }
 
 /// Postfix unary operation (`!`).
-final class PostfixOpNode extends CalcNode {
+final class PostfixOpNode extends NablaNode {
   const new(this.op, this.operand, int offset) : super(offset);
 
   final String op;
-  final CalcNode operand;
+  final NablaNode operand;
 
   @override
   String toString() => '$operand$op';
 }
 
 /// Postfix indexing operation (`target[i]` or `target[r, c]`).
-final class IndexNode extends CalcNode {
+final class IndexNode extends NablaNode {
   const new(this.target, this.indices, int offset) : super(offset);
 
-  final CalcNode target;
-  final List<CalcNode> indices;
+  final NablaNode target;
+  final List<NablaNode> indices;
 
   @override
   String toString() => '$target[${indices.join(', ')}]';
 }
 
 /// Infix binary operation (`+`, `-`, `*`, `/`, `^`, `=`, `<`, `<=`, `>`, `>=`, `!=`).
-final class BinaryOpNode extends CalcNode {
+final class BinaryOpNode extends NablaNode {
   const new(this.op, this.left, this.right, int offset) : super(offset);
 
   final String op;
-  final CalcNode left;
-  final CalcNode right;
+  final NablaNode left;
+  final NablaNode right;
 
   @override
   String toString() => '($left $op $right)';
 }
 
 /// Range literal node (`start..end`).
-final class RangeNode extends CalcNode {
+final class RangeNode extends NablaNode {
   const new(this.start, this.end, int offset) : super(offset);
 
-  final CalcNode start;
-  final CalcNode end;
+  final NablaNode start;
+  final NablaNode end;
 
   @override
   String toString() => '$start..$end';

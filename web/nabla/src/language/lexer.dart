@@ -26,7 +26,7 @@ enum TokenKind {
   error,
 }
 
-/// A single source-span token produced by [CalcLexer].
+/// A single source-span token produced by [NablaLexer].
 final class Token {
   const new(this.kind, this.start, this.end, this.text);
 
@@ -46,7 +46,7 @@ final class Token {
 ///
 /// Never throws; every character in `[0, source.length)` is covered by exactly
 /// one [Token] in order.
-abstract final class CalcLexer {
+abstract final class NablaLexer {
   /// Built-in mathematical constant identifiers highlighted by the lexer.
   static const Set<String> defaultConstants = {
     'pi',

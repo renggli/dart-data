@@ -13,7 +13,7 @@ abstract final class ActionChips {
   /// Builds the contextual chip bar DOM element for [inputSource] and [value].
   static web.HTMLDivElement build(
     String inputSource,
-    CalcValue? value,
+    NablaValue? value,
     CommandRegistry registry,
     void Function(String newCall) onApply,
   ) {

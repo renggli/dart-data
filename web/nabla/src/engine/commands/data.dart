@@ -200,7 +200,7 @@ final List<Command> dataCommands = [
 DataFrame _requireTable(Object? raw) {
   if (raw is TableValue) return raw.dataFrame;
   throw ArgumentBindingException(
-    "Expected a table (DataFrame), got '${raw is CalcValue ? raw.kind : raw.runtimeType}'",
+    "Expected a table (DataFrame), got '${raw is NablaValue ? raw.kind : raw.runtimeType}'",
   );
 }
 
@@ -212,7 +212,7 @@ Object? _exprToCellValue(Expr expr) => switch (expr) {
   _ => expr.toString(),
 };
 
-Object? _calcToCellValue(CalcValue val) => switch (val) {
+Object? _calcToCellValue(NablaValue val) => switch (val) {
   ExprValue(:final expr) => _exprToCellValue(expr),
   StringValue(:final value) => value,
   BoolValue(:final value) => value,

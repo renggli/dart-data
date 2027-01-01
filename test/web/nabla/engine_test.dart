@@ -2097,7 +2097,7 @@ void main() {
 
     test('every registered action chip predicate and call builder produces valid code', () {
       final eval = NablaEvaluator();
-      final samples = <(String, CalcValue)>[
+      final samples = <(String, NablaValue)>[
         ('x^2 - 1', ExprValue(Expr.parse('x^2 - 1'))),
         ('x^2 + y^2', ExprValue(Expr.parse('x^2 + y^2'))),
         ('[[2, 1], [1, 2]]', eval.evaluate('[[2, 1], [1, 2]]').value),

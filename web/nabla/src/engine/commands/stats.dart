@@ -23,7 +23,7 @@ final List<Command> statsCommands = [
     appliesTo: (v) => v is DistributionValue,
     buildChipCall: (input, _) => 'mean($input)',
     run: (args, ctx) {
-      final raw = args.raw('data')! as CalcValue;
+      final raw = args.raw('data')! as NablaValue;
       if (raw is DistributionValue) return evalDistributionMean(raw, ctx);
       return _evalSampleColumnwise(raw, mean);
     },
@@ -40,7 +40,7 @@ final List<Command> statsCommands = [
       'median(ExponentialDistribution(2))',
     ],
     run: (args, ctx) {
-      final raw = args.raw('data')! as CalcValue;
+      final raw = args.raw('data')! as NablaValue;
       if (raw is DistributionValue) return evalDistributionMedian(raw, ctx);
       return ExprValue(RealNumber.fromDouble(median(valueToDoubleList(raw))));
     },
@@ -61,7 +61,7 @@ final List<Command> statsCommands = [
             v.distribution == DistributionKind.wishart),
     buildChipCall: (input, _) => 'variance($input)',
     run: (args, ctx) {
-      final raw = args.raw('data')! as CalcValue;
+      final raw = args.raw('data')! as NablaValue;
       if (raw is DistributionValue) return evalDistributionVariance(raw, ctx);
       final pop = args.boolean('population');
       return _evalSampleColumnwise(raw, (xs) => variance(xs, population: pop));
@@ -77,7 +77,7 @@ final List<Command> statsCommands = [
       'standardDeviation(NormalDistribution(0, 3))',
     ],
     run: (args, ctx) {
-      final raw = args.raw('data')! as CalcValue;
+      final raw = args.raw('data')! as NablaValue;
       if (raw is DistributionValue) {
         return evalDistributionStandardDeviation(raw, ctx);
       }
@@ -103,7 +103,7 @@ final List<Command> statsCommands = [
       'quantile(NormalDistribution(0, 1), 0.975)',
     ],
     run: (args, ctx) {
-      final raw = args.raw('data')! as CalcValue;
+      final raw = args.raw('data')! as NablaValue;
       final pExpr = args.expr('probability');
       if (raw is DistributionValue) {
         return evalDistributionQuantile(raw, pExpr, ctx);
@@ -133,8 +133,8 @@ final List<Command> statsCommands = [
     run: (args, _) => ExprValue(
       RealNumber.fromDouble(
         pearsonCorrelation(
-          valueToDoubleList(args.raw('x')! as CalcValue),
-          valueToDoubleList(args.raw('y')! as CalcValue),
+          valueToDoubleList(args.raw('x')! as NablaValue),
+          valueToDoubleList(args.raw('y')! as NablaValue),
         ),
       ),
     ),
@@ -161,7 +161,7 @@ final List<Command> statsCommands = [
       'covariance(MultivariateNormalDistribution([0, 0], [[1, 0.5], [0.5, 1]]))',
     ],
     run: (args, ctx) {
-      final rawX = args.raw('x')! as CalcValue;
+      final rawX = args.raw('x')! as NablaValue;
       final rawY = args.raw('y');
       final pop = args.boolean('population');
       if (rawX is DistributionValue && rawY == null) {
@@ -193,7 +193,7 @@ final List<Command> statsCommands = [
         RealNumber.fromDouble(
           covariance(
             valueToDoubleList(rawX),
-            valueToDoubleList(rawY as CalcValue),
+            valueToDoubleList(rawY as NablaValue),
             population: pop,
           ),
         ),
@@ -218,11 +218,11 @@ final List<Command> statsCommands = [
       'tTest([1, 2, 3], [4, 5, 6])',
     ],
     run: (args, _) {
-      final x = valueToDoubleList(args.raw('x')! as CalcValue);
+      final x = valueToDoubleList(args.raw('x')! as NablaValue);
       final rawY = args.raw('y');
       final res = rawY == null
           ? oneSampleTTest(x, mean: args.number('mean'))
-          : twoSampleTTest(x, valueToDoubleList(rawY as CalcValue));
+          : twoSampleTTest(x, valueToDoubleList(rawY as NablaValue));
       return ListValue([
         ExprValue(RealNumber.fromDouble(res.statistic)),
         ExprValue(RealNumber.fromDouble(res.pValue)),
@@ -253,7 +253,7 @@ final List<Command> statsCommands = [
         label: 'linearRegression() feature matrix',
       );
       final y = Vector<double>.fromList(
-        valueToDoubleList(args.raw('response')! as CalcValue),
+        valueToDoubleList(args.raw('response')! as NablaValue),
         type: DataType.float64,
       );
       final fit = OrdinaryLeastSquares.fit(
@@ -335,7 +335,7 @@ final List<Command> statsCommands = [
     },
     run: (args, ctx) => evalDistributionPdf(
       args.distribution('distribution'),
-      args.raw('x')! as CalcValue,
+      args.raw('x')! as NablaValue,
       ctx,
     ),
   ),
@@ -350,7 +350,7 @@ final List<Command> statsCommands = [
     ],
     run: (args, ctx) => evalDistributionLogPdf(
       args.distribution('distribution'),
-      args.raw('x')! as CalcValue,
+      args.raw('x')! as NablaValue,
       ctx,
     ),
   ),
@@ -436,7 +436,7 @@ final List<Command> statsCommands = [
     ],
     run: (args, _) => evalDistributionFit(
       args.string('distribution'),
-      args.raw('data')! as CalcValue,
+      args.raw('data')! as NablaValue,
       trials: args.integerOrNull('trials'),
       failures: args.numberOrNull('failures'),
     ),
@@ -488,13 +488,13 @@ final List<Command> statsCommands = [
     ],
     run: (args, _) => evalDistributionMahalanobis(
       args.distribution('distribution'),
-      args.raw('x')! as CalcValue,
+      args.raw('x')! as NablaValue,
     ),
   ),
 ];
 
-CalcValue _evalSampleColumnwise(
-  CalcValue raw,
+NablaValue _evalSampleColumnwise(
+  NablaValue raw,
   double Function(List<double>) fn,
 ) {
   final mv = _tryExtractMultivariateSample(raw);
@@ -511,19 +511,19 @@ CalcValue _evalSampleColumnwise(
   return ExprValue(RealNumber.fromDouble(fn(valueToDoubleList(raw))));
 }
 
-CalcValue _evalHigherMoment(
+NablaValue _evalHigherMoment(
   BoundArgs args,
   EvaluatorContext ctx, {
-  required CalcValue Function(DistributionValue, EvaluatorContext) onDist,
+  required NablaValue Function(DistributionValue, EvaluatorContext) onDist,
   required double Function(List<double>, bool) onSample,
 }) {
-  final raw = args.raw('data')! as CalcValue;
+  final raw = args.raw('data')! as NablaValue;
   if (raw is DistributionValue) return onDist(raw, ctx);
   final val = onSample(valueToDoubleList(raw), args.boolean('population'));
   return ExprValue(RealNumber.fromDouble(val));
 }
 
-List<List<double>>? _tryExtractMultivariateSample(CalcValue val) {
+List<List<double>>? _tryExtractMultivariateSample(NablaValue val) {
   if (val case ListValue(:final elements)
       when elements.isNotEmpty && elements.every((e) => e is VectorValue)) {
     final d = (elements.first as VectorValue).vector.length;

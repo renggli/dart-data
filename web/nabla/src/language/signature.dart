@@ -387,8 +387,8 @@ final class BoundArgs {
 }
 
 /// Callback used by [ArgumentBinder] to evaluate an argument AST node.
-typedef NodeEvaluator = CalcValue Function(
-  CalcNode node, {
+typedef NodeEvaluator = NablaValue Function(
+  NablaNode node, {
   Set<String> boundSymbols,
 });
 
@@ -399,7 +399,7 @@ abstract final class ArgumentBinder {
   static BoundArgs bind(
     String callName,
     FunctionSignature sig,
-    List<CalcNode> positionalArgs,
+    List<NablaNode> positionalArgs,
     List<NamedArg> namedArgs,
     NodeEvaluator eval, {
     int? callOffset,
@@ -425,8 +425,8 @@ abstract final class ArgumentBinder {
     // Collect symbol names from positional symbol/symbolList arguments so
     // earlier `expr` args can treat them as free variables (e.g. diff(x^2, x)).
     final scopedSymbols = <String>{};
-    final preEvaluated = <int, CalcValue>{};
-    final preEvaluatedElements = <int, List<CalcValue?>>{};
+    final preEvaluated = <int, NablaValue>{};
+    final preEvaluatedElements = <int, List<NablaValue?>>{};
     for (
       var i = 0;
       i < positionalArgs.length && i < sig.positional.length;
@@ -438,7 +438,7 @@ abstract final class ArgumentBinder {
         scopedSymbols.add(node.name);
       } else if (spec.type == ParamType.symbolList) {
         if (node is VectorLiteralNode) {
-          final cached = List<CalcValue?>.filled(node.elements.length, null);
+          final cached = List<NablaValue?>.filled(node.elements.length, null);
           for (var j = 0; j < node.elements.length; j++) {
             final el = node.elements[j];
             if (el is SymbolNode) {
@@ -564,12 +564,12 @@ abstract final class ArgumentBinder {
   static Object? _convertArg(
     String name,
     ParamType type,
-    CalcNode node,
+    NablaNode node,
     NodeEvaluator eval,
     Set<String> scopedSymbols, {
     List<String>? enumValues,
-    CalcValue? preEvaluated,
-    List<CalcValue?>? preEvaluatedElements,
+    NablaValue? preEvaluated,
+    List<NablaValue?>? preEvaluatedElements,
   }) {
     switch (type) {
       case ParamType.symbol:
@@ -813,7 +813,7 @@ abstract final class ArgumentBinder {
   }
 
   static String _extractSymbolName(
-    CalcValue val, {
+    NablaValue val, {
     required String name,
     required int offset,
   }) => switch (val) {

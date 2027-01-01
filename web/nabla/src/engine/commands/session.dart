@@ -148,7 +148,7 @@ final List<Command> sessionCommands = [
     signature: _valueSignature,
     doc: 'Returns the LaTeX string representation of any notebook value.',
     examples: ['latex(integrate(sin(x), x))', 'latex([[1, 2], [3, 4]])'],
-    run: (args, _) => StringValue((args.raw('value')! as CalcValue).toLatex()),
+    run: (args, _) => StringValue((args.raw('value')! as NablaValue).toLatex()),
   ),
   Command(
     name: 'mathMl',
@@ -156,8 +156,9 @@ final List<Command> sessionCommands = [
     signature: _valueSignature,
     doc: 'Returns the W3C MathML markup string of any notebook value.',
     examples: ['mathMl(x^2 / (x + 1))'],
-    run: (args, _) =>
-        StringValue((args.raw('value')! as CalcValue).toMathMl(display: false)),
+    run: (args, _) => StringValue(
+      (args.raw('value')! as NablaValue).toMathMl(display: false),
+    ),
   ),
   Command(
     name: 'format',
@@ -166,7 +167,7 @@ final List<Command> sessionCommands = [
     doc: 'Returns the canonical plain-text string representation of any notebook value.',
     examples: ['format((x + 1)^2)'],
     run: (args, _) =>
-        StringValue((args.raw('value')! as CalcValue).toCanonicalText()),
+        StringValue((args.raw('value')! as NablaValue).toCanonicalText()),
   ),
   Command(
     name: 'bytecode',

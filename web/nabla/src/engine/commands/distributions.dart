@@ -507,7 +507,7 @@ const List<String> fittableDistributionNames = [
 // -----------------------------------------------------------------------------
 
 /// Computes the expected value / mean of [dist].
-CalcValue evalDistributionMean(DistributionValue dist, EvaluatorContext ctx) {
+NablaValue evalDistributionMean(DistributionValue dist, EvaluatorContext ctx) {
   final sym = _symbolicMean(dist);
   if (sym != null && (_hasSymbolicParams(dist) || dist.isExact)) {
     return _simplifyCalcValue(sym, ctx);
@@ -526,7 +526,7 @@ CalcValue evalDistributionMean(DistributionValue dist, EvaluatorContext ctx) {
 }
 
 /// Computes the median of [dist].
-CalcValue evalDistributionMedian(
+NablaValue evalDistributionMedian(
   DistributionValue dist,
   EvaluatorContext ctx,
 ) => _evalUnivariateSummary(
@@ -538,7 +538,7 @@ CalcValue evalDistributionMedian(
 );
 
 /// Computes the variance of [dist].
-CalcValue evalDistributionVariance(
+NablaValue evalDistributionVariance(
   DistributionValue dist,
   EvaluatorContext ctx,
 ) {
@@ -557,7 +557,7 @@ CalcValue evalDistributionVariance(
 }
 
 /// Computes the standard deviation of [dist].
-CalcValue evalDistributionStandardDeviation(
+NablaValue evalDistributionStandardDeviation(
   DistributionValue dist,
   EvaluatorContext ctx,
 ) => _evalUnivariateSummary(
@@ -572,14 +572,14 @@ CalcValue evalDistributionStandardDeviation(
 );
 
 /// Computes the quantile (inverse CDF) of [dist] at probability [p].
-CalcValue evalDistributionQuantile(
+NablaValue evalDistributionQuantile(
   DistributionValue dist,
   Expr p,
   EvaluatorContext ctx,
 ) => _evalDistributionInverseCdf(dist, p, ctx, survival: false);
 
 /// Computes the covariance matrix of a multivariate [dist].
-CalcValue evalDistributionCovariance(
+NablaValue evalDistributionCovariance(
   DistributionValue dist,
   EvaluatorContext ctx,
 ) {
@@ -616,7 +616,7 @@ CalcValue evalDistributionCovariance(
 
 /// Returns the support range of a univariate distribution or a domain summary
 /// for multivariate distributions.
-CalcValue evalDistributionSupport(DistributionValue dist) {
+NablaValue evalDistributionSupport(DistributionValue dist) {
   if (dist.family == DistributionFamily.multivariate) {
     return switch (dist.distribution) {
       DistributionKind.multivariateNormal ||
@@ -668,7 +668,7 @@ CalcValue evalDistributionSupport(DistributionValue dist) {
 
 /// Computes the inverse survival function (upper quantile `S⁻¹(p) = Q(1 - p)`)
 /// of a univariate distribution [dist] at probability [p] ∈ \[0, 1\].
-CalcValue evalDistributionInverseSurvival(
+NablaValue evalDistributionInverseSurvival(
   DistributionValue dist,
   Expr p,
   EvaluatorContext ctx,
@@ -676,7 +676,10 @@ CalcValue evalDistributionInverseSurvival(
 
 /// Computes the Mahalanobis distance `sqrt((x - μ)ᵀ Σ⁻¹ (x - μ))` for a
 /// multivariate Normal or Student-t distribution at vector [xVal].
-CalcValue evalDistributionMahalanobis(DistributionValue dist, CalcValue xVal) {
+NablaValue evalDistributionMahalanobis(
+  DistributionValue dist,
+  NablaValue xVal,
+) {
   if (dist.distribution != DistributionKind.multivariateNormal &&
       dist.distribution != DistributionKind.multivariateStudent) {
     throw ArgumentBindingException(
@@ -1083,9 +1086,9 @@ buildMultivariateDistributionField(
 
 /// Evaluates the probability density (PDF) or probability mass (PMF) of [dist]
 /// at [xVal].
-CalcValue evalDistributionPdf(
+NablaValue evalDistributionPdf(
   DistributionValue dist,
-  CalcValue xVal,
+  NablaValue xVal,
   EvaluatorContext ctx,
 ) {
   if (dist.family == DistributionFamily.multivariate) {
@@ -1109,9 +1112,9 @@ CalcValue evalDistributionPdf(
 }
 
 /// Evaluates the natural logarithm of the PDF or PMF of [dist] at [xVal].
-CalcValue evalDistributionLogPdf(
+NablaValue evalDistributionLogPdf(
   DistributionValue dist,
-  CalcValue xVal,
+  NablaValue xVal,
   EvaluatorContext ctx,
 ) {
   if (dist.family == DistributionFamily.multivariate) {
@@ -1134,7 +1137,7 @@ CalcValue evalDistributionLogPdf(
 }
 
 /// Evaluates the cumulative distribution function `P(X <= x)` of [dist].
-CalcValue evalDistributionCdf(
+NablaValue evalDistributionCdf(
   DistributionValue dist,
   Expr x,
   EvaluatorContext ctx,
@@ -1156,7 +1159,7 @@ CalcValue evalDistributionCdf(
 }
 
 /// Evaluates the survival function `S(x) = P(X > x) = 1 - F(x)` of [dist].
-CalcValue evalDistributionSurvival(
+NablaValue evalDistributionSurvival(
   DistributionValue dist,
   Expr x,
   EvaluatorContext ctx,
@@ -1178,7 +1181,7 @@ CalcValue evalDistributionSurvival(
 }
 
 /// Computes the mode (most likely value) of [dist].
-CalcValue evalDistributionMode(DistributionValue dist, EvaluatorContext ctx) {
+NablaValue evalDistributionMode(DistributionValue dist, EvaluatorContext ctx) {
   if (dist.distribution == DistributionKind.wishart) {
     final w = _instantiateWishart(dist);
     return MatrixValue(doubleMatrixToExpr(w.mode));
@@ -1193,7 +1196,7 @@ CalcValue evalDistributionMode(DistributionValue dist, EvaluatorContext ctx) {
 }
 
 /// Computes the theoretical skewness of [dist].
-CalcValue evalDistributionSkewness(
+NablaValue evalDistributionSkewness(
   DistributionValue dist,
   EvaluatorContext ctx,
 ) => _evalUnivariateSummary(
@@ -1205,7 +1208,7 @@ CalcValue evalDistributionSkewness(
 );
 
 /// Computes the theoretical excess kurtosis of [dist].
-CalcValue evalDistributionKurtosis(
+NablaValue evalDistributionKurtosis(
   DistributionValue dist,
   EvaluatorContext ctx,
 ) => _evalUnivariateSummary(
@@ -1217,7 +1220,7 @@ CalcValue evalDistributionKurtosis(
 );
 
 /// Draws one or [count] pseudo-random samples from [dist].
-CalcValue evalDistributionSample(
+NablaValue evalDistributionSample(
   DistributionValue dist, {
   int? count,
   int? seed,
@@ -1284,9 +1287,9 @@ CalcValue evalDistributionSample(
 }
 
 /// Fits the named distribution [name] to sample data [dataVal].
-CalcValue evalDistributionFit(
+NablaValue evalDistributionFit(
   String name,
-  CalcValue dataVal, {
+  NablaValue dataVal, {
   int? trials,
   double? failures,
 }) {
@@ -1539,7 +1542,7 @@ DistributionValue _optLocScaleDist(DistributionKind kind, BoundArgs args) =>
       ExprValue(args.exprOrNull('scale') ?? IntegerNumber.one),
     ]);
 
-CalcValue _evalUnivariateSummary(
+NablaValue _evalUnivariateSummary(
   DistributionValue dist,
   EvaluatorContext ctx, {
   String? fnName,
@@ -1561,7 +1564,7 @@ CalcValue _evalUnivariateSummary(
   return ExprValue(RealNumber.fromDouble(numeric(concrete).toDouble()));
 }
 
-CalcValue _evalUnivariateAtX(
+NablaValue _evalUnivariateAtX(
   DistributionValue dist,
   Expr x,
   EvaluatorContext ctx, {
@@ -1600,7 +1603,7 @@ CalcValue _evalUnivariateAtX(
   return ExprValue(RealNumber.fromDouble(numeric(concrete, xv)));
 }
 
-CalcValue _evalDistributionInverseCdf(
+NablaValue _evalDistributionInverseCdf(
   DistributionValue dist,
   Expr p,
   EvaluatorContext ctx, {
@@ -1652,7 +1655,7 @@ CalcValue _evalDistributionInverseCdf(
   };
 }
 
-CalcValue _drawSamples(int? count, CalcValue Function() draw) => count == null
+NablaValue _drawSamples(int? count, NablaValue Function() draw) => count == null
     ? draw()
     : ListValue([for (var i = 0; i < count; i++) draw()]);
 
@@ -1705,7 +1708,7 @@ _sampleDiscreteSupport(
 
 DistributionValue _makeDistribution(
   DistributionKind kind,
-  List<CalcValue> params,
+  List<NablaValue> params,
 ) {
   final distVal = DistributionValue(kind, params);
   if (!_hasSymbolicParams(distVal)) {
@@ -1877,9 +1880,9 @@ Distribution<num> _instantiateUnivariate(DistributionValue d) =>
 WishartDistribution _instantiateWishart(DistributionValue d) =>
     _instantiateDistribution(d) as WishartDistribution;
 
-CalcValue _evalMultivariatePdf(
+NablaValue _evalMultivariatePdf(
   DistributionValue dist,
-  CalcValue xVal,
+  NablaValue xVal,
   EvaluatorContext ctx, {
   required bool isLog,
 }) {
@@ -2353,7 +2356,7 @@ Expr? _symbolicQuantile(DistributionValue d, Expr p) {
   };
 }
 
-CalcValue? _symbolicMean(DistributionValue d) {
+NablaValue? _symbolicMean(DistributionValue d) {
   final zero = IntegerNumber.zero;
   final one = IntegerNumber.one;
   final two = IntegerNumber.two;
@@ -2857,7 +2860,7 @@ Expr _guardContinuousSupport(DistributionValue d, Expr pdfExpr, Expr xVar) {
   return (start: -5.0, end: 5.0);
 }
 
-CalcValue _simplifyCalcValue(CalcValue value, EvaluatorContext ctx) =>
+NablaValue _simplifyCalcValue(NablaValue value, EvaluatorContext ctx) =>
     switch (value) {
       ExprValue(:final expr) => ExprValue(
         expr.simplify(assumptions: ctx.assumptions),

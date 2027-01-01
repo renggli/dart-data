@@ -162,7 +162,7 @@ final List<Command> numbersCommands = [
         StringValue(:final value) => value.length,
         TableValue(:final dataFrame) => dataFrame.rowCount,
         _ => throw ArgumentBindingException(
-          "length() does not support value of type '${raw is CalcValue ? raw.kind : raw.runtimeType}'",
+          "length() does not support value of type '${raw is NablaValue ? raw.kind : raw.runtimeType}'",
         ),
       };
       return ExprValue(IntegerNumber.of(len));

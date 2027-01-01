@@ -4,8 +4,8 @@ import 'package:petitparser/petitparser.dart';
 
 import 'ast.dart';
 
-/// Offset-rich parse error thrown by [CalcGrammar].
-final class CalcParseException implements FormatException {
+/// Offset-rich parse error thrown by [NablaGrammar].
+final class NablaParseException implements FormatException {
   const new(
     this.message, {
     required this.offset,
@@ -25,18 +25,18 @@ final class CalcParseException implements FormatException {
   final String? suggestion;
 
   @override
-  String toString() => 'CalcParseException($offset): $message';
+  String toString() => 'NablaParseException($offset): $message';
 }
 
 /// PetitParser-based grammar for the notebook symbolic language.
-final class CalcGrammar {
+final class NablaGrammar {
   new();
 
   /// Underlying anchored PetitParser [Parser] for notebook statements.
   @visibleForTesting
-  Parser<CalcStatement> get parser => _programParser;
+  Parser<NablaStatement> get parser => _programParser;
 
-  late final Parser<CalcStatement> _programParser = _buildProgramParser();
+  late final Parser<NablaStatement> _programParser = _buildProgramParser();
 
   /// Normalizes macOS/US-International dead-key sequences (`ˆ`, `\u0302`, `´`).
   static String normalizeDeadKeys(String input) => input
@@ -53,15 +53,19 @@ final class CalcGrammar {
       .replaceAll('≥', '>=')
       .replaceAll('≠', '!=');
 
-  /// Parses [input] into a [CalcStatement], throwing [CalcParseException] on
+  /// Parses [input] into a [NablaStatement], throwing [NablaParseException] on
   /// syntax errors.
-  CalcStatement parse(String input) {
+  NablaStatement parse(String input) {
     final normalized = normalizeDeadKeys(input);
     switch (_programParser.parse(normalized)) {
       case Success(:final value):
         return value;
       case Failure(:final message, :final position):
-        throw CalcParseException(message, offset: position, source: normalized);
+        throw NablaParseException(
+          message,
+          offset: position,
+          source: normalized,
+        );
     }
   }
 
@@ -96,7 +100,7 @@ final class CalcGrammar {
     _keyword('not'),
   ].toChoiceParser();
 
-  Parser<CalcStatement> _buildProgramParser() {
+  Parser<NablaStatement> _buildProgramParser() {
     final exprParser = _buildExprParser();
 
     final ident = ExprSyntax.identifierTokenParser;
@@ -108,7 +112,7 @@ final class CalcGrammar {
             .map2(
               (name, defaultExpr) => ParamDef(
                 name,
-                isOptionalPositional: true,
+                kind: ParamKind.optionalPositional,
                 defaultExpr: defaultExpr,
               ),
             );
@@ -117,8 +121,11 @@ final class CalcGrammar {
         seq2(ident, exprParser.skip(before: _trim(char(':'))).optional())
             .skip(before: _trim(char('{')), after: _trim(char('}')))
             .map2(
-              (name, defaultExpr) =>
-                  ParamDef(name, isNamed: true, defaultExpr: defaultExpr),
+              (name, defaultExpr) => ParamDef(
+                name,
+                kind: ParamKind.named,
+                defaultExpr: defaultExpr,
+              ),
             );
 
     final reqParam = ident.map(ParamDef.new);
@@ -157,7 +164,7 @@ final class CalcGrammar {
 
     final evalStmt = exprParser.map(EvalStatement.new);
 
-    final singleStmt = <Parser<CalcStatement>>[
+    final singleStmt = <Parser<NablaStatement>>[
       funcDef,
       assignStmt,
       evalStmt,
@@ -182,8 +189,8 @@ final class CalcGrammar {
         });
   }
 
-  Parser<CalcNode> _buildExprParser() {
-    final builder = ExpressionBuilder<CalcNode>();
+  Parser<NablaNode> _buildExprParser() {
+    final builder = ExpressionBuilder<NablaNode>();
 
     // String literal
     Parser<StringLiteralNode> quotedString(String quote) =>
@@ -255,7 +262,7 @@ final class CalcGrammar {
             return SymbolNode(name, offset);
           }
 
-          final positional = <CalcNode>[];
+          final positional = <NablaNode>[];
           final named = <NamedArg>[];
           final seenNamed = <String>{};
           var sawNamed = false;
@@ -263,7 +270,7 @@ final class CalcGrammar {
           for (final item in args.elements) {
             if (item.named case final n?) {
               if (!seenNamed.add(n.name)) {
-                throw CalcParseException(
+                throw NablaParseException(
                   "Duplicate named argument '${n.name}'",
                   offset: n.offset,
                 );
@@ -272,7 +279,7 @@ final class CalcGrammar {
               named.add(n);
             } else if (item.positional case final p?) {
               if (sawNamed) {
-                throw CalcParseException(
+                throw NablaParseException(
                   'Positional argument cannot follow a named argument',
                   offset: p.offset,
                 );
@@ -408,7 +415,7 @@ final class CalcGrammar {
     // Range (start..end), looser than arithmetic and tighter than relational
     builder.group().left(_htrim(string('..')).token(), (a, op, b) {
       if (a is RangeNode) {
-        throw CalcParseException(
+        throw NablaParseException(
           'Chained range operator .. is not allowed',
           offset: op.start,
         );
@@ -494,6 +501,6 @@ final class _ParsedArg {
   const new positional(this.positional) : named = null;
   const new named(this.named) : positional = null;
 
-  final CalcNode? positional;
+  final NablaNode? positional;
   final NamedArg? named;
 }

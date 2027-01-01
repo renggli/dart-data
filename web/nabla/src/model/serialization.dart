@@ -4,9 +4,9 @@ import 'package:data/symbolic.dart';
 
 import 'value.dart';
 
-/// Serializes a [CalcValue] to a JSON-compatible map for worker messaging and
+/// Serializes a [NablaValue] to a JSON-compatible map for worker messaging and
 /// snapshot persistence.
-Map<String, Object?> valueToJson(CalcValue value) => switch (value) {
+Map<String, Object?> valueToJson(NablaValue value) => switch (value) {
   ExprValue(:final expr) => {'type': 'expr', 'expr': _exprToJson(expr)},
   StringValue(:final value) => {'type': 'string', 'value': value},
   BoolValue(:final value) => {'type': 'bool', 'value': value},
@@ -220,8 +220,8 @@ Map<String, Object?> valueToJson(CalcValue value) => switch (value) {
     },
 };
 
-/// Deserializes a [CalcValue] from a JSON map produced by [valueToJson].
-CalcValue valueFromJson(Map<String, Object?> json) {
+/// Deserializes a [NablaValue] from a JSON map produced by [valueToJson].
+NablaValue valueFromJson(Map<String, Object?> json) {
   final type = json['type']! as String;
   switch (type) {
     case 'expr':
@@ -436,7 +436,7 @@ CalcValue valueFromJson(Map<String, Object?> json) {
         source: json['source'] as String?,
       );
     default:
-      throw FormatException('Unknown CalcValue type: $type');
+      throw FormatException('Unknown NablaValue type: $type');
   }
 }
 

@@ -106,7 +106,7 @@ final class CodeEditor {
     _textarea.oninput = ((web.Event _) {
       final raw = _textarea.value;
       final normalized = mode == CodeEditorMode.math
-          ? CalcGrammar.normalizeDeadKeys(raw)
+          ? NablaGrammar.normalizeDeadKeys(raw)
           : raw;
       if (normalized != raw) {
         final pos = _textarea.selectionStart;
@@ -264,7 +264,7 @@ final class CodeEditor {
           start == text.length || _isAutoCloseRightChar(text.codeUnitAt(start));
       if (!nextOk) return false;
       if (key == "'" || key == '"') {
-        if (start > 0 && CalcLexer.isIdentPart(text.codeUnitAt(start - 1))) {
+        if (start > 0 && NablaLexer.isIdentPart(text.codeUnitAt(start - 1))) {
           return false;
         }
         if (_isInsideUnclosedQuote(text.substring(0, start), key)) {

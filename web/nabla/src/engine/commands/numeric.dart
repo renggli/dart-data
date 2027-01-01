@@ -291,7 +291,8 @@ final List<Command> numericCommands = [
     ),
     doc: 'Computes the 1D discrete Fourier transform of a numeric vector.',
     examples: ['fft([1, 0, -1, 0])'],
-    run: (args, _) => _runFft(args.raw('signal')! as CalcValue, inverse: false),
+    run: (args, _) =>
+        _runFft(args.raw('signal')! as NablaValue, inverse: false),
   ),
   Command(
     name: 'ifft',
@@ -302,7 +303,7 @@ final List<Command> numericCommands = [
     doc: 'Computes the 1D inverse discrete Fourier transform of a numeric vector.',
     examples: ['ifft(fft([1, 2, 3, 4]))'],
     run: (args, _) =>
-        _runFft(args.raw('spectrum')! as CalcValue, inverse: true),
+        _runFft(args.raw('spectrum')! as NablaValue, inverse: true),
   ),
   Command(
     name: 'butterworth',
@@ -393,9 +394,9 @@ final List<Command> numericCommands = [
       'filter(butterworth(2, 0.25), [1, 0, -1, 0, 1, 0, -1, 0], zeroPhase: true)',
     ],
     run: (args, _) {
-      final first = args.raw('coefficients')! as CalcValue;
-      final second = args.raw('signalOrDenominator')! as CalcValue;
-      final third = args.raw('signal') as CalcValue?;
+      final first = args.raw('coefficients')! as NablaValue;
+      final second = args.raw('signalOrDenominator')! as NablaValue;
+      final third = args.raw('signal') as NablaValue?;
       final Float64List b;
       final Float64List a;
       final Float64List x;
@@ -440,7 +441,10 @@ final List<Command> numericCommands = [
     doc: 'Estimates one-sided power spectral density via Welch method, returning a table with frequency and power columns.',
     examples: ['psd([0, 1, 0, -1, 0, 1, 0, -1], sampleRate: 8)'],
     run: (args, _) {
-      final signal = _toFloat64List(args.raw('signal')! as CalcValue, 'signal');
+      final signal = _toFloat64List(
+        args.raw('signal')! as NablaValue,
+        'signal',
+      );
       final result = welchPsd(
         signal,
         sampleRate: args.number('sampleRate'),
@@ -477,7 +481,7 @@ WindowType _parseWindowType(String name) => switch (name) {
   _ => throw ArgumentBindingException("Unknown window type '$name'"),
 };
 
-Float64List _toFloat64List(CalcValue value, String name) {
+Float64List _toFloat64List(NablaValue value, String name) {
   try {
     return Float64List.fromList(valueToDoubleList(value));
   } on ArgumentError catch (e) {
@@ -487,7 +491,7 @@ Float64List _toFloat64List(CalcValue value, String name) {
   }
 }
 
-VectorValue _runFft(CalcValue value, {required bool inverse}) {
+VectorValue _runFft(NablaValue value, {required bool inverse}) {
   final List<Expr> exprs;
   try {
     exprs = valueToExprList(value);

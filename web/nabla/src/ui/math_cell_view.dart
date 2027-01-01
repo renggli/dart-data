@@ -86,9 +86,9 @@ final class MathCellView {
   CodeEditor? _editor;
   PlotView? _plotView;
   ControlView? _controlView;
-  CalcValue? _renderedValue;
+  NablaValue? _renderedValue;
   String? _renderedSource;
-  CalcValue? _renderedChipsValue;
+  NablaValue? _renderedChipsValue;
   bool _renderedChipsFocused = false;
 
   /// Latest edited source text (falling back to persisted `cell.source`).
@@ -211,7 +211,7 @@ final class MathCellView {
   bool get _isPresentationMode =>
       web.document.body?.classList.contains('nb-presentation-mode') ?? false;
 
-  static bool _isOutputEmpty(CalcValue? val) =>
+  static bool _isOutputEmpty(NablaValue? val) =>
       val == null || (val is InfoValue && val.message.isEmpty);
 
   void _syncBadge() {

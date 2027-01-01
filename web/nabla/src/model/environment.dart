@@ -174,7 +174,7 @@ final class UserFunction {
 
   factory fromJson(Map<String, Object?> json) {
     final source = json['source']! as String;
-    final stmt = CalcGrammar().parse(source) as FunctionDefStatement;
+    final stmt = NablaGrammar().parse(source) as FunctionDefStatement;
     return UserFunction(
       name: stmt.name,
       params: stmt.params,
@@ -185,30 +185,37 @@ final class UserFunction {
 
   final String name;
   final List<ParamDef> params;
-  final CalcNode body;
+  final NablaNode body;
   final String source;
 
   /// Builds a [FunctionSignature] for [ArgumentBinder] and autocomplete hints.
-  FunctionSignature toSignature(CalcValue Function(CalcNode node) evalDefault) {
+  FunctionSignature toSignature(
+    NablaValue Function(NablaNode node) evalDefault,
+  ) {
     final positional = <ParamSpec>[];
     final named = <ParamSpec>[];
     for (final p in params) {
       final defVal = p.defaultExpr == null ? null : evalDefault(p.defaultExpr!);
-      if (p.isNamed) {
-        named.add(
-          ParamSpec.named(
-            p.name,
-            type: ParamType.any,
-            required: defVal == null,
-            defaultValue: defVal,
-          ),
-        );
-      } else if (p.isOptionalPositional) {
-        positional.add(
-          ParamSpec.optional(p.name, type: ParamType.any, defaultValue: defVal),
-        );
-      } else {
-        positional.add(ParamSpec.positional(p.name, type: ParamType.any));
+      switch (p.kind) {
+        case ParamKind.named:
+          named.add(
+            ParamSpec.named(
+              p.name,
+              type: ParamType.any,
+              required: defVal == null,
+              defaultValue: defVal,
+            ),
+          );
+        case ParamKind.optionalPositional:
+          positional.add(
+            ParamSpec.optional(
+              p.name,
+              type: ParamType.any,
+              defaultValue: defVal,
+            ),
+          );
+        case ParamKind.positional:
+          positional.add(ParamSpec.positional(p.name, type: ParamType.any));
       }
     }
     return FunctionSignature(positional: positional, named: named);
@@ -225,7 +232,7 @@ final class UserFunction {
 /// [NotebookSettings].
 final class Environment {
   new({
-    Map<String, CalcValue>? variables,
+    Map<String, NablaValue>? variables,
     Map<String, UserFunction>? functions,
     NotebookSettings? settings,
   }) : variables = variables ?? {},
@@ -253,7 +260,7 @@ final class Environment {
     );
   }
 
-  final Map<String, CalcValue> variables;
+  final Map<String, NablaValue> variables;
   final Map<String, UserFunction> functions;
   NotebookSettings settings;
 
@@ -303,7 +310,7 @@ final class Environment {
   /// Returns a shallow copy of this environment with independent variable and
   /// function maps.
   Environment clone() => Environment(
-    variables: Map<String, CalcValue>.of(variables),
+    variables: Map<String, NablaValue>.of(variables),
     functions: Map<String, UserFunction>.of(functions),
     settings: settings,
   );

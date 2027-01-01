@@ -124,7 +124,7 @@ final class MarkdownCell extends NotebookCell {
     required super.source,
     super.referencedResults,
     super.referencedSymbols,
-    Map<String, CalcValue>? interpolatedValues,
+    Map<String, NablaValue>? interpolatedValues,
     super.stale,
   }) : interpolatedValues = interpolatedValues ?? {};
 
@@ -144,7 +144,7 @@ final class MarkdownCell extends NotebookCell {
     );
   }
 
-  Map<String, CalcValue> interpolatedValues;
+  Map<String, NablaValue> interpolatedValues;
 
   /// Re-extracts `r[n]` and symbol interpolation dependencies from [source].
   void refreshReferences() {
@@ -225,7 +225,7 @@ final class MathCell extends NotebookCell {
   }
 
   final int id;
-  CalcValue? value;
+  NablaValue? value;
   Set<String> assignedSymbols;
   Set<String> definedFunctions;
   Map<String, VariableAssumption> assumedVariables;
@@ -273,7 +273,7 @@ final class NotebookDocument {
     this.frontmatter = const NotebookFrontmatter(),
     this._nextMathId = 1,
     this._nextUid = 1,
-    Map<int, CalcValue>? tombstones,
+    Map<int, NablaValue>? tombstones,
   }) : cells = cells ?? [],
        environment = environment ?? Environment(),
        _tombstones = tombstones ?? {};
@@ -283,7 +283,7 @@ final class NotebookDocument {
   NotebookFrontmatter frontmatter;
   int _nextMathId;
   int _nextUid;
-  final Map<int, CalcValue> _tombstones;
+  final Map<int, NablaValue> _tombstones;
 
   String _allocUid() => 'cell-${_nextUid++}';
 
@@ -309,7 +309,8 @@ final class NotebookDocument {
   int indexOfUid(String uid) => cells.indexWhere((c) => c.uid == uid);
 
   /// Looks up a result value for `r[id]` from live [MathCell]s or tombstones.
-  CalcValue? lookupResult(int id) => mathCellById(id)?.value ?? _tombstones[id];
+  NablaValue? lookupResult(int id) =>
+      mathCellById(id)?.value ?? _tombstones[id];
 
   /// Inserts and returns a new [MathCell] with [source] at [index] (or the end).
   MathCell insertMathCell(

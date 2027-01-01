@@ -23,7 +23,7 @@ abstract final class SyntaxHighlighter {
     int? cursorOffset,
   }) {
     if (source.isEmpty) return '';
-    final tokens = CalcLexer.tokenize(
+    final tokens = NablaLexer.tokenize(
       source,
       commands: registry?.allNames ?? const {},
       mathFuncs: _mathFuncNames,

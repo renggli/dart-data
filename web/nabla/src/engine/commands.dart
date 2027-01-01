@@ -76,12 +76,12 @@ final class Command {
   final CommandCategory category;
   final FunctionSignature signature;
   final String doc;
-  final CalcValue Function(BoundArgs args, EvaluatorContext ctx) run;
+  final NablaValue Function(BoundArgs args, EvaluatorContext ctx) run;
   final List<String> examples;
   final bool preserveForm;
   final String? chipLabel;
-  final bool Function(CalcValue value)? appliesTo;
-  final String Function(String input, CalcValue value)? buildChipCall;
+  final bool Function(NablaValue value)? appliesTo;
+  final String Function(String input, NablaValue value)? buildChipCall;
 }
 
 /// Registry of all built-in notebook commands.

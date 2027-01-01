@@ -52,7 +52,7 @@ final List<Command> plotCommands = [
       return 'plot($input, $vName)';
     },
     run: (args, _) {
-      final rawTarget = args.raw('target')! as CalcValue;
+      final rawTarget = args.raw('target')! as NablaValue;
       final explicitX = args.raw('x') is RangeValue
           ? args.numericRange('x')
           : null;
@@ -474,7 +474,7 @@ final List<Command> plotCommands = [
     doc: 'Plots a 2D scatter plot of (x[i], y[i]) points or a list/matrix of 2D point vectors.',
     examples: ['scatter([1, 2, 3, 4], [1, 4, 9, 16])'],
     run: (args, _) {
-      final rawXs = args.raw('x')! as CalcValue;
+      final rawXs = args.raw('x')! as NablaValue;
       final rawYs = args.raw('y');
       final List<double> xs;
       final List<double> ys;
@@ -521,7 +521,7 @@ final List<Command> plotCommands = [
         }
       } else {
         xs = valueToDoubleList(rawXs);
-        ys = valueToDoubleList(rawYs as CalcValue);
+        ys = valueToDoubleList(rawYs as NablaValue);
       }
       if (xs.length != ys.length || xs.isEmpty) {
         throw const ArgumentBindingException(
@@ -579,7 +579,7 @@ final List<Command> plotCommands = [
       'histogram([1, 2, 2, 3, 3, 3, 4, 5], bins: 5, density: true)',
     ],
     run: (args, _) {
-      final data = valueToDoubleList(args.raw('data')! as CalcValue);
+      final data = valueToDoubleList(args.raw('data')! as NablaValue);
       if (data.isEmpty) {
         throw const ArgumentBindingException(
           'histogram() requires a non-empty data sequence',
@@ -651,7 +651,7 @@ final List<Command> plotCommands = [
       "plot([layer(sin(x), label: 'sin(x)', fill: true), layer(cos(x), label: 'cos(x)', dashed: true, visible: false)], x, x: -pi..pi)",
     ],
     run: (args, _) {
-      final raw = args.raw('target')! as CalcValue;
+      final raw = args.raw('target')! as NablaValue;
       final label = args.stringOrNull('label');
       final color = args.stringOrNull('color');
       final explicitMode = args.stringOrNull('mode');
@@ -744,7 +744,7 @@ final List<Command> plotCommands = [
       "plot([x^2 - 1, markers([[-1, 0], [1, 0]], label: 'Roots')], x, x: -3..3)",
     ],
     run: (args, _) {
-      final rawPts = args.raw('points')! as CalcValue;
+      final rawPts = args.raw('points')! as NablaValue;
       final rawYs = args.raw('y');
       final xs = <double>[];
       final ys = <double>[];
@@ -759,7 +759,7 @@ final List<Command> plotCommands = [
 
       if (rawYs != null) {
         final xList = valueToDoubleList(rawPts);
-        final yList = valueToDoubleList(rawYs as CalcValue);
+        final yList = valueToDoubleList(rawYs as NablaValue);
         final n = math.min(xList.length, yList.length);
         for (var i = 0; i < n; i++) {
           addPoint(xList[i], yList[i]);
@@ -846,7 +846,7 @@ final List<Command> plotCommands = [
 ];
 
 PlotLayerValue _buildRefLine(BoundArgs args, String param, PlotLayerKind kind) {
-  final raw = args.raw(param)! as CalcValue;
+  final raw = args.raw(param)! as NablaValue;
   final val = raw is ExprValue ? exprToDouble(raw.expr) : null;
   return PlotLayerValue(
     PlotLayer(
@@ -902,7 +902,7 @@ PlotValue _runSurfaceOrHeatmap(
   required int minGrid,
   required int maxGrid,
 }) {
-  final raw = args.raw('target')! as CalcValue;
+  final raw = args.raw('target')! as NablaValue;
   if (raw is DistributionValue) {
     return _buildMultivariateDistPlot(
       raw,
@@ -1072,7 +1072,7 @@ void _validatePlot(
 double? _parsePlotHeight(BoundArgs args) =>
     args.numberOrNull('height')?.clamp(160.0, 900.0);
 
-List<Expr> _extractPlotExprs(CalcValue target) => switch (target) {
+List<Expr> _extractPlotExprs(NablaValue target) => switch (target) {
   ExprValue(:final expr) => [expr],
   VectorValue(:final vector) => [
     for (var i = 0; i < vector.length; i++) vector.getUnchecked(i),
@@ -1092,7 +1092,7 @@ List<Expr> _extractPlotExprs(CalcValue target) => switch (target) {
 };
 
 PlotValue _plotDistributions(
-  CalcValue rawTarget,
+  NablaValue rawTarget,
   BoundArgs args, {
   ({double start, double end})? explicitX,
   ({double start, double end})? yRange,
@@ -1210,7 +1210,7 @@ PlotValue _buildMultivariateDistPlot(
 }
 
 PlotValue _buildLayeredPlot(
-  CalcValue rawTarget,
+  NablaValue rawTarget,
   BoundArgs args, {
   ({double start, double end})? explicitX,
   ({double start, double end})? yRange,

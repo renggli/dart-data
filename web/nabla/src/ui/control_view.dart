@@ -18,7 +18,11 @@ import 'ui_helpers.dart';
 final class ControlView {
   /// Builds interactive control widgets for [initialValue] (`ControlValue` or
   /// `ControlGroupValue`).
-  new(CalcValue initialValue, {required this.digits, required this.onChanged}) {
+  new(
+    NablaValue initialValue, {
+    required this.digits,
+    required this.onChanged,
+  }) {
     root = createDiv(className: 'nb-ctrl-group')
       ..onmousedown = ((web.MouseEvent e) => e.stopPropagation()).toJS
       ..onclick = ((web.MouseEvent e) => e.stopPropagation()).toJS;
@@ -49,7 +53,7 @@ final class ControlView {
   /// updating slider bounds/labels and select options in-place without
   /// destroying active inputs. Returns `false` only when [nextValue] is not a
   /// control or control group.
-  bool tryUpdateInPlace(CalcValue nextValue, {required int digits}) {
+  bool tryUpdateInPlace(NablaValue nextValue, {required int digits}) {
     this.digits = digits;
     final list = _extractControls(nextValue);
     if (list == null) return false;
@@ -100,7 +104,7 @@ final class ControlView {
     return true;
   }
 
-  void _mountAll(CalcValue value) {
+  void _mountAll(NablaValue value) {
     final list = _extractControls(value) ?? const <ControlValue>[];
     for (final ctrl in list) {
       final entry = _createEntry(ctrl);
@@ -121,7 +125,7 @@ final class ControlView {
     SelectValue() => _SelectEntry(ctrl, onChanged: onChanged),
   };
 
-  static List<ControlValue>? _extractControls(CalcValue val) => switch (val) {
+  static List<ControlValue>? _extractControls(NablaValue val) => switch (val) {
     ControlValue() => [val],
     ControlGroupValue(:final controls) => controls,
     _ => null,
