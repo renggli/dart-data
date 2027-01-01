@@ -1042,17 +1042,23 @@ diff(sin(x), x)
     );
 
     test(
-      'pinned cells use state-aware stuck border and scroll-padding-top in CSS',
+      'pinned cells dock flush with frosted backdrop and gradient fade in CSS',
       testOn: 'vm',
       () {
         final css = File('web/notebook/style.css').readAsStringSync();
+        check(css).contains('padding: 0 24px 96px;');
         check(css).contains(
           'scroll-padding-top: calc(var(--nb-pinned-stack-height, 0px) + 12px);',
         );
+        check(css).contains('padding-top: 24px;');
         check(css).contains('top: var(--nb-pin-top, 0px);');
-        check(css).contains(
-          '.nb-cell-pinned.nb-pinned-stuck-tail:not(.focused)::before',
-        );
+        check(css)
+            .contains('.nb-cell-pinned.nb-pinned-stuck:not(.focused)::before');
+        check(css).contains('backdrop-filter: blur(8px);');
+        check(
+          css,
+        ).contains('.nb-cell-pinned.nb-pinned-stuck-tail:not(.focused)::after');
+        check(css).contains('linear-gradient(');
         final pinnedRule = RegExp(
           r'\.nb-cell-pinned:not\(\.focused\)\s*\{([^}]*)\}',
         ).firstMatch(css);

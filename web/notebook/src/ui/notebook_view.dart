@@ -948,6 +948,15 @@ final class NotebookView {
     final containerTop = scroller != null
         ? scroller.getBoundingClientRect().top
         : 0.0;
+    final padTop = scroller != null
+        ? (double.tryParse(
+                web.window
+                    .getComputedStyle(scroller)
+                    .paddingTop
+                    .replaceFirst('px', ''),
+              ) ??
+              0.0)
+        : 0.0;
     final scrollTop = scroller != null
         ? scroller.scrollTop
         : web.window.scrollY;
@@ -965,7 +974,8 @@ final class NotebookView {
     for (var i = 0; i < _activePinned.length; i++) {
       final item = _activePinned[i];
       final isStuck =
-          item.el.getBoundingClientRect().top <= containerTop + item.top + 1.5;
+          item.el.getBoundingClientRect().top <=
+          containerTop + padTop + item.top + 1.5;
       item.el.classList.toggle('nb-pinned-stuck', isStuck);
       if (isStuck) lastStuckIdx = i;
     }
