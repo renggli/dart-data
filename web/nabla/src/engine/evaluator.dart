@@ -1446,7 +1446,7 @@ final class NablaEvaluator implements EvaluatorContext {
       return idx;
     }
 
-    NablaValue cellToCalc(Object? raw) => switch (raw) {
+    NablaValue cellToNabla(Object? raw) => switch (raw) {
       null => const InfoValue('null'),
       final int v => ExprValue(IntegerNumber.of(v)),
       final double v => ExprValue(RealNumber.fromDouble(v)),
@@ -1485,10 +1485,10 @@ final class NablaEvaluator implements EvaluatorContext {
             }, type: ExprDataType.instance),
           );
         }
-        return ListValue([for (final v in values) cellToCalc(v)]);
+        return ListValue([for (final v in values) cellToNabla(v)]);
       }
       final r = normalize(key as int, df.rowCount, 'table row');
-      return ListValue([for (final col in df.columns) cellToCalc(col[r])]);
+      return ListValue([for (final col in df.columns) cellToNabla(col[r])]);
     }
 
     final indices = <int>[

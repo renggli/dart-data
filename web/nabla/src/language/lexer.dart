@@ -142,7 +142,7 @@ abstract final class NablaLexer {
 
     Parser<Token> quotedString(String quote) {
       final charPart = <Parser<Object>>[
-        seq2(char(r'\'), any()),
+        seq2(char(r'\'), noneOf('\r\n').optional()),
         noneOf('$quote\\\r\n'),
       ].toChoiceParser();
       return seq3(

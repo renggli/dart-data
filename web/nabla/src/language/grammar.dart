@@ -163,14 +163,23 @@ final class NablaGrammar {
           paramList,
           _htrim(string(':=')),
           exprParser,
-        ).map4(
-          (nameTok, params, _, body) => FunctionDefStatement(
+        ).map4((nameTok, params, _, body) {
+          final seen = <String>{};
+          for (final param in params) {
+            if (!seen.add(param.name)) {
+              throw NablaParseException(
+                "Duplicate parameter '${param.name}'",
+                offset: nameTok.start,
+              );
+            }
+          }
+          return FunctionDefStatement(
             nameTok.value,
             params,
             body,
             offset: nameTok.start,
-          ),
-        );
+          );
+        });
 
     final assignStmt =
         seq3(_htrim(ident).token(), _htrim(string(':=')), exprParser).map3(
@@ -211,7 +220,7 @@ final class NablaGrammar {
     // String literal
     Parser<StringLiteralNode> quotedString(String quote) =>
         <Parser<String>>[
-              seq2(char(r'\'), any()).map2((_, c) => _unescape(c)),
+              seq2(char(r'\'), noneOf('\r\n')).map2((_, c) => _unescape(c)),
               noneOf('$quote\\\r\n'),
             ]
             .toChoiceParser()

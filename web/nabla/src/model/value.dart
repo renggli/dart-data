@@ -981,7 +981,7 @@ final class SliderValue extends ControlValue {
   );
 }
 
-/// Interactive formula/value input box (`input(defaultExpr, label: ..., simplify: true)`).
+/// Interactive formula/value input box (`input(initial, label: ..., simplify: true)`).
 final class InputValue extends ControlValue {
   const new({
     required super.key,
@@ -1050,7 +1050,7 @@ final class InputValue extends ControlValue {
   );
 }
 
-/// Interactive boolean toggle control (`toggle([default = false], label: ...)`).
+/// Interactive boolean toggle control (`toggle([initial = false], label: ...)`).
 final class ToggleValue extends ControlValue {
   const new({
     required super.key,

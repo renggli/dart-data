@@ -126,7 +126,16 @@ abstract final class SyntaxHighlighter {
           (raw) => '<span class="tok-result-ref">${escapeHtml(raw)}</span>',
         );
 
-    final inlineMath = seq3(char(r'$'), noneOf(r'$').star(), char(r'$'))
+    final displayMath =
+        seq3(
+          string(r'$$'),
+          string(r'$$').neg().plus(),
+          string(r'$$'),
+        ).flatten().map(
+          (raw) => '<span class="tok-math-func">${escapeHtml(raw)}</span>',
+        );
+
+    final inlineMath = seq3(char(r'$'), noneOf(r'$').plus(), char(r'$'))
         .flatten()
         .map((raw) => '<span class="tok-math-func">${escapeHtml(raw)}</span>');
 
@@ -175,16 +184,19 @@ abstract final class SyntaxHighlighter {
           (raw) => '<span class="tok-string">${escapeHtml(raw)}</span>',
         );
 
-    final plain = any().map(escapeHtml);
+    final plainRun = noneOf(r'{$`[<').plusString().map(escapeHtml);
+    final plainChar = any().map(escapeHtml);
 
     return resolve(
       <Parser<String>>[
         interpolation,
+        displayMath,
         inlineMath,
         inlineCode,
         link,
         autolink,
-        plain,
+        plainRun,
+        plainChar,
       ].toChoiceParser().star().end(),
     );
   }

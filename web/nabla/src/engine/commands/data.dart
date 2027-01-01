@@ -88,7 +88,7 @@ final List<Command> dataCommands = [
           for (final row in elements) {
             switch (row) {
               case ListValue(elements: final cells):
-                pushRow([for (final cell in cells) _calcToCellValue(cell)]);
+                pushRow([for (final cell in cells) _nablaToCellValue(cell)]);
               case VectorValue(:final vector):
                 pushRow([
                   for (var c = 0; c < vector.length; c++)
@@ -211,7 +211,7 @@ Object? _exprToCellValue(Expr expr) => switch (expr) {
   _ => expr.toString(),
 };
 
-Object? _calcToCellValue(NablaValue val) => switch (val) {
+Object? _nablaToCellValue(NablaValue val) => switch (val) {
   ExprValue(:final expr) => _exprToCellValue(expr),
   StringValue(:final value) => value,
   BoolValue(:final value) => value,

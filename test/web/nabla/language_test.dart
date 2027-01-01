@@ -78,6 +78,23 @@ void main() {
       check(linter(NablaLexer.parser)).isEmpty;
       check(linter(SyntaxHighlighter.markdownInlineParser)).isEmpty;
     });
+
+    test(
+      'terminates unclosed strings with trailing backslash at newline or EOF',
+      () {
+        final multiline = NablaLexer.tokenize("'abc\\\ndef'");
+        check(multiline.map((t) => (t.kind, t.text)).toList()).deepEquals([
+          (TokenKind.error, "'abc\\"),
+          (TokenKind.newline, '\n'),
+          (TokenKind.variable, 'def'),
+          (TokenKind.error, "'"),
+        ]);
+
+        final atEof = NablaLexer.tokenize("'abc\\");
+        check(atEof.map((t) => (t.kind, t.text)).toList())
+            .deepEquals([(TokenKind.error, "'abc\\")]);
+      },
+    );
   });
 
   group('NablaGrammar', () {
@@ -143,12 +160,23 @@ void main() {
             .deepEquals(['scale', 'offset']);
         check(namedOnly.params.every((p) => p.kind == ParamKind.named)).isTrue;
 
-        // Legacy colon syntax and out-of-order groups are rejected
+        // Legacy colon syntax, out-of-order groups, and duplicate parameter
+        // names are rejected
         check(() => grammar.parse('bad(x, {scale: 2}) := x'))
             .throws<NablaParseException>();
         check(() => grammar.parse('bad([a = 1], x) := a + x'))
             .throws<NablaParseException>();
         check(() => grammar.parse('bad({a = 1}, [b = 2]) := a + b'))
+            .throws<NablaParseException>();
+        check(() => grammar.parse('bad(x, x) := x'))
+            .throws<NablaParseException>();
+        check(() => grammar.parse('bad(x, [x = 1]) := x'))
+            .throws<NablaParseException>();
+        check(() => grammar.parse('bad(x, {x = 1}) := x'))
+            .throws<NablaParseException>();
+        check(() => grammar.parse('bad({a = 1, a = 2}) := a'))
+            .throws<NablaParseException>();
+        check(() => grammar.parse("'abc\\\ndef'"))
             .throws<NablaParseException>();
       },
     );
@@ -462,11 +490,14 @@ void main() {
       check(mathHtml).contains('tok-bracket-match');
 
       final mdHtml = SyntaxHighlighter.highlightMarkdownHtml(
-        '# Title\nValue {{r[1]}} and \$x^2\$',
+        '# Title\nValue {{r[1]}} and \$x^2\$ and \$\$y^2 + 1\$\$ and \$5',
       );
       check(mdHtml).contains('tok-command');
       check(mdHtml).contains('tok-result-ref');
-      check(mdHtml).contains('tok-math-func');
+      check(mdHtml).contains('<span class="tok-math-func">\$x^2\$</span>');
+      check(mdHtml)
+          .contains('<span class="tok-math-func">\$\$y^2 + 1\$\$</span>');
+      check(mdHtml).endsWith(' and \$5');
     });
 
     test('highlights mismatched brackets and rich markdown constructs', () {
