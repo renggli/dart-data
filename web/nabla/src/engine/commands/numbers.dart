@@ -1,6 +1,5 @@
 import 'package:data/numeric.dart';
 import 'package:data/symbolic.dart';
-import 'package:more/math.dart';
 
 import '../../language/signature.dart';
 import '../../model/value.dart';
@@ -90,12 +89,15 @@ final List<Command> numbersCommands = [
   Command(
     name: 'isPrime',
     category: CommandCategory.numbers,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('n', type: ParamType.integer)],
-    ),
+    signature: const FunctionSignature(positional: [ParamSpec.positional('n')]),
     doc: 'Tests whether an integer is prime.',
     examples: ['isPrime(97)', 'isPrime(91)'],
-    run: (args, _) => BoolValue(args.integer('n').isProbablyPrime),
+    run: (args, _) => switch (args.expr('n')) {
+      IntegerNumber(:final isPrime) => BoolValue(isPrime),
+      _ => throw const ArgumentBindingException(
+        "Argument 'n' must be an integer",
+      ),
+    },
   ),
   Command(
     name: 'factorial',
