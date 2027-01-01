@@ -398,6 +398,25 @@ void main() {
       );
       check((f1Out - f1In).abs() / f1In.abs()).isLessThan(5e-3);
 
+      // Continuity across the |x| = 0.85 series -> Euler quadrature seam.
+      final f1SeamIn = appellF1Complex(
+        const Complex(0.5),
+        const Complex(0.5),
+        const Complex(0.5),
+        const Complex(1.5),
+        const Complex(0.812, -0.25),
+        y,
+      );
+      final f1SeamOut = appellF1Complex(
+        const Complex(0.5),
+        const Complex(0.5),
+        const Complex(0.5),
+        const Complex(1.5),
+        const Complex(0.813, -0.25),
+        y,
+      );
+      check((f1SeamOut - f1SeamIn).abs() / f1SeamIn.abs()).isLessThan(2e-3);
+
       // On the real branch cut [1, inf), Appell F1 avoids Euler log(0).
       final f1Cut = appellF1Complex(
         Complex.one,

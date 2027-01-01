@@ -1217,7 +1217,7 @@ Complex _appellF1EulerTanhSinh(
     final oneMinusT = 1.0 / (1.0 + exp2s);
     final expS = exp(s);
     final coshS = 0.5 * (expS + 1.0 / expS);
-    final weight = (0.5 * pi * coshU) / (coshS * coshS);
+    final weight = (0.25 * pi * coshU) / (coshS * coshS);
     final omxt = _normalizeZero(Complex.one - x * t);
     final omyt = _normalizeZero(Complex.one - y * t);
     final integrand =
