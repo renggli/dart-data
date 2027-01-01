@@ -1277,7 +1277,7 @@ autoSimplify: false
       () {
         final doc = NotebookDocument()
           ..loadFromMarkdown(
-            r'See [a & ~c^2](https://example.com/~user/a_b?x=1&y=2^3&q=50%20off#sec_1) and [braces](https://example.com/a{b}\c).',
+            r'See [a & ~c^2](https://example.com/~user/a_b?x=1&y=2^3&q=50%20off#sec_1), [braces](https://example.com/a{b}\c), and [doc](<https://example.com/my file.pdf>).',
           );
         final tex = NotebookExporter.toLatex(doc);
         check(tex).contains(
@@ -1285,6 +1285,7 @@ autoSimplify: false
         );
         check(tex)
             .contains(r'\href{https://example.com/a\%7Bb\%7D\%5Cc}{braces}');
+        check(tex).contains(r'\href{https://example.com/my\%20file.pdf}{doc}');
       },
     );
   });

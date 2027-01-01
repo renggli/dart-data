@@ -291,6 +291,7 @@ ${body.toString().trimRight()}
       r'\' => r'\%5C',
       '{' => r'\%7B',
       '}' => r'\%7D',
+      ' ' => r'\%20',
       '#' => r'\#',
       '%' => r'\%',
       final ch => ch,
@@ -310,4 +311,4 @@ ${body.toString().trimRight()}
   }
 }
 
-final RegExp _latexUrlEscapePattern = RegExp(r'[\\{}#%]');
+final RegExp _latexUrlEscapePattern = RegExp(r'[\\{} #%]');
