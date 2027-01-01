@@ -1653,11 +1653,39 @@ diff(sin(x), x)
     );
 
     test(
-      'root homepage and notebook HTML link only to notebook and consolidated presentations',
+      'root homepage and standalone notebook HTML link cleanly and own manifest',
       testOn: 'vm',
       () {
         check(Directory('web/distributions').existsSync()).isFalse;
         check(Directory('web/expressions').existsSync()).isFalse;
+        check(File('web/manifest.webmanifest').existsSync()).isFalse;
+
+        final manifestFile = File('web/notebook/manifest.webmanifest');
+        check(manifestFile.existsSync()).isTrue;
+        final manifest =
+            jsonDecode(manifestFile.readAsStringSync()) as Map<String, Object?>;
+        check(manifest['start_url']).equals('./');
+        check(manifest['scope']).equals('./');
+        check(manifest['display']).equals('standalone');
+        final icons = (manifest['icons']! as List).cast<Map<String, Object?>>();
+        check(icons).isNotEmpty;
+        var hasMaskable = false;
+        for (final icon in icons) {
+          final src = icon['src']! as String;
+          final purpose = (icon['purpose'] as String? ?? 'any').trim();
+          check(
+            purpose.contains(' '),
+            because: 'Do not combine any and maskable in a single icon entry',
+          ).isFalse;
+          if (purpose == 'maskable') {
+            hasMaskable = true;
+          }
+          check(
+            File('web/notebook/$src').existsSync(),
+            because: 'Manifest icon web/notebook/$src must exist',
+          ).isTrue;
+        }
+        check(hasMaskable).isTrue;
 
         final homeHtml = File('web/index.html').readAsStringSync();
         check(homeHtml).contains('href="notebook/"');
@@ -1665,14 +1693,29 @@ diff(sin(x), x)
             .contains('href="notebook/?open=notebooks/distributions.md"');
         check(homeHtml)
             .contains('href="notebook/?open=notebooks/expressions.md"');
+        check(homeHtml.contains('manifest.webmanifest')).isFalse;
+        check(homeHtml.contains('Example Application')).isFalse;
         check(homeHtml.contains('href="distributions/"')).isFalse;
         check(homeHtml.contains('href="expressions/"')).isFalse;
         check(homeHtml.contains('apps/distributions.md')).isFalse;
         check(homeHtml.contains('apps/expressions.md')).isFalse;
 
+        check(homeHtml).contains('<span class="app-brand">');
+        check(homeHtml.contains('href="./"')).isFalse;
+        check(homeHtml.contains('app-brand-link')).isFalse;
+        check(homeHtml.contains('app-brand-current')).isFalse;
+
         final nbHtml = File('web/notebook/index.html').readAsStringSync();
-        check(nbHtml).contains('href="../"');
-        check(nbHtml).contains('href="./"');
+        check(nbHtml.contains('Dart Data')).isFalse;
+        check(nbHtml.contains('href="../"')).isFalse;
+        check(nbHtml).contains('<span class="app-brand">');
+        check(nbHtml.contains('href="./"')).isFalse;
+        check(nbHtml.contains('app-brand-link')).isFalse;
+        check(nbHtml.contains('app-brand-current')).isFalse;
+        check(nbHtml).contains('href="manifest.webmanifest"');
+        check(nbHtml).contains('href="icon.svg"');
+        check(nbHtml).contains('id="nb-install-btn"');
+        check(nbHtml).contains("'appinstalled'");
         check(nbHtml).contains('class="nb-loading-state"');
         check(nbHtml.contains('../distributions/')).isFalse;
         check(nbHtml.contains('../expressions/')).isFalse;

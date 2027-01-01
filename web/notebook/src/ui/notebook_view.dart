@@ -25,6 +25,7 @@ final class NotebookView {
     this.client, {
     this.onFocusChanged,
     this.onLoadExample,
+    this.onInstallApp,
     bool initialLoading = false,
   }) : _loading = initialLoading {
     root = createDiv(className: 'nb-document');
@@ -38,9 +39,11 @@ final class NotebookView {
   final EngineClient client;
   final void Function()? onFocusChanged;
   final void Function(NotebookExample example)? onLoadExample;
+  final Future<void> Function()? onInstallApp;
   late final web.HTMLDivElement root;
 
   bool _loading;
+  bool _canInstall = false;
   List<NotebookExample> _examples = const [];
   String? _focusedUid;
   String? _mountedSignature;
@@ -95,6 +98,16 @@ final class NotebookView {
     _examples = examples;
     if (client.document.cells.isEmpty && !_loading) {
       render();
+    }
+  }
+
+  /// Controls whether the direct app-install button is shown on the start page.
+  void setCanInstall(bool canInstall) {
+    if (_canInstall == canInstall) return;
+    _canInstall = canInstall;
+    final installBtn = root.querySelector('.nb-empty-install-btn');
+    if (installBtn != null && installBtn.isA<web.HTMLElement>()) {
+      setHidden(installBtn as web.HTMLElement, !canInstall);
     }
   }
 
@@ -814,7 +827,46 @@ final class NotebookView {
       );
     }
 
+    box.append(_buildEmptyFooter());
     return box;
+  }
+
+  web.HTMLElement _buildEmptyFooter() {
+    final footer = createElement('footer', className: 'nb-empty-footer');
+
+    final attribution = createElement('p', className: 'nb-empty-footer-copy')
+      ..innerHTML =
+          'Built with <a href="../">Dart Data</a> · '
+                  'Copyright © <a href="https://www.lukas-renggli.ch" target="_blank" rel="noopener">Lukas Renggli</a> &amp; contributors · '
+                  '<a href="https://github.com/renggli/dart-data/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>'
+              .toJS;
+
+    final links = createDiv(className: 'nb-empty-footer-links');
+    final installBtn = createButton(
+      className: 'nb-empty-install-btn',
+      text: 'Install App',
+    );
+    setHidden(installBtn, !_canInstall);
+    installBtn.onclick = ((web.MouseEvent _) {
+      unawaited(onInstallApp?.call());
+    }).toJS;
+
+    final homeLink = createElement('a', text: 'Library Overview')
+      ..setAttribute('href', '../');
+    final sourceLink = createElement('a', text: 'GitHub')
+      ..setAttribute('href', 'https://github.com/renggli/dart-data')
+      ..setAttribute('target', '_blank')
+      ..setAttribute('rel', 'noopener');
+
+    links
+      ..append(installBtn)
+      ..append(homeLink)
+      ..append(sourceLink);
+
+    footer
+      ..append(attribution)
+      ..append(links);
+    return footer;
   }
 
   web.HTMLElement _buildNotebookGallerySection({

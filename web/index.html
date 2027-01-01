@@ -10,11 +10,10 @@
   </script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Dart Data — Scientific Computing, CAS &amp; Data Science</title>
-  <meta name="description" content="High-performance scientific computing, symbolic computer algebra, linear algebra, N-dimensional tensors, probability distributions, and columnar DataFrames for Dart.">
+  <title>Dart Data — Scientific Computing &amp; Symbolic Algebra</title>
+  <meta name="description" content="Scientific computing, symbolic computer algebra, linear algebra, N-dimensional tensors, probability distributions, and Apache Arrow DataFrames for Dart.">
   <meta name="theme-color" content="#121316">
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
-  <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="shared/style.css">
   <script src="shared/theme.js"></script>
   <style>
@@ -29,496 +28,402 @@
     .home-nav {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
     }
 
     .nav-link {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 12.5px;
-      font-weight: 600;
+      gap: 4px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
       color: var(--text-secondary);
       text-decoration: none;
-      background: var(--bg-secondary);
-      border: 1px solid var(--border-color);
       white-space: nowrap;
-      transition: color 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+      transition: color 0.14s ease, background-color 0.14s ease;
     }
 
     .nav-link:hover {
       color: var(--text-primary);
-      border-color: var(--border-hover);
       background: var(--bg-tertiary);
     }
 
-    .nav-link-accent {
+    .nav-link-primary {
       color: var(--accent-blue);
-      background: var(--accent-blue-tint);
-      border-color: color-mix(in srgb, var(--accent-blue) 30%, transparent);
+      font-weight: 600;
     }
 
-    .nav-link-accent:hover {
-      color: #fff;
-      background: var(--accent-blue);
-      border-color: var(--accent-blue);
+    .nav-link-primary:hover {
+      color: var(--accent-blue);
+      background: var(--accent-blue-tint);
     }
 
     .nav-link:focus-visible,
-    .hero-btn:focus-visible,
-    .demo-card:focus-visible,
-    .notebook-cta:focus-visible,
+    .action-primary:focus-visible,
+    .action-link:focus-visible,
+    .install-copy-btn:focus-visible,
+    .presentation-link:focus-visible,
     .home-footer a:focus-visible {
       outline: 2px solid var(--accent-blue);
       outline-offset: 2px;
     }
 
     .home-container {
-      max-width: 1200px;
+      max-width: 1040px;
       margin: 0 auto;
-      padding: 52px 32px 68px;
+      padding: 64px 32px 72px;
     }
 
-    /* Hero Section */
+    /* Hero */
     .hero {
-      text-align: center;
-      max-width: 820px;
-      margin: 0 auto 56px;
-    }
-
-    .hero-eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 4px 12px;
-      margin-bottom: 18px;
-      border-radius: 999px;
-      font-family: var(--font-mono);
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--text-secondary);
-      background: var(--bg-secondary);
-      border: 1px solid var(--border-color);
-    }
-
-    .hero-eyebrow code {
-      color: var(--accent-blue);
-      font-weight: 600;
+      max-width: 740px;
+      padding-bottom: 56px;
     }
 
     .hero h1 {
       font-family: var(--font-display);
-      font-size: clamp(1.85rem, 1.1rem + 3vw, 3.05rem);
+      font-size: clamp(2rem, 1.35rem + 2.6vw, 3rem);
       font-weight: 700;
-      letter-spacing: -0.025em;
-      line-height: 1.12;
-      text-wrap: balance;
-      background: linear-gradient(135deg, var(--text-primary) 22%, var(--accent-blue) 68%, var(--accent-purple) 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      margin-bottom: 16px;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      color: var(--text-primary);
+      margin-bottom: 18px;
     }
 
-    .hero p {
-      font-size: 1.02rem;
+    .hero-lead {
+      font-size: 1.05rem;
       color: var(--text-secondary);
-      line-height: 1.6;
-      text-wrap: balance;
-      margin-bottom: 26px;
+      line-height: 1.65;
+      margin-bottom: 28px;
     }
 
     .hero-actions {
       display: flex;
       align-items: center;
-      justify-content: center;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: 12px 20px;
     }
 
-    .hero-btn {
+    .action-primary {
       display: inline-flex;
       align-items: center;
       gap: 7px;
       padding: 10px 18px;
-      border-radius: 10px;
+      border-radius: 7px;
       font-size: 14px;
       font-weight: 600;
       text-decoration: none;
-      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
-    }
-
-    .hero-btn-primary {
-      background: var(--accent-blue);
+      background: #2563eb;
       color: #fff;
-      border: 1px solid transparent;
+      transition: background-color 0.14s ease;
     }
 
-    .hero-btn-primary:hover {
-      filter: brightness(0.94);
-      transform: translateY(-1px);
+    .action-primary:hover {
+      background: #1d4ed8;
     }
 
-    .hero-btn-secondary {
+    .install-snippet {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 10px 7px 12px;
+      border-radius: 7px;
       background: var(--bg-secondary);
-      color: var(--text-primary);
       border: 1px solid var(--border-color);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--text-primary);
     }
 
-    .hero-btn-secondary:hover {
+    .install-prompt {
+      color: var(--text-muted);
+      user-select: none;
+    }
+
+    .install-copy-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 56px;
+      padding: 3px 7px;
+      border: none;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: color 0.14s ease, background-color 0.14s ease;
+    }
+
+    .install-copy-btn:hover {
+      color: var(--text-primary);
       background: var(--bg-tertiary);
-      border-color: var(--border-hover);
     }
 
-    /* Section Headings */
+    .hero-links {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 18px;
+      margin-top: 22px;
+      font-size: 13.5px;
+    }
+
+    .action-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-weight: 500;
+      border-radius: 3px;
+      transition: color 0.14s ease;
+    }
+
+    .action-link:hover {
+      color: var(--text-primary);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .action-link-accent {
+      color: var(--accent-blue);
+      font-weight: 600;
+    }
+
+    .action-link-accent:hover {
+      color: var(--accent-blue);
+    }
+
+    /* Sections */
+    .home-section {
+      padding: 48px 0;
+      border-top: 1px solid var(--border-color);
+    }
+
     .section-header {
       display: flex;
       align-items: baseline;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 8px 16px;
-      margin-bottom: 18px;
+      gap: 8px 20px;
+      margin-bottom: 28px;
     }
 
     .section-heading {
       font-family: var(--font-display);
-      font-size: 20px;
-      font-weight: 700;
-      letter-spacing: -0.015em;
-      color: var(--text-primary);
-    }
-
-    .section-subtitle {
-      font-size: 13px;
-      color: var(--text-secondary);
-    }
-
-    .section-kicker {
-      font-family: var(--font-display);
-      font-size: 12px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.09em;
-      color: var(--text-muted);
-      margin-bottom: 14px;
-    }
-
-    /* Standalone Notebook Showcase */
-    .notebook-showcase {
-      margin-bottom: 56px;
-    }
-
-    .notebook-feature {
-      display: grid;
-      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-      gap: 28px;
-      align-items: center;
-      padding: 28px;
-      border-radius: 18px;
-      background: var(--bg-secondary);
-      border: 1px solid color-mix(in srgb, var(--accent-blue) 26%, var(--border-color));
-      margin-bottom: 24px;
-    }
-
-    .notebook-eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--accent-blue);
-      padding: 3px 10px;
-      border-radius: 999px;
-      background: var(--accent-blue-tint);
-      margin-bottom: 12px;
-    }
-
-    .notebook-title {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-family: var(--font-display);
-      font-size: 24px;
+      font-size: 21px;
       font-weight: 700;
       letter-spacing: -0.02em;
       color: var(--text-primary);
-      margin-bottom: 10px;
     }
 
-    .notebook-title svg {
-      color: var(--accent-blue);
-      flex-shrink: 0;
+    .section-note {
+      font-size: 13.5px;
+      color: var(--text-muted);
     }
 
-    .notebook-desc {
-      font-size: 14px;
+    /* Interactive Notebook Section (flat split, zero nested boxes) */
+    .notebook-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      gap: 32px 48px;
+      align-items: start;
+    }
+
+    .notebook-copy p {
+      font-size: 14.5px;
       color: var(--text-secondary);
-      line-height: 1.6;
+      line-height: 1.65;
       margin-bottom: 16px;
     }
 
-    .notebook-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 20px;
+    .notebook-copy p:last-of-type {
+      margin-bottom: 22px;
     }
 
-    .notebook-cta {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 9px 16px;
-      border-radius: 9px;
-      font-size: 13.5px;
-      font-weight: 600;
-      text-decoration: none;
-      color: #fff;
-      background: var(--accent-blue);
-      transition: filter 0.16s ease, transform 0.16s ease;
-    }
-
-    .notebook-cta:hover {
-      filter: brightness(0.94);
-      transform: translateY(-1px);
-    }
-
-    .notebook-preview {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      padding: 18px;
-      border-radius: 14px;
-      background: var(--bg-primary);
-      border: 1px solid var(--border-color);
-    }
-
-    .preview-cell {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      padding: 12px 14px;
-      border-radius: 10px;
-      background: var(--bg-secondary);
-      border: 1px solid var(--border-color);
-    }
-
-    .preview-code {
+    .notebook-copy code {
       font-family: var(--font-mono);
-      font-size: 12px;
-      color: var(--text-secondary);
-      overflow-x: auto;
-      white-space: nowrap;
+      font-size: 0.9em;
+      color: var(--text-primary);
     }
 
-    .preview-output {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 54px;
-      padding: 8px 10px;
-      border-radius: 8px;
-      background: var(--bg-primary);
-      border: 1px solid var(--border-color);
-      font-size: 1.02rem;
-      overflow-x: auto;
-    }
-
-    /* Direct Presentation Demos */
-    .demos-header {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 6px 14px;
-      margin-bottom: 14px;
-    }
-
-    .demos-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 20px;
-    }
-
-    .demo-card {
+    .notebook-excerpt {
+      border-left: 2px solid var(--border-hover);
+      padding-left: 22px;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
-      padding: 24px;
-      border-radius: 16px;
-      background: var(--bg-secondary);
-      border: 1px solid var(--border-color);
-      text-decoration: none;
-      color: var(--text-primary);
-      transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
     }
 
-    .demo-card:hover {
-      background: var(--bg-tertiary);
-      border-color: var(--accent-blue);
-      transform: translateY(-1px);
+    .excerpt-row {
+      padding: 14px 0;
     }
 
-    .demo-card-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+    .excerpt-row:first-child {
+      padding-top: 2px;
+    }
+
+    .excerpt-row:last-child {
+      padding-bottom: 2px;
+    }
+
+    .excerpt-row + .excerpt-row {
+      border-top: 1px solid var(--border-color);
+    }
+
+    .excerpt-code {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--text-secondary);
       margin-bottom: 12px;
+      overflow-x: auto;
+      white-space: nowrap;
     }
 
-    .demo-card-title {
+    .excerpt-math {
       display: flex;
       align-items: center;
-      gap: 10px;
-      font-family: var(--font-display);
-      font-size: 18px;
-      font-weight: 700;
-      letter-spacing: -0.01em;
+      font-size: 1.05rem;
+      overflow-x: auto;
+      padding: 2px 0;
     }
 
-    .demo-card-title svg {
-      color: var(--card-accent, var(--accent-blue));
-      flex-shrink: 0;
+    /* Direct Presentation Links (ruled columns, no nested boxes) */
+    .presentations-block {
+      margin-top: 40px;
+      padding-top: 32px;
+      border-top: 1px solid var(--border-color);
     }
 
-    .demo-card-launch {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
+    .presentations-label {
       font-size: 12px;
       font-weight: 600;
-      color: var(--text-secondary);
-      background: var(--bg-primary);
-      border: 1px solid var(--border-color);
-      padding: 4px 10px;
-      border-radius: 999px;
-      white-space: nowrap;
-      transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
-    }
-
-    .demo-card:hover .demo-card-launch {
-      color: #fff;
-      background: var(--card-accent, var(--accent-blue));
-      border-color: transparent;
-    }
-
-    .demo-card-desc {
-      font-size: 13px;
-      color: var(--text-secondary);
-      line-height: 1.55;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
       margin-bottom: 18px;
     }
 
-    .demo-card-math {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 76px;
-      padding: 12px 14px;
-      border-radius: 10px;
-      background: var(--bg-primary);
-      border: 1px solid var(--border-color);
-      font-size: 1.05rem;
-      overflow-x: auto;
-    }
-
-    /* Library Subsystems Grid */
-    .capabilities-grid {
+    .presentations-list {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 20px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 28px 44px;
     }
 
-    .cap-card {
+    .presentation-link {
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: 22px 20px;
-      border-radius: 14px;
-      background: var(--bg-secondary);
-      border: 1px solid var(--border-color);
-    }
-
-    .cap-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-
-    .cap-title {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-family: var(--font-display);
-      font-size: 15px;
-      font-weight: 600;
+      gap: 16px;
+      padding: 4px 0;
+      text-decoration: none;
       color: var(--text-primary);
-    }
-
-    .cap-title::before {
-      content: '';
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--cap-accent, var(--accent-blue));
-      flex-shrink: 0;
-    }
-
-    .cap-desc {
-      font-size: 12.5px;
-      color: var(--text-secondary);
-      line-height: 1.5;
-      margin-bottom: 12px;
-    }
-
-    .cap-tag {
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      font-weight: 600;
-      color: var(--cap-accent, var(--accent-blue));
-      padding: 2px 7px;
       border-radius: 4px;
-      background: var(--cap-tint, var(--accent-blue-tint));
-      white-space: nowrap;
     }
 
-    .cap-tags-row {
+    .presentation-title {
       display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 14px;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      font-family: var(--font-display);
+      font-size: 16.5px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      margin-bottom: 8px;
+      color: var(--text-primary);
+      transition: color 0.14s ease;
     }
 
-    .cap-pill {
-      font-size: 11px;
+    .presentation-arrow {
+      color: var(--text-muted);
+      font-weight: 500;
+      transition: color 0.14s ease, transform 0.14s ease;
+    }
+
+    .presentation-link:hover .presentation-title {
+      color: var(--accent-blue);
+    }
+
+    .presentation-link:hover .presentation-arrow {
+      color: var(--accent-blue);
+      transform: translateX(3px);
+    }
+
+    .presentation-desc {
+      font-size: 13.5px;
       color: var(--text-secondary);
-      padding: 2px 8px;
-      border-radius: 6px;
-      background: var(--bg-primary);
-      border: 1px solid var(--border-color);
+      line-height: 1.6;
     }
 
-    .cap-formula {
+    .presentation-math {
       display: flex;
       align-items: center;
-      justify-content: center;
-      min-height: 72px;
-      padding: 12px;
-      border-radius: 10px;
-      background: var(--bg-primary);
-      border: 1px solid var(--border-color);
-      font-size: 1.05rem;
+      padding-top: 8px;
+      font-size: 1rem;
+      color: var(--text-primary);
       overflow-x: auto;
     }
 
+    /* Subsystems Specification Index (editorial ruled list, zero cards) */
+    .subsystem-list {
+      list-style: none;
+      border-top: 1px solid var(--border-color);
+    }
+
+    .subsystem-row {
+      display: grid;
+      grid-template-columns: minmax(195px, 1.05fr) minmax(250px, 1.5fr) minmax(220px, 1.15fr);
+      gap: 12px 32px;
+      align-items: center;
+      padding: 24px 0;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .subsystem-name {
+      font-family: var(--font-display);
+      font-size: 15.5px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+      margin-bottom: 5px;
+    }
+
+    .subsystem-import {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .subsystem-desc {
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    .subsystem-math {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      font-size: 1rem;
+      color: var(--text-primary);
+      overflow-x: auto;
+    }
+
+    /* Footer */
+    .notebook-copy,
+    .notebook-excerpt,
+    .presentation-link,
+    .subsystem-row > * {
+      min-width: 0;
+    }
+
     .home-footer {
-      max-width: 1200px;
+      max-width: 1040px;
       margin: 0 auto;
       padding: 28px 32px 48px;
       border-top: 1px solid var(--border-color);
@@ -535,28 +440,49 @@
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 16px;
+      gap: 18px;
     }
 
     .home-footer a {
       color: var(--text-secondary);
       text-decoration: none;
-      transition: color 0.15s ease;
+      transition: color 0.14s ease;
     }
 
     .home-footer a:hover {
       color: var(--text-primary);
+      text-decoration: underline;
+      text-underline-offset: 3px;
     }
 
-    @media (max-width: 980px) {
-      .notebook-feature,
-      .demos-grid,
-      .capabilities-grid {
+    @media (max-width: 860px) {
+      .home-container {
+        padding: 44px 20px 56px;
+      }
+
+      .notebook-split,
+      .presentations-list {
         grid-template-columns: 1fr;
       }
-      .home-container {
-        padding: 36px 20px 52px;
+
+      .notebook-excerpt {
+        border-left: none;
+        border-top: 1px solid var(--border-color);
+        padding-left: 0;
+        padding-top: 16px;
       }
+
+      .subsystem-row {
+        grid-template-columns: 1fr;
+        gap: 10px;
+        padding: 20px 0;
+      }
+
+      .subsystem-math {
+        justify-content: flex-start;
+        padding-top: 4px;
+      }
+
       .home-footer {
         padding: 24px 20px 36px;
         flex-direction: column;
@@ -569,22 +495,20 @@
         padding: 0 10px;
         gap: 6px;
       }
+
       .nav-link {
-        padding: 5px 9px;
-        font-size: 11.5px;
+        padding: 5px 7px;
+        font-size: 12px;
       }
-      .notebook-feature {
-        padding: 20px;
-      }
-      .demo-card {
-        padding: 20px;
+
+      .install-snippet {
+        max-width: 100%;
+        font-size: 12px;
       }
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .hero-btn:hover,
-      .notebook-cta:hover,
-      .demo-card:hover {
+      .presentation-link:hover .presentation-arrow {
         transform: none;
       }
     }
@@ -594,19 +518,19 @@
 
   <header class="app-header">
     <div class="app-header-left">
-      <a href="./" class="app-brand-link" aria-current="page">
+      <span class="app-brand">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M8 2l5 3v6l-5 3-5-3V5z"/><path d="M8 8l5-3M8 8v6M8 8L3 5"/>
         </svg>
         <span>Dart Data</span>
-      </a>
+      </span>
     </div>
 
     <div class="app-header-right">
       <nav class="home-nav" aria-label="Primary">
-        <a href="notebook/" class="nav-link nav-link-accent">Notebook</a>
-        <a href="https://pub.dev/packages/data" class="nav-link" target="_blank" rel="noopener">pub.dev ↗</a>
-        <a href="https://github.com/renggli/dart-data" class="nav-link" target="_blank" rel="noopener">GitHub ↗</a>
+        <a href="notebook/" class="nav-link nav-link-primary">Notebook</a>
+        <a href="https://pub.dev/packages/data" class="nav-link" target="_blank" rel="noopener">pub.dev</a>
+        <a href="https://github.com/renggli/dart-data" class="nav-link" target="_blank" rel="noopener">GitHub</a>
       </nav>
       <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle theme"></button>
     </div>
@@ -614,54 +538,42 @@
 
   <main class="home-container">
     <section class="hero">
-      <div class="hero-eyebrow">
-        <span>Dart &amp; Flutter package</span>
-        <span aria-hidden="true">·</span>
-        <code>dart pub add data</code>
-      </div>
-      <h1>Scientific Computing &amp; Symbolic Algebra for Dart</h1>
-      <p>Exact computer algebra, strided N-dimensional tensors, native BLAS/LAPACK/FFT acceleration, linear algebra, probability distributions, numerical solvers, and Apache Arrow DataFrames.</p>
+      <h1>Scientific computing and symbolic algebra for Dart</h1>
+      <p class="hero-lead">Exact computer algebra, strided N-dimensional tensors, native BLAS/LAPACK/FFT acceleration, linear algebra, probability distributions, numerical solvers, and Apache Arrow DataFrames across Dart VM, Flutter, and Web.</p>
       <div class="hero-actions">
-        <a href="notebook/" class="hero-btn hero-btn-primary">Launch Notebook <span aria-hidden="true">→</span></a>
-        <a href="https://pub.dev/packages/data" class="hero-btn hero-btn-secondary" target="_blank" rel="noopener">pub.dev <span aria-hidden="true">↗</span></a>
-        <a href="https://pub.dev/documentation/data/latest/" class="hero-btn hero-btn-secondary" target="_blank" rel="noopener">API Docs <span aria-hidden="true">↗</span></a>
-        <a href="https://github.com/renggli/dart-data" class="hero-btn hero-btn-secondary" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
+        <a href="notebook/" class="action-primary">Open Notebook <span aria-hidden="true">→</span></a>
+        <span class="install-snippet">
+          <span class="install-prompt" aria-hidden="true">$</span>
+          <code id="install-cmd">dart pub add data</code>
+          <button type="button" class="install-copy-btn" id="install-copy-btn" aria-label="Copy install command" aria-live="polite">Copy</button>
+        </span>
+      </div>
+      <div class="hero-links">
+        <a href="https://pub.dev/packages/data" class="action-link" target="_blank" rel="noopener">pub.dev <span aria-hidden="true">↗</span></a>
+        <a href="https://pub.dev/documentation/data/latest/" class="action-link" target="_blank" rel="noopener">API Documentation <span aria-hidden="true">↗</span></a>
+        <a href="https://github.com/renggli/dart-data" class="action-link" target="_blank" rel="noopener">Source on GitHub <span aria-hidden="true">↗</span></a>
       </div>
     </section>
 
-    <section class="notebook-showcase" aria-labelledby="example-app-heading">
+    <section class="home-section" aria-labelledby="notebook-heading">
       <div class="section-header">
-        <h2 id="example-app-heading" class="section-heading">Example Application</h2>
-        <span class="section-subtitle">Runs 100% client-side in your browser using Web Workers and WebGL</span>
+        <h2 id="notebook-heading" class="section-heading">Symbolic Notebook</h2>
+        <span class="section-note">Runs entirely client-side in Web Workers and WebGL</span>
       </div>
 
-      <div class="notebook-feature">
-        <div>
-          <span class="notebook-eyebrow">Standalone Web App</span>
-          <h3 class="notebook-title">
-            <svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="2.5" y="2" width="11" height="12" rx="1.5"/>
-              <path d="M5.5 5.5h5M5.5 8.5h5M5.5 11.5h3"/>
-            </svg>
-            Symbolic Mathematics Notebook
-          </h3>
-          <p class="notebook-desc">An interactive, reactive Markdown and symbolic mathematics notebook built directly on <code>package:data</code>. Author prose with live interpolated values, native MathML output, 2D/3D/complex WebGL plots, sliders and dropdown controls, and export to Markdown, HTML, or LaTeX.</p>
-          <div class="notebook-pills">
-            <span class="cap-pill">Live MathML</span>
-            <span class="cap-pill">2D / 3D / Complex Plots</span>
-            <span class="cap-pill">Reactive Controls</span>
-            <span class="cap-pill">Presentation Mode</span>
-            <span class="cap-pill">29 Curated Notebooks</span>
-          </div>
-          <a href="notebook/" class="notebook-cta">Open Notebook <span aria-hidden="true">→</span></a>
+      <div class="notebook-split">
+        <div class="notebook-copy">
+          <p>An interactive, standalone Markdown and symbolic mathematics environment built on <code>package:data</code>. Combine prose with live interpolated expressions, native MathML typesetting, interactive 2D/3D/complex plots, and reactive slider and menu controls.</p>
+          <p>Includes 29 curated notebooks, a distraction-free presentation mode, offline browser persistence, and one-click export to Markdown, standalone HTML, or compilable LaTeX.</p>
+          <a href="notebook/" class="action-link action-link-accent">Launch Symbolic Notebook <span aria-hidden="true">→</span></a>
         </div>
 
-        <div class="notebook-preview" aria-label="Symbolic Notebook math preview">
-          <div class="preview-cell">
-            <div class="preview-code">
+        <div class="notebook-excerpt" aria-label="Symbolic Notebook math preview">
+          <div class="excerpt-row">
+            <div class="excerpt-code">
               <span class="tok-command">sum</span>(<span class="tok-variable">k</span><span class="tok-operator">^</span><span class="tok-number">2</span>, <span class="tok-variable">k</span>, <span class="tok-number">1</span><span class="tok-operator">..</span><span class="tok-variable">n</span>)
             </div>
-            <div class="preview-output">
+            <div class="excerpt-math">
               <math display="block">
                 <munderover><mo movablelimits="false">∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover>
                 <msup><mi>k</mi><mn>2</mn></msup>
@@ -678,11 +590,11 @@
             </div>
           </div>
 
-          <div class="preview-cell">
-            <div class="preview-code">
+          <div class="excerpt-row">
+            <div class="excerpt-code">
               <span class="tok-command">integrate</span>(<span class="tok-math-func">exp</span>(<span class="tok-operator">-</span><span class="tok-variable">x</span><span class="tok-operator">^</span><span class="tok-number">2</span>), <span class="tok-variable">x</span>, <span class="tok-number">0</span><span class="tok-operator">..</span><span class="tok-constant">infinity</span>)
             </div>
-            <div class="preview-output">
+            <div class="excerpt-math">
               <math display="block">
                 <msubsup><mo>∫</mo><mn>0</mn><mi>∞</mi></msubsup>
                 <msup><mi>e</mi><mrow><mo>−</mo><msup><mi>x</mi><mn>2</mn></msup></mrow></msup>
@@ -695,101 +607,79 @@
         </div>
       </div>
 
-      <div class="demos-header">
-        <div class="section-kicker" style="margin-bottom: 0;">Interactive Presentation Demos</div>
-        <span class="section-subtitle">Direct links into presentation-mode notebooks with live controls</span>
-      </div>
-
-      <div class="demos-grid">
-        <a href="notebook/?open=notebooks/distributions.md" class="demo-card" style="--card-accent: var(--accent-blue);">
-          <div>
-            <div class="demo-card-top">
-              <div class="demo-card-title">
-                <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M1.5 13C4 13 5 3.5 8 3.5S12 13 14.5 13"/>
-                </svg>
-                Probability Distributions Explorer
-              </div>
-              <span class="demo-card-launch">Open Demo <span aria-hidden="true">→</span></span>
+      <div class="presentations-block">
+        <div class="presentations-label">Interactive Presentations</div>
+        <div class="presentations-list">
+          <a href="notebook/?open=notebooks/distributions.md" class="presentation-link">
+            <div>
+              <h3 class="presentation-title">
+                <span>Probability Distributions Explorer</span>
+                <span class="presentation-arrow" aria-hidden="true">→</span>
+              </h3>
+              <p class="presentation-desc">Inspect all 30 continuous, discrete, and multivariate probability distributions with live PDF/CDF curves, 2D heatmaps, 3D density surfaces, quantile calculators, sampling, and MLE fitting.</p>
             </div>
-            <p class="demo-card-desc">Explore all 30 continuous, discrete, and multivariate probability distributions with interactive PDF/CDF curves, 2D heatmaps, 3D density surfaces, point and quantile calculators, sampling, and MLE fitting.</p>
-          </div>
-          <div class="demo-card-math">
-            <math display="block">
-              <mrow><mi>f</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo></mrow>
-              <mo>=</mo>
-              <mfrac>
+            <div class="presentation-math">
+              <math display="block">
+                <mrow><mi>f</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo></mrow>
+                <mo>=</mo>
+                <mfrac>
+                  <mn>1</mn>
+                  <mrow><mi>σ</mi><msqrt><mrow><mn>2</mn><mi>π</mi></mrow></msqrt></mrow>
+                </mfrac>
+                <msup>
+                  <mi>e</mi>
+                  <mrow>
+                    <mo>−</mo><mfrac><mn>1</mn><mn>2</mfrac>
+                    <msup>
+                      <mrow><mo>(</mo><mfrac><mrow><mi>x</mi><mo>−</mo><mi>μ</mi></mrow><mi>σ</mi></mfrac><mo>)</mo></mrow>
+                      <mn>2</mn>
+                    </msup>
+                  </mrow>
+                </msup>
+              </math>
+            </div>
+          </a>
+
+          <a href="notebook/?open=notebooks/expressions.md" class="presentation-link">
+            <div>
+              <h3 class="presentation-title">
+                <span>Symbolic Expression Inspector</span>
+                <span class="presentation-arrow" aria-hidden="true">→</span>
+              </h3>
+              <p class="presentation-desc">Experiment with algebraic rewriting, factorization, partial fractions, domain assumptions, derivatives, integrals, Laplace and Fourier transforms, Taylor/Puiseux series, limits, roots, and bytecode VM output.</p>
+            </div>
+            <div class="presentation-math">
+              <math display="block">
+                <munder><mo movablelimits="false">lim</mo><mrow><mi>x</mi><mo>→</mo><mn>0</mn></mrow></munder>
+                <mfrac><mrow><mi>sin</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo></mrow><mi>x</mi></mfrac>
+                <mo>=</mo>
                 <mn>1</mn>
-                <mrow><mi>σ</mi><msqrt><mrow><mn>2</mn><mi>π</mi></mrow></msqrt></mrow>
-              </mfrac>
-              <msup>
-                <mi>e</mi>
-                <mrow>
-                  <mo>−</mo><mfrac><mn>1</mn><mn>2</mn></mfrac>
-                  <msup>
-                    <mrow><mo>(</mo><mfrac><mrow><mi>x</mi><mo>−</mo><mi>μ</mi></mrow><mi>σ</mi></mfrac><mo>)</mo></mrow>
-                    <mn>2</mn>
-                  </msup>
-                </mrow>
-              </msup>
-            </math>
-          </div>
-        </a>
-
-        <a href="notebook/?open=notebooks/expressions.md" class="demo-card" style="--card-accent: var(--accent-purple);">
-          <div>
-            <div class="demo-card-top">
-              <div class="demo-card-title">
-                <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12.5 3.5H4l4.5 4.5L4 12.5h8.5"/>
-                </svg>
-                Symbolic Expression Inspector
-              </div>
-              <span class="demo-card-launch">Open Demo <span aria-hidden="true">→</span></span>
+                <mspace width="1.2em"></mspace>
+                <mfrac><mi mathvariant="normal">d</mi><mrow><mi mathvariant="normal">d</mi><mi>x</mi></mrow></mfrac>
+                <mrow><mo stretchy="false">(</mo><msup><mi>x</mi><mi>x</mi></msup><mo stretchy="false">)</mo></mrow>
+                <mo>=</mo>
+                <msup><mi>x</mi><mi>x</mi></msup><mrow><mo stretchy="false">(</mo><mn>1</mn><mo>+</mo><mi>ln</mi><mi>x</mi><mo stretchy="false">)</mo></mrow>
+              </math>
             </div>
-            <p class="demo-card-desc">Inspect algebraic rewriting, factorization, partial fractions, domain assumptions, derivatives and integrals, Laplace and Fourier transforms, Taylor/Puiseux series, limits, roots, multivariable calculus, and bytecode VM output.</p>
-          </div>
-          <div class="demo-card-math">
-            <math display="block">
-              <munder><mo movablelimits="false">lim</mo><mrow><mi>x</mi><mo>→</mo><mn>0</mn></mrow></munder>
-              <mfrac><mrow><mi>sin</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo></mrow><mi>x</mi></mfrac>
-              <mo>=</mo>
-              <mn>1</mn>
-              <mspace width="1.2em"></mspace>
-              <mfrac><mi mathvariant="normal">d</mi><mrow><mi mathvariant="normal">d</mi><mi>x</mi></mrow></mfrac>
-              <mrow><mo stretchy="false">(</mo><msup><mi>x</mi><mi>x</mi></msup><mo stretchy="false">)</mo></mrow>
-              <mo>=</mo>
-              <msup><mi>x</mi><mi>x</mi></msup><mrow><mo stretchy="false">(</mo><mn>1</mn><mo>+</mo><mi>ln</mi><mi>x</mi><mo stretchy="false">)</mo></mrow>
-            </math>
-          </div>
-        </a>
+          </a>
+        </div>
       </div>
     </section>
 
-    <section aria-labelledby="subsystems-heading">
+    <section class="home-section" aria-labelledby="subsystems-heading">
       <div class="section-header">
         <h2 id="subsystems-heading" class="section-heading">Library Subsystems</h2>
-        <span class="section-subtitle">Modular targeted imports from <code>package:data</code> for VM, Flutter, and Web</span>
+        <span class="section-note">Targeted modular imports with pure-Dart fallbacks across all platforms</span>
       </div>
 
-      <div class="capabilities-grid">
-        <div class="cap-card" style="--cap-accent: var(--accent-purple); --cap-tint: var(--accent-purple-tint);">
+      <ul class="subsystem-list">
+        <li class="subsystem-row">
           <div>
-            <div class="cap-header">
-              <span class="cap-title">Symbolic Algebra &amp; Calculus</span>
-              <span class="cap-tag">symbolic.dart</span>
-            </div>
-            <p class="cap-desc">Exact computer algebra, domain assumptions, analytical calculus, symbolic ODEs, Gröbner bases, and bytecode compilation.</p>
-            <div class="cap-tags-row">
-              <span class="cap-pill">Exact Rationals</span>
-              <span class="cap-pill">Differentiation</span>
-              <span class="cap-pill">Risch &amp; RootSum</span>
-              <span class="cap-pill">Symbolic ODEs</span>
-              <span class="cap-pill">Gröbner Bases</span>
-              <span class="cap-pill">Bytecode VM</span>
-            </div>
+            <h3 class="subsystem-name">Symbolic Algebra &amp; Calculus</h3>
+            <div class="subsystem-import">package:data/symbolic.dart</div>
           </div>
-          <div class="cap-formula">
+          <p class="subsystem-desc">Exact rational and complex arithmetic, domain assumptions, differentiation, Risch and RootSum integration, symbolic ODEs, Gröbner bases, and a compiled bytecode VM.</p>
+          <div class="subsystem-math">
             <math display="block">
               <mrow><mi>f</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo></mrow>
               <mo>=</mo>
@@ -804,48 +694,30 @@
               <msup><mrow><mo stretchy="false">(</mo><mi>x</mi><mo>−</mo><mi>a</mi><mo stretchy="false">)</mo></mrow><mi>n</mi></msup>
             </math>
           </div>
-        </div>
+        </li>
 
-        <div class="cap-card" style="--cap-accent: var(--accent-blue); --cap-tint: var(--accent-blue-tint);">
+        <li class="subsystem-row">
           <div>
-            <div class="cap-header">
-              <span class="cap-title">Linear Algebra &amp; Solvers</span>
-              <span class="cap-tag">linear.dart</span>
-            </div>
-            <p class="cap-desc">Vectors, matrices, full decompositions (LU, QR, Cholesky, SVD, Eigenvalue), matrix functions, sparse direct solvers, and iterative Krylov methods.</p>
-            <div class="cap-tags-row">
-              <span class="cap-pill">LU / QR / Cholesky</span>
-              <span class="cap-pill">SVD &amp; Eigenvalues</span>
-              <span class="cap-pill">Sparse LU / Chol</span>
-              <span class="cap-pill">GMRES / BiCGSTAB</span>
-              <span class="cap-pill">expm / sqrtm / logm</span>
-            </div>
+            <h3 class="subsystem-name">Linear Algebra &amp; Solvers</h3>
+            <div class="subsystem-import">package:data/linear.dart</div>
           </div>
-          <div class="cap-formula">
+          <p class="subsystem-desc">Dense and sparse vectors and matrices, LU/QR/Cholesky/SVD/eigenvalue decompositions, matrix exponentials and logarithms, sparse direct solvers, and GMRES/BiCGSTAB Krylov methods.</p>
+          <div class="subsystem-math">
             <math display="block">
               <mi>A</mi><mo>=</mo><mi>U</mi><mi>Σ</mi><msup><mi>V</mi><mi mathvariant="normal">T</mi></msup>
               <mspace width="1.2em"></mspace>
               <mi>A</mi><mi>v</mi><mo>=</mo><mi>λ</mi><mi>v</mi>
             </math>
           </div>
-        </div>
+        </li>
 
-        <div class="cap-card" style="--cap-accent: var(--accent-cyan); --cap-tint: var(--accent-cyan-tint);">
+        <li class="subsystem-row">
           <div>
-            <div class="cap-header">
-              <span class="cap-title">N-Dimensional Tensors</span>
-              <span class="cap-tag">tensor.dart</span>
-            </div>
-            <p class="cap-desc">Strided N-dimensional arrays, zero-copy views, broadcasting, unboxed Float64Tensor vForce/BLAS kernels, einsum, and linear bridges.</p>
-            <div class="cap-tags-row">
-              <span class="cap-pill">Zero-Copy Strides</span>
-              <span class="cap-pill">Broadcasting</span>
-              <span class="cap-pill">Einsum</span>
-              <span class="cap-pill">BLAS / vForce FFI</span>
-              <span class="cap-pill">Matrix/Vector Views</span>
-            </div>
+            <h3 class="subsystem-name">N-Dimensional Tensors</h3>
+            <div class="subsystem-import">package:data/tensor.dart</div>
           </div>
-          <div class="cap-formula">
+          <p class="subsystem-desc">Strided N-dimensional arrays with zero-copy slicing and broadcasting, Einstein summation, unboxed Float64Tensor BLAS/vForce FFI kernels, and matrix/vector view bridges.</p>
+          <div class="subsystem-math">
             <math display="block">
               <msub><mi>C</mi><mrow><mi>i</mi><mi>k</mi></mrow></msub>
               <mo>=</mo>
@@ -854,82 +726,52 @@
               <msub><mi>B</mi><mrow><mi>j</mi><mi>k</mi></mrow></msub>
             </math>
           </div>
-        </div>
+        </li>
 
-        <div class="cap-card" style="--cap-accent: var(--accent-amber); --cap-tint: var(--accent-amber-tint);">
+        <li class="subsystem-row">
           <div>
-            <div class="cap-header">
-              <span class="cap-title">Numerical Analysis &amp; ODEs</span>
-              <span class="cap-tag">numeric.dart</span>
-            </div>
-            <p class="cap-desc">Adaptive quadrature, stiff/non-stiff ODEs (RK45, BDF2, Radau5), L-BFGS-B optimization, linear programming, and STFT/DCT/FFT.</p>
-            <div class="cap-tags-row">
-              <span class="cap-pill">Gauss–Kronrod</span>
-              <span class="cap-pill">RK45 / Radau5</span>
-              <span class="cap-pill">L-BFGS-B &amp; Simplex</span>
-              <span class="cap-pill">Levenberg–Marquardt</span>
-              <span class="cap-pill">FFT / DCT / STFT</span>
-            </div>
+            <h3 class="subsystem-name">Numerical Analysis &amp; ODEs</h3>
+            <div class="subsystem-import">package:data/numeric.dart</div>
           </div>
-          <div class="cap-formula">
+          <p class="subsystem-desc">Adaptive Gauss–Kronrod quadrature, stiff and non-stiff ODE solvers (RK45, BDF2, Radau5), L-BFGS-B and revised simplex optimization, Levenberg–Marquardt curve fitting, and FFT/DCT/STFT.</p>
+          <div class="subsystem-math">
             <math display="block">
               <mfrac><mrow><mi mathvariant="normal">d</mi><mi>y</mi></mrow><mrow><mi mathvariant="normal">d</mi><mi>t</mi></mrow></mfrac>
               <mo>=</mo>
               <mrow><mi>f</mi><mo stretchy="false">(</mo><mi>t</mi><mo>,</mo><mi>y</mi><mo stretchy="false">)</mo></mrow>
-              <mspace width="1.2em"></mspace>
+              <mspace width="1.1em"></mspace>
               <msub><mi>X</mi><mi>k</mi></msub><mo>=</mo>
               <munderover><mo movablelimits="false">∑</mo><mrow><mi>n</mi><mo>=</mo><mn>0</mn></mrow><mrow><mi>N</mi><mo>−</mo><mn>1</mn></mrow></munderover>
               <msub><mi>x</mi><mi>n</mi></msub>
-              <msup><mi>e</mi><mrow><mo>−</mo><mfrac><mrow><mn>2</mn><mi>π</mi><mi>i</mi><mi>k</mi><mi>n</mi></mrow><mi>N</mi></mfrac></mrow></msup>
+              <msup><mi>e</mi><mrow><mo>−</mo><mn>2</mn><mi>π</mi><mi>i</mi><mi>k</mi><mi>n</mi><mo>/</mo><mi>N</mi></mrow></msup>
             </math>
           </div>
-        </div>
+        </li>
 
-        <div class="cap-card" style="--cap-accent: var(--accent-indigo); --cap-tint: var(--accent-indigo-tint);">
+        <li class="subsystem-row">
           <div>
-            <div class="cap-header">
-              <span class="cap-title">Special Functions &amp; Polynomials</span>
-              <span class="cap-tag">special.dart</span>
-            </div>
-            <p class="cap-desc">High-precision special functions over real &amp; complex domains (Γ, Bessel, Elliptic, Appell F₁, Lambert W), Padé approximants, and Chebyshev series.</p>
-            <div class="cap-tags-row">
-              <span class="cap-pill">Gamma &amp; Beta</span>
-              <span class="cap-pill">Erf &amp; Lambert W</span>
-              <span class="cap-pill">Bessel &amp; Elliptic</span>
-              <span class="cap-pill">ChebyshevSeries</span>
-              <span class="cap-pill">Padé &amp; Roots</span>
-            </div>
+            <h3 class="subsystem-name">Special Functions &amp; Polynomials</h3>
+            <div class="subsystem-import">package:data/special.dart</div>
           </div>
-          <div class="cap-formula">
+          <p class="subsystem-desc">Real and complex Gamma, Beta, error, Bessel, elliptic, Appell F₁, and Lambert W functions alongside sparse polynomials, Chebyshev series, Padé approximants, and balanced companion roots.</p>
+          <div class="subsystem-math">
             <math display="block">
               <mrow><mi>Γ</mi><mo stretchy="false">(</mo><mi>z</mi><mo stretchy="false">)</mo></mrow><mo>=</mo>
               <msubsup><mo>∫</mo><mn>0</mn><mi>∞</mi></msubsup>
               <msup><mi>t</mi><mrow><mi>z</mi><mo>−</mo><mn>1</mn></mrow></msup>
               <msup><mi>e</mi><mrow><mo>−</mo><mi>t</mi></mrow></msup>
               <mspace width="0.16em"></mspace><mi mathvariant="normal">d</mi><mi>t</mi>
-              <mspace width="1em"></mspace>
-              <mrow><mi>W</mi><mo stretchy="false">(</mo><mi>z</mi><mo stretchy="false">)</mo></mrow>
-              <msup><mi>e</mi><mrow><mi>W</mi><mo stretchy="false">(</mo><mi>z</mi><mo stretchy="false">)</mo></mrow></msup><mo>=</mo><mi>z</mi>
             </math>
           </div>
-        </div>
+        </li>
 
-        <div class="cap-card" style="--cap-accent: var(--accent-emerald); --cap-tint: var(--accent-emerald-tint);">
+        <li class="subsystem-row">
           <div>
-            <div class="cap-header">
-              <span class="cap-title">DataFrames &amp; Statistics</span>
-              <span class="cap-tag">dataframe.dart</span>
-            </div>
-            <p class="cap-desc">Columnar Apache Arrow tables, relational joins, OLS/GLM/Ridge/Lasso regression, KDE, 30 distributions, and hypothesis tests.</p>
-            <div class="cap-tags-row">
-              <span class="cap-pill">Columnar Tables</span>
-              <span class="cap-pill">Arrow IPC &amp; C Data</span>
-              <span class="cap-pill">OLS / GLM / Lasso</span>
-              <span class="cap-pill">KDE &amp; ACF / PACF</span>
-              <span class="cap-pill">Bootstrap &amp; Tests</span>
-            </div>
+            <h3 class="subsystem-name">DataFrames &amp; Statistics</h3>
+            <div class="subsystem-import">package:data/dataframe.dart</div>
           </div>
-          <div class="cap-formula">
+          <p class="subsystem-desc">Columnar Apache Arrow tables with IPC and C Data interoperability, relational joins, OLS/GLM/Ridge/Lasso regression, kernel density estimation, ACF/PACF, 30 distributions, and hypothesis tests.</p>
+          <div class="subsystem-math">
             <math display="block">
               <mrow><msub><mover><mi>f</mi><mo stretchy="false">^</mo></mover><mi>h</mi></msub><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo></mrow><mo>=</mo>
               <mfrac><mn>1</mn><mrow><mi>n</mi><mi>h</mi></mrow></mfrac>
@@ -937,14 +779,14 @@
               <mi>K</mi><mrow><mo>(</mo><mfrac><mrow><mi>x</mi><mo>−</mo><msub><mi>x</mi><mi>i</mi></msub></mrow><mi>h</mi></mfrac><mo>)</mo></mrow>
             </math>
           </div>
-        </div>
-      </div>
+        </li>
+      </ul>
     </section>
   </main>
 
   <footer class="home-footer">
     <div>
-      Open-source software released under the <a href="https://github.com/renggli/dart-data/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a> · Copyright © <a href="https://www.lukas-renggli.ch" target="_blank" rel="noopener">Lukas Renggli</a> &amp; contributors.
+      Open-source software under the <a href="https://github.com/renggli/dart-data/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a> · Copyright © <a href="https://www.lukas-renggli.ch" target="_blank" rel="noopener">Lukas Renggli</a> &amp; contributors.
     </div>
     <div class="home-footer-links">
       <a href="notebook/">Notebook</a>
@@ -955,5 +797,35 @@
     </div>
   </footer>
 
+  <script>
+    (() => {
+      const copyBtn = document.getElementById('install-copy-btn');
+      const cmd = document.getElementById('install-cmd');
+      if (!copyBtn || !cmd) return;
+      if (!navigator.clipboard) {
+        copyBtn.hidden = true;
+        return;
+      }
+      let timer;
+      copyBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(cmd.textContent.trim());
+          copyBtn.textContent = 'Copied';
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            copyBtn.textContent = 'Copy';
+          }, 1600);
+        } catch (err) {
+          const range = document.createRange();
+          range.selectNodeContents(cmd);
+          const selection = window.getSelection();
+          if (selection) {
+            selection.removeAllRanges();
+            selection.addRange(range);
+          }
+        }
+      });
+    })();
+  </script>
 </body>
 </html>

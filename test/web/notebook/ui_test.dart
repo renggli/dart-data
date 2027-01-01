@@ -1,6 +1,9 @@
 @TestOn('browser')
 library;
 
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
+
 import 'package:checks/checks.dart';
 import 'package:data/dataframe.dart';
 import 'package:data/linear.dart';
@@ -2926,7 +2929,198 @@ ${List.filled(18, 'Lower filler paragraph for anchor clearance test.\n').join('\
       check(
         secondSection.querySelectorAll('.nb-empty-presentation-card').length,
       ).equals(0);
+
+      final footer = view.root.querySelector('footer.nb-empty-footer');
+      check(footer).isNotNull();
+      check(footer!.textContent ?? '').contains('Dart Data');
+      check(footer.textContent ?? '').contains('Lukas Renggli');
+      check(footer.textContent ?? '').contains('MIT License');
+      final parentLinks = footer.querySelectorAll('a[href="../"]');
+      check(parentLinks.length).isGreaterOrEqual(1);
+
+      final installBtn =
+          footer.querySelector('.nb-empty-install-btn')!
+              as web.HTMLButtonElement;
+      check(installBtn.hasAttribute('hidden')).isTrue;
+      view.setCanInstall(true);
+      check(installBtn.hasAttribute('hidden')).isFalse;
+      view.setCanInstall(false);
+      check(installBtn.hasAttribute('hidden')).isTrue;
     });
+
+    test('NotebookApp reveals install controls on beforeinstallprompt and triggers prompt', () async {
+      await NotebookPersistence.init();
+      await NotebookPersistence.clearAll();
+      NotebookPersistence.createFile(name: 'Untitled Notebook');
+      await NotebookPersistence.flush();
+
+      final mounted = <web.Element>[];
+      web.Element mount(String tag, String id) {
+        final el = web.document.createElement(tag)..id = id;
+        web.document.body!.append(el);
+        mounted.add(el);
+        return el;
+      }
+
+      mount('span', 'nb-busy');
+      mount('button', 'nb-palette-btn');
+      mount('button', 'nb-undo');
+      mount('button', 'nb-redo');
+      mount('button', 'nb-help-btn');
+      final installHeaderBtn =
+          mount('button', 'nb-install-btn') as web.HTMLButtonElement
+            ..hidden = true.toJS;
+      mount('aside', 'nb-left-sidebar');
+      mount('aside', 'nb-right-sidebar');
+      final main = mount('div', 'notebook-mount');
+
+      try {
+        final app = NotebookApp();
+        await app.ready;
+
+        final footerInstallBtn =
+            main.querySelector('.nb-empty-install-btn')!
+                as web.HTMLButtonElement;
+        check(installHeaderBtn.hasAttribute('hidden')).isTrue;
+        check(footerInstallBtn.hasAttribute('hidden')).isTrue;
+
+        var prompted = false;
+        final fakeEvent = web.Event(
+          'beforeinstallprompt',
+          web.EventInit(cancelable: true),
+        );
+        fakeEvent['prompt'] = (() {
+          prompted = true;
+        }).toJS;
+        fakeEvent['userChoice'] = Future<JSObject>.value(
+          {'outcome': 'accepted'}.jsify()! as JSObject,
+        ).toJS;
+
+        web.window.dispatchEvent(fakeEvent);
+        check(fakeEvent.defaultPrevented).isTrue;
+        check(installHeaderBtn.hasAttribute('hidden')).isFalse;
+        check(footerInstallBtn.hasAttribute('hidden')).isFalse;
+
+        footerInstallBtn.click();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        check(prompted).isTrue;
+        check(installHeaderBtn.hasAttribute('hidden')).isTrue;
+        check(footerInstallBtn.hasAttribute('hidden')).isTrue;
+        final toast = web.document.getElementById('global-copy-toast');
+        check(toast?.textContent).equals('Notebook app installed');
+
+        // A follow-up appinstalled event for the same install must not re-toast.
+        toast?.textContent = 'sentinel';
+        web.window.dispatchEvent(web.Event('appinstalled'));
+        check(toast?.textContent).equals('sentinel');
+
+        // Dispatch another prompt and verify appinstalled hides both controls
+        // and notifies once (e.g. browser omnibox install).
+        final secondEvent = web.Event(
+          'beforeinstallprompt',
+          web.EventInit(cancelable: true),
+        );
+        web.window.dispatchEvent(secondEvent);
+        check(installHeaderBtn.hasAttribute('hidden')).isFalse;
+        check(footerInstallBtn.hasAttribute('hidden')).isFalse;
+        web.window.dispatchEvent(web.Event('appinstalled'));
+        check(installHeaderBtn.hasAttribute('hidden')).isTrue;
+        check(footerInstallBtn.hasAttribute('hidden')).isTrue;
+        check(toast?.textContent).equals('Notebook app installed');
+
+        // A failing prompt() promise is caught cleanly and shows fallback help.
+        final failingEvent = web.Event(
+          'beforeinstallprompt',
+          web.EventInit(cancelable: true),
+        );
+        failingEvent['prompt'] = (() => Future<JSAny?>.error(
+          StateError('prompt rejected'),
+        ).toJS).toJS;
+        web.window.dispatchEvent(failingEvent);
+        check(installHeaderBtn.hasAttribute('hidden')).isFalse;
+        installHeaderBtn.click();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        check(installHeaderBtn.hasAttribute('hidden')).isTrue;
+        check(toast?.textContent)
+            .equals('Use your browser menu to install this app');
+      } finally {
+        globalContext['__nbInstallPrompt'] = null;
+        for (final el in mounted) {
+          el.remove();
+        }
+        web.document.querySelector('.modal-backdrop')?.remove();
+        web.document.querySelector('.nb-find-bar')?.remove();
+        await NotebookPersistence.clearAll();
+      }
+    });
+
+    test(
+      'NotebookApp adopts pre-captured __nbInstallPrompt on startup',
+      () async {
+        await NotebookPersistence.init();
+        await NotebookPersistence.clearAll();
+        NotebookPersistence.createFile(name: 'Untitled Notebook');
+        await NotebookPersistence.flush();
+
+        final mounted = <web.Element>[];
+        web.Element mount(String tag, String id) {
+          final el = web.document.createElement(tag)..id = id;
+          web.document.body!.append(el);
+          mounted.add(el);
+          return el;
+        }
+
+        mount('span', 'nb-busy');
+        mount('button', 'nb-palette-btn');
+        mount('button', 'nb-undo');
+        mount('button', 'nb-redo');
+        mount('button', 'nb-help-btn');
+        final installHeaderBtn =
+            mount('button', 'nb-install-btn') as web.HTMLButtonElement
+              ..hidden = true.toJS;
+        mount('aside', 'nb-left-sidebar');
+        mount('aside', 'nb-right-sidebar');
+        final main = mount('div', 'notebook-mount');
+
+        var prompted = false;
+        final preCaptured = web.Event(
+          'beforeinstallprompt',
+          web.EventInit(cancelable: true),
+        );
+        preCaptured['prompt'] = (() {
+          prompted = true;
+        }).toJS;
+        preCaptured['userChoice'] = Future<JSObject>.value(
+          {'outcome': 'dismissed'}.jsify()! as JSObject,
+        ).toJS;
+        globalContext['__nbInstallPrompt'] = preCaptured;
+
+        try {
+          final app = NotebookApp();
+          await app.ready;
+
+          final footerInstallBtn =
+              main.querySelector('.nb-empty-install-btn')!
+                  as web.HTMLButtonElement;
+          check(installHeaderBtn.hasAttribute('hidden')).isFalse;
+          check(footerInstallBtn.hasAttribute('hidden')).isFalse;
+
+          installHeaderBtn.click();
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          check(prompted).isTrue;
+          check(installHeaderBtn.hasAttribute('hidden')).isTrue;
+          check(footerInstallBtn.hasAttribute('hidden')).isTrue;
+        } finally {
+          globalContext['__nbInstallPrompt'] = null;
+          for (final el in mounted) {
+            el.remove();
+          }
+          web.document.querySelector('.modal-backdrop')?.remove();
+          web.document.querySelector('.nb-find-bar')?.remove();
+          await NotebookPersistence.clearAll();
+        }
+      },
+    );
 
     test('initialLoading suppresses empty home until loading finishes or cells mount', () async {
       final client = EngineClient();

@@ -2487,7 +2487,7 @@ progress.nb-loading-spinner:indeterminate {
   margin-bottom: 8px;
 }
 
-.nb-empty-state p {
+.nb-empty-state > p {
   color: var(--text-secondary);
   margin-bottom: 24px;
 }
@@ -2596,10 +2596,84 @@ progress.nb-loading-spinner:indeterminate {
   line-height: 1.45;
 }
 
-@media (max-width: 480px) {
-  .nb-brand-root-label,
-  .nb-brand-root-sep {
-    display: none;
+.nb-empty-footer {
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  text-align: left;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.nb-empty-footer-copy {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.nb-empty-footer-links {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.nb-empty-footer a,
+.nb-empty-install-btn {
+  color: var(--text-secondary);
+  text-decoration: none;
+  font: inherit;
+  transition: color 0.15s ease;
+}
+
+.nb-empty-install-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--accent-blue);
+  font-weight: 500;
+}
+
+.nb-empty-footer a:hover,
+.nb-empty-install-btn:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.nb-empty-footer a:focus-visible,
+.nb-empty-install-btn:focus-visible {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+@media (max-width: 640px) {
+  .nb-empty-footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 520px) {
+  body.nb-body .app-header {
+    padding: 0 10px;
+    gap: 6px;
+  }
+
+  body.nb-body .app-header-left,
+  body.nb-body .app-header-right {
+    gap: 4px;
+  }
+
+  body.nb-body .app-brand {
+    padding: 5px 2px;
   }
 }
 

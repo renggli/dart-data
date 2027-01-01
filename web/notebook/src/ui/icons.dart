@@ -54,4 +54,6 @@ final class NbIcons {
       '<svg viewBox="0 0 16 16"><path d="M2 8s2.2-4 6-4c1.2 0 2.3.4 3.2 1M14 8s-2.2 4-6 4c-1.2 0-2.3-.4-3.2-1M6.6 6.6a2 2 0 0 0 2.8 2.8M2.5 2.5l11 11"/></svg>';
   static const String pin =
       '<svg viewBox="0 0 16 16"><path d="M6 2.5h4l-.8 3.5 2.3 2v1H4.5V8l2.3-2L6 2.5zM8 9v4.5"/></svg>';
+  static const String install =
+      '<svg viewBox="0 0 16 16"><path d="M8 2.5v7M5.5 7L8 9.5 10.5 7"/><path d="M3 10.5v2a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-2"/></svg>';
 }

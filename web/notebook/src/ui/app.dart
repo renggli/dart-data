@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:web/web.dart' as web;
 
@@ -44,6 +45,9 @@ final class NotebookApp {
   late final web.HTMLButtonElement _undoBtn;
   late final web.HTMLButtonElement _redoBtn;
   late final web.HTMLButtonElement _helpBtn;
+  web.HTMLButtonElement? _installBtn;
+  _BeforeInstallPromptEvent? _installPrompt;
+  bool _installNotified = false;
 
   String? _activeFileId;
   String? _ephemeralTitle;
@@ -61,6 +65,7 @@ final class NotebookApp {
       _client,
       onFocusChanged: () => _leftSidebar.render(),
       onLoadExample: _loadExampleIntoCurrentOrNew,
+      onInstallApp: _installApp,
       initialLoading: true,
     );
 
@@ -214,6 +219,7 @@ final class NotebookApp {
     );
 
     _wireHeader();
+    _initInstallPrompt();
 
     web.document.getElementById('nb-left-sidebar')?.append(_leftSidebar.root);
     web.document.getElementById('nb-right-sidebar')?.append(_rightSidebar.root);
@@ -993,6 +999,14 @@ final class NotebookApp {
         web.document.getElementById('nb-help-btn')! as web.HTMLButtonElement
           ..innerHTML = NbIcons.help.toJS
           ..onclick = ((web.MouseEvent _) => _setRightOpen(!_isRightOpen)).toJS;
+    final installEl = web.document.getElementById('nb-install-btn');
+    if (installEl != null && installEl.isA<web.HTMLButtonElement>()) {
+      final btn = installEl as web.HTMLButtonElement
+        ..innerHTML = NbIcons.install.toJS
+        ..onclick = ((web.MouseEvent _) => unawaited(_installApp())).toJS;
+      setHidden(btn, true);
+      _installBtn = btn;
+    }
 
     setupSidebarToggle(
       onToggled: (collapsed) {
@@ -1110,4 +1124,112 @@ final class NotebookApp {
       _leftSidebar.render();
     }
   }
+
+  bool _isStandaloneDisplayMode() =>
+      web.window.matchMedia('(display-mode: standalone)').matches ||
+      (web.window.navigator as JSObject)['standalone'] == true.toJS;
+
+  void _notifyInstalledOnce() {
+    if (_installNotified) return;
+    _installNotified = true;
+    showToast('Notebook app installed');
+  }
+
+  void _initInstallPrompt() {
+    if (_isStandaloneDisplayMode()) {
+      _installPrompt = null;
+      _capturedInstallPrompt = null;
+      _syncInstallAvailability();
+      return;
+    }
+    final captured = _capturedInstallPrompt;
+    if (captured != null) {
+      _installPrompt = captured;
+      _installNotified = false;
+      _syncInstallAvailability();
+    }
+    web.window.addEventListener(
+      'beforeinstallprompt',
+      ((web.Event event) {
+        if (!_notebookView.root.isConnected &&
+            !(_installBtn?.isConnected ?? false)) {
+          return;
+        }
+        event.preventDefault();
+        if (_isStandaloneDisplayMode()) return;
+        final promptEvent = event as _BeforeInstallPromptEvent;
+        _installPrompt = promptEvent;
+        _capturedInstallPrompt = promptEvent;
+        _installNotified = false;
+        _syncInstallAvailability();
+      }).toJS,
+    );
+    web.window.addEventListener(
+      'appinstalled',
+      ((web.Event _) {
+        if (!_notebookView.root.isConnected &&
+            !(_installBtn?.isConnected ?? false)) {
+          return;
+        }
+        _installPrompt = null;
+        _capturedInstallPrompt = null;
+        _syncInstallAvailability();
+        _notifyInstalledOnce();
+      }).toJS,
+    );
+  }
+
+  void _syncInstallAvailability() {
+    final canInstall = _installPrompt != null && !_isStandaloneDisplayMode();
+    final btn = _installBtn;
+    if (btn != null) {
+      setHidden(btn, !canInstall);
+    }
+    _notebookView.setCanInstall(canInstall);
+  }
+
+  Future<void> _installApp() async {
+    final promptEvent = _installPrompt;
+    if (promptEvent == null) {
+      showToast('Use your browser menu to install this app');
+      return;
+    }
+    _installPrompt = null;
+    _capturedInstallPrompt = null;
+    _syncInstallAvailability();
+    try {
+      if (promptEvent.has('prompt')) {
+        final result = promptEvent.prompt();
+        if (result != null && result.isA<JSPromise>()) {
+          await (result as JSPromise).toDart;
+        }
+      }
+      if (promptEvent.has('userChoice')) {
+        final choicePromise = promptEvent.userChoice;
+        if (choicePromise != null && choicePromise.isA<JSPromise>()) {
+          final choice = await choicePromise.toDart;
+          if (choice.outcome == 'accepted') {
+            _notifyInstalledOnce();
+          }
+        }
+      }
+    } on Object {
+      showToast('Use your browser menu to install this app');
+    }
+  }
 }
+
+extension type _BeforeInstallPromptEvent._(JSObject _) implements web.Event {
+  external JSAny? prompt();
+  external JSPromise<_InstallChoiceOutcome>? get userChoice;
+}
+
+extension type _InstallChoiceOutcome._(JSObject _) implements JSObject {
+  external String get outcome;
+}
+
+@JS('__nbInstallPrompt')
+external _BeforeInstallPromptEvent? get _capturedInstallPrompt;
+
+@JS('__nbInstallPrompt')
+external set _capturedInstallPrompt(_BeforeInstallPromptEvent? value);

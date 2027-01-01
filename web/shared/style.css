@@ -121,54 +121,23 @@ body {
   flex-shrink: 0;
 }
 
-.app-brand-nav {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.app-brand-link,
-.app-brand-current {
+.app-brand {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 5px 8px;
-  border-radius: 7px;
-  text-decoration: none;
+  padding: 5px 4px;
+  color: var(--text-primary);
   font-family: var(--font-display);
   font-size: 14.5px;
   font-weight: 600;
   letter-spacing: -0.015em;
   white-space: nowrap;
-  transition: background-color 0.14s ease, color 0.14s ease;
+  user-select: none;
 }
 
-.app-brand-link {
-  color: var(--text-secondary);
-}
-
-.app-brand-link[aria-current="page"],
-.app-brand-current {
-  color: var(--text-primary);
-}
-
-.app-brand-link svg,
-.app-brand-current svg {
+.app-brand svg {
   color: var(--accent-blue);
   flex-shrink: 0;
-}
-
-.app-brand-link:hover,
-.app-brand-current:hover {
-  background-color: var(--bg-tertiary);
-  color: var(--text-primary);
-}
-
-.app-brand-sep {
-  color: var(--text-muted);
-  font-size: 14px;
-  user-select: none;
 }
 
 /* Sidebar Layout */
@@ -277,8 +246,6 @@ body.sidebar-collapsed .main-content {
   outline: none;
 }
 
-.app-brand-link:focus-visible,
-.app-brand-current:focus-visible,
 .custom-slider:focus-visible,
 .btn:focus-visible,
 .icon-btn:focus-visible,
@@ -425,12 +392,12 @@ body.sidebar-collapsed .main-content {
 }
 
 .btn-primary {
-  background-color: var(--accent-blue);
-  color: white;
+  background-color: #2563eb;
+  color: #fff;
 }
 
 .btn-primary:hover {
-  filter: brightness(0.92);
+  background-color: #1d4ed8;
 }
 
 .btn-secondary {
