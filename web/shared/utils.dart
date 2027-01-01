@@ -18,9 +18,17 @@ void setHidden(web.HTMLElement element, bool hidden) {
   }
 }
 
-/// Copies a given [text] to the system clipboard using the Web Clipboard API.
-void copyToClipboard(String text) {
+/// Copies [text] to the system clipboard and optionally shows a confirmation
+/// toast (using [label] if provided, otherwise a truncated preview of [text]).
+void copyToClipboard(String text, {bool notify = true, String? label}) {
   web.window.navigator.clipboard.writeText(text);
+  if (notify) {
+    final display = label ?? text;
+    final preview = display.length > 36
+        ? '${display.substring(0, 36)}…'
+        : display;
+    showToast('✓ Copied: $preview');
+  }
 }
 
 /// Shows a non-intrusive floating status toast.
@@ -41,12 +49,6 @@ void showToast(String message) {
   _copyToastTimer = Timer(const Duration(milliseconds: 1600), () {
     toast?.classList.remove('show');
   });
-}
-
-/// Shows a non-intrusive floating toast notifying that [text] was copied.
-void showCopyToast(String text) {
-  final preview = text.length > 36 ? '${text.substring(0, 36)}…' : text;
-  showToast('✓ Copied: $preview');
 }
 
 /// Whether the current viewport width is at or below [mobileBreakpoint].

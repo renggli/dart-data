@@ -14,51 +14,24 @@ import '../render/renderer_3d.dart';
 import '../render/renderer_base.dart';
 
 /// Unified interactive graph widget wrapping [Renderer2D] or [Renderer3D],
-/// a compact wrapping top legend with live readouts, and a hover toolbar.
+/// a compact wrapping top legend with live readouts, and a context menu.
 class GraphWidget {
   /// Creates a 2D graph widget for [scene].
-  factory view2d(
-    Scene2D scene, {
-    GraphTheme? theme,
-    double height = 360,
-    bool showLegend = true,
-    bool showToolbar = true,
-  }) => GraphWidget._(
-    theme: theme ?? _detectDocumentTheme(),
-    height: height,
-    showLegend: showLegend,
-    showToolbar: showToolbar,
-  ).._mount2D(scene);
+  factory view2d(Scene2D scene, {double height = 360}) =>
+      GraphWidget._(theme: _detectDocumentTheme(), height: height)
+        .._mount2D(scene);
 
   /// Creates a 3D graph widget for [scene].
-  factory view3d(
-    Scene3D scene, {
-    GraphTheme? theme,
-    double height = 400,
-    bool showLegend = true,
-    bool showToolbar = true,
-  }) => GraphWidget._(
-    theme: theme ?? _detectDocumentTheme(),
-    height: height,
-    showLegend: showLegend,
-    showToolbar: showToolbar,
-  ).._mount3D(scene);
+  factory view3d(Scene3D scene, {double height = 400}) =>
+      GraphWidget._(theme: _detectDocumentTheme(), height: height)
+        .._mount3D(scene);
 
-  new _({
-    required this._theme,
-    required double height,
-    required bool showLegend,
-    required bool showToolbar,
-  }) : _height = height,
-       _showLegend = showLegend {
+  new _({required this._theme, required double height}) : _height = height {
     element = web.document.createElement('div') as web.HTMLDivElement
       ..className = 'graph-root';
 
     _legendBar = web.document.createElement('div') as web.HTMLDivElement
       ..className = 'graph-legend';
-    if (!showLegend) {
-      _legendBar.style.display = 'none';
-    }
     element.appendChild(_legendBar);
 
     _viewport = web.document.createElement('div') as web.HTMLDivElement
@@ -73,9 +46,7 @@ class GraphWidget {
     _onProbePointerMoveJs = _updateProbeOverlaySide.toJS;
     _viewport.addEventListener('pointermove', _onProbePointerMoveJs);
 
-    if (showToolbar) {
-      _attachContextMenu();
-    }
+    _attachContextMenu();
 
     _resizeObserver = web.ResizeObserver(
       ((JSArray<web.ResizeObserverEntry> _, web.ResizeObserver _) {
@@ -112,7 +83,6 @@ class GraphWidget {
 
   GraphTheme _theme;
   double _height;
-  final bool _showLegend;
   GraphRenderer? _renderer;
   Scene2D? _scene2d;
   Scene3D? _scene3d;
@@ -365,7 +335,7 @@ class GraphWidget {
       _probeOverlay.appendChild(row);
     }
 
-    if (!_showLegend || datasets.isEmpty) {
+    if (datasets.isEmpty) {
       _legendBar.style.display = 'none';
       return;
     }
@@ -412,7 +382,7 @@ class GraphWidget {
         el.style.borderColor = swatch.color;
       case MarkerSwatch():
         el.className = 'graph-swatch-marker';
-        el.style.backgroundColor = swatch.filled ? swatch.color : 'transparent';
+        el.style.backgroundColor = swatch.color;
         el.style.borderColor = swatch.color;
       case GradientSwatch():
         el.className = 'graph-swatch-gradient';
@@ -426,33 +396,41 @@ class GraphWidget {
 
   void _attachContextMenu() {
     final menu = web.document.createElement('div') as web.HTMLDivElement
-      ..className = 'graph-context-menu'
-      ..setAttribute('role', 'menu')
-      ..setAttribute('hidden', '');
+      ..className = 'dropdown-menu graph-context-menu'
+      ..setAttribute('role', 'menu');
+    setHidden(menu, true);
 
     menu.appendChild(
-      _menuItem('<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9"/></svg>', 'Zoom in', () {
-        _renderer?.zoomBy(_renderer is Renderer3D ? 0.85 : 0.8);
-      }),
+      _menuItem(
+        '<svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9"/></svg>',
+        'Zoom in',
+        () {
+          _renderer?.zoomBy(_renderer is Renderer3D ? 0.85 : 0.8);
+        },
+      ),
     );
     menu.appendChild(
-      _menuItem('<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 8h9"/></svg>', 'Zoom out', () {
-        _renderer?.zoomBy(_renderer is Renderer3D ? 1.18 : 1.25);
-      }),
+      _menuItem(
+        '<svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg>',
+        'Zoom out',
+        () {
+          _renderer?.zoomBy(_renderer is Renderer3D ? 1.18 : 1.25);
+        },
+      ),
     );
     menu.appendChild(
-      _menuItem('<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a5 5 0 1 0 1.4-3.5L3 6"/><path d="M3 3v3h3"/></svg>', 'Reset view', () {
+      _menuItem('<svg viewBox="0 0 16 16"><path d="M3 8a5 5 0 1 0 1.4-3.5L3 6"/><path d="M3 3v3h3"/></svg>', 'Reset view', () {
         _renderer?.resetView();
       }),
     );
 
     final divider = web.document.createElement('div') as web.HTMLDivElement
-      ..className = 'graph-menu-divider'
+      ..className = 'dropdown-menu-divider'
       ..setAttribute('role', 'separator');
     menu.appendChild(divider);
 
     menu.appendChild(
-      _menuItem('<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5M5 7l3 3 3-3M3 12.5h10"/></svg>', 'Download PNG', () {
+      _menuItem('<svg viewBox="0 0 16 16"><path d="M8 2.5v7.5M5 7l3 3 3-3M3 12.5h10"/></svg>', 'Download PNG', () {
         final url = _renderer?.exportPngDataUrl();
         if (url == null) return;
         final link = web.document.createElement('a') as web.HTMLAnchorElement
@@ -523,7 +501,7 @@ class GraphWidget {
     final menu = _contextMenu;
     if (menu == null) return;
     _menuOpen = true;
-    menu.removeAttribute('hidden');
+    setHidden(menu, false);
     final rect = menu.getBoundingClientRect();
     final maxX = math.max(8.0, web.window.innerWidth - rect.width - 8.0);
     final maxY = math.max(8.0, web.window.innerHeight - rect.height - 8.0);
@@ -533,7 +511,8 @@ class GraphWidget {
 
   void _closeContextMenu() {
     _menuOpen = false;
-    _contextMenu?.setAttribute('hidden', '');
+    final menu = _contextMenu;
+    if (menu != null) setHidden(menu, true);
   }
 
   web.HTMLButtonElement _menuItem(
@@ -543,11 +522,11 @@ class GraphWidget {
   ) {
     final btn = web.document.createElement('button') as web.HTMLButtonElement
       ..type = 'button'
-      ..className = 'graph-menu-item'
+      ..className = 'dropdown-menu-item'
       ..setAttribute('role', 'menuitem');
 
     final iconSpan = web.document.createElement('span') as web.HTMLSpanElement
-      ..className = 'graph-menu-icon'
+      ..className = 'dropdown-menu-icon'
       ..innerHTML = svgIcon.toJS;
     final labelSpan = web.document.createElement('span') as web.HTMLSpanElement
       ..textContent = label;

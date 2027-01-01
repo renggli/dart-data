@@ -280,10 +280,6 @@ final class NotebookDocument {
   int _nextUid;
   final Map<int, CalcValue> _tombstones;
 
-  int get nextMathId => _nextMathId;
-
-  int get nextUid => _nextUid;
-
   String _allocUid() => 'cell-${_nextUid++}';
 
   int _allocMathId() => _nextMathId++;
@@ -351,14 +347,7 @@ final class NotebookDocument {
     final removed = cells.removeAt(idx);
     if (removed is MathCell) {
       final isReferenced = cells.any(
-        (c) => switch (c) {
-          MathCell(:final referencedResults) => referencedResults.contains(
-            removed.id,
-          ),
-          MarkdownCell(:final referencedResults) => referencedResults.contains(
-            removed.id,
-          ),
-        },
+        (c) => c.referencedResults.contains(removed.id),
       );
       if (isReferenced && removed.value != null) {
         _tombstones[removed.id] = removed.value!;

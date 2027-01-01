@@ -1703,6 +1703,11 @@ diff(sin(x), x)
         check(homeHtml.contains('apps/expressions.md')).isFalse;
 
         check(homeHtml).contains('<span class="app-brand">');
+        check(homeHtml).contains('background-clip: text;');
+        check(homeHtml).contains('class="index-row index-row-link"');
+        check(homeHtml.contains('>Copy<')).isFalse;
+        check(homeHtml.contains('nabla-split')).isFalse;
+        check(homeHtml.contains('subsystem-row')).isFalse;
         check(homeHtml.contains('href="./"')).isFalse;
         check(homeHtml.contains('app-brand-link')).isFalse;
         check(homeHtml.contains('app-brand-current')).isFalse;

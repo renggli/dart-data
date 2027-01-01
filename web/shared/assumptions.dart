@@ -3,22 +3,17 @@ import 'package:data/symbolic.dart';
 /// All 11 per-variable symbolic domain and property assumptions supported by
 /// [Assumptions].
 enum VariableAssumption {
-  unknown('unknown'),
-  complex('complex'),
-  real('real'),
-  positive('positive'),
-  nonNegative('nonNegative'),
-  negative('negative'),
-  nonPositive('nonPositive'),
-  nonZero('nonZero'),
-  integer('integer'),
-  even('even'),
-  odd('odd');
-
-  new(this.key);
-
-  /// JSON serialization key for this assumption.
-  final String key;
+  unknown,
+  complex,
+  real,
+  positive,
+  nonNegative,
+  negative,
+  nonPositive,
+  nonZero,
+  integer,
+  even,
+  odd;
 
   /// Canonical list of all 11 assumption keys for help and validation.
   static const List<String> allNames = [

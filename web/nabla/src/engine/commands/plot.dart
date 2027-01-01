@@ -1178,8 +1178,9 @@ PlotValue _buildMultivariateDistPlot(
     xRange: explicitX,
     yRange: explicitY,
   );
-  final grid = args.has('grid') && args.raw('grid') is ExprValue
-      ? args.intVal('grid').clamp(16, 128)
+  final rawGrid = args.raw('grid');
+  final grid = rawGrid is int
+      ? rawGrid.clamp(16, 128)
       : (kind == PlotKind.surface3d ? 44 : 64);
   return PlotValue(
     expressions: const [],

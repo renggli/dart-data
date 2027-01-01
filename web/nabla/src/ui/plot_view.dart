@@ -106,10 +106,7 @@ final class PlotView {
     return true;
   }
 
-  /// Triggers a layout-aware re-render.
-  void render() => _widget.resize();
-
-  /// Notifies the underlying graph widget of a container resize.
+  /// Notifies the underlying graph widget of a container resize and re-renders.
   void resize() => _widget.resize();
 
   /// Disposes the underlying graph widget.
@@ -146,10 +143,8 @@ final class PlotView {
       dragging = false;
       handle.classList.remove('dragging');
       web.document.body?.classList.remove('nb-resizing-plot');
-      try {
+      if (handle.hasPointerCapture(e.pointerId)) {
         handle.releasePointerCapture(e.pointerId);
-      } on Object {
-        // Ignore if pointer capture already released
       }
       onHeightChanged?.call(_widget.height);
     }

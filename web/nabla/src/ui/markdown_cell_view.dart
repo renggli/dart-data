@@ -235,10 +235,6 @@ final class MarkdownCellView {
             e.preventDefault();
             e.stopPropagation();
             copyToClipboard(text);
-            final preview = text.length > 60
-                ? '${text.substring(0, 57)}...'
-                : text;
-            showCopyToast(preview);
             return;
           }
         }

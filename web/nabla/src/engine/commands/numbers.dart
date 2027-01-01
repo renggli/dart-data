@@ -107,45 +107,29 @@ final List<Command> numbersCommands = [
       ).simplify(assumptions: ctx.assumptions),
     ),
   ),
-  Command(
+  _unaryExprCommand(
     name: 'floor',
-    category: CommandCategory.numbers,
-    signature: const FunctionSignature(positional: [ParamSpec.positional('x')]),
     doc: 'Computes the floor (greatest integer <= x).',
-    examples: ['floor(3.7)'],
-    run: (args, ctx) => ExprValue(
-      Fn.floor(args.expr('x')).simplify(assumptions: ctx.assumptions),
-    ),
+    examples: const ['floor(3.7)'],
+    build: Fn.floor.call,
   ),
-  Command(
+  _unaryExprCommand(
     name: 'ceil',
-    category: CommandCategory.numbers,
-    signature: const FunctionSignature(positional: [ParamSpec.positional('x')]),
     doc: 'Computes the ceiling (smallest integer >= x).',
-    examples: ['ceil(3.2)'],
-    run: (args, ctx) => ExprValue(
-      Fn.ceil(args.expr('x')).simplify(assumptions: ctx.assumptions),
-    ),
+    examples: const ['ceil(3.2)'],
+    build: Fn.ceil.call,
   ),
-  Command(
+  _unaryExprCommand(
     name: 'round',
-    category: CommandCategory.numbers,
-    signature: const FunctionSignature(positional: [ParamSpec.positional('x')]),
     doc: 'Rounds to the nearest integer.',
-    examples: ['round(3.6)'],
-    run: (args, ctx) => ExprValue(
-      Fn.round(args.expr('x')).simplify(assumptions: ctx.assumptions),
-    ),
+    examples: const ['round(3.6)'],
+    build: Fn.round.call,
   ),
-  Command(
+  _unaryExprCommand(
     name: 'sign',
-    category: CommandCategory.numbers,
-    signature: const FunctionSignature(positional: [ParamSpec.positional('x')]),
     doc: 'Computes the signum (-1, 0, or 1).',
-    examples: ['sign(-42)'],
-    run: (args, ctx) => ExprValue(
-      Fn.sign(args.expr('x')).simplify(assumptions: ctx.assumptions),
-    ),
+    examples: const ['sign(-42)'],
+    build: Fn.sign.call,
   ),
   Command(
     name: 'length',
@@ -208,6 +192,21 @@ bool _isPrime(int n) {
   }
   return true;
 }
+
+Command _unaryExprCommand({
+  required String name,
+  required String doc,
+  required List<String> examples,
+  required Expr Function(Expr) build,
+}) => Command(
+  name: name,
+  category: CommandCategory.numbers,
+  signature: const FunctionSignature(positional: [ParamSpec.positional('x')]),
+  doc: doc,
+  examples: examples,
+  run: (args, ctx) =>
+      ExprValue(build(args.expr('x')).simplify(assumptions: ctx.assumptions)),
+);
 
 Command _variadicExprCommand({
   required String name,

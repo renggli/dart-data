@@ -242,23 +242,6 @@ class Bounds3D {
       xMax > xMin &&
       yMax > yMin &&
       zMax > zMin;
-
-  /// Returns a copy with selectively replaced fields.
-  Bounds3D copyWith({
-    double? xMin,
-    double? xMax,
-    double? yMin,
-    double? yMax,
-    double? zMin,
-    double? zMax,
-  }) => Bounds3D(
-    xMin: xMin ?? this.xMin,
-    xMax: xMax ?? this.xMax,
-    yMin: yMin ?? this.yMin,
-    yMax: yMax ?? this.yMax,
-    zMin: zMin ?? this.zMin,
-    zMax: zMax ?? this.zMax,
-  );
 }
 
 /// Computes a human-friendly "nice" 1-2-5 step size for spanning [span] in

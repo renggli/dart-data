@@ -46,7 +46,6 @@ final class Renderer3D extends GraphRenderer {
 
   web.WebGLProgram? _meshProgram;
   web.WebGLProgram? _lineProgram;
-  web.WebGLProgram? _wireProgram;
   final Map<String, _SurfaceMeshBuffers> _surfaceMeshes =
       <String, _SurfaceMeshBuffers>{};
   final Map<String, _LineBuffers> _lineBuffers = <String, _LineBuffers>{};
@@ -105,7 +104,6 @@ final class Renderer3D extends GraphRenderer {
     if (glCtx != null) {
       if (_meshProgram != null) glCtx.deleteProgram(_meshProgram);
       if (_lineProgram != null) glCtx.deleteProgram(_lineProgram);
-      if (_wireProgram != null) glCtx.deleteProgram(_wireProgram);
     }
     super.dispose();
   }
@@ -160,24 +158,8 @@ void main() {
   outColor = vec4(vColor, 1.0);
 }''';
 
-    const wireVert = '''#version 300 es
-uniform mat4 uMvp;
-in vec3 aPos;
-void main() {
-  gl_Position = uMvp * vec4(aPos, 1.0);
-}''';
-
-    const wireFrag = '''#version 300 es
-precision mediump float;
-uniform vec4 uColor;
-out vec4 outColor;
-void main() {
-  outColor = uColor;
-}''';
-
     _meshProgram = compileProgram(gl, meshVert, meshFrag);
     _lineProgram = compileProgram(gl, lineVert, lineFrag);
-    _wireProgram = compileProgram(gl, wireVert, wireFrag);
   }
 
   void _clearGpuBuffers() {
@@ -186,7 +168,6 @@ void main() {
     for (final m in _surfaceMeshes.values) {
       gl.deleteBuffer(m.vbo);
       gl.deleteBuffer(m.ibo);
-      if (m.wireIbo != null) gl.deleteBuffer(m.wireIbo);
     }
     _surfaceMeshes.clear();
     for (final l in _lineBuffers.values) {
@@ -204,8 +185,6 @@ void main() {
       switch (ds) {
         case Surface3DDataset():
           _buildSurfaceBuffers(gl, ds);
-        case Parametric3DDataset():
-          _buildParametricBuffers(gl, ds);
         case VectorField3DDataset():
           _buildVectorFieldBuffers(gl, ds);
       }
@@ -266,7 +245,6 @@ void main() {
     }
 
     final indices = <int>[];
-    final wireIndices = <int>[];
     for (var j = 0; j < ny - 1; j++) {
       for (var i = 0; i < nx - 1; i++) {
         final a = j * nx + i;
@@ -278,16 +256,17 @@ void main() {
             ds.zs[c].isFinite &&
             ds.zs[d].isFinite) {
           indices.addAll(<int>[a, b, d, a, d, c]);
-          if (ds.wireframe) {
-            wireIndices.addAll(<int>[a, b, a, c]);
-          }
         }
       }
     }
 
     final vbo = gl.createBuffer();
     final ibo = gl.createBuffer();
-    if (vbo == null || ibo == null) return;
+    if (vbo == null || ibo == null) {
+      if (vbo != null) gl.deleteBuffer(vbo);
+      if (ibo != null) gl.deleteBuffer(ibo);
+      return;
+    }
     gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, vbo);
     gl.bufferData(
       web.WebGLRenderingContext.ARRAY_BUFFER,
@@ -302,67 +281,11 @@ void main() {
       web.WebGLRenderingContext.STATIC_DRAW,
     );
 
-    web.WebGLBuffer? wireIbo;
-    if (ds.wireframe && wireIndices.isNotEmpty) {
-      wireIbo = gl.createBuffer();
-      if (wireIbo != null) {
-        gl.bindBuffer(web.WebGLRenderingContext.ELEMENT_ARRAY_BUFFER, wireIbo);
-        gl.bufferData(
-          web.WebGLRenderingContext.ELEMENT_ARRAY_BUFFER,
-          Uint32List.fromList(wireIndices).toJS,
-          web.WebGLRenderingContext.STATIC_DRAW,
-        );
-      }
-    }
-
     _surfaceMeshes[ds.id] = _SurfaceMeshBuffers(
       vbo: vbo,
       ibo: ibo,
       indexCount: idxArray.length,
-      wireIbo: wireIbo,
-      wireCount: wireIndices.length,
     );
-  }
-
-  void _buildParametricBuffers(
-    web.WebGL2RenderingContext gl,
-    Parametric3DDataset ds,
-  ) {
-    final n = math.min(ds.xs.length, math.min(ds.ys.length, ds.zs.length));
-    if (n < 2) return;
-    final rgb = parseHexColor(ds.color);
-    final floats = <double>[];
-    for (var i = 0; i < n - 1; i++) {
-      final x0 = ds.xs[i];
-      final y0 = ds.ys[i];
-      final z0 = ds.zs[i];
-      final x1 = ds.xs[i + 1];
-      final y1 = ds.ys[i + 1];
-      final z1 = ds.zs[i + 1];
-      if (!x0.isFinite ||
-          !y0.isFinite ||
-          !z0.isFinite ||
-          !x1.isFinite ||
-          !y1.isFinite ||
-          !z1.isFinite) {
-        continue;
-      }
-      floats.addAll(<double>[
-        _normX(x0),
-        _normY(y0),
-        _normZ(z0),
-        rgb.r,
-        rgb.g,
-        rgb.b,
-        _normX(x1),
-        _normY(y1),
-        _normZ(z1),
-        rgb.r,
-        rgb.g,
-        rgb.b,
-      ]);
-    }
-    _uploadLineBuffer(gl, ds.id, floats);
   }
 
   void _buildVectorFieldBuffers(
@@ -442,14 +365,6 @@ void main() {
       }
     }
 
-    _uploadLineBuffer(gl, ds.id, floats);
-  }
-
-  void _uploadLineBuffer(
-    web.WebGL2RenderingContext gl,
-    String id,
-    List<double> floats,
-  ) {
     if (floats.isEmpty) return;
     final vbo = gl.createBuffer();
     if (vbo == null) return;
@@ -459,7 +374,10 @@ void main() {
       Float32List.fromList(floats).toJS,
       web.WebGLRenderingContext.STATIC_DRAW,
     );
-    _lineBuffers[id] = _LineBuffers(vbo: vbo, vertexCount: floats.length ~/ 6);
+    _lineBuffers[ds.id] = _LineBuffers(
+      vbo: vbo,
+      vertexCount: floats.length ~/ 6,
+    );
   }
 
   void _bindFloatAttrib(
@@ -502,9 +420,6 @@ void main() {
       final aNormal = gl.getAttribLocation(meshProg, 'aNormal');
       final aColor = gl.getAttribLocation(meshProg, 'aColor');
 
-      gl.enable(web.WebGLRenderingContext.POLYGON_OFFSET_FILL);
-      gl.polygonOffset(1.0, 1.0);
-
       for (final ds in _scene.datasets) {
         if (!_isVisible(ds) || ds is! Surface3DDataset) continue;
         final mesh = _surfaceMeshes[ds.id];
@@ -522,43 +437,6 @@ void main() {
           0,
         );
       }
-      gl.disable(web.WebGLRenderingContext.POLYGON_OFFSET_FILL);
-    }
-
-    final wireProg = _wireProgram;
-    if (wireProg != null) {
-      gl.enable(web.WebGLRenderingContext.BLEND);
-      gl.blendFunc(
-        web.WebGLRenderingContext.SRC_ALPHA,
-        web.WebGLRenderingContext.ONE_MINUS_SRC_ALPHA,
-      );
-      gl.useProgram(wireProg);
-      final uMvp = gl.getUniformLocation(wireProg, 'uMvp');
-      final uColor = gl.getUniformLocation(wireProg, 'uColor');
-      gl.uniformMatrix4fv(uMvp, false, mvp.toJS);
-      gl.uniform4f(uColor, 0.06, 0.09, 0.16, 0.28);
-      final aPos = gl.getAttribLocation(wireProg, 'aPos');
-
-      for (final ds in _scene.datasets) {
-        if (!_isVisible(ds) || ds is! Surface3DDataset) continue;
-        final mesh = _surfaceMeshes[ds.id];
-        if (mesh == null || mesh.wireIbo == null || mesh.wireCount == 0) {
-          continue;
-        }
-        gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, mesh.vbo);
-        _bindFloatAttrib(gl, aPos, 36, 0);
-        gl.bindBuffer(
-          web.WebGLRenderingContext.ELEMENT_ARRAY_BUFFER,
-          mesh.wireIbo,
-        );
-        gl.drawElements(
-          web.WebGLRenderingContext.LINES,
-          mesh.wireCount,
-          web.WebGLRenderingContext.UNSIGNED_INT,
-          0,
-        );
-      }
-      gl.disable(web.WebGLRenderingContext.BLEND);
     }
 
     final lineProg = _lineProgram;
@@ -788,15 +666,6 @@ void main() {
               consider(ds.xs[i], ds.ys[j], ds.zs[j * ds.nx + i]);
             }
           }
-        case Parametric3DDataset():
-          final n = math.min(
-            ds.xs.length,
-            math.min(ds.ys.length, ds.zs.length),
-          );
-          final step = math.max(1, n ~/ 64);
-          for (var i = 0; i < n; i += step) {
-            consider(ds.xs[i], ds.ys[i], ds.zs[i]);
-          }
         case VectorField3DDataset():
           for (final s in ds.samples) {
             consider(s.x, s.y, s.z);
@@ -856,19 +725,11 @@ void main() {
 }
 
 class _SurfaceMeshBuffers {
-  const new({
-    required this.vbo,
-    required this.ibo,
-    required this.indexCount,
-    this.wireIbo,
-    this.wireCount = 0,
-  });
+  const new({required this.vbo, required this.ibo, required this.indexCount});
 
   final web.WebGLBuffer vbo;
   final web.WebGLBuffer ibo;
   final int indexCount;
-  final web.WebGLBuffer? wireIbo;
-  final int wireCount;
 }
 
 class _LineBuffers {

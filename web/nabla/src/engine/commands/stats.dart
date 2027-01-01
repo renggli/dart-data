@@ -239,14 +239,10 @@ final List<Command> statsCommands = [
     doc: 'Fits ordinary least-squares regression and returns fitted coefficients.',
     examples: ['ols([[1], [2], [3], [4]], [3, 5, 7, 9])'],
     run: (args, _) {
-      final xm = args.matrix('X');
-      final x = Matrix<double>.generate(xm.rowCount, xm.columnCount, (r, c) {
-        final e = xm.getUnchecked(r, c);
-        return exprToDouble(e) ??
-            (throw ArgumentBindingException(
-              'ols() design matrix entries must be real numbers, got $e',
-            ));
-      }, type: DataType.float64);
+      final x = exprMatrixToDouble(
+        args.matrix('X'),
+        label: 'ols() design matrix',
+      );
       final y = Vector<double>.fromList(
         valueToDoubleList(args.raw('y')! as CalcValue),
         type: DataType.float64,

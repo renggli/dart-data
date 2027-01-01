@@ -8,7 +8,7 @@ final List<Command> complexCommands = [
   Command(
     name: 're',
     category: CommandCategory.complex,
-    signature: const FunctionSignature(positional: [ParamSpec.positional('z')]),
+    signature: _complexZSignature,
     doc: 'Extracts the real part of a complex expression.',
     examples: ['re(3 + 4*i)', 're(exp(i*x))'],
     run: (args, ctx) =>
@@ -17,7 +17,7 @@ final List<Command> complexCommands = [
   Command(
     name: 'im',
     category: CommandCategory.complex,
-    signature: const FunctionSignature(positional: [ParamSpec.positional('z')]),
+    signature: _complexZSignature,
     doc: 'Extracts the imaginary part of a complex expression.',
     examples: ['im(3 + 4*i)'],
     run: (args, ctx) =>
@@ -26,7 +26,7 @@ final List<Command> complexCommands = [
   Command(
     name: 'conj',
     category: CommandCategory.complex,
-    signature: const FunctionSignature(positional: [ParamSpec.positional('z')]),
+    signature: _complexZSignature,
     doc: 'Computes the complex conjugate.',
     examples: ['conj(3 + 4*i)'],
     run: (args, ctx) => ExprValue(
@@ -36,7 +36,7 @@ final List<Command> complexCommands = [
   Command(
     name: 'arg',
     category: CommandCategory.complex,
-    signature: const FunctionSignature(positional: [ParamSpec.positional('z')]),
+    signature: _complexZSignature,
     doc: 'Computes the principal argument (phase angle) in (-pi, pi].',
     examples: ['arg(1 + i)'],
     run: (args, ctx) => ExprValue(
@@ -46,7 +46,7 @@ final List<Command> complexCommands = [
   Command(
     name: 'abs',
     category: CommandCategory.complex,
-    signature: const FunctionSignature(positional: [ParamSpec.positional('z')]),
+    signature: _complexZSignature,
     doc: 'Computes the absolute value or complex modulus.',
     examples: ['abs(3 + 4*i)'],
     run: (args, ctx) => ExprValue(
@@ -56,7 +56,7 @@ final List<Command> complexCommands = [
   Command(
     name: 'polar',
     category: CommandCategory.complex,
-    signature: const FunctionSignature(positional: [ParamSpec.positional('z')]),
+    signature: _complexZSignature,
     doc: 'Converts a complex expression into polar form [r, theta].',
     examples: ['polar(1 + i)'],
     run: (args, ctx) {
@@ -84,7 +84,7 @@ final List<Command> complexCommands = [
   Command(
     name: 'torect',
     category: CommandCategory.complex,
-    signature: const FunctionSignature(positional: [ParamSpec.positional('z')]),
+    signature: _complexZSignature,
     doc: 'Rewrites a complex expression into rectangular form a + b*i.',
     examples: ['torect(exp(i*pi/4))', 'torect((1 + i)^3)'],
     preserveForm: true,
@@ -94,7 +94,7 @@ final List<Command> complexCommands = [
   Command(
     name: 'topolar',
     category: CommandCategory.complex,
-    signature: const FunctionSignature(positional: [ParamSpec.positional('z')]),
+    signature: _complexZSignature,
     doc: 'Rewrites a complex expression into polar exponential form r * exp(i * theta).',
     examples: ['topolar(1 + i)', 'topolar(3 + 4*i)'],
     preserveForm: true,
@@ -102,3 +102,7 @@ final List<Command> complexCommands = [
         ExprValue(args.expr('z').toPolar(assumptions: ctx.assumptions)),
   ),
 ];
+
+const _complexZSignature = FunctionSignature(
+  positional: [ParamSpec.positional('z')],
+);

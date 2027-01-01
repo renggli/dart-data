@@ -495,18 +495,15 @@ final class _ToggleEntry implements _ControlEntry {
       text: initial.label ?? initial.symbol ?? initial.key,
     );
 
-    _checkbox = createInput(type: 'checkbox', className: 'toggle-input')
-      ..checked = initial.value
-      ..setAttribute('aria-label', _labelEl.textContent ?? 'Toggle');
-
-    final track = createSpan(className: 'toggle-track');
-    final switchWrap = createSpan(className: 'toggle-switch')
-      ..append(_checkbox)
-      ..append(track);
+    final toggle = buildToggleSwitch(
+      checked: initial.value,
+      ariaLabel: _labelEl.textContent ?? 'Toggle',
+    );
+    _checkbox = toggle.input;
 
     labelWrap
       ..append(_labelEl)
-      ..append(switchWrap);
+      ..append(toggle.root);
 
     _resetBtn = _buildResetButton(
       title: 'Reset to default (${initial.defaultValue})',

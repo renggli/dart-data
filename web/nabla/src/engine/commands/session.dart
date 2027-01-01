@@ -142,9 +142,7 @@ final List<Command> sessionCommands = [
   Command(
     name: 'latex',
     category: CommandCategory.session,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('value', type: ParamType.any)],
-    ),
+    signature: _valueSignature,
     doc: 'Returns the LaTeX string representation of any notebook value.',
     examples: ['latex(integrate(sin(x), x))', 'latex([[1, 2], [3, 4]])'],
     run: (args, _) => StringValue((args.raw('value')! as CalcValue).toLatex()),
@@ -152,9 +150,7 @@ final List<Command> sessionCommands = [
   Command(
     name: 'mathml',
     category: CommandCategory.session,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('value', type: ParamType.any)],
-    ),
+    signature: _valueSignature,
     doc: 'Returns the W3C MathML markup string of any notebook value.',
     examples: ['mathml(x^2 / (x + 1))'],
     run: (args, _) =>
@@ -163,9 +159,7 @@ final List<Command> sessionCommands = [
   Command(
     name: 'format',
     category: CommandCategory.session,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('value', type: ParamType.any)],
-    ),
+    signature: _valueSignature,
     doc: 'Returns the canonical plain-text string representation of any notebook value.',
     examples: ['format((x + 1)^2)'],
     run: (args, _) =>
@@ -254,6 +248,10 @@ final List<Command> sessionCommands = [
     },
   ),
 ];
+
+const _valueSignature = FunctionSignature(
+  positional: [ParamSpec.positional('value', type: ParamType.any)],
+);
 
 final Map<String, ExprFunctionInfo> _standardFunctionsByName = {
   for (final fn in ExprSyntax.standardFunctions) fn.name: fn,

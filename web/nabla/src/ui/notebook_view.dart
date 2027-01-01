@@ -171,14 +171,7 @@ final class NotebookView {
     }
 
     target.scrollIntoView();
-    final flashEl = target.closest('.nb-cell') ?? target;
-    flashEl.classList.remove('nb-anchor-flash');
-    // Force reflow so rapid repeated clicks re-trigger the flash animation.
-    flashEl.getBoundingClientRect();
-    flashEl.classList.add('nb-anchor-flash');
-    Timer(const Duration(milliseconds: 1200), () {
-      flashEl.classList.remove('nb-anchor-flash');
-    });
+    flashElement(target.closest('.nb-cell') ?? target);
     return true;
   }
 
@@ -282,7 +275,6 @@ final class NotebookView {
     }
     final text = latex ? value.toLatex() : value.toCanonicalText();
     copyToClipboard(text);
-    showCopyToast(text);
     return text;
   }
 
@@ -373,11 +365,7 @@ final class NotebookView {
       _focusedUid = null;
     }
 
-    final staleCount = doc.cells
-        .where(
-          (c) => (c is MathCell && c.stale) || (c is MarkdownCell && c.stale),
-        )
-        .length;
+    final staleCount = doc.cells.where((c) => c.stale).length;
 
     final nextSignature = doc.cells.isEmpty
         ? ''
@@ -478,7 +466,7 @@ final class NotebookView {
     root.append(_buildBottomAddBar(doc.cells.length));
 
     for (final mv in newlyMountedMath) {
-      mv.mountRenderables();
+      mv.resizeRenderables();
     }
     if (focusEditorUid != null) {
       _mathViews[focusEditorUid]?.focusEditor(moveToEnd: moveToEnd);
@@ -884,11 +872,7 @@ final class NotebookView {
       createDiv(className: 'nb-empty-examples-heading', text: heading),
     );
 
-    final grid = createDiv(
-      className: isPresentation
-          ? 'nb-empty-examples-grid nb-empty-presentations-grid'
-          : 'nb-empty-examples-grid',
-    );
+    final grid = createDiv(className: 'nb-empty-examples-grid');
     for (final ex in items) {
       final card = createButton(
         className: isPresentation
@@ -1356,16 +1340,7 @@ final class NotebookView {
     if (anchor.element.isConnected) {
       target = anchor.element;
     } else if (anchor.fallbackId.isNotEmpty) {
-      final candidates = root.querySelectorAll('[id]');
-      for (var i = 0; i < candidates.length; i++) {
-        final node = candidates.item(i);
-        if (node != null &&
-            node.isA<web.Element>() &&
-            (node as web.Element).id == anchor.fallbackId) {
-          target = node;
-          break;
-        }
-      }
+      target = _findDescendantById(anchor.fallbackId);
     }
     if (target == null && anchor.fallbackCellUid != null) {
       target = root.querySelector('[data-uid="${anchor.fallbackCellUid}"]');
@@ -1383,6 +1358,19 @@ final class NotebookView {
       }
       _syncPinnedStuckState();
     }
+  }
+
+  web.Element? _findDescendantById(String id) {
+    final candidates = root.querySelectorAll('[id]');
+    for (var i = 0; i < candidates.length; i++) {
+      final node = candidates.item(i);
+      if (node != null &&
+          node.isA<web.Element>() &&
+          (node as web.Element).id == id) {
+        return node;
+      }
+    }
+    return null;
   }
 }
 

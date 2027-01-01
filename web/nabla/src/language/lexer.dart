@@ -74,7 +74,6 @@ final class CalcLexer {
     Set<String> commands = const {},
     Set<String> mathFuncs = const {},
     Set<String> userFuncs = const {},
-    Set<String> boundVars = const {},
   }) {
     final tokens = <Token>[];
     final len = source.length;
@@ -291,11 +290,7 @@ final class CalcLexer {
         } else if (mathFuncs.contains(text)) {
           kind = TokenKind.mathFunc;
         } else {
-          // Whether bound or free, classify as variable
           kind = TokenKind.variable;
-          if (boundVars.contains(text)) {
-            // Valid bound variable
-          }
         }
         tokens.add(Token(kind, start, i, text));
         continue;

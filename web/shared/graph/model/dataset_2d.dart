@@ -113,8 +113,6 @@ final class Function2DDataset extends Dataset2D {
     this.markers = const <PointMarker>[],
     this.references = const <ReferenceLine>[],
     this.evaluator,
-    this.markerSampler,
-    this.referenceSampler,
   });
 
   /// Sampled X coordinates.
@@ -147,20 +145,11 @@ final class Function2DDataset extends Dataset2D {
   /// Optional evaluator used to resample when the viewport bounds change.
   final double Function(double x)? evaluator;
 
-  /// Optional callback used to recompute markers (such as roots and extrema)
-  /// whenever the visible X range changes via pan or zoom.
-  final List<PointMarker> Function(double xMin, double xMax)? markerSampler;
-
-  /// Optional callback used to recompute reference lines (such as vertical
-  /// asymptotes) whenever the visible X range changes via pan or zoom.
-  final List<ReferenceLine> Function(double xMin, double xMax)?
-  referenceSampler;
-
   @override
   LegendSwatch get swatch =>
       mode == CurveRenderMode.scatter || mode == CurveRenderMode.stem
       ? MarkerSwatch(color: color)
-      : LineSwatch(color: color, dashed: dashed, width: width);
+      : LineSwatch(color: color, dashed: dashed);
 
   @override
   Bounds2D? get bounds => boundsFromPoints(xs, ys, yAxis: yAxis);
@@ -265,8 +254,7 @@ final class Parametric2DDataset extends Dataset2D {
   final bool dashed;
 
   @override
-  LegendSwatch get swatch =>
-      LineSwatch(color: color, dashed: dashed, width: width);
+  LegendSwatch get swatch => LineSwatch(color: color, dashed: dashed);
 
   @override
   Bounds2D? get bounds => boundsFromPoints(xs, ys);
@@ -339,8 +327,6 @@ final class Field2DDataset extends Dataset2D {
     this.showVectors = false,
     this.showRaster = true,
     this.rgbaPixels,
-    this.minLabel = '',
-    this.maxLabel = '',
     this.resampler,
     this.evaluator,
     super.visible = true,
@@ -363,9 +349,7 @@ final class Field2DDataset extends Dataset2D {
        samples = const <Field2DSample>[],
        showVectors = false,
        showRaster = true,
-       rgbaPixels = null,
-       minLabel = '',
-       maxLabel = '';
+       rgbaPixels = null;
 
   /// Grid width in columns.
   final int cols;
@@ -391,12 +375,6 @@ final class Field2DDataset extends Dataset2D {
   /// Optional precomputed RGBA pixel buffer (`4 * cols * rows` bytes).
   final Uint8List? rgbaPixels;
 
-  /// Low-end label for gradient swatch.
-  final String minLabel;
-
-  /// High-end label for gradient swatch.
-  final String maxLabel;
-
   /// Optional callback to resample this field when viewport bounds or size change.
   final Field2DDataset Function(Bounds2D domain, {int? cols, int? rows})?
   resampler;
@@ -407,11 +385,7 @@ final class Field2DDataset extends Dataset2D {
   @override
   LegendSwatch get swatch => colormap == Colormap.oklchPhase
       ? const PhaseSwatch()
-      : GradientSwatch(
-          colormap: colormap,
-          minLabel: minLabel,
-          maxLabel: maxLabel,
-        );
+      : GradientSwatch(colormap: colormap);
 
   @override
   Bounds2D? get bounds => domain.isValid ? domain : null;
@@ -459,7 +433,6 @@ class Scene2D {
     this.initialBounds,
     this.equalAspect = false,
     this.showGrid = true,
-    this.references = const <ReferenceLine>[],
   });
 
   /// Ordered datasets to display.
@@ -482,9 +455,6 @@ class Scene2D {
 
   /// Whether background grid lines are rendered.
   final bool showGrid;
-
-  /// Scene-level reference lines.
-  final List<ReferenceLine> references;
 
   /// Computes effective data bounds from [initialBounds] and visible datasets.
   Bounds2D? computeBounds() {

@@ -229,6 +229,27 @@ void main() {
       check(roundTripVf3.toCanonicalText()).contains('z: -4..5');
     });
 
+    test('plots multivariate distributions via plot, plot3d, and heatmap with grid option', () {
+      final eval = NablaEvaluator();
+      const mvn =
+          'MultivariateNormalDistribution([0, 0], [[1, 0.5], [0.5, 1]])';
+
+      final p2d = eval.evaluate('plot($mvn)').value;
+      check(p2d).isA<PlotValue>();
+      check((p2d as PlotValue).plotKind).equals(PlotKind.heatmap2d);
+      check(p2d.gridSize).equals(64);
+
+      final p3d = eval.evaluate('plot3d($mvn, grid: 24)').value;
+      check(p3d).isA<PlotValue>();
+      check((p3d as PlotValue).plotKind).equals(PlotKind.surface3d);
+      check(p3d.gridSize).equals(24);
+
+      final pHm = eval.evaluate('heatmap($mvn, grid: 32)').value;
+      check(pHm).isA<PlotValue>();
+      check((pHm as PlotValue).plotKind).equals(PlotKind.heatmap2d);
+      check(pHm.gridSize).equals(32);
+    });
+
     test('evaluates nintegrate, nsolve, nminimize, and nderivative', () {
       final eval = NablaEvaluator();
       final ni = eval.evaluate('nintegrate(x^2, x, 0..1)').value as ExprValue;

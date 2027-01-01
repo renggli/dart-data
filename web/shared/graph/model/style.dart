@@ -16,9 +16,7 @@ const List<String> defaultGraphPalette = <String>[
 enum Colormap {
   viridis,
   plasma,
-  diverging,
-  oklchPhase,
-  monochrome;
+  oklchPhase;
 
   /// Samples an RGBA byte tuple at normalized parameter [t] in `[0, 1]`.
   ({int r, int g, int b, int a}) sampleRgba(double t) {
@@ -26,8 +24,6 @@ enum Colormap {
     return switch (this) {
       Colormap.viridis => _sampleStops(clamped, _viridisStops),
       Colormap.plasma => _sampleStops(clamped, _plasmaStops),
-      Colormap.diverging => _sampleStops(clamped, _divergingStops),
-      Colormap.monochrome => _sampleStops(clamped, _monochromeStops),
       Colormap.oklchPhase => _samplePhase(clamped),
     };
   }
@@ -58,43 +54,31 @@ sealed class LegendSwatch {
 /// Solid or dashed line legend swatch.
 final class LineSwatch extends LegendSwatch {
   /// Creates a line swatch.
-  const new({required this.color, this.dashed = false, this.width = 2.0});
+  const new({required this.color, this.dashed = false});
 
   /// CSS stroke color.
   final String color;
 
   /// Whether the line is dashed.
   final bool dashed;
-
-  /// Nominal stroke width in CSS pixels.
-  final double width;
 }
 
 /// Point or stem marker legend swatch.
 final class MarkerSwatch extends LegendSwatch {
   /// Creates a marker swatch.
-  const new({required this.color, this.filled = true});
+  const new({required this.color});
 
   /// CSS marker color.
   final String color;
-
-  /// Whether the marker interior is filled.
-  final bool filled;
 }
 
 /// Continuous colormap gradient legend swatch.
 final class GradientSwatch extends LegendSwatch {
   /// Creates a gradient swatch.
-  const new({required this.colormap, this.minLabel = '', this.maxLabel = ''});
+  const new({required this.colormap});
 
   /// Colormap rendered in the swatch bar.
   final Colormap colormap;
-
-  /// Optional label at the low end of the gradient.
-  final String minLabel;
-
-  /// Optional label at the high end of the gradient.
-  final String maxLabel;
 }
 
 /// Periodic phase-wheel swatch for complex domain coloring.
@@ -113,8 +97,6 @@ class GraphTheme {
     required this.axisColor,
     required this.textColor,
     required this.mutedTextColor,
-    required this.palette,
-    this.isDark = true,
   });
 
   /// Default dark theme matching the web workspace.
@@ -125,8 +107,6 @@ class GraphTheme {
     axisColor: 'rgba(148, 163, 184, 0.45)',
     textColor: '#eceef2',
     mutedTextColor: '#a1a8b5',
-    palette: defaultGraphPalette,
-    isDark: true,
   );
 
   /// Default light theme matching the web workspace.
@@ -137,8 +117,6 @@ class GraphTheme {
     axisColor: 'rgba(24, 24, 27, 0.32)',
     textColor: '#18181b',
     mutedTextColor: '#52525b',
-    palette: defaultGraphPalette,
-    isDark: false,
   );
 
   /// Canvas background color.
@@ -158,28 +136,6 @@ class GraphTheme {
 
   /// Secondary/muted text color.
   final String mutedTextColor;
-
-  /// Curve color palette.
-  final List<String> palette;
-
-  /// Whether this theme uses a dark background.
-  final bool isDark;
-}
-
-/// Parses a `#RRGGBB` CSS hex color into normalized `[0, 1]` RGB channels.
-({double r, double g, double b}) parseHexColor(String hex) {
-  final clean = hex.startsWith('#') ? hex.substring(1) : hex;
-  if (clean.length == 6) {
-    final v = int.tryParse(clean, radix: 16);
-    if (v != null) {
-      return (
-        r: ((v >> 16) & 0xff) / 255.0,
-        g: ((v >> 8) & 0xff) / 255.0,
-        b: (v & 0xff) / 255.0,
-      );
-    }
-  }
-  return (r: 0.38, g: 0.65, b: 0.98);
 }
 
 const List<({int r, int g, int b})> _viridisStops = [
@@ -196,20 +152,6 @@ const List<({int r, int g, int b})> _plasmaStops = [
   (r: 204, g: 71, b: 120),
   (r: 248, g: 149, b: 64),
   (r: 240, g: 249, b: 33),
-];
-
-const List<({int r, int g, int b})> _divergingStops = [
-  (r: 59, g: 76, b: 192),
-  (r: 141, g: 176, b: 254),
-  (r: 247, g: 247, b: 247),
-  (r: 244, g: 152, b: 122),
-  (r: 180, g: 4, b: 38),
-];
-
-const List<({int r, int g, int b})> _monochromeStops = [
-  (r: 15, g: 23, b: 42),
-  (r: 100, g: 116, b: 139),
-  (r: 241, g: 245, b: 249),
 ];
 
 ({int r, int g, int b, int a}) _sampleStops(

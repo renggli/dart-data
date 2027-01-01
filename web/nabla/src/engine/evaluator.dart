@@ -171,72 +171,59 @@ final class NablaEvaluator implements EvaluatorContext {
     final prevAssumedRelations = _activeAssumedRelations;
     _activeAssumedVariables = assumedVariables;
     _activeAssumedRelations = assumedRelations;
-    EvalResult errorResult(String message, {int? offset, String? suggestion}) =>
-        EvalResult(
-          value: ErrorValue(
-            message,
-            offset: offset,
-            suggestion: suggestion,
-            source: trimmed,
-          ),
+
+    try {
+      return _runCatchingEvalErrors(
+        () {
+          final stmt = grammar.parse(trimmed);
+          var controlCounter = 0;
+          final result = _evalStatement(
+            stmt,
+            grammar: grammar,
+            resolveRef: resolveRef,
+            referencedSymbols: referencedSymbols,
+            onPreserveForm: () => preserveForm = true,
+            controlOverrides: controlOverrides,
+            nextControlKey: () => 'ctrl-${controlCounter++}',
+            dirtySymbols: dirtySymbols,
+            dirtyResults: dirtyResults,
+            clearedControlKeys: clearedControlKeys,
+            runWithStmtResults: runWithStmtResults,
+          );
+
+          var val = result.value;
+          if (forceApprox && val is ExprValue) {
+            val = ExprValue(val.expr.approximate());
+          } else if (!preserveForm &&
+              env.settings.autoSimplify &&
+              val is ExprValue &&
+              val.expr is! Relational) {
+            val = ExprValue(val.expr.simplify(assumptions: assumptions));
+          }
+          if (!forceApprox && !preserveForm) {
+            val = _applyComplexDisplay(val);
+          }
+
+          return EvalResult(
+            value: val,
+            assignedSymbols: result.assignedSymbols,
+            definedFunctions: result.definedFunctions,
+            assumedVariables: assumedVariables,
+            assumedRelations: assumedRelations,
+            preserveForm: preserveForm,
+            referencedResults: referencedResults,
+            referencedSymbols: referencedSymbols,
+          );
+        },
+        (error) => EvalResult(
+          value: error,
           assumedVariables: assumedVariables,
           assumedRelations: assumedRelations,
           referencedResults: referencedResults,
           referencedSymbols: referencedSymbols,
-        );
-
-    try {
-      final stmt = grammar.parse(trimmed);
-      var controlCounter = 0;
-      final result = _evalStatement(
-        stmt,
-        grammar: grammar,
-        resolveRef: resolveRef,
-        referencedSymbols: referencedSymbols,
-        onPreserveForm: () => preserveForm = true,
-        controlOverrides: controlOverrides,
-        nextControlKey: () => 'ctrl-${controlCounter++}',
-        dirtySymbols: dirtySymbols,
-        dirtyResults: dirtyResults,
-        clearedControlKeys: clearedControlKeys,
-        runWithStmtResults: runWithStmtResults,
+        ),
+        source: trimmed,
       );
-
-      var val = result.value;
-      if (forceApprox && val is ExprValue) {
-        val = ExprValue(val.expr.approximate());
-      } else if (!preserveForm &&
-          env.settings.autoSimplify &&
-          val is ExprValue &&
-          val.expr is! Relational) {
-        val = ExprValue(val.expr.simplify(assumptions: assumptions));
-      }
-      if (!forceApprox && !preserveForm) {
-        val = _applyComplexDisplay(val);
-      }
-
-      return EvalResult(
-        value: val,
-        assignedSymbols: result.assignedSymbols,
-        definedFunctions: result.definedFunctions,
-        assumedVariables: assumedVariables,
-        assumedRelations: assumedRelations,
-        preserveForm: preserveForm,
-        referencedResults: referencedResults,
-        referencedSymbols: referencedSymbols,
-      );
-    } on CalcParseException catch (e) {
-      return errorResult(e.message, offset: e.offset, suggestion: e.suggestion);
-    } on ArgumentBindingException catch (e) {
-      return errorResult(e.message, offset: e.offset, suggestion: e.suggestion);
-    } on FormatException catch (e) {
-      return errorResult(e.message, offset: e.offset);
-    } on ArgumentError catch (e) {
-      return errorResult('${e.message ?? e}');
-    } on StateError catch (e) {
-      return errorResult(e.message);
-    } on UnsupportedError catch (e) {
-      return errorResult(e.message ?? '$e');
     } finally {
       _activeAssumedVariables = prevAssumedVariables;
       _activeAssumedRelations = prevAssumedRelations;
@@ -548,44 +535,74 @@ final class NablaEvaluator implements EvaluatorContext {
           ? const StringValue('')
           : ExprValue(IntegerNumber.zero);
     }
-    try {
-      final stmt = grammar.parse(trimmed);
-      final CalcNode node;
-      if (stmt is EvalStatement) {
-        node = stmt.node;
-      } else {
-        return const ErrorValue('Formula input expects a single expression');
-      }
-      final evaluated = _evalNode(
-        node,
-        resolveRef: resolveRef,
-        referencedSymbols: referencedSymbols,
-        onPreserveForm: onPreserveForm,
-      );
-      if (evaluated is ControlValue || evaluated is ControlGroupValue) {
-        return const ErrorValue(
-          'Nested controls are not supported inside input()',
+    return _runCatchingEvalErrors<CalcValue>(
+      () {
+        final stmt = grammar.parse(trimmed);
+        final CalcNode node;
+        if (stmt is EvalStatement) {
+          node = stmt.node;
+        } else {
+          return const ErrorValue('Formula input expects a single expression');
+        }
+        final evaluated = _evalNode(
+          node,
+          resolveRef: resolveRef,
+          referencedSymbols: referencedSymbols,
+          onPreserveForm: onPreserveForm,
         );
-      }
-      if (simplify &&
-          env.settings.autoSimplify &&
-          evaluated is ExprValue &&
-          evaluated.expr is! Relational) {
-        return ExprValue(evaluated.expr.simplify(assumptions: assumptions));
-      }
-      return evaluated;
+        if (evaluated is ControlValue || evaluated is ControlGroupValue) {
+          return const ErrorValue(
+            'Nested controls are not supported inside input()',
+          );
+        }
+        if (simplify &&
+            env.settings.autoSimplify &&
+            evaluated is ExprValue &&
+            evaluated.expr is! Relational) {
+          return ExprValue(evaluated.expr.simplify(assumptions: assumptions));
+        }
+        return evaluated;
+      },
+      (error) => error,
+      source: trimmed,
+      includeSuggestion: false,
+    );
+  }
+
+  static T _runCatchingEvalErrors<T>(
+    T Function() body,
+    T Function(ErrorValue error) onError, {
+    required String source,
+    bool includeSuggestion = true,
+  }) {
+    try {
+      return body();
     } on CalcParseException catch (e) {
-      return ErrorValue(e.message, offset: e.offset, source: trimmed);
+      return onError(
+        ErrorValue(
+          e.message,
+          offset: e.offset,
+          suggestion: includeSuggestion ? e.suggestion : null,
+          source: source,
+        ),
+      );
     } on ArgumentBindingException catch (e) {
-      return ErrorValue(e.message, offset: e.offset, source: trimmed);
+      return onError(
+        ErrorValue(
+          e.message,
+          offset: e.offset,
+          suggestion: includeSuggestion ? e.suggestion : null,
+          source: source,
+        ),
+      );
     } on FormatException catch (e) {
-      return ErrorValue(e.message, offset: e.offset, source: trimmed);
+      return onError(ErrorValue(e.message, offset: e.offset, source: source));
     } on ArgumentError catch (e) {
-      return ErrorValue('${e.message ?? e}', source: trimmed);
+      return onError(ErrorValue('${e.message ?? e}', source: source));
     } on StateError catch (e) {
-      return ErrorValue(e.message, source: trimmed);
+      return onError(ErrorValue(e.message, source: source));
     } on UnsupportedError catch (e) {
-      return ErrorValue(e.message ?? '$e', source: trimmed);
+      return onError(ErrorValue(e.message ?? '$e', source: source));
     }
   }
 

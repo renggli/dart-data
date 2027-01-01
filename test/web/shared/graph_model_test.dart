@@ -205,32 +205,22 @@ void main() {
       check(r!.valueText).equals('z = 3.0000');
     });
 
-    test('Parametric3DDataset and VectorField3DDataset compute bounds and readouts', () {
-      const p3 = Parametric3DDataset(
-        id: 'p3',
-        label: 'helix',
-        ts: [0.0, 1.0],
-        xs: [1.0, 0.0],
-        ys: [0.0, 1.0],
-        zs: [0.0, 2.0],
-        color: '#34d399',
-      );
-      check(p3.bounds).isNotNull();
-      check(p3.readout(const Probe3D(x: 0.0, y: 1.0, z: 2.0))!.detailText)
-          .equals('t = 1.0000');
+    test(
+      'VectorField3DDataset computes bounds, readouts, and Scene3D bounds',
+      () {
+        const vf = VectorField3DDataset(
+          id: 'vf3',
+          label: 'vf',
+          samples: [Field3DSample(x: 0, y: 0, z: 0, vx: 3, vy: 4, vz: 0)],
+        );
+        final r = vf.readout(const Probe3D(x: 0, y: 0, z: 0));
+        check(r).isNotNull();
+        check(r!.detailText).equals('|v| = 5.0000');
 
-      const vf = VectorField3DDataset(
-        id: 'vf3',
-        label: 'vf',
-        samples: [Field3DSample(x: 0, y: 0, z: 0, vx: 3, vy: 4, vz: 0)],
-      );
-      final r = vf.readout(const Probe3D(x: 0, y: 0, z: 0));
-      check(r).isNotNull();
-      check(r!.detailText).equals('|v| = 5.0000');
-
-      const scene = Scene3D(datasets: [p3, vf]);
-      check(scene.computeBounds()).isNotNull();
-    });
+        const scene = Scene3D(datasets: [vf]);
+        check(scene.computeBounds()).isNotNull();
+      },
+    );
   });
 
   group(

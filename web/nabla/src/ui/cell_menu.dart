@@ -62,7 +62,7 @@ final class CellActionMenu {
     _isOpen = true;
     setHidden(popup, false);
     button.setAttribute('aria-expanded', 'true');
-    _cellRootRefClass(add: true);
+    cellRoot.classList.toggle('menu-open', true);
 
     _outsideJs ??= ((web.Event e) {
       final target = e.target;
@@ -89,7 +89,7 @@ final class CellActionMenu {
     if (_activeMenu == this) _activeMenu = null;
     setHidden(popup, true);
     button.setAttribute('aria-expanded', 'false');
-    _cellRootRefClass(add: false);
+    cellRoot.classList.toggle('menu-open', false);
     if (_outsideJs != null) {
       web.document.removeEventListener('pointerdown', _outsideJs);
     }
@@ -97,10 +97,6 @@ final class CellActionMenu {
       web.document.removeEventListener('keydown', _keyJs);
     }
     if (returnFocus) button.focus();
-  }
-
-  void _cellRootRefClass({required bool add}) {
-    cellRoot.classList.toggle('menu-open', add);
   }
 
   void dispose() => close();

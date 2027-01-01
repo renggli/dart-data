@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:js_interop';
 
 import 'package:web/web.dart' as web;
@@ -55,6 +56,37 @@ web.HTMLElement createElement(String tag, {String? className, String? text}) {
   return el;
 }
 
+/// Builds a shared `.toggle-switch` checkbox control and returns both its
+/// wrapper element and inner checkbox input.
+({web.HTMLSpanElement root, web.HTMLInputElement input}) buildToggleSwitch({
+  required bool checked,
+  String? ariaLabel,
+}) {
+  final input = createInput(type: 'checkbox', className: 'toggle-input')
+    ..checked = checked;
+  if (ariaLabel != null) input.setAttribute('aria-label', ariaLabel);
+  final root = createSpan(className: 'toggle-switch')
+    ..append(input)
+    ..append(createSpan(className: 'toggle-track'));
+  return (root: root, input: input);
+}
+
+/// Briefly flashes [element] with `.nb-anchor-flash` to highlight an in-page
+/// jump target, re-triggering cleanly on rapid repeated clicks.
+void flashElement(web.Element element) {
+  _flashTimers.remove(element)?.cancel();
+  element.classList.remove('nb-anchor-flash');
+  element.getBoundingClientRect();
+  element.classList.add('nb-anchor-flash');
+  late final Timer timer;
+  timer = Timer(const Duration(milliseconds: 1200), () {
+    if (!identical(_flashTimers[element], timer)) return;
+    _flashTimers.remove(element);
+    element.classList.remove('nb-anchor-flash');
+  });
+  _flashTimers[element] = timer;
+}
+
 /// Builds the draggable Mathematica-style right-edge bracket for a notebook
 /// cell, wiring drag-start and drag-end state on [cellRoot].
 web.HTMLDivElement buildCellBracket(
@@ -83,64 +115,6 @@ web.HTMLDivElement buildCellBracket(
   return bracket;
 }
 
-/// Builds a segmented sidebar tab button with [iconSvg] and [label],
-/// registering it in [buttons] and invoking [onSelect] on click or arrow-key
-/// navigation. When [tabId] and [panelId] are supplied, links the tab to its
-/// panel via `id` and `aria-controls`.
-web.HTMLButtonElement buildSidebarTabButton<T>({
-  required T tab,
-  required bool isSelected,
-  required String label,
-  required String iconSvg,
-  required Map<T, web.HTMLButtonElement> buttons,
-  required void Function(T tab) onSelect,
-  String? tabId,
-  String? panelId,
-}) {
-  final btn =
-      createButton(
-          className: isSelected ? 'segmented-btn active' : 'segmented-btn',
-        )
-        ..setAttribute('role', 'tab')
-        ..setAttribute('aria-selected', isSelected ? 'true' : 'false')
-        ..tabIndex = isSelected ? 0 : -1
-        ..innerHTML =
-            '<span class="nb-tab-icon" aria-hidden="true">$iconSvg</span>'
-                    '<span>$label</span>'
-                .toJS;
-  if (tabId != null) btn.id = tabId;
-  if (panelId != null) btn.setAttribute('aria-controls', panelId);
-  btn.onclick = ((web.MouseEvent _) => onSelect(tab)).toJS;
-  btn.onkeydown = ((web.KeyboardEvent e) {
-    final entries = [
-      for (final entry in buttons.entries)
-        if (!isHidden(entry.value)) entry,
-    ];
-    if (entries.length <= 1) return;
-    final currentIndex = entries.indexWhere((entry) => entry.key == tab);
-    if (currentIndex < 0) return;
-    final int nextIndex;
-    switch (e.key) {
-      case 'ArrowRight':
-        nextIndex = (currentIndex + 1) % entries.length;
-      case 'ArrowLeft':
-        nextIndex = (currentIndex - 1 + entries.length) % entries.length;
-      case 'Home':
-        nextIndex = 0;
-      case 'End':
-        nextIndex = entries.length - 1;
-      default:
-        return;
-    }
-    e.preventDefault();
-    final target = entries[nextIndex];
-    onSelect(target.key);
-    target.value.focus();
-  }).toJS;
-  buttons[tab] = btn;
-  return btn;
-}
-
 /// Creates a sidebar `tabpanel` container wired with [id] and `aria-labelledby`.
 web.HTMLDivElement createSidebarTabPanel({
   required String id,
@@ -166,7 +140,7 @@ web.HTMLDivElement buildSidebarTabsBar<T extends Enum>({
     ..setAttribute('role', 'tablist');
   for (final spec in tabs) {
     tabList.append(
-      buildSidebarTabButton(
+      _buildSidebarTabButton(
         tab: spec.tab,
         isSelected: spec.tab == activeTab,
         label: spec.label,
@@ -219,3 +193,59 @@ Map<CommandCategory, List<Command>> groupFilteredCommands(
   }
   return grouped;
 }
+
+web.HTMLButtonElement _buildSidebarTabButton<T>({
+  required T tab,
+  required bool isSelected,
+  required String label,
+  required String iconSvg,
+  required Map<T, web.HTMLButtonElement> buttons,
+  required void Function(T tab) onSelect,
+  required String tabId,
+  required String panelId,
+}) {
+  final btn =
+      createButton(
+          className: isSelected ? 'segmented-btn active' : 'segmented-btn',
+        )
+        ..id = tabId
+        ..setAttribute('role', 'tab')
+        ..setAttribute('aria-selected', isSelected ? 'true' : 'false')
+        ..setAttribute('aria-controls', panelId)
+        ..tabIndex = isSelected ? 0 : -1
+        ..innerHTML =
+            '<span class="nb-tab-icon" aria-hidden="true">$iconSvg</span>'
+                    '<span>$label</span>'
+                .toJS;
+  btn.onclick = ((web.MouseEvent _) => onSelect(tab)).toJS;
+  btn.onkeydown = ((web.KeyboardEvent e) {
+    final entries = [
+      for (final entry in buttons.entries)
+        if (!isHidden(entry.value)) entry,
+    ];
+    if (entries.length <= 1) return;
+    final currentIndex = entries.indexWhere((entry) => entry.key == tab);
+    if (currentIndex < 0) return;
+    final int nextIndex;
+    switch (e.key) {
+      case 'ArrowRight':
+        nextIndex = (currentIndex + 1) % entries.length;
+      case 'ArrowLeft':
+        nextIndex = (currentIndex - 1 + entries.length) % entries.length;
+      case 'Home':
+        nextIndex = 0;
+      case 'End':
+        nextIndex = entries.length - 1;
+      default:
+        return;
+    }
+    e.preventDefault();
+    final target = entries[nextIndex];
+    onSelect(target.key);
+    target.value.focus();
+  }).toJS;
+  buttons[tab] = btn;
+  return btn;
+}
+
+final Map<web.Element, Timer> _flashTimers = {};

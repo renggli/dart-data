@@ -30,7 +30,6 @@ final class SyntaxHighlighter {
       commands: registry?.allNames ?? const {},
       mathFuncs: _mathFuncNames,
       userFuncs: env?.functions.keys.toSet() ?? const {},
-      boundVars: env?.variables.keys.toSet() ?? const {},
     );
 
     final matchPair = _computeBracketMatches(tokens, cursorOffset);

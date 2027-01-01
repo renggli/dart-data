@@ -39,9 +39,7 @@ final List<Command> algebraCommands = [
   Command(
     name: 'expand',
     category: CommandCategory.algebra,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('expr')],
-    ),
+    signature: _exprSignature,
     doc: 'Expands products and integer powers in an expression.',
     examples: ['expand((x + 1)^4)'],
     preserveForm: true,
@@ -54,9 +52,7 @@ final List<Command> algebraCommands = [
   Command(
     name: 'factor',
     category: CommandCategory.algebra,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('expr')],
-    ),
+    signature: _exprSignature,
     doc: 'Factors an integer, rational, or polynomial over the integers/rationals.',
     examples: ['factor(360)', 'factor(x^3 - 1)', 'factor(x^2 - 5*x + 6)'],
     preserveForm: true,
@@ -159,9 +155,7 @@ final List<Command> algebraCommands = [
   Command(
     name: 'together',
     category: CommandCategory.algebra,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('expr')],
-    ),
+    signature: _exprSignature,
     doc: 'Combines sums of fractions over a common denominator.',
     examples: ['together(1/x + 1/(x + 1))'],
     preserveForm: true,
@@ -171,9 +165,7 @@ final List<Command> algebraCommands = [
   Command(
     name: 'cancel',
     category: CommandCategory.algebra,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('expr')],
-    ),
+    signature: _exprSignature,
     doc: 'Cancels common polynomial factors in numerator and denominator.',
     examples: ['cancel((x^2 - 4)/(x - 2))'],
     run: (args, ctx) =>
@@ -200,9 +192,7 @@ final List<Command> algebraCommands = [
   Command(
     name: 'numer',
     category: CommandCategory.algebra,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('expr')],
-    ),
+    signature: _exprSignature,
     doc: 'Extracts the numerator of a rational expression.',
     examples: ['numer((x + 1)/(x - 2))'],
     run: (args, _) => ExprValue(args.expr('expr').numerator),
@@ -210,9 +200,7 @@ final List<Command> algebraCommands = [
   Command(
     name: 'denom',
     category: CommandCategory.algebra,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('expr')],
-    ),
+    signature: _exprSignature,
     doc: 'Extracts the denominator of a rational expression.',
     examples: ['denom((x + 1)/(x - 2))'],
     run: (args, _) => ExprValue(args.expr('expr').denominator),
@@ -220,9 +208,7 @@ final List<Command> algebraCommands = [
   Command(
     name: 'trigexpand',
     category: CommandCategory.algebra,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('expr')],
-    ),
+    signature: _exprSignature,
     doc: 'Expands trigonometric functions of sums and multiples.',
     examples: ['trigexpand(sin(2*x))'],
     preserveForm: true,
@@ -232,9 +218,7 @@ final List<Command> algebraCommands = [
   Command(
     name: 'trigsimplify',
     category: CommandCategory.algebra,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('expr')],
-    ),
+    signature: _exprSignature,
     doc: 'Simplifies trigonometric expressions using Pythagorean and angle identities.',
     examples: ['trigsimplify(sin(x)^2 + cos(x)^2)'],
     run: (args, ctx) =>
@@ -366,9 +350,7 @@ final List<Command> algebraCommands = [
   Command(
     name: 'freevars',
     category: CommandCategory.algebra,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('expr')],
-    ),
+    signature: _exprSignature,
     doc: 'Returns the sorted list of free variable names in an expression.',
     examples: ['freevars(x^2 + y*z)', 'freevars(sin(t) + pi)'],
     run: (args, _) {
@@ -377,3 +359,7 @@ final List<Command> algebraCommands = [
     },
   ),
 ];
+
+const _exprSignature = FunctionSignature(
+  positional: [ParamSpec.positional('expr')],
+);

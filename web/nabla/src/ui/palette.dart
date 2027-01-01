@@ -5,7 +5,6 @@ import 'package:web/web.dart' as web;
 
 import '../../../shared/html.dart';
 import '../engine/commands.dart';
-import '../model/environment.dart';
 import 'icons.dart';
 import 'ui_helpers.dart';
 
@@ -23,7 +22,6 @@ enum PaletteCategory {
 /// Workspace or navigation action exposed inside [CommandPalette].
 final class PaletteAction {
   const new({
-    required this.id,
     required this.label,
     required this.description,
     required this.category,
@@ -31,7 +29,6 @@ final class PaletteAction {
     this.shortcut,
   });
 
-  final String id;
   final String label;
   final String description;
   final String category;
@@ -41,17 +38,11 @@ final class PaletteAction {
 
 /// Unified command, function, and workspace action palette (`Cmd/Ctrl+Shift+P`).
 final class CommandPalette {
-  new({
-    required this.registry,
-    required this.env,
-    required this.actions,
-    required this.onInsert,
-  }) {
+  new({required this.registry, required this.actions, required this.onInsert}) {
     _buildDom();
   }
 
   final CommandRegistry registry;
-  final Environment env;
   final List<PaletteAction> actions;
   final void Function(String snippet) onInsert;
 

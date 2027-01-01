@@ -25,9 +25,6 @@ final class Surface3DDataset extends Dataset3D {
     required this.ys,
     required this.zs,
     this.colormap = Colormap.viridis,
-    this.wireframe = false,
-    this.minLabel = '',
-    this.maxLabel = '',
     super.visible = true,
   });
 
@@ -49,21 +46,8 @@ final class Surface3DDataset extends Dataset3D {
   /// Height-based colormap.
   final Colormap colormap;
 
-  /// Whether to overlay wireframe grid lines.
-  final bool wireframe;
-
-  /// Optional low-end gradient label.
-  final String minLabel;
-
-  /// Optional high-end gradient label.
-  final String maxLabel;
-
   @override
-  LegendSwatch get swatch => GradientSwatch(
-    colormap: colormap,
-    minLabel: minLabel,
-    maxLabel: maxLabel,
-  );
+  LegendSwatch get swatch => GradientSwatch(colormap: colormap);
 
   @override
   Bounds3D? get bounds {
@@ -106,80 +90,6 @@ final class Surface3DDataset extends Dataset3D {
     final z = zs[idx];
     if (!z.isFinite) return null;
     return LegendReadout(valueText: 'z = ${formatGraphNumber(z)}');
-  }
-}
-
-/// Parametric 3D space curve `(x(t), y(t), z(t))`.
-final class Parametric3DDataset extends Dataset3D {
-  /// Creates a 3D parametric curve dataset.
-  const new({
-    required super.id,
-    required super.label,
-    required this.ts,
-    required this.xs,
-    required this.ys,
-    required this.zs,
-    required this.color,
-    this.radius = 1.5,
-    super.visible = true,
-  });
-
-  /// Parameter values.
-  final List<double> ts;
-
-  /// Sampled X coordinates.
-  final List<double> xs;
-
-  /// Sampled Y coordinates.
-  final List<double> ys;
-
-  /// Sampled Z coordinates.
-  final List<double> zs;
-
-  /// CSS stroke/ribbon color.
-  final String color;
-
-  /// Nominal line/ribbon thickness.
-  final double radius;
-
-  @override
-  LegendSwatch get swatch => LineSwatch(color: color);
-
-  @override
-  Bounds3D? get bounds {
-    final n = math.min(xs.length, math.min(ys.length, zs.length));
-    return _boundsFrom3DCoords(n, (i) => (x: xs[i], y: ys[i], z: zs[i]));
-  }
-
-  @override
-  LegendReadout? readout(GraphProbe? probe) {
-    if (probe is! Probe3D) return null;
-    final n = math.min(
-      ts.length,
-      math.min(xs.length, math.min(ys.length, zs.length)),
-    );
-    var bestIdx = -1;
-    var bestD2 = double.infinity;
-    for (var i = 0; i < n; i++) {
-      final x = xs[i];
-      final y = ys[i];
-      final z = zs[i];
-      if (!x.isFinite || !y.isFinite || !z.isFinite) continue;
-      final dx = x - probe.x;
-      final dy = y - probe.y;
-      final dz = z - probe.z;
-      final d2 = dx * dx + dy * dy + dz * dz;
-      if (d2 < bestD2) {
-        bestD2 = d2;
-        bestIdx = i;
-      }
-    }
-    if (bestIdx < 0) return null;
-    return LegendReadout(
-      valueText:
-          '(${formatGraphNumber(xs[bestIdx])}, ${formatGraphNumber(ys[bestIdx])}, ${formatGraphNumber(zs[bestIdx])})',
-      detailText: 't = ${formatGraphNumber(ts[bestIdx])}',
-    );
   }
 }
 
@@ -242,10 +152,34 @@ final class VectorField3DDataset extends Dataset3D {
   LegendSwatch get swatch => GradientSwatch(colormap: colormap);
 
   @override
-  Bounds3D? get bounds => _boundsFrom3DCoords(
-    samples.length,
-    (i) => (x: samples[i].x, y: samples[i].y, z: samples[i].z),
-  );
+  Bounds3D? get bounds {
+    var xMin = double.infinity;
+    var xMax = double.negativeInfinity;
+    var yMin = double.infinity;
+    var yMax = double.negativeInfinity;
+    var zMin = double.infinity;
+    var zMax = double.negativeInfinity;
+    var finiteCount = 0;
+    for (final s in samples) {
+      if (!s.x.isFinite || !s.y.isFinite || !s.z.isFinite) continue;
+      finiteCount++;
+      if (s.x < xMin) xMin = s.x;
+      if (s.x > xMax) xMax = s.x;
+      if (s.y < yMin) yMin = s.y;
+      if (s.y > yMax) yMax = s.y;
+      if (s.z < zMin) zMin = s.z;
+      if (s.z > zMax) zMax = s.z;
+    }
+    if (finiteCount == 0) return null;
+    return Bounds3D.padded(
+      xMin: xMin,
+      xMax: xMax,
+      yMin: yMin,
+      yMax: yMax,
+      zMin: zMin,
+      zMax: zMax,
+    );
+  }
 
   @override
   LegendReadout? readout(GraphProbe? probe) {
@@ -318,37 +252,4 @@ class Scene3D {
     if (v > hi) hi = v;
   }
   return lo.isFinite ? (min: lo, max: hi) : null;
-}
-
-Bounds3D? _boundsFrom3DCoords(
-  int count,
-  ({double x, double y, double z}) Function(int index) at,
-) {
-  var xMin = double.infinity;
-  var xMax = double.negativeInfinity;
-  var yMin = double.infinity;
-  var yMax = double.negativeInfinity;
-  var zMin = double.infinity;
-  var zMax = double.negativeInfinity;
-  var finiteCount = 0;
-  for (var i = 0; i < count; i++) {
-    final p = at(i);
-    if (!p.x.isFinite || !p.y.isFinite || !p.z.isFinite) continue;
-    finiteCount++;
-    if (p.x < xMin) xMin = p.x;
-    if (p.x > xMax) xMax = p.x;
-    if (p.y < yMin) yMin = p.y;
-    if (p.y > yMax) yMax = p.y;
-    if (p.z < zMin) zMin = p.z;
-    if (p.z > zMax) zMax = p.z;
-  }
-  if (finiteCount == 0) return null;
-  return Bounds3D.padded(
-    xMin: xMin,
-    xMax: xMax,
-    yMin: yMin,
-    yMax: yMax,
-    zMin: zMin,
-    zMax: zMax,
-  );
 }

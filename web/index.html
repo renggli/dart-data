@@ -64,7 +64,7 @@
     .action-primary:focus-visible,
     .action-link:focus-visible,
     .install-copy-btn:focus-visible,
-    .presentation-link:focus-visible,
+    .index-row-link:focus-visible,
     .home-footer a:focus-visible {
       outline: 2px solid var(--accent-blue);
       outline-offset: 2px;
@@ -79,7 +79,7 @@
     /* Hero */
     .hero {
       max-width: 740px;
-      padding-bottom: 56px;
+      padding-bottom: 44px;
     }
 
     .hero h1 {
@@ -87,8 +87,12 @@
       font-size: clamp(2rem, 1.35rem + 2.6vw, 3rem);
       font-weight: 700;
       letter-spacing: -0.03em;
-      line-height: 1.1;
-      color: var(--text-primary);
+      line-height: 1.12;
+      text-wrap: balance;
+      background: linear-gradient(135deg, var(--text-primary) 22%, var(--accent-blue) 68%, var(--accent-purple) 100%);
+      background-clip: text;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
       margin-bottom: 18px;
     }
 
@@ -128,7 +132,7 @@
       display: inline-flex;
       align-items: center;
       gap: 10px;
-      padding: 7px 10px 7px 12px;
+      padding: 7px 7px 7px 12px;
       border-radius: 7px;
       background: var(--bg-secondary);
       border: 1px solid var(--border-color);
@@ -146,15 +150,13 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-width: 56px;
-      padding: 3px 7px;
+      width: 26px;
+      height: 26px;
+      padding: 0;
       border: none;
       border-radius: 5px;
       background: transparent;
       color: var(--text-secondary);
-      font-family: var(--font-sans);
-      font-size: 12px;
-      font-weight: 500;
       cursor: pointer;
       transition: color 0.14s ease, background-color 0.14s ease;
     }
@@ -162,6 +164,10 @@
     .install-copy-btn:hover {
       color: var(--text-primary);
       background: var(--bg-tertiary);
+    }
+
+    .install-copy-btn.copied {
+      color: var(--accent-blue);
     }
 
     .hero-links {
@@ -190,19 +196,9 @@
       text-underline-offset: 3px;
     }
 
-    .action-link-accent {
-      color: var(--accent-blue);
-      font-weight: 600;
-    }
-
-    .action-link-accent:hover {
-      color: var(--accent-blue);
-    }
-
-    /* Sections */
+    /* Sections (unified line-free index layout) */
     .home-section {
-      padding: 48px 0;
-      border-top: 1px solid var(--border-color);
+      padding: 36px 0;
     }
 
     .section-header {
@@ -211,7 +207,7 @@
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 8px 20px;
-      margin-bottom: 28px;
+      margin-bottom: 18px;
     }
 
     .section-heading {
@@ -227,185 +223,79 @@
       color: var(--text-muted);
     }
 
-    /* Nabla Section (flat split, zero nested boxes) */
-    .nabla-split {
-      display: grid;
-      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-      gap: 32px 48px;
-      align-items: start;
-    }
-
-    .nabla-copy p {
-      font-size: 14.5px;
-      color: var(--text-secondary);
-      line-height: 1.65;
-      margin-bottom: 16px;
-    }
-
-    .nabla-copy p:last-of-type {
-      margin-bottom: 22px;
-    }
-
-    .nabla-copy code {
-      font-family: var(--font-mono);
-      font-size: 0.9em;
-      color: var(--text-primary);
-    }
-
-    .nabla-excerpt {
-      border-left: 2px solid var(--border-hover);
-      padding-left: 22px;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .excerpt-row {
-      padding: 14px 0;
-    }
-
-    .excerpt-row:first-child {
-      padding-top: 2px;
-    }
-
-    .excerpt-row:last-child {
-      padding-bottom: 2px;
-    }
-
-    .excerpt-row + .excerpt-row {
-      border-top: 1px solid var(--border-color);
-    }
-
-    .excerpt-code {
-      font-family: var(--font-mono);
-      font-size: 12.5px;
-      color: var(--text-secondary);
-      margin-bottom: 12px;
-      overflow-x: auto;
-      white-space: nowrap;
-    }
-
-    .excerpt-math {
-      display: flex;
-      align-items: center;
-      font-size: 1.05rem;
-      overflow-x: auto;
-      padding: 2px 0;
-    }
-
-    /* Direct Presentation Links (ruled columns, no nested boxes) */
-    .presentations-block {
-      margin-top: 40px;
-      padding-top: 32px;
-      border-top: 1px solid var(--border-color);
-    }
-
-    .presentations-label {
-      font-size: 12px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--text-muted);
-      margin-bottom: 18px;
-    }
-
-    .presentations-list {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 28px 44px;
-    }
-
-    .presentation-link {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 16px;
-      padding: 4px 0;
-      text-decoration: none;
-      color: var(--text-primary);
-      border-radius: 4px;
-    }
-
-    .presentation-title {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 12px;
-      font-family: var(--font-display);
-      font-size: 16.5px;
-      font-weight: 600;
-      letter-spacing: -0.015em;
-      margin-bottom: 8px;
-      color: var(--text-primary);
-      transition: color 0.14s ease;
-    }
-
-    .presentation-arrow {
-      color: var(--text-muted);
-      font-weight: 500;
-      transition: color 0.14s ease, transform 0.14s ease;
-    }
-
-    .presentation-link:hover .presentation-title {
-      color: var(--accent-blue);
-    }
-
-    .presentation-link:hover .presentation-arrow {
-      color: var(--accent-blue);
-      transform: translateX(3px);
-    }
-
-    .presentation-desc {
-      font-size: 13.5px;
-      color: var(--text-secondary);
-      line-height: 1.6;
-    }
-
-    .presentation-math {
-      display: flex;
-      align-items: center;
-      padding-top: 8px;
-      font-size: 1rem;
-      color: var(--text-primary);
-      overflow-x: auto;
-    }
-
-    /* Subsystems Specification Index (editorial ruled list, zero cards) */
-    .subsystem-list {
+    .index-list {
       list-style: none;
-      border-top: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
     }
 
-    .subsystem-row {
+    .index-row {
       display: grid;
-      grid-template-columns: minmax(195px, 1.05fr) minmax(250px, 1.5fr) minmax(220px, 1.15fr);
+      grid-template-columns: minmax(210px, 1.05fr) minmax(260px, 1.5fr) minmax(220px, 1.15fr);
       gap: 12px 32px;
       align-items: center;
-      padding: 24px 0;
-      border-bottom: 1px solid var(--border-color);
+      padding: 16px 0;
     }
 
-    .subsystem-name {
+    .index-row > * {
+      min-width: 0;
+    }
+
+    .index-row-link {
+      margin: 0 -14px;
+      padding: 16px 14px;
+      border-radius: 8px;
+      text-decoration: none;
+      color: inherit;
+      transition: background-color 0.14s ease;
+    }
+
+    .index-row-link:hover {
+      background: var(--bg-secondary);
+    }
+
+    .index-title {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
       font-family: var(--font-display);
       font-size: 15.5px;
       font-weight: 600;
       letter-spacing: -0.01em;
       color: var(--text-primary);
       margin-bottom: 5px;
+      transition: color 0.14s ease;
     }
 
-    .subsystem-import {
+    .index-arrow {
+      color: var(--text-muted);
+      font-weight: 500;
+      transition: color 0.14s ease, transform 0.14s ease;
+    }
+
+    .index-row-link:hover .index-title {
+      color: var(--accent-blue);
+    }
+
+    .index-row-link:hover .index-arrow {
+      color: var(--accent-blue);
+      transform: translateX(3px);
+    }
+
+    .index-meta {
       font-family: var(--font-mono);
       font-size: 12px;
       color: var(--text-muted);
     }
 
-    .subsystem-desc {
+    .index-desc {
       font-size: 13.5px;
       color: var(--text-secondary);
       line-height: 1.6;
     }
 
-    .subsystem-math {
+    .index-math {
       display: flex;
       align-items: center;
       justify-content: flex-end;
@@ -415,13 +305,6 @@
     }
 
     /* Footer */
-    .nabla-copy,
-    .nabla-excerpt,
-    .presentation-link,
-    .subsystem-row > * {
-      min-width: 0;
-    }
-
     .home-footer {
       max-width: 1040px;
       margin: 0 auto;
@@ -455,30 +338,29 @@
       text-underline-offset: 3px;
     }
 
+    @media (forced-colors: active) {
+      .hero h1 {
+        background: none;
+        -webkit-text-fill-color: currentColor;
+      }
+    }
+
     @media (max-width: 860px) {
       .home-container {
         padding: 44px 20px 56px;
       }
 
-      .nabla-split,
-      .presentations-list {
-        grid-template-columns: 1fr;
-      }
-
-      .nabla-excerpt {
-        border-left: none;
-        border-top: 1px solid var(--border-color);
-        padding-left: 0;
-        padding-top: 16px;
-      }
-
-      .subsystem-row {
+      .index-row {
         grid-template-columns: 1fr;
         gap: 10px;
-        padding: 20px 0;
       }
 
-      .subsystem-math {
+      .index-row-link {
+        margin: 0 -10px;
+        padding: 14px 10px;
+      }
+
+      .index-math {
         justify-content: flex-start;
         padding-top: 4px;
       }
@@ -508,7 +390,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .presentation-link:hover .presentation-arrow {
+      .index-row-link:hover .index-arrow {
         transform: none;
       }
     }
@@ -545,7 +427,12 @@
         <span class="install-snippet">
           <span class="install-prompt" aria-hidden="true">$</span>
           <code id="install-cmd">dart pub add data</code>
-          <button type="button" class="install-copy-btn" id="install-copy-btn" aria-label="Copy install command" aria-live="polite">Copy</button>
+          <button type="button" class="install-copy-btn" id="install-copy-btn" title="Copy install command" aria-label="Copy install command">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/>
+              <path d="M3.5 10.5H3a1.5 1.5 0 0 1-1.5-1.5V3A1.5 1.5 0 0 1 3 1.5h6A1.5 1.5 0 0 1 10.5 3v.5"/>
+            </svg>
+          </button>
         </span>
       </div>
       <div class="hero-links">
@@ -561,108 +448,81 @@
         <span class="section-note">Runs entirely client-side in Web Workers and WebGL</span>
       </div>
 
-      <div class="nabla-split">
-        <div class="nabla-copy">
-          <p>An interactive, standalone symbolic math, plotting, and probability notebook built on <code>package:data</code>. Combine Markdown prose with live interpolated expressions, native MathML typesetting, interactive 2D/3D/complex plots, and reactive slider and menu controls.</p>
-          <p>Includes 29 curated notebooks, a distraction-free presentation mode, offline browser persistence, and one-click export to Markdown, standalone HTML, or compilable LaTeX.</p>
-          <a href="nabla/" class="action-link action-link-accent">Launch Nabla <span aria-hidden="true">→</span></a>
-        </div>
-
-        <div class="nabla-excerpt" aria-label="Nabla math preview">
-          <div class="excerpt-row">
-            <div class="excerpt-code">
-              <span class="tok-command">sum</span>(<span class="tok-variable">k</span><span class="tok-operator">^</span><span class="tok-number">2</span>, <span class="tok-variable">k</span>, <span class="tok-number">1</span><span class="tok-operator">..</span><span class="tok-variable">n</span>)
-            </div>
-            <div class="excerpt-math">
-              <math display="block">
-                <munderover><mo movablelimits="false">∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover>
-                <msup><mi>k</mi><mn>2</mn></msup>
-                <mo>=</mo>
-                <mfrac>
-                  <mrow>
-                    <mi>n</mi>
-                    <mrow><mo stretchy="false">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo stretchy="false">)</mo></mrow>
-                    <mrow><mo stretchy="false">(</mo><mn>2</mn><mi>n</mi><mo>+</mo><mn>1</mn><mo stretchy="false">)</mo></mrow>
-                  </mrow>
-                  <mn>6</mn>
-                </mfrac>
-              </math>
-            </div>
+      <div class="index-list">
+        <a href="nabla/" class="index-row index-row-link">
+          <div>
+            <h3 class="index-title">
+              <span>Nabla Workspace</span>
+              <span class="index-arrow" aria-hidden="true">→</span>
+            </h3>
+            <div class="index-meta">29 curated notebooks · client-side</div>
           </div>
-
-          <div class="excerpt-row">
-            <div class="excerpt-code">
-              <span class="tok-command">integrate</span>(<span class="tok-math-func">exp</span>(<span class="tok-operator">-</span><span class="tok-variable">x</span><span class="tok-operator">^</span><span class="tok-number">2</span>), <span class="tok-variable">x</span>, <span class="tok-number">0</span><span class="tok-operator">..</span><span class="tok-constant">infinity</span>)
-            </div>
-            <div class="excerpt-math">
-              <math display="block">
-                <msubsup><mo>∫</mo><mn>0</mn><mi>∞</mi></msubsup>
-                <msup><mi>e</mi><mrow><mo>−</mo><msup><mi>x</mi><mn>2</mn></msup></mrow></msup>
-                <mspace width="0.16em"></mspace><mi mathvariant="normal">d</mi><mi>x</mi>
-                <mo>=</mo>
-                <mfrac><msqrt><mrow><mi>π</mi></mrow></msqrt><mn>2</mn></mfrac>
-              </math>
-            </div>
+          <p class="index-desc">Executable Markdown with live interpolated expressions, MathML typesetting, 2D/3D/complex plots, reactive controls, and Markdown, HTML, or LaTeX export.</p>
+          <div class="index-math">
+            <math display="block">
+              <msubsup><mo>∫</mo><mn>0</mn><mi>∞</mi></msubsup>
+              <msup><mi>e</mi><mrow><mo>−</mo><msup><mi>x</mi><mn>2</mn></msup></mrow></msup>
+              <mspace width="0.16em"></mspace><mi mathvariant="normal">d</mi><mi>x</mi>
+              <mo>=</mo>
+              <mfrac><msqrt><mrow><mi>π</mi></mrow></msqrt><mn>2</mn></mfrac>
+            </math>
           </div>
-        </div>
-      </div>
+        </a>
 
-      <div class="presentations-block">
-        <div class="presentations-label">Interactive Presentations</div>
-        <div class="presentations-list">
-          <a href="nabla/?open=notebooks/distributions.md" class="presentation-link">
-            <div>
-              <h3 class="presentation-title">
-                <span>Probability Distributions Explorer</span>
-                <span class="presentation-arrow" aria-hidden="true">→</span>
-              </h3>
-              <p class="presentation-desc">Inspect all 30 continuous, discrete, and multivariate probability distributions with live PDF/CDF curves, 2D heatmaps, 3D density surfaces, quantile calculators, sampling, and MLE fitting.</p>
-            </div>
-            <div class="presentation-math">
-              <math display="block">
-                <mrow><mi>f</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo></mrow>
-                <mo>=</mo>
-                <mfrac>
-                  <mn>1</mn>
-                  <mrow><mi>σ</mi><msqrt><mrow><mn>2</mn><mi>π</mi></mrow></msqrt></mrow>
-                </mfrac>
-                <msup>
-                  <mi>e</mi>
-                  <mrow>
-                    <mo>−</mo><mfrac><mn>1</mn><mn>2</mfrac>
-                    <msup>
-                      <mrow><mo>(</mo><mfrac><mrow><mi>x</mi><mo>−</mo><mi>μ</mi></mrow><mi>σ</mi></mfrac><mo>)</mo></mrow>
-                      <mn>2</mn>
-                    </msup>
-                  </mrow>
-                </msup>
-              </math>
-            </div>
-          </a>
-
-          <a href="nabla/?open=notebooks/expressions.md" class="presentation-link">
-            <div>
-              <h3 class="presentation-title">
-                <span>Symbolic Expression Inspector</span>
-                <span class="presentation-arrow" aria-hidden="true">→</span>
-              </h3>
-              <p class="presentation-desc">Experiment with algebraic rewriting, factorization, partial fractions, domain assumptions, derivatives, integrals, Laplace and Fourier transforms, Taylor/Puiseux series, limits, roots, and bytecode VM output.</p>
-            </div>
-            <div class="presentation-math">
-              <math display="block">
-                <munder><mo movablelimits="false">lim</mo><mrow><mi>x</mi><mo>→</mo><mn>0</mn></mrow></munder>
-                <mfrac><mrow><mi>sin</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo></mrow><mi>x</mi></mfrac>
-                <mo>=</mo>
+        <a href="nabla/?open=notebooks/distributions.md" class="index-row index-row-link">
+          <div>
+            <h3 class="index-title">
+              <span>Probability Distributions Explorer</span>
+              <span class="index-arrow" aria-hidden="true">→</span>
+            </h3>
+            <div class="index-meta">Presentation · 30 distributions</div>
+          </div>
+          <p class="index-desc">Live PDF/CDF curves, 2D heatmaps, 3D density surfaces, quantile calculators, random sampling, and maximum likelihood fitting.</p>
+          <div class="index-math">
+            <math display="block">
+              <mrow><mi>f</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo></mrow>
+              <mo>=</mo>
+              <mfrac>
                 <mn>1</mn>
-                <mspace width="1.2em"></mspace>
-                <mfrac><mi mathvariant="normal">d</mi><mrow><mi mathvariant="normal">d</mi><mi>x</mi></mrow></mfrac>
-                <mrow><mo stretchy="false">(</mo><msup><mi>x</mi><mi>x</mi></msup><mo stretchy="false">)</mo></mrow>
-                <mo>=</mo>
-                <msup><mi>x</mi><mi>x</mi></msup><mrow><mo stretchy="false">(</mo><mn>1</mn><mo>+</mo><mi>ln</mi><mi>x</mi><mo stretchy="false">)</mo></mrow>
-              </math>
-            </div>
-          </a>
-        </div>
+                <mrow><mi>σ</mi><msqrt><mrow><mn>2</mn><mi>π</mi></mrow></msqrt></mrow>
+              </mfrac>
+              <msup>
+                <mi>e</mi>
+                <mrow>
+                  <mo>−</mo><mfrac><mn>1</mn><mn>2</mn></mfrac>
+                  <msup>
+                    <mrow><mo>(</mo><mfrac><mrow><mi>x</mi><mo>−</mo><mi>μ</mi></mrow><mi>σ</mi></mfrac><mo>)</mo></mrow>
+                    <mn>2</mn>
+                  </msup>
+                </mrow>
+              </msup>
+            </math>
+          </div>
+        </a>
+
+        <a href="nabla/?open=notebooks/expressions.md" class="index-row index-row-link">
+          <div>
+            <h3 class="index-title">
+              <span>Symbolic Expression Inspector</span>
+              <span class="index-arrow" aria-hidden="true">→</span>
+            </h3>
+            <div class="index-meta">Presentation · CAS &amp; calculus</div>
+          </div>
+          <p class="index-desc">Algebraic rewriting, factorization, derivatives, integrals, Laplace and Fourier transforms, Taylor/Puiseux series, limits, roots, and bytecode VM disassembly.</p>
+          <div class="index-math">
+            <math display="block">
+              <munder><mo movablelimits="false">lim</mo><mrow><mi>x</mi><mo>→</mo><mn>0</mn></mrow></munder>
+              <mfrac><mrow><mi>sin</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo></mrow><mi>x</mi></mfrac>
+              <mo>=</mo>
+              <mn>1</mn>
+              <mspace width="1.2em"></mspace>
+              <mfrac><mi mathvariant="normal">d</mi><mrow><mi mathvariant="normal">d</mi><mi>x</mi></mrow></mfrac>
+              <mrow><mo stretchy="false">(</mo><msup><mi>x</mi><mi>x</mi></msup><mo stretchy="false">)</mo></mrow>
+              <mo>=</mo>
+              <msup><mi>x</mi><mi>x</mi></msup><mrow><mo stretchy="false">(</mo><mn>1</mn><mo>+</mo><mi>ln</mi><mi>x</mi><mo stretchy="false">)</mo></mrow>
+            </math>
+          </div>
+        </a>
       </div>
     </section>
 
@@ -672,14 +532,14 @@
         <span class="section-note">Targeted modular imports with pure-Dart fallbacks across all platforms</span>
       </div>
 
-      <ul class="subsystem-list">
-        <li class="subsystem-row">
+      <ul class="index-list">
+        <li class="index-row">
           <div>
-            <h3 class="subsystem-name">Symbolic Algebra &amp; Calculus</h3>
-            <div class="subsystem-import">package:data/symbolic.dart</div>
+            <h3 class="index-title">Symbolic Algebra &amp; Calculus</h3>
+            <div class="index-meta">package:data/symbolic.dart</div>
           </div>
-          <p class="subsystem-desc">Exact rational and complex arithmetic, domain assumptions, differentiation, Risch and RootSum integration, symbolic ODEs, Gröbner bases, and a compiled bytecode VM.</p>
-          <div class="subsystem-math">
+          <p class="index-desc">Exact rational and complex arithmetic, domain assumptions, differentiation, Risch and RootSum integration, symbolic ODEs, Gröbner bases, and a compiled bytecode VM.</p>
+          <div class="index-math">
             <math display="block">
               <mrow><mi>f</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo></mrow>
               <mo>=</mo>
@@ -696,13 +556,13 @@
           </div>
         </li>
 
-        <li class="subsystem-row">
+        <li class="index-row">
           <div>
-            <h3 class="subsystem-name">Linear Algebra &amp; Solvers</h3>
-            <div class="subsystem-import">package:data/linear.dart</div>
+            <h3 class="index-title">Linear Algebra &amp; Solvers</h3>
+            <div class="index-meta">package:data/linear.dart</div>
           </div>
-          <p class="subsystem-desc">Dense and sparse vectors and matrices, LU/QR/Cholesky/SVD/eigenvalue decompositions, matrix exponentials and logarithms, sparse direct solvers, and GMRES/BiCGSTAB Krylov methods.</p>
-          <div class="subsystem-math">
+          <p class="index-desc">Dense and sparse vectors and matrices, LU/QR/Cholesky/SVD/eigenvalue decompositions, matrix exponentials and logarithms, sparse direct solvers, and GMRES/BiCGSTAB Krylov methods.</p>
+          <div class="index-math">
             <math display="block">
               <mi>A</mi><mo>=</mo><mi>U</mi><mi>Σ</mi><msup><mi>V</mi><mi mathvariant="normal">T</mi></msup>
               <mspace width="1.2em"></mspace>
@@ -711,13 +571,13 @@
           </div>
         </li>
 
-        <li class="subsystem-row">
+        <li class="index-row">
           <div>
-            <h3 class="subsystem-name">N-Dimensional Tensors</h3>
-            <div class="subsystem-import">package:data/tensor.dart</div>
+            <h3 class="index-title">N-Dimensional Tensors</h3>
+            <div class="index-meta">package:data/tensor.dart</div>
           </div>
-          <p class="subsystem-desc">Strided N-dimensional arrays with zero-copy slicing and broadcasting, Einstein summation, unboxed Float64Tensor BLAS/vForce FFI kernels, and matrix/vector view bridges.</p>
-          <div class="subsystem-math">
+          <p class="index-desc">Strided N-dimensional arrays with zero-copy slicing and broadcasting, Einstein summation, unboxed Float64Tensor BLAS/vForce FFI kernels, and matrix/vector view bridges.</p>
+          <div class="index-math">
             <math display="block">
               <msub><mi>C</mi><mrow><mi>i</mi><mi>k</mi></mrow></msub>
               <mo>=</mo>
@@ -728,13 +588,13 @@
           </div>
         </li>
 
-        <li class="subsystem-row">
+        <li class="index-row">
           <div>
-            <h3 class="subsystem-name">Numerical Analysis &amp; ODEs</h3>
-            <div class="subsystem-import">package:data/numeric.dart</div>
+            <h3 class="index-title">Numerical Analysis &amp; ODEs</h3>
+            <div class="index-meta">package:data/numeric.dart</div>
           </div>
-          <p class="subsystem-desc">Adaptive Gauss–Kronrod quadrature, stiff and non-stiff ODE solvers (RK45, BDF2, Radau5), L-BFGS-B and revised simplex optimization, Levenberg–Marquardt curve fitting, and FFT/DCT/STFT.</p>
-          <div class="subsystem-math">
+          <p class="index-desc">Adaptive Gauss–Kronrod quadrature, stiff and non-stiff ODE solvers (RK45, BDF2, Radau5), L-BFGS-B and revised simplex optimization, Levenberg–Marquardt curve fitting, and FFT/DCT/STFT.</p>
+          <div class="index-math">
             <math display="block">
               <mfrac><mrow><mi mathvariant="normal">d</mi><mi>y</mi></mrow><mrow><mi mathvariant="normal">d</mi><mi>t</mi></mrow></mfrac>
               <mo>=</mo>
@@ -748,13 +608,13 @@
           </div>
         </li>
 
-        <li class="subsystem-row">
+        <li class="index-row">
           <div>
-            <h3 class="subsystem-name">Special Functions &amp; Polynomials</h3>
-            <div class="subsystem-import">package:data/special.dart</div>
+            <h3 class="index-title">Special Functions &amp; Polynomials</h3>
+            <div class="index-meta">package:data/special.dart</div>
           </div>
-          <p class="subsystem-desc">Real and complex Gamma, Beta, error, Bessel, elliptic, Appell F₁, and Lambert W functions alongside sparse polynomials, Chebyshev series, Padé approximants, and balanced companion roots.</p>
-          <div class="subsystem-math">
+          <p class="index-desc">Real and complex Gamma, Beta, error, Bessel, elliptic, Appell F₁, and Lambert W functions alongside sparse polynomials, Chebyshev series, Padé approximants, and balanced companion roots.</p>
+          <div class="index-math">
             <math display="block">
               <mrow><mi>Γ</mi><mo stretchy="false">(</mo><mi>z</mi><mo stretchy="false">)</mo></mrow><mo>=</mo>
               <msubsup><mo>∫</mo><mn>0</mn><mi>∞</mi></msubsup>
@@ -765,13 +625,13 @@
           </div>
         </li>
 
-        <li class="subsystem-row">
+        <li class="index-row">
           <div>
-            <h3 class="subsystem-name">DataFrames &amp; Statistics</h3>
-            <div class="subsystem-import">package:data/dataframe.dart</div>
+            <h3 class="index-title">DataFrames &amp; Statistics</h3>
+            <div class="index-meta">package:data/dataframe.dart</div>
           </div>
-          <p class="subsystem-desc">Columnar Apache Arrow tables with IPC and C Data interoperability, relational joins, OLS/GLM/Ridge/Lasso regression, kernel density estimation, ACF/PACF, 30 distributions, and hypothesis tests.</p>
-          <div class="subsystem-math">
+          <p class="index-desc">Columnar Apache Arrow tables with IPC and C Data interoperability, relational joins, OLS/GLM/Ridge/Lasso regression, kernel density estimation, ACF/PACF, 30 distributions, and hypothesis tests.</p>
+          <div class="index-math">
             <math display="block">
               <mrow><msub><mover><mi>f</mi><mo stretchy="false">^</mo></mover><mi>h</mi></msub><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo></mrow><mo>=</mo>
               <mfrac><mn>1</mn><mrow><mi>n</mi><mi>h</mi></mrow></mfrac>
@@ -806,14 +666,23 @@
         copyBtn.hidden = true;
         return;
       }
+      const copySvg = copyBtn.innerHTML;
+      const checkSvg =
+        '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg>';
       let timer;
       copyBtn.addEventListener('click', async () => {
         try {
           await navigator.clipboard.writeText(cmd.textContent.trim());
-          copyBtn.textContent = 'Copied';
+          copyBtn.innerHTML = checkSvg;
+          copyBtn.classList.add('copied');
+          copyBtn.title = 'Copied';
+          copyBtn.setAttribute('aria-label', 'Copied');
           clearTimeout(timer);
           timer = setTimeout(() => {
-            copyBtn.textContent = 'Copy';
+            copyBtn.innerHTML = copySvg;
+            copyBtn.classList.remove('copied');
+            copyBtn.title = 'Copy install command';
+            copyBtn.setAttribute('aria-label', 'Copy install command');
           }, 1600);
         } catch (err) {
           const range = document.createRange();

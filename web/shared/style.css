@@ -13,16 +13,12 @@
   --accent-blue: #60a5fa;
   --accent-blue-tint: rgba(96, 165, 250, 0.14);
   --accent-emerald: #34d399;
-  --accent-emerald-tint: rgba(52, 211, 153, 0.14);
   --accent-amber: #fbbf24;
   --accent-amber-tint: rgba(251, 191, 36, 0.14);
   --accent-pink: #f472b6;
   --accent-purple: #c084fc;
-  --accent-purple-tint: rgba(192, 132, 252, 0.14);
   --accent-cyan: #22d3ee;
-  --accent-cyan-tint: rgba(34, 211, 238, 0.14);
   --accent-indigo: #818cf8;
-  --accent-indigo-tint: rgba(129, 140, 248, 0.14);
   --accent-red: #f87171;
   --accent-red-tint: rgba(248, 113, 113, 0.14);
 
@@ -45,16 +41,12 @@
   --accent-blue: #2563eb;
   --accent-blue-tint: rgba(37, 99, 235, 0.10);
   --accent-emerald: #059669;
-  --accent-emerald-tint: rgba(5, 150, 105, 0.10);
   --accent-amber: #d97706;
   --accent-amber-tint: rgba(217, 119, 6, 0.10);
   --accent-pink: #db2777;
   --accent-purple: #7c3aed;
-  --accent-purple-tint: rgba(124, 58, 237, 0.10);
   --accent-cyan: #0891b2;
-  --accent-cyan-tint: rgba(8, 145, 178, 0.10);
   --accent-indigo: #4f46e5;
-  --accent-indigo-tint: rgba(79, 70, 229, 0.10);
   --accent-red: #dc2626;
   --accent-red-tint: rgba(220, 38, 38, 0.10);
 
@@ -199,14 +191,11 @@ body.sidebar-collapsed .main-content {
   align-items: center;
   justify-content: space-between;
   padding: 10px 12px;
-  margin-bottom: 4px;
-  border-radius: 8px;
+  border-radius: 6px;
   cursor: pointer;
-  font-size: 14px;
   font-weight: 500;
   color: var(--text-secondary);
-  transition: all 0.2s ease;
-  border: 1px solid transparent;
+  transition: background-color 0.14s ease, color 0.14s ease;
   min-width: 0;
   white-space: nowrap;
 }
@@ -214,13 +203,11 @@ body.sidebar-collapsed .main-content {
 .sidebar-item:hover {
   background-color: var(--bg-tertiary);
   color: var(--text-primary);
-  border-color: var(--border-color);
 }
 
 .sidebar-item.active {
   background-color: var(--accent-blue-tint);
   color: var(--accent-blue);
-  border-color: var(--border-hover);
 }
 
 /* Main Content Layout */
@@ -305,14 +292,6 @@ body.sidebar-collapsed .main-content {
 .custom-number-input:focus,
 .custom-text-input:focus {
   border-color: var(--accent-blue);
-}
-
-.custom-number-input:disabled,
-.custom-text-input:disabled {
-  opacity: 0.7;
-  cursor: default;
-  border-color: var(--border-color);
-  background-color: var(--bg-tertiary);
 }
 
 .custom-number-input::-webkit-inner-spin-button,
@@ -412,38 +391,6 @@ body.sidebar-collapsed .main-content {
   border-color: var(--border-hover);
 }
 
-/* Responsive Media Queries */
-@media (max-width: 767px) {
-  body {
-    flex-direction: column;
-  }
-
-  .sidebar {
-    width: 100%;
-    height: auto;
-    position: static;
-    margin-top: 52px;
-    border-right: none;
-    border-bottom: 1px solid var(--border-color);
-    transform: none !important;
-  }
-
-  body.sidebar-collapsed .sidebar {
-    display: none;
-  }
-
-  .main-content {
-    margin-left: 0;
-    margin-top: 0;
-    max-width: 100vw;
-    padding: 14px;
-  }
-
-  body.sidebar-collapsed .main-content {
-    margin-top: 52px;
-  }
-}
-
 /* Shared Icon Button */
 .icon-btn {
   background: transparent;
@@ -531,8 +478,7 @@ body.sidebar-collapsed .main-content {
 }
 
 /* Shared Dropdown Menus */
-.dropdown-menu,
-.graph-context-menu {
+.dropdown-menu {
   padding: 4px;
   border-radius: 8px;
   background: var(--bg-secondary);
@@ -540,16 +486,12 @@ body.sidebar-collapsed .main-content {
   display: flex;
   flex-direction: column;
   gap: 2px;
-}
-
-.dropdown-menu {
   z-index: 95;
   min-width: 196px;
   border: 1px solid var(--border-hover);
 }
 
-.dropdown-menu-item,
-.graph-menu-item {
+.dropdown-menu-item {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -562,15 +504,11 @@ body.sidebar-collapsed .main-content {
   font-weight: 500;
   text-align: left;
   cursor: pointer;
-}
-
-.dropdown-menu-item {
   padding: 6px 8px;
   font-size: 12.5px;
 }
 
-.dropdown-menu-item:hover,
-.graph-menu-item:hover {
+.dropdown-menu-item:hover {
   background: var(--bg-tertiary);
 }
 
@@ -791,10 +729,6 @@ body.sidebar-collapsed .main-content {
   line-height: 1.3;
 }
 
-.graph-legend::-webkit-scrollbar {
-  display: none;
-}
-
 .graph-legend-item {
   display: inline-flex;
   align-items: center;
@@ -932,25 +866,5 @@ body.sidebar-collapsed .main-content {
   position: fixed;
   z-index: 1000;
   min-width: 156px;
-  border: 1px solid var(--border-color);
-}
-
-.graph-menu-item {
-  padding: 6px 10px;
-  font-size: 13px;
-  transition: background-color 0.12s ease;
-}
-
-.graph-menu-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-secondary);
-  flex-shrink: 0;
-}
-
-.graph-menu-divider {
-  height: 1px;
-  margin: 2px 4px;
-  background: var(--border-color);
+  border-color: var(--border-color);
 }

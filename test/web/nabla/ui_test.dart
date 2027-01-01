@@ -1,6 +1,7 @@
 @TestOn('browser')
 library;
 
+import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
@@ -550,7 +551,7 @@ void main() {
 
         for (final partial in ['a', 'al', 'alpha']) {
           findInput.value = partial;
-          bar.refreshMatches(navigate: true);
+          bar.refreshMatches();
           check(web.document.activeElement).equals(findInput);
         }
 
@@ -629,7 +630,7 @@ void main() {
                 as web.HTMLInputElement;
         findInput.value = 'alpha';
         replaceInput.value = 'beta';
-        bar.refreshMatches(navigate: true);
+        bar.refreshMatches();
 
         // Skips hide-code math cell in Presentation mode
         check(bar.matchedUids).deepEquals([visible.uid, prose.uid]);
@@ -976,15 +977,82 @@ void main() {
       },
     );
 
+    test('flashElement cancels overlapping timers on rapid repeated calls', () {
+      final timers = <_FakeTimer>[];
+      final el = createDiv(className: 'nb-flash-test')
+        ..id = 'nb-flash-overlap-test';
+      final other = createDiv(className: 'nb-flash-test')
+        ..id = 'nb-flash-other-test';
+      web.document.body!.append(el);
+      web.document.body!.append(other);
+      try {
+        runZoned(
+          () {
+            flashElement(el);
+            flashElement(other);
+            check(timers.length).equals(2);
+            check(timers[0].duration)
+                .equals(const Duration(milliseconds: 1200));
+            check(timers[0].isActive).isTrue;
+            check(timers[1].isActive).isTrue;
+            check(el.classList.contains('nb-anchor-flash')).isTrue;
+            check(other.classList.contains('nb-anchor-flash')).isTrue;
+
+            // Re-trigger via a freshly queried DOM handle to ensure timer
+            // cancellation holds across JS interop wrappers (dart2js &
+            // dart2wasm).
+            final queried = web.document.getElementById(
+              'nb-flash-overlap-test',
+            )!;
+            flashElement(queried);
+            check(timers.length).equals(3);
+            check(timers[0].isActive).isFalse;
+            check(timers[1].isActive).isTrue;
+            check(timers[2].isActive).isTrue;
+            check(el.classList.contains('nb-anchor-flash')).isTrue;
+
+            // First timer was cancelled; firing `other`'s timer clears only
+            // `other` and leaves `el` flashing.
+            timers[1].fire();
+            check(other.classList.contains('nb-anchor-flash')).isFalse;
+            check(el.classList.contains('nb-anchor-flash')).isTrue;
+
+            // Firing `el`'s replacement timer removes the flash class and
+            // cleans up internal timer tracking.
+            timers[2].fire();
+            check(el.classList.contains('nb-anchor-flash')).isFalse;
+
+            // Subsequent flashes on the same element schedule cleanly.
+            flashElement(el);
+            check(timers.length).equals(4);
+            check(el.classList.contains('nb-anchor-flash')).isTrue;
+            timers[3].fire();
+            check(el.classList.contains('nb-anchor-flash')).isFalse;
+          },
+          zoneSpecification: ZoneSpecification(
+            createTimer: (_, _, _, duration, callback) {
+              final timer = _FakeTimer(duration, callback);
+              timers.add(timer);
+              return timer;
+            },
+          ),
+        );
+      } finally {
+        for (final timer in timers) {
+          timer.cancel();
+        }
+        el.remove();
+        other.remove();
+      }
+    });
+
     test('CommandPalette opens, filters by category and query, runs action, and closes', () {
       var ranAction = false;
       String? insertedSnippet;
       final palette = CommandPalette(
         registry: registry,
-        env: Environment(),
         actions: [
           PaletteAction(
-            id: 'custom',
             label: 'Clear Everything',
             description: 'Custom test action',
             category: 'Workspace',
@@ -2286,7 +2354,7 @@ secretVar := 42
         final output =
             view.root.querySelector('.nb-math-output')! as web.HTMLElement;
         output.style.display = 'none';
-        view.mountRenderables();
+        view.resizeRenderables();
         final canvas =
             view.root.querySelector('canvas')! as web.HTMLCanvasElement;
         check(canvas.width).isLessOrEqual(1);
@@ -3251,4 +3319,29 @@ ${List.filled(18, 'Lower filler paragraph for anchor clearance test.\n').join('\
       },
     );
   });
+}
+
+final class _FakeTimer implements Timer {
+  new(this.duration, this._callback);
+
+  final Duration duration;
+  final void Function() _callback;
+  bool _active = true;
+
+  @override
+  bool get isActive => _active;
+
+  @override
+  int get tick => _active ? 0 : 1;
+
+  @override
+  void cancel() {
+    _active = false;
+  }
+
+  void fire() {
+    if (!_active) return;
+    _active = false;
+    _callback();
+  }
 }

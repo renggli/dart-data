@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../../safe_eval.dart';
 import '../model/axis.dart';
-import '../model/dataset.dart';
 import '../model/dataset_2d.dart';
 import '../model/style.dart';
 
@@ -22,8 +22,6 @@ Function2DDataset sampleFunction2D({
   CurveRenderMode mode = CurveRenderMode.continuous,
   YAxisSide yAxis = YAxisSide.left,
   AreaFill? fill,
-  List<PointMarker> Function(double xMin, double xMax)? markerSampler,
-  List<ReferenceLine> Function(double xMin, double xMax)? referenceSampler,
 }) {
   final count = math.max(8, baseSamples);
   final xs = <double>[];
@@ -37,7 +35,7 @@ Function2DDataset sampleFunction2D({
   );
   final baseY = List<double>.generate(
     count,
-    (i) => _safeEval(fn, baseX[i]),
+    (i) => _evalFinite(() => fn(baseX[i])),
     growable: false,
   );
 
@@ -101,11 +99,7 @@ Function2DDataset sampleFunction2D({
     mode: mode,
     yAxis: yAxis,
     fill: fill,
-    markers: markerSampler?.call(xMin, xMax) ?? const <PointMarker>[],
-    references: referenceSampler?.call(xMin, xMax) ?? const <ReferenceLine>[],
     evaluator: fn,
-    markerSampler: markerSampler,
-    referenceSampler: referenceSampler,
   );
 }
 
@@ -131,14 +125,9 @@ Parametric2DDataset sampleParametric2D({
   for (var i = 0; i < count; i++) {
     final t = i == count - 1 ? tMax : tMin + i * dt;
     ts[i] = t;
-    try {
-      final p = fn(t);
-      xs[i] = p.x.isFinite ? p.x : double.nan;
-      ys[i] = p.y.isFinite ? p.y : double.nan;
-    } on Object {
-      xs[i] = double.nan;
-      ys[i] = double.nan;
-    }
+    final p = safeEval(() => fn(t));
+    xs[i] = p != null && p.x.isFinite ? p.x : double.nan;
+    ys[i] = p != null && p.y.isFinite ? p.y : double.nan;
   }
 
   return Parametric2DDataset(
@@ -180,7 +169,7 @@ Field2DDataset sampleScalarField2D({
       );
 
   Field2DSample evalAt(double x, double y) =>
-      Field2DSample(x: x, y: y, scalar: _safeEval2(fn, x, y));
+      Field2DSample(x: x, y: y, scalar: _evalFinite(() => fn(x, y)));
 
   if (lazy) {
     return Field2DDataset.lazy(
@@ -207,7 +196,7 @@ Field2DDataset sampleScalarField2D({
     final rowOffset = row * safeCols;
     for (var col = 0; col < safeCols; col++) {
       final x = domain.xMin + (col / (safeCols - 1)) * domain.xSpan;
-      final z = _safeEval2(fn, x, y);
+      final z = _evalFinite(() => fn(x, y));
       scalars[rowOffset + col] = z;
       if (z.isFinite) {
         if (z < zMin) zMin = z;
@@ -252,8 +241,6 @@ Field2DDataset sampleScalarField2D({
     showRaster: true,
     showVectors: false,
     rgbaPixels: pixels,
-    minLabel: zMin.isFinite ? formatGraphNumber(zMin) : '',
-    maxLabel: zMax.isFinite ? formatGraphNumber(zMax) : '',
     evaluator: evalAt,
     resampler: resample,
   );
@@ -279,16 +266,9 @@ Field2DDataset sampleVectorField2D({
     final y = domain.yMin + (row / (safeRows - 1)) * domain.ySpan;
     for (var col = 0; col < safeCols; col++) {
       final x = domain.xMin + (col / (safeCols - 1)) * domain.xSpan;
-      var u = double.nan;
-      var v = double.nan;
-      try {
-        final vec = fn(x, y);
-        u = vec.u;
-        v = vec.v;
-      } on Object {
-        u = double.nan;
-        v = double.nan;
-      }
+      final vec = safeEval(() => fn(x, y));
+      final u = vec?.u ?? double.nan;
+      final v = vec?.v ?? double.nan;
       final mag = u.isFinite && v.isFinite
           ? math.sqrt(u * u + v * v)
           : double.nan;
@@ -327,8 +307,6 @@ Field2DDataset sampleVectorField2D({
     showRaster: showRaster,
     showVectors: true,
     rgbaPixels: pixels,
-    minLabel: '0',
-    maxLabel: formatGraphNumber(maxMag),
     resampler: (nextDomain, {cols, rows}) => sampleVectorField2D(
       id: id,
       label: label,
@@ -342,22 +320,9 @@ Field2DDataset sampleVectorField2D({
   );
 }
 
-double _safeEval(double Function(double x) fn, double x) {
-  try {
-    final y = fn(x);
-    return y.isFinite ? y : double.nan;
-  } on Object {
-    return double.nan;
-  }
-}
-
-double _safeEval2(double Function(double x, double y) fn, double x, double y) {
-  try {
-    final z = fn(x, y);
-    return z.isFinite ? z : double.nan;
-  } on Object {
-    return double.nan;
-  }
+double _evalFinite(double Function() fn) {
+  final v = safeEval(fn);
+  return v != null && v.isFinite ? v : double.nan;
 }
 
 void _refineInterval({
@@ -374,7 +339,7 @@ void _refineInterval({
 }) {
   if (depth >= maxDepth) return;
   final xm = 0.5 * (x0 + x1);
-  final ym = _safeEval(fn, xm);
+  final ym = _evalFinite(() => fn(xm));
 
   var needsRefine = false;
   if (!y0.isFinite || !y1.isFinite || !ym.isFinite) {

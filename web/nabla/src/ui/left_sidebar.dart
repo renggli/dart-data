@@ -431,8 +431,8 @@ final class LeftSidebar {
             );
             final tag = createSpan(
               className: stale
-                  ? 'badge nb-structure-badge nb-badge-stale'
-                  : 'badge nb-structure-badge',
+                  ? 'nb-structure-badge nb-badge-stale'
+                  : 'nb-structure-badge',
               text: 'Text',
             );
             final firstLine = source.trim().split('\n').first;
@@ -465,7 +465,7 @@ final class LeftSidebar {
                 '${isFocused ? ' active' : ''}',
           );
           final tag = createSpan(
-            className: 'badge nb-structure-badge',
+            className: 'nb-structure-badge',
             text: 'r[$id]',
           );
           if (value is ErrorValue) {
@@ -954,16 +954,14 @@ final class LeftSidebar {
     void Function(bool value) onChanged,
   ) {
     final row = createElement('label', className: 'nb-setting-toggle');
-    final box = createInput(type: 'checkbox', className: 'toggle-input')
-      ..checked = checked;
-    box.onchange = ((web.Event _) => onChanged(box.checked)).toJS;
-    final switchWrap = createSpan(className: 'toggle-switch')
-      ..append(box)
-      ..append(createSpan(className: 'toggle-track'));
+    final toggle = buildToggleSwitch(checked: checked);
+    toggle.input.onchange = ((web.Event _) => onChanged(
+      toggle.input.checked,
+    )).toJS;
 
     row
       ..append(createSpan(text: label))
-      ..append(switchWrap);
+      ..append(toggle.root);
     return row;
   }
 }

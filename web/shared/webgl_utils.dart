@@ -8,20 +8,28 @@ web.WebGLProgram? compileProgram(
   String vertSrc,
   String fragSrc,
 ) {
-  final vs = compileShader(
+  final vs = _compileShader(
     gl,
     web.WebGLRenderingContext.VERTEX_SHADER,
     vertSrc,
   );
-  final fs = compileShader(
+  final fs = _compileShader(
     gl,
     web.WebGLRenderingContext.FRAGMENT_SHADER,
     fragSrc,
   );
-  if (vs == null || fs == null) return null;
+  if (vs == null || fs == null) {
+    if (vs != null) gl.deleteShader(vs);
+    if (fs != null) gl.deleteShader(fs);
+    return null;
+  }
 
   final prog = gl.createProgram();
-  if (prog == null) return null;
+  if (prog == null) {
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    return null;
+  }
   gl.attachShader(prog, vs);
   gl.attachShader(prog, fs);
   gl.linkProgram(prog);
@@ -42,8 +50,7 @@ web.WebGLProgram? compileProgram(
   return prog;
 }
 
-/// Compiles an individual WebGL vertex or fragment shader from source.
-web.WebGLShader? compileShader(
+web.WebGLShader? _compileShader(
   web.WebGL2RenderingContext gl,
   int type,
   String src,

@@ -25,12 +25,10 @@ final class CodeEditor {
     required this.env,
     String initialText = '',
     this.placeholder = '',
-    this.onChange,
     this.onRunAndAdvance,
     this.onRunInPlace,
     this.onApprox,
     this.onEscape,
-    this.onBlur,
   }) {
     _buildDom(initialText);
   }
@@ -40,19 +38,16 @@ final class CodeEditor {
   final Environment env;
   final String placeholder;
 
-  final void Function(String value)? onChange;
   final void Function(String value)? onRunAndAdvance;
   final void Function(String value)? onRunInPlace;
   final void Function(String value)? onApprox;
   final void Function()? onEscape;
-  final void Function()? onBlur;
 
   late final web.HTMLDivElement root;
   late final web.HTMLPreElement _backdrop;
   late final web.HTMLTextAreaElement _textarea;
   late final web.HTMLDivElement _sigBar;
   late final web.HTMLDivElement _popup;
-  late final web.HTMLDivElement _errorBar;
 
   CompletionResult? _activeCompletion;
   int _selectedIndex = 0;
@@ -71,18 +66,6 @@ final class CodeEditor {
       _textarea.setSelectionRange(len, len);
     }
     _syncHighlightAndSize();
-  }
-
-  void setError(String? message, {int? offset}) {
-    if (message == null || message.isEmpty) {
-      _errorBar.style.display = 'none';
-      _errorBar.textContent = '';
-      root.classList.remove('has-error');
-      return;
-    }
-    root.classList.add('has-error');
-    _errorBar.style.display = 'block';
-    _errorBar.textContent = offset != null ? 'At $offset: $message' : message;
   }
 
   void _buildDom(String initialText) {
@@ -112,13 +95,10 @@ final class CodeEditor {
 
     _popup = createDiv(className: 'nb-editor-popup')..style.display = 'none';
 
-    _errorBar = createDiv(className: 'nb-editor-error')..style.display = 'none';
-
     root
       ..append(stage)
       ..append(_sigBar)
-      ..append(_popup)
-      ..append(_errorBar);
+      ..append(_popup);
 
     _textarea.oninput = ((web.Event _) {
       final raw = _textarea.value;
@@ -130,10 +110,8 @@ final class CodeEditor {
         _textarea.value = normalized;
         _textarea.setSelectionRange(pos, pos);
       }
-      setError(null);
       _syncHighlightAndSize();
       _refreshCompletion();
-      onChange?.call(_textarea.value);
     }).toJS;
 
     _textarea.onscroll = ((web.Event _) {
@@ -158,10 +136,7 @@ final class CodeEditor {
 
     _textarea.onblur = ((web.FocusEvent _) {
       // Delay hiding popup so mousedown on popup item can fire first.
-      Timer(const Duration(milliseconds: 120), () {
-        _hidePopup();
-        onBlur?.call();
-      });
+      Timer(const Duration(milliseconds: 120), _hidePopup);
     }).toJS;
 
     _textarea.onkeydown = ((web.KeyboardEvent e) {
@@ -289,10 +264,8 @@ final class CodeEditor {
   void _setValueAndCursor(String next, int selStart, int selEnd) {
     _textarea.value = next;
     _textarea.setSelectionRange(selStart, selEnd);
-    setError(null);
     _syncHighlightAndSize();
     _refreshCompletion();
-    onChange?.call(next);
   }
 
   static bool _isAutoCloseRightChar(int ch) =>
@@ -458,7 +431,6 @@ final class CodeEditor {
     _hidePopup();
     _syncHighlightAndSize();
     _refreshCompletion();
-    onChange?.call(next);
   }
 
   void _hidePopup() {

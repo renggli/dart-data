@@ -855,4 +855,4 @@ This document describes the achieved architecture across all subsystems of `pack
 
 - **Reasoning**: Nabla views (`MathCellView`, `MarkdownCellView`, `LeftSidebar`, `RightSidebar`, `ControlView`, `CommandPalette`, `FindBar`) build large DOM trees dynamically via `package:web`.
 - **Implementation & Constraints**:
-  - `web/nabla/src/ui/ui_helpers.dart` provides typed DOM element builders (`createDiv`, `createSpan`, `createButton`, `createInput`, `createElement`), draggable cell brackets (`buildCellBracket`), segmented sidebar tab wiring (`buildSidebarTabButton`, `activateSidebarTab`), and command filtering/grouping (`groupFilteredCommands`).
+  - `web/nabla/src/ui/ui_helpers.dart` provides typed DOM element builders (`createDiv`, `createSpan`, `createButton`, `createInput`, `createElement`), toggle switch controls (`buildToggleSwitch`), anchor highlight flashing (`flashElement`), draggable cell brackets (`buildCellBracket`), segmented sidebar tab wiring (`createSidebarTabPanel`, `buildSidebarTabsBar`, `activateSidebarTab`), and command filtering/grouping (`groupFilteredCommands`).

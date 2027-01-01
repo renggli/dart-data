@@ -10,9 +10,7 @@ final List<Command> linearCommands = [
   Command(
     name: 'det',
     category: CommandCategory.linear,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('matrix', type: ParamType.matrix)],
-    ),
+    signature: _matrixSignature,
     doc: 'Computes the symbolic determinant of a square matrix.',
     examples: ['det([[1, 2], [3, 4]])', 'det([[a, b], [c, d]])'],
     chipLabel: 'det',
@@ -25,9 +23,7 @@ final List<Command> linearCommands = [
   Command(
     name: 'inv',
     category: CommandCategory.linear,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('matrix', type: ParamType.matrix)],
-    ),
+    signature: _matrixSignature,
     doc: 'Computes the symbolic inverse of an invertible square matrix.',
     examples: ['inv([[1, 2], [3, 4]])'],
     chipLabel: 'inv',
@@ -44,9 +40,7 @@ final List<Command> linearCommands = [
   Command(
     name: 'transpose',
     category: CommandCategory.linear,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('matrix', type: ParamType.matrix)],
-    ),
+    signature: _matrixSignature,
     doc: 'Computes the transpose of a matrix.',
     examples: ['transpose([[1, 2, 3], [4, 5, 6]])'],
     chipLabel: 'transpose',
@@ -67,9 +61,7 @@ final List<Command> linearCommands = [
   Command(
     name: 'trace',
     category: CommandCategory.linear,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('matrix', type: ParamType.matrix)],
-    ),
+    signature: _matrixSignature,
     doc: 'Computes the trace (sum of diagonal entries) of a square matrix.',
     examples: ['trace([[1, 2], [3, 4]])'],
     run: (args, ctx) => ExprValue(
@@ -99,9 +91,7 @@ final List<Command> linearCommands = [
   Command(
     name: 'rank',
     category: CommandCategory.linear,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('matrix', type: ParamType.matrix)],
-    ),
+    signature: _matrixSignature,
     doc: 'Computes the symbolic rank of a matrix.',
     examples: ['rank([[1, 2], [2, 4]])'],
     run: (args, _) => ExprValue(IntegerNumber.of(args.matrix('matrix').rank())),
@@ -109,9 +99,7 @@ final List<Command> linearCommands = [
   Command(
     name: 'rref',
     category: CommandCategory.linear,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('matrix', type: ParamType.matrix)],
-    ),
+    signature: _matrixSignature,
     doc: 'Computes the reduced row echelon form (RREF) of a matrix.',
     examples: ['rref([[1, 2, 3], [4, 5, 6]])'],
     chipLabel: 'RREF',
@@ -123,9 +111,7 @@ final List<Command> linearCommands = [
   Command(
     name: 'nullspace',
     category: CommandCategory.linear,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('matrix', type: ParamType.matrix)],
-    ),
+    signature: _matrixSignature,
     doc: 'Computes a basis for the nullspace (kernel) of a matrix.',
     examples: ['nullspace([[1, 2], [2, 4]])'],
     run: (args, _) {
@@ -136,9 +122,7 @@ final List<Command> linearCommands = [
   Command(
     name: 'eigenvals',
     category: CommandCategory.linear,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('matrix', type: ParamType.matrix)],
-    ),
+    signature: _matrixSignature,
     doc: 'Computes the symbolic eigenvalues of a square matrix.',
     examples: ['eigenvals([[2, 1], [1, 2]])'],
     chipLabel: 'eigenvals',
@@ -152,9 +136,7 @@ final List<Command> linearCommands = [
   Command(
     name: 'eigenvects',
     category: CommandCategory.linear,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('matrix', type: ParamType.matrix)],
-    ),
+    signature: _matrixSignature,
     doc: 'Computes the symbolic eigenvectors of a square matrix.',
     examples: ['eigenvects([[2, 1], [1, 2]])'],
     run: (args, _) {
@@ -269,13 +251,11 @@ final List<Command> linearCommands = [
   Command(
     name: 'svd',
     category: CommandCategory.linear,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('matrix', type: ParamType.matrix)],
-    ),
+    signature: _matrixSignature,
     doc: 'Computes the numeric singular value decomposition [U, s, Vt].',
     examples: ['svd([[1, 2], [3, 4]])'],
     run: (args, _) {
-      final s = _toDoubleMatrix(args.matrix('matrix')).svd();
+      final s = exprMatrixToDouble(args.matrix('matrix')).svd();
       return ListValue([
         MatrixValue(_fromDoubleMatrix(s.u)),
         VectorValue(_fromDoubleVector(s.s)),
@@ -286,13 +266,11 @@ final List<Command> linearCommands = [
   Command(
     name: 'qr',
     category: CommandCategory.linear,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('matrix', type: ParamType.matrix)],
-    ),
+    signature: _matrixSignature,
     doc: 'Computes the numeric QR factorization [Q, R].',
     examples: ['qr([[1, 2], [3, 4]])'],
     run: (args, _) {
-      final q = _toDoubleMatrix(args.matrix('matrix')).qr;
+      final q = exprMatrixToDouble(args.matrix('matrix')).qr;
       return ListValue([
         MatrixValue(_fromDoubleMatrix(q.q)),
         MatrixValue(_fromDoubleMatrix(q.r)),
@@ -302,13 +280,11 @@ final List<Command> linearCommands = [
   Command(
     name: 'lu',
     category: CommandCategory.linear,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('matrix', type: ParamType.matrix)],
-    ),
+    signature: _matrixSignature,
     doc: 'Computes the numeric LU factorization [L, U, P] with P * A = L * U.',
     examples: ['lu([[2, 1], [4, 3]])'],
     run: (args, _) {
-      final lu = _toDoubleMatrix(args.matrix('matrix')).lu;
+      final lu = exprMatrixToDouble(args.matrix('matrix')).lu;
       final n = lu.pivot.length;
       final p = Matrix<double>.filled(n, n, 0.0, type: DataType.float64);
       for (var i = 0; i < n; i++) {
@@ -324,87 +300,68 @@ final List<Command> linearCommands = [
   Command(
     name: 'cholesky',
     category: CommandCategory.linear,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('matrix', type: ParamType.matrix)],
-    ),
+    signature: _matrixSignature,
     doc: 'Computes the Cholesky factor L of a symmetric positive-definite matrix.',
     examples: ['cholesky([[4, 2], [2, 3]])'],
     run: (args, _) => MatrixValue(
-      _fromDoubleMatrix(_toDoubleMatrix(args.matrix('matrix')).cholesky.l),
+      _fromDoubleMatrix(exprMatrixToDouble(args.matrix('matrix')).cholesky.l),
     ),
   ),
   Command(
     name: 'pinv',
     category: CommandCategory.linear,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('matrix', type: ParamType.matrix)],
-    ),
+    signature: _matrixSignature,
     doc: 'Computes the Moore-Penrose pseudoinverse of a numeric matrix.',
     examples: ['pinv([[1, 2], [3, 4], [5, 6]])'],
     run: (args, _) => MatrixValue(
-      _fromDoubleMatrix(_toDoubleMatrix(args.matrix('matrix')).pseudoinverse()),
+      _fromDoubleMatrix(
+        exprMatrixToDouble(args.matrix('matrix')).pseudoinverse(),
+      ),
     ),
   ),
   Command(
     name: 'cond',
     category: CommandCategory.linear,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('matrix', type: ParamType.matrix)],
-    ),
+    signature: _matrixSignature,
     doc: 'Computes the 2-norm condition number of a numeric matrix.',
     examples: ['cond([[1, 2], [3, 4]])'],
     run: (args, _) => ExprValue(
       RealNumber.fromDouble(
-        _toDoubleMatrix(args.matrix('matrix')).conditionNumber,
+        exprMatrixToDouble(args.matrix('matrix')).conditionNumber,
       ),
     ),
   ),
   Command(
     name: 'expm',
     category: CommandCategory.linear,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('matrix', type: ParamType.matrix)],
-    ),
+    signature: _matrixSignature,
     doc: 'Computes the matrix exponential exp(A).',
     examples: ['expm([[0, 1], [-1, 0]])'],
     run: (args, _) => MatrixValue(
-      _fromDoubleMatrix(_toDoubleMatrix(args.matrix('matrix')).expm()),
+      _fromDoubleMatrix(exprMatrixToDouble(args.matrix('matrix')).expm()),
     ),
   ),
   Command(
     name: 'sqrtm',
     category: CommandCategory.linear,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('matrix', type: ParamType.matrix)],
-    ),
+    signature: _matrixSignature,
     doc: 'Computes the principal matrix square root.',
     examples: ['sqrtm([[4, 0], [0, 9]])'],
     run: (args, _) => MatrixValue(
-      _fromDoubleMatrix(_toDoubleMatrix(args.matrix('matrix')).sqrtm()),
+      _fromDoubleMatrix(exprMatrixToDouble(args.matrix('matrix')).sqrtm()),
     ),
   ),
   Command(
     name: 'logm',
     category: CommandCategory.linear,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.positional('matrix', type: ParamType.matrix)],
-    ),
+    signature: _matrixSignature,
     doc: 'Computes the principal matrix logarithm.',
     examples: ['logm([[1, 0], [0, e]])'],
     run: (args, _) => MatrixValue(
-      _fromDoubleMatrix(_toDoubleMatrix(args.matrix('matrix')).logm()),
+      _fromDoubleMatrix(exprMatrixToDouble(args.matrix('matrix')).logm()),
     ),
   ),
 ];
-
-Matrix<double> _toDoubleMatrix(Matrix<Expr> m) =>
-    Matrix<double>.generate(m.rowCount, m.columnCount, (r, c) {
-      final e = m.getUnchecked(r, c);
-      return exprToDouble(e) ??
-          (throw ArgumentBindingException(
-            'Expected real numeric matrix entry, got $e',
-          ));
-    }, type: DataType.float64);
 
 Matrix<Expr> _fromDoubleMatrix(Matrix<double> m) => Matrix<Expr>.generate(
   m.rowCount,
@@ -417,6 +374,10 @@ Vector<Expr> _fromDoubleVector(Vector<double> v) => Vector<Expr>.generate(
   v.length,
   (i) => RealNumber.fromDouble(v.getUnchecked(i)),
   type: exprDataType,
+);
+
+const _matrixSignature = FunctionSignature(
+  positional: [ParamSpec.positional('matrix', type: ParamType.matrix)],
 );
 
 const _twoVectorSignature = FunctionSignature(

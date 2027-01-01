@@ -157,24 +157,14 @@ final class NablaApp {
         if (_presentationMode) return;
         unawaited(_client.deleteCell(uid));
       },
-      onInsertMathCell: () async {
-        if (_presentationMode) return;
-        final uid = await _client.evalCell('');
-        _notebookView.focusCell(uid);
-      },
-      onInsertTextCell: () async {
-        if (_presentationMode) return;
-        final uid = await _client.insertMarkdown('');
-        _notebookView.focusCell(uid);
-      },
+      onInsertMathCell: () => _insertNewCell(isMath: true),
+      onInsertTextCell: () => _insertNewCell(isMath: false),
       onTerminalAction: () {
         if (isMobileViewport()) setSidebarCollapsed(true);
       },
       getPresentationMode: () => _presentationMode,
-      onTogglePresentationMode: (v) =>
-          unawaited(_setPresentationMode(v, syncFrontmatter: true)),
-      onToggleWideLayout: (wide) =>
-          unawaited(_setWideLayout(wide, syncFrontmatter: true)),
+      onTogglePresentationMode: (v) => unawaited(_setPresentationMode(v)),
+      onToggleWideLayout: (wide) => unawaited(_setWideLayout(wide)),
       onUpdateMetadata: ({title, description, author}) => unawaited(
         _updateMetadata(title: title, description: description, author: author),
       ),
@@ -183,22 +173,10 @@ final class NablaApp {
     _rightSidebar = RightSidebar(
       registry: _client.registry,
       env: _client.env,
-      onInsertMathExample: (code) async {
-        if (_presentationMode) {
-          showToast('Switch to Notebook mode to edit cells');
-          return;
-        }
-        final uid = await _client.evalCell(code);
-        _notebookView.focusCell(uid);
-      },
-      onInsertTextExample: (md) async {
-        if (_presentationMode) {
-          showToast('Switch to Notebook mode to edit cells');
-          return;
-        }
-        final uid = await _client.insertMarkdown(md);
-        _notebookView.focusCell(uid);
-      },
+      onInsertMathExample: (code) =>
+          _runEditable(() => _insertCell(isMath: true, source: code)),
+      onInsertTextExample: (md) =>
+          _runEditable(() => _insertCell(isMath: false, source: md)),
       onMobileExampleInserted: () {
         if (isMobileViewport()) _setRightOpen(false);
       },
@@ -206,16 +184,9 @@ final class NablaApp {
 
     _palette = CommandPalette(
       registry: _client.registry,
-      env: _client.env,
       actions: _buildPaletteActions(),
-      onInsert: (snippet) async {
-        if (_presentationMode) {
-          showToast('Switch to Notebook mode to edit cells');
-          return;
-        }
-        final uid = await _client.evalCell(snippet);
-        _notebookView.focusCell(uid);
-      },
+      onInsert: (snippet) =>
+          _runEditable(() => _insertCell(isMath: true, source: snippet)),
     );
 
     _wireHeader();
@@ -300,16 +271,8 @@ final class NablaApp {
       onFind: _findBar.open,
       onUndo: () => _client.undo(),
       onRedo: () => _client.redo(),
-      onNewMathCell: () async {
-        if (_presentationMode) return;
-        final uid = await _client.evalCell('');
-        _notebookView.focusCell(uid);
-      },
-      onNewTextCell: () async {
-        if (_presentationMode) return;
-        final uid = await _client.insertMarkdown('');
-        _notebookView.focusCell(uid);
-      },
+      onNewMathCell: () => _insertNewCell(isMath: true),
+      onNewTextCell: () => _insertNewCell(isMath: false),
       onNewNotebook: _createNewNotebook,
       onPrevCell: () => _notebookView.focusAdjacentCell(-1),
       onNextCell: () => _notebookView.focusAdjacentCell(1),
@@ -339,20 +302,14 @@ final class NablaApp {
   }
 
   Future<List<NotebookExample>> _loadExamples() async {
+    final raw = await _fetchText('notebooks/index.json');
+    if (raw == null) return const [];
     try {
-      final response = await web.window
-          .fetch('notebooks/index.json'.toJS)
-          .toDart;
-      if (!response.ok) return const [];
-      final raw = (await response.text().toDart).toDart;
       return NotebookExample.parseJson(raw);
     } on Object {
       return const [];
     }
   }
-
-  Future<String?> _fetchExampleMarkdown(NotebookExample ex) =>
-      _fetchText(ex.file);
 
   Future<String?> _fetchText(String path) async {
     try {
@@ -414,7 +371,7 @@ final class NablaApp {
   Future<void> _loadExampleIntoCurrentOrNew(NotebookExample ex) async {
     _notebookView.setLoading(true);
     try {
-      final md = await _fetchExampleMarkdown(ex);
+      final md = await _fetchText(ex.file);
       if (md == null) {
         showToast('Could not load example notebook');
         return;
@@ -481,14 +438,25 @@ final class NablaApp {
 
   void _copyShareUrl() {
     final url = NablaPersistence.buildShareUrl(_client.document);
-    copyToClipboard(url);
-    if (url.length > 8000) {
+    final tooLong = url.length > 8000;
+    copyToClipboard(url, notify: !tooLong, label: 'Share link');
+    if (tooLong) {
       showToast(
         'Share link copied (${url.length} chars — may exceed URL limits)',
       );
-    } else {
-      showCopyToast('Share link');
     }
+  }
+
+  Future<void> _insertCell({required bool isMath, String source = ''}) async {
+    final uid = isMath
+        ? await _client.evalCell(source)
+        : await _client.insertMarkdown(source);
+    _notebookView.focusCell(uid);
+  }
+
+  Future<void> _insertNewCell({required bool isMath}) async {
+    if (_presentationMode) return;
+    await _insertCell(isMath: isMath);
   }
 
   Future<void> _runEditable(Future<void> Function() action) async {
@@ -502,19 +470,14 @@ final class NablaApp {
   Future<void> _runFocusedEditable(
     Future<bool> Function() action, {
     String emptyMessage = 'Focus a cell first',
-  }) async {
-    if (_presentationMode) {
-      showToast('Switch to Notebook mode to edit cells');
-      return;
-    }
+  }) => _runEditable(() async {
     if (!await action()) {
       showToast(emptyMessage);
     }
-  }
+  });
 
   List<PaletteAction> _buildPaletteActions() => [
     PaletteAction(
-      id: 'new-math',
       label: 'New Math Cell',
       description: 'Insert a math cell below the focused cell (or at the end).',
       category: 'Cells',
@@ -524,7 +487,6 @@ final class NablaApp {
       ),
     ),
     PaletteAction(
-      id: 'new-text',
       label: 'New Text Cell',
       description: 'Insert a text cell below the focused cell (or at the end).',
       category: 'Cells',
@@ -534,7 +496,6 @@ final class NablaApp {
       ),
     ),
     PaletteAction(
-      id: 'eval-cell',
       label: 'Evaluate Current Cell',
       description: 'Run the focused math cell or render the focused text cell.',
       category: 'Cells',
@@ -542,7 +503,6 @@ final class NablaApp {
       onRun: () => _runFocusedEditable(_notebookView.evaluateFocusedCell),
     ),
     PaletteAction(
-      id: 'approx-cell',
       label: 'Approximate Current Cell',
       description: 'Numerically evaluate the focused math cell.',
       category: 'Cells',
@@ -553,7 +513,6 @@ final class NablaApp {
       ),
     ),
     PaletteAction(
-      id: 'copy-result',
       label: 'Copy Cell Result',
       description: 'Copy the canonical result of the focused math cell.',
       category: 'Cells',
@@ -564,7 +523,6 @@ final class NablaApp {
       },
     ),
     PaletteAction(
-      id: 'copy-latex',
       label: 'Copy Cell LaTeX',
       description: 'Copy the LaTeX output of the focused math cell.',
       category: 'Cells',
@@ -575,28 +533,24 @@ final class NablaApp {
       },
     ),
     PaletteAction(
-      id: 'toggle-hide-code',
       label: 'Hide / Show Code (Current Cell)',
       description: 'Collapse or show input code on the focused math cell.',
       category: 'Cells',
       onRun: () => unawaited(_toggleFocusedCellFlag(hideCode: true)),
     ),
     PaletteAction(
-      id: 'toggle-hide-output',
       label: 'Hide / Show Output (Current Cell)',
       description: 'Hide or show evaluated output on the focused math cell.',
       category: 'Cells',
       onRun: () => unawaited(_toggleFocusedCellFlag(hideOutput: true)),
     ),
     PaletteAction(
-      id: 'toggle-pin-cell',
       label: 'Pin / Unpin to Top (Current Cell)',
       description: 'Pin or unpin the focused math cell while scrolling.',
       category: 'Cells',
       onRun: () => unawaited(_toggleFocusedCellFlag(pinned: true)),
     ),
     PaletteAction(
-      id: 'move-cell-up',
       label: 'Move Cell Up',
       description: 'Move the focused cell one position upward.',
       category: 'Cells',
@@ -608,7 +562,6 @@ final class NablaApp {
       }),
     ),
     PaletteAction(
-      id: 'move-cell-down',
       label: 'Move Cell Down',
       description: 'Move the focused cell one position downward.',
       category: 'Cells',
@@ -620,28 +573,24 @@ final class NablaApp {
       }),
     ),
     PaletteAction(
-      id: 'duplicate-cell',
       label: 'Duplicate Current Cell',
       description: 'Create a copy of the focused cell below it.',
       category: 'Cells',
       onRun: () => _runFocusedEditable(_notebookView.duplicateFocusedCell),
     ),
     PaletteAction(
-      id: 'convert-cell',
       label: 'Convert Cell Type (Math / Text)',
       description: 'Switch the focused cell between Math and Text.',
       category: 'Cells',
       onRun: () => _runFocusedEditable(_notebookView.convertFocusedCell),
     ),
     PaletteAction(
-      id: 'delete-cell',
       label: 'Delete Current Cell',
       description: 'Remove the focused cell from the notebook.',
       category: 'Cells',
       onRun: () => _runFocusedEditable(_notebookView.deleteFocusedCell),
     ),
     PaletteAction(
-      id: 'new-notebook',
       label: 'New Empty Notebook',
       description: 'Create a blank notebook with example gallery.',
       category: 'Files',
@@ -649,7 +598,6 @@ final class NablaApp {
       onRun: _createNewNotebook,
     ),
     PaletteAction(
-      id: 'find-replace',
       label: 'Find & Replace',
       description: 'Search and replace text across all cells.',
       category: 'Edit',
@@ -657,7 +605,6 @@ final class NablaApp {
       onRun: () => _findBar.open(),
     ),
     PaletteAction(
-      id: 'undo',
       label: 'Undo',
       description: 'Undo the previous notebook edit or evaluation.',
       category: 'Edit',
@@ -665,7 +612,6 @@ final class NablaApp {
       onRun: () => _client.undo(),
     ),
     PaletteAction(
-      id: 'redo',
       label: 'Redo',
       description: 'Redo a previously undone notebook edit.',
       category: 'Edit',
@@ -673,7 +619,6 @@ final class NablaApp {
       onRun: () => _client.redo(),
     ),
     PaletteAction(
-      id: 'recompute-all',
       label: 'Recompute All Cells',
       description:
           'Re-evaluate every math and interpolated text cell from top.',
@@ -681,56 +626,48 @@ final class NablaApp {
       onRun: () => _client.recomputeAll(),
     ),
     PaletteAction(
-      id: 'recompute-stale',
       label: 'Recompute Stale Cells',
       description: 'Update dependent cells marked out of date.',
       category: 'Execution',
       onRun: () => _client.recomputeStale(),
     ),
     PaletteAction(
-      id: 'clear-session',
       label: 'Clear Session Variables',
       description: 'Reset bound variables, functions, and assumptions.',
       category: 'Session',
       onRun: () => _client.clearSession(),
     ),
     PaletteAction(
-      id: 'export-md',
       label: 'Export Notebook (.md)',
       description: 'Download the active notebook as portable Markdown.',
       category: 'Files',
       onRun: _exportMarkdown,
     ),
     PaletteAction(
-      id: 'export-json',
       label: 'Export Snapshot (.json)',
       description: 'Download the active notebook with evaluated outputs.',
       category: 'Files',
       onRun: _exportJson,
     ),
     PaletteAction(
-      id: 'export-html',
       label: 'Export HTML (.html)',
       description: 'Download a standalone printable HTML document.',
       category: 'Files',
       onRun: _exportHtml,
     ),
     PaletteAction(
-      id: 'export-latex',
       label: 'Export LaTeX (.tex)',
       description: 'Download a compilable LaTeX article document.',
       category: 'Files',
       onRun: _exportLatex,
     ),
     PaletteAction(
-      id: 'copy-share-link',
       label: 'Copy Shareable Link',
       description: 'Copy a URL encoding the current notebook.',
       category: 'Files',
       onRun: _copyShareUrl,
     ),
     PaletteAction(
-      id: 'left-files',
       label: 'Show Files Tab',
       description: 'Open local notebook files in the left sidebar.',
       category: 'View',
@@ -740,7 +677,6 @@ final class NablaApp {
       },
     ),
     PaletteAction(
-      id: 'left-structure',
       label: 'Show Structure Tab',
       description: 'Inspect document cells and jump to entries.',
       category: 'View',
@@ -750,7 +686,6 @@ final class NablaApp {
       },
     ),
     PaletteAction(
-      id: 'left-settings',
       label: 'Show Settings Tab',
       description: 'Adjust domain, precision, and display preferences.',
       category: 'View',
@@ -760,7 +695,6 @@ final class NablaApp {
       },
     ),
     PaletteAction(
-      id: 'right-guide',
       label: 'Open Nabla Guide',
       description: 'Overview, capabilities, and keyboard shortcuts.',
       category: 'Reference',
@@ -770,7 +704,6 @@ final class NablaApp {
       },
     ),
     PaletteAction(
-      id: 'right-math',
       label: 'Open Math Reference',
       description: 'Browse symbolic syntax, commands, and functions.',
       category: 'Reference',
@@ -780,7 +713,6 @@ final class NablaApp {
       },
     ),
     PaletteAction(
-      id: 'right-text',
       label: 'Open Text & Markdown Guide',
       description: 'Browse Markdown syntax and live {{...}} interpolation.',
       category: 'Reference',
@@ -790,36 +722,29 @@ final class NablaApp {
       },
     ),
     PaletteAction(
-      id: 'toggle-presentation-mode',
       label: 'Toggle Presentation / Notebook Mode',
       description:
           'Switch between read-only Presentation Mode and Notebook Editor.',
       category: 'View',
-      onRun: () => unawaited(
-        _setPresentationMode(!_presentationMode, syncFrontmatter: true),
-      ),
+      onRun: () => unawaited(_setPresentationMode(!_presentationMode)),
     ),
     PaletteAction(
-      id: 'toggle-wide-layout',
       label: 'Toggle Wide / Editorial Layout',
       description: 'Switch the document width between editorial and wide.',
       category: 'View',
       onRun: () => unawaited(
         _setWideLayout(
           _client.document.frontmatter.width != NotebookWidth.wide,
-          syncFrontmatter: true,
         ),
       ),
     ),
     PaletteAction(
-      id: 'toggle-help',
       label: 'Toggle Reference Sidebar',
       description: 'Show or hide the right Math & Text sidebar.',
       category: 'View',
       onRun: () => _setRightOpen(!_isRightOpen),
     ),
     PaletteAction(
-      id: 'toggle-theme',
       label: 'Toggle Light / Dark Theme',
       description: 'Switch the color theme across the workspace.',
       category: 'View',
@@ -850,11 +775,7 @@ final class NablaApp {
     bool hideCode = false,
     bool hideOutput = false,
     bool pinned = false,
-  }) async {
-    if (_presentationMode) {
-      showToast('Switch to Notebook mode to edit cells');
-      return;
-    }
+  }) => _runEditable(() async {
     final uid = _notebookView.focusedUid;
     final cell = uid == null ? null : _client.document.cellByUid(uid);
     if (cell is! MathCell) {
@@ -870,12 +791,9 @@ final class NablaApp {
       hideOutput: hideOutput ? !cell.hideOutput : null,
       pinned: pinned ? !cell.pinned : null,
     );
-  }
+  });
 
-  Future<void> _setPresentationMode(
-    bool presentationMode, {
-    bool syncFrontmatter = false,
-  }) async {
+  Future<void> _setPresentationMode(bool presentationMode) async {
     _presentationMode = presentationMode;
     if (presentationMode) {
       _notebookView.focusCell(null);
@@ -885,23 +803,19 @@ final class NablaApp {
       presentationMode,
     );
     _findBar.syncMode();
-    if (syncFrontmatter) {
-      await _client.updateFrontmatter(
-        mode: presentationMode
-            ? NotebookMode.presentation
-            : NotebookMode.notebook,
-      );
-    }
+    await _client.updateFrontmatter(
+      mode: presentationMode
+          ? NotebookMode.presentation
+          : NotebookMode.notebook,
+    );
     _refreshLayoutAfterModeChange();
   }
 
-  Future<void> _setWideLayout(bool wide, {bool syncFrontmatter = false}) async {
+  Future<void> _setWideLayout(bool wide) async {
     web.document.body?.classList.toggle('nb-wide-layout', wide);
-    if (syncFrontmatter) {
-      await _client.updateFrontmatter(
-        width: wide ? NotebookWidth.wide : NotebookWidth.editorial,
-      );
-    }
+    await _client.updateFrontmatter(
+      width: wide ? NotebookWidth.wide : NotebookWidth.editorial,
+    );
     _refreshLayoutAfterModeChange();
   }
 
@@ -930,40 +844,46 @@ final class NablaApp {
     _leftSidebar.render();
   }
 
-  void _syncDocumentTitle() {
-    final fmTitle = _client.document.frontmatter.title;
-    if (fmTitle != null) {
-      web.document.title = fmTitle;
+  void _syncDocumentTitle([String? titleOverride]) {
+    final title = titleOverride ?? _client.document.frontmatter.title;
+    if (title != null) {
+      web.document.title = title;
     } else if (_activeFileId != null || _ephemeralTitle != null) {
       web.document.title = _activeFileName();
     }
+  }
+
+  void _applyFrontmatterLayout(
+    NotebookFrontmatter fm, {
+    bool closeSidebarsOnPresentation = false,
+  }) {
+    final isPresentation = fm.mode == NotebookMode.presentation;
+    _presentationMode = isPresentation;
+    if (isPresentation) {
+      _notebookView.focusCell(null);
+    }
+    web.document.body?.classList
+      ?..toggle('nb-presentation-mode', isPresentation)
+      ..toggle('nb-wide-layout', fm.width == NotebookWidth.wide);
+    _findBar.syncMode();
+    if (closeSidebarsOnPresentation && isPresentation) {
+      setSidebarCollapsed(true, persist: false);
+      _setRightOpen(false, persist: false);
+    }
+    _syncDocumentTitle(fm.title);
+    _refreshLayoutAfterModeChange();
   }
 
   void _applyFrontmatterPreview(String markdown) {
     final preview = NotebookDocument()..loadFromMarkdown(markdown);
-    final fm = preview.frontmatter;
-    final isPresentation = fm.mode == NotebookMode.presentation;
-    unawaited(_setPresentationMode(isPresentation));
-    unawaited(_setWideLayout(fm.width == NotebookWidth.wide));
-    if (fm.title != null) {
-      web.document.title = fm.title!;
-    } else if (_activeFileId != null || _ephemeralTitle != null) {
-      web.document.title = _activeFileName();
-    }
+    _applyFrontmatterLayout(preview.frontmatter);
     _initSidebars();
   }
 
-  void _applyDocumentFrontmatter() {
-    final fm = _client.document.frontmatter;
-    final isPresentation = fm.mode == NotebookMode.presentation;
-    unawaited(_setPresentationMode(isPresentation));
-    unawaited(_setWideLayout(fm.width == NotebookWidth.wide));
-    if (isPresentation) {
-      setSidebarCollapsed(true, persist: false);
-      _setRightOpen(false, persist: false);
-    }
-    _syncDocumentTitle();
-  }
+  void _applyDocumentFrontmatter() => _applyFrontmatterLayout(
+    _client.document.frontmatter,
+    closeSidebarsOnPresentation: true,
+  );
 
   String _downloadBaseName() {
     final name = _activeFileName();

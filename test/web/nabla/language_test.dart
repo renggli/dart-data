@@ -24,7 +24,6 @@ void main() {
         src,
         commands: {'plot'},
         mathFuncs: {'sin'},
-        boundVars: {'x'},
       );
       check(tokens.map((t) => t.text).join()).equals(src);
       for (var i = 0; i < tokens.length; i++) {

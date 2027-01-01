@@ -1,4 +1,6 @@
+import 'package:data/linear.dart';
 import 'package:data/symbolic.dart';
+import 'package:data/type.dart';
 
 import '../../../shared/assumptions.dart';
 import '../language/signature.dart';
@@ -144,3 +146,14 @@ Assumptions assumptionsForName(String name, Iterable<String> variables) {
   }
   return base;
 }
+
+/// Converts a symbolic [Matrix] of [Expr] entries to a dense `float64` matrix,
+/// throwing [ArgumentBindingException] if any entry is not a finite real number.
+Matrix<double> exprMatrixToDouble(Matrix<Expr> m, {String label = 'matrix'}) =>
+    Matrix<double>.generate(m.rowCount, m.columnCount, (r, c) {
+      final e = m.getUnchecked(r, c);
+      return exprToDouble(e) ??
+          (throw ArgumentBindingException(
+            'Expected real numeric $label entries (got $e)',
+          ));
+    }, type: DataType.float64);

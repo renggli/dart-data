@@ -48,7 +48,7 @@ final class FindBar {
   void syncMode() {
     setHidden(_replaceRow, _readOnly);
     if (_isOpen) {
-      refreshMatches(navigate: false);
+      refreshMatches();
     }
   }
 
@@ -59,7 +59,7 @@ final class FindBar {
     _findInput
       ..focus()
       ..select();
-    refreshMatches(navigate: true);
+    refreshMatches();
   }
 
   void close() {
@@ -69,7 +69,7 @@ final class FindBar {
   }
 
   /// Recomputes matching cell UIDs for the current query.
-  void refreshMatches({bool navigate = false}) {
+  void refreshMatches() {
     final query = _findInput.value.toLowerCase();
     _matches.clear();
     if (query.isNotEmpty) {
@@ -96,7 +96,7 @@ final class FindBar {
 
   void step(int delta) {
     if (_matches.isEmpty) {
-      refreshMatches(navigate: true);
+      refreshMatches();
       return;
     }
     _matchIndex = (_matchIndex + delta + _matches.length) % _matches.length;
@@ -135,7 +135,7 @@ final class FindBar {
     if (next != cell.source) {
       await onReplaceCell(cell, next);
     }
-    refreshMatches(navigate: true);
+    refreshMatches();
   }
 
   Future<void> replaceAll() async {
@@ -153,7 +153,7 @@ final class FindBar {
         await onReplaceCell(cell, next);
       }
     }
-    refreshMatches(navigate: false);
+    refreshMatches();
     if (count > 0) {
       showToast('Replaced in $count cell${count == 1 ? '' : 's'}');
     }
@@ -236,7 +236,7 @@ final class FindBar {
       ..append(findRow)
       ..append(_replaceRow);
 
-    _findInput.oninput = ((web.Event _) => refreshMatches(navigate: true)).toJS;
+    _findInput.oninput = ((web.Event _) => refreshMatches()).toJS;
     _findInput.onkeydown = ((web.KeyboardEvent e) {
       if (e.key == 'Enter') {
         e.preventDefault();

@@ -179,7 +179,7 @@ final class MathCellView {
         _renderedValue = nextVal;
       } else {
         _rebuildOutputSlot();
-        _plotView?.render();
+        _plotView?.resize();
       }
     }
     if (isFocused != _renderedChipsFocused ||
@@ -190,10 +190,6 @@ final class MathCellView {
         !isFocused) {
       _plotView?.resize();
     }
-  }
-
-  void mountRenderables() {
-    _plotView?.render();
   }
 
   void resizeRenderables() {
@@ -329,9 +325,6 @@ final class MathCellView {
         onApprox: (val) => onRun(val, advance: false, approx: true),
         onEscape: onBlurExit,
       );
-      if (cell.value is ErrorValue) {
-        editor.root.classList.add('has-error');
-      }
       _editor = editor;
       _inputSlot.append(editor.root);
     } else {
@@ -366,7 +359,7 @@ final class MathCellView {
     final val = cell.value;
     _renderedValue = val;
 
-    if (val == null || (val is InfoValue && val.message.isEmpty)) {
+    if (val == null || _isOutputEmpty(val)) {
       _outputSlot.style.display = 'none';
       return;
     }
@@ -493,7 +486,6 @@ final class MathCellView {
           )..title = 'Click to copy approximation';
           sub.onclick = ((web.MouseEvent _) {
             copyToClipboard(approx);
-            showCopyToast(approx);
           }).toJS;
           _outputSlot.append(sub);
         }
@@ -552,9 +544,9 @@ final class MathCellView {
         final v = cell.value;
         final canCopy =
             v != null &&
+            !_isOutputEmpty(v) &&
             v is! PlotValue &&
-            v is! ErrorValue &&
-            !(v is InfoValue && v.message.isEmpty);
+            v is! ErrorValue;
         return [
           if (onUpdateFlags != null) ...[
             CellMenuToggleStrip([
@@ -597,14 +589,10 @@ final class MathCellView {
           if (canCopy) ...[
             const CellMenuDivider(),
             CellMenuAction('Copy result', NablaIcons.copy, () {
-              final text = v.toCanonicalText();
-              copyToClipboard(text);
-              showCopyToast(text);
+              copyToClipboard(v.toCanonicalText());
             }),
             CellMenuAction('Copy LaTeX', NablaIcons.copy, () {
-              final latex = v.toLatex();
-              copyToClipboard(latex);
-              showCopyToast(latex);
+              copyToClipboard(v.toLatex());
             }),
           ],
           const CellMenuDivider(),

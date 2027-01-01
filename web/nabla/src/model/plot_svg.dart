@@ -349,26 +349,11 @@ Scene2D buildPlotScene2D(
     if (values.isEmpty) {
       return Scene2D(datasets: const [], showGrid: plot.showGrid);
     }
-    var lo = values.first;
-    var hi = values.first;
-    for (final v in values) {
-      if (v < lo) lo = v;
-      if (v > hi) hi = v;
-    }
-    if (lo == hi) {
-      lo -= 0.5;
-      hi += 0.5;
-    }
-    final binCount = (plot.bins ?? 15).clamp(1, 200);
-    final width = (hi - lo) / binCount;
-    final counts = List<int>.filled(binCount, 0);
-    for (final v in values) {
-      final idx = ((v - lo) / width).floor().clamp(0, binCount - 1);
-      counts[idx]++;
-    }
-    final centers = [for (var i = 0; i < binCount; i++) lo + (i + 0.5) * width];
-    final scale = plot.density ? 1.0 / (values.length * width) : 1.0;
-    final heights = [for (final c in counts) c.toDouble() * scale];
+    final (:centers, :heights) = _binContinuousHistogram(
+      values,
+      bins: plot.bins ?? 15,
+      density: plot.density,
+    );
     return Scene2D(
       datasets: [
         Function2DDataset(
@@ -599,29 +584,17 @@ Scene2D _buildLayeredScene2D(PlotValue plot, {required List<String> palette}) {
           ];
           heights = [for (final c in counts) c.toDouble() * scale];
         } else {
-          if (hasRefCurve && plot.minX < plot.maxX) {
-            if (lo < plot.minX) lo = plot.minX;
-            if (hi > plot.maxX) hi = plot.maxX;
-            if (lo >= hi) {
-              lo = plot.minX;
-              hi = plot.maxX;
-            }
-          }
-          if (lo == hi) {
-            lo -= 0.5;
-            hi += 0.5;
-          }
-          final binCount = (layer.bins ?? 20).clamp(1, 200);
-          final width = (hi - lo) / binCount;
-          final counts = List<int>.filled(binCount, 0);
-          for (final v in values) {
-            if (v < lo || v > hi) continue;
-            final idx = ((v - lo) / width).floor().clamp(0, binCount - 1);
-            counts[idx]++;
-          }
-          final scale = layer.density ? 1.0 / (values.length * width) : 1.0;
-          centers = [for (var b = 0; b < binCount; b++) lo + (b + 0.5) * width];
-          heights = [for (final c in counts) c.toDouble() * scale];
+          final clampRange = hasRefCurve && plot.minX < plot.maxX
+              ? (min: plot.minX, max: plot.maxX)
+              : null;
+          final binned = _binContinuousHistogram(
+            values,
+            bins: layer.bins ?? 20,
+            density: layer.density,
+            clampTo: clampRange,
+          );
+          centers = binned.centers;
+          heights = binned.heights;
         }
         datasets.add(
           Function2DDataset(
@@ -692,8 +665,6 @@ Scene2D _buildLayeredScene2D(PlotValue plot, {required List<String> palette}) {
         markers: host.markers,
         references: [...host.references, ...references],
         evaluator: host.evaluator,
-        markerSampler: host.markerSampler,
-        referenceSampler: host.referenceSampler,
       );
     } else {
       datasets.add(
@@ -857,36 +828,61 @@ List<Function2DDataset> _sampleExpressionDatasets({
     return [reDs, imDs];
   }
 
-  final ds = sampleFunction2D(
-    id: idPrefix,
-    label: label,
-    fn: realFn!,
-    xMin: xMin,
-    xMax: xMax,
-    color: primaryColor,
-    visible: visible,
-    dashed: dashed,
-    width: width,
-    yAxis: yAxis,
-    fill: fill,
-  );
-  if (mode == CurveRenderMode.continuous) return [ds];
   return [
-    Function2DDataset(
-      id: ds.id,
-      label: ds.label,
-      xs: ds.xs,
-      ys: ds.ys,
-      color: ds.color,
-      visible: ds.visible,
-      yAxis: ds.yAxis,
-      width: ds.width,
-      dashed: ds.dashed,
+    sampleFunction2D(
+      id: idPrefix,
+      label: label,
+      fn: realFn!,
+      xMin: xMin,
+      xMax: xMax,
+      color: primaryColor,
+      visible: visible,
+      dashed: dashed,
+      width: width,
       mode: mode,
-      fill: ds.fill,
-      evaluator: ds.evaluator,
+      yAxis: yAxis,
+      fill: fill,
     ),
   ];
+}
+
+({List<double> centers, List<double> heights}) _binContinuousHistogram(
+  List<double> values, {
+  required int bins,
+  required bool density,
+  ({double min, double max})? clampTo,
+}) {
+  var lo = values.first;
+  var hi = values.first;
+  for (final v in values) {
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
+  if (clampTo != null) {
+    if (lo < clampTo.min) lo = clampTo.min;
+    if (hi > clampTo.max) hi = clampTo.max;
+    if (lo >= hi) {
+      lo = clampTo.min;
+      hi = clampTo.max;
+    }
+  }
+  if (lo == hi) {
+    lo -= 0.5;
+    hi += 0.5;
+  }
+  final binCount = bins.clamp(1, 200);
+  final width = (hi - lo) / binCount;
+  final counts = List<int>.filled(binCount, 0);
+  for (final v in values) {
+    if (v < lo || v > hi) continue;
+    final idx = ((v - lo) / width).floor().clamp(0, binCount - 1);
+    counts[idx]++;
+  }
+  final scale = density ? 1.0 / (values.length * width) : 1.0;
+  return (
+    centers: [for (var i = 0; i < binCount; i++) lo + (i + 0.5) * width],
+    heights: [for (final c in counts) c.toDouble() * scale],
+  );
 }
 
 /// Computes percentile-clamped Y bounds when curves exhibit extreme pole spikes
@@ -1786,31 +1782,6 @@ String _renderScene3DToSvg(
           for (final a in arrows) {
             buf.writeln(a.svg);
           }
-        }
-      case Parametric3DDataset():
-        final n = math.min(ds.xs.length, math.min(ds.ys.length, ds.zs.length));
-        final path = StringBuffer();
-        var open = false;
-        for (var i = 0; i < n; i++) {
-          final x = ds.xs[i];
-          final y = ds.ys[i];
-          final z = ds.zs[i];
-          if (!x.isFinite || !y.isFinite || !z.isFinite) {
-            open = false;
-            continue;
-          }
-          final p = project(x, y, z);
-          if (!open) {
-            path.write('M${_f(p.sx)} ${_f(p.sy)}');
-            open = true;
-          } else {
-            path.write(' L${_f(p.sx)} ${_f(p.sy)}');
-          }
-        }
-        if (path.isNotEmpty) {
-          buf.writeln(
-            '  <path d="$path" fill="none" stroke="${ds.color}" stroke-width="2"/>',
-          );
         }
     }
   }

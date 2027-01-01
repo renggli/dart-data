@@ -690,13 +690,10 @@ CalcValue evalDistributionMahalanobis(DistributionValue dist, CalcValue xVal) {
   }
   final sigmaExpr = (dist.params[1] as MatrixValue).matrix;
   final d = mu.length;
-  final sigma = Matrix<double>.generate(d, d, (r, c) {
-    final e = sigmaExpr.getUnchecked(r, c);
-    return exprToDouble(e) ??
-        (throw ArgumentBindingException(
-          'mahalanobis() requires numeric covariance/scale matrix entries (got $e)',
-        ));
-  }, type: DataType.float64);
+  final sigma = exprMatrixToDouble(
+    sigmaExpr,
+    label: 'mahalanobis() covariance/scale matrix',
+  );
   final rhs = Matrix<double>.generate(
     d,
     1,
@@ -1780,16 +1777,11 @@ Vector<double> _paramDoubleVector(DistributionValue d, int idx) {
   }, type: DataType.float64);
 }
 
-Matrix<double> _paramDoubleMatrix(DistributionValue d, int idx) {
-  final mat = (d.params[idx] as MatrixValue).matrix;
-  return Matrix<double>.generate(mat.rowCount, mat.columnCount, (r, c) {
-    final e = mat.getUnchecked(r, c);
-    return exprToDouble(e) ??
-        (throw ArgumentBindingException(
-          '${d.displayName} matrix entries must be real numbers (got $e)',
-        ));
-  }, type: DataType.float64);
-}
+Matrix<double> _paramDoubleMatrix(DistributionValue d, int idx) =>
+    exprMatrixToDouble(
+      (d.params[idx] as MatrixValue).matrix,
+      label: '${d.displayName} matrix',
+    );
 
 Object _instantiateDistribution(
   DistributionValue d,
@@ -1907,7 +1899,7 @@ CalcValue _evalMultivariatePdf(
       );
     }
     final w = _instantiateWishart(dist);
-    final mat = _exprMatrixToDouble(xVal.matrix, 'X');
+    final mat = exprMatrixToDouble(xVal.matrix, label: 'X');
     final res = isLog ? w.logProbability(mat) : w.probability(mat);
     return ExprValue(_doubleToExpr(res));
   }
@@ -2887,15 +2879,6 @@ Matrix<Expr> _doubleMatrixToExpr(Matrix<double> m) => Matrix<Expr>.generate(
   (r, c) => _doubleToExpr(m.getUnchecked(r, c)),
   type: exprDataType,
 );
-
-Matrix<double> _exprMatrixToDouble(Matrix<Expr> m, String name) =>
-    Matrix<double>.generate(m.rowCount, m.columnCount, (r, c) {
-      final e = m.getUnchecked(r, c);
-      return exprToDouble(e) ??
-          (throw ArgumentBindingException(
-            '$name entries must be real numbers (got $e)',
-          ));
-    }, type: DataType.float64);
 
 CalcValue _simplifyCalcValue(CalcValue value, EvaluatorContext ctx) =>
     switch (value) {

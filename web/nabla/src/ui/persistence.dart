@@ -232,32 +232,27 @@ final class NablaPersistence {
   /// Resolves a compact Markdown share URL (`#nb=...`) if present, or restores
   /// the active file from local storage. Returns a `null` entry when starting
   /// completely fresh.
-  static ({
-    StoredNotebookEntry? entry,
-    bool fromShareUrl,
-    String? sharedMarkdown,
-  })
-  loadInitial() {
+  static ({StoredNotebookEntry? entry, String? sharedMarkdown}) loadInitial() {
     final hash = web.window.location.hash;
     if (hash.startsWith(_hashPrefix)) {
       try {
         final encoded = hash.substring(_hashPrefix.length);
         final markdown = Uri.decodeComponent(encoded);
         final entry = createFile(name: 'Shared Notebook');
-        return (entry: entry, fromShareUrl: true, sharedMarkdown: markdown);
+        return (entry: entry, sharedMarkdown: markdown);
       } on Object {
         // Fall through to local files
       }
     }
     if (_files.isEmpty) {
-      return (entry: null, fromShareUrl: false, sharedMarkdown: null);
+      return (entry: null, sharedMarkdown: null);
     }
     final active = _files.firstWhere(
       (f) => f.id == _activeId,
       orElse: () => _files.first,
     );
     setActiveFileId(active.id);
-    return (entry: active, fromShareUrl: false, sharedMarkdown: null);
+    return (entry: active, sharedMarkdown: null);
   }
 
   static final RegExp _safeOpenPathRe = RegExp(

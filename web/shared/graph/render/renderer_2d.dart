@@ -56,7 +56,7 @@ final class Renderer2D extends GraphRenderer {
 
   web.WebGLProgram? _texProgram;
   web.WebGLBuffer? _quadBuffer;
-  final Map<String, _TextureEntry> _textures = <String, _TextureEntry>{};
+  final Map<String, web.WebGLTexture> _textures = <String, web.WebGLTexture>{};
 
   /// Currently active scene (reflecting any viewport resampling).
   Scene2D get scene => _scene;
@@ -171,8 +171,8 @@ final class Renderer2D extends GraphRenderer {
 
     final glCtx = gl;
     if (glCtx != null) {
-      for (final entry in _textures.values) {
-        glCtx.deleteTexture(entry.texture);
+      for (final tex in _textures.values) {
+        glCtx.deleteTexture(tex);
       }
       _textures.clear();
       if (_quadBuffer != null) glCtx.deleteBuffer(_quadBuffer);
@@ -282,8 +282,6 @@ final class Renderer2D extends GraphRenderer {
           mode: ds.mode,
           yAxis: ds.yAxis,
           fill: ds.fill,
-          markerSampler: ds.markerSampler,
-          referenceSampler: ds.referenceSampler,
         );
         updated.add(resampled);
         changed = true;
@@ -312,7 +310,6 @@ final class Renderer2D extends GraphRenderer {
         initialBounds: _scene.initialBounds,
         equalAspect: _scene.equalAspect,
         showGrid: _scene.showGrid,
-        references: _scene.references,
       );
       if (texturesDirty) _syncTextures();
       _staticHudDirty = true;
@@ -365,8 +362,7 @@ void main() {
       if (ds is Field2DDataset && ds.showRaster && ds.rgbaPixels != null) {
         activeIds.add(ds.id);
         final pixels = ds.rgbaPixels!;
-        final existing = _textures[ds.id];
-        final tex = existing?.texture ?? gl.createTexture();
+        final tex = _textures[ds.id] ?? gl.createTexture();
         if (tex == null) continue;
         gl.bindTexture(web.WebGLRenderingContext.TEXTURE_2D, tex);
         gl.texParameteri(
@@ -400,13 +396,13 @@ void main() {
           web.WebGLRenderingContext.UNSIGNED_BYTE,
           pixels.toJS,
         );
-        _textures[ds.id] = _TextureEntry(tex, ds.cols, ds.rows);
+        _textures[ds.id] = tex;
       }
     }
     final stale = _textures.keys.where((k) => !activeIds.contains(k)).toList();
     for (final k in stale) {
-      final entry = _textures.remove(k);
-      if (entry != null) gl.deleteTexture(entry.texture);
+      final tex = _textures.remove(k);
+      if (tex != null) gl.deleteTexture(tex);
     }
   }
 
@@ -440,8 +436,8 @@ void main() {
 
     for (final ds in _scene.datasets) {
       if (!_isVisible(ds) || ds is! Field2DDataset || !ds.showRaster) continue;
-      final texEntry = _textures[ds.id];
-      if (texEntry == null) continue;
+      final tex = _textures[ds.id];
+      if (tex == null) continue;
 
       final x0 = _dataToNdcX(ds.domain.xMin, plot);
       final x1 = _dataToNdcX(ds.domain.xMax, plot);
@@ -496,7 +492,7 @@ void main() {
         );
       }
       gl.activeTexture(web.WebGLRenderingContext.TEXTURE0);
-      gl.bindTexture(web.WebGLRenderingContext.TEXTURE_2D, texEntry.texture);
+      gl.bindTexture(web.WebGLRenderingContext.TEXTURE_2D, tex);
       gl.uniform1i(uTex, 0);
       gl.drawArrays(web.WebGLRenderingContext.TRIANGLE_STRIP, 0, 4);
     }
@@ -597,27 +593,22 @@ void main() {
     }
 
     // Draw vector fields, curves, parametric paths, and markers.
+    final placedVerticalLabels = <({double x, double y, double w})>[];
     for (final ds in _scene.datasets) {
       if (!_isVisible(ds)) continue;
       switch (ds) {
         case Field2DDataset():
           if (ds.showVectors) _drawVectorField(ctx, ds, plot);
         case Function2DDataset():
-          _drawFunctionDataset(ctx, ds, plot);
+          _drawFunctionDataset(
+            ctx,
+            ds,
+            plot,
+            placedVerticalLabels: placedVerticalLabels,
+          );
         case Parametric2DDataset():
           _drawParametricDataset(ctx, ds, plot);
       }
-    }
-
-    final placedVerticalLabels = <({double x, double y, double w})>[];
-    for (final ref in _scene.references) {
-      _drawReferenceLine(
-        ctx,
-        ref,
-        plot,
-        YAxisSide.left,
-        placedVerticalLabels: placedVerticalLabels,
-      );
     }
 
     ctx.restore(); // end clip
@@ -844,13 +835,20 @@ void main() {
   void _drawFunctionDataset(
     web.CanvasRenderingContext2D ctx,
     Function2DDataset ds,
-    _PlotRect plot,
-  ) {
+    _PlotRect plot, {
+    required List<({double x, double y, double w})> placedVerticalLabels,
+  }) {
     final n = math.min(ds.xs.length, ds.ys.length);
     if (n == 0 && ds.markers.isEmpty && ds.references.isEmpty) return;
 
     for (final ref in ds.references) {
-      _drawReferenceLine(ctx, ref, plot, ds.yAxis);
+      _drawReferenceLine(
+        ctx,
+        ref,
+        plot,
+        ds.yAxis,
+        placedVerticalLabels: placedVerticalLabels,
+      );
     }
 
     if (n > 0) {
@@ -1387,14 +1385,6 @@ class _PlotRect {
   final double top;
   final double width;
   final double height;
-}
-
-class _TextureEntry {
-  const new(this.texture, this.cols, this.rows);
-
-  final web.WebGLTexture texture;
-  final int cols;
-  final int rows;
 }
 
 double _toAxis(double value, AxisScale scale) => switch (scale) {

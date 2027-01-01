@@ -99,12 +99,7 @@ final class RightSidebar {
       if (card.getAttribute('data-help-name') == name) {
         card.open = true;
         card.scrollIntoView();
-        card.classList.remove('nb-anchor-flash');
-        card.getBoundingClientRect();
-        card.classList.add('nb-anchor-flash');
-        Timer(const Duration(milliseconds: 1200), () {
-          card.classList.remove('nb-anchor-flash');
-        });
+        flashElement(card);
         return;
       }
     }
@@ -484,10 +479,11 @@ final class RightSidebar {
   // ---------------------------------------------------------------------------
 
   web.HTMLDivElement _buildMathPane() {
-    final pane = createDiv(className: 'nb-sidebar-pane nb-ref-pane')
-      ..id = _panelId(RightSidebarTab.math)
-      ..setAttribute('role', 'tabpanel')
-      ..setAttribute('aria-labelledby', _tabId(RightSidebarTab.math));
+    final pane = createSidebarTabPanel(
+      id: _panelId(RightSidebarTab.math),
+      labelledBy: _tabId(RightSidebarTab.math),
+      className: 'nb-sidebar-pane nb-ref-pane',
+    );
 
     _mathSearch = createInput(type: 'search', className: 'nb-ref-search')
       ..setAttribute('aria-label', 'Filter commands and functions')

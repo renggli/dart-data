@@ -215,12 +215,9 @@ body.nb-body.nb-right-open .nb-right-sidebar {
 }
 
 .nb-left-sidebar .sidebar-item {
-  border: none;
   border-radius: var(--nb-radius);
-  margin-bottom: 0;
   font-size: var(--nb-text-base);
   line-height: var(--nb-leading-tight);
-  transition: background-color 0.14s ease, color 0.14s ease;
 }
 
 .nb-file-row {
@@ -356,16 +353,10 @@ body.nb-body.nb-right-open .nb-right-sidebar {
 .nb-structure-badge {
   flex-shrink: 0;
   min-width: 5ch;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: transparent;
   font-family: var(--font-mono);
   font-size: var(--nb-text-xs);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0;
-  text-transform: none;
   color: var(--text-muted);
 }
 
@@ -451,7 +442,6 @@ body.nb-body.nb-right-open .nb-right-sidebar {
 .nb-setting-input,
 .nb-setting-textarea {
   width: 100%;
-  box-sizing: border-box;
   padding: 5px 9px;
   border-radius: var(--nb-radius);
   border: 1px solid var(--border-color);
@@ -1183,24 +1173,28 @@ body.nb-body.nb-right-open .nb-right-sidebar {
 
 @supports not (scrollbar-color: auto) {
   .main-content.nb-main,
-  .nb-sidebar-pane {
+  .nb-sidebar-pane,
+  .nb-palette-list {
     scrollbar-width: auto;
   }
 
   .main-content.nb-main::-webkit-scrollbar,
-  .nb-sidebar-pane::-webkit-scrollbar {
+  .nb-sidebar-pane::-webkit-scrollbar,
+  .nb-palette-list::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
 
   .main-content.nb-main::-webkit-scrollbar-thumb,
-  .nb-sidebar-pane::-webkit-scrollbar-thumb {
+  .nb-sidebar-pane::-webkit-scrollbar-thumb,
+  .nb-palette-list::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb);
     border-radius: 3px;
   }
 
   .main-content.nb-main::-webkit-scrollbar-track,
-  .nb-sidebar-pane::-webkit-scrollbar-track {
+  .nb-sidebar-pane::-webkit-scrollbar-track,
+  .nb-palette-list::-webkit-scrollbar-track {
     background: var(--scrollbar-track);
   }
 }
@@ -2296,13 +2290,6 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
   white-space: nowrap;
 }
 
-.nb-editor-error {
-  margin-top: 6px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--accent-red);
-}
-
 /* Frameless Resizable Plot */
 .nb-plot {
   position: relative;
@@ -2746,19 +2733,14 @@ progress.nb-loading-spinner:indeterminate {
   max-height: min(460px, 54vh);
   overflow-y: auto;
   scrollbar-gutter: stable;
+  --scrollbar-thumb: var(--border-color);
+  --scrollbar-track: transparent;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   display: flex;
   flex-direction: column;
   gap: 3px;
   padding: 8px 12px 10px 14px;
-}
-
-.nb-palette-list::-webkit-scrollbar {
-  width: 6px;
-}
-
-.nb-palette-list::-webkit-scrollbar-thumb {
-  background-color: var(--border-color);
-  border-radius: 3px;
 }
 
 .nb-palette-group-heading {
@@ -2915,10 +2897,8 @@ progress.nb-loading-spinner:indeterminate {
     bottom: 0;
     width: 100vw;
     height: calc(100dvh - 52px);
-    margin-top: 0;
     border-left: none;
     border-right: none;
-    border-bottom: none;
     transform: none !important;
   }
 
