@@ -599,8 +599,6 @@ digits: 6
 complex: polar
 timeout: 12
 autoSimplify: false
-approx: true
-implicitMultiplication: false
 ---
 
 ```math
@@ -613,8 +611,6 @@ implicitMultiplication: false
       check(doc.env.settings.complexDisplay).equals(ComplexDisplayMode.polar);
       check(doc.env.settings.timeoutMs).equals(12000);
       check(doc.env.settings.autoSimplify).isFalse;
-      check(doc.env.settings.approxMode).isTrue;
-      check(doc.env.settings.implicitMultiplication).isFalse;
 
       final exported = doc.toMarkdown();
       check(exported).contains('domain: real');
@@ -622,8 +618,6 @@ implicitMultiplication: false
       check(exported).contains('complex: polar');
       check(exported).contains('timeout: 12');
       check(exported).contains('autoSimplify: false');
-      check(exported).contains('approx: true');
-      check(exported).contains('implicitMultiplication: false');
 
       final reparsed = NotebookDocument()..loadFromMarkdown(exported);
       check(reparsed.env.settings).equals(doc.env.settings);

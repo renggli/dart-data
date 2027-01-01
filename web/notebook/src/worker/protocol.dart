@@ -960,8 +960,6 @@ final class WorkerDispatcher {
         prev.domain != next.domain ||
         prev.toAssumptions() != next.toAssumptions() ||
         prev.autoSimplify != next.autoSimplify ||
-        prev.approxMode != next.approxMode ||
-        prev.implicitMultiplication != next.implicitMultiplication ||
         prev.complexDisplay != next.complexDisplay;
     if (evalChanged) {
       for (final cell in document.cells) {

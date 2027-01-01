@@ -944,8 +944,6 @@ digits: 5
 complex: polar
 timeout: 15
 autoSimplify: false
-approx: true
-implicitMultiplication: false
 ---
 
 ```math
@@ -959,8 +957,6 @@ implicitMultiplication: false
           .equals(ComplexDisplayMode.polar);
       check(d.document.env.settings.timeoutMs).equals(15000);
       check(d.document.env.settings.autoSimplify).isFalse;
-      check(d.document.env.settings.approxMode).isTrue;
-      check(d.document.env.settings.implicitMultiplication).isFalse;
 
       d.handle({
         'id': 2,

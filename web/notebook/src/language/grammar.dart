@@ -30,9 +30,7 @@ final class CalcParseException implements FormatException {
 
 /// PetitParser-based grammar for the notebook symbolic language.
 final class CalcGrammar {
-  new({this.implicitMultiplication = true});
-
-  final bool implicitMultiplication;
+  new();
 
   /// Underlying anchored PetitParser [Parser] for notebook statements.
   @visibleForTesting
@@ -389,11 +387,10 @@ final class CalcGrammar {
       ..prefix(_htrim(char('-')), (_, a) => UnaryOpNode('-', a, a.offset));
 
     // Multiplicative (*, /, implicit juxtaposition)
-    final mulGroup = builder.group()
+    builder.group()
       ..left(_htrim(char('*')), (a, _, b) => BinaryOpNode('*', a, b, a.offset))
-      ..left(_htrim(char('/')), (a, _, b) => BinaryOpNode('/', a, b, a.offset));
-    if (implicitMultiplication) {
-      mulGroup.left(
+      ..left(_htrim(char('/')), (a, _, b) => BinaryOpNode('/', a, b, a.offset))
+      ..left(
         <Parser<void>>[
           string('..'),
           anyOf('+-*/^)=<>!,;:]\r\n'),
@@ -402,7 +399,6 @@ final class CalcGrammar {
         ].toChoiceParser().skip(before: _hSpace).not(),
         (a, _, b) => BinaryOpNode('*', a, b, a.offset),
       );
-    }
 
     // Additive (+, -)
     builder.group()

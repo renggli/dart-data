@@ -1964,29 +1964,6 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
   color: #ffffff;
 }
 
-.nb-ctrl-button-row {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.nb-ctrl-btn-main {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.nb-ctrl-btn-count {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--text-muted);
-  padding: 2px 6px;
-  border-radius: 999px;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-}
-
 .nb-ctrl-error {
   font-size: 12px;
   color: var(--accent-red);

@@ -236,31 +236,4 @@ final List<Command> interactiveCommands = [
       );
     },
   ),
-  Command(
-    name: 'button',
-    category: CommandCategory.interactive,
-    signature: const FunctionSignature(
-      positional: [ParamSpec.optional('label', type: ParamType.string)],
-      named: [
-        ParamSpec.named('initial', type: ParamType.integer, defaultValue: 0),
-        ParamSpec.named('step', type: ParamType.integer, defaultValue: 1),
-      ],
-    ),
-    doc: 'Creates an interactive action button producing a reproducible integer counter that increments on each click.',
-    examples: [
-      "seed := button('Resample', initial: 42)",
-      "clicks := button('Add 10', initial: 0, step: 10)",
-    ],
-    run: (args, _) {
-      final initial = args.intVal('initial');
-      final step = args.intVal('step');
-      return ButtonValue(
-        key: '',
-        defaultValue: initial,
-        value: initial,
-        step: step,
-        label: args.stringOrNull('label'),
-      );
-    },
-  ),
 ];

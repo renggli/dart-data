@@ -51,7 +51,7 @@
     },
     {
       "title": "Reactive cells & controls",
-      "description": "Bind variables with `:=`, index vectors/tables via `v[0]` or `df['col']`, reference outputs via `r[1]`, and add `slider(...)`, `input(...)`, `toggle(...)`, `select(...)`, or `button(...)` controls."
+      "description": "Bind variables with `:=`, index vectors/tables via `v[0]` or `df['col']`, reference outputs via `r[1]`, and add `slider(...)`, `input(...)`, `toggle(...)`, or `select(...)` controls."
     },
     {
       "title": "Interactive & multi-layer plots",

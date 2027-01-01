@@ -1566,27 +1566,6 @@ void main() {
                   .value
               as SelectValue;
       check(selOver.selectedIndex).equals(1);
-
-      final btn =
-          eval
-                  .evaluate("seed := button('Resample', initial: 42, step: 3)")
-                  .value
-              as ButtonValue;
-      check(btn.value).equals(42);
-      check(btn.defaultValue).equals(42);
-      check(btn.step).equals(3);
-      check(btn.unwrapped).equals(ExprValue(IntegerNumber.of(42)));
-      check(valueFromJson(valueToJson(btn))).equals(btn);
-
-      final btnClicked =
-          eval
-                  .evaluate(
-                    "seed := button('Resample', initial: 42, step: 3)",
-                    controlOverrides: {'seed': 45},
-                  )
-                  .value
-              as ButtonValue;
-      check(btnClicked.value).equals(45);
     });
 
     test('evaluates fourier, Puiseux series, torect/topolar, freevars, extrema, inspection, and multivariate stats', () {

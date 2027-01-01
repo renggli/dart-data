@@ -1486,116 +1486,92 @@ void main() {
   });
 
   group('Dynamic ControlView and Presentation Mode', () {
-    test('reconciles dynamic slider bounds, segmented/grouped select, and button in place', () {
-      String? lastKey;
-      Object? lastVal;
-      final view = ControlView(
-        const ControlGroupValue([
-          SliderValue(
-            key: 'p1',
-            min: 0,
-            max: 10,
-            step: 0.5,
-            defaultValue: 2,
-            value: 2,
-            label: 'alpha',
-          ),
-          SelectValue(
-            key: 'mode',
-            options: [StringValue('a'), StringValue('b')],
-            labels: ['Alpha', 'Beta'],
-            style: 'segmented',
+    test(
+      'reconciles dynamic slider bounds and segmented/grouped select in place',
+      () {
+        final view = ControlView(
+          const ControlGroupValue([
+            SliderValue(
+              key: 'p1',
+              min: 0,
+              max: 10,
+              step: 0.5,
+              defaultValue: 2,
+              value: 2,
+              label: 'alpha',
+            ),
+            SelectValue(
+              key: 'mode',
+              options: [StringValue('a'), StringValue('b')],
+              labels: ['Alpha', 'Beta'],
+              style: 'segmented',
+              defaultIndex: 0,
+              selectedIndex: 0,
+              label: 'Mode',
+            ),
+          ]),
+          digits: 6,
+          onChanged: (_, _, {required recordUndo}) {},
+        );
+
+        final rangeBefore =
+            view.root.querySelector('input[type="range"]')!
+                as web.HTMLInputElement;
+        check(double.parse(rangeBefore.min)).equals(0);
+        check(double.parse(rangeBefore.max)).equals(10);
+
+        // Updating bounds/label in-place preserves the exact range DOM element
+        final updated = view.tryUpdateInPlace(
+          const ControlGroupValue([
+            SliderValue(
+              key: 'p1',
+              min: -5,
+              max: 5,
+              step: 0.1,
+              defaultValue: 0,
+              value: 0,
+              label: 'mu',
+            ),
+            SelectValue(
+              key: 'mode',
+              options: [StringValue('a'), StringValue('b')],
+              labels: ['Alpha', 'Beta'],
+              style: 'segmented',
+              defaultIndex: 0,
+              selectedIndex: 1,
+              label: 'Mode',
+            ),
+          ]),
+          digits: 6,
+        );
+        check(updated).isTrue;
+        final rangeAfter =
+            view.root.querySelector('input[type="range"]')!
+                as web.HTMLInputElement;
+        check(rangeAfter).equals(rangeBefore);
+        check(double.parse(rangeAfter.min)).equals(-5);
+        check(double.parse(rangeAfter.max)).equals(5);
+        check(view.root.querySelector('.nb-ctrl-label')!.textContent)
+            .equals('mu');
+
+        // Grouped select renders <optgroup>
+        final groupedView = ControlView(
+          const SelectValue(
+            key: 'fam',
+            options: [StringValue('norm'), StringValue('binom')],
+            labels: ['Normal', 'Binomial'],
+            groups: ['Continuous', 'Discrete'],
             defaultIndex: 0,
             selectedIndex: 0,
-            label: 'Mode',
           ),
-          ButtonValue(
-            key: 'seed',
-            defaultValue: 1,
-            value: 1,
-            step: 1,
-            label: 'Resample',
-          ),
-        ]),
-        digits: 6,
-        onChanged: (k, v, {required recordUndo}) {
-          lastKey = k;
-          lastVal = v;
-        },
-      );
-
-      final rangeBefore =
-          view.root.querySelector('input[type="range"]')!
-              as web.HTMLInputElement;
-      check(double.parse(rangeBefore.min)).equals(0);
-      check(double.parse(rangeBefore.max)).equals(10);
-
-      // Updating bounds/label in-place preserves the exact range DOM element
-      final updated = view.tryUpdateInPlace(
-        const ControlGroupValue([
-          SliderValue(
-            key: 'p1',
-            min: -5,
-            max: 5,
-            step: 0.1,
-            defaultValue: 0,
-            value: 0,
-            label: 'mu',
-          ),
-          SelectValue(
-            key: 'mode',
-            options: [StringValue('a'), StringValue('b')],
-            labels: ['Alpha', 'Beta'],
-            style: 'segmented',
-            defaultIndex: 0,
-            selectedIndex: 1,
-            label: 'Mode',
-          ),
-          ButtonValue(
-            key: 'seed',
-            defaultValue: 1,
-            value: 2,
-            step: 1,
-            label: 'Resample',
-          ),
-        ]),
-        digits: 6,
-      );
-      check(updated).isTrue;
-      final rangeAfter =
-          view.root.querySelector('input[type="range"]')!
-              as web.HTMLInputElement;
-      check(rangeAfter).equals(rangeBefore);
-      check(double.parse(rangeAfter.min)).equals(-5);
-      check(double.parse(rangeAfter.max)).equals(5);
-      check(view.root.querySelector('.nb-ctrl-label')!.textContent)
-          .equals('mu');
-
-      // Button click increments counter by step
-      final btn =
-          view.root.querySelector('.nb-ctrl-action-btn')!
-              as web.HTMLButtonElement;
-      btn.click();
-      check(lastKey).equals('seed');
-      check(lastVal).equals(3);
-
-      // Grouped select renders <optgroup>
-      final groupedView = ControlView(
-        const SelectValue(
-          key: 'fam',
-          options: [StringValue('norm'), StringValue('binom')],
-          labels: ['Normal', 'Binomial'],
-          groups: ['Continuous', 'Discrete'],
-          defaultIndex: 0,
-          selectedIndex: 0,
-        ),
-        digits: 6,
-        onChanged: (_, _, {required recordUndo}) {},
-      );
-      check(groupedView.root.querySelectorAll('optgroup').length).equals(2);
-      view.dispose();
-      groupedView.dispose();
-    });
+          digits: 6,
+          onChanged: (_, _, {required recordUndo}) {},
+        );
+        check(groupedView.root.querySelectorAll('optgroup').length).equals(2);
+        view.dispose();
+        groupedView.dispose();
+      },
+    );
 
     test('NotebookView enforces read-only Presentation mode on prose, math, and keyboard navigation', () async {
       final client = EngineClient();
@@ -1902,6 +1878,11 @@ secretVar := 42
         check(headingTexts).deepEquals(['Notebook', 'Evaluation', 'Session']);
         check(sidebar.root.textContent ?? '').contains('Presentation mode');
         check((sidebar.root.textContent ?? '').contains('App view')).isFalse;
+        check((sidebar.root.textContent ?? '').contains('Approximate mode'))
+            .isFalse;
+        check(
+          (sidebar.root.textContent ?? '').contains('Implicit multiplication'),
+        ).isFalse;
 
         final metaInputs = sidebar.root.querySelectorAll('.nb-setting-input');
         check(metaInputs.length).equals(2);

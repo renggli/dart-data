@@ -50,8 +50,6 @@ Map<String, VariableAssumption> parseVariableAssumptions(
 final class NotebookSettings {
   const new({
     this.autoSimplify = true,
-    this.implicitMultiplication = true,
-    this.approxMode = false,
     this.digits = 10,
     this.complexDisplay = ComplexDisplayMode.rectangular,
     this.domain = VariableDomain.complex,
@@ -62,8 +60,6 @@ final class NotebookSettings {
 
   factory fromJson(Map<String, Object?> json) => NotebookSettings(
     autoSimplify: json['autoSimplify'] as bool? ?? true,
-    implicitMultiplication: json['implicitMultiplication'] as bool? ?? true,
-    approxMode: json['approxMode'] as bool? ?? false,
     digits: (json['digits'] as num?)?.toInt() ?? 10,
     complexDisplay: ComplexDisplayMode.values.firstWhere(
       (m) => m.name == json['complexDisplay'],
@@ -83,8 +79,6 @@ final class NotebookSettings {
   );
 
   final bool autoSimplify;
-  final bool implicitMultiplication;
-  final bool approxMode;
   final int digits;
   final ComplexDisplayMode complexDisplay;
   final VariableDomain domain;
@@ -105,8 +99,6 @@ final class NotebookSettings {
 
   NotebookSettings copyWith({
     bool? autoSimplify,
-    bool? implicitMultiplication,
-    bool? approxMode,
     int? digits,
     ComplexDisplayMode? complexDisplay,
     VariableDomain? domain,
@@ -115,9 +107,6 @@ final class NotebookSettings {
     int? timeoutMs,
   }) => NotebookSettings(
     autoSimplify: autoSimplify ?? this.autoSimplify,
-    implicitMultiplication:
-        implicitMultiplication ?? this.implicitMultiplication,
-    approxMode: approxMode ?? this.approxMode,
     digits: digits ?? this.digits,
     complexDisplay: complexDisplay ?? this.complexDisplay,
     domain: domain ?? this.domain,
@@ -128,8 +117,6 @@ final class NotebookSettings {
 
   Map<String, Object?> toJson() => {
     'autoSimplify': autoSimplify,
-    'implicitMultiplication': implicitMultiplication,
-    'approxMode': approxMode,
     'digits': digits,
     'complexDisplay': complexDisplay.name,
     'domain': domain.name,
@@ -147,8 +134,6 @@ final class NotebookSettings {
       identical(this, other) ||
       (other is NotebookSettings &&
           autoSimplify == other.autoSimplify &&
-          implicitMultiplication == other.implicitMultiplication &&
-          approxMode == other.approxMode &&
           digits == other.digits &&
           complexDisplay == other.complexDisplay &&
           domain == other.domain &&
@@ -165,8 +150,6 @@ final class NotebookSettings {
   @override
   int get hashCode => Object.hash(
     autoSimplify,
-    implicitMultiplication,
-    approxMode,
     digits,
     complexDisplay,
     domain,

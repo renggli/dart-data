@@ -129,8 +129,8 @@ if(fam == 'rademacher', 'No parameters — symmetric on {-1, 1}', 0)
 
 ```math hide-code
 pProb := slider(0.05..0.95, default: 0.5, step: 0.05, label: 'Quantile prob. p');
-nSamples := slider(50..1000, default: 300, step: 50, label: 'Sample size n');
-seed := button('Resample', initial: 42)
+nSamples := slider(100..10000, default: 1000, step: 100, label: 'Sample size n');
+seed := slider(1..100, default: 42, step: 1, label: 'Random seed')
 ```
 
 ```math hide-code hide-output
@@ -308,15 +308,15 @@ Symbolic / Analytic Form: {{symPdf}}
 
 Generate or edit a sample and fit any supported probability family via Maximum Likelihood Estimation (MLE) or Method of Moments.
 
-```math hide-code
+```math hide-code pin
 fitFamily := select(
   ['NormalDistribution', 'GammaDistribution', 'ExponentialDistribution', 'WeibullDistribution', 'LogNormalDistribution', 'LaplaceDistribution', 'LogisticDistribution', 'BetaDistribution', 'PoissonDistribution'],
   labels: ['Normal', 'Gamma', 'Exponential', 'Weibull', 'Log-Normal', 'Laplace', 'Logistic', 'Beta', 'Poisson'],
   default: 0,
   label: 'Fit target family'
 );
-fitN := slider(50..600, default: 250, step: 50, label: 'Sample size');
-fitSeed := button('New Sample', initial: 7)
+fitN := slider(100..10000, default: 1000, step: 100, label: 'Sample size');
+fitSeed := slider(1..100, default: 7, step: 1, label: 'Random seed')
 ```
 
 ```math hide-code hide-output
@@ -370,7 +370,7 @@ plot(
 
 Overlay two univariate distributions side-by-side to compare shape, tail decay, and cumulative probabilities.
 
-```math hide-code
+```math hide-code pin
 cmpA := select(
   ['normal', 'student', 'laplace', 'logistic', 'gamma', 'weibull', 'lognormal'],
   labels: ['Normal(μ, σ)', 'Student-t(ν)', 'Laplace(μ, b)', 'Logistic(μ, s)', 'Gamma(k, θ)', 'Weibull(k, λ)', 'Log-Normal(μ, σ)'],

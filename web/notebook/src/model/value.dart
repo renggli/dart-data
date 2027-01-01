@@ -1182,61 +1182,6 @@ final class SelectValue extends ControlValue {
   );
 }
 
-/// Interactive action button control (`button(label, initial: ..., step: ...)`)
-/// producing a reproducible integer counter that increments on each click.
-final class ButtonValue extends ControlValue {
-  const new({
-    required super.key,
-    required this.defaultValue,
-    required this.value,
-    this.step = 1,
-    super.symbol,
-    super.label,
-  });
-
-  final int defaultValue;
-  final int value;
-  final int step;
-
-  @override
-  String get kind => 'button';
-
-  @override
-  bool get isExact => true;
-
-  @override
-  CalcValue get unwrapped => ExprValue(IntegerNumber.of(value));
-
-  ButtonValue copyWith({
-    String? key,
-    String? symbol,
-    String? label,
-    int? value,
-  }) => ButtonValue(
-    key: key ?? this.key,
-    symbol: symbol ?? this.symbol,
-    label: label ?? this.label,
-    defaultValue: defaultValue,
-    value: value ?? this.value,
-    step: step,
-  );
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is ButtonValue &&
-          key == other.key &&
-          symbol == other.symbol &&
-          label == other.label &&
-          defaultValue == other.defaultValue &&
-          value == other.value &&
-          step == other.step);
-
-  @override
-  int get hashCode =>
-      Object.hash(ButtonValue, key, symbol, label, defaultValue, value, step);
-}
-
 /// Multiple interactive controls produced by statements within a single cell.
 final class ControlGroupValue extends CalcValue {
   const new(this.controls);

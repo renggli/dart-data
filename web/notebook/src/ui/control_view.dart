@@ -120,7 +120,6 @@ final class ControlView {
     InputValue() => _InputEntry(ctrl, onChanged: onChanged),
     ToggleValue() => _ToggleEntry(ctrl, onChanged: onChanged),
     SelectValue() => _SelectEntry(ctrl, onChanged: onChanged),
-    ButtonValue() => _ButtonEntry(ctrl, onChanged: onChanged),
   };
 
   static List<ControlValue>? _extractControls(CalcValue val) => switch (val) {
@@ -722,79 +721,6 @@ final class _SelectEntry implements _ControlEntry {
       }
       _select!.value = '${s.selectedIndex}';
     }
-    _syncResetVisibility();
-  }
-
-  @override
-  void dispose() {}
-}
-
-final class _ButtonEntry implements _ControlEntry {
-  new(ButtonValue initial, {required this.onChanged}) : _current = initial {
-    row = createDiv(className: 'nb-ctrl-row nb-ctrl-button-row');
-
-    _button = createButton(
-      className: 'nb-tool-btn nb-ctrl-action-btn',
-      text: initial.label ?? initial.symbol ?? initial.key,
-    );
-    _badge = createSpan(
-      className: 'nb-ctrl-btn-count',
-      text: '${initial.value}',
-    );
-
-    _resetBtn = _buildResetButton(
-      title: 'Reset to initial (${initial.defaultValue})',
-      ariaLabel: 'Reset button counter',
-    );
-
-    final main = createDiv(className: 'nb-ctrl-btn-main')
-      ..append(_button)
-      ..append(_badge);
-
-    row
-      ..append(main)
-      ..append(_resetBtn);
-
-    _syncResetVisibility();
-
-    _button.onclick = ((web.MouseEvent e) {
-      e.stopPropagation();
-      onChanged(_current.key, _current.value + _current.step, recordUndo: true);
-    }).toJS;
-
-    _resetBtn.onclick = ((web.MouseEvent e) {
-      e.stopPropagation();
-      onChanged(_current.key, _current.defaultValue, recordUndo: true);
-    }).toJS;
-  }
-
-  final void Function(String key, Object? value, {required bool recordUndo})
-  onChanged;
-  ButtonValue _current;
-
-  @override
-  String get key => _current.key;
-
-  @override
-  late final web.HTMLDivElement row;
-  late final web.HTMLButtonElement _button;
-  late final web.HTMLSpanElement _badge;
-  late final web.HTMLButtonElement _resetBtn;
-
-  void _syncResetVisibility() =>
-      _resetBtn.disabled = _current.value == _current.defaultValue;
-
-  @override
-  bool canUpdateFrom(ControlValue next) =>
-      next is ButtonValue && next.key == _current.key;
-
-  @override
-  void updateFrom(ControlValue next, {required int digits}) {
-    final b = next as ButtonValue;
-    _current = b;
-    _button.textContent = b.label ?? b.symbol ?? b.key;
-    _badge.textContent = '${b.value}';
-    _resetBtn.title = 'Reset to initial (${b.defaultValue})';
     _syncResetVisibility();
   }
 

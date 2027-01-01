@@ -1600,7 +1600,7 @@ CalcValue _evalUnivariateAtX(
     '$fnName(${dist.displayName}, x)',
     allowInfinite: true,
   );
-  if (!ctx.env.settings.approxMode && dist.isExact && !_isRealExpr(x)) {
+  if (dist.isExact && !_isRealExpr(x)) {
     if (zeroOutsideSupport && !_isInsideSupport(concrete, xv)) {
       return ExprValue(IntegerNumber.zero);
     }

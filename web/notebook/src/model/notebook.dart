@@ -552,9 +552,7 @@ final class NotebookDocument {
         s.digits != defaults.digits ||
         s.complexDisplay != defaults.complexDisplay ||
         timeoutSec != (defaults.timeoutMs / 1000).round() ||
-        s.autoSimplify != defaults.autoSimplify ||
-        s.approxMode != defaults.approxMode ||
-        s.implicitMultiplication != defaults.implicitMultiplication;
+        s.autoSimplify != defaults.autoSimplify;
     if (frontmatter.isDefault && !hasSettings) return null;
     final buf = StringBuffer()..writeln('---');
     if (frontmatter.title != null) {
@@ -589,12 +587,6 @@ final class NotebookDocument {
     if (!s.autoSimplify) {
       buf.writeln('autoSimplify: false');
     }
-    if (s.approxMode) {
-      buf.writeln('approx: true');
-    }
-    if (!s.implicitMultiplication) {
-      buf.writeln('implicitMultiplication: false');
-    }
     buf.write('---');
     return buf.toString();
   }
@@ -621,8 +613,6 @@ final class NotebookDocument {
     var complexDisplay = defaults.complexDisplay;
     var timeoutMs = defaults.timeoutMs;
     var autoSimplify = defaults.autoSimplify;
-    var approxMode = defaults.approxMode;
-    var implicitMultiplication = defaults.implicitMultiplication;
 
     for (var j = 1; j < endIdx; j++) {
       final trimmed = lines[j].trim();
@@ -674,12 +664,6 @@ final class NotebookDocument {
         case 'autoSimplify':
           final parsed = _parseYamlBool(rawVal);
           if (parsed != null) autoSimplify = parsed;
-        case 'approx':
-          final parsed = _parseYamlBool(rawVal);
-          if (parsed != null) approxMode = parsed;
-        case 'implicitMultiplication':
-          final parsed = _parseYamlBool(rawVal);
-          if (parsed != null) implicitMultiplication = parsed;
       }
     }
 
@@ -696,8 +680,6 @@ final class NotebookDocument {
       complexDisplay: complexDisplay,
       timeoutMs: timeoutMs,
       autoSimplify: autoSimplify,
-      approxMode: approxMode,
-      implicitMultiplication: implicitMultiplication,
     );
     return endIdx + 1;
   }

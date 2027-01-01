@@ -170,9 +170,8 @@ void main() {
       check(linter(grammar.parser)).isEmpty;
     });
 
-    test('parsers are free of linter defects', () {
+    test('parser is free of linter defects', () {
       check(linter(CalcGrammar().parser)).isEmpty;
-      check(linter(CalcGrammar(implicitMultiplication: false).parser)).isEmpty;
     });
 
     test('unescapes escape sequences in single- and double-quoted strings', () {

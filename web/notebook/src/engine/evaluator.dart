@@ -104,14 +104,15 @@ final class NotebookEvaluator implements EvaluatorContext {
     return evaluator.evaluate(target, lookupResult: doc.lookupResult).value;
   }
 
+  static final CalcGrammar _grammar = CalcGrammar();
   static final RegExp _bareIdentRe = RegExp(r'^[a-zA-Z_]\w*$');
   static final RegExp _resultRefRe = RegExp(r'^r\[(\d+)\]$');
   static const Set<String> _builtinConstants = {'pi', 'e', 'i', 'infinity'};
 
   /// Evaluates [source] and returns an [EvalResult].
   ///
-  /// When [forceApprox] is `true` (or `env.settings.approxMode` is `true`),
-  /// exact symbolic results are numerically approximated.
+  /// When [forceApprox] is `true`, exact symbolic results are numerically
+  /// approximated.
   EvalResult evaluate(
     String source, {
     ResultLookup? lookupResult,
@@ -150,9 +151,7 @@ final class NotebookEvaluator implements EvaluatorContext {
       };
     }
 
-    final grammar = CalcGrammar(
-      implicitMultiplication: env.settings.implicitMultiplication,
-    );
+    final grammar = _grammar;
 
     final prevAssumedVariables = _activeAssumedVariables;
     final prevAssumedRelations = _activeAssumedRelations;
@@ -186,7 +185,7 @@ final class NotebookEvaluator implements EvaluatorContext {
       );
 
       var val = result.value;
-      if ((forceApprox || env.settings.approxMode) && val is ExprValue) {
+      if (forceApprox && val is ExprValue) {
         val = ExprValue(val.expr.approximate());
       } else if (!preserveForm &&
           env.settings.autoSimplify &&
@@ -194,7 +193,7 @@ final class NotebookEvaluator implements EvaluatorContext {
           val.expr is! Relational) {
         val = ExprValue(val.expr.simplify(assumptions: assumptions));
       }
-      if (!forceApprox && !env.settings.approxMode && !preserveForm) {
+      if (!forceApprox && !preserveForm) {
         val = _applyComplexDisplay(val);
       }
 
@@ -463,18 +462,6 @@ final class NotebookEvaluator implements EvaluatorContext {
           label: raw.label ?? symbol ?? key,
           selectedIndex: nextIdx,
         );
-      case ButtonValue():
-        final parsed = switch (overrideVal) {
-          num() => overrideVal.toInt(),
-          String() => int.tryParse(overrideVal.trim()),
-          _ => null,
-        };
-        return raw.copyWith(
-          key: key,
-          symbol: symbol,
-          label: raw.label ?? symbol ?? key,
-          value: parsed ?? raw.value,
-        );
     }
   }
 
@@ -511,9 +498,6 @@ final class NotebookEvaluator implements EvaluatorContext {
         return const ErrorValue(
           'Nested controls are not supported inside input()',
         );
-      }
-      if (simplify && env.settings.approxMode && evaluated is ExprValue) {
-        return ExprValue(evaluated.expr.approximate());
       }
       if (simplify &&
           env.settings.autoSimplify &&

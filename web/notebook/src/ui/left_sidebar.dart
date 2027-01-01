@@ -700,24 +700,6 @@ final class LeftSidebar {
             client.env.settings.copyWith(autoSimplify: v),
           ),
         ),
-      )
-      ..append(
-        _toggleRow(
-          'Approximate mode',
-          settings.approxMode,
-          (v) => client.updateSettings(
-            client.env.settings.copyWith(approxMode: v),
-          ),
-        ),
-      )
-      ..append(
-        _toggleRow(
-          'Implicit multiplication',
-          settings.implicitMultiplication,
-          (v) => client.updateSettings(
-            client.env.settings.copyWith(implicitMultiplication: v),
-          ),
-        ),
       );
 
     final env = client.env;

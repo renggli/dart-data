@@ -63,21 +63,6 @@
       { "code": "fn := select([sin(x), cos(x), exp(-x^2)], label: 'function')", "explanation": "Lets the user switch between candidate expressions to plot or integrate." },
       { "code": "method := select(['rk4', 'bdf2', 'radau5'], default: 2, label: 'solver', style: 'segmented')", "explanation": "Renders a segmented selector defaulting to 'radau5'." }
     ],
-    "related": ["slider", "input", "toggle", "button", "ode"]
-  },
-  {
-    "name": "button",
-    "summary": "Creates an interactive action button producing a reproducible integer counter.",
-    "description": "Renders a button control bound to an integer counter starting at `initial` (default `0`) and incrementing by `step` (default `1`) on each click. Useful for deterministic resampling seeds and step-based interactive actions.",
-    "returns": "Interactive `ButtonValue` control exposing its current integer counter.",
-    "parameters": [
-      { "name": "label", "kind": "positional", "required": false, "type": "string", "description": "Button label text." },
-      { "name": "initial", "kind": "named", "required": false, "type": "integer", "default": "0", "description": "Initial counter value before any clicks." },
-      { "name": "step", "kind": "named", "required": false, "type": "integer", "default": "1", "description": "Amount added to the counter on each click." }
-    ],
-    "examples": [
-      { "code": "seed := button('Resample', initial: 42)", "explanation": "Starts at 42 and increments deterministically on each click." }
-    ],
-    "related": ["slider", "toggle", "select"]
+    "related": ["slider", "input", "toggle", "ode"]
   }
 ]
