@@ -671,7 +671,7 @@ final class NablaEvaluator implements EvaluatorContext {
           return VectorValue(
             Vector<Expr>.fromList([
               for (final v in vals) (v as ExprValue).expr,
-            ], type: exprDataType),
+            ], type: ExprDataType.instance),
           );
         }
         return ListValue(vals);
@@ -701,7 +701,7 @@ final class NablaEvaluator implements EvaluatorContext {
                 VectorValue(
                   Vector<Expr>.fromList([
                     for (final cell in row) (cell as ExprValue).expr,
-                  ], type: exprDataType),
+                  ], type: ExprDataType.instance),
                 )
               else
                 ListValue(row),
@@ -719,7 +719,7 @@ final class NablaEvaluator implements EvaluatorContext {
           Matrix<Expr>.fromRows([
             for (final row in evaluatedRows)
               [for (final cell in row) (cell as ExprValue).expr],
-          ], type: exprDataType),
+          ], type: ExprDataType.instance),
         );
 
       case UnaryOpNode(:final op, :final operand):
@@ -1267,7 +1267,7 @@ final class NablaEvaluator implements EvaluatorContext {
             lv.matrix.rowCount,
             lv.matrix.columnCount,
             (r, c) => lv.matrix.getUnchecked(r, c) * rv.expr,
-            type: exprDataType,
+            type: ExprDataType.instance,
           ),
         ),
         '/' => MatrixValue(
@@ -1275,7 +1275,7 @@ final class NablaEvaluator implements EvaluatorContext {
             lv.matrix.rowCount,
             lv.matrix.columnCount,
             (r, c) => lv.matrix.getUnchecked(r, c) / rv.expr,
-            type: exprDataType,
+            type: ExprDataType.instance,
           ),
         ),
         '^' => () {
@@ -1299,7 +1299,7 @@ final class NablaEvaluator implements EvaluatorContext {
             if (exp >= 0) {
               var acc = Matrix<Expr>.identity(
                 lv.matrix.rowCount,
-                type: exprDataType,
+                type: ExprDataType.instance,
               );
               for (var i = 0; i < exp; i++) {
                 acc = acc * lv.matrix;
@@ -1325,7 +1325,7 @@ final class NablaEvaluator implements EvaluatorContext {
           rv.matrix.rowCount,
           rv.matrix.columnCount,
           (r, c) => lv.expr * rv.matrix.getUnchecked(r, c),
-          type: exprDataType,
+          type: ExprDataType.instance,
         ),
       );
     }
@@ -1346,7 +1346,7 @@ final class NablaEvaluator implements EvaluatorContext {
             sum = sum + m.getUnchecked(r, c) * v.getUnchecked(c);
           }
           return sum;
-        }, type: exprDataType),
+        }, type: ExprDataType.instance),
       );
     }
 
@@ -1376,14 +1376,14 @@ final class NablaEvaluator implements EvaluatorContext {
           Vector<Expr>.generate(
             lv.vector.length,
             (i) => lv.vector.getUnchecked(i) * rv.expr,
-            type: exprDataType,
+            type: ExprDataType.instance,
           ),
         ),
         '/' => VectorValue(
           Vector<Expr>.generate(
             lv.vector.length,
             (i) => lv.vector.getUnchecked(i) / rv.expr,
-            type: exprDataType,
+            type: ExprDataType.instance,
           ),
         ),
         _ => throw ArgumentBindingException(
@@ -1398,7 +1398,7 @@ final class NablaEvaluator implements EvaluatorContext {
         Vector<Expr>.generate(
           rv.vector.length,
           (i) => lv.expr * rv.vector.getUnchecked(i),
-          type: exprDataType,
+          type: ExprDataType.instance,
         ),
       );
     }
@@ -1457,7 +1457,7 @@ final class NablaEvaluator implements EvaluatorContext {
               return v is int
                   ? IntegerNumber.of(v)
                   : RealNumber.fromDouble(v.toDouble());
-            }, type: exprDataType),
+            }, type: ExprDataType.instance),
           );
         }
         return ListValue([for (final v in values) cellToCalc(v)]);
@@ -1503,7 +1503,7 @@ final class NablaEvaluator implements EvaluatorContext {
             Vector<Expr>.generate(
               matrix.columnCount,
               (c) => matrix.getUnchecked(r, c),
-              type: exprDataType,
+              type: ExprDataType.instance,
             ),
           );
         }

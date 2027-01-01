@@ -523,7 +523,7 @@ VectorValue _runFft(CalcValue value, {required bool inverse}) {
       }
       if (im.abs() < 1e-12) return RealNumber(re);
       return ComplexNumber.of(RealNumber(re), RealNumber(im));
-    }, type: exprDataType),
+    }, type: ExprDataType.instance),
   );
 }
 

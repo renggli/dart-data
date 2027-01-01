@@ -176,7 +176,7 @@ Matrix<Expr> doubleMatrixToExpr(Matrix<double> m) => Matrix<Expr>.generate(
   m.rowCount,
   m.columnCount,
   (r, c) => RealNumber.fromDouble(m.getUnchecked(r, c)),
-  type: exprDataType,
+  type: ExprDataType.instance,
 );
 
 /// Converts a dense `double` [Vector] into a symbolic [Vector] of [Expr]
@@ -184,7 +184,7 @@ Matrix<Expr> doubleMatrixToExpr(Matrix<double> m) => Matrix<Expr>.generate(
 Vector<Expr> doubleVectorToExpr(Vector<double> v) => Vector<Expr>.generate(
   v.length,
   (i) => RealNumber.fromDouble(v.getUnchecked(i)),
-  type: exprDataType,
+  type: ExprDataType.instance,
 );
 
 /// Converts a numeric `List<double>` into a symbolic [Vector] of [Expr]
@@ -193,5 +193,5 @@ Vector<Expr> doubleListToExprVector(List<double> values) =>
     Vector<Expr>.generate(
       values.length,
       (i) => RealNumber.fromDouble(values[i]),
-      type: exprDataType,
+      type: ExprDataType.instance,
     );

@@ -57,7 +57,7 @@ final List<Command> linearCommands = [
           m.columnCount,
           m.rowCount,
           (r, c) => m.getUnchecked(c, r),
-          type: exprDataType,
+          type: ExprDataType.instance,
         ),
       );
     },
@@ -161,7 +161,7 @@ final List<Command> linearCommands = [
     examples: ['identity(3)'],
     run: (args, _) {
       final n = args.integer('size');
-      return MatrixValue(Matrix<Expr>.identity(n, type: exprDataType));
+      return MatrixValue(Matrix<Expr>.identity(n, type: ExprDataType.instance));
     },
   ),
   Command(
@@ -180,11 +180,20 @@ final List<Command> linearCommands = [
       final cols = args.integerOrNull('columns');
       if (cols == null) {
         return VectorValue(
-          Vector<Expr>.filled(rows, IntegerNumber.zero, type: exprDataType),
+          Vector<Expr>.filled(
+            rows,
+            IntegerNumber.zero,
+            type: ExprDataType.instance,
+          ),
         );
       }
       return MatrixValue(
-        Matrix<Expr>.filled(rows, cols, IntegerNumber.zero, type: exprDataType),
+        Matrix<Expr>.filled(
+          rows,
+          cols,
+          IntegerNumber.zero,
+          type: ExprDataType.instance,
+        ),
       );
     },
   ),

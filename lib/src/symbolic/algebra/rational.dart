@@ -421,8 +421,8 @@ extension RationalFunctionExtension on Expr {
       (deg) => [remCoeffs[deg] ?? IntegerNumber.zero],
     );
 
-    final aMat = Matrix<Expr>.fromRows(aRows, type: exprDataType);
-    final bMat = Matrix<Expr>.fromRows(bRows, type: exprDataType);
+    final aMat = Matrix<Expr>.fromRows(aRows, type: ExprDataType.instance);
+    final bMat = Matrix<Expr>.fromRows(bRows, type: ExprDataType.instance);
     final uMat = const BareissEngine().solveBounded(
       aMat,
       bMat,

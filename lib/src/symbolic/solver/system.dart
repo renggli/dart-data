@@ -165,12 +165,12 @@ List<Map<String, Expr>> solveEquations(
     m,
     n,
     (r, c) => IntegerNumber.zero,
-    type: exprDataType,
+    type: ExprDataType.instance,
   );
   final b = Vector<Expr>.generate(
     m,
     (r) => IntegerNumber.zero,
-    type: exprDataType,
+    type: ExprDataType.instance,
   );
 
   for (var i = 0; i < m; i++) {

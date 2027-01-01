@@ -13,7 +13,7 @@ void main() {
         final m = Matrix<Expr>.fromRows([
           [x * x, Fn.sin(x)],
           [IntegerNumber.of(3) * x, Pow.of(Constant.e, x)],
-        ], type: exprDataType);
+        ], type: ExprDataType.instance);
         final dm = m.derivative('x');
         check(dm.get(0, 0).toString()).equals('2 * x');
         check(dm.get(0, 1)).equals(Fn.cos(x));
@@ -23,7 +23,7 @@ void main() {
         final a = Matrix<Expr>.fromRows([
           [IntegerNumber.two, IntegerNumber.zero],
           [IntegerNumber.zero, IntegerNumber.of(4)],
-        ], type: exprDataType);
+        ], type: ExprDataType.instance);
         check(a.determinant()).equals(IntegerNumber.of(8));
         check(a.characteristicPolynomial(lambda: 't').toString())
             .equals('8 - 6 * t + t ^ 2');
@@ -62,13 +62,13 @@ void main() {
 
       final rat = Matrix<Expr>.fromRows([
         const [RealNumber(0.5), RealNumber(0.25)],
-      ], type: exprDataType).rationalize();
+      ], type: ExprDataType.instance).rationalize();
       check(rat.get(0, 0)).equals(FractionNumber.half);
       check(rat.get(0, 1)).equals(FractionNumber.quarter);
 
       final integrated = Matrix<Expr>.fromRows([
         [const Variable('x'), Fn.sin(const Variable('x'))],
-      ], type: exprDataType).integrate('x', from: 0, to: Constant.pi);
+      ], type: ExprDataType.instance).integrate('x', from: 0, to: Constant.pi);
       check(integrated.get(0, 0)).equals(
         (Pow.of(Constant.pi, IntegerNumber.two) / IntegerNumber.two).simplify(),
       );
@@ -167,7 +167,10 @@ void main() {
       'computes element-wise derivative, dot product, and cross product',
       () {
         const x = Variable('x');
-        final v = Vector<Expr>.fromList([x * x, Fn.sin(x)], type: exprDataType);
+        final v = Vector<Expr>.fromList([
+          x * x,
+          Fn.sin(x),
+        ], type: ExprDataType.instance);
         final dv = v.derivative('x');
         check(dv[0].toString()).equals('2 * x');
         check(dv[1]).equals(Fn.cos(x));
@@ -207,7 +210,7 @@ void main() {
       final rat = Vector<Expr>.fromList(const [
         RealNumber(0.5),
         RealNumber(0.75),
-      ], type: exprDataType).rationalize();
+      ], type: ExprDataType.instance).rationalize();
       check(rat[0]).equals(FractionNumber.half);
       check(rat.format()).equals('[1/2, 3/4]');
       check(rat.toLatex())
@@ -222,7 +225,7 @@ void main() {
       final intVec = Vector<Expr>.fromList([
         const Variable('x'),
         IntegerNumber.one,
-      ], type: exprDataType).integrate('x', from: 0, to: 2);
+      ], type: ExprDataType.instance).integrate('x', from: 0, to: 2);
       check(intVec[0]).equals(IntegerNumber.two);
       check(intVec[1]).equals(IntegerNumber.two);
 
@@ -239,7 +242,7 @@ void main() {
       final m = Matrix<Expr>.fromRows([
         [Expr.parse('sqrt(x^2)'), IntegerNumber.zero],
         [IntegerNumber.zero, IntegerNumber.zero],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
 
       check(m.determinant().toString()).equals('0');
 
@@ -258,7 +261,7 @@ void main() {
       final invMat = Matrix<Expr>.fromRows([
         [Expr.parse('sqrt(x^2)'), IntegerNumber.zero],
         [IntegerNumber.zero, IntegerNumber.one],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       check(invMat.determinant().toString()).equals('sqrt(x ^ 2)');
       check(invMat.determinant(assumptions: posAssumptions)).equals(x);
       check(invMat.inverse(assumptions: posAssumptions)!.get(0, 0).toString())
@@ -272,7 +275,7 @@ void main() {
         final m = Matrix<Expr>.fromRows([
           [const Variable('t'), x],
           [IntegerNumber.zero, IntegerNumber.one],
-        ], type: exprDataType);
+        ], type: ExprDataType.instance);
         check(() => m.characteristicPolynomial(lambda: 't'))
             .throws<ArgumentError>();
 
@@ -280,20 +283,20 @@ void main() {
           0,
           0,
           IntegerNumber.zero,
-          type: exprDataType,
+          type: ExprDataType.instance,
         );
         check(() => emptyMat.derivative('x', order: -1)).throws<RangeError>();
         final emptyVec = Vector<Expr>.filled(
           0,
           IntegerNumber.zero,
-          type: exprDataType,
+          type: ExprDataType.instance,
         );
         check(() => emptyVec.derivative('x', order: -1)).throws<RangeError>();
 
         final lambdaCollide = Matrix<Expr>.fromRows([
           [const Variable('_lambda'), IntegerNumber.zero],
           [IntegerNumber.zero, IntegerNumber.one],
-        ], type: exprDataType);
+        ], type: ExprDataType.instance);
         final collideEigs = lambdaCollide.eigenvalues();
         check(collideEigs.length).equals(2);
         check([
@@ -303,7 +306,7 @@ void main() {
 
         if (!isJavaScript) {
           const minInt64 = -1 << 63;
-          final id2 = Matrix<Expr>.identity(2, type: exprDataType);
+          final id2 = Matrix<Expr>.identity(2, type: ExprDataType.instance);
           check(id2.power(minInt64).format()).equals('[[1, 0], [0, 1]]');
         }
       },

@@ -236,20 +236,22 @@ CalcValue valueFromJson(Map<String, Object?> json) {
           Vector<Expr>.fromList([
             for (final n in reals)
               RealNumber.fromDouble((n! as num).toDouble()),
-          ], type: exprDataType),
+          ], type: ExprDataType.instance),
         );
       }
       if (json['ints'] case final List<Object?> ints) {
         return VectorValue(
           Vector<Expr>.fromList([
             for (final n in ints) IntegerNumber.of((n! as num).toInt()),
-          ], type: exprDataType),
+          ], type: ExprDataType.instance),
         );
       }
       final elements = [
         for (final s in json['elements']! as List<Object?>) _exprFromJson(s),
       ];
-      return VectorValue(Vector<Expr>.fromList(elements, type: exprDataType));
+      return VectorValue(
+        Vector<Expr>.fromList(elements, type: ExprDataType.instance),
+      );
     case 'matrix':
       if (json['realRows'] case final List<Object?> realRows) {
         return MatrixValue(
@@ -259,14 +261,16 @@ CalcValue valueFromJson(Map<String, Object?> json) {
                 for (final n in row! as List<Object?>)
                   RealNumber.fromDouble((n! as num).toDouble()),
               ],
-          ], type: exprDataType),
+          ], type: ExprDataType.instance),
         );
       }
       final rows = [
         for (final row in json['rows']! as List<Object?>)
           [for (final s in row! as List<Object?>) _exprFromJson(s)],
       ];
-      return MatrixValue(Matrix<Expr>.fromRows(rows, type: exprDataType));
+      return MatrixValue(
+        Matrix<Expr>.fromRows(rows, type: ExprDataType.instance),
+      );
     case 'list':
       return ListValue([
         for (final e in json['elements']! as List<Object?>)

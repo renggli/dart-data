@@ -12,21 +12,21 @@ void main() {
         0,
         0,
         IntegerNumber.zero,
-        type: exprDataType,
+        type: ExprDataType.instance,
       );
       check(engine.compute(m0).coefficients).isEmpty;
       check(m0.characteristicPolynomial()).equals(IntegerNumber.one);
 
       final m1 = Matrix<Expr>.fromRows([
         [IntegerNumber.of(5)],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       check(m1.characteristicPolynomial(lambda: 't').toString())
           .equals('-5 + t');
 
       final a = Matrix<Expr>.fromRows([
         [IntegerNumber.of(1), IntegerNumber.of(2)],
         [IntegerNumber.of(3), IntegerNumber.of(4)],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       check(a.characteristicPolynomial(lambda: 't').simplify().toString())
           .equals('-2 - 5 * t + t ^ 2');
 
@@ -35,11 +35,11 @@ void main() {
         [IntegerNumber.one, IntegerNumber.two, IntegerNumber.zero],
         [IntegerNumber.zero, IntegerNumber.negativeOne, IntegerNumber.one],
         [IntegerNumber.one, IntegerNumber.zero, IntegerNumber.zero],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       check(m3.characteristicPolynomial(lambda: 't').toString())
           .equals('-2 - t + t ^ 3');
 
-      final id3 = Matrix<Expr>.identity(3, type: exprDataType);
+      final id3 = Matrix<Expr>.identity(3, type: ExprDataType.instance);
       check(id3.characteristicPolynomial(lambda: 't').toString())
           .equals('-1 + 3 * t - 3 * t ^ 2 + t ^ 3');
 
@@ -47,7 +47,7 @@ void main() {
         2,
         3,
         IntegerNumber.one,
-        type: exprDataType,
+        type: ExprDataType.instance,
       );
       check(() => engine.compute(rect)).throws<ArgumentError>();
       check(() => rect.characteristicPolynomial(lambda: 't'))
@@ -63,24 +63,24 @@ void main() {
         0,
         0,
         IntegerNumber.zero,
-        type: exprDataType,
+        type: ExprDataType.instance,
       );
       check(m0.inverse()!.rowCount).equals(0);
 
       final m1 = Matrix<Expr>.fromRows([
         [IntegerNumber.two],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       check(m1.inverse()!.get(0, 0)).equals(FractionNumber.half);
 
       final m1Zero = Matrix<Expr>.fromRows([
         [IntegerNumber.zero],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       check(m1Zero.inverse()).isNull;
 
       final a = Matrix<Expr>.fromRows([
         [IntegerNumber.of(1), IntegerNumber.of(2)],
         [IntegerNumber.of(3), IntegerNumber.of(4)],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       final inv = a.inverse();
       check(inv).isNotNull();
       check(inv!.get(0, 0)).equals(IntegerNumber.of(-2));
@@ -93,7 +93,7 @@ void main() {
       final sym = Matrix<Expr>.fromRows([
         [x + IntegerNumber.one, IntegerNumber.zero],
         [IntegerNumber.zero, x + IntegerNumber.two],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       final symInv = sym.inverse();
       check(symInv).isNotNull();
       check(symInv!.get(0, 0).evaluate(context: {'x': 2.0}))
@@ -104,14 +104,14 @@ void main() {
       final singular = Matrix<Expr>.fromRows([
         [IntegerNumber.one, IntegerNumber.two],
         [IntegerNumber.two, IntegerNumber.of(4)],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       check(singular.inverse()).isNull;
 
       final rect = Matrix<Expr>.filled(
         2,
         3,
         IntegerNumber.one,
-        type: exprDataType,
+        type: ExprDataType.instance,
       );
       check(rect.inverse).throws<ArgumentError>();
     });

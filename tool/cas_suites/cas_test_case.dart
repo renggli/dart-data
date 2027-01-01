@@ -144,7 +144,7 @@ ExprSyntax buildCasSyntax({
     'row': Fn.tuple.call,
     'det': (rows) => Matrix<Expr>.fromRows([
       for (final r in rows) (r as Call).args,
-    ], type: exprDataType).determinant(),
+    ], type: ExprDataType.instance).determinant(),
     'elliptic_pi': (args) => args.length == 3
         ? Fn.ellipticPi(args[0], args[1], Pow.of(args[2], FractionNumber.half))
         : throw const FormatException('elliptic_pi requires 2 or 3 arguments'),

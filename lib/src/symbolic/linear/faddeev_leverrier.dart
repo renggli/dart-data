@@ -45,7 +45,7 @@ class FaddeevLeVerrierEngine {
 
     final effectiveType = matrix.type is ExprDataType
         ? matrix.type
-        : exprDataType;
+        : ExprDataType.instance;
     final coefficients = <Expr>[];
     final bMatrices = <Matrix<Expr>>[];
 
@@ -168,7 +168,7 @@ class FaddeevLeVerrierEngine {
     final n = matrix.rowCount;
     final effectiveType = matrix.type is ExprDataType
         ? matrix.type
-        : exprDataType;
+        : ExprDataType.instance;
     if (n == 0) {
       return Matrix<Expr>.filled(0, 0, IntegerNumber.zero, type: effectiveType);
     }

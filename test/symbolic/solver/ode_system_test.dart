@@ -30,7 +30,7 @@ void main() {
       final a = Matrix<Expr>.fromRows([
         [IntegerNumber.one, IntegerNumber.two],
         [IntegerNumber.two, IntegerNumber.one],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       final phi = a.expm('t');
       for (var r = 0; r < 2; r++) {
         for (var c = 0; c < 2; c++) {
@@ -45,7 +45,7 @@ void main() {
         final col = Vector<Expr>.generate(
           2,
           (r) => phi.getUnchecked(r, c),
-          type: exprDataType,
+          type: ExprDataType.instance,
         );
         _verifyOdeSolution(a, col, 't');
       }
@@ -58,7 +58,7 @@ void main() {
           [IntegerNumber.two, IntegerNumber.one, IntegerNumber.zero],
           [IntegerNumber.zero, IntegerNumber.two, IntegerNumber.one],
           [IntegerNumber.zero, IntegerNumber.zero, IntegerNumber.two],
-        ], type: exprDataType);
+        ], type: ExprDataType.instance);
         final phi = a.expm('t');
         final exp2t = Expr.parse('e^(2*t)');
         check(phi.getUnchecked(0, 0)).equals(exp2t);
@@ -76,7 +76,7 @@ void main() {
       final a = Matrix<Expr>.fromRows([
         [IntegerNumber.zero, IntegerNumber.negativeOne],
         [IntegerNumber.one, IntegerNumber.zero],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       final phi = a.expm('t');
       check((phi.getUnchecked(0, 0) - Expr.parse('cos(t)')).simplify())
           .equals(IntegerNumber.zero);
@@ -94,15 +94,15 @@ void main() {
       final a = Matrix<Expr>.fromRows([
         [IntegerNumber.zero, IntegerNumber.one],
         [IntegerNumber.negativeOne, IntegerNumber.zero],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       final forcing = Vector<Expr>.fromList([
         IntegerNumber.zero,
         IntegerNumber.one,
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       final x0 = Vector<Expr>.fromList([
         IntegerNumber.zero,
         IntegerNumber.zero,
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       final sol = a.solveOdeSystem(
         independent: 't',
         forcing: forcing,
@@ -137,13 +137,13 @@ void main() {
         final a = Matrix<Expr>.fromRows([
           [IntegerNumber.of(3), IntegerNumber.negativeOne],
           [IntegerNumber.one, IntegerNumber.one],
-        ], type: exprDataType);
+        ], type: ExprDataType.instance);
         _verifyOdeSolution(
           a,
           Vector<Expr>.fromList([
             general['x']!,
             general['y']!,
-          ], type: exprDataType),
+          ], type: ExprDataType.instance),
           't',
         );
 
@@ -159,7 +159,10 @@ void main() {
             .equals(IntegerNumber.zero);
         _verifyOdeSolution(
           a,
-          Vector<Expr>.fromList([ivp['x']!, ivp['y']!], type: exprDataType),
+          Vector<Expr>.fromList([
+            ivp['x']!,
+            ivp['y']!,
+          ], type: ExprDataType.instance),
           't',
         );
       },
@@ -170,13 +173,13 @@ void main() {
         1,
         2,
         IntegerNumber.one,
-        type: exprDataType,
+        type: ExprDataType.instance,
       );
       check(() => nonSquare.expm('t')).throws<ArgumentError>();
 
       final timeDep = Matrix<Expr>.fromRows([
         [const Variable('t')],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       check(() => timeDep.expm('t')).throws<ArgumentError>();
 
       // Empty 0x0 matrix expm and matrix ODE system.
@@ -184,7 +187,7 @@ void main() {
         0,
         0,
         IntegerNumber.zero,
-        type: exprDataType,
+        type: ExprDataType.instance,
       );
       check(emptyMat.expm('t').rowCount).equals(0);
       check(emptyMat.solveOdeSystem(independent: 't').length).equals(0);
@@ -192,13 +195,13 @@ void main() {
       // Non-square, forcing mismatch, initialValues mismatch on solveOdeSystem.
       check(() => nonSquare.solveOdeSystem(independent: 't'))
           .throws<ArgumentError>();
-      final mat2 = Matrix<Expr>.identity(2, type: exprDataType);
+      final mat2 = Matrix<Expr>.identity(2, type: ExprDataType.instance);
       check(
         () => mat2.solveOdeSystem(
           independent: 't',
           forcing: Vector<Expr>.fromList([
             IntegerNumber.one,
-          ], type: exprDataType),
+          ], type: ExprDataType.instance),
         ),
       ).throws<ArgumentError>();
       check(
@@ -206,7 +209,7 @@ void main() {
           independent: 't',
           initialValues: Vector<Expr>.fromList([
             IntegerNumber.one,
-          ], type: exprDataType),
+          ], type: ExprDataType.instance),
         ),
       ).throws<ArgumentError>();
     });
@@ -218,7 +221,7 @@ void main() {
         final cMat = Matrix<Expr>.fromRows([
           [ComplexNumber.i, IntegerNumber.zero],
           [IntegerNumber.zero, IntegerNumber.zero],
-        ], type: exprDataType);
+        ], type: ExprDataType.instance);
         final cExp = cMat.expm('t');
         check(cExp.getUnchecked(0, 0).simplify())
             .equals(Expr.parse('e^(i * t)').simplify());
@@ -229,7 +232,7 @@ void main() {
           [IntegerNumber.one, IntegerNumber.one, IntegerNumber.zero],
           [IntegerNumber.zero, IntegerNumber.two, IntegerNumber.one],
           [IntegerNumber.zero, IntegerNumber.zero, IntegerNumber.one],
-        ], type: exprDataType);
+        ], type: ExprDataType.instance);
         final triExp = tri.expm('t');
         // Verify d/dt exp(A*t) == A * exp(A*t) at t = 0.3.
         for (var r = 0; r < 3; r++) {

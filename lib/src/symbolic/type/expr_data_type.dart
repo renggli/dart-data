@@ -14,9 +14,6 @@ import '../compiler.dart';
 import '../functions/fn.dart';
 import '../oracle/zero_equivalence.dart';
 
-/// Canonical singleton instance of [ExprDataType].
-const ExprDataType exprDataType = ExprDataType();
-
 /// Data type descriptor for symbolic mathematical expressions ([Expr]).
 ///
 /// Underpins symbolic vectors ([Vector]) and matrices ([Matrix]) with exact
@@ -27,7 +24,7 @@ final class ExprDataType extends DataType<Expr> {
   const new();
 
   /// Canonical singleton instance.
-  static const ExprDataType instance = exprDataType;
+  static const ExprDataType instance = ExprDataType();
 
   @override
   String get name => 'expr';

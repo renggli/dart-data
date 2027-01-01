@@ -487,7 +487,8 @@ final class ExprSyntax {
 
   late final Parser<Vector<Expr>> _vectorElementParser =
       _buildBracketedExprList().map(
-        (elements) => Vector<Expr>.fromList(elements, type: exprDataType),
+        (elements) =>
+            Vector<Expr>.fromList(elements, type: ExprDataType.instance),
       );
   late final Parser<Vector<Expr>> _vectorParser = _vectorElementParser.end();
 
@@ -610,7 +611,7 @@ final class ExprSyntax {
         );
       }
     }
-    return Matrix<Expr>.fromRows(rows, type: exprDataType);
+    return Matrix<Expr>.fromRows(rows, type: ExprDataType.instance);
   }
 
   Expr _createBinding(String name, List<Expr>? arguments) {

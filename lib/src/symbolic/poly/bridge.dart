@@ -87,15 +87,15 @@ Expr _buildPolyExpr<C>(
 }
 
 /// Bridges symbolic expression [expr] to `package:data` [Polynomial<Expr>] in
-/// [variable] over [exprDataType], or `null` if not polynomial in [variable].
+/// [variable] over [ExprDataType.instance], or `null` if not polynomial in [variable].
 Polynomial<Expr>? exprToSymbolicPolynomial(Expr expr, String variable) {
   final map = extractPolynomialCoefficients(expr, variable);
   if (map == null) return null;
   final maxDeg = maxPolynomialDegree(map);
-  if (maxDeg < 0) return Polynomial<Expr>.zero(type: exprDataType);
+  if (maxDeg < 0) return Polynomial<Expr>.zero(type: ExprDataType.instance);
   return Polynomial<Expr>.fromCoefficients([
     for (var i = 0; i <= maxDeg; i++) map[i] ?? IntegerNumber.zero,
-  ], type: exprDataType);
+  ], type: ExprDataType.instance);
 }
 
 /// Converts a symbolic [Polynomial<Expr>] in [variable] back to a simplified

@@ -41,7 +41,7 @@ extension SymbolicMatrixExtension on Matrix<Expr> {
   /// final m = Matrix<Expr>.fromRows([
   ///   [x, IntegerNumber.one],
   ///   [IntegerNumber.two, x],
-  /// ], type: exprDataType);
+  /// ], type: ExprDataType.instance);
   /// print(m.determinant()); // -2 + x^2
   /// ```
   Expr determinant({Assumptions assumptions = Assumptions.none}) =>
@@ -76,7 +76,7 @@ extension SymbolicMatrixExtension on Matrix<Expr> {
   /// final a = Matrix<Expr>.fromRows([
   ///   [IntegerNumber.two, IntegerNumber.one],
   ///   [IntegerNumber.zero, IntegerNumber.of(3)],
-  /// ], type: exprDataType);
+  /// ], type: ExprDataType.instance);
   /// print(a.characteristicPolynomial()); // 6 - 5 * lambda + lambda^2
   /// ```
   Expr characteristicPolynomial({
@@ -156,7 +156,7 @@ extension SymbolicMatrixExtension on Matrix<Expr> {
       assumptions: assumptions,
     );
     final distinctRoots = charPoly.solve(lambdaVar, assumptions: assumptions);
-    final effectiveType = type is ExprDataType ? type : exprDataType;
+    final effectiveType = type is ExprDataType ? type : ExprDataType.instance;
     final pairs = <SymbolicEigenpair>[];
 
     for (final root in distinctRoots) {
@@ -198,7 +198,7 @@ extension SymbolicMatrixExtension on Matrix<Expr> {
   /// final a = Matrix<Expr>.fromRows([
   ///   [IntegerNumber.two, IntegerNumber.zero],
   ///   [IntegerNumber.zero, IntegerNumber.of(4)],
-  /// ], type: exprDataType);
+  /// ], type: ExprDataType.instance);
   /// final inv = a.inverse();
   /// // inv[0][0] == 1/2, inv[1][1] == 1/4
   /// ```
@@ -220,7 +220,7 @@ extension SymbolicMatrixExtension on Matrix<Expr> {
         'Matrix must be square to compute matrix power, got $rowCount x $columnCount.',
       );
     }
-    final effectiveType = type is ExprDataType ? type : exprDataType;
+    final effectiveType = type is ExprDataType ? type : ExprDataType.instance;
     if (exponent == 0) {
       return Matrix<Expr>.identity(rowCount, type: effectiveType);
     }
@@ -293,7 +293,7 @@ extension SymbolicMatrixExtension on Matrix<Expr> {
   /// final m = Matrix<Expr>.fromRows([
   ///   [x * x, Fn.sin(x)],
   ///   [IntegerNumber.of(3) * x, Pow.of(Constant.e, x)],
-  /// ], type: exprDataType);
+  /// ], type: ExprDataType.instance);
   /// final dm = m.derivative('x');
   /// // dm[0][0] == 2*x, dm[0][1] == Fn.cos(x)
   /// // dm[1][0] == 3,   dm[1][1] == e^x
@@ -356,7 +356,7 @@ extension SymbolicMatrixExtension on Matrix<Expr> {
         rowCount,
         columnCount,
         (r, c) => transform(getUnchecked(r, c)),
-        type: type is ExprDataType ? type : exprDataType,
+        type: type is ExprDataType ? type : ExprDataType.instance,
       );
 }
 
@@ -397,7 +397,7 @@ extension SymbolicVectorExtension on Vector<Expr> {
   ///
   /// ```dart
   /// final x = Variable('x');
-  /// final v = Vector<Expr>.fromList([x * x, Fn.sin(x)], type: exprDataType);
+  /// final v = Vector<Expr>.fromList([x * x, Fn.sin(x)], type: ExprDataType.instance);
   /// final dv = v.derivative('x');
   /// // dv[0] == 2*x, dv[1] == Fn.cos(x)
   /// ```
@@ -452,7 +452,7 @@ extension SymbolicVectorExtension on Vector<Expr> {
       Vector<Expr>.generate(
         length,
         (i) => transform(getUnchecked(i)),
-        type: type is ExprDataType ? type : exprDataType,
+        type: type is ExprDataType ? type : ExprDataType.instance,
       );
 }
 

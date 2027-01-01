@@ -127,7 +127,7 @@ class BareissEngine {
     }
     final effectiveType = matrix.type is ExprDataType
         ? matrix.type
-        : exprDataType;
+        : ExprDataType.instance;
     final k = b.columnCount;
     final augmented = Matrix<Expr>.generate(
       m,
@@ -180,7 +180,7 @@ class BareissEngine {
     final columnCount = matrix.columnCount;
     final effectiveType = matrix.type is ExprDataType
         ? matrix.type
-        : exprDataType;
+        : ExprDataType.instance;
     final pivotSet = pivotColumns.toSet();
     final basis = <Vector<Expr>>[];
 
@@ -211,7 +211,7 @@ class BareissEngine {
     final n = matrix.columnCount;
     final effectiveType = matrix.type is ExprDataType
         ? matrix.type
-        : exprDataType;
+        : ExprDataType.instance;
 
     if (b is Vector<Expr>) {
       if (b.length != m) {
@@ -272,7 +272,7 @@ class BareissEngine {
     final columnCount = matrix.columnCount;
     final effectiveType = matrix.type is ExprDataType
         ? matrix.type
-        : exprDataType;
+        : ExprDataType.instance;
     if (rowCount == 0 || columnCount == 0) {
       return (
         rref: Matrix<Expr>.filled(

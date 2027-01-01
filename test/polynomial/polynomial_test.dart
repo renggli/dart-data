@@ -154,7 +154,7 @@ void main() {
       final interpE = Polynomial<Expr>.interpolate(
         xsE,
         ysE,
-        type: exprDataType,
+        type: ExprDataType.instance,
       );
       check(
         interpE.coefficients.map((e) => e.simplify()).toList(),
@@ -392,7 +392,7 @@ void main() {
 
       final symPoly = Polynomial<Expr>.sparse({
         99: IntegerNumber.of(1),
-      }, type: exprDataType);
+      }, type: ExprDataType.instance);
       check(symPoly.integrate()[100]).equals(RationalNumber(1, 100));
     });
 
@@ -540,7 +540,7 @@ void main() {
       final pExpr = Polynomial<Expr>.fromCoefficients(const [
         Variable('x'),
         Variable('y'),
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       check(() => pExpr.roots).throws<ArgumentError>();
 
       final pNan = Polynomial<double>.fromCoefficients([1.0, double.nan, 1.0]);

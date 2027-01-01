@@ -158,7 +158,7 @@ Follow-up prose.
           Matrix<Expr>.fromRows([
             [IntegerNumber.one, IntegerNumber.two],
             [IntegerNumber.of(3), IntegerNumber.of(4)],
-          ], type: exprDataType),
+          ], type: ExprDataType.instance),
         );
       doc.insertMathCell('df').value = TableValue(
         DataFrame.fromColumns({
@@ -261,7 +261,7 @@ Follow-up prose.
       final realVec = VectorValue(
         Vector<Expr>.fromList([
           for (var i = 0; i < 50; i++) RealNumber.fromDouble(i * 0.5),
-        ], type: exprDataType),
+        ], type: ExprDataType.instance),
       );
       final realJson = valueToJson(realVec);
       check(realJson.containsKey('reals')).isTrue;
@@ -270,7 +270,7 @@ Follow-up prose.
       final intVec = VectorValue(
         Vector<Expr>.fromList([
           for (var i = 0; i < 10; i++) IntegerNumber.of(i),
-        ], type: exprDataType),
+        ], type: ExprDataType.instance),
       );
       final intJson = valueToJson(intVec);
       check(intJson.containsKey('ints')).isTrue;
@@ -280,7 +280,7 @@ Follow-up prose.
         Matrix<Expr>.fromRows([
           [RealNumber.fromDouble(1.0), RealNumber.fromDouble(2.5)],
           [RealNumber.fromDouble(-3.0), RealNumber.fromDouble(4.0)],
-        ], type: exprDataType),
+        ], type: ExprDataType.instance),
       );
       final matJson = valueToJson(realMat);
       check(matJson.containsKey('realRows')).isTrue;
@@ -318,7 +318,7 @@ Follow-up prose.
       final bigVec = VectorValue(
         Vector<Expr>.fromList([
           for (var i = 0; i < 100; i++) IntegerNumber.of(i),
-        ], type: exprDataType),
+        ], type: ExprDataType.instance),
       );
       final vecFmt = formatDisplayMathMl(bigVec);
       check(vecFmt.mathMl).contains('&#x2026;');
@@ -329,7 +329,7 @@ Follow-up prose.
           15,
           15,
           (r, c) => IntegerNumber.of(r + c),
-          type: exprDataType,
+          type: ExprDataType.instance,
         ),
       );
       final matFmt = formatDisplayMathMl(bigMat);
@@ -760,8 +760,8 @@ autoSimplify: false
       final vec = Vector<Expr>.fromList([
         IntegerNumber.one,
         IntegerNumber.two,
-      ], type: exprDataType);
-      final mat = Matrix<Expr>.identity(2, type: exprDataType);
+      ], type: ExprDataType.instance);
+      final mat = Matrix<Expr>.identity(2, type: ExprDataType.instance);
       final df = DataFrame.fromColumns({
         'a': [1, 2],
         'b': ['x', null],
@@ -923,7 +923,7 @@ autoSimplify: false
         15,
         2,
         (r, c) => IntegerNumber.of(r + c),
-        type: exprDataType,
+        type: ExprDataType.instance,
       );
       check(formatDisplayMathMl(MatrixValue(tallMat)).mathMl)
           .contains('&#x22EE;');
@@ -932,7 +932,7 @@ autoSimplify: false
         2,
         15,
         (r, c) => IntegerNumber.of(r + c),
-        type: exprDataType,
+        type: ExprDataType.instance,
       );
       check(formatDisplayMathMl(MatrixValue(wideMat)).mathMl)
           .contains('&#x22EF;');

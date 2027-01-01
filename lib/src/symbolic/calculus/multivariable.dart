@@ -144,7 +144,7 @@ Vector<Expr> _multivariableGradient(
 }) => Vector<Expr>.generate(
   variables.length,
   (i) => function.derivative(variables[i], assumptions: assumptions),
-  type: exprDataType,
+  type: ExprDataType.instance,
 );
 
 Matrix<Expr> _multivariableJacobian(
@@ -158,7 +158,7 @@ Matrix<Expr> _multivariableJacobian(
     m,
     n,
     (r, c) => functions[r].derivative(variables[c], assumptions: assumptions),
-    type: exprDataType,
+    type: ExprDataType.instance,
   );
 }
 
@@ -186,7 +186,7 @@ Matrix<Expr> _multivariableHessian(
     n,
     n,
     (r, c) => entries[r * n + c],
-    type: exprDataType,
+    type: ExprDataType.instance,
   );
 }
 
@@ -253,5 +253,5 @@ Vector<Expr> _multivariableCurl(
               fx.derivative(y, assumptions: assumptions))
           .simplify(assumptions: assumptions);
 
-  return Vector<Expr>.fromList([cx, cy, cz], type: exprDataType);
+  return Vector<Expr>.fromList([cx, cy, cz], type: ExprDataType.instance);
 }

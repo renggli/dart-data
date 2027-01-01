@@ -164,4 +164,4 @@ export 'src/symbolic/textualization/mathml.dart'
     show MathMlExtension, PowerSeriesMathMlExtension;
 export 'src/symbolic/textualization/string.dart' show TextExtension;
 export 'src/symbolic/type/expr_data_type.dart'
-    show ExprDataType, ExprEquality, ExprField, exprDataType;
+    show ExprDataType, ExprEquality, ExprField;

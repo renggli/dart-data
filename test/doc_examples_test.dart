@@ -869,7 +869,7 @@ void main() {
       final symMat = Matrix<Expr>.fromRows([
         [x * x, Fn.sin(x)],
         [IntegerNumber.of(3) * x, Pow.of(Constant.e, x)],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       final dm = symMat.derivative('x');
       check(dm[0][0]).equals((IntegerNumber.two * x).simplify());
       check(dm[0][1]).equals(Fn.cos(x));

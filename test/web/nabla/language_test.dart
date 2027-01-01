@@ -685,10 +685,10 @@ void main() {
     );
 
     test('validates BoundArgs typed accessors and error paths', () {
-      final mat = Matrix<Expr>.identity(2, type: exprDataType);
+      final mat = Matrix<Expr>.identity(2, type: ExprDataType.instance);
       final vec = Vector<Expr>.fromList([
         IntegerNumber.one,
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       final args = BoundArgs({
         'e': ExprValue(IntegerNumber.one),
         's': 'x',
@@ -974,7 +974,7 @@ void main() {
             Vector<Expr>.fromList(const [
               Variable('x'),
               Variable('y'),
-            ], type: exprDataType),
+            ], type: ExprDataType.instance),
           );
         }
         if (n case SymbolNode(name: 'listVars')) {

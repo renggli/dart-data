@@ -216,7 +216,7 @@ final CasTestSuite westerSuite = CasTestSuite(
         final m = Matrix<Expr>.fromRows([
           [parseCas('a'), parseCas('b')],
           [parseCas('c'), parseCas('d')],
-        ], type: exprDataType);
+        ], type: ExprDataType.instance);
         final det = m.determinant();
         final exp = parseCas('a*d - b*c').simplify();
         final ok = verifyExprEquivalent(det, exp);
@@ -230,7 +230,7 @@ final CasTestSuite westerSuite = CasTestSuite(
         final m = Matrix<Expr>.fromRows([
           [IntegerNumber.one, const Variable('x')],
           [IntegerNumber.zero, IntegerNumber.one],
-        ], type: exprDataType);
+        ], type: ExprDataType.instance);
         final inv = m.inverse();
         if (inv == null) return (ok: false, detail: 'inverse returned null');
         final ok =
@@ -248,7 +248,7 @@ final CasTestSuite westerSuite = CasTestSuite(
         final m = Matrix<Expr>.fromRows([
           [IntegerNumber.two, IntegerNumber.one],
           [IntegerNumber.one, IntegerNumber.two],
-        ], type: exprDataType);
+        ], type: ExprDataType.instance);
         final eigs = m.eigenvalues();
         final ok =
             eigs.length == 2 &&

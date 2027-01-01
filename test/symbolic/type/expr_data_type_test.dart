@@ -10,7 +10,7 @@ void main() {
   group('ExprDataType properties, casting, and ordering', () {
     test('metadata, comparator, printer, and cast conversions', () {
       const dt = ExprDataType.instance;
-      check(dt).equals(exprDataType);
+      check(dt).equals(ExprDataType.instance);
       check(dt.name).equals('expr');
       check(dt.defaultValue).equals(IntegerNumber.zero);
       check(dt.isNullable).isFalse;
@@ -40,7 +40,7 @@ void main() {
 
   group('ExprEquality', () {
     test('isEqual, isClose, and hash across numeric, constant, and symbolic expressions', () {
-      final eq = exprDataType.equality;
+      final eq = ExprDataType.instance.equality;
       final a = Expr.parse('(x + 1)^2');
       final b = Expr.parse('x^2 + 2*x + 1');
 
@@ -72,7 +72,7 @@ void main() {
 
   group('ExprField', () {
     test('field arithmetic, scaling, transcendental functions, norm, and conjugate', () {
-      final f = exprDataType.field as ExprField;
+      final f = ExprDataType.instance.field as ExprField;
       const x = Variable('x');
       final a = Expr.parse('x + 1');
       final b = Expr.parse('x - 1');
@@ -131,21 +131,21 @@ void main() {
       check(() => f.norm(stateErrSpec(IntegerNumber.one)))
           .throws<UnsupportedError>();
       check(
-        exprDataType.equality.isClose(
+        ExprDataType.instance.equality.isClose(
           argErrSpec(IntegerNumber.one),
           IntegerNumber.zero,
           1e-6,
         ),
       ).isFalse;
       check(
-        exprDataType.equality.isClose(
+        ExprDataType.instance.equality.isClose(
           Call.symbolic('symClose', [IntegerNumber.one]),
           IntegerNumber.zero,
           1e-6,
         ),
       ).isFalse;
       check(
-        exprDataType.equality.isClose(
+        ExprDataType.instance.equality.isClose(
           stateErrSpec(IntegerNumber.one),
           IntegerNumber.zero,
           1e-6,

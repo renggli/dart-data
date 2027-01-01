@@ -181,7 +181,7 @@ final List<Command> statsCommands = [
               (r, c) => RealNumber.fromDouble(
                 covariance(cols[r], cols[c], population: pop),
               ),
-              type: exprDataType,
+              type: ExprDataType.instance,
             ),
           );
         }
@@ -504,7 +504,7 @@ CalcValue _evalSampleColumnwise(
       Vector<Expr>.generate(
         d,
         (j) => RealNumber.fromDouble(fn([for (final row in mv) row[j]])),
-        type: exprDataType,
+        type: ExprDataType.instance,
       ),
     );
   }

@@ -9,7 +9,7 @@ import '../calculus/integration/integration.dart';
 import '../functions/fn.dart';
 import '../linear/matrix.dart';
 import '../oracle/zero_equivalence.dart';
-import '../type/expr_data_type.dart' show exprDataType;
+import '../type/expr_data_type.dart' show ExprDataType;
 
 /// Extension providing exact symbolic matrix exponentials and coupled
 /// constant-coefficient linear ODE system solving on `Matrix<Expr>`.
@@ -30,7 +30,7 @@ extension OdeSystemMatrixExtension on Matrix<Expr> {
   /// final a = Matrix<Expr>.fromRows([
   ///   [IntegerNumber.zero, IntegerNumber.negativeOne],
   ///   [IntegerNumber.one, IntegerNumber.zero],
-  /// ], type: exprDataType);
+  /// ], type: ExprDataType.instance);
   /// final phi = a.expm('t');
   /// // [[cos(t), -sin(t)], [sin(t), cos(t)]]
   /// ```
@@ -142,7 +142,12 @@ Matrix<Expr> _matrixExpm(
   }
   final n = a.rowCount;
   if (n == 0) {
-    return Matrix<Expr>.filled(0, 0, IntegerNumber.zero, type: exprDataType);
+    return Matrix<Expr>.filled(
+      0,
+      0,
+      IntegerNumber.zero,
+      type: ExprDataType.instance,
+    );
   }
   for (var r = 0; r < n; r++) {
     for (var c = 0; c < n; c++) {
@@ -162,7 +167,9 @@ Matrix<Expr> _matrixExpm(
   }
 
   // Putzer matrix sequence: P_0 = I, P_k = (A - lambda_k * I) * P_{k-1}.
-  final pMats = <Matrix<Expr>>[Matrix<Expr>.identity(n, type: exprDataType)];
+  final pMats = <Matrix<Expr>>[
+    Matrix<Expr>.identity(n, type: ExprDataType.instance),
+  ];
   for (var k = 0; k < n - 1; k++) {
     final shifted = _matrixShift(a, -eigs[k], assumptions);
     pMats.add(_matrixMul(shifted, pMats[k], assumptions));
@@ -190,7 +197,12 @@ Matrix<Expr> _matrixExpm(
   ];
 
   // Assemble exp(A * t) = sum_{k=0..n-1} r_{k+1}(t) * P_k.
-  final out = Matrix<Expr>.filled(n, n, IntegerNumber.zero, type: exprDataType);
+  final out = Matrix<Expr>.filled(
+    n,
+    n,
+    IntegerNumber.zero,
+    type: ExprDataType.instance,
+  );
   for (var r = 0; r < n; r++) {
     for (var c = 0; c < n; c++) {
       Expr sum = IntegerNumber.zero;
@@ -333,7 +345,11 @@ Vector<Expr> _solveMatrixOdeSystem(
     );
   }
   if (n == 0) {
-    return Vector<Expr>.filled(0, IntegerNumber.zero, type: exprDataType);
+    return Vector<Expr>.filled(
+      0,
+      IntegerNumber.zero,
+      type: ExprDataType.instance,
+    );
   }
 
   final realAssumptions = assumptions.withReal(independent);
@@ -353,7 +369,7 @@ Vector<Expr> _solveMatrixOdeSystem(
           .getUnchecked(r, c)
           .substitute(independent, -tVar)
           .simplify(assumptions: realAssumptions),
-      type: exprDataType,
+      type: ExprDataType.instance,
     );
     final integrandVec = _matVecMul(phiNeg, forcing, realAssumptions);
     final uVec = Vector<Expr>.generate(
@@ -362,7 +378,7 @@ Vector<Expr> _solveMatrixOdeSystem(
           .getUnchecked(i)
           .integrate(independent, assumptions: realAssumptions)
           .simplify(assumptions: realAssumptions),
-      type: exprDataType,
+      type: ExprDataType.instance,
     );
     particular = _matVecMul(phi, uVec, realAssumptions);
   }
@@ -380,7 +396,7 @@ Vector<Expr> _solveMatrixOdeSystem(
         target = (target - xpAt).simplify(assumptions: realAssumptions);
       }
       return target;
-    }, type: exprDataType);
+    }, type: ExprDataType.instance);
     final phiInvAt = Matrix<Expr>.generate(
       n,
       n,
@@ -388,14 +404,14 @@ Vector<Expr> _solveMatrixOdeSystem(
           .getUnchecked(r, c)
           .substitute(independent, (-t0).simplify(assumptions: realAssumptions))
           .simplify(assumptions: realAssumptions),
-      type: exprDataType,
+      type: ExprDataType.instance,
     );
     cVec = _matVecMul(phiInvAt, rhs, realAssumptions);
   } else {
     cVec = Vector<Expr>.generate(
       n,
       (i) => Variable('$constantPrefix${i + 1}'),
-      type: exprDataType,
+      type: ExprDataType.instance,
     );
   }
 
@@ -406,7 +422,7 @@ Vector<Expr> _solveMatrixOdeSystem(
       sol = sol + particular.getUnchecked(i);
     }
     return sol.simplify(assumptions: realAssumptions);
-  }, type: exprDataType);
+  }, type: ExprDataType.instance);
 }
 
 Map<String, Expr> _solveEquationOdeSystem(
@@ -439,15 +455,19 @@ Map<String, Expr> _solveEquationOdeSystem(
     n,
     n,
     IntegerNumber.zero,
-    type: exprDataType,
+    type: ExprDataType.instance,
   );
   final kMat = Matrix<Expr>.filled(
     n,
     n,
     IntegerNumber.zero,
-    type: exprDataType,
+    type: ExprDataType.instance,
   );
-  final fVec = Vector<Expr>.filled(n, IntegerNumber.zero, type: exprDataType);
+  final fVec = Vector<Expr>.filled(
+    n,
+    IntegerNumber.zero,
+    type: ExprDataType.instance,
+  );
   final derivPlaceholders = <String>[
     for (var j = 0; j < n; j++) '__ode_sys_d_${j}_${dependents[j]}',
   ];
@@ -538,7 +558,7 @@ Map<String, Expr> _solveEquationOdeSystem(
     initVec = Vector<Expr>.generate(
       n,
       (i) => _coerceExpr(initialValues[dependents[i]]!),
-      type: exprDataType,
+      type: ExprDataType.instance,
     );
   }
 
@@ -634,7 +654,7 @@ Matrix<Expr> _matrixShift(Matrix<Expr> a, Expr shift, Assumptions assumptions) {
     (r, c) => r == c
         ? (a.getUnchecked(r, c) + shift).simplify(assumptions: assumptions)
         : a.getUnchecked(r, c),
-    type: exprDataType,
+    type: ExprDataType.instance,
   );
 }
 
@@ -655,7 +675,7 @@ Matrix<Expr> _matrixMul(
       sum = sum + aik * bkj;
     }
     return sum.simplify(assumptions: assumptions);
-  }, type: exprDataType);
+  }, type: ExprDataType.instance);
 }
 
 Vector<Expr> _matVecMul(
@@ -671,4 +691,4 @@ Vector<Expr> _matVecMul(
     sum = sum + arc * vc;
   }
   return sum.simplify(assumptions: assumptions);
-}, type: exprDataType);
+}, type: ExprDataType.instance);

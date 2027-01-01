@@ -129,13 +129,13 @@ void main() {
   final odeA = Matrix<Expr>.fromRows([
     [IntegerNumber.zero, IntegerNumber.one],
     [IntegerNumber.negativeOne, IntegerNumber.zero],
-  ], type: exprDataType);
+  ], type: ExprDataType.instance);
   final coupledSol = odeA.solveOdeSystem(
     independent: 't',
     initialValues: Vector<Expr>.fromList([
       IntegerNumber.one,
       IntegerNumber.zero,
-    ], type: exprDataType),
+    ], type: ExprDataType.instance),
   );
   stdout.writeln('   L{exp(-2t) sin(3t)} = $fwdLaplace');
   stdout.writeln('   L^-1{(2s+3)/(s^2+3s+2)} = $invLaplace');

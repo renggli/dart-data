@@ -69,7 +69,7 @@ void main() {
     test(
       'non-comparable Expr coefficients format cleanly without throwing',
       () {
-        final s = formatPolynomialTerms<Expr>(exprDataType, [
+        final s = formatPolynomialTerms<Expr>(ExprDataType.instance, [
           (exponent: 1, coefficient: const Variable('b')),
           (exponent: 0, coefficient: const Variable('a')),
         ]);

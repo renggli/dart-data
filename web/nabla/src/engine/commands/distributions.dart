@@ -600,7 +600,7 @@ CalcValue evalDistributionCovariance(
         (r, c) => (factor * shape.getUnchecked(r, c)).simplify(
           assumptions: ctx.assumptions,
         ),
-        type: exprDataType,
+        type: ExprDataType.instance,
       );
       return MatrixValue(scaled);
     }
@@ -1243,7 +1243,7 @@ CalcValue evalDistributionSample(
       Vector<Expr>.generate(
         count,
         (_) => RealNumber.fromDouble(concrete.sample(random: rng)),
-        type: exprDataType,
+        type: ExprDataType.instance,
       ),
     );
   }
@@ -1255,7 +1255,7 @@ CalcValue evalDistributionSample(
       Vector<Expr>.generate(
         count,
         (_) => IntegerNumber.of(concrete.sample(random: rng)),
-        type: exprDataType,
+        type: ExprDataType.instance,
       ),
     );
   }
@@ -1269,7 +1269,7 @@ CalcValue evalDistributionSample(
           (i) => isInt
               ? IntegerNumber.of(s[i].toInt())
               : RealNumber.fromDouble(s[i].toDouble()),
-          type: exprDataType,
+          type: ExprDataType.instance,
         ),
       );
     });
@@ -2424,7 +2424,7 @@ CalcValue? _symbolicMean(DistributionValue d) {
       Vector<Expr>.generate(
         alpha.length,
         (i) => alpha.getUnchecked(i) / sum,
-        type: exprDataType,
+        type: ExprDataType.instance,
       ),
     );
   }
@@ -2435,7 +2435,7 @@ CalcValue? _symbolicMean(DistributionValue d) {
       Vector<Expr>.generate(
         probs.length,
         (i) => trials * probs.getUnchecked(i),
-        type: exprDataType,
+        type: ExprDataType.instance,
       ),
     );
   }
@@ -2447,7 +2447,7 @@ CalcValue? _symbolicMean(DistributionValue d) {
         scale.rowCount,
         scale.columnCount,
         (r, c) => dof * scale.getUnchecked(r, c),
-        type: exprDataType,
+        type: ExprDataType.instance,
       ),
     );
   }
@@ -2866,7 +2866,7 @@ CalcValue _simplifyCalcValue(CalcValue value, EvaluatorContext ctx) =>
         Vector<Expr>.generate(
           vector.length,
           (i) => vector.getUnchecked(i).simplify(assumptions: ctx.assumptions),
-          type: exprDataType,
+          type: ExprDataType.instance,
         ),
       ),
       MatrixValue(:final matrix) => MatrixValue(
@@ -2875,7 +2875,7 @@ CalcValue _simplifyCalcValue(CalcValue value, EvaluatorContext ctx) =>
           matrix.columnCount,
           (r, c) =>
               matrix.getUnchecked(r, c).simplify(assumptions: ctx.assumptions),
-          type: exprDataType,
+          type: ExprDataType.instance,
         ),
       ),
       _ => value,

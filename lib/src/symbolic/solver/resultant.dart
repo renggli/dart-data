@@ -43,14 +43,14 @@ class SylvesterResultantSolver {
       final val = (isZeroExpr(cF) || isZeroExpr(cG))
           ? IntegerNumber.zero
           : IntegerNumber.one;
-      return Matrix<Expr>.filled(1, 1, val, type: exprDataType);
+      return Matrix<Expr>.filled(1, 1, val, type: ExprDataType.instance);
     }
     if (degF == 0) {
       final mat = Matrix<Expr>.filled(
         degG,
         degG,
         IntegerNumber.zero,
-        type: exprDataType,
+        type: ExprDataType.instance,
       );
       final cF = fCoeffs[0] ?? IntegerNumber.zero;
       for (var i = 0; i < degG; i++) {
@@ -63,7 +63,7 @@ class SylvesterResultantSolver {
         degF,
         degF,
         IntegerNumber.zero,
-        type: exprDataType,
+        type: ExprDataType.instance,
       );
       final cG = gCoeffs[0] ?? IntegerNumber.zero;
       for (var i = 0; i < degF; i++) {
@@ -77,7 +77,7 @@ class SylvesterResultantSolver {
       dim,
       dim,
       IntegerNumber.zero,
-      type: exprDataType,
+      type: ExprDataType.instance,
     );
 
     // Rows for f (degG rows)

@@ -14,26 +14,26 @@ void main() {
         0,
         0,
         IntegerNumber.zero,
-        type: exprDataType,
+        type: ExprDataType.instance,
       );
       check(m0.determinant()).equals(IntegerNumber.one);
 
       final m1 = Matrix<Expr>.fromRows([
         [x + IntegerNumber.two],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       check(m1.determinant()).equals((x + IntegerNumber.two).simplify());
 
       final m2 = Matrix<Expr>.fromRows([
         [x, IntegerNumber.one],
         [IntegerNumber.two, x],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       check(m2.determinant().toString()).equals('-2 + x ^ 2');
 
       final rect = Matrix<Expr>.filled(
         2,
         3,
         IntegerNumber.one,
-        type: exprDataType,
+        type: ExprDataType.instance,
       );
       check(rect.determinant).throws<ArgumentError>();
 
@@ -42,7 +42,7 @@ void main() {
         [IntegerNumber.zero, IntegerNumber.one, IntegerNumber.two],
         [IntegerNumber.one, IntegerNumber.two, IntegerNumber.of(3)],
         [IntegerNumber.of(3), IntegerNumber.of(4), IntegerNumber.of(6)],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       check(swapMat.determinant()).equals(IntegerNumber.negativeOne);
 
       // 3x3 singular matrix with zero column
@@ -50,7 +50,7 @@ void main() {
         [IntegerNumber.zero, IntegerNumber.one, IntegerNumber.two],
         [IntegerNumber.zero, IntegerNumber.two, IntegerNumber.of(3)],
         [IntegerNumber.zero, IntegerNumber.of(3), IntegerNumber.of(4)],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       check(zeroCol.determinant()).equals(IntegerNumber.zero);
     });
   });
@@ -68,7 +68,7 @@ void main() {
           [IntegerNumber.negativeOne, IntegerNumber.two, IntegerNumber.one],
           [IntegerNumber.two, IntegerNumber.of(3), IntegerNumber.of(4)],
           [IntegerNumber.one, IntegerNumber.of(5), IntegerNumber.of(6)],
-        ], type: exprDataType);
+        ], type: ExprDataType.instance);
         check(mNegOne.determinant()).equals(IntegerNumber.of(-7));
 
         // Pivot = x (monomial division path on multivariate terms)
@@ -76,7 +76,7 @@ void main() {
           [x, y, z],
           [IntegerNumber.one, x + y, z],
           [IntegerNumber.two, y, x + z],
-        ], type: exprDataType);
+        ], type: ExprDataType.instance);
         final expectedMon =
             (x * (x + y) * (x + z) +
                     IntegerNumber.two * y * z +
@@ -94,7 +94,7 @@ void main() {
           [x + IntegerNumber.one, IntegerNumber.two, IntegerNumber.one],
           [IntegerNumber.one, x + IntegerNumber.two, IntegerNumber.one],
           [IntegerNumber.one, IntegerNumber.one, x + IntegerNumber.of(3)],
-        ], type: exprDataType);
+        ], type: ExprDataType.instance);
         check(mFactored.determinant().toString())
             .equals('7 * x + 6 * x ^ 2 + x ^ 3');
 
@@ -104,7 +104,7 @@ void main() {
           [pSeq, y, z],
           [x, y + z, IntegerNumber.one],
           [IntegerNumber.one, z, x + y],
-        ], type: exprDataType);
+        ], type: ExprDataType.instance);
         final expectedSeq =
             (pSeq * ((y + z) * (x + y) - z) -
                     y * (x * (x + y) - IntegerNumber.one) +
@@ -133,7 +133,7 @@ void main() {
           [pivot, x + IntegerNumber.one, y + IntegerNumber.one],
           [y, z + IntegerNumber.one, x],
           [z, x, y + IntegerNumber.two],
-        ], type: exprDataType);
+        ], type: ExprDataType.instance);
         final det = m.determinant();
         final expected =
             (pivot *
@@ -154,7 +154,7 @@ void main() {
         [IntegerNumber.one, x + y, IntegerNumber.one, IntegerNumber.zero],
         [IntegerNumber.zero, IntegerNumber.one, x + z, IntegerNumber.one],
         [IntegerNumber.zero, IntegerNumber.zero, IntegerNumber.one, y + z],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       final det4 = m4.determinant();
       check(det4.freeVariables).unorderedEquals({'x', 'y', 'z'});
     });
@@ -191,7 +191,11 @@ void main() {
         (r1[1] + r2[1]).simplify(),
         (r1[2] + r2[2]).simplify(),
       ];
-      final m = Matrix<Expr>.fromRows([r1, r2, r3], type: exprDataType);
+      final m = Matrix<Expr>.fromRows([
+        r1,
+        r2,
+        r3,
+      ], type: ExprDataType.instance);
 
       final rref = engine.rowEchelonWithPivots(m);
       check(rref.pivotColumns).deepEquals([0, 1]);
@@ -206,7 +210,7 @@ void main() {
         [IntegerNumber.one, IntegerNumber.zero, IntegerNumber.one],
         [IntegerNumber.zero, IntegerNumber.one, IntegerNumber.one],
         [IntegerNumber.zero, IntegerNumber.zero, zeroRat],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       final rrefZero = engine.rowEchelonWithPivots(mZeroPivot);
       check(rrefZero.pivotColumns).deepEquals([0, 1]);
       check(mZeroPivot.rank()).equals(2);
@@ -220,7 +224,7 @@ void main() {
           0,
           3,
           IntegerNumber.zero,
-          type: exprDataType,
+          type: ExprDataType.instance,
         );
         check(zeroByThree.rowEchelon().rowCount).equals(0);
         check(zeroByThree.rowEchelon().columnCount).equals(3);
@@ -230,7 +234,7 @@ void main() {
         final m = Matrix<Expr>.fromRows([
           [Expr.parse('sqrt(x^2)'), Expr.parse('-abs(x)')],
           [IntegerNumber.one, IntegerNumber.negativeOne],
-        ], type: exprDataType);
+        ], type: ExprDataType.instance);
         check(m.rank(assumptions: posX)).equals(1);
         check(m.nullSpace(assumptions: posX).length).equals(1);
       },
@@ -252,8 +256,8 @@ void main() {
 
       check(
         () => engine.solve<Matrix<Expr>>(
-          Matrix.identity(2, type: exprDataType),
-          Matrix.identity(3, type: exprDataType),
+          Matrix.identity(2, type: ExprDataType.instance),
+          Matrix.identity(3, type: ExprDataType.instance),
         ),
       ).throws<ArgumentError>();
 
@@ -267,7 +271,10 @@ void main() {
       check(solPos).isNotNull();
 
       check(
-        () => engine.solveBounded(a, Matrix.identity(3, type: exprDataType)),
+        () => engine.solveBounded(
+          a,
+          Matrix.identity(3, type: ExprDataType.instance),
+        ),
       ).throws<ArgumentError>();
 
       const x = Variable('x');
@@ -281,7 +288,7 @@ void main() {
           [pivot, x + IntegerNumber.one, y + IntegerNumber.one],
           [y, z + IntegerNumber.one, x],
           [z, x, y + IntegerNumber.two],
-        ], type: exprDataType);
+        ], type: ExprDataType.instance);
         final detAssumed = mAssumed.determinant(
           assumptions: Assumptions.positive,
         );
@@ -293,7 +300,7 @@ void main() {
         [x + IntegerNumber.one, x, IntegerNumber.one],
         [IntegerNumber.one, IntegerNumber.one, IntegerNumber.zero],
         [IntegerNumber.zero, IntegerNumber.one, y],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       check(mConstQuot.determinant())
           .equals((y + IntegerNumber.one).simplify());
 
@@ -306,7 +313,7 @@ void main() {
         ],
         [x + IntegerNumber.one, IntegerNumber.two, IntegerNumber.one],
         [x + IntegerNumber.one, IntegerNumber.one, IntegerNumber.two],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       check(mTrigSeq2.determinant().freeVariables)
           .unorderedEquals({'x', 'y', 'z'});
 
@@ -315,7 +322,7 @@ void main() {
         [x + IntegerNumber.one, IntegerNumber.one / y, IntegerNumber.one],
         [IntegerNumber.one / y, x + IntegerNumber.two, IntegerNumber.one],
         [IntegerNumber.one, IntegerNumber.one, x + IntegerNumber.of(3)],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       check(mDivCoeff.determinant().freeVariables).unorderedEquals({'x', 'y'});
 
       // Non-polynomial factored & non-factorable transcendental pivots
@@ -327,14 +334,14 @@ void main() {
         ],
         [Fn.sin(x), Fn.cos(x), IntegerNumber.one],
         [IntegerNumber.one, IntegerNumber.one, Fn.cos(x) + IntegerNumber.one],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       check(mTrigSeq.determinant().freeVariables).unorderedEquals({'x'});
 
       final mTrigFallback = Matrix<Expr>.fromRows([
         [Fn.sin(x) + IntegerNumber.one, IntegerNumber.one, IntegerNumber.zero],
         [IntegerNumber.one, Fn.cos(x), IntegerNumber.one],
         [IntegerNumber.zero, IntegerNumber.one, Fn.sin(x) + IntegerNumber.two],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       check(mTrigFallback.determinant().freeVariables).unorderedEquals({'x'});
 
       // Sequential factor division fallback when num.factor() leaves bivariate poly+trig unfactored
@@ -346,7 +353,7 @@ void main() {
         ],
         [IntegerNumber.one, IntegerNumber.two, IntegerNumber.of(3)],
         [IntegerNumber.one, IntegerNumber.of(3), IntegerNumber.of(5)],
-      ], type: exprDataType);
+      ], type: ExprDataType.instance);
       final detSeqDiv = mSeqDiv.determinant();
       check(detSeqDiv.freeVariables).unorderedEquals({'x', 'y'});
       check(detSeqDiv.evaluate(context: {'x': 0.5, 'y': 2.0})).isCloseTo(

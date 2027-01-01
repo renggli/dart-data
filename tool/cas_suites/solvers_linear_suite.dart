@@ -179,7 +179,7 @@ final CasTestSuite solversLinearSuite = CasTestSuite(
           [IntegerNumber.one, parseCas('a'), parseCas('a^2')],
           [IntegerNumber.one, parseCas('b'), parseCas('b^2')],
           [IntegerNumber.one, parseCas('c'), parseCas('c^2')],
-        ], type: exprDataType);
+        ], type: ExprDataType.instance);
         final det = v.determinant();
         final exp = parseCas('(b - a) * (c - a) * (c - b)');
         final ok = verifyExprEquivalent(det, exp);
@@ -193,7 +193,7 @@ final CasTestSuite solversLinearSuite = CasTestSuite(
         final m = Matrix<Expr>.fromRows([
           [parseCas('a'), IntegerNumber.one],
           [IntegerNumber.zero, parseCas('b')],
-        ], type: exprDataType);
+        ], type: ExprDataType.instance);
         final cp = m.characteristicPolynomial();
         final exp = parseCas('(lambda - a) * (lambda - b)');
         final ok = verifyExprEquivalent(cp, exp);

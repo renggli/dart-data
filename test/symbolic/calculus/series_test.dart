@@ -551,7 +551,11 @@ void main() {
       check(poly[3]).isCloseTo(0.0, 1e-12);
       check(poly[4]).isCloseTo(1.0 / 120.0, 1e-12);
 
-      final symPoly = sinc.toPolynomial('x', order: 2, type: exprDataType);
+      final symPoly = sinc.toPolynomial(
+        'x',
+        order: 2,
+        type: ExprDataType.instance,
+      );
       check(symPoly[0]).equals(IntegerNumber.one);
       check(symPoly[1]).equals(IntegerNumber.zero);
       check(symPoly[2]).equals(RationalNumber(-1, 6));
@@ -601,7 +605,7 @@ void main() {
         'x',
         point: 1,
         order: 1,
-        type: exprDataType,
+        type: ExprDataType.instance,
       );
       check(symPoly1[0]).equals(IntegerNumber.one);
       check(symPoly1[1]).equals(IntegerNumber.one);

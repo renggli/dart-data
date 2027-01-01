@@ -66,7 +66,7 @@ List<BenchmarkSpec> _buildSpecs() {
     6,
     6,
     (r, c) => Expr.parse('(${r + 1})^$c + x^${(r + c) % 3} * y'),
-    type: exprDataType,
+    type: ExprDataType.instance,
   );
   final parsedIntegrals = integrals.map(Expr.parse).toList();
   final parsedSimplifications = simplifications.map(Expr.parse).toList();
