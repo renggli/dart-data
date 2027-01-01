@@ -213,8 +213,8 @@ This document describes the achieved architecture across all subsystems of `pack
     - `minres`: Preconditioned Minimal Residual Lanczos solver with Givens QR updates for symmetric indefinite square systems (enforces SPD preconditioner).
     - `lsqr`: Matrix-free Golub-Kahan bidiagonalization least-squares solver for rectangular `min ||A * x - b||_2^2 + lambda^2 ||x||_2^2` with `damping` parameter `lambda` and right preconditioning.
   - **Matrix-Free Sparse Eigensolver & Truncated SVD (`lib/src/linear/solvers/sparse_eigen.dart`)**:
-    - `eigs(operator, {k, target, isSymmetric, ...})`: Computes `k` extreme eigenvalues and eigenvectors (`EigenTarget.largestMagnitude`, `largestReal`, `smallestReal`, `largestAlgebraic`, `smallestAlgebraic`) over any `LinearOperator<double>` via thick-restart Lanczos (symmetric) or Implicitly Restarted Arnoldi (nonsymmetric), returning `SparseEigenResult`.
-    - `svds(operator, {k, largest, ...})`: Computes `k` largest or smallest singular triplets of any rectangular `LinearOperator<double>` via Baglama-Reichel thick-restart Golub-Kahan-Lanczos bidiagonalization (IRLBA), returning `TruncatedSvdResult`.
+    - `sparseEigen(operator, {count, target, symmetric, ...})`: Computes `count` extreme eigenvalues and eigenvectors (`EigenTarget.largestMagnitude`, `largestReal`, `smallestReal`, `largestAlgebraic`, `smallestAlgebraic`) over any `LinearOperator<double>` via thick-restart Lanczos (symmetric) or Implicitly Restarted Arnoldi (nonsymmetric), returning `SparseEigenResult`.
+    - `truncatedSvd(operator, {count, ...})`: Computes `count` largest singular triplets of any rectangular `LinearOperator<double>` via Baglama-Reichel thick-restart Golub-Kahan-Lanczos bidiagonalization (IRLBA), returning `TruncatedSvdResult`.
   - Iterative solvers consume any `LinearOperator<T>`, executing without forming or modifying matrix entries.
 
 ### 3.5 Dense Matrix Decompositions & Matrix Functions (Modular Extensions)

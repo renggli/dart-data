@@ -56,7 +56,7 @@ void fft(List<Complex> buffer, {bool inverse = false}) {
 }
 
 /// Computes the 2-dimensional Discrete Fourier Transform in-place on flat
-/// row-major [flat] buffer of dimensions [rows] x [cols].
+/// row-major [flat] buffer of dimensions [rows] x [columns].
 ///
 /// Conceptually, 2D FFT analyzes 2D grids (such as images or spatial fields) to
 /// identify directional wave patterns, textures, and spatial frequencies.
@@ -67,35 +67,40 @@ void fft(List<Complex> buffer, {bool inverse = false}) {
 /// in-place on its internal interleaved storage array with zero memory
 /// allocations or copies.
 ///
-/// The dimensions [rows] and [cols] must each be a power of 2 (or zero with an
-/// empty [flat] buffer), and the length of [flat] must equal `rows * cols`.
+/// The dimensions [rows] and [columns] must each be a power of 2 (or zero with
+/// an empty [flat] buffer), and the length of [flat] must equal
+/// `rows * columns`.
 ///
 /// ```dart
 /// final image = Float64ComplexList.fromList([
 ///   const Complex(1.0, 0.0), const Complex(2.0, 0.0),
 ///   const Complex(3.0, 0.0), const Complex(4.0, 0.0),
 /// ]);
-/// fft2(image, rows: 2, cols: 2);
-/// fft2(image, rows: 2, cols: 2, inverse: true);
+/// fft2(image, rows: 2, columns: 2);
+/// fft2(image, rows: 2, columns: 2, inverse: true);
 /// ```
 void fft2(
   List<Complex> flat, {
   required int rows,
-  required int cols,
+  required int columns,
   bool inverse = false,
 }) {
   if (rows < 0) {
     throw ArgumentError.value(rows, 'rows', 'Rows must be non-negative');
   }
-  if (cols < 0) {
-    throw ArgumentError.value(cols, 'cols', 'Cols must be non-negative');
+  if (columns < 0) {
+    throw ArgumentError.value(
+      columns,
+      'columns',
+      'Columns must be non-negative',
+    );
   }
-  if (rows == 0 || cols == 0) {
+  if (rows == 0 || columns == 0) {
     if (flat.isNotEmpty) {
       throw ArgumentError.value(
         flat.length,
         'flat.length',
-        'Buffer must be empty when rows or cols is zero ($rows * $cols = 0)',
+        'Buffer must be empty when rows or columns is zero ($rows * $columns = 0)',
       );
     }
     return;
@@ -103,20 +108,24 @@ void fft2(
   if ((rows & (rows - 1)) != 0) {
     throw ArgumentError.value(rows, 'rows', 'Rows must be a power of 2');
   }
-  if ((cols & (cols - 1)) != 0) {
-    throw ArgumentError.value(cols, 'cols', 'Cols must be a power of 2');
+  if ((columns & (columns - 1)) != 0) {
+    throw ArgumentError.value(
+      columns,
+      'columns',
+      'Columns must be a power of 2',
+    );
   }
-  final total = rows * cols;
+  final total = rows * columns;
   if (flat.length != total) {
     throw ArgumentError.value(
       flat.length,
       'flat.length',
-      'Buffer length must equal rows * cols ($rows * $cols = $total)',
+      'Buffer length must equal rows * columns ($rows * $columns = $total)',
     );
   }
 
   if (flat is Float64ComplexList) {
-    acc.Fft.fft2(buffer: flat, rows: rows, cols: cols, inverse: inverse);
+    acc.Fft.fft2(buffer: flat, rows: rows, columns: columns, inverse: inverse);
     return;
   }
 
@@ -127,7 +136,7 @@ void fft2(
     data[2 * i] = c.a.toDouble();
     data[2 * i + 1] = c.b.toDouble();
   }
-  acc.Fft.fft2(buffer: temp, rows: rows, cols: cols, inverse: inverse);
+  acc.Fft.fft2(buffer: temp, rows: rows, columns: columns, inverse: inverse);
   for (var i = 0; i < total; i++) {
     flat[i] = Complex(data[2 * i], data[2 * i + 1]);
   }

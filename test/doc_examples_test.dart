@@ -393,7 +393,7 @@ void main() {
 
   group('Statistics Doc Examples', () {
     test('t-tests', () {
-      final res1 = oneSampleTTest([10.0, 11.0, 9.5, 10.5, 10.2], mu0: 10.0);
+      final res1 = oneSampleTTest([10.0, 11.0, 9.5, 10.5, 10.2], mean: 10.0);
       check(res1.statistic).isA<double>();
       check(res1.pValue).isA<double>();
 

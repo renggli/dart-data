@@ -8,7 +8,7 @@ void main() {
       'evaluates two-sided and one-sided hypotheses with confidence intervals',
       () {
         const sample = [10.2, 9.8, 10.1, 10.5, 9.9, 10.0, 10.3, 9.7];
-        final resNullTrue = oneSampleTTest(sample, mu0: 10.0);
+        final resNullTrue = oneSampleTTest(sample, mean: 10.0);
         check(resNullTrue.isSignificant).isFalse;
         check(resNullTrue.pValue).isGreaterThan(0.5);
         final (:lower, :upper) = resNullTrue.confidenceInterval!;
@@ -17,7 +17,7 @@ void main() {
 
         final resLess = oneSampleTTest(
           sample,
-          mu0: 15.0,
+          mean: 15.0,
           alternative: AlternativeHypothesis.less,
         );
         check(resLess.isSignificant).isTrue;
@@ -28,7 +28,7 @@ void main() {
 
         final resGreater = oneSampleTTest(
           sample,
-          mu0: 5.0,
+          mean: 5.0,
           alternative: AlternativeHypothesis.greater,
         );
         check(resGreater.isSignificant).isTrue;
@@ -37,7 +37,7 @@ void main() {
         check(resGreater.confidenceInterval!.upper).equals(double.infinity);
 
         // Tiny alpha confidence interval uses survival quantile without inf overflow.
-        final tinyAlpha = oneSampleTTest(sample, mu0: 10.0, alpha: 1e-17);
+        final tinyAlpha = oneSampleTTest(sample, mean: 10.0, alpha: 1e-17);
         check(tinyAlpha.confidenceInterval!.lower.isFinite).isTrue;
         check(tinyAlpha.confidenceInterval!.upper.isFinite).isTrue;
       },
@@ -45,20 +45,20 @@ void main() {
 
     test('handles zero variance, NaN, and parameter validation', () {
       const constSample = [5.0, 5.0, 5.0];
-      check(oneSampleTTest(constSample, mu0: 5.0).pValue).equals(1.0);
-      check(oneSampleTTest(constSample, mu0: 4.0).statistic)
+      check(oneSampleTTest(constSample, mean: 5.0).pValue).equals(1.0);
+      check(oneSampleTTest(constSample, mean: 4.0).statistic)
           .equals(double.infinity);
       check(
         oneSampleTTest(
           constSample,
-          mu0: 6.0,
+          mean: 6.0,
           alternative: AlternativeHypothesis.less,
         ).pValue,
       ).equals(0.0);
       check(
         oneSampleTTest(
           constSample,
-          mu0: 4.0,
+          mean: 4.0,
           alternative: AlternativeHypothesis.greater,
         ).pValue,
       ).equals(0.0);
@@ -68,7 +68,7 @@ void main() {
       check(nanRes.pValue.isNaN).isTrue;
 
       check(() => oneSampleTTest(const [1.0])).throws<ArgumentError>();
-      check(() => oneSampleTTest(const [1.0, 2.0], mu0: double.infinity))
+      check(() => oneSampleTTest(const [1.0, 2.0], mean: double.infinity))
           .throws<ArgumentError>();
       check(() => oneSampleTTest(const [1.0, 2.0], alpha: 0.0))
           .throws<ArgumentError>();
@@ -91,7 +91,7 @@ void main() {
         check(welch.pValue).isLessThan(0.001);
 
         // Difference is -4.9; testing H0: mu1 - mu2 = -4.9 yields t ~ 0, p ~ 1.
-        final shiftedMu = twoSampleTTest(groupA, groupB, mu0: -4.9);
+        final shiftedMu = twoSampleTTest(groupA, groupB, difference: -4.9);
         check(shiftedMu.statistic).isCloseTo(0.0, 1e-12);
         check(shiftedMu.pValue).isGreaterThan(0.9);
 
@@ -138,8 +138,11 @@ void main() {
       check(() => twoSampleTTest(const [1.0, 2.0], const [3.0]))
           .throws<ArgumentError>();
       check(
-        () =>
-            twoSampleTTest(const [1.0, 2.0], const [3.0, 4.0], mu0: double.nan),
+        () => twoSampleTTest(
+          const [1.0, 2.0],
+          const [3.0, 4.0],
+          difference: double.nan,
+        ),
       ).throws<ArgumentError>();
     });
   });
@@ -154,7 +157,7 @@ void main() {
       check(res.pValue).isLessThan(0.01);
       check(res.statistic).isGreaterThan(0.0);
 
-      final shifted = pairedTTest(before, after, mu0: 7.0);
+      final shifted = pairedTTest(before, after, difference: 7.0);
       check(shifted.statistic).isCloseTo(0.0, 1e-12);
       check(shifted.pValue).equals(1.0);
 
@@ -181,7 +184,7 @@ void main() {
           .throws<ArgumentError>();
       check(() => pairedTTest(const [1.0, 2.0], const [1.0, 2.0, 3.0]))
           .throws<ArgumentError>();
-      check(() => pairedTTest(before, after, mu0: double.nan))
+      check(() => pairedTTest(before, after, difference: double.nan))
           .throws<ArgumentError>();
       check(() => pairedTTest(before, after, alpha: 1.0))
           .throws<ArgumentError>();

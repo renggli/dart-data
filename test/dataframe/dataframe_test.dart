@@ -1152,7 +1152,7 @@ line 2",10
           'height': [170, 180],
           'weight': [65, 80],
         });
-        final melted = df.melt(idVars: ['id']);
+        final melted = df.melt(idColumns: ['id']);
         check(melted.rowCount).equals(4);
         check(melted.columnNames).deepEquals(['id', 'variable', 'value']);
         check(melted['id'].toList()).deepEquals([1, 2, 1, 2]);
@@ -1162,9 +1162,9 @@ line 2",10
 
         // Explicit valueVars and custom names
         final meltedCustom = df.melt(
-          idVars: ['id'],
-          valueVars: ['height'],
-          varName: 'metric',
+          idColumns: ['id'],
+          valueColumns: ['height'],
+          variableName: 'metric',
           valueName: 'measurement',
         );
         check(meltedCustom.rowCount).equals(2);
@@ -1173,8 +1173,9 @@ line 2",10
         check(meltedCustom['measurement'].toList()).deepEquals([170, 180]);
 
         // Missing column throws ArgumentError
-        check(() => df.melt(idVars: ['nonexistent'])).throws<ArgumentError>();
-        check(() => df.melt(idVars: ['id'], valueVars: ['nonexistent']))
+        check(() => df.melt(idColumns: ['nonexistent']))
+            .throws<ArgumentError>();
+        check(() => df.melt(idColumns: ['id'], valueColumns: ['nonexistent']))
             .throws<ArgumentError>();
 
         // 0-row DataFrame preserves value DataType
@@ -1182,7 +1183,7 @@ line 2",10
           Series.fromList('id', <int>[], type: DataType.int32),
           Series.fromList('height', <double>[], type: DataType.float64),
         ]);
-        final emptyMelted = emptyDf.melt(idVars: ['id']);
+        final emptyMelted = emptyDf.melt(idColumns: ['id']);
         check(emptyMelted.rowCount).equals(0);
         check(emptyMelted['value'].type).equals(DataType.float64);
 
@@ -1193,8 +1194,8 @@ line 2",10
           Series.fromList('f_val', [1.5, 2.5], type: DataType.float64),
         ]);
         final mixedMelted = mixedDf.melt(
-          idVars: ['id'],
-          valueVars: ['i_val', 'f_val'],
+          idColumns: ['id'],
+          valueColumns: ['i_val', 'f_val'],
         );
         check(mixedMelted.rowCount).equals(4);
         check(mixedMelted['value'].type).equals(DataType.float64);
@@ -1303,14 +1304,19 @@ line 2",10
             'id': [1],
             'val': [2],
           });
-          check(() => meltDf.melt(idVars: ['id', 'id']))
+          check(() => meltDf.melt(idColumns: ['id', 'id']))
               .throws<ArgumentError>();
-          check(() => meltDf.melt(idVars: ['id'], varName: 'id'))
+          check(() => meltDf.melt(idColumns: ['id'], variableName: 'id'))
               .throws<ArgumentError>();
-          check(() => meltDf.melt(idVars: ['id'], valueName: 'id'))
+          check(() => meltDf.melt(idColumns: ['id'], valueName: 'id'))
               .throws<ArgumentError>();
-          check(() => meltDf.melt(idVars: ['id'], varName: 'v', valueName: 'v'))
-              .throws<ArgumentError>();
+          check(
+            () => meltDf.melt(
+              idColumns: ['id'],
+              variableName: 'v',
+              valueName: 'v',
+            ),
+          ).throws<ArgumentError>();
 
           final nullDf = DataFrame.fromColumns({
             'a': [1, null],

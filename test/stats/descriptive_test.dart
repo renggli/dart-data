@@ -200,14 +200,14 @@ void main() {
 
       final popCov = covarianceMatrix(matrix, population: true);
       check(popCov.get(0, 0)).isCloseTo(2.0 / 3.0, 1e-12);
-      check(covarianceMatrix(matrix, rowVar: true).rowCount).equals(3);
+      check(covarianceMatrix(matrix, rowVariables: true).rowCount).equals(3);
 
       final pearson = pearsonCorrelationMatrix(matrix);
       check(pearson.get(0, 1)).isCloseTo(1.0, 1e-12);
 
       final spearman = spearmanCorrelationMatrix(matrix);
       check(spearman.get(0, 1)).isCloseTo(1.0, 1e-12);
-      check(spearmanCorrelationMatrix(matrix, rowVar: true).get(0, 1))
+      check(spearmanCorrelationMatrix(matrix, rowVariables: true).get(0, 1))
           .isCloseTo(-0.5, 1e-12);
 
       final kendall = kendallCorrelationMatrix(matrix);
@@ -215,7 +215,7 @@ void main() {
       check(kendall.get(0, 1)).isCloseTo(1.0, 1e-12);
       check(kendall.get(0, 2)).isCloseTo(-1.0 / 3.0, 1e-12);
       check(kendall.get(2, 0)).equals(kendall.get(0, 2));
-      check(kendallCorrelationMatrix(matrix, rowVar: true).get(0, 1))
+      check(kendallCorrelationMatrix(matrix, rowVariables: true).get(0, 1))
           .isCloseTo(-1.0 / 3.0, 1e-12);
     });
 

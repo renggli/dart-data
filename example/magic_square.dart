@@ -189,7 +189,7 @@ void main() {
     stdout.writeln(buffer.map(alignPrinter(width).print).join());
   }
 
-  // Real Schur decomposition, generalized eigenvalues, and sparse eigs/svds.
+  // Real Schur decomposition, generalized eigenvalues, and sparse eigen/SVD.
   stdout.writeln('\n--- Spectral & Sparse Matrix Decompositions ---');
 
   // 1. Real Schur decomposition A = Q * T * Q^T of the 5x5 magic square.
@@ -238,7 +238,7 @@ void main() {
     '(||A V - B V Λ||_F = ${geigRes.toStringAsExponential(2)})',
   );
 
-  // 3. Matrix-free sparse eigs & svds on a 30x30 1D discrete Laplacian.
+  // 3. Matrix-free sparseEigen & truncatedSvd on a 30x30 1D discrete Laplacian.
   const sparseSize = 30;
   final laplacianEntries = <(int, int, double)>[
     for (var i = 0; i < sparseSize; i++) ...[
@@ -255,8 +255,8 @@ void main() {
   );
   final exactTopEig =
       2.0 - 2.0 * math.cos(sparseSize * math.pi / (sparseSize + 1));
-  final topEigs = eigs(laplacian, k: 3, symmetric: true);
-  assert(topEigs.converged, 'eigs did not converge');
+  final topEigs = sparseEigen(laplacian, count: 3, symmetric: true);
+  assert(topEigs.converged, 'sparseEigen did not converge');
   assert(
     (topEigs.eigenvalues.first.a - exactTopEig).abs() < 1e-8,
     'inaccurate largest Laplacian eigenvalue',
@@ -266,8 +266,8 @@ void main() {
     '${topEigs.eigenvalues.map((e) => e.a.toStringAsFixed(5)).join(', ')}',
   );
 
-  final topSvd = svds(laplacian, k: 3);
-  assert(topSvd.converged, 'svds did not converge');
+  final topSvd = truncatedSvd(laplacian, count: 3);
+  assert(topSvd.converged, 'truncatedSvd did not converge');
   assert(
     (topSvd.s[0] - exactTopEig).abs() < 1e-8,
     'inaccurate largest Laplacian singular value',

@@ -36,30 +36,34 @@ abstract final class Fft {
   }
 
   /// Computes the 2D discrete Fourier transform in-place on flat row-major
-  /// [buffer] of dimensions [rows] x [cols].
+  /// [buffer] of dimensions [rows] x [columns].
   ///
-  /// Throws [ArgumentError] if [rows] or [cols] is negative, or if
-  /// `buffer.length != rows * cols`.
+  /// Throws [ArgumentError] if [rows] or [columns] is negative, or if
+  /// `buffer.length != rows * columns`.
   static void fft2({
     required Float64ComplexList buffer,
     required int rows,
-    required int cols,
+    required int columns,
     bool inverse = false,
   }) {
     if (rows < 0) {
       throw ArgumentError.value(rows, 'rows', 'Rows must be non-negative');
     }
-    if (cols < 0) {
-      throw ArgumentError.value(cols, 'cols', 'Cols must be non-negative');
+    if (columns < 0) {
+      throw ArgumentError.value(
+        columns,
+        'columns',
+        'Columns must be non-negative',
+      );
     }
-    if (buffer.length != rows * cols) {
+    if (buffer.length != rows * columns) {
       throw ArgumentError.value(
         buffer.length,
         'buffer.length',
-        'Buffer length must equal rows * cols ($rows * $cols = ${rows * cols})',
+        'Buffer length must equal rows * columns ($rows * $columns = ${rows * columns})',
       );
     }
-    if (rows == 0 || cols == 0) return;
+    if (rows == 0 || columns == 0) return;
 
     executeAcceleratedVoid(
       feature: 'FFT',
@@ -69,7 +73,7 @@ abstract final class Fft {
         if (FftNative.fft2d(
           buffer: buffer,
           rows: rows,
-          cols: cols,
+          cols: columns,
           inverse: inverse,
         )) {
           return true;
@@ -77,7 +81,7 @@ abstract final class Fft {
         FftDart.fft2Separable(
           buffer: buffer,
           rows: rows,
-          cols: cols,
+          cols: columns,
           inverse: inverse,
           innerFft: fft,
         );
@@ -86,7 +90,7 @@ abstract final class Fft {
       fallback: () => FftDart.fft2(
         buffer: buffer,
         rows: rows,
-        cols: cols,
+        columns: columns,
         inverse: inverse,
       ),
     );

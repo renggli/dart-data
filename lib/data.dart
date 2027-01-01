@@ -16,8 +16,8 @@
 ///   ([einsum]).
 /// - **Linear Algebra** (`linear.dart`): Vectors ([Vector]), matrices
 ///   ([Matrix]), zero-copy tensor views ([TensorLinearViewExtension]), iterative
-///   solvers ([solveIterative]), matrix-free sparse eigensolvers ([eigs],
-///   [svds]), and matrix factorizations ([LuDecomposition], [QrDecomposition],
+///   solvers ([solveIterative]), matrix-free sparse eigensolvers ([sparseEigen],
+///   [truncatedSvd]), and matrix factorizations ([LuDecomposition], [QrDecomposition],
 ///   [CholeskyDecomposition], [SingularValueDecomposition],
 ///   [EigenvalueDecomposition], [SchurDecomposition],
 ///   [GeneralizedEigenvalueDecomposition]).

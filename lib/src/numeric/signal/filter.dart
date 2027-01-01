@@ -7,7 +7,8 @@ import '../../linear/decomposition/lu.dart';
 import '../../linear/matrix.dart';
 import '../../linear/vector.dart';
 import '../../type/data_type.dart';
-import 'spectral.dart';
+import 'spectral.dart' as spectral show window;
+import 'spectral.dart' show WindowType;
 
 /// Frequency-response shape for digital filter design.
 enum FilterType {
@@ -152,34 +153,35 @@ FilterCoefficients designButterworth(
   return FilterCoefficients(b, a);
 }
 
-/// Designs a linear-phase windowed-sinc FIR filter with [numTaps] taps.
+/// Designs a linear-phase windowed-sinc FIR filter with [taps] taps.
 ///
 /// [cutoff] (and [highCutoff] for [FilterType.bandPass] /
 /// [FilterType.bandStop]) are specified in the same frequency units as
 /// [sampleRate] (default `2.0`, so normalized cutoff lies in `(0, 1)`).
 ///
-/// High-pass and band-stop filters require an odd [numTaps] because even-length
-/// Type II symmetric FIR filters always vanish at the Nyquist frequency.
+/// High-pass and band-stop filters require an odd [taps] count because
+/// even-length Type II symmetric FIR filters always vanish at the Nyquist
+/// frequency.
 ///
 /// Throws [ArgumentError] if any parameter is invalid for [type].
 Float64List designFir(
-  int numTaps, {
+  int taps, {
   required double cutoff,
   double? highCutoff,
   FilterType type = FilterType.lowPass,
   double sampleRate = 2.0,
-  WindowType windowType = WindowType.hamming,
+  WindowType window = WindowType.hamming,
   double beta = 14.0,
 }) {
-  if (numTaps < 1) {
-    throw ArgumentError.value(numTaps, 'numTaps', 'numTaps must be >= 1.');
+  if (taps < 1) {
+    throw ArgumentError.value(taps, 'taps', 'taps must be >= 1.');
   }
   if ((type == FilterType.highPass || type == FilterType.bandStop) &&
-      numTaps.isEven) {
+      taps.isEven) {
     throw ArgumentError.value(
-      numTaps,
-      'numTaps',
-      'High-pass and band-stop FIR filters require an odd numTaps.',
+      taps,
+      'taps',
+      'High-pass and band-stop FIR filters require an odd number of taps.',
     );
   }
   _validateFilterCutoffs(
@@ -189,50 +191,50 @@ Float64List designFir(
     sampleRate: sampleRate,
   );
 
-  final win = window(windowType, numTaps, periodic: false, beta: beta);
+  final win = spectral.window(window, taps, periodic: false, beta: beta);
   final fc1 = cutoff / sampleRate;
   final fc2 = highCutoff == null ? 0.0 : highCutoff / sampleRate;
   final unitA = Float64List.fromList([1.0]);
 
   switch (type) {
     case FilterType.lowPass:
-      return _normalizedLowPassFir(numTaps, fc1, win);
+      return _normalizedLowPassFir(taps, fc1, win);
     case FilterType.highPass:
-      final lp = _normalizedLowPassFir(numTaps, fc1, win);
-      final h = Float64List(numTaps);
-      for (var i = 0; i < numTaps; i++) {
+      final lp = _normalizedLowPassFir(taps, fc1, win);
+      final h = Float64List(taps);
+      for (var i = 0; i < taps; i++) {
         h[i] = -lp[i];
       }
-      h[numTaps ~/ 2] += 1.0;
+      h[taps ~/ 2] += 1.0;
       return h;
     case FilterType.bandPass:
-      final lp1 = _idealLowPassFir(numTaps, fc1, win);
-      final lp2 = _idealLowPassFir(numTaps, fc2, win);
-      final h = Float64List(numTaps);
-      for (var i = 0; i < numTaps; i++) {
+      final lp1 = _idealLowPassFir(taps, fc1, win);
+      final lp2 = _idealLowPassFir(taps, fc2, win);
+      final h = Float64List(taps);
+      for (var i = 0; i < taps; i++) {
         h[i] = lp2[i] - lp1[i];
       }
       final refOmega = math.pi * (fc1 + fc2);
       final mag = _evalMagnitude(h, unitA, refOmega);
       if (mag > 0.0 && mag.isFinite) {
         final inv = 1.0 / mag;
-        for (var i = 0; i < numTaps; i++) {
+        for (var i = 0; i < taps; i++) {
           h[i] *= inv;
         }
       }
       return h;
     case FilterType.bandStop:
-      final lp1 = _normalizedLowPassFir(numTaps, fc1, win);
-      final lp2 = _normalizedLowPassFir(numTaps, fc2, win);
-      final h = Float64List(numTaps);
-      for (var i = 0; i < numTaps; i++) {
+      final lp1 = _normalizedLowPassFir(taps, fc1, win);
+      final lp2 = _normalizedLowPassFir(taps, fc2, win);
+      final h = Float64List(taps);
+      for (var i = 0; i < taps; i++) {
         h[i] = lp1[i] - lp2[i];
       }
-      h[numTaps ~/ 2] += 1.0;
+      h[taps ~/ 2] += 1.0;
       final mag = _evalMagnitude(h, unitA, 0.0);
       if (mag > 0.0 && mag.isFinite) {
         final inv = 1.0 / mag;
-        for (var i = 0; i < numTaps; i++) {
+        for (var i = 0; i < taps; i++) {
           h[i] *= inv;
         }
       }

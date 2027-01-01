@@ -364,7 +364,7 @@ final List<Command> numericCommands = [
         highCutoff: args.numberOrNull('highCutoff'),
         type: _parseFilterType(args.string('type')),
         sampleRate: args.number('sampleRate'),
-        windowType: _parseWindowType(args.string('window')),
+        window: _parseWindowType(args.string('window')),
         beta: args.number('beta'),
       );
       return VectorValue(doubleListToExprVector(taps));
@@ -446,8 +446,8 @@ final List<Command> numericCommands = [
         sampleRate: args.number('sampleRate'),
         segmentLength: args.integerOrNull('segmentLength'),
         overlap: args.integerOrNull('overlap'),
-        windowType: _parseWindowType(args.string('window')),
-        detrendMean: args.boolean('detrend'),
+        window: _parseWindowType(args.string('window')),
+        detrend: args.boolean('detrend'),
         beta: args.number('beta'),
       );
       return TableValue(

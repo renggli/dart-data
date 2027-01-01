@@ -40,7 +40,7 @@ dart run example/acceleration_demo.dart
 
 ### Magic Square & Spectral Decompositions (`example/magic_square.dart`)
 
-Generates magic squares of various sizes (odd, doubly-even, and singly-even) and computes their structural properties, condition numbers, matrix norms, eigenvalue spectra, dense decompositions (LU, QR, SVD, real `SchurDecomposition`, `GeneralizedEigenvalueDecomposition`), and matrix-free sparse `eigs`/`svds` on a CSR Laplacian.
+Generates magic squares of various sizes (odd, doubly-even, and singly-even) and computes their structural properties, condition numbers, matrix norms, eigenvalue spectra, dense decompositions (LU, QR, SVD, real `SchurDecomposition`, `GeneralizedEigenvalueDecomposition`), and matrix-free sparse `sparseEigen`/`truncatedSvd` on a CSR Laplacian.
 
 ```bash
 dart run example/magic_square.dart

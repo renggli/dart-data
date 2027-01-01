@@ -20,7 +20,7 @@ LinearOperator<double> _laplacianOperator(int n) => FunctionLinearOperator(
 );
 
 void main() {
-  group('eigs', () {
+  group('sparseEigen', () {
     test('computes largest and smallest eigenvalues of matrix-free symmetric Laplacian', () {
       const n = 30;
       final op = _laplacianOperator(n);
@@ -30,10 +30,10 @@ void main() {
           2.0 - 2.0 * math.cos(j * math.pi / (n + 1)),
       ]..sort();
 
-      final largest = eigs(
+      final largest = sparseEigen(
         op,
-        k: 4,
-        which: EigenTarget.largestMagnitude,
+        count: 4,
+        target: EigenTarget.largestMagnitude,
         symmetric: true,
         subspaceSize: 14,
       );
@@ -58,10 +58,10 @@ void main() {
         check(math.sqrt(errSq)).isLessOrEqual(1e-8);
       }
 
-      final smallest = eigs(
+      final smallest = sparseEigen(
         op,
-        k: 3,
-        which: EigenTarget.smallestReal,
+        count: 3,
+        target: EigenTarget.smallestReal,
         symmetric: true,
         subspaceSize: 16,
       );
@@ -90,10 +90,10 @@ void main() {
           ),
       ]..sort((x, y) => y.abs().compareTo(x.abs()));
 
-      final res = eigs(
+      final res = sparseEigen(
         csr,
-        k: 4,
-        which: EigenTarget.largestMagnitude,
+        count: 4,
+        target: EigenTarget.largestMagnitude,
         subspaceSize: 12,
       );
       check(res.converged).isTrue;
@@ -129,15 +129,16 @@ void main() {
 
     test('validates arguments', () {
       final rect = Matrix<double>.filled(3, 4, 1.0, type: DataType.float64);
-      check(() => eigs(rect, k: 1)).throws<ArgumentError>();
+      check(() => sparseEigen(rect, count: 1)).throws<ArgumentError>();
       final sq = Matrix<double>.identity(4);
-      check(() => eigs(sq, k: 0)).throws<ArgumentError>();
-      check(() => eigs(sq, k: 5)).throws<ArgumentError>();
-      check(() => eigs(sq, k: 1, tolerance: 0.0)).throws<ArgumentError>();
+      check(() => sparseEigen(sq, count: 0)).throws<ArgumentError>();
+      check(() => sparseEigen(sq, count: 5)).throws<ArgumentError>();
+      check(() => sparseEigen(sq, count: 1, tolerance: 0.0))
+          .throws<ArgumentError>();
     });
   });
 
-  group('svds', () {
+  group('truncatedSvd', () {
     test('computes top-k singular triplets of tall rectangular matrix', () {
       final rng = math.Random(7);
       const m = 36;
@@ -150,7 +151,7 @@ void main() {
         type: DataType.float64,
       );
       final full = a.svd();
-      final res = svds(a, k: 4, subspaceSize: 10);
+      final res = truncatedSvd(a, count: 4, subspaceSize: 10);
       check(res.converged).isTrue;
       check(res.u.rowCount).equals(m);
       check(res.u.columnCount).equals(4);
@@ -193,7 +194,7 @@ void main() {
       }
       final csr = CsrMatrix<double>.fromDense(a);
       final full = a.svd();
-      final res = svds(csr, k: 3, subspaceSize: 9);
+      final res = truncatedSvd(csr, count: 3, subspaceSize: 9);
       check(res.converged).isTrue;
       for (var i = 0; i < 3; i++) {
         check(res.s.getUnchecked(i)).isCloseTo(full.s.getUnchecked(i), 1e-8);
@@ -207,27 +208,33 @@ void main() {
         (r, c) => r == c ? (r + 1.0) : (c == r + 1 ? 0.5 : 0.0),
         type: DataType.float64,
       );
-      final eigRes = eigs(a, k: 1, subspaceSize: 2);
+      final eigRes = sparseEigen(a, count: 1, subspaceSize: 2);
       check(eigRes.converged).isTrue;
       check(eigRes.eigenvalues.first.a).isCloseTo(10.0, 1e-6);
 
       final sym = Matrix<double>.diagonal(
         Vector<double>.fromList([1.0, 2.0, 3.0, 4.0, 5.0, 6.0]),
       );
-      final symRes = eigs(sym, k: 1, symmetric: true, subspaceSize: 2);
+      final symRes = sparseEigen(
+        sym,
+        count: 1,
+        symmetric: true,
+        subspaceSize: 2,
+      );
       check(symRes.converged).isTrue;
       check(symRes.eigenvalues.first.a).isCloseTo(6.0, 1e-8);
 
-      final svdRes = svds(a, k: 1, subspaceSize: 2);
+      final svdRes = truncatedSvd(a, count: 1, subspaceSize: 2);
       check(svdRes.converged).isTrue;
       check(svdRes.s[0]).isCloseTo(a.svd().s[0], 1e-6);
     });
 
     test('validates arguments', () {
       final a = Matrix<double>.filled(4, 6, 1.0, type: DataType.float64);
-      check(() => svds(a, k: 0)).throws<ArgumentError>();
-      check(() => svds(a, k: 5)).throws<ArgumentError>();
-      check(() => svds(a, k: 2, tolerance: -1.0)).throws<ArgumentError>();
+      check(() => truncatedSvd(a, count: 0)).throws<ArgumentError>();
+      check(() => truncatedSvd(a, count: 5)).throws<ArgumentError>();
+      check(() => truncatedSvd(a, count: 2, tolerance: -1.0))
+          .throws<ArgumentError>();
     });
   });
 }

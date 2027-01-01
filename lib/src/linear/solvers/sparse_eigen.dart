@@ -13,7 +13,7 @@ import '../matrix.dart';
 import '../operator.dart';
 import '../vector.dart';
 
-/// Selection criterion for target eigenvalues in [eigs].
+/// Selection criterion for target eigenvalues in [sparseEigen].
 enum EigenTarget {
   /// Largest eigenvalues by modulus `|lambda|`.
   largestMagnitude,
@@ -28,7 +28,7 @@ enum EigenTarget {
   smallestReal,
 }
 
-/// Result of a partial matrix-free eigenvalue computation via [eigs].
+/// Result of a partial matrix-free eigenvalue computation via [sparseEigen].
 final class SparseEigenResult {
   /// Creates a sparse eigenvalue result.
   const new({
@@ -52,7 +52,8 @@ final class SparseEigenResult {
   final bool converged;
 }
 
-/// Result of a matrix-free truncated singular value decomposition via [svds].
+/// Result of a matrix-free truncated singular value decomposition via
+/// [truncatedSvd].
 final class TruncatedSvdResult {
   /// Creates a truncated SVD result `A ≈ U * diag(s) * V^T`.
   const new({
@@ -79,15 +80,15 @@ final class TruncatedSvdResult {
   final bool converged;
 }
 
-/// Computes [k] target eigenvalues and right eigenvectors of a square real
+/// Computes [count] target eigenvalues and right eigenvectors of a square real
 /// [LinearOperator] [a] without forming a dense matrix.
 ///
 /// When [symmetric] is `true`, executes thick-restart Lanczos with full
 /// two-pass reorthogonalization. For general (non-symmetric) operators,
 /// executes Implicitly Restarted Arnoldi (IRA) with exact polynomial shifts.
 ///
-/// Throws [ArgumentError] if [a] is not square, `k < 1`, `k >= n` (when
-/// `n > 0` and `k > n`), or parameters are invalid.
+/// Throws [ArgumentError] if [a] is not square, `count < 1`, `count > n`, or
+/// parameters are invalid.
 ///
 /// ```dart
 /// final a = Matrix<double>.fromRows([
@@ -96,18 +97,18 @@ final class TruncatedSvdResult {
 ///   [0.0, 1.0, 2.0, 1.0],
 ///   [0.0, 0.0, 1.0, 1.0],
 /// ]);
-/// final res = eigs(a, k: 2, symmetric: true);
+/// final res = sparseEigen(a, count: 2, symmetric: true);
 /// print(res.eigenvalues);
 /// ```
-SparseEigenResult eigs(
+SparseEigenResult sparseEigen(
   LinearOperator<double> a, {
-  int k = 6,
-  EigenTarget which = EigenTarget.largestMagnitude,
+  int count = 6,
+  EigenTarget target = EigenTarget.largestMagnitude,
   bool symmetric = false,
   int? subspaceSize,
   double tolerance = 1e-10,
   int maxIterations = 300,
-  Vector<double>? v0,
+  Vector<double>? initialVector,
 }) {
   final n = a.rowCount;
   if (n != a.columnCount) {
@@ -115,11 +116,11 @@ SparseEigenResult eigs(
       'Operator must be square, got ${a.rowCount} x ${a.columnCount}.',
     );
   }
-  if (k < 1 || k > n) {
+  if (count < 1 || count > n) {
     throw ArgumentError.value(
-      k,
-      'k',
-      'Requested eigenpair count k must be between 1 and $n.',
+      count,
+      'count',
+      'Requested eigenpair count must be between 1 and $n.',
     );
   }
   if (tolerance.isNaN || tolerance <= 0.0) {
@@ -136,39 +137,39 @@ SparseEigenResult eigs(
       'maxIterations must be >= 1.',
     );
   }
-  if (v0 != null && v0.length != n) {
+  if (initialVector != null && initialVector.length != n) {
     throw ArgumentError(
-      'Initial vector v0 length (${v0.length}) must match dimension $n.',
+      'Initial vector length (${initialVector.length}) must match dimension $n.',
     );
   }
 
-  final m = subspaceSize ?? math.min(n, math.max(2 * k + 4, 20));
-  final effM = m.clamp(math.min(n, math.max(k + 2, 3)), n).toInt();
+  final m = subspaceSize ?? math.min(n, math.max(2 * count + 4, 20));
+  final effM = m.clamp(math.min(n, math.max(count + 2, 3)), n).toInt();
 
   if (symmetric) {
     return _lanczosSymmetric(
       a,
-      k: k,
+      k: count,
       m: effM,
-      which: which,
+      which: target,
       tolerance: tolerance,
       maxIterations: maxIterations,
-      v0: v0,
+      v0: initialVector,
     );
   }
   return _arnoldiGeneral(
     a,
-    k: k,
+    k: count,
     m: effM,
-    which: which,
+    which: target,
     tolerance: tolerance,
     maxIterations: maxIterations,
-    v0: v0,
+    v0: initialVector,
   );
 }
 
-/// Computes the [k] largest singular values and singular vectors of an `m x n`
-/// real [LinearOperator] [a] using thick-restart Golub-Kahan-Lanczos
+/// Computes the [count] largest singular values and singular vectors of an
+/// `m x n` real [LinearOperator] [a] using thick-restart Golub-Kahan-Lanczos
 /// bidiagonalization (IRLBA).
 ///
 /// Requires only matrix-vector products `a.apply` and `a.applyTranspose`,
@@ -182,25 +183,25 @@ SparseEigenResult eigs(
 ///   [0.0, 0.0, 1.0],
 ///   [0.0, 0.0, 0.0],
 /// ]);
-/// final res = svds(a, k: 2);
+/// final res = truncatedSvd(a, count: 2);
 /// print(res.s); // [3.0, 2.0]
 /// ```
-TruncatedSvdResult svds(
+TruncatedSvdResult truncatedSvd(
   LinearOperator<double> a, {
-  int k = 6,
+  int count = 6,
   int? subspaceSize,
   double tolerance = 1e-10,
   int maxIterations = 300,
-  Vector<double>? v0,
+  Vector<double>? initialVector,
 }) {
   final rows = a.rowCount;
   final cols = a.columnCount;
   final minDim = math.min(rows, cols);
-  if (k < 1 || k > minDim) {
+  if (count < 1 || count > minDim) {
     throw ArgumentError.value(
-      k,
-      'k',
-      'Requested singular value count k must be between 1 and $minDim.',
+      count,
+      'count',
+      'Requested singular value count must be between 1 and $minDim.',
     );
   }
   if (tolerance.isNaN || tolerance <= 0.0) {
@@ -217,22 +218,23 @@ TruncatedSvdResult svds(
       'maxIterations must be >= 1.',
     );
   }
-  if (v0 != null && v0.length != cols) {
+  if (initialVector != null && initialVector.length != cols) {
     throw ArgumentError(
-      'Initial vector v0 length (${v0.length}) must match columnCount $cols.',
+      'Initial vector length (${initialVector.length}) must match columnCount $cols.',
     );
   }
 
-  final workDim = (subspaceSize ?? math.min(minDim, math.max(2 * k + 4, 20)))
-      .clamp(math.min(minDim, math.max(k + 2, 3)), minDim)
-      .toInt();
+  final workDim =
+      (subspaceSize ?? math.min(minDim, math.max(2 * count + 4, 20)))
+          .clamp(math.min(minDim, math.max(count + 2, 3)), minDim)
+          .toInt();
   return _irlba(
     a,
-    k: k,
+    k: count,
     workDim: workDim,
     tolerance: tolerance,
     maxIterations: maxIterations,
-    v0: v0,
+    v0: initialVector,
   );
 }
 

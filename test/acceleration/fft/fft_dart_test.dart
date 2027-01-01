@@ -48,14 +48,16 @@ void main() {
   group('FftDart 2D', () {
     test('fft2 throws on buffer length mismatch', () {
       final b8 = Float64ComplexList(8);
-      check(() => FftDart.fft2(buffer: b8, rows: 3, cols: 3, inverse: false))
+      check(() => FftDart.fft2(buffer: b8, rows: 3, columns: 3, inverse: false))
           .throws<ArgumentError>();
-      check(() => FftDart.fft2(buffer: b8, rows: 4, cols: 4, inverse: false))
+      check(() => FftDart.fft2(buffer: b8, rows: 4, columns: 4, inverse: false))
           .throws<ArgumentError>();
-      check(() => FftDart.fft2(buffer: b8, rows: -2, cols: 4, inverse: false))
-          .throws<ArgumentError>();
-      check(() => FftDart.fft2(buffer: b8, rows: 2, cols: -4, inverse: false))
-          .throws<ArgumentError>();
+      check(
+        () => FftDart.fft2(buffer: b8, rows: -2, columns: 4, inverse: false),
+      ).throws<ArgumentError>();
+      check(
+        () => FftDart.fft2(buffer: b8, rows: 2, columns: -4, inverse: false),
+      ).throws<ArgumentError>();
     });
 
     test('fft2 on arbitrary dimensions computes 2D DFT and inverts', () {
@@ -65,8 +67,8 @@ void main() {
       }
       final orig = Float64List.fromList(b6.data);
 
-      FftDart.fft2(buffer: b6, rows: 2, cols: 3, inverse: false);
-      FftDart.fft2(buffer: b6, rows: 2, cols: 3, inverse: true);
+      FftDart.fft2(buffer: b6, rows: 2, columns: 3, inverse: false);
+      FftDart.fft2(buffer: b6, rows: 2, columns: 3, inverse: true);
 
       for (var i = 0; i < 6; i++) {
         check(b6[i].a).isCloseTo(orig[2 * i], 1e-10);
@@ -76,15 +78,17 @@ void main() {
 
     test('fft2 validates rows=0 length mismatch and allows empty matrix', () {
       final empty = Float64ComplexList(0);
-      FftDart.fft2(buffer: empty, rows: 0, cols: 3, inverse: false);
+      FftDart.fft2(buffer: empty, rows: 0, columns: 3, inverse: false);
       check(empty.length).equals(0);
 
       final nonEmpty = Float64ComplexList(2);
       check(
-        () => FftDart.fft2(buffer: nonEmpty, rows: 0, cols: 3, inverse: false),
+        () =>
+            FftDart.fft2(buffer: nonEmpty, rows: 0, columns: 3, inverse: false),
       ).throws<ArgumentError>();
       check(
-        () => FftDart.fft2(buffer: nonEmpty, rows: 3, cols: 0, inverse: false),
+        () =>
+            FftDart.fft2(buffer: nonEmpty, rows: 3, columns: 0, inverse: false),
       ).throws<ArgumentError>();
     });
 

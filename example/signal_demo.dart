@@ -45,13 +45,13 @@ void main() {
     chirp,
     windowSize: 32,
     hopSize: 16,
-    windowType: WindowType.hann,
+    window: WindowType.hann,
   );
   final reconstructed = istft(
     frames,
     windowSize: 32,
     hopSize: 16,
-    windowType: WindowType.hann,
+    window: WindowType.hann,
     length: chirp.length,
   );
   var stftErr = 0.0;

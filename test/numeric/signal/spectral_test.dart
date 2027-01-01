@@ -179,8 +179,8 @@ void main() {
       final x1 = Float64List.fromList([3.5]);
       for (final type in [2, 3, 4]) {
         for (final ortho in [true, false]) {
-          final fwd = dct(x1, type: type, ortho: ortho);
-          final inv = idct(fwd, type: type, ortho: ortho);
+          final fwd = dct(x1, type: type, orthonormal: ortho);
+          final inv = idct(fwd, type: type, orthonormal: ortho);
           check(inv[0]).isCloseTo(3.5, 1e-12);
         }
       }
@@ -196,11 +196,11 @@ void main() {
           for (final type in [1, 2, 3, 4]) {
             for (final ortho in [true, false]) {
               final expected = _naiveDct(x, type, ortho);
-              final got = dct(x, type: type, ortho: ortho);
+              final got = dct(x, type: type, orthonormal: ortho);
               for (var k = 0; k < n; k++) {
                 check(got[k]).isCloseTo(expected[k], 1e-10);
               }
-              final rec = idct(got, type: type, ortho: ortho);
+              final rec = idct(got, type: type, orthonormal: ortho);
               for (var k = 0; k < n; k++) {
                 check(rec[k]).isCloseTo(x[k], 1e-10);
               }
@@ -225,13 +225,13 @@ void main() {
           sig,
           windowSize: 16,
           hopSize: 8,
-          windowType: WindowType.hann,
+          window: WindowType.hann,
         );
         check(frames.isNotEmpty).isTrue;
         final rec = istft(
           frames,
           hopSize: 8,
-          windowType: WindowType.hann,
+          window: WindowType.hann,
           length: sig.length,
         );
         check(rec.length).equals(sig.length);
@@ -244,14 +244,14 @@ void main() {
           sig,
           windowSize: 16,
           hopSize: 16,
-          windowType: WindowType.rectangular,
+          window: WindowType.rectangular,
           center: false,
         );
         final rectRec = istft(
           rectFrames,
           windowSize: 16,
           hopSize: 16,
-          windowType: WindowType.rectangular,
+          window: WindowType.rectangular,
           center: false,
         );
         for (var i = 0; i < sig.length; i++) {
@@ -334,8 +334,8 @@ void main() {
         sampleRate: fs,
         segmentLength: sig.length,
         overlap: 0,
-        windowType: WindowType.rectangular,
-        detrendMean: false,
+        window: WindowType.rectangular,
+        detrend: false,
       );
       final spec = rfft(sig);
       for (var k = 0; k < psd.power.length; k++) {

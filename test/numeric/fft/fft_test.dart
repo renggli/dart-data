@@ -13,7 +13,7 @@ void main() {
       check(empty).isEmpty;
 
       final empty2 = <Complex>[];
-      fft2(empty2, rows: 0, cols: 0);
+      fft2(empty2, rows: 0, columns: 0);
       check(empty2).isEmpty;
     });
 
@@ -77,11 +77,11 @@ void main() {
       ];
       final orig = List.of(image);
 
-      fft2(image, rows: 2, cols: 2);
+      fft2(image, rows: 2, columns: 2);
       // DC component is sum of all elements = 1 + 2 + 3 + 4 = 10
       check(image[0].a).isCloseTo(10.0, 1e-9);
 
-      fft2(image, rows: 2, cols: 2, inverse: true);
+      fft2(image, rows: 2, columns: 2, inverse: true);
       for (var i = 0; i < 4; i++) {
         check(image[i].a).isCloseTo(orig[i].a, 1e-6);
         check(image[i].b).isCloseTo(orig[i].b, 1e-6);
@@ -97,10 +97,10 @@ void main() {
       ]);
       final orig = List<Complex>.from(image);
 
-      fft2(image, rows: 2, cols: 2);
+      fft2(image, rows: 2, columns: 2);
       check(image[0].a).isCloseTo(10.0, 1e-9);
 
-      fft2(image, rows: 2, cols: 2, inverse: true);
+      fft2(image, rows: 2, columns: 2, inverse: true);
       for (var i = 0; i < 4; i++) {
         check(image[i].a).isCloseTo(orig[i].a, 1e-6);
         check(image[i].b).isCloseTo(0.0, 1e-6);
@@ -195,12 +195,12 @@ void main() {
 
     test('fft2 validation errors for negative dimensions, non-power-of-two, and mismatched length', () {
       final buf = Float64ComplexList(4);
-      check(() => fft2(buf, rows: -1, cols: 2)).throws<ArgumentError>();
-      check(() => fft2(buf, rows: 2, cols: -1)).throws<ArgumentError>();
-      check(() => fft2(buf, rows: 0, cols: 2)).throws<ArgumentError>();
-      check(() => fft2(buf, rows: 3, cols: 2)).throws<ArgumentError>();
-      check(() => fft2(buf, rows: 2, cols: 3)).throws<ArgumentError>();
-      check(() => fft2(buf, rows: 2, cols: 4)).throws<ArgumentError>();
+      check(() => fft2(buf, rows: -1, columns: 2)).throws<ArgumentError>();
+      check(() => fft2(buf, rows: 2, columns: -1)).throws<ArgumentError>();
+      check(() => fft2(buf, rows: 0, columns: 2)).throws<ArgumentError>();
+      check(() => fft2(buf, rows: 3, columns: 2)).throws<ArgumentError>();
+      check(() => fft2(buf, rows: 2, columns: 3)).throws<ArgumentError>();
+      check(() => fft2(buf, rows: 2, columns: 4)).throws<ArgumentError>();
     });
   });
 }

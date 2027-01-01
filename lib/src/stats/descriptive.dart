@@ -234,17 +234,18 @@ double kendallCorrelation(Iterable<num> x, Iterable<num> y) =>
 
 /// Computes the covariance matrix of [data].
 ///
-/// If [rowVar] is false (default), columns represent variables and rows
-/// represent observations. If [rowVar] is true, rows represent variables and
+/// If [rowVariables] is false (default), columns represent variables and rows
+/// represent observations. If [rowVariables] is true, rows represent variables and
 /// columns represent observations. If [population] is true, normalizes by `n`
 /// instead of `n - 1`.
 ///
 /// Uses [Matrix.symmetricRankKUpdate] BLAS acceleration for `Xc^T * Xc`.
 Matrix<double> covarianceMatrix(
   Matrix<num> data, {
-  bool rowVar = false,
+  bool rowVariables = false,
   bool population = false,
-}) => _covarianceMatrix(data, rowVar: rowVar, population: population);
+}) =>
+    _covarianceMatrix(data, rowVariables: rowVariables, population: population);
 
 /// Computes the Pearson correlation matrix of [data].
 ///
@@ -252,20 +253,20 @@ Matrix<double> covarianceMatrix(
 /// [double.nan] for constant or non-finite variables.
 Matrix<double> pearsonCorrelationMatrix(
   Matrix<num> data, {
-  bool rowVar = false,
-}) => _pearsonCorrelationMatrix(data, rowVar: rowVar);
+  bool rowVariables = false,
+}) => _pearsonCorrelationMatrix(data, rowVariables: rowVariables);
 
 /// Computes the Spearman rank correlation matrix of [data].
 Matrix<double> spearmanCorrelationMatrix(
   Matrix<num> data, {
-  bool rowVar = false,
-}) => _spearmanCorrelationMatrix(data, rowVar: rowVar);
+  bool rowVariables = false,
+}) => _spearmanCorrelationMatrix(data, rowVariables: rowVariables);
 
 /// Computes the Kendall rank correlation matrix (`tau-b`) of [data].
 Matrix<double> kendallCorrelationMatrix(
   Matrix<num> data, {
-  bool rowVar = false,
-}) => _kendallCorrelationMatrix(data, rowVar: rowVar);
+  bool rowVariables = false,
+}) => _kendallCorrelationMatrix(data, rowVariables: rowVariables);
 
 /// Returns the weighted mean of [values] weighted by non-negative finite
 /// [weights].
@@ -593,7 +594,7 @@ extension DescriptiveTensorNumExtension on Tensor<num> {
 
   /// Computes the covariance matrix of a rank-2 tensor.
   Matrix<double> covarianceMatrix({
-    bool rowVar = false,
+    bool rowVariables = false,
     bool population = false,
   }) {
     if (this.rank != 2) {
@@ -601,33 +602,33 @@ extension DescriptiveTensorNumExtension on Tensor<num> {
     }
     return _covarianceMatrix(
       Matrix(this),
-      rowVar: rowVar,
+      rowVariables: rowVariables,
       population: population,
     );
   }
 
   /// Computes the Pearson correlation matrix of a rank-2 tensor.
-  Matrix<double> pearsonCorrelationMatrix({bool rowVar = false}) {
+  Matrix<double> pearsonCorrelationMatrix({bool rowVariables = false}) {
     if (this.rank != 2) {
       throw ArgumentError.value(this.rank, 'rank', 'Expected rank-2 tensor');
     }
-    return _pearsonCorrelationMatrix(Matrix(this), rowVar: rowVar);
+    return _pearsonCorrelationMatrix(Matrix(this), rowVariables: rowVariables);
   }
 
   /// Computes the Spearman rank correlation matrix of a rank-2 tensor.
-  Matrix<double> spearmanCorrelationMatrix({bool rowVar = false}) {
+  Matrix<double> spearmanCorrelationMatrix({bool rowVariables = false}) {
     if (this.rank != 2) {
       throw ArgumentError.value(this.rank, 'rank', 'Expected rank-2 tensor');
     }
-    return _spearmanCorrelationMatrix(Matrix(this), rowVar: rowVar);
+    return _spearmanCorrelationMatrix(Matrix(this), rowVariables: rowVariables);
   }
 
   /// Computes Kendall's rank correlation matrix of a rank-2 tensor.
-  Matrix<double> kendallCorrelationMatrix({bool rowVar = false}) {
+  Matrix<double> kendallCorrelationMatrix({bool rowVariables = false}) {
     if (this.rank != 2) {
       throw ArgumentError.value(this.rank, 'rank', 'Expected rank-2 tensor');
     }
-    return _kendallCorrelationMatrix(Matrix(this), rowVar: rowVar);
+    return _kendallCorrelationMatrix(Matrix(this), rowVariables: rowVariables);
   }
 }
 
@@ -677,21 +678,24 @@ extension DescriptiveMatrixNumExtension on Matrix<num> {
 
   /// Computes the covariance matrix.
   Matrix<double> covarianceMatrix({
-    bool rowVar = false,
+    bool rowVariables = false,
     bool population = false,
-  }) => tensor.covarianceMatrix(rowVar: rowVar, population: population);
+  }) => tensor.covarianceMatrix(
+    rowVariables: rowVariables,
+    population: population,
+  );
 
   /// Computes the Pearson correlation matrix.
-  Matrix<double> pearsonCorrelationMatrix({bool rowVar = false}) =>
-      tensor.pearsonCorrelationMatrix(rowVar: rowVar);
+  Matrix<double> pearsonCorrelationMatrix({bool rowVariables = false}) =>
+      tensor.pearsonCorrelationMatrix(rowVariables: rowVariables);
 
   /// Computes the Spearman rank correlation matrix.
-  Matrix<double> spearmanCorrelationMatrix({bool rowVar = false}) =>
-      tensor.spearmanCorrelationMatrix(rowVar: rowVar);
+  Matrix<double> spearmanCorrelationMatrix({bool rowVariables = false}) =>
+      tensor.spearmanCorrelationMatrix(rowVariables: rowVariables);
 
   /// Computes Kendall's rank correlation matrix.
-  Matrix<double> kendallCorrelationMatrix({bool rowVar = false}) =>
-      tensor.kendallCorrelationMatrix(rowVar: rowVar);
+  Matrix<double> kendallCorrelationMatrix({bool rowVariables = false}) =>
+      tensor.kendallCorrelationMatrix(rowVariables: rowVariables);
 }
 
 double _mean(Iterable<num> values) {
@@ -1113,13 +1117,13 @@ double _countInversions(List<double> values, List<double> aux, int lo, int hi) {
 
 Matrix<double> _covarianceMatrix(
   Matrix<num> matrix, {
-  bool rowVar = false,
+  bool rowVariables = false,
   bool population = false,
 }) {
   final numRows = matrix.rowCount;
   final numCols = matrix.columnCount;
-  final nSamples = rowVar ? numCols : numRows;
-  final nFeatures = rowVar ? numRows : numCols;
+  final nSamples = rowVariables ? numCols : numRows;
+  final nFeatures = rowVariables ? numRows : numCols;
 
   if (nFeatures < 1) {
     throw ArgumentError('At least 1 variable required for covariance matrix');
@@ -1141,13 +1145,13 @@ Matrix<double> _covarianceMatrix(
   for (var j = 0; j < nFeatures; j++) {
     var sum = 0.0;
     for (var i = 0; i < nSamples; i++) {
-      sum += rowVar
+      sum += rowVariables
           ? matrix.getUnchecked(j, i).toDouble()
           : matrix.getUnchecked(i, j).toDouble();
     }
     final meanVal = sum / nSamples;
     for (var i = 0; i < nSamples; i++) {
-      final val = rowVar
+      final val = rowVariables
           ? matrix.getUnchecked(j, i).toDouble()
           : matrix.getUnchecked(i, j).toDouble();
       xc.setUnchecked(i, j, val - meanVal);
@@ -1160,9 +1164,9 @@ Matrix<double> _covarianceMatrix(
 
 Matrix<double> _pearsonCorrelationMatrix(
   Matrix<num> matrix, {
-  bool rowVar = false,
+  bool rowVariables = false,
 }) {
-  final cov = _covarianceMatrix(matrix, rowVar: rowVar);
+  final cov = _covarianceMatrix(matrix, rowVariables: rowVariables);
   final dim = cov.rowCount;
   final std = List<double>.generate(dim, (i) {
     final v = cov.getUnchecked(i, i);
@@ -1185,12 +1189,12 @@ Matrix<double> _pearsonCorrelationMatrix(
 
 Matrix<double> _spearmanCorrelationMatrix(
   Matrix<num> matrix, {
-  bool rowVar = false,
+  bool rowVariables = false,
 }) {
   final numRows = matrix.rowCount;
   final numCols = matrix.columnCount;
-  final nSamples = rowVar ? numCols : numRows;
-  final nFeatures = rowVar ? numRows : numCols;
+  final nSamples = rowVariables ? numCols : numRows;
+  final nFeatures = rowVariables ? numRows : numCols;
 
   if (nFeatures < 1 || nSamples < 2) {
     throw ArgumentError(
@@ -1208,7 +1212,7 @@ Matrix<double> _spearmanCorrelationMatrix(
   for (var j = 0; j < nFeatures; j++) {
     final colValues = List<double>.generate(
       nSamples,
-      (i) => rowVar
+      (i) => rowVariables
           ? matrix.getUnchecked(j, i).toDouble()
           : matrix.getUnchecked(i, j).toDouble(),
     );
@@ -1218,17 +1222,17 @@ Matrix<double> _spearmanCorrelationMatrix(
     }
   }
 
-  return _pearsonCorrelationMatrix(ranked, rowVar: false);
+  return _pearsonCorrelationMatrix(ranked, rowVariables: false);
 }
 
 Matrix<double> _kendallCorrelationMatrix(
   Matrix<num> matrix, {
-  bool rowVar = false,
+  bool rowVariables = false,
 }) {
   final numRows = matrix.rowCount;
   final numCols = matrix.columnCount;
-  final nSamples = rowVar ? numCols : numRows;
-  final nFeatures = rowVar ? numRows : numCols;
+  final nSamples = rowVariables ? numCols : numRows;
+  final nFeatures = rowVariables ? numRows : numCols;
 
   if (nFeatures < 1 || nSamples < 2) {
     throw ArgumentError(
@@ -1240,7 +1244,7 @@ Matrix<double> _kendallCorrelationMatrix(
     nFeatures,
     (j) => List<double>.generate(
       nSamples,
-      (i) => rowVar
+      (i) => rowVariables
           ? matrix.getUnchecked(j, i).toDouble()
           : matrix.getUnchecked(i, j).toDouble(),
     ),

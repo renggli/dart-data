@@ -52,7 +52,7 @@
 ///   ([IterativeMethod.conjugateGradient], [IterativeMethod.gmres],
 ///   [IterativeMethod.biCgStab], [IterativeMethod.minres], and
 ///   [IterativeMethod.lsqr]) with optional preconditioning and damping.
-/// - [eigs] and [svds]: Matrix-free partial eigensolver (thick-restart Lanczos
+/// - [sparseEigen] and [truncatedSvd]: Matrix-free partial eigensolver (thick-restart Lanczos
 ///   and Implicitly Restarted Arnoldi) and truncated SVD (IRLBA) over arbitrary
 ///   [LinearOperator]s.
 /// - [solveTridiagonal]: Fast `O(n)` Thomas algorithm for tridiagonal

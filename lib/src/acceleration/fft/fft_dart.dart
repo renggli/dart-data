@@ -175,32 +175,36 @@ abstract final class FftDart {
   }
 
   /// Computes the 2D discrete Fourier transform in-place on a flat row-major
-  /// [buffer] of dimensions [rows] x [cols].
+  /// [buffer] of dimensions [rows] x [columns].
   static void fft2({
     required Float64ComplexList buffer,
     required int rows,
-    required int cols,
+    required int columns,
     required bool inverse,
   }) {
     if (rows < 0) {
       throw ArgumentError.value(rows, 'rows', 'Rows must be non-negative');
     }
-    if (cols < 0) {
-      throw ArgumentError.value(cols, 'cols', 'Cols must be non-negative');
+    if (columns < 0) {
+      throw ArgumentError.value(
+        columns,
+        'columns',
+        'Columns must be non-negative',
+      );
     }
-    if (buffer.length != rows * cols) {
+    if (buffer.length != rows * columns) {
       throw ArgumentError.value(
         buffer.length,
         'buffer.length',
-        'Buffer length must equal rows * cols ($rows * $cols = ${rows * cols})',
+        'Buffer length must equal rows * columns ($rows * $columns = ${rows * columns})',
       );
     }
-    if (rows == 0 || cols == 0) return;
-    if ((rows & (rows - 1)) == 0 && (cols & (cols - 1)) == 0) {
+    if (rows == 0 || columns == 0) return;
+    if ((rows & (rows - 1)) == 0 && (columns & (columns - 1)) == 0) {
       fft2Interleaved(
         data: buffer.data,
         rows: rows,
-        cols: cols,
+        cols: columns,
         inverse: inverse,
       );
       return;
@@ -209,7 +213,7 @@ abstract final class FftDart {
     fft2Separable(
       buffer: buffer,
       rows: rows,
-      cols: cols,
+      cols: columns,
       inverse: inverse,
       innerFft: fft,
     );

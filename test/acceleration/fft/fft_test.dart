@@ -52,8 +52,8 @@ void main() {
       }
       final orig = Float64List.fromList(buffer.data);
 
-      Fft.fft2(buffer: buffer, rows: 4, cols: 4);
-      Fft.fft2(buffer: buffer, rows: 4, cols: 4, inverse: true);
+      Fft.fft2(buffer: buffer, rows: 4, columns: 4);
+      Fft.fft2(buffer: buffer, rows: 4, columns: 4, inverse: true);
 
       for (var i = 0; i < 16; i++) {
         check(buffer[i].a).isCloseTo(orig[2 * i], 1e-10);
@@ -71,8 +71,8 @@ void main() {
         }
         final orig = Float64List.fromList(buffer.data);
 
-        Fft.fft2(buffer: buffer, rows: rows, cols: cols);
-        Fft.fft2(buffer: buffer, rows: rows, cols: cols, inverse: true);
+        Fft.fft2(buffer: buffer, rows: rows, columns: cols);
+        Fft.fft2(buffer: buffer, rows: rows, columns: cols, inverse: true);
 
         for (var i = 0; i < rows * cols; i++) {
           check(buffer[i].a).isCloseTo(orig[2 * i], 1e-10);
@@ -119,8 +119,8 @@ void main() {
         final buffer2d = Float64ComplexList.fromData(oddSlice2d);
         final orig2d = Float64List.fromList(oddSlice2d);
 
-        Fft.fft2(buffer: buffer2d, rows: n, cols: n);
-        Fft.fft2(buffer: buffer2d, rows: n, cols: n, inverse: true);
+        Fft.fft2(buffer: buffer2d, rows: n, columns: n);
+        Fft.fft2(buffer: buffer2d, rows: n, columns: n, inverse: true);
 
         for (var i = 0; i < total; i++) {
           check(buffer2d[i].a).isCloseTo(orig2d[2 * i], 1e-10);
@@ -129,13 +129,13 @@ void main() {
       }
 
       // Fft.fft2 buffer length mismatch and negative dimensions throw ArgumentError
-      check(() => Fft.fft2(buffer: Float64ComplexList(3), rows: 2, cols: 2))
+      check(() => Fft.fft2(buffer: Float64ComplexList(3), rows: 2, columns: 2))
           .throws<ArgumentError>();
-      check(() => Fft.fft2(buffer: Float64ComplexList(4), rows: 0, cols: 4))
+      check(() => Fft.fft2(buffer: Float64ComplexList(4), rows: 0, columns: 4))
           .throws<ArgumentError>();
-      check(() => Fft.fft2(buffer: Float64ComplexList(4), rows: -2, cols: 2))
+      check(() => Fft.fft2(buffer: Float64ComplexList(4), rows: -2, columns: 2))
           .throws<ArgumentError>();
-      check(() => Fft.fft2(buffer: Float64ComplexList(4), rows: 2, cols: -2))
+      check(() => Fft.fft2(buffer: Float64ComplexList(4), rows: 2, columns: -2))
           .throws<ArgumentError>();
 
       // Fft.nextPowerOf2 forwards cleanly
@@ -171,8 +171,8 @@ void main() {
         }
         final orig2d = Float64List.fromList(buffer2d.data);
 
-        Fft.fft2(buffer: buffer2d, rows: rows, cols: cols);
-        Fft.fft2(buffer: buffer2d, rows: rows, cols: cols, inverse: true);
+        Fft.fft2(buffer: buffer2d, rows: rows, columns: cols);
+        Fft.fft2(buffer: buffer2d, rows: rows, columns: cols, inverse: true);
 
         for (var i = 0; i < rows * cols; i++) {
           check(buffer2d[i].a).isCloseTo(orig2d[2 * i], 1e-9);
@@ -204,8 +204,8 @@ void main() {
         buf2d[i] = Complex((i % 7).toDouble(), ((i * 3) % 5).toDouble());
       }
       final orig2d = Float64List.fromList(buf2d.data);
-      Fft.fft2(buffer: buf2d, rows: rows, cols: bigN);
-      Fft.fft2(buffer: buf2d, rows: rows, cols: bigN, inverse: true);
+      Fft.fft2(buffer: buf2d, rows: rows, columns: bigN);
+      Fft.fft2(buffer: buf2d, rows: rows, columns: bigN, inverse: true);
       for (var i = 0; i < rows * bigN; i += 521) {
         check(buf2d[i].a).isCloseTo(orig2d[2 * i], 1e-8);
         check(buf2d[i].b).isCloseTo(orig2d[2 * i + 1], 1e-8);
@@ -218,8 +218,8 @@ void main() {
         buf2dTall[i] = Complex(((i * 5) % 9).toDouble(), (i % 4).toDouble());
       }
       final orig2dTall = Float64List.fromList(buf2dTall.data);
-      Fft.fft2(buffer: buf2dTall, rows: bigN, cols: cols);
-      Fft.fft2(buffer: buf2dTall, rows: bigN, cols: cols, inverse: true);
+      Fft.fft2(buffer: buf2dTall, rows: bigN, columns: cols);
+      Fft.fft2(buffer: buf2dTall, rows: bigN, columns: cols, inverse: true);
       for (var i = 0; i < bigN * cols; i += 521) {
         check(buf2dTall[i].a).isCloseTo(orig2dTall[2 * i], 1e-8);
         check(buf2dTall[i].b).isCloseTo(orig2dTall[2 * i + 1], 1e-8);

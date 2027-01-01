@@ -391,34 +391,36 @@ final class DataFrame {
 
   /// Unpivots this [DataFrame] from wide to long format.
   ///
-  /// [idVars] specifies columns to use as identifier variables.
-  /// [valueVars] specifies columns to unpivot. If omitted, all columns not in
-  /// [idVars] are used.
-  /// [varName] is the name of the column storing the unpivoted variable names (default: `'variable'`).
-  /// [valueName] is the name of the column storing the values (default: `'value'`).
+  /// [idColumns] specifies columns to use as identifier variables.
+  /// [valueColumns] specifies columns to unpivot. If omitted, all columns not
+  /// in [idColumns] are used.
+  /// [variableName] is the name of the column storing the unpivoted variable
+  /// names (default: `'variable'`).
+  /// [valueName] is the name of the column storing the values (default:
+  /// `'value'`).
   DataFrame melt({
-    required List<String> idVars,
-    List<String>? valueVars,
-    String varName = 'variable',
+    required List<String> idColumns,
+    List<String>? valueColumns,
+    String variableName = 'variable',
     String valueName = 'value',
   }) {
     final seenIds = <String>{};
-    for (final id in idVars) {
+    for (final id in idColumns) {
       if (!_columnIndex.containsKey(id)) {
         throw ArgumentError('Identifier column "$id" not found in DataFrame.');
       }
       if (!seenIds.add(id)) {
-        throw ArgumentError('Duplicate identifier column "$id" in idVars.');
+        throw ArgumentError('Duplicate identifier column "$id" in idColumns.');
       }
     }
-    if (varName == valueName) {
+    if (variableName == valueName) {
       throw ArgumentError(
-        'varName and valueName must be distinct (both were "$varName").',
+        'variableName and valueName must be distinct (both were "$variableName").',
       );
     }
-    if (seenIds.contains(varName)) {
+    if (seenIds.contains(variableName)) {
       throw ArgumentError(
-        'varName "$varName" conflicts with an identifier column.',
+        'variableName "$variableName" conflicts with an identifier column.',
       );
     }
     if (seenIds.contains(valueName)) {
@@ -426,21 +428,21 @@ final class DataFrame {
         'valueName "$valueName" conflicts with an identifier column.',
       );
     }
-    final effectiveValueVars =
-        valueVars ??
+    final effectiveValueColumns =
+        valueColumns ??
         _columns
             .map((c) => c.name)
             .where((name) => !seenIds.contains(name))
             .toList();
 
-    for (final val in effectiveValueVars) {
+    for (final val in effectiveValueColumns) {
       if (!_columnIndex.containsKey(val)) {
         throw ArgumentError('Value column "$val" not found in DataFrame.');
       }
     }
 
-    final idCols = idVars.map(column).toList();
-    final valCols = effectiveValueVars.map(column).toList();
+    final idCols = idColumns.map(column).toList();
+    final valCols = effectiveValueColumns.map(column).toList();
     final numValCols = valCols.length;
     final totalRows = rowCount * numValCols;
 
@@ -456,7 +458,7 @@ final class DataFrame {
       final newCols = <Series<Object?>>[
         for (final idCol in idCols)
           Series.fromList(idCol.name, const [], type: idCol.type),
-        Series<String>.fromList(varName, const []),
+        Series<String>.fromList(variableName, const []),
         Series.fromList(valueName, const [], type: valueDataType),
       ];
       return DataFrame(newCols);
@@ -484,7 +486,7 @@ final class DataFrame {
     final newCols = <Series<Object?>>[
       for (var i = 0; i < idCols.length; i++)
         Series.fromList(idCols[i].name, newIdData[i], type: idCols[i].type),
-      Series<String>.fromList(varName, newVarData),
+      Series<String>.fromList(variableName, newVarData),
       Series.fromList(valueName, newValData, type: valueDataType),
     ];
     return DataFrame(newCols);

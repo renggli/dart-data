@@ -185,6 +185,13 @@ Float64List window(
   int length, {
   bool periodic = true,
   double beta = 14.0,
+}) => _buildWindow(type, length, periodic: periodic, beta: beta);
+
+Float64List _buildWindow(
+  WindowType type,
+  int length, {
+  bool periodic = true,
+  double beta = 14.0,
 }) {
   if (length < 0) {
     throw ArgumentError.value(length, 'length', 'Length must be non-negative');
@@ -237,13 +244,13 @@ Float64List window(
 /// Computes the Discrete Cosine Transform (DCT) of real sequence [x].
 ///
 /// Supports DCT types `1`, `2` (default, standard orthonormal DCT-II), `3`, and
-/// `4` in `O(n log n)` time via [acc.Fft.fft]. When [ortho] is `true`
+/// `4` in `O(n log n)` time via [acc.Fft.fft]. When [orthonormal] is `true`
 /// (default), applies orthogonal scaling so [idct] with identical parameters is
 /// the exact matrix transpose/inverse.
 ///
 /// Throws [ArgumentError] if [type] is not in `{1, 2, 3, 4}`, or if `type == 1`
 /// with fewer than 2 samples.
-Float64List dct(Float64List x, {int type = 2, bool ortho = true}) {
+Float64List dct(Float64List x, {int type = 2, bool orthonormal = true}) {
   if (type < 1 || type > 4) {
     throw ArgumentError.value(type, 'type', 'DCT type must be 1, 2, 3, or 4');
   }
@@ -254,20 +261,20 @@ Float64List dct(Float64List x, {int type = 2, bool ortho = true}) {
       throw ArgumentError('DCT type 1 requires input length >= 2, got $n.');
     }
     if (type == 2 || type == 3) {
-      return Float64List.fromList([if (ortho) x[0] else 2.0 * x[0]]);
+      return Float64List.fromList([if (orthonormal) x[0] else 2.0 * x[0]]);
     }
-    return Float64List.fromList([if (ortho) x[0] else math.sqrt2 * x[0]]);
+    return Float64List.fromList([if (orthonormal) x[0] else math.sqrt2 * x[0]]);
   }
 
   switch (type) {
     case 1:
-      return _dct1(x, ortho: ortho);
+      return _dct1(x, ortho: orthonormal);
     case 2:
-      return _dct2(x, ortho: ortho);
+      return _dct2(x, ortho: orthonormal);
     case 3:
-      return _dct3(x, ortho: ortho);
+      return _dct3(x, ortho: orthonormal);
     case 4:
-      return _dct4(x, ortho: ortho);
+      return _dct4(x, ortho: orthonormal);
     default:
       throw ArgumentError.value(
         type,
@@ -280,8 +287,8 @@ Float64List dct(Float64List x, {int type = 2, bool ortho = true}) {
 /// Computes the Inverse Discrete Cosine Transform (IDCT) of real sequence [x].
 ///
 /// Matches the convention and normalization of [dct] for [type] in `{1, 2, 3, 4}`
-/// and [ortho].
-Float64List idct(Float64List x, {int type = 2, bool ortho = true}) {
+/// and [orthonormal].
+Float64List idct(Float64List x, {int type = 2, bool orthonormal = true}) {
   if (type < 1 || type > 4) {
     throw ArgumentError.value(type, 'type', 'IDCT type must be 1, 2, 3, or 4');
   }
@@ -292,15 +299,15 @@ Float64List idct(Float64List x, {int type = 2, bool ortho = true}) {
       throw ArgumentError('IDCT type 1 requires input length >= 2, got $n.');
     }
     if (type == 2 || type == 3) {
-      return Float64List.fromList([if (ortho) x[0] else 0.5 * x[0]]);
+      return Float64List.fromList([if (orthonormal) x[0] else 0.5 * x[0]]);
     }
-    return Float64List.fromList([if (ortho) x[0] else x[0] / math.sqrt2]);
+    return Float64List.fromList([if (orthonormal) x[0] else x[0] / math.sqrt2]);
   }
 
   switch (type) {
     case 1:
-      final res = _dct1(x, ortho: ortho);
-      if (!ortho) {
+      final res = _dct1(x, ortho: orthonormal);
+      if (!orthonormal) {
         final scale = 0.5 / (n - 1);
         for (var i = 0; i < n; i++) {
           res[i] *= scale;
@@ -308,8 +315,8 @@ Float64List idct(Float64List x, {int type = 2, bool ortho = true}) {
       }
       return res;
     case 2:
-      final res = _dct3(x, ortho: ortho);
-      if (!ortho) {
+      final res = _dct3(x, ortho: orthonormal);
+      if (!orthonormal) {
         final scale = 0.5 / n;
         for (var i = 0; i < n; i++) {
           res[i] *= scale;
@@ -317,8 +324,8 @@ Float64List idct(Float64List x, {int type = 2, bool ortho = true}) {
       }
       return res;
     case 3:
-      final res = _dct2(x, ortho: ortho);
-      if (!ortho) {
+      final res = _dct2(x, ortho: orthonormal);
+      if (!orthonormal) {
         final scale = 0.5 / n;
         for (var i = 0; i < n; i++) {
           res[i] *= scale;
@@ -326,8 +333,8 @@ Float64List idct(Float64List x, {int type = 2, bool ortho = true}) {
       }
       return res;
     case 4:
-      final res = _dct4(x, ortho: ortho);
-      if (!ortho) {
+      final res = _dct4(x, ortho: orthonormal);
+      if (!orthonormal) {
         final scale = 0.5 / n;
         for (var i = 0; i < n; i++) {
           res[i] *= scale;
@@ -346,7 +353,7 @@ Float64List idct(Float64List x, {int type = 2, bool ortho = true}) {
 /// Computes the Short-Time Fourier Transform (STFT) of a real [signal].
 ///
 /// Splits [signal] into overlapping frames of length [windowSize] spaced by
-/// [hopSize] samples, multiplies each frame by a periodic [windowType] window
+/// [hopSize] samples, multiplies each frame by a periodic [window] window
 /// (using [beta] for [WindowType.kaiser]), and computes its one-sided real FFT
 /// via [rfft]. When [center] is `true` (default), zero-pads `windowSize ~/ 2`
 /// samples on each side so frame `t` is centered at sample `t * hopSize`.
@@ -354,7 +361,7 @@ List<Float64ComplexList> stft(
   Float64List signal, {
   int windowSize = 256,
   int hopSize = 128,
-  WindowType windowType = WindowType.hann,
+  WindowType window = WindowType.hann,
   bool center = true,
   double beta = 14.0,
 }) {
@@ -368,7 +375,7 @@ List<Float64ComplexList> stft(
   if (hopSize <= 0) {
     throw ArgumentError.value(hopSize, 'hopSize', 'Hop size must be positive');
   }
-  final win = window(windowType, windowSize, periodic: true, beta: beta);
+  final win = _buildWindow(window, windowSize, periodic: true, beta: beta);
   final pad = center ? windowSize ~/ 2 : 0;
   final paddedLen = signal.length + 2 * pad;
   final padded = pad == 0
@@ -394,13 +401,13 @@ List<Float64ComplexList> stft(
 /// via overlap-add synthesis.
 ///
 /// Uses the specified [windowSize] (inferred as `2 * (bins - 1)` when omitted),
-/// [hopSize], [windowType], and [center] trimming matching [stft]. If [length]
+/// [hopSize], [window], and [center] trimming matching [stft]. If [length]
 /// is provided, slices or zero-pads the reconstructed signal to exact [length].
 Float64List istft(
   List<Float64ComplexList> frames, {
   int? windowSize,
   int hopSize = 128,
-  WindowType windowType = WindowType.hann,
+  WindowType window = WindowType.hann,
   bool center = true,
   int? length,
   double beta = 14.0,
@@ -439,7 +446,7 @@ Float64List istft(
     }
   }
 
-  final win = window(windowType, winSize, periodic: true, beta: beta);
+  final win = _buildWindow(window, winSize, periodic: true, beta: beta);
   final fullLen = winSize + (frames.length - 1) * hopSize;
   final out = Float64List(fullLen);
   final weightSum = Float64List(fullLen);
@@ -481,7 +488,7 @@ typedef PowerSpectrum = ({Float64List frequencies, Float64List power});
 ///
 /// Splits [signal] into overlapping segments of length [segmentLength]
 /// (default `min(256, signal.length)`), optionally removes each segment mean
-/// when [detrendMean] is `true`, multiplies by a periodic [windowType] window,
+/// when [detrend] is `true`, multiplies by a periodic [window] window,
 /// and averages the squared [rfft] magnitudes normalized by
 /// `sampleRate * sum(w[i]^2)`.
 ///
@@ -495,8 +502,8 @@ PowerSpectrum welchPsd(
   double sampleRate = 1.0,
   int? segmentLength,
   int? overlap,
-  WindowType windowType = WindowType.hann,
-  bool detrendMean = true,
+  WindowType window = WindowType.hann,
+  bool detrend = true,
   double beta = 14.0,
 }) {
   if (signal.isEmpty) {
@@ -530,7 +537,7 @@ PowerSpectrum welchPsd(
     );
   }
 
-  final win = window(windowType, nperseg, periodic: true, beta: beta);
+  final win = _buildWindow(window, nperseg, periodic: true, beta: beta);
   var winEnergy = 0.0;
   for (var i = 0; i < nperseg; i++) {
     winEnergy += win[i] * win[i];
@@ -548,7 +555,7 @@ PowerSpectrum welchPsd(
   for (var s = 0; s < segCount; s++) {
     final start = s * step;
     var mean = 0.0;
-    if (detrendMean) {
+    if (detrend) {
       for (var i = 0; i < nperseg; i++) {
         mean += signal[start + i];
       }

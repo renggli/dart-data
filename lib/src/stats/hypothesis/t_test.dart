@@ -5,28 +5,28 @@ import 'hypothesis_test_result.dart';
 import 'utils.dart';
 
 /// One-sample Student's t-test for the null hypothesis that the population mean
-/// equals [mu0].
+/// equals [mean].
 ///
-/// Computes `t = (x_bar - mu0) / (s / sqrt(n))` and evaluates p-values and
+/// Computes `t = (x_bar - mean) / (s / sqrt(n))` and evaluates p-values and
 /// confidence intervals under `StudentDistribution(n - 1)` in a single Welford
 /// pass.
 ///
-/// Throws [ArgumentError] if [sample] has fewer than 2 elements, [mu0] is not
+/// Throws [ArgumentError] if [sample] has fewer than 2 elements, [mean] is not
 /// finite, or [alpha] is outside `(0, 1)`. Returns `NaN` statistic and p-value
 /// if any observation is non-finite.
 ///
 /// ```dart
-/// final res = oneSampleTTest([10.0, 11.0, 9.5, 10.5, 10.2], mu0: 10.0);
+/// final res = oneSampleTTest([10.0, 11.0, 9.5, 10.5, 10.2], mean: 10.0);
 /// ```
 HypothesisTestResult oneSampleTTest(
   Iterable<num> sample, {
-  double mu0 = 0.0,
+  double mean = 0.0,
   AlternativeHypothesis alternative = AlternativeHypothesis.twoSided,
   double alpha = 0.05,
 }) {
   validateAlpha(alpha);
-  if (!mu0.isFinite) {
-    throw ArgumentError.value(mu0, 'mu0', 'Hypothesized mean must be finite');
+  if (!mean.isFinite) {
+    throw ArgumentError.value(mean, 'mean', 'Hypothesized mean must be finite');
   }
   final stats = _welfordPass(sample);
   if (stats.count < 2) {
@@ -48,7 +48,7 @@ HypothesisTestResult oneSampleTTest(
   return _buildTResult(
     testName: 'One-Sample t-test',
     estimate: stats.mean,
-    diff: stats.mean - mu0,
+    diff: stats.mean - mean,
     se: se,
     dof: dof,
     alpha: alpha,
@@ -57,15 +57,15 @@ HypothesisTestResult oneSampleTTest(
 }
 
 /// Two-sample independent t-test for difference in means between [sample1] and
-/// [sample2] against hypothesized difference [mu0] (`H0: mu1 - mu2 = mu0`).
+/// [sample2] against hypothesized [difference] (`H0: mu1 - mu2 = difference`).
 ///
 /// If [equalVariance] is `true`, uses pooled-variance Student's t-test. If
 /// `false` (default), uses Welch's t-test with Satterthwaite degrees of
 /// freedom.
 ///
-/// Throws [ArgumentError] if either sample has fewer than 2 observations, [mu0]
-/// is not finite, or [alpha] is outside `(0, 1)`. Returns `NaN` statistic and
-/// p-value if any observation is non-finite.
+/// Throws [ArgumentError] if either sample has fewer than 2 observations,
+/// [difference] is not finite, or [alpha] is outside `(0, 1)`. Returns `NaN`
+/// statistic and p-value if any observation is non-finite.
 ///
 /// ```dart
 /// final res = twoSampleTTest([1.0, 2.0, 3.0], [4.0, 5.0, 6.0]);
@@ -73,16 +73,16 @@ HypothesisTestResult oneSampleTTest(
 HypothesisTestResult twoSampleTTest(
   Iterable<num> sample1,
   Iterable<num> sample2, {
-  double mu0 = 0.0,
+  double difference = 0.0,
   bool equalVariance = false,
   AlternativeHypothesis alternative = AlternativeHypothesis.twoSided,
   double alpha = 0.05,
 }) {
   validateAlpha(alpha);
-  if (!mu0.isFinite) {
+  if (!difference.isFinite) {
     throw ArgumentError.value(
-      mu0,
-      'mu0',
+      difference,
+      'difference',
       'Hypothesized difference must be finite',
     );
   }
@@ -146,7 +146,7 @@ HypothesisTestResult twoSampleTTest(
   return _buildTResult(
     testName: testName,
     estimate: rawDiff,
-    diff: rawDiff - mu0,
+    diff: rawDiff - difference,
     se: se,
     dof: dof,
     alpha: alpha,
@@ -155,22 +155,22 @@ HypothesisTestResult twoSampleTTest(
 }
 
 /// Paired Student's t-test for the mean difference between dependent samples
-/// [sample1] and [sample2] against [mu0] (`H0: mean(x - y) = mu0`).
+/// [sample1] and [sample2] against [difference] (`H0: mean(x - y) = difference`).
 ///
 /// Throws [ArgumentError] if samples differ in length, have fewer than 2 pairs,
-/// [mu0] is not finite, or [alpha] is outside `(0, 1)`.
+/// [difference] is not finite, or [alpha] is outside `(0, 1)`.
 HypothesisTestResult pairedTTest(
   Iterable<num> sample1,
   Iterable<num> sample2, {
-  double mu0 = 0.0,
+  double difference = 0.0,
   AlternativeHypothesis alternative = AlternativeHypothesis.twoSided,
   double alpha = 0.05,
 }) {
   validateAlpha(alpha);
-  if (!mu0.isFinite) {
+  if (!difference.isFinite) {
     throw ArgumentError.value(
-      mu0,
-      'mu0',
+      difference,
+      'difference',
       'Hypothesized mean difference must be finite',
     );
   }
@@ -188,7 +188,7 @@ HypothesisTestResult pairedTTest(
   }
   final res = oneSampleTTest(
     diffs,
-    mu0: mu0,
+    mean: difference,
     alternative: alternative,
     alpha: alpha,
   );

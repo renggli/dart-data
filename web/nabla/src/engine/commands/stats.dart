@@ -221,7 +221,7 @@ final List<Command> statsCommands = [
       final x = valueToDoubleList(args.raw('x')! as CalcValue);
       final rawY = args.raw('y');
       final res = rawY == null
-          ? oneSampleTTest(x, mu0: args.number('mean'))
+          ? oneSampleTTest(x, mean: args.number('mean'))
           : twoSampleTTest(x, valueToDoubleList(rawY as CalcValue));
       return ListValue([
         ExprValue(RealNumber.fromDouble(res.statistic)),
