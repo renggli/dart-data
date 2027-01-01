@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-/// Curated runnable example notebook definition loaded from `examples.json`.
+/// Curated runnable notebook definition loaded from `notebooks/index.json`.
 final class NotebookExample {
   const new({
     required this.id,
@@ -8,6 +8,7 @@ final class NotebookExample {
     required this.title,
     required this.description,
     required this.file,
+    this.presentation = false,
   });
 
   factory fromJson(Map<String, Object?> json) {
@@ -15,9 +16,10 @@ final class NotebookExample {
     return NotebookExample(
       id: id,
       category: json['category'] as String? ?? 'Notebook',
-      title: json['title'] as String? ?? 'Untitled Example',
+      title: json['title'] as String? ?? 'Untitled Notebook',
       description: json['description'] as String? ?? '',
-      file: json['file'] as String? ?? 'examples/$id.md',
+      file: json['file'] as String? ?? 'notebooks/$id.md',
+      presentation: json['presentation'] as bool? ?? false,
     );
   }
 
@@ -26,6 +28,7 @@ final class NotebookExample {
   final String title;
   final String description;
   final String file;
+  final bool presentation;
 
   /// Decodes a JSON array string into a list of [NotebookExample] entries.
   static List<NotebookExample> parseJson(String raw) {

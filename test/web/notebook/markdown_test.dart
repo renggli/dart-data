@@ -205,12 +205,20 @@ diff(sin(x), x)
     });
 
     test(
-      'renders all curated example MathML without fallback and evaluates all code blocks',
+      'renders all curated notebook MathML without fallback and evaluates all code blocks',
       testOn: 'vm',
       () {
-        final rawJson = File('web/notebook/examples.json').readAsStringSync();
+        final rawJson = File('web/notebook/notebooks/index.json')
+            .readAsStringSync();
         final examples = NotebookExample.parseJson(rawJson);
-        check(examples.length).equals(27);
+        check(examples.length).equals(29);
+        final presentations = examples.where((e) => e.presentation).toList();
+        check(presentations.map((e) => e.id).toList())
+            .deepEquals(['distributions', 'expressions']);
+        check(examples.take(2).every((e) => e.presentation)).isTrue;
+        check(examples.skip(2).every((e) => !e.presentation)).isTrue;
+        check(Directory('web/notebook/apps').existsSync()).isFalse;
+        check(Directory('web/notebook/examples').existsSync()).isFalse;
         for (final example in examples) {
           check(
             example.description.contains(r'$'),
@@ -221,7 +229,7 @@ diff(sin(x), x)
         final referencedFiles = <String>{
           for (final example in examples) 'web/notebook/${example.file}',
         };
-        final actualFiles = Directory('web/notebook/examples')
+        final actualFiles = Directory('web/notebook/notebooks')
             .listSync()
             .whereType<File>()
             .map((f) => f.path.replaceAll(r'\', '/'))
@@ -286,21 +294,23 @@ diff(sin(x), x)
                   ).isFalse;
                 }
                 if (res.value case final SelectValue sel) {
-                  for (final opt in sel.options) {
+                  for (var i = 0; i < sel.options.length; i++) {
+                    final label = sel.labelAt(i);
                     check(
-                      opt.toCanonicalText().length,
+                      label.length,
                       because:
-                          '${example.id}: select option too long for dropdown: ${opt.toCanonicalText()}',
+                          '${example.id}: select option label too long for dropdown: $label',
                     ).isLessOrEqual(40);
                   }
                 } else if (res.value case final ControlGroupValue group) {
                   for (final ctrl in group.controls) {
                     if (ctrl is SelectValue) {
-                      for (final opt in ctrl.options) {
+                      for (var i = 0; i < ctrl.options.length; i++) {
+                        final label = ctrl.labelAt(i);
                         check(
-                          opt.toCanonicalText().length,
+                          label.length,
                           because:
-                              '${example.id}: select option too long for dropdown: ${opt.toCanonicalText()}',
+                              '${example.id}: select option label too long for dropdown: $label',
                         ).isLessOrEqual(40);
                       }
                     }
@@ -445,8 +455,10 @@ diff(sin(x), x)
       'curated example notebooks evaluate cleanly across control boundary and intermediate values',
       testOn: 'vm',
       () {
-        final rawJson = File('web/notebook/examples.json').readAsStringSync();
-        final examples = NotebookExample.parseJson(rawJson);
+        final rawJson = File('web/notebook/notebooks/index.json')
+            .readAsStringSync();
+        final examples = NotebookExample.parseJson(rawJson)
+            .where((e) => !e.presentation);
         for (final example in examples) {
           final markdown = File('web/notebook/${example.file}')
               .readAsStringSync();
@@ -606,344 +618,335 @@ diff(sin(x), x)
       },
     );
 
-    test(
-      'standalone app prototype notebooks evaluate cleanly across all controls',
-      testOn: 'vm',
-      () {
-        final rawExamplesJson = File('web/notebook/examples.json')
-            .readAsStringSync();
-        final examples = NotebookExample.parseJson(rawExamplesJson);
-        final examplePaths = {for (final ex in examples) ex.file};
-        const appFiles = ['apps/distributions.md', 'apps/expressions.md'];
+    test('presentation notebooks evaluate cleanly across all controls', testOn: 'vm', () {
+      final rawExamplesJson = File('web/notebook/notebooks/index.json')
+          .readAsStringSync();
+      final examples = NotebookExample.parseJson(rawExamplesJson);
+      final presentationPaths = {
+        for (final ex in examples)
+          if (ex.presentation) ex.file,
+      };
+      const appFiles = [
+        'notebooks/distributions.md',
+        'notebooks/expressions.md',
+      ];
 
-        for (final relPath in appFiles) {
-          check(
-            examplePaths.contains(relPath),
-            because: '$relPath must not be registered in examples.json',
-          ).isFalse;
-          check(
-            relPath.startsWith('examples/'),
-            because: '$relPath must not live under examples/',
-          ).isFalse;
+      for (final relPath in appFiles) {
+        check(
+          presentationPaths.contains(relPath),
+          because:
+              '$relPath must be registered as a presentation in notebooks/index.json',
+        ).isTrue;
 
-          final mdFile = File('web/notebook/$relPath');
+        final mdFile = File('web/notebook/$relPath');
+        check(
+          mdFile.existsSync(),
+          because: 'Missing prototype notebook $relPath',
+        ).isTrue;
+        final markdown = mdFile.readAsStringSync();
+
+        // Determine maximum option count across all selects in the file.
+        var maxOptions = 0;
+        {
+          final doc = NotebookDocument()..loadFromMarkdown(markdown);
           check(
-            mdFile.existsSync(),
-            because: 'Missing prototype notebook $relPath',
+            doc.frontmatter.mode,
+            because: '$relPath must use mode: presentation',
+          ).equals(NotebookMode.presentation);
+          final mathCells = doc.cells.whereType<MathCell>().toList();
+          check(
+            mathCells.any((c) => c.hideCode && c.pinned),
+            because: '$relPath should have a pinned hide-code control bar',
           ).isTrue;
-          final markdown = mdFile.readAsStringSync();
+          check(
+            mathCells.any((c) => c.hideCode && c.hideOutput),
+            because: '$relPath should have hidden setup cells',
+          ).isTrue;
+          final evaluator = NotebookEvaluator(env: doc.env);
+          for (final cell in doc.cells) {
+            if (cell is! MathCell) continue;
+            final res = evaluator.evaluate(
+              cell.source,
+              lookupResult: doc.lookupResult,
+              currentMathId: cell.id,
+            );
+            cell
+              ..value = res.value
+              ..assignedSymbols = res.assignedSymbols
+              ..definedFunctions = res.definedFunctions;
+            if (res.value case final SelectValue sel) {
+              if (sel.options.length > maxOptions) {
+                maxOptions = sel.options.length;
+              }
+            }
+          }
+        }
 
-          // Determine maximum option count across all selects in the file.
-          var maxOptions = 0;
-          {
-            final doc = NotebookDocument()..loadFromMarkdown(markdown);
-            check(
-              doc.frontmatter.mode,
-              because: '$relPath must use mode: presentation',
-            ).equals(NotebookMode.presentation);
-            final mathCells = doc.cells.whereType<MathCell>().toList();
-            check(
-              mathCells.any((c) => c.hideCode && c.pinned),
-              because: '$relPath should have a pinned hide-code control bar',
-            ).isTrue;
-            check(
-              mathCells.any((c) => c.hideCode && c.hideOutput),
-              because: '$relPath should have hidden setup cells',
-            ).isTrue;
-            final evaluator = NotebookEvaluator(env: doc.env);
-            for (final cell in doc.cells) {
-              if (cell is! MathCell) continue;
-              final res = evaluator.evaluate(
+        void verifyPass(
+          String label,
+          Map<String, Object?> Function(ControlValue c) pickOverride,
+        ) {
+          final doc = NotebookDocument()..loadFromMarkdown(markdown);
+          final evaluator = NotebookEvaluator(env: doc.env);
+          for (final cell in doc.cells) {
+            if (cell is MathCell) {
+              final initial = evaluator.evaluate(
                 cell.source,
                 lookupResult: doc.lookupResult,
                 currentMathId: cell.id,
               );
+              final overrides = <String, Object?>{};
+              void collect(CalcValue v) {
+                if (v is ControlGroupValue) {
+                  for (final child in v.controls) {
+                    overrides.addAll(pickOverride(child));
+                  }
+                } else if (v is ControlValue) {
+                  overrides.addAll(pickOverride(v));
+                }
+              }
+
+              collect(initial.value);
+              final res = overrides.isEmpty
+                  ? initial
+                  : evaluator.evaluate(
+                      cell.source,
+                      lookupResult: doc.lookupResult,
+                      currentMathId: cell.id,
+                      controlOverrides: overrides,
+                    );
               cell
                 ..value = res.value
                 ..assignedSymbols = res.assignedSymbols
                 ..definedFunctions = res.definedFunctions;
-              if (res.value case final SelectValue sel) {
-                if (sel.options.length > maxOptions) {
-                  maxOptions = sel.options.length;
-                }
+              check(
+                res.value is ErrorValue,
+                because: '$relPath [$label]: ${cell.source} (${res.value})',
+              ).isFalse;
+              if (res.value case final PlotValue plot) {
+                _verifyPlotClean(plot, '$relPath [$label]: ${cell.source}');
               }
-            }
-          }
-
-          void verifyPass(
-            String label,
-            Map<String, Object?> Function(ControlValue c) pickOverride,
-          ) {
-            final doc = NotebookDocument()..loadFromMarkdown(markdown);
-            final evaluator = NotebookEvaluator(env: doc.env);
-            for (final cell in doc.cells) {
-              if (cell is MathCell) {
-                final initial = evaluator.evaluate(
-                  cell.source,
-                  lookupResult: doc.lookupResult,
-                  currentMathId: cell.id,
+            } else if (cell is MarkdownCell) {
+              final html = MarkdownRenderer.renderToHtml(cell.source, doc);
+              check(
+                html.contains('nb-math-fallback'),
+                because: '$relPath [$label] MathML fallback in: ${cell.source}',
+              ).isFalse;
+              check(
+                html.contains('nb-interp-missing'),
+                because: '$relPath [$label] missing interp in: ${cell.source}',
+              ).isFalse;
+              check(
+                RegExp(r'<mi>[a-zA-Z]+_[a-zA-Z0-9]*</mi>').hasMatch(html),
+                because: '$relPath [$label] malformed subscript <mi> in: $html',
+              ).isFalse;
+              check(
+                RegExp(
+                  r'<mi>(alpha|beta|gamma|delta|epsilon|theta|lambda|mu|sigma|omega|phi|psi|tau|mathcal|iint|nabla|Delta)</mi>',
+                ).hasMatch(html),
+                because: '$relPath [$label] unconverted LaTeX <mi> in: $html',
+              ).isFalse;
+              check(
+                html.contains('<mi>dx</mi>') ||
+                    html.contains('<mi>dy</mi>') ||
+                    html.contains('<mi>dt</mi>') ||
+                    html.contains('<mi>S</mi></mfrac>') ||
+                    html.contains('<mi>Δ</mi></mfrac>') ||
+                    html.contains('<mi>f</mi><mi>∇</mi>') ||
+                    html.contains('<mi>ln</mi><mrow><mi>f</mi>'),
+                because:
+                    '$relPath [$label] broken MathML operator/differential in: $html',
+              ).isFalse;
+              for (final target in MarkdownParser.extractInterpolations(
+                cell.source,
+              )) {
+                final interpVal = NotebookEvaluator.evaluateInterpolation(
+                  target,
+                  doc,
                 );
-                final overrides = <String, Object?>{};
-                void collect(CalcValue v) {
-                  if (v is ControlGroupValue) {
-                    for (final child in v.controls) {
-                      overrides.addAll(pickOverride(child));
-                    }
-                  } else if (v is ControlValue) {
-                    overrides.addAll(pickOverride(v));
-                  }
-                }
-
-                collect(initial.value);
-                final res = overrides.isEmpty
-                    ? initial
-                    : evaluator.evaluate(
-                        cell.source,
-                        lookupResult: doc.lookupResult,
-                        currentMathId: cell.id,
-                        controlOverrides: overrides,
-                      );
-                cell
-                  ..value = res.value
-                  ..assignedSymbols = res.assignedSymbols
-                  ..definedFunctions = res.definedFunctions;
                 check(
-                  res.value is ErrorValue,
-                  because: '$relPath [$label]: ${cell.source} (${res.value})',
-                ).isFalse;
-                if (res.value case final PlotValue plot) {
-                  _verifyPlotClean(plot, '$relPath [$label]: ${cell.source}');
-                }
-              } else if (cell is MarkdownCell) {
-                final html = MarkdownRenderer.renderToHtml(cell.source, doc);
+                  interpVal,
+                  because: '$relPath [$label] unresolved {{$target}}',
+                ).isNotNull();
                 check(
-                  html.contains('nb-math-fallback'),
+                  interpVal is ErrorValue || interpVal is PlotValue,
                   because:
-                      '$relPath [$label] MathML fallback in: ${cell.source}',
+                      '$relPath [$label] invalid {{$target}} -> $interpVal',
                 ).isFalse;
-                check(
-                  html.contains('nb-interp-missing'),
-                  because:
-                      '$relPath [$label] missing interp in: ${cell.source}',
-                ).isFalse;
-                check(
-                  RegExp(r'<mi>[a-zA-Z]+_[a-zA-Z0-9]*</mi>').hasMatch(html),
-                  because:
-                      '$relPath [$label] malformed subscript <mi> in: $html',
-                ).isFalse;
-                check(
-                  RegExp(
-                    r'<mi>(alpha|beta|gamma|delta|epsilon|theta|lambda|mu|sigma|omega|phi|psi|tau|mathcal|iint|nabla|Delta)</mi>',
-                  ).hasMatch(html),
-                  because: '$relPath [$label] unconverted LaTeX <mi> in: $html',
-                ).isFalse;
-                check(
-                  html.contains('<mi>dx</mi>') ||
-                      html.contains('<mi>dy</mi>') ||
-                      html.contains('<mi>dt</mi>') ||
-                      html.contains('<mi>S</mi></mfrac>') ||
-                      html.contains('<mi>Δ</mi></mfrac>') ||
-                      html.contains('<mi>f</mi><mi>∇</mi>') ||
-                      html.contains('<mi>ln</mi><mrow><mi>f</mi>'),
-                  because:
-                      '$relPath [$label] broken MathML operator/differential in: $html',
-                ).isFalse;
-                for (final target in MarkdownParser.extractInterpolations(
-                  cell.source,
-                )) {
-                  final interpVal = NotebookEvaluator.evaluateInterpolation(
-                    target,
-                    doc,
-                  );
-                  check(
-                    interpVal,
-                    because: '$relPath [$label] unresolved {{$target}}',
-                  ).isNotNull();
-                  check(
-                    interpVal is ErrorValue || interpVal is PlotValue,
-                    because:
-                        '$relPath [$label] invalid {{$target}} -> $interpVal',
-                  ).isFalse;
-                }
               }
             }
-            // Verify JSON transport round-trip at control boundaries (catching
-            // non-finite JSON values and parser round-trip regressions).
-            final encoded = jsonEncode(doc.toJson());
-            final restored = NotebookDocument()
-              ..loadFromJson(
-                (jsonDecode(encoded) as Map).cast<String, Object?>(),
-              );
-            check(restored.cells.length).equals(doc.cells.length);
           }
-
-          verifyPass('default', (_) => const {});
-          verifyPass(
-            'min',
-            (c) => switch (c) {
-              SliderValue(:final key, :final min) => {key: min},
-              ToggleValue(:final key) => {key: false},
-              SelectValue(:final key) => {key: 0},
-              InputValue() => const {},
-            },
-          );
-          verifyPass(
-            'max',
-            (c) => switch (c) {
-              SliderValue(:final key, :final max) => {key: max},
-              ToggleValue(:final key) => {key: true},
-              SelectValue(:final key, :final options) => {
-                key: options.length - 1,
-              },
-              InputValue() => const {},
-            },
-          );
-          for (var optIdx = 0; optIdx < maxOptions; optIdx++) {
-            verifyPass(
-              'select-$optIdx',
-              (c) => switch (c) {
-                SelectValue(:final key, :final options)
-                    when optIdx < options.length =>
-                  {key: optIdx},
-                _ => const {},
-              },
-            );
-          }
-
-          // Sweep every primary selector option (`fam` in distributions.md,
-          // `preset` in expressions.md) via single `updateControl` + real JSON
-          // delta round-trip through WorkerDispatcher.
-          final dispatcher = WorkerDispatcher();
-          final impRes = dispatcher.handle({
-            'id': 1,
-            'type': 'importMarkdown',
-            'markdown': markdown,
-          });
-          check(impRes['ok']).equals(true);
-          final mirror = NotebookDocument()
+          // Verify JSON transport round-trip at control boundaries (catching
+          // non-finite JSON values and parser round-trip regressions).
+          final encoded = jsonEncode(doc.toJson());
+          final restored = NotebookDocument()
             ..loadFromJson(
-              ((jsonDecode(jsonEncode(impRes)) as Map)['snapshot']! as Map)
-                  .cast<String, Object?>(),
+              (jsonDecode(encoded) as Map).cast<String, Object?>(),
             );
-          final primaryKey = relPath.contains('distributions')
-              ? 'fam'
-              : 'preset';
-          final expectedCount = relPath.contains('distributions') ? 30 : 27;
-          String? primaryUid;
-          SelectValue? primarySelect;
-          for (final c in mirror.cells) {
-            if (c is! MathCell) continue;
-            final val = c.value;
-            if (val is SelectValue && val.key == primaryKey) {
-              primaryUid = c.uid;
-              primarySelect = val;
-              break;
-            }
-            if (val is ControlGroupValue) {
-              for (final ctrl in val.controls) {
-                if (ctrl is SelectValue && ctrl.key == primaryKey) {
-                  primaryUid = c.uid;
-                  primarySelect = ctrl;
-                  break;
-                }
-              }
-            }
-            if (primaryUid != null) break;
-          }
-          check(
-            primaryUid,
-            because: '$relPath missing $primaryKey selector',
-          ).isNotNull();
-          check(
-            primarySelect!.options.length,
-            because: '$relPath $primaryKey option count mismatch',
-          ).equals(expectedCount);
-          var reqId = 2;
-          for (
-            var optIdx = 0;
-            optIdx < primarySelect.options.length;
-            optIdx++
-          ) {
-            final label = primarySelect.labelAt(optIdx);
-            final res = dispatcher.handle({
-              'id': reqId++,
-              'type': 'updateControl',
-              'uid': primaryUid,
-              'key': primaryKey,
-              'value': optIdx,
-              'recordUndo': false,
-            });
-            check(
-              res['ok'],
-              because: '$relPath [$primaryKey:$label]: ${res['error']}',
-            ).equals(true);
-            // Round-trip worker delta response through real JSON encoding.
-            final decodedRes = (jsonDecode(jsonEncode(res)) as Map)
-                .cast<String, Object?>();
-            if (decodedRes['delta'] case final Map<Object?, Object?> deltaMap) {
-              mirror.applyDelta(deltaMap.cast<String, Object?>());
-            }
-            for (final cell in mirror.cells) {
-              if (cell is MathCell) {
-                check(
-                  cell.value is ErrorValue,
-                  because:
-                      '$relPath [$primaryKey:$label]: ${cell.source} -> ${cell.value}',
-                ).isFalse;
-                if (cell.value case final PlotValue plot) {
-                  _verifyPlotClean(plot, '$relPath [$primaryKey:$label]');
-                }
-              } else if (cell is MarkdownCell) {
-                for (final entry in cell.interpolatedValues.entries) {
-                  check(
-                    entry.value is ErrorValue || entry.value is PlotValue,
-                    because:
-                        '$relPath [$primaryKey:$label] invalid {{${entry.key}}} -> ${entry.value}',
-                  ).isFalse;
-                }
-              }
-            }
-          }
+          check(restored.cells.length).equals(doc.cells.length);
+        }
 
-          // Verify all internal #anchor links resolve to actual heading slugs.
-          final slugCounts = <String, int>{};
-          final validSlugs = <String>{};
-          for (final c in mirror.cells) {
-            if (c is! MarkdownCell) continue;
-            for (final b in MarkdownParser.parseBlocks(c.source)) {
-              if (b is MdHeading) {
-                validSlugs.add(
-                  MarkdownParser.allocateHeadingSlug(b.inlines, slugCounts),
-                );
+        verifyPass('default', (_) => const {});
+        verifyPass(
+          'min',
+          (c) => switch (c) {
+            SliderValue(:final key, :final min) => {key: min},
+            ToggleValue(:final key) => {key: false},
+            SelectValue(:final key) => {key: 0},
+            InputValue() => const {},
+          },
+        );
+        verifyPass(
+          'max',
+          (c) => switch (c) {
+            SliderValue(:final key, :final max) => {key: max},
+            ToggleValue(:final key) => {key: true},
+            SelectValue(:final key, :final options) => {
+              key: options.length - 1,
+            },
+            InputValue() => const {},
+          },
+        );
+        for (var optIdx = 0; optIdx < maxOptions; optIdx++) {
+          verifyPass(
+            'select-$optIdx',
+            (c) => switch (c) {
+              SelectValue(:final key, :final options)
+                  when optIdx < options.length =>
+                {key: optIdx},
+              _ => const {},
+            },
+          );
+        }
+
+        // Sweep every primary selector option (`fam` in distributions.md,
+        // `preset` in expressions.md) via single `updateControl` + real JSON
+        // delta round-trip through WorkerDispatcher.
+        final dispatcher = WorkerDispatcher();
+        final impRes = dispatcher.handle({
+          'id': 1,
+          'type': 'importMarkdown',
+          'markdown': markdown,
+        });
+        check(impRes['ok']).equals(true);
+        final mirror = NotebookDocument()
+          ..loadFromJson(
+            ((jsonDecode(jsonEncode(impRes)) as Map)['snapshot']! as Map)
+                .cast<String, Object?>(),
+          );
+        final primaryKey = relPath.contains('distributions') ? 'fam' : 'preset';
+        final expectedCount = relPath.contains('distributions') ? 30 : 27;
+        String? primaryUid;
+        SelectValue? primarySelect;
+        for (final c in mirror.cells) {
+          if (c is! MathCell) continue;
+          final val = c.value;
+          if (val is SelectValue && val.key == primaryKey) {
+            primaryUid = c.uid;
+            primarySelect = val;
+            break;
+          }
+          if (val is ControlGroupValue) {
+            for (final ctrl in val.controls) {
+              if (ctrl is SelectValue && ctrl.key == primaryKey) {
+                primaryUid = c.uid;
+                primarySelect = ctrl;
+                break;
               }
             }
           }
-          for (final c in mirror.cells) {
-            if (c is! MarkdownCell) continue;
-            for (final b in MarkdownParser.parseBlocks(c.source)) {
-              if (b is MdParagraph) {
-                for (final inl in b.inlines) {
-                  if (inl is MdLink && inl.url.startsWith('#')) {
-                    final slug = inl.url.substring(1);
-                    check(
-                      validSlugs.contains(slug),
-                      because:
-                          '$relPath broken internal link #$slug (valid: $validSlugs)',
-                    ).isTrue;
-                  }
+          if (primaryUid != null) break;
+        }
+        check(
+          primaryUid,
+          because: '$relPath missing $primaryKey selector',
+        ).isNotNull();
+        check(
+          primarySelect!.options.length,
+          because: '$relPath $primaryKey option count mismatch',
+        ).equals(expectedCount);
+        var reqId = 2;
+        for (var optIdx = 0; optIdx < primarySelect.options.length; optIdx++) {
+          final label = primarySelect.labelAt(optIdx);
+          final res = dispatcher.handle({
+            'id': reqId++,
+            'type': 'updateControl',
+            'uid': primaryUid,
+            'key': primaryKey,
+            'value': optIdx,
+            'recordUndo': false,
+          });
+          check(
+            res['ok'],
+            because: '$relPath [$primaryKey:$label]: ${res['error']}',
+          ).equals(true);
+          // Round-trip worker delta response through real JSON encoding.
+          final decodedRes = (jsonDecode(jsonEncode(res)) as Map)
+              .cast<String, Object?>();
+          if (decodedRes['delta'] case final Map<Object?, Object?> deltaMap) {
+            mirror.applyDelta(deltaMap.cast<String, Object?>());
+          }
+          for (final cell in mirror.cells) {
+            if (cell is MathCell) {
+              check(
+                cell.value is ErrorValue,
+                because:
+                    '$relPath [$primaryKey:$label]: ${cell.source} -> ${cell.value}',
+              ).isFalse;
+              if (cell.value case final PlotValue plot) {
+                _verifyPlotClean(plot, '$relPath [$primaryKey:$label]');
+              }
+            } else if (cell is MarkdownCell) {
+              for (final entry in cell.interpolatedValues.entries) {
+                check(
+                  entry.value is ErrorValue || entry.value is PlotValue,
+                  because:
+                      '$relPath [$primaryKey:$label] invalid {{${entry.key}}} -> ${entry.value}',
+                ).isFalse;
+              }
+            }
+          }
+        }
+
+        // Verify all internal #anchor links resolve to actual heading slugs.
+        final slugCounts = <String, int>{};
+        final validSlugs = <String>{};
+        for (final c in mirror.cells) {
+          if (c is! MarkdownCell) continue;
+          for (final b in MarkdownParser.parseBlocks(c.source)) {
+            if (b is MdHeading) {
+              validSlugs.add(
+                MarkdownParser.allocateHeadingSlug(b.inlines, slugCounts),
+              );
+            }
+          }
+        }
+        for (final c in mirror.cells) {
+          if (c is! MarkdownCell) continue;
+          for (final b in MarkdownParser.parseBlocks(c.source)) {
+            if (b is MdParagraph) {
+              for (final inl in b.inlines) {
+                if (inl is MdLink && inl.url.startsWith('#')) {
+                  final slug = inl.url.substring(1);
+                  check(
+                    validSlugs.contains(slug),
+                    because:
+                        '$relPath broken internal link #$slug (valid: $validSlugs)',
+                  ).isTrue;
                 }
               }
             }
           }
         }
-      },
-    );
+      }
+    });
 
     test(
       'expressions notebook preset resets all dependent controls while dom preserves custom f',
       testOn: 'vm',
       () {
-        final md = File('web/notebook/apps/expressions.md').readAsStringSync();
+        final md = File('web/notebook/notebooks/expressions.md')
+            .readAsStringSync();
         final d = WorkerDispatcher();
         final imp = d.handle({
           'id': 1,
@@ -1067,7 +1070,7 @@ diff(sin(x), x)
       testOn: 'vm',
       () {
         // Test expressions.md plotView (complex domain for 1D, heatmap & gradient for 2D)
-        final exprMd = File('web/notebook/apps/expressions.md')
+        final exprMd = File('web/notebook/notebooks/expressions.md')
             .readAsStringSync();
         final ed = WorkerDispatcher();
         check(
@@ -1214,7 +1217,7 @@ diff(sin(x), x)
         // Test distributions.md across all secondary plot views (Hazard, Log-Density,
         // Log-PMF, 3D Surface), symbolic forms, discrete hazard, range central interval,
         // Multivariate Student scatter, Wishart variance, and xEval reset
-        final distMd = File('web/notebook/apps/distributions.md')
+        final distMd = File('web/notebook/notebooks/distributions.md')
             .readAsStringSync();
         final dd = WorkerDispatcher();
         check(
@@ -1407,7 +1410,7 @@ diff(sin(x), x)
       testOn: 'vm',
       () {
         CalcValue evalFinal(String file, String symbol) {
-          final md = File('web/notebook/examples/$file').readAsStringSync();
+          final md = File('web/notebook/notebooks/$file').readAsStringSync();
           final doc = NotebookDocument()..loadFromMarkdown(md);
           final evaluator = NotebookEvaluator(env: doc.env);
           for (final cell in doc.cells) {
@@ -1646,6 +1649,62 @@ diff(sin(x), x)
         check(nbCss).contains('color: var(--accent-blue);');
         check(nbCss).contains('.nb-ctrl-seg-btn:focus-visible');
         check(nbCss).contains('@media (forced-colors: active)');
+      },
+    );
+
+    test(
+      'root homepage and notebook HTML link only to notebook and consolidated presentations',
+      testOn: 'vm',
+      () {
+        check(Directory('web/distributions').existsSync()).isFalse;
+        check(Directory('web/expressions').existsSync()).isFalse;
+
+        final homeHtml = File('web/index.html').readAsStringSync();
+        check(homeHtml).contains('href="notebook/"');
+        check(homeHtml)
+            .contains('href="notebook/?open=notebooks/distributions.md"');
+        check(homeHtml)
+            .contains('href="notebook/?open=notebooks/expressions.md"');
+        check(homeHtml.contains('href="distributions/"')).isFalse;
+        check(homeHtml.contains('href="expressions/"')).isFalse;
+        check(homeHtml.contains('apps/distributions.md')).isFalse;
+        check(homeHtml.contains('apps/expressions.md')).isFalse;
+
+        final nbHtml = File('web/notebook/index.html').readAsStringSync();
+        check(nbHtml).contains('href="../"');
+        check(nbHtml).contains('href="./"');
+        check(nbHtml).contains('class="nb-loading-state"');
+        check(nbHtml.contains('../distributions/')).isFalse;
+        check(nbHtml.contains('../expressions/')).isFalse;
+
+        for (final docPath in ['README.md', 'example/README.md']) {
+          final doc = File(docPath).readAsStringSync();
+          check(
+            doc,
+            because: '$docPath must link to distributions presentation',
+          ).contains('notebook/?open=notebooks/distributions.md');
+          check(
+            doc,
+            because: '$docPath must link to expressions presentation',
+          ).contains('notebook/?open=notebooks/expressions.md');
+          check(
+            doc.contains('dart-data/distributions/'),
+            because: '$docPath must not link to deleted distributions app',
+          ).isFalse;
+          check(
+            doc.contains('dart-data/expressions/'),
+            because: '$docPath must not link to deleted expressions app',
+          ).isFalse;
+          check(
+            doc.contains('localhost:8080/distributions/'),
+            because:
+                '$docPath must not link to local deleted distributions app',
+          ).isFalse;
+          check(
+            doc.contains('localhost:8080/expressions/'),
+            because: '$docPath must not link to local deleted expressions app',
+          ).isFalse;
+        }
       },
     );
 

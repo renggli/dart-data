@@ -140,7 +140,7 @@ Assumptions assumptionsForName(String name, Iterable<String> variables) {
     _ => const Assumptions(defaultDomain: VariableDomain.real),
   };
   for (final v in variables) {
-    base = parsed.applyTo(base, v, resetUnknown: true);
+    base = parsed.applyTo(base, v);
   }
   return base;
 }

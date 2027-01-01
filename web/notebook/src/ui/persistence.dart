@@ -267,7 +267,7 @@ final class NotebookPersistence {
   static final RegExp _h1Re = RegExp(r'^#\s+(.+)$');
 
   /// Parses and validates a same-origin relative `.md` path from a URL query
-  /// string (`?open=apps/distributions.md`).
+  /// string (`?open=notebooks/distributions.md`).
   ///
   /// Returns `null` when missing, empty, or containing disallowed characters,
   /// schemes, leading slashes, or traversal segments (`..`).

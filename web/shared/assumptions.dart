@@ -3,25 +3,22 @@ import 'package:data/symbolic.dart';
 /// All 11 per-variable symbolic domain and property assumptions supported by
 /// [Assumptions].
 enum VariableAssumption {
-  unknown('unknown', 'Unknown'),
-  complex('complex', 'ℂ (Complex)'),
-  real('real', 'ℝ (Real)'),
-  positive('positive', 'ℝ⁺ (Positive)'),
-  nonNegative('nonNegative', 'ℝ≥0 (Non-negative)'),
-  negative('negative', 'ℝ⁻ (Negative)'),
-  nonPositive('nonPositive', 'ℝ≤0 (Non-positive)'),
-  nonZero('nonZero', '≠ 0 (Non-zero)'),
-  integer('integer', 'ℤ (Integer)'),
-  even('even', '2ℤ (Even)'),
-  odd('odd', '2ℤ+1 (Odd)');
+  unknown('unknown'),
+  complex('complex'),
+  real('real'),
+  positive('positive'),
+  nonNegative('nonNegative'),
+  negative('negative'),
+  nonPositive('nonPositive'),
+  nonZero('nonZero'),
+  integer('integer'),
+  even('even'),
+  odd('odd');
 
-  new(this.key, this.label);
+  new(this.key);
 
-  /// URL/DOM/JSON serialization key for this assumption.
+  /// JSON serialization key for this assumption.
   final String key;
-
-  /// Human-readable display label for UI dropdown menus.
-  final String label;
 
   /// Canonical list of all 11 assumption keys for help and validation.
   static const List<String> allNames = [
@@ -56,22 +53,12 @@ enum VariableAssumption {
         _ => null,
       };
 
-  /// Parses a serialized [value], defaulting to [VariableAssumption.unknown].
-  static VariableAssumption parse(String value) =>
-      tryParse(value) ?? VariableAssumption.unknown;
-
   /// Applies this assumption for [variable] onto [base].
-  ///
-  /// When [resetUnknown] is `true`, [VariableAssumption.unknown] explicitly
-  /// resets [variable]'s domain to [VariableDomain.unknown]; otherwise [base]
-  /// is returned unchanged.
-  Assumptions applyTo(
-    Assumptions base,
-    String variable, {
-    bool resetUnknown = false,
-  }) => switch (this) {
-    VariableAssumption.unknown =>
-      resetUnknown ? base.withDomain(variable, VariableDomain.unknown) : base,
+  Assumptions applyTo(Assumptions base, String variable) => switch (this) {
+    VariableAssumption.unknown => base.withDomain(
+      variable,
+      VariableDomain.unknown,
+    ),
     VariableAssumption.complex => base.withComplex(variable),
     VariableAssumption.real => base.withReal(variable),
     VariableAssumption.positive => base.withPositive(variable),

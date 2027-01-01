@@ -10,8 +10,8 @@
   </script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Notebook — Symbolic Mathematics</title>
-  <meta name="description" content="Executable Markdown and symbolic mathematics notebook with live MathML rendering, 2D/3D/complex plotting, matrix algebra, symbolic ODEs, and system solving.">
+  <title>Notebook — Dart Data</title>
+  <meta name="description" content="Executable Markdown and symbolic mathematics notebook with live MathML rendering, 2D/3D/complex plotting, probability distributions, matrix algebra, and symbolic ODEs.">
   <meta name="theme-color" content="#121316">
   <link rel="icon" type="image/svg+xml" href="../icons/icon.svg">
   <link rel="manifest" href="../manifest.webmanifest">
@@ -24,68 +24,24 @@
   <header class="app-header">
     <div class="app-header-left">
       <button type="button" class="sidebar-toggle-btn" data-sidebar-toggle title="Toggle sidebar" aria-label="Toggle sidebar">
-        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg>
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg>
       </button>
-      <details class="app-switcher">
-        <summary>
-          <span class="app-switcher-brand">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="2.5" y="2" width="11" height="12" rx="1.5"/>
-              <path d="M5.5 5.5h5M5.5 8.5h5M5.5 11.5h3"/>
-            </svg>
-            <span class="app-switcher-title">Notebook</span>
-          </span>
-          <span class="app-switcher-caret">&#9662;</span>
-        </summary>
-        <nav class="app-switcher-menu" aria-label="Switch Application">
-          <a class="app-switcher-item" href="../">
-            <span class="app-switcher-item-icon">
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M8 2l5 3v6l-5 3-5-3V5z"/><path d="M8 8l5-3M8 8v6M8 8L3 5"/>
-              </svg>
-            </span>
-            <span class="app-switcher-item-text">
-              <span class="app-switcher-item-name">Dart Data</span>
-              <span class="app-switcher-item-desc">Overview &amp; subsystems</span>
-            </span>
-          </a>
-          <div class="app-switcher-divider"></div>
-          <a class="app-switcher-item" href="../distributions/">
-            <span class="app-switcher-item-icon">
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M1.5 13C4 13 5 3.5 8 3.5S12 13 14.5 13"/>
-              </svg>
-            </span>
-            <span class="app-switcher-item-text">
-              <span class="app-switcher-item-name">Distributions</span>
-              <span class="app-switcher-item-desc">Probability &amp; statistics</span>
-            </span>
-          </a>
-          <a class="app-switcher-item" href="../expressions/">
-            <span class="app-switcher-item-icon">
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12.5 3.5H4l4.5 4.5L4 12.5h8.5"/>
-              </svg>
-            </span>
-            <span class="app-switcher-item-text">
-              <span class="app-switcher-item-name">Expressions</span>
-              <span class="app-switcher-item-desc">Symbolic algebra &amp; calculus</span>
-            </span>
-          </a>
-          <a class="app-switcher-item active" href="./">
-            <span class="app-switcher-item-icon">
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="2.5" y="2" width="11" height="12" rx="1.5"/>
-                <path d="M5.5 5.5h5M5.5 8.5h5M5.5 11.5h3"/>
-              </svg>
-            </span>
-            <span class="app-switcher-item-text">
-              <span class="app-switcher-item-name">Notebook</span>
-              <span class="app-switcher-item-desc">Interactive symbolic math notebook</span>
-            </span>
-          </a>
-        </nav>
-      </details>
+      <nav class="app-brand-nav" aria-label="Breadcrumb">
+        <a class="app-brand-link" href="../" title="Dart Data — Overview">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 2l5 3v6l-5 3-5-3V5z"/><path d="M8 8l5-3M8 8v6M8 8L3 5"/>
+          </svg>
+          <span class="nb-brand-root-label">Dart Data</span>
+        </a>
+        <span class="app-brand-sep nb-brand-root-sep" aria-hidden="true">/</span>
+        <a class="app-brand-current" href="./" aria-current="page">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2.5" y="2" width="11" height="12" rx="1.5"/>
+            <path d="M5.5 5.5h5M5.5 8.5h5M5.5 11.5h3"/>
+          </svg>
+          <span>Notebook</span>
+        </a>
+      </nav>
       <span id="nb-busy" class="nb-busy-badge"></span>
     </div>
     <div class="app-header-right">
@@ -102,7 +58,12 @@
 
   <!-- Main Content -->
   <main class="main-content nb-main">
-    <div id="notebook-mount"></div>
+    <div id="notebook-mount">
+      <div class="nb-loading-state" role="status" aria-live="polite">
+        <progress aria-label="Loading notebook" class="nb-loading-spinner"></progress>
+        <span>Loading notebook…</span>
+      </div>
+    </div>
   </main>
 
   <!-- Right Tabbed Reference Sidebar (Guide | Math | Text) -->

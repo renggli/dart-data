@@ -21,7 +21,12 @@ import 'ui_helpers.dart';
 /// Focus changes update only the affected cells in-place so plots never
 /// flicker and scroll position stays stable.
 final class NotebookView {
-  new(this.client, {this.onFocusChanged, this.onLoadExample}) {
+  new(
+    this.client, {
+    this.onFocusChanged,
+    this.onLoadExample,
+    bool initialLoading = false,
+  }) : _loading = initialLoading {
     root = createDiv(className: 'nb-document');
     _attachOutsideClickBlur();
     _attachPinnedScrollGuard();
@@ -35,6 +40,7 @@ final class NotebookView {
   final void Function(NotebookExample example)? onLoadExample;
   late final web.HTMLDivElement root;
 
+  bool _loading;
   List<NotebookExample> _examples = const [];
   String? _focusedUid;
   String? _mountedSignature;
@@ -74,10 +80,20 @@ final class NotebookView {
     _applySearchHighlights(scrollToActive: true);
   }
 
-  /// Updates the curated examples displayed on the empty-notebook view.
+  /// Toggles the initial/transition loading state shown instead of the empty
+  /// home view while a notebook is being hydrated or fetched.
+  void setLoading(bool loading) {
+    if (_loading == loading) return;
+    _loading = loading;
+    if (client.document.cells.isEmpty) {
+      render();
+    }
+  }
+
+  /// Updates the curated notebooks displayed on the empty-notebook view.
   void setExamples(List<NotebookExample> examples) {
     _examples = examples;
-    if (client.document.cells.isEmpty) {
+    if (client.document.cells.isEmpty && !_loading) {
       render();
     }
   }
@@ -425,7 +441,7 @@ final class NotebookView {
     }
 
     if (doc.cells.isEmpty) {
-      root.append(_buildEmptyState());
+      root.append(_loading ? _buildLoadingState() : _buildEmptyState());
       syncPinnedLayout();
       return;
     }
@@ -719,6 +735,19 @@ final class NotebookView {
     return bar;
   }
 
+  web.HTMLDivElement _buildLoadingState() {
+    final box = createDiv(className: 'nb-loading-state')
+      ..setAttribute('role', 'status')
+      ..setAttribute('aria-live', 'polite');
+    final spinner = createElement('progress', className: 'nb-loading-spinner')
+      ..setAttribute('aria-label', 'Loading notebook');
+    final label = createSpan(text: 'Loading notebook…');
+    box
+      ..append(spinner)
+      ..append(label);
+    return box;
+  }
+
   web.HTMLDivElement _buildEmptyState() {
     final box = createDiv(className: 'nb-empty-state');
 
@@ -756,32 +785,80 @@ final class NotebookView {
       ..append(sub)
       ..append(row);
 
-    final examplesSection = createElement(
+    final presentations = [
+      for (final ex in _examples)
+        if (ex.presentation) ex,
+    ];
+    final examples = [
+      for (final ex in _examples)
+        if (!ex.presentation) ex,
+    ];
+
+    if (presentations.isNotEmpty) {
+      box.append(
+        _buildNotebookGallerySection(
+          heading: 'Interactive Presentations',
+          items: presentations,
+          isPresentation: true,
+        ),
+      );
+    }
+
+    if (examples.isNotEmpty) {
+      box.append(
+        _buildNotebookGallerySection(
+          heading: 'Example Notebooks',
+          items: examples,
+          isPresentation: false,
+        ),
+      );
+    }
+
+    return box;
+  }
+
+  web.HTMLElement _buildNotebookGallerySection({
+    required String heading,
+    required List<NotebookExample> items,
+    required bool isPresentation,
+  }) {
+    final section = createElement(
       'section',
-      className: 'nb-empty-examples',
+      className: isPresentation
+          ? 'nb-empty-examples nb-empty-presentations'
+          : 'nb-empty-examples',
     );
-    examplesSection.append(
-      createDiv(
-        className: 'nb-empty-examples-heading',
-        text: 'Example Notebooks',
-      ),
+    section.append(
+      createDiv(className: 'nb-empty-examples-heading', text: heading),
     );
 
-    final grid = createDiv(className: 'nb-empty-examples-grid');
-    for (final ex in _examples) {
-      final card = createButton(className: 'nb-empty-example-card');
+    final grid = createDiv(
+      className: isPresentation
+          ? 'nb-empty-examples-grid nb-empty-presentations-grid'
+          : 'nb-empty-examples-grid',
+    );
+    for (final ex in items) {
+      final card = createButton(
+        className: isPresentation
+            ? 'nb-empty-example-card nb-empty-presentation-card'
+            : 'nb-empty-example-card',
+      );
+      final metaHtml = isPresentation
+          ? '<span class="nb-empty-example-meta">'
+                '<span class="nb-empty-example-cat">${escapeHtml(ex.category)}</span>'
+                '<span class="nb-empty-presentation-badge">Presentation</span>'
+                '</span>'
+          : '<span class="nb-empty-example-cat">${escapeHtml(ex.category)}</span>';
       card.innerHTML =
-          '<span class="nb-empty-example-cat">${escapeHtml(ex.category)}</span>'
+          '$metaHtml'
                   '<span class="nb-empty-example-title">${escapeHtml(ex.title)}</span>'
                   '<span class="nb-empty-example-desc">${escapeHtml(ex.description)}</span>'
               .toJS;
       card.onclick = ((web.MouseEvent _) => onLoadExample?.call(ex)).toJS;
       grid.append(card);
     }
-    examplesSection.append(grid);
-    box.append(examplesSection);
-
-    return box;
+    section.append(grid);
+    return section;
   }
 
   static const Set<String> _skipHighlightTags = {

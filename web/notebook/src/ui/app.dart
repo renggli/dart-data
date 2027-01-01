@@ -61,6 +61,7 @@ final class NotebookApp {
       _client,
       onFocusChanged: () => _leftSidebar.render(),
       onLoadExample: _loadExampleIntoCurrentOrNew,
+      initialLoading: true,
     );
 
     _findBar = FindBar(
@@ -216,78 +217,77 @@ final class NotebookApp {
 
     web.document.getElementById('nb-left-sidebar')?.append(_leftSidebar.root);
     web.document.getElementById('nb-right-sidebar')?.append(_rightSidebar.root);
-    web.document.getElementById('notebook-mount')?.append(_notebookView.root);
+    web.document
+        .getElementById('notebook-mount')
+        ?.replaceChildren(_notebookView.root);
     web.document.body?.append(_palette.backdrop);
     web.document.body?.append(_findBar.root);
 
-    final examples = await _loadExamples();
-    _notebookView.setExamples(examples);
-    unawaited(_loadHelpCatalog());
-
-    // Load persisted notebook, shared Markdown URL, or bootstrap initial file
-    await NotebookPersistence.init();
-    final initial = NotebookPersistence.loadInitial();
     final openPath = NotebookPersistence.parseOpenNotebookPath(
       web.window.location.search,
     );
+    final openMdFuture = openPath != null ? _fetchText(openPath) : null;
+    final examplesFuture = _loadExamples();
+    unawaited(examplesFuture.then(_notebookView.setExamples));
+    unawaited(_loadHelpCatalog());
+
     var loadedFromOpenPath = false;
-    if (initial.sharedMarkdown != null && initial.entry != null) {
-      _activeFileId = initial.entry!.id;
-      _notebookView.scrollToTop();
-      await _client.importMarkdown(initial.sharedMarkdown!);
-      _applyDocumentFrontmatter();
-      final base = web.window.location.href.split('#').first;
-      web.window.history.replaceState(null, '', base);
-      loadedFromOpenPath = true;
-    } else if (openPath != null) {
-      final md = await _fetchText(openPath);
-      if (md != null) {
-        final stem = openPath
-            .split('/')
-            .last
-            .replaceFirst(RegExp(r'\.md$'), '');
-        final fallbackTitle = stem.isEmpty
-            ? 'Notebook'
-            : '${stem[0].toUpperCase()}${stem.substring(1)}';
-        final title = NotebookPersistence.extractNotebookTitle(
-          md,
-          fallback: fallbackTitle,
-        );
-        // Ephemeral session: do not pollute localStorage files or strip URL/hash.
-        _activeFileId = null;
-        _ephemeralTitle = title;
-        _notebookView.scrollToTop();
-        await _client.importMarkdown(md);
-        _applyDocumentFrontmatter();
-        loadedFromOpenPath = true;
-      } else {
-        showToast('Could not load notebook');
-      }
-    }
-    if (!loadedFromOpenPath) {
-      if (initial.entry != null) {
+    try {
+      // Load persisted notebook, shared Markdown URL, or bootstrap initial file
+      await NotebookPersistence.init();
+      final initial = NotebookPersistence.loadInitial();
+      if (initial.sharedMarkdown != null && initial.entry != null) {
         _activeFileId = initial.entry!.id;
-        await _loadSnapshot(initial.entry!.snapshot);
-      } else if (examples.isNotEmpty) {
-        final firstMd = await _fetchExampleMarkdown(examples.first);
-        if (firstMd != null) {
-          final entry = NotebookPersistence.createFile(
-            name: examples.first.title,
+        _applyFrontmatterPreview(initial.sharedMarkdown!);
+        _notebookView.scrollToTop();
+        await _client.importMarkdown(initial.sharedMarkdown!);
+        _applyDocumentFrontmatter();
+        final base = web.window.location.href.split('#').first;
+        web.window.history.replaceState(null, '', base);
+        loadedFromOpenPath = true;
+      } else if (openPath != null) {
+        final md = await openMdFuture;
+        if (md != null) {
+          final stem = openPath
+              .split('/')
+              .last
+              .replaceFirst(RegExp(r'\.md$'), '');
+          final fallbackTitle = stem.isEmpty
+              ? 'Notebook'
+              : '${stem[0].toUpperCase()}${stem.substring(1)}';
+          final title = NotebookPersistence.extractNotebookTitle(
+            md,
+            fallback: fallbackTitle,
           );
-          _activeFileId = entry.id;
+          // Ephemeral session: do not pollute localStorage files or strip URL/hash.
+          _activeFileId = null;
+          _ephemeralTitle = title;
+          _applyFrontmatterPreview(md);
           _notebookView.scrollToTop();
-          await _client.importMarkdown(firstMd);
+          await _client.importMarkdown(md);
           _applyDocumentFrontmatter();
+          loadedFromOpenPath = true;
+        } else {
+          showToast('Could not load notebook');
+        }
+      }
+      if (!loadedFromOpenPath) {
+        if (initial.entry != null) {
+          _activeFileId = initial.entry!.id;
+          await _loadSnapshot(initial.entry!.snapshot);
         } else {
           final entry = NotebookPersistence.createFile(
             name: 'Untitled Notebook',
           );
           _activeFileId = entry.id;
         }
-      } else {
-        final entry = NotebookPersistence.createFile(name: 'Untitled Notebook');
-        _activeFileId = entry.id;
       }
+      if (_client.document.cells.isEmpty) {
+        final examples = await examplesFuture;
+        _notebookView.setExamples(examples);
+      }
+    } finally {
+      _notebookView.setLoading(false);
     }
     _initSidebars();
 
@@ -336,7 +336,9 @@ final class NotebookApp {
 
   Future<List<NotebookExample>> _loadExamples() async {
     try {
-      final response = await web.window.fetch('examples.json'.toJS).toDart;
+      final response = await web.window
+          .fetch('notebooks/index.json'.toJS)
+          .toDart;
       if (!response.ok) return const [];
       final raw = (await response.text().toDart).toDart;
       return NotebookExample.parseJson(raw);
@@ -406,25 +408,31 @@ final class NotebookApp {
   }
 
   Future<void> _loadExampleIntoCurrentOrNew(NotebookExample ex) async {
-    final md = await _fetchExampleMarkdown(ex);
-    if (md == null) {
-      showToast('Could not load example notebook');
-      return;
+    _notebookView.setLoading(true);
+    try {
+      final md = await _fetchExampleMarkdown(ex);
+      if (md == null) {
+        showToast('Could not load example notebook');
+        return;
+      }
+      _ephemeralTitle = null;
+      _clearOpenQueryParam();
+      if (_activeFileId != null) {
+        NotebookPersistence.renameFile(_activeFileId!, ex.title);
+      } else {
+        final entry = NotebookPersistence.createFile(name: ex.title);
+        _activeFileId = entry.id;
+      }
+      _notebookView
+        ..focusCell(null)
+        ..scrollToTop();
+      _applyFrontmatterPreview(md);
+      await _client.importMarkdown(md);
+      _applyDocumentFrontmatter();
+      _notebookView.scrollToTop();
+    } finally {
+      _notebookView.setLoading(false);
     }
-    _ephemeralTitle = null;
-    _clearOpenQueryParam();
-    if (_activeFileId != null) {
-      NotebookPersistence.renameFile(_activeFileId!, ex.title);
-    } else {
-      final entry = NotebookPersistence.createFile(name: ex.title);
-      _activeFileId = entry.id;
-    }
-    _notebookView
-      ..focusCell(null)
-      ..scrollToTop();
-    await _client.importMarkdown(md);
-    _applyDocumentFrontmatter();
-    _notebookView.scrollToTop();
   }
 
   Future<void> _exportMarkdown() async {
@@ -927,6 +935,20 @@ final class NotebookApp {
     }
   }
 
+  void _applyFrontmatterPreview(String markdown) {
+    final preview = NotebookDocument()..loadFromMarkdown(markdown);
+    final fm = preview.frontmatter;
+    final isPresentation = fm.mode == NotebookMode.presentation;
+    unawaited(_setPresentationMode(isPresentation));
+    unawaited(_setWideLayout(fm.width == NotebookWidth.wide));
+    if (fm.title != null) {
+      web.document.title = fm.title!;
+    } else if (_activeFileId != null || _ephemeralTitle != null) {
+      web.document.title = _activeFileName();
+    }
+    _initSidebars();
+  }
+
   void _applyDocumentFrontmatter() {
     final fm = _client.document.frontmatter;
     final isPresentation = fm.mode == NotebookMode.presentation;
@@ -988,6 +1010,9 @@ final class NotebookApp {
       _setRightOpen(false, persist: false);
       return;
     }
+    final savedCollapsed =
+        web.window.localStorage.getItem('data_sidebar_collapsed') == 'true';
+    setSidebarCollapsed(savedCollapsed, persist: false);
     _setRightOpen(NotebookPersistence.rightSidebarOpen(), persist: false);
   }
 

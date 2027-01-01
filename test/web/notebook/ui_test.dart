@@ -10,6 +10,7 @@ import 'package:web/web.dart' as web;
 
 import '../../../web/notebook/src/engine/commands.dart';
 import '../../../web/notebook/src/model/environment.dart';
+import '../../../web/notebook/src/model/examples.dart';
 import '../../../web/notebook/src/model/help_docs.dart';
 import '../../../web/notebook/src/model/notebook.dart';
 import '../../../web/notebook/src/model/value.dart';
@@ -461,14 +462,14 @@ void main() {
     test('parseOpenNotebookPath allows only safe relative .md paths', () {
       check(
         NotebookPersistence.parseOpenNotebookPath(
-          '?open=apps/distributions.md',
+          '?open=notebooks/distributions.md',
         ),
-      ).equals('apps/distributions.md');
+      ).equals('notebooks/distributions.md');
       check(
         NotebookPersistence.parseOpenNotebookPath(
-          'open=apps/expressions.md&foo=1',
+          'open=notebooks/expressions.md&foo=1',
         ),
-      ).equals('apps/expressions.md');
+      ).equals('notebooks/expressions.md');
       check(
         NotebookPersistence.parseOpenNotebookPath('?open=standalone_demo-1.md'),
       ).equals('standalone_demo-1.md');
@@ -476,16 +477,16 @@ void main() {
       for (final bad in [
         '',
         '?',
-        '?other=apps/distributions.md',
+        '?other=notebooks/distributions.md',
         '?open=',
         '?open=../secret.md',
-        '?open=apps/../secret.md',
+        '?open=notebooks/../secret.md',
         '?open=/abs/path.md',
         '?open=https://evil.example/a.md',
-        r'?open=apps\distributions.md',
-        '?open=apps/distributions.txt',
-        '?open=apps/distributions.md%3Fx=1',
-        '?open=apps/dir%20name.md',
+        r'?open=notebooks\distributions.md',
+        '?open=notebooks/distributions.txt',
+        '?open=notebooks/distributions.md%3Fx=1',
+        '?open=notebooks/dir%20name.md',
       ]) {
         check(
           NotebookPersistence.parseOpenNotebookPath(bad),
@@ -2871,6 +2872,178 @@ ${List.filled(18, 'Lower filler paragraph for anchor clearance test.\n').join('\
           ..remove('nb-right-open')
           ..remove('nb-presentation-mode')
           ..remove('nb-wide-layout');
+        for (final el in mounted) {
+          el.remove();
+        }
+        web.document.querySelector('.modal-backdrop')?.remove();
+        web.document.querySelector('.nb-find-bar')?.remove();
+        await NotebookPersistence.clearAll();
+      }
+    });
+
+    test('empty home renders presentations on top and examples below', () {
+      final view = NotebookView(EngineClient())
+        ..setExamples(const [
+          NotebookExample(
+            id: 'distributions',
+            category: 'Probability & Statistics',
+            title: 'Probability Distributions Explorer',
+            description: 'Explore 30 distributions.',
+            file: 'notebooks/distributions.md',
+            presentation: true,
+          ),
+          NotebookExample(
+            id: 'expressions',
+            category: 'Symbolic Algebra & Calculus',
+            title: 'Symbolic Expression Inspector',
+            description: 'Inspect symbolic expressions.',
+            file: 'notebooks/expressions.md',
+            presentation: true,
+          ),
+          NotebookExample(
+            id: 'riemann-zeta',
+            category: 'Number Theory',
+            title: 'The Riemann Zeta Function',
+            description: 'Basel values and analytic continuation.',
+            file: 'notebooks/riemann-zeta.md',
+          ),
+        ]);
+
+      final sections = view.root.querySelectorAll('.nb-empty-examples');
+      check(sections.length).equals(2);
+      final firstSection = sections.item(0)! as web.Element;
+      final secondSection = sections.item(1)! as web.Element;
+      check(
+        firstSection.querySelector('.nb-empty-examples-heading')?.textContent,
+      ).equals('Interactive Presentations');
+      check(firstSection.querySelectorAll('.nb-empty-presentation-card').length)
+          .equals(2);
+      check(
+        secondSection.querySelector('.nb-empty-examples-heading')?.textContent,
+      ).equals('Example Notebooks');
+      check(secondSection.querySelectorAll('.nb-empty-example-card').length)
+          .equals(1);
+      check(
+        secondSection.querySelectorAll('.nb-empty-presentation-card').length,
+      ).equals(0);
+    });
+
+    test('initialLoading suppresses empty home until loading finishes or cells mount', () async {
+      final client = EngineClient();
+      final view = NotebookView(client, initialLoading: true);
+      check(view.root.querySelector('.nb-loading-state')).isNotNull();
+      check(view.root.querySelector('.nb-empty-state')).isNull;
+
+      // Receiving examples while still loading must not flash the empty home.
+      view.setExamples(const [
+        NotebookExample(
+          id: 'distributions',
+          category: 'Probability & Statistics',
+          title: 'Probability Distributions Explorer',
+          description: 'Explore 30 distributions.',
+          file: 'notebooks/distributions.md',
+          presentation: true,
+        ),
+      ]);
+      check(view.root.querySelector('.nb-loading-state')).isNotNull();
+      check(view.root.querySelector('.nb-empty-state')).isNull;
+
+      // Clearing loading on an empty document reveals the empty home.
+      view.setLoading(false);
+      check(view.root.querySelector('.nb-loading-state')).isNull;
+      check(view.root.querySelector('.nb-empty-state')).isNotNull();
+      check(view.root.querySelectorAll('.nb-empty-presentation-card').length)
+          .equals(1);
+
+      // When cells arrive during loading, they render directly without empty state.
+      view.setLoading(true);
+      await client.insertMarkdown('# Loaded');
+      view.render();
+      check(view.root.querySelector('.nb-empty-state')).isNull;
+      check(view.root.querySelector('.nb-loading-state')).isNull;
+      check(view.root.querySelector('.nb-cell-md')).isNotNull();
+    });
+
+    test('NotebookApp shows loading state instead of empty home while opening an existing notebook', () async {
+      await NotebookPersistence.init();
+      await NotebookPersistence.clearAll();
+      final doc = NotebookDocument()..insertMarkdownCell('# Direct Content');
+      NotebookPersistence.createFile(
+        name: 'Direct Content',
+        snapshot: doc.toJson(),
+      );
+      await NotebookPersistence.flush();
+
+      final mounted = <web.Element>[];
+      web.Element mount(String tag, String id) {
+        final el = web.document.createElement(tag)..id = id;
+        web.document.body!.append(el);
+        mounted.add(el);
+        return el;
+      }
+
+      mount('span', 'nb-busy');
+      mount('button', 'nb-palette-btn');
+      mount('button', 'nb-undo');
+      mount('button', 'nb-redo');
+      mount('button', 'nb-help-btn');
+      mount('aside', 'nb-left-sidebar');
+      mount('aside', 'nb-right-sidebar');
+      final main = mount('div', 'notebook-mount');
+
+      try {
+        final app = NotebookApp();
+        // Synchronously right after construction (before IndexedDB finishes),
+        // the loading state is mounted and the empty home must NOT appear.
+        check(main.querySelector('.nb-loading-state')).isNotNull();
+        check(main.querySelector('.nb-empty-state')).isNull;
+
+        await app.ready;
+        check(main.querySelector('.nb-loading-state')).isNull;
+        check(main.querySelector('.nb-empty-state')).isNull;
+        check(main.querySelector('.nb-cell-md')).isNotNull();
+      } finally {
+        for (final el in mounted) {
+          el.remove();
+        }
+        web.document.querySelector('.modal-backdrop')?.remove();
+        web.document.querySelector('.nb-find-bar')?.remove();
+        await NotebookPersistence.clearAll();
+      }
+    });
+
+    test('NotebookApp shows loading state while reloading an existing empty notebook', () async {
+      await NotebookPersistence.init();
+      await NotebookPersistence.clearAll();
+      NotebookPersistence.createFile(name: 'Untitled Notebook');
+      await NotebookPersistence.flush();
+
+      final mounted = <web.Element>[];
+      web.Element mount(String tag, String id) {
+        final el = web.document.createElement(tag)..id = id;
+        web.document.body!.append(el);
+        mounted.add(el);
+        return el;
+      }
+
+      mount('span', 'nb-busy');
+      mount('button', 'nb-palette-btn');
+      mount('button', 'nb-undo');
+      mount('button', 'nb-redo');
+      mount('button', 'nb-help-btn');
+      mount('aside', 'nb-left-sidebar');
+      mount('aside', 'nb-right-sidebar');
+      final main = mount('div', 'notebook-mount');
+
+      try {
+        final app = NotebookApp();
+        check(main.querySelector('.nb-loading-state')).isNotNull();
+        check(main.querySelector('.nb-empty-state')).isNull;
+
+        await app.ready;
+        check(main.querySelector('.nb-loading-state')).isNull;
+        check(main.querySelector('.nb-empty-state')).isNotNull();
+      } finally {
         for (final el in mounted) {
           el.remove();
         }

@@ -89,7 +89,7 @@ final class NotebookSettings {
   Assumptions toAssumptions() {
     var result = Assumptions(defaultDomain: domain);
     for (final entry in variableAssumptions.entries) {
-      result = entry.value.applyTo(result, entry.key, resetUnknown: true);
+      result = entry.value.applyTo(result, entry.key);
     }
     for (final rel in assumedRelations) {
       result = result.withRelation(rel);

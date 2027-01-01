@@ -14,6 +14,31 @@
     savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'dark';
   root.setAttribute('data-theme', initialTheme);
 
+  const isMobile = window.innerWidth <= 767;
+  const savedSidebar = localStorage.getItem(SIDEBAR_KEY);
+  const hasOpenParam = new URLSearchParams(window.location.search).has('open');
+  const initialCollapsed =
+    isMobile || hasOpenParam ? true : savedSidebar === 'true';
+
+  // Apply initial sidebar-collapsed state the instant <body> is inserted,
+  // before defer scripts execute or the first frame paints.
+  let bodyInitialized = false;
+  function initBodySidebar() {
+    if (bodyInitialized || !document.body) return false;
+    bodyInitialized = true;
+    document.body.classList.toggle('sidebar-collapsed', initialCollapsed);
+    return true;
+  }
+
+  if (!initBodySidebar()) {
+    const bodyObserver = new MutationObserver(() => {
+      if (initBodySidebar()) {
+        bodyObserver.disconnect();
+      }
+    });
+    bodyObserver.observe(root, { childList: true });
+  }
+
   function syncThemeColor(theme) {
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
@@ -37,13 +62,8 @@
   }
 
   function init() {
-    const isMobile = window.innerWidth <= 767;
-    const savedSidebar = localStorage.getItem(SIDEBAR_KEY);
-    const shouldCollapse = isMobile
-      ? true
-      : savedSidebar === 'true';
-    document.body.classList.toggle('sidebar-collapsed', shouldCollapse);
-    syncSidebarButtons(shouldCollapse);
+    initBodySidebar();
+    syncSidebarButtons(document.body.classList.contains('sidebar-collapsed'));
 
     syncButtons(root.getAttribute('data-theme') || 'dark');
     document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
