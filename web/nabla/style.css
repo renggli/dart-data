@@ -2341,24 +2341,6 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
 }
 
 /* Loading State */
-@property --nb-arc-start {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-
-@property --nb-arc-end {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 158deg;
-}
-
-@property --nb-progress-dash {
-  syntax: "*";
-  inherits: false;
-  initial-value: , nb-progress-dash 2.4s ease-in-out infinite;
-}
-
 .nb-loading-state {
   display: flex;
   flex-direction: column;
@@ -2370,95 +2352,31 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
   font-size: 13.5px;
 }
 
-progress.nb-loading-spinner:indeterminate::-webkit-progress-bar,
-progress.nb-loading-spinner:indeterminate::-webkit-progress-value,
-progress.nb-loading-spinner:indeterminate::-moz-progress-bar {
-  display: none;
-  background: none;
-}
-
-progress.nb-loading-spinner:indeterminate {
-  --nb-arc-start: 0deg;
-  --nb-arc-end: 158deg;
-  --nb-spinner-from: calc(90deg + var(--nb-arc-start));
-  --nb-spinner-to: calc(90deg + var(--nb-arc-end));
-  --nb-spinner-size: 28px;
-  --nb-spinner-thickness: 2.5px;
-  --nb-spinner-color: var(--accent-blue);
-  --nb-spinner-track: var(--border-color);
-  --nb-spinner-duration: 1.2s;
-  --nb-progress-dash: , nb-progress-dash 2.4s ease-in-out infinite;
-
-  position: relative;
-  width: var(--nb-spinner-size);
-  height: var(--nb-spinner-size);
+.nb-loading-spinner {
+  width: 24px;
+  height: 24px;
+  border: 2.5px solid var(--border-color);
+  border-top-color: var(--accent-blue);
   border-radius: 50%;
-  appearance: none;
-  background: conic-gradient(
-      from var(--nb-spinner-from),
-      var(--nb-spinner-color) calc(var(--nb-spinner-to) - var(--nb-spinner-from)),
-      transparent 0
-    )
-    var(--nb-spinner-track);
-  animation:
-    nb-progress-spin var(--nb-spinner-duration) linear infinite
-    var(--nb-progress-dash);
+  animation: nb-spin 0.8s linear infinite;
 }
 
-@supports (background-clip: border-area) {
-  progress.nb-loading-spinner:indeterminate {
-    background-clip: border-area;
-    border: var(--nb-spinner-thickness) solid transparent;
-    background-origin: border-box;
-  }
-}
-
-@supports not (background-clip: border-area) {
-  progress.nb-loading-spinner:indeterminate {
-    --nb-clip-boundary: calc(100% - var(--nb-spinner-thickness));
-    mask-image: radial-gradient(
-      farthest-side,
-      transparent var(--nb-clip-boundary),
-      black var(--nb-clip-boundary)
-    );
-    border: 0;
-  }
-}
-
-@keyframes nb-progress-spin {
+@keyframes nb-spin {
   to {
-    rotate: 1turn;
-  }
-}
-
-@keyframes nb-progress-dash {
-  from {
-    --nb-arc-start: 0deg;
-    --nb-arc-end: 10deg;
-  }
-  50% {
-    --nb-arc-start: 100deg;
-    --nb-arc-end: 345deg;
-  }
-  to {
-    --nb-arc-start: 360deg;
-    --nb-arc-end: 370deg;
+    transform: rotate(360deg);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  progress.nb-loading-spinner:indeterminate {
-    --nb-spinner-duration: 6s;
-    --nb-progress-dash: ;
-    --nb-arc-end: 158deg;
+  .nb-loading-spinner {
+    animation-duration: 2.5s;
   }
 }
 
 @media (forced-colors: active) {
-  progress.nb-loading-spinner:indeterminate {
-    forced-color-adjust: none;
-    --nb-spinner-color: CanvasText;
-    --nb-spinner-track: Canvas;
+  .nb-loading-spinner {
+    border-color: CanvasText;
+    border-top-color: Highlight;
   }
 }
 

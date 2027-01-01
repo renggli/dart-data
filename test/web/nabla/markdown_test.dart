@@ -1728,6 +1728,8 @@ diff(sin(x), x)
         check(nbHtml).contains('id="nb-install-btn"');
         check(nbHtml).contains("'appinstalled'");
         check(nbHtml).contains('class="nb-loading-state"');
+        check(nbHtml).contains('class="nb-loading-spinner"');
+        check(nbHtml.contains('<progress')).isFalse;
         check(nbHtml.contains('../distributions/')).isFalse;
         check(nbHtml.contains('../expressions/')).isFalse;
 

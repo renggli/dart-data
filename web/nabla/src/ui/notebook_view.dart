@@ -740,8 +740,8 @@ final class NotebookView {
     final box = createDiv(className: 'nb-loading-state')
       ..setAttribute('role', 'status')
       ..setAttribute('aria-live', 'polite');
-    final spinner = createElement('progress', className: 'nb-loading-spinner')
-      ..setAttribute('aria-label', 'Loading notebook');
+    final spinner = createSpan(className: 'nb-loading-spinner')
+      ..setAttribute('aria-hidden', 'true');
     final label = createSpan(text: 'Loading notebook…');
     box
       ..append(spinner)
