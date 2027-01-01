@@ -2338,8 +2338,11 @@ void main() {
       check(eval.evaluate("'hello'[-1]").value).equals(const StringValue('o'));
       check(eval.evaluate('x + x == 2 * x').value)
           .equals(const BoolValue(true));
-      check(eval.evaluate('x + 1 != x + 2').value)
-          .equals(const BoolValue(true));
+      check(eval.evaluate('1 != 2').value).equals(const BoolValue(true));
+      final neqExpr = (eval.evaluate('x + 1 != x + 2').value as ExprValue).expr;
+      check(neqExpr).isA<Relational>();
+      check((neqExpr as Relational).op).equals(RelationalOp.notEqual);
+      check(eval.evaluate('solve(x != 2, x)').value).isA<IntervalSetValue>();
       check(eval.evaluate('if(x = x, 1, 0)').value)
           .equals(ExprValue(IntegerNumber.one));
       check(eval.evaluate('if(x != x + 1, 1, 0)').value)

@@ -1024,15 +1024,6 @@ final class NablaEvaluator implements EvaluatorContext {
       // Single-argument relational constraint: assume(x > 2), assume(x != 0),
       // or empty/none string no-op from an optional input control.
       final relNode = positionalArgs[0];
-      if (relNode case BinaryOpNode(op: '!=', :final left, :final right)) {
-        final lv = evalArg(left);
-        final rv = evalArg(right);
-        if (lv is ExprValue && rv is ExprValue) {
-          final rel = Relational.notEqual(lv.expr, rv.expr);
-          recordRelationAssumption(rel);
-          return InfoValue('Assumed $rel.');
-        }
-      }
       final relVal = evalArg(relNode);
       if (relVal case ExprValue(expr: final Relational rel)) {
         recordRelationAssumption(rel);
@@ -1229,7 +1220,14 @@ final class NablaEvaluator implements EvaluatorContext {
 
   NablaValue _evalBinary(String op, NablaValue lv, NablaValue rv, int offset) {
     if (op == '==') return BoolValue(_valuesEqual(lv, rv));
-    if (op == '!=') return BoolValue(!_valuesEqual(lv, rv));
+    if (op == '!=') {
+      if (lv is ExprValue &&
+          rv is ExprValue &&
+          (lv.expr.hasVariable || rv.expr.hasVariable)) {
+        return ExprValue(Relational.notEqual(lv.expr, rv.expr));
+      }
+      return BoolValue(!_valuesEqual(lv, rv));
+    }
 
     if (lv is ExprValue && rv is ExprValue) {
       final l = lv.expr;

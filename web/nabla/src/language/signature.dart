@@ -713,8 +713,6 @@ abstract final class ArgumentBinder {
         final String s;
         if (val is StringValue) {
           s = val.value;
-        } else if (node is SymbolNode) {
-          s = node.name;
         } else {
           throw ArgumentBindingException(
             "Argument '$name' must be a string",

@@ -169,7 +169,6 @@ abstract final class NablaLexer {
 
     final multiCharOp = <Parser<String>>[
       string('..'),
-      string('**'),
       string('<='),
       string('>='),
       string('!='),

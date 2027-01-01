@@ -396,11 +396,8 @@ final class NablaGrammar {
     );
 
     // Exponentiation (right-associative)
-    final caretOp = _htrim(
-      <Parser<String>>[string('**'), char('^')].toChoiceParser(),
-    );
     builder.group().right(
-      caretOp,
+      _htrim(char('^')),
       (a, _, b) => BinaryOpNode('^', a, b, a.offset),
     );
 

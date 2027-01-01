@@ -930,19 +930,36 @@ void main() {
         ).number('x'),
       ).equals(double.negativeInfinity);
 
-      // String accepted from bare symbol node; rangeList from single range
+      // Rejects legacy Python-style ** exponentiation
+      check(() => NablaGrammar().parse('2 ** 3')).throws<NablaParseException>();
+      final starTokens = NablaLexer.tokenize('2 ** 3')
+          .where((t) => t.kind == TokenKind.operator)
+          .map((t) => t.text)
+          .toList();
+      check(starTokens).deepEquals(['*', '*']);
+
+      // Bare symbol is rejected for ParamType.string (quoted string required)
       const strSig = FunctionSignature(
         positional: [ParamSpec.positional('s', type: ParamType.string)],
       );
       check(
-        ArgumentBinder.bind(
+        () => ArgumentBinder.bind(
           'f',
           strSig,
           [const SymbolNode('bare', 0)],
           const [],
           evalNode,
+        ),
+      ).throws<ArgumentBindingException>();
+      check(
+        ArgumentBinder.bind(
+          'f',
+          strSig,
+          [const StringLiteralNode('quoted', 0)],
+          const [],
+          evalNode,
         ).string('s'),
-      ).equals('bare');
+      ).equals('quoted');
 
       const rangeListSig = FunctionSignature(
         positional: [ParamSpec.positional('rs', type: ParamType.rangeList)],
