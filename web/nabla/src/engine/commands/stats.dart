@@ -294,7 +294,7 @@ final List<Command> statsCommands = [
       args,
       ctx,
       onDist: evalDistributionSkewness,
-      onSample: (xs, pop) => skewness(xs, bias: pop),
+      onSample: (xs, pop) => skewness(xs, population: pop),
     ),
   ),
   Command(
@@ -311,7 +311,7 @@ final List<Command> statsCommands = [
       args,
       ctx,
       onDist: evalDistributionKurtosis,
-      onSample: (xs, pop) => kurtosis(xs, bias: pop),
+      onSample: (xs, pop) => kurtosis(xs, population: pop),
     ),
   ),
   Command(

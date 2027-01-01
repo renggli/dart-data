@@ -74,7 +74,7 @@ void main() {
         5.0,
       ], type: DataType.float64);
 
-      final model = multipleLinearRegression(x, y, fitIntercept: true);
+      final model = multipleLinearRegression(x, y, intercept: true);
       check(model.intercept).isCloseTo(1.0, 1e-6);
       check(model.coefficients[0]).isCloseTo(2.0, 1e-6);
       check(model.coefficients[1]).isCloseTo(-3.0, 1e-6);
@@ -127,7 +127,7 @@ void main() {
       ], type: DataType.float64);
       // y = 2*x1 + 3*x2
       final y = Vector<double>.fromList([8.0, 7.0], type: DataType.float64);
-      final model = multipleLinearRegression(x, y, fitIntercept: false);
+      final model = multipleLinearRegression(x, y, intercept: false);
       check(model.intercept).equals(0.0);
       check(model.coefficients[0]).isCloseTo(2.0, 1e-6);
       check(model.coefficients[1]).isCloseTo(3.0, 1e-6);
@@ -534,11 +534,7 @@ void main() {
           [2.0],
           [3.0],
         ]);
-        final resMulti = multipleLinearRegression(
-          matX,
-          ys,
-          fitIntercept: false,
-        );
+        final resMulti = multipleLinearRegression(matX, ys, intercept: false);
         check(resMulti.rSquared).equals(0.0);
       },
     );

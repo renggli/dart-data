@@ -125,24 +125,24 @@ double medianAbsoluteDeviation(Iterable<num> values, {bool scale = false}) =>
 ///
 /// Evaluates the standardized 3rd central moment using scale-normalized central
 /// differences to prevent overflow or underflow on extreme magnitudes. Applies
-/// the adjusted Fisher-Pearson bias correction `sqrt(n * (n - 1)) / (n - 2)`
-/// when [bias] is false (default). Returns [double.nan] when sample size is
-/// insufficient (`< 3` unbiased, `< 2` biased), variance is zero, or inputs
-/// are non-finite.
+/// the adjusted Fisher-Pearson sample correction `sqrt(n * (n - 1)) / (n - 2)`
+/// when [population] is false (default). Returns [double.nan] when sample size
+/// is insufficient (`< 3` for sample, `< 2` for population), variance is zero,
+/// or inputs are non-finite.
 ///
 /// ```dart
 /// final s = skewness([1.0, 2.0, 2.0, 3.0]);
 /// ```
-double skewness(Iterable<num> values, {bool bias = false}) =>
-    _skewness(values, bias: bias);
+double skewness(Iterable<num> values, {bool population = false}) =>
+    _skewness(values, population: population);
 
 /// Returns the kurtosis of [values]. If [excess] is true (default), returns
 /// excess kurtosis (Fisher, 0 for normal distributions).
 ///
 /// Uses scale-normalized 2nd and 4th central moments and applies the sample
-/// bias correction when [bias] is false (default). Returns [double.nan] when
-/// sample size is insufficient (`< 4` unbiased, `< 2` biased), variance is
-/// zero, or inputs are non-finite.
+/// correction when [population] is false (default). Returns [double.nan] when
+/// sample size is insufficient (`< 4` for sample, `< 2` for population),
+/// variance is zero, or inputs are non-finite.
 ///
 /// ```dart
 /// final k = kurtosis([1.0, 2.0, 3.0, 4.0, 5.0]);
@@ -150,8 +150,8 @@ double skewness(Iterable<num> values, {bool bias = false}) =>
 double kurtosis(
   Iterable<num> values, {
   bool excess = true,
-  bool bias = false,
-}) => _kurtosis(values, excess: excess, bias: bias);
+  bool population = false,
+}) => _kurtosis(values, excess: excess, population: population);
 
 /// Computes the sample or population covariance between [x] and [y] in a
 /// single pass using Welford's co-moment recurrence.
@@ -184,7 +184,7 @@ double pearsonCorrelation(Iterable<num> x, Iterable<num> y) =>
 /// Returns 1-based fractional ranks of [values], averaging ranks for ties.
 ///
 /// If any value in [values] is `NaN`, all ranks are returned as [double.nan].
-List<double> rankData(Iterable<num> values) {
+List<double> rank(Iterable<num> values) {
   final list = values.map((value) => value.toDouble()).toList();
   final length = list.length;
   for (var i = 0; i < length; i++) {
@@ -365,11 +365,12 @@ extension DescriptiveIterableNumExtension on Iterable<num> {
       _medianAbsoluteDeviation(this, scale: scale);
 
   /// Returns the skewness of values.
-  double skewness({bool bias = false}) => _skewness(this, bias: bias);
+  double skewness({bool population = false}) =>
+      _skewness(this, population: population);
 
   /// Returns the kurtosis of values.
-  double kurtosis({bool excess = true, bool bias = false}) =>
-      _kurtosis(this, excess: excess, bias: bias);
+  double kurtosis({bool excess = true, bool population = false}) =>
+      _kurtosis(this, excess: excess, population: population);
 
   /// Returns the weighted mean of values using [weights].
   double weightedMean(Iterable<num> weights) => _weightedMean(this, weights);
@@ -491,11 +492,12 @@ extension DescriptiveVectorNumExtension on Vector<num> {
       _medianAbsoluteDeviation(values, scale: scale);
 
   /// Returns the skewness of vector elements.
-  double skewness({bool bias = false}) => _skewness(values, bias: bias);
+  double skewness({bool population = false}) =>
+      _skewness(values, population: population);
 
   /// Returns the kurtosis of vector elements.
-  double kurtosis({bool excess = true, bool bias = false}) =>
-      _kurtosis(values, excess: excess, bias: bias);
+  double kurtosis({bool excess = true, bool population = false}) =>
+      _kurtosis(values, excess: excess, population: population);
 
   /// Returns the weighted mean of vector elements using [weights].
   double weightedMean(Vector<num> weights) =>
@@ -582,19 +584,20 @@ extension DescriptiveTensorNumExtension on Tensor<num> {
       _medianAbsoluteDeviation(values, scale: scale);
 
   /// Returns the skewness of tensor elements.
-  double skewness({bool bias = false}) => _skewness(values, bias: bias);
+  double skewness({bool population = false}) =>
+      _skewness(values, population: population);
 
   /// Returns the kurtosis of tensor elements.
-  double kurtosis({bool excess = true, bool bias = false}) =>
-      _kurtosis(values, excess: excess, bias: bias);
+  double kurtosis({bool excess = true, bool population = false}) =>
+      _kurtosis(values, excess: excess, population: population);
 
   /// Computes the covariance matrix of a rank-2 tensor.
   Matrix<double> covarianceMatrix({
     bool rowVar = false,
     bool population = false,
   }) {
-    if (rank != 2) {
-      throw ArgumentError.value(rank, 'rank', 'Expected rank-2 tensor');
+    if (this.rank != 2) {
+      throw ArgumentError.value(this.rank, 'rank', 'Expected rank-2 tensor');
     }
     return _covarianceMatrix(
       Matrix(this),
@@ -605,24 +608,24 @@ extension DescriptiveTensorNumExtension on Tensor<num> {
 
   /// Computes the Pearson correlation matrix of a rank-2 tensor.
   Matrix<double> pearsonCorrelationMatrix({bool rowVar = false}) {
-    if (rank != 2) {
-      throw ArgumentError.value(rank, 'rank', 'Expected rank-2 tensor');
+    if (this.rank != 2) {
+      throw ArgumentError.value(this.rank, 'rank', 'Expected rank-2 tensor');
     }
     return _pearsonCorrelationMatrix(Matrix(this), rowVar: rowVar);
   }
 
   /// Computes the Spearman rank correlation matrix of a rank-2 tensor.
   Matrix<double> spearmanCorrelationMatrix({bool rowVar = false}) {
-    if (rank != 2) {
-      throw ArgumentError.value(rank, 'rank', 'Expected rank-2 tensor');
+    if (this.rank != 2) {
+      throw ArgumentError.value(this.rank, 'rank', 'Expected rank-2 tensor');
     }
     return _spearmanCorrelationMatrix(Matrix(this), rowVar: rowVar);
   }
 
   /// Computes Kendall's rank correlation matrix of a rank-2 tensor.
   Matrix<double> kendallCorrelationMatrix({bool rowVar = false}) {
-    if (rank != 2) {
-      throw ArgumentError.value(rank, 'rank', 'Expected rank-2 tensor');
+    if (this.rank != 2) {
+      throw ArgumentError.value(this.rank, 'rank', 'Expected rank-2 tensor');
     }
     return _kendallCorrelationMatrix(Matrix(this), rowVar: rowVar);
   }
@@ -665,11 +668,12 @@ extension DescriptiveMatrixNumExtension on Matrix<num> {
       tensor.medianAbsoluteDeviation(scale: scale);
 
   /// Returns the skewness of matrix elements.
-  double skewness({bool bias = false}) => tensor.skewness(bias: bias);
+  double skewness({bool population = false}) =>
+      tensor.skewness(population: population);
 
   /// Returns the kurtosis of matrix elements.
-  double kurtosis({bool excess = true, bool bias = false}) =>
-      tensor.kurtosis(excess: excess, bias: bias);
+  double kurtosis({bool excess = true, bool population = false}) =>
+      tensor.kurtosis(excess: excess, population: population);
 
   /// Computes the covariance matrix.
   Matrix<double> covarianceMatrix({
@@ -879,29 +883,29 @@ double _medianAbsoluteDeviation(Iterable<num> values, {bool scale = false}) {
   return (count: length, m2: s2 / length, m3: s3 / length, m4: s4 / length);
 }
 
-double _skewness(Iterable<num> values, {bool bias = false}) {
+double _skewness(Iterable<num> values, {bool population = false}) {
   final moments = _scaledCentralMoments(values);
   if (moments == null) return double.nan;
   final n = moments.count;
-  if (n < 3 && !bias) return double.nan;
+  if (n < 3 && !population) return double.nan;
   if (moments.m2 <= 0.0) return double.nan;
   final g1 = moments.m3 / math.pow(moments.m2, 1.5);
-  if (bias) return g1;
+  if (population) return g1;
   return (math.sqrt(n * (n - 1.0)) / (n - 2.0)) * g1;
 }
 
 double _kurtosis(
   Iterable<num> values, {
   bool excess = true,
-  bool bias = false,
+  bool population = false,
 }) {
   final moments = _scaledCentralMoments(values);
   if (moments == null) return double.nan;
   final n = moments.count;
-  if (n < 4 && !bias) return double.nan;
+  if (n < 4 && !population) return double.nan;
   if (moments.m2 <= 0.0) return double.nan;
   final kurtosisVal = moments.m4 / (moments.m2 * moments.m2);
-  if (bias) {
+  if (population) {
     return excess ? kurtosisVal - 3.0 : kurtosisVal;
   }
   final factor1 = (n - 1.0) / ((n - 2.0) * (n - 3.0));
@@ -1007,7 +1011,7 @@ double _pearsonCorrelation(Iterable<num> x, Iterable<num> y) {
 }
 
 double _spearmanCorrelation(Iterable<num> x, Iterable<num> y) =>
-    _pearsonCorrelation(rankData(x), rankData(y));
+    _pearsonCorrelation(rank(x), rank(y));
 
 double _kendallCorrelation(Iterable<num> x, Iterable<num> y) {
   final xList = [for (final v in x) v.toDouble()];
@@ -1208,7 +1212,7 @@ Matrix<double> _spearmanCorrelationMatrix(
           ? matrix.getUnchecked(j, i).toDouble()
           : matrix.getUnchecked(i, j).toDouble(),
     );
-    final ranks = rankData(colValues);
+    final ranks = rank(colValues);
     for (var i = 0; i < nSamples; i++) {
       ranked.setUnchecked(i, j, ranks[i]);
     }

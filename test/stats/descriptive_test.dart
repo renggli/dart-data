@@ -84,8 +84,10 @@ void main() {
         check(kurtosis(skewed, excess: true)).isGreaterThan(0.0);
         check(kurtosis(skewed, excess: false))
             .isCloseTo(kurtosis(skewed, excess: true) + 3.0, 1e-12);
-        check(kurtosis(skewed, bias: true, excess: false))
-            .isCloseTo(kurtosis(skewed, bias: true, excess: true) + 3.0, 1e-12);
+        check(kurtosis(skewed, population: true, excess: false)).isCloseTo(
+          kurtosis(skewed, population: true, excess: true) + 3.0,
+          1e-12,
+        );
 
         // Scale invariance at 1e100 without overflow.
         final huge = [for (final v in skewed) v * 1e100];
@@ -134,10 +136,10 @@ void main() {
       },
     );
 
-    test('rankData, spearmanCorrelation, and kendallCorrelation', () {
-      check(rankData(const [10.0, 20.0, 20.0, 30.0]))
+    test('rank, spearmanCorrelation, and kendallCorrelation', () {
+      check(rank(const [10.0, 20.0, 20.0, 30.0]))
           .deepEquals([1.0, 2.5, 2.5, 4.0]);
-      check(rankData(const [1.0, double.nan, 3.0]).any((r) => r.isNaN)).isTrue;
+      check(rank(const [1.0, double.nan, 3.0]).any((r) => r.isNaN)).isTrue;
 
       const x = [1.0, 2.0, 3.0, 4.0, 5.0];
       final yExp = x.map(math.exp).toList();
@@ -339,7 +341,7 @@ void main() {
       check(data.interquartileRange()).equals(1.0);
       check(data.medianAbsoluteDeviation()).equals(1.0);
       check(data.skewness().isFinite).isTrue;
-      check(data.kurtosis(bias: true, excess: false).isFinite).isTrue;
+      check(data.kurtosis(population: true, excess: false).isFinite).isTrue;
       check(data.weightedMean(const [1, 1, 1, 1, 1]))
           .isCloseTo(data.mean(), 1e-12);
       check(data.weightedVariance(const [1, 1, 1, 1, 1]))

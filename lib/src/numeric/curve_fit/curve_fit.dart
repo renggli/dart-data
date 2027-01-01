@@ -269,21 +269,21 @@ Polynomial<double> polynomialRegression(
 multipleLinearRegression(
   Matrix<num> x,
   Vector<num> y, {
-  bool fitIntercept = true,
+  bool intercept = true,
 }) {
   if (x.rowCount != y.length) {
     throw ArgumentError('x rowCount must match y length.');
   }
   final numSamples = x.rowCount;
   final numFeatures = x.columnCount;
-  final numParams = fitIntercept ? numFeatures + 1 : numFeatures;
+  final numParams = intercept ? numFeatures + 1 : numFeatures;
   if (numSamples < 1 || numSamples < numParams) {
     throw ArgumentError(
       'At least ${math.max(1, numParams)} samples are required, got $numSamples.',
     );
   }
 
-  final designMatrix = fitIntercept
+  final designMatrix = intercept
       ? Matrix<double>.generate(
           numSamples,
           numFeatures + 1,
@@ -298,8 +298,8 @@ multipleLinearRegression(
         );
 
   final beta = leastSquares(designMatrix, y);
-  final intercept = fitIntercept ? beta[0] : 0.0;
-  final coefs = fitIntercept ? beta.subVector(1, numFeatures + 1) : beta;
+  final interceptValue = intercept ? beta[0] : 0.0;
+  final coefs = intercept ? beta.subVector(1, numFeatures + 1) : beta;
 
   var meanY = 0.0;
   for (var i = 0; i < numSamples; i++) {
@@ -311,7 +311,7 @@ multipleLinearRegression(
   var ssRes = 0.0;
   for (var i = 0; i < numSamples; i++) {
     final yi = y[i].toDouble();
-    var yPred = intercept;
+    var yPred = interceptValue;
     for (var j = 0; j < numFeatures; j++) {
       yPred += coefs[j] * x.get(i, j).toDouble();
     }
@@ -326,7 +326,7 @@ multipleLinearRegression(
 
   return (
     coefficients: coefs,
-    intercept: intercept,
+    intercept: interceptValue,
     rSquared: rSquared,
     predict: (Vector<num> xVec) {
       if (xVec.length != numFeatures) {
@@ -334,7 +334,7 @@ multipleLinearRegression(
           'Input vector length must match number of features ($numFeatures).',
         );
       }
-      var out = intercept;
+      var out = interceptValue;
       for (var j = 0; j < numFeatures; j++) {
         out += coefs[j] * xVec[j].toDouble();
       }

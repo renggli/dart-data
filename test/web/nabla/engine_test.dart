@@ -1452,14 +1452,14 @@ void main() {
         exprToDouble(
           (eval.evaluate('skewness([1, 2, 2, 3, 10])').value as ExprValue).expr,
         )!,
-      ).isCloseTo(stats.skewness(skewData, bias: false), 1e-12);
+      ).isCloseTo(stats.skewness(skewData, population: false), 1e-12);
       check(
         exprToDouble(
           (eval.evaluate('skewness([1, 2, 2, 3, 10], population: true)').value
                   as ExprValue)
               .expr,
         )!,
-      ).isCloseTo(stats.skewness(skewData, bias: true), 1e-12);
+      ).isCloseTo(stats.skewness(skewData, population: true), 1e-12);
       check(eval.evaluate('skewness([1, 2])').value)
           .equals(const ExprValue(Constant.undefined));
 
@@ -1468,14 +1468,14 @@ void main() {
         exprToDouble(
           (eval.evaluate('kurtosis([1, 2, 3, 4, 10])').value as ExprValue).expr,
         )!,
-      ).isCloseTo(stats.kurtosis(kurtData, bias: false), 1e-12);
+      ).isCloseTo(stats.kurtosis(kurtData, population: false), 1e-12);
       check(
         exprToDouble(
           (eval.evaluate('kurtosis([1, 2, 3, 4, 10], population: true)').value
                   as ExprValue)
               .expr,
         )!,
-      ).isCloseTo(stats.kurtosis(kurtData, bias: true), 1e-12);
+      ).isCloseTo(stats.kurtosis(kurtData, population: true), 1e-12);
       check(eval.evaluate('kurtosis([1, 2, 3])').value)
           .equals(const ExprValue(Constant.undefined));
     });
