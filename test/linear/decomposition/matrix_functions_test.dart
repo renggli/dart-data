@@ -263,4 +263,40 @@ void main() {
           .throws<StateError>();
     });
   });
+
+  group('expm edge cases and non-contiguous views', () {
+    test(
+      'handles transposed non-contiguous view and small-norm Pade orders',
+      () {
+        final base = Matrix<double>.fromRows([
+          [0.05, 0.12, -0.04],
+          [0.08, -0.03, 0.09],
+          [-0.02, 0.06, 0.04],
+        ]);
+        final transposedView = base.transposed;
+        check(transposedView.tensor.isContiguous).isFalse;
+        final expT = transposedView.expm();
+        final expBaseT = base.expm().transposed;
+        check(expT.isClose(expBaseT, epsilon: 1e-13)).isTrue;
+
+        // Exercise Padé degrees 3, 5, 7, 9, and 13 scaling/squaring regimes
+        for (final scale in const [0.005, 0.1, 0.5, 1.5, 6.0]) {
+          final scaled = base.scale(scale);
+          final res = scaled.expm();
+          final inv = scaled.scale(-1.0).expm();
+          check((res * inv).isClose(Matrix<double>.identity(3), epsilon: 1e-10))
+              .isTrue;
+        }
+      },
+    );
+
+    test('propagates NaN cleanly when matrix entries are non-finite', () {
+      final nanMat = Matrix<double>.fromRows([
+        [double.nan, 1.0],
+        [0.0, 2.0],
+      ]);
+      final res = nanMat.expm();
+      check(res.get(0, 0).isNaN).isTrue;
+    });
+  });
 }

@@ -175,6 +175,57 @@ void main() {
         [1.0, 2.0],
       ]);
       check(() => rect.generalizedEigenvalue(a2)).throws<ArgumentError>();
+      check(() => a2.generalizedEigenvalue(rect)).throws<ArgumentError>();
+
+      final nanMat = Matrix<double>.fromRows([
+        [double.nan, 0.0],
+        [0.0, 1.0],
+      ]);
+      final gNan = nanMat.generalizedEigenvalue(a2);
+      check(gNan.isSymmetricDefinite).isFalse;
+      check(gNan.betas.getUnchecked(0).isNaN).isTrue;
+    });
+
+    test('handles interior singular B diagonal chasing, cyclic shift, and singular pencil', () {
+      // Interior zero diagonal in B after Hessenberg-triangular reduction
+      final a = Matrix<double>.fromRows([
+        [1.0, 2.0, 0.5, 0.0],
+        [0.5, 3.0, 1.0, 0.2],
+        [0.0, 1.0, 2.0, 0.4],
+        [0.2, 0.0, 0.5, 4.0],
+      ]);
+      final b = Matrix<double>.fromRows([
+        [1.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 2.0, 0.0],
+        [0.0, 0.0, 0.0, 1.0],
+      ]);
+      final g = a.generalizedEigenvalue(b);
+      _checkGeneralizedResiduals(a, b, g, 1e-9);
+      check(g.eigenvalues.any((e) => e.a.isInfinite)).isTrue;
+
+      // Singular pencil (0*v = lambda*0*v) yields NaN eigenvalue
+      final zeroA = Matrix<double>.fromRows([
+        [0.0, 0.0],
+        [0.0, 2.0],
+      ]);
+      final zeroB = Matrix<double>.fromRows([
+        [0.0, 0.0],
+        [0.0, 1.0],
+      ]);
+      final gSing = zeroA.generalizedEigenvalue(zeroB);
+      check(gSing.eigenvalues.any((e) => e.a.isNaN)).isTrue;
+
+      // Cyclic permutation A with B = I exercises exceptional QZ shift
+      const n = 5;
+      final cyc = Matrix<double>.filled(n, n, 0.0, type: DataType.float64);
+      for (var i = 0; i < n - 1; i++) {
+        cyc.setUnchecked(i + 1, i, 1.0);
+      }
+      cyc.setUnchecked(0, n - 1, 1.0);
+      final eye = Matrix<double>.identity(n, type: DataType.float64);
+      final gCyc = cyc.generalizedEigenvalue(eye);
+      _checkGeneralizedResiduals(cyc, eye, gCyc, 1e-9);
     });
   });
 }

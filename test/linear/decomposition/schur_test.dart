@@ -154,5 +154,42 @@ void main() {
       ]);
       check(bad.schur.realEigenvalues.getUnchecked(0).isNaN).isTrue;
     });
+
+    test(
+      'factors cyclic permutation and 2x2 real-eigenvalue blocks cleanly',
+      () {
+        // 5x5 cyclic permutation matrix triggers Francis exceptional shifts
+        const n = 5;
+        final cyclic = Matrix<double>.filled(n, n, 0.0, type: DataType.float64);
+        for (var i = 0; i < n - 1; i++) {
+          cyclic.setUnchecked(i + 1, i, 1.0);
+        }
+        cyclic.setUnchecked(0, n - 1, 1.0);
+        final sc = cyclic.schur;
+        _checkSchurInvariants(cyclic, sc, 1e-11);
+        for (final e in sc.eigenvalues) {
+          check(e.abs()).isCloseTo(1.0, 1e-10);
+        }
+
+        // 2x2 matrices exercising equalized real-eigenvalue and b == 0 branches
+        for (final m in [
+          Matrix<double>.fromRows([
+            [1.0, 2.0],
+            [2.0, 1.0],
+          ]),
+          Matrix<double>.fromRows([
+            [1.0, -2.0],
+            [-2.0, 1.0],
+          ]),
+          Matrix<double>.fromRows([
+            [2.0, 0.0],
+            [3.0, 2.0],
+          ]),
+        ]) {
+          final s = m.schur;
+          _checkSchurInvariants(m, s, 1e-11);
+        }
+      },
+    );
   });
 }

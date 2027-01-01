@@ -235,6 +235,76 @@ void main() {
       check(() => truncatedSvd(a, count: 5)).throws<ArgumentError>();
       check(() => truncatedSvd(a, count: 2, tolerance: -1.0))
           .throws<ArgumentError>();
+      check(() => truncatedSvd(a, count: 2, maxIterations: 0))
+          .throws<ArgumentError>();
+      check(
+        () => truncatedSvd(
+          a,
+          count: 2,
+          initialVector: Vector<double>.filled(3, 1.0),
+        ),
+      ).throws<ArgumentError>();
+
+      final sq = Matrix<double>.identity(4);
+      check(() => sparseEigen(sq, count: 1, maxIterations: 0))
+          .throws<ArgumentError>();
+      check(
+        () => sparseEigen(
+          sq,
+          count: 1,
+          initialVector: Vector<double>.filled(2, 1.0),
+        ),
+      ).throws<ArgumentError>();
+    });
+
+    test('handles invariant subspace breakdown, zero initialVector, and all EigenTarget modes', () {
+      // Exact eigenvector initialVector triggers invariant breakdown in Lanczos & Arnoldi
+      final diag = Matrix<double>.diagonal(
+        Vector<double>.fromList([-3.0, -1.0, 0.5, 2.0, 5.0, 8.0]),
+      );
+      final e0 = Vector<double>.fromList([1.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+      final zeroVec = Vector<double>.filled(6, 0.0);
+
+      for (final target in EigenTarget.values) {
+        final sym = sparseEigen(
+          diag,
+          count: 2,
+          target: target,
+          symmetric: true,
+          initialVector: e0,
+          subspaceSize: 4,
+        );
+        check(sym.eigenvalues.length).equals(2);
+
+        final gen = sparseEigen(
+          diag,
+          count: 2,
+          target: target,
+          initialVector: zeroVec,
+          subspaceSize: 4,
+        );
+        check(gen.eigenvalues.length).equals(2);
+      }
+
+      // Rank-1 matrix triggers alpha/rNorm breakdown & orthogonal restart in IRLBA
+      final rank1 = Matrix<double>.generate(
+        6,
+        6,
+        (r, c) => (r + 1.0) * (c + 1.0),
+        type: DataType.float64,
+      );
+      final svdRank1 = truncatedSvd(
+        rank1,
+        count: 2,
+        initialVector: e0,
+        subspaceSize: 4,
+      );
+      check(svdRank1.s[0]).isCloseTo(rank1.svd().s[0], 1e-6);
+
+      // Zero operator hits zero-norm breakdown immediately
+      final zeroOp = Matrix<double>.filled(5, 5, 0.0, type: DataType.float64);
+      final svdZero = truncatedSvd(zeroOp, count: 1, subspaceSize: 3);
+      check(svdZero.s[0]).isCloseTo(0.0, 1e-12);
     });
   });
 }

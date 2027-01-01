@@ -619,5 +619,36 @@ void main() {
         check(splitCommon).isA<Mul>();
       },
     );
+
+    test('integrates exp-power-linear and Lambert W substitution families', () {
+      for (final (source, pt) in const [
+        ('exp(2 * x + 1) / (x + 3)', 0.5),
+        ('exp(2 * x) / (x + 1)^3', 0.5),
+        ('(x^2 + 1) * exp(x) / (x + 2)^2', 0.5),
+        ('exp(-x) * sqrt(x + 1)', 0.5),
+        ('(x + 1)^2 * exp(2 * x)', 0.5),
+        ('exp(x^2) / x', 0.7),
+        ('x * exp(-x^4)', 0.6),
+        ('(2 * x)^2 * exp(-x^3)', 0.6),
+        ('lambertW(2 * x + 1)', 0.5),
+        ('x * lambertW(x)', 0.5),
+        ('lambertW(-x^2)', 0.4),
+        ('x * lambertW(2 * x^2)', 0.5),
+        ('1 / (x * (1 + lambertW(x)))', 0.5),
+      ]) {
+        final integrand = Expr.parse(source);
+        final anti = integrand.integrate('x');
+        check(
+          anti.anyNode((n) => n is Integral),
+          because: 'Expected closed-form antiderivative for $source',
+        ).isFalse;
+        check(
+          (anti.derivative('x').evaluate(context: {'x': pt}) -
+                  integrand.evaluate(context: {'x': pt}))
+              .abs(),
+          because: 'Derivative check failed for $source',
+        ).isCloseTo(0.0, 1e-7);
+      }
+    });
   });
 }

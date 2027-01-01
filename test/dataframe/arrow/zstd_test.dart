@@ -123,6 +123,74 @@ void main() {
         0x01, 0x00, 0x00,
       ]);
       check(() => zstdDecompress(dictFrame)).throws<UnsupportedError>();
+
+      // Frame with 8-byte Frame_Content_Size (fcsFlag = 3, singleSegment = 1)
+      final fcs8Ok = Uint8List.fromList([
+        0x28, 0xB5, 0x2F, 0xFD,
+        0xE0, // fcsFlag=3 (bits 6..7), singleSegment=1 (bit 5)
+        0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // content size = 3
+        0x19, 0x00, 0x00, // last=1, raw block (type=0), size=3 => (3<<3)|1 = 25
+        0x61, 0x62, 0x63, // "abc"
+      ]);
+      check(utf8.decode(zstdDecompress(fcs8Ok))).equals('abc');
+
+      // Content size mismatch throws FormatException
+      final fcsMismatch = Uint8List.fromList([
+        0x28, 0xB5, 0x2F, 0xFD,
+        0x20, // singleSegment=1, 1-byte FCS
+        0x05, // claims 5 bytes
+        0x19, 0x00, 0x00, // raw block of 3 bytes
+        0x61, 0x62, 0x63,
+      ]);
+      check(() => zstdDecompress(fcsMismatch)).throws<FormatException>();
+
+      // Compressed block with 0 sequences + RLE literals (type=1, sizeFormat=0)
+      final rleZeroSeq = Uint8List.fromList([
+        0x28, 0xB5, 0x2F, 0xFD,
+        0x20, 0x04, // singleSegment=1, FCS=4
+        0x1D,
+        0x00,
+        0x00, // last=1, compressed block (type=2), size=3 => (3<<3)|(2<<1)|1=29
+        0x41, // RLE literals: litType=1, sizeFormat=0, regenSize=4 => (4<<3)|1 = 33 -> wait: (4<<3)|1=0x21
+        0x5A, // byte 'Z'
+        0x00, // numSeq = 0
+      ]);
+      rleZeroSeq[9] = 0x21; // (4 << 3) | 1
+      check(utf8.decode(zstdDecompress(rleZeroSeq))).equals('ZZZZ');
+    });
+
+    test('round-trips large 3-byte literal headers, RLE literals with matches, and repeat offsets', () {
+      // 5000 random bytes + 2000 repeated tail forces 3-byte literal header (>4095)
+      final rng = math.Random(99);
+      final bigLit = BytesBuilder();
+      for (var i = 0; i < 5000; i++) {
+        bigLit.addByte(rng.nextInt(256));
+      }
+      final tail = List<int>.generate(256, (i) => i & 0xFF);
+      for (var r = 0; r < 8; r++) {
+        bigLit.add(tail);
+      }
+      final bigBytes = bigLit.takeBytes();
+      check(zstdDecompress(zstdCompress(bigBytes))).deepEquals(bigBytes);
+
+      // Long single-byte literal prefix + match exercises RLE literals inside compressed block
+      final rleMix = BytesBuilder()
+        ..add(List<int>.filled(100, 0x42))
+        ..add(List<int>.filled(100, 0x42));
+      final rleBytes = rleMix.takeBytes();
+      check(zstdDecompress(zstdCompress(rleBytes))).deepEquals(rleBytes);
+
+      // Alternating patterns with zero-length literal gaps exercise repeat offset adjustments
+      final repPattern = BytesBuilder();
+      for (var i = 0; i < 40; i++) {
+        repPattern
+          ..add(utf8.encode('ABCD1234'))
+          ..add(utf8.encode('WXYZ5678'))
+          ..add(utf8.encode('ABCD1234'))
+          ..add(utf8.encode('ABCD1234'));
+      }
+      final repBytes = repPattern.takeBytes();
+      check(zstdDecompress(zstdCompress(repBytes))).deepEquals(repBytes);
     });
   });
 

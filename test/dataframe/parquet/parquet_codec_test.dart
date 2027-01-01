@@ -391,5 +391,235 @@ void main() {
       final decoded = DataFrame.fromParquet(file.takeBytes());
       check(decoded['s'].toList()).deepEquals(['alpha', null, 'gamma']);
     });
+
+    test('round-trips uint64, DateTime, Duration, empty DataFrame, and rejects unsupported types', () {
+      final df = DataFrame([
+        Series<int>.fromList('u64', [0, 42, null], type: DataType.uint64),
+        DateTimeSeries.fromList('ts', [
+          DateTime.utc(2025, 1, 2, 3, 4, 5, 6, 7),
+          null,
+          DateTime.utc(2026, 6, 7, 8, 9, 10, 11, 12),
+        ]),
+        DurationSeries.fromList('dur', [
+          const Duration(microseconds: 123456),
+          null,
+          const Duration(seconds: -5),
+        ]),
+      ]);
+      final encoded = df.toParquet();
+      final decoded = DataFrame.fromParquet(encoded);
+      check(decoded['u64'].toList()).deepEquals([0, 42, null]);
+      check(decoded['ts'].toList()).deepEquals(df['ts'].toList());
+      check(decoded['dur'].toList()).deepEquals(df['dur'].toList());
+
+      // Empty schema DataFrame
+      final emptyBytes = DataFrame(const []).toParquet();
+      final emptyDecoded = DataFrame.fromParquet(emptyBytes);
+      check(emptyDecoded.columnCount).equals(0);
+
+      // Unsupported ObjectSeries throws UnsupportedError
+      final unsupported = DataFrame([
+        ObjectSeries.fromList('obj', [
+          const {'k': 1},
+        ]),
+      ]);
+      check(unsupported.toParquet).throws<UnsupportedError>();
+    });
+
+    test('decodes DATA_PAGE_V2, zero-bitwidth dictionary, and rejects malformed chunks', () {
+      Uint8List buildSyntheticV2({
+        required bool compressed,
+        required bool truncateLevels,
+        bool corruptChunkBounds = false,
+        bool missingDictPage = false,
+        bool outOfRangeDictIdx = false,
+        bool zeroBitWidthDict = false,
+      }) {
+        final file = BytesBuilder()..add([0x50, 0x41, 0x52, 0x31]); // PAR1
+        var off = 4;
+        int? dictOffset;
+        if (zeroBitWidthDict || outOfRangeDictIdx) {
+          dictOffset = off;
+          final dictVals = Uint8List(4);
+          ByteData.sublistView(dictVals).setInt32(0, 777, Endian.little);
+          final dw = ThriftCompactWriter()..beginStruct();
+          dw.writeI32Field(1, 2); // DICTIONARY_PAGE
+          dw.writeI32Field(2, dictVals.length);
+          dw.writeI32Field(3, dictVals.length);
+          dw.writeStructField(7, () {
+            dw.writeI32Field(1, 1);
+            dw.writeI32Field(2, 0); // PLAIN
+          });
+          dw.endStruct();
+          final dHdr = dw.toBytes();
+          file
+            ..add(dHdr)
+            ..add(dictVals);
+          off += dHdr.length + dictVals.length;
+        }
+
+        final dataOffset = off;
+        final pagePayload = BytesBuilder();
+        final int defLen;
+        final int enc;
+        if (zeroBitWidthDict) {
+          // 2 non-null values, bitWidth = 0 (all index 0)
+          defLen = 2;
+          enc = 8; // RLE_DICTIONARY
+          pagePayload
+            ..add([4, 1]) // RLE def levels: 2 x 1
+            ..add([0]); // bitWidth = 0
+        } else if (outOfRangeDictIdx) {
+          defLen = 2;
+          enc = 8;
+          pagePayload
+            ..add([4, 1])
+            ..add([1, 4, 1]); // bitWidth=1, RLE 2 x index 1 (out of range!)
+        } else if (missingDictPage) {
+          defLen = 2;
+          enc = 8;
+          pagePayload
+            ..add([4, 1])
+            ..add([0]);
+        } else {
+          defLen = truncateLevels ? 99 : 2;
+          enc = 0; // PLAIN
+          final vals = Uint8List(8);
+          final bd = ByteData.sublistView(vals);
+          bd.setInt32(0, 10, Endian.little);
+          bd.setInt32(4, 20, Endian.little);
+          pagePayload
+            ..add([4, 1]) // RLE def levels: 2 x 1
+            ..add(vals);
+        }
+        final pBytes = pagePayload.takeBytes();
+
+        final pw = ThriftCompactWriter()..beginStruct();
+        pw.writeI32Field(1, 3); // DATA_PAGE_V2
+        pw.writeI32Field(2, pBytes.length);
+        pw.writeI32Field(3, pBytes.length);
+        pw.writeStructField(8, () {
+          pw.writeI32Field(1, 2); // num_values
+          pw.writeI32Field(2, 0); // num_nulls
+          pw.writeI32Field(3, 2); // num_rows
+          pw.writeI32Field(4, enc); // encoding
+          pw.writeI32Field(5, defLen); // def_levels_byte_length
+          pw.writeI32Field(6, 0); // rep_levels_byte_length
+          pw.writeBoolField(7, compressed); // is_compressed
+        });
+        pw.endStruct();
+        final pHdr = pw.toBytes();
+        file
+          ..add(pHdr)
+          ..add(pBytes);
+        off += pHdr.length + pBytes.length;
+
+        final chunkStart = dictOffset ?? dataOffset;
+        final totalSize = corruptChunkBounds ? 999999 : (off - chunkStart);
+
+        final fw = ThriftCompactWriter()..beginStruct();
+        fw.writeI32Field(1, 2);
+        fw.writeListField(2, ThriftType.struct, 2, () {
+          fw.beginStruct();
+          fw.writeStringField(4, 'schema');
+          fw.writeI32Field(5, 1);
+          fw.endStruct();
+
+          fw.beginStruct();
+          fw.writeI32Field(1, 1); // INT32
+          fw.writeI32Field(3, 1); // OPTIONAL
+          fw.writeStringField(4, 'x');
+          fw.endStruct();
+        });
+        fw.writeI64Field(3, 2);
+        fw.writeListField(4, ThriftType.struct, 1, () {
+          fw.beginStruct();
+          fw.writeListField(1, ThriftType.struct, 1, () {
+            fw.beginStruct();
+            fw.writeI64Field(2, chunkStart);
+            fw.writeStructField(3, () {
+              fw.writeI32Field(1, 1); // INT32
+              fw.writeListField(2, ThriftType.i32, 1, () {
+                fw.writeZigZagVarInt32(enc);
+              });
+              fw.writeListField(3, ThriftType.binary, 1, () {
+                fw.writeString('x');
+              });
+              fw.writeI32Field(4, 0); // UNCOMPRESSED
+              fw.writeI64Field(5, 2);
+              fw.writeI64Field(6, totalSize);
+              fw.writeI64Field(7, totalSize);
+              fw.writeI64Field(9, dataOffset);
+              if (dictOffset != null) fw.writeI64Field(11, dictOffset);
+            });
+            fw.endStruct();
+          });
+          fw.writeI64Field(2, totalSize);
+          fw.writeI64Field(3, 2);
+          fw.endStruct();
+        });
+        fw.endStruct();
+        final footer = fw.toBytes();
+        final lenBuf = Uint8List(4);
+        ByteData.sublistView(lenBuf).setUint32(0, footer.length, Endian.little);
+        file
+          ..add(footer)
+          ..add(lenBuf)
+          ..add([0x50, 0x41, 0x52, 0x31]);
+        return file.takeBytes();
+      }
+
+      final v2Plain = DataFrame.fromParquet(
+        buildSyntheticV2(compressed: false, truncateLevels: false),
+      );
+      check(v2Plain['x'].toList()).deepEquals([10, 20]);
+
+      final v2Comp = DataFrame.fromParquet(
+        buildSyntheticV2(compressed: true, truncateLevels: false),
+      );
+      check(v2Comp['x'].toList()).deepEquals([10, 20]);
+
+      final v2ZeroDict = DataFrame.fromParquet(
+        buildSyntheticV2(
+          compressed: false,
+          truncateLevels: false,
+          zeroBitWidthDict: true,
+        ),
+      );
+      check(v2ZeroDict['x'].toList()).deepEquals([777, 777]);
+
+      check(
+        () => DataFrame.fromParquet(
+          buildSyntheticV2(compressed: false, truncateLevels: true),
+        ),
+      ).throws<FormatException>();
+      check(
+        () => DataFrame.fromParquet(
+          buildSyntheticV2(
+            compressed: false,
+            truncateLevels: false,
+            corruptChunkBounds: true,
+          ),
+        ),
+      ).throws<FormatException>();
+      check(
+        () => DataFrame.fromParquet(
+          buildSyntheticV2(
+            compressed: false,
+            truncateLevels: false,
+            missingDictPage: true,
+          ),
+        ),
+      ).throws<FormatException>();
+      check(
+        () => DataFrame.fromParquet(
+          buildSyntheticV2(
+            compressed: false,
+            truncateLevels: false,
+            outOfRangeDictIdx: true,
+          ),
+        ),
+      ).throws<FormatException>();
+    });
   });
 }
