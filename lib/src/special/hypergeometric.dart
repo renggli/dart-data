@@ -783,7 +783,6 @@ Complex _hypergeometric2F1InvLogarithmicComplex(
         signM *
         (logGammaComplex(c) -
                 logGammaComplex(a) -
-                logGammaComplex(bVal) -
                 logGammaComplex(Complex(kInt.toDouble())) -
                 logGammaComplex(Complex((m + 1).toDouble())))
             .exp() *
@@ -831,7 +830,6 @@ Complex _hypergeometric2F1InvLogarithmicComplex(
       signM *
       (logGammaComplex(c) -
               logGammaComplex(a) -
-              logGammaComplex(bVal) -
               logGammaComplex(cb) -
               logGammaComplex(Complex((m + 1).toDouble())))
           .exp() *
@@ -1154,7 +1152,7 @@ Complex _appellF1ComplexEval(
     }
   }
 
-  if (x.abs() < 0.85) {
+  if (x.abs() < 0.85 && (y.abs() < 0.85 || !(a.a > 0.0 && (c - a).a > 0.0))) {
     var sum = Complex.zero;
     var coeff = Complex.one;
     var smallCount = 0;
@@ -1197,8 +1195,8 @@ Complex _appellF1EulerTanhSinh(
   Complex x,
   Complex y,
 ) {
-  const h = 0.08;
-  const steps = 40;
+  const h = 0.05;
+  const steps = 65;
   final aMinus1 = a - Complex.one;
   final cMinusAMinus1 = c - a - Complex.one;
   final pre = (logGammaComplex(c) - logGammaComplex(a) - logGammaComplex(c - a))

@@ -293,6 +293,111 @@ void main() {
       );
       check((actualOut - expectedOut).abs()).isLessThan(1e-11);
     });
+
+    test('is continuous across |z| = 1.25 for integer b - a and Appell F1', () {
+      // Continuity across the logarithmic 1/z seam (|z| = 1.25) for m = 0, 1, 2
+      // and both integer and non-integer c - b.
+      const dir = Complex(0.35, -1.2);
+      final unitDir = dir / dir.abs();
+      final zIn = unitDir * 1.249;
+      final zOut = unitDir * 1.251;
+      for (final (a, b, c) in const [
+        (Complex(0.5), Complex(0.5), Complex(1.0)),
+        (Complex(0.5), Complex(1.5), Complex(2.0)),
+        (Complex(0.5), Complex(2.5), Complex(3.2)),
+        (Complex(0.5), Complex(0.5), Complex(1.5)),
+        (Complex(0.5), Complex(1.5), Complex(2.5)),
+        (Complex(0.3), Complex(2.3), Complex(5.3)),
+      ]) {
+        final vIn = hypergeometric2F1Complex(a, b, c, zIn);
+        final vOut = hypergeometric2F1Complex(a, b, c, zOut);
+        check(
+          (vOut - vIn).abs() / math.max(1.0, vIn.abs()),
+          because: '2F1($a, $b; $c; z) seam at |z|=1.25',
+        ).isLessThan(5e-3);
+      }
+
+      // hypergeometricPFQComplex delegates 2F1 and must share zero seam.
+      final pfqIn = hypergeometricPFQComplex(
+        const [Complex(0.5), Complex(0.5)],
+        const [Complex(1.5)],
+        zIn,
+      );
+      final pfqOut = hypergeometricPFQComplex(
+        const [Complex(0.5), Complex(0.5)],
+        const [Complex(1.5)],
+        zOut,
+      );
+      check((pfqOut - pfqIn).abs() / pfqIn.abs()).isLessThan(5e-3);
+
+      // Appell F1 stays finite, continuous, and holomorphic off-cut.
+      const f1Z = Complex(1.75, -0.25);
+      const y = Complex(0.3);
+      final f1 = appellF1Complex(
+        const Complex(0.5),
+        const Complex(0.5),
+        const Complex(0.5),
+        const Complex(1.5),
+        f1Z,
+        y,
+      );
+      check(f1.a.isFinite && f1.b.isFinite).isTrue;
+      const h = 1e-6;
+      final dfx =
+          (appellF1Complex(
+                const Complex(0.5),
+                const Complex(0.5),
+                const Complex(0.5),
+                const Complex(1.5),
+                f1Z + h,
+                y,
+              ) -
+              appellF1Complex(
+                const Complex(0.5),
+                const Complex(0.5),
+                const Complex(0.5),
+                const Complex(1.5),
+                f1Z - h,
+                y,
+              )) /
+          (2.0 * h);
+      final dfy =
+          (appellF1Complex(
+                const Complex(0.5),
+                const Complex(0.5),
+                const Complex(0.5),
+                const Complex(1.5),
+                f1Z + const Complex(0.0, h),
+                y,
+              ) -
+              appellF1Complex(
+                const Complex(0.5),
+                const Complex(0.5),
+                const Complex(0.5),
+                const Complex(1.5),
+                f1Z - const Complex(0.0, h),
+                y,
+              )) /
+          (2.0 * h);
+      check((dfx + dfy * Complex.i).abs() / f1.abs()).isLessThan(1e-5);
+      final f1In = appellF1Complex(
+        const Complex(0.5),
+        const Complex(0.5),
+        const Complex(0.5),
+        const Complex(1.5),
+        zIn,
+        y,
+      );
+      final f1Out = appellF1Complex(
+        const Complex(0.5),
+        const Complex(0.5),
+        const Complex(0.5),
+        const Complex(1.5),
+        zOut,
+        y,
+      );
+      check((f1Out - f1In).abs() / f1In.abs()).isLessThan(5e-3);
+    });
   });
 
   group('hypergeometricPFQ', () {
