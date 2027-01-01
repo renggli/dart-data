@@ -2447,5 +2447,13 @@ void main() {
       check(eval.evaluate('norm([3, -4], p: -infinity)').value)
           .isA<ErrorValue>();
     });
+
+    test('preserves discrete distribution in stem plot canonical text', () {
+      final eval = NablaEvaluator();
+      final res = eval.evaluate('plot(BinomialDistribution(4, 0.5))').value;
+      check(res).isA<PlotValue>();
+      check((res as PlotValue).plotKind).equals(PlotKind.stem2d);
+      check(res.toCanonicalText()).equals('plot(BinomialDistribution(4, 0.5))');
+    });
   });
 }

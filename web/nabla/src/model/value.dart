@@ -763,6 +763,8 @@ final class PlotValue extends CalcValue {
         return 'plot([${layers.map((l) => l.label ?? l.expr?.toString() ?? l.kind.name).join(', ')}])';
       case PlotKind.scatter2d when xs != null && ys != null:
         return 'scatter([${xs!.map(formatBound).join(', ')}], [${ys!.map(formatBound).join(', ')}])';
+      case PlotKind.stem2d when distribution != null:
+        return 'plot(${distribution!.toCanonicalText()})';
       case PlotKind.stem2d when xs != null && ys != null:
         return 'scatter([${xs!.map(formatBound).join(', ')}], [${ys!.map(formatBound).join(', ')}])';
       case PlotKind.histogram2d when xs != null:

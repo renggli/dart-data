@@ -872,6 +872,7 @@ PlotValue _build2DPlotValue(
   List<double>? xs,
   List<double>? ys,
   List<PlotLayer> layers = const [],
+  DistributionValue? distribution,
   bool includeYLabels = true,
 }) => PlotValue(
   expressions: expressions,
@@ -891,6 +892,7 @@ PlotValue _build2DPlotValue(
   logY: args.string('yScale') == 'log',
   height: _parsePlotHeight(args),
   layers: layers,
+  distribution: distribution,
 );
 
 PlotValue _runSurfaceOrHeatmap(
@@ -1120,6 +1122,7 @@ PlotValue _plotDistributions(
         plotKind: PlotKind.stem2d,
         xs: xs,
         ys: ys,
+        distribution: dist,
         includeYLabels: false,
       );
     }
