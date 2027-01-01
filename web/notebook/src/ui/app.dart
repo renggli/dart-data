@@ -226,7 +226,6 @@ final class NotebookApp {
 
     // Load persisted notebook, shared Markdown URL, or bootstrap initial file
     await NotebookPersistence.init();
-    _initSidebars();
     final initial = NotebookPersistence.loadInitial();
     final openPath = NotebookPersistence.parseOpenNotebookPath(
       web.window.location.search,
@@ -290,6 +289,7 @@ final class NotebookApp {
         _activeFileId = entry.id;
       }
     }
+    _initSidebars();
 
     NotebookShortcuts.attach(
       onOpenPalette: _palette.open,
@@ -929,8 +929,13 @@ final class NotebookApp {
 
   void _applyDocumentFrontmatter() {
     final fm = _client.document.frontmatter;
-    unawaited(_setPresentationMode(fm.mode == NotebookMode.presentation));
+    final isPresentation = fm.mode == NotebookMode.presentation;
+    unawaited(_setPresentationMode(isPresentation));
     unawaited(_setWideLayout(fm.width == NotebookWidth.wide));
+    if (isPresentation) {
+      setSidebarCollapsed(true, persist: false);
+      _setRightOpen(false, persist: false);
+    }
     _syncDocumentTitle();
   }
 
@@ -978,7 +983,7 @@ final class NotebookApp {
   }
 
   void _initSidebars() {
-    if (isMobileViewport()) {
+    if (isMobileViewport() || _presentationMode) {
       setSidebarCollapsed(true, persist: false);
       _setRightOpen(false, persist: false);
       return;

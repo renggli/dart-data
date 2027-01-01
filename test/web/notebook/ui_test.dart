@@ -2452,5 +2452,82 @@ ${List.filled(18, 'Filler paragraph for scrolling test.\n').join('\n')}
         await NotebookPersistence.clearAll();
       }
     });
+
+    test('opening a presentation-mode notebook closes both sidebars without overwriting preference', () async {
+      await NotebookPersistence.init();
+      await NotebookPersistence.clearAll();
+      NotebookPersistence.setRightSidebarOpen(true);
+      await NotebookPersistence.flush();
+
+      final presDoc = NotebookDocument()
+        ..frontmatter = const NotebookFrontmatter(
+          title: 'Slide Deck',
+          mode: NotebookMode.presentation,
+        )
+        ..insertMarkdownCell('# Slide 1');
+      final entry = NotebookPersistence.createFile(
+        name: 'Slide Deck',
+        snapshot: presDoc.toJson(),
+      );
+      await NotebookPersistence.flush();
+
+      final mounted = <web.Element>[];
+      web.Element mount(String tag, String id) {
+        final el = web.document.createElement(tag)..id = id;
+        web.document.body!.append(el);
+        mounted.add(el);
+        return el;
+      }
+
+      mount('span', 'nb-busy');
+      mount('button', 'nb-palette-btn');
+      mount('button', 'nb-undo');
+      mount('button', 'nb-redo');
+      mount('button', 'nb-help-btn');
+      final left = mount('aside', 'nb-left-sidebar');
+      mount('aside', 'nb-right-sidebar');
+      mount('div', 'notebook-mount');
+
+      web.document.body!.classList
+        ..remove('sidebar-collapsed')
+        ..add('nb-right-open');
+
+      try {
+        final app = NotebookApp();
+        await app.ready;
+
+        // Initial open of a presentation-mode file closes both sidebars.
+        check(web.document.body!.classList.contains('sidebar-collapsed'))
+            .isTrue;
+        check(web.document.body!.classList.contains('nb-right-open')).isFalse;
+        check(NotebookPersistence.rightSidebarOpen()).isTrue;
+
+        // Simulate user opening both sidebars and re-opening the file from Files.
+        web.document.body!.classList
+          ..remove('sidebar-collapsed')
+          ..add('nb-right-open');
+        final fileRow = left.querySelector('.nb-file-row')! as web.HTMLElement;
+        check(fileRow.textContent ?? '').contains(entry.name);
+        fileRow.click();
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+
+        check(web.document.body!.classList.contains('sidebar-collapsed'))
+            .isTrue;
+        check(web.document.body!.classList.contains('nb-right-open')).isFalse;
+        check(NotebookPersistence.rightSidebarOpen()).isTrue;
+      } finally {
+        web.document.body!.classList
+          ..remove('sidebar-collapsed')
+          ..remove('nb-right-open')
+          ..remove('nb-presentation-mode')
+          ..remove('nb-wide-layout');
+        for (final el in mounted) {
+          el.remove();
+        }
+        web.document.querySelector('.modal-backdrop')?.remove();
+        web.document.querySelector('.nb-find-bar')?.remove();
+        await NotebookPersistence.clearAll();
+      }
+    });
   });
 }
