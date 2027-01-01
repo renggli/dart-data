@@ -109,104 +109,28 @@ assume(x, dom);
 assume(rel)
 ```
 
-```math hide-code hide-output
-vars := freevars(f);
-isMulti := length(vars) >= 2;
-loX := min(xmin, xmax - 0.5);
-hiX := max(loX + 0.5, xmax);
-
-fSimp := try(simplify(f), '—');
-fExpand := try(expand(f), '—');
-fFactor := try(factor(f), '—');
-fApprox := try(approx(f), '—');
-fRat := try(exact(f), '—');
-
-fApart := try(apart(f, x), '—');
-fTogether := try(together(f), '—');
-fCancel := try(cancel(f), '—');
-fCollect := try(collect(expand(f), x), '—');
-fNumer := try(numer(f), '—');
-fDenom := try(denom(f), '—');
-
-fTrigExp := try(trigexpand(f), '—');
-fTrigSimp := try(trigsimplify(f), '—');
-fExpForm := try(rewrite(f, 'exp'), '—');
-fTrigForm := try(rewrite(f, 'trig'), '—');
-fRect := try(torect(f), '—');
-fPolar := try(topolar(f), '—');
-
-df := try(diff(f, x), '—');
-d2f := try(diff(f, x, order: 2), '—');
-d3f := try(diff(f, x, order: 3), '—');
-valAtX0 := try(subs(f, x = x0), '—');
-slopeAtX0 := try(subs(df, x = x0), '—');
-tangent := try(valAtX0 + slopeAtX0 * (x - x0), '—');
-
-antideriv := try(integrate(f, x), '—');
-defInt := try(integrate(f, x, a..b), '—');
-numInt := if(isMulti, '—', try(nintegrate(f, x, a..b), '—'));
-impHalf := if(isMulti, '—', try(integrate(f, x, 0..infinity), '—'));
-impFull := if(isMulti, '—', try(integrate(f, x, -infinity..infinity), '—'));
-
-fLaplace := if(isMulti, '—', try(laplace(f, x, s), '—'));
-fInvLaplace := if(isMulti, '—', try(ilaplace(f, x, t), '—'));
-fFourier := if(isMulti, '—', try(fourier(f, x, omega), '—'));
-fInvFourier := if(isMulti, '—', try(ifourier(f, x, t), '—'));
-
-fSeries := if(isMulti, '—', try(series(f, x, at: x0, order: order), '—'));
-tPoly := if(isMulti, '—', try(taylor(f, x, at: x0, order: order), '—'));
-
-fSum := if(isMulti, '—', try(sum(f, x, 1..n), '—'));
-fAntidiff := if(isMulti, '—', try(antidiff(f, x), '—'));
-fProd := if(isMulti, '—', try(product(f, x, 1..n), '—'));
-
-limX0 := if(isMulti, '—', try(limit(f, x, x0), '—'));
-limLeft := if(isMulti, '—', try(limit(f, x, x0, direction: 'left'), '—'));
-limRight := if(isMulti, '—', try(limit(f, x, x0, direction: 'right'), '—'));
-limPosInf := if(isMulti, '—', try(limit(f, x, infinity), '—'));
-limNegInf := if(isMulti, '—', try(limit(f, x, -infinity), '—'));
-
-rootsEq := if(isMulti, '—', try(solve(f = 0, x), '—'));
-posIneq := if(isMulti, '—', try(solve(f > 0, x), '—'));
-critPts := if(isMulti, '—', try(solve(df = 0, x), '—'));
-inflPts := if(isMulti, '—', try(solve(d2f = 0, x), '—'));
-localMins := if(isMulti, [], try(extrema(f, x, range: loX..hiX, kind: 'min'), []));
-localMaxs := if(isMulti, [], try(extrema(f, x, range: loX..hiX, kind: 'max'), []));
-
-mvGrad := if(isMulti, try(gradient(f, vars), '—'), '—');
-mvLap := if(isMulti, try(laplacian(f, vars), '—'), '—');
-mvHess := if(isMulti, try(hessian(f, vars), '—'), '—');
-mvDetH := if(isMulti, try(det(mvHess), '—'), '—');
-mvStat := if(isMulti, try(solvesystem([diff(f, x) = 0, diff(f, y) = 0], [x, y]), '—'), '—');
-
-outFormat := format(f);
-outLatex := latex(f);
-outMathMl := mathml(f);
-outBytecode := try(bytecode(f), '—')
-```
-
 ## Interactive Plot
 
 ```math hide-code
 if(
-  isMulti,
-  plot3d(f, x, y, x: loX..hiX, y: loX..hiX, title: '3D Surface z = f(x, y)', height: 430),
+  length(freevars(f)) >= 2,
+  plot3d(f, x, y, x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, title: '3D Surface z = f(x, y)', height: 430),
   plot(
     [
       layer(f, label: 'f(x)', color: '#3b82f6'),
-      try(layer(df, label: 'df/dx', color: '#10b981'), markers([], label: 'df/dx', visible: false)),
-      try(layer(d2f, label: 'd²f/dx²', color: '#f59e0b', visible: false), markers([], label: 'd²f/dx²', visible: false)),
-      try(layer(d3f, label: 'd³f/dx³', color: '#ec4899', visible: false), markers([], label: 'd³f/dx³', visible: false)),
-      try(layer(tPoly, label: 'Taylor', dashed: true, color: '#8b5cf6', visible: false), markers([], label: 'Taylor', visible: false)),
-      try(layer(antideriv, label: '∫ f(x) dx', color: '#06b6d4', visible: false), markers([], label: '∫ f(x) dx', visible: false)),
-      try(layer(tangent, label: 'Tangent at x₀', dashed: true, color: '#64748b', visible: false), markers([], label: 'Tangent', visible: false)),
-      try(markers(rootsEq, label: 'Roots', color: '#2563eb'), markers([], label: 'Roots', visible: false)),
-      markers(localMins, label: 'Local Min', color: '#10b981'),
-      markers(localMaxs, label: 'Local Max', color: '#ef4444'),
+      try(layer(diff(f, x), label: 'df/dx', color: '#10b981'), markers([], label: 'df/dx', visible: false)),
+      try(layer(diff(f, x, order: 2), label: 'd²f/dx²', color: '#f59e0b', visible: false), markers([], label: 'd²f/dx²', visible: false)),
+      try(layer(diff(f, x, order: 3), label: 'd³f/dx³', color: '#ec4899', visible: false), markers([], label: 'd³f/dx³', visible: false)),
+      try(layer(taylor(f, x, at: x0, order: order), label: 'Taylor', dashed: true, color: '#8b5cf6', visible: false), markers([], label: 'Taylor', visible: false)),
+      try(layer(integrate(f, x), label: '∫ f(x) dx', color: '#06b6d4', visible: false), markers([], label: '∫ f(x) dx', visible: false)),
+      try(layer(subs(f, x = x0) + subs(diff(f, x), x = x0) * (x - x0), label: 'Tangent at x₀', dashed: true, color: '#64748b', visible: false), markers([], label: 'Tangent', visible: false)),
+      try(markers(solve(f = 0, x), label: 'Roots', color: '#2563eb'), markers([], label: 'Roots', visible: false)),
+      markers(try(extrema(f, x, range: min(xmin, xmax - 0.5)..xmax, kind: 'min'), []), label: 'Local Min', color: '#10b981'),
+      markers(try(extrema(f, x, range: min(xmin, xmax - 0.5)..xmax, kind: 'max'), []), label: 'Local Max', color: '#ef4444'),
       vline(x0, label: 'x₀', color: '#94a3b8')
     ],
     x,
-    x: loX..hiX,
+    x: min(xmin, xmax - 0.5)..xmax,
     title: 'Interactive Plot (Click Legend Items to Toggle Derivatives, Integral, Taylor & Tangent)',
     height: 430
   )
@@ -217,126 +141,118 @@ if(
 
 | Form | Result |
 | --- | --- |
-| Simplified | {{fSimp}} |
-| Expanded | {{fExpand}} |
-| Factored | {{fFactor}} |
-| Approximated | {{fApprox}} |
-| Rationalized | {{fRat}} |
+| Simplified | {{try(simplify(f), '—')}} |
+| Expanded | {{try(expand(f), '—')}} |
+| Factored | {{try(factor(f), '—')}} |
+| Approximated | {{try(approx(f), '—')}} |
+| Rationalized | {{try(exact(f), '—')}} |
 
 ## 2. Rational and Polynomial Algebra
 
 | Operation | Result |
 | --- | --- |
-| Partial Fractions | {{fApart}} |
-| Together | {{fTogether}} |
-| Canceled (GCD) | {{fCancel}} |
-| Collected in $x$ | {{fCollect}} |
-| Numerator | {{fNumer}} |
-| Denominator | {{fDenom}} |
+| Partial Fractions | {{try(apart(f, x), '—')}} |
+| Together | {{try(together(f), '—')}} |
+| Canceled (GCD) | {{try(cancel(f), '—')}} |
+| Collected in $x$ | {{try(collect(expand(f), x), '—')}} |
+| Numerator | {{try(numer(f), '—')}} |
+| Denominator | {{try(denom(f), '—')}} |
 
 ## 3. Trigonometric and Complex Forms
 
 | Operation | Result |
 | --- | --- |
-| Trig Expanded | {{fTrigExp}} |
-| Trig Simplified | {{fTrigSimp}} |
-| Exponential Form | {{fExpForm}} |
-| Trigonometric Form | {{fTrigForm}} |
-| Rectangular Form | {{fRect}} |
-| Polar Form | {{fPolar}} |
+| Trig Expanded | {{try(trigexpand(f), '—')}} |
+| Trig Simplified | {{try(trigsimplify(f), '—')}} |
+| Exponential Form | {{try(rewrite(f, 'exp'), '—')}} |
+| Trigonometric Form | {{try(rewrite(f, 'trig'), '—')}} |
+| Rectangular Form | {{try(torect(f), '—')}} |
+| Polar Form | {{try(topolar(f), '—')}} |
 
 ## 4. Differentiation
 
 | Operator | Result |
 | --- | --- |
-| $\frac{df}{dx}$ | {{df}} |
-| $\frac{d^2 f}{dx^2}$ | {{d2f}} |
-| $\frac{d^3 f}{dx^3}$ | {{d3f}} |
-| Slope at $x_0$ | {{slopeAtX0}} |
-| Tangent at $x_0$ | {{tangent}} |
+| $\frac{df}{dx}$ | {{try(diff(f, x), '—')}} |
+| $\frac{d^2 f}{dx^2}$ | {{try(diff(f, x, order: 2), '—')}} |
+| $\frac{d^3 f}{dx^3}$ | {{try(diff(f, x, order: 3), '—')}} |
+| Slope at $x_0$ | {{try(subs(diff(f, x), x = x0), '—')}} |
+| Tangent at $x_0$ | {{try(subs(f, x = x0) + subs(diff(f, x), x = x0) * (x - x0), '—')}} |
 
 ## 5. Integration and Improper Integrals
 
 | Integral | Result |
 | --- | --- |
-| Indefinite $\int f(x) \, dx$ | {{antideriv}} |
-| Definite $\int_a^b f(x) \, dx$ | {{defInt}} |
-| Numerical $\int_a^b f(x) \, dx$ | {{numInt}} |
-| Half-Line $\int_0^\infty f(x) \, dx$ | {{impHalf}} |
-| Full-Line $\int_{-\infty}^\infty f(x) \, dx$ | {{impFull}} |
+| Indefinite $\int f(x) \, dx$ | {{try(integrate(f, x), '—')}} |
+| Definite $\int_a^b f(x) \, dx$ | {{try(integrate(f, x, a..b), '—')}} |
+| Numerical $\int_a^b f(x) \, dx$ | {{if(length(freevars(f)) >= 2, '—', try(nintegrate(f, x, a..b), '—'))}} |
+| Half-Line $\int_0^\infty f(x) \, dx$ | {{if(length(freevars(f)) >= 2, '—', try(integrate(f, x, 0..infinity), '—'))}} |
+| Full-Line $\int_{-\infty}^\infty f(x) \, dx$ | {{if(length(freevars(f)) >= 2, '—', try(integrate(f, x, -infinity..infinity), '—'))}} |
 
 ## 6. Integral Transforms
 
 | Transform | Result |
 | --- | --- |
-| Laplace $\mathcal{L}\{f\}(s)$ | {{fLaplace}} |
-| Inverse Laplace $\mathcal{L}^{-1}\{f\}(t)$ | {{fInvLaplace}} |
-| Fourier $\mathcal{F}\{f\}(\omega)$ | {{fFourier}} |
-| Inverse Fourier $\mathcal{F}^{-1}\{f\}(t)$ | {{fInvFourier}} |
+| Laplace $\mathcal{L}\{f\}(s)$ | {{if(length(freevars(f)) >= 2, '—', try(laplace(f, x, s), '—'))}} |
+| Inverse Laplace $\mathcal{L}^{-1}\{f\}(t)$ | {{if(length(freevars(f)) >= 2, '—', try(ilaplace(f, x, t), '—'))}} |
+| Fourier $\mathcal{F}\{f\}(\omega)$ | {{if(length(freevars(f)) >= 2, '—', try(fourier(f, x, omega), '—'))}} |
+| Inverse Fourier $\mathcal{F}^{-1}\{f\}(t)$ | {{if(length(freevars(f)) >= 2, '—', try(ifourier(f, x, t), '—'))}} |
 
 ## 7. Power, Laurent and Puiseux Series
 
 | Expansion (at $x_0$, order $n$ = {{order}}) | Result |
 | --- | --- |
-| Formal Series | {{fSeries}} |
-| Truncated Polynomial | {{tPoly}} |
+| Formal Series | {{if(length(freevars(f)) >= 2, '—', try(series(f, x, at: x0, order: order), '—'))}} |
+| Truncated Polynomial | {{if(length(freevars(f)) >= 2, '—', try(taylor(f, x, at: x0, order: order), '—'))}} |
 
 ## 8. Sums and Products
 
 | Discrete Operator | Result |
 | --- | --- |
-| Summation $\sum_{x=1}^n f(x)$ | {{fSum}} |
-| Antidifference $\Delta^{-1} f(x)$ | {{fAntidiff}} |
-| Product $\prod_{x=1}^n f(x)$ | {{fProd}} |
+| Summation $\sum_{x=1}^n f(x)$ | {{if(length(freevars(f)) >= 2, '—', try(sum(f, x, 1..n), '—'))}} |
+| Antidifference $\Delta^{-1} f(x)$ | {{if(length(freevars(f)) >= 2, '—', try(antidiff(f, x), '—'))}} |
+| Product $\prod_{x=1}^n f(x)$ | {{if(length(freevars(f)) >= 2, '—', try(product(f, x, 1..n), '—'))}} |
 
 ## 9. Evaluation and Limits
 
 | Quantity | Result |
 | --- | --- |
-| $f(x_0)$ | {{valAtX0}} |
-| $\lim_{x \to x_0} f(x)$ | {{limX0}} |
-| $\lim_{x \to x_0^-} f(x)$ | {{limLeft}} |
-| $\lim_{x \to x_0^+} f(x)$ | {{limRight}} |
-| $\lim_{x \to +\infty} f(x)$ | {{limPosInf}} |
-| $\lim_{x \to -\infty} f(x)$ | {{limNegInf}} |
+| $f(x_0)$ | {{try(subs(f, x = x0), '—')}} |
+| $\lim_{x \to x_0} f(x)$ | {{if(length(freevars(f)) >= 2, '—', try(limit(f, x, x0), '—'))}} |
+| $\lim_{x \to x_0^-} f(x)$ | {{if(length(freevars(f)) >= 2, '—', try(limit(f, x, x0, direction: 'left'), '—'))}} |
+| $\lim_{x \to x_0^+} f(x)$ | {{if(length(freevars(f)) >= 2, '—', try(limit(f, x, x0, direction: 'right'), '—'))}} |
+| $\lim_{x \to +\infty} f(x)$ | {{if(length(freevars(f)) >= 2, '—', try(limit(f, x, infinity), '—'))}} |
+| $\lim_{x \to -\infty} f(x)$ | {{if(length(freevars(f)) >= 2, '—', try(limit(f, x, -infinity), '—'))}} |
 
 ## 10. Equations, Roots and Extrema
 
 | Condition | Result |
 | --- | --- |
-| Roots $f(x) = 0$ | {{rootsEq}} |
-| Positive $f(x) > 0$ | {{posIneq}} |
-| Critical $\frac{df}{dx} = 0$ | {{critPts}} |
-| Inflection $\frac{d^2 f}{dx^2} = 0$ | {{inflPts}} |
-| Local Minima on $[x_{\min}, x_{\max}]$ | {{localMins}} |
-| Local Maxima on $[x_{\min}, x_{\max}]$ | {{localMaxs}} |
+| Roots $f(x) = 0$ | {{if(length(freevars(f)) >= 2, '—', try(solve(f = 0, x), '—'))}} |
+| Positive $f(x) > 0$ | {{if(length(freevars(f)) >= 2, '—', try(solve(f > 0, x), '—'))}} |
+| Critical $\frac{df}{dx} = 0$ | {{if(length(freevars(f)) >= 2, '—', try(solve(diff(f, x) = 0, x), '—'))}} |
+| Inflection $\frac{d^2 f}{dx^2} = 0$ | {{if(length(freevars(f)) >= 2, '—', try(solve(diff(f, x, order: 2) = 0, x), '—'))}} |
+| Local Minima on $[x_{\min}, x_{\max}]$ | {{if(length(freevars(f)) >= 2, [], try(extrema(f, x, range: min(xmin, xmax - 0.5)..xmax, kind: 'min'), []))}} |
+| Local Maxima on $[x_{\min}, x_{\max}]$ | {{if(length(freevars(f)) >= 2, [], try(extrema(f, x, range: min(xmin, xmax - 0.5)..xmax, kind: 'max'), []))}} |
 
 ## 11. Multivariable Calculus
 
 | Operator | Result |
 | --- | --- |
-| Free Variables | {{vars}} |
-| Gradient $\nabla f$ | {{mvGrad}} |
-| Laplacian $\Delta f$ | {{mvLap}} |
-| Hessian $H$ | {{mvHess}} |
-| Hessian Det $\det(H)$ | {{mvDetH}} |
-| Stationary $\nabla f = 0$ | {{mvStat}} |
+| Free Variables | {{freevars(f)}} |
+| Gradient $\nabla f$ | {{if(length(freevars(f)) >= 2, try(gradient(f, freevars(f)), '—'), '—')}} |
+| Laplacian $\Delta f$ | {{if(length(freevars(f)) >= 2, try(laplacian(f, freevars(f)), '—'), '—')}} |
+| Hessian $H$ | {{if(length(freevars(f)) >= 2, try(hessian(f, freevars(f)), '—'), '—')}} |
+| Hessian Det $\det(H)$ | {{if(length(freevars(f)) >= 2, try(det(hessian(f, freevars(f))), '—'), '—')}} |
+| Stationary $\nabla f = 0$ | {{if(length(freevars(f)) >= 2, try(solvesystem([diff(f, x) = 0, diff(f, y) = 0], [x, y]), '—'), '—')}} |
 
 ## 12. Outputs and Bytecode VM
 
 | Representation | Value |
 | --- | --- |
-| Canonical String | {{outFormat}} |
-| LaTeX Source | {{outLatex}} |
-
-### Raw MathML
+| Canonical String | {{format(f)}} |
+| LaTeX Source | {{latex(f)}} |
 
 ```math hide-code
-outMathMl
-```
-
-### Bytecode VM Disassembly
-
-```math hide-code
-outBytecode
+try(bytecode(f), '—')
 ```
