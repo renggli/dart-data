@@ -201,6 +201,11 @@ final class BoundArgs {
   int integer(String name) {
     final v = _values[name];
     if (v is int) return v;
+    if (v is BigInt) {
+      throw ArgumentBindingException(
+        "Argument '$name' exceeds safe integer range",
+      );
+    }
     if (v is double && v % 1 == 0) return v.toInt();
     throw ArgumentBindingException("Expected integer for '$name'");
   }
@@ -210,7 +215,21 @@ final class BoundArgs {
     final v = _values[name];
     if (v == null) return null;
     if (v is int) return v;
+    if (v is BigInt) {
+      throw ArgumentBindingException(
+        "Argument '$name' exceeds safe integer range",
+      );
+    }
     if (v is double && v % 1 == 0) return v.toInt();
+    throw ArgumentBindingException("Expected integer for '$name'");
+  }
+
+  /// Returns the arbitrary-precision [IntegerNumber] bound to [name].
+  IntegerNumber integerNumber(String name) {
+    final v = _values[name];
+    if (v is int) return IntegerNumber.of(v);
+    if (v is BigInt) return IntegerNumber(v);
+    if (v is double && v % 1 == 0) return IntegerNumber.of(v.toInt());
     throw ArgumentBindingException("Expected integer for '$name'");
   }
 
@@ -682,7 +701,7 @@ abstract final class ArgumentBinder {
       case ParamType.integer:
         final val = eval(node, boundSymbols: scopedSymbols);
         if (val is ExprValue) {
-          if (val.expr case IntegerNumber(:final asInt?)) return asInt;
+          if (val.expr case final IntegerNumber n) return n.asInt ?? n.value;
         }
         throw ArgumentBindingException(
           "Argument '$name' must be an integer",

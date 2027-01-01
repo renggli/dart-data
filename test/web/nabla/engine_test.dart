@@ -2484,6 +2484,7 @@ void main() {
         '561',
         '9007199254740991',
         '2^61 - 3',
+        '-(2^61 - 1)',
         'factorial(20) + 1',
       ]) {
         check(
@@ -2494,6 +2495,7 @@ void main() {
       check(eval.evaluate('isPrime(3.5)').value).isA<ErrorValue>();
       check(eval.evaluate('isPrime(3/2)').value).isA<ErrorValue>();
       check(eval.evaluate('isPrime(x)').value).isA<ErrorValue>();
+      check(eval.evaluate('identity(2^61)').value).isA<ErrorValue>();
     });
   });
 }

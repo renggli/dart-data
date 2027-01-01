@@ -1098,5 +1098,29 @@ void main() {
       check(mdHtml).contains('http://example.com');
       check(mdHtml).contains('mailto:a@b.c');
     });
+
+    test('binds arbitrary-precision integers via ParamType.integer and rejects overflow for machine int accessors', () {
+      final big = BigInt.parse('2305843009213693951');
+      final bigSig = const FunctionSignature(
+        positional: [ParamSpec.positional('n', type: ParamType.integer)],
+      );
+      final bound = ArgumentBinder.bind(
+        'isPrime',
+        bigSig,
+        [ExprLeafNode(IntegerNumber(big), 0)],
+        const [],
+        (node, {boundSymbols = const {}}) =>
+            ExprValue((node as ExprLeafNode).expr),
+      );
+      check(bound.integerNumber('n')).equals(IntegerNumber(big));
+      check(() => bound.integer('n'))
+          .throws<ArgumentBindingException>()
+          .has('message', (e) => e.message)
+          .contains('exceeds safe integer range');
+      check(() => bound.integerOrNull('n'))
+          .throws<ArgumentBindingException>()
+          .has('message', (e) => e.message)
+          .contains('exceeds safe integer range');
+    });
   });
 }

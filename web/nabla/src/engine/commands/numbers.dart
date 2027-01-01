@@ -89,15 +89,12 @@ final List<Command> numbersCommands = [
   Command(
     name: 'isPrime',
     category: CommandCategory.numbers,
-    signature: const FunctionSignature(positional: [ParamSpec.positional('n')]),
+    signature: const FunctionSignature(
+      positional: [ParamSpec.positional('n', type: ParamType.integer)],
+    ),
     doc: 'Tests whether an integer is prime.',
     examples: ['isPrime(97)', 'isPrime(91)'],
-    run: (args, _) => switch (args.expr('n')) {
-      IntegerNumber(:final isPrime) => BoolValue(isPrime),
-      _ => throw const ArgumentBindingException(
-        "Argument 'n' must be an integer",
-      ),
-    },
+    run: (args, _) => BoolValue(args.integerNumber('n').isPrime),
   ),
   Command(
     name: 'factorial',
