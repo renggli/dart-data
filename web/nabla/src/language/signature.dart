@@ -423,7 +423,7 @@ abstract final class ArgumentBinder {
     }
 
     // Collect symbol names from positional symbol/symbolList arguments so
-    // earlier `expr` args can treat them as free variables (e.g. diff(x^2, x)).
+    // earlier `expr` args can treat them as free variables (e.g. derivative(x^2, x)).
     final scopedSymbols = <String>{};
     final preEvaluated = <int, NablaValue>{};
     final preEvaluatedElements = <int, List<NablaValue?>>{};

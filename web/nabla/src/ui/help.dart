@@ -197,7 +197,7 @@ final class RightSidebar {
           ),
           (
             title: 'Linear algebra, stats & DataFrames',
-            description: 'Run `svd`/`qr`/`lu`/`cholesky`/`expm`, `fft`/`ifft`/`psd`, `mean`/`standardDeviation`/`correlation`/`tTest`/`linearRegression`, and import CSV/TSV files into DataFrame tables with `describe`, `sortBy`, and `groupBy`.',
+            description: 'Run `svd`/`qr`/`lu`/`cholesky`/`expm`, `fft`/`ifft`/`welchPsd`, `mean`/`standardDeviation`/`correlation`/`tTest`/`linearRegression`, and import CSV/TSV files into DataFrame tables with `describe`, `sortBy`, and `groupBy`.',
           ),
           (
             title: 'Markdown, links & live math',

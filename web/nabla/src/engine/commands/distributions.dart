@@ -510,7 +510,7 @@ const List<String> fittableDistributionNames = [
 NablaValue evalDistributionMean(DistributionValue dist, EvaluatorContext ctx) {
   final sym = _symbolicMean(dist);
   if (sym != null && (_hasSymbolicParams(dist) || dist.isExact)) {
-    return _simplifyCalcValue(sym, ctx);
+    return _simplifyNablaValue(sym, ctx);
   }
   final concrete = _instantiateDistribution(dist);
   return switch (concrete) {
@@ -2860,7 +2860,7 @@ Expr _guardContinuousSupport(DistributionValue d, Expr pdfExpr, Expr xVar) {
   return (start: -5.0, end: 5.0);
 }
 
-NablaValue _simplifyCalcValue(NablaValue value, EvaluatorContext ctx) =>
+NablaValue _simplifyNablaValue(NablaValue value, EvaluatorContext ctx) =>
     switch (value) {
       ExprValue(:final expr) => ExprValue(
         expr.simplify(assumptions: ctx.assumptions),

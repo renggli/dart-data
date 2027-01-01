@@ -1878,7 +1878,7 @@ width: wide
 ---
 
 ```math hide-code pin
-a := slider(0..5, default: 2)
+a := slider(0..5, initial: 2)
 ```
 
 ```math
@@ -2707,11 +2707,11 @@ secretVar := 42
       final client = EngineClient();
       await client.importMarkdown('''
 ```math hide-code pin
-a := slider(0..5, default: 1)
+a := slider(0..5, initial: 1)
 ```
 
 ```math hide-code pin
-b := slider(0..5, default: 2)
+b := slider(0..5, initial: 2)
 ```
 
 ${List.filled(18, 'Filler paragraph for scrolling test.\n').join('\n')}
@@ -2780,7 +2780,7 @@ ${List.filled(18, 'Filler paragraph for scrolling test.\n').join('\n')}
         final client = EngineClient();
         await client.importMarkdown('''
 ```math hide-code pin
-mode := select(['short', 'tall'], default: 0, label: 'Mode');
+mode := select(['short', 'tall'], initial: 0, label: 'Mode');
 label := input('alpha', label: 'Label')
 ```
 
@@ -2856,7 +2856,7 @@ ${List.filled(14, 'Lower filler paragraph for scrolling test.\n').join('\n')}
       final client = EngineClient();
       await client.importMarkdown('''
 ```math hide-code pin
-mode := select(['short', 'tall'], default: 0, label: 'Mode')
+mode := select(['short', 'tall'], initial: 0, label: 'Mode')
 ```
 
 ## Dynamic Top
@@ -2952,7 +2952,7 @@ ${List.filled(20, 'Lower filler paragraph for anchor test.\n').join('\n')}
         final client = EngineClient();
         await client.importMarkdown('''
 ```math hide-code pin
-mode := select(['a', 'b'], default: 0, label: 'Mode')
+mode := select(['a', 'b'], initial: 0, label: 'Mode')
 ```
 
 ${List.filled(14, 'Upper filler paragraph for anchor clearance test.\n').join('\n')}

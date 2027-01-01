@@ -898,7 +898,7 @@ sealed class ControlValue extends NablaValue {
   String toLatex() => unwrapped.toLatex();
 }
 
-/// Interactive numeric slider control (`slider(min..max, default: ..., step: ..., label: ...)`).
+/// Interactive numeric slider control (`slider(min..max, initial: ..., step: ..., label: ...)`).
 final class SliderValue extends ControlValue {
   const new({
     required super.key,
@@ -1102,7 +1102,7 @@ final class ToggleValue extends ControlValue {
 }
 
 /// Interactive dropdown or segmented selection control
-/// (`select(options, default: ..., label: ..., labels: ..., groups: ..., style: ...)`).
+/// (`select(options, initial: ..., label: ..., labels: ..., groups: ..., style: ...)`).
 final class SelectValue extends ControlValue {
   const new({
     required super.key,
