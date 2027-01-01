@@ -13,17 +13,17 @@ import 'sparse_utils.dart';
 /// Extension providing sparse LDL^T Cholesky factorization on [CscMatrix].
 extension SparseCholeskyCscExtension on CscMatrix<double> {
   /// Computes the simplicial sparse `P * A * P^T = L * D * L^T` factorization.
-  SparseCholesky sparseCholesky({
+  SparseCholeskyDecomposition sparseCholesky({
     SparseOrdering ordering = SparseOrdering.amd,
-  }) => SparseCholesky(this, ordering: ordering);
+  }) => SparseCholeskyDecomposition(this, ordering: ordering);
 }
 
 /// Extension providing sparse LDL^T Cholesky factorization on [CsrMatrix].
 extension SparseCholeskyCsrExtension on CsrMatrix<double> {
   /// Computes the simplicial sparse `P * A * P^T = L * D * L^T` factorization.
-  SparseCholesky sparseCholesky({
+  SparseCholeskyDecomposition sparseCholesky({
     SparseOrdering ordering = SparseOrdering.amd,
-  }) => SparseCholesky(toCsc(), ordering: ordering);
+  }) => SparseCholeskyDecomposition(toCsc(), ordering: ordering);
 }
 
 /// Simplicial sparse `P * A * P^T = L * D * L^T` factorization of a symmetric
@@ -37,7 +37,7 @@ extension SparseCholeskyCsrExtension on CsrMatrix<double> {
 /// final chol = a.sparseCholesky();
 /// final x = chol.solveVector(Vector<double>.fromList([1.0, 2.0]));
 /// ```
-final class SparseCholesky {
+final class SparseCholeskyDecomposition {
   /// Factors symmetric [matrix] with optional fill-reducing [ordering].
   ///
   /// Throws [ArgumentError] if [matrix] is not square, or [StateError] if any
@@ -48,7 +48,7 @@ final class SparseCholesky {
   }) {
     if (matrix.rowCount != matrix.columnCount) {
       throw ArgumentError(
-        'SparseCholesky requires a square matrix, got (${matrix.rowCount} x ${matrix.columnCount}).',
+        'SparseCholeskyDecomposition requires a square matrix, got (${matrix.rowCount} x ${matrix.columnCount}).',
       );
     }
     final n = matrix.rowCount;
@@ -58,7 +58,7 @@ final class SparseCholesky {
       SparseOrdering.amd => amdOrder(matrix),
     };
     if (n == 0) {
-      return SparseCholesky._(
+      return SparseCholeskyDecomposition._(
         CscMatrix<double>(
           rowCount: 0,
           columnCount: 0,
@@ -175,7 +175,7 @@ final class SparseCholesky {
 
       if (dk == 0.0 || !dk.isFinite) {
         throw StateError(
-          'SparseCholesky encountered zero or non-finite pivot at step $k ($dk).',
+          'SparseCholeskyDecomposition encountered zero or non-finite pivot at step $k ($dk).',
         );
       }
       dVals[k] = dk;
@@ -196,7 +196,7 @@ final class SparseCholesky {
         data: dVals,
       ),
     );
-    return SparseCholesky._(lMatrix, dVector, perm);
+    return SparseCholeskyDecomposition._(lMatrix, dVector, perm);
   }
 
   const new _(this.l, this.d, this.permutation);

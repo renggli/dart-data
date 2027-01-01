@@ -27,10 +27,10 @@ enum CubicSplineBoundary {
 /// `S'(x)`, and `S''(x)` across all knots via a tridiagonal linear system.
 ///
 /// ```dart
-/// final spline = CubicSpline([0.0, 1.0, 2.0], [0.0, 1.0, 8.0]);
+/// final spline = CubicSplineInterpolation([0.0, 1.0, 2.0], [0.0, 1.0, 8.0]);
 /// print(spline(1.5));
 /// ```
-final class CubicSpline implements Interpolator {
+final class CubicSplineInterpolation implements Interpolator {
   /// Constructs a cubic spline interpolator.
   new(
     Iterable<num> xs,

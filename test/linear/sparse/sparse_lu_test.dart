@@ -3,7 +3,7 @@ import 'package:data/linear.dart';
 import 'package:test/scaffolding.dart';
 
 void main() {
-  group('SparseLu', () {
+  group('SparseLuDecomposition', () {
     CscMatrix<double> bandedNonsymmetric(int n) {
       final entries = <(int, int, double)>[];
       for (var i = 0; i < n; i++) {
@@ -76,24 +76,28 @@ void main() {
       'validates arguments, emptiness, RHS shapes, and singular matrices',
       () {
         final rect = CscMatrix<double>.fromEntries(2, 3, const []);
-        check(() => SparseLu(rect)).throws<ArgumentError>();
+        check(() => SparseLuDecomposition(rect)).throws<ArgumentError>();
 
         final sq = CscMatrix<double>.fromEntries(2, 2, const [
           (0, 0, 1.0),
           (1, 1, 2.0),
         ]);
-        check(() => SparseLu(sq, pivotTolerance: -0.1)).throws<ArgumentError>();
-        check(() => SparseLu(sq, pivotTolerance: 1.5)).throws<ArgumentError>();
-        check(() => SparseLu(sq, pivotTolerance: double.nan))
+        check(() => SparseLuDecomposition(sq, pivotTolerance: -0.1))
+            .throws<ArgumentError>();
+        check(() => SparseLuDecomposition(sq, pivotTolerance: 1.5))
+            .throws<ArgumentError>();
+        check(() => SparseLuDecomposition(sq, pivotTolerance: double.nan))
             .throws<ArgumentError>();
 
         final singular = CscMatrix<double>.fromEntries(2, 2, const [
           (0, 0, 1.0),
           (1, 0, 2.0),
         ]);
-        check(() => SparseLu(singular)).throws<StateError>();
+        check(() => SparseLuDecomposition(singular)).throws<StateError>();
 
-        final emptyLu = SparseLu(CscMatrix<double>.fromEntries(0, 0, const []));
+        final emptyLu = SparseLuDecomposition(
+          CscMatrix<double>.fromEntries(0, 0, const []),
+        );
         check(emptyLu.solveVector(Vector<double>.fromList([])).length)
             .equals(0);
 

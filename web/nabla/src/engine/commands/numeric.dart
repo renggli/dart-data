@@ -60,7 +60,7 @@ final List<Command> numericCommands = [
           method: method,
           tolerance: args.number('tolerance'),
         );
-      } on IntegrateError catch (e) {
+      } on IntegrationError catch (e) {
         return ErrorValue('$e');
       }
       if (!value.isFinite) {

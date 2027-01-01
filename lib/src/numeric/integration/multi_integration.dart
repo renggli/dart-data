@@ -13,7 +13,7 @@ import 'integration.dart';
 /// improper bounds.
 ///
 /// Throws [ArgumentError] if [ax] or [bx] is `NaN`, [tolerance] is not
-/// positive and finite, or [maxDepth] is negative. Throws [IntegrateError] on
+/// positive and finite, or [maxDepth] is negative. Throws [IntegrationError] on
 /// non-convergence unless [onWarning] is supplied.
 ///
 /// ```dart
@@ -35,7 +35,7 @@ double integrate2D(
   IntegrationMethod method = IntegrationMethod.gaussKronrod,
   double tolerance = 1e-8,
   int maxDepth = 25,
-  void Function(IntegrateWarning type, double x)? onWarning,
+  void Function(IntegrationWarning type, double x)? onWarning,
 }) {
   if (ax.isNaN) {
     throw ArgumentError.value(ax, 'ax', 'Invalid lower x bound');
@@ -90,7 +90,7 @@ double integrate2D(
 ///
 /// Throws [ArgumentError] if dimensions disagree, bounds are empty or
 /// non-finite, [tolerance] is not positive and finite, or [maxEvaluations] is
-/// non-positive. Throws [IntegrateError] if [maxEvaluations] is exceeded
+/// non-positive. Throws [IntegrationError] if [maxEvaluations] is exceeded
 /// before reaching [tolerance] unless [onWarning] is provided.
 double integrateN(
   double Function(Vector<double> x) function,
@@ -98,7 +98,7 @@ double integrateN(
   Vector<double> upper, {
   double tolerance = 1e-6,
   int maxEvaluations = 100000,
-  void Function(IntegrateWarning type, double x)? onWarning,
+  void Function(IntegrationWarning type, double x)? onWarning,
 }) {
   final n = lower.length;
   if (n == 0) {
@@ -189,10 +189,10 @@ double integrateN(
     if (evaluations + 2 * root.evaluations > maxEvaluations) {
       final worstCoord = heap.peek().center[0];
       if (onWarning != null) {
-        onWarning(IntegrateWarning.doesNotConverge, worstCoord);
+        onWarning(IntegrationWarning.doesNotConverge, worstCoord);
         return sign * totalIntegral;
       }
-      throw IntegrateError(IntegrateWarning.doesNotConverge, worstCoord);
+      throw IntegrationError(IntegrationWarning.doesNotConverge, worstCoord);
     }
 
     final region = heap.pop();

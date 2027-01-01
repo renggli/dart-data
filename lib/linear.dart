@@ -40,7 +40,8 @@
 ///   `expm`, principal square root `sqrtm`, and principal logarithm `logm`.
 /// - Matrix norms ([MatrixNormExtension]): Induced L1, L2, L-infinity,
 ///   Frobenius norms, condition numbers, rank, and `nullSpace`.
-/// - Sparse direct solvers: [SparseCholesky] (for SPD systems) and [SparseLu]
+/// - Sparse direct solvers: [SparseCholeskyDecomposition] (for SPD systems) and
+///   [SparseLuDecomposition]
 ///   (for general square sparse systems) with RCM and AMD orderings.
 ///
 /// ## Solvers & Preconditioners

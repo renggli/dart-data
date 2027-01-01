@@ -12,20 +12,28 @@ import 'sparse_utils.dart';
 extension SparseLuCscExtension on CscMatrix<double> {
   /// Computes the sparse `P * A * Q = L * U` factorization using partial
   /// pivoting and fill-reducing column ordering.
-  SparseLu sparseLu({
+  SparseLuDecomposition sparseLu({
     SparseOrdering ordering = SparseOrdering.amd,
     double pivotTolerance = 1.0,
-  }) => SparseLu(this, ordering: ordering, pivotTolerance: pivotTolerance);
+  }) => SparseLuDecomposition(
+    this,
+    ordering: ordering,
+    pivotTolerance: pivotTolerance,
+  );
 }
 
 /// Extension providing Gilbert-Peierls sparse LU factorization on [CsrMatrix].
 extension SparseLuCsrExtension on CsrMatrix<double> {
   /// Computes the sparse `P * A * Q = L * U` factorization using partial
   /// pivoting and fill-reducing column ordering.
-  SparseLu sparseLu({
+  SparseLuDecomposition sparseLu({
     SparseOrdering ordering = SparseOrdering.amd,
     double pivotTolerance = 1.0,
-  }) => SparseLu(toCsc(), ordering: ordering, pivotTolerance: pivotTolerance);
+  }) => SparseLuDecomposition(
+    toCsc(),
+    ordering: ordering,
+    pivotTolerance: pivotTolerance,
+  );
 }
 
 /// Gilbert-Peierls left-looking sparse LU factorization `P * A * Q = L * U` of
@@ -43,7 +51,7 @@ extension SparseLuCsrExtension on CsrMatrix<double> {
 /// final lu = a.sparseLu();
 /// final x = lu.solveVector(Vector<double>.fromList([3.0, 7.0]));
 /// ```
-final class SparseLu {
+final class SparseLuDecomposition {
   /// Factors square [matrix] with column [ordering] and partial pivoting
   /// threshold [pivotTolerance] (`0.0 <= pivotTolerance <= 1.0`).
   ///
@@ -57,7 +65,7 @@ final class SparseLu {
   }) {
     if (matrix.rowCount != matrix.columnCount) {
       throw ArgumentError(
-        'SparseLu requires a square matrix, got (${matrix.rowCount} x ${matrix.columnCount}).',
+        'SparseLuDecomposition requires a square matrix, got (${matrix.rowCount} x ${matrix.columnCount}).',
       );
     }
     if (pivotTolerance.isNaN || pivotTolerance < 0.0 || pivotTolerance > 1.0) {
@@ -84,7 +92,7 @@ final class SparseLu {
         values: Float64List(0),
         type: DataType.float64,
       );
-      return SparseLu._(empty, empty, const [], colPerm);
+      return SparseLuDecomposition._(empty, empty, const [], colPerm);
     }
 
     final aq = matrix.permute(colPerm: colPerm);
@@ -201,7 +209,7 @@ final class SparseLu {
           x[r] = 0.0;
         }
         throw StateError(
-          'SparseLu encountered structurally or numerically singular column at step $k.',
+          'SparseLuDecomposition encountered structurally or numerically singular column at step $k.',
         );
       }
 
@@ -214,7 +222,9 @@ final class SparseLu {
         for (final r in touchedRows) {
           x[r] = 0.0;
         }
-        throw StateError('SparseLu encountered non-finite pivot at step $k.');
+        throw StateError(
+          'SparseLuDecomposition encountered non-finite pivot at step $k.',
+        );
       }
 
       pivRow[k] = pivotOrigRow;
@@ -283,7 +293,7 @@ final class SparseLu {
       type: DataType.float64,
     );
 
-    return SparseLu._(
+    return SparseLuDecomposition._(
       lMatrix,
       uMatrix,
       pivRow.toList(growable: false),

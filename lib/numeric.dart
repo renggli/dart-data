@@ -37,7 +37,7 @@
 ///   evaluation (`OdeSolution.at`), and two-point boundary-value solver
 ///   [solveBvp] ([BvpSolution]).
 /// - **Interpolation**: 1D linear ([LinearInterpolation]), cubic spline
-///   ([CubicSpline]), monotonic cubic ([PchipInterpolation]), and 2D bilinear
+///   ([CubicSplineInterpolation]), monotonic cubic ([PchipInterpolation]), and 2D bilinear
 ///   ([BilinearInterpolation]) / bicubic ([BicubicInterpolation]).
 /// - **FFT & Signal Processing**: Complex 1D/2D transforms ([fft], [fft2]),
 ///   real-to-complex half-spectrum ([rfft], [irfft]), spectral windows ([window],

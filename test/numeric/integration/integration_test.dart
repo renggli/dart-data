@@ -112,10 +112,10 @@ void main() {
           maxDepth: 3,
           method: IntegrationMethod.simpson,
         ),
-      ).throws<IntegrateError>();
+      ).throws<IntegrationError>();
 
       // onWarning intercepts warning without throwing
-      final warnings = <IntegrateWarning>[];
+      final warnings = <IntegrationWarning>[];
       final handled = integrate(
         fDivergent,
         0.0,
@@ -131,33 +131,33 @@ void main() {
       check(() => integrate((x) => x, double.nan, 1.0)).throws<ArgumentError>();
       check(() => integrate((x) => x, 0.0, double.nan)).throws<ArgumentError>();
 
-      // NaN inside semi-infinite integrand throws IntegrateError or produces NaN
+      // NaN inside semi-infinite integrand throws IntegrationError or produces NaN
       check(
         () => integrate((x) => double.nan, 0.0, double.infinity, maxDepth: 1),
-      ).throws<IntegrateError>();
+      ).throws<IntegrationError>();
     });
 
-    test('IntegrateError formatting and edge cases', () {
-      final err = IntegrateError(IntegrateWarning.doesNotConverge, 0.5);
-      check(
-        err.toString(),
-      ).equals('IntegrateError: IntegrateWarning.doesNotConverge near x = 0.5');
+    test('IntegrationError formatting and edge cases', () {
+      final err = IntegrationError(IntegrationWarning.doesNotConverge, 0.5);
+      check(err.toString()).equals(
+        'IntegrationError: IntegrationWarning.doesNotConverge near x = 0.5',
+      );
 
       // NaN integrand causes doesNotConverge warning/error
       check(() => integrate((x) => double.nan, 0.0, 1.0))
-          .throws<IntegrateError>();
+          .throws<IntegrationError>();
 
-      final warnings = <IntegrateWarning>[];
+      final warnings = <IntegrationWarning>[];
       integrate(
         (x) => double.nan,
         0.0,
         1.0,
         onWarning: (type, x) => warnings.add(type),
       );
-      check(warnings).contains(IntegrateWarning.doesNotConverge);
+      check(warnings).contains(IntegrationWarning.doesNotConverge);
 
       // Gauss-Kronrod depth too shallow with onWarning
-      final gkWarnings = <IntegrateWarning>[];
+      final gkWarnings = <IntegrationWarning>[];
       integrate(
         (x) => math.sin(100.0 * x),
         0.0,
@@ -166,7 +166,7 @@ void main() {
         tolerance: 1e-15,
         onWarning: (type, x) => gkWarnings.add(type),
       );
-      check(gkWarnings).contains(IntegrateWarning.depthTooShallow);
+      check(gkWarnings).contains(IntegrationWarning.depthTooShallow);
 
       // Overlapping interior poles merge intervals
       final mergedRes = integrate(
@@ -230,12 +230,12 @@ void main() {
       check(resSimp).isCloseTo(4.0, 1e-4);
     });
 
-    test('divergent endpoint singularities throw IntegrateError or invoke onWarning', () {
+    test('divergent endpoint singularities throw IntegrationError or invoke onWarning', () {
       double divX(double x) => x == 0.0 ? double.infinity : 1.0 / x;
 
-      // Without onWarning, divergent integral throws IntegrateError
+      // Without onWarning, divergent integral throws IntegrationError
       check(() => integrate(divX, 0.0, 1.0, poles: [0.0]))
-          .throws<IntegrateError>();
+          .throws<IntegrationError>();
 
       // With onWarning, warning callback is invoked
       var warningTriggered = false;
@@ -247,8 +247,8 @@ void main() {
         onWarning: (warning, x) {
           warningTriggered = true;
           check(warning).anyOf([
-            .it()..equals(IntegrateWarning.doesNotConverge),
-            .it()..equals(IntegrateWarning.depthTooShallow),
+            .it()..equals(IntegrationWarning.doesNotConverge),
+            .it()..equals(IntegrationWarning.depthTooShallow),
           ]);
         },
       );
@@ -258,7 +258,7 @@ void main() {
       double divX2(double x) =>
           x == 1.0 ? double.infinity : 1.0 / math.pow(1.0 - x, 2);
       check(() => integrate(divX2, 0.0, 1.0, poles: [1.0]))
-          .throws<IntegrateError>();
+          .throws<IntegrationError>();
     });
 
     test('validates bounds, tolerance, and maxDepth arguments', () {
@@ -310,7 +310,7 @@ void main() {
           maxDepth: 0,
           tolerance: 1e-15,
         ),
-      ).throws<IntegrateError>();
+      ).throws<IntegrationError>();
 
       var simpWarned = false;
       integrate(

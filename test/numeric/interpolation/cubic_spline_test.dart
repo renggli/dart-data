@@ -5,7 +5,7 @@ import 'package:data/numeric.dart';
 import 'package:test/scaffolding.dart';
 
 void main() {
-  group('CubicSpline', () {
+  group('CubicSplineInterpolation', () {
     test('natural cubic spline interpolation', () {
       final xs = [
         0.0,
@@ -16,7 +16,11 @@ void main() {
       ];
       final ys = [0.0, 1.0, 0.0, -1.0, 0.0];
 
-      final spline = CubicSpline(xs, ys, boundary: CubicSplineBoundary.natural);
+      final spline = CubicSplineInterpolation(
+        xs,
+        ys,
+        boundary: CubicSplineBoundary.natural,
+      );
 
       for (var i = 0; i < xs.length; i++) {
         check(spline(xs[i])).isCloseTo(ys[i], 1e-9);
@@ -34,7 +38,7 @@ void main() {
       final xs = [0.0, 1.0, 2.0];
       final ys = [0.0, 1.0, 8.0];
 
-      final spline = CubicSpline(
+      final spline = CubicSplineInterpolation(
         xs,
         ys,
         boundary: CubicSplineBoundary.clamped,
@@ -54,13 +58,16 @@ void main() {
     });
 
     test('constructor errors', () {
-      check(() => CubicSpline([1.0], [1.0])).throws<ArgumentError>();
-      check(() => CubicSpline([1.0, 2.0], [1.0])).throws<ArgumentError>();
-      check(() => CubicSpline([2.0, 1.0], [1.0, 2.0])).throws<ArgumentError>();
-      check(() => CubicSpline([0.0, double.infinity], [1.0, 2.0]))
+      check(() => CubicSplineInterpolation([1.0], [1.0]))
+          .throws<ArgumentError>();
+      check(() => CubicSplineInterpolation([1.0, 2.0], [1.0]))
+          .throws<ArgumentError>();
+      check(() => CubicSplineInterpolation([2.0, 1.0], [1.0, 2.0]))
+          .throws<ArgumentError>();
+      check(() => CubicSplineInterpolation([0.0, double.infinity], [1.0, 2.0]))
           .throws<ArgumentError>();
       check(
-        () => CubicSpline(
+        () => CubicSplineInterpolation(
           [0.0, 1.0],
           [1.0, 2.0],
           boundary: CubicSplineBoundary.clamped,
@@ -68,7 +75,7 @@ void main() {
         ),
       ).throws<ArgumentError>();
       check(
-        () => CubicSpline(
+        () => CubicSplineInterpolation(
           [0.0, 1.0],
           [1.0, 2.0],
           boundary: CubicSplineBoundary.clamped,

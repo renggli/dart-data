@@ -11,7 +11,7 @@ enum IntegrationMethod {
 
 /// Integration warnings triggered for poorly behaving functions or recursion
 /// limits.
-enum IntegrateWarning {
+enum IntegrationWarning {
   /// Quadrature failed to converge to the requested tolerance within max depth.
   doesNotConverge,
 
@@ -21,18 +21,18 @@ enum IntegrateWarning {
 
 /// Error thrown when numerical integration fails to converge and no warning
 /// callback handles it.
-final class IntegrateError extends Error {
-  /// Creates an [IntegrateError].
+final class IntegrationError extends Error {
+  /// Creates an [IntegrationError].
   new(this.type, this.x);
 
   /// The integration warning thrown.
-  final IntegrateWarning type;
+  final IntegrationWarning type;
 
   /// The approximate position of the integration warning.
   final double x;
 
   @override
-  String toString() => 'IntegrateError: $type near x = $x';
+  String toString() => 'IntegrationError: $type near x = $x';
 }
 
 /// Computes the definite or improper integral ∫_a^b f(x) dx using the
@@ -49,8 +49,8 @@ final class IntegrateError extends Error {
 ///   `[a, +∞)`) via reciprocal coordinate transformations (`t ∈ (0, 1]`).
 /// - Known poles and non-differentiable singularities via interval partitioning
 ///   ([poles]).
-/// - Convergence error diagnostics and handling via [IntegrateWarning],
-///   [IntegrateError], and [onWarning].
+/// - Convergence error diagnostics and handling via [IntegrationWarning],
+///   [IntegrationError], and [onWarning].
 ///
 /// ```dart
 /// final area = integrate((x) => x * x, 0.0, 3.0); // 9.0
@@ -65,7 +65,7 @@ double integrate(
   double tolerance = 1e-9,
   int maxDepth = 25,
   Iterable<double> poles = const [],
-  void Function(IntegrateWarning type, double x)? onWarning,
+  void Function(IntegrationWarning type, double x)? onWarning,
 }) {
   if (a.isNaN) {
     throw ArgumentError.value(a, 'a', 'Invalid lower bound');
@@ -253,7 +253,7 @@ double _integratePoles(
   required double tolerance,
   required int maxDepth,
   required Iterable<double> poles,
-  required void Function(IntegrateWarning type, double x)? onWarning,
+  required void Function(IntegrationWarning type, double x)? onWarning,
 }) {
   final normalized = poles.where((p) => p >= a && p <= b).toSet().toList()
     ..sort();
@@ -349,7 +349,7 @@ double _integrateEndpointPole(
   required IntegrationMethod method,
   required double tolerance,
   required int maxDepth,
-  required void Function(IntegrateWarning type, double x)? onWarning,
+  required void Function(IntegrationWarning type, double x)? onWarning,
 }) {
   final length = (otherEnd - pole).abs();
   final limit = math.sqrt(length);
@@ -394,7 +394,7 @@ double _adaptiveSimpsonStep(
   double whole,
   double tol,
   int depth,
-  void Function(IntegrateWarning type, double x)? onWarning,
+  void Function(IntegrationWarning type, double x)? onWarning,
 ) {
   final mid = 0.5 * a + 0.5 * b;
   final leftMid = 0.5 * a + 0.5 * mid;
@@ -409,9 +409,9 @@ double _adaptiveSimpsonStep(
 
   if (sum.isNaN || delta.isNaN || sum.isInfinite || delta.isInfinite) {
     if (onWarning != null) {
-      onWarning(IntegrateWarning.doesNotConverge, mid);
+      onWarning(IntegrationWarning.doesNotConverge, mid);
     } else {
-      throw IntegrateError(IntegrateWarning.doesNotConverge, mid);
+      throw IntegrationError(IntegrationWarning.doesNotConverge, mid);
     }
     return sum;
   }
@@ -426,9 +426,9 @@ double _adaptiveSimpsonStep(
 
   if (depth <= 0) {
     if (onWarning != null) {
-      onWarning(IntegrateWarning.depthTooShallow, mid);
+      onWarning(IntegrationWarning.depthTooShallow, mid);
     } else {
-      throw IntegrateError(IntegrateWarning.depthTooShallow, mid);
+      throw IntegrationError(IntegrationWarning.depthTooShallow, mid);
     }
     return sum + delta / 15.0;
   }
@@ -496,7 +496,7 @@ double _gaussKronrodStep(
   double b,
   double tol,
   int depth,
-  void Function(IntegrateWarning type, double x)? onWarning,
+  void Function(IntegrationWarning type, double x)? onWarning,
 ) {
   final center = 0.5 * a + 0.5 * b;
   final halfWidth = 0.5 * b - 0.5 * a;
@@ -531,9 +531,9 @@ double _gaussKronrodStep(
       error.isInfinite ||
       kronrodResult.isInfinite) {
     if (onWarning != null) {
-      onWarning(IntegrateWarning.doesNotConverge, center);
+      onWarning(IntegrationWarning.doesNotConverge, center);
     } else {
-      throw IntegrateError(IntegrateWarning.doesNotConverge, center);
+      throw IntegrationError(IntegrationWarning.doesNotConverge, center);
     }
     return kronrodResult;
   }
@@ -548,9 +548,9 @@ double _gaussKronrodStep(
 
   if (depth <= 0) {
     if (onWarning != null) {
-      onWarning(IntegrateWarning.depthTooShallow, center);
+      onWarning(IntegrationWarning.depthTooShallow, center);
     } else {
-      throw IntegrateError(IntegrateWarning.depthTooShallow, center);
+      throw IntegrationError(IntegrationWarning.depthTooShallow, center);
     }
     return kronrodResult;
   }

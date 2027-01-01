@@ -3,7 +3,7 @@
 /// Measures throughput of dense matrix decompositions ([LuDecomposition],
 /// [QrDecomposition], [MatrixFunctionsExtension.expm]), single-precision
 /// [Float32Matrix] multiplications, sparse CSR SpMM (`operator *`), fill-reducing
-/// sparse direct solvers ([SparseCholesky], [SparseLu]), and preconditioned
+/// sparse direct solvers ([SparseCholeskyDecomposition], [SparseLuDecomposition]), and preconditioned
 /// Krylov solvers (`solveIterative`).
 library;
 
@@ -17,7 +17,7 @@ import 'benchmark_suite.dart';
 final BenchmarkSuite linearSuite = BenchmarkSuite(
   name: 'linear',
   title: 'Linear Algebra (Dense, Sparse & Krylov) Benchmark',
-  description: 'Evaluates dense LU/QR/expm, Float32Matrix, sparse SpMM, SparseCholesky, SparseLu, and preconditioned Krylov solvers.',
+  description: 'Evaluates dense LU/QR/expm, Float32Matrix, sparse SpMM, SparseCholeskyDecomposition, SparseLuDecomposition, and preconditioned Krylov solvers.',
   buildSpecs: _buildSpecs,
 );
 
@@ -107,20 +107,22 @@ List<BenchmarkSpec> _buildSpecs() {
       action: () => csrSpd * csrSpd,
     ),
     BenchmarkSpec(
-      name: 'SparseCholesky factor+solve (AMD, n=400)',
+      name: 'SparseCholeskyDecomposition factor+solve (AMD, n=400)',
       category: 'Sparse Solvers & Ops',
       runs: 15,
-      action: () => SparseCholesky(
+      action: () => SparseCholeskyDecomposition(
         cscSpd,
         ordering: SparseOrdering.amd,
       ).solveVector(bSpd),
     ),
     BenchmarkSpec(
-      name: 'SparseLu factor+solve (AMD, n=225)',
+      name: 'SparseLuDecomposition factor+solve (AMD, n=225)',
       category: 'Sparse Solvers & Ops',
       runs: 15,
-      action: () =>
-          SparseLu(cscNs, ordering: SparseOrdering.amd).solveVector(bNs),
+      action: () => SparseLuDecomposition(
+        cscNs,
+        ordering: SparseOrdering.amd,
+      ).solveVector(bNs),
     ),
     BenchmarkSpec(
       name: 'CG unpreconditioned (n=400)',

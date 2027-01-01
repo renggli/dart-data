@@ -489,7 +489,7 @@ Vector<double>? _solveCollocationLinearStep(
       return lu.solveVector(negRes);
     }
     final csc = coo.toCsc();
-    final slu = SparseLu(csc);
+    final slu = SparseLuDecomposition(csc);
     return slu.solveVector(negRes);
   } on StateError {
     return null;

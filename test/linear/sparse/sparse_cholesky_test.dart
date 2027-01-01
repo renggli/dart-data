@@ -5,7 +5,7 @@ import 'package:test/scaffolding.dart';
 import '../test_utils.dart';
 
 void main() {
-  group('SparseCholesky', () {
+  group('SparseCholeskyDecomposition', () {
     test(
       'factors SPD matrix with L * D * L^T == P * A * P^T across all orderings',
       () {
@@ -82,12 +82,12 @@ void main() {
 
     test('validates squareness, emptiness, RHS size, and singular pivots', () {
       final rect = CscMatrix<double>.fromEntries(2, 3, const []);
-      check(() => SparseCholesky(rect)).throws<ArgumentError>();
+      check(() => SparseCholeskyDecomposition(rect)).throws<ArgumentError>();
 
       final singular = CscMatrix<double>.fromEntries(2, 2, const [(0, 0, 1.0)]);
-      check(() => SparseCholesky(singular)).throws<StateError>();
+      check(() => SparseCholeskyDecomposition(singular)).throws<StateError>();
 
-      final emptyChol = SparseCholesky(
+      final emptyChol = SparseCholeskyDecomposition(
         CscMatrix<double>.fromEntries(0, 0, const []),
       );
       check(emptyChol.solveVector(Vector<double>.fromList([])).length)

@@ -763,11 +763,11 @@ void main() {
       check(model.rSquared).isCloseTo(1.0, 1e-4);
     });
 
-    test('LinearInterpolation and CubicSpline doc examples', () {
+    test('LinearInterpolation and CubicSplineInterpolation doc examples', () {
       final interp = LinearInterpolation([0.0, 1.0, 2.0], [0.0, 10.0, 20.0]);
       check(interp(0.5)).isCloseTo(5.0, 1e-6);
 
-      final spline = CubicSpline([0.0, 1.0, 2.0], [0.0, 1.0, 8.0]);
+      final spline = CubicSplineInterpolation([0.0, 1.0, 2.0], [0.0, 1.0, 8.0]);
       check(spline(1.0)).isCloseTo(1.0, 1e-6);
     });
   });

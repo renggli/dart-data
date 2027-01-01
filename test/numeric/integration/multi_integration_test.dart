@@ -204,7 +204,7 @@ void main() {
       check(rev).isCloseTo(-6.0, 1e-10);
 
       // Warning and error when maxEvaluations is tight on discontinuous integrand:
-      IntegrateWarning? seen;
+      IntegrationWarning? seen;
       final warned = integrateN(
         (x) => x[0] + x[1] > 0.7 ? 1.0 : 0.0,
         Vector<double>.fromList([0.0, 0.0]),
@@ -213,7 +213,7 @@ void main() {
         maxEvaluations: 100,
         onWarning: (w, _) => seen = w,
       );
-      check(seen).equals(IntegrateWarning.doesNotConverge);
+      check(seen).equals(IntegrationWarning.doesNotConverge);
       check(warned).isFinite;
 
       check(
@@ -224,7 +224,7 @@ void main() {
           tolerance: 1e-12,
           maxEvaluations: 100,
         ),
-      ).throws<IntegrateError>();
+      ).throws<IntegrationError>();
 
       check(
         () => integrateN(
