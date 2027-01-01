@@ -3318,6 +3318,65 @@ ${List.filled(18, 'Lower filler paragraph for anchor clearance test.\n').join('\
         }
       },
     );
+
+    test('loading spinner DOM node is preserved across renders and adopted in-place', () async {
+      final client = EngineClient();
+      final view = NotebookView(client, initialLoading: true);
+      final firstLoader = view.root.querySelector('.nb-loading-state');
+      check(firstLoader).isNotNull();
+      view.render();
+      check(
+        view.root.querySelector('.nb-loading-state')!.isSameNode(firstLoader),
+      ).isTrue;
+
+      await NablaPersistence.init();
+      await NablaPersistence.clearAll();
+      await NablaPersistence.flush();
+
+      final mounted = <web.Element>[];
+      web.Element mount(String tag, String id) {
+        final el = web.document.createElement(tag)..id = id;
+        web.document.body!.append(el);
+        mounted.add(el);
+        return el;
+      }
+
+      mount('span', 'nb-busy');
+      mount('button', 'nb-palette-btn');
+      mount('button', 'nb-undo');
+      mount('button', 'nb-redo');
+      mount('button', 'nb-help-btn');
+      mount('aside', 'nb-left-sidebar');
+      mount('aside', 'nb-right-sidebar');
+      final main = mount('div', 'nabla-mount');
+      final preDoc = web.document.createElement('div')
+        ..className = 'nb-document';
+      final preLoader = web.document.createElement('div')
+        ..className = 'nb-loading-state';
+      preLoader.append(
+        web.document.createElement('span')..className = 'nb-loading-spinner',
+      );
+      preDoc.append(preLoader);
+      main.append(preDoc);
+
+      try {
+        final app = NablaApp();
+        check(main.querySelector('.nb-document')!.isSameNode(preDoc)).isTrue;
+        check(main.querySelector('.nb-loading-state')!.isSameNode(preLoader))
+            .isTrue;
+
+        await app.ready;
+        check(main.querySelector('.nb-loading-state')).isNull;
+        check(main.querySelector('.nb-empty-state')).isNotNull();
+      } finally {
+        for (final el in mounted) {
+          el.remove();
+        }
+        web.document.querySelector('.modal-backdrop')?.remove();
+        web.document.querySelector('.nb-find-bar')?.remove();
+        await NablaPersistence.clearAll();
+      }
+    });
   });
 }
 

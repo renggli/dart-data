@@ -1149,6 +1149,7 @@ body.nb-body.nb-right-open .nb-right-sidebar {
    ========================================================================== */
 
 .main-content.nb-main {
+  position: relative;
   height: calc(100vh - 52px);
   height: calc(100dvh - 52px);
   overflow-y: auto;
@@ -2342,22 +2343,27 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
 
 /* Loading State */
 .nb-loading-state {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 14px;
-  min-height: 45vh;
   color: var(--text-secondary);
   font-size: 13.5px;
+  pointer-events: none;
 }
 
 .nb-loading-spinner {
+  display: block;
   width: 24px;
   height: 24px;
-  border: 2.5px solid var(--border-color);
+  border: 2px solid var(--border-color);
   border-top-color: var(--accent-blue);
   border-radius: 50%;
+  box-sizing: border-box;
+  flex-shrink: 0;
   animation: nb-spin 0.8s linear infinite;
 }
 

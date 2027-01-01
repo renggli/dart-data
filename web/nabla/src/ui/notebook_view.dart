@@ -27,8 +27,18 @@ final class NotebookView {
     this.onLoadExample,
     this.onInstallApp,
     bool initialLoading = false,
+    web.HTMLDivElement? existingRoot,
   }) : _loading = initialLoading {
-    root = createDiv(className: 'nb-document');
+    if (existingRoot != null) {
+      root = existingRoot;
+      if (_loading &&
+          client.document.cells.isEmpty &&
+          root.querySelector('.nb-loading-state') != null) {
+        _mountedSignature = '__loading__';
+      }
+    } else {
+      root = createDiv(className: 'nb-document');
+    }
     _attachOutsideClickBlur();
     _attachPinnedScrollGuard();
     _pinnedResizeJs = ((web.Event _) => syncPinnedLayout()).toJS;
@@ -368,9 +378,13 @@ final class NotebookView {
     final staleCount = doc.cells.where((c) => c.stale).length;
 
     final nextSignature = doc.cells.isEmpty
-        ? ''
+        ? (_loading ? '__loading__' : '')
         : '${staleCount > 0 ? 'S' : ''}|'
               '${doc.cells.map((c) => '${c is MathCell ? 'M' : 'T'}:${c.uid}').join(',')}';
+
+    if (doc.cells.isEmpty && _loading && _mountedSignature == '__loading__') {
+      return;
+    }
 
     // Update mounted views in-place when structure hasn't changed so live
     // slider drags, formula inputs, and WebGL plots never lose DOM state.

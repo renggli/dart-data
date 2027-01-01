@@ -61,12 +61,19 @@ final class NablaApp {
       web.document.body?.classList.contains('nb-right-open') ?? false;
 
   Future<void> _init() async {
+    final mountEl = web.document.getElementById('nabla-mount');
+    final preRenderedRoot = mountEl?.querySelector(':scope > .nb-document');
+    final adoptedRoot =
+        preRenderedRoot != null && preRenderedRoot.isA<web.HTMLDivElement>()
+        ? preRenderedRoot as web.HTMLDivElement
+        : null;
     _notebookView = NotebookView(
       _client,
       onFocusChanged: () => _leftSidebar.render(),
       onLoadExample: _loadExampleIntoCurrentOrNew,
       onInstallApp: _installApp,
       initialLoading: true,
+      existingRoot: adoptedRoot,
     );
 
     _findBar = FindBar(
@@ -194,9 +201,9 @@ final class NablaApp {
 
     web.document.getElementById('nb-left-sidebar')?.append(_leftSidebar.root);
     web.document.getElementById('nb-right-sidebar')?.append(_rightSidebar.root);
-    web.document
-        .getElementById('nabla-mount')
-        ?.replaceChildren(_notebookView.root);
+    if (adoptedRoot == null) {
+      mountEl?.replaceChildren(_notebookView.root);
+    }
     web.document.body?.append(_palette.backdrop);
     web.document.body?.append(_findBar.root);
 
