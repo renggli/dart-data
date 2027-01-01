@@ -262,7 +262,7 @@ void main() {
     'inaccurate largest Laplacian eigenvalue',
   );
   stdout.writeln(
-    'Sparse eigs (30x30 Laplacian, k=3): '
+    'Sparse eigen (30x30 Laplacian, count=3): '
     '${topEigs.eigenvalues.map((e) => e.a.toStringAsFixed(5)).join(', ')}',
   );
 
@@ -273,7 +273,7 @@ void main() {
     'inaccurate largest Laplacian singular value',
   );
   stdout.writeln(
-    'Sparse svds (30x30 Laplacian, k=3): '
+    'Truncated SVD (30x30 Laplacian, count=3): '
     '${topSvd.s.toList().map((s) => s.toStringAsFixed(5)).join(', ')}',
   );
 }

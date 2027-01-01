@@ -3,7 +3,8 @@
 ## 1.0.0 (Unpublished)
 
 - **Packaging & API Stabilization**:
-  - Hid internal bytecode VM `Op` enum, internal AST helpers, and `FunctionSpec` formatting/derivative hooks from `package:data/symbolic.dart`.
+  - Hid internal bytecode VM `Op` enum, internal AST helpers, and `FunctionSpec` formatting/derivative hooks from `package:data/symbolic.dart`, and removed the redundant top-level `exprDataType` alias in favor of `ExprDataType.instance`.
+  - Standardized public naming across subsystems: `CubicSplineInterpolation`, `SparseCholeskyDecomposition`, `SparseLuDecomposition`, `IntegrationWarning`/`IntegrationError`, `sparseEigen`/`truncatedSvd`, `inverseErf`/`inverseErfc`/`inverseGammaP`/`inverseGammaQ`, `rank`, unified `point`/`value` fields on LP/QP results, and descriptive unabbreviated parameter and distribution field names.
   - Added canonical `example/example.dart`, subsystem demos (`dataframe_demo.dart`, `tensor_demo.dart`, `acceleration_demo.dart`, `signal_demo.dart`), and bundled AI agent skills under `skills/`.
 - **Tensors (`package:data/tensor.dart`, `package:data/linear.dart`)**:
   - Multi-dimensional `Tensor` subsystem with strided layouts, broadcasting, slicing, contractions, and Einstein summation (`einsum`).
