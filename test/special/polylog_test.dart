@@ -94,7 +94,7 @@ void main() {
       // Complex order near z = 1 verified via z * d/dz Li_s(z) = Li_{s - 1}(z)
       const sC = Complex(2.0, 1.0);
       const zC = Complex(0.96, 0.02);
-      const h = 1e-6;
+      const h = 1e-5;
       final df =
           (polylogComplex(sC, zC + h) - polylogComplex(sC, zC - h)) / (2.0 * h);
       final expectedDeriv = polylogComplex(sC - Complex.one, zC) / zC;
@@ -106,6 +106,60 @@ void main() {
         polylogComplex(const Complex(-1.5), const Complex(-0.5)).a,
         1e-12,
       );
+    });
+
+    test('continues non-integer, complex, and large integer orders outside unit disk', () {
+      const h = 1e-6;
+      for (final s in const [
+        Complex(0.5),
+        Complex(1.5),
+        Complex(2.5),
+        Complex(1.3, 0.7),
+      ]) {
+        for (final z in const [
+          Complex(-2.0, 1.5),
+          Complex(2.5, 0.8),
+          Complex(-0.5, -2.0),
+        ]) {
+          final v = polylogComplex(s, z);
+          check(v.a.isFinite && v.b.isFinite, because: 'Li_$s($z)').isTrue;
+
+          final df =
+              (polylogComplex(s, z + h) - polylogComplex(s, z - h)) / (2.0 * h);
+          final lhs = z * df;
+          final rhs = polylogComplex(s - Complex.one, z);
+          check(
+            (lhs - rhs).abs() / math.max(1.0, rhs.abs()),
+            because: 'z*d/dz Li_$s($z) == Li_${s - Complex.one}($z)',
+          ).isLessThan(1e-5);
+
+          final conjErr =
+              (polylogComplex(s.conjugate(), z.conjugate()) - v.conjugate())
+                  .abs() /
+              math.max(1.0, v.abs());
+          check(
+            conjErr,
+            because: 'conjugate symmetry at ($s, $z)',
+          ).isLessThan(1e-11);
+        }
+
+        // Continuity across |z| = 0.95 (series -> Jonquiere seam).
+        const dir = Complex(-0.6, 0.8);
+        final vIn = polylogComplex(s, dir * 0.949);
+        final vOut = polylogComplex(s, dir * 0.951);
+        check((vOut - vIn).abs() / math.max(1.0, vIn.abs())).isLessThan(5e-3);
+      }
+
+      // Large integer order n = 14 > old table limit of 12.
+      const s14 = Complex(14.0);
+      const zOut = Complex(-2.0, 1.5);
+      final v14 = polylogComplex(s14, zOut);
+      check(v14.a.isFinite && v14.b.isFinite).isTrue;
+      final d14 =
+          (polylogComplex(s14, zOut + h) - polylogComplex(s14, zOut - h)) /
+          (2.0 * h);
+      final rhs13 = polylogComplex(const Complex(13.0), zOut);
+      check((zOut * d14 - rhs13).abs() / rhs13.abs()).isLessThan(1e-4);
     });
   });
 }

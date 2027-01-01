@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:more/number.dart' show Complex;
 
+import 'gamma.dart';
 import 'utils.dart';
 import 'zeta.dart';
 
@@ -90,7 +91,7 @@ Complex polylogComplex(Complex s, Complex z) {
     return _polylogSeries(s, z, maxTerms: 600);
   }
 
-  if (s.b == 0.0 && s.a == s.a.roundToDouble() && s.a >= 2 && s.a <= 12) {
+  if (s.b == 0.0 && s.a == s.a.roundToDouble() && s.a >= 2) {
     final n = s.a.toInt();
     if (absZ > 1.0) {
       return _polylogInversion(n, z);
@@ -106,10 +107,26 @@ Complex polylogComplex(Complex s, Complex z) {
     return _polylogSeries(s, z, maxTerms: 2000);
   }
 
-  if (absZ < 1.0) {
-    return _polylogSeries(s, z, maxTerms: 1000);
-  }
-  return Complex.nan;
+  return _polylogJonquiere(s, z);
+}
+
+Complex _polylogJonquiere(Complex s, Complex z) {
+  // DLMF 25.12.13: analytic continuation of Li_s(z) via Hurwitz zeta.
+  final oneMinusS = Complex.one - s;
+  final rawNegZ = -z;
+  final negZ = rawNegZ.b == 0.0 ? Complex(rawNegZ.a, 0.0) : rawNegZ;
+  final w = negZ.log() / const Complex(0.0, 2.0 * math.pi);
+  final a1 = const Complex(0.5) + w;
+  final a2 = const Complex(0.5) - w;
+  final iPow1 = (const Complex(0.0, 0.5 * math.pi) * oneMinusS).exp();
+  final iPow2 = (const Complex(0.0, -0.5 * math.pi) * oneMinusS).exp();
+  final pre =
+      (logGammaComplex(oneMinusS) -
+              oneMinusS * Complex(math.log(2.0 * math.pi)))
+          .exp();
+  return pre *
+      (iPow1 * hurwitzZetaComplex(oneMinusS, a1) +
+          iPow2 * hurwitzZetaComplex(oneMinusS, a2));
 }
 
 Complex _polylogSeries(Complex s, Complex z, {int maxTerms = 200}) {
@@ -157,6 +174,7 @@ Complex _polylogInversion(int n, Complex z) {
   final twoPiISq =
       const Complex(0.0, 2.0 * math.pi) * const Complex(0.0, 2.0 * math.pi);
 
+  final bernoulliEven = _evenBernoulli(n ~/ 2);
   for (var k = 0; 2 * k <= n; k++) {
     final rem = n - 2 * k;
     var factRem = 1.0;
@@ -165,7 +183,7 @@ Complex _polylogInversion(int n, Complex z) {
     }
     final bernoulliShift = k == 0
         ? 1.0
-        : (math.pow(2.0, 1 - 2 * k) - 1.0) * _bernoulliEven[k];
+        : (math.pow(2.0, 1 - 2 * k) - 1.0) * bernoulliEven[k];
     final coeff = twoPiIPow * Complex(bernoulliShift / (fact2k * factRem));
     final logPow = rem == 0
         ? Complex.one
@@ -212,13 +230,20 @@ Complex _polylogLogExpansion(int n, Complex z) {
   return sum;
 }
 
-/// Even Bernoulli numbers `B_0, B_2, ..., B_12`.
-const List<double> _bernoulliEven = [
-  1.0,
-  1.0 / 6.0,
-  -1.0 / 30.0,
-  1.0 / 42.0,
-  -1.0 / 30.0,
-  5.0 / 66.0,
-  -691.0 / 2730.0,
-];
+/// Computes even Bernoulli numbers `B_0, B_2, ..., B_{2*maxK}` via the
+/// Akiyama-Tanigawa algorithm.
+List<double> _evenBernoulli(int maxK) {
+  final nMax = 2 * maxK;
+  final a = List<double>.filled(nMax + 1, 0.0);
+  final result = List<double>.filled(maxK + 1, 0.0);
+  for (var m = 0; m <= nMax; m++) {
+    a[m] = 1.0 / (m + 1);
+    for (var j = m; j >= 1; j--) {
+      a[j - 1] = j * (a[j - 1] - a[j]);
+    }
+    if (m.isEven) {
+      result[m ~/ 2] = a[0];
+    }
+  }
+  return result;
+}
