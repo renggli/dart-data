@@ -84,5 +84,27 @@ void main() {
         check((df - expected).abs() / expected.abs()).isLessThan(1e-8);
       }
     });
+
+    test(
+      'avoids NaN on large-argument overflow and preserves odd symmetry',
+      () {
+        const zOverflow = Complex(16.444107, 13.850680);
+        final sOver = fresnelSComplex(zOverflow);
+        final cOver = fresnelCComplex(zOverflow);
+        check(sOver.isNaN).isFalse;
+        check(cOver.isNaN).isFalse;
+        check(sOver.a.isInfinite || sOver.b.isInfinite).isTrue;
+        check(cOver.a.isInfinite || cOver.b.isInfinite).isTrue;
+
+        // Finite near-overflow point (pi * x * y ≈ 705) avoids NaN and matches odd symmetry.
+        const zNear = Complex(15.0, 15.0);
+        final sNear = fresnelSComplex(zNear);
+        final cNear = fresnelCComplex(zNear);
+        check(sNear.a.isFinite && sNear.b.isFinite).isTrue;
+        check(cNear.a.isFinite && cNear.b.isFinite).isTrue;
+        check((fresnelSComplex(-zNear) + sNear).abs()).isLessThan(1e-12);
+        check((fresnelCComplex(-zNear) + cNear).abs()).isLessThan(1e-12);
+      },
+    );
   });
 }

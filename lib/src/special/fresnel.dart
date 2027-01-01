@@ -125,6 +125,30 @@ Complex fresnelCComplex(Complex z) => _fresnelPairComplex(z).c;
     return (c: cSum, s: sSum);
   }
 
+  final x = z.a.toDouble();
+  final y = z.b.toDouble();
+  final xy = x * y;
+  final logScale = pi * xy.abs();
+  if (logScale > 700.0) {
+    final phase = 0.5 * pi * ((x * x - y * y) % 4.0);
+    final invPiZ = Complex.one / (z * pi);
+    final Complex cDir;
+    final Complex sDir;
+    if (xy < 0.0) {
+      final term = invPiZ * Complex(cos(phase), sin(phase));
+      cDir = term * const Complex(0.0, -0.5);
+      sDir = term * const Complex(-0.5, 0.0);
+    } else {
+      final term = invPiZ * Complex(cos(phase), -sin(phase));
+      cDir = term * const Complex(0.0, 0.5);
+      sDir = term * const Complex(-0.5, 0.0);
+    }
+    return (
+      c: _scaleOrOverflow(cDir, logScale),
+      s: _scaleOrOverflow(sDir, logScale),
+    );
+  }
+
   const scale = Complex(0.5 * sqrtPi);
   final wMinus = erfComplex(scale * const Complex(1.0, -1.0) * z);
   final wPlus = erfComplex(scale * const Complex(1.0, 1.0) * z);
@@ -134,4 +158,17 @@ Complex fresnelCComplex(Complex z) => _fresnelPairComplex(z).c;
     c: (termA + termB) / const Complex(4.0),
     s: (termA - termB) / const Complex(0.0, 4.0),
   );
+}
+
+Complex _scaleOrOverflow(Complex dir, double logScale) {
+  final mag = dir.abs();
+  if (mag == 0.0) return Complex.zero;
+  if (logScale + log(mag) > 709.78) {
+    return Complex(
+      dir.a == 0.0 ? 0.0 : dir.a.sign * double.infinity,
+      dir.b == 0.0 ? 0.0 : dir.b.sign * double.infinity,
+    );
+  }
+  final eHalf = exp(0.5 * logScale);
+  return dir * eHalf * eHalf;
 }

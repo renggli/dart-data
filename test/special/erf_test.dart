@@ -160,6 +160,27 @@ void main() {
       check(erfcComplex(Complex.nan).isNaN).isTrue;
       check(erfcComplex(const Complex(double.infinity, 1.0)).isNaN).isTrue;
     });
+
+    test(
+      'avoids NaN on large-argument overflow and preserves odd symmetry',
+      () {
+        const zOverflow = Complex(7.757466, 27.943187);
+        final eOver = erfComplex(zOverflow);
+        final ecOver = erfcComplex(zOverflow);
+        check(eOver.isNaN).isFalse;
+        check(ecOver.isNaN).isFalse;
+        check(eOver.a.isInfinite || eOver.b.isInfinite).isTrue;
+        check(ecOver.a.isInfinite || ecOver.b.isInfinite).isTrue;
+        check(erfComplex(-zOverflow).isNaN).isFalse;
+
+        // Near-overflow finite point (Re(-z^2) ≈ 703) stays finite and matches odd symmetry.
+        const zNear = Complex(7.0, 27.4);
+        final eNear = erfComplex(zNear);
+        check(eNear.a.isFinite && eNear.b.isFinite).isTrue;
+        check((erfComplex(-zNear) + eNear).abs() / eNear.abs())
+            .isLessThan(1e-12);
+      },
+    );
   });
 
   group('erfiComplex', () {

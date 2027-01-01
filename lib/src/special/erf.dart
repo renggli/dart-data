@@ -100,7 +100,18 @@ Complex erfcComplex(Complex z) {
   }
 
   final h = lentzCFComplex(z, (k) => Complex(0.5 * k), (_) => z);
-  return (-z.square()).exp() * invSqrtPi * h;
+  final negZ2 = -z.square();
+  final reNegZ2 = negZ2.a.toDouble();
+  final imNegZ2 = negZ2.b.toDouble();
+  if (reNegZ2 > 700.0) {
+    final scaled = Complex(cos(imNegZ2), sin(imNegZ2)) * (h * invSqrtPi);
+    if (reNegZ2 + log(scaled.abs()) > 709.78) {
+      return _signedInfinity(scaled);
+    }
+    final eHalf = exp(0.5 * reNegZ2);
+    return scaled * eHalf * eHalf;
+  }
+  return negZ2.exp() * invSqrtPi * h;
 }
 
 /// Returns the inverse complementary error function `erfc^-1(p)` on `[0, 2]`.
@@ -220,21 +231,32 @@ Complex _erfSalzerComplex(double x, double y) {
   final ay = y.abs();
   final sy = y >= 0.0 ? 1.0 : -1.0;
   final n0 = (2.0 * ay).round();
+  final peakExp = ay * ay - x * x - log(max(1.0, n0 * n0 + 4.0 * x * x));
+  if (peakExp > 709.0) {
+    final dir = -Complex(cos(2.0 * x * y), -sin(2.0 * x * y)) / Complex(x, y);
+    return _signedInfinity(dir);
+  }
   final lo = max(1, n0 - 16);
   final hi = n0 + 16;
   for (var n = lo; n <= hi; n++) {
     final den = n * n + 4.0 * x * x;
+    final logDen = log(den);
     final diff = n - 2.0 * ay;
     final sum = n + 2.0 * ay;
-    final ep = 0.5 * exp(-0.25 * diff * diff + ay * ay - x * x);
-    final em = 0.5 * exp(-0.25 * sum * sum + ay * ay - x * x);
+    final ep = 0.5 * exp(-0.25 * diff * diff + ay * ay - x * x - logDen);
+    final em = 0.5 * exp(-0.25 * sum * sum + ay * ay - x * x - logDen);
     final ch = ep + em;
     final sh = ep - em;
-    re += scale / den * (-2.0 * x * ch * c2 + n * sh * s2 * sy);
-    im += scale / den * (2.0 * x * ch * s2 + n * sh * c2 * sy);
+    re += scale * (-2.0 * x * ch * c2 + n * sh * s2 * sy);
+    im += scale * (2.0 * x * ch * s2 + n * sh * c2 * sy);
   }
   return Complex(re, im);
 }
+
+Complex _signedInfinity(Complex dir) => Complex(
+  dir.a == 0.0 ? 0.0 : dir.a.sign * double.infinity,
+  dir.b == 0.0 ? 0.0 : dir.b.sign * double.infinity,
+);
 
 double _erfCore(num x, {required bool complementary}) {
   if (x.isNaN) return double.nan;
