@@ -1279,6 +1279,12 @@ final class NablaEvaluator implements EvaluatorContext {
           ),
         ),
         '^' => () {
+          if (!lv.matrix.isSquare) {
+            throw ArgumentBindingException(
+              'Matrix power requires a square matrix (${lv.matrix.rowCount}×${lv.matrix.columnCount})',
+              offset: offset,
+            );
+          }
           if (rv.expr case IntegerNumber(asInt: final exp?)) {
             if (exp == -1) {
               final inv = lv.matrix.inverse();
@@ -1348,12 +1354,15 @@ final class NablaEvaluator implements EvaluatorContext {
       return switch (op) {
         '+' => VectorValue(lv.vector + rv.vector),
         '-' => VectorValue(lv.vector - rv.vector),
-        '*' => ExprValue(
-          [
-            for (var i = 0; i < lv.vector.length; i++)
-              lv.vector.getUnchecked(i) * rv.vector.getUnchecked(i),
-          ].fold<Expr>(IntegerNumber.zero, (a, b) => a + b),
-        ),
+        '*' => () {
+          if (lv.vector.length != rv.vector.length) {
+            throw ArgumentBindingException(
+              'Vector lengths must match for dot product (${lv.vector.length} vs ${rv.vector.length})',
+              offset: offset,
+            );
+          }
+          return ExprValue(lv.vector.dot(rv.vector));
+        }(),
         _ => throw ArgumentBindingException(
           "Unsupported vector operator '$op'",
           offset: offset,

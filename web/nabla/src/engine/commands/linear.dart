@@ -222,6 +222,20 @@ final List<Command> linearCommands = [
     run: (args, ctx) {
       final v = args.vector('vector');
       final p = args.number('p');
+      if (p.isNaN || p <= 0.0) {
+        throw ArgumentBindingException('norm() p must be > 0 (got $p)');
+      }
+      if (p == double.infinity) {
+        if (v.length == 0) return ExprValue(IntegerNumber.zero);
+        final absVals = [
+          for (var i = 0; i < v.length; i++) Fn.abs(v.getUnchecked(i)),
+        ];
+        return ExprValue(
+          (absVals.length == 1 ? absVals.first : Fn.max(absVals)).simplify(
+            assumptions: ctx.assumptions,
+          ),
+        );
+      }
       if (p == 2.0) {
         Expr sumSq = IntegerNumber.zero;
         for (var i = 0; i < v.length; i++) {

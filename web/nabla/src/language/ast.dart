@@ -196,7 +196,7 @@ final class CallNode extends CalcNode {
   }
 }
 
-/// Prefix unary operation (`+`, `-`, `√`).
+/// Prefix unary operation (`-`, `not`, `√`).
 final class UnaryOpNode extends CalcNode {
   const new(this.op, this.operand, int offset) : super(offset);
 

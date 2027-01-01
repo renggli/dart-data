@@ -2425,5 +2425,27 @@ void main() {
         ).isTrue;
       }
     });
+
+    test('validates vector dot product lengths, matrix power squareness, and p-norm bounds', () {
+      final eval = NablaEvaluator();
+      check(eval.evaluate('[1, 2] * [3, 4, 5]').value).isA<ErrorValue>();
+      check(eval.evaluate('[1, 2, 3] * [4, 5]').value).isA<ErrorValue>();
+      check(eval.evaluate('[1, 2] * [3, 4]').value.toCanonicalText())
+          .equals('11');
+      check(eval.evaluate('[[1, 2, 3], [4, 5, 6]] ^ 0').value)
+          .isA<ErrorValue>();
+      check(eval.evaluate('[[1, 2, 3], [4, 5, 6]] ^ 1').value)
+          .isA<ErrorValue>();
+      check(eval.evaluate('norm([3, -4], p: infinity)').value.toCanonicalText())
+          .equals('4');
+      check(eval.evaluate('norm([-7], p: infinity)').value.toCanonicalText())
+          .equals('7');
+      check(eval.evaluate('norm([], p: infinity)').value.toCanonicalText())
+          .equals('0');
+      check(eval.evaluate('norm([3, -4], p: 0)').value).isA<ErrorValue>();
+      check(eval.evaluate('norm([3, -4], p: -2)').value).isA<ErrorValue>();
+      check(eval.evaluate('norm([3, -4], p: -infinity)').value)
+          .isA<ErrorValue>();
+    });
   });
 }
