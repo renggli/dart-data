@@ -1,0 +1,1795 @@
+import 'package:checks/checks.dart';
+import 'package:data/linear.dart';
+import 'package:data/stats.dart' as stats;
+import 'package:data/symbolic.dart';
+import 'package:data/type.dart';
+import 'package:test/scaffolding.dart';
+
+import '../../../web/nabla/src/engine/commands.dart';
+import '../../../web/nabla/src/engine/evaluator.dart';
+import '../../../web/nabla/src/model/environment.dart';
+import '../../../web/nabla/src/model/plot_svg.dart';
+import '../../../web/nabla/src/model/serialization.dart';
+import '../../../web/nabla/src/model/value.dart';
+
+void main() {
+  group('NablaEvaluator algebra & assumptions', () {
+    test('evaluates simplify, expand, factor, and solve', () {
+      final eval = NablaEvaluator();
+      check(eval.evaluate('simplify(x + x + 1)').value)
+          .equals(ExprValue(Expr.parse('1 + 2*x')));
+      check(eval.evaluate('cancel((x^2 - 1)/(x - 1))').value)
+          .equals(ExprValue(Expr.parse('1 + x')));
+      check(eval.evaluate('expand((x + 1)^2)').value)
+          .equals(ExprValue(Expr.parse('1 + 2*x + x^2')));
+      check(
+        (eval.evaluate('solve(x^2 - 5*x + 6 = 0, x)').value as ListValue)
+            .elements,
+      ).unorderedEquals([
+        ExprValue(IntegerNumber.two),
+        ExprValue(IntegerNumber.of(3)),
+      ]);
+    });
+
+    test('respects assume and domain: positive', () {
+      final eval = NablaEvaluator();
+      check(eval.evaluate("simplify(sqrt(x^2), domain: 'positive')").value)
+          .equals(const ExprValue(Variable('x')));
+      eval.evaluate("assume(y, 'positive')");
+      check(eval.evaluate('sqrt(y^2)').value)
+          .equals(const ExprValue(Variable('y')));
+    });
+  });
+
+  group('NablaEvaluator calculus & named options', () {
+    test('evaluates diff, integrate, limit, series, and gradient', () {
+      final eval = NablaEvaluator();
+      check(eval.evaluate('diff(x^3, x, order: 2)').value)
+          .equals(ExprValue(Expr.parse('6*x')));
+      check(eval.evaluate('integrate(sin(x), x, 0..pi)').value)
+          .equals(ExprValue(IntegerNumber.two));
+      check(eval.evaluate("limit(1/x, x, 0, direction: 'right')").value)
+          .equals(const ExprValue(Constant.infinity));
+      check(eval.evaluate('series(exp(x), x, order: 3)').value)
+          .isA<SeriesValue>();
+      check(eval.evaluate('gradient(x^2 + y^2, [x, y])').value)
+          .isA<VectorValue>();
+      check(eval.evaluate('sum(k, k, 1..n)').value).isA<ExprValue>();
+      check(eval.evaluate('product(k, k, 1..4)').value)
+          .equals(ExprValue(IntegerNumber.of(24)));
+    });
+
+    test(
+      'resolves dynamic symbol lists from freevars() and bound variables',
+      () {
+        final eval = NablaEvaluator();
+        eval.evaluate('f := x^3 - 3*x*y^2');
+        eval.evaluate('vs := freevars(f)');
+        check(eval.evaluate('gradient(f, freevars(f))').value.toCanonicalText())
+            .equals('[3 * x ^ 2 - 3 * y ^ 2, -6 * x * y]');
+        check(eval.evaluate('gradient(f, vs)').value.toCanonicalText())
+            .equals('[3 * x ^ 2 - 3 * y ^ 2, -6 * x * y]');
+        check(eval.evaluate('hessian(f, vs)').value.toCanonicalText())
+            .equals('[[6 * x, -6 * y], [-6 * y, -6 * x]]');
+        check(eval.evaluate('laplacian(f, vs)').value.toCanonicalText())
+            .equals('0');
+        check(eval.evaluate('mintegrate(x * y, vs)').value.toCanonicalText())
+            .equals('1/4 * x ^ 2 * y ^ 2');
+        check(
+          eval
+              .evaluate('solvesystem(gradient(x^2 + y^2, vs), vs)')
+              .value
+              .toCanonicalText(),
+        ).equals('[[x == 0, y == 0]]');
+
+        // Bound session variables matching freevars() names stay scoped as
+        // free variables in direct CallNode symbol lists (e.g. freevars(f)).
+        eval.evaluate('x := 10');
+        eval.evaluate('y := 20');
+        check(eval.evaluate('gradient(f, freevars(f))').value.toCanonicalText())
+            .equals('[3 * x ^ 2 - 3 * y ^ 2, -6 * x * y]');
+        check(
+          eval
+              .evaluate('gradient(x^3 - 3*x*y^2, freevars(f))')
+              .value
+              .toCanonicalText(),
+        ).equals('[3 * x ^ 2 - 3 * y ^ 2, -6 * x * y]');
+        check(
+          eval
+              .evaluate('hessian(x^3 - 3*x*y^2, freevars(f))')
+              .value
+              .toCanonicalText(),
+        ).equals('[[6 * x, -6 * y], [-6 * y, -6 * x]]');
+        check(
+          eval
+              .evaluate('solvesystem(gradient(f, freevars(f)), freevars(f))')
+              .value
+              .toCanonicalText(),
+        ).equals('[[x == 0, y == 0]]');
+        check(eval.evaluate('gradient(x^2, x)').value.toCanonicalText())
+            .equals('[2 * x]');
+        check(eval.evaluate("gradient(x^2, 'x')").value.toCanonicalText())
+            .equals('[2 * x]');
+        check(
+          eval
+              .evaluate("gradient(x^2 + y^2, [if(true, 'x', 'z'), 'y'])")
+              .value
+              .toCanonicalText(),
+        ).equals('[2 * x, 2 * y]');
+      },
+    );
+  });
+
+  group('NablaEvaluator plotting & numeric', () {
+    test('builds 2D, parametric, 3D, complex, and ODE plots', () {
+      final eval = NablaEvaluator();
+      final r = eval.evaluate('rng := -2..2').value;
+      check(r).isA<RangeValue>();
+      check((r as RangeValue).toCanonicalText()).equals('-2..2');
+
+      final p2dAuto =
+          eval.evaluate('plot(sin(x), x, x: -pi..pi, grid: false)').value
+              as PlotValue;
+      check(p2dAuto.minY).isNull;
+      check(p2dAuto.maxY).isNull;
+      check(p2dAuto.showGrid).isFalse;
+      final roundTripAuto = valueFromJson(valueToJson(p2dAuto)) as PlotValue;
+      check(roundTripAuto.minY).isNull;
+      check(roundTripAuto.maxY).isNull;
+      check(roundTripAuto.showGrid).isFalse;
+
+      final p2d = eval
+          .evaluate("plot(sin(x), x, x: -pi..pi, y: rng, title: 'Wave')")
+          .value;
+      check(p2d).isA<PlotValue>();
+      check((p2d as PlotValue).title).equals('Wave');
+      check(p2d.plotKind).equals(PlotKind.function2d);
+      check(p2d.minY).equals(-2.0);
+      check(p2d.maxY).equals(2.0);
+      check(p2d.expressions.length).equals(1);
+      final roundTrip2d = valueFromJson(valueToJson(p2d)) as PlotValue;
+      check(roundTrip2d).equals(p2d);
+
+      final pParam = eval
+          .evaluate('parametric(cos(t), sin(t), t, t: 0..6.28)')
+          .value;
+      check((pParam as PlotValue).plotKind).equals(PlotKind.parametric2d);
+
+      final p3d = eval
+          .evaluate(
+            'plot3d(x^2 + y^2, x, y, x: -2..2, y: -2..2, grid: 16, height: 420)',
+          )
+          .value;
+      check((p3d as PlotValue).is3d).isTrue;
+      check(p3d.plotKind).equals(PlotKind.surface3d);
+      check(p3d.height).equals(420.0);
+      final roundTrip3d = valueFromJson(valueToJson(p3d)) as PlotValue;
+      check(roundTrip3d.is3d).isTrue;
+      check(roundTrip3d.plotKind).equals(PlotKind.surface3d);
+      check(roundTrip3d.yVariable).equals('y');
+      check(roundTrip3d.height).equals(420.0);
+
+      final pC = eval
+          .evaluate(
+            'plotcomplex(z^2, z, re: -2..2, im: -2..2, contours: false)',
+          )
+          .value;
+      check((pC as PlotValue).plotKind).equals(PlotKind.complex2d);
+      check(pC.minX).equals(-2.0);
+      check(pC.maxX).equals(2.0);
+      check(pC.showContours).isFalse;
+      final roundTripC = valueFromJson(valueToJson(pC)) as PlotValue;
+      check(roundTripC.showContours).isFalse;
+
+      final pOde = eval
+          .evaluate("ode(-y, y, t, y0: 1, t: 0..2, method: 'rk4')")
+          .value;
+      check((pOde as PlotValue).plotKind).equals(PlotKind.ode2d);
+      check(pOde.odeMethod).equals('rk4');
+      check(pOde.xs).isNotNull().length.equals(400);
+      check(pOde.ys).isNotNull().length.equals(400);
+      check((pOde.ys!.last - 0.1353352832366127).abs() < 1e-4).isTrue;
+      final roundTripOde = valueFromJson(valueToJson(pOde)) as PlotValue;
+      check(roundTripOde.odeMethod).equals('rk4');
+      check(roundTripOde.xs?.length).equals(400);
+      check(roundTripOde.ys?.length).equals(400);
+
+      final pOdeStiff = eval
+          .evaluate("ode(-10*y, y, t, y0: 1, t: 0..2, method: 'radau5')")
+          .value;
+      check((pOdeStiff as PlotValue).plotKind).equals(PlotKind.ode2d);
+      check(pOdeStiff.odeMethod).equals('radau5');
+      check(pOdeStiff.xs).isNotNull().length.equals(400);
+      check(pOdeStiff.ys).isNotNull().length.equals(400);
+      check((pOdeStiff.ys!.last - 2.061153622438558e-9).abs() < 1e-5).isTrue;
+
+      final pVf = eval
+          .evaluate('vectorfield(-y, x, x, y, x: -3..3, y: -3..3, grid: 6)')
+          .value;
+      check((pVf as PlotValue).plotKind).equals(PlotKind.vectorField2d);
+      check(pVf.gridSize).equals(6);
+
+      final pHm = eval
+          .evaluate('heatmap(x^2 + y^2, x, y, x: -3..3, y: -3..3, grid: 16)')
+          .value;
+      check((pHm as PlotValue).plotKind).equals(PlotKind.heatmap2d);
+      check(pHm.gridSize).equals(16);
+
+      final pVf3 = eval
+          .evaluate(
+            'vectorfield3d(-y, x, w, x, y, w, x: -2..2, y: -1..1, z: -4..5, grid: 3)',
+          )
+          .value;
+      check((pVf3 as PlotValue).is3d).isTrue;
+      check(pVf3.zVariable).equals('w');
+      check(pVf3.minZ).equals(-4.0);
+      check(pVf3.maxZ).equals(5.0);
+      final roundTripVf3 = valueFromJson(valueToJson(pVf3)) as PlotValue;
+      check(roundTripVf3).equals(pVf3);
+      check(roundTripVf3.toCanonicalText()).contains('z: -4..5');
+    });
+
+    test('evaluates nintegrate, nsolve, nminimize, and nderivative', () {
+      final eval = NablaEvaluator();
+      final ni = eval.evaluate('nintegrate(x^2, x, 0..1)').value as ExprValue;
+      check(((ni.expr as RealNumber).value - 1.0 / 3.0).abs() < 1e-8).isTrue;
+
+      final ns =
+          eval.evaluate('nsolve(cos(x) = x, x, range: 0..1)').value
+              as ExprValue;
+      check(((ns.expr as RealNumber).value - 0.7390851332).abs() < 1e-6).isTrue;
+
+      final nm =
+          eval.evaluate('nminimize((x - 2)^2 + 1, x, range: 0..5)').value
+              as ListValue;
+      final xmin = ((nm.elements[0] as ExprValue).expr as RealNumber).value;
+      check((xmin - 2.0).abs() < 1e-5).isTrue;
+
+      final nd = eval.evaluate('nderivative(sin(x), x, 0)').value as ExprValue;
+      check(((nd.expr as RealNumber).value - 1.0).abs() < 1e-5).isTrue;
+    });
+  });
+
+  group('NablaEvaluator linear, complex, numbers & user functions', () {
+    test('evaluates matrix commands and vector ops', () {
+      final eval = NablaEvaluator();
+      check(eval.evaluate('det([[1, 2], [3, 4]])').value)
+          .equals(ExprValue(IntegerNumber.of(-2)));
+      check(eval.evaluate('dot([1, 2, 3], [4, 5, 6])').value)
+          .equals(ExprValue(IntegerNumber.of(32)));
+      check(eval.evaluate('norm([3, 4])').value)
+          .equals(ExprValue(IntegerNumber.of(5)));
+    });
+
+    test('formats complex expressions in polar mode when configured', () {
+      final env = Environment(
+        settings: const NotebookSettings(
+          complexDisplay: ComplexDisplayMode.polar,
+        ),
+      );
+      final eval = NablaEvaluator(env: env);
+
+      final z1 = eval.evaluate('1 + i').value as ExprValue;
+      check(z1.expr.toString()).equals('sqrt(2) * exp(1/4 * i * pi)');
+      final approxPolar = z1.approxSummary(digits: 5, polar: true);
+      check(approxPolar).isNotNull().contains('∠');
+      check(approxPolar!).contains('rad');
+
+      final z2 = eval.evaluate('3 + 4*i').value as ExprValue;
+      check(z2.expr.toString()).equals('5 * exp(i * atan(4/3))');
+
+      final z3 = eval.evaluate('i').value as ExprValue;
+      check(z3.expr.toString()).equals('exp(1/2 * i * pi)');
+
+      final realExpr = eval.evaluate('x^2 + 1').value as ExprValue;
+      check(realExpr.expr.toString()).equals(Expr.parse('1 + x^2').toString());
+    });
+
+    test('supports 0-based postfix indexing, length, and linspace', () {
+      final eval = NablaEvaluator();
+      eval.evaluate('v := [10, 20, 30]');
+      check(eval.evaluate('v[0]').value)
+          .equals(ExprValue(IntegerNumber.of(10)));
+      check(eval.evaluate('v[-1]').value)
+          .equals(ExprValue(IntegerNumber.of(30)));
+      check(eval.evaluate('v[3]').value).isA<ErrorValue>();
+      check(eval.evaluate('length(v)').value)
+          .equals(ExprValue(IntegerNumber.of(3)));
+
+      eval.evaluate('M := [[1, 2], [3, 4]]');
+      check(eval.evaluate('M[1, 0]').value)
+          .equals(ExprValue(IntegerNumber.of(3)));
+      check(eval.evaluate('M[-1, -1]').value)
+          .equals(ExprValue(IntegerNumber.of(4)));
+      check(eval.evaluate('M[0]').value).isA<VectorValue>();
+      check(eval.evaluate('M[0][1]').value)
+          .equals(ExprValue(IntegerNumber.two));
+      check(eval.evaluate('length(M)').value)
+          .equals(ExprValue(IntegerNumber.two));
+
+      check(eval.evaluate("length('abc')").value)
+          .equals(ExprValue(IntegerNumber.of(3)));
+      check(eval.evaluate('solve(x^2 - 1 = 0, x)[0]').value).isA<ExprValue>();
+
+      final ls = eval.evaluate('linspace(0..1, 5)').value as VectorValue;
+      check(ls.vector.length).equals(5);
+      check((ls.vector[0] as RealNumber).value).equals(0.0);
+      check((ls.vector[4] as RealNumber).value).equals(1.0);
+    });
+
+    test(
+      'evaluates numeric linear algebra decompositions and matrix functions',
+      () {
+        final eval = NablaEvaluator();
+        final svdRes =
+            eval.evaluate('svd([[1, 2], [3, 4]])').value as ListValue;
+        check(svdRes.elements.length).equals(3);
+        check(svdRes.elements[0]).isA<MatrixValue>();
+        check(svdRes.elements[1]).isA<VectorValue>();
+        check(svdRes.elements[2]).isA<MatrixValue>();
+
+        final qrRes = eval.evaluate('qr([[1, 2], [3, 4]])').value as ListValue;
+        check(qrRes.elements.length).equals(2);
+
+        final luRes = eval.evaluate('lu([[2, 1], [4, 3]])').value as ListValue;
+        check(luRes.elements.length).equals(3);
+
+        check(eval.evaluate('cholesky([[4, 2], [2, 3]])').value)
+            .isA<MatrixValue>();
+        check(eval.evaluate('pinv([[1, 2], [3, 4], [5, 6]])').value)
+            .isA<MatrixValue>();
+
+        final condVal =
+            eval.evaluate('cond([[1, 0], [0, 2]])').value as ExprValue;
+        check(((condVal.expr as RealNumber).value - 2.0).abs() < 1e-10).isTrue;
+
+        final expmVal =
+            eval.evaluate('expm([[0, 0], [0, 1]])').value as MatrixValue;
+        check((expmVal.matrix.getUnchecked(0, 0) as RealNumber).value)
+            .equals(1.0);
+        check(
+          ((expmVal.matrix.getUnchecked(1, 1) as RealNumber).value -
+                      2.718281828459045)
+                  .abs() <
+              1e-10,
+        ).isTrue;
+
+        final sqrtmVal =
+            eval.evaluate('sqrtm([[4, 0], [0, 9]])').value as MatrixValue;
+        check(
+          ((sqrtmVal.matrix.getUnchecked(0, 0) as RealNumber).value - 2.0)
+                  .abs() <
+              1e-10,
+        ).isTrue;
+        check(
+          ((sqrtmVal.matrix.getUnchecked(1, 1) as RealNumber).value - 3.0)
+                  .abs() <
+              1e-10,
+        ).isTrue;
+
+        final logmVal =
+            eval.evaluate('logm([[1, 0], [0, e]])').value as MatrixValue;
+        check(
+          ((logmVal.matrix.getUnchecked(1, 1) as RealNumber).value - 1.0)
+                  .abs() <
+              1e-10,
+        ).isTrue;
+      },
+    );
+
+    test('evaluates FFT round-trip and statistics commands', () {
+      final eval = NablaEvaluator();
+      final inv = eval.evaluate('ifft(fft([1, 2, 3, 4]))').value as VectorValue;
+      check(inv.vector.length).equals(4);
+      check(((inv.vector[0] as RealNumber).value - 1.0).abs() < 1e-10).isTrue;
+      check(((inv.vector[3] as RealNumber).value - 4.0).abs() < 1e-10).isTrue;
+
+      check(
+        ((eval.evaluate('mean([1, 2, 3, 4, 5])').value as ExprValue).expr
+                as RealNumber)
+            .value,
+      ).equals(3.0);
+      check(
+        ((eval.evaluate('median([1, 10, 2, 4, 5])').value as ExprValue).expr
+                as RealNumber)
+            .value,
+      ).equals(4.0);
+      check(
+        ((eval.evaluate('std([2, 2, 2, 2])').value as ExprValue).expr
+                as RealNumber)
+            .value,
+      ).equals(0.0);
+      check(
+        ((eval.evaluate('corr([1, 2, 3], [2, 4, 6])').value as ExprValue).expr
+                    as RealNumber)
+                .value -
+            1.0,
+      ).isLessThan(1e-12);
+
+      final tt =
+          eval.evaluate('ttest([1, 2, 3], [4, 5, 6])').value as ListValue;
+      check(tt.elements.length).equals(2);
+
+      final beta =
+          eval.evaluate('ols([[1], [2], [3], [4]], [3, 5, 7, 9])').value
+              as VectorValue;
+      check(((beta.vector[0] as RealNumber).value - 1.0).abs() < 1e-10).isTrue;
+      check(((beta.vector[1] as RealNumber).value - 2.0).abs() < 1e-10).isTrue;
+    });
+
+    test('builds polarplot, scatter, and histogram with JSON round-trips', () {
+      final eval = NablaEvaluator();
+      final pp =
+          eval.evaluate('polarplot(1 + cos(t), t, t: 0..2*pi)').value
+              as PlotValue;
+      check(pp.plotKind).equals(PlotKind.parametric2d);
+      check(pp.expressions.length).equals(2);
+
+      final sc =
+          eval.evaluate("scatter([1, 2, 3], [2, 4, 6], title: 'Fit')").value
+              as PlotValue;
+      check(sc.plotKind).equals(PlotKind.scatter2d);
+      check(valueFromJson(valueToJson(sc)) as PlotValue).equals(sc);
+
+      final hist =
+          eval.evaluate('histogram([1, 2, 2, 3, 4], bins: 4)').value
+              as PlotValue;
+      check(hist.plotKind).equals(PlotKind.histogram2d);
+      check(hist.bins).equals(4);
+      check(valueFromJson(valueToJson(hist)) as PlotValue).equals(hist);
+
+      final logPlot =
+          eval.evaluate("plot(exp(x), x, x: 0..5, yscale: 'log')").value
+              as PlotValue;
+      check(logPlot.logX).isFalse;
+      check(logPlot.logY).isTrue;
+      check(valueFromJson(valueToJson(logPlot)) as PlotValue).equals(logPlot);
+
+      final logScatter =
+          eval
+                  .evaluate(
+                    "scatter([1, 10, 100], [1, 100, 10000], xscale: 'log', yscale: 'log')",
+                  )
+                  .value
+              as PlotValue;
+      check(logScatter.logX).isTrue;
+      check(logScatter.logY).isTrue;
+      check(valueFromJson(valueToJson(logScatter)) as PlotValue)
+          .equals(logScatter);
+    });
+
+    test('creates toggle and select controls with JSON round-trips', () {
+      final eval = NablaEvaluator();
+      final tog =
+          eval.evaluate("flag := toggle(true, label: 'enabled')").value
+              as ToggleValue;
+      check(tog.value).isTrue;
+      check(tog.defaultValue).isTrue;
+      check(tog.label).equals('enabled');
+      check(valueFromJson(valueToJson(tog)) as ToggleValue).equals(tog);
+
+      final sel =
+          eval
+                  .evaluate(
+                    "fn := select([sin(x), cos(x), x^2], default: 1, label: 'curve')",
+                  )
+                  .value
+              as SelectValue;
+      check(sel.selectedIndex).equals(1);
+      check(sel.defaultIndex).equals(1);
+      check(sel.unwrapped.toCanonicalText()).equals('cos(x)');
+      check(valueFromJson(valueToJson(sel)) as SelectValue).equals(sel);
+    });
+
+    test('supports DataFrame TableValue, CSV import, indexing, and commands', () {
+      final eval = NablaEvaluator();
+      final dfVal =
+          eval
+                  .evaluate(
+                    "df := fromcsv('dept,x,y\\nEng,1,2\\nEng,3,6\\nSales,2,4')",
+                  )
+                  .value
+              as TableValue;
+      check(dfVal.dataFrame.rowCount).equals(3);
+      check(dfVal.dataFrame.columnCount).equals(3);
+      check(valueFromJson(valueToJson(dfVal)) as TableValue).equals(dfVal);
+
+      check(eval.evaluate('length(df)').value)
+          .equals(ExprValue(IntegerNumber.of(3)));
+      check(eval.evaluate("df['x']").value).isA<VectorValue>();
+      check(eval.evaluate("mean(df['x'])").value)
+          .equals(const ExprValue(RealNumber(2.0)));
+      check(eval.evaluate('df[0]').value).isA<ListValue>();
+      check(eval.evaluate("scatter(df['x'], df['y'])").value).isA<PlotValue>();
+
+      check(eval.evaluate('describe(df)').value).isA<TableValue>();
+      check(
+        (eval.evaluate('head(df, 2)').value as TableValue).dataFrame.rowCount,
+      ).equals(2);
+      check(
+        (eval.evaluate('tail(df, 1)').value as TableValue).dataFrame.rowCount,
+      ).equals(1);
+
+      final sorted =
+          eval.evaluate("sortby(df, 'x', descending: true)").value
+              as TableValue;
+      check(sorted.dataFrame['x'][0]).equals(3);
+
+      final grouped =
+          eval.evaluate("groupby(df, 'dept', agg: 'mean')").value as TableValue;
+      check(grouped.dataFrame.rowCount).equals(2);
+
+      final tbl =
+          eval.evaluate("table(['a', 'b'], [[1, 2], [3, 4]])").value
+              as TableValue;
+      check(tbl.dataFrame.rowCount).equals(2);
+    });
+
+    test('evaluates user functions with optional and named defaults', () {
+      final eval = NablaEvaluator();
+      eval.evaluate('wave(x, [amp = 1], {freq: 2}) := amp * sin(freq * x)');
+      check(eval.evaluate('wave(x)').value)
+          .equals(ExprValue(Expr.parse('sin(2*x)')));
+      check(eval.evaluate('wave(x, 3, freq: 5)').value)
+          .equals(ExprValue(Expr.parse('3*sin(5*x)')));
+    });
+
+    test(
+      'evaluates orthogonal polynomials and special functions via ExprSyntax',
+      () {
+        final eval = NablaEvaluator();
+        check(eval.evaluate('chebyshevT(3, x)').value)
+            .equals(ExprValue(chebyshevT(3)));
+        check(eval.evaluate('logGamma(5)').value)
+            .equals(ExprValue(Fn.logGamma(IntegerNumber.of(5))));
+        final lgApprox =
+            eval.evaluate('approx(logGamma(5))').value as ExprValue;
+        check(((lgApprox.expr as RealNumber).value - 3.1780538303479458).abs())
+            .isLessThan(1e-9);
+        check(eval.evaluate('cbrt(8)').value)
+            .equals(ExprValue(IntegerNumber.two));
+        check(eval.evaluate('appellF1(1, 2, 3, 4, x, y)').value)
+            .isA<ExprValue>();
+      },
+    );
+
+    test('evaluates taylor without O-term, exact, rewrite, polydiv, and solvesystem', () {
+      final eval = NablaEvaluator();
+      final tay =
+          eval.evaluate('taylor(exp(x), x, order: 4)').value as ExprValue;
+      check(tay.expr.anyNode((n) => n is OrderTerm)).isFalse;
+
+      check(eval.evaluate('exact(0.75)').value)
+          .equals(ExprValue(Expr.parse('3/4')));
+
+      final rewritten = eval.evaluate("rewrite(sin(x), 'exp')").value;
+      check(rewritten).isA<ExprValue>();
+
+      final pd = eval.evaluate('polydiv(x^3 - 1, x - 1, x)').value as ListValue;
+      check(pd.elements[0]).equals(ExprValue(Expr.parse('1 + x + x^2')));
+      check(pd.elements[1]).equals(ExprValue(IntegerNumber.zero));
+
+      final sys =
+          eval.evaluate('solvesystem([x + y = 10, x - y = 2], [x, y])').value
+              as ListValue;
+      check(sys.elements.length).equals(1);
+      final sol0 = sys.elements.first as ListValue;
+      check(sol0.elements).unorderedEquals([
+        ExprValue(Relational.equal(const Variable('x'), IntegerNumber.of(6))),
+        ExprValue(Relational.equal(const Variable('y'), IntegerNumber.of(4))),
+      ]);
+    });
+
+    test('evaluates rootsum, D, dsolve, antidiff, mintegrate, nminimize method, and nsolvesystem', () {
+      final eval = NablaEvaluator();
+      final rsVal = eval.evaluate('rootsum(t^2 - 4, t, t^2)').value;
+      check(rsVal).isA<ExprValue>();
+      check((rsVal as ExprValue).expr).isA<RootSum>();
+      final rsApprox =
+          eval.evaluate('approx(rootsum(t^2 - 4, t, t^2))').value as ExprValue;
+      check(((rsApprox.expr as RealNumber).value - 8.0).abs()).isLessThan(1e-9);
+
+      eval.evaluate('y := 42'); // Ensure dsolve scopes y properly
+      final odeSol = eval.evaluate('dsolve(D(y, x) - 2*y = 0, y, x)').value;
+      check(odeSol).isA<ExprValue>();
+      check(odeSol.toCanonicalText()).contains('exp(2 * x)');
+
+      final ivp = eval
+          .evaluate('dsolve(D(y, x) - 2*y = 0, y, x, at: 0, init: [3])')
+          .value;
+      check(ivp).equals(ExprValue(Expr.parse('3 * exp(2 * x)')));
+
+      check(eval.evaluate('antidiff(1 / (x * (x + 1)), x)').value)
+          .isA<ExprValue>();
+
+      check(eval.evaluate('mintegrate(x * y, [y, x], [0..x, 0..1])').value)
+          .equals(ExprValue(Expr.parse('1/8')));
+
+      final nm =
+          eval
+                  .evaluate(
+                    "nminimize((x - 2)^2 + 1, x, range: 0..5, method: 'brent')",
+                  )
+                  .value
+              as ListValue;
+      final xmin = ((nm.elements[0] as ExprValue).expr as RealNumber).value;
+      check((xmin - 2.0).abs() < 1e-5).isTrue;
+
+      final nsys =
+          eval
+                  .evaluate(
+                    'nsolvesystem([x + y - 10, x - y - 2], [x, y], [1, 1])',
+                  )
+                  .value
+              as VectorValue;
+      final x0 = (nsys.vector[0] as RealNumber).value;
+      final y0 = (nsys.vector[1] as RealNumber).value;
+      check((x0 - 6.0).abs() < 1e-6).isTrue;
+      check((y0 - 4.0).abs() < 1e-6).isTrue;
+    });
+
+    test('validates unbound plot variables, trailing semicolons, and interactive controls', () {
+      final eval = NablaEvaluator();
+
+      final errPlot = eval.evaluate('plot(sin(u * x), x)').value;
+      check(errPlot).isA<ErrorValue>();
+      check(errPlot.toCanonicalText()).contains("'u'");
+
+      final errPlot3d = eval.evaluate('plot3d(k * sin(x) * cos(y))').value;
+      check(errPlot3d).isA<ErrorValue>();
+      check(errPlot3d.toCanonicalText()).contains("'k'");
+
+      final semiRes = eval.evaluate('x0 := 3;').value;
+      check(semiRes).equals(ExprValue(IntegerNumber.of(3)));
+
+      final sRes = eval.evaluate(
+        "a := slider(-1..1, default: 0, label: 'value a');",
+      );
+      check(sRes.assignedSymbols).unorderedEquals({'a'});
+      final sVal = sRes.value as SliderValue;
+      check(sVal.label).equals('value a');
+      check(sVal.value).equals(0.0);
+      check(eval.env.variables['a']).equals(ExprValue(IntegerNumber.zero));
+
+      final multiRes = eval.evaluate(
+        "p := slider(1..5, default: 2, step: 1);\nq := input(pi, label: 'value: q');",
+      );
+      check(multiRes.assignedSymbols).unorderedEquals({'p', 'q'});
+      check(multiRes.value).isA<ControlGroupValue>();
+      final group = multiRes.value as ControlGroupValue;
+      check(group.controls.length).equals(2);
+      check(eval.env.variables['p']).equals(ExprValue(IntegerNumber.two));
+      check(eval.env.variables['q']).equals(const ExprValue(Constant.pi));
+    });
+
+    test(
+      'preserves integer factorization across direct calls and assignments',
+      () {
+        final eval = NablaEvaluator();
+
+        final f360 = eval.evaluate('factor(360)');
+        check(f360.preserveForm).isTrue;
+        check(f360.value.toMathMl())
+            .contains('<msup><mn>2</mn><mn>3</mn></msup>');
+        check(f360.value.toLatex()).equals(r'{2}^{3} \cdot {3}^{2} \cdot 5');
+
+        final fNeg12 = eval.evaluate('factor(-12)');
+        check(fNeg12.value.toLatex()).equals(r'-{2}^{2} \cdot 3');
+        check(fNeg12.value.toMathMl()).contains('&#x2212;');
+        check(fNeg12.value.toMathMl())
+            .contains('<msup><mn>2</mn><mn>2</mn></msup>');
+
+        final assigned = eval.evaluate('a := factor(12)');
+        check(assigned.value.toLatex()).equals(r'{2}^{2} \cdot 3');
+        check(eval.env.variables['a']!.toLatex()).equals(r'{2}^{2} \cdot 3');
+      },
+    );
+
+    test('eigenvects returns a flat list of eigenvector VectorValues', () {
+      final eval = NablaEvaluator();
+      final res = eval.evaluate('eigenvects([[2, 1], [1, 2]])');
+      check(res.value).isA<ListValue>();
+      final elems = (res.value as ListValue).elements;
+      check(elems.length).equals(2);
+      for (final v in elems) {
+        check(v).isA<VectorValue>();
+      }
+    });
+
+    test('solve handles real univariate inequalities via solveInequality', () {
+      final eval = NablaEvaluator();
+
+      final bounded = eval.evaluate('solve(x^2 - 4 < 0, x)').value;
+      check(bounded).isA<IntervalSetValue>();
+      final bVal = bounded as IntervalSetValue;
+      check(bVal.variable).equals('x');
+      check(bVal.intervals.length).equals(1);
+      check(bVal.toCanonicalText()).equals('-2 < x < 2');
+      check(bVal.toLatex()).equals('-2 < x < 2');
+      check(bVal.toMathMl()).contains('&lt;');
+      check(valueFromJson(valueToJson(bVal))).equals(bVal);
+
+      final union =
+          eval.evaluate('solve(x^2 - 4 >= 0)').value as IntervalSetValue;
+      check(union.intervals.length).equals(2);
+      check(union.toCanonicalText()).equals('x <= -2 or x >= 2');
+      check(union.toLatex()).contains(r'\lor');
+      check(union.toMathMl()).contains('&#x2228;');
+      check(valueFromJson(valueToJson(union))).equals(union);
+
+      final empty =
+          eval.evaluate('solve(x^2 + 1 < 0, x)').value as IntervalSetValue;
+      check(empty.intervals).isEmpty;
+      check(empty.toLatex()).equals(r'\emptyset');
+      check(empty.toMathMl()).contains('&#x2205;');
+
+      final allReal =
+          eval.evaluate('solve(x^2 + 1 > 0, x)').value as IntervalSetValue;
+      check(allReal.intervals.length).equals(1);
+      check(allReal.toLatex()).equals(r'x \in \mathbb{R}');
+
+      final point =
+          eval.evaluate('solve(x^2 <= 0, x)').value as IntervalSetValue;
+      check(point.toCanonicalText()).equals('x = 0');
+    });
+
+    test('laplace and ilaplace compute symbolic Laplace transforms', () {
+      final eval = NablaEvaluator();
+
+      check(eval.evaluate('laplace(1)').value)
+          .equals(ExprValue(Expr.parse('1 / s')));
+      check(eval.evaluate('laplace(exp(-3*t), t, s)').value)
+          .equals(ExprValue(Expr.parse('1 / (3 + s)')));
+      check(eval.evaluate('laplace(sin(a*t), t, s)').value)
+          .equals(ExprValue(Expr.parse('a / (a^2 + s^2)')));
+
+      check(eval.evaluate('ilaplace(1 / s)').value)
+          .equals(ExprValue(IntegerNumber.one));
+      check(eval.evaluate('ilaplace(1 / (s^2 + 1), s, t)').value)
+          .equals(ExprValue(Expr.parse('sin(t)')));
+      check(eval.evaluate('ilaplace(1 / (s + 2))').value)
+          .equals(ExprValue(Expr.parse('e^(-2*t)')));
+    });
+
+    test('butterworth, fir, filter, and psd expose signal processing', () {
+      final eval = NablaEvaluator();
+
+      final bw = eval.evaluate('bw := butterworth(2, 0.25)').value as ListValue;
+      check(bw.elements.length).equals(2);
+      check((bw.elements[0] as VectorValue).vector.length).equals(3);
+      check((bw.elements[1] as VectorValue).vector.length).equals(3);
+
+      final taps = eval.evaluate('h := fir(9, 0.3)').value as VectorValue;
+      check(taps.vector.length).equals(9);
+
+      final filteredFir =
+          eval.evaluate('filter(h, [1, 0, -1, 0, 1, 0, -1, 0])').value
+              as VectorValue;
+      check(filteredFir.vector.length).equals(8);
+
+      final filteredIir =
+          eval
+                  .evaluate(
+                    'filter(bw, [1, 0, -1, 0, 1, 0, -1, 0], zeroPhase: true)',
+                  )
+                  .value
+              as VectorValue;
+      check(filteredIir.vector.length).equals(8);
+
+      final filteredExplicit =
+          eval.evaluate('filter([0.5, 0.5], [1], [2, 4, 6])').value
+              as VectorValue;
+      check(exprToDouble(filteredExplicit.vector.getUnchecked(1))!)
+          .isCloseTo(3.0, 1e-12);
+      check(exprToDouble(filteredExplicit.vector.getUnchecked(2))!)
+          .isCloseTo(5.0, 1e-12);
+
+      final spectrum =
+          eval
+                  .evaluate(
+                    'p := psd([0, 1, 0, -1, 0, 1, 0, -1], sampleRate: 8)',
+                  )
+                  .value
+              as TableValue;
+      check(spectrum.dataFrame.columnNames).deepEquals(['frequency', 'power']);
+      final freqs = eval.evaluate("p['frequency']").value as VectorValue;
+      final power = eval.evaluate("p['power']").value as VectorValue;
+      check(freqs.vector.length).equals(5);
+      check(power.vector.length).equals(5);
+      // 2 Hz tone (index 2 at sampleRate = 8, N = 8) should dominate power.
+      check(exprToDouble(power.vector.getUnchecked(2))!)
+          .isGreaterThan(exprToDouble(power.vector.getUnchecked(0))!);
+    });
+
+    test('all help command examples evaluate without error', () {
+      final registry = CommandRegistry();
+      for (final cmd in registry.all) {
+        for (final ex in cmd.examples) {
+          final eval = NablaEvaluator();
+          final res = eval.evaluate(ex);
+          check(
+            res.value is ErrorValue,
+            because: 'Command ${cmd.name} example "$ex" -> ${res.value}',
+          ).isFalse;
+        }
+      }
+    });
+
+    test('notebook interactive edge cases evaluate cleanly on VM and Web', () {
+      final eval = NablaEvaluator();
+      // Large Fermat power from primes-modular-arithmetic.md (exceeds 53-bit JS int).
+      check(eval.evaluate('mod(12^18, 19)').value.toCanonicalText())
+          .equals('1');
+      // Binet Fibonacci at m = 15 from combinatorics-series.md.
+      check(
+        eval
+            .evaluate(
+              'simplify(expand((((1 + sqrt(5)) / 2)^15 - ((1 - sqrt(5)) / 2)^15) / sqrt(5)))',
+            )
+            .value
+            .toCanonicalText(),
+      ).equals('610');
+      // Complex gamma evaluation from gamma-function.md.
+      final gammaFn = Expr.parse('gamma(z)').toComplexFunction1D('z');
+      final gVal = gammaFn(const Complex(0.5, 1));
+      check(gVal.a.isFinite && gVal.b.isFinite).isTrue;
+      check(gVal.a.abs() + gVal.b.abs()).isGreaterThan(0.1);
+      // Float-order Bessel evaluation from bessel-waves.md slider.
+      final besselFn = Expr.parse('besselJ(2.0, x)').toFunction1D('x');
+      check(besselFn(3.0)).isCloseTo(0.486091260585891, 1e-9);
+      // Concrete finite Fourier sum driven by integer slider N.
+      eval.evaluate('N := 5');
+      final fourierSum = eval
+          .evaluate(
+            'sum((4 / pi) * sin((2 * k - 1) * x) / (2 * k - 1), k, 1..N)',
+          )
+          .value;
+      check(fourierSum is ErrorValue).isFalse;
+      check(fourierSum is ExprValue).isTrue;
+      final fsFn = (fourierSum as ExprValue).expr.toFunction1D('x');
+      check(fsFn(1.0)).isCloseTo(1.0, 0.15);
+      // Dynamic variable plot bounds x: -L..L.
+      eval.evaluate('L := 3');
+      final dynPlot = eval.evaluate('plot(exp(-x^2), x, x: -L..L)').value;
+      check(dynPlot).isA<PlotValue>();
+    });
+  });
+
+  group('Probability Distributions', () {
+    test(
+      'constructs all 30 continuous, discrete, and multivariate distributions',
+      () {
+        final eval = NablaEvaluator();
+        const constructors = [
+          // Continuous (16)
+          'NormalDistribution(0, 1)',
+          'UniformDistribution(0, 1)',
+          'ExponentialDistribution(2)',
+          'GammaDistribution(3, 2)',
+          'InverseGammaDistribution(3, 2)',
+          'BetaDistribution(2, 5)',
+          'ChiSquaredDistribution(5)',
+          'StudentDistribution(10)',
+          'FDistribution(5, 10)',
+          'LogNormalDistribution(0, 1)',
+          'WeibullDistribution(2, 1)',
+          'CauchyDistribution(0, 1)',
+          'LaplaceDistribution(0, 1)',
+          'LogisticDistribution(0, 1)',
+          'ParetoDistribution(3, 1)',
+          'DegenerateDistribution(4)',
+          // Discrete (9)
+          'BernoulliDistribution(0.3)',
+          'BinomialDistribution(10, 0.3)',
+          'PoissonDistribution(4)',
+          'GeometricDistribution(0.25)',
+          'NegativeBinomialDistribution(5, 0.4)',
+          'HypergeometricDistribution(50, 20, 10)',
+          'DiscreteUniformDistribution(1, 6)',
+          'CategoricalDistribution([0.2, 0.5, 0.3])',
+          'RademacherDistribution()',
+          // Multivariate (5)
+          'MultivariateNormalDistribution([0, 0], [[1, 0.5], [0.5, 1]])',
+          'MultivariateStudentDistribution([0, 0], [[1, 0], [0, 1]], 5)',
+          'DirichletDistribution([2, 3, 5])',
+          'MultinomialDistribution(10, [0.2, 0.5, 0.3])',
+          'WishartDistribution([[1, 0], [0, 1]], 5)',
+        ];
+        check(constructors.length).equals(DistributionKind.values.length);
+        for (final src in constructors) {
+          final val = eval.evaluate(src).value;
+          check(val, because: src).isA<DistributionValue>();
+        }
+      },
+    );
+
+    test('integrates distributions with diff, integrate, limit, taylor, solve, and sum', () {
+      final eval = NablaEvaluator();
+
+      // Normal PDF integrates to 1 over (-infinity, infinity)
+      check(
+        eval
+            .evaluate(
+              'integrate(pdf(NormalDistribution(0, 1), x), x, -infinity..infinity)',
+            )
+            .value
+            .toCanonicalText(),
+      ).equals('1');
+
+      // Differentiating Normal CDF recovers Normal PDF
+      final diffCdf =
+          eval.evaluate('diff(cdf(NormalDistribution(0, 1), x), x)').value
+              as ExprValue;
+      final normPdf =
+          eval.evaluate('pdf(NormalDistribution(0, 1), x)').value as ExprValue;
+      final ratio = (diffCdf.expr / normPdf.expr).simplify();
+      check(exprToDouble(ratio)!).isCloseTo(1.0, 1e-12);
+
+      // Limit of CDF at +infinity is 1, PDF is 0
+      check(
+        eval
+            .evaluate('limit(cdf(NormalDistribution(0, 1), x), x, infinity)')
+            .value
+            .toCanonicalText(),
+      ).equals('1');
+      check(
+        eval
+            .evaluate('limit(pdf(NormalDistribution(0, 1), x), x, infinity)')
+            .value
+            .toCanonicalText(),
+      ).equals('0');
+
+      // Exponential PDF integrates to 1 and first moment equals mean
+      check(
+        eval
+            .evaluate(
+              'integrate(pdf(ExponentialDistribution(2), x), x, 0..infinity)',
+            )
+            .value
+            .toCanonicalText(),
+      ).equals('1');
+      check(
+        eval
+            .evaluate(
+              'integrate(x * pdf(ExponentialDistribution(2), x), x, 0..infinity)',
+            )
+            .value
+            .toCanonicalText(),
+      ).equals('1/2');
+
+      // Beta(2, 3) integrates to 1 and first moment equals 2/5
+      check(
+        eval
+            .evaluate('integrate(pdf(BetaDistribution(2, 3), x), x, 0..1)')
+            .value
+            .toCanonicalText(),
+      ).equals('1');
+      check(
+        eval
+            .evaluate('integrate(x * pdf(BetaDistribution(2, 3), x), x, 0..1)')
+            .value
+            .toCanonicalText(),
+      ).equals('2/5');
+
+      // Symbolic mode via solving d/dx pdf(NormalDistribution(mu, sigma), x) = 0
+      check(
+        eval
+            .evaluate(
+              'solve(diff(pdf(NormalDistribution(mu, sigma), x), x) = 0, x)',
+            )
+            .value
+            .toCanonicalText(),
+      ).equals('mu');
+
+      // Taylor expansion of standard Normal PDF
+      final taylorPdf = eval
+          .evaluate('taylor(pdf(NormalDistribution(0, 1), x), x, order: 4)')
+          .value;
+      check(taylorPdf is ExprValue).isTrue;
+
+      // Discrete symbolic Binomial PMF sums to 1
+      check(
+        eval
+            .evaluate(
+              'expand(sum(pdf(BinomialDistribution(4, p), k), k, 0..4))',
+            )
+            .value
+            .toCanonicalText(),
+      ).equals('1');
+    });
+
+    test('computes symbolic and numeric moments, pdf, logpdf, cdf, survival, and quantile', () {
+      final eval = NablaEvaluator();
+
+      check(
+        eval
+            .evaluate('mean(NormalDistribution(mu, sigma))')
+            .value
+            .toCanonicalText(),
+      ).equals('mu');
+      check(
+        eval
+            .evaluate('variance(NormalDistribution(mu, sigma))')
+            .value
+            .toCanonicalText(),
+      ).equals('sigma ^ 2');
+      check(
+        eval
+            .evaluate('mean(BinomialDistribution(n, p))')
+            .value
+            .toCanonicalText(),
+      ).equals('n * p');
+      check(
+        eval.evaluate('mean(CauchyDistribution(0, 1))').value.toCanonicalText(),
+      ).equals('undefined');
+      check(
+        eval
+            .evaluate('skewness(ExponentialDistribution(2))')
+            .value
+            .toCanonicalText(),
+      ).equals('2');
+      check(
+        eval
+            .evaluate('kurtosis(ExponentialDistribution(2))')
+            .value
+            .toCanonicalText(),
+      ).equals('6');
+      check(
+        eval.evaluate('mode(GammaDistribution(3, 2))').value.toCanonicalText(),
+      ).equals('4');
+
+      // Out-of-support concrete points return 0 cleanly
+      check(
+        eval
+            .evaluate('pdf(ExponentialDistribution(2), -1)')
+            .value
+            .toCanonicalText(),
+      ).equals('0');
+      check(
+        eval.evaluate('pdf(BetaDistribution(2, 3), 2)').value.toCanonicalText(),
+      ).equals('0');
+
+      // Numeric delegation for special-function quantiles and discrete CDFs
+      final q975 =
+          eval.evaluate('quantile(NormalDistribution(0, 1), 0.975)').value
+              as ExprValue;
+      check(exprToDouble(q975.expr)!).isCloseTo(1.9599639845, 1e-6);
+
+      final binomCdf =
+          eval.evaluate('cdf(BinomialDistribution(10, 0.5), 5)').value
+              as ExprValue;
+      check(exprToDouble(binomCdf.expr)!).isCloseTo(0.623046875, 1e-9);
+
+      final surv =
+          eval.evaluate('survival(ExponentialDistribution(2), 1.0)').value
+              as ExprValue;
+      check(exprToDouble(surv.expr)!).isCloseTo(0.1353352832, 1e-6);
+
+      // Multivariate mean, covariance, and symbolic 2D PDF
+      check(
+        eval
+            .evaluate(
+              'mean(MultivariateNormalDistribution([1, 2], [[1, 0], [0, 1]]))',
+            )
+            .value
+            .toCanonicalText(),
+      ).equals('[1, 2]');
+      check(
+        eval
+            .evaluate(
+              'cov(MultivariateNormalDistribution([0, 0], [[2, 1], [1, 3]]))',
+            )
+            .value
+            .toCanonicalText(),
+      ).equals('[[2, 1], [1, 3]]');
+      final mvnPdf =
+          eval
+                  .evaluate(
+                    'pdf(MultivariateNormalDistribution([0, 0], [[1, 0], [0, 1]]), [x, y])',
+                  )
+                  .value
+              as ExprValue;
+      final fn2d = mvnPdf.expr.toVectorFunction(['x', 'y']);
+      check(fn2d(Vector.fromList([0.0, 0.0]))).isCloseTo(0.15915494309, 1e-8);
+
+      // Wishart density and mean
+      check(
+        eval
+            .evaluate('mean(WishartDistribution([[1, 0], [0, 1]], 5))')
+            .value
+            .toCanonicalText(),
+      ).equals('[[5, 0], [0, 5]]');
+      final wPdf =
+          eval
+                  .evaluate(
+                    'pdf(WishartDistribution([[1, 0], [0, 1]], 4), [[2, 0], [0, 2]])',
+                  )
+                  .value
+              as ExprValue;
+      check(exprToDouble(wPdf.expr)!).isGreaterThan(0);
+    });
+
+    test('supports plotting, deterministic sampling, MLE fitting, and domain validation', () {
+      final eval = NablaEvaluator();
+
+      // Direct distribution plotting (continuous, multi-curve, discrete)
+      final pNorm = eval.evaluate('plot(NormalDistribution(0, 1))').value;
+      check(pNorm).isA<PlotValue>();
+      check((pNorm as PlotValue).plotKind).equals(PlotKind.function2d);
+
+      final pMulti = eval
+          .evaluate(
+            'plot([NormalDistribution(0, 1), NormalDistribution(1, 2)])',
+          )
+          .value;
+      check(pMulti).isA<PlotValue>();
+      check((pMulti as PlotValue).expressions.length).equals(2);
+
+      final pBinom = eval.evaluate('plot(BinomialDistribution(10, 0.4))').value;
+      check(pBinom).isA<PlotValue>();
+      check((pBinom as PlotValue).plotKind).equals(PlotKind.stem2d);
+
+      // Deterministic seeded sampling & fitting round-trip
+      final s1 = eval
+          .evaluate('sample(NormalDistribution(5, 2), 50, seed: 42)')
+          .value;
+      final s2 = eval
+          .evaluate('sample(NormalDistribution(5, 2), 50, seed: 42)')
+          .value;
+      check(s1).equals(s2);
+      check((s1 as VectorValue).vector.length).equals(50);
+
+      eval.evaluate('xs := sample(NormalDistribution(5, 2), 200, seed: 99)');
+      final fitted = eval.evaluate("fit('NormalDistribution', xs)").value;
+      check(fitted).isA<DistributionValue>();
+      final fitMean =
+          eval.evaluate("mean(fit('NormalDistribution', xs))").value
+              as ExprValue;
+      check(exprToDouble(fitMean.expr)!).isCloseTo(5.0, 0.5);
+
+      // Domain validation rejects invalid concrete parameters immediately
+      check(eval.evaluate('NormalDistribution(0, -1)').value).isA<ErrorValue>();
+      check(eval.evaluate('BetaDistribution(0, 2)').value).isA<ErrorValue>();
+      check(eval.evaluate('BinomialDistribution(5, 1.5)').value)
+          .isA<ErrorValue>();
+      check(eval.evaluate('CategoricalDistribution([0.2, 0.2])').value)
+          .isA<ErrorValue>();
+      check(eval.evaluate('quantile(NormalDistribution(0, 1), 1.5)').value)
+          .isA<ErrorValue>();
+    });
+
+    test('handles infinite/complex inputs, support boundaries, and exact/float parity cleanly', () {
+      final eval = NablaEvaluator();
+
+      // Infinite inputs evaluate mathematically without crashing
+      check(
+        eval
+            .evaluate('pdf(NormalDistribution(0, 1), infinity)')
+            .value
+            .toCanonicalText(),
+      ).equals('0');
+      check(
+        eval
+            .evaluate('logpdf(NormalDistribution(0, 1), infinity)')
+            .value
+            .toCanonicalText(),
+      ).equals('-infinity');
+      check(
+        eval
+            .evaluate('cdf(NormalDistribution(0, 1), infinity)')
+            .value
+            .toCanonicalText(),
+      ).equals('1.0');
+      check(
+        eval
+            .evaluate('cdf(NormalDistribution(0, 1), -infinity)')
+            .value
+            .toCanonicalText(),
+      ).equals('0.0');
+      check(
+        eval
+            .evaluate('survival(NormalDistribution(0, 1), infinity)')
+            .value
+            .toCanonicalText(),
+      ).equals('0.0');
+      check(
+        eval
+            .evaluate('survival(NormalDistribution(0, 1), -infinity)')
+            .value
+            .toCanonicalText(),
+      ).equals('1.0');
+
+      // Complex / non-real evaluation points produce clean ErrorValue
+      check(eval.evaluate('pdf(NormalDistribution(0, 1), i)').value)
+          .isA<ErrorValue>();
+      check(eval.evaluate('quantile(NormalDistribution(0, 1), i)').value)
+          .isA<ErrorValue>();
+      check(
+        eval
+            .evaluate(
+              'pdf(MultivariateNormalDistribution([0, 0], [[1, 0], [0, 1]]), [infinity, 0])',
+            )
+            .value,
+      ).isA<ErrorValue>();
+
+      // Rademacher support excludes 0
+      check(
+        eval
+            .evaluate('pdf(RademacherDistribution(), 0)')
+            .value
+            .toCanonicalText(),
+      ).equals('0');
+      check(
+        eval
+            .evaluate('logpdf(RademacherDistribution(), 0)')
+            .value
+            .toCanonicalText(),
+      ).equals('-infinity');
+
+      // Exact vs numeric parity for Uniform mode, Student kurtosis, Hypergeometric/Geometric edges
+      check(
+        eval
+            .evaluate('mode(UniformDistribution(0, 1))')
+            .value
+            .toCanonicalText(),
+      ).equals('undefined');
+      check(
+        eval
+            .evaluate('kurtosis(StudentDistribution(3))')
+            .value
+            .toCanonicalText(),
+      ).equals('infinity');
+      check(
+        eval
+            .evaluate('kurtosis(StudentDistribution(4))')
+            .value
+            .toCanonicalText(),
+      ).equals('infinity');
+      check(
+        eval
+            .evaluate('kurtosis(StudentDistribution(2))')
+            .value
+            .toCanonicalText(),
+      ).equals('undefined');
+      check(
+        eval
+            .evaluate('variance(HypergeometricDistribution(1, 0, 0))')
+            .value
+            .toCanonicalText(),
+      ).equals('0');
+      check(
+        eval
+            .evaluate('skewness(GeometricDistribution(1))')
+            .value
+            .toCanonicalText(),
+      ).equals('undefined');
+
+      // Support boundary points delegate safely without 0/0 or ln(0) undefined
+      check(
+        eval.evaluate('pdf(FDistribution(2, 5), 0)').value.toCanonicalText(),
+      ).equals('1.0');
+      check(
+        eval.evaluate('pdf(FDistribution(1, 5), 0)').value.toCanonicalText(),
+      ).equals('infinity');
+      check(
+        eval
+            .evaluate('pdf(InverseGammaDistribution(3, 2), 0)')
+            .value
+            .toCanonicalText(),
+      ).equals('0.0');
+      check(
+        eval
+            .evaluate('cdf(InverseGammaDistribution(3, 2), 0)')
+            .value
+            .toCanonicalText(),
+      ).equals('0.0');
+      check(
+        eval
+            .evaluate('survival(InverseGammaDistribution(3, 2), 0)')
+            .value
+            .toCanonicalText(),
+      ).equals('1.0');
+      check(
+        eval
+            .evaluate('pdf(LogNormalDistribution(0, 1), 0)')
+            .value
+            .toCanonicalText(),
+      ).equals('0.0');
+      check(
+        eval
+            .evaluate('cdf(LogNormalDistribution(0, 1), 0)')
+            .value
+            .toCanonicalText(),
+      ).equals('0.0');
+      check(
+        eval
+            .evaluate('pdf(GammaDistribution(1/2, 2), 0)')
+            .value
+            .toCanonicalText(),
+      ).equals('infinity');
+      check(
+        eval
+            .evaluate('pdf(BetaDistribution(1/2, 2), 0)')
+            .value
+            .toCanonicalText(),
+      ).equals('infinity');
+
+      // Quantile boundary p = 0 and p = 1 avoid tan(+-pi/2) / ln(1/0) undefined
+      check(
+        eval
+            .evaluate('quantile(CauchyDistribution(0, 1), 0)')
+            .value
+            .toCanonicalText(),
+      ).equals('-infinity');
+      check(
+        eval
+            .evaluate('quantile(CauchyDistribution(0, 1), 1)')
+            .value
+            .toCanonicalText(),
+      ).equals('infinity');
+      check(
+        eval
+            .evaluate('quantile(LogisticDistribution(0, 1), 1)')
+            .value
+            .toCanonicalText(),
+      ).equals('infinity');
+
+      // Degenerate distribution plotting and symbolic CDF/survival
+      final pDeg = eval.evaluate('plot(DegenerateDistribution(3))').value;
+      check(pDeg).isA<PlotValue>();
+      check((pDeg as PlotValue).plotKind).equals(PlotKind.stem2d);
+      check(pDeg.xs).isNotNull().deepEquals([3.0]);
+      check(pDeg.ys).isNotNull().deepEquals([1.0]);
+      check(
+        eval
+            .evaluate('cdf(DegenerateDistribution(3), x)')
+            .value
+            .toCanonicalText(),
+      ).contains('piecewise');
+
+      // Explicit range outside a discrete distribution's support still yields
+      // valid zero-PMF scatter samples and finite bounds/SVG.
+      final pOut =
+          eval.evaluate('plot(BinomialDistribution(10, 0.4), x: 20..30)').value
+              as PlotValue;
+      check(pOut.plotKind).equals(PlotKind.stem2d);
+      check(pOut.xs).isNotNull().isNotEmpty;
+      check(pOut.ys).isNotNull().isNotEmpty;
+      for (final y in pOut.ys!) {
+        check(y).equals(0.0);
+      }
+      check(pOut.minX).isLessOrEqual(pOut.maxX);
+      final scene = buildPlotScene2D(pOut);
+      check(scene.datasets.first.bounds).isNotNull();
+      check(renderPlotToSvg(pOut)).contains('<svg ');
+    });
+
+    test('places only the 30 distribution constructors in Distributions and operations in Statistics', () {
+      final registry = CommandRegistry();
+      final distCmds = registry.all
+          .where((c) => c.category == CommandCategory.distributions)
+          .toList();
+      check(distCmds.length).equals(DistributionKind.values.length);
+      for (final cmd in distCmds) {
+        check(
+          cmd.name.endsWith('Distribution'),
+          because: 'Expected constructor name in Distributions: ${cmd.name}',
+        ).isTrue;
+      }
+
+      for (final op in [
+        'pdf',
+        'logpdf',
+        'cdf',
+        'survival',
+        'mode',
+        'skewness',
+        'kurtosis',
+        'sample',
+        'fit',
+      ]) {
+        final cmd = registry.lookup(op);
+        check(cmd, because: 'Missing command $op').isNotNull();
+        check(
+          cmd!.category,
+          because: '$op should belong to Statistics',
+        ).equals(CommandCategory.stats);
+      }
+    });
+
+    test('evaluates empirical sample skewness and kurtosis', () {
+      final eval = NablaEvaluator();
+
+      final skewData = [1.0, 2.0, 2.0, 3.0, 10.0];
+      check(
+        exprToDouble(
+          (eval.evaluate('skewness([1, 2, 2, 3, 10])').value as ExprValue).expr,
+        )!,
+      ).isCloseTo(stats.skewness(skewData, bias: false), 1e-12);
+      check(
+        exprToDouble(
+          (eval.evaluate('skewness([1, 2, 2, 3, 10], population: true)').value
+                  as ExprValue)
+              .expr,
+        )!,
+      ).isCloseTo(stats.skewness(skewData, bias: true), 1e-12);
+      check(eval.evaluate('skewness([1, 2])').value)
+          .equals(const ExprValue(Constant.undefined));
+
+      final kurtData = [1.0, 2.0, 3.0, 4.0, 10.0];
+      check(
+        exprToDouble(
+          (eval.evaluate('kurtosis([1, 2, 3, 4, 10])').value as ExprValue).expr,
+        )!,
+      ).isCloseTo(stats.kurtosis(kurtData, bias: false), 1e-12);
+      check(
+        exprToDouble(
+          (eval.evaluate('kurtosis([1, 2, 3, 4, 10], population: true)').value
+                  as ExprValue)
+              .expr,
+        )!,
+      ).isCloseTo(stats.kurtosis(kurtData, bias: true), 1e-12);
+      check(eval.evaluate('kurtosis([1, 2, 3])').value)
+          .equals(const ExprValue(Constant.undefined));
+    });
+  });
+
+  group('Session commands', () {
+    test('help() lists commands and built-in symbolic functions without duplicates', () {
+      final eval = NablaEvaluator();
+      final val = eval.evaluate('help()').value;
+      check(val).isA<InfoValue>();
+      final info = val as InfoValue;
+      check(info.title).equals('Commands & Functions');
+      check(info.message).contains('Algebra:');
+      check(info.message).contains('Distributions:');
+      check(info.message).contains('Functions:');
+      check(info.message).contains('sin');
+      check(info.message).contains('besselJ');
+
+      final allListed = [
+        for (final line in info.message.split('\n'))
+          ...line.split(': ').last.split(', '),
+      ];
+      check(allListed.toSet().length).equals(allListed.length);
+
+      // Blank string falls back to listing all commands and functions
+      check(eval.evaluate("help('')").value).equals(info);
+    });
+
+    test('help(name) prefers command documentation for overlapping command/function names', () {
+      final eval = NablaEvaluator();
+      for (final name in ['integrate', 'diff', 'limit', 'sum', 'product']) {
+        final val = eval.evaluate("help('$name')").value;
+        check(val).isA<InfoValue>();
+        final info = val as InfoValue;
+        check(info.title).equals(name);
+        check(info.message).contains('$name(');
+        check(info.message).contains('Examples:');
+      }
+
+      final distVal = eval.evaluate("help('NormalDistribution')").value;
+      check(distVal).isA<InfoValue>();
+      final distInfo = distVal as InfoValue;
+      check(distInfo.title).equals('NormalDistribution');
+      check(distInfo.message).contains('NormalDistribution(');
+    });
+
+    test('help(name) resolves built-in symbolic functions', () {
+      final eval = NablaEvaluator();
+
+      final sinVal = eval.evaluate("help(' sin ')").value;
+      check(sinVal).isA<InfoValue>();
+      final sinInfo = sinVal as InfoValue;
+      check(sinInfo.title).equals('sin');
+      check(sinInfo.message).contains('sin(x)');
+
+      final besselVal = eval.evaluate("help('besselJ')").value;
+      check(besselVal).isA<InfoValue>();
+      final besselInfo = besselVal as InfoValue;
+      check(besselInfo.title).equals('besselJ');
+      check(besselInfo.message).contains('besselJ(n, z)');
+
+      final piecewiseVal = eval.evaluate("help('piecewise')").value;
+      check(piecewiseVal).isA<InfoValue>();
+      final piecewiseInfo = piecewiseVal as InfoValue;
+      check(piecewiseInfo.title).equals('piecewise');
+      check(piecewiseInfo.message).contains('piecewise(');
+    });
+
+    test('help(name) returns ErrorValue for unknown names', () {
+      final eval = NablaEvaluator();
+      final val = eval.evaluate("help('noSuchCommandOrFn')").value;
+      check(val).isA<ErrorValue>();
+      check((val as ErrorValue).message).contains('noSuchCommandOrFn');
+    });
+
+    test(
+      'forwards variable assumptions across algebra and calculus commands',
+      () {
+        final eval = NablaEvaluator();
+        eval.evaluate("assume(x, 'positive')");
+        check(eval.evaluate('subs(sqrt(y^2), y = x)').value.toCanonicalText())
+            .equals('x');
+        check(
+          eval.evaluate('expand(sqrt(x^2) * (x + 1))').value.toCanonicalText(),
+        ).equals('x + x ^ 2');
+        check(
+          eval
+              .evaluate('cancel((sqrt(x^2) * x - x)/(x - 1))')
+              .value
+              .toCanonicalText(),
+        ).equals('x');
+        check(
+          eval
+              .evaluate('trigsimplify(sin(x)^2 + cos(x)^2)')
+              .value
+              .toCanonicalText(),
+        ).equals('1');
+        check(eval.evaluate('sum(k, k, 1..n)').value).isA<ExprValue>();
+      },
+    );
+
+    test('input(..., simplify: false) preserves unsimplified AST initially and on edit', () {
+      final eval = NablaEvaluator();
+      final rawRes = eval.evaluate(
+        'f := input((x^2 - 1)/(x - 1), simplify: false)',
+      );
+      final ctrl = rawRes.value as InputValue;
+      check(ctrl.simplify).isFalse;
+      check(ctrl.unwrapped.toCanonicalText()).contains('x ^ 2');
+
+      final edited = eval.evaluate(
+        'f := input((x^2 - 1)/(x - 1), simplify: false)',
+        controlOverrides: {'f': 'sin(x)^2 + cos(x)^2'},
+      );
+      final editedCtrl = edited.value as InputValue;
+      check(editedCtrl.unwrapped.toCanonicalText()).contains('sin(x)');
+
+      final simplifiedRes = eval.evaluate('g := input(sin(x)^2 + cos(x)^2)');
+      final simplifiedCtrl = simplifiedRes.value as InputValue;
+      check(simplifiedCtrl.simplify).isTrue;
+      check(simplifiedCtrl.unwrapped.toCanonicalText()).equals('1');
+    });
+
+    test('evaluates ==, !=, and, or, not, lazy if, match, and try', () {
+      final eval = NablaEvaluator();
+      // = stays symbolic equation; == and != are value-level booleans
+      final eq = eval.evaluate('x = 2').value as ExprValue;
+      check(eq.isEquation).isTrue;
+      check(eval.evaluate("'a' == 'a'").value).equals(const BoolValue(true));
+      check(eval.evaluate("'a' != 'b'").value).equals(const BoolValue(true));
+      check(eval.evaluate('2 == 2.0').value).equals(const BoolValue(true));
+      check(eval.evaluate('x + 1 == 1 + x').value)
+          .equals(const BoolValue(true));
+
+      // Short-circuiting and/or/not
+      check(eval.evaluate('false and inv([[1, 1], [1, 1]])').value)
+          .equals(const BoolValue(false));
+      check(eval.evaluate('true or inv([[1, 1], [1, 1]])').value)
+          .equals(const BoolValue(true));
+      check(eval.evaluate('not (1 == 2)').value).equals(const BoolValue(true));
+      check(eval.evaluate('(3 > 1) and (2 <= 2)').value)
+          .equals(const BoolValue(true));
+
+      // Lazy if() never evaluates untaken branch
+      check(eval.evaluate("if(2 > 1, 'yes', inv([[1, 1], [1, 1]]))").value)
+          .equals(const StringValue('yes'));
+      check(eval.evaluate('if(false, inv([[1, 1], [1, 1]]), 42)').value)
+          .equals(ExprValue(IntegerNumber.of(42)));
+
+      // Lazy match() with positional and named default
+      check(
+        eval
+            .evaluate(
+              "match('b', 'a', inv([[1, 1], [1, 1]]), 'b', 99, 'c', inv([[1, 1], [1, 1]]), 0)",
+            )
+            .value,
+      ).equals(ExprValue(IntegerNumber.of(99)));
+      check(eval.evaluate("match('z', 'a', 1, default: 'fallback')").value)
+          .equals(const StringValue('fallback'));
+      check(eval.evaluate("match('z', 'a', 1)").value).isA<ErrorValue>();
+
+      // try() catches errors and returns fallback
+      check(eval.evaluate("try(inv([[1, 1], [1, 1]]), 'singular')").value)
+          .equals(const StringValue('singular'));
+      check(eval.evaluate('try(inv([[1, 1], [1, 1]]))').value)
+          .equals(const StringValue('—'));
+      check(eval.evaluate('try(det([[1, 2], [3, 4]]), 0)').value)
+          .equals(ExprValue(IntegerNumber.of(-2)));
+    });
+
+    test('supports labeled/grouped/segmented select and button controls', () {
+      final eval = NablaEvaluator();
+      final sel =
+          eval
+                  .evaluate(
+                    "fam := select(['normal', 'beta'], default: 'beta', labels: ['Normal', 'Beta'], groups: ['Continuous', 'Continuous'], style: 'segmented', label: 'Family')",
+                  )
+                  .value
+              as SelectValue;
+      check(sel.selectedIndex).equals(1);
+      check(sel.labelAt(0)).equals('Normal');
+      check(sel.groups).isNotNull().deepEquals(['Continuous', 'Continuous']);
+      check(sel.style).equals('segmented');
+
+      final selRoundTrip = valueFromJson(valueToJson(sel)) as SelectValue;
+      check(selRoundTrip).equals(sel);
+
+      // String override matches option value or label
+      final selOver =
+          eval
+                  .evaluate(
+                    "fam := select(['normal', 'beta'], labels: ['Normal', 'Beta'])",
+                    controlOverrides: {'fam': 'Beta'},
+                  )
+                  .value
+              as SelectValue;
+      check(selOver.selectedIndex).equals(1);
+    });
+
+    test('evaluates fourier, Puiseux series, torect/topolar, freevars, extrema, inspection, and multivariate stats', () {
+      final eval = NablaEvaluator();
+
+      // Fourier & inverse Fourier
+      check(eval.evaluate('fourier(exp(-t^2), t, w)').value.toCanonicalText())
+          .contains('sqrt(pi)');
+      check(eval.evaluate('ifourier(exp(-w^2 / 4), w, t)').value)
+          .isA<ExprValue>();
+
+      // Puiseux series (fractional exponent) + JSON round-trip
+      final ps =
+          eval.evaluate('series(sqrt(x) * exp(x), x, order: 3)').value
+              as SeriesValue;
+      check(ps.toCanonicalText()).contains('1/2');
+      check(valueFromJson(valueToJson(ps))).equals(ps);
+      final tp = eval.evaluate('taylor(sqrt(x) * exp(x), x, order: 3)').value;
+      check(tp).isA<ExprValue>();
+
+      // Complex rewriting
+      check(eval.evaluate('torect(exp(i*pi/4))').value).isA<ExprValue>();
+      check(eval.evaluate('topolar(1 + i)').value.toCanonicalText())
+          .contains('sqrt(2)');
+
+      // freevars
+      final fv = eval.evaluate('freevars(z + x^2 + y + pi)').value as ListValue;
+      check(fv.elements).deepEquals([
+        const StringValue('x'),
+        const StringValue('y'),
+        const StringValue('z'),
+      ]);
+
+      // extrema (symbolic & filtered)
+      final exAll = eval.evaluate('extrema(x^3 - 3*x, x)').value as ListValue;
+      check(exAll.elements.length).equals(2);
+      final exMin =
+          eval.evaluate("extrema(x^3 - 3*x, x, kind: 'min')").value
+              as ListValue;
+      check(exMin.elements.length).equals(1);
+      final minPair = exMin.elements.first as ListValue;
+      check(minPair.elements[0]).equals(ExprValue(IntegerNumber.one));
+      check(minPair.elements[1]).equals(ExprValue(IntegerNumber.of(-2)));
+
+      // latex, mathml, format, bytecode
+      check(eval.evaluate('latex(x^2)').value)
+          .equals(const StringValue('{x}^{2}'));
+      check((eval.evaluate('mathml(x^2)').value as StringValue).value)
+          .contains('<msup>');
+      check(eval.evaluate('format(x^2)').value)
+          .equals(const StringValue('x ^ 2'));
+      final bc =
+          eval.evaluate('bytecode(sin(x)^2 + cos(x)^2, [x])').value
+              as InfoValue;
+      check(bc.title).equals('Bytecode VM');
+      check(bc.message).contains('Registers:');
+
+      // Distribution support, invsurvival, mahalanobis
+      check(eval.evaluate('support(BetaDistribution(2, 5))').value)
+          .equals(RangeValue(IntegerNumber.zero, IntegerNumber.one));
+      check(eval.evaluate('support(BinomialDistribution(10, 0.4))').value)
+          .equals(RangeValue(IntegerNumber.zero, IntegerNumber.of(10)));
+      check(
+        (eval.evaluate('support(DirichletDistribution([2, 3, 5]))').value
+                as StringValue)
+            .value,
+      ).contains('simplex');
+      final invS =
+          eval.evaluate('invsurvival(NormalDistribution(0, 1), 0.025)').value
+              as ExprValue;
+      check(((invS.expr as RealNumber).value - 1.95996398).abs() < 1e-4).isTrue;
+      final maha =
+          eval
+                  .evaluate(
+                    'mahalanobis(MultivariateNormalDistribution([0, 0], [[1, 0], [0, 1]]), [3, 4])',
+                  )
+                  .value
+              as ExprValue;
+      check(((maha.expr as RealNumber).value - 5.0).abs() < 1e-9).isTrue;
+
+      // Multivariate samples in mean, std, cov, scatter
+      eval.evaluate(
+        'pts := sample(MultivariateNormalDistribution([1, -2], [[1, 0.5], [0.5, 2]]), 40, seed: 7)',
+      );
+      final mvMean = eval.evaluate('mean(pts)').value as VectorValue;
+      check(mvMean.vector.length).equals(2);
+      final mvStd = eval.evaluate('std(pts)').value as VectorValue;
+      check(mvStd.vector.length).equals(2);
+      final mvCov = eval.evaluate('cov(pts)').value as MatrixValue;
+      check(mvCov.matrix.rowCount).equals(2);
+      check(mvCov.matrix.columnCount).equals(2);
+      final mvScatter = eval.evaluate('scatter(pts)').value as PlotValue;
+      check(mvScatter.plotKind).equals(PlotKind.scatter2d);
+      check(mvScatter.xs?.length).equals(40);
+    });
+
+    test(
+      'extrema finds periodic local extrema and respects explicit range',
+      () {
+        final eval = NablaEvaluator();
+        final sinExtrema =
+            eval.evaluate('extrema(sin(x), x, range: -6..6)').value
+                as ListValue;
+        // On [-6, 6], sin(x) has extrema at -3*pi/2, -pi/2, pi/2, 3*pi/2.
+        check(sinExtrema.elements.length).equals(4);
+
+        final outOfRange =
+            eval.evaluate('extrema(x^3 - 300*x, x, range: -3..3)').value
+                as ListValue;
+        check(outOfRange.elements).isEmpty;
+      },
+    );
+
+    test('preserves empty string on blank input override and parses multi-line parens', () {
+      final eval = NablaEvaluator();
+      final res = eval.evaluate(
+        "rel := input('', label: 'Constraint')",
+        controlOverrides: const {'rel': ''},
+      );
+      final inp = res.value as InputValue;
+      check(inp.evaluated).equals(const StringValue(''));
+      check(eval.env.variables['rel']).equals(const StringValue(''));
+
+      final multi = eval.evaluate('(\n  2 + 3\n) * 4').value;
+      check(multi).equals(ExprValue(IntegerNumber.of(20)));
+    });
+
+    test('quantile and invsurvival handle boundaries, discrete distributions, and symbolic params', () {
+      final eval = NablaEvaluator();
+      // Continuous boundaries
+      check(eval.evaluate('quantile(ExponentialDistribution(2), 0)').value)
+          .equals(ExprValue(RealNumber.fromDouble(0.0)));
+      check(eval.evaluate('invsurvival(ExponentialDistribution(2), 1)').value)
+          .equals(ExprValue(RealNumber.fromDouble(0.0)));
+      check(eval.evaluate('invsurvival(ExponentialDistribution(2), 0)').value)
+          .equals(const ExprValue(Constant.infinity));
+
+      // Discrete distribution inverse CDF & inverse survival
+      final binomQ =
+          eval.evaluate('quantile(BinomialDistribution(10, 0.5), 0.5)').value
+              as ExprValue;
+      check(binomQ.expr).equals(IntegerNumber.of(5));
+      final binomInvS =
+          eval.evaluate('invsurvival(BinomialDistribution(10, 0.5), 0.5)').value
+              as ExprValue;
+      check(binomInvS.expr).equals(IntegerNumber.of(5));
+
+      // Symbolic quantile & invsurvival
+      final symQ =
+          eval.evaluate('quantile(ExponentialDistribution(lambda), p)').value
+              as ExprValue;
+      check(symQ.expr.freeVariables).contains('lambda');
+      check(symQ.expr.freeVariables).contains('p');
+      final symInvS =
+          eval.evaluate('invsurvival(ExponentialDistribution(lambda), p)').value
+              as ExprValue;
+      check(symInvS.expr.freeVariables).contains('lambda');
+      check(symInvS.expr.freeVariables).contains('p');
+
+      // Out-of-range probability returns ErrorValue
+      check(eval.evaluate('quantile(NormalDistribution(0, 1), 1.5)').value)
+          .isA<ErrorValue>();
+      check(eval.evaluate('invsurvival(NormalDistribution(0, 1), -0.1)').value)
+          .isA<ErrorValue>();
+    });
+  });
+}

@@ -844,15 +844,15 @@ This document describes the achieved architecture across all subsystems of `pack
 
 ### 11.1 Shared Web Utilities & Styling (`web/shared/`)
 
-- **Reasoning**: The root library showcase (`web/index.html`) and standalone Symbolic Mathematics Notebook (`web/notebook/`, with curated example and presentation notebooks consolidated under `web/notebook/notebooks/`) share theme tokens, layout primitives, error-safe evaluation, and interactive 2D/3D graphing.
+- **Reasoning**: The root library showcase (`web/index.html`) and standalone Nabla application (`web/nabla/`, with curated example and presentation notebooks consolidated under `web/nabla/notebooks/`) share theme tokens, layout primitives, error-safe evaluation, and interactive 2D/3D graphing.
 - **Implementation & Constraints**:
-  - `web/shared/style.css` & `web/shared/theme.js`: Unified dark/light design tokens, top navigation header, collapsible sidebar, form controls, syntax tokens, and MathML typography rules; `web/notebook/style.css` defines notebook-specific styling.
+  - `web/shared/style.css` & `web/shared/theme.js`: Unified dark/light design tokens, top navigation header, collapsible sidebar, form controls, syntax tokens, and MathML typography rules; `web/nabla/style.css` defines Nabla-specific styling.
   - `web/shared/safe_eval.dart`: Domain-error guard (`safeEval<T>`) isolating `UnsupportedError`, `ArgumentError`, `StateError`, and `Exception` when evaluating user-supplied or out-of-domain mathematical expressions.
   - `web/shared/utils.dart` & `web/shared/html.dart`: Shared clipboard/toast helpers, viewport/sidebar toggles, file download utility, fractional pointer coordinate accessors, and HTML escaping.
   - `web/shared/graph/`: Unified 2D Canvas and 3D WebGL plotting engine (`model/axis.dart` linear and base-10 logarithmic tick generation guarding degenerate/infinite spans, `model/dataset*.dart` with `boundsFromPoints`, and `ui/graph_widget.dart` interactive pan/zoom/orbit and HUD helpers).
 
-### 11.2 Notebook UI Helpers (`web/notebook/src/ui/ui_helpers.dart`)
+### 11.2 Nabla UI Helpers (`web/nabla/src/ui/ui_helpers.dart`)
 
-- **Reasoning**: Notebook views (`MathCellView`, `MarkdownCellView`, `LeftSidebar`, `RightSidebar`, `ControlView`, `CommandPalette`, `FindBar`) build large DOM trees dynamically via `package:web`.
+- **Reasoning**: Nabla views (`MathCellView`, `MarkdownCellView`, `LeftSidebar`, `RightSidebar`, `ControlView`, `CommandPalette`, `FindBar`) build large DOM trees dynamically via `package:web`.
 - **Implementation & Constraints**:
-  - `web/notebook/src/ui/ui_helpers.dart` provides typed DOM element builders (`createDiv`, `createSpan`, `createButton`, `createInput`, `createElement`), draggable cell brackets (`buildCellBracket`), segmented sidebar tab wiring (`buildSidebarTabButton`, `activateSidebarTab`), and command filtering/grouping (`groupFilteredCommands`).
+  - `web/nabla/src/ui/ui_helpers.dart` provides typed DOM element builders (`createDiv`, `createSpan`, `createButton`, `createInput`, `createElement`), draggable cell brackets (`buildCellBracket`), segmented sidebar tab wiring (`buildSidebarTabButton`, `activateSidebarTab`), and command filtering/grouping (`groupFilteredCommands`).

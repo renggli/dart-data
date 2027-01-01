@@ -42,10 +42,10 @@ For production, Web, and Flutter apps, import only the subsystem library you nee
 
 Explore the interactive web showcase hosted on [GitHub Pages](https://renggli.github.io/dart-data/):
 
-- **[Library Overview & Showcase](https://renggli.github.io/dart-data/)**: Subsystem overview and direct launchpad into the interactive notebook and presentation demos.
-- **[Symbolic Mathematics Notebook](https://renggli.github.io/dart-data/notebook/)**: Standalone executable Markdown and symbolic mathematics notebook with live MathML rendering, 2D/3D/complex plotting, matrix algebra, symbolic ODEs, reactive controls, and 29 curated notebooks.
-- **[Probability Distributions Explorer](https://renggli.github.io/dart-data/notebook/?open=notebooks/distributions.md)**: Presentation-mode notebook exploring 30 continuous, discrete, and multivariate probability distributions with live plots, quantile evaluation, sampling, and MLE fitting.
-- **[Symbolic Expression Inspector](https://renggli.github.io/dart-data/notebook/?open=notebooks/expressions.md)**: Presentation-mode notebook for symbolic rewriting, exact calculus, transforms, series, limits, equation solving, multivariable calculus, and bytecode VM inspection.
+- **[Library Overview & Showcase](https://renggli.github.io/dart-data/)**: Subsystem overview and direct launchpad into Nabla and its presentation demos.
+- **[Nabla](https://renggli.github.io/dart-data/nabla/)**: Standalone symbolic math, plotting, and probability notebook with live MathML rendering, 2D/3D/complex plots, matrix algebra, symbolic ODEs, reactive controls, and 29 curated notebooks.
+- **[Probability Distributions Explorer](https://renggli.github.io/dart-data/nabla/?open=notebooks/distributions.md)**: Presentation-mode notebook exploring 30 continuous, discrete, and multivariate probability distributions with live plots, quantile evaluation, sampling, and MLE fitting.
+- **[Symbolic Expression Inspector](https://renggli.github.io/dart-data/nabla/?open=notebooks/expressions.md)**: Presentation-mode notebook for symbolic rewriting, exact calculus, transforms, series, limits, equation solving, multivariable calculus, and bytecode VM inspection.
 
 ## Tutorial & Examples
 
@@ -221,7 +221,7 @@ void main() {
 
 ## Interactive Web Demo
 
-Experience the interactive web showcase and notebook directly in your browser:
+Experience the interactive web showcase and Nabla directly in your browser:
 
 ```bash
 dart run build_runner serve web
@@ -230,9 +230,9 @@ dart run build_runner serve web
 Then navigate to:
 
 - `http://localhost:8080/` for the Library Overview & Showcase
-- `http://localhost:8080/notebook/` for the Symbolic Mathematics Notebook
-- `http://localhost:8080/notebook/?open=notebooks/distributions.md` for the Probability Distributions Explorer (presentation mode)
-- `http://localhost:8080/notebook/?open=notebooks/expressions.md` for the Symbolic Expression Inspector (presentation mode)
+- `http://localhost:8080/nabla/` for Nabla
+- `http://localhost:8080/nabla/?open=notebooks/distributions.md` for the Probability Distributions Explorer (presentation mode)
+- `http://localhost:8080/nabla/?open=notebooks/expressions.md` for the Symbolic Expression Inspector (presentation mode)
 
 ## Hardware Acceleration
 

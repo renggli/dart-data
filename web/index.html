@@ -227,32 +227,32 @@
       color: var(--text-muted);
     }
 
-    /* Interactive Notebook Section (flat split, zero nested boxes) */
-    .notebook-split {
+    /* Nabla Section (flat split, zero nested boxes) */
+    .nabla-split {
       display: grid;
       grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
       gap: 32px 48px;
       align-items: start;
     }
 
-    .notebook-copy p {
+    .nabla-copy p {
       font-size: 14.5px;
       color: var(--text-secondary);
       line-height: 1.65;
       margin-bottom: 16px;
     }
 
-    .notebook-copy p:last-of-type {
+    .nabla-copy p:last-of-type {
       margin-bottom: 22px;
     }
 
-    .notebook-copy code {
+    .nabla-copy code {
       font-family: var(--font-mono);
       font-size: 0.9em;
       color: var(--text-primary);
     }
 
-    .notebook-excerpt {
+    .nabla-excerpt {
       border-left: 2px solid var(--border-hover);
       padding-left: 22px;
       display: flex;
@@ -415,8 +415,8 @@
     }
 
     /* Footer */
-    .notebook-copy,
-    .notebook-excerpt,
+    .nabla-copy,
+    .nabla-excerpt,
     .presentation-link,
     .subsystem-row > * {
       min-width: 0;
@@ -460,12 +460,12 @@
         padding: 44px 20px 56px;
       }
 
-      .notebook-split,
+      .nabla-split,
       .presentations-list {
         grid-template-columns: 1fr;
       }
 
-      .notebook-excerpt {
+      .nabla-excerpt {
         border-left: none;
         border-top: 1px solid var(--border-color);
         padding-left: 0;
@@ -528,7 +528,7 @@
 
     <div class="app-header-right">
       <nav class="home-nav" aria-label="Primary">
-        <a href="notebook/" class="nav-link nav-link-primary">Notebook</a>
+        <a href="nabla/" class="nav-link nav-link-primary">Nabla</a>
         <a href="https://pub.dev/packages/data" class="nav-link" target="_blank" rel="noopener">pub.dev</a>
         <a href="https://github.com/renggli/dart-data" class="nav-link" target="_blank" rel="noopener">GitHub</a>
       </nav>
@@ -541,7 +541,7 @@
       <h1>Scientific computing and symbolic algebra for Dart</h1>
       <p class="hero-lead">Exact computer algebra, strided N-dimensional tensors, native BLAS/LAPACK/FFT acceleration, linear algebra, probability distributions, numerical solvers, and Apache Arrow DataFrames across Dart VM, Flutter, and Web.</p>
       <div class="hero-actions">
-        <a href="notebook/" class="action-primary">Open Notebook <span aria-hidden="true">→</span></a>
+        <a href="nabla/" class="action-primary">Open Nabla <span aria-hidden="true">→</span></a>
         <span class="install-snippet">
           <span class="install-prompt" aria-hidden="true">$</span>
           <code id="install-cmd">dart pub add data</code>
@@ -555,20 +555,20 @@
       </div>
     </section>
 
-    <section class="home-section" aria-labelledby="notebook-heading">
+    <section class="home-section" aria-labelledby="nabla-heading">
       <div class="section-header">
-        <h2 id="notebook-heading" class="section-heading">Symbolic Notebook</h2>
+        <h2 id="nabla-heading" class="section-heading">Nabla</h2>
         <span class="section-note">Runs entirely client-side in Web Workers and WebGL</span>
       </div>
 
-      <div class="notebook-split">
-        <div class="notebook-copy">
-          <p>An interactive, standalone Markdown and symbolic mathematics environment built on <code>package:data</code>. Combine prose with live interpolated expressions, native MathML typesetting, interactive 2D/3D/complex plots, and reactive slider and menu controls.</p>
+      <div class="nabla-split">
+        <div class="nabla-copy">
+          <p>An interactive, standalone symbolic math, plotting, and probability notebook built on <code>package:data</code>. Combine Markdown prose with live interpolated expressions, native MathML typesetting, interactive 2D/3D/complex plots, and reactive slider and menu controls.</p>
           <p>Includes 29 curated notebooks, a distraction-free presentation mode, offline browser persistence, and one-click export to Markdown, standalone HTML, or compilable LaTeX.</p>
-          <a href="notebook/" class="action-link action-link-accent">Launch Symbolic Notebook <span aria-hidden="true">→</span></a>
+          <a href="nabla/" class="action-link action-link-accent">Launch Nabla <span aria-hidden="true">→</span></a>
         </div>
 
-        <div class="notebook-excerpt" aria-label="Symbolic Notebook math preview">
+        <div class="nabla-excerpt" aria-label="Nabla math preview">
           <div class="excerpt-row">
             <div class="excerpt-code">
               <span class="tok-command">sum</span>(<span class="tok-variable">k</span><span class="tok-operator">^</span><span class="tok-number">2</span>, <span class="tok-variable">k</span>, <span class="tok-number">1</span><span class="tok-operator">..</span><span class="tok-variable">n</span>)
@@ -610,7 +610,7 @@
       <div class="presentations-block">
         <div class="presentations-label">Interactive Presentations</div>
         <div class="presentations-list">
-          <a href="notebook/?open=notebooks/distributions.md" class="presentation-link">
+          <a href="nabla/?open=notebooks/distributions.md" class="presentation-link">
             <div>
               <h3 class="presentation-title">
                 <span>Probability Distributions Explorer</span>
@@ -640,7 +640,7 @@
             </div>
           </a>
 
-          <a href="notebook/?open=notebooks/expressions.md" class="presentation-link">
+          <a href="nabla/?open=notebooks/expressions.md" class="presentation-link">
             <div>
               <h3 class="presentation-title">
                 <span>Symbolic Expression Inspector</span>
@@ -789,7 +789,7 @@
       Open-source software under the <a href="https://github.com/renggli/dart-data/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a> · Copyright © <a href="https://www.lukas-renggli.ch" target="_blank" rel="noopener">Lukas Renggli</a> &amp; contributors.
     </div>
     <div class="home-footer-links">
-      <a href="notebook/">Notebook</a>
+      <a href="nabla/">Nabla</a>
       <a href="https://pub.dev/packages/data" target="_blank" rel="noopener">pub.dev</a>
       <a href="https://pub.dev/documentation/data/latest/" target="_blank" rel="noopener">API Docs</a>
       <a href="https://github.com/renggli/dart-data" target="_blank" rel="noopener">Source Code</a>

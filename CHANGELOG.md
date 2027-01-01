@@ -30,7 +30,7 @@
 - **Statistics (`package:data/stats.dart`)**:
   - Expanded to 30 probability distributions (adding `CategoricalDistribution`, `MultivariateStudentDistribution`, `WishartDistribution`, and `.fit` factories for `MultivariateNormalDistribution` / `DirichletDistribution`; returning the upper bound for discrete quantile `1`, thanks to Saiyam Verma, #18), hypothesis testing, `adjustPValues` (`MultipleTestingMethod`), `OrdinaryLeastSquares`, `GeneralizedLinearModel.fit` (including `GlmFamily.gamma` and `GlmFamily.negativeBinomial`), `RegularizedRegression.fitRidge` / `fitLasso` / `fitElasticNet`, `KernelDensity`, FFT-accelerated `autocorrelation` / `partialAutocorrelation` / `ljungBoxTest`, and Bootstrap/Jackknife resampling.
 - **Interactive Web Applications**:
-  - Library Showcase, Symbolic Mathematics Notebook, Expressions Explorer, and Distributions Dashboard.
+  - Library Overview & Showcase and Nabla (symbolic math, plotting, and probability notebook with interactive Distributions and Expressions presentations).
 
 ### Breaking Changes & Migration
 
