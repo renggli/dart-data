@@ -69,11 +69,22 @@ void main() {
 
   group('logSinPiComplex', () {
     test('matches direct computation for moderate imaginary parts', () {
+      const zInStrip = Complex(0.3, 2.0);
+      final directInStrip = (const Complex(math.pi) * zInStrip).sin().log();
+      check((logSinPiComplex(zInStrip) - directInStrip).abs())
+          .isLessThan(1e-13);
+
       for (final z in const [Complex(0.3, 2.0), Complex(-0.7, -1.5)]) {
         final actual = logSinPiComplex(z);
-        final direct = (const Complex(math.pi) * z).sin().log();
-        check((actual - direct).abs()).isLessThan(1e-13);
+        final expectedSin = (const Complex(math.pi) * z).sin();
+        check((actual.exp() - expectedSin).abs() / expectedSin.abs())
+            .isLessThan(1e-13);
       }
+
+      // Continuous phase across Re(z) = -0.5 (no 2*pi*i jump).
+      final left = logSinPiComplex(const Complex(-0.5 - 1e-6, -1.5));
+      final right = logSinPiComplex(const Complex(-0.5 + 1e-6, -1.5));
+      check((right - left).abs()).isLessThan(1e-4);
     });
 
     test('avoids overflow for large imaginary parts', () {

@@ -1152,7 +1152,9 @@ Complex _appellF1ComplexEval(
     }
   }
 
-  if (x.abs() < 0.85 && (y.abs() < 0.85 || !(a.a > 0.0 && (c - a).a > 0.0))) {
+  final onEulerCut = (x.b == 0.0 && x.a >= 1.0) || (y.b == 0.0 && y.a >= 1.0);
+  final canUseEuler = !onEulerCut && a.a > 0.0 && (c - a).a > 0.0;
+  if (x.abs() < 0.85 && (y.abs() < 0.85 || !canUseEuler)) {
     var sum = Complex.zero;
     var coeff = Complex.one;
     var smallCount = 0;
@@ -1181,7 +1183,7 @@ Complex _appellF1ComplexEval(
     return sum;
   }
 
-  if (a.a > 0.0 && (c - a).a > 0.0) {
+  if (canUseEuler) {
     return _appellF1EulerTanhSinh(a, b1, b2, c, x, y);
   }
   return Complex.nan;

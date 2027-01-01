@@ -397,6 +397,18 @@ void main() {
         y,
       );
       check((f1Out - f1In).abs() / f1In.abs()).isLessThan(5e-3);
+
+      // On the real branch cut [1, inf), Appell F1 avoids Euler log(0).
+      final f1Cut = appellF1Complex(
+        Complex.one,
+        Complex.one,
+        Complex.one,
+        const Complex(2.0),
+        const Complex(2.0),
+        const Complex(0.5),
+      );
+      check(f1Cut.a.isFinite && f1Cut.b.isFinite).isTrue;
+      check(f1Cut.isNaN).isFalse;
     });
   });
 
