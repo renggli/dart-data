@@ -44,7 +44,7 @@ final class ExprValue extends CalcValue {
   String get kind => isEquation ? 'equation' : 'expr';
 
   @override
-  bool get isExact => !_containsRealNumber(expr);
+  bool get isExact => !expr.hasReal;
 
   @override
   String toCanonicalText() => expr.toString();
@@ -170,7 +170,7 @@ final class VectorValue extends CalcValue {
   @override
   bool get isExact {
     for (var i = 0; i < vector.length; i++) {
-      if (_containsRealNumber(vector.getUnchecked(i))) return false;
+      if (vector.getUnchecked(i).hasReal) return false;
     }
     return true;
   }
@@ -208,7 +208,7 @@ final class MatrixValue extends CalcValue {
   bool get isExact {
     for (var r = 0; r < matrix.rowCount; r++) {
       for (var c = 0; c < matrix.columnCount; c++) {
-        if (_containsRealNumber(matrix.getUnchecked(r, c))) return false;
+        if (matrix.getUnchecked(r, c).hasReal) return false;
       }
     }
     return true;
@@ -292,7 +292,7 @@ final class RangeValue extends CalcValue {
   String get kind => 'range';
 
   @override
-  bool get isExact => !_containsRealNumber(start) && !_containsRealNumber(end);
+  bool get isExact => !start.hasReal && !end.hasReal;
 
   /// Evaluates both endpoints to floating-point bounds, or `null` if either
   /// endpoint does not evaluate to a real number (or infinity when
@@ -339,8 +339,8 @@ final class IntervalSetValue extends CalcValue {
   @override
   bool get isExact => intervals.every(
     (b) =>
-        (b.lower == null || !_containsRealNumber(b.lower!)) &&
-        (b.upper == null || !_containsRealNumber(b.upper!)),
+        (b.lower == null || !b.lower!.hasReal) &&
+        (b.upper == null || !b.upper!.hasReal),
   );
 
   @override
@@ -474,7 +474,7 @@ final class SeriesValue extends CalcValue {
   String get kind => 'series';
 
   @override
-  bool get isExact => !_containsRealNumber(exprWithOrder);
+  bool get isExact => !exprWithOrder.hasReal;
 
   @override
   String toCanonicalText() => exprWithOrder.toString();
@@ -1661,8 +1661,6 @@ String _formatComplexDigits(double re, double im, int digits) {
   final reStr = formatRealDigits(re, digits);
   return im < 0 ? '$reStr - ${imStr}i' : '$reStr + ${imStr}i';
 }
-
-bool _containsRealNumber(Expr expr) => expr.anyNode((n) => n is RealNumber);
 
 final RegExp _latexEscapePattern = RegExp(r'[\\{}#$%&_~^]');
 final RegExp _trailingExpZerosPattern = RegExp(r'\.?0+(?=e)');

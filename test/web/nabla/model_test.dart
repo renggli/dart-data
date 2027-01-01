@@ -1288,5 +1288,23 @@ autoSimplify: false
         check(tex).contains(r'\href{https://example.com/my\%20file.pdf}{doc}');
       },
     );
+
+    test('detects floating-point complex numbers in CalcValue.isExact', () {
+      check(
+        ExprValue(ComplexNumber(const RealNumber(1.5), const RealNumber(2.5)))
+            .isExact,
+      ).isFalse;
+      check(
+        ExprValue(ComplexNumber(IntegerNumber.one, IntegerNumber.two)).isExact,
+      ).isTrue;
+      check(
+        ExprValue(
+          Add.of([
+            const Variable('x'),
+            ComplexNumber(const RealNumber(0.0), const RealNumber(2.5)),
+          ]),
+        ).isExact,
+      ).isFalse;
+    });
   });
 }
