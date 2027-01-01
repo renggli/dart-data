@@ -1101,7 +1101,7 @@ void main() {
 
     test('binds arbitrary-precision integers via ParamType.integer and rejects overflow for machine int accessors', () {
       final big = BigInt.parse('2305843009213693951');
-      final bigSig = const FunctionSignature(
+      const bigSig = FunctionSignature(
         positional: [ParamSpec.positional('n', type: ParamType.integer)],
       );
       final bound = ArgumentBinder.bind(
