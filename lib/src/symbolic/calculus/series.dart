@@ -12,6 +12,7 @@ import '../assumptions.dart';
 import '../ast.dart';
 import '../compiler.dart';
 import '../functions/fn.dart';
+import '../oracle/zero_equivalence.dart';
 import '../type/expr_data_type.dart';
 import 'series_functions.dart';
 

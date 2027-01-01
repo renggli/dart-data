@@ -12,7 +12,7 @@ import '../algebra/simplify.dart';
 import '../ast.dart';
 import '../compiler.dart';
 import '../functions/fn.dart';
-import '../oracle/zero_equivalence.dart' as oracle;
+import '../oracle/zero_equivalence.dart';
 
 /// Canonical singleton instance of [ExprDataType].
 const ExprDataType exprDataType = ExprDataType();
@@ -213,6 +213,3 @@ final class ExprField extends ExtendedField<Expr> {
   /// Checks whether [a] symbolically simplifies to zero.
   bool isZero(Expr a) => isZeroExpr(a);
 }
-
-/// Checks whether a symbolic expression [expr] simplifies or evaluates to zero.
-bool isZeroExpr(Expr expr) => oracle.isZeroExpr(expr);

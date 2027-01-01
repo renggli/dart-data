@@ -10,7 +10,7 @@ import '../calculus/linear_form.dart';
 import '../compiler.dart';
 import '../oracle/domain_oracle.dart';
 import '../oracle/sign.dart';
-import '../type/expr_data_type.dart';
+import '../oracle/zero_equivalence.dart';
 import 'polynomial.dart';
 import 'transcendental.dart';
 

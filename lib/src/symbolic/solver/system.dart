@@ -8,6 +8,7 @@ import '../assumptions.dart';
 import '../ast.dart';
 import '../calculus/differentiation.dart';
 import '../linear/bareiss.dart';
+import '../oracle/zero_equivalence.dart';
 import '../type/expr_data_type.dart';
 import 'polynomial_system.dart';
 import 'univariate.dart';

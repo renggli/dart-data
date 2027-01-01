@@ -5,6 +5,7 @@ import '../algebra/simplify.dart';
 import '../assumptions.dart';
 import '../ast.dart';
 import '../linear/bareiss.dart';
+import '../oracle/zero_equivalence.dart';
 import '../poly/bridge.dart';
 import '../poly/univariate.dart';
 import '../type/expr_data_type.dart';

@@ -6,6 +6,7 @@ import '../algebra/rational.dart';
 import '../algebra/simplify.dart';
 import '../assumptions.dart';
 import '../ast.dart';
+import '../oracle/zero_equivalence.dart';
 import '../type/expr_data_type.dart';
 
 /// Result record produced by the Faddeev-LeVerrier recurrence algorithm.

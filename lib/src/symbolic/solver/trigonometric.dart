@@ -5,7 +5,7 @@ import '../algebra/simplify.dart';
 import '../assumptions.dart';
 import '../ast.dart';
 import '../functions/fn.dart';
-import '../type/expr_data_type.dart';
+import '../oracle/zero_equivalence.dart';
 import 'transcendental.dart';
 import 'univariate.dart';
 

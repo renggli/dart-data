@@ -8,6 +8,7 @@ import '../assumptions.dart';
 import '../ast.dart';
 import '../calculus/differentiation.dart';
 import '../calculus/integration/integration.dart';
+import '../oracle/zero_equivalence.dart';
 import '../solver/univariate.dart';
 import '../textualization/latex.dart';
 import '../textualization/mathml.dart';

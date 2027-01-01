@@ -11,7 +11,7 @@ import '../calculus/linear_form.dart';
 import '../compiler.dart';
 import '../functions/fn.dart';
 import '../oracle/sign.dart';
-import '../type/expr_data_type.dart';
+import '../oracle/zero_equivalence.dart';
 import 'transcendental.dart';
 import 'trigonometric.dart';
 import 'univariate.dart';

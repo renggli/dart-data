@@ -7,7 +7,7 @@ import '../assumptions.dart';
 import '../ast.dart';
 import '../functions/fn.dart';
 import '../oracle/domain_oracle.dart';
-import '../type/expr_data_type.dart';
+import '../oracle/zero_equivalence.dart';
 import 'univariate.dart';
 
 /// Matches quadratic form `a * x^2 + b * x + c = 0`.
@@ -19,7 +19,7 @@ import 'univariate.dart';
   if (coeffs.keys.any((deg) => deg > 2 || deg < 0)) return null;
 
   final a = coeffs[2];
-  if (a == null || _isZero(a)) return null;
+  if (a == null || isZeroExpr(a)) return null;
 
   final b = coeffs[1] ?? IntegerNumber.zero;
   final c = coeffs[0] ?? IntegerNumber.zero;
@@ -80,7 +80,7 @@ List<Expr> solveQuadratic(
   if (coeffs.keys.any((deg) => deg > 3 || deg < 0)) return null;
 
   final a = coeffs[3];
-  if (a == null || _isZero(a)) return null;
+  if (a == null || isZeroExpr(a)) return null;
 
   final b = coeffs[2] ?? IntegerNumber.zero;
   final c = coeffs[1] ?? IntegerNumber.zero;
@@ -111,8 +111,8 @@ List<Expr> solveCubic(
               (IntegerNumber.of(27) * a * a * a))
           .simplify(assumptions: assumptions);
 
-  if (_isZero(p)) {
-    if (_isZero(q)) {
+  if (isZeroExpr(p)) {
+    if (isZeroExpr(q)) {
       return [shift];
     }
     final r = rootConstant((-q).simplify(assumptions: assumptions), 3);
@@ -132,7 +132,7 @@ List<Expr> solveCubic(
     assumptions: assumptions,
   );
 
-  if (_isZero(delta)) {
+  if (isZeroExpr(delta)) {
     final t1 = ((three * q) / p).simplify(assumptions: assumptions);
     final t2 = ((-three * q) / (two * p)).simplify(assumptions: assumptions);
     return deduplicateRoots([
@@ -219,7 +219,7 @@ List<Expr> solveCubic(
   if (coeffs.keys.any((deg) => deg != 0 && deg != 2 && deg != 4)) return null;
 
   final a = coeffs[4];
-  if (a == null || _isZero(a)) return null;
+  if (a == null || isZeroExpr(a)) return null;
 
   final b = coeffs[2] ?? IntegerNumber.zero;
   final c = coeffs[0] ?? IntegerNumber.zero;
@@ -270,8 +270,6 @@ Expr rootConstant(Expr c, int n) {
   }
   return Pow.of(c, RationalNumber(1, n)).simplify();
 }
-
-bool _isZero(Expr expr) => isZeroExpr(expr);
 
 bool _hasLargeVariableExponent(Expr expr, String variable) => expr.anyNode(
   (node) =>
