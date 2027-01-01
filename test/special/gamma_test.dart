@@ -128,6 +128,34 @@ void main() {
       check(logGammaComplex(Complex.zero).isNaN).isTrue;
       check(logGammaComplex(Complex.nan).isNaN).isTrue;
     });
+
+    test('is continuous across left half-plane half-integers', () {
+      for (final x in const [-0.5, -1.5, -2.5, -5.5]) {
+        for (final y in const [-3.0, -0.7, -0.1, 0.1, 0.7, 3.0]) {
+          final left = logGammaComplex(Complex(x - 1e-6, y));
+          final right = logGammaComplex(Complex(x + 1e-6, y));
+          check(
+            (right - left).abs(),
+            because: 'continuity at ($x, $y)',
+          ).isLessThan(1e-4);
+        }
+      }
+
+      for (final x in const [-8.3, -5.5, -2.5, -1.5, -0.5, 0.2]) {
+        for (final y in const [-12.0, -3.0, -0.7, 0.7, 3.0, 12.0]) {
+          final z = Complex(x, y);
+          final diff = logGammaComplex(z + Complex.one) - logGammaComplex(z);
+          check(
+            (diff - z.log()).abs(),
+            because: 'recurrence at $z',
+          ).isLessThan(1e-12);
+          final conjErr =
+              (logGammaComplex(z.conjugate()) - logGammaComplex(z).conjugate())
+                  .abs();
+          check(conjErr, because: 'conjugate symmetry at $z').isLessThan(1e-12);
+        }
+      }
+    });
   });
 
   group('gammaP', () {

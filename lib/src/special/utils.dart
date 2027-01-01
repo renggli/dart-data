@@ -99,24 +99,26 @@ Complex lentzCFComplex(
   return h;
 }
 
-/// Evaluates `ln(sin(π * z))` without overflow for large `|Im(z)|`.
+/// Evaluates `ln(sin(π * z))` without overflow for large `|Im(z)|` and with
+/// continuous phase across the open upper and lower half-planes.
 Complex logSinPiComplex(Complex z) {
   final re = z.a.toDouble();
   final im = z.b.toDouble();
-  final r = re - 2.0 * (re / 2.0).roundToDouble();
-  if (im > 10.0) {
-    var ang = pi * (0.5 - r);
-    if (ang > pi) ang -= 2.0 * pi;
-    if (ang <= -pi) ang += 2.0 * pi;
-    return Complex(pi * im - ln2, ang);
+  if (im == 0.0) {
+    final r = re - 2.0 * (re / 2.0).roundToDouble();
+    return Complex(pi * r, 0.0).sin().log();
   }
-  if (im < -10.0) {
-    var ang = pi * (r - 0.5);
-    if (ang > pi) ang -= 2.0 * pi;
-    if (ang <= -pi) ang += 2.0 * pi;
-    return Complex(-pi * im - ln2, ang);
+  final ay = im.abs();
+  final n = re.roundToDouble();
+  final r = re - n;
+  final Complex base;
+  if (ay > 10.0) {
+    base = Complex(pi * ay - ln2, pi * (0.5 - r));
+  } else {
+    base = Complex(pi * r, pi * ay).sin().log();
   }
-  return Complex(pi * r, pi * im).sin().log();
+  final upper = Complex(base.a.toDouble(), base.b.toDouble() - pi * n);
+  return im > 0.0 ? upper : upper.conjugate();
 }
 
 /// Evaluates `cot(π * z)` without overflow for large `|Im(z)|`.
