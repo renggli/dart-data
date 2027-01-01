@@ -383,6 +383,8 @@ final class ArgumentBinder {
     // Collect symbol names from positional symbol/symbolList arguments so
     // earlier `expr` args can treat them as free variables (e.g. diff(x^2, x)).
     final scopedSymbols = <String>{};
+    final preEvaluated = <int, CalcValue>{};
+    final preEvaluatedElements = <int, List<CalcValue?>>{};
     for (
       var i = 0;
       i < positionalArgs.length && i < sig.positional.length;
@@ -392,10 +394,52 @@ final class ArgumentBinder {
       final node = positionalArgs[i];
       if (spec.type == ParamType.symbol && node is SymbolNode) {
         scopedSymbols.add(node.name);
-      } else if (spec.type == ParamType.symbolList &&
-          node is VectorLiteralNode) {
-        for (final el in node.elements) {
-          if (el is SymbolNode) scopedSymbols.add(el.name);
+      } else if (spec.type == ParamType.symbolList) {
+        if (node is VectorLiteralNode) {
+          final cached = List<CalcValue?>.filled(node.elements.length, null);
+          for (var j = 0; j < node.elements.length; j++) {
+            final el = node.elements[j];
+            if (el is SymbolNode) {
+              scopedSymbols.add(el.name);
+            } else {
+              final resolvedEl = eval(el, boundSymbols: const {});
+              cached[j] = resolvedEl;
+              if (resolvedEl case StringValue(:final value)
+                  when value.isNotEmpty) {
+                scopedSymbols.add(value);
+              } else if (resolvedEl case ExprValue(
+                expr: Variable(name: final v),
+              )) {
+                scopedSymbols.add(v);
+              }
+            }
+          }
+          preEvaluatedElements[i] = cached;
+        } else {
+          final resolved = eval(node, boundSymbols: const {});
+          preEvaluated[i] = resolved;
+          if (resolved is ListValue) {
+            for (final el in resolved.elements) {
+              if (el case StringValue(:final value) when value.isNotEmpty) {
+                scopedSymbols.add(value);
+              } else if (el case ExprValue(expr: Variable(name: final v))) {
+                scopedSymbols.add(v);
+              }
+            }
+          } else if (resolved is VectorValue) {
+            for (var k = 0; k < resolved.vector.length; k++) {
+              if (resolved.vector.getUnchecked(k) case Variable(
+                name: final v,
+              )) {
+                scopedSymbols.add(v);
+              }
+            }
+          } else if (resolved case StringValue(:final value)
+              when value.isNotEmpty) {
+            scopedSymbols.add(value);
+          } else if (node is SymbolNode) {
+            scopedSymbols.add(node.name);
+          }
         }
       }
     }
@@ -414,6 +458,8 @@ final class ArgumentBinder {
           eval,
           scopedSymbols,
           enumValues: spec.enumValues,
+          preEvaluated: preEvaluated[i],
+          preEvaluatedElements: preEvaluatedElements[i],
         );
       } else {
         rest.add(
@@ -480,6 +526,8 @@ final class ArgumentBinder {
     NodeEvaluator eval,
     Set<String> scopedSymbols, {
     List<String>? enumValues,
+    CalcValue? preEvaluated,
+    List<CalcValue?>? preEvaluatedElements,
   }) {
     switch (type) {
       case ParamType.symbol:
@@ -498,19 +546,41 @@ final class ArgumentBinder {
         );
 
       case ParamType.symbolList:
-        if (node is SymbolNode) return <String>[node.name];
         if (node is VectorLiteralNode) {
           return [
-            for (final el in node.elements)
-              if (el is SymbolNode)
-                el.name
+            for (var j = 0; j < node.elements.length; j++)
+              if (node.elements[j] case SymbolNode(:final name))
+                name
               else
-                throw ArgumentBindingException(
-                  "All elements of '$name' must be variable symbols",
-                  offset: el.offset,
+                _extractSymbolName(
+                  preEvaluatedElements?[j] ??
+                      eval(node.elements[j], boundSymbols: scopedSymbols),
+                  name: name,
+                  offset: node.elements[j].offset,
                 ),
           ];
         }
+        final evaluated = preEvaluated ?? eval(node, boundSymbols: const {});
+        if (evaluated is ListValue) {
+          return [
+            for (final el in evaluated.elements)
+              _extractSymbolName(el, name: name, offset: node.offset),
+          ];
+        }
+        if (evaluated is VectorValue) {
+          return [
+            for (var k = 0; k < evaluated.vector.length; k++)
+              _extractSymbolName(
+                ExprValue(evaluated.vector.getUnchecked(k)),
+                name: name,
+                offset: node.offset,
+              ),
+          ];
+        }
+        if (evaluated case StringValue(:final value) when value.isNotEmpty) {
+          return <String>[value];
+        }
+        if (node is SymbolNode) return <String>[node.name];
         throw ArgumentBindingException(
           "Argument '$name' must be a symbol or list of symbols",
           offset: node.offset,
@@ -707,6 +777,19 @@ final class ArgumentBinder {
         return eval(node, boundSymbols: scopedSymbols);
     }
   }
+
+  static String _extractSymbolName(
+    CalcValue val, {
+    required String name,
+    required int offset,
+  }) => switch (val) {
+    StringValue(:final value) when value.isNotEmpty => value,
+    ExprValue(expr: Variable(name: final v)) => v,
+    _ => throw ArgumentBindingException(
+      "All elements of '$name' must be variable symbols",
+      offset: offset,
+    ),
+  };
 
   static String? _closestMatch(String input, Iterable<String> candidates) {
     String? best;

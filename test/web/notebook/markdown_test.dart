@@ -726,6 +726,28 @@ diff(sin(x), x)
                   because:
                       '$relPath [$label] missing interp in: ${cell.source}',
                 ).isFalse;
+                check(
+                  RegExp(r'<mi>[a-zA-Z]+_[a-zA-Z0-9]*</mi>').hasMatch(html),
+                  because:
+                      '$relPath [$label] malformed subscript <mi> in: $html',
+                ).isFalse;
+                check(
+                  RegExp(
+                    r'<mi>(alpha|beta|gamma|delta|epsilon|theta|lambda|mu|sigma|omega|phi|psi|tau|mathcal|iint|nabla|Delta)</mi>',
+                  ).hasMatch(html),
+                  because: '$relPath [$label] unconverted LaTeX <mi> in: $html',
+                ).isFalse;
+                check(
+                  html.contains('<mi>dx</mi>') ||
+                      html.contains('<mi>dy</mi>') ||
+                      html.contains('<mi>dt</mi>') ||
+                      html.contains('<mi>S</mi></mfrac>') ||
+                      html.contains('<mi>Δ</mi></mfrac>') ||
+                      html.contains('<mi>f</mi><mi>∇</mi>') ||
+                      html.contains('<mi>ln</mi><mrow><mi>f</mi>'),
+                  because:
+                      '$relPath [$label] broken MathML operator/differential in: $html',
+                ).isFalse;
                 for (final target in MarkdownParser.extractInterpolations(
                   cell.source,
                 )) {
@@ -882,6 +904,37 @@ diff(sin(x), x)
               }
             }
           }
+
+          // Verify all internal #anchor links resolve to actual heading slugs.
+          final slugCounts = <String, int>{};
+          final validSlugs = <String>{};
+          for (final c in mirror.cells) {
+            if (c is! MarkdownCell) continue;
+            for (final b in MarkdownParser.parseBlocks(c.source)) {
+              if (b is MdHeading) {
+                validSlugs.add(
+                  MarkdownParser.allocateHeadingSlug(b.inlines, slugCounts),
+                );
+              }
+            }
+          }
+          for (final c in mirror.cells) {
+            if (c is! MarkdownCell) continue;
+            for (final b in MarkdownParser.parseBlocks(c.source)) {
+              if (b is MdParagraph) {
+                for (final inl in b.inlines) {
+                  if (inl is MdLink && inl.url.startsWith('#')) {
+                    final slug = inl.url.substring(1);
+                    check(
+                      validSlugs.contains(slug),
+                      because:
+                          '$relPath broken internal link #$slug (valid: $validSlugs)',
+                    ).isTrue;
+                  }
+                }
+              }
+            }
+          }
         }
       },
     );
@@ -899,32 +952,41 @@ diff(sin(x), x)
         });
         check(imp['ok']).equals(true);
 
-        final mathCells = d.document.cells.whereType<MathCell>().toList();
-        final cell1Uid = mathCells[0].uid;
-        final cell2Uid = mathCells[1].uid;
+        String uidForControl(String key) {
+          for (final c in d.document.cells) {
+            if (c is! MathCell) continue;
+            final v = c.value;
+            if (v is ControlValue && v.key == key) return c.uid;
+            if (v is ControlGroupValue && v.controls.any((x) => x.key == key)) {
+              return c.uid;
+            }
+          }
+          throw StateError('Control "$key" not found in expressions.md');
+        }
 
         var reqId = 2;
-        void setCtrl(String uid, String key, Object? value) {
+        void setCtrl(String key, Object? value) {
           final res = d.handle({
             'id': reqId++,
             'type': 'updateControl',
-            'uid': uid,
+            'uid': uidForControl(key),
             'key': key,
             'value': value,
           });
-          check(res['ok']).equals(true);
+          check(res['ok'], because: 'Failed setting $key=$value').equals(true);
         }
 
-        // Customize f and every setting control.
-        setCtrl(cell1Uid, 'f', 'x^5 + 1');
-        setCtrl(cell1Uid, 'dom', 3); // positive
-        setCtrl(cell2Uid, 'rel', 'x > 5');
-        setCtrl(cell2Uid, 'x0', '2');
-        setCtrl(cell2Uid, 'a', '1');
-        setCtrl(cell2Uid, 'b', '7');
-        setCtrl(cell2Uid, 'order', 7);
-        setCtrl(cell2Uid, 'xmin', -10.0);
-        setCtrl(cell2Uid, 'xmax', 10.0);
+        // Customize f and every section control.
+        setCtrl('f', 'x^5 + 1');
+        setCtrl('dom', 3); // positive
+        setCtrl('rel', 'x > 5');
+        setCtrl('xmin', -10.0);
+        setCtrl('xmax', 10.0);
+        setCtrl('intA', '1');
+        setCtrl('intB', '7');
+        setCtrl('s0', '2');
+        setCtrl('order', 7);
+        setCtrl('x0', '3');
 
         check(d.document.env.variables['f']?.toCanonicalText())
             .equals('1 + x ^ 5');
@@ -932,50 +994,411 @@ diff(sin(x), x)
             .equals("'positive'");
         check(d.document.env.variables['rel']?.toCanonicalText())
             .equals('x > 5');
-        check(d.document.env.variables['x0']?.toCanonicalText()).equals('2');
-        check(d.document.env.variables['a']?.toCanonicalText()).equals('1');
-        check(d.document.env.variables['b']?.toCanonicalText()).equals('7');
-        check(d.document.env.variables['order']?.toCanonicalText()).equals('7');
         check(d.document.env.variables['xmin']?.toCanonicalText())
             .equals('-10');
         check(d.document.env.variables['xmax']?.toCanonicalText()).equals('10');
+        check(d.document.env.variables['intA']?.toCanonicalText()).equals('1');
+        check(d.document.env.variables['intB']?.toCanonicalText()).equals('7');
+        check(d.document.env.variables['s0']?.toCanonicalText()).equals('2');
+        check(d.document.env.variables['order']?.toCanonicalText()).equals('7');
+        check(d.document.env.variables['x0']?.toCanonicalText()).equals('3');
 
-        // Editing dom alone must NOT reset custom f or cell 2 settings.
-        setCtrl(cell1Uid, 'dom', 2); // real
+        // Editing dom alone must NOT reset custom f or section settings.
+        setCtrl('dom', 2); // real
         check(d.document.env.variables['f']?.toCanonicalText())
             .equals('1 + x ^ 5');
-        check(d.document.env.variables['x0']?.toCanonicalText()).equals('2');
+        check(d.document.env.variables['s0']?.toCanonicalText()).equals('2');
+        check(d.document.env.variables['x0']?.toCanonicalText()).equals('3');
+        check(d.document.env.variables['intA']?.toCanonicalText()).equals('1');
 
-        // Selecting preset 4 ('Domain-Aware Radical √(x²)') overrides all
-        // dependent controls to that preset's defaults.
-        setCtrl(cell1Uid, 'preset', 4);
+        // Selecting preset 4 ('Domain-Aware Radical √(x²)') resets all
+        // dependent controls across every section to that preset's defaults.
+        setCtrl('preset', 4);
         check(d.document.env.variables['f']?.toCanonicalText())
             .equals('abs(x) + sqrt(x ^ 2)');
         check(d.document.env.variables['dom']?.toCanonicalText())
             .equals("'positive'");
         check(d.document.env.variables['rel']?.toCanonicalText()).equals("''");
-        check(d.document.env.variables['x0']?.toCanonicalText()).equals('0');
-        check(d.document.env.variables['a']?.toCanonicalText()).equals('-2');
-        check(d.document.env.variables['b']?.toCanonicalText()).equals('2');
-        check(d.document.env.variables['order']?.toCanonicalText()).equals('4');
         check(d.document.env.variables['xmin']?.toCanonicalText()).equals('-3');
         check(d.document.env.variables['xmax']?.toCanonicalText()).equals('3');
+        check(d.document.env.variables['intA']?.toCanonicalText()).equals('-2');
+        check(d.document.env.variables['intB']?.toCanonicalText()).equals('2');
+        check(d.document.env.variables['s0']?.toCanonicalText()).equals('0');
+        check(d.document.env.variables['order']?.toCanonicalText()).equals('4');
+        check(d.document.env.variables['x0']?.toCanonicalText()).equals('0');
 
         // Customize again, then switch to preset 1 ('Sophie Germain Quartic').
-        setCtrl(cell1Uid, 'f', 'cos(x)');
-        setCtrl(cell1Uid, 'dom', 8); // integer
-        setCtrl(cell2Uid, 'order', 6);
-        setCtrl(cell1Uid, 'preset', 1);
+        setCtrl('f', 'cos(x)');
+        setCtrl('dom', 8); // integer
+        setCtrl('order', 6);
+        setCtrl('intA', '0');
+        setCtrl('x0', '5');
+        setCtrl('preset', 1);
         check(d.document.env.variables['f']?.toCanonicalText())
             .equals('4 + x ^ 4');
         check(d.document.env.variables['dom']?.toCanonicalText())
             .equals("'unknown'");
         check(d.document.env.variables['order']?.toCanonicalText()).equals('4');
-        final c1 = d.document.cellByUid(cell1Uid)! as MathCell;
-        final c2 = d.document.cellByUid(cell2Uid)! as MathCell;
-        check(c1.controlValues.containsKey('f')).isFalse;
-        check(c1.controlValues.containsKey('dom')).isFalse;
-        check(c2.controlValues).isEmpty;
+        check(d.document.env.variables['intA']?.toCanonicalText()).equals('-2');
+        check(d.document.env.variables['x0']?.toCanonicalText()).equals('0');
+        for (final key in [
+          'f',
+          'dom',
+          'rel',
+          'xmin',
+          'xmax',
+          'intA',
+          'intB',
+          's0',
+          'order',
+          'x0',
+        ]) {
+          final cell = d.document.cellByUid(uidForControl(key))! as MathCell;
+          check(
+            cell.controlValues.containsKey(key),
+            because: 'Stale override left for $key',
+          ).isFalse;
+        }
+      },
+    );
+
+    test(
+      'app notebooks support all secondary plot views across presets and multivariate families',
+      testOn: 'vm',
+      () {
+        // Test expressions.md plotView (complex domain for 1D, heatmap & gradient for 2D)
+        final exprMd = File('web/notebook/apps/expressions.md')
+            .readAsStringSync();
+        final ed = WorkerDispatcher();
+        check(
+          ed.handle({
+            'id': 1,
+            'type': 'importMarkdown',
+            'markdown': exprMd,
+          })['ok'],
+        ).equals(true);
+        String findUid(WorkerDispatcher disp, String key) {
+          for (final c in disp.document.cells) {
+            if (c is! MathCell) continue;
+            final v = c.value;
+            if (v is ControlValue && v.key == key) return c.uid;
+            if (v is ControlGroupValue && v.controls.any((x) => x.key == key)) {
+              return c.uid;
+            }
+          }
+          throw StateError('Missing control $key');
+        }
+
+        final presetUid = findUid(ed, 'preset');
+        final plotViewUid = findUid(ed, 'plotView');
+        final presetCell = ed.document.cellByUid(presetUid)! as MathCell;
+        final presetCtrl = (presetCell.value as ControlGroupValue).controls
+            .whereType<SelectValue>()
+            .firstWhere((c) => c.key == 'preset');
+        var reqId = 2;
+        for (var i = 0; i < presetCtrl.options.length; i++) {
+          final label = presetCtrl.labelAt(i);
+          check(
+            ed.handle({
+              'id': reqId++,
+              'type': 'updateControl',
+              'uid': presetUid,
+              'key': 'preset',
+              'value': i,
+            })['ok'],
+          ).equals(true);
+          final pvCell = ed.document.cellByUid(plotViewUid)! as MathCell;
+          final pvCtrl = (pvCell.value as ControlGroupValue).controls
+              .whereType<SelectValue>()
+              .firstWhere((c) => c.key == 'plotView');
+          for (var viewIdx = 1; viewIdx < pvCtrl.options.length; viewIdx++) {
+            final viewLabel = pvCtrl.labelAt(viewIdx);
+            check(
+              ed.handle({
+                'id': reqId++,
+                'type': 'updateControl',
+                'uid': plotViewUid,
+                'key': 'plotView',
+                'value': viewIdx,
+              })['ok'],
+            ).equals(true);
+            for (final cell in ed.document.cells.whereType<MathCell>()) {
+              check(
+                cell.value is ErrorValue,
+                because: 'expressions [$label / $viewLabel]: ${cell.value}',
+              ).isFalse;
+              if (cell.value case final PlotValue plot) {
+                _verifyPlotClean(plot, 'expressions [$label / $viewLabel]');
+              }
+            }
+          }
+        }
+
+        CalcValue findInterp(NotebookDocument doc, String pattern) {
+          for (final c in doc.cells.whereType<MarkdownCell>()) {
+            for (final entry in c.interpolatedValues.entries) {
+              if (entry.key.contains(pattern)) return entry.value;
+            }
+          }
+          throw StateError('No interpolation matching "$pattern"');
+        }
+
+        // Verify expressions.md keeps only the assumptions setup cell hidden.
+        check(
+          ed.document.cells
+              .whereType<MathCell>()
+              .where((c) => c.hideCode && c.hideOutput)
+              .length,
+        ).equals(1);
+
+        // Verify 3-variable, non-x 1D, and parametric expressions handle Plot cleanly without errors
+        for (final customExpr in ['x^2 + y^2 + z^2', 'a * x^2 + 1', 'sin(t)']) {
+          check(
+            ed.handle({
+              'id': reqId++,
+              'type': 'updateControl',
+              'uid': presetUid,
+              'key': 'f',
+              'value': customExpr,
+            })['ok'],
+          ).equals(true);
+          for (final cell in ed.document.cells.whereType<MathCell>()) {
+            check(
+              cell.value is ErrorValue,
+              because: 'expressions [$customExpr]: ${cell.value}',
+            ).isFalse;
+            if (cell.value case final PlotValue plot) {
+              _verifyPlotClean(plot, 'expressions [$customExpr]');
+            }
+          }
+          if (customExpr == 'x^2 + y^2 + z^2') {
+            check(
+              ed.document.cells.whereType<MathCell>().any(
+                (c) =>
+                    c.value is PlotValue &&
+                    (c.value! as PlotValue).plotKind == PlotKind.vectorField3d,
+              ),
+              because: '3D scalar field should render vectorField3d gradient',
+            ).isTrue;
+            check(
+              findInterp(
+                ed.document,
+                'try(gradient(f, freevars(f))',
+              ).toCanonicalText(),
+            ).equals('[2 * x, 2 * y, 2 * z]');
+            check(
+              findInterp(
+                ed.document,
+                'solvesystem(gradient(f, freevars(f))',
+              ).toCanonicalText(),
+            ).equals('[[x == 0, y == 0, z == 0]]');
+          } else {
+            check(
+              ed.document.cells.whereType<MathCell>().any(
+                (c) => c.value is PlotValue,
+              ),
+              because: '$customExpr should not render a bogus plot',
+            ).isFalse;
+          }
+          for (final cell in ed.document.cells.whereType<MarkdownCell>()) {
+            for (final entry in cell.interpolatedValues.entries) {
+              check(
+                entry.value is ErrorValue || entry.value is PlotValue,
+                because:
+                    'expressions [$customExpr] {{${entry.key}}} -> ${entry.value}',
+              ).isFalse;
+            }
+          }
+        }
+
+        // Test distributions.md across all secondary plot views (Hazard, Log-Density,
+        // Log-PMF, 3D Surface), symbolic forms, discrete hazard, range central interval,
+        // Multivariate Student scatter, Wishart variance, and xEval reset
+        final distMd = File('web/notebook/apps/distributions.md')
+            .readAsStringSync();
+        final dd = WorkerDispatcher();
+        check(
+          dd.handle({
+            'id': 1,
+            'type': 'importMarkdown',
+            'markdown': distMd,
+          })['ok'],
+        ).equals(true);
+        final famUid = findUid(dd, 'fam');
+        final famCell = dd.document.cellByUid(famUid)! as MathCell;
+        final famCtrl = famCell.value as SelectValue;
+        reqId = 2;
+
+        // Normal (index 0): central interval is an inline RangeValue, and Log-Density
+        // view gets its own negative Y-axis instead of clipping off-screen
+        check(findInterp(dd.document, 'quantile(d, (1 - pProb) / 2)'))
+            .isA<RangeValue>();
+        final plotViewDistUid = findUid(dd, 'plotView');
+        check(
+          dd.handle({
+            'id': reqId++,
+            'type': 'updateControl',
+            'uid': plotViewDistUid,
+            'key': 'plotView',
+            'value': 2, // Log-Density
+          })['ok'],
+        ).equals(true);
+        final logPlot = dd.document.cells
+            .whereType<MathCell>()
+            .map((c) => c.value)
+            .whereType<PlotValue>()
+            .first;
+        final logScene = buildPlotScene2D(logPlot);
+        check(
+          (logScene.yAxis.min ?? 0) < 0,
+          because: 'Log-Density view must expose negative Y-axis range',
+        ).isTrue;
+
+        // Exponential (index 3) exposes analytic PDF, CDF, Survival, and Quantile
+        check(
+          dd.handle({
+            'id': reqId++,
+            'type': 'updateControl',
+            'uid': famUid,
+            'key': 'fam',
+            'value': 3,
+          })['ok'],
+        ).equals(true);
+        check(findInterp(dd.document, "'DirichletDistribution', try(pdf(d"))
+            .isA<ExprValue>();
+        check(findInterp(dd.document, 'try(cdf(d, if(isDiscrete, k, x))'))
+            .isA<ExprValue>();
+        check(findInterp(dd.document, 'try(survival(d, if(isDiscrete, k, x))'))
+            .isA<ExprValue>();
+        check(findInterp(dd.document, 'try(quantile(d, p)')).isA<ExprValue>();
+
+        // Degenerate (index 15, k = 0) uses discrete point-mass hazard h(0) = 1.0
+        // and consistent 'Probability Mass' y-axis labels across plots
+        check(
+          dd.handle({
+            'id': reqId++,
+            'type': 'updateControl',
+            'uid': famUid,
+            'key': 'fam',
+            'value': 15,
+          })['ok'],
+        ).equals(true);
+        check(
+          findInterp(
+            dd.document,
+            'pdf(d, xEval) / (pdf(d, xEval) + survival(d, xEval))',
+          ).toCanonicalText(),
+        ).equals('1.0');
+        final degPlots = dd.document.cells
+            .whereType<MathCell>()
+            .map((c) => c.value)
+            .whereType<PlotValue>()
+            .toList();
+        check(degPlots.length).equals(2);
+        for (final p in degPlots) {
+          check(p.yLabel).equals('Probability Mass');
+        }
+
+        // Geometric (index 19, p = 0.5) has constant discrete hazard rate h(k) = p = 0.5
+        check(
+          dd.handle({
+            'id': reqId++,
+            'type': 'updateControl',
+            'uid': famUid,
+            'key': 'fam',
+            'value': 19,
+          })['ok'],
+        ).equals(true);
+        check(
+          findInterp(
+            dd.document,
+            'pdf(d, xEval) / (pdf(d, xEval) + survival(d, xEval))',
+          ).toCanonicalText(),
+        ).equals('0.5');
+
+        // Customizing xEval then switching fam resets xEval cleanly
+        final evalUid = findUid(dd, 'xEval');
+        check(
+          dd.handle({
+            'id': reqId++,
+            'type': 'updateControl',
+            'uid': evalUid,
+            'key': 'xEval',
+            'value': '2.5',
+          })['ok'],
+        ).equals(true);
+        check(dd.document.env.variables['xEval']?.toCanonicalText())
+            .equals('2.5');
+
+        // Sweep every secondary plotView across all 30 distributions
+        for (var i = 0; i < famCtrl.options.length; i++) {
+          final label = famCtrl.labelAt(i);
+          check(
+            dd.handle({
+              'id': reqId++,
+              'type': 'updateControl',
+              'uid': famUid,
+              'key': 'fam',
+              'value': i,
+            })['ok'],
+          ).equals(true);
+          if (i == 26) {
+            // Multivariate Student renders a 2D scatter plot of draws
+            check(
+              dd.document.cells.whereType<MathCell>().any(
+                (c) =>
+                    c.value is PlotValue &&
+                    (c.value! as PlotValue).plotKind == PlotKind.scatter2d,
+              ),
+              because: 'Multivariate Student should scatter-plot sample draws',
+            ).isTrue;
+          }
+          if (i == 27) {
+            // Dirichlet exposes closed-form 3-simplex symbolic PDF
+            check(findInterp(dd.document, "'DirichletDistribution', try(pdf(d"))
+                .isA<ExprValue>();
+          }
+          if (i == 29) {
+            // Wishart exposes 2x2 variance matrix
+            check(findInterp(dd.document, 'cov(d), variance(d)'))
+                .isA<MatrixValue>();
+          }
+          final pvCell = dd.document.cellByUid(plotViewDistUid)! as MathCell;
+          final pvVal = pvCell.value;
+          final pvCtrl = switch (pvVal) {
+            SelectValue() when pvVal.key == 'plotView' => pvVal,
+            ControlGroupValue(:final controls) =>
+              controls
+                  .whereType<SelectValue>()
+                  .where((c) => c.key == 'plotView')
+                  .firstOrNull,
+            _ => null,
+          };
+          if (pvCtrl == null) continue;
+          for (var viewIdx = 1; viewIdx < pvCtrl.options.length; viewIdx++) {
+            final viewLabel = pvCtrl.labelAt(viewIdx);
+            check(
+              dd.handle({
+                'id': reqId++,
+                'type': 'updateControl',
+                'uid': plotViewDistUid,
+                'key': 'plotView',
+                'value': viewIdx,
+              })['ok'],
+            ).equals(true);
+            for (final cell in dd.document.cells.whereType<MathCell>()) {
+              check(
+                cell.value is ErrorValue,
+                because: 'distributions [$label / $viewLabel]: ${cell.value}',
+              ).isFalse;
+              if (cell.value case final PlotValue plot) {
+                _verifyPlotClean(plot, 'distributions [$label / $viewLabel]');
+              }
+            }
+          }
+        }
+        final evalCell = dd.document.cellByUid(evalUid)! as MathCell;
+        check(evalCell.controlValues.containsKey('xEval')).isFalse;
       },
     );
 
@@ -1074,6 +1497,9 @@ diff(sin(x), x)
         r'\frac{dy}{dt}',
         r'\frac{d^2 f}{dx^2} > 0',
         r'\frac{d^2 y}{dt^2} + \omega^2 y = 0',
+        r'\nabla f',
+        r'\nabla f = 0',
+        r'\Delta A',
       ];
       for (final snippet in snippets) {
         final parsed = MarkdownParser.parseMathSnippet(snippet);
@@ -1111,6 +1537,14 @@ diff(sin(x), x)
           .isFalse;
       check(MarkdownParser.parseMathSnippet(r'\frac{d + 1}{dx}') is Derivative)
           .isFalse;
+      check(MarkdownRenderer.renderToHtml(r'$\nabla f$', NotebookDocument()))
+          .contains('<mi>∇</mi><mi>f</mi>');
+      check(
+        MarkdownRenderer.renderToHtml(r'$\nabla f = 0$', NotebookDocument()),
+      ).contains('<mrow><mi>∇</mi><mi>f</mi></mrow><mo>=</mo><mn>0</mn>');
+      check(MarkdownRenderer.renderToHtml(r'$\Delta A$', NotebookDocument()))
+          .contains('<mi>Δ</mi><mi>A</mi>');
+      check(MarkdownParser.parseMathSnippet(r'\Delta + 1')).isA<Add>();
     });
 
     test(

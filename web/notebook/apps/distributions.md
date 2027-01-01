@@ -1,23 +1,31 @@
 ---
 title: Probability Distributions Explorer
-description: Interactive explorer for 30 continuous, discrete, and multivariate probability distributions with MLE fitting.
+description: Interactive explorer for 30 continuous, discrete, and multivariate probability distributions with point/quantile evaluation, sampling, and MLE fitting.
 mode: presentation
 width: wide
 ---
 
 # Probability Distributions Explorer
 
-Explore all **30** probability distributions — 16 continuous, 9 discrete, and 5 multivariate (including 2-simplex and 2×2 Wishart) — with per-family dynamic parameters, multi-layer interactive plots, quantile & Mahalanobis calculators, and MLE fitting. Jump to [Explore](#explore) or [Fit (MLE)](#fit-mle).
+Explore all **30** probability distributions — 16 continuous, 9 discrete, and 5 multivariate — with live parameters, interactive plots, analytic forms, point and quantile calculators, random sampling, and MLE fitting.
+
+Quick jump: [Distribution](#distribution) · [Properties](#properties-and-analytic-forms) · [Evaluator](#point-and-quantile-evaluator) · [Sampling & Fit](#sampling-and-mle-fitting)
 
 ```math hide-code pin
 fam := select(
   [
-    'normal', 'beta', 'gamma', 'exponential', 'chi_squared', 'student_t', 'f',
-    'log_normal', 'weibull', 'inverse_gamma', 'cauchy', 'laplace', 'logistic',
-    'pareto', 'uniform_continuous', 'degenerate',
-    'binomial', 'poisson', 'bernoulli', 'geometric', 'negative_binomial',
-    'hypergeometric', 'uniform_discrete', 'categorical', 'rademacher',
-    'multivariate_normal', 'multivariate_student', 'dirichlet', 'multinomial', 'wishart'
+    'NormalDistribution', 'BetaDistribution', 'GammaDistribution',
+    'ExponentialDistribution', 'ChiSquaredDistribution', 'StudentDistribution',
+    'FDistribution', 'LogNormalDistribution', 'WeibullDistribution',
+    'InverseGammaDistribution', 'CauchyDistribution', 'LaplaceDistribution',
+    'LogisticDistribution', 'ParetoDistribution', 'UniformDistribution',
+    'DegenerateDistribution',
+    'BinomialDistribution', 'PoissonDistribution', 'BernoulliDistribution',
+    'GeometricDistribution', 'NegativeBinomialDistribution',
+    'HypergeometricDistribution', 'DiscreteUniformDistribution',
+    'CategoricalDistribution', 'RademacherDistribution',
+    'MultivariateNormalDistribution', 'MultivariateStudentDistribution',
+    'DirichletDistribution', 'MultinomialDistribution', 'WishartDistribution'
   ],
   labels: [
     'Normal (Gaussian)', 'Beta', 'Gamma', 'Exponential', 'Chi-Squared (χ²)',
@@ -42,318 +50,286 @@ fam := select(
 )
 ```
 
-## Explore
+```math hide-code hide-output
+isMulti := fam == 'MultivariateNormalDistribution' or fam == 'MultivariateStudentDistribution' or fam == 'DirichletDistribution' or fam == 'MultinomialDistribution' or fam == 'WishartDistribution';
+isDiscrete := fam == 'BinomialDistribution' or fam == 'PoissonDistribution' or fam == 'BernoulliDistribution' or fam == 'GeometricDistribution' or fam == 'NegativeBinomialDistribution' or fam == 'HypergeometricDistribution' or fam == 'DiscreteUniformDistribution' or fam == 'CategoricalDistribution' or fam == 'RademacherDistribution'
+```
+
+## Distribution
 
 ```math hide-code
 p1 := match(
   fam,
-  'normal', slider(-10..10, default: 0, step: 0.1, label: 'Mean (μ)'),
-  'beta', slider(0.1..10, default: 2, step: 0.1, label: 'Shape (α)'),
-  'gamma', slider(0.1..10, default: 2, step: 0.1, label: 'Shape (k)'),
-  'exponential', slider(0.1..10, default: 1, step: 0.1, label: 'Rate (λ)'),
-  'chi_squared', slider(0.5..30, default: 3, step: 0.5, label: 'Deg. of Freedom (k)'),
-  'student_t', slider(0.5..30, default: 3, step: 0.5, label: 'Deg. of Freedom (ν)'),
-  'f', slider(1..30, default: 5, step: 1, label: 'Numerator DOF (d₁)'),
-  'log_normal', slider(-3..3, default: 0, step: 0.1, label: 'Log Mean (μ)'),
-  'weibull', slider(0.1..10, default: 2, step: 0.1, label: 'Shape (k)'),
-  'inverse_gamma', slider(0.1..10, default: 3, step: 0.1, label: 'Shape (α)'),
-  'cauchy', slider(-10..10, default: 0, step: 0.1, label: 'Location (x₀)'),
-  'laplace', slider(-10..10, default: 0, step: 0.1, label: 'Location (μ)'),
-  'logistic', slider(-10..10, default: 0, step: 0.1, label: 'Location (μ)'),
-  'pareto', slider(0.5..10, default: 3, step: 0.1, label: 'Shape (α)'),
-  'uniform_continuous', slider(-10..10, default: -2, step: 0.1, label: 'Min (a)'),
-  'degenerate', slider(-10..10, default: 0, step: 0.1, label: 'Location (k)'),
-  'binomial', slider(1..50, default: 10, step: 1, label: 'Trials (n)'),
-  'poisson', slider(0.2..30, default: 4, step: 0.2, label: 'Event Rate (λ)'),
-  'bernoulli', slider(0.05..0.95, default: 0.5, step: 0.05, label: 'Success Prob. (p)'),
-  'geometric', slider(0.05..0.95, default: 0.5, step: 0.05, label: 'Success Prob. (p)'),
-  'negative_binomial', slider(0.5..20, default: 5, step: 0.5, label: 'Failures Limit (r)'),
-  'hypergeometric', slider(10..100, default: 50, step: 1, label: 'Population (N)'),
-  'uniform_discrete', slider(-20..20, default: 1, step: 1, label: 'Min (a)'),
-  'categorical', slider(0.1..5, default: 1, step: 0.1, label: 'Weight k = 0'),
-  'rademacher', 0,
-  'multivariate_normal', slider(0.2..4, default: 1, step: 0.1, label: 'Std Dev (σ₁)'),
-  'multivariate_student', slider(0.2..4, default: 1, step: 0.1, label: 'Scale (σ₁)'),
-  'dirichlet', slider(0.5..10, default: 2, step: 0.1, label: 'Concentration (α₁)'),
-  'multinomial', slider(2..30, default: 10, step: 1, label: 'Trials (n)'),
-  'wishart', slider(0.2..4, default: 1, step: 0.1, label: 'Scale (V₁₁)'),
+  'NormalDistribution', slider(-10..10, default: 0, step: 0.1, label: 'Mean (μ)'),
+  'BetaDistribution', slider(0.1..10, default: 2, step: 0.1, label: 'Shape (α)'),
+  'GammaDistribution', slider(0.1..10, default: 2, step: 0.1, label: 'Shape (k)'),
+  'ExponentialDistribution', slider(0.1..10, default: 1, step: 0.1, label: 'Rate (λ)'),
+  'ChiSquaredDistribution', slider(0.5..30, default: 3, step: 0.5, label: 'Degrees of freedom (k)'),
+  'StudentDistribution', slider(0.5..30, default: 3, step: 0.5, label: 'Degrees of freedom (ν)'),
+  'FDistribution', slider(1..30, default: 5, step: 1, label: 'Numerator df (d₁)'),
+  'LogNormalDistribution', slider(-3..3, default: 0, step: 0.1, label: 'Log mean (μ)'),
+  'WeibullDistribution', slider(0.1..10, default: 2, step: 0.1, label: 'Shape (k)'),
+  'InverseGammaDistribution', slider(0.1..10, default: 3, step: 0.1, label: 'Shape (α)'),
+  'CauchyDistribution', slider(-10..10, default: 0, step: 0.1, label: 'Location (x₀)'),
+  'LaplaceDistribution', slider(-10..10, default: 0, step: 0.1, label: 'Location (μ)'),
+  'LogisticDistribution', slider(-10..10, default: 0, step: 0.1, label: 'Location (μ)'),
+  'ParetoDistribution', slider(0.5..10, default: 3, step: 0.1, label: 'Shape (α)'),
+  'UniformDistribution', slider(-10..10, default: -2, step: 0.1, label: 'Min (a)'),
+  'DegenerateDistribution', slider(-10..10, default: 0, step: 0.1, label: 'Location (k)'),
+  'BinomialDistribution', slider(1..50, default: 10, step: 1, label: 'Trials (n)'),
+  'PoissonDistribution', slider(0.2..30, default: 4, step: 0.2, label: 'Rate (λ)'),
+  'BernoulliDistribution', slider(0.05..0.95, default: 0.5, step: 0.05, label: 'Probability (p)'),
+  'GeometricDistribution', slider(0.05..0.95, default: 0.5, step: 0.05, label: 'Probability (p)'),
+  'NegativeBinomialDistribution', slider(0.5..20, default: 5, step: 0.5, label: 'Failures (r)'),
+  'HypergeometricDistribution', slider(10..100, default: 50, step: 1, label: 'Population (N)'),
+  'DiscreteUniformDistribution', slider(-20..20, default: 1, step: 1, label: 'Min (a)'),
+  'CategoricalDistribution', slider(0.1..5, default: 1, step: 0.1, label: 'Weight k = 0'),
+  'MultivariateNormalDistribution', slider(0.2..4, default: 1, step: 0.1, label: 'Std dev (σ₁)'),
+  'MultivariateStudentDistribution', slider(0.2..4, default: 1, step: 0.1, label: 'Scale (σ₁)'),
+  'DirichletDistribution', slider(0.5..10, default: 2, step: 0.1, label: 'Concentration (α₁)'),
+  'MultinomialDistribution', slider(2..30, default: 10, step: 1, label: 'Trials (n)'),
+  'WishartDistribution', slider(0.2..4, default: 1, step: 0.1, label: 'Scale (V₁₁)'),
   0
 );
 p2 := match(
   fam,
-  'normal', slider(0.1..10, default: 1, step: 0.1, label: 'Std Dev (σ)'),
-  'beta', slider(0.1..10, default: 5, step: 0.1, label: 'Shape (β)'),
-  'gamma', slider(0.1..10, default: 2, step: 0.1, label: 'Scale (θ)'),
-  'f', slider(1..30, default: 5, step: 1, label: 'Denominator DOF (d₂)'),
-  'log_normal', slider(0.1..2.5, default: 0.5, step: 0.1, label: 'Log Std Dev (σ)'),
-  'weibull', slider(0.1..10, default: 1.5, step: 0.1, label: 'Scale (λ)'),
-  'inverse_gamma', slider(0.1..10, default: 2, step: 0.1, label: 'Scale (β)'),
-  'cauchy', slider(0.1..10, default: 1, step: 0.1, label: 'Scale (γ)'),
-  'laplace', slider(0.1..10, default: 1, step: 0.1, label: 'Scale (b)'),
-  'logistic', slider(0.1..10, default: 1, step: 0.1, label: 'Scale (s)'),
-  'pareto', slider(0.5..5, default: 1, step: 0.1, label: 'Scale (x₀)'),
-  'uniform_continuous', slider(-9..15, default: 2, step: 0.1, label: 'Max (b)'),
-  'binomial', slider(0.05..0.95, default: 0.5, step: 0.05, label: 'Success Prob. (p)'),
-  'negative_binomial', slider(0.05..0.95, default: 0.5, step: 0.05, label: 'Success Prob. (p)'),
-  'hypergeometric', slider(1..100, default: 20, step: 1, label: 'Success States (K)'),
-  'uniform_discrete', slider(-19..40, default: 6, step: 1, label: 'Max (b)'),
-  'categorical', slider(0.1..5, default: 2, step: 0.1, label: 'Weight k = 1'),
-  'multivariate_normal', slider(0.2..4, default: 1, step: 0.1, label: 'Std Dev (σ₂)'),
-  'multivariate_student', slider(0.2..4, default: 1, step: 0.1, label: 'Scale (σ₂)'),
-  'dirichlet', slider(0.5..10, default: 3, step: 0.1, label: 'Concentration (α₂)'),
-  'multinomial', slider(0.05..0.85, default: 0.35, step: 0.05, label: 'Prob. (p₁)'),
-  'wishart', slider(0.2..4, default: 1, step: 0.1, label: 'Scale (V₂₂)'),
+  'NormalDistribution', slider(0.1..10, default: 1, step: 0.1, label: 'Std dev (σ)'),
+  'BetaDistribution', slider(0.1..10, default: 5, step: 0.1, label: 'Shape (β)'),
+  'GammaDistribution', slider(0.1..10, default: 2, step: 0.1, label: 'Scale (θ)'),
+  'FDistribution', slider(1..30, default: 5, step: 1, label: 'Denominator df (d₂)'),
+  'LogNormalDistribution', slider(0.1..2.5, default: 0.5, step: 0.1, label: 'Log std dev (σ)'),
+  'WeibullDistribution', slider(0.1..10, default: 1.5, step: 0.1, label: 'Scale (λ)'),
+  'InverseGammaDistribution', slider(0.1..10, default: 2, step: 0.1, label: 'Scale (β)'),
+  'CauchyDistribution', slider(0.1..10, default: 1, step: 0.1, label: 'Scale (γ)'),
+  'LaplaceDistribution', slider(0.1..10, default: 1, step: 0.1, label: 'Scale (b)'),
+  'LogisticDistribution', slider(0.1..10, default: 1, step: 0.1, label: 'Scale (s)'),
+  'ParetoDistribution', slider(0.5..5, default: 1, step: 0.1, label: 'Scale (x₀)'),
+  'UniformDistribution', slider(-9..15, default: 2, step: 0.1, label: 'Max (b)'),
+  'BinomialDistribution', slider(0.05..0.95, default: 0.5, step: 0.05, label: 'Probability (p)'),
+  'NegativeBinomialDistribution', slider(0.05..0.95, default: 0.5, step: 0.05, label: 'Probability (p)'),
+  'HypergeometricDistribution', slider(1..100, default: 20, step: 1, label: 'Successes (K)'),
+  'DiscreteUniformDistribution', slider(-19..40, default: 6, step: 1, label: 'Max (b)'),
+  'CategoricalDistribution', slider(0.1..5, default: 2, step: 0.1, label: 'Weight k = 1'),
+  'MultivariateNormalDistribution', slider(0.2..4, default: 1, step: 0.1, label: 'Std dev (σ₂)'),
+  'MultivariateStudentDistribution', slider(0.2..4, default: 1, step: 0.1, label: 'Scale (σ₂)'),
+  'DirichletDistribution', slider(0.5..10, default: 3, step: 0.1, label: 'Concentration (α₂)'),
+  'MultinomialDistribution', slider(0.05..0.85, default: 0.35, step: 0.05, label: 'Probability (p₁)'),
+  'WishartDistribution', slider(0.2..4, default: 1, step: 0.1, label: 'Scale (V₂₂)'),
   0
 );
 p3 := match(
   fam,
-  'hypergeometric', slider(1..100, default: 10, step: 1, label: 'Draws (n)'),
-  'categorical', slider(0.1..5, default: 3, step: 0.1, label: 'Weight k = 2'),
-  'multivariate_normal', slider(-0.9..0.9, default: 0.5, step: 0.05, label: 'Correlation (ρ)'),
-  'multivariate_student', slider(-0.9..0.9, default: 0.5, step: 0.05, label: 'Correlation (ρ)'),
-  'dirichlet', slider(0.5..10, default: 5, step: 0.1, label: 'Concentration (α₃)'),
-  'multinomial', slider(0.05..0.85, default: 0.35, step: 0.05, label: 'Prob. (p₂)'),
-  'wishart', slider(-0.85..0.85, default: 0.3, step: 0.05, label: 'Correlation (ρ)'),
+  'HypergeometricDistribution', slider(1..100, default: 10, step: 1, label: 'Draws (n)'),
+  'CategoricalDistribution', slider(0.1..5, default: 3, step: 0.1, label: 'Weight k = 2'),
+  'MultivariateNormalDistribution', slider(-0.9..0.9, default: 0.5, step: 0.05, label: 'Correlation (ρ)'),
+  'MultivariateStudentDistribution', slider(-0.9..0.9, default: 0.5, step: 0.05, label: 'Correlation (ρ)'),
+  'DirichletDistribution', slider(0.5..10, default: 5, step: 0.1, label: 'Concentration (α₃)'),
+  'MultinomialDistribution', slider(0.05..0.85, default: 0.35, step: 0.05, label: 'Probability (p₂)'),
+  'WishartDistribution', slider(-0.85..0.85, default: 0.3, step: 0.05, label: 'Correlation (ρ)'),
   0
 );
 p4 := match(
   fam,
-  'categorical', slider(0.1..5, default: 1.5, step: 0.1, label: 'Weight k = 3'),
-  'multivariate_normal', slider(-4..4, default: 0, step: 0.2, label: 'Mean (μ₁)'),
-  'multivariate_student', slider(1..30, default: 5, step: 0.5, label: 'Deg. of Freedom (ν)'),
-  'wishart', slider(3..20, default: 6, step: 0.5, label: 'Deg. of Freedom (ν)'),
+  'CategoricalDistribution', slider(0.1..5, default: 1.5, step: 0.1, label: 'Weight k = 3'),
+  'MultivariateNormalDistribution', slider(-4..4, default: 0, step: 0.2, label: 'Mean (μ₁)'),
+  'MultivariateStudentDistribution', slider(1..30, default: 5, step: 0.5, label: 'Degrees of freedom (ν)'),
+  'WishartDistribution', slider(3..20, default: 6, step: 0.5, label: 'Degrees of freedom (ν)'),
   0
 );
-if(fam == 'rademacher', 'No parameters — symmetric on {-1, 1}', 0)
+plotView := if(
+  isMulti,
+  select(['heatmap', 'surface'], labels: ['2D Heatmap', '3D Surface'], style: 'segmented', default: 0, label: 'View'),
+  if(
+    fam == 'DegenerateDistribution',
+    0,
+    if(
+      isDiscrete,
+      select(['profile', 'logpdf'], labels: ['PMF & CDF', 'Log-PMF'], style: 'segmented', default: 0, label: 'View'),
+      select(['profile', 'hazard', 'logpdf'], labels: ['PDF & CDF', 'Hazard', 'Log-Density'], style: 'segmented', default: 0, label: 'View')
+    )
+  )
+)
+```
+
+```math hide-code hide-output
+catSum := max(0.4, p1 + p2 + p3 + p4);
+mScale := if(p2 + p3 > 0.95, 0.95 / (p2 + p3), 1);
+mp1 := p2 * mScale;
+mp2 := p3 * mScale;
+hypN := max(2, round(p1));
+duLo := round(p1);
+cov12 := p3 * p1 * p2;
+wish12 := p3 * sqrt(p1 * p2);
+d := match(
+  fam,
+  'NormalDistribution', NormalDistribution(p1, p2),
+  'BetaDistribution', BetaDistribution(p1, p2),
+  'GammaDistribution', GammaDistribution(p1, p2),
+  'ExponentialDistribution', ExponentialDistribution(p1),
+  'ChiSquaredDistribution', ChiSquaredDistribution(p1),
+  'StudentDistribution', StudentDistribution(p1),
+  'FDistribution', FDistribution(p1, p2),
+  'LogNormalDistribution', LogNormalDistribution(p1, p2),
+  'WeibullDistribution', WeibullDistribution(p1, p2),
+  'InverseGammaDistribution', InverseGammaDistribution(p1, p2),
+  'CauchyDistribution', CauchyDistribution(p1, p2),
+  'LaplaceDistribution', LaplaceDistribution(p1, p2),
+  'LogisticDistribution', LogisticDistribution(p1, p2),
+  'ParetoDistribution', ParetoDistribution(p1, p2),
+  'UniformDistribution', UniformDistribution(p1, max(p1 + 0.5, p2)),
+  'DegenerateDistribution', DegenerateDistribution(p1),
+  'BinomialDistribution', BinomialDistribution(max(1, round(p1)), p2),
+  'PoissonDistribution', PoissonDistribution(p1),
+  'BernoulliDistribution', BernoulliDistribution(p1),
+  'GeometricDistribution', GeometricDistribution(p1),
+  'NegativeBinomialDistribution', NegativeBinomialDistribution(p1, p2),
+  'HypergeometricDistribution', HypergeometricDistribution(hypN, min(max(1, round(p2)), hypN), min(max(1, round(p3)), hypN)),
+  'DiscreteUniformDistribution', DiscreteUniformDistribution(duLo, max(duLo, round(p2))),
+  'CategoricalDistribution', CategoricalDistribution([p1 / catSum, p2 / catSum, p3 / catSum, p4 / catSum]),
+  'RademacherDistribution', RademacherDistribution(),
+  'MultivariateNormalDistribution', MultivariateNormalDistribution([p4, 0], [[p1^2, cov12], [cov12, p2^2]]),
+  'MultivariateStudentDistribution', MultivariateStudentDistribution([0, 0], [[p1^2, cov12], [cov12, p2^2]], p4),
+  'DirichletDistribution', DirichletDistribution([p1, p2, p3]),
+  'MultinomialDistribution', MultinomialDistribution(max(2, round(p1)), [mp1, mp2, max(0.02, 1 - mp1 - mp2)]),
+  'WishartDistribution', WishartDistribution([[p1, wish12], [wish12, p2]], p4),
+  NormalDistribution(0, 1)
+)
 ```
 
 ```math hide-code
-pProb := slider(0.05..0.95, default: 0.5, step: 0.05, label: 'Quantile prob. p');
+if(
+  isMulti,
+  if(
+    plotView == 'surface',
+    plot3d(d, grid: 28, title: '3D Joint Density Surface', height: 410),
+    heatmap(d, grid: 28, title: '2D Density Heatmap / Simplex Projection', height: 410)
+  ),
+  match(
+    plotView,
+    'hazard', plot(
+      [
+        layer(d, curve: 'hazard', label: 'Hazard h(x)', color: '#ec4899'),
+        vline(try(mean(d), '—'), label: 'Mean', color: '#ef4444')
+      ],
+      title: 'Hazard Rate h(x) = f(x) / S(x)',
+      ylabel: 'Hazard Rate',
+      height: 410
+    ),
+    'logpdf', plot(
+      [
+        layer(d, curve: 'logpdf', label: if(isDiscrete, 'Log-PMF', 'Log-Density'), color: '#64748b'),
+        vline(try(mean(d), '—'), label: 'Mean', color: '#ef4444')
+      ],
+      title: if(isDiscrete, 'Log-Probability Mass ln(P(X = k))', 'Log-Density ln(f(x))'),
+      ylabel: if(isDiscrete, 'ln P(X = k)', 'ln f(x)'),
+      height: 410
+    ),
+    plot(
+      [
+        layer(d, label: if(isDiscrete or fam == 'DegenerateDistribution', 'PMF', 'PDF'), fill: true, color: '#3b82f6'),
+        layer(d, curve: 'cdf', label: 'CDF', axis: 'right', dashed: true, color: '#10b981'),
+        layer(d, curve: 'survival', label: 'Survival', axis: 'right', dashed: true, visible: false, color: '#f59e0b'),
+        vline(try(mean(d), '—'), label: 'Mean', color: '#ef4444')
+      ],
+      title: 'Distribution Profile (Click Legend to Toggle Layers)',
+      ylabel: if(isDiscrete or fam == 'DegenerateDistribution', 'Probability Mass', 'Density'),
+      y2label: 'Cumulative / Survival',
+      height: 410
+    )
+  )
+)
+```
+
+## Properties and Analytic Forms
+
+| Property | Value |
+| --- | --- |
+| Distribution | {{d}} |
+| Support | {{support(d)}} |
+| Mean | {{try(mean(d), '—')}} |
+| Median | {{try(median(d), '—')}} |
+| Mode | {{try(mode(d), '—')}} |
+| Variance / Covariance | {{try(if(isMulti and fam != 'WishartDistribution', cov(d), variance(d)), '—')}} |
+| Std Deviation | {{try(std(d), '—')}} |
+| Skewness | {{try(skewness(d), '—')}} |
+| Excess Kurtosis | {{try(kurtosis(d), '—')}} |
+
+| Analytic Form | Expression |
+| --- | --- |
+| Density / Mass $f(x)$ | {{match(fam, 'DirichletDistribution', try(pdf(d, [x, y, z]), '—'), 'MultivariateNormalDistribution', try(pdf(d, [x, y]), '—'), 'MultivariateStudentDistribution', try(pdf(d, [x, y]), '—'), if(isMulti, '—', try(pdf(d, if(isDiscrete, k, x)), '—')))}} |
+| Cumulative $F(x)$ | {{if(isMulti, '—', try(cdf(d, if(isDiscrete, k, x)), '—'))}} |
+| Survival $S(x)$ | {{if(isMulti, '—', try(survival(d, if(isDiscrete, k, x)), '—'))}} |
+| Quantile $Q(p)$ | {{if(isMulti, '—', try(quantile(d, p), '—'))}} |
+
+## Point and Quantile Evaluator
+
+```math hide-code
+xEval := input(
+  match(
+    fam,
+    'BetaDistribution', 0.5,
+    'GammaDistribution', 2,
+    'ChiSquaredDistribution', 3,
+    'FDistribution', 2,
+    'ParetoDistribution', 2,
+    'UniformDistribution', 0,
+    'DegenerateDistribution', 0,
+    'BernoulliDistribution', 0,
+    'BinomialDistribution', 5,
+    'PoissonDistribution', 4,
+    'NegativeBinomialDistribution', 5,
+    'HypergeometricDistribution', 4,
+    'DiscreteUniformDistribution', 3,
+    'RademacherDistribution', -1,
+    'MultivariateNormalDistribution', [1, 1],
+    'MultivariateStudentDistribution', [1, 1],
+    'DirichletDistribution', [0.3, 0.3, 0.4],
+    'MultinomialDistribution', [3, 3, 4],
+    'WishartDistribution', [[6, 1.8], [1.8, 6]],
+    1
+  ),
+  label: if(isMulti, 'Probe point x', 'Point x')
+);
+pProb := if(isMulti, 0.95, slider(0.01..0.99, default: 0.95, step: 0.01, label: 'Probability p'))
+```
+
+| Point Quantity (at $x$ = {{xEval}}) | Exact | Numeric |
+| --- | --- | --- |
+| Density / Mass $f(x)$ | {{try(pdf(d, xEval), '—')}} | {{try(approx(pdf(d, xEval)), '—')}} |
+| Log-Density $\ln(f(x))$ | {{try(logpdf(d, xEval), '—')}} | {{try(approx(logpdf(d, xEval)), '—')}} |
+| Cumulative $F(x) = P(X \le x)$ | {{if(isMulti, '—', try(cdf(d, xEval), '—'))}} | {{if(isMulti, '—', try(approx(cdf(d, xEval)), '—'))}} |
+| Survival $S(x) = P(X > x)$ | {{if(isMulti, '—', try(survival(d, xEval), '—'))}} | {{if(isMulti, '—', try(approx(survival(d, xEval)), '—'))}} |
+| Hazard Rate $h(x)$ | {{if(isMulti, '—', if(isDiscrete or fam == 'DegenerateDistribution', try(if(pdf(d, xEval) + survival(d, xEval) > 0, pdf(d, xEval) / (pdf(d, xEval) + survival(d, xEval)), '—'), '—'), try(if(survival(d, xEval) > 0, pdf(d, xEval) / survival(d, xEval), '—'), '—')))}} | {{if(isMulti, '—', if(isDiscrete or fam == 'DegenerateDistribution', try(if(pdf(d, xEval) + survival(d, xEval) > 0, approx(pdf(d, xEval) / (pdf(d, xEval) + survival(d, xEval))), '—'), '—'), try(if(survival(d, xEval) > 0, approx(pdf(d, xEval) / survival(d, xEval)), '—'), '—')))}} |
+| Mahalanobis Distance | {{if(fam == 'MultivariateNormalDistribution' or fam == 'MultivariateStudentDistribution', try(mahalanobis(d, xEval), '—'), '—')}} | {{if(fam == 'MultivariateNormalDistribution' or fam == 'MultivariateStudentDistribution', try(approx(mahalanobis(d, xEval)), '—'), '—')}} |
+
+| Tail / Quantile (at $p$ = {{pProb}}) | Value |
+| --- | --- |
+| Quantile $Q(p)$ | {{if(isMulti, '—', try(quantile(d, pProb), '—'))}} |
+| Upper Quantile $Q(1 - p)$ | {{if(isMulti, '—', try(invsurvival(d, pProb), '—'))}} |
+| Central Interval $[Q(\frac{1-p}{2}), Q(\frac{1+p}{2})]$ | {{if(isMulti, '—', try(quantile(d, (1 - pProb) / 2)..quantile(d, (1 + pProb) / 2), '—'))}} |
+| Odds $p / (1 - p)$ | {{if(isMulti, '—', pProb / (1 - pProb))}} |
+
+## Sampling and MLE Fitting
+
+Draw a sample from the selected distribution and recover its parameters via Maximum Likelihood Estimation (MLE) or Method of Moments.
+
+```math hide-code
 nSamples := slider(100..10000, default: 1000, step: 100, label: 'Sample size n');
 seed := slider(1..100, default: 42, step: 1, label: 'Random seed')
 ```
 
 ```math hide-code hide-output
-isMulti := fam == 'multivariate_normal' or fam == 'multivariate_student' or fam == 'dirichlet' or fam == 'multinomial' or fam == 'wishart';
-isDiscrete := fam == 'binomial' or fam == 'poisson' or fam == 'bernoulli' or fam == 'geometric' or fam == 'negative_binomial' or fam == 'hypergeometric' or fam == 'uniform_discrete' or fam == 'categorical' or fam == 'rademacher';
-catSum := max(0.4, p1 + p2 + p3 + p4);
-mSum := p2 + p3;
-mScale := if(mSum > 0.95, 0.95 / mSum, 1);
-mp1 := p2 * mScale;
-mp2 := p3 * mScale;
-mp3 := max(0.02, 1 - mp1 - mp2);
-hypN := max(2, round(p1));
-hypK := min(max(1, round(p2)), hypN);
-hypDraws := min(max(1, round(p3)), hypN);
-uHi := max(p1 + 0.5, p2);
-duLo := round(p1);
-duHi := max(duLo, round(p2));
-cov12 := p3 * p1 * p2;
-wish12 := p3 * sqrt(p1 * p2);
-d := match(
-  fam,
-  'normal', NormalDistribution(p1, p2),
-  'beta', BetaDistribution(p1, p2),
-  'gamma', GammaDistribution(p1, p2),
-  'exponential', ExponentialDistribution(p1),
-  'chi_squared', ChiSquaredDistribution(p1),
-  'student_t', StudentDistribution(p1),
-  'f', FDistribution(p1, p2),
-  'log_normal', LogNormalDistribution(p1, p2),
-  'weibull', WeibullDistribution(p1, p2),
-  'inverse_gamma', InverseGammaDistribution(p1, p2),
-  'cauchy', CauchyDistribution(p1, p2),
-  'laplace', LaplaceDistribution(p1, p2),
-  'logistic', LogisticDistribution(p1, p2),
-  'pareto', ParetoDistribution(p1, p2),
-  'uniform_continuous', UniformDistribution(p1, uHi),
-  'degenerate', DegenerateDistribution(p1),
-  'binomial', BinomialDistribution(max(1, round(p1)), p2),
-  'poisson', PoissonDistribution(p1),
-  'bernoulli', BernoulliDistribution(p1),
-  'geometric', GeometricDistribution(p1),
-  'negative_binomial', NegativeBinomialDistribution(p1, p2),
-  'hypergeometric', HypergeometricDistribution(hypN, hypK, hypDraws),
-  'uniform_discrete', DiscreteUniformDistribution(duLo, duHi),
-  'categorical', CategoricalDistribution([p1 / catSum, p2 / catSum, p3 / catSum, p4 / catSum]),
-  'rademacher', RademacherDistribution(),
-  'multivariate_normal', MultivariateNormalDistribution([p4, 0], [[p1^2, cov12], [cov12, p2^2]]),
-  'multivariate_student', MultivariateStudentDistribution([0, 0], [[p1^2, cov12], [cov12, p2^2]], p4),
-  'dirichlet', DirichletDistribution([p1, p2, p3]),
-  'multinomial', MultinomialDistribution(max(2, round(p1)), [mp1, mp2, mp3]),
-  'wishart', WishartDistribution([[p1, wish12], [wish12, p2]], p4),
-  NormalDistribution(0, 1)
-);
+canFit := fam != 'HypergeometricDistribution' and fam != 'MultivariateStudentDistribution' and fam != 'MultinomialDistribution' and fam != 'WishartDistribution';
 draws := sample(d, nSamples, seed: seed);
-dSupport := support(d);
-dMean := try(mean(d), '—');
-dMedian := try(median(d), '—');
-dMode := try(mode(d), '—');
-dVar := try(if(isMulti, cov(d), variance(d)), '—');
-dStd := try(std(d), '—');
-dSkew := try(skewness(d), '—');
-dKurt := try(kurtosis(d), '—');
-symPdf := if(isMulti, try(pdf(d, [x, y]), 'Evaluated numerically on domain'), try(pdf(d, if(isDiscrete, k, x)), 'Numeric density'));
-xQ := if(isMulti, '—', try(quantile(d, pProb), '—'));
-xUpper := if(isMulti, '—', try(invsurvival(d, pProb), '—'));
-cdfQ := if(isMulti, '—', try(cdf(d, xQ), '—'));
-survQ := if(isMulti, '—', try(survival(d, xQ), '—'));
-pdfQ := if(isMulti, '—', try(pdf(d, xQ), '—'));
-logPdfQ := if(isMulti, '—', try(logpdf(d, xQ), '—'));
-hazardQ := if(isMulti, '—', try(if(survQ > 0, pdfQ / survQ, '—'), '—'));
-oddsQ := pProb / (1 - pProb);
-mvProbe := match(
-  fam,
-  'multivariate_normal', [p4 + p1, p2],
-  'multivariate_student', [p1, p2],
-  'dirichlet', [0.3, 0.3, 0.4],
-  'multinomial', [floor(max(2, round(p1)) / 3), floor(max(2, round(p1)) / 3), max(2, round(p1)) - 2 * floor(max(2, round(p1)) / 3)],
-  'wishart', [[p1 * p4, wish12 * p4], [wish12 * p4, p2 * p4]],
-  [0, 0]
-);
-mvPdf := if(isMulti, try(pdf(d, mvProbe), '—'), '—');
-mvLogPdf := if(isMulti, try(logpdf(d, mvProbe), '—'), '—');
-mvMahal := if(fam == 'multivariate_normal' or fam == 'multivariate_student', try(mahalanobis(d, mvProbe), '—'), '—');
-empMean := try(mean(draws), '—');
-empMedian := if(isMulti, '—', try(median(draws), '—'));
-empStd := try(std(draws), '—');
-empSkew := if(isMulti, '—', try(skewness(draws), '—'));
-empKurt := if(isMulti, '—', try(kurtosis(draws), '—'));
-empCov := if(isMulti and fam != 'wishart', try(cov(draws), '—'), '—')
-```
-
-```math hide-code
-if(
-  isMulti,
-  heatmap(d, grid: 28, title: '2D Density Heatmap / Simplex Projection', height: 400),
-  plot(
-    [
-      layer(draws, mode: 'histogram', density: true, bins: 24, label: 'Empirical Sample', color: '#94a3b8'),
-      layer(d, label: if(isDiscrete, 'PMF', 'PDF'), fill: true, color: '#3b82f6'),
-      layer(d, curve: 'cdf', label: 'CDF', axis: 'right', dashed: true, color: '#10b981'),
-      layer(d, curve: 'survival', label: 'Survival', axis: 'right', dashed: true, visible: false, color: '#f59e0b'),
-      vline(dMean, label: 'Mean', color: '#ef4444'),
-      markers([[xQ, pdfQ]], label: 'Quantile Q(p)', color: '#8b5cf6')
-    ],
-    title: 'Distribution Profile (Click Legend to Toggle Layers)',
-    ylabel: if(isDiscrete, 'Probability Mass', 'Density'),
-    y2label: 'Cumulative / Survival',
-    height: 410
-  )
-)
-```
-
-```math hide-code
-if(
-  isMulti,
-  plot3d(d, grid: 28, title: '3D Joint Density Surface', height: 380),
-  plot(
-    [
-      layer(d, curve: 'cdf', label: 'CDF F(x)', color: '#10b981', fill: true),
-      layer(d, curve: 'survival', label: 'Survival S(x)', dashed: true, color: '#f59e0b'),
-      vline(xQ, label: 'Q(p)', color: '#8b5cf6'),
-      hline(pProb, label: 'p', color: '#64748b')
-    ],
-    title: 'Cumulative & Survival Functions',
-    ylabel: 'Probability',
-    height: 300
-  )
-)
-```
-
-### Mathematical Properties
-
-| Property | Value |
-| --- | --- |
-| Distribution | {{d}} |
-| Support | {{dSupport}} |
-| Mean | {{dMean}} |
-| Median | {{dMedian}} |
-| Mode | {{dMode}} |
-| Variance / Covariance | {{dVar}} |
-| Std Deviation | {{dStd}} |
-| Skewness | {{dSkew}} |
-| Excess Kurtosis | {{dKurt}} |
-
-Symbolic / Analytic Form: {{symPdf}}
-
-### Quantile, Tail & Point Evaluator
-
-| Quantity | Value |
-| --- | --- |
-| Quantile $Q(p)$ | {{xQ}} |
-| Inverse Survival $S^{-1}(p)$ | {{xUpper}} |
-| Cumulative $F(Q(p))$ | {{cdfQ}} |
-| Survival $S(Q(p))$ | {{survQ}} |
-| Density / Mass $f(Q(p))$ | {{pdfQ}} |
-| Log-Density $\ln f(Q(p))$ | {{logPdfQ}} |
-| Hazard Rate $h(Q(p))$ | {{hazardQ}} |
-| Odds $p / (1 - p)$ | {{oddsQ}} |
-| Multivariate Probe Density | {{mvPdf}} |
-| Multivariate Log-Density | {{mvLogPdf}} |
-| Mahalanobis Distance | {{mvMahal}} |
-
-### Random Sampling & Empirical Summary
-
-| Statistic | Theoretical | Empirical ($n$ = {{nSamples}}, seed {{seed}}) |
-| --- | --- | --- |
-| Mean | {{dMean}} | {{empMean}} |
-| Median | {{dMedian}} | {{empMedian}} |
-| Std Deviation | {{dStd}} | {{empStd}} |
-| Skewness | {{dSkew}} | {{empSkew}} |
-| Excess Kurtosis | {{dKurt}} | {{empKurt}} |
-| Sample Covariance (Multivariate) | {{dVar}} | {{empCov}} |
-
-## Fit (MLE)
-
-Draw a sample from the selected distribution above and recover its parameters via Maximum Likelihood Estimation (MLE) or Method of Moments.
-
-```math hide-code pin
-fitN := slider(100..10000, default: 1000, step: 100, label: 'Sample size');
-fitSeed := slider(1..100, default: 7, step: 1, label: 'Random seed')
-```
-
-```math hide-code hide-output
-fitName := match(
-  fam,
-  'normal', 'NormalDistribution',
-  'beta', 'BetaDistribution',
-  'gamma', 'GammaDistribution',
-  'exponential', 'ExponentialDistribution',
-  'chi_squared', 'ChiSquaredDistribution',
-  'student_t', 'StudentDistribution',
-  'f', 'FDistribution',
-  'log_normal', 'LogNormalDistribution',
-  'weibull', 'WeibullDistribution',
-  'inverse_gamma', 'InverseGammaDistribution',
-  'cauchy', 'CauchyDistribution',
-  'laplace', 'LaplaceDistribution',
-  'logistic', 'LogisticDistribution',
-  'pareto', 'ParetoDistribution',
-  'uniform_continuous', 'UniformDistribution',
-  'degenerate', 'DegenerateDistribution',
-  'binomial', 'BinomialDistribution',
-  'poisson', 'PoissonDistribution',
-  'bernoulli', 'BernoulliDistribution',
-  'geometric', 'GeometricDistribution',
-  'negative_binomial', 'NegativeBinomialDistribution',
-  'uniform_discrete', 'DiscreteUniformDistribution',
-  'categorical', 'CategoricalDistribution',
-  'rademacher', 'RademacherDistribution',
-  'dirichlet', 'DirichletDistribution',
-  'multivariate_normal', 'MultivariateNormalDistribution',
-  ''
-);
-fitSample := sample(d, fitN, seed: fitSeed);
 fitted := if(
-  fitName == '',
+  not canFit,
   'Not supported for this family',
   try(
     match(
       fam,
-      'binomial', fit('BinomialDistribution', fitSample, n: max(1, round(p1))),
-      'negative_binomial', fit('NegativeBinomialDistribution', fitSample, r: p1),
-      fit(fitName, fitSample)
+      'BinomialDistribution', fit('BinomialDistribution', draws, n: max(1, round(p1))),
+      'NegativeBinomialDistribution', fit('NegativeBinomialDistribution', draws, r: p1),
+      fit(fam, draws)
     ),
     '—'
   )
@@ -363,46 +339,54 @@ fitted := if(
 ```math hide-code
 if(
   isMulti,
-  try(
-    heatmap(fitted, grid: 28, title: 'MLE Fit 2D Density Heatmap / Simplex Projection', height: 380),
-    'MLE fitting is not available for this multivariate family.'
+  if(
+    canFit,
+    try(
+      if(
+        plotView == 'surface',
+        plot3d(fitted, grid: 28, title: 'MLE Fit 3D Joint Density Surface', height: 390),
+        heatmap(fitted, grid: 28, title: 'MLE Fit 2D Density Heatmap / Simplex Projection', height: 390)
+      ),
+      'MLE fit could not be plotted for this sample.'
+    ),
+    if(
+      fam == 'MultivariateStudentDistribution',
+      scatter(draws, title: 'Observed 2D Sample Draws (MLE Fit Unavailable)', height: 390),
+      'MLE fitting is not available for this multivariate family.'
+    )
   ),
   try(
     plot(
       [
-        layer(fitSample, mode: 'histogram', density: true, bins: 22, label: 'Observed Sample', color: '#94a3b8'),
+        layer(draws, mode: 'histogram', density: true, bins: 24, label: 'Observed Sample', color: '#94a3b8'),
         layer(fitted, label: 'MLE Fit', fill: true, color: '#3b82f6'),
         layer(d, label: 'True Generator', dashed: true, color: '#10b981')
       ],
-      title: 'MLE Fit vs Observed Sample Density',
-      ylabel: if(isDiscrete, 'Probability Mass', 'Density'),
-      height: 380
+      title: 'Observed Sample vs MLE Fit',
+      ylabel: if(isDiscrete or fam == 'DegenerateDistribution', 'Probability Mass', 'Density'),
+      height: 390
     ),
     plot(
       [
-        layer(fitSample, mode: 'histogram', density: true, bins: 22, label: 'Observed Sample', color: '#94a3b8'),
+        layer(draws, mode: 'histogram', density: true, bins: 24, label: 'Observed Sample', color: '#94a3b8'),
         layer(d, label: 'True Generator', dashed: true, color: '#10b981')
       ],
-      title: 'Observed Sample vs Selected Distribution (MLE Fit Unavailable)',
-      ylabel: if(isDiscrete, 'Probability Mass', 'Density'),
-      height: 380
+      title: 'Observed Sample vs True Distribution (MLE Fit Unavailable)',
+      ylabel: if(isDiscrete or fam == 'DegenerateDistribution', 'Probability Mass', 'Density'),
+      height: 390
     )
   )
 )
 ```
 
-### True vs Fitted Model
-
-| Model | Distribution | Mean | Std Dev |
+| Metric | Theoretical | Sample ($n$ = {{nSamples}}) | Fitted (MLE) |
 | --- | --- | --- | --- |
-| True Generator | {{d}} | {{try(mean(d), '—')}} | {{try(std(d), '—')}} |
-| Fitted (MLE) | {{fitted}} | {{try(mean(fitted), '—')}} | {{try(std(fitted), '—')}} |
-| Sample ($n$ = {{fitN}}) | Empirical | {{try(mean(fitSample), '—')}} | {{try(std(fitSample), '—')}} |
-
-### Fitted Tail & Quantiles
-
-| Quantile | True | Fitted (MLE) |
-| --- | --- | --- |
-| 5th Percentile $Q(0.05)$ | {{try(quantile(d, 0.05), '—')}} | {{try(quantile(fitted, 0.05), '—')}} |
-| Median $Q(0.50)$ | {{try(quantile(d, 0.50), '—')}} | {{try(quantile(fitted, 0.50), '—')}} |
-| 95th Percentile $Q(0.95)$ | {{try(quantile(d, 0.95), '—')}} | {{try(quantile(fitted, 0.95), '—')}} |
+| Distribution | {{d}} | Empirical (seed {{seed}}) | {{fitted}} |
+| Mean | {{try(mean(d), '—')}} | {{try(mean(draws), '—')}} | {{try(mean(fitted), '—')}} |
+| Median | {{try(median(d), '—')}} | {{if(isMulti, '—', try(median(draws), '—'))}} | {{if(isMulti, '—', try(median(fitted), '—'))}} |
+| Std Deviation | {{try(std(d), '—')}} | {{try(std(draws), '—')}} | {{try(std(fitted), '—')}} |
+| Variance / Covariance | {{try(if(isMulti and fam != 'WishartDistribution', cov(d), variance(d)), '—')}} | {{if(isMulti, if(fam == 'WishartDistribution', '—', try(cov(draws), '—')), try(variance(draws), '—'))}} | {{try(if(isMulti, cov(fitted), variance(fitted)), '—')}} |
+| Skewness | {{try(skewness(d), '—')}} | {{if(isMulti, '—', try(skewness(draws), '—'))}} | {{if(isMulti, '—', try(skewness(fitted), '—'))}} |
+| Excess Kurtosis | {{try(kurtosis(d), '—')}} | {{if(isMulti, '—', try(kurtosis(draws), '—'))}} | {{if(isMulti, '—', try(kurtosis(fitted), '—'))}} |
+| 5th Percentile $Q(0.05)$ | {{if(isMulti, '—', try(quantile(d, 0.05), '—'))}} | {{if(isMulti, '—', try(quantile(draws, 0.05), '—'))}} | {{if(isMulti, '—', try(quantile(fitted, 0.05), '—'))}} |
+| 95th Percentile $Q(0.95)$ | {{if(isMulti, '—', try(quantile(d, 0.95), '—'))}} | {{if(isMulti, '—', try(quantile(draws, 0.95), '—'))}} | {{if(isMulti, '—', try(quantile(fitted, 0.95), '—'))}} |

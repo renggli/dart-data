@@ -887,6 +887,12 @@ final class MarkdownParser {
     if (trimmed.startsWith(r'\lim') && _isCommandBoundary(trimmed, 4)) {
       return _parseLatexLimit(trimmed.substring(4));
     }
+    if (trimmed.startsWith(r'\nabla') && _isCommandBoundary(trimmed, 6)) {
+      return _parseLatexPrefixOp('nabla', trimmed.substring(6));
+    }
+    if (trimmed.startsWith(r'\Delta') && _isCommandBoundary(trimmed, 6)) {
+      return _parseLatexPrefixOp('Delta', trimmed.substring(6));
+    }
     return null;
   }
 
@@ -1162,6 +1168,19 @@ final class MarkdownParser {
     return order == 1
         ? 'diff($target, $varName)'
         : 'diff($target, $varName, $order)';
+  }
+
+  static Expr? _parseLatexPrefixOp(String opName, String rest) {
+    final bodyText = rest.trim();
+    if (bodyText.isEmpty) return null;
+    if (!_isAsciiLetter(bodyText.codeUnitAt(0)) && bodyText[0] != r'\') {
+      return null;
+    }
+    final body = parseMathSnippet(bodyText);
+    if (body is Variable || body is Call) {
+      return Mul.raw([Variable(opName), body!]);
+    }
+    return null;
   }
 
   static bool _isAsciiLetter(int cu) =>

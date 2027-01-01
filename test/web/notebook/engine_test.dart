@@ -58,6 +58,66 @@ void main() {
       check(eval.evaluate('product(k, k, 1..4)').value)
           .equals(ExprValue(IntegerNumber.of(24)));
     });
+
+    test(
+      'resolves dynamic symbol lists from freevars() and bound variables',
+      () {
+        final eval = NotebookEvaluator();
+        eval.evaluate('f := x^3 - 3*x*y^2');
+        eval.evaluate('vs := freevars(f)');
+        check(eval.evaluate('gradient(f, freevars(f))').value.toCanonicalText())
+            .equals('[3 * x ^ 2 - 3 * y ^ 2, -6 * x * y]');
+        check(eval.evaluate('gradient(f, vs)').value.toCanonicalText())
+            .equals('[3 * x ^ 2 - 3 * y ^ 2, -6 * x * y]');
+        check(eval.evaluate('hessian(f, vs)').value.toCanonicalText())
+            .equals('[[6 * x, -6 * y], [-6 * y, -6 * x]]');
+        check(eval.evaluate('laplacian(f, vs)').value.toCanonicalText())
+            .equals('0');
+        check(eval.evaluate('mintegrate(x * y, vs)').value.toCanonicalText())
+            .equals('1/4 * x ^ 2 * y ^ 2');
+        check(
+          eval
+              .evaluate('solvesystem(gradient(x^2 + y^2, vs), vs)')
+              .value
+              .toCanonicalText(),
+        ).equals('[[x == 0, y == 0]]');
+
+        // Bound session variables matching freevars() names stay scoped as
+        // free variables in direct CallNode symbol lists (e.g. freevars(f)).
+        eval.evaluate('x := 10');
+        eval.evaluate('y := 20');
+        check(eval.evaluate('gradient(f, freevars(f))').value.toCanonicalText())
+            .equals('[3 * x ^ 2 - 3 * y ^ 2, -6 * x * y]');
+        check(
+          eval
+              .evaluate('gradient(x^3 - 3*x*y^2, freevars(f))')
+              .value
+              .toCanonicalText(),
+        ).equals('[3 * x ^ 2 - 3 * y ^ 2, -6 * x * y]');
+        check(
+          eval
+              .evaluate('hessian(x^3 - 3*x*y^2, freevars(f))')
+              .value
+              .toCanonicalText(),
+        ).equals('[[6 * x, -6 * y], [-6 * y, -6 * x]]');
+        check(
+          eval
+              .evaluate('solvesystem(gradient(f, freevars(f)), freevars(f))')
+              .value
+              .toCanonicalText(),
+        ).equals('[[x == 0, y == 0]]');
+        check(eval.evaluate('gradient(x^2, x)').value.toCanonicalText())
+            .equals('[2 * x]');
+        check(eval.evaluate("gradient(x^2, 'x')").value.toCanonicalText())
+            .equals('[2 * x]');
+        check(
+          eval
+              .evaluate("gradient(x^2 + y^2, [if(true, 'x', 'z'), 'y'])")
+              .value
+              .toCanonicalText(),
+        ).equals('[2 * x, 2 * y]');
+      },
+    );
   });
 
   group('NotebookEvaluator plotting & numeric', () {
