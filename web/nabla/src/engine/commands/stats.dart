@@ -261,13 +261,7 @@ final List<Command> statsCommands = [
         y,
         intercept: args.boolean('intercept'),
       );
-      return VectorValue(
-        Vector<Expr>.generate(
-          fit.coefficients.length,
-          (i) => RealNumber.fromDouble(fit.coefficients[i]),
-          type: exprDataType,
-        ),
-      );
+      return VectorValue(doubleVectorToExpr(fit.coefficients));
     },
   ),
   Command(
@@ -526,7 +520,7 @@ CalcValue _evalHigherMoment(
   final raw = args.raw('data')! as CalcValue;
   if (raw is DistributionValue) return onDist(raw, ctx);
   final val = onSample(valueToDoubleList(raw), args.boolean('population'));
-  return ExprValue(val.isNaN ? Constant.undefined : RealNumber.fromDouble(val));
+  return ExprValue(RealNumber.fromDouble(val));
 }
 
 List<List<double>>? _tryExtractMultivariateSample(CalcValue val) {

@@ -261,9 +261,9 @@ final List<Command> linearCommands = [
     run: (args, _) {
       final s = exprMatrixToDouble(args.matrix('matrix')).svd();
       return ListValue([
-        MatrixValue(_fromDoubleMatrix(s.u)),
-        VectorValue(_fromDoubleVector(s.s)),
-        MatrixValue(_fromDoubleMatrix(s.vt)),
+        MatrixValue(doubleMatrixToExpr(s.u)),
+        VectorValue(doubleVectorToExpr(s.s)),
+        MatrixValue(doubleMatrixToExpr(s.vt)),
       ]);
     },
   ),
@@ -276,8 +276,8 @@ final List<Command> linearCommands = [
     run: (args, _) {
       final q = exprMatrixToDouble(args.matrix('matrix')).qr;
       return ListValue([
-        MatrixValue(_fromDoubleMatrix(q.q)),
-        MatrixValue(_fromDoubleMatrix(q.r)),
+        MatrixValue(doubleMatrixToExpr(q.q)),
+        MatrixValue(doubleMatrixToExpr(q.r)),
       ]);
     },
   ),
@@ -295,9 +295,9 @@ final List<Command> linearCommands = [
         p.setUnchecked(i, lu.pivot[i], 1.0);
       }
       return ListValue([
-        MatrixValue(_fromDoubleMatrix(lu.l)),
-        MatrixValue(_fromDoubleMatrix(lu.u)),
-        MatrixValue(_fromDoubleMatrix(p)),
+        MatrixValue(doubleMatrixToExpr(lu.l)),
+        MatrixValue(doubleMatrixToExpr(lu.u)),
+        MatrixValue(doubleMatrixToExpr(p)),
       ]);
     },
   ),
@@ -308,7 +308,7 @@ final List<Command> linearCommands = [
     doc: 'Computes the Cholesky factor L of a symmetric positive-definite matrix.',
     examples: ['cholesky([[4, 2], [2, 3]])'],
     run: (args, _) => MatrixValue(
-      _fromDoubleMatrix(exprMatrixToDouble(args.matrix('matrix')).cholesky.l),
+      doubleMatrixToExpr(exprMatrixToDouble(args.matrix('matrix')).cholesky.l),
     ),
   ),
   Command(
@@ -318,7 +318,7 @@ final List<Command> linearCommands = [
     doc: 'Computes the Moore-Penrose pseudoinverse of a numeric matrix.',
     examples: ['pseudoinverse([[1, 2], [3, 4], [5, 6]])'],
     run: (args, _) => MatrixValue(
-      _fromDoubleMatrix(
+      doubleMatrixToExpr(
         exprMatrixToDouble(args.matrix('matrix')).pseudoinverse(),
       ),
     ),
@@ -342,7 +342,7 @@ final List<Command> linearCommands = [
     doc: 'Computes the matrix exponential exp(A).',
     examples: ['expm([[0, 1], [-1, 0]])'],
     run: (args, _) => MatrixValue(
-      _fromDoubleMatrix(exprMatrixToDouble(args.matrix('matrix')).expm()),
+      doubleMatrixToExpr(exprMatrixToDouble(args.matrix('matrix')).expm()),
     ),
   ),
   Command(
@@ -352,7 +352,7 @@ final List<Command> linearCommands = [
     doc: 'Computes the principal matrix square root.',
     examples: ['sqrtm([[4, 0], [0, 9]])'],
     run: (args, _) => MatrixValue(
-      _fromDoubleMatrix(exprMatrixToDouble(args.matrix('matrix')).sqrtm()),
+      doubleMatrixToExpr(exprMatrixToDouble(args.matrix('matrix')).sqrtm()),
     ),
   ),
   Command(
@@ -362,23 +362,10 @@ final List<Command> linearCommands = [
     doc: 'Computes the principal matrix logarithm.',
     examples: ['logm([[1, 0], [0, e]])'],
     run: (args, _) => MatrixValue(
-      _fromDoubleMatrix(exprMatrixToDouble(args.matrix('matrix')).logm()),
+      doubleMatrixToExpr(exprMatrixToDouble(args.matrix('matrix')).logm()),
     ),
   ),
 ];
-
-Matrix<Expr> _fromDoubleMatrix(Matrix<double> m) => Matrix<Expr>.generate(
-  m.rowCount,
-  m.columnCount,
-  (r, c) => RealNumber.fromDouble(m.getUnchecked(r, c)),
-  type: exprDataType,
-);
-
-Vector<Expr> _fromDoubleVector(Vector<double> v) => Vector<Expr>.generate(
-  v.length,
-  (i) => RealNumber.fromDouble(v.getUnchecked(i)),
-  type: exprDataType,
-);
 
 const _matrixSignature = FunctionSignature(
   positional: [ParamSpec.positional('matrix', type: ParamType.matrix)],

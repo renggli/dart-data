@@ -227,13 +227,7 @@ final List<Command> numericCommands = [
         Vector<double>.fromList(guessVals, type: DataType.float64),
         tolerance: args.number('tolerance'),
       );
-      return VectorValue(
-        Vector<Expr>.generate(
-          sol.length,
-          (i) => RealNumber.fromDouble(sol[i]),
-          type: exprDataType,
-        ),
-      );
+      return VectorValue(doubleVectorToExpr(sol));
     },
   ),
   Command(
@@ -334,8 +328,8 @@ final List<Command> numericCommands = [
         sampleRate: args.number('sampleRate'),
       );
       return ListValue([
-        _float64ToVector(coeffs.b),
-        _float64ToVector(coeffs.a),
+        VectorValue(doubleListToExprVector(coeffs.b)),
+        VectorValue(doubleListToExprVector(coeffs.a)),
       ]);
     },
   ),
@@ -373,7 +367,7 @@ final List<Command> numericCommands = [
         windowType: _parseWindowType(args.string('window')),
         beta: args.number('beta'),
       );
-      return _float64ToVector(taps);
+      return VectorValue(doubleListToExprVector(taps));
     },
   ),
   Command(
@@ -421,7 +415,7 @@ final List<Command> numericCommands = [
       }
       final zeroPhase = args.boolean('zeroPhase');
       final out = zeroPhase ? filterZeroPhase(b, a, x) : filterSignal(b, a, x);
-      return _float64ToVector(out);
+      return VectorValue(doubleListToExprVector(out));
     },
   ),
   Command(
@@ -492,14 +486,6 @@ Float64List _toFloat64List(CalcValue value, String name) {
     );
   }
 }
-
-VectorValue _float64ToVector(Float64List values) => VectorValue(
-  Vector<Expr>.generate(
-    values.length,
-    (i) => RealNumber.fromDouble(values[i]),
-    type: exprDataType,
-  ),
-);
 
 VectorValue _runFft(CalcValue value, {required bool inverse}) {
   final List<Expr> exprs;

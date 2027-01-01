@@ -1,4 +1,3 @@
-import 'package:data/linear.dart';
 import 'package:data/numeric.dart';
 import 'package:data/symbolic.dart';
 
@@ -189,13 +188,7 @@ final List<Command> numbersCommands = [
         );
       }
       final vals = linearSpaced(range.start, range.end, count: n);
-      return VectorValue(
-        Vector<Expr>.generate(
-          vals.length,
-          (i) => RealNumber.fromDouble(vals[i]),
-          type: exprDataType,
-        ),
-      );
+      return VectorValue(doubleVectorToExpr(vals));
     },
   ),
 ];

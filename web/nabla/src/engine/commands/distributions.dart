@@ -514,15 +514,11 @@ CalcValue evalDistributionMean(DistributionValue dist, EvaluatorContext ctx) {
   }
   final concrete = _instantiateDistribution(dist);
   return switch (concrete) {
-    final Distribution<num> d => ExprValue(_doubleToExpr(d.mean)),
+    final Distribution<num> d => ExprValue(RealNumber.fromDouble(d.mean)),
     final MultivariateDistribution<num> d => VectorValue(
-      Vector<Expr>.generate(
-        d.mean.length,
-        (i) => _doubleToExpr(d.mean[i]),
-        type: exprDataType,
-      ),
+      doubleVectorToExpr(d.mean),
     ),
-    final WishartDistribution d => MatrixValue(_doubleMatrixToExpr(d.mean)),
+    final WishartDistribution d => MatrixValue(doubleMatrixToExpr(d.mean)),
     _ => throw ArgumentBindingException(
       'Cannot compute mean for ${dist.displayName}',
     ),
@@ -548,7 +544,7 @@ CalcValue evalDistributionVariance(
 ) {
   if (dist.distribution == DistributionKind.wishart) {
     final w = _instantiateWishart(dist);
-    return MatrixValue(_doubleMatrixToExpr(w.variance));
+    return MatrixValue(doubleMatrixToExpr(w.variance));
   }
   return _evalUnivariateSummary(
     dist,
@@ -611,7 +607,7 @@ CalcValue evalDistributionCovariance(
   }
   final concrete = _instantiateDistribution(dist);
   if (concrete is MultivariateDistribution<num>) {
-    return MatrixValue(_doubleMatrixToExpr(concrete.covariance));
+    return MatrixValue(doubleMatrixToExpr(concrete.covariance));
   }
   throw ArgumentBindingException(
     'covariance() expects a multivariate distribution or two sample vectors (got ${dist.displayName})',
@@ -1185,7 +1181,7 @@ CalcValue evalDistributionSurvival(
 CalcValue evalDistributionMode(DistributionValue dist, EvaluatorContext ctx) {
   if (dist.distribution == DistributionKind.wishart) {
     final w = _instantiateWishart(dist);
-    return MatrixValue(_doubleMatrixToExpr(w.mode));
+    return MatrixValue(doubleMatrixToExpr(w.mode));
   }
   return _evalUnivariateSummary(
     dist,
@@ -1281,7 +1277,7 @@ CalcValue evalDistributionSample(
   if (concrete is WishartDistribution) {
     return _drawSamples(
       count,
-      () => MatrixValue(_doubleMatrixToExpr(concrete.sample(random: rng))),
+      () => MatrixValue(doubleMatrixToExpr(concrete.sample(random: rng))),
     );
   }
   throw ArgumentBindingException('Cannot sample from ${dist.displayName}');
@@ -1500,7 +1496,7 @@ CalcValue evalDistributionFit(
       );
       return DistributionValue(DistributionKind.multivariateNormal, [
         VectorValue(meanVec),
-        MatrixValue(_doubleMatrixToExpr(d.covariance)),
+        MatrixValue(doubleMatrixToExpr(d.covariance)),
       ]);
     }(),
     _ => throw ArgumentBindingException("Unsupported fit target '$name'"),
@@ -1573,7 +1569,7 @@ CalcValue _evalUnivariateSummary(
     return ExprValue(sym.simplify(assumptions: ctx.assumptions));
   }
   final concrete = _instantiateUnivariate(dist);
-  return ExprValue(_doubleToExpr(numeric(concrete).toDouble()));
+  return ExprValue(RealNumber.fromDouble(numeric(concrete).toDouble()));
 }
 
 CalcValue _evalUnivariateAtX(
@@ -1612,7 +1608,7 @@ CalcValue _evalUnivariateAtX(
       return ExprValue(sym.simplify(assumptions: ctx.assumptions));
     }
   }
-  return ExprValue(_doubleToExpr(numeric(concrete, xv)));
+  return ExprValue(RealNumber.fromDouble(numeric(concrete, xv)));
 }
 
 CalcValue _evalDistributionInverseCdf(
@@ -1652,7 +1648,7 @@ CalcValue _evalDistributionInverseCdf(
   final pv = pNum!;
   return switch (concrete) {
     final ContinuousDistribution d => ExprValue(
-      _doubleToExpr(
+      RealNumber.fromDouble(
         survival ? d.inverseSurvival(pv) : d.inverseCumulativeProbability(pv),
       ),
     ),
@@ -1907,7 +1903,7 @@ CalcValue _evalMultivariatePdf(
     final w = _instantiateWishart(dist);
     final mat = exprMatrixToDouble(xVal.matrix, label: 'X');
     final res = isLog ? w.logProbability(mat) : w.probability(mat);
-    return ExprValue(_doubleToExpr(res));
+    return ExprValue(RealNumber.fromDouble(res));
   }
 
   final exprs = valueToExprList(xVal);
@@ -1936,7 +1932,7 @@ CalcValue _evalMultivariatePdf(
     final res = isLog
         ? concrete.logProbability(vec)
         : concrete.probability(vec);
-    return ExprValue(_doubleToExpr(res));
+    return ExprValue(RealNumber.fromDouble(res));
   }
   if (concrete is MultivariateDistribution<int>) {
     final ints = <int>[];
@@ -1951,7 +1947,7 @@ CalcValue _evalMultivariatePdf(
     final res = isLog
         ? concrete.logProbability(vec)
         : concrete.probability(vec);
-    return ExprValue(_doubleToExpr(res));
+    return ExprValue(RealNumber.fromDouble(res));
   }
   throw ArgumentBindingException(
     'Unsupported distribution ${dist.displayName}',
@@ -2871,20 +2867,6 @@ Expr _guardContinuousSupport(DistributionValue d, Expr pdfExpr, Expr xVar) {
   }
   return (start: -5.0, end: 5.0);
 }
-
-Expr _doubleToExpr(double v) {
-  if (v.isNaN) return Constant.undefined;
-  if (v == double.infinity) return Constant.infinity;
-  if (v == double.negativeInfinity) return -Constant.infinity;
-  return RealNumber.fromDouble(v);
-}
-
-Matrix<Expr> _doubleMatrixToExpr(Matrix<double> m) => Matrix<Expr>.generate(
-  m.rowCount,
-  m.columnCount,
-  (r, c) => _doubleToExpr(m.getUnchecked(r, c)),
-  type: exprDataType,
-);
 
 CalcValue _simplifyCalcValue(CalcValue value, EvaluatorContext ctx) =>
     switch (value) {
