@@ -43,6 +43,9 @@ Complex lambertWComplex(Complex z, {int branch = 0}) {
   if (z.a == 0.0 && z.b == 0.0) {
     return branch == 0 ? Complex.zero : const Complex(double.negativeInfinity);
   }
+  if (z.b == 0.0 && z.b.isNegative) {
+    z = Complex(z.a, 0.0);
+  }
   if (branch == 0 && z.b == 0.0 && z.a >= -invE) {
     return Complex(_lambertW0(z.a.toDouble()));
   }
@@ -57,17 +60,26 @@ Complex lambertWComplex(Complex z, {int branch = 0}) {
         final p = ((z * e + 1) * 2).sqrt();
         return p - 1.0 - p.square() / 3.0 + p * p.square() * (11.0 / 72.0);
       }
-      if (z.a >= 0.0 && absZ < 1.5) return z / (z + 1);
+      if (absZ < 0.35) {
+        return z *
+            (z * (z * 17.0 + 114.0) + 60.0) /
+            (z * (z * 101.0 + 174.0) + 60.0);
+      }
+      if (absZ <= 1.5) {
+        return z.b < 0.0 ? const Complex(0.0, -1.0) : const Complex(0.0, 1.0);
+      }
       final lz = z.log();
-      return lz - lz.log();
+      final llz = lz.log();
+      return lz - llz + llz / lz;
     }(),
     _ => () {
-      if ((z + invE).abs() < 0.3) {
+      if ((z + invE).abs() < 0.3 && z.b >= 0.0) {
         final p = -((z * e + 1) * 2).sqrt();
         return p - 1.0 - p.square() / 3.0 + p * p.square() * (11.0 / 72.0);
       }
       final lz = z.log() - const Complex(0.0, 2.0 * pi);
-      return lz - lz.log();
+      final llz = lz.log();
+      return lz - llz + llz / lz;
     }(),
   };
 
