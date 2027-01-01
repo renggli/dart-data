@@ -1600,12 +1600,15 @@ List<double> valueToDoubleList(CalcValue value) => [
   return (mathMl: value.toMathMl(display: display), meta: null);
 }
 
-/// Escapes reserved LaTeX text characters (`\`, `{`, `}`, `#`, `$`, `%`, `&`,
-/// `_`) for embedding plain text in LaTeX documents and `\text{...}` blocks.
+/// Escapes all ten reserved LaTeX text characters (`\`, `{`, `}`, `#`, `$`,
+/// `%`, `&`, `_`, `^`, `~`) for embedding plain text in LaTeX documents and
+/// `\text{...}` blocks.
 String escapeLatexText(String text) => text.replaceAllMapped(
   _latexEscapePattern,
   (m) => switch (m[0]!) {
     r'\' => r'\textbackslash{}',
+    '^' => r'\textasciicircum{}',
+    '~' => r'\textasciitilde{}',
     final ch => '\\$ch',
   },
 );
@@ -1659,6 +1662,6 @@ String _formatComplexDigits(double re, double im, int digits) {
 
 bool _containsRealNumber(Expr expr) => expr.anyNode((n) => n is RealNumber);
 
-final RegExp _latexEscapePattern = RegExp(r'[\\{}#$%&_]');
+final RegExp _latexEscapePattern = RegExp(r'[\\{}#$%&_~^]');
 final RegExp _trailingExpZerosPattern = RegExp(r'\.?0+(?=e)');
 final RegExp _trailingDecZerosPattern = RegExp(r'\.?0+$');
