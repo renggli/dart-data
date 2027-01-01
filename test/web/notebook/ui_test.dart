@@ -376,6 +376,37 @@ void main() {
           interpPill.click();
           check(view.focusedUid).isNull;
 
+          // Em-dash placeholders patch in-place to/from real values without rebuilding .nb-md-prose.
+          await client.evalCell("v := '—'");
+          final dashMdUid = (await client.insertMarkdown('Status: {{v}}'))!;
+          view.render();
+          final mdEl = view.root.querySelector('[data-uid="$dashMdUid"]')!;
+          final proseBefore = mdEl.querySelector('.nb-md-prose')!;
+          final spanBefore =
+              proseBefore.querySelector('span[data-nb-interp="v"]')!
+                  as web.HTMLSpanElement;
+          check(spanBefore.className).equals('nb-interp nb-interp-empty');
+          check(spanBefore.hasAttribute('data-nb-copy')).isFalse;
+          check(spanBefore.hasAttribute('title')).isFalse;
+          check(spanBefore.textContent).equals('—');
+          check(spanBefore.querySelector('math')).isNull;
+
+          await client.evalCell('v := 42');
+          view.render();
+          check(mdEl.querySelector('.nb-md-prose')).equals(proseBefore);
+          check(spanBefore.className).equals('nb-interp');
+          check(spanBefore.getAttribute('data-nb-copy')).equals('42');
+          check(spanBefore.hasAttribute('title')).isTrue;
+          check(spanBefore.querySelector('math')).isNotNull();
+
+          await client.evalCell("v := '—'");
+          view.render();
+          check(mdEl.querySelector('.nb-md-prose')).equals(proseBefore);
+          check(spanBefore.className).equals('nb-interp nb-interp-empty');
+          check(spanBefore.hasAttribute('data-nb-copy')).isFalse;
+          check(spanBefore.hasAttribute('title')).isFalse;
+          check(spanBefore.textContent).equals('—');
+
           // Navigating to a heading inside a currently-edited Markdown cell
           // renders unsaved draft headings immediately before anchor lookup.
           final detailsUid = client.document.cells[2].uid;
@@ -1572,6 +1603,101 @@ void main() {
         groupedView.dispose();
       },
     );
+
+    test('segmented select supports roving tabindex and arrow/home/end keyboard navigation', () {
+      final changes = <({String key, Object? value, bool recordUndo})>[];
+      late ControlView view;
+      view = ControlView(
+        const SelectValue(
+          key: 'view',
+          options: [StringValue('a'), StringValue('b'), StringValue('c')],
+          labels: ['First', 'Second', 'Third'],
+          style: 'segmented',
+          defaultIndex: 0,
+          selectedIndex: 0,
+          label: 'View',
+        ),
+        digits: 6,
+        onChanged: (key, value, {required recordUndo}) {
+          changes.add((key: key, value: value, recordUndo: recordUndo));
+          final idx = value! as int;
+          view.tryUpdateInPlace(
+            SelectValue(
+              key: 'view',
+              options: const [
+                StringValue('a'),
+                StringValue('b'),
+                StringValue('c'),
+              ],
+              labels: const ['First', 'Second', 'Third'],
+              style: 'segmented',
+              defaultIndex: 0,
+              selectedIndex: idx,
+              label: 'View',
+            ),
+            digits: 6,
+          );
+        },
+      );
+      web.document.body!.append(view.root);
+      try {
+        List<web.HTMLButtonElement> buttons() {
+          final nodes = view.root.querySelectorAll('.nb-ctrl-seg-btn');
+          return [
+            for (var i = 0; i < nodes.length; i++)
+              nodes.item(i)! as web.HTMLButtonElement,
+          ];
+        }
+
+        List<int> tabIndices() => [for (final b in buttons()) b.tabIndex];
+
+        check(tabIndices()).deepEquals([0, -1, -1]);
+
+        buttons()[0]
+          ..focus()
+          ..dispatchEvent(
+            web.KeyboardEvent(
+              'keydown',
+              web.KeyboardEventInit(key: 'ArrowRight'),
+            ),
+          );
+        check(tabIndices()).deepEquals([-1, 0, -1]);
+        check(web.document.activeElement).equals(buttons()[1]);
+
+        buttons()[1].dispatchEvent(
+          web.KeyboardEvent('keydown', web.KeyboardEventInit(key: 'End')),
+        );
+        check(tabIndices()).deepEquals([-1, -1, 0]);
+        check(web.document.activeElement).equals(buttons()[2]);
+
+        buttons()[2].dispatchEvent(
+          web.KeyboardEvent(
+            'keydown',
+            web.KeyboardEventInit(key: 'ArrowRight'),
+          ),
+        );
+        check(tabIndices()).deepEquals([0, -1, -1]);
+        check(web.document.activeElement).equals(buttons()[0]);
+
+        buttons()[0].dispatchEvent(
+          web.KeyboardEvent('keydown', web.KeyboardEventInit(key: 'ArrowLeft')),
+        );
+        check(tabIndices()).deepEquals([-1, -1, 0]);
+        check(web.document.activeElement).equals(buttons()[2]);
+
+        buttons()[2].dispatchEvent(
+          web.KeyboardEvent('keydown', web.KeyboardEventInit(key: 'Home')),
+        );
+        check(tabIndices()).deepEquals([0, -1, -1]);
+        check(web.document.activeElement).equals(buttons()[0]);
+
+        check(changes.map((c) => c.value)).deepEquals([1, 2, 0, 2, 0]);
+        check(changes.every((c) => c.recordUndo)).isTrue;
+      } finally {
+        view.root.remove();
+        view.dispose();
+      }
+    });
 
     test('NotebookView enforces read-only Presentation mode on prose, math, and keyboard navigation', () async {
       final client = EngineClient();

@@ -88,13 +88,15 @@ $metaTags  <style>
     .output-info { background: #f8fafc; padding: 0.5rem 0.75rem; border-radius: 6px; font-size: 0.9rem; }
     .output-plot { margin: 0.5rem 0; }
     .output-plot svg { display: block; max-width: 100%; height: auto; }
-    .nb-interp { display: inline-flex; align-items: center; line-height: normal; vertical-align: middle; background: rgba(37, 99, 235, 0.045); border: 1px solid rgba(37, 99, 235, 0.11); padding: 1px 5px; border-radius: 5px; }
-    .nb-interp:has(mtable, mfrac, munderover, munder, mover) { padding: 4px 7px; margin: 2px 1px; border-radius: 6px; }
+    .nb-interp { display: inline-flex; align-items: center; line-height: normal; vertical-align: middle; background: rgba(24, 24, 27, 0.045); border: 1px solid transparent; padding: 3px 8px; border-radius: 6px; }
+    td .nb-interp, th .nb-interp { background: transparent; padding: 2px 4px; }
+    .nb-interp:has(mtable, mfrac, munderover, munder, mover) { padding: 6px 10px; margin: 2px 1px; border-radius: 7px; }
+    .nb-interp-empty, td .nb-interp-empty, th .nb-interp-empty { background: transparent; border-color: transparent; padding: 0; color: #71717a; }
     .nb-interp-missing { background: rgba(220, 38, 38, 0.10); border-color: rgba(220, 38, 38, 0.24); color: #dc2626; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
     a.nb-link { color: #2563eb; text-decoration: underline; text-underline-offset: 2px; }
     a.nb-link:hover { color: #1d4ed8; }
     table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
-    th, td { border: 1px solid #e4e4e7; padding: 0.4rem 0.65rem; text-align: left; }
+    th, td { border: 1px solid #e4e4e7; padding: 0.5rem 0.75rem; text-align: left; }
     th { background: #f4f4f5; font-weight: 600; }
     @media print { body { max-width: none; margin: 0; } .cell-math { break-inside: avoid; } }
   </style>

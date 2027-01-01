@@ -202,6 +202,14 @@ final class MarkdownRenderer {
         innerHtml: '{{${escapeHtml(target)}}}',
       );
     }
+    if (val is StringValue && val.value == '—') {
+      return (
+        className: 'nb-interp nb-interp-empty',
+        copyText: null,
+        title: '',
+        innerHtml: '—',
+      );
+    }
     return (
       className: 'nb-interp',
       copyText: val.toCanonicalText(),
@@ -225,7 +233,10 @@ final class MarkdownRenderer {
     final copyAttr = part.copyText == null
         ? ''
         : ' data-nb-copy="${escapeHtml(part.copyText!)}"';
-    return '<span class="${part.className}" data-nb-interp="${escapeHtml(target)}"$copyAttr title="${escapeHtml(part.title)}">${part.innerHtml}</span>';
+    final titleAttr = part.title.isEmpty
+        ? ''
+        : ' title="${escapeHtml(part.title)}"';
+    return '<span class="${part.className}" data-nb-interp="${escapeHtml(target)}"$copyAttr$titleAttr>${part.innerHtml}</span>';
   }
 
   static String _renderMathMl(String exprText, {required bool display}) {

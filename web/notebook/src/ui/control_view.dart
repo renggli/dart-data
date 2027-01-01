@@ -657,7 +657,8 @@ final class _SelectEntry implements _ControlEntry {
   void _populateSegmented(SelectValue s) {
     final bar = _segmented!;
     bar.replaceChildren(<JSAny>[].toJS);
-    for (var i = 0; i < s.options.length; i++) {
+    final count = s.options.length;
+    for (var i = 0; i < count; i++) {
       final isSel = i == s.selectedIndex;
       final btn =
           createButton(
@@ -665,12 +666,33 @@ final class _SelectEntry implements _ControlEntry {
               text: s.labelAt(i),
             )
             ..setAttribute('role', 'radio')
-            ..setAttribute('aria-checked', isSel ? 'true' : 'false');
+            ..setAttribute('aria-checked', isSel ? 'true' : 'false')
+            ..tabIndex = isSel ? 0 : -1;
       final idx = i;
       btn.onclick = ((web.MouseEvent e) {
         e.stopPropagation();
         if (idx != _current.selectedIndex) {
           onChanged(_current.key, idx, recordUndo: true);
+        }
+      }).toJS;
+      btn.onkeydown = ((web.KeyboardEvent e) {
+        if (count == 0) return;
+        final nextIdx = switch (e.key) {
+          'ArrowRight' || 'ArrowDown' => (idx + 1) % count,
+          'ArrowLeft' || 'ArrowUp' => (idx - 1 + count) % count,
+          'Home' => 0,
+          'End' => count - 1,
+          _ => null,
+        };
+        if (nextIdx == null) return;
+        e.preventDefault();
+        e.stopPropagation();
+        final target = bar.children.item(nextIdx);
+        if (target != null && target.isA<web.HTMLElement>()) {
+          (target as web.HTMLElement).focus();
+        }
+        if (nextIdx != _current.selectedIndex) {
+          onChanged(_current.key, nextIdx, recordUndo: true);
         }
       }).toJS;
       bar.append(btn);
@@ -712,7 +734,8 @@ final class _SelectEntry implements _ControlEntry {
           final active = i == s.selectedIndex;
           el
             ..classList.toggle('active', active)
-            ..setAttribute('aria-checked', active ? 'true' : 'false');
+            ..setAttribute('aria-checked', active ? 'true' : 'false')
+            ..tabIndex = active ? 0 : -1;
         }
       }
     } else if (_select != null) {

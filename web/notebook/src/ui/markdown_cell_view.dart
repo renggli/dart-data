@@ -306,9 +306,12 @@ final class MarkdownCellView {
         registry: registry,
         precomputed: cell.interpolatedValues,
       );
-      slot.el
-        ..className = part.className
-        ..title = part.title;
+      slot.el.className = part.className;
+      if (part.title.isEmpty) {
+        slot.el.removeAttribute('title');
+      } else {
+        slot.el.title = part.title;
+      }
       if (part.copyText == null) {
         slot.el.removeAttribute('data-nb-copy');
       } else {

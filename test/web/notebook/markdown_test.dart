@@ -1548,18 +1548,36 @@ diff(sin(x), x)
     });
 
     test(
-      'inline interpolation highlight styles enclose tall MathML in CSS and HTML export',
+      'inline interpolation highlight styles enclose tall MathML and render dash placeholders cleanly',
       testOn: 'vm',
       () {
         final css = File('web/notebook/style.css').readAsStringSync();
         check(css).contains('.nb-interp {');
         check(css).contains('display: inline-flex;');
         check(css).contains('.nb-interp:has(mtable, mfrac');
+        check(css).contains('.nb-interp-empty');
 
         final html = NotebookExporter.toHtml(NotebookDocument());
         check(html).contains('.nb-interp {');
         check(html).contains('display: inline-flex;');
         check(html).contains('.nb-interp:has(mtable, mfrac');
+        check(html).contains('.nb-interp-empty');
+
+        final doc = NotebookDocument();
+        doc.env.variables['emptyVal'] = const StringValue('—');
+        final rendered = MarkdownRenderer.renderToHtml(
+          "Dash: {{emptyVal}} and literal {{'—'}}",
+          doc,
+        );
+        check(rendered).contains(
+          '<span class="nb-interp nb-interp-empty" data-nb-interp="emptyVal">—</span>',
+        );
+        check(rendered).contains(
+          '<span class="nb-interp nb-interp-empty" data-nb-interp="&#39;—&#39;">—</span>',
+        );
+        check(rendered.contains('data-nb-copy')).isFalse;
+        check(rendered.contains('<math')).isFalse;
+        check(rendered.contains('title=')).isFalse;
       },
     );
 
@@ -1593,6 +1611,41 @@ diff(sin(x), x)
         check(pinnedRule!.group(1)!).contains('overflow-anchor: none;');
         check(pinnedRule.group(1)!.contains('border-bottom')).isFalse;
         check(pinnedRule.group(1)!.contains('margin-bottom')).isFalse;
+      },
+    );
+
+    test(
+      'notebook CSS references only defined tokens and styles segmented buttons with theme contrast',
+      testOn: 'vm',
+      () {
+        final sharedCss = File('web/shared/style.css').readAsStringSync();
+        final nbCss = File('web/notebook/style.css').readAsStringSync();
+        final defined = {
+          for (final m in RegExp(
+            r'(--[a-zA-Z0-9_-]+)\s*:',
+          ).allMatches('$sharedCss\n$nbCss'))
+            m.group(1)!,
+          // Dynamically assigned by NotebookView.syncPinnedLayout().
+          '--nb-pin-top',
+          '--nb-pin-z',
+          '--nb-pinned-stack-height',
+        };
+        final used = {
+          for (final m in RegExp(r'var\((--[a-zA-Z0-9_-]+)').allMatches(nbCss))
+            m.group(1)!,
+        };
+        final missing = used.difference(defined).toList()..sort();
+        check(
+          missing,
+          because: 'Undefined CSS custom properties in web/notebook/style.css',
+        ).isEmpty;
+
+        check(nbCss).contains(
+          ".nb-ctrl-seg-btn.active,\n.nb-ctrl-seg-btn[aria-checked='true'] {\n  background: var(--accent-blue-tint);",
+        );
+        check(nbCss).contains('color: var(--accent-blue);');
+        check(nbCss).contains('.nb-ctrl-seg-btn:focus-visible');
+        check(nbCss).contains('@media (forced-colors: active)');
       },
     );
 
