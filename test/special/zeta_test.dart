@@ -184,5 +184,74 @@ void main() {
       check(hurwitzZetaComplex(const Complex(-1.0), Complex.zero).a)
           .isCloseTo(-1.0 / 12.0, 1e-14);
     });
+
+    test('uses reflection accurately in left half-plane', () {
+      const a = Complex(1.5);
+      for (final re in const [
+        0.0,
+        -1.0,
+        -2.0,
+        -4.0,
+        -6.0,
+        -8.0,
+        -10.0,
+        -15.0,
+      ]) {
+        final s = Complex(re, -2.0);
+        final got = hurwitzZetaComplex(s, a);
+        final expected =
+            (const Complex(2.0).pow(s) - Complex.one) * zetaComplex(s) -
+            const Complex(0.5).pow(-s);
+        check(
+          (got - expected).abs() / math.max(1e-30, expected.abs()),
+          because: 'zeta($s, 1.5)',
+        ).isLessThan(1e-12);
+      }
+
+      // Multiplication theorem: ζ(s, 1/4) + ζ(s, 3/4) = (4^s - 2^s) ζ(s).
+      for (final re in const [-2.0, -6.0, -10.0]) {
+        final s = Complex(re, 3.0);
+        final lhs =
+            hurwitzZetaComplex(s, const Complex(0.25)) +
+            hurwitzZetaComplex(s, const Complex(0.75));
+        final rhs =
+            (const Complex(4.0).pow(s) - const Complex(2.0).pow(s)) *
+            zetaComplex(s);
+        check(
+          (lhs - rhs).abs() / math.max(1e-30, rhs.abs()),
+          because: 'multiplication identity at $s',
+        ).isLessThan(1e-12);
+      }
+
+      // Continuity across Re(s) = -1.0 seam.
+      final left = hurwitzZetaComplex(const Complex(-1.0001, -2.0), a);
+      final right = hurwitzZetaComplex(const Complex(-0.9999, -2.0), a);
+      check((right - left).abs()).isLessThan(1e-3);
+
+      // Shift identity near a = 0 and a = 1 (Taylor branch).
+      const sNeg = Complex(-6.0, -2.0);
+      for (final smallA in const [0.0005, 0.9995]) {
+        final az = Complex(smallA);
+        final lhs = hurwitzZetaComplex(sNeg, az);
+        final rhs = az.pow(-sNeg) + hurwitzZetaComplex(sNeg, az + Complex.one);
+        check(
+          (lhs - rhs).abs() / math.max(1e-30, rhs.abs()),
+          because: 'shift near a=$smallA',
+        ).isLessThan(1e-12);
+      }
+
+      // Cauchy-Riemann holomorphicity at s = -6 - 2i, a = 1.5.
+      const h = 1e-6;
+      final dfx =
+          (hurwitzZetaComplex(sNeg + h, a) - hurwitzZetaComplex(sNeg - h, a)) /
+          (2.0 * h);
+      final dfy =
+          (hurwitzZetaComplex(sNeg + const Complex(0.0, h), a) -
+              hurwitzZetaComplex(sNeg - const Complex(0.0, h), a)) /
+          (2.0 * h);
+      final v = hurwitzZetaComplex(sNeg, a);
+      check((dfx + dfy * Complex.i).abs() / math.max(1.0, v.abs()))
+          .isLessThan(1e-6);
+    });
   });
 }

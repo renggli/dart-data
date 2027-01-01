@@ -183,6 +183,36 @@ Complex hurwitzZetaComplex(Complex s, Complex a) {
     return _hurwitzBernoulliComplex((-s.a).round(), a);
   }
 
+  if (s.a < -1.0 && a.b == 0.0) {
+    var sum = Complex.zero;
+    var aNorm = a.a.toDouble();
+    if (aNorm <= 0.0) {
+      final shift = (1.0 - aNorm).ceil();
+      for (var k = 0; k < shift; k++) {
+        final termA = aNorm + k;
+        if (termA == 0.0) continue; // 0^(-s) = 0 for Re(s) < 0
+        sum += Complex(termA).pow(-s);
+      }
+      aNorm += shift;
+    } else if (aNorm > 1.0) {
+      final shift = (aNorm - 1.0).ceil();
+      aNorm -= shift;
+      for (var k = 0; k < shift; k++) {
+        sum -= Complex(aNorm + k).pow(-s);
+      }
+    }
+    if (aNorm == 1.0) {
+      return sum + zetaComplex(s);
+    }
+    if (aNorm >= 1e-3 && aNorm <= 1.0 - 1e-3) {
+      return sum + _hurwitzZetaReflected(s, aNorm);
+    }
+    if (aNorm < 1e-3) {
+      return sum + Complex(aNorm).pow(-s) + _hurwitzZetaNearOne(s, aNorm);
+    }
+    return sum + _hurwitzZetaNearOne(s, aNorm - 1.0);
+  }
+
   var sum = Complex.zero;
   var curA = a;
   if (curA.a < 1.0) {
@@ -198,7 +228,9 @@ Complex hurwitzZetaComplex(Complex s, Complex a) {
     curA += shift.toDouble();
   }
 
-  final m = max(12, (1.15 * s.abs() + 10.0).ceil());
+  final m = s.a < 0.0
+      ? max(12, (1.15 * s.b.abs() + 10.0).ceil())
+      : max(12, (1.15 * s.abs() + 10.0).ceil());
   for (var k = 0; k < m; k++) {
     sum += (curA + k.toDouble()).pow(-s);
   }
@@ -217,6 +249,63 @@ Complex hurwitzZetaComplex(Complex s, Complex a) {
     coeff *= (s + twoK.toDouble()) * (s + (twoK + 1).toDouble()) * invAM2;
   }
   return sum;
+}
+
+Complex _hurwitzZetaNearOne(Complex s, double delta) {
+  // Taylor expansion ζ(s, 1 + δ) = Σ (-1)^k (s)_k / k! ζ(s + k) δ^k for |δ| <= 1e-3.
+  var sum = zetaComplex(s);
+  var coeff = Complex.one;
+  for (var k = 1; k <= 12; k++) {
+    coeff *= -(s + (k - 1).toDouble()) * (delta / k);
+    final term = coeff * zetaComplex(s + k.toDouble());
+    sum += term;
+    if (term.abs() <= 1e-16 * max(1e-30, sum.abs())) break;
+  }
+  return sum;
+}
+
+Complex _hurwitzZetaReflected(Complex s, double a) {
+  // DLMF 25.11.9 reflection formula for Re(s) < 0 and real a in (0, 1).
+  final oneMinusS = Complex.one - s;
+  final pre = (logGammaComplex(oneMinusS) - oneMinusS * Complex(log(2.0 * pi)))
+      .exp();
+  final p1 = (const Complex(0.0, 0.5 * pi) * oneMinusS).exp();
+  final p2 = (const Complex(0.0, -0.5 * pi) * oneMinusS).exp();
+  return pre *
+      (p1 * _periodicDirichlet(oneMinusS, 1.0 - a) +
+          p2 * _periodicDirichlet(oneMinusS, a));
+}
+
+Complex _periodicDirichlet(Complex u, double a) {
+  // Abel-accelerated sum Σ_{n=1}^∞ exp(2πina) / n^u for Re(u) > 1, a ∈ (0, 1).
+  final z = Complex(cos(2.0 * pi * a), sin(2.0 * pi * a));
+  final oneMinusZ = Complex.one - z;
+  final dist = oneMinusZ.abs();
+  final n0 = max(16, min(2000, ((u.abs() + 24.0) / (0.35 * dist)).ceil()));
+  var sum = Complex.zero;
+  var zPow = z;
+  for (var n = 1; n < n0; n++) {
+    sum += zPow / Complex(n.toDouble()).pow(u);
+    zPow *= z;
+  }
+  const maxK = 22;
+  final diffs = List<Complex>.generate(
+    maxK + 1,
+    (j) => Complex((n0 + j).toDouble()).pow(-u),
+  );
+  final ratio = z / oneMinusZ;
+  var factor = zPow / oneMinusZ;
+  var tail = Complex.zero;
+  for (var k = 0; k <= maxK; k++) {
+    final term = factor * diffs[0];
+    tail += term;
+    if (k >= 2 && term.abs() <= 1e-16 * max(1e-30, (sum + tail).abs())) break;
+    for (var j = 0; j < maxK - k; j++) {
+      diffs[j] = diffs[j + 1] - diffs[j];
+    }
+    factor *= ratio;
+  }
+  return sum + tail;
 }
 
 double _hurwitzBernoulliReal(int n, double a) {
