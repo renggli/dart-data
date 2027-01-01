@@ -564,7 +564,7 @@ void main() {
 
     test('evaluates user functions with optional and named defaults', () {
       final eval = NablaEvaluator();
-      eval.evaluate('wave(x, [amp = 1], {freq: 2}) := amp * sin(freq * x)');
+      eval.evaluate('wave(x, [amp = 1], {freq = 2}) := amp * sin(freq * x)');
       check(eval.evaluate('wave(x)').value)
           .equals(ExprValue(Expr.parse('sin(2*x)')));
       check(eval.evaluate('wave(x, 3, freq: 5)').value)

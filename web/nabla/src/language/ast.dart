@@ -26,10 +26,10 @@ enum ParamKind {
   /// Required positional parameter (`x`).
   positional,
 
-  /// Optional positional parameter (`[a = 1]`).
+  /// Optional positional parameter (`[a = 1, b = 2]`).
   optionalPositional,
 
-  /// Named parameter (`{scale: 2}`).
+  /// Named parameter (`{scale = 2, offset = 0}`).
   named,
 }
 
@@ -41,17 +41,42 @@ final class ParamDef {
   final ParamKind kind;
   final NablaNode? defaultExpr;
 
+  /// Formats a single parameter item without enclosing group delimiters.
+  String formatItem() => defaultExpr == null ? name : '$name = $defaultExpr';
+
   @override
   String toString() => switch (kind) {
     ParamKind.positional => name,
-    ParamKind.optionalPositional =>
-      defaultExpr == null ? '[$name]' : '[$name = $defaultExpr]',
-    ParamKind.named =>
-      defaultExpr == null ? '{$name}' : '{$name: $defaultExpr}',
+    ParamKind.optionalPositional => '[${formatItem()}]',
+    ParamKind.named => '{${formatItem()}}',
   };
 }
 
-/// User-defined function statement: `f(x, [a = 1], {scale: 2}) := body`.
+/// Formats [params] in grouped Dart-style parameter list syntax, e.g.
+/// `x, [a = 1, b = 2], {scale = 2, offset = 0}`.
+String formatParamDefs(List<ParamDef> params) {
+  final req = <String>[];
+  final opt = <String>[];
+  final named = <String>[];
+  for (final p in params) {
+    switch (p.kind) {
+      case ParamKind.positional:
+        req.add(p.name);
+      case ParamKind.optionalPositional:
+        opt.add(p.formatItem());
+      case ParamKind.named:
+        named.add(p.formatItem());
+    }
+  }
+  return [
+    ...req,
+    if (opt.isNotEmpty) '[${opt.join(', ')}]',
+    if (named.isNotEmpty) '{${named.join(', ')}}',
+  ].join(', ');
+}
+
+/// User-defined function statement:
+/// `f(x, [a = 1, b = 2], {scale = 2, offset = 0}) := body`.
 final class FunctionDefStatement extends NablaStatement {
   const new(this.name, this.params, this.body, {required this.offset});
 
@@ -63,7 +88,7 @@ final class FunctionDefStatement extends NablaStatement {
   final int offset;
 
   @override
-  String toString() => '$name(${params.join(', ')}) := $body';
+  String toString() => '$name(${formatParamDefs(params)}) := $body';
 }
 
 /// Expression or command evaluation statement.

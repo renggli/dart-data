@@ -239,7 +239,7 @@ final class RightSidebar {
             description: 'Short-circuiting boolean operators (`if`, `match`, `try` evaluate branches lazily).',
           ),
           (
-            code: 'f(x, [a = 1], {k: 2}) := ...',
+            code: 'f(x, [a = 1], {k = 2}) := ...',
             description: 'Define a function with optional or named parameters.',
           ),
           (

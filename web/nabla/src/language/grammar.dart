@@ -105,40 +105,56 @@ final class NablaGrammar {
 
     final ident = ExprSyntax.identifierTokenParser;
 
-    // Parameter definition in `f(x, [a = 1], {scale: 2}) := body`
-    final optParam =
-        seq2(ident, exprParser.skip(before: _trim(char('='))).optional())
-            .skip(before: _trim(char('[')), after: _trim(char(']')))
-            .map2(
-              (name, defaultExpr) => ParamDef(
-                name,
-                kind: ParamKind.optionalPositional,
-                defaultExpr: defaultExpr,
-              ),
-            );
-
-    final namedParam =
-        seq2(ident, exprParser.skip(before: _trim(char(':'))).optional())
-            .skip(before: _trim(char('{')), after: _trim(char('}')))
-            .map2(
-              (name, defaultExpr) => ParamDef(
-                name,
-                kind: ParamKind.named,
-                defaultExpr: defaultExpr,
-              ),
-            );
-
+    // Parameter definition in `f(x, [a = 1, b = 2], {scale = 2, offset = 0}) := body`
     final reqParam = ident.map(ParamDef.new);
+    final defaultSuffix = exprParser.skip(before: _trim(char('='))).optional();
 
-    final paramDef = <Parser<ParamDef>>[
-      optParam,
-      namedParam,
-      reqParam,
+    final optGroup = seq2(ident, defaultSuffix)
+        .map2(
+          (name, defaultExpr) => ParamDef(
+            name,
+            kind: ParamKind.optionalPositional,
+            defaultExpr: defaultExpr,
+          ),
+        )
+        .plusSeparated(_trim(char(',')))
+        .map((list) => list.elements)
+        .skip(before: _trim(char('[')), after: _trim(char(']')));
+
+    final namedGroup = seq2(ident, defaultSuffix)
+        .map2(
+          (name, defaultExpr) =>
+              ParamDef(name, kind: ParamKind.named, defaultExpr: defaultExpr),
+        )
+        .plusSeparated(_trim(char(',')))
+        .map((list) => list.elements)
+        .skip(before: _trim(char('{')), after: _trim(char('}')));
+
+    final reqSection = reqParam
+        .plusSeparated(_trim(char(',')))
+        .map((list) => list.elements);
+
+    final trailingOptAndNamed = seq2(
+      optGroup,
+      namedGroup.skip(before: _trim(char(','))).optional(),
+    ).map2((opts, named) => <ParamDef>[...opts, ...?named]);
+
+    final trailingGroup = <Parser<List<ParamDef>>>[
+      trailingOptAndNamed,
+      namedGroup,
     ].toChoiceParser();
 
-    final paramList = paramDef
-        .starSeparated(_trim(char(',')))
-        .map((list) => list.elements)
+    final nonEmptyParams = <Parser<List<ParamDef>>>[
+      seq2(
+        reqSection,
+        trailingGroup.skip(before: _trim(char(','))).optional(),
+      ).map2((req, tail) => <ParamDef>[...req, ...?tail]),
+      trailingOptAndNamed,
+      namedGroup,
+    ].toChoiceParser();
+
+    final paramList = nonEmptyParams
+        .optionalWith(const <ParamDef>[])
         .skip(before: _trim(char('(')), after: _trim(char(')')));
 
     final funcDef =

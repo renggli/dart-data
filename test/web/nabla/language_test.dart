@@ -108,17 +108,48 @@ void main() {
       'parses user function definitions with optional and named defaults',
       () {
         final stmt = grammar.parse(
-          'wave(x, [amp = 1], {freq: 2}) := amp * sin(freq * x)',
+          'wave(x, [amp = 1, phase = 0], {freq = 2, offset = 0}) := amp * sin(freq * x + phase) + offset',
         );
         check(stmt).isA<FunctionDefStatement>();
         final def = stmt as FunctionDefStatement;
         check(def.name).equals('wave');
-        check(def.params.length).equals(3);
+        check(def.params.length).equals(5);
         check(def.params[0].kind).equals(ParamKind.positional);
         check(def.params[1].kind).equals(ParamKind.optionalPositional);
         check(def.params[1].defaultExpr).isNotNull();
-        check(def.params[2].kind).equals(ParamKind.named);
+        check(def.params[2].kind).equals(ParamKind.optionalPositional);
         check(def.params[2].defaultExpr).isNotNull();
+        check(def.params[3].kind).equals(ParamKind.named);
+        check(def.params[3].defaultExpr).isNotNull();
+        check(def.params[4].kind).equals(ParamKind.named);
+        check(def.params[4].defaultExpr).isNotNull();
+        check(def.toString()).startsWith(
+          'wave(x, [amp = 1, phase = 0], {freq = 2, offset = 0}) := ',
+        );
+
+        // Grouped optional-only and named-only definitions
+        final optOnly =
+            grammar.parse('g([a = 1, b = 2]) := a + b') as FunctionDefStatement;
+        check(optOnly.params.map((p) => p.name).toList())
+            .deepEquals(['a', 'b']);
+        check(
+          optOnly.params.every((p) => p.kind == ParamKind.optionalPositional),
+        ).isTrue;
+
+        final namedOnly = grammar.parse(
+          'h({scale = 2, offset = 0}) := scale + offset',
+        ) as FunctionDefStatement;
+        check(namedOnly.params.map((p) => p.name).toList())
+            .deepEquals(['scale', 'offset']);
+        check(namedOnly.params.every((p) => p.kind == ParamKind.named)).isTrue;
+
+        // Legacy colon syntax and out-of-order groups are rejected
+        check(() => grammar.parse('bad(x, {scale: 2}) := x'))
+            .throws<NablaParseException>();
+        check(() => grammar.parse('bad([a = 1], x) := a + x'))
+            .throws<NablaParseException>();
+        check(() => grammar.parse('bad({a = 1}, [b = 2]) := a + b'))
+            .throws<NablaParseException>();
       },
     );
 
@@ -478,7 +509,7 @@ void main() {
             ),
           ],
           body: const SymbolNode('x', 0),
-          source: 'myFn(x, {scale: 2}) := x',
+          source: 'myFn(x, {scale = 2}) := x',
         );
 
       const boolSrc = 'plot(sin(x), grid: t';

@@ -221,8 +221,9 @@ final class UserFunction {
     return FunctionSignature(positional: positional, named: named);
   }
 
-  /// Formats this function's declaration signature (e.g. `f(x, [a = 1])`).
-  String formatSignature() => '$name(${params.join(', ')})';
+  /// Formats this function's declaration signature
+  /// (e.g. `f(x, [a = 1, b = 2], {scale = 2})`).
+  String formatSignature() => '$name(${formatParamDefs(params)})';
 
   /// Serializes this user function to a JSON-compatible map.
   Map<String, Object?> toJson() => {'name': name, 'source': source};
