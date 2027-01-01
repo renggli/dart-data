@@ -115,7 +115,7 @@ final class StringValue extends CalcValue {
       _textMathMl(value, display: display, root: root);
 
   @override
-  String toLatex() => '\\text{${_escapeLatexText(value)}}';
+  String toLatex() => '\\text{${escapeLatexText(value)}}';
 
   @override
   bool operator ==(Object other) =>
@@ -643,7 +643,7 @@ final class PlotLayerValue extends CalcValue {
       _textMathMl(toCanonicalText(), display: display, root: root);
 
   @override
-  String toLatex() => '\\text{${_escapeLatexText(toCanonicalText())}}';
+  String toLatex() => '\\text{${escapeLatexText(toCanonicalText())}}';
 
   @override
   bool operator ==(Object other) =>
@@ -1260,13 +1260,13 @@ final class TableValue extends CalcValue {
     final cols = dataFrame.columns;
     final previewRows = math.min(dataFrame.rowCount, 10);
     final align = List.filled(cols.length, 'l').join(' ');
-    final header = [for (final c in cols) '\\text{${_escapeLatexText(c.name)}}']
+    final header = [for (final c in cols) '\\text{${escapeLatexText(c.name)}}']
         .join(' & ');
     final rows = [
       for (var r = 0; r < previewRows; r++)
         [
           for (final c in cols)
-            '\\text{${_escapeLatexText('${c[r] ?? 'null'}')}}',
+            '\\text{${escapeLatexText('${c[r] ?? 'null'}')}}',
         ].join(' & '),
     ].join(' \\\\ ');
     return '\\begin{array}{$align} $header \\\\ \\hline $rows \\end{array}';
@@ -1409,7 +1409,7 @@ final class InfoValue extends CalcValue {
       _textMathMl(message, display: display, root: root);
 
   @override
-  String toLatex() => '\\text{${_escapeLatexText(message)}}';
+  String toLatex() => '\\text{${escapeLatexText(message)}}';
 
   @override
   bool operator ==(Object other) =>
@@ -1443,7 +1443,7 @@ final class ErrorValue extends CalcValue {
       _textMathMl(message, display: display, root: root);
 
   @override
-  String toLatex() => '\\text{${_escapeLatexText(message)}}';
+  String toLatex() => '\\text{${escapeLatexText(message)}}';
 
   @override
   bool operator ==(Object other) =>
@@ -1600,6 +1600,16 @@ List<double> valueToDoubleList(CalcValue value) => [
   return (mathMl: value.toMathMl(display: display), meta: null);
 }
 
+/// Escapes reserved LaTeX text characters (`\`, `{`, `}`, `#`, `$`, `%`, `&`,
+/// `_`) for embedding plain text in LaTeX documents and `\text{...}` blocks.
+String escapeLatexText(String text) => text.replaceAllMapped(
+  _latexEscapePattern,
+  (m) => switch (m[0]!) {
+    r'\' => r'\textbackslash{}',
+    final ch => '\\$ch',
+  },
+);
+
 ({String mathMl, String meta}) _formatTruncatedSequence({
   required int length,
   required String Function(int index) itemMathMl,
@@ -1637,14 +1647,6 @@ String _escapeXml(String text) => text
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&apos;');
 
-String _escapeLatexText(String text) => text
-    .replaceAll(r'\', r'\textbackslash{}')
-    .replaceAll('{', r'\{')
-    .replaceAll('}', r'\}')
-    .replaceAll('_', r'\_')
-    .replaceAll('%', r'\%')
-    .replaceAll('&', r'\&');
-
 String _formatComplexDigits(double re, double im, int digits) {
   if (im.abs() < 1e-12) return formatRealDigits(re, digits);
   final imStr = formatRealDigits(im.abs(), digits);
@@ -1657,5 +1659,6 @@ String _formatComplexDigits(double re, double im, int digits) {
 
 bool _containsRealNumber(Expr expr) => expr.anyNode((n) => n is RealNumber);
 
+final RegExp _latexEscapePattern = RegExp(r'[\\{}#$%&_]');
 final RegExp _trailingExpZerosPattern = RegExp(r'\.?0+(?=e)');
 final RegExp _trailingDecZerosPattern = RegExp(r'\.?0+$');

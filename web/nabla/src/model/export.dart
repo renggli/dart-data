@@ -115,9 +115,9 @@ ${body.toString().trimRight()}
     final buf = StringBuffer()
       ..writeln(r'\documentclass{article}')
       ..writeln(r'\usepackage{amsmath,amssymb,hyperref}')
-      ..writeln('\\title{${_escapeLatex(effectiveTitle)}}');
+      ..writeln('\\title{${escapeLatexText(effectiveTitle)}}');
     if (fm.author != null) {
-      buf.writeln('\\author{${_escapeLatex(fm.author!)}}');
+      buf.writeln('\\author{${escapeLatexText(fm.author!)}}');
     }
     buf
       ..writeln(r'\date{}')
@@ -153,7 +153,7 @@ ${body.toString().trimRight()}
             if (value is PlotValue) {
               buf.writeln('\\textit{Plot: }\\verb|${value.toCanonicalText()}|');
             } else if (value is ErrorValue) {
-              buf.writeln('\\textit{Error: ${_escapeLatex(value.message)}}');
+              buf.writeln('\\textit{Error: ${escapeLatexText(value.message)}}');
             } else {
               buf
                 ..writeln(r'\[')
@@ -247,13 +247,13 @@ ${body.toString().trimRight()}
     NotebookDocument doc,
     Map<String, CalcValue> interpolated,
   ) => switch (inline) {
-    MdText(:final text) => _escapeLatex(text),
+    MdText(:final text) => escapeLatexText(text),
     MdBold(:final children) =>
       '\\textbf{${_inlinesToLatex(children, doc, interpolated)}}',
     MdItalic(:final children) =>
       '\\emph{${_inlinesToLatex(children, doc, interpolated)}}',
     MdStrike(:final children) => _inlinesToLatex(children, doc, interpolated),
-    MdCodeSpan(:final code) => '\\texttt{${_escapeLatex(code)}}',
+    MdCodeSpan(:final code) => '\\texttt{${escapeLatexText(code)}}',
     MdLink(:final label, :final url) => () {
       final labelLatex = _inlinesToLatex(label, doc, interpolated);
       final sanitized = MarkdownParser.sanitizeLinkUrl(url);
@@ -265,7 +265,7 @@ ${body.toString().trimRight()}
             : MarkdownParser.slugifyHeading(normalized);
         return '\\hyperref[$target]{$labelLatex}';
       }
-      return '\\href{${_escapeLatex(sanitized.href)}}{$labelLatex}';
+      return '\\href{${escapeLatexText(sanitized.href)}}{$labelLatex}';
     }(),
     MdInlineMath(:final exprText) => () {
       if (exprText.contains(r'\')) return '\$$exprText\$';
@@ -278,20 +278,12 @@ ${body.toString().trimRight()}
           (resultId != null
               ? doc.lookupResult(resultId)
               : (symbol != null ? doc.environment.variables[symbol] : null));
-      if (val == null || val is ErrorValue) return _escapeLatex('{{$target}}');
+      if (val == null || val is ErrorValue) {
+        return escapeLatexText('{{$target}}');
+      }
       return '\$${val.toLatex()}\$';
     }(),
   };
-
-  static String _escapeLatex(String text) => text
-      .replaceAll(r'\', r'\textbackslash{}')
-      .replaceAll('{', r'\{')
-      .replaceAll('}', r'\}')
-      .replaceAll('#', r'\#')
-      .replaceAll(r'$', r'\$')
-      .replaceAll('%', r'\%')
-      .replaceAll('&', r'\&')
-      .replaceAll('_', r'\_');
 
   static ({bool showCode, bool showOutput}) _mathCellVisibility(MathCell cell) {
     final value = cell.value;

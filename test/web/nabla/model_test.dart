@@ -1258,5 +1258,14 @@ autoSimplify: false
       check(fmDefault.description).equals('Desc');
       check(fmDefault.author).equals('Author');
     });
+
+    test('escapes all LaTeX special characters consistently across values and exporter', () {
+      const sample = r'\a{b} #1 $5 50% & x_0';
+      const expected = r'\textbackslash{}a\{b\} \#1 \$5 50\% \& x\_0';
+      check(escapeLatexText(sample)).equals(expected);
+      check(const StringValue(sample).toLatex()).equals('\\text{$expected}');
+      check(const InfoValue(sample).toLatex()).equals('\\text{$expected}');
+      check(const ErrorValue(sample).toLatex()).equals('\\text{$expected}');
+    });
   });
 }
