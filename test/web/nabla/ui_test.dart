@@ -2427,7 +2427,7 @@ secretVar := 42
       }
     });
 
-    test('ControlView hides redundant numeric/empty input previews and shows symbolic previews', () {
+    test('ControlView omits inline text input previews and shows errors on hover only', () {
       final cv = ControlView(
         ControlGroupValue([
           InputValue(
@@ -2451,24 +2451,158 @@ secretVar := 42
             evaluated: ExprValue(Constant.pi / IntegerNumber.two),
             label: 'Angle',
           ),
+          const InputValue(
+            key: 'bad',
+            defaultSource: 'x',
+            source: 'sin(',
+            evaluated: ErrorValue('Unexpected end of input'),
+            label: 'Formula',
+          ),
         ]),
         digits: 6,
         onChanged: (_, _, {required recordUndo}) {},
       );
       web.document.body!.append(cv.root);
       try {
-        final previews = cv.root.querySelectorAll('.nb-ctrl-preview');
-        check(previews.length).equals(3);
-        check((previews.item(0)! as web.HTMLElement).hasAttribute('hidden'))
-            .isTrue;
-        check((previews.item(1)! as web.HTMLElement).hasAttribute('hidden'))
-            .isTrue;
-        check((previews.item(2)! as web.HTMLElement).hasAttribute('hidden'))
-            .isFalse;
+        check(cv.root.querySelectorAll('.nb-ctrl-preview').length).equals(0);
+        check(cv.root.querySelectorAll('.nb-ctrl-error').length).equals(0);
+        check(web.document.querySelector('.nb-ctrl-error-tip')).isNull;
+
+        final inputs = cv.root.querySelectorAll('.nb-ctrl-input');
+        check(inputs.length).equals(4);
+        final badInput = inputs.item(3)! as web.HTMLInputElement;
+        check(badInput.classList.contains('has-error')).isTrue;
+        check(badInput.getAttribute('aria-invalid')).equals('true');
+
+        // Hover reveals the floating error tooltip.
+        badInput.dispatchEvent(web.MouseEvent('mouseenter'));
+        final tip = web.document.querySelector('.nb-ctrl-error-tip');
+        check(tip).isNotNull();
+        check(tip!.getAttribute('role')).equals('tooltip');
+        check(tip.textContent).equals('Unexpected end of input');
+
+        // Updating to a new error while hovered updates the visible tooltip.
+        cv.tryUpdateInPlace(
+          ControlGroupValue([
+            InputValue(
+              key: 'n',
+              defaultSource: '0',
+              source: '0',
+              evaluated: ExprValue(IntegerNumber.zero),
+              label: 'Point',
+            ),
+            const InputValue(
+              key: 'empty',
+              defaultSource: '',
+              source: '',
+              evaluated: StringValue(''),
+              label: 'Constraint',
+            ),
+            InputValue(
+              key: 'sym',
+              defaultSource: 'pi / 2',
+              source: 'pi / 2',
+              evaluated: ExprValue(Constant.pi / IntegerNumber.two),
+              label: 'Angle',
+            ),
+            const InputValue(
+              key: 'bad',
+              defaultSource: 'x',
+              source: '1 /',
+              evaluated: ErrorValue('Expected expression'),
+              label: 'Formula',
+            ),
+          ]),
+          digits: 6,
+        );
+        check(web.document.querySelector('.nb-ctrl-error-tip')?.textContent)
+            .equals('Expected expression');
+
+        // Mouse leave removes the tooltip.
+        badInput.dispatchEvent(web.MouseEvent('mouseleave'));
+        check(web.document.querySelector('.nb-ctrl-error-tip')).isNull;
+
+        // Re-hover then clear error removes error state and tooltip.
+        badInput.dispatchEvent(web.MouseEvent('mouseenter'));
+        check(web.document.querySelector('.nb-ctrl-error-tip')).isNotNull();
+        cv.tryUpdateInPlace(
+          ControlGroupValue([
+            InputValue(
+              key: 'n',
+              defaultSource: '0',
+              source: '0',
+              evaluated: ExprValue(IntegerNumber.zero),
+              label: 'Point',
+            ),
+            const InputValue(
+              key: 'empty',
+              defaultSource: '',
+              source: '',
+              evaluated: StringValue(''),
+              label: 'Constraint',
+            ),
+            InputValue(
+              key: 'sym',
+              defaultSource: 'pi / 2',
+              source: 'pi / 2',
+              evaluated: ExprValue(Constant.pi / IntegerNumber.two),
+              label: 'Angle',
+            ),
+            const InputValue(
+              key: 'bad',
+              defaultSource: 'x',
+              source: 'x',
+              evaluated: ExprValue(Variable('x')),
+              label: 'Formula',
+            ),
+          ]),
+          digits: 6,
+        );
+        check(badInput.classList.contains('has-error')).isFalse;
+        check(badInput.getAttribute('aria-invalid')).isNull;
+        check(web.document.querySelector('.nb-ctrl-error-tip')).isNull;
+
+        // Re-introduce error, hover, and confirm dispose removes tooltip.
+        cv.tryUpdateInPlace(
+          ControlGroupValue([
+            InputValue(
+              key: 'n',
+              defaultSource: '0',
+              source: '0',
+              evaluated: ExprValue(IntegerNumber.zero),
+              label: 'Point',
+            ),
+            const InputValue(
+              key: 'empty',
+              defaultSource: '',
+              source: '',
+              evaluated: StringValue(''),
+              label: 'Constraint',
+            ),
+            InputValue(
+              key: 'sym',
+              defaultSource: 'pi / 2',
+              source: 'pi / 2',
+              evaluated: ExprValue(Constant.pi / IntegerNumber.two),
+              label: 'Angle',
+            ),
+            const InputValue(
+              key: 'bad',
+              defaultSource: 'x',
+              source: '(',
+              evaluated: ErrorValue('Unclosed paren'),
+              label: 'Formula',
+            ),
+          ]),
+          digits: 6,
+        );
+        badInput.dispatchEvent(web.MouseEvent('mouseenter'));
+        check(web.document.querySelector('.nb-ctrl-error-tip')).isNotNull();
       } finally {
         cv.dispose();
         cv.root.remove();
       }
+      check(web.document.querySelector('.nb-ctrl-error-tip')).isNull;
     });
 
     test('NotebookView stacks multiple pinned cells and marks only the bottom-most stuck cell', () async {

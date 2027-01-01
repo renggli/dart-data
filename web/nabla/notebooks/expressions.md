@@ -9,7 +9,7 @@ width: wide
 
 Pick a preset or enter any expression $f(x)$, 2D surface $f(x, y)$, or 3D scalar field $f(x, y, z)$. Click any result to copy it.
 
-Quick jump: [Plot](#plot) · [Algebra](#algebra) · [Differentiation](#differentiation) · [Integration](#integration-and-improper-integrals) · [Transforms](#integral-transforms) · [Series](#power-laurent-and-puiseux-series) · [Sums](#sums-and-products) · [Limits](#evaluation-and-limits) · [Equations](#equations-roots-and-extrema) · [Multivariable](#multivariable-calculus) · [Output & VM](#output-and-bytecode-vm)
+Quick jump: [Plot](#plot) · [Algebra](#algebra) · [Differentiation](#differentiation) · [Integration](#integration-and-improper-integrals) · [Transforms](#integral-transforms) · [Series](#power-series) · [Sums](#sums-and-products) · [Limits](#evaluation-and-limits) · [Equations](#equations-roots-and-extrema) · [Multivariable](#multivariable-calculus) · [Output & VM](#output-and-bytecode-vm)
 
 ```math hide-code pin
 preset := select(
@@ -240,7 +240,7 @@ intB := input(match(preset, '(3*x + 5) / (x^3 - x)', 4, 'cos(x) / x^2', 3, '1 / 
 | Fourier ℱ{$f$}($\omega$) | {{if(length(freevars(f)) == 0 or freevars(f) == ['x'], try(fourier(f, x, omega), '—'), '—')}} |
 | Inverse Fourier ℱ⁻¹{$f$}($t$) | {{if(length(freevars(f)) == 0 or freevars(f) == ['x'], try(ifourier(f, x, t), '—'), '—')}} |
 
-## Power, Laurent and Puiseux Series
+## Power Series
 
 ```math hide-code
 s0 := input(match(preset, '1 / (x * (x + 1))', 1, 'gamma(x)', 1, 0), label: 'Expansion point x₀');

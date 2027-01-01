@@ -2,10 +2,8 @@ import 'dart:async';
 import 'dart:js_interop';
 import 'dart:math' as math;
 
-import 'package:data/symbolic.dart';
 import 'package:web/web.dart' as web;
 
-import '../../../shared/utils.dart';
 import '../model/value.dart';
 import 'icons.dart';
 import 'ui_helpers.dart';
@@ -345,7 +343,7 @@ final class _SliderEntry implements _ControlEntry {
 
 final class _InputEntry implements _ControlEntry {
   new(InputValue initial, {required this.onChanged}) : _current = initial {
-    row = createDiv(className: 'nb-ctrl-row nb-ctrl-input-row');
+    row = createDiv(className: 'nb-ctrl-row');
 
     final header = _buildControlHeader(
       label: initial.label ?? initial.symbol ?? initial.key,
@@ -355,8 +353,6 @@ final class _InputEntry implements _ControlEntry {
     _labelEl = header.labelEl;
     _resetBtn = header.resetBtn;
 
-    final body = createDiv(className: 'nb-ctrl-input-body');
-
     _textInput =
         createInput(type: 'text', className: 'custom-text-input nb-ctrl-input')
           ..value = initial.source
@@ -364,18 +360,15 @@ final class _InputEntry implements _ControlEntry {
           ..setAttribute('autocomplete', 'off')
           ..setAttribute('aria-label', _labelEl.textContent ?? 'Formula input');
 
-    _previewEl = createDiv(className: 'nb-ctrl-preview');
-
-    body
-      ..append(_textInput)
-      ..append(_previewEl);
-
     row
       ..append(header.element)
-      ..append(body);
+      ..append(_textInput);
 
-    _syncPreview();
+    _syncError();
     _syncResetVisibility();
+
+    _textInput.onmouseenter = ((web.MouseEvent _) => _showErrorTip()).toJS;
+    _textInput.onmouseleave = ((web.MouseEvent _) => _hideErrorTip()).toJS;
 
     _textInput.oninput = ((web.Event _) {
       _debounceTimer?.cancel();
@@ -414,6 +407,8 @@ final class _InputEntry implements _ControlEntry {
   onChanged;
   InputValue _current;
   Timer? _debounceTimer;
+  String? _errorMessage;
+  web.HTMLDivElement? _errorTip;
 
   @override
   String get key => _current.key;
@@ -422,38 +417,64 @@ final class _InputEntry implements _ControlEntry {
   late final web.HTMLDivElement row;
   late final web.HTMLSpanElement _labelEl;
   late final web.HTMLInputElement _textInput;
-  late final web.HTMLDivElement _previewEl;
   late final web.HTMLButtonElement _resetBtn;
 
-  void _syncPreview() {
+  void _syncError() {
     final val = _current.evaluated;
     if (val is ErrorValue) {
-      setHidden(_previewEl, false);
-      _previewEl
-        ..className = 'nb-ctrl-error'
-        ..textContent = val.message;
-      _textInput.classList.add('has-error');
+      _errorMessage = val.message;
+      _textInput
+        ..classList.add('has-error')
+        ..setAttribute('aria-invalid', 'true');
+      final tip = _errorTip;
+      if (tip != null) {
+        tip.textContent = val.message;
+        _positionErrorTip(tip);
+      }
       return;
     }
-    _textInput.classList.remove('has-error');
-    final trimmedSource = _current.source.trim();
-    final isRedundant = switch (val) {
-      StringValue(:final value) =>
-        value.isEmpty || value == _current.source || value == trimmedSource,
-      ExprValue(:final expr) =>
-        (expr is IntegerNumber || expr is RealNumber) &&
-            val.toCanonicalText() == trimmedSource,
-      _ => false,
-    };
-    if (isRedundant) {
-      setHidden(_previewEl, true);
-      _previewEl.innerHTML = ''.toJS;
-      return;
+    _errorMessage = null;
+    _textInput
+      ..classList.remove('has-error')
+      ..removeAttribute('aria-invalid');
+    _hideErrorTip();
+  }
+
+  void _showErrorTip() {
+    final message = _errorMessage;
+    if (message == null) return;
+    var tip = _errorTip;
+    if (tip == null) {
+      tip = createDiv(className: 'nb-ctrl-error-tip', text: message)
+        ..setAttribute('role', 'tooltip');
+      web.document.body?.append(tip);
+      _errorTip = tip;
+    } else {
+      tip.textContent = message;
     }
-    setHidden(_previewEl, false);
-    _previewEl
-      ..className = 'nb-ctrl-preview'
-      ..innerHTML = val.toMathMl(display: false).toJS;
+    _positionErrorTip(tip);
+  }
+
+  void _positionErrorTip(web.HTMLDivElement tip) {
+    final rect = _textInput.getBoundingClientRect();
+    final tipRect = tip.getBoundingClientRect();
+    final maxLeft = math.max(
+      12.0,
+      web.window.innerWidth - tipRect.width - 12.0,
+    );
+    final left = rect.left.clamp(12.0, maxLeft);
+    final belowTop = rect.bottom + 6.0;
+    final top = belowTop + tipRect.height > web.window.innerHeight - 12.0
+        ? math.max(12.0, rect.top - tipRect.height - 6.0)
+        : belowTop;
+    tip.style
+      ..left = '${left}px'
+      ..top = '${top}px';
+  }
+
+  void _hideErrorTip() {
+    _errorTip?.remove();
+    _errorTip = null;
   }
 
   void _syncResetVisibility() {
@@ -473,7 +494,7 @@ final class _InputEntry implements _ControlEntry {
     if (web.document.activeElement != _textInput) {
       _textInput.value = inp.source;
     }
-    _syncPreview();
+    _syncError();
     _syncResetVisibility();
   }
 
@@ -481,6 +502,7 @@ final class _InputEntry implements _ControlEntry {
   void dispose() {
     _debounceTimer?.cancel();
     _debounceTimer = null;
+    _hideErrorTip();
   }
 }
 
