@@ -2062,6 +2062,10 @@
       {
         "code": "plot3D(polar3D(1 + 0.3*sin(4*phi)*cos(3*theta), [theta, phi]))",
         "explanation": "Plots a modulated spherical harmonic-like shell."
+      },
+      {
+        "code": "plot3D(polar3D(1 + 0.25*sin(3*z), [theta, z], coords: 'cylindrical'))",
+        "explanation": "Plots a radially rippled cylinder in cylindrical coordinates."
       }
     ],
     "related": [

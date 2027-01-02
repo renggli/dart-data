@@ -862,6 +862,7 @@ final List<Command> plotCommands = [
     doc: 'Creates a 3D spherical rho(theta, phi) or cylindrical r(theta, z) surface layer for plot3D(...).',
     examples: [
       'plot3D(polar3D(1 + 0.3*sin(4*phi)*cos(3*theta), [theta, phi]))',
+      "plot3D(polar3D(1 + 0.25*sin(3*z), [theta, z], coords: 'cylindrical'))",
     ],
     run: (args, _) {
       final rExpr = args.expr('radius');
