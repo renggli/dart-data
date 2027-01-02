@@ -163,10 +163,13 @@ void main() {
     const lineFrag = '''#version 300 es
 precision mediump float;
 uniform float uAlpha;
+uniform int uUseOverrideColor;
+uniform vec3 uOverrideColor;
 in vec3 vColor;
 out vec4 outColor;
 void main() {
-  outColor = vec4(vColor, uAlpha);
+  vec3 c = uUseOverrideColor == 1 ? uOverrideColor : vColor;
+  outColor = vec4(c, uAlpha);
 }''';
 
     const pointVert = '''#version 300 es
@@ -450,7 +453,7 @@ void main() {
           }
         }
       }
-      _uploadWireframe(gl, ds.id, wf);
+      _uploadWireframe(gl, ds.id, wf, useThemeColor: true);
     }
   }
 
@@ -558,15 +561,16 @@ void main() {
           wc.b,
         ]);
       }
-      _uploadWireframe(gl, ds.id, wf);
+      _uploadWireframe(gl, ds.id, wf, useThemeColor: ds.wireframeColor == null);
     }
   }
 
   void _uploadWireframe(
     web.WebGL2RenderingContext gl,
     String id,
-    List<double> floats,
-  ) {
+    List<double> floats, {
+    bool useThemeColor = false,
+  }) {
     if (floats.isEmpty) return;
     final vbo = gl.createBuffer();
     if (vbo == null) return;
@@ -579,6 +583,7 @@ void main() {
     _wireframeBuffers[id] = _LineBuffers(
       vbo: vbo,
       vertexCount: floats.length ~/ 6,
+      useThemeColor: useThemeColor,
     );
   }
 
@@ -932,6 +937,22 @@ void main() {
         mvp.toJS,
       );
       gl.uniform1f(gl.getUniformLocation(lineProg, 'uAlpha'), alpha);
+      gl.uniform1i(
+        gl.getUniformLocation(lineProg, 'uUseOverrideColor'),
+        buf.useThemeColor ? 1 : 0,
+      );
+      if (buf.useThemeColor) {
+        final rgb = parseColorToRgb(
+          theme.textColor,
+          fallback: (r: 0.5, g: 0.5, b: 0.55),
+        );
+        gl.uniform3f(
+          gl.getUniformLocation(lineProg, 'uOverrideColor'),
+          rgb.r,
+          rgb.g,
+          rgb.b,
+        );
+      }
       final aPos = gl.getAttribLocation(lineProg, 'aPos');
       final aColor = gl.getAttribLocation(lineProg, 'aColor');
       gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, buf.vbo);
@@ -1032,8 +1053,10 @@ void main() {
 
     // Pass 2: Back-to-front sorted translucent meshes, wireframes, translucent lines/curves, and translucent points.
     gl.enable(web.WebGLRenderingContext.BLEND);
-    gl.blendFunc(
+    gl.blendFuncSeparate(
       web.WebGLRenderingContext.SRC_ALPHA,
+      web.WebGLRenderingContext.ONE_MINUS_SRC_ALPHA,
+      web.WebGLRenderingContext.ONE,
       web.WebGLRenderingContext.ONE_MINUS_SRC_ALPHA,
     );
     gl.depthMask(false);
@@ -1724,10 +1747,15 @@ class _TranslucentPoolBuilder {
 }
 
 class _LineBuffers {
-  const new({required this.vbo, required this.vertexCount});
+  const new({
+    required this.vbo,
+    required this.vertexCount,
+    this.useThemeColor = false,
+  });
 
   final web.WebGLBuffer vbo;
   final int vertexCount;
+  final bool useThemeColor;
 }
 
 class _PointBuffers {

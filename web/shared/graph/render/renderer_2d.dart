@@ -431,8 +431,10 @@ void main() {
     gl.scissor(sx, sy, math.max(1, sw), math.max(1, sh));
 
     gl.enable(web.WebGLRenderingContext.BLEND);
-    gl.blendFunc(
+    gl.blendFuncSeparate(
       web.WebGLRenderingContext.SRC_ALPHA,
+      web.WebGLRenderingContext.ONE_MINUS_SRC_ALPHA,
+      web.WebGLRenderingContext.ONE,
       web.WebGLRenderingContext.ONE_MINUS_SRC_ALPHA,
     );
     gl.useProgram(prog);

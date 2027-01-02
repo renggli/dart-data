@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
+import 'dart:typed_data';
 
 import 'package:checks/checks.dart';
 import 'package:data/dataframe.dart';
@@ -33,7 +34,12 @@ import '../../../web/nabla/src/ui/plot_view.dart';
 import '../../../web/nabla/src/ui/shortcuts.dart';
 import '../../../web/nabla/src/ui/ui_helpers.dart';
 import '../../../web/nabla/src/worker/engine_client.dart';
+import '../../../web/shared/graph/model/axis.dart';
 import '../../../web/shared/graph/model/dataset_2d.dart';
+import '../../../web/shared/graph/model/dataset_3d.dart';
+import '../../../web/shared/graph/model/style.dart';
+import '../../../web/shared/graph/render/renderer_3d.dart';
+import '../../../web/shared/graph/sampling/sampler_3d.dart';
 import '../../../web/shared/graph/ui/graph_widget.dart';
 
 void main() {
@@ -4425,6 +4431,91 @@ ${List.filled(18, 'Lower filler paragraph for anchor clearance test.\n').join('\
         }
       },
     );
+  });
+
+  group('Renderer3D translucent blending', () {
+    test('preserves linear Porter-Duff alpha so translucent 3D planes stay visible in light mode', () {
+      final host = web.HTMLDivElement()
+        ..style.width = '240px'
+        ..style.height = '240px'
+        ..style.position = 'relative';
+      web.document.body!.append(host);
+      final plane = buildClippedPlaneMesh3D(
+        id: 'p1',
+        label: 'Plane z = 0',
+        a: 0,
+        b: 0,
+        c: 1,
+        d: 0,
+        bounds: const Bounds3D(
+          xMin: -2,
+          xMax: 2,
+          yMin: -2,
+          yMax: 2,
+          zMin: -2,
+          zMax: 2,
+        ),
+        color: '#3b82f6',
+        opacity: 0.30,
+        wireframe: true,
+      );
+      final renderer = Renderer3D(host, theme: GraphTheme.light);
+      try {
+        renderer.setScene(
+          Scene3D(
+            datasets: [plane],
+            xAxis: const AxisConfig(label: 'x', min: -2, max: 2),
+            yAxis: const AxisConfig(label: 'y', min: -2, max: 2),
+            zAxis: const AxisConfig(label: 'z', min: -2, max: 2),
+            equalAspect: true,
+          ),
+        );
+        renderer.render();
+        final gl = renderer.gl;
+        if (gl == null) return;
+
+        final w = renderer.glCanvas.width;
+        final h = renderer.glCanvas.height;
+        final pixels = Uint8List(w * h * 4);
+        gl.readPixels(
+          0,
+          0,
+          w,
+          h,
+          web.WebGLRenderingContext.RGBA,
+          web.WebGLRenderingContext.UNSIGNED_BYTE,
+          pixels.toJS,
+        );
+
+        // Sample the center pixel (plane passes through origin (0, 0, 0)).
+        final idx = ((h ~/ 2) * w + (w ~/ 2)) * 4;
+        final rPm = pixels[idx];
+        final gPm = pixels[idx + 1];
+        final bPm = pixels[idx + 2];
+        final aFb = pixels[idx + 3];
+
+        // With blendFuncSeparate(SRC_ALPHA, 1-SRC_ALPHA, ONE, 1-SRC_ALPHA),
+        // framebuffer alpha matches ~0.30 * 255 (~76), NOT 0.30^2 * 255 (~23).
+        check(aFb).isGreaterOrEqual(60);
+        check(aFb).isLessOrEqual(95);
+
+        // Premultiplied compositing over white light-mode background:
+        // screen = rgb_pm + (1 - a) * 255 must be visibly darker than white.
+        final screenR = (rPm + ((255 - aFb) * 255) / 255).clamp(0, 255);
+        final screenG = (gPm + ((255 - aFb) * 255) / 255).clamp(0, 255);
+        final screenB = (bPm + ((255 - aFb) * 255) / 255).clamp(0, 255);
+        check(screenR).isLessThan(225);
+        check(screenG).isLessThan(235);
+        check(screenB).isGreaterThan(screenR);
+
+        // Switching themes updates wireframe rendering cleanly.
+        renderer.setTheme(GraphTheme.dark);
+        renderer.setTheme(GraphTheme.light);
+      } finally {
+        renderer.dispose();
+        host.remove();
+      }
+    });
   });
 }
 
