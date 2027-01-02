@@ -877,7 +877,7 @@
   {
     "name": "MultivariateNormalDistribution",
     "summary": "Creates a Multivariate Normal distribution N(mean, covariance).",
-    "description": "Joint Gaussian distribution in ℝ^p parameterized by mean vector μ and symmetric positive-definite covariance matrix Σ. Passing a symbolic point `[x, y]` to `pdf` yields the exact multivariable Gaussian density for `plot3D`, `heatmap`, and `gradient`.",
+    "description": "Joint Gaussian distribution in ℝ^p parameterized by mean vector μ and symmetric positive-definite covariance matrix Σ. Passing a symbolic point `[x, y]` to `pdf` yields the exact multivariable Gaussian density for `plot3D`, `scalarField`, and `gradient`.",
     "returns": "`DistributionValue`.",
     "parameters": [
       {

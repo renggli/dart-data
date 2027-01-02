@@ -83,7 +83,7 @@ final class FunctionSignature {
   final ParamType variadicType;
 
   /// Formats a human-readable signature string such as
-  /// `plot(target, [variable], {x: -10..10})`.
+  /// `curve(target, [variable], {x: -10..10})`.
   String format(String name) {
     final parts = <String>[];
     for (final p in positional) {

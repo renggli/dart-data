@@ -128,7 +128,7 @@ plot(
 
 ## Bivariate Gaussian Surface
 
-Passing a symbolic vector `[x, y]` to `pdf` on a `MultivariateNormalDistribution` yields the exact 2D joint density expression for `plot3D`, `heatmap`, and `gradient`:
+Passing a symbolic vector `[x, y]` to `pdf` on a `MultivariateNormalDistribution` yields the exact 2D joint density expression for `plot3D`, `scalarField`, and `gradient`:
 
 ```math
 rho := slider(-0.8..0.8, initial: 0.5, step: 0.2, label: 'Correlation ρ')
