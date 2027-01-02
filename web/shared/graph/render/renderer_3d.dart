@@ -720,9 +720,23 @@ void main() {
       final py = _normY(s.y);
       final pz = _normZ(s.z);
       final len = arrowScale * (0.3 + 0.7 * t);
-      final ux = s.vx / mag;
-      final uy = s.vy / mag;
-      final uz = s.vz / mag;
+      final double dx;
+      final double dy;
+      final double dz;
+      if (_scene.equalAspect) {
+        dx = s.vx;
+        dy = s.vy;
+        dz = s.vz;
+      } else {
+        dx = s.vx / _bounds.xSpan;
+        dy = s.vy / _bounds.ySpan;
+        dz = s.vz / _bounds.zSpan;
+      }
+      final dLen = math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (!dLen.isFinite || dLen <= 1e-12) continue;
+      final ux = dx / dLen;
+      final uy = dy / dLen;
+      final uz = dz / dLen;
       final tx = px + ux * len;
       final ty = py + uy * len;
       final tz = pz + uz * len;
@@ -843,6 +857,11 @@ void main() {
       _bindFloatAttrib(gl, aPos, 36, 0);
       _bindFloatAttrib(gl, aNormal, 36, 12);
       _bindFloatAttrib(gl, aColor, 36, 24);
+      final hasWireframe = _wireframeBuffers.containsKey(ds.id);
+      if (hasWireframe) {
+        gl.enable(web.WebGLRenderingContext.POLYGON_OFFSET_FILL);
+        gl.polygonOffset(1.0, 1.0);
+      }
       gl.bindBuffer(web.WebGLRenderingContext.ELEMENT_ARRAY_BUFFER, mesh.ibo);
       gl.drawElements(
         web.WebGLRenderingContext.TRIANGLES,
@@ -850,6 +869,9 @@ void main() {
         web.WebGLRenderingContext.UNSIGNED_INT,
         0,
       );
+      if (hasWireframe) {
+        gl.disable(web.WebGLRenderingContext.POLYGON_OFFSET_FILL);
+      }
       if (aPos >= 0) gl.disableVertexAttribArray(aPos);
       if (aNormal >= 0) gl.disableVertexAttribArray(aNormal);
       if (aColor >= 0) gl.disableVertexAttribArray(aColor);

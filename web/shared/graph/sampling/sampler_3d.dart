@@ -1079,7 +1079,7 @@ void _computeGridNormals(
     return dx * dx + dy * dy + dz * dz <= eps2;
   }
 
-  void weldCollapsedBoundary(List<int> lineIndices) {
+  bool weldCollapsedBoundary(List<int> lineIndices) {
     var firstFinite = -1;
     var finiteCount = 0;
     for (final idx in lineIndices) {
@@ -1088,10 +1088,10 @@ void _computeGridNormals(
       if (firstFinite < 0) {
         firstFinite = idx;
       } else if (!pointsCoincide(firstFinite, idx)) {
-        return;
+        return false;
       }
     }
-    if (finiteCount < 2) return;
+    if (finiteCount < 2) return false;
     var sx = 0.0;
     var sy = 0.0;
     var sz = 0.0;
@@ -1109,22 +1109,32 @@ void _computeGridNormals(
       acc[b + 1] = sy;
       acc[b + 2] = sz;
     }
+    return true;
   }
 
   // Weld degenerate poles where a boundary row or column collapses to a single
   // point (e.g. spherical north/south poles at phi = 0 and phi = pi).
-  weldCollapsedBoundary([for (var iu = 0; iu < nu; iu++) iu]);
-  weldCollapsedBoundary([for (var iu = 0; iu < nu; iu++) (nv - 1) * nu + iu]);
-  weldCollapsedBoundary([for (var iv = 0; iv < nv; iv++) iv * nu]);
-  weldCollapsedBoundary([for (var iv = 0; iv < nv; iv++) iv * nu + (nu - 1)]);
+  final collapsedV0 = weldCollapsedBoundary([
+    for (var iu = 0; iu < nu; iu++) iu,
+  ]);
+  final collapsedV1 = weldCollapsedBoundary([
+    for (var iu = 0; iu < nu; iu++) (nv - 1) * nu + iu,
+  ]);
+  final collapsedU0 = weldCollapsedBoundary([
+    for (var iv = 0; iv < nv; iv++) iv * nu,
+  ]);
+  final collapsedU1 = weldCollapsedBoundary([
+    for (var iv = 0; iv < nv; iv++) iv * nu + (nu - 1),
+  ]);
 
   // Weld periodic U seam (iu = 0 and iu = nu - 1 coincide with consistent
   // orientation, e.g. spherical/cylindrical polar3D and closed parametric tubes).
-  if (nu >= 3) {
+  if (nu >= 3 && !(collapsedU0 && collapsedU1)) {
     var closedU = true;
     var finitePairs = 0;
     var orientDot = 0.0;
     for (var iv = 0; iv < nv; iv++) {
+      if ((iv == 0 && collapsedV0) || (iv == nv - 1 && collapsedV1)) continue;
       final a = iv * nu;
       final b = a + nu - 1;
       if (finite[a] != finite[b]) {
@@ -1146,6 +1156,7 @@ void _computeGridNormals(
     }
     if (closedU && finitePairs > 0 && orientDot >= 0.0) {
       for (var iv = 0; iv < nv; iv++) {
+        if ((iv == 0 && collapsedV0) || (iv == nv - 1 && collapsedV1)) continue;
         final a = iv * nu;
         final b = a + nu - 1;
         if (finite[a] == 0) continue;
@@ -1164,12 +1175,14 @@ void _computeGridNormals(
     }
   }
 
-  // Weld periodic V seam (iv = 0 and iv = nv - 1 coincide, e.g. a torus).
-  if (nv >= 3) {
+  // Weld periodic V seam (iv = 0 and iv = nv - 1 coincide, e.g. a torus),
+  // skipping degenerate pairs where both opposite boundaries are collapsed poles.
+  if (nv >= 3 && !(collapsedV0 && collapsedV1)) {
     var closedV = true;
     var finitePairs = 0;
     var orientDot = 0.0;
     for (var iu = 0; iu < nu; iu++) {
+      if ((iu == 0 && collapsedU0) || (iu == nu - 1 && collapsedU1)) continue;
       final a = iu;
       final b = (nv - 1) * nu + iu;
       if (finite[a] != finite[b]) {
@@ -1191,6 +1204,7 @@ void _computeGridNormals(
     }
     if (closedV && finitePairs > 0 && orientDot >= 0.0) {
       for (var iu = 0; iu < nu; iu++) {
+        if ((iu == 0 && collapsedU0) || (iu == nu - 1 && collapsedU1)) continue;
         final a = iu;
         final b = (nv - 1) * nu + iu;
         if (finite[a] == 0) continue;

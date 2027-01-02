@@ -473,6 +473,52 @@ void main() {
           (spiral.normals[a] - spiral.normals[b]).abs() +
           (spiral.normals[a + 1] - spiral.normals[b + 1]).abs();
       check(diff).isGreaterThan(0.05);
+
+      // Origin-touching polar surface (both phi = 0 and phi = pi collapse to
+      // (0, 0, 0)) must NOT weld north and south poles together as a V-seam.
+      final spindle = samplePolar3D(
+        id: 'spindle',
+        label: 'sin(phi)',
+        fn: (theta, phi) => math.sin(phi),
+        uMin: 0,
+        uMax: 2 * math.pi,
+        vMin: 0,
+        vMax: math.pi,
+        spherical: true,
+        nu: 24,
+        nv: 16,
+      );
+      final northZ = spindle.normals[2];
+      final southZ = spindle.normals[(15 * 24) * 3 + 2];
+      // Opposite hemispheres meeting at origin keep opposite Z normal signs.
+      check(northZ * southZ).isLessThan(0.0);
+
+      // Non-orientable Möbius strip seam has flipped normals (orientDot < 0);
+      // normals must remain unit-length and not cancel to zero.
+      final mobius = sampleParametricSurface3D(
+        id: 'mobius',
+        label: 'mobius',
+        fn: (u, v) => (
+          x: (1.0 + 0.5 * v * math.cos(0.5 * u)) * math.cos(u),
+          y: (1.0 + 0.5 * v * math.cos(0.5 * u)) * math.sin(u),
+          z: 0.5 * v * math.sin(0.5 * u),
+        ),
+        uMin: 0,
+        uMax: 2 * math.pi,
+        vMin: -1.0,
+        vMax: 1.0,
+        nu: 24,
+        nv: 8,
+      );
+      for (var iv = 0; iv < 8; iv++) {
+        final idx = (iv * 24) * 3;
+        final len = math.sqrt(
+          mobius.normals[idx] * mobius.normals[idx] +
+              mobius.normals[idx + 1] * mobius.normals[idx + 1] +
+              mobius.normals[idx + 2] * mobius.normals[idx + 2],
+        );
+        check(len).isCloseTo(1.0, 1e-4);
+      }
     });
 
     test('sampleComplexLandscape3D clamps height and uses PhaseSwatch', () {
