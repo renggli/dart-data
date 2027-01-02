@@ -72,7 +72,15 @@ plot(exp(-2 * gamma * t), x: 0..10, yScale: 'log', yLabel: 'Energy Envelope', ti
 Plotting position against velocity `(f(t), v(t))` traces an inward phase-space spiral converging onto the stable equilibrium at the origin `(0, 0)`:
 
 ```math
-plot(parametric([f(t), v(t)], t, range: 0..12), title: 'Phase-Space Trajectory (x(t), v(t))', height: 480)
+plot(
+  [
+    parametric([f(t), v(t)], t, range: 0..12, color: '#3b82f6', label: 'Trajectory (x(t), v(t))'),
+    scatter([[0, v(0)]], color: '#ef4444', size: 6, label: 'Initial impulse'),
+    scatter([[0, 0]], color: '#10b981', size: 6, label: 'Equilibrium (0, 0)')
+  ],
+  title: 'Phase-Space Trajectory (x(t), v(t))',
+  height: 480
+)
 ```
 
 For large deflections, a physical pendulum replaces the linear restoring force $-x$ with $-\sin(x)$. Sweep friction $c$ below to see how the damped pendulum's phase portrait transitions from undamped closed orbits ($c = 0$) into spiral attractors separated by unstable upright saddles at ±$\pi$:
@@ -82,7 +90,17 @@ c := slider(0..1.5, initial: 0.3, step: 0.05, label: 'Pendulum friction c')
 ```
 
 ```math
-plot(vectorField([y, -sin(x) - c * y], [x, y]), x: -5..5, y: -3..3, title: 'Damped Pendulum Phase Portrait (θ, dθ/dt)', height: 450)
+plot(
+  [
+    vectorField([y, -sin(x) - c * y], [x, y]),
+    scatter([[0, 0]], color: '#10b981', size: 6, label: 'Stable center (0, 0)'),
+    scatter([[-pi, 0], [pi, 0]], color: '#ef4444', size: 6, label: 'Unstable saddles (±π, 0)')
+  ],
+  x: -5..5,
+  y: -3..3,
+  title: 'Damped Pendulum Phase Portrait (θ, dθ/dt)',
+  height: 450
+)
 ```
 
 ## Frequency-Domain Transfer Function & s-Plane Poles
