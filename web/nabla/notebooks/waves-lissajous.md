@@ -100,5 +100,15 @@ n := slider(1..5, initial: 3, step: 1, label: 'y-mode n')
 ```
 
 ```math
-plot3D(sin(m * x) * sin(n * y), x: 0..pi, y: 0..pi, title: '2D Clamped Rectangular Membrane Mode (m, n)', height: 420)
+plot3D(
+  [
+    surface(sin(m * x) * sin(n * y), [x, y], colormap: 'coolwarm', label: 'Membrane mode'),
+    plane(z = 0, opacity: 0.28, color: '#94a3b8', label: 'Nodal plane z = 0')
+  ],
+  x: 0..pi,
+  y: 0..pi,
+  z: -1.1..1.1,
+  title: '2D Clamped Rectangular Membrane Mode (m, n)',
+  height: 440
+)
 ```
