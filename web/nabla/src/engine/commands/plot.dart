@@ -345,10 +345,12 @@ final List<Command> plotCommands = [
         _range3YParam,
         ParamSpec.named('grid', type: ParamType.integer, defaultValue: 64),
         _titleParam,
+        ParamSpec.named('xLabel', type: ParamType.string),
+        ParamSpec.named('yLabel', type: ParamType.string),
         _heightParam,
       ],
     ),
-    doc: 'Plots a 2D scalar heatmap z = f(x, y) or a multivariate distribution density heatmap.',
+    doc: 'Plots a 2D scalar heatmap z = f(x, y), a multivariate distribution density heatmap, or a 2D empirical sample frequency/density heatmap.',
     examples: ['heatmap(sin(x)*cos(y), x, y, x: -pi..pi, y: -pi..pi)'],
     run: (args, _) => _runSurfaceOrHeatmap(
       args,
@@ -481,68 +483,14 @@ final List<Command> plotCommands = [
       final List<double> xs;
       final List<double> ys;
       if (rawYs == null) {
-        if (rawXs is ListValue &&
-            rawXs.elements.isNotEmpty &&
-            rawXs.elements.every(
-              (e) => e is VectorValue && e.vector.length >= 2,
-            )) {
-          xs = <double>[];
-          ys = <double>[];
-          for (final el in rawXs.elements) {
-            final v = (el as VectorValue).vector;
-            final x = exprToDouble(v.getUnchecked(0));
-            final y = exprToDouble(v.getUnchecked(1));
-            if (x == null || y == null) {
-              throw const ArgumentBindingException(
-                'scatter() point coordinates must be real numbers',
-              );
-            }
-            xs.add(x);
-            ys.add(y);
-          }
-        } else if (rawXs is ListValue &&
-            rawXs.elements.isNotEmpty &&
-            rawXs.elements.every(
-              (e) =>
-                  e is MatrixValue &&
-                  e.matrix.rowCount >= 2 &&
-                  e.matrix.columnCount >= 2,
-            )) {
-          xs = <double>[];
-          ys = <double>[];
-          for (final el in rawXs.elements) {
-            final m = (el as MatrixValue).matrix;
-            final x = exprToDouble(m.getUnchecked(0, 0));
-            final y = exprToDouble(m.getUnchecked(1, 1));
-            if (x == null || y == null) {
-              throw const ArgumentBindingException(
-                'scatter() matrix entries must be real numbers',
-              );
-            }
-            xs.add(x);
-            ys.add(y);
-          }
-        } else if (rawXs is MatrixValue &&
-            rawXs.matrix.rowCount > 0 &&
-            rawXs.matrix.columnCount >= 2) {
-          xs = <double>[];
-          ys = <double>[];
-          for (var r = 0; r < rawXs.matrix.rowCount; r++) {
-            final x = exprToDouble(rawXs.matrix.getUnchecked(r, 0));
-            final y = exprToDouble(rawXs.matrix.getUnchecked(r, 1));
-            if (x == null || y == null) {
-              throw const ArgumentBindingException(
-                'scatter() matrix entries must be real numbers',
-              );
-            }
-            xs.add(x);
-            ys.add(y);
-          }
-        } else {
+        final extracted = _extractSamplePoints2D(rawXs, commandName: 'scatter');
+        if (extracted == null) {
           throw const ArgumentBindingException(
             'scatter() expects either (x, y) vectors, a list/matrix of 2D points, or a list of 2×2+ matrices',
           );
         }
+        xs = extracted.xs;
+        ys = extracted.ys;
       } else {
         xs = valueToDoubleList(rawXs);
         ys = valueToDoubleList(rawYs as NablaValue);
@@ -552,24 +500,16 @@ final List<Command> plotCommands = [
           'scatter() requires non-empty x and y vectors of equal length',
         );
       }
-      var xMin = xs.first;
-      var xMax = xs.first;
-      var yMin = ys.first;
-      var yMax = ys.first;
-      for (var i = 1; i < xs.length; i++) {
-        if (xs[i] < xMin) xMin = xs[i];
-        if (xs[i] > xMax) xMax = xs[i];
-        if (ys[i] < yMin) yMin = ys[i];
-        if (ys[i] > yMax) yMax = ys[i];
-      }
+      final xBounds = _finiteBounds(xs);
+      final yBounds = _finiteBounds(ys);
       return PlotValue(
         expressions: const [],
         variable: args.stringOrNull('xLabel') ?? 'x',
         yLabel: args.stringOrNull('yLabel'),
-        minX: xMin,
-        maxX: xMax,
-        minY: yMin,
-        maxY: yMax,
+        minX: xBounds.min,
+        maxX: xBounds.max,
+        minY: yBounds.min,
+        maxY: yBounds.max,
         title: args.stringOrNull('title'),
         showGrid: args.boolean('grid'),
         plotKind: PlotKind.scatter2d,
@@ -935,6 +875,23 @@ PlotValue _runSurfaceOrHeatmap(
       kind: kind,
       explicitX: args.raw('x') is RangeValue ? args.numericRange('x') : null,
       explicitY: args.raw('y') is RangeValue ? args.numericRange('y') : null,
+    );
+  }
+  if (kind == PlotKind.heatmap2d && (raw is ListValue || raw is MatrixValue)) {
+    final extracted = _extractSamplePoints2D(raw, commandName: commandName);
+    if (extracted == null || extracted.xs.isEmpty) {
+      throw ArgumentBindingException(
+        '$commandName() expects a 2-variable expression, multivariate distribution, or list/matrix of 2D samples',
+      );
+    }
+    return _buildSampleHeatmapPlot(
+      extracted.xs,
+      extracted.ys,
+      args,
+      explicitX: args.raw('x') is RangeValue ? args.numericRange('x') : null,
+      explicitY: args.raw('y') is RangeValue ? args.numericRange('y') : null,
+      minGrid: minGrid,
+      maxGrid: maxGrid,
     );
   }
   if (raw is! ExprValue) {
@@ -1443,6 +1400,138 @@ PlotValue _buildLayeredPlot(
     maxY: yRange?.end,
     plotKind: PlotKind.layered2d,
     layers: resolvedLayers,
+  );
+}
+
+({List<double> xs, List<double> ys})? _extractSamplePoints2D(
+  NablaValue raw, {
+  required String commandName,
+}) {
+  if (raw is ListValue &&
+      raw.elements.isNotEmpty &&
+      raw.elements.every((e) => e is VectorValue && e.vector.length >= 2)) {
+    final xs = <double>[];
+    final ys = <double>[];
+    for (final el in raw.elements) {
+      final v = (el as VectorValue).vector;
+      final x = exprToDouble(v.getUnchecked(0));
+      final y = exprToDouble(v.getUnchecked(1));
+      if (x == null || y == null) {
+        throw ArgumentBindingException(
+          '$commandName() point coordinates must be real numbers',
+        );
+      }
+      xs.add(x);
+      ys.add(y);
+    }
+    return (xs: xs, ys: ys);
+  }
+  if (raw is ListValue &&
+      raw.elements.isNotEmpty &&
+      raw.elements.every(
+        (e) =>
+            e is MatrixValue &&
+            e.matrix.rowCount >= 2 &&
+            e.matrix.columnCount >= 2,
+      )) {
+    final xs = <double>[];
+    final ys = <double>[];
+    for (final el in raw.elements) {
+      final m = (el as MatrixValue).matrix;
+      final x = exprToDouble(m.getUnchecked(0, 0));
+      final y = exprToDouble(m.getUnchecked(1, 1));
+      if (x == null || y == null) {
+        throw ArgumentBindingException(
+          '$commandName() matrix entries must be real numbers',
+        );
+      }
+      xs.add(x);
+      ys.add(y);
+    }
+    return (xs: xs, ys: ys);
+  }
+  if (raw is MatrixValue &&
+      raw.matrix.rowCount > 0 &&
+      raw.matrix.columnCount >= 2) {
+    final xs = <double>[];
+    final ys = <double>[];
+    for (var r = 0; r < raw.matrix.rowCount; r++) {
+      final x = exprToDouble(raw.matrix.getUnchecked(r, 0));
+      final y = exprToDouble(raw.matrix.getUnchecked(r, 1));
+      if (x == null || y == null) {
+        throw ArgumentBindingException(
+          '$commandName() matrix entries must be real numbers',
+        );
+      }
+      xs.add(x);
+      ys.add(y);
+    }
+    return (xs: xs, ys: ys);
+  }
+  return null;
+}
+
+({double min, double max, bool hasFinite}) _finiteBounds(List<double> values) {
+  var lo = double.infinity;
+  var hi = double.negativeInfinity;
+  for (final v in values) {
+    if (!v.isFinite) continue;
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
+  if (!lo.isFinite || !hi.isFinite) {
+    return (min: -1.0, max: 1.0, hasFinite: false);
+  }
+  return (min: lo, max: hi, hasFinite: true);
+}
+
+PlotValue _buildSampleHeatmapPlot(
+  List<double> xs,
+  List<double> ys,
+  BoundArgs args, {
+  required int minGrid,
+  required int maxGrid,
+  ({double start, double end})? explicitX,
+  ({double start, double end})? explicitY,
+}) {
+  final xBounds = _finiteBounds(xs);
+  final yBounds = _finiteBounds(ys);
+  if (!xBounds.hasFinite || !yBounds.hasFinite) {
+    throw const ArgumentBindingException(
+      'heatmap() requires at least one finite 2D sample point',
+    );
+  }
+  final allInt =
+      xs.every((v) => !v.isFinite || (v - v.roundToDouble()).abs() < 1e-9) &&
+      ys.every((v) => !v.isFinite || (v - v.roundToDouble()).abs() < 1e-9);
+
+  var minX = explicitX?.start ?? (allInt ? xBounds.min - 0.5 : xBounds.min);
+  var maxX = explicitX?.end ?? (allInt ? xBounds.max + 0.5 : xBounds.max);
+  var minY = explicitY?.start ?? (allInt ? yBounds.min - 0.5 : yBounds.min);
+  var maxY = explicitY?.end ?? (allInt ? yBounds.max + 0.5 : yBounds.max);
+  if (minX == maxX) {
+    minX -= 0.5;
+    maxX += 0.5;
+  }
+  if (minY == maxY) {
+    minY -= 0.5;
+    maxY += 0.5;
+  }
+
+  return PlotValue(
+    expressions: const [],
+    variable: args.stringOrNull('xLabel') ?? 'x',
+    yVariable: args.stringOrNull('yLabel') ?? 'y',
+    minX: minX,
+    maxX: maxX,
+    minY: minY,
+    maxY: maxY,
+    title: args.stringOrNull('title'),
+    plotKind: PlotKind.heatmap2d,
+    gridSize: args.integer('grid').clamp(minGrid, maxGrid),
+    xs: xs,
+    ys: ys,
+    height: _parsePlotHeight(args),
   );
 }
 

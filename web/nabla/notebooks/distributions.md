@@ -342,7 +342,7 @@ if(
   match(
     fam,
     'DirichletDistribution', scatter(draws, xLabel: 'x₁', yLabel: 'x₂', title: 'Observed 2-Simplex Sample Draws (x₁, x₂)', height: 390),
-    'MultinomialDistribution', scatter(draws, xLabel: 'k₁', yLabel: 'k₂', title: 'Observed 3-Category Sample Draws (k₁, k₂)', height: 390),
+    'MultinomialDistribution', heatmap(draws, x: 0..max(2, round(p1)), y: 0..max(2, round(p1)), xLabel: 'k₁', yLabel: 'k₂', title: 'Observed 3-Category Sample Frequencies (k₁, k₂)', height: 390),
     'WishartDistribution', scatter(draws, xLabel: 'W₁₁', yLabel: 'W₂₂', title: 'Observed Diagonal Sample Draws (W₁₁, W₂₂)', height: 390),
     scatter(draws, xLabel: 'x₁', yLabel: 'x₂', title: 'Observed 2D Sample Draws (x₁, x₂)', height: 390)
   ),
@@ -391,7 +391,7 @@ if(
 | Mean | {{try(mean(d), '—')}} | {{try(mean(draws), '—')}} | {{try(mean(fitted), '—')}} |
 | Median | {{try(median(d), '—')}} | {{if(isMulti, '—', try(median(draws), '—'))}} | {{if(isMulti, '—', try(median(fitted), '—'))}} |
 | Std Deviation | {{try(standardDeviation(d), '—')}} | {{try(standardDeviation(draws), '—')}} | {{try(standardDeviation(fitted), '—')}} |
-| Variance / Covariance | {{try(if(isMulti and fam != 'WishartDistribution', covariance(d), variance(d)), '—')}} | {{if(isMulti and fam != 'WishartDistribution', try(covariance(draws), '—'), try(variance(draws), '—'))}} | {{try(if(isMulti, covariance(fitted), variance(fitted)), '—')}} |
+| Variance / Covariance | {{try(if(isMulti and fam != 'WishartDistribution', covariance(d), variance(d)), '—')}} | {{if(isMulti and fam != 'WishartDistribution', try(covariance(draws), '—'), try(variance(draws), '—'))}} | {{try(if(isMulti and fam != 'WishartDistribution', covariance(fitted), variance(fitted)), '—')}} |
 | Skewness | {{try(skewness(d), '—')}} | {{if(isMulti, '—', try(skewness(draws), '—'))}} | {{if(isMulti, '—', try(skewness(fitted), '—'))}} |
 | Excess Kurtosis | {{try(kurtosis(d), '—')}} | {{if(isMulti, '—', try(kurtosis(draws), '—'))}} | {{if(isMulti, '—', try(kurtosis(fitted), '—'))}} |
 | 5th Percentile $Q(0.05)$ | {{if(isMulti, '—', try(quantile(d, 0.05), '—'))}} | {{if(isMulti, '—', try(quantile(draws, 0.05), '—'))}} | {{if(isMulti, '—', try(quantile(fitted, 0.05), '—'))}} |

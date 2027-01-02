@@ -757,6 +757,13 @@ final class PlotValue extends NablaValue {
         return 'plotVectorField(${expressions[0]}, ${expressions[1]}, $variable, ${yVariable ?? 'y'}, x: ${formatBound(minX)}..${formatBound(maxX)}, y: ${formatBound(y0)}..${formatBound(y1)})';
       case PlotKind.heatmap2d when distribution != null:
         return 'heatmap(${distribution!.toCanonicalText()})';
+      case PlotKind.heatmap2d when xs != null && ys != null:
+        final count = math.min(xs!.length, ys!.length);
+        final pts = [
+          for (var i = 0; i < count; i++)
+            '[${formatBound(xs![i])}, ${formatBound(ys![i])}]',
+        ].join(', ');
+        return 'heatmap([$pts])';
       case PlotKind.heatmap2d when expressions.isNotEmpty:
         return 'heatmap(${expressions.first}, $variable, ${yVariable ?? 'y'}, x: ${formatBound(minX)}..${formatBound(maxX)}, y: ${formatBound(y0)}..${formatBound(y1)})';
       case PlotKind.layered2d:

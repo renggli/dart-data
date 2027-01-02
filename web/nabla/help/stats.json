@@ -2,7 +2,7 @@
   {
     "name": "mean",
     "summary": "Computes the arithmetic mean of a sample or the expected value of a distribution.",
-    "description": "Polymorphic expectation operator: returns the empirical sample mean for a numeric vector/list, or the exact symbolic/numeric expected value (scalar, vector, or matrix) for any probability distribution.",
+    "description": "Polymorphic expectation operator: returns the empirical sample mean for a numeric vector/list (columnwise for vector samples, entrywise for matrix samples), or the exact symbolic/numeric expected value (scalar, vector, or matrix) for any probability distribution.",
     "returns": "Scalar `Expr`, mean `Vector`, or mean `Matrix`.",
     "parameters": [
       {
@@ -68,8 +68,8 @@
   {
     "name": "variance",
     "summary": "Computes sample/population variance of a vector/list or the theoretical variance of a distribution.",
-    "description": "Computes unbiased sample variance (n - 1 denominator) or population variance (n denominator) for data vectors, or exact/numeric variance for univariate and Wishart distributions.",
-    "returns": "Scalar `Expr` (or entrywise variance `Matrix` for WishartDistribution).",
+    "description": "Computes unbiased sample variance (n - 1 denominator) or population variance (n denominator) for scalar, vector, or matrix samples, or exact/numeric variance for univariate and Wishart distributions.",
+    "returns": "Scalar `Expr`, columnwise `Vector`, or entrywise `Matrix`.",
     "parameters": [
       {
         "name": "data",
@@ -108,8 +108,8 @@
   {
     "name": "standardDeviation",
     "summary": "Computes sample/population standard deviation of a vector/list or a univariate distribution.",
-    "description": "Returns the square root of variance for either empirical sample data or a univariate probability distribution.",
-    "returns": "Scalar `Expr`.",
+    "description": "Returns the square root of variance for scalar, vector, or matrix samples, or for a univariate probability distribution.",
+    "returns": "Scalar `Expr`, columnwise `Vector`, or entrywise `Matrix`.",
     "parameters": [
       {
         "name": "data",

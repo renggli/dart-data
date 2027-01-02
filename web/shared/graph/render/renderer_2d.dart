@@ -982,12 +982,20 @@ void main() {
             );
           }
         case CurveRenderMode.scatter:
+          final r = n > 500
+              ? math.max(1.8, ds.width)
+              : math.max(2.5, ds.width + 0.8);
+          if (n > 500) {
+            ctx.globalAlpha = 0.4;
+          } else if (n > 150) {
+            ctx.globalAlpha = 0.65;
+          }
           for (var i = 0; i < n; i++) {
             final px = _dataToPxX(ds.xs[i], plot);
             final py = _dataToPxY(ds.ys[i], plot, ds.yAxis);
             if (!px.isFinite || !py.isFinite) continue;
             ctx.beginPath();
-            ctx.arc(px, py, math.max(2.5, ds.width + 0.8), 0, math.pi * 2);
+            ctx.arc(px, py, r, 0, math.pi * 2);
             ctx.fill();
           }
       }

@@ -1326,7 +1326,7 @@ autoSimplify: false
       check(tex.contains(r'\text{}')).isFalse;
     });
 
-    test('propagates yLabel on scatter2d plots to Scene2D yAxis', () {
+    test('propagates yLabel and auto-pads Y bounds on scatter2d plots', () {
       const plot = PlotValue(
         plotKind: PlotKind.scatter2d,
         expressions: [],
@@ -1342,6 +1342,84 @@ autoSimplify: false
       final scene = buildPlotScene2D(plot);
       check(scene.xAxis.label).equals('W₁₁');
       check(scene.yAxis.label).equals('W₂₂');
+      check(scene.xAxis.min).isNull;
+      check(scene.xAxis.max).isNull;
+      check(scene.yAxis.min).isNull;
+      check(scene.yAxis.max).isNull;
+
+      // Degenerate constant-Y / single-point scatter must keep valid positive Y span
+      const flat = PlotValue(
+        plotKind: PlotKind.scatter2d,
+        expressions: [],
+        variable: 'x',
+        yLabel: 'y',
+        minX: 1,
+        maxX: 3,
+        minY: 5,
+        maxY: 5,
+        xs: [1.0, 2.0, 3.0],
+        ys: [5.0, 5.0, 5.0],
+      );
+      final flatScene = buildPlotScene2D(flat);
+      final flatBounds = flatScene.computeBounds();
+      check(flatBounds).isNotNull();
+      check(flatBounds!.isValid).isTrue;
+      check(flatBounds.ySpan).isGreaterThan(0.0);
+      final flatSvg = renderPlotToSvg(flat);
+      check(flatSvg).contains('<svg ');
+      check(flatSvg.contains('NaN')).isFalse;
+    });
+
+    test('evaluates empirical frequencies for sample heatmap2d plots', () {
+      const discrete = PlotValue(
+        plotKind: PlotKind.heatmap2d,
+        expressions: [],
+        variable: 'k₁',
+        yVariable: 'k₂',
+        minX: 0,
+        maxX: 4,
+        minY: 0,
+        maxY: 4,
+        xs: [1.0, 1.0, 1.0, 3.0],
+        ys: [2.0, 2.0, 2.0, 0.0],
+      );
+      final scene = buildPlotScene2D(
+        discrete,
+        lazyFields: false,
+        fieldCols: 16,
+        fieldRows: 16,
+      );
+      check(scene.xAxis.label).equals('k₁');
+      check(scene.yAxis.label).equals('k₂');
+      check(scene.xAxis.isInteger).isTrue;
+      check(scene.yAxis.isInteger).isTrue;
+      final field = scene.datasets.single as Field2DDataset;
+      check(field.evaluator!(1.0, 2.0).scalar).isCloseTo(0.75, 1e-12);
+      check(field.evaluator!(3.0, 0.0).scalar).isCloseTo(0.25, 1e-12);
+      check(field.evaluator!(0.0, 0.0).scalar).isCloseTo(0.0, 1e-12);
+
+      const continuous = PlotValue(
+        plotKind: PlotKind.heatmap2d,
+        expressions: [],
+        variable: 'x₁',
+        yVariable: 'x₂',
+        minX: 0,
+        maxX: 2,
+        minY: 0,
+        maxY: 2,
+        xs: [0.25, 0.3, 1.75, 1.8],
+        ys: [0.25, 0.3, 1.75, 1.8],
+      );
+      final contScene = buildPlotScene2D(
+        continuous,
+        lazyFields: false,
+        fieldCols: 16,
+        fieldRows: 16,
+      );
+      check(contScene.xAxis.isInteger).isFalse;
+      final contField = contScene.datasets.single as Field2DDataset;
+      check(contField.evaluator!(0.25, 0.25).scalar).isGreaterThan(0.0);
+      check(contField.evaluator!(0.25, 1.75).scalar).equals(0.0);
     });
 
     test('detects floating-point complex numbers in NablaValue.isExact', () {

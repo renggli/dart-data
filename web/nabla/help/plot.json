@@ -599,8 +599,8 @@
   },
   {
     "name": "heatmap",
-    "summary": "Plots a 2D scalar heatmap z = f(x, y) or a multivariate distribution density heatmap.",
-    "description": "Maps scalar field values or multivariate probability densities over a 2D (x, y) grid to a continuous perceptually uniform color scale.",
+    "summary": "Plots a 2D scalar heatmap z = f(x, y), a multivariate distribution density heatmap, or a 2D empirical sample frequency/density heatmap.",
+    "description": "Maps scalar field values, multivariate probability densities, or empirical 2D sample frequencies/densities over a 2D (x, y) grid to a continuous perceptually uniform color scale.",
     "returns": "Interactive 2D heatmap `PlotValue`.",
     "parameters": [
       {
@@ -608,7 +608,7 @@
         "kind": "positional",
         "required": true,
         "type": "any",
-        "description": "Scalar field expression f(x, y) or multivariate probability distribution."
+        "description": "Scalar field expression f(x, y), multivariate probability distribution, or list/matrix of 2D/matrix samples."
       },
       {
         "name": "xVariable",
@@ -654,6 +654,20 @@
         "required": false,
         "type": "string",
         "description": "Optional plot title."
+      },
+      {
+        "name": "xLabel",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Optional horizontal axis label for sample heatmaps."
+      },
+      {
+        "name": "yLabel",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Optional vertical axis label for sample heatmaps."
       },
       {
         "name": "height",

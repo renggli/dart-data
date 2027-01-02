@@ -245,12 +245,15 @@ Scene2D buildPlotScene2D(
   }
 
   if (plot.plotKind == PlotKind.heatmap2d &&
-      (plot.distribution != null || plot.expressions.isNotEmpty)) {
+      (plot.distribution != null ||
+          plot.expressions.isNotEmpty ||
+          (plot.xs != null && plot.ys != null))) {
     final double Function(double x, double y) fn;
     final Bounds2D domain;
     final String label;
     final String xLabel;
     final String yLabel;
+    var isIntegerAxes = false;
     if (plot.distribution != null) {
       final field = buildMultivariateDistributionField(
         plot.distribution!,
@@ -267,6 +270,26 @@ Scene2D buildPlotScene2D(
       label = plot.title ?? plot.distribution!.displayName;
       xLabel = field.xLabel;
       yLabel = field.yLabel;
+      isIntegerAxes =
+          plot.distribution!.distribution == DistributionKind.multinomial;
+    } else if (plot.xs != null && plot.ys != null) {
+      xLabel = plot.variable;
+      yLabel = plot.yVariable ?? 'y';
+      domain = Bounds2D(
+        xMin: plot.minX,
+        xMax: plot.maxX,
+        yMin: yMin,
+        yMax: yMax,
+      );
+      final sampleField = _buildSampleHeatmapField(
+        plot.xs!,
+        plot.ys!,
+        domain: domain,
+        maxBins: plot.gridSize,
+      );
+      fn = sampleField.fn;
+      isIntegerAxes = sampleField.isInteger;
+      label = plot.title ?? 'Empirical Density';
     } else {
       xLabel = plot.variable;
       yLabel = plot.yVariable ?? 'y';
@@ -300,8 +323,8 @@ Scene2D buildPlotScene2D(
     );
     return Scene2D(
       datasets: [ds],
-      xAxis: AxisConfig(label: xLabel),
-      yAxis: AxisConfig(label: yLabel),
+      xAxis: AxisConfig(label: xLabel, isInteger: isIntegerAxes),
+      yAxis: AxisConfig(label: yLabel, isInteger: isIntegerAxes),
       showGrid: plot.showGrid,
     );
   }
@@ -337,8 +360,8 @@ Scene2D buildPlotScene2D(
       ),
       yAxis: AxisConfig(
         label: plot.yLabel ?? '',
-        min: plot.minY ?? (isStem ? 0.0 : null),
-        max: plot.maxY,
+        min: isStem ? (plot.minY ?? 0.0) : null,
+        max: isStem ? plot.maxY : null,
         scale: plot.logY ? AxisScale.log10 : AxisScale.linear,
       ),
       showGrid: plot.showGrid,
@@ -1351,14 +1374,17 @@ void _writeFunction2DSvg(
   final n = math.min(ds.xs.length, ds.ys.length);
   if (n > 0) {
     if (ds.mode == CurveRenderMode.scatter) {
+      final radius = n > 500 ? '2.2' : '3.5';
+      final opacity = n > 500 ? '0.45' : (n > 150 ? '0.65' : '0.85');
+      final strokeAttr = n > 500 ? '' : ' stroke="#ffffff" stroke-width="0.8"';
       for (var i = 0; i < n; i++) {
         final x = ds.xs[i];
         final y = ds.ys[i];
         if (!x.isFinite || !y.isFinite) continue;
         if ((xLog && x <= 0) || (yLog && y <= 0)) continue;
         buf.writeln(
-          '    <circle cx="${_f(mapX(x))}" cy="${_f(mapY(y))}" r="3.5" '
-          'fill="${ds.color}" fill-opacity="0.85" stroke="#ffffff" stroke-width="0.8"/>',
+          '    <circle cx="${_f(mapX(x))}" cy="${_f(mapY(y))}" r="$radius" '
+          'fill="${ds.color}" fill-opacity="$opacity"$strokeAttr/>',
         );
       }
     } else if (ds.mode == CurveRenderMode.stem) {
@@ -1878,6 +1904,84 @@ Bounds2D _computePaddedBounds2D(Scene2D scene, double plotW, double plotH) {
   }
 
   return Bounds2D(xMin: xMin, xMax: xMax, yMin: yMin, yMax: yMax);
+}
+
+({double Function(double x, double y) fn, bool isInteger})
+_buildSampleHeatmapField(
+  List<double> xs,
+  List<double> ys, {
+  required Bounds2D domain,
+  required int maxBins,
+}) {
+  final n = math.min(xs.length, ys.length);
+  var finiteCount = 0;
+  var allInt = true;
+  for (var i = 0; i < n; i++) {
+    final x = xs[i];
+    final y = ys[i];
+    if (!x.isFinite || !y.isFinite) continue;
+    finiteCount++;
+    if ((x - x.roundToDouble()).abs() >= 1e-9 ||
+        (y - y.roundToDouble()).abs() >= 1e-9) {
+      allInt = false;
+    }
+  }
+  if (finiteCount == 0 || domain.xSpan <= 0 || domain.ySpan <= 0) {
+    return (fn: (x, y) => 0.0, isInteger: false);
+  }
+
+  if (allInt && domain.xSpan <= 100 && domain.ySpan <= 100) {
+    final counts = <({int k1, int k2}), int>{};
+    for (var i = 0; i < n; i++) {
+      final x = xs[i];
+      final y = ys[i];
+      if (!x.isFinite || !y.isFinite) continue;
+      final key = (k1: x.round(), k2: y.round());
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    final invN = 1.0 / finiteCount;
+    return (
+      fn: (x, y) => (counts[(k1: x.round(), k2: y.round())] ?? 0) * invN,
+      isInteger: true,
+    );
+  }
+
+  final bins = math.min(
+    maxBins.clamp(8, 128),
+    math.max(8, math.sqrt(finiteCount / 2).round()),
+  );
+  final grid = List<int>.filled(bins * bins, 0);
+  final dx = domain.xSpan / bins;
+  final dy = domain.ySpan / bins;
+  for (var i = 0; i < n; i++) {
+    final x = xs[i];
+    final y = ys[i];
+    if (!x.isFinite || !y.isFinite) continue;
+    if (x < domain.xMin ||
+        x > domain.xMax ||
+        y < domain.yMin ||
+        y > domain.yMax) {
+      continue;
+    }
+    final bx = ((x - domain.xMin) / dx).floor().clamp(0, bins - 1);
+    final by = ((y - domain.yMin) / dy).floor().clamp(0, bins - 1);
+    grid[by * bins + bx]++;
+  }
+  final scale = 1.0 / (finiteCount * dx * dy);
+  return (
+    fn: (x, y) {
+      if (x < domain.xMin ||
+          x > domain.xMax ||
+          y < domain.yMin ||
+          y > domain.yMax) {
+        return 0.0;
+      }
+      final bx = ((x - domain.xMin) / dx).floor().clamp(0, bins - 1);
+      final by = ((y - domain.yMin) / dy).floor().clamp(0, bins - 1);
+      return grid[by * bins + bx] * scale;
+    },
+    isInteger: false,
+  );
 }
 
 String _f(double v) => v.toStringAsFixed(1);

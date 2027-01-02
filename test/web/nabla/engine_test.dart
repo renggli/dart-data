@@ -1882,6 +1882,86 @@ void main() {
       check(
         eval.evaluate('mean([[[1, 2], [3, 4]], [[1, 2, 3], [4, 5, 6]]])').value,
       ).isA<ErrorValue>();
+
+      // Single-matrix sample variance: undefined for sample (n - 1 = 0), 0 for population
+      final singleSampleVar =
+          eval.evaluate('variance([[[1, 2], [3, 4]]])').value as MatrixValue;
+      check(singleSampleVar.matrix.getUnchecked(0, 0))
+          .equals(Constant.undefined);
+      final singlePopVar =
+          eval.evaluate('variance([[[1, 2], [3, 4]]], population: true)').value
+              as MatrixValue;
+      check((singlePopVar.matrix.getUnchecked(0, 0) as RealNumber).value)
+          .equals(0.0);
+    });
+
+    test('supports empirical 2D sample heatmaps for discrete and continuous multivariate draws', () {
+      final eval = NablaEvaluator();
+
+      // Discrete integer lattice (Multinomial): exact empirical frequency P(k1, k2) = count / N
+      eval.evaluate(
+        'multPts := sample(MultinomialDistribution(10, [0.35, 0.35, 0.3]), 200, seed: 42)',
+      );
+      final multHm =
+          eval
+                  .evaluate(
+                    "heatmap(multPts, x: 0..10, y: 0..10, xLabel: 'k₁', yLabel: 'k₂', title: 'Empirical Frequencies')",
+                  )
+                  .value
+              as PlotValue;
+      check(multHm.plotKind).equals(PlotKind.heatmap2d);
+      check(multHm.variable).equals('k₁');
+      check(multHm.yVariable).equals('k₂');
+      check(multHm.minX).equals(0.0);
+      check(multHm.maxX).equals(10.0);
+      check(multHm.xs?.length).equals(200);
+      check(multHm.ys?.length).equals(200);
+
+      final roundTripped = valueFromJson(valueToJson(multHm)) as PlotValue;
+      check(roundTripped).equals(multHm);
+      check(multHm.toCanonicalText()).startsWith('heatmap([');
+
+      // Exact integer counts on explicit lattice points
+      final exactHm =
+          eval
+                  .evaluate(
+                    "heatmap([[1, 2], [1, 2], [1, 2], [3, 0]], xLabel: 'k₁', yLabel: 'k₂')",
+                  )
+                  .value
+              as PlotValue;
+      final exactScene = buildPlotScene2D(
+        exactHm,
+        lazyFields: false,
+        fieldCols: 16,
+        fieldRows: 16,
+      );
+      check(exactScene.xAxis.isInteger).isTrue;
+      check(exactScene.yAxis.isInteger).isTrue;
+      final exactSvg = renderPlotToSvg(exactHm);
+      check(exactSvg).contains('<svg ');
+      check(exactSvg.contains('NaN')).isFalse;
+
+      // Continuous 2D samples and Wishart matrix samples
+      eval.evaluate(
+        'mvPts := sample(MultivariateNormalDistribution([0, 0], [[1, 0.5], [0.5, 1]]), 100, seed: 7)',
+      );
+      final mvHm =
+          eval.evaluate("heatmap(mvPts, xLabel: 'x₁', yLabel: 'x₂')").value
+              as PlotValue;
+      check(mvHm.plotKind).equals(PlotKind.heatmap2d);
+      check(renderPlotToSvg(mvHm).contains('NaN')).isFalse;
+
+      eval.evaluate(
+        'wsPts := sample(WishartDistribution([[1, 0.3], [0.3, 2]], 6), 40, seed: 5)',
+      );
+      final wsHm =
+          eval.evaluate("heatmap(wsPts, xLabel: 'W₁₁', yLabel: 'W₂₂')").value
+              as PlotValue;
+      check(wsHm.plotKind).equals(PlotKind.heatmap2d);
+      check(renderPlotToSvg(wsHm).contains('NaN')).isFalse;
+
+      // Rejects invalid sample inputs
+      check(eval.evaluate('heatmap([[[1]], [[2]]])').value).isA<ErrorValue>();
     });
 
     test(
