@@ -1608,7 +1608,8 @@ autoSimplify: false
       check(scatterBounds.zMin).equals(3.0);
       check(scatterBounds.zMax).equals(7.0);
 
-      // Layer-level z: on vectorField3D must not be skipped when x:/y: are explicit.
+      // Layer-level z: on vectorField3D must not be skipped when x:/y: are explicit,
+      // and must not lock scene Z bounds when plot3D() omits z:.
       final vfZ =
           eval
                   .evaluate(
@@ -1618,6 +1619,20 @@ autoSimplify: false
               as PlotValue;
       check(vfZ.minZ).equals(-5.0);
       check(vfZ.maxZ).equals(5.0);
+      check(vfZ.autoZ).isTrue;
+      check(valueFromJson(valueToJson(vfZ))).equals(vfZ);
+
+      final vfWithSphere =
+          eval
+                  .evaluate(
+                    'plot3D([vectorField3D([-y, x, z], [x, y, z], x: -1..1, y: -1..1, z: -1..1, grid: 3), sphere(5)])',
+                  )
+                  .value
+              as PlotValue;
+      check(vfWithSphere.autoZ).isTrue;
+      final vfSphereBounds = buildPlotScene3D(vfWithSphere)!.computeBounds()!;
+      check(vfSphereBounds.zMin).isCloseTo(-5.0, 0.2);
+      check(vfSphereBounds.zMax).isCloseTo(5.0, 0.2);
 
       // Multi-layer surface bounds union instead of only taking first layer.
       final multiSurf =

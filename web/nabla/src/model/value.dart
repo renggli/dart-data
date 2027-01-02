@@ -1852,6 +1852,7 @@ final class PlotValue extends NablaValue {
     this.maxZ,
     this.autoX = false,
     this.autoY = false,
+    this.autoZ = false,
     this.yVariable,
     this.zVariable,
     this.title,
@@ -1879,6 +1880,7 @@ final class PlotValue extends NablaValue {
   final double? maxZ;
   final bool autoX;
   final bool autoY;
+  final bool autoZ;
   final String? title;
   final String? xLabel;
   final String? yLabel;
@@ -1937,6 +1939,7 @@ final class PlotValue extends NablaValue {
           maxZ == other.maxZ &&
           autoX == other.autoX &&
           autoY == other.autoY &&
+          autoZ == other.autoZ &&
           title == other.title &&
           xLabel == other.xLabel &&
           yLabel == other.yLabel &&
@@ -1970,7 +1973,14 @@ final class PlotValue extends NablaValue {
     showGrid,
     logX,
     logY,
-    Object.hash(autoX, autoY, equalAspect, height, Object.hashAll(layers)),
+    Object.hash(
+      autoX,
+      autoY,
+      autoZ,
+      equalAspect,
+      height,
+      Object.hashAll(layers),
+    ),
   );
 }
 

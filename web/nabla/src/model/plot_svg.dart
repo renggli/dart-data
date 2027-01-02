@@ -367,8 +367,12 @@ Scene3D? buildPlotScene3D(PlotValue plot, {int? maxGrid}) {
   final yAxisMax = (plot.autoY || plot.minY == null || plot.maxY == null)
       ? null
       : yMax;
-  final zAxisMin = (plot.minZ != null && plot.maxZ != null) ? plot.minZ : null;
-  final zAxisMax = (plot.minZ != null && plot.maxZ != null) ? plot.maxZ : null;
+  final zAxisMin = (plot.autoZ || plot.minZ == null || plot.maxZ == null)
+      ? null
+      : plot.minZ;
+  final zAxisMax = (plot.autoZ || plot.minZ == null || plot.maxZ == null)
+      ? null
+      : plot.maxZ;
   final planeClipBounds = Bounds3D(
     xMin: xAxisMin ?? boundedBounds?.xMin ?? xMin,
     xMax: xAxisMax ?? boundedBounds?.xMax ?? xMax,

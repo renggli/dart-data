@@ -1717,6 +1717,7 @@ PlotValue _buildScene3DCommand(BoundArgs args) {
     maxZ: maxZ,
     autoX: explicitX == null,
     autoY: explicitY == null,
+    autoZ: explicitZ == null,
     title: title,
     xLabel: args.stringOrNull('xLabel'),
     yLabel: args.stringOrNull('yLabel'),
