@@ -78,7 +78,14 @@ sigma := slider(0..1, initial: 0.5, step: 0.01, label: 'Real part σ')
 ```
 
 ```math
-plot(parametric([re(zeta(sigma + i*t)), im(zeta(sigma + i*t))], t, range: 0..34), title: 'ζ(σ + it) Critical-Strip Spiral (t: 0..34)', height: 600)
+plot(
+  [
+    parametric([re(zeta(sigma + i*t)), im(zeta(sigma + i*t))], t, range: 0..34, color: '#3b82f6', label: 'ζ(σ + it)'),
+    scatter([[0, 0]], color: '#ef4444', size: 6, label: 'Origin (zeros)')
+  ],
+  title: 'ζ(σ + it) Critical-Strip Spiral (t: 0..34)',
+  height: 560
+)
 ```
 
 Plotting the real part, imaginary part, and modulus against $t$ pinpoints the simultaneous zero crossings at $t$ ≈ 14.135, 21.022, 25.011, and 30.425 when $\sigma = 0.5$:
@@ -102,7 +109,16 @@ plot(
 In domain coloring (hue encodes phase angle $arg(\zeta(z))$, brightness encodes modulus $abs(\zeta(z))$, and contour rings mark powers of $2$), zeros appear as counterclockwise rainbow vortices around black points (including the trivial zeros at negative even integers and the first three non-trivial zeros along `Re(z) = 1/2`), while the simple pole at $z = 1$ appears bright white:
 
 ```math
-plot(complex(zeta(z), z), x: -6..4, y: -26..26, title: 'Complex Domain Coloring of ζ(z)', height: 600)
+plot(
+  [
+    complex(zeta(z), z),
+    vertical(0.5, color: '#94a3b8', label: 'Critical line Re(z) = 1/2')
+  ],
+  x: -6..4,
+  y: -26..26,
+  title: 'Complex Domain Coloring of ζ(z)',
+  height: 600
+)
 ```
 
 Verify the first two non-trivial zeros numerically:
