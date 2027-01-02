@@ -37,10 +37,10 @@ $$
 S_N(x) = \sum_{k=1}^{N} \frac{4}{\pi} \frac{\sin((2 k - 1) x)}{2 k - 1}
 $$
 
-Sweep the number of odd harmonics $N$ below to see the flat plateaus approach ±1 while the **Gibbs overshoot** narrows toward $x = 0$ and $x$ = ±$\pi$, staying near a permanent ≈ `9%` peak:
+Sweep the number of odd harmonics $N$ below to see the flat plateaus approach ±1 while the **Gibbs overshoot** narrows toward $x = 0$ and $x$ = ±$\pi$, remaining pinned near the limiting peak `1.179` (`≈ 9%` of the jump height):
 
 ```math
-N := slider(1..15, initial: 5, step: 1, label: 'Odd harmonics N')
+N := slider(1..11, initial: 5, step: 1, label: 'Harmonics N')
 ```
 
 ```math
@@ -48,7 +48,8 @@ plot(
   [
     curve(sum((4 / pi) * sin((2 * k - 1) * x) / (2 * k - 1), k, 1..N), label: 'Partial sum Sₙ(x)', color: '#3b82f6'),
     horizontal(1, label: '+1 plateau', color: '#94a3b8'),
-    horizontal(-1, label: '−1 plateau', color: '#94a3b8')
+    horizontal(-1, label: '−1 plateau', color: '#94a3b8'),
+    horizontal(1.17898, label: 'Gibbs limit (≈1.179)', color: '#ef4444')
   ],
   x: -pi..pi,
   y: -1.35..1.35,
@@ -59,25 +60,21 @@ plot(
 
 ## Smoothness vs. Convergence: Square, Sawtooth & Triangle Waves
 
-Compare how discontinuity governs harmonic convergence by sweeping the harmonic count $M$ across three periodic waveforms:
+Compare how discontinuity governs harmonic convergence across all three periodic waveforms using the same harmonic count $N$ = {{N}}:
 - **Square wave** ($1 / (2 k - 1)$ decay): jumps at $0$ and ±$\pi$ produce visible Gibbs ringing
 - **Sawtooth wave** ($1 / k$ alternating decay): jump at ±$\pi$ produces asymmetric ringing
 - **Triangle wave** ($1 / (2 k - 1)^2$ alternating decay): continuous everywhere, hugging the piecewise-linear roof with zero overshoot
 
 ```math
-M := slider(1..9, initial: 5, step: 1, label: 'Harmonics M')
-```
-
-```math
 plot(
   [
-    curve(sum((4 / pi) * sin((2 * k - 1) * x) / (2 * k - 1), k, 1..M), label: 'Square', color: '#3b82f6'),
-    curve(sum((2 / pi) * (-1)^(k + 1) * sin(k * x) / k, k, 1..M), label: 'Sawtooth', color: '#f59e0b'),
-    curve(sum((8 / pi^2) * (-1)^(k - 1) * sin((2 * k - 1) * x) / (2 * k - 1)^2, k, 1..M), label: 'Triangle', color: '#10b981')
+    curve(sum((4 / pi) * sin((2 * k - 1) * x) / (2 * k - 1), k, 1..N), label: 'Square', color: '#3b82f6'),
+    curve(sum((2 / pi) * (-1)^(k + 1) * sin(k * x) / k, k, 1..N), label: 'Sawtooth', color: '#f59e0b'),
+    curve(sum((8 / pi^2) * (-1)^(k - 1) * sin((2 * k - 1) * x) / (2 * k - 1)^2, k, 1..N), label: 'Triangle', color: '#10b981')
   ],
   x: -pi..pi,
   y: -1.35..1.35,
-  title: 'M-Harmonic Square, Sawtooth & Triangle Synthesis',
+  title: 'N-Harmonic Square, Sawtooth & Triangle Synthesis',
   height: 420
 )
 ```
