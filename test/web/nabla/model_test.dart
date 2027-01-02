@@ -1573,5 +1573,79 @@ autoSimplify: false
         ).contains(expectedTag);
       }
     });
+
+    test('preserves partial explicit 3D bounds, multi-layer 3D auto-bounds, and autoX 2D padding', () {
+      final eval = NablaEvaluator();
+
+      // Partial z: on plot3D(sphere(5)) must preserve sphere's auto X/Y bounds.
+      final sphereZ =
+          eval.evaluate('plot3D(sphere(5), z: -10..10)').value as PlotValue;
+      check(sphereZ.autoX).isTrue;
+      check(sphereZ.autoY).isTrue;
+      check(valueFromJson(valueToJson(sphereZ))).equals(sphereZ);
+      final sphereBounds = buildPlotScene3D(sphereZ)!.computeBounds()!;
+      check(sphereBounds.xMin).isCloseTo(-5.0, 0.2);
+      check(sphereBounds.xMax).isCloseTo(5.0, 0.2);
+      check(sphereBounds.yMin).isCloseTo(-5.0, 0.2);
+      check(sphereBounds.yMax).isCloseTo(5.0, 0.2);
+      check(sphereBounds.zMin).equals(-10.0);
+      check(sphereBounds.zMax).equals(10.0);
+
+      // Partial x:/y: on plot3D(scatter3D(...)) must be honored without z:.
+      final scatterXY =
+          eval
+                  .evaluate(
+                    'plot3D(scatter3D([[1, 2, 3], [2, 3, 7]]), x: -5..5, y: -6..6)',
+                  )
+                  .value
+              as PlotValue;
+      final scatterBounds = buildPlotScene3D(scatterXY)!.computeBounds()!;
+      check(scatterBounds.xMin).equals(-5.0);
+      check(scatterBounds.xMax).equals(5.0);
+      check(scatterBounds.yMin).equals(-6.0);
+      check(scatterBounds.yMax).equals(6.0);
+      check(scatterBounds.zMin).equals(3.0);
+      check(scatterBounds.zMax).equals(7.0);
+
+      // Layer-level z: on vectorField3D must not be skipped when x:/y: are explicit.
+      final vfZ =
+          eval
+                  .evaluate(
+                    'plot3D(vectorField3D([-y, x, z], [x, y, z], z: -5..5, grid: 3), x: -2..2, y: -2..2)',
+                  )
+                  .value
+              as PlotValue;
+      check(vfZ.minZ).equals(-5.0);
+      check(vfZ.maxZ).equals(5.0);
+
+      // Multi-layer surface bounds union instead of only taking first layer.
+      final multiSurf =
+          eval
+                  .evaluate(
+                    'plot3D([surface(x^2 + y^2, [x, y], x: -1..1, y: -1..1), surface(-x^2 - y^2, [x, y], x: -5..5, y: -4..4)])',
+                  )
+                  .value
+              as PlotValue;
+      check(multiSurf.minX).equals(-5.0);
+      check(multiSurf.maxX).equals(5.0);
+      check(multiSurf.minY).equals(-4.0);
+      check(multiSurf.maxY).equals(4.0);
+
+      // Auto-bounded 2D scatter leaves xAxis.min/max null so renderers add horizontal margin.
+      final autoScatter =
+          eval.evaluate('plot(scatter([1, 2, 3], [1, 4, 9]))').value
+              as PlotValue;
+      check(autoScatter.autoX).isTrue;
+      final autoScene = buildPlotScene2D(autoScatter);
+      check(autoScene.xAxis.min).isNull;
+      check(autoScene.xAxis.max).isNull;
+      final fixedScatter =
+          eval.evaluate('plot(scatter([1, 2, 3], [1, 4, 9]), x: 0..4)').value
+              as PlotValue;
+      check(fixedScatter.autoX).isFalse;
+      final fixedScene = buildPlotScene2D(fixedScatter);
+      check(fixedScene.xAxis.min).equals(0.0);
+      check(fixedScene.xAxis.max).equals(4.0);
+    });
   });
 }

@@ -359,31 +359,24 @@ Scene3D? buildPlotScene3D(PlotValue plot, {int? maxGrid}) {
         .where((d) => d.visible && d.contributesToBounds)
         .map((d) => d.bounds),
   );
-  final explicitBounds =
-      (plot.minZ != null &&
-          plot.maxZ != null &&
-          plot.minY != null &&
-          plot.maxY != null)
-      ? Bounds3D(
-          xMin: xMin,
-          xMax: xMax,
-          yMin: yMin,
-          yMax: yMax,
-          zMin: zMin,
-          zMax: zMax,
-        )
-      : null;
-  final planeClipBounds =
-      boundedBounds ??
-      explicitBounds ??
-      Bounds3D(
-        xMin: xMin,
-        xMax: xMax,
-        yMin: yMin,
-        yMax: yMax,
-        zMin: zMin,
-        zMax: zMax,
-      );
+  final xAxisMin = plot.autoX ? null : xMin;
+  final xAxisMax = plot.autoX ? null : xMax;
+  final yAxisMin = (plot.autoY || plot.minY == null || plot.maxY == null)
+      ? null
+      : yMin;
+  final yAxisMax = (plot.autoY || plot.minY == null || plot.maxY == null)
+      ? null
+      : yMax;
+  final zAxisMin = (plot.minZ != null && plot.maxZ != null) ? plot.minZ : null;
+  final zAxisMax = (plot.minZ != null && plot.maxZ != null) ? plot.maxZ : null;
+  final planeClipBounds = Bounds3D(
+    xMin: xAxisMin ?? boundedBounds?.xMin ?? xMin,
+    xMax: xAxisMax ?? boundedBounds?.xMax ?? xMax,
+    yMin: yAxisMin ?? boundedBounds?.yMin ?? yMin,
+    yMax: yAxisMax ?? boundedBounds?.yMax ?? yMax,
+    zMin: zAxisMin ?? boundedBounds?.zMin ?? zMin,
+    zMax: zAxisMax ?? boundedBounds?.zMax ?? zMax,
+  );
 
   for (final (id, plane) in planeLayers) {
     datasets.add(
@@ -407,11 +400,22 @@ Scene3D? buildPlotScene3D(PlotValue plot, {int? maxGrid}) {
 
   return Scene3D(
     datasets: datasets,
-    xAxis: AxisConfig(label: plot.xLabel ?? plot.variable),
-    yAxis: AxisConfig(label: plot.yLabel ?? plot.yVariable ?? 'y'),
-    zAxis: AxisConfig(label: plot.zLabel ?? plot.zVariable ?? 'z'),
+    xAxis: AxisConfig(
+      label: plot.xLabel ?? plot.variable,
+      min: xAxisMin,
+      max: xAxisMax,
+    ),
+    yAxis: AxisConfig(
+      label: plot.yLabel ?? plot.yVariable ?? 'y',
+      min: yAxisMin,
+      max: yAxisMax,
+    ),
+    zAxis: AxisConfig(
+      label: plot.zLabel ?? plot.zVariable ?? 'z',
+      min: zAxisMin,
+      max: zAxisMax,
+    ),
     equalAspect: equalAspect,
-    initialBounds: explicitBounds,
   );
 }
 
@@ -1022,8 +1026,8 @@ Scene2D buildPlotScene2D(
     datasets: allDatasets,
     xAxis: AxisConfig(
       label: plot.xLabel ?? plot.variable,
-      min: plot.minX,
-      max: plot.maxX,
+      min: plot.autoX ? null : plot.minX,
+      max: plot.autoX ? null : plot.maxX,
       isInteger: anyHistogram && allDiscrete,
       scale: plot.logX ? AxisScale.log10 : AxisScale.linear,
     ),
@@ -2521,18 +2525,33 @@ Bounds2D _computePaddedBounds2D(Scene2D scene, double plotW, double plotH) {
   final hasField = scene.datasets.any(
     (d) => d is Field2DDataset && d.showRaster,
   );
-  if (!hasField && (scene.yAxis.min == null || scene.yAxis.max == null)) {
-    final pad = (yMax - yMin) * 0.06;
-    if (scene.yAxis.min == null) {
-      final isZeroBaseline = scene.datasets.any(
-        (d) =>
-            d is Function2DDataset &&
-            (d.mode == CurveRenderMode.histogram ||
-                d.mode == CurveRenderMode.stem),
-      );
-      yMin = isZeroBaseline ? math.min(0.0, yMin) : yMin - pad;
+  if (!hasField && (scene.xAxis.min == null || scene.xAxis.max == null)) {
+    if (scene.xAxis.scale == AxisScale.log10) {
+      if (scene.xAxis.min == null && xMin > 0) xMin *= 0.9;
+      if (scene.xAxis.max == null && xMax > 0) xMax *= 1.1;
+    } else {
+      final pad = (xMax - xMin) * 0.05;
+      if (scene.xAxis.min == null) xMin -= pad;
+      if (scene.xAxis.max == null) xMax += pad;
     }
-    if (scene.yAxis.max == null) yMax += pad;
+  }
+  if (!hasField && (scene.yAxis.min == null || scene.yAxis.max == null)) {
+    if (scene.yAxis.scale == AxisScale.log10) {
+      if (scene.yAxis.min == null && yMin > 0) yMin *= 0.9;
+      if (scene.yAxis.max == null && yMax > 0) yMax *= 1.1;
+    } else {
+      final pad = (yMax - yMin) * 0.06;
+      if (scene.yAxis.min == null) {
+        final isZeroBaseline = scene.datasets.any(
+          (d) =>
+              d is Function2DDataset &&
+              (d.mode == CurveRenderMode.histogram ||
+                  d.mode == CurveRenderMode.stem),
+        );
+        yMin = isZeroBaseline ? math.min(0.0, yMin) : yMin - pad;
+      }
+      if (scene.yAxis.max == null) yMax += pad;
+    }
   }
 
   if (scene.equalAspect &&

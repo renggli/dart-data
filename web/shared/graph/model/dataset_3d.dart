@@ -587,9 +587,10 @@ class Scene3D {
   /// Whether X, Y, and Z axes share a uniform world-to-view scale.
   final bool equalAspect;
 
-  /// Computes effective 3D bounds from [initialBounds] and visible datasets,
-  /// excluding datasets with `contributesToBounds == false` unless no bounded
-  /// dataset is visible.
+  /// Computes effective 3D bounds from [initialBounds], per-axis explicit
+  /// limits on [xAxis]/[yAxis]/[zAxis], and visible datasets, excluding
+  /// datasets with `contributesToBounds == false` unless no bounded dataset is
+  /// visible.
   Bounds3D? computeBounds() {
     if (initialBounds != null && initialBounds!.isValid) {
       return initialBounds;
@@ -599,9 +600,39 @@ class Scene3D {
           .where((d) => d.visible && d.contributesToBounds)
           .map((d) => d.bounds),
     );
-    if (bounded != null) return bounded;
-    return Bounds3D.union(
-      datasets.where((d) => d.visible).map((d) => d.bounds),
+    final base =
+        bounded ??
+        Bounds3D.union(datasets.where((d) => d.visible).map((d) => d.bounds));
+    final hasAxisOverride =
+        xAxis.min != null ||
+        xAxis.max != null ||
+        yAxis.min != null ||
+        yAxis.max != null ||
+        zAxis.min != null ||
+        zAxis.max != null;
+    if (!hasAxisOverride) return base;
+    if (base == null &&
+        (xAxis.min == null ||
+            xAxis.max == null ||
+            yAxis.min == null ||
+            yAxis.max == null ||
+            zAxis.min == null ||
+            zAxis.max == null)) {
+      return null;
+    }
+    final xMin = xAxis.min ?? base!.xMin;
+    final xMax = xAxis.max ?? base!.xMax;
+    final yMin = yAxis.min ?? base!.yMin;
+    final yMax = yAxis.max ?? base!.yMax;
+    final zMin = zAxis.min ?? base!.zMin;
+    final zMax = zAxis.max ?? base!.zMax;
+    return Bounds3D.padded(
+      xMin: math.min(xMin, xMax),
+      xMax: math.max(xMin, xMax),
+      yMin: math.min(yMin, yMax),
+      yMax: math.max(yMin, yMax),
+      zMin: math.min(zMin, zMax),
+      zMax: math.max(zMin, zMax),
     );
   }
 }

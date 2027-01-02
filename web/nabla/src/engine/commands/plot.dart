@@ -1503,6 +1503,15 @@ PlotValue _buildScene2DCommand(BoundArgs args) {
     if (dist != null) title = dist.toCanonicalText();
   }
 
+  final needsFixedXDomain = validatedLayers.any(
+    (l) =>
+        l is CurvePlotLayer ||
+        l is ScalarFieldPlotLayer ||
+        l is VectorFieldPlotLayer ||
+        l is ComplexPlotLayer ||
+        l is HistogramPlotLayer,
+  );
+
   return PlotValue(
     is3d: false,
     layers: validatedLayers,
@@ -1511,6 +1520,7 @@ PlotValue _buildScene2DCommand(BoundArgs args) {
     maxX: maxX,
     minY: minY,
     maxY: maxY,
+    autoX: explicitX == null && !needsFixedXDomain,
     title: title,
     xLabel: args.stringOrNull('xLabel'),
     yLabel: args.stringOrNull('yLabel'),
@@ -1599,62 +1609,60 @@ PlotValue _buildScene3DCommand(BoundArgs args) {
     );
   }
 
-  var autoMinX = explicitX?.start;
-  var autoMaxX = explicitX?.end;
-  var autoMinY = explicitY?.start;
-  var autoMaxY = explicitY?.end;
-  var autoMinZ = explicitZ?.start;
-  var autoMaxZ = explicitZ?.end;
+  double? layerMinX;
+  double? layerMaxX;
+  double? layerMinY;
+  double? layerMaxY;
+  double? layerMinZ;
+  double? layerMaxZ;
 
-  if (autoMinX == null ||
-      autoMaxX == null ||
-      autoMinY == null ||
-      autoMaxY == null) {
-    for (final l in layers) {
-      if (l is SurfacePlotLayer) {
-        if (l.minX != null && l.maxX != null) {
-          autoMinX ??= l.minX;
-          autoMaxX ??= l.maxX;
-        }
-        if (l.minY != null && l.maxY != null) {
-          autoMinY ??= l.minY;
-          autoMaxY ??= l.maxY;
-        }
-        if (l.distribution != null &&
-            (autoMinX == null ||
-                autoMaxX == null ||
-                autoMinY == null ||
-                autoMaxY == null)) {
-          final f = buildMultivariateDistributionField(
-            l.distribution!,
-            xRange: explicitX,
-            yRange: explicitY,
-          );
-          autoMinX ??= f.minX;
-          autoMaxX ??= f.maxX;
-          autoMinY ??= f.minY;
-          autoMaxY ??= f.maxY;
-        }
-      } else if (l is VectorFieldPlotLayer) {
-        autoMinX ??= l.minX;
-        autoMaxX ??= l.maxX;
-        autoMinY ??= l.minY;
-        autoMaxY ??= l.maxY;
-        autoMinZ ??= l.minZ;
-        autoMaxZ ??= l.maxZ;
-      } else if (l is ComplexPlotLayer) {
-        autoMinX ??= l.minX;
-        autoMaxX ??= l.maxX;
-        autoMinY ??= l.minY;
-        autoMaxY ??= l.maxY;
+  void growX(double lo, double hi) {
+    if (!lo.isFinite || !hi.isFinite) return;
+    layerMinX = layerMinX == null ? lo : math.min(layerMinX!, lo);
+    layerMaxX = layerMaxX == null ? hi : math.max(layerMaxX!, hi);
+  }
+
+  void growY(double lo, double hi) {
+    if (!lo.isFinite || !hi.isFinite) return;
+    layerMinY = layerMinY == null ? lo : math.min(layerMinY!, lo);
+    layerMaxY = layerMaxY == null ? hi : math.max(layerMaxY!, hi);
+  }
+
+  void growZ(double lo, double hi) {
+    if (!lo.isFinite || !hi.isFinite) return;
+    layerMinZ = layerMinZ == null ? lo : math.min(layerMinZ!, lo);
+    layerMaxZ = layerMaxZ == null ? hi : math.max(layerMaxZ!, hi);
+  }
+
+  for (final l in layers) {
+    if (l is SurfacePlotLayer) {
+      if (l.minX != null && l.maxX != null) growX(l.minX!, l.maxX!);
+      if (l.minY != null && l.maxY != null) growY(l.minY!, l.maxY!);
+      if (l.distribution != null) {
+        final f = buildMultivariateDistributionField(
+          l.distribution!,
+          xRange: explicitX,
+          yRange: explicitY,
+        );
+        growX(f.minX, f.maxX);
+        growY(f.minY, f.maxY);
       }
+    } else if (l is VectorFieldPlotLayer) {
+      if (l.minX != null && l.maxX != null) growX(l.minX!, l.maxX!);
+      if (l.minY != null && l.maxY != null) growY(l.minY!, l.maxY!);
+      if (l.minZ != null && l.maxZ != null) growZ(l.minZ!, l.maxZ!);
+    } else if (l is ComplexPlotLayer) {
+      if (l.minX != null && l.maxX != null) growX(l.minX!, l.maxX!);
+      if (l.minY != null && l.maxY != null) growY(l.minY!, l.maxY!);
     }
   }
 
-  final minX = autoMinX ?? -3.0;
-  final maxX = autoMaxX ?? 3.0;
-  final minY = autoMinY ?? -3.0;
-  final maxY = autoMaxY ?? 3.0;
+  final minX = explicitX?.start ?? layerMinX ?? -3.0;
+  final maxX = explicitX?.end ?? layerMaxX ?? 3.0;
+  final minY = explicitY?.start ?? layerMinY ?? -3.0;
+  final maxY = explicitY?.end ?? layerMaxY ?? 3.0;
+  final minZ = explicitZ?.start ?? layerMinZ;
+  final maxZ = explicitZ?.end ?? layerMaxZ;
 
   var title = args.stringOrNull('title');
   if (title == null && layers.length == 1 && layers.first is SurfacePlotLayer) {
@@ -1672,8 +1680,10 @@ PlotValue _buildScene3DCommand(BoundArgs args) {
     maxX: maxX > minX ? maxX : minX + 1.0,
     minY: minY,
     maxY: maxY > minY ? maxY : minY + 1.0,
-    minZ: autoMinZ,
-    maxZ: autoMaxZ,
+    minZ: minZ,
+    maxZ: maxZ,
+    autoX: explicitX == null,
+    autoY: explicitY == null,
     title: title,
     xLabel: args.stringOrNull('xLabel'),
     yLabel: args.stringOrNull('yLabel'),

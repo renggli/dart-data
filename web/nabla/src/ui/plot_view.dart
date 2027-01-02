@@ -97,6 +97,8 @@ final class PlotView {
           nextPlot.maxX == prevPlot.maxX &&
           nextPlot.minY == prevPlot.minY &&
           nextPlot.maxY == prevPlot.maxY &&
+          nextPlot.autoX == prevPlot.autoX &&
+          nextPlot.autoY == prevPlot.autoY &&
           nextPlot.logX == prevPlot.logX &&
           nextPlot.logY == prevPlot.logY;
       _widget.setScene2D(

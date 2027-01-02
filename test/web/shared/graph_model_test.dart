@@ -219,6 +219,45 @@ void main() {
 
         const scene = Scene3D(datasets: [vf]);
         check(scene.computeBounds()).isNotNull();
+
+        const pts = Points3DDataset(
+          id: 'p',
+          label: 'P',
+          xs: [10.0, 20.0],
+          ys: [-4.0, 4.0],
+          zs: [1.0, 3.0],
+          color: '#3b82f6',
+        );
+        const zOverride = Scene3D(
+          datasets: [pts],
+          zAxis: AxisConfig(label: 'z', min: 0.0, max: 30.0),
+        );
+        final zb = zOverride.computeBounds()!;
+        check(zb.xMin).equals(10.0);
+        check(zb.xMax).equals(20.0);
+        check(zb.yMin).equals(-4.0);
+        check(zb.yMax).equals(4.0);
+        check(zb.zMin).equals(0.0);
+        check(zb.zMax).equals(30.0);
+
+        const xyOverride = Scene3D(
+          datasets: [pts],
+          xAxis: AxisConfig(label: 'x', min: -5.0, max: 5.0),
+          yAxis: AxisConfig(label: 'y', min: -5.0, max: 5.0),
+        );
+        final xyb = xyOverride.computeBounds()!;
+        check(xyb.xMin).equals(-5.0);
+        check(xyb.xMax).equals(5.0);
+        check(xyb.yMin).equals(-5.0);
+        check(xyb.yMax).equals(5.0);
+        check(xyb.zMin).equals(1.0);
+        check(xyb.zMax).equals(3.0);
+
+        const emptyPartial = Scene3D(
+          datasets: [],
+          zAxis: AxisConfig(label: 'z', min: 0.0, max: 1.0),
+        );
+        check(emptyPartial.computeBounds()).isNull;
       },
     );
   });
