@@ -54,33 +54,32 @@ bins := slider(3..9, initial: 5, step: 1, label: 'Histogram bins')
 plot(histogram(xs, bins: bins), title: 'Empirical Distribution of Specimen Lengths', height: 360)
 ```
 
-## Covariance, Correlation & Scatter Plot
+## Covariance, Correlation & Ordinary Least Squares Regression
 
-Measure the joint linear scaling between `length` and `width` using sample covariance (`covariance`) and Pearson correlation (`correlation`):
+Measure the joint linear scaling between `length` and `width` using sample covariance (`covariance`) and Pearson correlation (`correlation`), then fit an ordinary least-squares linear model `width ≈ b₀ + b₁ · length` via `linearRegression` (returning `[intercept, slope]`):
 
 Sample covariance = {{covariance(xs, ys)}}, Pearson correlation $r$ = {{correlation(xs, ys)}}: petal width scales nearly linearly with length across all three varieties.
 
 ```math
-plot(scatter(xs, ys), title: 'Specimen Length vs. Width', height: 400)
-```
-
-## Ordinary Least Squares Regression
-
-Fit an ordinary least-squares linear model `width ≈ b₀ + b₁ · length` via `linearRegression`, returning `[intercept, slope]`, and overlay the fitted regression line directly on the observed specimens:
-
-```math
-ols := linearRegression([[2.1], [2.4], [2.8], [3.9], [4.2], [4.6], [5.5], [6.0], [6.3]], ys)
+ols := linearRegression([[xs[0]], [xs[1]], [xs[2]], [xs[3]], [xs[4]], [xs[5]], [xs[6]], [xs[7]], [xs[8]]], ys);
+alphaLen := [xs[0], xs[1], xs[2]];
+betaLen := [xs[3], xs[4], xs[5]];
+gammaLen := [xs[6], xs[7], xs[8]]
 ```
 
 ```math
 plot(
   [
-    scatter(xs, ys, label: 'Observed specimens'),
+    scatter(alphaLen, [ys[0], ys[1], ys[2]], color: '#3b82f6', size: 6, label: 'alpha'),
+    scatter(betaLen, [ys[3], ys[4], ys[5]], color: '#10b981', size: 6, label: 'beta'),
+    scatter(gammaLen, [ys[6], ys[7], ys[8]], color: '#f59e0b', size: 6, label: 'gamma'),
     curve(ols[0] + ols[1] * x, label: 'OLS fit', color: '#ef4444')
   ],
   x: 2..6.5,
-  title: 'OLS Regression: width ≈ b₀ + b₁·length',
-  height: 380
+  xLabel: 'Length',
+  yLabel: 'Width',
+  title: 'OLS Regression by Variety: width ≈ b₀ + b₁·length',
+  height: 400
 )
 ```
 
@@ -91,7 +90,7 @@ The fitted model gives intercept $b_0$ = {{ols[0]}} and slope $b_1$ = {{ols[1]}}
 Test whether varieties `alpha` and `gamma` have statistically distinct mean lengths using Welch's two-sample `tTest`, which returns `[tStatistic, pValue]`:
 
 ```math
-tTest([2.1, 2.4, 2.8], [5.5, 6.0, 6.3])
+tTest(alphaLen, gammaLen)
 ```
 
 The tiny $p$-value ($p < 0.01$) decisively rejects equal means between `alpha` and `gamma`.
