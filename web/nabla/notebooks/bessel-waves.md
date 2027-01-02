@@ -1,6 +1,6 @@
 ---
 title: Bessel Functions & Circular Waves
-description: Interactive cylindrical order explorer with asymptotic envelopes, interlacing harmonics, drumhead overtone zero ratios, and 3D circular membrane modes.
+description: Interactive cylindrical order explorer with asymptotic envelopes, drumhead overtone zeros, and 3D circular membrane modes.
 ---
 
 # Bessel Functions & Circular Waves
@@ -38,31 +38,28 @@ plot(
 
 As $\nu$ grows, $besselJ(\nu, x)$ stays flat near zero for progressively larger $x$ (behaving like $x^{\nu} / (2^{\nu} \nu!)$ near the origin) before waking up near $x$ ≈ $\nu$ and settling inside the $\sqrt{\frac{2}{\pi x}}$ envelope.
 
-## Comparing the First Three Cylindrical Harmonics
+## Zeros of J₀(x) & Drumhead Overtone Ratios
 
-Plot $besselJ(0, x)$, $besselJ(1, x)$, and $besselJ(2, x)$ together to observe how their zeros strictly interlace along the positive real axis:
+A circular membrane clamped at radius $R = 1$ can only vibrate at radial wavenumbers $k$ satisfying $besselJ(0, k) = 0$. Locate the first four radial zeros numerically with `numericSolve` and mark them directly on $besselJ(0, x)$:
+
+```math
+z1 := numericSolve(besselJ(0, x) = 0, x, range: 2..3);
+z2 := numericSolve(besselJ(0, x) = 0, x, range: 5..6);
+z3 := numericSolve(besselJ(0, x) = 0, x, range: 8..9);
+z4 := numericSolve(besselJ(0, x) = 0, x, range: 11..12.5)
+```
 
 ```math
 plot(
   [
     curve(besselJ(0, x), label: 'J₀(x)', color: '#3b82f6'),
-    curve(besselJ(1, x), label: 'J₁(x)', color: '#10b981'),
-    curve(besselJ(2, x), label: 'J₂(x)', color: '#f59e0b')
+    horizontal(0, color: '#94a3b8'),
+    scatter([[z1, 0], [z2, 0], [z3, 0], [z4, 0]], label: 'Radial zeros j₀,ₖ', color: '#ef4444', size: 6)
   ],
-  x: 0..16,
-  title: 'Interlacing Cylindrical Harmonics J₀, J₁, J₂',
-  height: 380
+  x: 0..14,
+  title: 'First Four Zeros of J₀(x)',
+  height: 360
 )
-```
-
-## Zeros of J₀(x) & Drumhead Overtone Ratios
-
-A circular membrane clamped at radius $R = 1$ can only vibrate at radial wavenumbers $k$ satisfying $besselJ(0, k) = 0$. Locate the first three radial zeros numerically with `numericSolve`:
-
-```math
-z1 := numericSolve(besselJ(0, x) = 0, x, range: 2..3);
-z2 := numericSolve(besselJ(0, x) = 0, x, range: 5..6);
-z3 := numericSolve(besselJ(0, x) = 0, x, range: 8..9)
 ```
 
 | Mode | Zero $z_k$ | Ratio to Fundamental $z_k / z_1$ |
@@ -70,21 +67,42 @@ z3 := numericSolve(besselJ(0, x) = 0, x, range: 8..9)
 | Fundamental ($k = 1$) | {{z1}} | 1 |
 | 1st overtone ($k = 2$) | {{z2}} | {{z2 / z1}} |
 | 2nd overtone ($k = 3$) | {{z3}} | {{z3 / z1}} |
+| 3rd overtone ($k = 4$) | {{z4}} | {{z4 / z1}} |
 
 Unlike a guitar string whose overtone ratios are exact integers `2, 3, 4, ...`, a circular drumhead's axisymmetric overtones fall at irrational ratios, which is why drums sound percussive rather than harmonically pitched.
 
 ## Radially Symmetric Circular Drumhead in 3D
 
-Select which radial eigenmode j₀,ₖ excites the axisymmetric Bessel standing wave `J₀(k·r)` across `[-1, 1] × [-1, 1]`, where the clamped unit circle $x^2 + y^2 = 1$ sits on the $k$-th zero contour enclosing $k - 1$ interior concentric nodal rings:
+Select which radial eigenmode excites the axisymmetric standing wave `J₀(k·r)` on the unit disk $r \le 1$, where the clamped rim $r = 1$ sits on the $k$-th zero contour enclosing $k - 1$ interior concentric nodal rings:
 
 ```math
-kMode := select([2.4048, 5.5201, 8.6537, 11.7915], labels: ['j₀,₁ (2.405)', 'j₀,₂ (5.520)', 'j₀,₃ (8.654)', 'j₀,₄ (11.792)'], style: 'segmented', initial: 1, label: 'Radial mode')
+kMode := select([z1, z2, z3, z4], labels: ['j₀,₁ (2.405)', 'j₀,₂ (5.520)', 'j₀,₃ (8.654)', 'j₀,₄ (11.792)'], style: 'segmented', initial: 1, label: 'Radial mode')
 ```
 
 ```math
-plot3D(besselJ(0, kMode * sqrt(x^2 + y^2)), x: -1..1, y: -1..1, title: 'Axisymmetric Circular Membrane Standing Wave', height: 420)
+plot3D(
+  [
+    parametric3D([r * cos(theta), r * sin(theta), besselJ(0, kMode * r)], [r, theta], range: [0..1, 0..2*pi], colormap: 'coolwarm', label: 'Membrane'),
+    parametric3D([cos(t), sin(t), 0], t, range: 0..2*pi, color: '#111827', width: 3, label: 'Clamped rim'),
+    plane(z = 0, opacity: 0.2, color: '#94a3b8', label: 'Nodal plane z = 0')
+  ],
+  x: -1..1,
+  y: -1..1,
+  z: -0.6..1.1,
+  title: 'Axisymmetric Circular Membrane Standing Wave',
+  height: 440
+)
 ```
 
 ```math
-plot(scalarField(besselJ(0, kMode * sqrt(x^2 + y^2)), [x, y]), x: -1..1, y: -1..1, title: 'Concentric Nodal Rings of J₀(k·r)', height: 460)
+plot(
+  [
+    scalarField(besselJ(0, kMode * sqrt(x^2 + y^2)), [x, y], colormap: 'coolwarm'),
+    circle(1, center: [0, 0], color: '#ffffff', dashed: true, label: 'Clamped rim r = 1')
+  ],
+  x: -1.1..1.1,
+  y: -1.1..1.1,
+  title: 'Concentric Nodal Rings of J₀(k·r)',
+  height: 460
+)
 ```

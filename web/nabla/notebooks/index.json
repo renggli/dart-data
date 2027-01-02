@@ -117,7 +117,7 @@
     "id": "bessel-waves",
     "category": "Special Functions",
     "title": "Bessel Functions & Circular Waves",
-    "description": "Interactive cylindrical order explorer with asymptotic envelopes, interlacing harmonics, drumhead overtone zero ratios, and 3D circular membrane modes.",
+    "description": "Interactive cylindrical order explorer with asymptotic envelopes, drumhead overtone zeros, and 3D circular membrane modes.",
     "file": "notebooks/bessel-waves.md"
   },
   {
