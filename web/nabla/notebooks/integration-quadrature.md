@@ -41,6 +41,10 @@ integrate(x * sin(x), x, 0..pi)
 numericIntegrate(x * sin(x), x, 0..pi)
 ```
 
+```math
+plot(curve(x * sin(x), x, label: 'x·sin(x)', fill: true, color: '#3b82f6'), x: 0..pi, title: 'Area Under x·sin(x) on [0, π]', height: 360)
+```
+
 ## The Gaussian Integral & Finite-Window Convergence
 
 The Gaussian bell $g(x) = e^{-a x^2}$ has no elementary antiderivative, yet its improper integral over the entire real line evaluates cleanly to:
@@ -55,15 +59,24 @@ Verify the standard $a = 1$ improper integral symbolically:
 integrate(exp(-x^2), x, -infinity..infinity)
 ```
 
-Vary the decay rate $a$ and symmetric truncation window `[-L, L]` to see how rapidly finite quadrature saturates the exact total area $\sqrt{\frac{\pi}{a}}$:
+Vary the decay rate $a$ and symmetric truncation window `[-L, L]` below to watch the shaded integration band expand across the fixed horizontal domain and saturate the exact total area $\sqrt{\frac{\pi}{a}}$:
 
 ```math
 a := slider(0.25..3, initial: 1, step: 0.25, label: 'Width parameter a');
-L := slider(0.5..5, initial: 3, step: 0.25, label: 'Truncation window L')
+L := slider(0.5..4.5, initial: 2.5, step: 0.25, label: 'Truncation window L')
 ```
 
 ```math
-plot(curve(exp(-a * x^2), label: 'e⁻ᵃˣ²', fill: true, color: '#3b82f6'), x: -L..L, y: 0..1.1, title: 'Gaussian Bell Curve Over [-L, L]', height: 360)
+plot(
+  [
+    vertical(-L..L, color: '#3b82f6', opacity: 0.16, label: 'Window [−L, L]'),
+    curve(exp(-a * x^2), label: 'e⁻ᵃˣ²', fill: true, color: '#3b82f6')
+  ],
+  x: -5..5,
+  y: 0..1.1,
+  title: 'Gaussian Bell Curve & Shaded Integration Window [−L, L]',
+  height: 360
+)
 ```
 
 Over `[-L, L]` with $L$ = {{L}}, adaptive quadrature captures {{numericIntegrate(exp(-a * x^2), x, -L..L)}} compared to the infinite-line limit $\sqrt{\frac{\pi}{a}}$ ≈ {{approximate(sqrt(pi / a))}}.
