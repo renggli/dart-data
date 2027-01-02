@@ -49,11 +49,11 @@ gradV := gradient(V(x, y), [x, y])
 plot(
   [
     scalarField(V(x, y), [x, y], colormap: 'viridis'),
-    vectorField([gradV[0], gradV[1]], [x, y], grid: 14, color: '#ffffff', opacity: 0.85, label: 'Gradient ∇V'),
+    vectorField([gradV[0], gradV[1]], [x, y], grid: 14, color: '#f97316', opacity: 0.9, label: 'Gradient ∇V'),
     horizontal(y0, color: '#3b82f6', label: 'Slice y = y₀'),
     scatter([[2, 0], [-2, 0]], color: '#ef4444', size: 6, label: 'Peaks (±2, 0)'),
     scatter([[0, 2], [0, -2]], color: '#38bdf8', size: 6, label: 'Valleys (0, ±2)'),
-    scatter([[0, 0]], color: '#f59e0b', size: 6, label: 'Saddle (0, 0)')
+    scatter([[0, 0]], color: '#a855f7', size: 6, label: 'Saddle (0, 0)')
   ],
   x: -3.5..3.5,
   y: -3.5..3.5,

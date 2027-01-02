@@ -98,7 +98,7 @@ ys := [1.5, -0.5, 0.2, 1.2, -1.8, 0.8, -1.6, 0.4];
 plot(
   [
     line(xs, ys, color: '#94a3b8', dashed: true, label: 'Path'),
-    scatter(xs, ys, color: x^2 + y^2, colormap: 'plasma', size: dotSize, shape: 'circle', stroke: '#ffffff', label: 'Distance-styled points')
+    scatter(xs, ys, color: x^2 + y^2, colormap: 'plasma', size: dotSize, shape: 'circle', stroke: '#64748b', label: 'Distance-styled points')
   ],
   title: 'Bubble Scatter Styled by Expression & User Function',
   height: 380
@@ -150,7 +150,7 @@ g(x, y) := sin(x) * cos(y) * exp(-(x^2 + y^2) / 10);
 plot(
   [
     scalarField(g(x, y), [x, y], grid: 72, colormap: 'viridis'),
-    circle(1.5, center: [0, 0], color: '#ffffff', dashed: true, label: 'r = 1.5'),
+    circle(1.5, center: [0, 0], color: '#38bdf8', dashed: true, label: 'r = 1.5'),
     rectangle(-0.8..0.8, -0.8..0.8, color: '#f97316', fill: false, label: 'Region')
   ],
   x: -pi..pi,

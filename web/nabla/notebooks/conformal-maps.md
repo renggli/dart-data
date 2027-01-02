@@ -84,7 +84,7 @@ a := slider(-0.8..0.8, initial: 0.45, step: 0.05, label: 'Zero position a')
 plot(
   [
     complex((z - a) / (1 - a * z), z),
-    circle(1, center: [0, 0], dashed: true, color: '#ffffff', label: 'Unit circle |z| = 1')
+    circle(1, center: [0, 0], dashed: true, color: '#94a3b8', label: 'Unit circle |z| = 1')
   ],
   x: -2.5..2.5,
   y: -2.5..2.5,

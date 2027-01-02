@@ -24,7 +24,7 @@ mu := slider(0.1..1.5, initial: 0.4, step: 0.05, label: 'Decay rate μ')
 ```math
 plot(
   [
-    vectorField([1, -mu * y + cos(t)], [t, y], grid: 18, color: '#cbd5e1', label: 'Slope field'),
+    vectorField([1, -mu * y + cos(t)], [t, y], grid: 18, color: '#64748b', label: 'Slope field'),
     curve(cos(t), t, dashed: true, color: '#94a3b8', label: 'Forcing cos(t)'),
     ode(-mu * y + cos(t), y, t, initialValue: 1, range: 0..14, color: '#3b82f6', label: 'Response y(t)')
   ],

@@ -83,7 +83,7 @@ kMode := select([z1, z2, z3, z4], labels: ['j₀,₁ (2.405)', 'j₀,₂ (5.520)
 plot3D(
   [
     parametric3D([r * cos(theta), r * sin(theta), besselJ(0, kMode * r)], [r, theta], range: [0..1, 0..2*pi], colormap: 'coolwarm', label: 'Membrane'),
-    parametric3D([cos(t), sin(t), 0], t, range: 0..2*pi, color: '#111827', width: 3, label: 'Clamped rim'),
+    parametric3D([cos(t), sin(t), 0], t, range: 0..2*pi, color: '#f59e0b', width: 3, label: 'Clamped rim'),
     plane(z = 0, opacity: 0.2, color: '#94a3b8', label: 'Nodal plane z = 0')
   ],
   x: -1..1,
@@ -98,7 +98,7 @@ plot3D(
 plot(
   [
     scalarField(besselJ(0, kMode * sqrt(x^2 + y^2)), [x, y], colormap: 'coolwarm'),
-    circle(1, center: [0, 0], color: '#ffffff', dashed: true, label: 'Clamped rim r = 1')
+    circle(1, center: [0, 0], color: '#10b981', dashed: true, label: 'Clamped rim r = 1')
   ],
   x: -1.1..1.1,
   y: -1.1..1.1,

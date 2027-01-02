@@ -74,7 +74,7 @@ showContours := toggle(true, label: 'Modulus contours')
 plot(
   [
     complex((z^n - 1) / (z^2 + 1), z, contours: showContours),
-    circle(1, center: [0, 0], dashed: true, color: '#ffffff', label: 'Unit circle |z| = 1')
+    circle(1, center: [0, 0], dashed: true, color: '#94a3b8', label: 'Unit circle |z| = 1')
   ],
   x: -2.5..2.5,
   y: -2.5..2.5,

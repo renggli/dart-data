@@ -12,8 +12,8 @@ Slicing a right circular double cone $x^2 + y^2 = z^2$ (half-angle 45°) with a 
 Build the upper ($z \ge 0$) and lower ($z \le 0$) nappes of the double cone once in cylindrical coordinates so every 3D section below reuses the same reference cone:
 
 ```math
-coneUp := polar3D(z, [theta, z], coords: 'cylindrical', range: [0..2*pi, 0..3], color: '#64748b', opacity: 0.25, label: 'Upper cone');
-coneDown := polar3D(-z, [theta, z], coords: 'cylindrical', range: [0..2*pi, -3..0], color: '#64748b', opacity: 0.16, label: 'Lower cone')
+coneUp := polar3D(z, [theta, z], coords: 'cylindrical', range: [0..2*pi, 0..3], color: '#64748b', opacity: 0.3, label: 'Upper cone');
+coneDown := polar3D(-z, [theta, z], coords: 'cylindrical', range: [0..2*pi, -3..0], color: '#64748b', opacity: 0.22, label: 'Lower cone')
 ```
 
 Substituting $z = m x + d$ into the cone equation $x^2 + y^2 - z^2 = 0$ eliminates $z$ and leaves a quadratic in `(x, y)`:
@@ -52,7 +52,7 @@ plot3D(
   [
     coneUp,
     coneDown,
-    plane(z = h, color: '#3b82f6', opacity: 0.3, label: 'Plane z = h'),
+    plane(z = h, color: '#3b82f6', opacity: 0.35, label: 'Plane z = h'),
     parametric3D([h * cos(t), h * sin(t), h], t, range: 0..2*pi, color: '#ef4444', width: 3.5, label: 'Circle'),
     scatter3D([[0, 0, h]], size: 5.5, color: '#2563eb', labels: ['Center'], label: 'Center')
   ],
@@ -92,7 +92,7 @@ plot3D(
   [
     coneUp,
     coneDown,
-    plane(z - mE * x = dE, color: '#3b82f6', opacity: 0.3, label: 'Plane z = m·x + d'),
+    plane(z - mE * x = dE, color: '#3b82f6', opacity: 0.35, label: 'Plane z = m·x + d'),
     parametric3D([xcE + axE * cos(t), bE * sin(t), mE * (xcE + axE * cos(t)) + dE], t, range: 0..2*pi, color: '#ef4444', width: 3.5, label: 'Ellipse'),
     sphere(rD, center: [0, 0, zD], color: '#10b981', opacity: 0.45, visible: showDandelin, label: 'Dandelin sphere'),
     scatter3D([[xcE - dxF, 0, mE * (xcE - dxF) + dE], [xcE + dxF, 0, mE * (xcE + dxF) + dE]], size: 5.5, color: '#f59e0b', labels: ['F₁', 'F₂'], label: 'Foci')
@@ -130,7 +130,7 @@ plot3D(
   [
     coneUp,
     coneDown,
-    plane(z - x = dP, color: '#3b82f6', opacity: 0.3, label: 'Plane z = x + d'),
+    plane(z - x = dP, color: '#3b82f6', opacity: 0.35, label: 'Plane z = x + d'),
     line3D([[-3, 0, -3], [3, 0, 3]], color: '#10b981', dashed: true, width: 2.5, label: 'Parallel generator'),
     parametric3D([(t^2 - dP^2) / (2 * dP), t, (t^2 + dP^2) / (2 * dP)], t, range: -tP..tP, color: '#ef4444', width: 3.5, label: 'Parabola'),
     scatter3D([[-dP / 2, 0, dP / 2], [-dP / 4, 0, 3 * dP / 4]], size: 5.5, color: '#f59e0b', labels: ['Vertex', 'Focus'], label: 'Vertex & focus')
@@ -162,7 +162,7 @@ plot3D(
   [
     coneUp,
     coneDown,
-    plane(z - mH * x = dH, color: '#3b82f6', opacity: 0.3, label: 'Plane z = m·x + d'),
+    plane(z - mH * x = dH, color: '#3b82f6', opacity: 0.35, label: 'Plane z = m·x + d'),
     parametric3D([dH * (cosh(t) - mH) / (mH^2 - 1), dH * sinh(t) / sqrt(mH^2 - 1), dH * (mH * cosh(t) - 1) / (mH^2 - 1)], t, range: -tUp..tUp, color: '#ef4444', width: 3.5, label: 'Upper branch'),
     parametric3D([-dH * (cosh(t) + mH) / (mH^2 - 1), dH * sinh(t) / sqrt(mH^2 - 1), -dH * (mH * cosh(t) + 1) / (mH^2 - 1)], t, range: -tLow..tLow, color: '#f97316', width: 3.5, label: 'Lower branch'),
     scatter3D([[dH * (1 - mH) / (mH^2 - 1), 0, dH / (mH + 1)], [-dH * (1 + mH) / (mH^2 - 1), 0, -dH / (mH - 1)]], size: 5.5, color: '#2563eb', labels: ['V₊', 'V₋'], label: 'Vertices')
@@ -196,7 +196,7 @@ plot(
     polar(1 / (1 + cos(theta)), theta, range: -2.4..2.4, color: '#f59e0b', label: 'Parabola (e = 1)'),
     polar(1 / (1 + 1.6 * cos(theta)), theta, range: -1.95..1.95, color: '#ef4444', label: 'Hyperbola (e = 1.6)'),
     polar(1 / (1 + 1.6 * cos(theta)), theta, range: 2.55..3.73, color: '#ef4444', label: 'Hyperbola (far branch)'),
-    scatter([[0, 0]], size: 5.5, color: '#111827', label: 'Shared focus')
+    scatter([[0, 0]], size: 5.5, color: '#8b5cf6', label: 'Shared focus')
   ],
   x: -4..3,
   y: -3.5..3.5,
