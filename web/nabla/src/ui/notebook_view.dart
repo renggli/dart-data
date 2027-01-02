@@ -63,6 +63,7 @@ final class NotebookView {
   final Map<String, MarkdownCellView> _mdViews = {};
   final Map<String, double> _plotHeights = {};
   String _searchQuery = '';
+  String _emptyFilterQuery = '';
   Set<String> _searchMatchedUids = const {};
   String? _searchActiveUid;
   web.HTMLElement? _pinnedScroller;
@@ -97,6 +98,16 @@ final class NotebookView {
     _applySearchHighlights(scrollToActive: true);
   }
 
+  /// Filters the curated notebook cards displayed on the empty home page.
+  ///
+  /// Matches case-insensitively across title, category, description, and id
+  /// using space-separated terms where every term must match. Returns the
+  /// matched count and total available notebook count.
+  ({int matched, int total}) filterEmptyNotebooks(String query) {
+    _emptyFilterQuery = query;
+    return _applyEmptyNotebookFilter();
+  }
+
   /// Toggles the initial/transition loading state shown instead of the empty
   /// home view while a notebook is being hydrated or fetched.
   void setLoading(bool loading) {
@@ -106,6 +117,9 @@ final class NotebookView {
       render();
     }
   }
+
+  /// Whether any curated example notebooks are loaded for the empty home page.
+  bool get hasExamples => _examples.isNotEmpty;
 
   /// Updates the curated notebooks displayed on the empty-notebook view.
   void setExamples(List<NotebookExample> examples) {
@@ -484,6 +498,9 @@ final class NotebookView {
 
     if (doc.cells.isEmpty) {
       root.append(_loading ? _buildLoadingState() : _buildEmptyState());
+      if (!_loading && _emptyFilterQuery.trim().isNotEmpty) {
+        _applyEmptyNotebookFilter();
+      }
       syncPinnedLayout();
       return;
     }
@@ -938,7 +955,15 @@ final class NotebookView {
       );
     }
 
-    box.append(_buildEmptyFooter());
+    final noMatches = createElement(
+      'p',
+      className: 'nb-empty-no-matches',
+      text: 'No matching notebooks.',
+    );
+    setHidden(noMatches, true);
+    box
+      ..append(noMatches)
+      ..append(_buildEmptyFooter());
     return box;
   }
 
@@ -998,12 +1023,15 @@ final class NotebookView {
 
     final grid = createDiv(className: 'nb-empty-examples-grid');
     for (final ex in items) {
-      final card = createElement(
-        'a',
-        className: isPresentation
-            ? 'nb-empty-example-card nb-empty-presentation-card'
-            : 'nb-empty-example-card',
-      ) as web.HTMLAnchorElement..setAttribute('href', ex.openUrl);
+      final card =
+          createElement(
+              'a',
+              className: isPresentation
+                  ? 'nb-empty-example-card nb-empty-presentation-card'
+                  : 'nb-empty-example-card',
+            ) as web.HTMLAnchorElement
+            ..setAttribute('href', ex.openUrl)
+            ..setAttribute('data-example-id', ex.id);
       final metaHtml = isPresentation
           ? '<span class="nb-empty-example-meta">'
                 '<span class="nb-empty-example-cat">${escapeHtml(ex.category)}</span>'
@@ -1045,9 +1073,8 @@ final class NotebookView {
     'CANVAS',
   };
 
-  void _applySearchHighlights({required bool scrollToActive}) {
-    // Unwrap any previously injected highlight marks cleanly.
-    final marks = root.querySelectorAll('mark.nb-find-mark');
+  void _unwrapFindMarks(web.Element container) {
+    final marks = container.querySelectorAll('mark.nb-find-mark');
     for (var i = marks.length - 1; i >= 0; i--) {
       final mark = marks.item(i);
       if (mark == null) continue;
@@ -1059,6 +1086,83 @@ final class NotebookView {
       parent.removeChild(mark);
       parent.normalize();
     }
+  }
+
+  ({int matched, int total}) _applyEmptyNotebookFilter() {
+    final total = _examples.length;
+    final emptyState = root.querySelector('.nb-empty-state');
+    final trimmed = _emptyFilterQuery.trim().toLowerCase();
+    final terms = trimmed.isEmpty
+        ? const <String>[]
+        : trimmed.split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
+    final byId = {for (final ex in _examples) ex.id: ex};
+
+    bool matchesExample(NotebookExample ex) {
+      if (terms.isEmpty) return true;
+      final haystack = '${ex.title} ${ex.category} ${ex.description} ${ex.id}'
+          .toLowerCase();
+      return terms.every(haystack.contains);
+    }
+
+    if (emptyState == null) {
+      final matched = terms.isEmpty
+          ? total
+          : _examples.where(matchesExample).length;
+      return (matched: matched, total: total);
+    }
+
+    _unwrapFindMarks(emptyState);
+    var matched = 0;
+    final sections = emptyState.querySelectorAll('.nb-empty-examples');
+    for (var s = 0; s < sections.length; s++) {
+      final section = sections.item(s);
+      if (section == null || !section.isA<web.HTMLElement>()) continue;
+      final sectionEl = section as web.HTMLElement;
+      final cards = sectionEl.querySelectorAll('.nb-empty-example-card');
+      var sectionVisible = 0;
+      for (var i = 0; i < cards.length; i++) {
+        final node = cards.item(i);
+        if (node == null || !node.isA<web.HTMLElement>()) continue;
+        final card = node as web.HTMLElement;
+        final id = card.getAttribute('data-example-id');
+        final ex = id == null ? null : byId[id];
+        final isMatch = ex != null
+            ? matchesExample(ex)
+            : terms.every((card.textContent ?? '').toLowerCase().contains);
+        setHidden(card, !isMatch);
+        if (isMatch) {
+          sectionVisible++;
+          matched++;
+          if (terms.isNotEmpty) {
+            for (final sel in const [
+              '.nb-empty-example-cat',
+              '.nb-empty-example-title',
+              '.nb-empty-example-desc',
+            ]) {
+              final target = card.querySelector(sel);
+              if (target != null) {
+                _highlightTextTerms(target, terms, isActive: false);
+              }
+            }
+          }
+        }
+      }
+      setHidden(sectionEl, sectionVisible == 0);
+    }
+
+    final noMatches = emptyState.querySelector('.nb-empty-no-matches');
+    if (noMatches != null && noMatches.isA<web.HTMLElement>()) {
+      setHidden(
+        noMatches as web.HTMLElement,
+        terms.isEmpty || matched > 0 || total == 0,
+      );
+    }
+    return (matched: matched, total: total);
+  }
+
+  void _applySearchHighlights({required bool scrollToActive}) {
+    // Unwrap any previously injected highlight marks cleanly.
+    _unwrapFindMarks(root);
 
     final query = _searchQuery;
     void applyToCell(String uid, web.Element cellEl, String containerSelector) {
@@ -1069,7 +1173,9 @@ final class NotebookView {
       if (query.isNotEmpty && isMatch) {
         final container = cellEl.querySelector(containerSelector);
         if (container != null) {
-          _highlightTextMatches(container, query, isActive: isActive);
+          _highlightTextTerms(container, [
+            query.toLowerCase(),
+          ], isActive: isActive);
         }
       }
     }
@@ -1095,9 +1201,9 @@ final class NotebookView {
     }
   }
 
-  void _highlightTextMatches(
+  void _highlightTextTerms(
     web.Element container,
-    String query, {
+    List<String> lowerTerms, {
     required bool isActive,
   }) {
     final textNodes = <web.Text>[];
@@ -1126,18 +1232,31 @@ final class NotebookView {
       buf.write(node.data);
     }
     final fullLower = buf.toString().toLowerCase();
-    final queryLower = query.toLowerCase();
-    if (queryLower.isEmpty) return;
-
-    final ranges = <({int start, int end})>[];
-    var searchFrom = 0;
-    while (searchFrom <= fullLower.length - queryLower.length) {
-      final idx = fullLower.indexOf(queryLower, searchFrom);
-      if (idx < 0) break;
-      ranges.add((start: idx, end: idx + queryLower.length));
-      searchFrom = idx + queryLower.length;
+    final rawRanges = <({int start, int end})>[];
+    for (final term in lowerTerms) {
+      if (term.isEmpty) continue;
+      var searchFrom = 0;
+      while (searchFrom <= fullLower.length - term.length) {
+        final idx = fullLower.indexOf(term, searchFrom);
+        if (idx < 0) break;
+        rawRanges.add((start: idx, end: idx + term.length));
+        searchFrom = idx + term.length;
+      }
     }
-    if (ranges.isEmpty) return;
+    if (rawRanges.isEmpty) return;
+    rawRanges.sort((a, b) => a.start.compareTo(b.start));
+    final ranges = <({int start, int end})>[];
+    for (final r in rawRanges) {
+      if (ranges.isNotEmpty && r.start <= ranges.last.end) {
+        final prev = ranges.removeLast();
+        ranges.add((
+          start: prev.start,
+          end: r.end > prev.end ? r.end : prev.end,
+        ));
+      } else {
+        ranges.add(r);
+      }
+    }
 
     final markClass = isActive
         ? 'nb-find-mark nb-find-mark-active'

@@ -84,6 +84,8 @@ final class NablaApp {
         MarkdownCell() => _client.updateMarkdown(cell.uid, nextSource),
       },
       isReadOnly: () => _presentationMode,
+      onFilterEmptyNotebooks: _notebookView.filterEmptyNotebooks,
+      canFilterEmptyNotebooks: () => _notebookView.hasExamples,
     );
 
     _leftSidebar = LeftSidebar(
@@ -222,7 +224,12 @@ final class NablaApp {
     );
     final openMdFuture = openPath != null ? _fetchText(openPath) : null;
     final examplesFuture = _loadExamples();
-    unawaited(examplesFuture.then(_notebookView.setExamples));
+    unawaited(
+      examplesFuture.then((examples) {
+        _notebookView.setExamples(examples);
+        _findBar.syncMode();
+      }),
+    );
     unawaited(_loadHelpCatalog());
 
     var loadedFromOpenPath = false;
@@ -281,6 +288,7 @@ final class NablaApp {
       if (_client.document.cells.isEmpty) {
         final examples = await examplesFuture;
         _notebookView.setExamples(examples);
+        _findBar.syncMode();
       }
     } finally {
       _notebookView.setLoading(false);
@@ -1150,6 +1158,7 @@ final class NablaApp {
     _redoBtn.disabled = !_client.canRedo;
     if (!liveControl) {
       _syncPresentationFromFrontmatter();
+      _findBar.syncMode();
     }
     if (!_suppressAutoSave && _activeFileId != null) {
       final fileId = _activeFileId!;

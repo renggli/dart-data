@@ -2499,6 +2499,12 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
   line-height: 1.45;
 }
 
+.nb-empty-no-matches {
+  margin: 28px 0 12px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
 .nb-empty-footer {
   margin-top: 40px;
   padding-top: 20px;

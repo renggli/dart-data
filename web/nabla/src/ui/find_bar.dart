@@ -8,13 +8,16 @@ import '../model/notebook.dart';
 import 'icons.dart';
 import 'ui_helpers.dart';
 
-/// Floating Find & Replace overlay bar searching across notebook cell sources.
+/// Floating Find & Replace overlay bar searching across notebook cell sources,
+/// or filtering the notebook gallery when the active notebook is empty.
 final class FindBar {
   new({
     required this.getCells,
     required this.onHighlightMatches,
     required this.onReplaceCell,
     this.isReadOnly,
+    this.onFilterEmptyNotebooks,
+    this.canFilterEmptyNotebooks,
   }) {
     _buildDom();
   }
@@ -29,18 +32,29 @@ final class FindBar {
   final Future<void> Function(NotebookCell cell, String nextSource)
   onReplaceCell;
   final bool Function()? isReadOnly;
+  final ({int matched, int total}) Function(String query)?
+  onFilterEmptyNotebooks;
+  final bool Function()? canFilterEmptyNotebooks;
 
   late final web.HTMLDivElement root;
   late final web.HTMLInputElement _findInput;
   late final web.HTMLDivElement _replaceRow;
   late final web.HTMLInputElement _replaceInput;
   late final web.HTMLSpanElement _countEl;
+  late final web.HTMLButtonElement _prevBtn;
+  late final web.HTMLButtonElement _nextBtn;
 
   final List<String> _matches = [];
   int _matchIndex = -1;
   bool _isOpen = false;
+  bool _wasEmptyMode = false;
 
   bool get _readOnly => isReadOnly?.call() ?? false;
+
+  bool get _isEmptyNotebookMode =>
+      onFilterEmptyNotebooks != null &&
+      getCells().isEmpty &&
+      (canFilterEmptyNotebooks?.call() ?? true);
 
   /// Whether the find-and-replace bar is currently visible.
   bool get isOpen => _isOpen;
@@ -48,10 +62,10 @@ final class FindBar {
   /// Unmodifiable list of cell UIDs matching the active search query.
   List<String> get matchedUids => List.unmodifiable(_matches);
 
-  /// Updates replace-row visibility and recomputes matches when switching
-  /// between Notebook and read-only Presentation mode.
+  /// Updates replace-row visibility, placeholder text, and matches when
+  /// switching between Notebook, Presentation, and empty home-page modes.
   void syncMode() {
-    setHidden(_replaceRow, _readOnly);
+    _syncUiMode();
     if (_isOpen) {
       refreshMatches();
     }
@@ -60,7 +74,7 @@ final class FindBar {
   /// Opens the find bar, focuses the search input, and refreshes matches.
   void open() {
     _isOpen = true;
-    setHidden(_replaceRow, _readOnly);
+    _syncUiMode();
     setHidden(root, false);
     _findInput
       ..focus()
@@ -68,15 +82,32 @@ final class FindBar {
     refreshMatches();
   }
 
-  /// Hides the find bar and clears active search highlights.
+  /// Hides the find bar and clears active search highlights and filters.
   void close() {
     _isOpen = false;
     setHidden(root, true);
     _emitHighlight();
+    onFilterEmptyNotebooks?.call('');
   }
 
-  /// Recomputes matching cell UIDs for the current query.
+  /// Recomputes matching cell UIDs or empty-page notebook matches for the
+  /// current query.
   void refreshMatches() {
+    _syncUiMode();
+    if (_isEmptyNotebookMode) {
+      _matches.clear();
+      _matchIndex = -1;
+      final rawQuery = _isOpen ? _findInput.value : '';
+      final result = onFilterEmptyNotebooks!(rawQuery);
+      if (rawQuery.trim().isEmpty) {
+        _countEl.textContent = '';
+      } else if (result.matched == 0) {
+        _countEl.textContent = '0 matches';
+      } else {
+        _countEl.textContent = '${result.matched} / ${result.total}';
+      }
+      return;
+    }
     final query = _findInput.value.toLowerCase();
     _matches.clear();
     if (query.isNotEmpty) {
@@ -103,6 +134,7 @@ final class FindBar {
 
   /// Advances the active match cursor by [delta] (wrapping around).
   void step(int delta) {
+    if (_isEmptyNotebookMode) return;
     if (_matches.isEmpty) {
       refreshMatches();
       return;
@@ -110,6 +142,23 @@ final class FindBar {
     _matchIndex = (_matchIndex + delta + _matches.length) % _matches.length;
     _countEl.textContent = '${_matchIndex + 1} / ${_matches.length}';
     _emitHighlight();
+  }
+
+  void _syncUiMode() {
+    final emptyMode = _isEmptyNotebookMode;
+    setHidden(_replaceRow, _readOnly || emptyMode);
+    setHidden(_prevBtn, emptyMode);
+    setHidden(_nextBtn, emptyMode);
+    _findInput
+      ..placeholder = emptyMode ? 'Filter notebooks...' : 'Find in cells...'
+      ..setAttribute(
+        'aria-label',
+        emptyMode ? 'Filter notebooks' : 'Find in cells',
+      );
+    if (_wasEmptyMode && !emptyMode) {
+      onFilterEmptyNotebooks?.call('');
+    }
+    _wasEmptyMode = emptyMode;
   }
 
   void _emitHighlight() {
@@ -125,7 +174,7 @@ final class FindBar {
 
   /// Replaces the first case-insensitive occurrence in the active matched cell.
   Future<void> replaceCurrent() async {
-    if (_readOnly) return;
+    if (_readOnly || _isEmptyNotebookMode) return;
     final query = _findInput.value;
     if (query.isEmpty || _matchIndex < 0 || _matchIndex >= _matches.length) {
       return;
@@ -149,7 +198,7 @@ final class FindBar {
 
   /// Replaces all case-insensitive occurrences across all editable cells.
   Future<void> replaceAll() async {
-    if (_readOnly) return;
+    if (_readOnly || _isEmptyNotebookMode) return;
     final query = _findInput.value;
     if (query.isEmpty) return;
     final pattern = RegExp(RegExp.escape(query), caseSensitive: false);
@@ -195,7 +244,7 @@ final class FindBar {
 
     _countEl = createSpan(className: 'nb-find-count');
 
-    final prevBtn =
+    _prevBtn =
         createButton(
             className: 'icon-btn',
             title: 'Previous match (Shift+Enter)',
@@ -207,14 +256,13 @@ final class FindBar {
             step(-1);
           }).toJS;
 
-    final nextBtn =
-        createButton(className: 'icon-btn', title: 'Next match (Enter)')
-          ..setAttribute('aria-label', 'Next match')
-          ..innerHTML = NablaIcons.arrowDown.toJS
-          ..onclick = ((web.MouseEvent _) {
-            trackAction(ActionType.button, 'find_next', group: 'edit');
-            step(1);
-          }).toJS;
+    _nextBtn = createButton(className: 'icon-btn', title: 'Next match (Enter)')
+      ..setAttribute('aria-label', 'Next match')
+      ..innerHTML = NablaIcons.arrowDown.toJS
+      ..onclick = ((web.MouseEvent _) {
+        trackAction(ActionType.button, 'find_next', group: 'edit');
+        step(1);
+      }).toJS;
 
     final closeBtn =
         createButton(className: 'icon-btn', text: '×', title: 'Close (Escape)')
@@ -224,8 +272,8 @@ final class FindBar {
     findRow
       ..append(_findInput)
       ..append(_countEl)
-      ..append(prevBtn)
-      ..append(nextBtn)
+      ..append(_prevBtn)
+      ..append(_nextBtn)
       ..append(closeBtn);
 
     _replaceRow = createDiv(className: 'nb-find-row');

@@ -811,6 +811,147 @@ void main() {
         bar.root.remove();
       }
     });
+
+    test('filters notebooks on the empty home page by title, category, description, and multi-word query, then clears on close', () {
+      final client = EngineClient();
+      final view = NotebookView(client);
+      const examples = [
+        NotebookExample(
+          id: 'distributions',
+          category: 'Probability & Statistics',
+          title: 'Probability Distributions Explorer',
+          description:
+              'Interactive explorer for continuous and discrete distributions.',
+          file: 'notebooks/distributions.md',
+          presentation: true,
+        ),
+        NotebookExample(
+          id: 'conic-sections',
+          category: 'Geometry',
+          title: 'Conic Sections & Plane Intersections',
+          description:
+              'Circular, elliptic, parabolic, and hyperbolic cuts of a cone.',
+          file: 'notebooks/conic-sections.md',
+        ),
+        NotebookExample(
+          id: 'riemann-zeta',
+          category: 'Number Theory',
+          title: 'The Riemann Zeta Function',
+          description: 'Dirichlet series, analytic continuation, and critical-strip spirals.',
+          file: 'notebooks/riemann-zeta.md',
+        ),
+      ];
+      view.setExamples(examples);
+
+      final bar = FindBar(
+        getCells: () => client.document.cells,
+        onHighlightMatches: view.highlightSearchMatches,
+        onReplaceCell: (_, _) async {},
+        onFilterEmptyNotebooks: view.filterEmptyNotebooks,
+      );
+
+      web.document.body!.append(view.root);
+      web.document.body!.append(bar.root);
+      try {
+        bar.open();
+        final findInput =
+            bar.root.querySelectorAll('input.nb-find-input').item(0)!
+                as web.HTMLInputElement;
+        final rows = bar.root.querySelectorAll('.nb-find-row');
+        final replaceRow = rows.item(1)! as web.HTMLElement;
+        final prevBtn =
+            bar.root.querySelector('button[aria-label="Previous match"]')!
+                as web.HTMLElement;
+        final nextBtn =
+            bar.root.querySelector('button[aria-label="Next match"]')!
+                as web.HTMLElement;
+        final countEl = bar.root.querySelector('.nb-find-count')!;
+
+        check(findInput.placeholder).equals('Filter notebooks...');
+        check(replaceRow.hasAttribute('hidden')).isTrue;
+        check(prevBtn.hasAttribute('hidden')).isTrue;
+        check(nextBtn.hasAttribute('hidden')).isTrue;
+        check(countEl.textContent).equals('');
+
+        List<String> visibleCardIds() {
+          final cards = view.root.querySelectorAll('.nb-empty-example-card');
+          final ids = <String>[];
+          for (var i = 0; i < cards.length; i++) {
+            final el = cards.item(i)! as web.HTMLElement;
+            if (!el.hasAttribute('hidden')) {
+              ids.add(el.getAttribute('data-example-id') ?? '');
+            }
+          }
+          return ids;
+        }
+
+        int visibleSections() {
+          final secs = view.root.querySelectorAll('.nb-empty-examples');
+          var count = 0;
+          for (var i = 0; i < secs.length; i++) {
+            final el = secs.item(i)! as web.HTMLElement;
+            if (!el.hasAttribute('hidden')) count++;
+          }
+          return count;
+        }
+
+        final noMatchesEl =
+            view.root.querySelector('.nb-empty-no-matches')! as web.HTMLElement;
+        check(visibleCardIds().length).equals(3);
+        check(visibleSections()).equals(2);
+        check(noMatchesEl.hasAttribute('hidden')).isTrue;
+
+        // Multi-word query spanning category + description matches Conic Sections only
+        findInput.value = 'geometry hyperbolic';
+        bar.refreshMatches();
+        check(countEl.textContent).equals('1 / 3');
+        check(visibleCardIds()).deepEquals(['conic-sections']);
+        check(visibleSections()).equals(1);
+        check(noMatchesEl.hasAttribute('hidden')).isTrue;
+        check(view.root.querySelectorAll('mark.nb-find-mark').length)
+            .isGreaterThan(0);
+
+        // Preserves filter if setExamples rerenders the empty state
+        view.setExamples(examples);
+        check(visibleCardIds()).deepEquals(['conic-sections']);
+
+        // Non-matching query displays 0 matches and empty message
+        findInput.value = 'nonexistent-topic';
+        bar.refreshMatches();
+        check(countEl.textContent).equals('0 matches');
+        check(visibleCardIds()).isEmpty;
+        check(visibleSections()).equals(0);
+        check(
+          (view.root.querySelector('.nb-empty-no-matches')! as web.HTMLElement)
+              .hasAttribute('hidden'),
+        ).isFalse;
+
+        // Closing FindBar restores all notebooks and unwraps highlights
+        bar.close();
+        check(visibleCardIds().length).equals(3);
+        check(visibleSections()).equals(2);
+        check(view.root.querySelectorAll('mark.nb-find-mark').length).equals(0);
+        check(
+          (view.root.querySelector('.nb-empty-no-matches')! as web.HTMLElement)
+              .hasAttribute('hidden'),
+        ).isTrue;
+
+        // Adding a cell and syncing switches FindBar back to cell search mode
+        client.document.insertMathCell('hyperbolic := 1');
+        view.render();
+        bar.open();
+        findInput.value = 'hyperbolic';
+        bar.syncMode();
+        check(findInput.placeholder).equals('Find in cells...');
+        check(replaceRow.hasAttribute('hidden')).isFalse;
+        check(prevBtn.hasAttribute('hidden')).isFalse;
+        check(nextBtn.hasAttribute('hidden')).isFalse;
+        check(bar.matchedUids.length).equals(1);
+      } finally {
+        view.root.remove();
+        bar.root.remove();
+      }
+    });
   });
 
   group('NotebookView scrolling', () {
