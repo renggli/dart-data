@@ -80,7 +80,7 @@ substitute(derivative(exp(sin(x)), x), x = 0)
 
 ## Intersecting Nonlinear Curves in 2D
 
-Locate the intersections of the circle $x^2 + y^2 = 5$ and the rectangular hyperbola $x y = 2$ via multivariate Newton–Raphson (`numericSolveSystem`), then overlay both solutions on the first-quadrant branches:
+Locate the first-quadrant intersections of the circle $x^2 + y^2 = 5$ and the rectangular hyperbola $x y = 2$ via multivariate Newton–Raphson (`numericSolveSystem`), then plot the full circle, both hyperbolic branches, and all four symmetric intersections:
 
 ```math
 pt1 := numericSolveSystem([x^2 + y^2 - 5, x * y - 2], [x, y], [2, 1]);
@@ -90,15 +90,16 @@ pt2 := numericSolveSystem([x^2 + y^2 - 5, x * y - 2], [x, y], [1, 2])
 ```math
 plot(
   [
-    curve(sqrt(5 - x^2), label: 'x² + y² = 5', color: '#3b82f6'),
-    curve(2 / x, label: 'x·y = 2', color: '#10b981'),
-    scatter([pt1, pt2], label: 'Intersections', color: '#ef4444')
+    circle(sqrt(5), center: [0, 0], label: 'x² + y² = 5', color: '#3b82f6'),
+    curve(2 / x, x, label: 'x·y = 2', color: '#10b981'),
+    scatter([pt1, pt2, [-pt1[0], -pt1[1]], [-pt2[0], -pt2[1]]], label: 'Intersections', color: '#ef4444', size: 6)
   ],
-  x: 0.5..2.2,
-  y: 0..3.2,
+  x: -3..3,
+  y: -3..3,
+  equalAspect: true,
   title: 'Circle x² + y² = 5 Intersecting Hyperbola x·y = 2',
-  height: 380
+  height: 440
 )
 ```
 
-Starting near `(2, 1)` converges to {{pt1}}, while starting near `(1, 2)` converges to the symmetric intersection {{pt2}}.
+Starting near `(2, 1)` converges to {{pt1}}, starting near `(1, 2)` converges to {{pt2}}, and central symmetry gives the opposite pair in the third quadrant.
