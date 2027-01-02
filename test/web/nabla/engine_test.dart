@@ -2757,6 +2757,20 @@ void main() {
       // empty input formula, parse error inside input, and UnsupportedError
       check(eval.evaluate('a := slider(0..1); b := slider(0..1)').value)
           .isA<ControlGroupValue>();
+      // Mixing interactive controls and plot()/plot3D() in one cell must error
+      // rather than silently discarding the plot output.
+      final mixed2d = eval
+          .evaluate('k := slider(1..5, initial: 2); plot(sin(k * x), x)')
+          .value;
+      check(mixed2d).isA<ErrorValue>();
+      check((mixed2d as ErrorValue).message).contains('separate cell');
+      final mixed3d = eval
+          .evaluate(
+            'show := toggle(true); plot3D(sin(x) * cos(y), x, y, x: -1..1, y: -1..1)',
+          )
+          .value;
+      check(mixed3d).isA<ErrorValue>();
+      check((mixed3d as ErrorValue).message).contains('separate cell');
       check(eval.evaluate("input('')").value).isA<InputValue>();
       check(eval.evaluate("input('1 +')").value).isA<InputValue>();
       check(eval.evaluate('solve(unknownSym > 0, x)').value).isA<ErrorValue>();

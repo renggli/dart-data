@@ -460,6 +460,13 @@ final class NablaEvaluator implements EvaluatorContext {
             controls.addAll(group);
           }
         }
+        if (controls.isNotEmpty && lastVal is PlotValue) {
+          throw const ArgumentBindingException(
+            'Interactive controls (slider, toggle, input, select) and '
+            'plot()/plot3D() cannot share a single cell; place the controls '
+            'in a separate cell above the plot',
+          );
+        }
         final outVal = controls.length >= 2
             ? ControlGroupValue(controls)
             : (controls.length == 1 ? controls.first : lastVal);

@@ -126,7 +126,10 @@ plot(histogram(samples, bins: numBins), title: 'Frequency Histogram with Adjusta
 Because `ode(...)` and `vectorField(...)` are composable 2D layers, you can overlay numerical trajectories directly onto their slope field:
 
 ```math
-initY := slider(0.1..2.4, initial: 0.2, step: 0.1, label: 'Initial y₀');
+initY := slider(0.1..2.4, initial: 0.2, step: 0.1, label: 'Initial y₀')
+```
+
+```math
 plot(
   [
     vectorField([1, y * (1 - y)], [t, y], grid: 16),
@@ -135,7 +138,7 @@ plot(
   x: 0..6,
   y: -0.2..2.6,
   title: 'Logistic ODE Overlaid on Its Slope Field',
-  height: 380
+  height: 440
 )
 ```
 
@@ -222,7 +225,10 @@ plot3D(
 ```
 
 ```math
-vzPitch := slider(-1..1, initial: 0.5, step: 0.25, label: 'Vertical drift');
+vzPitch := slider(-1..1, initial: 0.5, step: 0.25, label: 'Vertical drift')
+```
+
+```math
 plot3D(
   vectorField3D([-y, x, vzPitch], [x, y, z], grid: 5),
   x: -2..2,
@@ -238,7 +244,10 @@ plot3D(
 Both `complex(...)` (2D) and `complex3D(...)` (3D) use perceptually uniform OKLCH phase coloring (`hue = arg(f(z))`) on a shared `x:`/`y:` domain:
 
 ```math
-showRings := toggle(true, label: 'Power-of-2 contours');
+showRings := toggle(true, label: 'Power-of-2 contours')
+```
+
+```math
 plot(complex((z - 1) / (z + 1), z, contours: showRings), x: -3..3, y: -3..3, title: 'Complex Domain Coloring: Zero at +1, Pole at −1', height: 480)
 ```
 
