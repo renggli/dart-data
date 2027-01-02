@@ -1488,8 +1488,11 @@ derivative(sin(x), x)
       },
     );
 
-    test('inline parser is free of linter defects', () {
-      check(linter(MarkdownParser.inlineParser)).isEmpty;
+    test('all markdown and LaTeX parsers are free of linter defects', () {
+      for (final parser in MarkdownParser.allParsers) {
+        final issues = linter(parser);
+        check(because: issues.join('\n'), issues).isEmpty;
+      }
     });
 
     test('escapeHtml escapes reserved HTML characters safely', () {
@@ -1994,5 +1997,201 @@ derivative(sin(x), x)
         check(html.contains('nb-mode-toggle')).isFalse;
       },
     );
+
+    test('handles empty, whitespace-only, and CRLF documents cleanly', () {
+      check(MarkdownParser.parseBlocks('')).isEmpty;
+      check(MarkdownParser.parseBlocks('   \n\t\n  ')).isEmpty;
+      check(MarkdownParser.parseInlines('')).isEmpty;
+
+      final blocks = MarkdownParser.parseBlocks(
+        '# Title\r\n\r\nLine 1\r\nLine 2\r\n',
+      );
+      check(blocks.length).equals(2);
+      check((blocks[0] as MdHeading).level).equals(1);
+      check(MarkdownParser.plainTextOf((blocks[1] as MdParagraph).inlines))
+          .equals('Line 1 Line 2');
+    });
+
+    test(
+      'terminates display math blocks before immediately following blocks',
+      () {
+        final single = MarkdownParser.parseBlocks('\$\$x^2 + 1\$\$\nNext line');
+        check(single.length).equals(2);
+        check((single[0] as MdDisplayMath).exprText).equals('x^2 + 1');
+        check(MarkdownParser.plainTextOf((single[1] as MdParagraph).inlines))
+            .equals('Next line');
+
+        final multi = MarkdownParser.parseBlocks(
+          '\$\$\nx^2 + 1\n\$\$\nNext line',
+        );
+        check(multi.length).equals(2);
+        check((multi[0] as MdDisplayMath).exprText).equals('x^2 + 1');
+        check(MarkdownParser.plainTextOf((multi[1] as MdParagraph).inlines))
+            .equals('Next line');
+
+        final inlineEdges = MarkdownParser.parseBlocks(
+          '\$\$ a +\nb \$\$\nAfter',
+        );
+        check(inlineEdges.length).equals(2);
+        check((inlineEdges[0] as MdDisplayMath).exprText).equals('a +\nb');
+        check(
+          MarkdownParser.plainTextOf((inlineEdges[1] as MdParagraph).inlines),
+        ).equals('After');
+
+        final unclosed = MarkdownParser.parseBlocks('\$\$\nx + 1');
+        check(unclosed.length).equals(1);
+        check((unclosed[0] as MdDisplayMath).exprText).equals('x + 1');
+      },
+    );
+
+    test(
+      'handles fenced code block edge cases including unclosed EOF blocks',
+      () {
+        final blocks = MarkdownParser.parseBlocks(
+          '```dart\na\n\nb\n  ```\nAfter fence',
+        );
+        check(blocks.length).equals(2);
+        final code = blocks[0] as MdCodeBlock;
+        check(code.language).equals('dart');
+        check(code.code).equals('a\n\nb');
+        check(MarkdownParser.plainTextOf((blocks[1] as MdParagraph).inlines))
+            .equals('After fence');
+
+        final empty = MarkdownParser.parseBlocks('```\n```');
+        check((empty.single as MdCodeBlock).code).equals('');
+
+        final unclosed = MarkdownParser.parseBlocks('```math\nx + 1\ny + 2');
+        check((unclosed.single as MdCodeBlock).language).equals('math');
+        check((unclosed.single as MdCodeBlock).code).equals('x + 1\ny + 2');
+
+        final fenceOnly = MarkdownParser.parseBlocks('```dart');
+        check((fenceOnly.single as MdCodeBlock).language).equals('dart');
+        check((fenceOnly.single as MdCodeBlock).code).equals('');
+      },
+    );
+
+    test('parses outer-pipe-free tables, alignment colons, empty bodies, and non-tables', () {
+      final compact = MarkdownParser.parseBlocks(
+        'A | B\n---|---\n1 | 2\nAfter',
+      );
+      check(compact.length).equals(2);
+      final table = compact[0] as MdTable;
+      check(table.headers.length).equals(2);
+      check(table.rows.length).equals(1);
+      check(MarkdownParser.plainTextOf((compact[1] as MdParagraph).inlines))
+          .equals('After');
+
+      final emptyBody = MarkdownParser.parseBlocks(
+        '| L | C | R |\n| :--- | :---: | ---: |',
+      );
+      final aligned = emptyBody.single as MdTable;
+      check(aligned.headers.length).equals(3);
+      check(aligned.rows).isEmpty;
+
+      final colonOnly = MarkdownParser.parseBlocks(
+        '| A | B |\n| : | : |\n| 1 | 2 |',
+      );
+      check(colonOnly.single).isA<MdTable>();
+
+      final notATable = MarkdownParser.parseBlocks(
+        '| A | B |\n| | |\n| 1 | 2 |',
+      );
+      check(notATable.whereType<MdTable>()).isEmpty;
+    });
+
+    test('parses nested blockquotes, lists with custom start, and horizontal rules', () {
+      final blocks = MarkdownParser.parseBlocks(
+        '> p1\n>\n> > nested\n\n***\n\n___\n\n---\n\n3. third\n4. fourth\n\n# ',
+      );
+      final quote = blocks[0] as MdBlockquote;
+      check(quote.blocks.length).equals(2);
+      check(quote.blocks[0]).isA<MdParagraph>();
+      check((quote.blocks[1] as MdBlockquote).blocks.single).isA<MdParagraph>();
+
+      check(blocks.whereType<MdHorizontalRule>().length).equals(3);
+
+      final ordered = blocks.whereType<MdOrderedList>().single;
+      check(ordered.start).equals(3);
+      check(ordered.items.length).equals(2);
+
+      // Bare `# ` without heading text falls back to a paragraph.
+      check(blocks.last).isA<MdParagraph>();
+    });
+
+    test('extractInterpolations ignores code blocks/spans and visits nested inlines', () {
+      const md = '''
+`{{in_code_span}}` and **{{a}}** and [{{b}}](#sec) and {{   }}.
+
+```math
+{{in_code_block}}
+```
+
+> - {{c}}
+
+| {{d}} |
+|---|
+| {{if(flag, 'literal', r[3])}} |
+''';
+      final interps = MarkdownParser.extractInterpolations(md);
+      check(interps)
+          .unorderedEquals({'a', 'b', 'c', 'd', "if(flag, 'literal', r[3])"});
+
+      final refs = MarkdownParser.extractReferences(md);
+      check(refs.results).unorderedEquals({3});
+      check(refs.symbols).contains('a');
+      check(refs.symbols).contains('flag');
+      check(refs.symbols.contains('literal')).isFalse;
+      check(refs.symbols.contains('in_code_span')).isFalse;
+      check(refs.symbols.contains('in_code_block')).isFalse;
+    });
+
+    test('parses extended LaTeX boundary cases cleanly', () {
+      // Reversed subscript/superscript order on integral and sum.
+      final revInt = MarkdownParser.parseMathSnippet(r'\int^1_0 x^2 \, dx');
+      check(revInt).isA<Integral>();
+      final revSum = MarkdownParser.parseMathSnippet(r'\sum^n_{k=1} k');
+      check(revSum).isA<Sum>();
+
+      // Implicit unit integrand.
+      final unitInt = MarkdownParser.parseMathSnippet(r'\int dx');
+      check(unitInt).equals(Integral(IntegerNumber.one, 'x'));
+
+      // Limit directions (fromBelow, fromAbove, both).
+      final limLeft = MarkdownParser.parseMathSnippet(r'\lim_{x \to 0^-} f(x)');
+      check((limLeft! as Limit).direction).equals(LimitDirection.fromBelow);
+      final limRight = MarkdownParser.parseMathSnippet(
+        r'\lim_{x \rightarrow 0^{+}} f(x)',
+      );
+      check((limRight! as Limit).direction).equals(LimitDirection.fromAbove);
+
+      // Leibniz derivative with \mathrm{d}.
+      check(
+        MarkdownParser.parseMathSnippet(
+          r'\frac{\mathrm{d}^2 f}{\mathrm{d}x^2}',
+        ),
+      ).equals(Derivative(const Variable('f'), 'x', order: 2));
+
+      // Cases with \text{for } and else branch.
+      final cases = MarkdownParser.parseMathSnippet(
+        r'\begin{cases} 1 & \text{for } x > 0 \\ 0 & \text{else} \end{cases}',
+      );
+      check(cases).isA<Piecewise>();
+
+      // Factorial before `=` and dfrac/tfrac/nth-root.
+      check(MarkdownParser.parseMathSnippet(r'n! = 120')).isA<Relational>();
+      check(MarkdownParser.parseMathSnippet(r'\dfrac{a}{b} + \tfrac{1}{2}'))
+          .isNotNull();
+      check(MarkdownParser.parseMathSnippet(r'\sqrt[3]{x + 1}')).isNotNull();
+
+      // Empty or malformed LaTeX snippets fail cleanly with null.
+      check(MarkdownParser.parseMathSnippet('')).isNull;
+      check(MarkdownParser.parseMathSnippet('   ')).isNull;
+      check(MarkdownParser.parseMathSnippet(r'\begin{cases}\end{cases}'))
+          .isNull;
+      check(MarkdownParser.parseMathSnippet(r'f(x) = \begin{cases}\end{cases}'))
+          .isNull;
+      check(MarkdownParser.parseMathSnippet(r'\int_0 x \, dx')).isNull;
+      check(MarkdownParser.parseMathSnippet(r'\sum_k x')).isNull;
+    });
   });
 }

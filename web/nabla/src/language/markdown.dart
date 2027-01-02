@@ -2,6 +2,8 @@ import 'package:data/symbolic.dart';
 import 'package:meta/meta.dart';
 import 'package:petitparser/petitparser.dart';
 
+import 'lexer.dart';
+
 /// Block-level Markdown AST node.
 sealed class MdBlock {
   const new();
@@ -137,39 +139,43 @@ final class MdInterpolation extends MdInline {
   final String? symbol;
 }
 
-/// Pure-Dart Markdown + inline/display math + live interpolation parser.
+/// PetitParser-backed Markdown + inline/display math + live interpolation parser.
 abstract final class MarkdownParser {
-  static final RegExp _headingRe = RegExp(r'^(#{1,6})\s+(.*)$');
-  static final RegExp _hrRe = RegExp(r'^(\*{3,}|-{3,}|_{3,})\s*$');
-  static final RegExp _ulRe = RegExp(r'^[-*+]\s+(.*)$');
-  static final RegExp _olRe = RegExp(r'^(\d+)\.\s+(.*)$');
-  static final RegExp _interpRe = RegExp(r'\{\{\s*([^}]+?)\s*\}\}');
-  static final RegExp _resultRefRe = RegExp(r'^r\[(\d+)\]$');
-  static final RegExp _embeddedResultRefRe = RegExp(r'\br\[(\d+)\]');
-  static final RegExp _identRe = RegExp(r'\b[a-zA-Z_]\w*\b');
-  static final ExprSyntax _latexSyntax = ExprSyntax(
-    implicitMultiplication: true,
-  );
-  static const Map<String, String> _latexOperators = {
-    'cdot': '*',
-    'times': '*',
-    'div': '/',
-    'le': '<=',
-    'leq': '<=',
-    'ge': '>=',
-    'geq': '>=',
-    'ne': '!=',
-    'neq': '!=',
-    'infty': 'infinity',
-    'pi': 'pi',
-  };
-  static const Set<String> _ignoredCommands = {
-    'left',
-    'right',
-    'quad',
-    'qquad',
-    'displaystyle',
-  };
+  /// Underlying anchored PetitParser [Parser] for block-level Markdown documents.
+  @visibleForTesting
+  static Parser<List<MdBlock>> get blockParser => _blockGrammar.parser;
+
+  /// Underlying anchored PetitParser [Parser] for inline Markdown spans.
+  @visibleForTesting
+  static Parser<List<MdInline>> get inlineParser => _inlineGrammar.parser;
+
+  /// Underlying anchored PetitParser [Parser] for extended LaTeX expressions.
+  @visibleForTesting
+  static Parser<Expr?> get latexExtendedParser => _latexExtendedGrammar.parser;
+
+  /// Underlying anchored PetitParser [Parser] for LaTeX-to-Expr normalization.
+  @visibleForTesting
+  static Parser<String> get latexNormalizerParser =>
+      _latexNormalizerGrammar.parser;
+
+  /// All internal PetitParser sub-parsers exposed for grammar linting.
+  @visibleForTesting
+  static List<Parser<Object?>> get allParsers => [
+    blockParser,
+    inlineParser,
+    latexExtendedParser,
+    latexNormalizerParser,
+    _resultRefParser,
+    _resultRefIgnoreCaseParser,
+    _uriSchemeParser,
+    _LatexExtendedGrammar.iteratedSubParser,
+    _LatexExtendedGrammar.limitSubParser,
+    _LatexExtendedGrammar.caseConditionUnwrapParser,
+    _LatexExtendedGrammar.caseConditionCleanParser,
+    _LatexNormalizerGrammar.leibnizDenParser,
+    _LatexNormalizerGrammar.leibnizNum1Parser,
+    _LatexNormalizerGrammar.leibnizNumNParser,
+  ];
 
   /// Parses an inline or display math snippet written in either canonical
   /// `Expr` syntax or common LaTeX notation (`\frac`, `\sqrt`, Greek letters,
@@ -183,15 +189,61 @@ abstract final class MarkdownParser {
     if (!trimmed.contains(r'\') && !trimmed.contains('{')) {
       return _latexSyntax.tryParse(trimmed);
     }
-    return _parseExtendedLatex(trimmed) ??
-        _latexSyntax.tryParse(_normalizeLatex(trimmed));
+    final extended = _latexExtendedGrammar.parseExtended(trimmed);
+    if (extended != null) return extended;
+    final normalized = _latexNormalizerGrammar.normalize(trimmed);
+    return normalized == null ? null : _latexSyntax.tryParse(normalized);
   }
 
   /// Extracts unique trimmed `{{...}}` interpolation target strings from a
   /// Markdown source string.
-  static Set<String> extractInterpolations(String source) => {
-    for (final m in _interpRe.allMatches(source)) m.group(1)!.trim(),
-  };
+  static Set<String> extractInterpolations(String source) {
+    final targets = <String>{};
+    void visitInlines(List<MdInline> inlines) {
+      for (final node in inlines) {
+        switch (node) {
+          case MdInterpolation(:final target):
+            targets.add(target);
+          case MdBold(:final children) ||
+              MdItalic(:final children) ||
+              MdStrike(:final children) ||
+              MdLink(label: final children):
+            visitInlines(children);
+          case MdText() || MdCodeSpan() || MdInlineMath():
+            break;
+        }
+      }
+    }
+
+    void visitBlocks(List<MdBlock> blocks) {
+      for (final block in blocks) {
+        switch (block) {
+          case MdHeading(:final inlines) || MdParagraph(:final inlines):
+            visitInlines(inlines);
+          case MdBlockquote(:final blocks):
+            visitBlocks(blocks);
+          case MdUnorderedList(:final items) || MdOrderedList(:final items):
+            for (final item in items) {
+              visitInlines(item);
+            }
+          case MdTable(:final headers, :final rows):
+            for (final header in headers) {
+              visitInlines(header);
+            }
+            for (final row in rows) {
+              for (final cell in row) {
+                visitInlines(cell);
+              }
+            }
+          case MdCodeBlock() || MdHorizontalRule() || MdDisplayMath():
+            break;
+        }
+      }
+    }
+
+    visitBlocks(parseBlocks(source));
+    return targets;
+  }
 
   /// Extracts `r[n]` result IDs and identifier symbol names referenced inside
   /// `{{...}}` interpolations in a Markdown source string.
@@ -200,19 +252,20 @@ abstract final class MarkdownParser {
   ) {
     final results = <int>{};
     final symbols = <String>{};
-    for (final m in _interpRe.allMatches(source)) {
-      final raw = m.group(1)!.trim();
-      final rMatch = _resultRefRe.firstMatch(raw);
-      if (rMatch != null) {
-        results.add(int.parse(rMatch.group(1)!));
+    for (final raw in extractInterpolations(source)) {
+      final directRef = _parseResultRefId(raw);
+      if (directRef != null) {
+        results.add(directRef);
         continue;
       }
-      for (final rm in _embeddedResultRefRe.allMatches(raw)) {
-        results.add(int.parse(rm.group(1)!));
-      }
-      final withoutRefs = raw.replaceAll(_embeddedResultRefRe, '');
-      for (final im in _identRe.allMatches(withoutRefs)) {
-        symbols.add(im.group(0)!);
+      for (final token in NablaLexer.tokenize(raw)) {
+        if (token.kind == TokenKind.resultRef) {
+          final id = _parseResultRefId(token.text);
+          if (id != null) results.add(id);
+        } else if (token.kind == TokenKind.variable ||
+            token.kind == TokenKind.constant) {
+          symbols.add(token.text);
+        }
       }
     }
     return (results: results, symbols: symbols);
@@ -220,172 +273,23 @@ abstract final class MarkdownParser {
 
   /// Parses [source] into a list of [MdBlock] nodes.
   static List<MdBlock> parseBlocks(String source) {
-    final lines = source.replaceAll('\r\n', '\n').split('\n');
-    final blocks = <MdBlock>[];
-    var i = 0;
-
-    while (i < lines.length) {
-      final line = lines[i];
-      final trimmed = line.trim();
-
-      if (trimmed.isEmpty) {
-        i++;
-        continue;
-      }
-
-      // Fenced code block ```lang
-      if (trimmed.startsWith('```')) {
-        final lang = trimmed.substring(3).trim();
-        i++;
-        final codeLines = <String>[];
-        while (i < lines.length && !lines[i].trim().startsWith('```')) {
-          codeLines.add(lines[i]);
-          i++;
-        }
-        if (i < lines.length) i++; // consume closing ```
-        blocks.add(MdCodeBlock(lang, codeLines.join('\n')));
-        continue;
-      }
-
-      // Display math block $$...$$
-      if (trimmed.startsWith(r'$$')) {
-        if (trimmed.length > 4 && trimmed.endsWith(r'$$')) {
-          blocks.add(
-            MdDisplayMath(trimmed.substring(2, trimmed.length - 2).trim()),
-          );
-          i++;
-          continue;
-        }
-        final firstRest = trimmed.substring(2).trim();
-        final mathLines = <String>[if (firstRest.isNotEmpty) firstRest];
-        i++;
-        while (i < lines.length && !lines[i].trim().endsWith(r'$$')) {
-          mathLines.add(lines[i]);
-          i++;
-        }
-        if (i < lines.length) {
-          final last = lines[i].trim();
-          final beforeClose = last.substring(0, last.length - 2).trim();
-          if (beforeClose.isNotEmpty) mathLines.add(beforeClose);
-          i++;
-        }
-        blocks.add(MdDisplayMath(mathLines.join('\n').trim()));
-        continue;
-      }
-
-      // Horizontal rule
-      if (_hrRe.hasMatch(trimmed)) {
-        blocks.add(const MdHorizontalRule());
-        i++;
-        continue;
-      }
-
-      // Heading
-      final hMatch = _headingRe.firstMatch(trimmed);
-      if (hMatch != null) {
-        final level = hMatch.group(1)!.length;
-        final text = hMatch.group(2)!.trim();
-        blocks.add(MdHeading(level, parseInlines(text)));
-        i++;
-        continue;
-      }
-
-      // Blockquote
-      if (trimmed.startsWith('>')) {
-        final quoteLines = <String>[];
-        while (i < lines.length && lines[i].trim().startsWith('>')) {
-          final q = lines[i].trim().substring(1);
-          quoteLines.add(q.startsWith(' ') ? q.substring(1) : q);
-          i++;
-        }
-        blocks.add(MdBlockquote(parseBlocks(quoteLines.join('\n'))));
-        continue;
-      }
-
-      // Table (header | separator | rows)
-      if (trimmed.contains('|') &&
-          i + 1 < lines.length &&
-          _isTableSeparator(lines[i + 1])) {
-        final headers = _splitTableRow(trimmed).map(parseInlines).toList();
-        i += 2;
-        final rows = <List<List<MdInline>>>[];
-        while (i < lines.length &&
-            lines[i].trim().contains('|') &&
-            lines[i].trim().isNotEmpty) {
-          rows.add(_splitTableRow(lines[i].trim()).map(parseInlines).toList());
-          i++;
-        }
-        blocks.add(MdTable(headers, rows));
-        continue;
-      }
-
-      // Unordered list
-      if (_ulRe.hasMatch(trimmed)) {
-        final items = <List<MdInline>>[];
-        while (i < lines.length) {
-          final m = _ulRe.firstMatch(lines[i].trim());
-          if (m == null) break;
-          items.add(parseInlines(m.group(1)!));
-          i++;
-        }
-        blocks.add(MdUnorderedList(items));
-        continue;
-      }
-
-      // Ordered list
-      final olFirst = _olRe.firstMatch(trimmed);
-      if (olFirst != null) {
-        final start = int.parse(olFirst.group(1)!);
-        final items = <List<MdInline>>[];
-        while (i < lines.length) {
-          final m = _olRe.firstMatch(lines[i].trim());
-          if (m == null) break;
-          items.add(parseInlines(m.group(2)!));
-          i++;
-        }
-        blocks.add(MdOrderedList(items, start: start));
-        continue;
-      }
-
-      // Paragraph (accumulate until blank line or block starter)
-      final paraLines = <String>[line.trim()];
-      i++;
-      while (i < lines.length) {
-        final next = lines[i].trim();
-        if (next.isEmpty ||
-            next.startsWith('```') ||
-            next.startsWith(r'$$') ||
-            next.startsWith('>') ||
-            _headingRe.hasMatch(next) ||
-            _hrRe.hasMatch(next) ||
-            _ulRe.hasMatch(next) ||
-            _olRe.hasMatch(next)) {
-          break;
-        }
-        paraLines.add(next);
-        i++;
-      }
-      blocks.add(MdParagraph(parseInlines(paraLines.join(' '))));
+    if (source.isEmpty) return const [];
+    final result = _blockGrammar.parser.parse(source);
+    if (result is Success<List<MdBlock>>) {
+      return result.value;
     }
-
-    return blocks;
+    return [MdParagraph(parseInlines(source.trim()))];
   }
 
-  /// Underlying anchored PetitParser [Parser] for inline Markdown spans.
-  @visibleForTesting
-  static Parser<List<MdInline>> get inlineParser => _inlineParser;
-
-  static final Parser<List<MdInline>> _inlineParser = _buildInlineParser();
-
-  static final RegExp _unsafeControlRe = RegExp(r'[\x00-\x1F\x7F]');
-  static final RegExp _schemeRe = RegExp(r'^([a-zA-Z][a-zA-Z0-9+.-]*):');
-  static final RegExp _slugStripRe = RegExp(r'[^\p{L}\p{N}\s-]', unicode: true);
-  static final RegExp _slugDashRe = RegExp(r'[\s-]+');
-  static final RegExp _cellRefAnchorRe = RegExp(
-    r'^r\[(\d+)\]$',
-    caseSensitive: false,
-  );
-  static const Set<String> _allowedSchemes = {'http', 'https', 'mailto'};
+  /// Parses inline Markdown spans including `$expr$` and `{{ref}}`.
+  static List<MdInline> parseInlines(String text) {
+    if (text.isEmpty) return const [];
+    final result = _inlineGrammar.parser.parse(text);
+    if (result is Success<List<MdInline>>) {
+      return result.value;
+    }
+    return [MdText(text)];
+  }
 
   /// Extracts plain text from parsed inline nodes (used for heading slugs).
   static String plainTextOf(List<MdInline> inlines) {
@@ -421,7 +325,7 @@ abstract final class MarkdownParser {
         .toLowerCase()
         .replaceAll(_slugStripRe, '')
         .replaceAll(_slugDashRe, '-')
-        .replaceAll(RegExp(r'^-+|-+$'), '');
+        .replaceAll(_slugEdgeDashRe, '');
     return cleaned.isEmpty ? 'section' : cleaned;
   }
 
@@ -445,16 +349,19 @@ abstract final class MarkdownParser {
   static ({String href, bool isInternal})? sanitizeLinkUrl(String raw) {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return null;
-    if (_unsafeControlRe.hasMatch(trimmed)) return null;
+    for (var i = 0; i < trimmed.length; i++) {
+      final cu = trimmed.codeUnitAt(i);
+      if (cu <= 0x1F || cu == 0x7F) return null;
+    }
     if (trimmed.startsWith('#')) {
       final fragment = trimmed.substring(1).trim();
       if (fragment.isEmpty) return null;
       return (href: '#$fragment', isInternal: true);
     }
-    final schemeMatch = _schemeRe.firstMatch(trimmed);
-    if (schemeMatch != null) {
-      final scheme = schemeMatch.group(1)!.toLowerCase();
-      if (!_allowedSchemes.contains(scheme)) return null;
+    if (_uriSchemeParser.parse(trimmed) case Success<String>(
+      value: final scheme,
+    )) {
+      if (!_allowedSchemes.contains(scheme.toLowerCase())) return null;
       return (href: trimmed, isInternal: false);
     }
     // Reject protocol-relative `//...` URLs without an explicit scheme.
@@ -472,204 +379,566 @@ abstract final class MarkdownParser {
     } on ArgumentError {
       // Keep raw target if percent-encoding is malformed.
     }
-    final cellRef = _cellRefAnchorRe.firstMatch(target);
-    if (cellRef != null) return 'r${cellRef.group(1)!}';
+    final cellRef = _parseResultRefId(target, ignoreCase: true);
+    if (cellRef != null) return 'r$cellRef';
     return target;
   }
 
-  /// Parses inline Markdown spans including `$expr$` and `{{ref}}`.
-  static List<MdInline> parseInlines(String text) {
-    if (text.isEmpty) return const [];
-    final res = _inlineParser.parse(text);
-    if (res is Success<List<MdInline>>) {
-      return _coalesceText(res.value);
-    }
-    return [MdText(text)];
+  static final _MarkdownInlineGrammar _inlineGrammar = _MarkdownInlineGrammar();
+  static final _MarkdownBlockGrammar _blockGrammar = _MarkdownBlockGrammar();
+  static final _LatexExtendedGrammar _latexExtendedGrammar =
+      _LatexExtendedGrammar();
+  static final _LatexNormalizerGrammar _latexNormalizerGrammar =
+      _LatexNormalizerGrammar();
+  static final ExprSyntax _latexSyntax = ExprSyntax(
+    implicitMultiplication: true,
+  );
+
+  static final Parser<int> _resultRefParser = seq3(
+    string('r['),
+    digit().plusString().map(int.parse),
+    char(']'),
+  ).map3((_, id, _) => id).end();
+
+  static final Parser<int> _resultRefIgnoreCaseParser = seq3(
+    string('r[', ignoreCase: true),
+    digit().plusString().map(int.parse),
+    char(']'),
+  ).map3((_, id, _) => id).end();
+
+  static final Parser<String> _uriSchemeParser = seq2(
+    seq2(
+      pattern('a-zA-Z'),
+      pattern('a-zA-Z0-9+.-').starString(),
+    ).flatten(message: 'URI scheme expected'),
+    char(':'),
+  ).map2((scheme, _) => scheme);
+
+  static final RegExp _slugStripRe = RegExp(r'[^\p{L}\p{N}\s-]', unicode: true);
+  static final RegExp _slugDashRe = RegExp(r'[\s-]+');
+  static final RegExp _slugEdgeDashRe = RegExp(r'^-+|-+$');
+  static const Set<String> _allowedSchemes = {'http', 'https', 'mailto'};
+
+  static int? _parseResultRefId(String raw, {bool ignoreCase = false}) {
+    final parser = ignoreCase ? _resultRefIgnoreCaseParser : _resultRefParser;
+    return switch (parser.parse(raw)) {
+      Success<int>(:final value) => value,
+      Failure() => null,
+    };
   }
+}
 
-  static Parser<List<MdInline>> _buildInlineParser() {
-    final inline = undefined<MdInline>();
+/// PetitParser [GrammarDefinition] for block-level Markdown documents
+/// (headings, fenced code blocks, `$$...$$` display math, thematic breaks,
+/// blockquotes, pipe tables with escaped pipes, lists, and paragraphs).
+final class _MarkdownBlockGrammar extends GrammarDefinition<List<MdBlock>> {
+  late final Parser<List<MdBlock>> parser = build();
 
-    final codeSpan = seq3(
-      char('`'),
-      noneOf('`').plusString(),
-      char('`'),
-    ).map3((_, code, _) => MdCodeSpan(code));
+  @override
+  Parser<List<MdBlock>> start() => ref0(document).end();
 
-    final inlineMath = seq3(
-      char(r'$'),
-      noneOf(r'$').plusString(),
-      char(r'$'),
-    ).map3((_, expr, _) => MdInlineMath(expr.trim()));
+  Parser<String> hSpace() => anyOf(' \t').starString();
 
-    final interpolation =
-        seq3(string('{{'), string('}}').neg().plusString(), string('}}')).map3((
-          _,
-          raw,
-          _,
-        ) {
-          final target = raw.trim();
-          final rMatch = _resultRefRe.firstMatch(target);
-          if (rMatch != null) {
-            return MdInterpolation(
-              target,
-              resultId: int.parse(rMatch.group(1)!),
-            );
-          }
-          return MdInterpolation(target, symbol: target);
-        });
+  Parser<String> hSpacePlus() => anyOf(' \t').plusString();
 
-    final boldStar = seq3(
-      string('**'),
-      seq2(string('**').not(), inline).map2((_, node) => node).plus(),
-      string('**'),
-    ).map3((_, children, _) => MdBold(children));
+  Parser<String> lineRest() => noneOf('\r\n').starString();
 
-    final boldUnder = seq3(
-      string('__'),
-      seq2(string('__').not(), inline).map2((_, node) => node).plus(),
-      string('__'),
-    ).map3((_, children, _) => MdBold(children));
+  Parser<void> eolOrEnd() => [newline(), endOfInput()].toChoiceParser();
 
-    final strike = seq3(
-      string('~~'),
-      seq2(string('~~').not(), inline).map2((_, node) => node).plus(),
-      string('~~'),
-    ).map3((_, children, _) => MdStrike(children));
+  Parser<void> blankLine() => seq2(ref0(hSpace), newline());
 
-    final italicStar = seq3(
-      char('*'),
-      seq2(char('*').not(), inline).map2((_, node) => node).plus(),
-      char('*'),
-    ).map3((_, children, _) => MdItalic(children));
+  Parser<List<MdBlock>> document() => seq3(
+    ref0(blockItem).star(),
+    ref0(blankLine).star(),
+    ref0(hSpace),
+  ).map3((blocks, _, _) => blocks);
 
-    final italicUnder = seq3(
-      char('_'),
-      seq2(char('_').not(), inline).map2((_, node) => node).plus(),
-      char('_'),
-    ).map3((_, children, _) => MdItalic(children));
+  Parser<MdBlock> blockItem() =>
+      seq2(ref0(blankLine).star(), ref0(block)).map2((_, b) => b);
 
-    final angleUrl = seq3(
-      char('<'),
-      noneOf('>\n').plusString(),
-      char('>'),
-    ).map3((_, url, _) => url);
+  Parser<MdBlock> block() => [
+    ref0(fencedCodeBlock),
+    ref0(displayMath),
+    ref0(horizontalRule),
+    ref0(heading),
+    ref0(blockquote),
+    ref0(table),
+    ref0(unorderedList),
+    ref0(orderedList),
+    ref0(paragraph),
+  ].toChoiceParser();
 
-    final parenUrlSegment = undefined<Object>();
-    parenUrlSegment.set(
+  Parser<void> codeFenceClose() => seq2(ref0(hSpace), string('```'));
+
+  Parser<String> codeBodyFullLine() => seq3(
+    ref0(codeFenceClose).not(),
+    ref0(lineRest),
+    newline(),
+  ).map3((_, line, _) => line);
+
+  Parser<String> codeBodyFinalLine() => seq2(
+    ref0(codeFenceClose).not(),
+    noneOf('\r\n').plusString(),
+  ).map2((_, line) => line);
+
+  Parser<void> codeFenceCloseLine() =>
+      seq3(ref0(codeFenceClose), ref0(lineRest), ref0(eolOrEnd));
+
+  Parser<MdCodeBlock> fencedCodeBlock() => seq4(
+    ref0(hSpace),
+    string('```'),
+    ref0(lineRest),
+    [
       seq3(
-        char('('),
-        <Parser<Object>>[
-          parenUrlSegment,
-          noneOf('() \t\n').plus(),
-        ].toChoiceParser().star(),
-        char(')'),
-      ),
-    );
-    final bareUrl = <Parser<Object>>[
-      parenUrlSegment,
-      noneOf('() \t\n').plus(),
-    ].toChoiceParser().plus().flatten();
+        newline(),
+        ref0(codeBodyFullLine).star(),
+        [
+          ref0(codeFenceCloseLine).map((_) => const <String>[]),
+          ref0(codeBodyFinalLine).map((line) => [line]),
+          endOfInput().map((_) => const <String>[]),
+        ].toChoiceParser(),
+      ).map3((_, fullLines, tail) => [...fullLines, ...tail]),
+      endOfInput().map((_) => const <String>[]),
+    ].toChoiceParser(),
+  ).map4((_, _, lang, lines) => MdCodeBlock(lang.trim(), lines.join('\n')));
 
-    final linkTitle = <Parser<String>>[
+  Parser<void> displayMathCloseMarker() =>
+      seq3(string(r'$$'), ref0(hSpace), ref0(eolOrEnd));
+
+  Parser<MdDisplayMath> displayMathSingleLine() => seq4(
+    ref0(hSpace),
+    string(r'$$'),
+    noneOf('\r\n')
+        .plusLazy(ref0(displayMathCloseMarker))
+        .flatten(message: 'display math expression expected'),
+    ref0(displayMathCloseMarker),
+  ).map4((_, _, expr, _) => MdDisplayMath(expr.trim()));
+
+  Parser<String> displayMathClosingLine() => seq2(
+    noneOf('\r\n')
+        .starLazy(ref0(displayMathCloseMarker))
+        .flatten(message: 'display math closing line expected'),
+    ref0(displayMathCloseMarker),
+  ).map2((beforeClose, _) => beforeClose.trim());
+
+  Parser<String> displayMathBodyFullLine() => seq3(
+    ref0(displayMathClosingLine).not(),
+    ref0(lineRest),
+    newline(),
+  ).map3((_, line, _) => line);
+
+  Parser<String> displayMathBodyFinalLine() => seq2(
+    ref0(displayMathClosingLine).not(),
+    noneOf('\r\n').plusString(),
+  ).map2((_, line) => line);
+
+  Parser<MdDisplayMath> displayMathMultiLine() =>
       seq4(
-        pattern(' \t').plus(),
-        char('"'),
-        noneOf('"\n').starString(),
-        char('"'),
-      ).map4((_, _, title, _) => title),
-      seq4(
-        pattern(' \t').plus(),
-        char("'"),
-        noneOf("'\n").starString(),
-        char("'"),
-      ).map4((_, _, title, _) => title),
-    ].toChoiceParser();
-
-    final escaped = seq2(char(r'\'), any()).map2((_, c) => MdText(c));
-    final plainChar = any().map(MdText.new);
-
-    final linkLabelPart = undefined<List<MdInline>>();
-    final bracketedLabel = seq3(char('['), linkLabelPart.star(), char(']'))
-        .map3(
-          (_, parts, _) => <MdInline>[
-            const MdText('['),
-            for (final part in parts) ...part,
-            const MdText(']'),
-          ],
-        );
-    final labelInline = <Parser<MdInline>>[
-      escaped,
-      codeSpan,
-      interpolation,
-      inlineMath,
-      boldStar,
-      boldUnder,
-      strike,
-      italicStar,
-      italicUnder,
-      noneOf('[]').map(MdText.new),
-    ].toChoiceParser();
-    linkLabelPart.set(
-      <Parser<List<MdInline>>>[
-        bracketedLabel,
-        labelInline.map((node) => [node]),
-      ].toChoiceParser(),
-    );
-
-    final link =
-        seq6(
+        ref0(hSpace),
+        string(r'$$'),
+        ref0(lineRest),
+        [
           seq3(
-            char('['),
-            linkLabelPart.plus().map((parts) => [for (final p in parts) ...p]),
-            char(']'),
-          ),
-          char('('),
-          pattern(' \t').star(),
-          <Parser<String>>[angleUrl, bareUrl].toChoiceParser(),
-          linkTitle.optional(),
-          seq2(pattern(' \t').star(), char(')')),
-        ).map6((labelPart, _, _, url, title, _) {
-          final (_, label, _) = labelPart;
-          return MdLink(_coalesceText(label), url, title: title);
-        });
-
-    final autolink =
-        seq3(
-          char('<'),
-          seq2(
-            <Parser<String>>[
-              string('https://'),
-              string('http://'),
-              string('mailto:'),
+            newline(),
+            ref0(displayMathBodyFullLine).star(),
+            [
+              ref0(displayMathClosingLine).map(
+                (beforeClose) =>
+                    beforeClose.isEmpty ? const <String>[] : [beforeClose],
+              ),
+              ref0(displayMathBodyFinalLine).map((line) => [line]),
+              endOfInput().map((_) => const <String>[]),
             ].toChoiceParser(),
-            noneOf('> \t\n').plusString(),
-          ).flatten(),
-          char('>'),
-        ).map3((_, url, _) {
-          final display = url.startsWith('mailto:') ? url.substring(7) : url;
-          return MdLink([MdText(display)], url);
-        });
+          ).map3((_, fullLines, tail) => [...fullLines, ...tail]),
+          endOfInput().map((_) => const <String>[]),
+        ].toChoiceParser(),
+      ).map4((_, _, firstRest, bodyLines) {
+        final first = firstRest.trim();
+        final allLines = <String>[if (first.isNotEmpty) first, ...bodyLines];
+        return MdDisplayMath(allLines.join('\n').trim());
+      });
 
-    inline.set(
-      <Parser<MdInline>>[
-        escaped,
-        codeSpan,
-        interpolation,
-        inlineMath,
-        link,
-        autolink,
-        boldStar,
-        boldUnder,
-        strike,
-        italicStar,
-        italicUnder,
-        plainChar,
-      ].toChoiceParser(),
-    );
+  Parser<MdDisplayMath> displayMath() => [
+    ref0(displayMathSingleLine),
+    ref0(displayMathMultiLine),
+  ].toChoiceParser();
 
-    return resolve(inline.star().end());
+  Parser<MdHorizontalRule> horizontalRule() => seq4(
+    ref0(hSpace),
+    [
+      char('*').repeatString(3, unbounded),
+      char('-').repeatString(3, unbounded),
+      char('_').repeatString(3, unbounded),
+    ].toChoiceParser(),
+    ref0(hSpace),
+    ref0(eolOrEnd),
+  ).map4((_, _, _, _) => const MdHorizontalRule());
+
+  Parser<String> nonEmptyLineContent() => seq2(
+    noneOf(' \t\r\n'),
+    ref0(lineRest),
+  ).flatten(message: 'line content expected');
+
+  Parser<MdHeading> heading() =>
+      seq5(
+        ref0(hSpace),
+        char('#').repeatString(1, 6),
+        ref0(hSpacePlus),
+        ref0(nonEmptyLineContent),
+        ref0(eolOrEnd),
+      ).map5(
+        (_, hashes, _, text, _) =>
+            MdHeading(hashes.length, MarkdownParser.parseInlines(text.trim())),
+      );
+
+  Parser<String> blockquoteLine() => seq5(
+    ref0(hSpace),
+    char('>'),
+    char(' ').optional(),
+    ref0(lineRest),
+    ref0(eolOrEnd),
+  ).map5((_, _, _, content, _) => content.trimRight());
+
+  Parser<MdBlockquote> blockquote() => ref0(blockquoteLine).plus().map(
+    (lines) => MdBlockquote(MarkdownParser.parseBlocks(lines.join('\n'))),
+  );
+
+  Parser<String> tableCellSegment() => [
+    string(r'\|').map((_) => '|'),
+    string(r'\\'),
+    noneOf('|\\\r\n').plusString(),
+    char(r'\'),
+  ].toChoiceParser();
+
+  Parser<String> tableCellRaw() =>
+      ref0(tableCellSegment).star().map((parts) => parts.join().trim());
+
+  Parser<String> tableCellNonEmptyRaw() =>
+      ref0(tableCellSegment).plus().map((parts) => parts.join().trim());
+
+  Parser<List<String>> tableRowCells() => [
+    seq2(
+      char('|'),
+      ref0(tableCellRaw).plusSeparated(char('|')),
+    ).map2((_, sep) => _stripTrailingEmptyCell(sep.elements)),
+    seq2(
+      ref0(tableCellNonEmptyRaw),
+      seq2(char('|'), ref0(tableCellRaw)).map2((_, cell) => cell).plus(),
+    ).map2((first, rest) => _stripTrailingEmptyCell([first, ...rest])),
+  ].toChoiceParser();
+
+  Parser<List<String>> tableHeaderRow() => seq3(
+    ref0(hSpace),
+    ref0(tableRowCells),
+    newline(),
+  ).map3((_, cells, _) => cells);
+
+  Parser<void> tableSeparatorLine() => seq4(
+    ref0(hSpace),
+    seq2(
+      seq2(anyOf(' \t|').star(), anyOf('-:')).and(),
+      seq2(anyOf(' \t-:').star(), char('|')).and(),
+    ),
+    anyOf(' \t|-:').plusString(),
+    ref0(eolOrEnd),
+  );
+
+  Parser<List<String>> tableDataRow() => seq3(
+    ref0(hSpace),
+    ref0(tableRowCells),
+    ref0(eolOrEnd),
+  ).map3((_, cells, _) => cells);
+
+  Parser<MdTable> table() =>
+      seq3(
+        ref0(tableHeaderRow),
+        ref0(tableSeparatorLine),
+        ref0(tableDataRow).star(),
+      ).map3(
+        (headers, _, rows) => MdTable(
+          [for (final cell in headers) MarkdownParser.parseInlines(cell)],
+          [
+            for (final row in rows)
+              [for (final cell in row) MarkdownParser.parseInlines(cell)],
+          ],
+        ),
+      );
+
+  Parser<List<MdInline>> unorderedListItem() => seq5(
+    ref0(hSpace),
+    anyOf('-*+'),
+    ref0(hSpacePlus),
+    ref0(nonEmptyLineContent),
+    ref0(eolOrEnd),
+  ).map5((_, _, _, text, _) => MarkdownParser.parseInlines(text.trim()));
+
+  Parser<MdUnorderedList> unorderedList() =>
+      ref0(unorderedListItem).plus().map(MdUnorderedList.new);
+
+  Parser<({int number, List<MdInline> inlines})> orderedListItem() =>
+      seq6(
+        ref0(hSpace),
+        digit().plusString().map(int.parse),
+        char('.'),
+        ref0(hSpacePlus),
+        ref0(nonEmptyLineContent),
+        ref0(eolOrEnd),
+      ).map6(
+        (_, number, _, _, text, _) =>
+            (number: number, inlines: MarkdownParser.parseInlines(text.trim())),
+      );
+
+  Parser<MdOrderedList> orderedList() => ref0(orderedListItem).plus().map(
+    (items) => MdOrderedList([
+      for (final item in items) item.inlines,
+    ], start: items.first.number),
+  );
+
+  Parser<void> paragraphInterrupt() => [
+    ref0(blankLine),
+    ref0(codeFenceClose),
+    seq2(ref0(hSpace), string(r'$$')),
+    seq2(ref0(hSpace), char('>')),
+    ref0(horizontalRule),
+    seq4(
+      ref0(hSpace),
+      char('#').repeatString(1, 6),
+      ref0(hSpacePlus),
+      noneOf(' \t\r\n'),
+    ),
+    seq4(ref0(hSpace), anyOf('-*+'), ref0(hSpacePlus), noneOf(' \t\r\n')),
+    seq5(
+      ref0(hSpace),
+      digit().plusString(),
+      char('.'),
+      ref0(hSpacePlus),
+      noneOf(' \t\r\n'),
+    ),
+    seq2(ref0(tableHeaderRow), ref0(tableSeparatorLine)),
+  ].toChoiceParser();
+
+  Parser<String> paragraphLine() => seq3(
+    ref0(hSpace),
+    ref0(nonEmptyLineContent),
+    ref0(eolOrEnd),
+  ).map3((_, content, _) => content.trimRight());
+
+  Parser<MdParagraph> paragraph() =>
+      seq2(
+        ref0(paragraphLine),
+        seq2(
+          ref0(paragraphInterrupt).not(),
+          ref0(paragraphLine),
+        ).map2((_, line) => line).star(),
+      ).map2(
+        (first, rest) => MdParagraph(
+          MarkdownParser.parseInlines([first, ...rest].join(' ')),
+        ),
+      );
+
+  static List<String> _stripTrailingEmptyCell(List<String> elements) {
+    if (elements.length >= 2 && elements.last.isEmpty) {
+      return elements.sublist(0, elements.length - 1);
+    }
+    return elements;
   }
+}
+
+/// PetitParser [GrammarDefinition] for inline Markdown spans (emphasis, code,
+/// links with balanced brackets/parens, autolinks, `$...$` math, and
+/// `{{...}}` interpolations).
+final class _MarkdownInlineGrammar extends GrammarDefinition<List<MdInline>> {
+  late final Parser<List<MdInline>> parser = build();
+
+  @override
+  Parser<List<MdInline>> start() =>
+      ref0(inline).star().map(_coalesceText).end();
+
+  Parser<String> hSpace() => anyOf(' \t').starString();
+
+  Parser<String> hSpacePlus() => anyOf(' \t').plusString();
+
+  Parser<MdInline> inline() => [
+    ref0(escapedInline),
+    ref0(codeSpan),
+    ref0(interpolation),
+    ref0(inlineMath),
+    ref0(link),
+    ref0(autolink),
+    ref0(boldStar),
+    ref0(boldUnder),
+    ref0(strike),
+    ref0(italicStar),
+    ref0(italicUnder),
+    ref0(plainTextRun),
+    ref0(plainChar),
+  ].toChoiceParser();
+
+  Parser<MdInline> escapedInline() =>
+      seq2(char(r'\'), any()).map2((_, c) => MdText(c));
+
+  Parser<MdCodeSpan> codeSpan() => seq3(
+    char('`'),
+    noneOf('`').plusString(),
+    char('`'),
+  ).map3((_, code, _) => MdCodeSpan(code));
+
+  Parser<MdInlineMath> inlineMath() => seq3(
+    char(r'$'),
+    noneOf(r'$').plusString(),
+    char(r'$'),
+  ).map3((_, expr, _) => MdInlineMath(expr.trim()));
+
+  Parser<MdInterpolation> interpolation() =>
+      seq3(
+        string('{{'),
+        string('}}').neg().plusString().where(
+          (raw) => raw.trim().isNotEmpty,
+          message: 'expression expected',
+        ),
+        string('}}'),
+      ).map3((_, raw, _) {
+        final target = raw.trim();
+        final resultId = MarkdownParser._parseResultRefId(target);
+        if (resultId != null) {
+          return MdInterpolation(target, resultId: resultId);
+        }
+        return MdInterpolation(target, symbol: target);
+      });
+
+  Parser<MdBold> boldStar() => seq3(
+    string('**'),
+    seq2(string('**').not(), ref0(inline)).map2((_, node) => node).plus(),
+    string('**'),
+  ).map3((_, children, _) => MdBold(_coalesceText(children)));
+
+  Parser<MdBold> boldUnder() => seq3(
+    string('__'),
+    seq2(string('__').not(), ref0(inline)).map2((_, node) => node).plus(),
+    string('__'),
+  ).map3((_, children, _) => MdBold(_coalesceText(children)));
+
+  Parser<MdStrike> strike() => seq3(
+    string('~~'),
+    seq2(string('~~').not(), ref0(inline)).map2((_, node) => node).plus(),
+    string('~~'),
+  ).map3((_, children, _) => MdStrike(_coalesceText(children)));
+
+  Parser<MdItalic> italicStar() => seq3(
+    char('*'),
+    seq2(char('*').not(), ref0(inline)).map2((_, node) => node).plus(),
+    char('*'),
+  ).map3((_, children, _) => MdItalic(_coalesceText(children)));
+
+  Parser<MdItalic> italicUnder() => seq3(
+    char('_'),
+    seq2(char('_').not(), ref0(inline)).map2((_, node) => node).plus(),
+    char('_'),
+  ).map3((_, children, _) => MdItalic(_coalesceText(children)));
+
+  Parser<String> angleUrl() => seq3(
+    char('<'),
+    noneOf('>\n').plusString(),
+    char('>'),
+  ).map3((_, url, _) => url);
+
+  Parser<void> parenUrlSegment() => seq3(
+    char('('),
+    [
+      ref0(parenUrlSegment),
+      noneOf('() \t\n').plusString(),
+    ].toChoiceParser().star(),
+    char(')'),
+  );
+
+  Parser<String> bareUrl() => [
+    ref0(parenUrlSegment),
+    noneOf('() \t\n').plusString(),
+  ].toChoiceParser().plus().flatten(message: 'URL expected');
+
+  Parser<String> linkTitle() => [
+    seq4(
+      ref0(hSpacePlus),
+      char('"'),
+      noneOf('"\n').starString(),
+      char('"'),
+    ).map4((_, _, title, _) => title),
+    seq4(
+      ref0(hSpacePlus),
+      char("'"),
+      noneOf("'\n").starString(),
+      char("'"),
+    ).map4((_, _, title, _) => title),
+  ].toChoiceParser();
+
+  Parser<MdInline> labelInline() => [
+    ref0(escapedInline),
+    ref0(codeSpan),
+    ref0(interpolation),
+    ref0(inlineMath),
+    ref0(boldStar),
+    ref0(boldUnder),
+    ref0(strike),
+    ref0(italicStar),
+    ref0(italicUnder),
+    noneOf(r'[]\`${*_~').plusString().map(MdText.new),
+    noneOf('[]').map(MdText.new),
+  ].toChoiceParser();
+
+  Parser<List<MdInline>> bracketedLabel() =>
+      seq3(char('['), ref0(linkLabelPart).star(), char(']')).map3(
+        (_, parts, _) => <MdInline>[
+          const MdText('['),
+          for (final part in parts) ...part,
+          const MdText(']'),
+        ],
+      );
+
+  Parser<List<MdInline>> linkLabelPart() => [
+    ref0(bracketedLabel),
+    ref0(labelInline).map((node) => [node]),
+  ].toChoiceParser();
+
+  Parser<MdLink> link() =>
+      seq6(
+        seq3(
+          char('['),
+          ref0(linkLabelPart)
+              .plus()
+              .map((parts) => [for (final p in parts) ...p]),
+          char(']'),
+        ),
+        char('('),
+        ref0(hSpace),
+        [ref0(angleUrl), ref0(bareUrl)].toChoiceParser(),
+        ref0(linkTitle).optional(),
+        seq2(ref0(hSpace), char(')')),
+      ).map6((labelPart, _, _, url, title, _) {
+        final (_, label, _) = labelPart;
+        return MdLink(_coalesceText(label), url, title: title);
+      });
+
+  Parser<MdLink> autolink() =>
+      seq3(
+        char('<'),
+        seq2(
+          [
+            string('https://'),
+            string('http://'),
+            string('mailto:'),
+          ].toChoiceParser(),
+          noneOf('> \t\n').plusString(),
+        ).flatten(message: 'autolink URL expected'),
+        char('>'),
+      ).map3((_, url, _) {
+        final display = url.startsWith('mailto:') ? url.substring(7) : url;
+        return MdLink([MdText(display)], url);
+      });
+
+  Parser<MdInline> plainTextRun() =>
+      noneOf(r'\`${[<*_~').plusString().map(MdText.new);
+
+  Parser<MdInline> plainChar() => any().map(MdText.new);
 
   static List<MdInline> _coalesceText(List<MdInline> nodes) {
     final out = <MdInline>[];
@@ -681,550 +950,669 @@ abstract final class MarkdownParser {
       }
     }
 
-    for (final n in nodes) {
-      if (n is MdText) {
-        buf.write(n.text);
+    for (final node in nodes) {
+      if (node is MdText) {
+        buf.write(node.text);
       } else {
         flush();
-        out.add(n);
+        out.add(node);
       }
     }
     flush();
     return out;
   }
+}
 
-  static bool _isTableSeparator(String line) {
-    final trimmed = line.trim();
-    if (!trimmed.contains('|')) return false;
-    final stripped = trimmed.replaceAll('|', '').replaceAll(' ', '');
-    return stripped.isNotEmpty && RegExp(r'^[-:]+$').hasMatch(stripped);
-  }
+/// Shared lexical and balanced-brace rules for LaTeX snippet grammars.
+mixin _LatexLexicalGrammar<T> on GrammarDefinition<T> {
+  Parser<void> ws() => whitespace().star();
 
-  static List<String> _splitTableRow(String line) {
-    var s = line.trim();
-    if (s.startsWith('|')) s = s.substring(1);
-    if (s.endsWith('|')) {
-      var backslashes = 0;
-      for (var j = s.length - 2; j >= 0 && s[j] == r'\'; j--) {
-        backslashes++;
-      }
-      if (backslashes.isEven) {
-        s = s.substring(0, s.length - 1);
-      }
-    }
-    final cells = <String>[];
-    final buf = StringBuffer();
-    for (var i = 0; i < s.length; i++) {
-      final ch = s[i];
-      if (ch == r'\' && i + 1 < s.length) {
-        final next = s[i + 1];
-        if (next == '|') {
-          buf.write('|');
-          i++;
-          continue;
-        }
-        if (next == r'\') {
-          buf.write(r'\\');
-          i++;
-          continue;
-        }
-      }
-      if (ch == '|') {
-        cells.add(buf.toString().trim());
-        buf.clear();
-      } else {
-        buf.write(ch);
-      }
-    }
-    cells.add(buf.toString().trim());
-    return cells;
-  }
+  Parser<String> asciiLetter() => pattern('a-zA-Z');
 
-  static ({String content, int next})? _readBraceGroup(String s, int start) =>
-      _readDelimitedGroup(s, start, '{', '}');
+  Parser<String> commandWord(String name) =>
+      seq2(string('\\$name'), ref0(asciiLetter).not()).map2((_, _) => name);
 
-  static ({String content, int next})? _readBracketGroup(String s, int start) =>
-      _readDelimitedGroup(s, start, '[', ']');
+  Parser<void> braceGroupRaw() =>
+      seq3(char('{'), ref0(braceContent).star(), char('}'));
 
-  static ({String content, int next})? _readDelimitedGroup(
-    String s,
-    int start,
-    String open,
-    String close,
-  ) {
-    var i = start;
-    while (i < s.length && s[i] == ' ') {
-      i++;
-    }
-    if (i >= s.length || s[i] != open) return null;
-    var depth = 0;
-    final bodyStart = i + 1;
-    while (i < s.length) {
-      final ch = s[i];
-      if (ch == open) {
-        depth++;
-      } else if (ch == close) {
-        depth--;
-        if (depth == 0) {
-          return (content: s.substring(bodyStart, i), next: i + 1);
-        }
-      }
-      i++;
-    }
-    return null;
-  }
+  Parser<String> braceGroup() => seq3(
+    char('{'),
+    ref0(braceContent).star().flatten(message: 'brace content expected'),
+    char('}'),
+  ).map3((_, inner, _) => inner);
 
-  static String _normalizeLatex(String input) {
-    final out = StringBuffer();
-    var i = 0;
-    while (i < input.length) {
-      final ch = input[i];
-      if (ch == r'\') {
-        if (i + 1 >= input.length) break;
-        final nextCu = input.codeUnitAt(i + 1);
-        if (!_isAsciiLetter(nextCu)) {
-          final nextCh = input[i + 1];
-          // Skip spacing commands like \, \; \! or emit literal delimiter.
-          if (nextCh == '{' || nextCh == '}') {
-            out.write(nextCh == '{' ? '(' : ')');
-          } else if (nextCh != ',' && nextCh != ';' && nextCh != '!') {
-            out.write(' ');
-          }
-          i += 2;
-          continue;
-        }
-        var end = i + 1;
-        while (end < input.length && _isAsciiLetter(input.codeUnitAt(end))) {
-          end++;
-        }
-        final cmd = input.substring(i + 1, end);
-        if (_ignoredCommands.contains(cmd)) {
-          i = end;
-          continue;
-        }
-        if (cmd == 'frac' || cmd == 'dfrac' || cmd == 'tfrac') {
-          final num = _readBraceGroup(input, end);
-          final den = num != null ? _readBraceGroup(input, num.next) : null;
-          if (num != null && den != null) {
-            final deriv = _tryNormalizeLeibnizDerivative(
-              num.content,
-              den.content,
-            );
-            if (deriv != null) {
-              out.write(deriv);
-              i = den.next;
-              continue;
-            }
-            out.write(
-              '((${_normalizeLatex(num.content)})/(${_normalizeLatex(den.content)}))',
-            );
-            i = den.next;
-            continue;
-          }
-        }
-        if (cmd == 'sqrt') {
-          final opt = _readBracketGroup(input, end);
-          final argStart = opt?.next ?? end;
-          final arg = _readBraceGroup(input, argStart);
-          if (arg != null) {
-            final inner = _normalizeLatex(arg.content);
-            if (opt != null) {
-              out.write('(($inner)^(1/(${_normalizeLatex(opt.content)})))');
-            } else {
-              out.write('sqrt($inner)');
-            }
-            i = arg.next;
-            continue;
-          }
-        }
-        if (cmd == 'mathrm' || cmd == 'text') {
-          final arg = _readBraceGroup(input, end);
-          if (arg != null) {
-            out.write(_normalizeLatex(arg.content));
-            i = arg.next;
-            continue;
-          }
-        }
-        if (_latexOperators[cmd] case final op?) {
-          out.write(' $op ');
-          i = end;
-          continue;
-        }
-        // Standard functions (e.g. \sin, \ln) and Greek/symbol identifiers.
-        out.write(cmd);
-        if (end < input.length && _isAsciiAlphaNum(input.codeUnitAt(end))) {
-          out.write(' ');
-        }
-        i = end;
-        continue;
-      }
-      if (ch == '{') {
-        out.write('(');
-      } else if (ch == '}') {
-        out.write(')');
-      } else {
-        out.write(ch);
-      }
-      i++;
-    }
-    return out.toString();
-  }
+  Parser<void> braceContent() =>
+      [ref0(braceGroupRaw), noneOf('{}').plusString()].toChoiceParser();
+}
 
-  static Expr? _parseExtendedLatex(String raw) {
-    final trimmed = _stripLatexDisplayPrefix(raw.trim());
-    if (trimmed.isEmpty) return null;
+/// PetitParser [GrammarDefinition] for extended LaTeX expressions
+/// (`\begin{cases}`, `\sum`, `\prod`, `\int`, `\lim`, `\nabla`/`\Delta`, and
+/// top-level relations).
+final class _LatexExtendedGrammar extends GrammarDefinition<Expr?>
+    with _LatexLexicalGrammar<Expr?> {
+  late final Parser<Expr?> parser = build();
 
-    // Split top-level relational operators (=, <=, >=, !=, <, >) outside groups
-    // and environments so equations like `f(x) = \begin{cases}...\end{cases}`
-    // or `\sum_{k=1}^n k = \frac{n(n+1)}{2}` parse structurally.
-    final rel = _splitTopLevelRelation(trimmed);
-    if (rel != null) {
-      final lhs = parseMathSnippet(rel.left);
-      final rhs = parseMathSnippet(rel.right);
-      if (lhs != null && rhs != null) {
-        return Relational(rel.op, lhs, rhs);
-      }
-    }
+  @override
+  Parser<Expr?> start() => ref0(extended).end();
 
-    if (trimmed.startsWith(r'\begin{cases}') &&
-        trimmed.endsWith(r'\end{cases}')) {
-      return _parseLatexCases(trimmed);
-    }
-    if (trimmed.startsWith(r'\sum') && _isCommandBoundary(trimmed, 4)) {
-      return _parseLatexIterated(trimmed.substring(4), isProduct: false);
-    }
-    if (trimmed.startsWith(r'\prod') && _isCommandBoundary(trimmed, 5)) {
-      return _parseLatexIterated(trimmed.substring(5), isProduct: true);
-    }
-    if (trimmed.startsWith(r'\int') && _isCommandBoundary(trimmed, 4)) {
-      return _parseLatexIntegral(trimmed.substring(4));
-    }
-    if (trimmed.startsWith(r'\lim') && _isCommandBoundary(trimmed, 4)) {
-      return _parseLatexLimit(trimmed.substring(4));
-    }
-    if (trimmed.startsWith(r'\nabla') && _isCommandBoundary(trimmed, 6)) {
-      return _parseLatexPrefixOp('nabla', trimmed.substring(6));
-    }
-    if (trimmed.startsWith(r'\Delta') && _isCommandBoundary(trimmed, 6)) {
-      return _parseLatexPrefixOp('Delta', trimmed.substring(6));
-    }
-    return null;
-  }
+  /// Attempts to parse [raw] as an extended LaTeX expression.
+  Expr? parseExtended(String raw) => switch (parser.parse(raw)) {
+    Success<Expr?>(:final value) => value,
+    Failure() => null,
+  };
 
-  static String _stripLatexDisplayPrefix(String s) {
-    var cur = s;
-    while (cur.startsWith(r'\displaystyle')) {
-      cur = cur.substring(r'\displaystyle'.length).trimLeft();
-    }
-    return cur;
-  }
+  Parser<void> parenGroup() =>
+      seq3(char('('), ref0(parenContent).star(), char(')'));
 
-  static bool _isCommandBoundary(String s, int end) =>
-      end >= s.length || !_isAsciiLetter(s.codeUnitAt(end));
+  Parser<void> parenContent() =>
+      [ref0(parenGroup), noneOf('()').plusString()].toChoiceParser();
 
-  static ({RelationalOp op, String left, String right})? _splitTopLevelRelation(
-    String s,
-  ) {
-    var braceDepth = 0;
-    var parenDepth = 0;
-    var envDepth = 0;
-    for (var i = 0; i < s.length; i++) {
-      final ch = s[i];
-      if (ch == '{') {
-        braceDepth++;
-        continue;
-      }
-      if (ch == '}') {
-        if (braceDepth > 0) braceDepth--;
-        continue;
-      }
-      if (ch == '(') {
-        parenDepth++;
-        continue;
-      }
-      if (ch == ')') {
-        if (parenDepth > 0) parenDepth--;
-        continue;
-      }
-      if (ch == r'\') {
-        if (s.startsWith(r'\begin{', i)) {
-          envDepth++;
-          i += 6;
-          continue;
-        }
-        if (s.startsWith(r'\end{', i)) {
-          if (envDepth > 0) envDepth--;
-          i += 4;
-          continue;
-        }
-        if (braceDepth == 0 && parenDepth == 0 && envDepth == 0) {
-          for (final (:token, :op) in const <({String token, RelationalOp op})>[
-            (token: r'\leq', op: RelationalOp.lessEqual),
-            (token: r'\le', op: RelationalOp.lessEqual),
-            (token: r'\geq', op: RelationalOp.greaterEqual),
-            (token: r'\ge', op: RelationalOp.greaterEqual),
-            (token: r'\neq', op: RelationalOp.notEqual),
-            (token: r'\ne', op: RelationalOp.notEqual),
-          ]) {
-            if (s.startsWith(token, i) &&
-                _isCommandBoundary(s, i + token.length)) {
-              final left = s.substring(0, i).trim();
-              final right = s.substring(i + token.length).trim();
-              if (left.isNotEmpty && right.isNotEmpty) {
-                return (op: op, left: left, right: right);
-              }
-            }
+  Parser<void> envGroup() => seq3(
+    seq2(string(r'\begin'), ref0(braceGroupRaw)),
+    ref0(envContent).star(),
+    seq2(string(r'\end'), ref0(braceGroupRaw)),
+  );
+
+  Parser<void> envContent() => [
+    ref0(envGroup),
+    noneOf(r'\').plusString(),
+    seq2(string(r'\end{').not(), char(r'\')),
+  ].toChoiceParser();
+
+  Parser<String> scriptArg() => seq2(
+    ref0(ws),
+    [
+      ref0(braceGroup),
+      seq2(
+        char(r'\'),
+        pattern('a-zA-Z').plusString(),
+      ).map2((_, cmd) => '\\$cmd'),
+      any(),
+    ].toChoiceParser(),
+  ).map2((_, arg) => arg);
+
+  Parser<String> subScript() =>
+      seq3(ref0(ws), char('_'), ref0(scriptArg)).map3((_, _, arg) => arg);
+
+  Parser<String> supScript() =>
+      seq3(ref0(ws), char('^'), ref0(scriptArg)).map3((_, _, arg) => arg);
+
+  Parser<({String? sub, String? sup})> scriptLimits() => [
+    seq2(
+      ref0(subScript),
+      ref0(supScript).optional(),
+    ).map2((sub, sup) => (sub: sub, sup: sup)),
+    seq2(
+      ref0(supScript),
+      ref0(subScript).optional(),
+    ).map2((sup, sub) => (sub: sub, sup: sup)),
+  ].toChoiceParser();
+
+  Parser<void> displayPrefix() =>
+      seq2(ref1(commandWord, 'displaystyle'), ref0(ws)).star();
+
+  Parser<Expr?> extended() => seq3(
+    ref0(ws),
+    ref0(displayPrefix),
+    [
+      ref0(topLevelRelation),
+      ref0(casesExpr),
+      ref0(sumExpr),
+      ref0(prodExpr),
+      ref0(integralExpr),
+      ref0(limitExpr),
+      ref0(prefixOpExpr),
+    ].toChoiceParser(),
+  ).map3((_, _, expr) => expr);
+
+  Parser<RelationalOp> relationalOp() => [
+    ref1(commandWord, 'leq').map((_) => RelationalOp.lessEqual),
+    ref1(commandWord, 'le').map((_) => RelationalOp.lessEqual),
+    ref1(commandWord, 'geq').map((_) => RelationalOp.greaterEqual),
+    ref1(commandWord, 'ge').map((_) => RelationalOp.greaterEqual),
+    ref1(commandWord, 'neq').map((_) => RelationalOp.notEqual),
+    ref1(commandWord, 'ne').map((_) => RelationalOp.notEqual),
+    string('<=').map((_) => RelationalOp.lessEqual),
+    string('>=').map((_) => RelationalOp.greaterEqual),
+    string('!=').map((_) => RelationalOp.notEqual),
+    string('==').map((_) => RelationalOp.equal),
+    char('=').map((_) => RelationalOp.equal),
+    char('<').map((_) => RelationalOp.lessThan),
+    char('>').map((_) => RelationalOp.greaterThan),
+  ].toChoiceParser();
+
+  Parser<void> nonRelationAtom() => [
+    ref0(envGroup),
+    ref0(braceGroupRaw),
+    ref0(parenGroup),
+    seq2(
+      ref0(relationalOp).not(),
+      [noneOf(r'{}()\=<>!').plusString(), any()].toChoiceParser(),
+    ),
+  ].toChoiceParser();
+
+  Parser<Expr?> topLevelRelation() =>
+      seq3(
+        ref0(nonRelationAtom)
+            .plus()
+            .flatten(message: 'left-hand expression expected')
+            .where(
+              (s) => s.trim().isNotEmpty,
+              message: 'left operand expected',
+            ),
+        ref0(relationalOp),
+        any().plusString().where(
+          (s) => s.trim().isNotEmpty,
+          message: 'right operand expected',
+        ),
+      ).map3((leftRaw, op, rightRaw) {
+        final lhs = MarkdownParser.parseMathSnippet(leftRaw.trim());
+        final rhs = MarkdownParser.parseMathSnippet(rightRaw.trim());
+        if (lhs == null || rhs == null) return null;
+        return Relational(op, lhs, rhs);
+      });
+
+  Parser<void> caseRowEnd() =>
+      [string(r'\\'), string(r'\end{cases}')].toChoiceParser();
+
+  Parser<String> caseRowText() =>
+      any().starLazy(ref0(caseRowEnd)).flatten(message: 'case row expected');
+
+  Parser<Expr?> casesExpr() =>
+      seq4(
+        string(r'\begin{cases}'),
+        ref0(caseRowText).plusSeparated(string(r'\\')),
+        string(r'\end{cases}'),
+        ref0(ws),
+      ).map4((_, separated, _, _) {
+        final branches = <PiecewiseBranch>[];
+        Expr? otherwise;
+        for (final rawRow in separated.elements) {
+          final row = rawRow.trim();
+          if (row.isEmpty) continue;
+          final amp = row.indexOf('&');
+          final exprText = (amp < 0 ? row : row.substring(0, amp)).trim();
+          final condRaw = amp < 0 ? '' : row.substring(amp + 1).trim();
+          final expr = MarkdownParser.parseMathSnippet(exprText);
+          if (expr == null) return null;
+
+          final condText = _cleanCaseCondition(condRaw);
+          final lowerCond = condText.toLowerCase();
+          if (condText.isEmpty ||
+              lowerCond == 'otherwise' ||
+              lowerCond == 'else') {
+            otherwise = expr;
+          } else {
+            final cond = MarkdownParser.parseMathSnippet(condText);
+            if (cond is! Relational) return null;
+            branches.add((relation: cond, expr: expr));
           }
         }
-        continue;
-      }
-      if (braceDepth == 0 && parenDepth == 0 && envDepth == 0) {
-        for (final (:token, :op) in const <({String token, RelationalOp op})>[
-          (token: '<=', op: RelationalOp.lessEqual),
-          (token: '>=', op: RelationalOp.greaterEqual),
-          (token: '!=', op: RelationalOp.notEqual),
-          (token: '==', op: RelationalOp.equal),
-        ]) {
-          if (s.startsWith(token, i)) {
-            return (
-              op: op,
-              left: s.substring(0, i).trim(),
-              right: s.substring(i + 2).trim(),
-            );
-          }
-        }
-        if (ch == '=' || ch == '<' || ch == '>') {
-          final left = s.substring(0, i).trim();
-          final right = s.substring(i + 1).trim();
-          if (left.isNotEmpty && right.isNotEmpty) {
-            final op = switch (ch) {
-              '<' => RelationalOp.lessThan,
-              '>' => RelationalOp.greaterThan,
-              _ => RelationalOp.equal,
-            };
-            return (op: op, left: left, right: right);
-          }
-        }
-      }
-    }
-    return null;
-  }
+        if (branches.isEmpty && otherwise == null) return null;
+        return Piecewise(branches, otherwise: otherwise);
+      });
 
-  static Expr? _parseLatexCases(String raw) {
-    final inner = raw
-        .substring(r'\begin{cases}'.length, raw.length - r'\end{cases}'.length)
-        .trim();
-    if (inner.isEmpty) return null;
-    final rows = inner.split(r'\\');
-    final branches = <PiecewiseBranch>[];
-    Expr? otherwise;
-    for (final rawRow in rows) {
-      final row = rawRow.trim();
-      if (row.isEmpty) continue;
-      final amp = row.indexOf('&');
-      final exprText = (amp < 0 ? row : row.substring(0, amp)).trim();
-      final condRaw = amp < 0 ? '' : row.substring(amp + 1).trim();
-      final expr = parseMathSnippet(exprText);
-      if (expr == null) return null;
+  Parser<Expr?> sumExpr() =>
+      seq3(
+        ref1(commandWord, 'sum'),
+        ref0(scriptLimits),
+        any().plusString(),
+      ).map3(
+        (_, limits, bodyRaw) =>
+            _buildIterated(limits, bodyRaw, isProduct: false),
+      );
 
-      final condText = _cleanCaseCondition(condRaw);
-      final lowerCond = condText.toLowerCase();
-      if (condText.isEmpty || lowerCond == 'otherwise' || lowerCond == 'else') {
-        otherwise = expr;
-      } else {
-        final cond = parseMathSnippet(condText);
-        if (cond is! Relational) return null;
-        branches.add((relation: cond, expr: expr));
-      }
-    }
-    if (branches.isEmpty && otherwise == null) return null;
-    return Piecewise(branches, otherwise: otherwise);
+  Parser<Expr?> prodExpr() =>
+      seq3(
+        ref1(commandWord, 'prod'),
+        ref0(scriptLimits),
+        any().plusString(),
+      ).map3(
+        (_, limits, bodyRaw) =>
+            _buildIterated(limits, bodyRaw, isProduct: true),
+      );
+
+  Parser<void> diffSpacing() => [
+    seq2(char(r'\'), anyOf(',;!')),
+    ref1(commandWord, 'quad'),
+    whitespace(),
+  ].toChoiceParser();
+
+  Parser<String> trailingDifferential() => seq4(
+    ref0(diffSpacing).star(),
+    [string(r'\mathrm{d}'), char('d')].toChoiceParser(),
+    ref0(ws),
+    ref0(asciiLetter),
+  ).map4((_, _, _, varName) => varName);
+
+  Parser<void> integralDiffTail() =>
+      seq3(ref0(trailingDifferential), ref0(ws), endOfInput());
+
+  Parser<Expr?> integralExpr() =>
+      seq5(
+        ref1(commandWord, 'int'),
+        ref0(scriptLimits).optional(),
+        any()
+            .starLazy(ref0(integralDiffTail))
+            .flatten(message: 'integrand expected'),
+        ref0(trailingDifferential),
+        ref0(ws),
+      ).map5((_, limits, integrandRaw, varName, _) {
+        final trimmedIntegrand = integrandRaw.trim();
+        final integrand = trimmedIntegrand.isEmpty
+            ? IntegerNumber.one
+            : MarkdownParser.parseMathSnippet(trimmedIntegrand);
+        if (integrand == null) return null;
+        if (limits == null) {
+          return Integral(integrand, varName);
+        }
+        if (limits.sub != null && limits.sup != null) {
+          final lower = MarkdownParser.parseMathSnippet(limits.sub!);
+          final upper = MarkdownParser.parseMathSnippet(limits.sup!);
+          if (lower == null || upper == null) return null;
+          return Integral(integrand, varName, lower: lower, upper: upper);
+        }
+        return null;
+      });
+
+  Parser<Expr?> limitExpr() =>
+      seq3(
+        ref1(commandWord, 'lim'),
+        ref0(scriptLimits),
+        any().plusString(),
+      ).map3((_, limits, bodyRaw) {
+        final sub = limits.sub;
+        if (sub == null) return null;
+        final parsedSub = limitSubParser.parse(sub);
+        if (parsedSub
+            is! Success<
+              ({String varName, String point, LimitDirection direction})
+            >) {
+          return null;
+        }
+        final (:varName, :point, :direction) = parsedSub.value;
+        final pointExpr = MarkdownParser.parseMathSnippet(point);
+        final body = MarkdownParser.parseMathSnippet(bodyRaw.trim());
+        if (pointExpr == null || body == null) return null;
+        return Limit(body, varName, pointExpr, direction: direction);
+      });
+
+  Parser<Expr?> prefixOpExpr() =>
+      seq4(
+        [
+          ref1(commandWord, 'nabla'),
+          ref1(commandWord, 'Delta'),
+        ].toChoiceParser(),
+        ref0(ws),
+        pattern(r'a-zA-Z\').and(),
+        any().plusString(),
+      ).map4((opName, _, _, bodyRaw) {
+        final body = MarkdownParser.parseMathSnippet(bodyRaw.trim());
+        if (body is Variable || body is Call) {
+          return Mul.raw([Variable(opName), body!]);
+        }
+        return null;
+      });
+
+  static final Parser<({String varName, String lower})> iteratedSubParser =
+      seq4(
+            whitespace().star(),
+            seq2(
+              pattern('a-zA-Z_'),
+              pattern('a-zA-Z0-9_').starString(),
+            ).flatten(message: 'identifier expected'),
+            char('=').trim(),
+            any().plusString(),
+          )
+          .map4(
+            (_, varName, _, lower) => (varName: varName, lower: lower.trim()),
+          )
+          .end();
+
+  static final Parser<
+    ({String varName, String point, LimitDirection direction})
+  >
+  limitSubParser = _buildLimitSubParser();
+
+  static final Parser<String> caseConditionUnwrapParser = [
+    seq3(
+      [
+        seq2(string(r'\text'), pattern('a-zA-Z').not()),
+        seq2(string(r'\mathrm'), pattern('a-zA-Z').not()),
+      ].toChoiceParser(),
+      whitespace().star(),
+      seq3(char('{'), noneOf('}').starString(), char('}')).map3((_, s, _) => s),
+    ).map3((_, _, inner) => ' $inner '),
+    noneOf(r'\').plusString(),
+    char(r'\'),
+  ].toChoiceParser().star().map((parts) => parts.join().trim()).end();
+
+  static final Parser<String> caseConditionCleanParser = seq3(
+    whitespace().star(),
+    seq2(
+      [
+        string('if', ignoreCase: true),
+        string('for', ignoreCase: true),
+      ].toChoiceParser(),
+      whitespace().plusString(),
+    ).optional(),
+    any().starString(),
+  ).map3((_, _, rest) => rest.trim()).end();
+
+  static Parser<({String varName, String point, LimitDirection direction})>
+  _buildLimitSubParser() {
+    final ident = seq2(
+      pattern('a-zA-Z_'),
+      pattern('a-zA-Z0-9_').starString(),
+    ).flatten(message: 'identifier expected');
+    final arrow = [
+      seq2(string(r'\rightarrow'), pattern('a-zA-Z').not()),
+      seq2(string(r'\to'), pattern('a-zA-Z').not()),
+      string('->'),
+    ].toChoiceParser();
+    final dirSuffix = [
+      string('^{+}').map((_) => LimitDirection.fromAbove),
+      string('^+').map((_) => LimitDirection.fromAbove),
+      string('^{-}').map((_) => LimitDirection.fromBelow),
+      string('^-').map((_) => LimitDirection.fromBelow),
+    ].toChoiceParser();
+    final dirTail = seq3(dirSuffix, whitespace().star(), endOfInput());
+    final target = [
+      seq3(
+        any().plusLazy(dirTail).flatten(message: 'limit point expected'),
+        dirSuffix,
+        whitespace().star(),
+      ).map3(
+        (point, direction, _) => (point: point.trim(), direction: direction),
+      ),
+      any().plusString().map(
+        (point) => (point: point.trim(), direction: LimitDirection.both),
+      ),
+    ].toChoiceParser();
+    return seq5(
+          whitespace().star(),
+          ident,
+          seq3(whitespace().star(), arrow, whitespace().star()),
+          target,
+          whitespace().star(),
+        )
+        .map5(
+          (_, varName, _, parsedTarget, _) => (
+            varName: varName,
+            point: parsedTarget.point,
+            direction: parsedTarget.direction,
+          ),
+        )
+        .end();
   }
 
   static String _cleanCaseCondition(String raw) {
-    var s = raw.trim();
-    // Strip leading `\text{if }` / `\text{for }` / `\text{otherwise}` wrappers.
-    s = s.replaceAllMapped(_latexTextWrapperPattern, (m) => ' ${m.group(1)!} ');
-    s = s.trim();
-    s = s.replaceFirst(_leadingCaseKeywordPattern, '');
-    return s.trim();
+    final unwrapped = switch (caseConditionUnwrapParser.parse(raw.trim())) {
+      Success<String>(:final value) => value,
+      Failure() => raw.trim(),
+    };
+    return switch (caseConditionCleanParser.parse(unwrapped)) {
+      Success<String>(:final value) => value,
+      Failure() => unwrapped,
+    };
   }
 
-  static ({String? sub, String? sup, int next}) _readScriptLimits(String s) {
-    String? sub;
-    String? sup;
-    var i = 0;
-    while (i < s.length) {
-      while (i < s.length && s[i] == ' ') {
-        i++;
-      }
-      if (i >= s.length) break;
-      final ch = s[i];
-      if (ch == '_' && sub == null) {
-        final arg = _readScriptArg(s, i + 1);
-        if (arg == null) break;
-        sub = arg.content;
-        i = arg.next;
-      } else if (ch == '^' && sup == null) {
-        final arg = _readScriptArg(s, i + 1);
-        if (arg == null) break;
-        sup = arg.content;
-        i = arg.next;
-      } else {
-        break;
-      }
-    }
-    return (sub: sub, sup: sup, next: i);
-  }
-
-  static ({String content, int next})? _readScriptArg(String s, int start) {
-    var i = start;
-    while (i < s.length && s[i] == ' ') {
-      i++;
-    }
-    if (i >= s.length) return null;
-    if (s[i] == '{') return _readBraceGroup(s, i);
-    if (s[i] == r'\') {
-      var end = i + 1;
-      while (end < s.length && _isAsciiLetter(s.codeUnitAt(end))) {
-        end++;
-      }
-      return (content: s.substring(i, end), next: end);
-    }
-    return (content: s[i], next: i + 1);
-  }
-
-  static Expr? _parseLatexIterated(String rest, {required bool isProduct}) {
-    final limits = _readScriptLimits(rest);
-    if (limits.sub == null || limits.sup == null) return null;
-    final eqIdx = limits.sub!.indexOf('=');
-    if (eqIdx <= 0) return null;
-    final varName = limits.sub!.substring(0, eqIdx).trim();
-    if (!_identPattern.hasMatch(varName)) return null;
-    final lower = parseMathSnippet(limits.sub!.substring(eqIdx + 1));
-    final upper = parseMathSnippet(limits.sup!);
-    final bodyText = rest.substring(limits.next).trim();
-    final body = parseMathSnippet(bodyText);
-    if (lower == null || upper == null || body == null) return null;
+  static Expr? _buildIterated(
+    ({String? sub, String? sup}) limits,
+    String bodyRaw, {
+    required bool isProduct,
+  }) {
+    final sub = limits.sub;
+    final sup = limits.sup;
+    if (sub == null || sup == null) return null;
+    final parsedSub = iteratedSubParser.parse(sub);
+    if (parsedSub is! Success<({String varName, String lower})>) return null;
+    final (:varName, :lower) = parsedSub.value;
+    final lowerExpr = MarkdownParser.parseMathSnippet(lower);
+    final upperExpr = MarkdownParser.parseMathSnippet(sup);
+    final body = MarkdownParser.parseMathSnippet(bodyRaw.trim());
+    if (lowerExpr == null || upperExpr == null || body == null) return null;
     return isProduct
-        ? Product(body, varName, lower, upper)
-        : Sum(body, varName, lower, upper);
+        ? Product(body, varName, lowerExpr, upperExpr)
+        : Sum(body, varName, lowerExpr, upperExpr);
   }
+}
 
-  static Expr? _parseLatexIntegral(String rest) {
-    final limits = _readScriptLimits(rest);
-    final bodyRaw = rest.substring(limits.next).trim();
-    if (bodyRaw.isEmpty) return null;
+/// PetitParser [GrammarDefinition] that normalizes LaTeX math notation
+/// (`\frac`, `\sqrt`, Leibniz derivatives, operators, Greek symbols, braces)
+/// into `ExprSyntax` source text.
+final class _LatexNormalizerGrammar extends GrammarDefinition<String>
+    with _LatexLexicalGrammar<String> {
+  late final Parser<String> parser = build();
 
-    // Match trailing differential: `\, dx`, `\mathrm{d}x`, `dx`, `d x`.
-    final diffMatch = _latexDiffPattern.firstMatch(bodyRaw);
-    if (diffMatch == null) return null;
-    final varName = diffMatch.group(1)!;
-    final integrandRaw = bodyRaw.substring(0, diffMatch.start).trim();
-    final integrand = integrandRaw.isEmpty
-        ? IntegerNumber.one
-        : parseMathSnippet(integrandRaw);
-    if (integrand == null) return null;
+  @override
+  Parser<String> start() =>
+      ref0(normalizeChunk).star().map((parts) => parts.join()).end();
 
-    if (limits.sub != null && limits.sup != null) {
-      final lower = parseMathSnippet(limits.sub!);
-      final upper = parseMathSnippet(limits.sup!);
-      if (lower == null || upper == null) return null;
-      return Integral(integrand, varName, lower: lower, upper: upper);
-    }
-    if (limits.sub == null && limits.sup == null) {
-      return Integral(integrand, varName);
-    }
-    return null;
-  }
+  /// Normalizes a LaTeX expression string into `ExprSyntax` source text, or
+  /// returns `null` when it contains unsupported structural LaTeX commands.
+  String? normalize(String raw) => switch (parser.parse(raw)) {
+    Success<String>(:final value) => value,
+    Failure() => null,
+  };
 
-  static Expr? _parseLatexLimit(String rest) {
-    final limits = _readScriptLimits(rest);
-    if (limits.sub == null) return null;
-    final arrowMatch = _latexArrowPattern.firstMatch(limits.sub!);
-    if (arrowMatch == null) return null;
-    final varName = limits.sub!.substring(0, arrowMatch.start).trim();
-    if (!_identPattern.hasMatch(varName)) return null;
-    var pointRaw = limits.sub!.substring(arrowMatch.end).trim();
-    var direction = LimitDirection.both;
-    if (pointRaw.endsWith('^{+}') || pointRaw.endsWith('^+')) {
-      direction = LimitDirection.fromAbove;
-      pointRaw = pointRaw.replaceFirst(_trailingPlusSupPattern, '').trim();
-    } else if (pointRaw.endsWith('^{-}') || pointRaw.endsWith('^-')) {
-      direction = LimitDirection.fromBelow;
-      pointRaw = pointRaw.replaceFirst(_trailingMinusSupPattern, '').trim();
-    }
-    final point = parseMathSnippet(pointRaw);
-    final body = parseMathSnippet(rest.substring(limits.next).trim());
-    if (point == null || body == null) return null;
-    return Limit(body, varName, point, direction: direction);
-  }
+  Parser<String> asciiAlphaNum() => pattern('a-zA-Z0-9');
 
-  static String? _tryNormalizeLeibnizDerivative(String numRaw, String denRaw) {
-    final num = numRaw.replaceAll(r'\mathrm{d}', 'd').trim();
-    final den = denRaw.replaceAll(r'\mathrm{d}', 'd').trim();
-    final denMatch = _leibnizDenPattern.firstMatch(den);
-    if (denMatch == null) return null;
-    final varName = denMatch.group(1)!;
-    final order = denMatch.group(2) == null ? 1 : int.parse(denMatch.group(2)!);
+  Parser<void> bracketGroupRaw() =>
+      seq3(char('['), ref0(bracketContent).star(), char(']'));
+
+  Parser<String> bracketGroup() => seq3(
+    char('['),
+    ref0(bracketContent).star().flatten(message: 'bracket content expected'),
+    char(']'),
+  ).map3((_, inner, _) => inner);
+
+  Parser<void> bracketContent() =>
+      [ref0(bracketGroupRaw), noneOf('[]').plusString()].toChoiceParser();
+
+  Parser<String> normalizeChunk() => [
+    ref0(fracChunk),
+    ref0(sqrtChunk),
+    ref0(textWrapperChunk),
+    ref0(ignoredCommandChunk),
+    ref0(operatorCommandChunk),
+    ref0(genericCommandChunk),
+    ref0(escapedNonLetterChunk),
+    char('{').map((_) => '('),
+    char('}').map((_) => ')'),
+    noneOf(r'\{}').plusString(),
+  ].toChoiceParser();
+
+  Parser<String> fracChunk() =>
+      seq5(
+            [
+              ref1(commandWord, 'dfrac'),
+              ref1(commandWord, 'tfrac'),
+              ref1(commandWord, 'frac'),
+            ].toChoiceParser(),
+            ref0(ws),
+            ref0(braceGroup),
+            ref0(ws),
+            ref0(braceGroup),
+          )
+          .map5((_, _, numerator, _, denominator) {
+            final deriv = _tryNormalizeLeibnizDerivative(
+              numerator,
+              denominator,
+            );
+            if (deriv != null) return deriv;
+            final normNum = normalize(numerator);
+            final normDen = normalize(denominator);
+            if (normNum == null || normDen == null) return null;
+            return '(($normNum)/($normDen))';
+          })
+          .where((s) => s != null, message: 'valid fraction expected')
+          .map((s) => s ?? '');
+
+  Parser<String> sqrtChunk() =>
+      seq4(
+            ref1(commandWord, 'sqrt'),
+            seq2(ref0(ws), ref0(bracketGroup)).map2((_, opt) => opt).optional(),
+            ref0(ws),
+            ref0(braceGroup),
+          )
+          .map4((_, opt, _, arg) {
+            final inner = normalize(arg);
+            if (inner == null) return null;
+            if (opt != null) {
+              final normOpt = normalize(opt);
+              if (normOpt == null) return null;
+              return '(($inner)^(1/($normOpt)))';
+            }
+            return 'sqrt($inner)';
+          })
+          .where((s) => s != null, message: 'valid radical expected')
+          .map((s) => s ?? '');
+
+  Parser<String> textWrapperChunk() =>
+      seq3(
+            [
+              ref1(commandWord, 'mathrm'),
+              ref1(commandWord, 'text'),
+            ].toChoiceParser(),
+            ref0(ws),
+            ref0(braceGroup),
+          )
+          .map3((_, _, arg) => normalize(arg))
+          .where((s) => s != null, message: 'valid text wrapper expected')
+          .map((s) => s ?? '');
+
+  Parser<String> ignoredCommandChunk() => [
+    ref1(commandWord, 'displaystyle'),
+    ref1(commandWord, 'qquad'),
+    ref1(commandWord, 'quad'),
+    ref1(commandWord, 'right'),
+    ref1(commandWord, 'left'),
+  ].toChoiceParser().map((_) => '');
+
+  Parser<String> operatorCommandChunk() => [
+    ref1(commandWord, 'cdot').map((_) => ' * '),
+    ref1(commandWord, 'times').map((_) => ' * '),
+    ref1(commandWord, 'div').map((_) => ' / '),
+    ref1(commandWord, 'leq').map((_) => ' <= '),
+    ref1(commandWord, 'le').map((_) => ' <= '),
+    ref1(commandWord, 'geq').map((_) => ' >= '),
+    ref1(commandWord, 'ge').map((_) => ' >= '),
+    ref1(commandWord, 'neq').map((_) => ' != '),
+    ref1(commandWord, 'ne').map((_) => ' != '),
+    ref1(commandWord, 'infty').map((_) => ' infinity '),
+    ref1(commandWord, 'pi').map((_) => ' pi '),
+  ].toChoiceParser();
+
+  Parser<String> genericCommandChunk() => seq3(
+    char(r'\'),
+    pattern('a-zA-Z').plusString().where(
+      (cmd) => !_nonNormalizableCommands.contains(cmd),
+      message: 'normalizable LaTeX command expected',
+    ),
+    ref0(asciiAlphaNum).and().optional(),
+  ).map3((_, cmd, nextAlphaNum) => nextAlphaNum != null ? '$cmd ' : cmd);
+
+  Parser<String> escapedNonLetterChunk() =>
+      seq3(char(r'\'), ref0(asciiLetter).not(), any().optional()).map3((
+        _,
+        _,
+        nextCh,
+      ) {
+        if (nextCh == null) return '';
+        if (nextCh == '{') return '(';
+        if (nextCh == '}') return ')';
+        if (nextCh == ',' || nextCh == ';' || nextCh == '!') return '';
+        return ' ';
+      });
+
+  static final Parser<({String varName, int order})> leibnizDenParser =
+      seq4(
+            _dSymbol(),
+            whitespace().star(),
+            pattern('a-zA-Z'),
+            _orderExponent().optional(),
+          )
+          .trim()
+          .map4((_, _, varName, order) => (varName: varName, order: order ?? 1))
+          .end();
+
+  static final Parser<String> leibnizNum1Parser = seq2(
+    _dSymbol(),
+    [
+      seq2(
+        whitespace().plusString(),
+        _leibnizTargetTail(),
+      ).map2((_, target) => target),
+      seq2(
+        pattern('a-zA-Z'),
+        seq3(char('('), noneOf(')').starString(), char(')')).optional(),
+      ).flatten(message: 'derivative target expected'),
+    ].toChoiceParser(),
+  ).trim().map2((_, target) => target.trim()).end();
+
+  static final Parser<({int order, String target})> leibnizNumNParser =
+      seq4(
+            _dSymbol(),
+            _orderExponent(),
+            whitespace().star(),
+            _leibnizTargetTail(),
+          )
+          .trim()
+          .map4((_, order, _, target) => (order: order, target: target.trim()))
+          .end();
+
+  String? _tryNormalizeLeibnizDerivative(String numRaw, String denRaw) {
+    final denParsed = leibnizDenParser.parse(denRaw);
+    if (denParsed is! Success<({String varName, int order})>) return null;
+    final (:varName, :order) = denParsed.value;
     final String targetRaw;
     if (order == 1) {
-      final numMatch = _leibnizNum1Pattern.firstMatch(num);
-      if (numMatch == null) return null;
-      targetRaw = (numMatch.group(1) ?? numMatch.group(2))!.trim();
+      final numParsed = leibnizNum1Parser.parse(numRaw);
+      if (numParsed is! Success<String>) return null;
+      targetRaw = numParsed.value;
     } else {
-      final numMatch = _leibnizNumNPattern.firstMatch(num);
-      if (numMatch == null) return null;
-      if (int.parse(numMatch.group(1)!) != order) return null;
-      targetRaw = numMatch.group(2)!.trim();
+      final numParsed = leibnizNumNParser.parse(numRaw);
+      if (numParsed is! Success<({int order, String target})>) return null;
+      if (numParsed.value.order != order) return null;
+      targetRaw = numParsed.value.target;
     }
     if (targetRaw.isEmpty) return null;
-    final target = _normalizeLatex(targetRaw);
+    final target = normalize(targetRaw);
+    if (target == null) return null;
     return order == 1
         ? 'derivative($target, $varName)'
         : 'derivative($target, $varName, $order)';
   }
 
-  static Expr? _parseLatexPrefixOp(String opName, String rest) {
-    final bodyText = rest.trim();
-    if (bodyText.isEmpty) return null;
-    if (!_isAsciiLetter(bodyText.codeUnitAt(0)) && bodyText[0] != r'\') {
-      return null;
-    }
-    final body = parseMathSnippet(bodyText);
-    if (body is Variable || body is Call) {
-      return Mul.raw([Variable(opName), body!]);
-    }
-    return null;
+  static Parser<void> _dSymbol() =>
+      [string(r'\mathrm{d}'), char('d')].toChoiceParser();
+
+  static Parser<int> _orderExponent() {
+    final positiveOrder = seq2(
+      pattern('1-9'),
+      digit().starString(),
+    ).flatten(message: 'positive order expected').map(int.parse);
+    return seq2(
+      char('^'),
+      [
+        positiveOrder.skip(before: char('{'), after: char('}')),
+        positiveOrder,
+      ].toChoiceParser(),
+    ).map2((_, order) => order);
   }
 
-  static bool _isAsciiLetter(int cu) =>
-      (cu >= 65 && cu <= 90) || (cu >= 97 && cu <= 122);
+  static Parser<String> _leibnizTargetTail() => seq2(
+    pattern(r'a-zA-Z\('),
+    any().starString(),
+  ).flatten(message: 'derivative target expected');
 
-  static bool _isAsciiAlphaNum(int cu) =>
-      _isAsciiLetter(cu) || (cu >= 48 && cu <= 57);
-
-  static final RegExp _latexTextWrapperPattern = RegExp(
-    r'\\(?:text|mathrm)\{([^}]*)\}',
-  );
-  static final RegExp _leadingCaseKeywordPattern = RegExp(
-    r'^(?:if|for)\s+',
-    caseSensitive: false,
-  );
-  static final RegExp _identPattern = RegExp(r'^[a-zA-Z_]\w*$');
-  static final RegExp _latexDiffPattern = RegExp(
-    r'(?:\\[,;!]|\\quad|\s)*(?:\\mathrm\{d\}|d)\s*([a-zA-Z])\s*$',
-  );
-  static final RegExp _latexArrowPattern = RegExp(r'\\rightarrow|\\to|->');
-  static final RegExp _trailingPlusSupPattern = RegExp(r'\^\{\+\}$|\^\+$');
-  static final RegExp _trailingMinusSupPattern = RegExp(r'\^\{-\}$|\^-$');
-  static final RegExp _leibnizDenPattern = RegExp(
-    r'^d\s*([a-zA-Z])(?:\^\{?([1-9]\d*)\}?)?$',
-  );
-  static final RegExp _leibnizNum1Pattern = RegExp(
-    r'^d(?:\s+([a-zA-Z\\(].*)|([a-zA-Z](?:\([^)]*\))?))$',
-  );
-  static final RegExp _leibnizNumNPattern = RegExp(
-    r'^d\^\{?([1-9]\d*)\}?\s*([a-zA-Z\\(].*)$',
-  );
+  static const Set<String> _nonNormalizableCommands = {
+    'begin',
+    'end',
+    'sum',
+    'prod',
+    'int',
+    'lim',
+  };
 }
