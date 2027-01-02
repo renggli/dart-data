@@ -128,7 +128,7 @@ if(
     plotView,
     'heatmap', plot(scalarField(f, [x, y]), x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, title: '2D Heatmap z = f(x, y)', height: 430),
     'gradient', plot(vectorField([derivative(f, x), derivative(f, y)], [x, y]), x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, title: 'Gradient Field ∇f(x, y)', height: 430),
-    plot3D(f, x, y, x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, title: '3D Surface z = f(x, y)', height: 430)
+    plot3D(f, x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, title: '3D Surface z = f(x, y)', height: 430)
   ),
   if(
     freeVariables(f) == ['x', 'y', 'z'],
@@ -160,7 +160,6 @@ if(
               try(scatter(extrema(f, x, range: min(xmin, xmax - 0.5)..xmax, kind: 'min'), label: 'Local Min', color: '#10b981'), ''),
               try(scatter(extrema(f, x, range: min(xmin, xmax - 0.5)..xmax, kind: 'max'), label: 'Local Max', color: '#ef4444'), '')
             ],
-            x,
             x: min(xmin, xmax - 0.5)..xmax,
             title: 'Real Graph (Click Legend to Toggle Derivatives & Integral)',
             height: 430

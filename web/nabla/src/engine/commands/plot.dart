@@ -19,10 +19,7 @@ final List<Command> plotCommands = [
     name: 'plot',
     category: CommandCategory.plot,
     signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('target', type: ParamType.any),
-        ParamSpec.optional('variable', type: ParamType.symbol),
-      ],
+      positional: [ParamSpec.positional('target', type: ParamType.any)],
       named: [
         ParamSpec.named('x', type: ParamType.range),
         ParamSpec.named('y', type: ParamType.range),
@@ -39,8 +36,8 @@ final List<Command> plotCommands = [
     ),
     doc: 'Builds a 2D interactive plot from expressions, distributions, or composable 2D plot layers.',
     examples: [
-      'plot(sin(x), x, x: -pi..pi)',
-      "plot([curve(sin(x), label: 'sin'), vertical(pi/2, label: 'π/2')], x, x: 0..pi)",
+      'plot(sin(x), x: -pi..pi)',
+      "plot([curve(sin(x), x, label: 'sin'), vertical(pi/2, label: 'π/2')], x: 0..pi)",
       'plot(NormalDistribution(0, 1))',
     ],
     chipLabel: 'Plot',
@@ -48,28 +45,18 @@ final List<Command> plotCommands = [
         (v is ExprValue && v.expr.freeVariables.length <= 1) ||
         v is DistributionValue ||
         (v is PlotLayerValue && !v.is3d),
-    buildChipCall: (input, v) {
-      if (v is DistributionValue || v is PlotLayerValue) return 'plot($input)';
-      final vName = inferVariable((v as ExprValue).expr);
-      return 'plot($input, $vName)';
-    },
+    buildChipCall: (input, _) => 'plot($input)',
     run: (args, _) => _buildScene2DCommand(args),
   ),
   Command(
     name: 'plot3D',
     category: CommandCategory.plot,
     signature: const FunctionSignature(
-      positional: [
-        ParamSpec.positional('target', type: ParamType.any),
-        ParamSpec.optional('xVariable', type: ParamType.symbol),
-        ParamSpec.optional('yVariable', type: ParamType.symbol),
-        ParamSpec.optional('zVariable', type: ParamType.symbol),
-      ],
+      positional: [ParamSpec.positional('target', type: ParamType.any)],
       named: [
         ParamSpec.named('x', type: ParamType.range),
         ParamSpec.named('y', type: ParamType.range),
         ParamSpec.named('z', type: ParamType.range),
-        ParamSpec.named('grid', type: ParamType.integer, defaultValue: 48),
         _titleParam,
         ParamSpec.named('xLabel', type: ParamType.string),
         ParamSpec.named('yLabel', type: ParamType.string),
@@ -80,7 +67,7 @@ final List<Command> plotCommands = [
     ),
     doc: 'Builds a 3D interactive WebGL2 plot from 2-variable expressions, multivariate distributions, or composable 3D plot layers.',
     examples: [
-      'plot3D(sin(x) * cos(y), x, y, x: -pi..pi, y: -pi..pi)',
+      'plot3D(sin(x) * cos(y), x: -pi..pi, y: -pi..pi)',
       'plot3D([surface(x^2 + y^2, [x, y]), plane(z = 2, opacity: 0.35)], x: -2..2, y: -2..2)',
     ],
     chipLabel: 'Plot 3D',
@@ -106,6 +93,7 @@ final List<Command> plotCommands = [
         ParamSpec.optional('variable', type: ParamType.symbol),
       ],
       named: [
+        ParamSpec.named('x', type: ParamType.range),
         _labelParam,
         _colorStrParam,
         ParamSpec.named(
@@ -135,10 +123,11 @@ final List<Command> plotCommands = [
     ),
     doc: 'Creates a 2D explicit curve y = f(x) or univariate probability distribution layer for plot(...).',
     examples: [
-      "plot([curve(sin(x), label: 'sin', fill: true), curve(cos(x), label: 'cos', dashed: true)], x, x: -pi..pi)",
+      "plot([curve(sin(x), x, label: 'sin', fill: true), curve(cos(x), x, label: 'cos', dashed: true)], x: -pi..pi)",
     ],
     run: (args, _) {
       final raw = args.raw('target')! as NablaValue;
+      final xr = args.numericRangeOrNull('x');
       final label = args.stringOrNull('label');
       final color = args.stringOrNull('color');
       final explicitMode = args.stringOrNull('mode');
@@ -153,10 +142,14 @@ final List<Command> plotCommands = [
       final visible = args.boolean('visible');
 
       if (raw is ExprValue) {
+        final v = args.symbolOrNull('variable') ?? inferVariable(raw.expr);
+        _validateExprs([raw.expr], {v}, complexOk: true);
         return PlotLayerValue(
           CurvePlotLayer(
             expr: raw.expr,
-            variable: args.symbolOrNull('variable'),
+            variable: v,
+            minX: xr?.start,
+            maxX: xr?.end,
             label: label ?? raw.expr.toString(),
             color: color,
             mode: explicitMode ?? 'continuous',
@@ -181,6 +174,8 @@ final List<Command> plotCommands = [
           CurvePlotLayer(
             distribution: raw,
             distributionCurve: curve,
+            minX: xr?.start,
+            maxX: xr?.end,
             label: label ?? '${raw.displayName} ($curve)',
             color: color,
             mode: explicitMode ?? 'auto',
@@ -229,7 +224,7 @@ final List<Command> plotCommands = [
           'parametric() expects exactly 2 expressions [x(t), y(t)] (got ${exprs.length})',
         );
       }
-      final tVar = args.symbolOrNull('variable') ?? inferVariable(exprs.first);
+      final tVar = args.symbolOrNull('variable') ?? _infer1DVariable(exprs);
       final r = args.numericRange('range');
       _validateExprs(exprs, {tVar});
       return PlotLayerValue(
@@ -309,7 +304,7 @@ final List<Command> plotCommands = [
     doc: 'Creates a 2D scatter/marker layer supporting (x, y) vectors, [[x, y], ...], matrices, extrema(...) triples, 1D roots, and per-point color/size/opacity as values, lists, or functions.',
     examples: [
       'plot(scatter([1, 2, 3, 4], [1, 4, 9, 16]))',
-      "plot([x^2 - 1, scatter([[-1, 0], [1, 0]], label: 'Roots', color: '#ef4444')], x, x: -3..3)",
+      "plot([x^2 - 1, scatter([[-1, 0], [1, 0]], label: 'Roots', color: '#ef4444')], x: -3..3)",
     ],
     run: (args, ctx) => _buildScatterLayer(args, ctx, is3d: false),
   ),
@@ -511,7 +506,7 @@ final List<Command> plotCommands = [
     ),
     doc: 'Creates a vertical reference line x = v or shaded band x in a..b for plot(...).',
     examples: [
-      "plot([sin(x), vertical(pi/2, label: 'π/2')], x, x: 0..pi)",
+      "plot([sin(x), vertical(pi/2, label: 'π/2')], x: 0..pi)",
       "plot([NormalDistribution(0, 1), vertical(-1..1, label: '±1σ')], x: -4..4)",
     ],
     run: (args, _) => _buildRefLayer(args, isVertical: true),
@@ -525,7 +520,7 @@ final List<Command> plotCommands = [
       named: _refNamedParams,
     ),
     doc: 'Creates a horizontal reference line y = v or shaded band y in a..b for plot(...).',
-    examples: ["plot([exp(-x), horizontal(0.5, label: 'half')], x, x: 0..4)"],
+    examples: ["plot([exp(-x), horizontal(0.5, label: 'half')], x: 0..4)"],
     run: (args, _) => _buildRefLayer(args, isVertical: false),
   ),
   Command(
@@ -701,16 +696,14 @@ final List<Command> plotCommands = [
         );
       }
       if (raw is ExprValue) {
-        final vars = args.has('variables')
+        final explicitVars = args.has('variables')
             ? args.symbolList('variables')
             : null;
-        final free = raw.expr.freeVariables.toList()..sort();
-        final xVar = (vars != null && vars.isNotEmpty)
-            ? vars[0]
-            : (free.isNotEmpty ? free[0] : 'x');
-        final yVar = (vars != null && vars.length > 1)
-            ? vars[1]
-            : free.firstWhere((v) => v != xVar, orElse: () => 'y');
+        final (xVar, yVar) = _resolve2DVariables(
+          raw.expr,
+          explicitVars,
+          commandName: 'surface',
+        );
         _validateExprs([raw.expr], {xVar, yVar});
         return PlotLayerValue(
           SurfacePlotLayer(
@@ -760,7 +753,7 @@ final List<Command> plotCommands = [
     ),
     doc: 'Creates a 3D parametric curve (1 parameter) or surface (2 parameters) layer for plot3D(...).',
     examples: [
-      'plot3D(parametric3D([cos(t), sin(t), t/4], [t], range: 0..4*pi))',
+      'plot3D(parametric3D([cos(t), sin(t), t/4], t, range: 0..4*pi))',
     ],
     run: (args, _) {
       final exprs = args.exprList('expressions');
@@ -775,13 +768,17 @@ final List<Command> plotCommands = [
       final inferred = <String>{
         for (final e in exprs) ...e.freeVariables,
       }.toList()..sort();
-      final vars = rawVars != null && rawVars.isNotEmpty
-          ? rawVars
-          : (inferred.isNotEmpty ? inferred.take(2).toList() : const ['t']);
-      if (vars.length > 2) {
-        throw const ArgumentBindingException(
-          'parametric3D() accepts 1 parameter (curve) or 2 parameters (surface)',
-        );
+      final List<String> vars;
+      if (rawVars != null) {
+        if (rawVars.isEmpty || rawVars.length > 2) {
+          throw const ArgumentBindingException(
+            'parametric3D() accepts 1 parameter (curve) or 2 parameters (surface)',
+          );
+        }
+        _checkUniqueVars(rawVars, commandName: 'parametric3D');
+        vars = rawVars;
+      } else {
+        vars = inferred.isNotEmpty ? inferred.take(2).toList() : const ['t'];
       }
       final isSurface = vars.length == 2;
       if (!isSurface &&
@@ -861,11 +858,12 @@ final List<Command> plotCommands = [
       final rawVars = args.has('variables')
           ? args.symbolList('variables')
           : null;
-      final vars = rawVars != null && rawVars.length >= 2
-          ? [rawVars[0], rawVars[1]]
-          : spherical
-          ? const ['theta', 'phi']
-          : const ['theta', 'z'];
+      final vars = _resolveExplicitVars(
+        rawVars,
+        expected: 2,
+        defaults: spherical ? const ['theta', 'phi'] : const ['theta', 'z'],
+        commandName: 'polar3D',
+      );
       _validateExprs([rExpr], vars.toSet());
       final ranges = _parseRangeOrList(
         args.raw('range'),
@@ -1201,7 +1199,6 @@ PlotValue _buildScene2DCommand(BoundArgs args) {
   final rawTarget = args.raw('target')! as NablaValue;
   final explicitX = args.numericRangeOrNull('x');
   final explicitY = args.numericRangeOrNull('y');
-  final explicitVar = args.symbolOrNull('variable');
   final List<NablaValue> items;
   if (rawTarget is ListValue) {
     items = rawTarget.elements;
@@ -1256,13 +1253,13 @@ PlotValue _buildScene2DCommand(BoundArgs args) {
   }
 
   final layers = <PlotLayer>[];
-  var inferredVar = explicitVar;
+  String? inferredVar;
   for (final item in items) {
     if (item is StringValue && item.value.isEmpty) continue;
     if (item is PlotLayerValue) {
       if (item.is3d) {
         throw ArgumentBindingException(
-          '${item.layer.layerKind}() is a 3D layer; use plot3D(...) instead of plot(...)',
+          '${item.layer.commandName}() is a 3D layer; use plot3D(...) instead of plot(...)',
         );
       }
       if (inferredVar == null && item.layer is CurvePlotLayer) {
@@ -1275,10 +1272,17 @@ PlotValue _buildScene2DCommand(BoundArgs args) {
       }
       layers.add(item.layer);
     } else if (item is ExprValue) {
-      if (inferredVar == null && item.expr.freeVariables.isNotEmpty) {
-        inferredVar = inferVariable(item.expr);
-      }
-      layers.add(CurvePlotLayer(expr: item.expr, label: item.expr.toString()));
+      final exprVar = item.expr.freeVariables.isNotEmpty
+          ? inferVariable(item.expr)
+          : null;
+      inferredVar ??= exprVar;
+      layers.add(
+        CurvePlotLayer(
+          expr: item.expr,
+          variable: exprVar,
+          label: item.expr.toString(),
+        ),
+      );
     } else if (item is DistributionValue) {
       if (item.family == DistributionFamily.multivariate) {
         layers.add(
@@ -1339,13 +1343,17 @@ PlotValue _buildScene2DCommand(BoundArgs args) {
       hasOnlyFieldLike = false;
     }
     switch (l) {
-      case CurvePlotLayer() when l.distribution != null:
-        final s = sampleDistributionCurve(
-          l.distribution!,
-          curve: l.distributionCurve,
-          explicitRange: explicitX,
-        );
-        growX(s.minX, s.maxX);
+      case CurvePlotLayer():
+        if (l.minX != null && l.maxX != null) {
+          growX(l.minX!, l.maxX!);
+        } else if (l.distribution != null) {
+          final s = sampleDistributionCurve(
+            l.distribution!,
+            curve: l.distributionCurve,
+            explicitRange: explicitX,
+          );
+          growX(s.minX, s.maxX);
+        }
       case ScalarFieldPlotLayer():
         if (l.minX != null && l.maxX != null) {
           growX(l.minX!, l.maxX!);
@@ -1520,10 +1528,6 @@ PlotValue _buildScene3DCommand(BoundArgs args) {
   final explicitX = args.numericRangeOrNull('x');
   final explicitY = args.numericRangeOrNull('y');
   final explicitZ = args.numericRangeOrNull('z');
-  final defaultGrid = args.integer('grid').clamp(12, 128);
-  final explicitXVar = args.symbolOrNull('xVariable');
-  final explicitYVar = args.symbolOrNull('yVariable');
-  final explicitZVar = args.symbolOrNull('zVariable');
 
   final List<NablaValue> items;
   if (rawTarget is ListValue) {
@@ -1537,15 +1541,15 @@ PlotValue _buildScene3DCommand(BoundArgs args) {
     items = [rawTarget];
   }
   final layers = <PlotLayer>[];
-  var xVar = explicitXVar;
-  var yVar = explicitYVar;
+  String? xVar;
+  String? yVar;
 
   for (final item in items) {
     if (item is StringValue && item.value.isEmpty) continue;
     if (item is PlotLayerValue) {
       if (!item.is3d) {
         throw ArgumentBindingException(
-          '${item.layer.layerKind}() is a 2D layer; use plot(...) instead of plot3D(...)',
+          '${item.layer.commandName}() is a 2D layer; use plot(...) instead of plot3D(...)',
         );
       }
       if (item.layer case SurfacePlotLayer(
@@ -1557,15 +1561,11 @@ PlotValue _buildScene3DCommand(BoundArgs args) {
       }
       layers.add(item.layer);
     } else if (item is ExprValue) {
-      final free = item.expr.freeVariables.toList()..sort();
-      final xv =
-          xVar ??
-          (free.contains('x') ? 'x' : (free.isNotEmpty ? free[0] : 'x'));
-      final yv =
-          yVar ??
-          (free.contains('y') && xv != 'y'
-              ? 'y'
-              : free.firstWhere((f) => f != xv, orElse: () => 'y'));
+      final (xv, yv) = _resolve2DVariables(
+        item.expr,
+        null,
+        commandName: 'plot3D',
+      );
       xVar ??= xv;
       yVar ??= yv;
       _validateExprs([item.expr], {xv, yv});
@@ -1574,7 +1574,6 @@ PlotValue _buildScene3DCommand(BoundArgs args) {
           expr: item.expr,
           xVariable: xv,
           yVariable: yv,
-          grid: defaultGrid,
           label: item.expr.toString(),
         ),
       );
@@ -1585,11 +1584,7 @@ PlotValue _buildScene3DCommand(BoundArgs args) {
         );
       }
       layers.add(
-        SurfacePlotLayer(
-          distribution: item,
-          grid: defaultGrid,
-          label: item.toCanonicalText(),
-        ),
+        SurfacePlotLayer(distribution: item, label: item.toCanonicalText()),
       );
     } else {
       throw ArgumentBindingException(
@@ -1616,16 +1611,30 @@ PlotValue _buildScene3DCommand(BoundArgs args) {
       autoMinY == null ||
       autoMaxY == null) {
     for (final l in layers) {
-      if (l is SurfacePlotLayer && l.distribution != null) {
-        final f = buildMultivariateDistributionField(
-          l.distribution!,
-          xRange: explicitX,
-          yRange: explicitY,
-        );
-        autoMinX ??= f.minX;
-        autoMaxX ??= f.maxX;
-        autoMinY ??= f.minY;
-        autoMaxY ??= f.maxY;
+      if (l is SurfacePlotLayer) {
+        if (l.minX != null && l.maxX != null) {
+          autoMinX ??= l.minX;
+          autoMaxX ??= l.maxX;
+        }
+        if (l.minY != null && l.maxY != null) {
+          autoMinY ??= l.minY;
+          autoMaxY ??= l.maxY;
+        }
+        if (l.distribution != null &&
+            (autoMinX == null ||
+                autoMaxX == null ||
+                autoMinY == null ||
+                autoMaxY == null)) {
+          final f = buildMultivariateDistributionField(
+            l.distribution!,
+            xRange: explicitX,
+            yRange: explicitY,
+          );
+          autoMinX ??= f.minX;
+          autoMaxX ??= f.maxX;
+          autoMinY ??= f.minY;
+          autoMaxY ??= f.maxY;
+        }
       } else if (l is VectorFieldPlotLayer) {
         autoMinX ??= l.minX;
         autoMaxX ??= l.maxX;
@@ -1658,7 +1667,7 @@ PlotValue _buildScene3DCommand(BoundArgs args) {
     layers: layers,
     variable: xVar ?? 'x',
     yVariable: yVar ?? 'y',
-    zVariable: explicitZVar ?? 'z',
+    zVariable: 'z',
     minX: minX,
     maxX: maxX > minX ? maxX : minX + 1.0,
     minY: minY,
@@ -1883,9 +1892,12 @@ PlotLayerValue _buildVectorFieldLayer(BoundArgs args, {required bool is3d}) {
     );
   }
   final rawVars = args.has('variables') ? args.symbolList('variables') : null;
-  final vars = rawVars != null && rawVars.length >= expected
-      ? rawVars.take(expected).toList()
-      : (is3d ? const ['x', 'y', 'z'] : const ['x', 'y']);
+  final vars = _resolveExplicitVars(
+    rawVars,
+    expected: expected,
+    defaults: is3d ? const ['x', 'y', 'z'] : const ['x', 'y'],
+    commandName: cmdName,
+  );
   _validateExprs(exprs, vars.toSet());
 
   final xr = args.numericRangeOrNull('x');
@@ -1980,13 +1992,11 @@ PlotLayerValue _buildScalarFieldLayer(BoundArgs args) {
   }
   if (raw is ExprValue) {
     final rawVars = args.has('variables') ? args.symbolList('variables') : null;
-    final free = raw.expr.freeVariables.toList()..sort();
-    final xVar = rawVars != null && rawVars.isNotEmpty
-        ? rawVars[0]
-        : (free.isNotEmpty ? free[0] : 'x');
-    final yVar = rawVars != null && rawVars.length > 1
-        ? rawVars[1]
-        : free.firstWhere((f) => f != xVar, orElse: () => 'y');
+    final (xVar, yVar) = _resolve2DVariables(
+      raw.expr,
+      rawVars,
+      commandName: 'scalarField',
+    );
     _validateExprs([raw.expr], {xVar, yVar});
     return PlotLayerValue(
       ScalarFieldPlotLayer(
@@ -2044,6 +2054,11 @@ PlotLayerValue _buildOde2DLayer(BoundArgs args) {
   }
   final yVar = args.symbolOrNull('dependent') ?? 'y';
   final tVar = args.symbolOrNull('independent') ?? 't';
+  if (yVar == tVar) {
+    throw ArgumentBindingException(
+      "ode() dependent and independent variables must be distinct (got '$yVar')",
+    );
+  }
   final y0 = args.number('initialValue');
   final tRange = args.numericRange('range');
   final method = args.string('method');
@@ -2117,10 +2132,18 @@ PlotLayerValue _buildOde3DLayer(BoundArgs args) {
     );
   }
   final rawDep = args.has('dependent') ? args.symbolList('dependent') : null;
-  final depVars = rawDep != null && rawDep.length >= 3
-      ? [rawDep[0], rawDep[1], rawDep[2]]
-      : const ['x', 'y', 'z'];
+  final depVars = _resolveExplicitVars(
+    rawDep,
+    expected: 3,
+    defaults: const ['x', 'y', 'z'],
+    commandName: 'ode3D',
+  );
   final tVar = args.symbolOrNull('independent') ?? 't';
+  if (depVars.contains(tVar)) {
+    throw ArgumentBindingException(
+      "ode3D() independent variable '$tVar' must be distinct from dependent variables",
+    );
+  }
   final allVars = [tVar, depVars[0], depVars[1], depVars[2]];
   _validateExprs(exprs, allVars.toSet());
 
@@ -2252,9 +2275,15 @@ PlotLayerValue _buildRefLayer(BoundArgs args, {required bool isVertical}) {
 PlotLayerValue _buildPlaneLayer(BoundArgs args) {
   final raw = args.raw('equationOrNormal')! as NablaValue;
   final rawVars = args.has('variables') ? args.symbolList('variables') : null;
-  final xVar = rawVars != null && rawVars.isNotEmpty ? rawVars[0] : 'x';
-  final yVar = rawVars != null && rawVars.length > 1 ? rawVars[1] : 'y';
-  final zVar = rawVars != null && rawVars.length > 2 ? rawVars[2] : 'z';
+  final vars = _resolveExplicitVars(
+    rawVars,
+    expected: 3,
+    defaults: const ['x', 'y', 'z'],
+    commandName: 'plane',
+  );
+  final xVar = vars[0];
+  final yVar = vars[1];
+  final zVar = vars[2];
 
   var a = 0.0;
   var b = 0.0;
@@ -2702,6 +2731,69 @@ List<double> _evalFunctionPerPoint(
           ) ??
           double.nan,
   ];
+}
+
+String _infer1DVariable(List<Expr> exprs) {
+  final free = <String>{for (final e in exprs) ...e.freeVariables};
+  if (free.isEmpty) return 't';
+  for (final preferred in const ['t', 'theta', 'x', 'z']) {
+    if (free.contains(preferred)) return preferred;
+  }
+  final sorted = free.toList()..sort();
+  return sorted.first;
+}
+
+void _checkUniqueVars(List<String> vars, {required String commandName}) {
+  final seen = <String>{};
+  for (final v in vars) {
+    if (!seen.add(v)) {
+      throw ArgumentBindingException(
+        "$commandName() variables must be distinct (duplicate '$v')",
+      );
+    }
+  }
+}
+
+List<String> _resolveExplicitVars(
+  List<String>? explicit, {
+  required int expected,
+  required List<String> defaults,
+  required String commandName,
+}) {
+  if (explicit == null) return defaults;
+  if (explicit.length != expected) {
+    throw ArgumentBindingException(
+      '$commandName() expects exactly $expected variables (got ${explicit.length})',
+    );
+  }
+  _checkUniqueVars(explicit, commandName: commandName);
+  return explicit;
+}
+
+(String, String) _resolve2DVariables(
+  Expr expr,
+  List<String>? explicit, {
+  required String commandName,
+}) {
+  if (explicit != null) {
+    final vars = _resolveExplicitVars(
+      explicit,
+      expected: 2,
+      defaults: const ['x', 'y'],
+      commandName: commandName,
+    );
+    return (vars[0], vars[1]);
+  }
+  final free = expr.freeVariables;
+  if (free.isEmpty || free.every((v) => v == 'x' || v == 'y')) {
+    return ('x', 'y');
+  }
+  final sorted = free.toList()..sort();
+  final xVar = free.contains('x') ? 'x' : sorted.first;
+  final yVar = free.contains('y') && xVar != 'y'
+      ? 'y'
+      : sorted.firstWhere((v) => v != xVar, orElse: () => 'y');
+  return (xVar, yVar);
 }
 
 void _validateExprs(

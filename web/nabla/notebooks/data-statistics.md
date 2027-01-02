@@ -78,7 +78,6 @@ plot(
     scatter(xs, ys, label: 'Observed specimens'),
     curve(ols[0] + ols[1] * x, label: 'OLS fit', color: '#ef4444')
   ],
-  x,
   x: 2..6.5,
   title: 'OLS Regression: width ≈ b₀ + b₁·length',
   height: 380

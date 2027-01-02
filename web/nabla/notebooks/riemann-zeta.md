@@ -91,7 +91,6 @@ plot(
     curve(abs(zeta(sigma + i*t)), label: '|ζ(σ + it)|', color: '#f59e0b'),
     scatter([[14.1347, 0], [21.0220, 0], [25.0109, 0], [30.4249, 0]], label: 'Non-trivial zeros', color: '#ef4444')
   ],
-  t,
   x: 0..34,
   title: 'Re, Im & |ζ(σ + it)| Along Re(s) = σ',
   height: 400

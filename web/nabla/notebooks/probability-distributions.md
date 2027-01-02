@@ -139,5 +139,5 @@ mvn := MultivariateNormalDistribution([0, 0], [[1, rho], [rho, 1]])
 ```
 
 ```math
-plot3D(pdf(mvn, [x, y]), x, y, x: -3..3, y: -3..3, title: 'Bivariate Normal Density', height: 420)
+plot3D(pdf(mvn, [x, y]), x: -3..3, y: -3..3, title: 'Bivariate Normal Density', height: 420)
 ```

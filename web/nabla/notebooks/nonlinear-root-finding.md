@@ -22,7 +22,6 @@ plot(
     curve(x, label: 'y = x', dashed: true, color: '#94a3b8'),
     scatter([[dottie, dottie]], label: 'Dottie fixed point', color: '#ef4444')
   ],
-  x,
   x: -0.5..1.5,
   title: 'Fixed-Point Intersection cos(x) = x',
   height: 360
@@ -58,7 +57,6 @@ plot(
     vertical(Esol, label: 'Eccentric anomaly E', color: '#10b981'),
     scatter([[Esol, M]], label: 'Solution', color: '#ef4444')
   ],
-  E,
   x: 0..pi,
   y: 0..3.2,
   title: 'Solving Kepler’s Equation E − e·sin(E) = M',
@@ -96,7 +94,6 @@ plot(
     curve(2 / x, label: 'x·y = 2', color: '#10b981'),
     scatter([pt1, pt2], label: 'Intersections', color: '#ef4444')
   ],
-  x,
   x: 0.5..2.2,
   y: 0..3.2,
   title: 'Circle x² + y² = 5 Intersecting Hyperbola x·y = 2',

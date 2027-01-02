@@ -33,7 +33,6 @@ plot(
     curve(taylor(f, x, order: 3), label: 'T₂(x)', dashed: true, color: '#94a3b8'),
     curve(poly, label: 'Tₙ(x)', color: '#ef4444')
   ],
-  x,
   x: -3.2..3.2,
   y: -2..2,
   title: 'Maclaurin Approximations: f(x), T₂(x) & Tₙ(x)',
@@ -55,7 +54,6 @@ plot(
     curve(abs(cos(x) - taylor(cos(x), x, order: 3)), label: '|cos(x) − T₂(x)|', dashed: true, color: '#94a3b8'),
     curve(abs(cos(x) - taylor(cos(x), x, order: errDeg + 1)), label: '|cos(x) − Tₙ(x)|', color: '#3b82f6')
   ],
-  x,
   x: 0.3..2.5,
   yScale: 'log',
   yLabel: 'Absolute Error',
@@ -80,7 +78,6 @@ plot(
     vertical(-1, label: 'x = −1', color: '#94a3b8'),
     vertical(1, label: 'x = +1', color: '#94a3b8')
   ],
-  x,
   x: -1.4..1.4,
   y: -0.5..2,
   title: 'Radius of Convergence of 1 / (1 + x²) at |x| = 1',

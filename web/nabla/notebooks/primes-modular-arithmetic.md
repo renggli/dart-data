@@ -76,9 +76,9 @@ mod(2^10, 97)
 Although primes appear unpredictably at small scales, the **Prime Number Theorem** proves that the asymptotic count of primes below $x$ grows like $x / \ln(x)$, meaning the local density of primes near $x$ decays gently as $1 / \ln(x)$:
 
 ```math
-plot(1 / ln(x), x, x: 2..500, yLabel: 'Density', title: 'Asymptotic Prime Density 1 / ln(x)', height: 360)
+plot(1 / ln(x), x: 2..500, yLabel: 'Density', title: 'Asymptotic Prime Density 1 / ln(x)', height: 360)
 ```
 
 ```math
-plot(x / ln(x), x, x: 2..1000, yLabel: 'Count', title: 'Prime-Counting Approximation π(x) ≈ x / ln(x)', height: 360)
+plot(x / ln(x), x: 2..1000, yLabel: 'Count', title: 'Prime-Counting Approximation π(x) ≈ x / ln(x)', height: 360)
 ```

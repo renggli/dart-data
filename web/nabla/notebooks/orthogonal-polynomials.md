@@ -23,7 +23,6 @@ plot(
     curve(legendreP(n, x), label: 'Legendre Pₙ(x)', color: '#3b82f6'),
     curve(chebyshevT(n, x), label: 'Chebyshev Tₙ(x)', dashed: true, color: '#ef4444')
   ],
-  x,
   x: -1..1,
   y: -1.15..1.15,
   title: 'Legendre Pₙ(x) vs. Chebyshev Tₙ(x) on [-1, 1]',

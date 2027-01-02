@@ -514,8 +514,11 @@ sealed class PlotLayer {
   /// Whether this layer starts visible in the legend.
   final bool visible;
 
-  /// Short layer kind tag used for serialization and display.
+  /// Short layer kind tag used for serialization.
   String get layerKind;
+
+  /// Canonical Nabla command name that constructs this layer.
+  String get commandName => is3d ? '${layerKind}3D' : layerKind;
 }
 
 /// 2D explicit curve `y = f(x)` or univariate probability distribution layer.
@@ -525,6 +528,8 @@ final class CurvePlotLayer extends PlotLayer {
     this.variable,
     this.distribution,
     this.distributionCurve = 'pdf',
+    this.minX,
+    this.maxX,
     this.mode = 'continuous',
     this.dashed = false,
     this.fill = false,
@@ -543,6 +548,8 @@ final class CurvePlotLayer extends PlotLayer {
   final String? variable;
   final DistributionValue? distribution;
   final String distributionCurve;
+  final double? minX;
+  final double? maxX;
   final String mode;
   final bool dashed;
   final bool fill;
@@ -566,6 +573,8 @@ final class CurvePlotLayer extends PlotLayer {
           variable == other.variable &&
           distribution == other.distribution &&
           distributionCurve == other.distributionCurve &&
+          minX == other.minX &&
+          maxX == other.maxX &&
           mode == other.mode &&
           dashed == other.dashed &&
           fill == other.fill &&
@@ -586,6 +595,8 @@ final class CurvePlotLayer extends PlotLayer {
     variable,
     distribution,
     distributionCurve,
+    minX,
+    maxX,
     mode,
     dashed,
     fill,
@@ -638,6 +649,9 @@ final class SurfacePlotLayer extends PlotLayer {
 
   @override
   String get layerKind => 'surface';
+
+  @override
+  String get commandName => 'surface';
 
   @override
   bool operator ==(Object other) =>
@@ -1004,7 +1018,6 @@ final class HistogramPlotLayer extends PlotLayer {
     this.colormap = 'viridis',
     this.stroke,
     this.yAxis = 'left',
-    this.isIntegerX = false,
     super.label,
     super.color,
     super.opacity = 0.75,
@@ -1020,7 +1033,6 @@ final class HistogramPlotLayer extends PlotLayer {
   final String colormap;
   final String? stroke;
   final String yAxis;
-  final bool isIntegerX;
 
   @override
   String get layerKind => 'histogram';
@@ -1035,7 +1047,6 @@ final class HistogramPlotLayer extends PlotLayer {
           colormap == other.colormap &&
           stroke == other.stroke &&
           yAxis == other.yAxis &&
-          isIntegerX == other.isIntegerX &&
           label == other.label &&
           color == other.color &&
           opacity == other.opacity &&
@@ -1052,7 +1063,6 @@ final class HistogramPlotLayer extends PlotLayer {
     colormap,
     stroke,
     yAxis,
-    isIntegerX,
     label,
     color,
     opacity,
@@ -1418,6 +1428,9 @@ final class ReferencePlotLayer extends PlotLayer {
   String get layerKind => 'reference';
 
   @override
+  String get commandName => isVertical ? 'vertical' : 'horizontal';
+
+  @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is ReferencePlotLayer &&
@@ -1625,6 +1638,9 @@ final class PlanePlotLayer extends PlotLayer {
   String get layerKind => 'plane';
 
   @override
+  String get commandName => 'plane';
+
+  @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is PlanePlotLayer &&
@@ -1682,6 +1698,9 @@ final class BoxPlotLayer extends PlotLayer {
 
   @override
   String get layerKind => 'box';
+
+  @override
+  String get commandName => 'box';
 
   @override
   bool operator ==(Object other) =>
@@ -1745,6 +1764,9 @@ final class SpherePlotLayer extends PlotLayer {
   String get layerKind => 'sphere';
 
   @override
+  String get commandName => 'sphere';
+
+  @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is SpherePlotLayer &&
@@ -1792,8 +1814,8 @@ final class PlotLayerValue extends NablaValue {
 
   @override
   String toCanonicalText() {
-    final desc = layer.label ?? layer.layerKind;
-    return '${layer.layerKind}($desc)';
+    final desc = layer.label ?? layer.commandName;
+    return '${layer.commandName}($desc)';
   }
 
   @override

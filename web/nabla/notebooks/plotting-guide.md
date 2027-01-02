@@ -25,7 +25,7 @@ showGrid := toggle(true, label: 'Grid')
 ```
 
 ```math
-plot([sin(freq * x), cos(freq * x), sin(freq * x) * exp(-0.3 * abs(x))], x, x: -2*pi..2*pi, y: -1.3..1.3, grid: showGrid, title: 'Multi-Curve Overlay with Explicit Bounds', height: 380)
+plot([sin(freq * x), cos(freq * x), sin(freq * x) * exp(-0.3 * abs(x))], x: -2*pi..2*pi, y: -1.3..1.3, grid: showGrid, title: 'Multi-Curve Overlay with Explicit Bounds', height: 380)
 ```
 
 For exponentially decaying or rapidly spanning quantities, switch either axis to a logarithmic scale with `xScale: 'log'` or `yScale: 'log'`:
@@ -33,10 +33,9 @@ For exponentially decaying or rapidly spanning quantities, switch either axis to
 ```math
 plot(
   [
-    curve(exp(-x), label: 'e⁻ˣ', color: '#3b82f6'),
-    curve(exp(-2 * x), label: 'e⁻²ˣ', color: '#ef4444')
+    curve(exp(-x), x, label: 'e⁻ˣ', color: '#3b82f6'),
+    curve(exp(-2 * x), x, label: 'e⁻²ˣ', color: '#ef4444')
   ],
-  x,
   x: 0..6,
   yScale: 'log',
   yLabel: 'Value',
@@ -170,7 +169,7 @@ plot3D(
   [
     surface(x^2 + y^2, [x, y], colormap: 'viridis'),
     plane(z = 2, opacity: 0.35, color: '#3b82f6', label: 'z = 2'),
-    parametric3D([sqrt(2) * cos(t), sqrt(2) * sin(t), 2], [t], range: 0..2*pi, color: '#f97316', label: 'Intersection'),
+    parametric3D([sqrt(2) * cos(t), sqrt(2) * sin(t), 2], t, range: 0..2*pi, color: '#f97316', label: 'Intersection'),
     scatter3D([[0, 0, 0]], size: 6, color: '#ef4444', labels: ['Min'], label: 'Minimum')
   ],
   x: -2..2,

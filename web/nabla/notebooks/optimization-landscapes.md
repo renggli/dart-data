@@ -27,7 +27,6 @@ plot(
     curve(f(x), label: 'f(x) = x⁴ − 4x² + c·x', color: '#3b82f6'),
     scatter([minLeft, minRight], label: 'Local minima', color: '#ef4444')
   ],
-  x,
   x: -2.5..2.5,
   y: -7..4,
   title: 'Asymmetric Double-Well Potential',
@@ -80,7 +79,7 @@ plot(scalarField(ln(1 + rosenbrock(x, y)), [x, y]), x: -2..2, y: -1..3, title: '
 ```
 
 ```math
-plot3D(ln(1 + rosenbrock(x, y)), x, y, x: -1.8..1.8, y: -0.5..2.5, title: 'Rosenbrock 3D Banana Landscape ln(1 + R(x, y))', height: 420)
+plot3D(ln(1 + rosenbrock(x, y)), x: -1.8..1.8, y: -0.5..2.5, title: 'Rosenbrock 3D Banana Landscape ln(1 + R(x, y))', height: 420)
 ```
 
 Verify symbolically that `(1, 1)` is a stationary point with strictly positive-definite Hessian for every $b > 0$:

@@ -210,7 +210,7 @@
         },
         {
           "type": "math",
-          "source": "plot([pdf(d, x), cdf(d, x)], x, x: -4..4, y: 0..1.1)"
+          "source": "plot([pdf(d, x), cdf(d, x)], x: -4..4, y: 0..1.1)"
         }
       ]
     },

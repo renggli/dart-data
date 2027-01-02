@@ -29,7 +29,6 @@ plot(
     curve(sqrt(2 / (pi * x)), label: '+√(2/πx)', dashed: true, color: '#94a3b8'),
     curve(-sqrt(2 / (pi * x)), label: '−√(2/πx)', dashed: true, color: '#94a3b8')
   ],
-  x,
   x: 0.25..18,
   y: -1.1..1.1,
   title: 'Bessel Function Jν(x) vs. J₀(x) and Asymptotic Envelope',
@@ -50,7 +49,6 @@ plot(
     curve(besselJ(1, x), label: 'J₁(x)', color: '#10b981'),
     curve(besselJ(2, x), label: 'J₂(x)', color: '#f59e0b')
   ],
-  x,
   x: 0..16,
   title: 'Interlacing Cylindrical Harmonics J₀, J₁, J₂',
   height: 380
@@ -84,7 +82,7 @@ kMode := select([2.4048, 5.5201, 8.6537, 11.7915], labels: ['j₀,₁ (2.405)', 
 ```
 
 ```math
-plot3D(besselJ(0, kMode * sqrt(x^2 + y^2)), x, y, x: -1..1, y: -1..1, title: 'Axisymmetric Circular Membrane Standing Wave', height: 420)
+plot3D(besselJ(0, kMode * sqrt(x^2 + y^2)), x: -1..1, y: -1..1, title: 'Axisymmetric Circular Membrane Standing Wave', height: 420)
 ```
 
 ```math

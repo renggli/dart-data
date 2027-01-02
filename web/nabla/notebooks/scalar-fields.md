@@ -16,7 +16,7 @@ V(x, y) := (x^2 - y^2) * exp(-(x^2 + y^2) / 4)
 ```
 
 ```math
-plot3D(V(x, y), x, y, x: -3.5..3.5, y: -3.5..3.5, title: '3D Gaussian Saddle Surface V(x, y)', height: 420)
+plot3D(V(x, y), x: -3.5..3.5, y: -3.5..3.5, title: '3D Gaussian Saddle Surface V(x, y)', height: 420)
 ```
 
 ```math
@@ -34,7 +34,7 @@ y0 := slider(-3..3, initial: 0, step: 0.2, label: 'Slice coordinate y₀')
 ```
 
 ```math
-plot(V(x, y0), x, x: -4..4, y: -1.6..1.6, title: 'Cross-Section V(x, y₀) Along y = y₀', height: 360)
+plot(V(x, y0), x: -4..4, y: -1.6..1.6, title: 'Cross-Section V(x, y₀) Along y = y₀', height: 360)
 ```
 
 ## Gradient Vector Field & Steepest Ascent

@@ -25,7 +25,6 @@ plot(
     curve(a * sin(w * x + b), label: 'a·sin(ωx + b)', color: '#3b82f6'),
     curve(a * cos(w * x + b), label: 'a·cos(ωx + b)', dashed: true, color: '#10b981')
   ],
-  x,
   x: -pi..pi,
   y: -2.2..2.2,
   title: 'Harmonic Wave & 90° Quadrature Partner',
@@ -55,7 +54,6 @@ plot(
     curve(2 * cos((f2 - f1) * x / 2), label: '+Envelope', dashed: true, color: '#94a3b8'),
     curve(-2 * cos((f2 - f1) * x / 2), label: '−Envelope', dashed: true, color: '#94a3b8')
   ],
-  x,
   x: 0..4*pi,
   y: -2.2..2.2,
   title: 'Acoustic Beat Modulation & Envelope',
@@ -102,5 +100,5 @@ n := slider(1..5, initial: 3, step: 1, label: 'y-mode n')
 ```
 
 ```math
-plot3D(sin(m * x) * sin(n * y), x, y, x: 0..pi, y: 0..pi, title: '2D Clamped Rectangular Membrane Mode (m, n)', height: 420)
+plot3D(sin(m * x) * sin(n * y), x: 0..pi, y: 0..pi, title: '2D Clamped Rectangular Membrane Mode (m, n)', height: 420)
 ```

@@ -201,7 +201,7 @@ if(
   isMulti,
   if(
     plotView == 'surface',
-    plot3D(d, grid: 28, title: '3D Joint Density Surface', height: 410),
+    plot3D(surface(d, grid: 28), title: '3D Joint Density Surface', height: 410),
     plot(scalarField(d, grid: 28), title: '2D Density Heatmap / Simplex Projection', height: 410)
   ),
   match(
@@ -376,7 +376,7 @@ if(
   try(
     if(
       plotView == 'surface',
-      plot3D(fitted, grid: 28, title: 'Fitted 3D Joint Density Surface', height: 390),
+      plot3D(surface(fitted, grid: 28), title: 'Fitted 3D Joint Density Surface', height: 390),
       plot(scalarField(fitted, grid: 28), title: 'Fitted 2D Density Heatmap / Simplex Projection', height: 390)
     ),
     'Fitted distribution could not be plotted for this sample.'

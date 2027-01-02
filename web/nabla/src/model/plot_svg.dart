@@ -697,12 +697,15 @@ Scene2D buildPlotScene2D(
             : YAxisSide.left;
         if (yAxisSide == YAxisSide.right) hasY2 = true;
         final fillColor = layer.fillColor ?? color;
+        final curveXMin = layer.minX ?? plot.minX;
+        final curveXMax = layer.maxX ?? plot.maxX;
+        final hasOwnDomain = layer.minX != null && layer.maxX != null;
         if (layer.distribution != null) {
           final dist = layer.distribution!;
           final sampled = sampleDistributionCurve(
             dist,
             curve: layer.distributionCurve,
-            explicitRange: (start: plot.minX, end: plot.maxX),
+            explicitRange: (start: curveXMin, end: curveXMax),
           );
           if (sampled.isDiscrete) {
             anyHistogram = true;
@@ -749,8 +752,9 @@ Scene2D buildPlotScene2D(
             expr: layer.expr!,
             variable: vName,
             label: layer.label ?? layer.expr.toString(),
-            xMin: plot.minX,
-            xMax: plot.maxX,
+            xMin: curveXMin,
+            xMax: curveXMax,
+            clampDomain: hasOwnDomain,
             primaryColor: color,
             imagColor: imagColor,
             visible: layer.visible,
@@ -1047,6 +1051,7 @@ List<Function2DDataset> _sampleExpressionDatasets({
   required String label,
   required double xMin,
   required double xMax,
+  bool clampDomain = false,
   required String primaryColor,
   required String imagColor,
   bool visible = true,
@@ -1105,11 +1110,13 @@ List<Function2DDataset> _sampleExpressionDatasets({
       }
     }
     final cFn = complexFn;
+    double Function(double) wrapDomain(double Function(double) f) =>
+        clampDomain ? (x) => (x < xMin || x > xMax) ? double.nan : f(x) : f;
     return [
       sampleFunction2D(
         id: '${idPrefix}_re',
         label: 'Re($label)',
-        fn: (x) => cFn(Complex(x, 0)).a.toDouble(),
+        fn: wrapDomain((x) => cFn(Complex(x, 0)).a.toDouble()),
         xMin: xMin,
         xMax: xMax,
         color: primaryColor,
@@ -1123,7 +1130,7 @@ List<Function2DDataset> _sampleExpressionDatasets({
       sampleFunction2D(
         id: '${idPrefix}_im',
         label: 'Im($label)',
-        fn: (x) => cFn(Complex(x, 0)).b.toDouble(),
+        fn: wrapDomain((x) => cFn(Complex(x, 0)).b.toDouble()),
         xMin: xMin,
         xMax: xMax,
         color: imagColor,
@@ -1136,11 +1143,15 @@ List<Function2DDataset> _sampleExpressionDatasets({
     ];
   }
 
+  final rawReal = realFn!;
+  final boundedReal = clampDomain
+      ? (double x) => (x < xMin || x > xMax) ? double.nan : rawReal(x)
+      : rawReal;
   return [
     sampleFunction2D(
       id: idPrefix,
       label: label,
-      fn: realFn!,
+      fn: boundedReal,
       xMin: xMin,
       xMax: xMax,
       color: primaryColor,

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:checks/checks.dart';
 import 'package:data/linear.dart';
 import 'package:data/stats.dart' as stats;
@@ -133,7 +135,7 @@ void main() {
       check((r as RangeValue).toCanonicalText()).equals('-2..2');
 
       final p2dAuto =
-          eval.evaluate('plot(sin(x), x, x: -pi..pi, grid: false)').value
+          eval.evaluate('plot(sin(x), x: -pi..pi, grid: false)').value
               as PlotValue;
       check(p2dAuto.minY).isNull;
       check(p2dAuto.maxY).isNull;
@@ -144,7 +146,7 @@ void main() {
       check(roundTripAuto.showGrid).isFalse;
 
       final p2d = eval
-          .evaluate("plot(sin(x), x, x: -pi..pi, y: rng, title: 'Wave')")
+          .evaluate("plot(sin(x), x: -pi..pi, y: rng, title: 'Wave')")
           .value;
       check(p2d).isA<PlotValue>();
       check((p2d as PlotValue).title).equals('Wave');
@@ -162,7 +164,7 @@ void main() {
 
       final p3d = eval
           .evaluate(
-            'plot3D(x^2 + y^2, x, y, x: -2..2, y: -2..2, grid: 16, height: 420)',
+            'plot3D(surface(x^2 + y^2, [x, y], grid: 16), x: -2..2, y: -2..2, height: 420)',
           )
           .value;
       check((p3d as PlotValue).is3d).isTrue;
@@ -275,7 +277,7 @@ void main() {
       check(((p2d as PlotValue).layers.single as ScalarFieldPlotLayer).grid)
           .equals(64);
 
-      final p3d = eval.evaluate('plot3D($mvn, grid: 24)').value;
+      final p3d = eval.evaluate('plot3D(surface($mvn, grid: 24))').value;
       check(p3d).isA<PlotValue>();
       check(((p3d as PlotValue).layers.single as SurfacePlotLayer).grid)
           .equals(24);
@@ -626,7 +628,7 @@ void main() {
       check(valueFromJson(valueToJson(hist)) as PlotValue).equals(hist);
 
       final logPlot =
-          eval.evaluate("plot(exp(x), x, x: 0..5, yScale: 'log')").value
+          eval.evaluate("plot(exp(x), x: 0..5, yScale: 'log')").value
               as PlotValue;
       check(logPlot.logX).isFalse;
       check(logPlot.logY).isTrue;
@@ -832,7 +834,7 @@ void main() {
     test('validates unbound plot variables, trailing semicolons, and interactive controls', () {
       final eval = NablaEvaluator();
 
-      final errPlot = eval.evaluate('plot(sin(u * x), x)').value;
+      final errPlot = eval.evaluate('plot(curve(sin(u * x), x))').value;
       check(errPlot).isA<ErrorValue>();
       check(errPlot.toCanonicalText()).contains("'u'");
 
@@ -1060,7 +1062,7 @@ void main() {
       check(fsFn(1.0)).isCloseTo(1.0, 0.15);
       // Dynamic variable plot bounds x: -L..L.
       eval.evaluate('L := 3');
-      final dynPlot = eval.evaluate('plot(exp(-x^2), x, x: -L..L)').value;
+      final dynPlot = eval.evaluate('plot(exp(-x^2), x: -L..L)').value;
       check(dynPlot).isA<PlotValue>();
     });
   });
@@ -2389,23 +2391,21 @@ void main() {
           .isA<PlotLayerValue>();
       check(eval.evaluate('scatter(42)').value).isA<ErrorValue>();
       check(eval.evaluate('scatter([1, 2], [1])').value).isA<ErrorValue>();
-      check(eval.evaluate('plot([sin(x), scatter([1, 2], [0, 1])], x)').value)
+      check(eval.evaluate('plot([sin(x), scatter([1, 2], [0, 1])])').value)
           .isA<PlotValue>();
-      check(eval.evaluate('plot([sin(x), scatter([1, 2])], x)').value)
+      check(eval.evaluate('plot([sin(x), scatter([1, 2])])').value)
           .isA<PlotValue>();
-      check(eval.evaluate('plot([sin(x), scatter([1, 2, 3])], x)').value)
+      check(eval.evaluate('plot([sin(x), scatter([1, 2, 3])])').value)
           .isA<PlotValue>();
-      check(eval.evaluate('plot([sin(x), scatter([1])], x)').value)
+      check(eval.evaluate('plot([sin(x), scatter([1])])').value)
           .isA<PlotValue>();
       check(
-        eval
-            .evaluate('plot([sin(x), scatter(extrema(x^3 - 3*x, x))], x)')
-            .value,
+        eval.evaluate('plot([sin(x), scatter(extrema(x^3 - 3*x, x))])').value,
       ).isA<PlotValue>();
       check(
         eval
             .evaluate(
-              "plot([histogram([1, 2, 2, 3]), scatter([1, 2], [1, 2]), curve(sin(x)), ''], x)",
+              "plot([histogram([1, 2, 2, 3]), scatter([1, 2], [1, 2]), curve(sin(x)), ''])",
             )
             .value,
       ).isA<PlotValue>();
@@ -2760,17 +2760,75 @@ void main() {
       // Mixing interactive controls and plot()/plot3D() in one cell must error
       // rather than silently discarding the plot output.
       final mixed2d = eval
-          .evaluate('k := slider(1..5, initial: 2); plot(sin(k * x), x)')
+          .evaluate('k := slider(1..5, initial: 2); plot(sin(k * x))')
           .value;
       check(mixed2d).isA<ErrorValue>();
       check((mixed2d as ErrorValue).message).contains('separate cell');
       final mixed3d = eval
           .evaluate(
-            'show := toggle(true); plot3D(sin(x) * cos(y), x, y, x: -1..1, y: -1..1)',
+            'show := toggle(true); plot3D(sin(x) * cos(y), x: -1..1, y: -1..1)',
           )
           .value;
       check(mixed3d).isA<ErrorValue>();
       check((mixed3d as ErrorValue).message).contains('separate cell');
+
+      // Layer-owned variables, per-curve x domain, inference, and validation
+      final piecewise =
+          eval
+                  .evaluate(
+                    'plot([curve(sin(x), x, x: -pi..0), curve(cos(t), t, x: 0..pi)])',
+                  )
+                  .value
+              as PlotValue;
+      check(piecewise.minX).isCloseTo(-math.pi, 1e-6);
+      check(piecewise.maxX).isCloseTo(math.pi, 1e-6);
+      check((piecewise.layers[0] as CurvePlotLayer).minX)
+          .isNotNull()
+          .isCloseTo(-math.pi, 1e-6);
+      check((piecewise.layers[0] as CurvePlotLayer).maxX)
+          .isNotNull()
+          .isCloseTo(0.0, 1e-6);
+      check(valueFromJson(valueToJson(piecewise))).equals(piecewise);
+
+      // parametric() infers variable across all expressions (not just exprs.first)
+      final vertParam =
+          eval.evaluate('plot(parametric([1, sin(t)], range: 0..pi))').value
+              as PlotValue;
+      check((vertParam.layers.single as ParametricPlotLayer).variables)
+          .deepEquals(['t']);
+
+      // surface(y^2) and plot3D(y^2) infer ('x', 'y') rather than ('y', 'y')
+      final trough =
+          eval.evaluate('plot3D(y^2, x: -1..1, y: -2..2)').value as PlotValue;
+      final surf = trough.layers.single as SurfacePlotLayer;
+      check(surf.xVariable).equals('x');
+      check(surf.yVariable).equals('y');
+
+      // curve() validates unbound variables immediately and rejects duplicate /
+      // wrong-arity explicit variable lists across layer commands.
+      check(eval.evaluate('curve(sin(unboundVar * x), x)').value)
+          .isA<ErrorValue>();
+      check(eval.evaluate('surface(x^2, [x, x])').value).isA<ErrorValue>();
+      check(eval.evaluate('surface(x^2, [x])').value).isA<ErrorValue>();
+      check(eval.evaluate('polar3D(1, [theta])').value).isA<ErrorValue>();
+      check(eval.evaluate('vectorField([x, y], [x, x])').value)
+          .isA<ErrorValue>();
+      check(eval.evaluate('ode(y, t, t)').value).isA<ErrorValue>();
+      check(eval.evaluate('ode3D([x, y, z], [x, y, z], x)').value)
+          .isA<ErrorValue>();
+      check(eval.evaluate('plane(z = 1, [x, y])').value).isA<ErrorValue>();
+
+      // Dimension-mismatch errors and PlotLayerValue text use exact commandName
+      final wrongDim2d = eval
+          .evaluate('plot(parametric3D([cos(t), sin(t), t], t))')
+          .value;
+      check(wrongDim2d).isA<ErrorValue>();
+      check((wrongDim2d as ErrorValue).message).contains('parametric3D()');
+      final wrongDim3d = eval.evaluate('plot3D(vertical(0))').value;
+      check(wrongDim3d).isA<ErrorValue>();
+      check((wrongDim3d as ErrorValue).message).contains('vertical()');
+      check(eval.evaluate('scatter3D([[0, 0, 0]])').value.toCanonicalText())
+          .startsWith('scatter3D(');
       check(eval.evaluate("input('')").value).isA<InputValue>();
       check(eval.evaluate("input('1 +')").value).isA<InputValue>();
       check(eval.evaluate('solve(unknownSym > 0, x)').value).isA<ErrorValue>();

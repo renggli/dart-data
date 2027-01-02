@@ -33,7 +33,6 @@ plot(
     curve(exp(-gamma * t), label: '+e⁻ᵞᵗ envelope', dashed: true, color: '#94a3b8'),
     curve(-exp(-gamma * t), label: '−e⁻ᵞᵗ envelope', dashed: true, color: '#94a3b8')
   ],
-  t,
   x: 0..12,
   title: 'Underdamped Displacement & Exponential Envelope',
   height: 400
@@ -65,7 +64,7 @@ At $t_p$ = {{tPeak}}, the oscillator reaches its maximum deflection $f(t_p)$ = {
 Because the oscillation amplitude decays as $e^{-\gamma t}$, the mechanical energy envelope falls proportionally to $e^{-2 \gamma t}$. Plotting the envelope on a logarithmic vertical scale (`yScale: 'log'`) converts exponential dissipation into a straight line of slope $-2 \gamma$:
 
 ```math
-plot(exp(-2 * gamma * t), t, x: 0..10, yScale: 'log', yLabel: 'Energy Envelope', title: 'Exponential Energy Decay (Semi-Log)', height: 360)
+plot(exp(-2 * gamma * t), x: 0..10, yScale: 'log', yLabel: 'Energy Envelope', title: 'Exponential Energy Decay (Semi-Log)', height: 360)
 ```
 
 ## Phase-Space Spiral & Nonlinear Pendulum Portrait

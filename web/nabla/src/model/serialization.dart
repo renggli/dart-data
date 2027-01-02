@@ -422,6 +422,8 @@ Map<String, Object?> _plotLayerToJson(PlotLayer l) {
       if (l.distributionCurve != 'pdf') {
         base['distributionCurve'] = l.distributionCurve;
       }
+      if (l.minX != null) base['minX'] = _finiteOrNull(l.minX);
+      if (l.maxX != null) base['maxX'] = _finiteOrNull(l.maxX);
       if (l.mode != 'continuous') base['mode'] = l.mode;
       if (l.dashed) base['dashed'] = true;
       if (l.fill) base['fill'] = true;
@@ -505,7 +507,6 @@ Map<String, Object?> _plotLayerToJson(PlotLayer l) {
       if (l.colormap != 'viridis') base['colormap'] = l.colormap;
       if (l.stroke != null) base['stroke'] = l.stroke;
       if (l.yAxis != 'left') base['yAxis'] = l.yAxis;
-      if (l.isIntegerX) base['isIntegerX'] = true;
     case VectorFieldPlotLayer():
       if (l.is3d) base['is3d'] = true;
       base['expressions'] = [for (final e in l.expressions) e.toString()];
@@ -632,6 +633,8 @@ PlotLayer _plotLayerFromJson(Map<String, Object?> json) {
                 (json['distribution']! as Map).cast<String, Object?>(),
               ) as DistributionValue,
         distributionCurve: json['distributionCurve'] as String? ?? 'pdf',
+        minX: (json['minX'] as num?)?.toDouble(),
+        maxX: (json['maxX'] as num?)?.toDouble(),
         mode: json['mode'] as String? ?? 'continuous',
         dashed: json['dashed'] as bool? ?? false,
         fill: json['fill'] as bool? ?? false,
@@ -764,7 +767,6 @@ PlotLayer _plotLayerFromJson(Map<String, Object?> json) {
         colormap: json['colormap'] as String? ?? 'viridis',
         stroke: json['stroke'] as String?,
         yAxis: json['yAxis'] as String? ?? 'left',
-        isIntegerX: json['isIntegerX'] as bool? ?? false,
         label: label,
         color: color,
         opacity: (json['opacity'] as num?)?.toDouble() ?? 0.75,

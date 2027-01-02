@@ -50,7 +50,6 @@ plot(
     horizontal(1, label: '+1 plateau', color: '#94a3b8'),
     horizontal(-1, label: '−1 plateau', color: '#94a3b8')
   ],
-  x,
   x: -pi..pi,
   y: -1.35..1.35,
   title: 'Square-Wave Partial Sum Sₙ(x) & Gibbs Overshoot',
@@ -76,7 +75,6 @@ plot(
     curve(sum((2 / pi) * (-1)^(k + 1) * sin(k * x) / k, k, 1..M), label: 'Sawtooth', color: '#f59e0b'),
     curve(sum((8 / pi^2) * (-1)^(k - 1) * sin((2 * k - 1) * x) / (2 * k - 1)^2, k, 1..M), label: 'Triangle', color: '#10b981')
   ],
-  x,
   x: -pi..pi,
   y: -1.35..1.35,
   title: 'M-Harmonic Square, Sawtooth & Triangle Synthesis',

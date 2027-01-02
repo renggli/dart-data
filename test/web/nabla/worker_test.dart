@@ -63,7 +63,7 @@ void main() {
       final pRes = dispatcher.handle({
         'id': 1,
         'type': 'evaluateCell',
-        'source': 'plot(a * sin(x) + b, x, x: -pi..pi)',
+        'source': 'plot(a * sin(x) + b, x: -pi..pi)',
       });
       final plotUid = pRes['evaluatedUid']! as String;
       check(dispatcher.document.mathCellById(1)?.value).isA<ErrorValue>();

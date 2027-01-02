@@ -191,7 +191,7 @@ Follow-up prose.
       final doc = NotebookDocument();
 
       final cases = <String>[
-        "plot([sin(x), cos(x)], x, x: -pi..pi, title: 'Trig')",
+        "plot([sin(x), cos(x)], x: -pi..pi, title: 'Trig')",
         'plot(parametric([cos(t), sin(t)], t, range: 0..2*pi))',
         'plot(scatter([1, 2, 3, 4], [1, 4, 9, 16]))',
         'plot(histogram([1, 1, 2, 2, 2, 3, 4], bins: 4))',
@@ -199,7 +199,7 @@ Follow-up prose.
         'plot(scalarField(x^2 - y^2, [x, y], grid: 16), x: -2..2, y: -2..2)',
         'plot(complex(z^2 - 1, z), x: -2..2, y: -2..2)',
         'plot(ode(-y, y, t, initialValue: 1, range: 0..2))',
-        'plot3D(x^2 + y^2, x, y, x: -2..2, y: -2..2, grid: 12)',
+        'plot3D(surface(x^2 + y^2, [x, y], grid: 12), x: -2..2, y: -2..2)',
         'plot3D(vectorField3D([-y, x, z], [x, y, z], grid: 3), x: -1..1, y: -1..1, z: -1..1)',
         'plot3D([surface(x^2 + y^2, [x, y]), plane(z = 2, opacity: 0.35), sphere(0.5, center: [0, 0, 1]), scatter3D([[0, 0, 0]], size: 5)], x: -2..2, y: -2..2)',
       ];
@@ -225,9 +225,9 @@ Follow-up prose.
 
       // Duplicate plots must receive distinct deterministic clipPath IDs.
       final dupDoc = NotebookDocument();
-      final p = eval.evaluate('plot(sin(x), x, x: 0..pi)').value as PlotValue;
-      dupDoc.insertMathCell('plot(sin(x), x, x: 0..pi)').value = p;
-      dupDoc.insertMathCell('plot(sin(x), x, x: 0..pi)').value = p;
+      final p = eval.evaluate('plot(sin(x), x: 0..pi)').value as PlotValue;
+      dupDoc.insertMathCell('plot(sin(x), x: 0..pi)').value = p;
+      dupDoc.insertMathCell('plot(sin(x), x: 0..pi)').value = p;
       final dupHtml = NotebookExporter.toHtml(dupDoc, title: 'Dup');
       final clipIds = RegExp(r'clipPath id="([^"]+)"')
           .allMatches(dupHtml)
@@ -348,7 +348,7 @@ a := 2
 ```
 
 ```math hide-code
-plot(sin(a*x), x, x: 0..pi)
+plot(sin(a*x), x: 0..pi)
 ```
 
 ```math hide-output
@@ -484,14 +484,14 @@ a + 1
       () {
         final eval = NablaEvaluator();
         final complexPlot =
-            eval.evaluate('plot(exp(i*x), x, x: -pi..pi)').value as PlotValue;
+            eval.evaluate('plot(exp(i*x), x: -pi..pi)').value as PlotValue;
         final cScene = buildPlotScene2D(complexPlot);
         check(cScene.datasets.length).equals(2);
         check(cScene.datasets[0].label).startsWith('Re(');
         check(cScene.datasets[1].label).startsWith('Im(');
 
         final tanPlot =
-            eval.evaluate('plot(tan(x), x, x: -3..3)').value as PlotValue;
+            eval.evaluate('plot(tan(x), x: -3..3)').value as PlotValue;
         final tanScene = buildPlotScene2D(tanPlot);
         check(tanScene.yAxis.min).isNotNull();
         check(tanScene.yAxis.max).isNotNull();
@@ -518,7 +518,9 @@ a + 1
         final svg2 = renderPlotToSvg(hm);
         check(svg2, because: expr).startsWith('<svg ');
 
-        final s3 = eval.evaluate('plot3D($expr, grid: 16)').value as PlotValue;
+        final s3 =
+            eval.evaluate('plot3D(surface($expr, grid: 16))').value
+                as PlotValue;
         check(s3.is3d).isTrue;
         final scene3 = buildPlotScene3D(s3, maxGrid: 16);
         check(scene3, because: expr).isNotNull();
@@ -693,7 +695,7 @@ autoSimplify: false
                     .evaluate(
                       'd := CauchyDistribution(0, 1); '
                       's := sample(d, 300, seed: 42); '
-                      'plot([histogram(s, density: true), curve(d)], x)',
+                      'plot([histogram(s, density: true), curve(d)])',
                     )
                     .value
                 as PlotValue;
@@ -711,7 +713,7 @@ autoSimplify: false
                     .evaluate(
                       'd := BernoulliDistribution(0.5); '
                       's := sample(d, 300, seed: 42); '
-                      'plot([histogram(s, density: true, bins: 24), curve(d)], x)',
+                      'plot([histogram(s, density: true, bins: 24), curve(d)])',
                     )
                     .value
                 as PlotValue;
@@ -1179,14 +1181,14 @@ autoSimplify: false
       final stepFill =
           eval
                   .evaluate(
-                    "plot([curve(PoissonDistribution(3), curve: 'cdf', fill: true), curve(1 / x, fill: true)], x, x: -2..5)",
+                    "plot([curve(PoissonDistribution(3), curve: 'cdf', fill: true), curve(1 / x, fill: true)], x: -2..5)",
                   )
                   .value
               as PlotValue;
       check(renderPlotToSvg(stepFill)).contains('<svg');
 
       final logClamp =
-          eval.evaluate("plot(x^2, x, x: -2..5, xScale: 'log')").value
+          eval.evaluate("plot(x^2, x: -2..5, xScale: 'log')").value
               as PlotValue;
       check(renderPlotToSvg(logClamp)).contains('<svg');
 
@@ -1194,14 +1196,14 @@ autoSimplify: false
       final extPlot =
           eval
                   .evaluate(
-                    'plot([x^3 - 3*x, scatter(extrema(x^3 - 3*x, x))], x, x: -3..3)',
+                    'plot([x^3 - 3*x, scatter(extrema(x^3 - 3*x, x))], x: -3..3)',
                   )
                   .value
               as PlotValue;
       check(renderPlotToSvg(extPlot)).contains('<text');
 
       // Flat y bounds (constant function) + single-point scatter (degenerate x/y bounds)
-      final flatPlot = eval.evaluate('plot(5, x, x: 0..2)').value as PlotValue;
+      final flatPlot = eval.evaluate('plot(5, x: 0..2)').value as PlotValue;
       check(renderPlotToSvg(flatPlot)).contains('<svg');
       final singleScatter =
           eval.evaluate('plot(scatter([2], [3]))').value as PlotValue;
@@ -1219,7 +1221,7 @@ autoSimplify: false
       final empty3d =
           eval
                   .evaluate(
-                    'plot3D(sqrt(-x^2 - y^2 - 1), x, y, x: -1..1, y: -1..1, grid: 12)',
+                    'plot3D(surface(sqrt(-x^2 - y^2 - 1), [x, y], grid: 12), x: -1..1, y: -1..1)',
                   )
                   .value
               as PlotValue;

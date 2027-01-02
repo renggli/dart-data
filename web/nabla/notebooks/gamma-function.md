@@ -68,7 +68,6 @@ plot(
     curve(ln(gamma(x + 1)), label: 'ln Γ(x + 1)', color: '#3b82f6'),
     curve(stirling(x), label: 'Stirling S(x)', dashed: true, color: '#f59e0b')
   ],
-  x,
   x: 1..12,
   title: 'Log-Factorial ln Γ(x + 1) vs. Stirling Approximation',
   height: 380
@@ -78,7 +77,7 @@ plot(
 Plotting the absolute error on a semi-log vertical axis (`yScale: 'log'`) reveals how rapidly Stirling's approximation converges as $x$ grows:
 
 ```math
-plot(abs(ln(gamma(x + 1)) - stirling(x)), x, x: 1..12, yScale: 'log', yLabel: 'Absolute Error', title: 'Stirling Log-Error |ln Γ(x + 1) − S(x)| (Semi-Log)', height: 360)
+plot(abs(ln(gamma(x + 1)) - stirling(x)), x: 1..12, yScale: 'log', yLabel: 'Absolute Error', title: 'Stirling Log-Error |ln Γ(x + 1) − S(x)| (Semi-Log)', height: 360)
 ```
 
 ## Complex Plane: Simple Poles & Zero-Free Continuation

@@ -13,13 +13,6 @@
         "description": "Expression, univariate/multivariate distribution, 2D plot layer, or list mixing them (empty strings are ignored for conditional layers)."
       },
       {
-        "name": "variable",
-        "kind": "positional",
-        "required": false,
-        "type": "symbol",
-        "description": "Independent variable symbol inferred automatically when omitted."
-      },
-      {
         "name": "x",
         "kind": "named",
         "required": false,
@@ -110,11 +103,11 @@
     ],
     "examples": [
       {
-        "code": "plot(sin(x), x, x: -pi..pi)",
+        "code": "plot(sin(x), x: -pi..pi)",
         "explanation": "Plots sin(x) over one full period."
       },
       {
-        "code": "plot([curve(sin(x), label: 'sin'), vertical(pi/2, label: 'π/2')], x, x: 0..pi)",
+        "code": "plot([curve(sin(x), x, label: 'sin'), vertical(pi/2, label: 'π/2')], x: 0..pi)",
         "explanation": "Composes a labeled curve with a vertical reference line."
       },
       {
@@ -153,27 +146,6 @@
         "description": "Two-variable expression, multivariate distribution, 3D plot layer, or list mixing them."
       },
       {
-        "name": "xVariable",
-        "kind": "positional",
-        "required": false,
-        "type": "symbol",
-        "description": "First coordinate variable name."
-      },
-      {
-        "name": "yVariable",
-        "kind": "positional",
-        "required": false,
-        "type": "symbol",
-        "description": "Second coordinate variable name."
-      },
-      {
-        "name": "zVariable",
-        "kind": "positional",
-        "required": false,
-        "type": "symbol",
-        "description": "Third coordinate variable name."
-      },
-      {
         "name": "x",
         "kind": "named",
         "required": false,
@@ -193,14 +165,6 @@
         "required": false,
         "type": "range",
         "description": "Optional explicit Z bounding range."
-      },
-      {
-        "name": "grid",
-        "kind": "named",
-        "required": false,
-        "type": "integer",
-        "default": "48",
-        "description": "Default surface mesh resolution for shorthand expressions."
       },
       {
         "name": "title",
@@ -247,7 +211,7 @@
     ],
     "examples": [
       {
-        "code": "plot3D(sin(x) * cos(y), x, y, x: -pi..pi, y: -pi..pi)",
+        "code": "plot3D(sin(x) * cos(y), x: -pi..pi, y: -pi..pi)",
         "explanation": "Plots a 3D trigonometric wave surface."
       },
       {
@@ -290,6 +254,13 @@
         "required": false,
         "type": "symbol",
         "description": "Optional variable symbol override."
+      },
+      {
+        "name": "x",
+        "kind": "named",
+        "required": false,
+        "type": "range",
+        "description": "Optional per-layer horizontal domain range (inherits plot x range when omitted)."
       },
       {
         "name": "label",
@@ -402,7 +373,7 @@
     ],
     "examples": [
       {
-        "code": "plot([curve(sin(x), label: 'sin', fill: true), curve(cos(x), label: 'cos', dashed: true)], x, x: -pi..pi)",
+        "code": "plot([curve(sin(x), x, label: 'sin', fill: true), curve(cos(x), x, label: 'cos', dashed: true)], x: -pi..pi)",
         "explanation": "Overlays a filled sine curve with a dashed cosine curve."
       }
     ],
@@ -739,7 +710,7 @@
         "explanation": "Draws a 2D bubble plot with per-point radii and colormap values."
       },
       {
-        "code": "plot([x^2 - 1, scatter([[-1, 0], [1, 0]], label: 'Roots', color: '#ef4444')], x, x: -3..3)",
+        "code": "plot([x^2 - 1, scatter([[-1, 0], [1, 0]], label: 'Roots', color: '#ef4444')], x: -3..3)",
         "explanation": "Highlights roots directly on a curve."
       }
     ],
@@ -1425,7 +1396,7 @@
     ],
     "examples": [
       {
-        "code": "plot([sin(x), vertical(pi/2, label: 'π/2')], x, x: 0..pi)",
+        "code": "plot([sin(x), vertical(pi/2, label: 'π/2')], x: 0..pi)",
         "explanation": "Marks the peak of sin(x) at pi/2."
       },
       {
@@ -1501,7 +1472,7 @@
     ],
     "examples": [
       {
-        "code": "plot([exp(-x), horizontal(0.5, label: 'half')], x, x: 0..4)",
+        "code": "plot([exp(-x), horizontal(0.5, label: 'half')], x: 0..4)",
         "explanation": "Marks y = 0.5 on an exponential decay curve."
       }
     ],
@@ -1956,7 +1927,7 @@
     ],
     "examples": [
       {
-        "code": "plot3D(parametric3D([cos(t), sin(t), t/4], [t], range: 0..4*pi))",
+        "code": "plot3D(parametric3D([cos(t), sin(t), t/4], t, range: 0..4*pi))",
         "explanation": "Traces a 3D helix."
       }
     ],
