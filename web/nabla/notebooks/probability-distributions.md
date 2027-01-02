@@ -1,6 +1,6 @@
 ---
 title: Probability Distributions & Symbolic Calculus
-description: Continuous, discrete, and multivariate probability distributions integrated with symbolic differentiation, integration, limits, Taylor series, plotting, sampling, and MLE fitting.
+description: Continuous, discrete, and multivariate probability distributions integrated with symbolic differentiation, integration, limits, Taylor series, plotting, sampling, and fitting.
 ---
 
 # Probability Distributions & Symbolic Calculus
@@ -117,11 +117,11 @@ The fitted model is {{fitted}} with empirical sample mean {{mean(samples)}} and 
 plot(
   [
     layer(samples, mode: 'histogram', density: true, bins: 18, label: 'Sample (n = 400)', color: '#94a3b8'),
-    layer(fitted, label: 'MLE Fit', fill: true, color: '#3b82f6'),
+    layer(fitted, label: 'Fitted', fill: true, color: '#3b82f6'),
     layer(NormalDistribution(2, 1.5), label: 'True N(2, 1.5)', dashed: true, color: '#10b981')
   ],
   yLabel: 'Density',
-  title: 'Sampled Normal Histogram vs. MLE Fit',
+  title: 'Sampled Normal Histogram vs. Fit',
   height: 380
 )
 ```

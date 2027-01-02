@@ -212,7 +212,9 @@ final class MathCellView {
       web.document.body?.classList.contains('nb-presentation-mode') ?? false;
 
   static bool _isOutputEmpty(NablaValue? val) =>
-      val == null || (val is InfoValue && val.message.isEmpty);
+      val == null ||
+      (val is InfoValue && val.message.isEmpty) ||
+      (val is StringValue && val.value.isEmpty);
 
   void _syncBadge() {
     _badge

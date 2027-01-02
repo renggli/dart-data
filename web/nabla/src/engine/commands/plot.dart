@@ -465,13 +465,15 @@ final List<Command> plotCommands = [
       ],
       named: [
         _titleParam,
+        ParamSpec.named('xLabel', type: ParamType.string),
+        ParamSpec.named('yLabel', type: ParamType.string),
         _heightParam,
         _gridBoolParam,
         _xScaleParam,
         _yScaleParam,
       ],
     ),
-    doc: 'Plots a 2D scatter plot of (x[i], y[i]) points or a list/matrix of 2D point vectors.',
+    doc: 'Plots a 2D scatter plot of (x[i], y[i]) points, a list/matrix of point vectors, or a list of 2×2+ matrices (plotting diagonal entries).',
     examples: ['scatter([1, 2, 3, 4], [1, 4, 9, 16])'],
     run: (args, _) {
       final rawXs = args.raw('x')! as NablaValue;
@@ -498,6 +500,28 @@ final List<Command> plotCommands = [
             xs.add(x);
             ys.add(y);
           }
+        } else if (rawXs is ListValue &&
+            rawXs.elements.isNotEmpty &&
+            rawXs.elements.every(
+              (e) =>
+                  e is MatrixValue &&
+                  e.matrix.rowCount >= 2 &&
+                  e.matrix.columnCount >= 2,
+            )) {
+          xs = <double>[];
+          ys = <double>[];
+          for (final el in rawXs.elements) {
+            final m = (el as MatrixValue).matrix;
+            final x = exprToDouble(m.getUnchecked(0, 0));
+            final y = exprToDouble(m.getUnchecked(1, 1));
+            if (x == null || y == null) {
+              throw const ArgumentBindingException(
+                'scatter() matrix entries must be real numbers',
+              );
+            }
+            xs.add(x);
+            ys.add(y);
+          }
         } else if (rawXs is MatrixValue &&
             rawXs.matrix.rowCount > 0 &&
             rawXs.matrix.columnCount >= 2) {
@@ -516,7 +540,7 @@ final List<Command> plotCommands = [
           }
         } else {
           throw const ArgumentBindingException(
-            'scatter() expects either (x, y) vectors or a list/matrix of 2D points',
+            'scatter() expects either (x, y) vectors, a list/matrix of 2D points, or a list of 2×2+ matrices',
           );
         }
       } else {
@@ -540,7 +564,8 @@ final List<Command> plotCommands = [
       }
       return PlotValue(
         expressions: const [],
-        variable: 'x',
+        variable: args.stringOrNull('xLabel') ?? 'x',
+        yLabel: args.stringOrNull('yLabel'),
         minX: xMin,
         maxX: xMax,
         minY: yMin,

@@ -3,7 +3,7 @@
     "id": "distributions",
     "category": "Probability & Statistics",
     "title": "Probability Distributions Explorer",
-    "description": "Interactive explorer for 30 continuous, discrete, and multivariate probability distributions with live PDF/CDF plots, 2D/3D densities, point and quantile calculators, sampling, and MLE fitting.",
+    "description": "Interactive explorer for 30 continuous, discrete, and multivariate probability distributions with live PDF/CDF plots, 2D/3D densities, point and quantile calculators, sampling, and fitting.",
     "file": "notebooks/distributions.md",
     "presentation": true
   },
@@ -180,7 +180,7 @@
     "id": "probability-distributions",
     "category": "Data & Statistics",
     "title": "Probability Distributions & Symbolic Calculus",
-    "description": "Continuous, discrete, and multivariate probability distributions integrated with symbolic differentiation, integration, limits, Taylor series, plotting, sampling, and MLE fitting.",
+    "description": "Continuous, discrete, and multivariate probability distributions integrated with symbolic differentiation, integration, limits, Taylor series, plotting, sampling, and fitting.",
     "file": "notebooks/probability-distributions.md"
   },
   {

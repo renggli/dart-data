@@ -508,7 +508,48 @@ NablaValue _evalSampleColumnwise(
       ),
     );
   }
+  final mats = _tryExtractMatrixSample(raw);
+  if (mats != null) {
+    final rows = mats.first.length;
+    final cols = mats.first.first.length;
+    return MatrixValue(
+      Matrix<Expr>.generate(
+        rows,
+        cols,
+        (r, c) => RealNumber.fromDouble(fn([for (final m in mats) m[r][c]])),
+        type: ExprDataType.instance,
+      ),
+    );
+  }
   return ExprValue(RealNumber.fromDouble(fn(valueToDoubleList(raw))));
+}
+
+List<List<List<double>>>? _tryExtractMatrixSample(NablaValue val) {
+  if (val case ListValue(:final elements)
+      when elements.isNotEmpty && elements.every((e) => e is MatrixValue)) {
+    final first = (elements.first as MatrixValue).matrix;
+    final rows = first.rowCount;
+    final cols = first.columnCount;
+    if (rows == 0 || cols == 0) return null;
+    final mats = <List<List<double>>>[];
+    for (final el in elements) {
+      final m = (el as MatrixValue).matrix;
+      if (m.rowCount != rows || m.columnCount != cols) return null;
+      final grid = <List<double>>[];
+      for (var r = 0; r < rows; r++) {
+        final row = <double>[];
+        for (var c = 0; c < cols; c++) {
+          final numVal = exprToDouble(m.getUnchecked(r, c));
+          if (numVal == null) return null;
+          row.add(numVal);
+        }
+        grid.add(row);
+      }
+      mats.add(grid);
+    }
+    return mats;
+  }
+  return null;
 }
 
 NablaValue _evalHigherMoment(

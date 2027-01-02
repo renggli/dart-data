@@ -282,7 +282,8 @@ final class NotebookView {
     if (value == null ||
         value is PlotValue ||
         value is ErrorValue ||
-        (value is InfoValue && value.message.isEmpty)) {
+        (value is InfoValue && value.message.isEmpty) ||
+        (value is StringValue && value.value.isEmpty)) {
       return null;
     }
     final text = latex ? value.toLatex() : value.toCanonicalText();

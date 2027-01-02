@@ -1315,6 +1315,35 @@ autoSimplify: false
       check(tex.contains(r'\verb|')).isFalse;
     });
 
+    test('omits hide-code cells with empty StringValue output in HTML and LaTeX export', () {
+      final doc = NotebookDocument();
+      doc.insertMathCell("if(false, 1, '')")
+        ..hideCode = true
+        ..value = const StringValue('');
+      final html = NotebookExporter.toHtml(doc);
+      check(html.contains('nb-output')).isFalse;
+      final tex = NotebookExporter.toLatex(doc);
+      check(tex.contains(r'\text{}')).isFalse;
+    });
+
+    test('propagates yLabel on scatter2d plots to Scene2D yAxis', () {
+      const plot = PlotValue(
+        plotKind: PlotKind.scatter2d,
+        expressions: [],
+        variable: 'W₁₁',
+        yLabel: 'W₂₂',
+        minX: 1,
+        maxX: 3,
+        minY: 2,
+        maxY: 4,
+        xs: [1.0, 3.0],
+        ys: [2.0, 4.0],
+      );
+      final scene = buildPlotScene2D(plot);
+      check(scene.xAxis.label).equals('W₁₁');
+      check(scene.yAxis.label).equals('W₂₂');
+    });
+
     test('detects floating-point complex numbers in NablaValue.isExact', () {
       check(
         ExprValue(ComplexNumber(const RealNumber(1.5), const RealNumber(2.5)))

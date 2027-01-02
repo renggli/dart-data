@@ -336,6 +336,7 @@ Scene2D buildPlotScene2D(
         scale: plot.logX ? AxisScale.log10 : AxisScale.linear,
       ),
       yAxis: AxisConfig(
+        label: plot.yLabel ?? '',
         min: plot.minY ?? (isStem ? 0.0 : null),
         max: plot.maxY,
         scale: plot.logY ? AxisScale.log10 : AxisScale.linear,

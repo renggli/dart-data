@@ -308,6 +308,7 @@ ${body.toString().trimRight()}
       showOutput:
           value != null &&
           !(value is InfoValue && value.message.isEmpty) &&
+          !(value is StringValue && value.value.isEmpty) &&
           (!cell.hideOutput || hasError),
     );
   }

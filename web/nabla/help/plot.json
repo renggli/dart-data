@@ -846,8 +846,8 @@
   },
   {
     "name": "scatter",
-    "summary": "Plots a 2D scatter plot of (x[i], y[i]) points or a list/matrix of 2D point vectors.",
-    "description": "Displays discrete paired numerical observations as markers with optional logarithmic horizontal or vertical axes.",
+    "summary": "Plots a 2D scatter plot of (x[i], y[i]) points, a list/matrix of point vectors, or a list of 2×2+ matrices (plotting diagonal entries).",
+    "description": "Displays discrete paired numerical observations as markers with optional axis labels and logarithmic horizontal or vertical axes.",
     "returns": "Interactive 2D scatter `PlotValue`.",
     "parameters": [
       {
@@ -855,7 +855,7 @@
         "kind": "positional",
         "required": true,
         "type": "any",
-        "description": "Numeric vector of x-coordinates, or a list/matrix of 2D point vectors when `y` is omitted."
+        "description": "Numeric vector of x-coordinates, or a list/matrix of 2D point vectors or 2×2+ matrices when `y` is omitted."
       },
       {
         "name": "y",
@@ -870,6 +870,20 @@
         "required": false,
         "type": "string",
         "description": "Optional plot title."
+      },
+      {
+        "name": "xLabel",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Optional horizontal axis label."
+      },
+      {
+        "name": "yLabel",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "description": "Optional vertical axis label."
       },
       {
         "name": "height",

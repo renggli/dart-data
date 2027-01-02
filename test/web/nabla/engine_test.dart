@@ -1797,6 +1797,93 @@ void main() {
       check(mvScatter.xs?.length).equals(40);
     });
 
+    test('supports scatter and summary statistics for matrix sample lists (Wishart) and custom scatter axis labels', () {
+      final eval = NablaEvaluator();
+      eval.evaluate(
+        'ws := sample(WishartDistribution([[1, 0.3], [0.3, 2]], 6), 30, seed: 11)',
+      );
+      final wScatter =
+          eval
+                  .evaluate(
+                    "scatter(ws, xLabel: 'W₁₁', yLabel: 'W₂₂', title: 'Wishart')",
+                  )
+                  .value
+              as PlotValue;
+      check(wScatter.plotKind).equals(PlotKind.scatter2d);
+      check(wScatter.xs?.length).equals(30);
+      check(wScatter.ys?.length).equals(30);
+      check(wScatter.variable).equals('W₁₁');
+      check(wScatter.yLabel).equals('W₂₂');
+      final scene = buildPlotScene2D(wScatter);
+      check(scene.xAxis.label).equals('W₁₁');
+      check(scene.yAxis.label).equals('W₂₂');
+
+      final wMean = eval.evaluate('mean(ws)').value as MatrixValue;
+      check(wMean.matrix.rowCount).equals(2);
+      check(wMean.matrix.columnCount).equals(2);
+      final wVar = eval.evaluate('variance(ws)').value as MatrixValue;
+      check(wVar.matrix.rowCount).equals(2);
+      check(wVar.matrix.columnCount).equals(2);
+      final wStd = eval.evaluate('standardDeviation(ws)').value as MatrixValue;
+      check(wStd.matrix.rowCount).equals(2);
+      check(wStd.matrix.columnCount).equals(2);
+
+      // Exact elementwise mean/variance/stdDev on explicit 2x2 matrix list
+      eval.evaluate('ms := [[[1, 2], [3, 4]], [[3, 6], [5, 8]]]');
+      final mMean = eval.evaluate('mean(ms)').value as MatrixValue;
+      check((mMean.matrix.getUnchecked(0, 0) as RealNumber).value)
+          .isCloseTo(2.0, 1e-12);
+      check((mMean.matrix.getUnchecked(0, 1) as RealNumber).value)
+          .isCloseTo(4.0, 1e-12);
+      check((mMean.matrix.getUnchecked(1, 0) as RealNumber).value)
+          .isCloseTo(4.0, 1e-12);
+      check((mMean.matrix.getUnchecked(1, 1) as RealNumber).value)
+          .isCloseTo(6.0, 1e-12);
+
+      final mVar =
+          eval.evaluate('variance(ms, population: true)').value as MatrixValue;
+      check((mVar.matrix.getUnchecked(0, 0) as RealNumber).value)
+          .isCloseTo(1.0, 1e-12);
+      check((mVar.matrix.getUnchecked(0, 1) as RealNumber).value)
+          .isCloseTo(4.0, 1e-12);
+      final mStd =
+          eval.evaluate('standardDeviation(ms, population: true)').value
+              as MatrixValue;
+      check((mStd.matrix.getUnchecked(0, 1) as RealNumber).value)
+          .isCloseTo(2.0, 1e-12);
+
+      final mScatter = eval.evaluate('scatter(ms)').value as PlotValue;
+      check(mScatter.xs).isNotNull().deepEquals([1.0, 3.0]);
+      check(mScatter.ys).isNotNull().deepEquals([4.0, 8.0]);
+
+      // Simplex and 3-category multivariate samples plot first two coordinates
+      eval.evaluate(
+        'dirPts := sample(DirichletDistribution([2, 3, 5]), 25, seed: 3)',
+      );
+      final dirScatter =
+          eval.evaluate("scatter(dirPts, xLabel: 'x₁', yLabel: 'x₂')").value
+              as PlotValue;
+      check(dirScatter.plotKind).equals(PlotKind.scatter2d);
+      check(dirScatter.xs?.length).equals(25);
+      eval.evaluate(
+        'multPts := sample(MultinomialDistribution(10, [0.3, 0.4, 0.3]), 25, seed: 3)',
+      );
+      final multScatter =
+          eval.evaluate("scatter(multPts, xLabel: 'k₁', yLabel: 'k₂')").value
+              as PlotValue;
+      check(multScatter.plotKind).equals(PlotKind.scatter2d);
+      check(multScatter.xs?.length).equals(25);
+
+      // Rejects invalid matrix lists in scatter and summary stats
+      check(eval.evaluate('scatter([[[1]], [[2]]])').value).isA<ErrorValue>();
+      check(
+        eval.evaluate('scatter([[[x, 0], [0, 1]], [[1, 0], [0, 2]]])').value,
+      ).isA<ErrorValue>();
+      check(
+        eval.evaluate('mean([[[1, 2], [3, 4]], [[1, 2, 3], [4, 5, 6]]])').value,
+      ).isA<ErrorValue>();
+    });
+
     test(
       'extrema finds periodic local extrema and respects explicit range',
       () {

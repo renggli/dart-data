@@ -4111,6 +4111,41 @@ ${List.filled(18, 'Lower filler paragraph for anchor clearance test.\n').join('\
         widget.element.remove();
       }
     });
+
+    test(
+      'hides empty StringValue output in MathCellView and toggles cleanly',
+      () {
+        final env = Environment();
+        final cell = MathCell(
+          uid: 'm-empty-str',
+          id: 1,
+          source: "if(false, 1, '')",
+          hideCode: true,
+          value: const StringValue(''),
+        );
+        final view = buildMathView(cell, env);
+        web.document.body!.append(view.root);
+        try {
+          check(view.root.classList.contains('nb-no-output')).isTrue;
+          final outSlot =
+              view.root.querySelector('.nb-math-output')! as web.HTMLElement;
+          check(outSlot.style.display).equals('none');
+
+          cell.value = const StringValue('visible');
+          view.update(cell, env);
+          check(view.root.classList.contains('nb-no-output')).isFalse;
+          check(outSlot.style.display).equals('block');
+
+          cell.value = const StringValue('');
+          view.update(cell, env);
+          check(view.root.classList.contains('nb-no-output')).isTrue;
+          check(outSlot.style.display).equals('none');
+        } finally {
+          view.dispose();
+          view.root.remove();
+        }
+      },
+    );
   });
 }
 
