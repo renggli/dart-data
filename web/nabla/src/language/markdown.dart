@@ -1,6 +1,7 @@
 import 'package:data/symbolic.dart';
 import 'package:meta/meta.dart';
 import 'package:petitparser/petitparser.dart';
+import 'package:petitparser/reflection.dart';
 
 import 'lexer.dart';
 
@@ -151,7 +152,7 @@ abstract final class MarkdownParser {
 
   /// Underlying anchored PetitParser [Parser] for extended LaTeX expressions.
   @visibleForTesting
-  static Parser<Expr?> get latexExtendedParser => _latexExtendedGrammar.parser;
+  static Parser<Expr> get latexExtendedParser => _latexExtendedGrammar.parser;
 
   /// Underlying anchored PetitParser [Parser] for LaTeX-to-Expr normalization.
   @visibleForTesting
@@ -394,30 +395,57 @@ abstract final class MarkdownParser {
     implicitMultiplication: true,
   );
 
-  static final Parser<int> _resultRefParser = seq3(
-    string('r['),
-    digit().plusString().map(int.parse),
-    char(']'),
-  ).map3((_, id, _) => id).end();
+  static final Parser<int> _resultRefParser = optimize(
+    seq3(
+      string('r['),
+      _safeNonNegativeIntParser(),
+      char(']'),
+    ).map3((_, id, _) => id).end(),
+  );
 
-  static final Parser<int> _resultRefIgnoreCaseParser = seq3(
-    string('r[', ignoreCase: true),
-    digit().plusString().map(int.parse),
-    char(']'),
-  ).map3((_, id, _) => id).end();
+  static final Parser<int> _resultRefIgnoreCaseParser = optimize(
+    seq3(
+      string('r[', ignoreCase: true),
+      _safeNonNegativeIntParser(),
+      char(']'),
+    ).map3((_, id, _) => id).end(),
+  );
 
-  static final Parser<String> _uriSchemeParser = seq2(
+  static final Parser<String> _uriSchemeParser = optimize(
     seq2(
-      pattern('a-zA-Z'),
-      pattern('a-zA-Z0-9+.-').starString(),
-    ).flatten(message: 'URI scheme expected'),
-    char(':'),
-  ).map2((scheme, _) => scheme);
+      seq2(
+        pattern('a-zA-Z'),
+        pattern('a-zA-Z0-9+.-').starString(),
+      ).flatten(message: 'URI scheme expected'),
+      char(':'),
+    ).map2((scheme, _) => scheme),
+  );
 
   static final RegExp _slugStripRe = RegExp(r'[^\p{L}\p{N}\s-]', unicode: true);
   static final RegExp _slugDashRe = RegExp(r'[\s-]+');
   static final RegExp _slugEdgeDashRe = RegExp(r'^-+|-+$');
   static const Set<String> _allowedSchemes = {'http', 'https', 'mailto'};
+  static const int _maxSafeInt = 9007199254740991;
+
+  static int? _tryParseSafeInt(String digits, {int min = 0}) {
+    if (digits.length > 16) return null;
+    final value = int.tryParse(digits);
+    if (value == null || value < min || value > _maxSafeInt) return null;
+    return value;
+  }
+
+  static Parser<int> _safeNonNegativeIntParser() => digit()
+      .plusString()
+      .map(_tryParseSafeInt)
+      .where((v) => v != null, message: 'non-negative integer expected')
+      .map((v) => v ?? 0);
+
+  static Parser<int> _safePositiveIntParser() =>
+      seq2(pattern('1-9'), digit().starString())
+          .flatten(message: 'positive integer expected')
+          .map((digits) => _tryParseSafeInt(digits, min: 1))
+          .where((v) => v != null, message: 'positive integer expected')
+          .map((v) => v ?? 1);
 
   static int? _parseResultRefId(String raw, {bool ignoreCase = false}) {
     final parser = ignoreCase ? _resultRefIgnoreCaseParser : _resultRefParser;
@@ -432,7 +460,7 @@ abstract final class MarkdownParser {
 /// (headings, fenced code blocks, `$$...$$` display math, thematic breaks,
 /// blockquotes, pipe tables with escaped pipes, lists, and paragraphs).
 final class _MarkdownBlockGrammar extends GrammarDefinition<List<MdBlock>> {
-  late final Parser<List<MdBlock>> parser = build();
+  late final Parser<List<MdBlock>> parser = optimize(build());
 
   @override
   Parser<List<MdBlock>> start() => ref0(document).end();
@@ -458,7 +486,8 @@ final class _MarkdownBlockGrammar extends GrammarDefinition<List<MdBlock>> {
 
   Parser<MdBlock> block() => [
     ref0(fencedCodeBlock),
-    ref0(displayMath),
+    ref0(displayMathSingleLine),
+    ref0(displayMathMultiLine),
     ref0(horizontalRule),
     ref0(heading),
     ref0(blockquote),
@@ -509,10 +538,15 @@ final class _MarkdownBlockGrammar extends GrammarDefinition<List<MdBlock>> {
     ref0(hSpace),
     string(r'$$'),
     noneOf('\r\n')
-        .plusLazy(ref0(displayMathCloseMarker))
+        .starLazy(ref0(displayMathCloseMarker))
         .flatten(message: 'display math expression expected'),
     ref0(displayMathCloseMarker),
   ).map4((_, _, expr, _) => MdDisplayMath(expr.trim()));
+
+  Parser<void> displayMathClosingLineRaw() => seq2(
+    noneOf('\r\n').starLazy(ref0(displayMathCloseMarker)),
+    ref0(displayMathCloseMarker),
+  );
 
   Parser<String> displayMathClosingLine() => seq2(
     noneOf('\r\n')
@@ -522,13 +556,13 @@ final class _MarkdownBlockGrammar extends GrammarDefinition<List<MdBlock>> {
   ).map2((beforeClose, _) => beforeClose.trim());
 
   Parser<String> displayMathBodyFullLine() => seq3(
-    ref0(displayMathClosingLine).not(),
+    ref0(displayMathClosingLineRaw).not(),
     ref0(lineRest),
     newline(),
   ).map3((_, line, _) => line);
 
   Parser<String> displayMathBodyFinalLine() => seq2(
-    ref0(displayMathClosingLine).not(),
+    ref0(displayMathClosingLineRaw).not(),
     noneOf('\r\n').plusString(),
   ).map2((_, line) => line);
 
@@ -558,13 +592,7 @@ final class _MarkdownBlockGrammar extends GrammarDefinition<List<MdBlock>> {
         return MdDisplayMath(allLines.join('\n').trim());
       });
 
-  Parser<MdDisplayMath> displayMath() => [
-    ref0(displayMathSingleLine),
-    ref0(displayMathMultiLine),
-  ].toChoiceParser();
-
-  Parser<MdHorizontalRule> horizontalRule() => seq4(
-    ref0(hSpace),
+  Parser<void> horizontalRuleBody() => seq3(
     [
       char('*').repeatString(3, unbounded),
       char('-').repeatString(3, unbounded),
@@ -572,7 +600,12 @@ final class _MarkdownBlockGrammar extends GrammarDefinition<List<MdBlock>> {
     ].toChoiceParser(),
     ref0(hSpace),
     ref0(eolOrEnd),
-  ).map4((_, _, _, _) => const MdHorizontalRule());
+  );
+
+  Parser<MdHorizontalRule> horizontalRule() => seq2(
+    ref0(hSpace),
+    ref0(horizontalRuleBody),
+  ).map2((_, _) => const MdHorizontalRule());
 
   Parser<String> nonEmptyLineContent() => seq2(
     noneOf(' \t\r\n'),
@@ -675,10 +708,22 @@ final class _MarkdownBlockGrammar extends GrammarDefinition<List<MdBlock>> {
   Parser<MdUnorderedList> unorderedList() =>
       ref0(unorderedListItem).plus().map(MdUnorderedList.new);
 
+  Parser<void> tableCellSegmentRaw() => [
+    string(r'\|'),
+    string(r'\\'),
+    noneOf('|\\\r\n').plusString(),
+    char(r'\'),
+  ].toChoiceParser();
+
+  Parser<void> tableRowCellsRaw() => [
+    seq2(char('|'), ref0(lineRest)),
+    seq3(ref0(tableCellSegmentRaw).plus(), char('|'), ref0(lineRest)),
+  ].toChoiceParser();
+
   Parser<({int number, List<MdInline> inlines})> orderedListItem() =>
       seq6(
         ref0(hSpace),
-        digit().plusString().map(int.parse),
+        MarkdownParser._safeNonNegativeIntParser(),
         char('.'),
         ref0(hSpacePlus),
         ref0(nonEmptyLineContent),
@@ -694,28 +739,28 @@ final class _MarkdownBlockGrammar extends GrammarDefinition<List<MdBlock>> {
     ], start: items.first.number),
   );
 
-  Parser<void> paragraphInterrupt() => [
-    ref0(blankLine),
-    ref0(codeFenceClose),
-    seq2(ref0(hSpace), string(r'$$')),
-    seq2(ref0(hSpace), char('>')),
-    ref0(horizontalRule),
-    seq4(
-      ref0(hSpace),
-      char('#').repeatString(1, 6),
-      ref0(hSpacePlus),
-      noneOf(' \t\r\n'),
-    ),
-    seq4(ref0(hSpace), anyOf('-*+'), ref0(hSpacePlus), noneOf(' \t\r\n')),
-    seq5(
-      ref0(hSpace),
-      digit().plusString(),
-      char('.'),
-      ref0(hSpacePlus),
-      noneOf(' \t\r\n'),
-    ),
-    seq2(ref0(tableHeaderRow), ref0(tableSeparatorLine)),
-  ].toChoiceParser();
+  Parser<void> paragraphInterrupt() => seq2(
+    ref0(hSpace),
+    [
+      newline(),
+      string('```'),
+      string(r'$$'),
+      char('>'),
+      ref0(horizontalRuleBody),
+      seq3(char('#').repeatString(1, 6), ref0(hSpacePlus), noneOf(' \t\r\n')),
+      seq3(anyOf('-*+'), ref0(hSpacePlus), noneOf(' \t\r\n')),
+      seq4(
+        digit().plusString().where(
+          (d) => MarkdownParser._tryParseSafeInt(d) != null,
+          message: 'list index expected',
+        ),
+        char('.'),
+        ref0(hSpacePlus),
+        noneOf(' \t\r\n'),
+      ),
+      seq3(ref0(tableRowCellsRaw), newline(), ref0(tableSeparatorLine)),
+    ].toChoiceParser(),
+  );
 
   Parser<String> paragraphLine() => seq3(
     ref0(hSpace),
@@ -748,7 +793,7 @@ final class _MarkdownBlockGrammar extends GrammarDefinition<List<MdBlock>> {
 /// links with balanced brackets/parens, autolinks, `$...$` math, and
 /// `{{...}}` interpolations).
 final class _MarkdownInlineGrammar extends GrammarDefinition<List<MdInline>> {
-  late final Parser<List<MdInline>> parser = build();
+  late final Parser<List<MdInline>> parser = optimize(build());
 
   @override
   Parser<List<MdInline>> start() =>
@@ -792,10 +837,13 @@ final class _MarkdownInlineGrammar extends GrammarDefinition<List<MdInline>> {
   Parser<MdInterpolation> interpolation() =>
       seq3(
         string('{{'),
-        string('}}').neg().plusString().where(
-          (raw) => raw.trim().isNotEmpty,
-          message: 'expression expected',
-        ),
+        any()
+            .plusLazy(string('}}'))
+            .flatten(message: 'interpolation expression expected')
+            .where(
+              (raw) => raw.trim().isNotEmpty,
+              message: 'expression expected',
+            ),
         string('}}'),
       ).map3((_, raw, _) {
         final target = raw.trim();
@@ -972,6 +1020,9 @@ mixin _LatexLexicalGrammar<T> on GrammarDefinition<T> {
   Parser<String> commandWord(String name) =>
       seq2(string('\\$name'), ref0(asciiLetter).not()).map2((_, _) => name);
 
+  Parser<void> commandWordRaw(String name) =>
+      seq2(string('\\$name'), ref0(asciiLetter).not());
+
   Parser<void> braceGroupRaw() =>
       seq3(char('{'), ref0(braceContent).star(), char('}'));
 
@@ -981,23 +1032,29 @@ mixin _LatexLexicalGrammar<T> on GrammarDefinition<T> {
     char('}'),
   ).map3((_, inner, _) => inner);
 
-  Parser<void> braceContent() =>
-      [ref0(braceGroupRaw), noneOf('{}').plusString()].toChoiceParser();
+  Parser<void> braceContent() => [
+    string(r'\{'),
+    string(r'\}'),
+    string(r'\\'),
+    ref0(braceGroupRaw),
+    noneOf(r'{}\').plusString(),
+    char(r'\'),
+  ].toChoiceParser();
 }
 
 /// PetitParser [GrammarDefinition] for extended LaTeX expressions
-/// (`\begin{cases}`, `\sum`, `\prod`, `\int`, `\lim`, `\nabla`/`\Delta`, and
-/// top-level relations).
-final class _LatexExtendedGrammar extends GrammarDefinition<Expr?>
-    with _LatexLexicalGrammar<Expr?> {
-  late final Parser<Expr?> parser = build();
+/// (`\begin{cases}`, `\sum`, `\prod`, `\int`, `\lim`, `\nabla`/`\Delta`,
+/// top-level binder sums, and top-level relations).
+final class _LatexExtendedGrammar extends GrammarDefinition<Expr>
+    with _LatexLexicalGrammar<Expr> {
+  late final Parser<Expr> parser = optimize(build());
 
   @override
-  Parser<Expr?> start() => ref0(extended).end();
+  Parser<Expr> start() => ref0(extended).end();
 
   /// Attempts to parse [raw] as an extended LaTeX expression.
   Expr? parseExtended(String raw) => switch (parser.parse(raw)) {
-    Success<Expr?>(:final value) => value,
+    Success<Expr>(:final value) => value,
     Failure() => null,
   };
 
@@ -1006,6 +1063,12 @@ final class _LatexExtendedGrammar extends GrammarDefinition<Expr?>
 
   Parser<void> parenContent() =>
       [ref0(parenGroup), noneOf('()').plusString()].toChoiceParser();
+
+  Parser<void> bracketGroup() =>
+      seq3(char('['), ref0(bracketContent).star(), char(']'));
+
+  Parser<void> bracketContent() =>
+      [ref0(bracketGroup), noneOf('[]').plusString()].toChoiceParser();
 
   Parser<void> envGroup() => seq3(
     seq2(string(r'\begin'), ref0(braceGroupRaw)),
@@ -1049,13 +1112,15 @@ final class _LatexExtendedGrammar extends GrammarDefinition<Expr?>
   ].toChoiceParser();
 
   Parser<void> displayPrefix() =>
-      seq2(ref1(commandWord, 'displaystyle'), ref0(ws)).star();
+      seq2(ref1(commandWordRaw, 'displaystyle'), ref0(ws)).star();
 
-  Parser<Expr?> extended() => seq3(
+  Parser<Expr> extended() => seq3(
     ref0(ws),
     ref0(displayPrefix),
     [
       ref0(topLevelRelation),
+      ref0(topLevelBinderSum),
+      ref0(unaryNegBinder),
       ref0(casesExpr),
       ref0(sumExpr),
       ref0(prodExpr),
@@ -1064,6 +1129,20 @@ final class _LatexExtendedGrammar extends GrammarDefinition<Expr?>
       ref0(prefixOpExpr),
     ].toChoiceParser(),
   ).map3((_, _, expr) => expr);
+
+  Parser<void> relationalOpRaw() => [
+    ref1(commandWordRaw, 'leq'),
+    ref1(commandWordRaw, 'le'),
+    ref1(commandWordRaw, 'geq'),
+    ref1(commandWordRaw, 'ge'),
+    ref1(commandWordRaw, 'neq'),
+    ref1(commandWordRaw, 'ne'),
+    string('<='),
+    string('>='),
+    string('!='),
+    string('=='),
+    anyOf('=<>'),
+  ].toChoiceParser();
 
   Parser<RelationalOp> relationalOp() => [
     ref1(commandWord, 'leq').map((_) => RelationalOp.lessEqual),
@@ -1085,219 +1164,350 @@ final class _LatexExtendedGrammar extends GrammarDefinition<Expr?>
     ref0(envGroup),
     ref0(braceGroupRaw),
     ref0(parenGroup),
+    ref0(bracketGroup),
     seq2(
-      ref0(relationalOp).not(),
-      [noneOf(r'{}()\=<>!').plusString(), any()].toChoiceParser(),
+      ref0(relationalOpRaw).not(),
+      [noneOf(r'{}()[]\=<>!').plusString(), any()].toChoiceParser(),
     ),
   ].toChoiceParser();
 
-  Parser<Expr?> topLevelRelation() =>
+  Parser<Expr> topLevelRelation() =>
       seq3(
-        ref0(nonRelationAtom)
-            .plus()
-            .flatten(message: 'left-hand expression expected')
-            .where(
+            ref0(nonRelationAtom)
+                .plus()
+                .flatten(message: 'left-hand expression expected')
+                .where(
+                  (s) => s.trim().isNotEmpty,
+                  message: 'left operand expected',
+                ),
+            ref0(relationalOp),
+            any().plusString().where(
               (s) => s.trim().isNotEmpty,
-              message: 'left operand expected',
+              message: 'right operand expected',
             ),
-        ref0(relationalOp),
-        any().plusString().where(
-          (s) => s.trim().isNotEmpty,
-          message: 'right operand expected',
-        ),
-      ).map3((leftRaw, op, rightRaw) {
-        final lhs = MarkdownParser.parseMathSnippet(leftRaw.trim());
-        final rhs = MarkdownParser.parseMathSnippet(rightRaw.trim());
-        if (lhs == null || rhs == null) return null;
-        return Relational(op, lhs, rhs);
-      });
+          )
+          .map3((leftRaw, op, rightRaw) {
+            final lhs = MarkdownParser.parseMathSnippet(leftRaw.trim());
+            final rhs = MarkdownParser.parseMathSnippet(rightRaw.trim());
+            if (lhs == null || rhs == null) return null;
+            return Relational(op, lhs, rhs);
+          })
+          .where((expr) => expr != null, message: 'valid relation expected')
+          .map((expr) => expr ?? IntegerNumber.zero);
+
+  Parser<void> binderStart() => [
+    string(r'\begin{cases}'),
+    ref1(commandWordRaw, 'sum'),
+    ref1(commandWordRaw, 'prod'),
+    ref1(commandWordRaw, 'int'),
+    ref1(commandWordRaw, 'lim'),
+  ].toChoiceParser();
+
+  Parser<void> binderAddBoundary() =>
+      seq4(anyOf('+-'), ref0(ws), ref0(displayPrefix), ref0(binderStart));
+
+  Parser<void> nonBinderAddAtom() => [
+    ref0(envGroup),
+    ref0(braceGroupRaw),
+    ref0(parenGroup),
+    ref0(bracketGroup),
+    seq2(
+      ref0(binderAddBoundary).not(),
+      [noneOf(r'{}()[]\+-').plusString(), any()].toChoiceParser(),
+    ),
+  ].toChoiceParser();
+
+  Parser<Expr> topLevelBinderSum() =>
+      seq2(
+            ref0(nonBinderAddAtom)
+                .plus()
+                .flatten(message: 'left-hand expression expected')
+                .where(
+                  (s) => s.trim().isNotEmpty,
+                  message: 'left operand expected',
+                ),
+            seq2(
+              anyOf('+-'),
+              seq2(
+                seq3(ref0(ws), ref0(displayPrefix), ref0(binderStart)).and(),
+                ref0(nonBinderAddAtom)
+                    .plus()
+                    .flatten(message: 'right-hand expression expected'),
+              ).map2((_, term) => term),
+            ).plus(),
+          )
+          .map2((firstRaw, rest) {
+            final first = MarkdownParser.parseMathSnippet(firstRaw.trim());
+            if (first == null) return null;
+            var acc = first;
+            for (final (op, termRaw) in rest) {
+              final rhs = MarkdownParser.parseMathSnippet(termRaw.trim());
+              if (rhs == null) return null;
+              acc = op == '+' ? acc + rhs : acc - rhs;
+            }
+            return acc;
+          })
+          .where((expr) => expr != null, message: 'valid binder sum expected')
+          .map((expr) => expr ?? IntegerNumber.zero);
+
+  Parser<Expr> unaryNegBinder() =>
+      seq3(
+            char('-'),
+            ref0(ws),
+            seq2(
+              seq2(ref0(displayPrefix), ref0(binderStart)).and(),
+              any().plusString(),
+            ).map2((_, rightRaw) => rightRaw),
+          )
+          .map3((_, _, rightRaw) {
+            final rhs = MarkdownParser.parseMathSnippet(rightRaw.trim());
+            return rhs == null ? null : -rhs;
+          })
+          .where(
+            (expr) => expr != null,
+            message: 'valid negated binder expected',
+          )
+          .map((expr) => expr ?? IntegerNumber.zero);
 
   Parser<void> caseRowEnd() =>
       [string(r'\\'), string(r'\end{cases}')].toChoiceParser();
 
-  Parser<String> caseRowText() =>
-      any().starLazy(ref0(caseRowEnd)).flatten(message: 'case row expected');
+  Parser<void> caseExprAtom() => [
+    ref0(envGroup),
+    ref0(braceGroupRaw),
+    string(r'\&'),
+    seq2(
+      [char('&'), ref0(caseRowEnd)].toChoiceParser().not(),
+      [noneOf(r'&\{}').plusString(), any()].toChoiceParser(),
+    ),
+  ].toChoiceParser();
 
-  Parser<Expr?> casesExpr() =>
+  Parser<void> caseCondAtom() => [
+    ref0(envGroup),
+    ref0(braceGroupRaw),
+    seq2(
+      ref0(caseRowEnd).not(),
+      [noneOf(r'\{}').plusString(), any()].toChoiceParser(),
+    ),
+  ].toChoiceParser();
+
+  Parser<({String expr, String cond})> caseRow() => seq2(
+    ref0(caseExprAtom).star().flatten(message: 'case expression expected'),
+    seq2(
+      char('&'),
+      ref0(caseCondAtom).star().flatten(message: 'case condition expected'),
+    ).map2((_, cond) => cond).optional(),
+  ).map2((expr, cond) => (expr: expr.trim(), cond: (cond ?? '').trim()));
+
+  Parser<Expr> casesExpr() =>
       seq4(
-        string(r'\begin{cases}'),
-        ref0(caseRowText).plusSeparated(string(r'\\')),
-        string(r'\end{cases}'),
-        ref0(ws),
-      ).map4((_, separated, _, _) {
-        final branches = <PiecewiseBranch>[];
-        Expr? otherwise;
-        for (final rawRow in separated.elements) {
-          final row = rawRow.trim();
-          if (row.isEmpty) continue;
-          final amp = row.indexOf('&');
-          final exprText = (amp < 0 ? row : row.substring(0, amp)).trim();
-          final condRaw = amp < 0 ? '' : row.substring(amp + 1).trim();
-          final expr = MarkdownParser.parseMathSnippet(exprText);
-          if (expr == null) return null;
+            string(r'\begin{cases}'),
+            ref0(caseRow).plusSeparated(string(r'\\')),
+            string(r'\end{cases}'),
+            ref0(ws),
+          )
+          .map4((_, separated, _, _) {
+            final branches = <PiecewiseBranch>[];
+            Expr? otherwise;
+            for (final (:expr, :cond) in separated.elements) {
+              if (expr.isEmpty && cond.isEmpty) continue;
+              if (expr.isEmpty) return null;
+              final parsedExpr = MarkdownParser.parseMathSnippet(expr);
+              if (parsedExpr == null) return null;
 
-          final condText = _cleanCaseCondition(condRaw);
-          final lowerCond = condText.toLowerCase();
-          if (condText.isEmpty ||
-              lowerCond == 'otherwise' ||
-              lowerCond == 'else') {
-            otherwise = expr;
-          } else {
-            final cond = MarkdownParser.parseMathSnippet(condText);
-            if (cond is! Relational) return null;
-            branches.add((relation: cond, expr: expr));
-          }
-        }
-        if (branches.isEmpty && otherwise == null) return null;
-        return Piecewise(branches, otherwise: otherwise);
-      });
+              final condText = _cleanCaseCondition(cond);
+              final lowerCond = condText.toLowerCase();
+              if (condText.isEmpty ||
+                  lowerCond == 'otherwise' ||
+                  lowerCond == 'else') {
+                otherwise = parsedExpr;
+              } else {
+                final parsedCond = MarkdownParser.parseMathSnippet(condText);
+                if (parsedCond is! Relational) return null;
+                branches.add((relation: parsedCond, expr: parsedExpr));
+              }
+            }
+            if (branches.isEmpty && otherwise == null) return null;
+            return Piecewise(branches, otherwise: otherwise);
+          })
+          .where((expr) => expr != null, message: 'valid cases expected')
+          .map((expr) => expr ?? IntegerNumber.zero);
 
-  Parser<Expr?> sumExpr() =>
-      seq3(
-        ref1(commandWord, 'sum'),
-        ref0(scriptLimits),
-        any().plusString(),
-      ).map3(
-        (_, limits, bodyRaw) =>
-            _buildIterated(limits, bodyRaw, isProduct: false),
-      );
+  Parser<Expr> sumExpr() =>
+      seq3(ref1(commandWord, 'sum'), ref0(scriptLimits), any().plusString())
+          .map3(
+            (_, limits, bodyRaw) =>
+                _buildIterated(limits, bodyRaw, isProduct: false),
+          )
+          .where((expr) => expr != null, message: 'valid sum expected')
+          .map((expr) => expr ?? IntegerNumber.zero);
 
-  Parser<Expr?> prodExpr() =>
-      seq3(
-        ref1(commandWord, 'prod'),
-        ref0(scriptLimits),
-        any().plusString(),
-      ).map3(
-        (_, limits, bodyRaw) =>
-            _buildIterated(limits, bodyRaw, isProduct: true),
-      );
+  Parser<Expr> prodExpr() =>
+      seq3(ref1(commandWord, 'prod'), ref0(scriptLimits), any().plusString())
+          .map3(
+            (_, limits, bodyRaw) =>
+                _buildIterated(limits, bodyRaw, isProduct: true),
+          )
+          .where((expr) => expr != null, message: 'valid product expected')
+          .map((expr) => expr ?? IntegerNumber.zero);
 
   Parser<void> diffSpacing() => [
-    seq2(char(r'\'), anyOf(',;!')),
-    ref1(commandWord, 'quad'),
+    seq2(char(r'\'), anyOf(',;! ')),
+    ref1(commandWordRaw, 'qquad'),
+    ref1(commandWordRaw, 'quad'),
     whitespace(),
   ].toChoiceParser();
 
-  Parser<String> trailingDifferential() => seq4(
+  Parser<void> trailingDifferentialRaw() => seq4(
     ref0(diffSpacing).star(),
     [string(r'\mathrm{d}'), char('d')].toChoiceParser(),
     ref0(ws),
     ref0(asciiLetter),
-  ).map4((_, _, _, varName) => varName);
+  );
+
+  Parser<({bool hasSpacing, bool isMathrm, String varName})>
+  trailingDifferential() =>
+      seq4(
+        ref0(diffSpacing).star(),
+        [string(r'\mathrm{d}'), char('d')].toChoiceParser(),
+        ref0(ws),
+        ref0(asciiLetter),
+      ).map4(
+        (spacing, dTok, _, varName) => (
+          hasSpacing: spacing.isNotEmpty,
+          isMathrm: dTok.length > 1,
+          varName: varName,
+        ),
+      );
 
   Parser<void> integralDiffTail() =>
-      seq3(ref0(trailingDifferential), ref0(ws), endOfInput());
+      seq3(ref0(trailingDifferentialRaw), ref0(ws), endOfInput());
 
-  Parser<Expr?> integralExpr() =>
+  Parser<Expr> integralExpr() =>
       seq5(
-        ref1(commandWord, 'int'),
-        ref0(scriptLimits).optional(),
-        any()
-            .starLazy(ref0(integralDiffTail))
-            .flatten(message: 'integrand expected'),
-        ref0(trailingDifferential),
-        ref0(ws),
-      ).map5((_, limits, integrandRaw, varName, _) {
-        final trimmedIntegrand = integrandRaw.trim();
-        final integrand = trimmedIntegrand.isEmpty
-            ? IntegerNumber.one
-            : MarkdownParser.parseMathSnippet(trimmedIntegrand);
-        if (integrand == null) return null;
-        if (limits == null) {
-          return Integral(integrand, varName);
-        }
-        if (limits.sub != null && limits.sup != null) {
-          final lower = MarkdownParser.parseMathSnippet(limits.sub!);
-          final upper = MarkdownParser.parseMathSnippet(limits.sup!);
-          if (lower == null || upper == null) return null;
-          return Integral(integrand, varName, lower: lower, upper: upper);
-        }
-        return null;
-      });
+            ref1(commandWord, 'int'),
+            ref0(scriptLimits).optional(),
+            any()
+                .starLazy(ref0(integralDiffTail))
+                .flatten(message: 'integrand expected'),
+            ref0(trailingDifferential),
+            ref0(ws),
+          )
+          .map5((_, limits, integrandRaw, diff, _) {
+            final trimmedIntegrand = integrandRaw.trim();
+            if (!diff.hasSpacing &&
+                !diff.isMathrm &&
+                trimmedIntegrand.isNotEmpty &&
+                _isAsciiLetter(
+                  trimmedIntegrand.codeUnitAt(trimmedIntegrand.length - 1),
+                )) {
+              return null;
+            }
+            final integrand = trimmedIntegrand.isEmpty
+                ? IntegerNumber.one
+                : MarkdownParser.parseMathSnippet(trimmedIntegrand);
+            if (integrand == null) return null;
+            if (limits == null) {
+              return Integral(integrand, diff.varName);
+            }
+            if (limits case (:final sub?, :final sup?)) {
+              final lower = MarkdownParser.parseMathSnippet(sub);
+              final upper = MarkdownParser.parseMathSnippet(sup);
+              if (lower == null || upper == null) return null;
+              return Integral(
+                integrand,
+                diff.varName,
+                lower: lower,
+                upper: upper,
+              );
+            }
+            return null;
+          })
+          .where((expr) => expr != null, message: 'valid integral expected')
+          .map((expr) => expr ?? IntegerNumber.zero);
 
-  Parser<Expr?> limitExpr() =>
-      seq3(
-        ref1(commandWord, 'lim'),
-        ref0(scriptLimits),
-        any().plusString(),
-      ).map3((_, limits, bodyRaw) {
-        final sub = limits.sub;
-        if (sub == null) return null;
-        final parsedSub = limitSubParser.parse(sub);
-        if (parsedSub
-            is! Success<
-              ({String varName, String point, LimitDirection direction})
-            >) {
-          return null;
-        }
-        final (:varName, :point, :direction) = parsedSub.value;
-        final pointExpr = MarkdownParser.parseMathSnippet(point);
-        final body = MarkdownParser.parseMathSnippet(bodyRaw.trim());
-        if (pointExpr == null || body == null) return null;
-        return Limit(body, varName, pointExpr, direction: direction);
-      });
+  Parser<Expr> limitExpr() =>
+      seq3(ref1(commandWord, 'lim'), ref0(scriptLimits), any().plusString())
+          .map3((_, limits, bodyRaw) {
+            final sub = limits.sub;
+            if (sub == null) return null;
+            final parsedSub = limitSubParser.parse(sub);
+            if (parsedSub
+                is! Success<
+                  ({String varName, String point, LimitDirection direction})
+                >) {
+              return null;
+            }
+            final (:varName, :point, :direction) = parsedSub.value;
+            final pointExpr = MarkdownParser.parseMathSnippet(point);
+            final body = MarkdownParser.parseMathSnippet(bodyRaw.trim());
+            if (pointExpr == null || body == null) return null;
+            return Limit(body, varName, pointExpr, direction: direction);
+          })
+          .where((expr) => expr != null, message: 'valid limit expected')
+          .map((expr) => expr ?? IntegerNumber.zero);
 
-  Parser<Expr?> prefixOpExpr() =>
+  Parser<Expr> prefixOpExpr() =>
       seq4(
-        [
-          ref1(commandWord, 'nabla'),
-          ref1(commandWord, 'Delta'),
-        ].toChoiceParser(),
-        ref0(ws),
-        pattern(r'a-zA-Z\').and(),
-        any().plusString(),
-      ).map4((opName, _, _, bodyRaw) {
-        final body = MarkdownParser.parseMathSnippet(bodyRaw.trim());
-        if (body is Variable || body is Call) {
-          return Mul.raw([Variable(opName), body!]);
-        }
-        return null;
-      });
-
-  static final Parser<({String varName, String lower})> iteratedSubParser =
-      seq4(
-            whitespace().star(),
-            seq2(
-              pattern('a-zA-Z_'),
-              pattern('a-zA-Z0-9_').starString(),
-            ).flatten(message: 'identifier expected'),
-            char('=').trim(),
+            [
+              ref1(commandWord, 'nabla'),
+              ref1(commandWord, 'Delta'),
+            ].toChoiceParser(),
+            ref0(ws),
+            pattern(r'a-zA-Z\').and(),
             any().plusString(),
           )
-          .map4(
-            (_, varName, _, lower) => (varName: varName, lower: lower.trim()),
-          )
-          .end();
+          .map4((opName, _, _, bodyRaw) {
+            final body = MarkdownParser.parseMathSnippet(bodyRaw.trim());
+            if (body case final Variable v) {
+              return Mul.raw([Variable(opName), v]);
+            }
+            if (body case final Call c) {
+              return Mul.raw([Variable(opName), c]);
+            }
+            return null;
+          })
+          .where((expr) => expr != null, message: 'valid prefix op expected')
+          .map((expr) => expr ?? IntegerNumber.zero);
+
+  static final Parser<({String varName, String lower})> iteratedSubParser =
+      optimize(
+        seq4(
+              whitespace().star(),
+              seq2(
+                pattern('a-zA-Z_'),
+                pattern('a-zA-Z0-9_').starString(),
+              ).flatten(message: 'identifier expected'),
+              char('=').trim(),
+              any().plusString(),
+            )
+            .map4(
+              (_, varName, _, lower) => (varName: varName, lower: lower.trim()),
+            )
+            .end(),
+      );
 
   static final Parser<
     ({String varName, String point, LimitDirection direction})
   >
   limitSubParser = _buildLimitSubParser();
 
-  static final Parser<String> caseConditionUnwrapParser = [
-    seq3(
-      [
-        seq2(string(r'\text'), pattern('a-zA-Z').not()),
-        seq2(string(r'\mathrm'), pattern('a-zA-Z').not()),
-      ].toChoiceParser(),
-      whitespace().star(),
-      seq3(char('{'), noneOf('}').starString(), char('}')).map3((_, s, _) => s),
-    ).map3((_, _, inner) => ' $inner '),
-    noneOf(r'\').plusString(),
-    char(r'\'),
-  ].toChoiceParser().star().map((parts) => parts.join().trim()).end();
+  static final Parser<String> caseConditionUnwrapParser =
+      _buildCaseConditionUnwrapParser();
 
-  static final Parser<String> caseConditionCleanParser = seq3(
-    whitespace().star(),
-    seq2(
-      [
-        string('if', ignoreCase: true),
-        string('for', ignoreCase: true),
-      ].toChoiceParser(),
-      whitespace().plusString(),
-    ).optional(),
-    any().starString(),
-  ).map3((_, _, rest) => rest.trim()).end();
+  static final Parser<String> caseConditionCleanParser = optimize(
+    seq3(
+      whitespace().star(),
+      seq2(
+        [
+          string('if', ignoreCase: true),
+          string('for', ignoreCase: true),
+        ].toChoiceParser(),
+        whitespace().plusString(),
+      ).optional(),
+      any().starString(),
+    ).map3((_, _, rest) => rest.trim()).end(),
+  );
 
   static Parser<({String varName, String point, LimitDirection direction})>
   _buildLimitSubParser() {
@@ -1310,13 +1520,19 @@ final class _LatexExtendedGrammar extends GrammarDefinition<Expr?>
       seq2(string(r'\to'), pattern('a-zA-Z').not()),
       string('->'),
     ].toChoiceParser();
+    final dirSuffixRaw = [
+      string('^{+}'),
+      string('^+'),
+      string('^{-}'),
+      string('^-'),
+    ].toChoiceParser();
     final dirSuffix = [
       string('^{+}').map((_) => LimitDirection.fromAbove),
       string('^+').map((_) => LimitDirection.fromAbove),
       string('^{-}').map((_) => LimitDirection.fromBelow),
       string('^-').map((_) => LimitDirection.fromBelow),
     ].toChoiceParser();
-    final dirTail = seq3(dirSuffix, whitespace().star(), endOfInput());
+    final dirTail = seq3(dirSuffixRaw, whitespace().star(), endOfInput());
     final target = [
       seq3(
         any().plusLazy(dirTail).flatten(message: 'limit point expected'),
@@ -1329,22 +1545,61 @@ final class _LatexExtendedGrammar extends GrammarDefinition<Expr?>
         (point) => (point: point.trim(), direction: LimitDirection.both),
       ),
     ].toChoiceParser();
-    return seq5(
-          whitespace().star(),
-          ident,
-          seq3(whitespace().star(), arrow, whitespace().star()),
-          target,
-          whitespace().star(),
-        )
-        .map5(
-          (_, varName, _, parsedTarget, _) => (
-            varName: varName,
-            point: parsedTarget.point,
-            direction: parsedTarget.direction,
-          ),
-        )
-        .end();
+    return optimize(
+      seq5(
+            whitespace().star(),
+            ident,
+            seq3(whitespace().star(), arrow, whitespace().star()),
+            target,
+            whitespace().star(),
+          )
+          .map5(
+            (_, varName, _, parsedTarget, _) => (
+              varName: varName,
+              point: parsedTarget.point,
+              direction: parsedTarget.direction,
+            ),
+          )
+          .end(),
+    );
   }
+
+  static Parser<String> _buildCaseConditionUnwrapParser() {
+    final braceGroupRaw = undefined<void>();
+    final braceContent = <Parser<void>>[
+      string(r'\{'),
+      string(r'\}'),
+      string(r'\\'),
+      braceGroupRaw,
+      noneOf(r'{}\').plusString(),
+      char(r'\'),
+    ].toChoiceParser();
+    braceGroupRaw.set(seq3(char('{'), braceContent.star(), char('}')));
+    final braceGroup = seq3(
+      char('{'),
+      braceContent.star().flatten(message: 'brace content expected'),
+      char('}'),
+    ).map3((_, inner, _) => inner);
+    return optimize(
+      resolve(
+        [
+          seq3(
+            [
+              seq2(string(r'\text'), pattern('a-zA-Z').not()),
+              seq2(string(r'\mathrm'), pattern('a-zA-Z').not()),
+            ].toChoiceParser(),
+            whitespace().star(),
+            braceGroup,
+          ).map3((_, _, inner) => ' $inner '),
+          noneOf(r'\').plusString(),
+          char(r'\'),
+        ].toChoiceParser().star().map((parts) => parts.join().trim()).end(),
+      ),
+    );
+  }
+
+  static bool _isAsciiLetter(int cu) =>
+      (cu >= 65 && cu <= 90) || (cu >= 97 && cu <= 122);
 
   static String _cleanCaseCondition(String raw) {
     final unwrapped = switch (caseConditionUnwrapParser.parse(raw.trim())) {
@@ -1383,7 +1638,7 @@ final class _LatexExtendedGrammar extends GrammarDefinition<Expr?>
 /// into `ExprSyntax` source text.
 final class _LatexNormalizerGrammar extends GrammarDefinition<String>
     with _LatexLexicalGrammar<String> {
-  late final Parser<String> parser = build();
+  late final Parser<String> parser = optimize(build());
 
   @override
   Parser<String> start() =>
@@ -1414,9 +1669,7 @@ final class _LatexNormalizerGrammar extends GrammarDefinition<String>
     ref0(fracChunk),
     ref0(sqrtChunk),
     ref0(textWrapperChunk),
-    ref0(ignoredCommandChunk),
-    ref0(operatorCommandChunk),
-    ref0(genericCommandChunk),
+    ref0(namedCommandChunk),
     ref0(escapedNonLetterChunk),
     char('{').map((_) => '('),
     char('}').map((_) => ')'),
@@ -1441,8 +1694,8 @@ final class _LatexNormalizerGrammar extends GrammarDefinition<String>
               denominator,
             );
             if (deriv != null) return deriv;
-            final normNum = normalize(numerator);
-            final normDen = normalize(denominator);
+            final normNum = _normalizeSubExpr(numerator);
+            final normDen = _normalizeSubExpr(denominator);
             if (normNum == null || normDen == null) return null;
             return '(($normNum)/($normDen))';
           })
@@ -1457,10 +1710,10 @@ final class _LatexNormalizerGrammar extends GrammarDefinition<String>
             ref0(braceGroup),
           )
           .map4((_, opt, _, arg) {
-            final inner = normalize(arg);
+            final inner = _normalizeSubExpr(arg);
             if (inner == null) return null;
             if (opt != null) {
-              final normOpt = normalize(opt);
+              final normOpt = _normalizeSubExpr(opt);
               if (normOpt == null) return null;
               return '(($inner)^(1/($normOpt)))';
             }
@@ -1478,40 +1731,24 @@ final class _LatexNormalizerGrammar extends GrammarDefinition<String>
             ref0(ws),
             ref0(braceGroup),
           )
-          .map3((_, _, arg) => normalize(arg))
+          .map3((_, _, arg) => _normalizeSubExpr(arg))
           .where((s) => s != null, message: 'valid text wrapper expected')
           .map((s) => s ?? '');
 
-  Parser<String> ignoredCommandChunk() => [
-    ref1(commandWord, 'displaystyle'),
-    ref1(commandWord, 'qquad'),
-    ref1(commandWord, 'quad'),
-    ref1(commandWord, 'right'),
-    ref1(commandWord, 'left'),
-  ].toChoiceParser().map((_) => '');
-
-  Parser<String> operatorCommandChunk() => [
-    ref1(commandWord, 'cdot').map((_) => ' * '),
-    ref1(commandWord, 'times').map((_) => ' * '),
-    ref1(commandWord, 'div').map((_) => ' / '),
-    ref1(commandWord, 'leq').map((_) => ' <= '),
-    ref1(commandWord, 'le').map((_) => ' <= '),
-    ref1(commandWord, 'geq').map((_) => ' >= '),
-    ref1(commandWord, 'ge').map((_) => ' >= '),
-    ref1(commandWord, 'neq').map((_) => ' != '),
-    ref1(commandWord, 'ne').map((_) => ' != '),
-    ref1(commandWord, 'infty').map((_) => ' infinity '),
-    ref1(commandWord, 'pi').map((_) => ' pi '),
-  ].toChoiceParser();
-
-  Parser<String> genericCommandChunk() => seq3(
-    char(r'\'),
-    pattern('a-zA-Z').plusString().where(
-      (cmd) => !_nonNormalizableCommands.contains(cmd),
-      message: 'normalizable LaTeX command expected',
-    ),
-    ref0(asciiAlphaNum).and().optional(),
-  ).map3((_, cmd, nextAlphaNum) => nextAlphaNum != null ? '$cmd ' : cmd);
+  Parser<String> namedCommandChunk() =>
+      seq3(
+        char(r'\'),
+        pattern('a-zA-Z').plusString().where(
+          (cmd) => !_nonNormalizableCommands.contains(cmd),
+          message: 'normalizable LaTeX command expected',
+        ),
+        ref0(asciiAlphaNum).and().optional(),
+      ).map3((_, cmd, nextAlphaNum) {
+        if (_ignoredCommands.contains(cmd)) return '';
+        final replacement = _operatorReplacements[cmd];
+        if (replacement != null) return replacement;
+        return nextAlphaNum != null ? '$cmd ' : cmd;
+      });
 
   Parser<String> escapedNonLetterChunk() =>
       seq3(char(r'\'), ref0(asciiLetter).not(), any().optional()).map3((
@@ -1527,40 +1764,59 @@ final class _LatexNormalizerGrammar extends GrammarDefinition<String>
       });
 
   static final Parser<({String varName, int order})> leibnizDenParser =
-      seq4(
-            _dSymbol(),
-            whitespace().star(),
-            pattern('a-zA-Z'),
-            _orderExponent().optional(),
-          )
-          .trim()
-          .map4((_, _, varName, order) => (varName: varName, order: order ?? 1))
-          .end();
+      optimize(
+        seq4(
+              _dSymbol(),
+              whitespace().star(),
+              pattern('a-zA-Z'),
+              _orderExponent().optional(),
+            )
+            .trim()
+            .map4(
+              (_, _, varName, order) => (varName: varName, order: order ?? 1),
+            )
+            .end(),
+      );
 
-  static final Parser<String> leibnizNum1Parser = seq2(
-    _dSymbol(),
-    [
-      seq2(
-        whitespace().plusString(),
-        _leibnizTargetTail(),
-      ).map2((_, target) => target),
-      seq2(
-        pattern('a-zA-Z'),
-        seq3(char('('), noneOf(')').starString(), char(')')).optional(),
-      ).flatten(message: 'derivative target expected'),
-    ].toChoiceParser(),
-  ).trim().map2((_, target) => target.trim()).end();
+  static final Parser<String> leibnizNum1Parser = optimize(
+    seq2(
+      _dSymbol(),
+      [
+        seq2(
+          whitespace().plusString(),
+          _leibnizTargetTail(),
+        ).map2((_, target) => target),
+        seq2(
+          pattern('a-zA-Z'),
+          seq3(char('('), noneOf(')').starString(), char(')')).optional(),
+        ).flatten(message: 'derivative target expected'),
+      ].toChoiceParser(),
+    ).trim().map2((_, target) => target.trim()).end(),
+  );
 
   static final Parser<({int order, String target})> leibnizNumNParser =
-      seq4(
-            _dSymbol(),
-            _orderExponent(),
-            whitespace().star(),
-            _leibnizTargetTail(),
-          )
-          .trim()
-          .map4((_, order, _, target) => (order: order, target: target.trim()))
-          .end();
+      optimize(
+        seq4(
+              _dSymbol(),
+              _orderExponent(),
+              whitespace().star(),
+              _leibnizTargetTail(),
+            )
+            .trim()
+            .map4(
+              (_, order, _, target) => (order: order, target: target.trim()),
+            )
+            .end(),
+      );
+
+  String? _normalizeSubExpr(String raw) {
+    final direct = normalize(raw);
+    if (direct != null) return direct;
+    final extended = MarkdownParser._latexExtendedGrammar.parseExtended(
+      raw.trim(),
+    );
+    return extended?.format(decimalPlaces: 15);
+  }
 
   String? _tryNormalizeLeibnizDerivative(String numRaw, String denRaw) {
     final denParsed = leibnizDenParser.parse(denRaw);
@@ -1578,7 +1834,7 @@ final class _LatexNormalizerGrammar extends GrammarDefinition<String>
       targetRaw = numParsed.value.target;
     }
     if (targetRaw.isEmpty) return null;
-    final target = normalize(targetRaw);
+    final target = _normalizeSubExpr(targetRaw);
     if (target == null) return null;
     return order == 1
         ? 'derivative($target, $varName)'
@@ -1589,10 +1845,7 @@ final class _LatexNormalizerGrammar extends GrammarDefinition<String>
       [string(r'\mathrm{d}'), char('d')].toChoiceParser();
 
   static Parser<int> _orderExponent() {
-    final positiveOrder = seq2(
-      pattern('1-9'),
-      digit().starString(),
-    ).flatten(message: 'positive order expected').map(int.parse);
+    final positiveOrder = MarkdownParser._safePositiveIntParser();
     return seq2(
       char('^'),
       [
@@ -1607,6 +1860,28 @@ final class _LatexNormalizerGrammar extends GrammarDefinition<String>
     any().starString(),
   ).flatten(message: 'derivative target expected');
 
+  static const Set<String> _ignoredCommands = {
+    'displaystyle',
+    'qquad',
+    'quad',
+    'right',
+    'left',
+  };
+
+  static const Map<String, String> _operatorReplacements = {
+    'cdot': ' * ',
+    'times': ' * ',
+    'div': ' / ',
+    'leq': ' <= ',
+    'le': ' <= ',
+    'geq': ' >= ',
+    'ge': ' >= ',
+    'neq': ' != ',
+    'ne': ' != ',
+    'infty': ' infinity ',
+    'pi': ' pi ',
+  };
+
   static const Set<String> _nonNormalizableCommands = {
     'begin',
     'end',
@@ -1614,5 +1889,9 @@ final class _LatexNormalizerGrammar extends GrammarDefinition<String>
     'prod',
     'int',
     'lim',
+    'frac',
+    'dfrac',
+    'tfrac',
+    'sqrt',
   };
 }

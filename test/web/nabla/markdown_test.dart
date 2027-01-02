@@ -1490,7 +1490,7 @@ derivative(sin(x), x)
 
     test('all markdown and LaTeX parsers are free of linter defects', () {
       for (final parser in MarkdownParser.allParsers) {
-        final issues = linter(parser);
+        final issues = linter(parser, excludedTypes: const {});
         check(because: issues.join('\n'), issues).isEmpty;
       }
     });
@@ -2192,6 +2192,175 @@ derivative(sin(x), x)
           .isNull;
       check(MarkdownParser.parseMathSnippet(r'\int_0 x \, dx')).isNull;
       check(MarkdownParser.parseMathSnippet(r'\sum_k x')).isNull;
+      check(MarkdownParser.parseMathSnippet(r'\frac{a}')).isNull;
+      check(MarkdownParser.parseMathSnippet(r'\sqrt{x')).isNull;
+      check(MarkdownParser.parseMathSnippet(r'\sqrt')).isNull;
+      check(MarkdownParser.parseMathSnippet(r'\sum_{k=1}^n')).isNull;
+      check(MarkdownParser.parseMathSnippet(r'\lim_{x \to 0}')).isNull;
+      check(MarkdownParser.parseMathSnippet(r'-\lim_{x \to 0}')).isNull;
+      check(MarkdownParser.parseMathSnippet(r'1 + \sum_k x')).isNull;
+      check(MarkdownParser.parseMathSnippet(r'\frac{\int_0^1 odd}{2}')).isNull;
+    });
+
+    test('handles overflowing integer literals safely without throwing', () {
+      const huge = '99999999999999999999999999999999';
+      final hugeListBlocks = MarkdownParser.parseBlocks('$huge. hello');
+      check(hugeListBlocks.single).isA<MdParagraph>();
+
+      final maxSafeBlocks = MarkdownParser.parseBlocks(
+        '9007199254740991. safe\n',
+      );
+      check((maxSafeBlocks.single as MdOrderedList).start)
+          .equals(9007199254740991);
+      final aboveSafeBlocks = MarkdownParser.parseBlocks(
+        '9007199254740992. overflow\n',
+      );
+      check(aboveSafeBlocks.single).isA<MdParagraph>();
+
+      final hugeInterp =
+          MarkdownParser.parseInlines('{{r[$huge]}}').single as MdInterpolation;
+      check(hugeInterp.resultId).isNull;
+      check(hugeInterp.symbol).equals('r[$huge]');
+
+      check(MarkdownParser.normalizeAnchorTarget('#r[$huge]'))
+          .equals('r[$huge]');
+      check(
+        MarkdownParser.parseMathSnippet(
+          r'\frac{d^{'
+          '$huge'
+          r'} f}{dx^{'
+          '$huge'
+          r'}}',
+        ),
+      ).isNotNull();
+    });
+
+    test(
+      'handles empty display math and adjacent CRLF/LF block boundaries',
+      () {
+        final emptyMath = MarkdownParser.parseBlocks(
+          '\$\$\$\$\n# Heading\nParagraph',
+        );
+        check(emptyMath.length).equals(3);
+        check((emptyMath[0] as MdDisplayMath).exprText).equals('');
+        check((emptyMath[1] as MdHeading).level).equals(1);
+        check(MarkdownParser.plainTextOf((emptyMath[2] as MdParagraph).inlines))
+            .equals('Paragraph');
+
+        final mixed = MarkdownParser.parseBlocks(
+          'Intro\r\n'
+          '| A | B |\r\n'
+          '|---|---|\r\n'
+          '| 1 | 2 |\n'
+          '\$\$x^2\$\$\r\n'
+          '- bullet\n'
+          '> quote\r\n'
+          '```math\r\nx + 1\r\n```\n'
+          '---',
+        );
+        check(mixed.map((b) => b.runtimeType).toList()).deepEquals([
+          MdParagraph,
+          MdTable,
+          MdDisplayMath,
+          MdUnorderedList,
+          MdBlockquote,
+          MdCodeBlock,
+          MdHorizontalRule,
+        ]);
+      },
+    );
+
+    test('handles nested LaTeX binders, cases, differentials, and escaped braces', () {
+      // Do not split trailing identifiers ending in d<letter> as differentials.
+      check(MarkdownParser.parseMathSnippet(r'\int_0^1 odd')).isNull;
+      check(MarkdownParser.parseMathSnippet(r'\int_0^1 idx')).isNull;
+      check(MarkdownParser.parseMathSnippet(r'\int_0^1 \frac{dx}{x}')).isNull;
+
+      // Support \qquad and escaped-space differentials and relational integrands.
+      check(MarkdownParser.parseMathSnippet(r'\int_0^1 x \qquad dx'))
+          .isA<Integral>();
+      check(MarkdownParser.parseMathSnippet(r'\int_0^1 x \ dx'))
+          .isA<Integral>();
+      final relInt = MarkdownParser.parseMathSnippet(r'\int_0^1 x < 1 \, dx');
+      check(relInt).isA<Integral>();
+      check((relInt! as Integral).integrand).isA<Relational>();
+
+      // Nested cases environments and nested braces inside \text conditions.
+      final nestedCases = MarkdownParser.parseMathSnippet(
+        r'\begin{cases} 1 & x > 0 \\ '
+        r'\begin{cases} 2 & y > 0 \\ 3 & \text{else} \end{cases} & x \le 0 '
+        r'\end{cases}',
+      );
+      check(nestedCases).isA<Piecewise>();
+      final outerBranches = (nestedCases! as Piecewise).branches;
+      check(outerBranches.length).equals(2);
+      check(outerBranches[1].expr).isA<Piecewise>();
+
+      final nestedBraceCond = MarkdownParser.parseMathSnippet(
+        r'\begin{cases} 1 & \text{if {x} > 0} \\ 0 & \text{else} \end{cases}',
+      );
+      check(nestedBraceCond).isA<Piecewise>();
+
+      // Embedded binders inside \frac and \sqrt, plus escaped braces in \frac.
+      final fracInt = MarkdownParser.parseMathSnippet(
+        r'\frac{\int_0^1 x \, dx}{2}',
+      );
+      check(fracInt).isNotNull();
+      check(fracInt!.anyNode((n) => n is Integral)).isTrue;
+
+      final sqrtInt = MarkdownParser.parseMathSnippet(
+        r'\sqrt{\int_0^1 f(x) \, dx}',
+      );
+      check(sqrtInt).isNotNull();
+      check(sqrtInt!.anyNode((n) => n is Integral)).isTrue;
+
+      check(MarkdownParser.parseMathSnippet(r'\frac{\{a + b\}}{2}'))
+          .isNotNull();
+
+      // Additive binder combinations preserve left-to-right subtraction sign.
+      final addedSums = MarkdownParser.parseMathSnippet(
+        r'\sum_{k=1}^n a_k + \sum_{k=1}^n b_k',
+      );
+      check(addedSums).isA<Add>();
+
+      final threeSums = MarkdownParser.parseMathSnippet(
+        r'\sum_{k=1}^n a_k - \sum_{k=1}^n b_k + \sum_{k=1}^n c_k',
+      );
+      check(threeSums).equals(
+        Sum(
+              const Variable('a_k'),
+              'k',
+              IntegerNumber.one,
+              const Variable('n'),
+            ) -
+            Sum(
+              const Variable('b_k'),
+              'k',
+              IntegerNumber.one,
+              const Variable('n'),
+            ) +
+            Sum(
+              const Variable('c_k'),
+              'k',
+              IntegerNumber.one,
+              const Variable('n'),
+            ),
+      );
+
+      final constPlusSum = MarkdownParser.parseMathSnippet(
+        r'1 + \sum_{k=1}^n k',
+      );
+      check(constPlusSum).isA<Add>();
+
+      final negSum = MarkdownParser.parseMathSnippet(r'-\sum_{k=1}^n k');
+      check(negSum).equals(
+        -Sum(const Variable('k'), 'k', IntegerNumber.one, const Variable('n')),
+      );
+
+      final sumEq = MarkdownParser.parseMathSnippet(
+        r'\sum_{k=1}^n a_k + \sum_{k=1}^n b_k = \sum_{k=1}^n (a_k + b_k)',
+      );
+      check(sumEq).isA<Relational>();
     });
   });
 }
