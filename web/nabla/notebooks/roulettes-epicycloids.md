@@ -29,7 +29,14 @@ k := slider(1..7, initial: 3, step: 1, label: 'Epicycloid cusps k')
 ```
 
 ```math
-plot(parametric([(k + 1) * cos(t) - cos((k + 1) * t), (k + 1) * sin(t) - sin((k + 1) * t)], t, range: 0..2*pi), title: 'k-Cusped Epicycloid', height: 500)
+plot(
+  [
+    circle(k, center: [0, 0], dashed: true, color: '#94a3b8', label: 'Fixed circle (R = k)'),
+    parametric([(k + 1) * cos(t) - cos((k + 1) * t), (k + 1) * sin(t) - sin((k + 1) * t)], t, range: 0..2*pi, color: '#3b82f6', label: 'Epicycloid')
+  ],
+  title: 'k-Cusped Epicycloid',
+  height: 500
+)
 ```
 
 ## Hypocycloids: Rolling Inside the Circle
@@ -41,7 +48,14 @@ m := slider(3..7, initial: 4, step: 1, label: 'Hypocycloid cusps m')
 ```
 
 ```math
-plot(parametric([(m - 1) * cos(t) + cos((m - 1) * t), (m - 1) * sin(t) - sin((m - 1) * t)], t, range: 0..2*pi), title: 'm-Cusped Hypocycloid', height: 500)
+plot(
+  [
+    circle(m, center: [0, 0], dashed: true, color: '#94a3b8', label: 'Fixed circle (R = m)'),
+    parametric([(m - 1) * cos(t) + cos((m - 1) * t), (m - 1) * sin(t) - sin((m - 1) * t)], t, range: 0..2*pi, color: '#3b82f6', label: 'Hypocycloid')
+  ],
+  title: 'm-Cusped Hypocycloid',
+  height: 500
+)
 ```
 
 ## Spirograph Hypotrochoids & Pen Offset
@@ -54,7 +68,14 @@ d := slider(0.2..2.2, initial: 1.4, step: 0.1, label: 'Pen offset d')
 ```
 
 ```math
-plot(parametric([(lobes - 1) * cos(t) + d * cos((lobes - 1) * t), (lobes - 1) * sin(t) - d * sin((lobes - 1) * t)], t, range: 0..2*pi), title: 'Spirograph Hypotrochoid (Offset d)', height: 500)
+plot(
+  [
+    circle(lobes, center: [0, 0], dashed: true, color: '#94a3b8', label: 'Fixed circle (R = m)'),
+    parametric([(lobes - 1) * cos(t) + d * cos((lobes - 1) * t), (lobes - 1) * sin(t) - d * sin((lobes - 1) * t)], t, range: 0..2*pi, color: '#3b82f6', label: 'Hypotrochoid')
+  ],
+  title: 'Spirograph Hypotrochoid (Offset d)',
+  height: 500
+)
 ```
 
 ## Exact Arc Length of the Astroid
@@ -72,7 +93,7 @@ quadArc := integrate(3 * sin(t) * cos(t), t, 0..pi/2)
 ```
 
 ```math
-numericIntegrate(sqrt(9 * cos(t)^4 * sin(t)^2 + 9 * sin(t)^4 * cos(t)^2), t, 0..2*pi)
+numericIntegrate(sqrt(dx^2 + dy^2), t, 0..2*pi)
 ```
 
 With $\left(\frac{dx}{dt}\right)^2 + \left(\frac{dy}{dt}\right)^2$ = {{speedSq}}, one quadrant has exact arc length {{quadArc}}, giving total perimeter $4 \cdot \frac{3}{2} = 6$, which matches full-circle numerical quadrature.
