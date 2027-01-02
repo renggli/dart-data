@@ -637,6 +637,48 @@ class Scene3D {
   }
 }
 
+/// Sorts visible triangle indices back-to-front along the camera view-forward
+/// unit vector `(fwdX, fwdY, fwdZ)` (descending `centroid · forward`) and writes
+/// the resulting vertex index triplets into [outIndices].
+///
+/// Returns the number of vertex indices written (`3 * visibleTriangleCount`).
+int sortTrianglesBackToFront({
+  required Uint32List triIndices,
+  required Float32List triCentroids,
+  required Uint16List triDsIdx,
+  required List<bool> dsVisible,
+  required double fwdX,
+  required double fwdY,
+  required double fwdZ,
+  required Float32List scratchDepths,
+  required List<int> scratchOrder,
+  required Uint32List outIndices,
+}) {
+  final triCount = triDsIdx.length;
+  scratchOrder.clear();
+  for (var t = 0; t < triCount; t++) {
+    if (!dsVisible[triDsIdx[t]]) continue;
+    final cb = t * 3;
+    scratchDepths[t] =
+        triCentroids[cb] * fwdX +
+        triCentroids[cb + 1] * fwdY +
+        triCentroids[cb + 2] * fwdZ;
+    scratchOrder.add(t);
+  }
+  scratchOrder.sort((a, b) {
+    final cmp = scratchDepths[b].compareTo(scratchDepths[a]);
+    return cmp != 0 ? cmp : a.compareTo(b);
+  });
+  var outPos = 0;
+  for (var i = 0; i < scratchOrder.length; i++) {
+    final ib = scratchOrder[i] * 3;
+    outIndices[outPos++] = triIndices[ib];
+    outIndices[outPos++] = triIndices[ib + 1];
+    outIndices[outPos++] = triIndices[ib + 2];
+  }
+  return outPos;
+}
+
 Bounds3D? _boundsFromCoords3D(
   List<double> xs,
   List<double> ys,

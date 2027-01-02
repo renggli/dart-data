@@ -8,6 +8,7 @@ import '../../../web/shared/graph/model/dataset.dart';
 import '../../../web/shared/graph/model/dataset_2d.dart';
 import '../../../web/shared/graph/model/dataset_3d.dart';
 import '../../../web/shared/graph/model/style.dart';
+import '../../../web/shared/graph/sampling/sampler_3d.dart';
 import '../../../web/shared/safe_eval.dart';
 
 void main() {
@@ -536,5 +537,210 @@ void main() {
         check(solidField.scale).equals(2.0);
       },
     );
+  });
+
+  group('sortTrianglesBackToFront', () {
+    test('orders sphere triangles in non-increasing camera depth', () {
+      final sphere = buildSphereMesh3D(
+        id: 'sph',
+        label: 'sphere',
+        cx: 0,
+        cy: 0,
+        cz: 0,
+        radius: 1.0,
+        color: '#3b82f6',
+        segments: 16,
+        opacity: 0.85,
+      );
+      final triCount = sphere.indices.length ~/ 3;
+      final centroids = Float32List(triCount * 3);
+      for (var t = 0; t < triCount; t++) {
+        final i0 = sphere.indices[t * 3] * 3;
+        final i1 = sphere.indices[t * 3 + 1] * 3;
+        final i2 = sphere.indices[t * 3 + 2] * 3;
+        centroids[t * 3] =
+            (sphere.positions[i0] +
+                sphere.positions[i1] +
+                sphere.positions[i2]) /
+            3.0;
+        centroids[t * 3 + 1] =
+            (sphere.positions[i0 + 1] +
+                sphere.positions[i1 + 1] +
+                sphere.positions[i2 + 1]) /
+            3.0;
+        centroids[t * 3 + 2] =
+            (sphere.positions[i0 + 2] +
+                sphere.positions[i1 + 2] +
+                sphere.positions[i2 + 2]) /
+            3.0;
+      }
+      final triDsIdx = Uint16List(triCount);
+      final depths = Float32List(triCount);
+      final order = <int>[];
+      final outIndices = Uint32List(sphere.indices.length);
+
+      for (final (fx, fy, fz) in const [
+        (1.0, 0.0, 0.0),
+        (0.0, 1.0, 0.0),
+        (-0.6, 0.5, -0.6245),
+      ]) {
+        final written = sortTrianglesBackToFront(
+          triIndices: sphere.indices,
+          triCentroids: centroids,
+          triDsIdx: triDsIdx,
+          dsVisible: const [true],
+          fwdX: fx,
+          fwdY: fy,
+          fwdZ: fz,
+          scratchDepths: depths,
+          scratchOrder: order,
+          outIndices: outIndices,
+        );
+        check(written).equals(sphere.indices.length);
+        var prevDepth = double.infinity;
+        for (var t = 0; t < triCount; t++) {
+          final i0 = outIndices[t * 3] * 3;
+          final i1 = outIndices[t * 3 + 1] * 3;
+          final i2 = outIndices[t * 3 + 2] * 3;
+          final cx =
+              (sphere.positions[i0] +
+                  sphere.positions[i1] +
+                  sphere.positions[i2]) /
+              3.0;
+          final cy =
+              (sphere.positions[i0 + 1] +
+                  sphere.positions[i1 + 1] +
+                  sphere.positions[i2 + 1]) /
+              3.0;
+          final cz =
+              (sphere.positions[i0 + 2] +
+                  sphere.positions[i1 + 2] +
+                  sphere.positions[i2 + 2]) /
+              3.0;
+          final d = cx * fx + cy * fy + cz * fz;
+          check(d).isLessOrEqual(prevDepth + 1e-6);
+          prevDepth = d;
+        }
+      }
+    });
+
+    test('excludes hidden datasets and sorts mixed box and sphere meshes', () {
+      final box = buildBoxMesh3D(
+        id: 'box',
+        label: 'box',
+        xMin: -1.5,
+        xMax: 1.5,
+        yMin: -1.5,
+        yMax: 1.5,
+        zMin: -1.5,
+        zMax: 1.5,
+        color: '#64748b',
+        opacity: 0.2,
+      );
+      final sphere = buildSphereMesh3D(
+        id: 'sph',
+        label: 'sphere',
+        cx: 0,
+        cy: 0,
+        cz: 0,
+        radius: 1.0,
+        color: '#3b82f6',
+        segments: 12,
+        opacity: 0.85,
+      );
+
+      final vOffset = box.positions.length ~/ 3;
+      final boxTris = box.indices.length ~/ 3;
+      final sphTris = sphere.indices.length ~/ 3;
+      final totalTris = boxTris + sphTris;
+      final combinedIndices = Uint32List(totalTris * 3);
+      final combinedCentroids = Float32List(totalTris * 3);
+      final combinedDsIdx = Uint16List(totalTris);
+
+      for (var t = 0; t < boxTris; t++) {
+        for (var k = 0; k < 3; k++) {
+          combinedIndices[t * 3 + k] = box.indices[t * 3 + k];
+        }
+        final i0 = box.indices[t * 3] * 3;
+        final i1 = box.indices[t * 3 + 1] * 3;
+        final i2 = box.indices[t * 3 + 2] * 3;
+        combinedCentroids[t * 3] =
+            (box.positions[i0] + box.positions[i1] + box.positions[i2]) / 3.0;
+        combinedCentroids[t * 3 + 1] =
+            (box.positions[i0 + 1] +
+                box.positions[i1 + 1] +
+                box.positions[i2 + 1]) /
+            3.0;
+        combinedCentroids[t * 3 + 2] =
+            (box.positions[i0 + 2] +
+                box.positions[i1 + 2] +
+                box.positions[i2 + 2]) /
+            3.0;
+        combinedDsIdx[t] = 0;
+      }
+      for (var t = 0; t < sphTris; t++) {
+        final dst = boxTris + t;
+        for (var k = 0; k < 3; k++) {
+          combinedIndices[dst * 3 + k] = vOffset + sphere.indices[t * 3 + k];
+        }
+        final i0 = sphere.indices[t * 3] * 3;
+        final i1 = sphere.indices[t * 3 + 1] * 3;
+        final i2 = sphere.indices[t * 3 + 2] * 3;
+        combinedCentroids[dst * 3] =
+            (sphere.positions[i0] +
+                sphere.positions[i1] +
+                sphere.positions[i2]) /
+            3.0;
+        combinedCentroids[dst * 3 + 1] =
+            (sphere.positions[i0 + 1] +
+                sphere.positions[i1 + 1] +
+                sphere.positions[i2 + 1]) /
+            3.0;
+        combinedCentroids[dst * 3 + 2] =
+            (sphere.positions[i0 + 2] +
+                sphere.positions[i1 + 2] +
+                sphere.positions[i2 + 2]) /
+            3.0;
+        combinedDsIdx[dst] = 1;
+      }
+
+      final depths = Float32List(totalTris);
+      final order = <int>[];
+      final outIndices = Uint32List(totalTris * 3);
+
+      // Hide sphere -> only box triangles written.
+      final boxOnly = sortTrianglesBackToFront(
+        triIndices: combinedIndices,
+        triCentroids: combinedCentroids,
+        triDsIdx: combinedDsIdx,
+        dsVisible: const [true, false],
+        fwdX: 0,
+        fwdY: 0,
+        fwdZ: -1,
+        scratchDepths: depths,
+        scratchOrder: order,
+        outIndices: outIndices,
+      );
+      check(boxOnly).equals(boxTris * 3);
+
+      // Both visible -> z = +1.5 box face precedes sphere precedes z = -1.5 box face.
+      final both = sortTrianglesBackToFront(
+        triIndices: combinedIndices,
+        triCentroids: combinedCentroids,
+        triDsIdx: combinedDsIdx,
+        dsVisible: const [true, true],
+        fwdX: 0,
+        fwdY: 0,
+        fwdZ: -1,
+        scratchDepths: depths,
+        scratchOrder: order,
+        outIndices: outIndices,
+      );
+      check(both).equals(totalTris * 3);
+      // First triangle should belong to the box (back face at z = +1.5).
+      check(order.first).isLessThan(boxTris);
+      // Last triangle should belong to the box (front face at z = -1.5).
+      check(order.last).isLessThan(boxTris);
+    });
   });
 }

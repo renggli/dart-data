@@ -49,6 +49,7 @@ final class Renderer3D extends GraphRenderer {
   web.WebGLProgram? _pointProgram;
   final Map<String, _SurfaceMeshBuffers> _surfaceMeshes =
       <String, _SurfaceMeshBuffers>{};
+  _TranslucentPool? _translucentPool;
   final Map<String, _LineBuffers> _lineBuffers = <String, _LineBuffers>{};
   final Map<String, _LineBuffers> _wireframeBuffers = <String, _LineBuffers>{};
   final Map<String, _PointBuffers> _pointBuffers = <String, _PointBuffers>{};
@@ -123,11 +124,14 @@ uniform mat4 uMvp;
 in vec3 aPos;
 in vec3 aNormal;
 in vec3 aColor;
+in float aAlpha;
 out vec3 vNormal;
 out vec3 vColor;
+out float vAlpha;
 void main() {
   vNormal = aNormal;
   vColor = aColor;
+  vAlpha = aAlpha;
   gl_Position = uMvp * vec4(aPos, 1.0);
 }''';
 
@@ -136,13 +140,14 @@ precision mediump float;
 uniform float uAlpha;
 in vec3 vNormal;
 in vec3 vColor;
+in float vAlpha;
 out vec4 outColor;
 void main() {
   vec3 n = normalize(vNormal);
   vec3 lightDir = normalize(vec3(0.45, 0.55, 0.85));
   float diff = abs(dot(n, lightDir));
   float shade = 0.35 + 0.65 * diff;
-  outColor = vec4(vColor * shade, uAlpha);
+  outColor = vec4(vColor * shade, uAlpha * vAlpha);
 }''';
 
     const lineVert = '''#version 300 es
@@ -232,6 +237,12 @@ void main() {
       gl.deleteBuffer(m.ibo);
     }
     _surfaceMeshes.clear();
+    final pool = _translucentPool;
+    if (pool != null) {
+      gl.deleteBuffer(pool.vbo);
+      gl.deleteBuffer(pool.ibo);
+      _translucentPool = null;
+    }
     for (final l in _lineBuffers.values) {
       gl.deleteBuffer(l.vbo);
     }
@@ -251,12 +262,13 @@ void main() {
     if (gl == null) return;
     _clearGpuBuffers();
 
+    final translucentBuilder = _TranslucentPoolBuilder();
     for (final ds in _scene.datasets) {
       switch (ds) {
         case Surface3DDataset():
-          _buildSurfaceBuffers(gl, ds);
+          _buildSurfaceBuffers(gl, ds, translucentBuilder);
         case Mesh3DDataset():
-          _buildMeshBuffers(gl, ds);
+          _buildMeshBuffers(gl, ds, translucentBuilder);
         case VectorField3DDataset():
           _buildVectorFieldBuffers(gl, ds);
         case Curve3DDataset():
@@ -265,11 +277,13 @@ void main() {
           _buildPointBuffers(gl, ds);
       }
     }
+    _translucentPool = translucentBuilder.upload(gl);
   }
 
   void _buildSurfaceBuffers(
     web.WebGL2RenderingContext gl,
     Surface3DDataset ds,
+    _TranslucentPoolBuilder translucentBuilder,
   ) {
     final nx = ds.nx;
     final ny = ds.ny;
@@ -351,32 +365,43 @@ void main() {
       }
     }
 
-    final vbo = gl.createBuffer();
-    final ibo = gl.createBuffer();
-    if (vbo == null || ibo == null) {
-      if (vbo != null) gl.deleteBuffer(vbo);
-      if (ibo != null) gl.deleteBuffer(ibo);
-      return;
-    }
-    gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, vbo);
-    gl.bufferData(
-      web.WebGLRenderingContext.ARRAY_BUFFER,
-      verts.toJS,
-      web.WebGLRenderingContext.STATIC_DRAW,
-    );
-    final idxArray = Uint32List.fromList(indices);
-    gl.bindBuffer(web.WebGLRenderingContext.ELEMENT_ARRAY_BUFFER, ibo);
-    gl.bufferData(
-      web.WebGLRenderingContext.ELEMENT_ARRAY_BUFFER,
-      idxArray.toJS,
-      web.WebGLRenderingContext.STATIC_DRAW,
-    );
+    final alpha = ds.opacity.clamp(0.0, 1.0);
+    if (alpha >= 0.99) {
+      final vbo = gl.createBuffer();
+      final ibo = gl.createBuffer();
+      if (vbo == null || ibo == null) {
+        if (vbo != null) gl.deleteBuffer(vbo);
+        if (ibo != null) gl.deleteBuffer(ibo);
+        return;
+      }
+      gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, vbo);
+      gl.bufferData(
+        web.WebGLRenderingContext.ARRAY_BUFFER,
+        verts.toJS,
+        web.WebGLRenderingContext.STATIC_DRAW,
+      );
+      final idxArray = Uint32List.fromList(indices);
+      gl.bindBuffer(web.WebGLRenderingContext.ELEMENT_ARRAY_BUFFER, ibo);
+      gl.bufferData(
+        web.WebGLRenderingContext.ELEMENT_ARRAY_BUFFER,
+        idxArray.toJS,
+        web.WebGLRenderingContext.STATIC_DRAW,
+      );
 
-    _surfaceMeshes[ds.id] = _SurfaceMeshBuffers(
-      vbo: vbo,
-      ibo: ibo,
-      indexCount: idxArray.length,
-    );
+      _surfaceMeshes[ds.id] = _SurfaceMeshBuffers(
+        vbo: vbo,
+        ibo: ibo,
+        indexCount: idxArray.length,
+      );
+    } else if (alpha > 0.0) {
+      translucentBuilder.appendMesh(
+        id: ds.id,
+        defaultVisible: ds.visible,
+        verts9: verts,
+        indices: indices,
+        alpha: alpha,
+      );
+    }
 
     if (ds.wireframe) {
       final wf = <double>[];
@@ -429,7 +454,11 @@ void main() {
     }
   }
 
-  void _buildMeshBuffers(web.WebGL2RenderingContext gl, Mesh3DDataset ds) {
+  void _buildMeshBuffers(
+    web.WebGL2RenderingContext gl,
+    Mesh3DDataset ds,
+    _TranslucentPoolBuilder translucentBuilder,
+  ) {
     final vertexCount = ds.positions.length ~/ 3;
     if (vertexCount == 0 || ds.indices.isEmpty) return;
 
@@ -476,30 +505,41 @@ void main() {
       verts[base + 8] = ds.colors[pBase + 2];
     }
 
-    final vbo = gl.createBuffer();
-    final ibo = gl.createBuffer();
-    if (vbo == null || ibo == null) {
-      if (vbo != null) gl.deleteBuffer(vbo);
-      if (ibo != null) gl.deleteBuffer(ibo);
-      return;
+    final alpha = ds.opacity.clamp(0.0, 1.0);
+    if (alpha >= 0.99) {
+      final vbo = gl.createBuffer();
+      final ibo = gl.createBuffer();
+      if (vbo == null || ibo == null) {
+        if (vbo != null) gl.deleteBuffer(vbo);
+        if (ibo != null) gl.deleteBuffer(ibo);
+        return;
+      }
+      gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, vbo);
+      gl.bufferData(
+        web.WebGLRenderingContext.ARRAY_BUFFER,
+        verts.toJS,
+        web.WebGLRenderingContext.STATIC_DRAW,
+      );
+      gl.bindBuffer(web.WebGLRenderingContext.ELEMENT_ARRAY_BUFFER, ibo);
+      gl.bufferData(
+        web.WebGLRenderingContext.ELEMENT_ARRAY_BUFFER,
+        ds.indices.toJS,
+        web.WebGLRenderingContext.STATIC_DRAW,
+      );
+      _surfaceMeshes[ds.id] = _SurfaceMeshBuffers(
+        vbo: vbo,
+        ibo: ibo,
+        indexCount: ds.indices.length,
+      );
+    } else if (alpha > 0.0) {
+      translucentBuilder.appendMesh(
+        id: ds.id,
+        defaultVisible: ds.visible,
+        verts9: verts,
+        indices: ds.indices,
+        alpha: alpha,
+      );
     }
-    gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, vbo);
-    gl.bufferData(
-      web.WebGLRenderingContext.ARRAY_BUFFER,
-      verts.toJS,
-      web.WebGLRenderingContext.STATIC_DRAW,
-    );
-    gl.bindBuffer(web.WebGLRenderingContext.ELEMENT_ARRAY_BUFFER, ibo);
-    gl.bufferData(
-      web.WebGLRenderingContext.ELEMENT_ARRAY_BUFFER,
-      ds.indices.toJS,
-      web.WebGLRenderingContext.STATIC_DRAW,
-    );
-    _surfaceMeshes[ds.id] = _SurfaceMeshBuffers(
-      vbo: vbo,
-      ibo: ibo,
-      indexCount: ds.indices.length,
-    );
 
     final wire = ds.wireframePositions;
     if (wire != null && wire.length >= 6) {
@@ -853,10 +893,15 @@ void main() {
       final aPos = gl.getAttribLocation(meshProg, 'aPos');
       final aNormal = gl.getAttribLocation(meshProg, 'aNormal');
       final aColor = gl.getAttribLocation(meshProg, 'aColor');
+      final aAlpha = gl.getAttribLocation(meshProg, 'aAlpha');
       gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, mesh.vbo);
       _bindFloatAttrib(gl, aPos, 36, 0);
       _bindFloatAttrib(gl, aNormal, 36, 12);
       _bindFloatAttrib(gl, aColor, 36, 24);
+      if (aAlpha >= 0) {
+        gl.disableVertexAttribArray(aAlpha);
+        gl.vertexAttrib1f(aAlpha, 1.0);
+      }
       final hasWireframe = _wireframeBuffers.containsKey(ds.id);
       if (hasWireframe) {
         gl.enable(web.WebGLRenderingContext.POLYGON_OFFSET_FILL);
@@ -985,7 +1030,7 @@ void main() {
       }
     }
 
-    // Pass 2: Translucent meshes, wireframes, translucent lines/curves, and translucent points.
+    // Pass 2: Back-to-front sorted translucent meshes, wireframes, translucent lines/curves, and translucent points.
     gl.enable(web.WebGLRenderingContext.BLEND);
     gl.blendFunc(
       web.WebGLRenderingContext.SRC_ALPHA,
@@ -993,13 +1038,14 @@ void main() {
     );
     gl.depthMask(false);
 
-    for (final ds in _scene.datasets) {
-      if (!_isVisible(ds)) continue;
-      if (ds is Surface3DDataset || ds is Mesh3DDataset) {
-        final alpha = meshOpacity(ds);
-        if (alpha < 0.99 && alpha > 0.0) drawMesh(ds, alpha);
-      }
-    }
+    final cosP = math.cos(_pitch);
+    _drawTranslucentPool(
+      gl,
+      mvp,
+      -cosP * math.cos(_yaw),
+      -cosP * math.sin(_yaw),
+      -math.sin(_pitch),
+    );
     for (final ds in _scene.datasets) {
       if (!_isVisible(ds)) continue;
       final wf = _wireframeBuffers[ds.id];
@@ -1022,6 +1068,105 @@ void main() {
 
     gl.depthMask(true);
     gl.disable(web.WebGLRenderingContext.BLEND);
+  }
+
+  void _drawTranslucentPool(
+    web.WebGL2RenderingContext gl,
+    Float32List mvp,
+    double fwdX,
+    double fwdY,
+    double fwdZ,
+  ) {
+    final pool = _translucentPool;
+    final meshProg = _meshProgram;
+    if (pool == null || meshProg == null) return;
+
+    var visChanged = false;
+    for (var i = 0; i < pool.dsIds.length; i++) {
+      final vis = isDatasetVisible(pool.dsIds[i], pool.dsDefaultVisible[i]);
+      if (vis != pool.lastVisible[i]) {
+        pool.lastVisible[i] = vis;
+        visChanged = true;
+      }
+    }
+
+    final dirChanged =
+        !pool.hasSorted ||
+        (fwdX - pool.lastFwdX).abs() > 1e-6 ||
+        (fwdY - pool.lastFwdY).abs() > 1e-6 ||
+        (fwdZ - pool.lastFwdZ).abs() > 1e-6;
+
+    if (visChanged || dirChanged) {
+      pool.activeIndexCount = sortTrianglesBackToFront(
+        triIndices: pool.triIndices,
+        triCentroids: pool.triCentroids,
+        triDsIdx: pool.triDsIdx,
+        dsVisible: pool.lastVisible,
+        fwdX: fwdX,
+        fwdY: fwdY,
+        fwdZ: fwdZ,
+        scratchDepths: pool.scratchDepths,
+        scratchOrder: pool.scratchOrder,
+        outIndices: pool.sortedIndices,
+      );
+      pool
+        ..lastFwdX = fwdX
+        ..lastFwdY = fwdY
+        ..lastFwdZ = fwdZ
+        ..hasSorted = true;
+      if (pool.activeIndexCount > 0) {
+        gl.bindBuffer(web.WebGLRenderingContext.ELEMENT_ARRAY_BUFFER, pool.ibo);
+        gl.bufferData(
+          web.WebGLRenderingContext.ELEMENT_ARRAY_BUFFER,
+          Uint32List.sublistView(
+            pool.sortedIndices,
+            0,
+            pool.activeIndexCount,
+          ).toJS,
+          web.WebGLRenderingContext.DYNAMIC_DRAW,
+        );
+      }
+    }
+
+    if (pool.activeIndexCount == 0) return;
+
+    gl.useProgram(meshProg);
+    gl.uniformMatrix4fv(
+      gl.getUniformLocation(meshProg, 'uMvp'),
+      false,
+      mvp.toJS,
+    );
+    gl.uniform1f(gl.getUniformLocation(meshProg, 'uAlpha'), 1.0);
+    final aPos = gl.getAttribLocation(meshProg, 'aPos');
+    final aNormal = gl.getAttribLocation(meshProg, 'aNormal');
+    final aColor = gl.getAttribLocation(meshProg, 'aColor');
+    final aAlpha = gl.getAttribLocation(meshProg, 'aAlpha');
+    gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, pool.vbo);
+    _bindFloatAttrib(gl, aPos, 40, 0);
+    _bindFloatAttrib(gl, aNormal, 40, 12);
+    _bindFloatAttrib(gl, aColor, 40, 24);
+    if (aAlpha >= 0) {
+      gl.enableVertexAttribArray(aAlpha);
+      gl.vertexAttribPointer(
+        aAlpha,
+        1,
+        web.WebGLRenderingContext.FLOAT,
+        false,
+        40,
+        36,
+      );
+    }
+    gl.bindBuffer(web.WebGLRenderingContext.ELEMENT_ARRAY_BUFFER, pool.ibo);
+    gl.drawElements(
+      web.WebGLRenderingContext.TRIANGLES,
+      pool.activeIndexCount,
+      web.WebGLRenderingContext.UNSIGNED_INT,
+      0,
+    );
+    if (aPos >= 0) gl.disableVertexAttribArray(aPos);
+    if (aNormal >= 0) gl.disableVertexAttribArray(aNormal);
+    if (aColor >= 0) gl.disableVertexAttribArray(aColor);
+    if (aAlpha >= 0) gl.disableVertexAttribArray(aAlpha);
   }
 
   void _renderHud(Float32List mvp) {
@@ -1388,6 +1533,194 @@ class _SurfaceMeshBuffers {
   final web.WebGLBuffer vbo;
   final web.WebGLBuffer ibo;
   final int indexCount;
+}
+
+class _TranslucentPool {
+  new({
+    required this.vbo,
+    required this.ibo,
+    required this.dsIds,
+    required this.dsDefaultVisible,
+    required this.triDsIdx,
+    required this.triIndices,
+    required this.triCentroids,
+  }) : lastVisible = List<bool>.of(dsDefaultVisible),
+       scratchDepths = Float32List(triDsIdx.length),
+       scratchOrder = List<int>.filled(0, 0, growable: true),
+       sortedIndices = Uint32List(triIndices.length);
+
+  final web.WebGLBuffer vbo;
+  final web.WebGLBuffer ibo;
+  final List<String> dsIds;
+  final List<bool> dsDefaultVisible;
+  final List<bool> lastVisible;
+  final Uint16List triDsIdx;
+  final Uint32List triIndices;
+  final Float32List triCentroids;
+  final Float32List scratchDepths;
+  final List<int> scratchOrder;
+  final Uint32List sortedIndices;
+  int activeIndexCount = 0;
+  double lastFwdX = 0.0;
+  double lastFwdY = 0.0;
+  double lastFwdZ = 0.0;
+  bool hasSorted = false;
+}
+
+class _TranslucentPoolBuilder {
+  static const double _maxEdgeSq = 0.35 * 0.35;
+  static const int _maxSubdivDepth = 3;
+
+  final List<String> _dsIds = <String>[];
+  final List<bool> _dsDefaultVisible = <bool>[];
+  final List<double> _verts = <double>[];
+  final List<int> _triIndices = <int>[];
+  final List<double> _triCentroids = <double>[];
+  final List<int> _triDsIdx = <int>[];
+
+  void appendMesh({
+    required String id,
+    required bool defaultVisible,
+    required Float32List verts9,
+    required List<int> indices,
+    required double alpha,
+  }) {
+    if (indices.length < 3 || verts9.length < 9) return;
+    final dsIdx = _dsIds.length;
+    _dsIds.add(id);
+    _dsDefaultVisible.add(defaultVisible);
+
+    final vertexCount = verts9.length ~/ 9;
+    final remap = Int32List(vertexCount)..fillRange(0, vertexCount, -1);
+
+    int mapVertex(int srcIdx) {
+      final existing = remap[srcIdx];
+      if (existing >= 0) return existing;
+      final outIdx = _verts.length ~/ 10;
+      remap[srcIdx] = outIdx;
+      final b = srcIdx * 9;
+      _verts.addAll(<double>[
+        verts9[b],
+        verts9[b + 1],
+        verts9[b + 2],
+        verts9[b + 3],
+        verts9[b + 4],
+        verts9[b + 5],
+        verts9[b + 6],
+        verts9[b + 7],
+        verts9[b + 8],
+        alpha,
+      ]);
+      return outIdx;
+    }
+
+    int addInterpolated(int a, int b) {
+      final ba = a * 10;
+      final bb = b * 10;
+      var nx = 0.5 * (_verts[ba + 3] + _verts[bb + 3]);
+      var ny = 0.5 * (_verts[ba + 4] + _verts[bb + 4]);
+      var nz = 0.5 * (_verts[ba + 5] + _verts[bb + 5]);
+      final nLen = math.sqrt(nx * nx + ny * ny + nz * nz);
+      if (nLen > 1e-9 && nLen.isFinite) {
+        nx /= nLen;
+        ny /= nLen;
+        nz /= nLen;
+      } else {
+        nx = 0;
+        ny = 0;
+        nz = 1;
+      }
+      final outIdx = _verts.length ~/ 10;
+      _verts.addAll(<double>[
+        0.5 * (_verts[ba] + _verts[bb]),
+        0.5 * (_verts[ba + 1] + _verts[bb + 1]),
+        0.5 * (_verts[ba + 2] + _verts[bb + 2]),
+        nx,
+        ny,
+        nz,
+        0.5 * (_verts[ba + 6] + _verts[bb + 6]),
+        0.5 * (_verts[ba + 7] + _verts[bb + 7]),
+        0.5 * (_verts[ba + 8] + _verts[bb + 8]),
+        alpha,
+      ]);
+      return outIdx;
+    }
+
+    double edgeSq(int a, int b) {
+      final ba = a * 10;
+      final bb = b * 10;
+      final dx = _verts[ba] - _verts[bb];
+      final dy = _verts[ba + 1] - _verts[bb + 1];
+      final dz = _verts[ba + 2] - _verts[bb + 2];
+      return dx * dx + dy * dy + dz * dz;
+    }
+
+    void emitTri(int i0, int i1, int i2, int depth) {
+      if (depth < _maxSubdivDepth) {
+        final maxE2 = math.max(
+          edgeSq(i0, i1),
+          math.max(edgeSq(i1, i2), edgeSq(i2, i0)),
+        );
+        if (maxE2 > _maxEdgeSq) {
+          final m01 = addInterpolated(i0, i1);
+          final m12 = addInterpolated(i1, i2);
+          final m20 = addInterpolated(i2, i0);
+          emitTri(i0, m01, m20, depth + 1);
+          emitTri(m01, i1, m12, depth + 1);
+          emitTri(m20, m12, i2, depth + 1);
+          emitTri(m01, m12, m20, depth + 1);
+          return;
+        }
+      }
+      final b0 = i0 * 10;
+      final b1 = i1 * 10;
+      final b2 = i2 * 10;
+      _triIndices
+        ..add(i0)
+        ..add(i1)
+        ..add(i2);
+      _triCentroids
+        ..add((_verts[b0] + _verts[b1] + _verts[b2]) / 3.0)
+        ..add((_verts[b0 + 1] + _verts[b1 + 1] + _verts[b2 + 1]) / 3.0)
+        ..add((_verts[b0 + 2] + _verts[b1 + 2] + _verts[b2 + 2]) / 3.0);
+      _triDsIdx.add(dsIdx);
+    }
+
+    for (var i = 0; i + 2 < indices.length; i += 3) {
+      emitTri(
+        mapVertex(indices[i]),
+        mapVertex(indices[i + 1]),
+        mapVertex(indices[i + 2]),
+        0,
+      );
+    }
+  }
+
+  _TranslucentPool? upload(web.WebGL2RenderingContext gl) {
+    if (_triDsIdx.isEmpty) return null;
+    final vbo = gl.createBuffer();
+    final ibo = gl.createBuffer();
+    if (vbo == null || ibo == null) {
+      if (vbo != null) gl.deleteBuffer(vbo);
+      if (ibo != null) gl.deleteBuffer(ibo);
+      return null;
+    }
+    gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, vbo);
+    gl.bufferData(
+      web.WebGLRenderingContext.ARRAY_BUFFER,
+      Float32List.fromList(_verts).toJS,
+      web.WebGLRenderingContext.STATIC_DRAW,
+    );
+    return _TranslucentPool(
+      vbo: vbo,
+      ibo: ibo,
+      dsIds: _dsIds,
+      dsDefaultVisible: _dsDefaultVisible,
+      triDsIdx: Uint16List.fromList(_triDsIdx),
+      triIndices: Uint32List.fromList(_triIndices),
+      triCentroids: Float32List.fromList(_triCentroids),
+    );
+  }
 }
 
 class _LineBuffers {
