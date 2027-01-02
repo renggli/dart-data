@@ -464,20 +464,35 @@ final class NablaEvaluator implements EvaluatorContext {
         final controls = <ControlValue>[];
         late NablaValue lastVal;
         for (final s in statements) {
-          final res = _evalStatement(
-            s,
-            grammar: grammar,
-            resolveRef: resolveRef,
-            referencedSymbols: referencedSymbols,
-            onPreserveForm: onPreserveForm,
-            controlOverrides: controlOverrides,
-            nextControlKey: nextControlKey,
-            dirtySymbols: dirtySymbols,
-            dirtyResults: dirtyResults,
-            clearedControlKeys: clearedControlKeys,
-            runWithStmtResults: runWithStmtResults,
-            localScope: localScope,
-          );
+          final stmtRefs = <String>{};
+          final ({
+            NablaValue value,
+            Set<String> assignedSymbols,
+            Set<String> definedFunctions,
+          })
+          res;
+          try {
+            res = _evalStatement(
+              s,
+              grammar: grammar,
+              resolveRef: resolveRef,
+              referencedSymbols: stmtRefs,
+              onPreserveForm: onPreserveForm,
+              controlOverrides: controlOverrides,
+              nextControlKey: nextControlKey,
+              dirtySymbols: dirtySymbols,
+              dirtyResults: dirtyResults,
+              clearedControlKeys: clearedControlKeys,
+              runWithStmtResults: runWithStmtResults,
+              localScope: localScope,
+            );
+          } finally {
+            for (final sym in stmtRefs) {
+              if (!assigned.contains(sym) && !defined.contains(sym)) {
+                referencedSymbols.add(sym);
+              }
+            }
+          }
           assigned.addAll(res.assignedSymbols);
           defined.addAll(res.definedFunctions);
           lastVal = res.value;

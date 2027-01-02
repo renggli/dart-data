@@ -3067,5 +3067,25 @@ void main() {
       check(eval.evaluate('isPrime(x)').value).isA<ErrorValue>();
       check(eval.evaluate('identity(2^61)').value).isA<ErrorValue>();
     });
+
+    test('excludes intra-cell assigned symbols and functions from referencedSymbols', () {
+      final eval = NablaEvaluator();
+      final distRes = eval.evaluate(
+        'd := NormalDistribution(0, 1); integrate(pdf(d, x), x, -infinity..infinity)',
+      );
+      check(distRes.value).equals(ExprValue(IntegerNumber.one));
+      check(distRes.assignedSymbols).contains('d');
+      check(distRes.referencedSymbols.contains('d')).isFalse;
+
+      final fnRes = eval.evaluate('f(t) := t^2; f(3)');
+      check(fnRes.definedFunctions).contains('f');
+      check(fnRes.referencedSymbols.contains('f')).isFalse;
+
+      final readBeforeWrite = eval.evaluate('y := a; a := 5');
+      check(readBeforeWrite.referencedSymbols).contains('a');
+
+      final selfUpdate = eval.evaluate('a := a + 1');
+      check(selfUpdate.referencedSymbols).contains('a');
+    });
   });
 }

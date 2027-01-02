@@ -1348,5 +1348,38 @@ autoSimplify: false
       });
       check(delRes['ok']).equals(true);
     });
+
+    test('avoids false circular dependency when two multi-statement cells define and use d', () {
+      final d = WorkerDispatcher();
+      final c0 =
+          d.handle({
+                'id': 1,
+                'type': 'evaluateCell',
+                'source':
+                    'd := NormalDistribution(0, 1); plot([curve(d)], x: -4..4)',
+              })['evaluatedUid']!
+              as String;
+      final c1 =
+          d.handle({
+                'id': 2,
+                'type': 'evaluateCell',
+                'source': 'd := NormalDistribution(0, 1); integrate(pdf(d, x), x, -infinity..infinity)',
+              })['evaluatedUid']!
+              as String;
+      final c2 =
+          d.handle({
+                'id': 3,
+                'type': 'evaluateCell',
+                'source': 'plot([pdf(d, x), cdf(d, x)], x: -4..4, y: 0..1.1)',
+              })['evaluatedUid']!
+              as String;
+
+      final v0 = (d.document.cellByUid(c0)! as MathCell).value;
+      final v1 = (d.document.cellByUid(c1)! as MathCell).value;
+      final v2 = (d.document.cellByUid(c2)! as MathCell).value;
+      check(v0).isA<PlotValue>();
+      check(v1?.toCanonicalText()).equals('1');
+      check(v2).isA<PlotValue>();
+    });
   });
 }
