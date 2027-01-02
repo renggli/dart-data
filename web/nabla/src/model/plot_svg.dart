@@ -1003,7 +1003,10 @@ Scene2D buildPlotScene2D(
   // least one valid dataset exists.
   if (allDatasets.length > 1 && allDatasets.any((d) => d.bounds != null)) {
     allDatasets.removeWhere((d) => d.bounds == null);
-    hasY2 = allDatasets.any((d) => d.yAxis == YAxisSide.right);
+    hasY2 =
+        allDatasets.any((d) => d.yAxis == YAxisSide.right) ||
+        references.any((r) => !r.isVertical && r.yAxis == YAxisSide.right) ||
+        bands.any((b) => !b.isVertical && b.yAxis == YAxisSide.right);
   }
 
   final autoY = (plot.minY == null || plot.maxY == null)
@@ -1021,11 +1024,33 @@ Scene2D buildPlotScene2D(
       if (b?.y2Min != null && b!.y2Min! < y2Min) y2Min = b.y2Min!;
       if (b?.y2Max != null && b!.y2Max! > y2Max) y2Max = b.y2Max!;
     }
-    final isProbLike = y2Min >= -0.05 && y2Max <= 1.05;
+    for (final r in references) {
+      if (r.isVertical || r.yAxis != YAxisSide.right) continue;
+      if (r.value.isFinite) {
+        if (r.value < y2Min) y2Min = r.value;
+        if (r.value > y2Max) y2Max = r.value;
+      }
+    }
+    for (final b in bands) {
+      if (b.isVertical || b.yAxis != YAxisSide.right) continue;
+      if (b.min.isFinite && b.max.isFinite) {
+        final lo = math.min(b.min, b.max);
+        final hi = math.max(b.min, b.max);
+        if (lo < y2Min) y2Min = lo;
+        if (hi > y2Max) y2Max = hi;
+      }
+    }
+    final hasY2Range = y2Min.isFinite && y2Max.isFinite;
+    final isProbLike = hasY2Range && y2Min >= -0.05 && y2Max <= 1.05;
+    if (hasY2Range && !isProbLike && y2Max <= y2Min) {
+      final pad = y2Min == 0 ? 1.0 : y2Min.abs() * 0.1;
+      y2Min -= pad;
+      y2Max += pad;
+    }
     y2Axis = AxisConfig(
       label: plot.y2Label ?? '',
-      min: isProbLike ? 0.0 : (y2Min.isFinite ? y2Min : null),
-      max: isProbLike ? 1.05 : (y2Max.isFinite ? y2Max : null),
+      min: isProbLike ? 0.0 : (hasY2Range ? y2Min : null),
+      max: isProbLike ? 1.05 : (hasY2Range ? y2Max : null),
     );
   }
 
@@ -1354,7 +1379,11 @@ String _renderScene2DToSvg(
   ];
   final hasY2 =
       scene.y2Axis != null &&
-      visibleDatasets.any((d) => d.yAxis == YAxisSide.right);
+      (visibleDatasets.any((d) => d.yAxis == YAxisSide.right) ||
+          scene.references.any(
+            (r) => !r.isVertical && r.yAxis == YAxisSide.right,
+          ) ||
+          scene.bands.any((b) => !b.isVertical && b.yAxis == YAxisSide.right));
   final showLegend = visibleDatasets.length > 1;
   const padLeft = 58.0;
   final padRight = hasY2 ? 56.0 : 20.0;

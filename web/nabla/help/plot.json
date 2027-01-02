@@ -121,6 +121,7 @@
       "parametric",
       "polar",
       "scatter",
+      "line",
       "histogram",
       "vectorField",
       "scalarField",

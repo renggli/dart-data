@@ -1680,6 +1680,34 @@ autoSimplify: false
       check(dualSvg).contains('Median');
       check(dualSvg).contains('IQR');
 
+      // Reference-only right axis must not fall into isProbLike (0..1.05) due
+      // to +/-infinity defaults, must survive empty-dataset pruning, and must
+      // render y2 ticks/label in SVG export.
+      final refOnlyRight =
+          eval
+                  .evaluate(
+                    "plot([sin(x), horizontal(5, axis: 'right', label: 'Target')], x: -3..3, y2Label: 'Scale')",
+                  )
+                  .value
+              as PlotValue;
+      final refOnlyScene = buildPlotScene2D(refOnlyRight);
+      check(refOnlyScene.y2Axis).isNotNull();
+      check(refOnlyScene.y2Axis!.min).isNotNull().isLessThan(5.0);
+      check(refOnlyScene.y2Axis!.max).isNotNull().isGreaterThan(5.0);
+      final refOnlySvg = renderPlotToSvg(refOnlyRight);
+      check(refOnlySvg).contains('Target');
+      check(refOnlySvg).contains('Scale');
+
+      final prunedRight =
+          eval
+                  .evaluate(
+                    "plot([sin(x), curve(ln(-1 - x^2), x), horizontal(0.5, axis: 'right')], x: -3..3)",
+                  )
+                  .value
+              as PlotValue;
+      final prunedScene = buildPlotScene2D(prunedRight);
+      check(prunedScene.y2Axis).isNotNull();
+
       // Log-scale SVG export must never emit NaN or Infinity for filled curves,
       // parametric/polyline paths, shapes, or reference bands crossing <= 0.
       final logMixed =
