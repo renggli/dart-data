@@ -473,6 +473,21 @@
         "description": "Numerical ODE integration method ('radau5' or 'bdf2' for stiff systems)."
       },
       {
+        "name": "stepSize",
+        "kind": "named",
+        "required": false,
+        "type": "number",
+        "description": "Initial (or fixed, for `rk4`) integration step size."
+      },
+      {
+        "name": "showSteps",
+        "kind": "named",
+        "required": false,
+        "type": "boolean",
+        "default": "false",
+        "description": "Whether to overlay the solver's actual integration step points."
+      },
+      {
         "name": "title",
         "kind": "named",
         "required": false,

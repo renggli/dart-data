@@ -669,6 +669,9 @@ final class PlotValue extends NablaValue {
     this.maxT,
     this.odeY0,
     this.odeMethod,
+    this.odeStepXs,
+    this.odeStepYs,
+    this.showSteps = false,
     this.title,
     this.showGrid = true,
     this.showContours = true,
@@ -701,6 +704,9 @@ final class PlotValue extends NablaValue {
   final double? maxT;
   final double? odeY0;
   final String? odeMethod;
+  final List<double>? odeStepXs;
+  final List<double>? odeStepYs;
+  final bool showSteps;
   final String? title;
   final bool showGrid;
   final bool showContours;
@@ -777,7 +783,11 @@ final class PlotValue extends NablaValue {
       case PlotKind.histogram2d when xs != null:
         return 'histogram([${xs!.map(formatBound).join(', ')}], bins: ${bins ?? 15})';
       case PlotKind.ode2d when expressions.isNotEmpty:
-        return 'plotOde(${expressions.first}, ${yVariable ?? 'y'}, $variable, initialValue: ${formatBound(odeY0 ?? 1.0)}, range: ${formatBound(minX)}..${formatBound(maxX)})';
+        final methodArg = odeMethod != null && odeMethod != 'dormandPrince45'
+            ? ", method: '$odeMethod'"
+            : '';
+        final stepsArg = showSteps ? ', showSteps: true' : '';
+        return 'plotOde(${expressions.first}, ${yVariable ?? 'y'}, $variable, initialValue: ${formatBound(odeY0 ?? 1.0)}, range: ${formatBound(minX)}..${formatBound(maxX)}$methodArg$stepsArg)';
       default:
         final yArg = minY != null && maxY != null
             ? ', y: ${formatBound(minY!)}..${formatBound(maxY!)}'
@@ -822,6 +832,7 @@ final class PlotValue extends NablaValue {
           maxT == other.maxT &&
           odeY0 == other.odeY0 &&
           odeMethod == other.odeMethod &&
+          showSteps == other.showSteps &&
           showGrid == other.showGrid &&
           showContours == other.showContours &&
           gridSize == other.gridSize &&
@@ -837,7 +848,9 @@ final class PlotValue extends NablaValue {
           const ListEquality<PlotLayer>().equals(layers, other.layers) &&
           const ListEquality<Expr>().equals(expressions, other.expressions) &&
           const ListEquality<double>().equals(xs, other.xs) &&
-          const ListEquality<double>().equals(ys, other.ys));
+          const ListEquality<double>().equals(ys, other.ys) &&
+          const ListEquality<double>().equals(odeStepXs, other.odeStepXs) &&
+          const ListEquality<double>().equals(odeStepYs, other.odeStepYs));
 
   @override
   int get hashCode => Object.hash(
@@ -861,6 +874,7 @@ final class PlotValue extends NablaValue {
     gridSize,
     title,
     Object.hash(
+      showSteps,
       height,
       bins,
       density,
@@ -873,6 +887,8 @@ final class PlotValue extends NablaValue {
       Object.hashAll(expressions),
       xs == null ? null : Object.hashAll(xs!),
       ys == null ? null : Object.hashAll(ys!),
+      odeStepXs == null ? null : Object.hashAll(odeStepXs!),
+      odeStepYs == null ? null : Object.hashAll(odeStepYs!),
     ),
   );
 }

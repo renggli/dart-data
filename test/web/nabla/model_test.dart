@@ -1439,5 +1439,46 @@ autoSimplify: false
         ).isExact,
       ).isFalse;
     });
+
+    test('preserves ODE solver steps and labels in PlotValue', () {
+      final eval = NablaEvaluator();
+      final defaultPlot =
+          eval.evaluate('plotOde(-y, y, t, initialValue: 1, range: 0..2)').value
+              as PlotValue;
+      check(defaultPlot.toCanonicalText())
+          .equals('plotOde(-y, y, t, initialValue: 1, range: 0..2)');
+      final defaultScene = buildPlotScene2D(defaultPlot);
+      check(defaultScene.datasets.length).equals(1);
+      final defaultLabel = defaultScene.datasets.single.label;
+      check(defaultLabel).contains('Dormand-Prince 45');
+      check(defaultLabel).contains('steps)');
+
+      final steppedPlot =
+          eval
+                  .evaluate(
+                    "plotOde(y * (1 - y), y, t, initialValue: 0.2, range: 0..8, method: 'rk4', stepSize: 0.25, showSteps: true)",
+                  )
+                  .value
+              as PlotValue;
+      check(steppedPlot.toCanonicalText()).equals(
+        "plotOde(y * (1 - y), y, t, initialValue: 0.2, range: 0..8, method: 'rk4', showSteps: true)",
+      );
+      final roundTrip = valueFromJson(valueToJson(steppedPlot)) as PlotValue;
+      check(roundTrip.showSteps).isTrue;
+      check(roundTrip.odeStepXs).isNotNull().length.equals(33);
+      check(roundTrip.odeStepYs).isNotNull().length.equals(33);
+      check(roundTrip).equals(steppedPlot);
+      check(roundTrip.hashCode).equals(steppedPlot.hashCode);
+
+      final scene = buildPlotScene2D(steppedPlot);
+      check(scene.datasets.length).equals(2);
+      check(scene.datasets[0].label).equals('y(t) · RK4 (32 steps)');
+      final stepDataset = scene.datasets[1] as Function2DDataset;
+      check(stepDataset.mode).equals(CurveRenderMode.scatter);
+      check(stepDataset.label).equals('Solver steps (32)');
+      check(stepDataset.xs.length).equals(33);
+      final svg = renderPlotToSvg(steppedPlot);
+      check(svg).contains('<circle');
+    });
   });
 }

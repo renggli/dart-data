@@ -209,6 +209,31 @@ void main() {
       check(pOdeStiff.ys).isNotNull().length.equals(400);
       check((pOdeStiff.ys!.last - 2.061153622438558e-9).abs() < 1e-5).isTrue;
 
+      final stepCounts = <String, int>{};
+      for (final m in ['dormandPrince45', 'rk4', 'bdf2', 'radau5']) {
+        final p =
+            eval
+                    .evaluate(
+                      "plotOde(y * (1 - y), y, t, initialValue: 0.2, range: 0..8, method: '$m', stepSize: 0.25, showSteps: true)",
+                    )
+                    .value
+                as PlotValue;
+        check(p.showSteps).isTrue;
+        check(p.odeStepXs).isNotNull();
+        check(p.odeStepYs).isNotNull();
+        check(p.odeStepXs!.length).equals(p.odeStepYs!.length);
+        stepCounts[m] = p.odeStepXs!.length;
+      }
+      check(stepCounts.values.toSet().length).equals(4);
+      check(stepCounts['rk4']).equals(33);
+
+      final badStep = eval
+          .evaluate(
+            'plotOde(-y, y, t, initialValue: 1, range: 0..2, stepSize: 0)',
+          )
+          .value;
+      check(badStep).isA<ErrorValue>();
+
       final pVf = eval
           .evaluate('plotVectorField(-y, x, x, y, x: -3..3, y: -3..3, grid: 6)')
           .value;

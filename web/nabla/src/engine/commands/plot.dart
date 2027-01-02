@@ -234,6 +234,12 @@ final List<Command> plotCommands = [
           defaultValue: 'dormandPrince45',
           enumValues: ['dormandPrince45', 'rk4', 'bdf2', 'radau5'],
         ),
+        ParamSpec.named('stepSize', type: ParamType.number),
+        ParamSpec.named(
+          'showSteps',
+          type: ParamType.boolean,
+          defaultValue: false,
+        ),
         _titleParam,
         _heightParam,
         _gridBoolParam,
@@ -251,6 +257,13 @@ final List<Command> plotCommands = [
       final y0 = args.number('initialValue');
       final tRange = args.numericRange('range');
       final method = args.string('method');
+      final stepSize = args.numberOrNull('stepSize') ?? 0.01;
+      if (!stepSize.isFinite || stepSize <= 0) {
+        throw const ArgumentBindingException(
+          'plotOde() stepSize must be positive and finite',
+        );
+      }
+      final showSteps = args.boolean('showSteps');
       _validatePlot(
         [rhs],
         {tVar, yVar},
@@ -268,12 +281,6 @@ final List<Command> plotCommands = [
       };
       const sampleCount = 400;
       final span = tRange.end - tRange.start;
-      final tEval = span == 0.0
-          ? null
-          : [
-              for (var i = 0; i < sampleCount; i++)
-                tRange.start + span * (i / (sampleCount - 1)),
-            ];
       final sol = solveOde(
         f: (double t, Vector<double> y) => Vector.fromList([
           f(Vector.fromList([t, y[0]])),
@@ -282,9 +289,27 @@ final List<Command> plotCommands = [
         tEnd: tRange.end,
         y0: Vector.fromList([y0]),
         method: odeMethod,
-        maxStep: math.max(1e-6, span.abs() / 100),
-        tEval: tEval,
+        stepSize: stepSize,
+        maxStep: math.max(1e-6, span.abs()),
+        denseOutput: true,
       );
+
+      final stepXs = sol.t;
+      final stepYs = [for (final row in sol.y) row[0]];
+      final List<double> curveXs;
+      final List<double> curveYs;
+      if (stepXs.length >= 2 && stepXs.first != stepXs.last) {
+        final tStart = stepXs.first;
+        final tSpan = stepXs.last - tStart;
+        curveXs = [
+          for (var i = 0; i < sampleCount; i++)
+            tStart + tSpan * (i / (sampleCount - 1)),
+        ];
+        curveYs = [for (final t in curveXs) sol.at(t)[0]];
+      } else {
+        curveXs = stepXs;
+        curveYs = stepYs;
+      }
 
       return PlotValue(
         expressions: [rhs],
@@ -294,8 +319,11 @@ final List<Command> plotCommands = [
         maxX: tRange.end,
         odeY0: y0,
         odeMethod: method,
-        xs: sol.t,
-        ys: [for (final row in sol.y) row[0]],
+        odeStepXs: stepXs,
+        odeStepYs: stepYs,
+        showSteps: showSteps,
+        xs: curveXs,
+        ys: curveYs,
         showGrid: args.boolean('grid'),
         title: args.stringOrNull('title'),
         plotKind: PlotKind.ode2d,

@@ -403,16 +403,35 @@ Scene2D buildPlotScene2D(
   if (plot.plotKind == PlotKind.ode2d && plot.xs != null && plot.ys != null) {
     final tVar = plot.variable;
     final yVar = plot.yVariable ?? 'y';
-    return Scene2D(
-      datasets: [
+    final stepCount = (plot.odeStepXs != null && plot.odeStepXs!.isNotEmpty)
+        ? plot.odeStepXs!.length - 1
+        : null;
+    final label = plot.odeMethod != null && stepCount != null
+        ? '$yVar($tVar) · ${_odeMethodLabel(plot.odeMethod!)} ($stepCount steps)'
+        : plot.odeMethod != null
+        ? '$yVar($tVar) · ${_odeMethodLabel(plot.odeMethod!)}'
+        : '$yVar($tVar)';
+    final datasets = <Dataset2D>[
+      Function2DDataset(
+        id: 'ode0',
+        label: label,
+        xs: plot.xs!,
+        ys: plot.ys!,
+        color: palette[0],
+      ),
+      if (plot.showSteps && plot.odeStepXs != null && plot.odeStepYs != null)
         Function2DDataset(
-          id: 'ode0',
-          label: '$yVar($tVar)',
-          xs: plot.xs!,
-          ys: plot.ys!,
-          color: palette[0],
+          id: 'ode0-steps',
+          label: 'Solver steps (${plot.odeStepXs!.length - 1})',
+          xs: plot.odeStepXs!,
+          ys: plot.odeStepYs!,
+          color: palette[1],
+          mode: CurveRenderMode.scatter,
+          width: 2.2,
         ),
-      ],
+    ];
+    return Scene2D(
+      datasets: datasets,
       xAxis: AxisConfig(label: tVar),
       yAxis: AxisConfig(label: yVar),
       showGrid: plot.showGrid,
@@ -1983,5 +2002,13 @@ _buildSampleHeatmapField(
     isInteger: false,
   );
 }
+
+String _odeMethodLabel(String method) => switch (method) {
+  'dormandPrince45' => 'Dormand-Prince 45',
+  'rk4' => 'RK4',
+  'bdf2' => 'BDF2',
+  'radau5' => 'Radau5',
+  _ => method,
+};
 
 String _f(double v) => v.toStringAsFixed(1);

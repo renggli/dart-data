@@ -115,7 +115,7 @@ histogram(samples, bins: numBins, title: 'Frequency Histogram with Adjustable Bi
 
 ## Differential Equations and 2D Vector Fields (`plotOde`, `plotVectorField`)
 
-`plotOde(expression, y, t, initialValue: v, range: a..b, method: ...)` integrates a first-order ordinary differential equation $\frac{dy}{dt} = f(t, y)$ numerically. Choose between explicit solvers (`dormandPrince45`, `rk4`) and implicit stiff solvers (`bdf2`, `radau5`):
+`plotOde(expression, y, t, initialValue: v, range: a..b, method: ...)` integrates a first-order ordinary differential equation $\frac{dy}{dt} = f(t, y)$ numerically. Choose between explicit solvers (`dormandPrince45`, `rk4`) and implicit stiff solvers (`bdf2`, `radau5`). Setting `showSteps: true` overlays each solver's actual integration step nodes (adaptive placement for `dormandPrince45`, `bdf2`, and `radau5` versus fixed uniform steps for `rk4`):
 
 ```math
 initY := slider(0.1..1.8, initial: 0.2, step: 0.1, label: 'Initial y₀');
@@ -123,7 +123,7 @@ odeMethod := select(['dormandPrince45', 'rk4', 'bdf2', 'radau5'], labels: ['Dorm
 ```
 
 ```math
-plotOde(y * (1 - y), y, t, initialValue: initY, range: 0..8, method: odeMethod, title: 'Logistic ODE Trajectory dy/dt = y(1 − y)', height: 360)
+plotOde(y * (1 - y), y, t, initialValue: initY, range: 0..8, method: odeMethod, stepSize: 0.25, showSteps: true, title: 'Logistic ODE Trajectory dy/dt = y(1 − y)', height: 360)
 ```
 
 `plotVectorField(vx, vy, x, y, x: ..., y: ..., grid: n)` draws arrows representing a 2D vector field `(vx(x, y), vy(x, y))` across an `n × n` lattice. Here the field swirls counterclockwise while spiraling inward toward the origin:
@@ -202,7 +202,7 @@ plotComplex3D((z - 1) / (z + 1), z, real: -2.5..2.5, imaginary: -2.5..2.5, title
 | `plotPolar` | `plotPolar(radius, theta)` | `range:`, `grid:`, `height:`, `title:` |
 | `scatter` | `scatter(x, y)` | `xScale:`, `yScale:`, `grid:`, `height:`, `title:` |
 | `histogram` | `histogram(data)` | `bins:`, `density:`, `grid:`, `height:`, `title:` |
-| `plotOde` | `plotOde(expression, y, t)` | `initialValue:`, `range:`, `method:`, `grid:`, `height:`, `title:` |
+| `plotOde` | `plotOde(expression, y, t)` | `initialValue:`, `range:`, `method:`, `stepSize:`, `showSteps:`, `grid:`, `height:`, `title:` |
 | `plotVectorField` | `plotVectorField(vx, vy, x, y)` | `x:`, `y:`, `grid:`, `height:`, `title:` |
 | `heatmap` | `heatmap(target, x, y)` | `x:`, `y:`, `grid:`, `height:`, `title:` |
 | `plot3D` | `plot3D(target, x, y)` | `x:`, `y:`, `grid:`, `height:`, `title:` |
