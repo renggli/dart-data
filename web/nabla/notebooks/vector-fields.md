@@ -28,10 +28,15 @@ Sweep $\alpha$ below to interpolate continuously across regimes:
 alpha := slider(0..pi, initial: 0.8, step: 0.05, label: 'Mixing angle α')
 ```
 
-Live 2D divergence `∇·F` = {{divergence([cos(alpha) * x - sin(alpha) * y, sin(alpha) * x + cos(alpha) * y], [x, y])}}.
+```math
+Fx := cos(alpha) * x - sin(alpha) * y;
+Fy := sin(alpha) * x + cos(alpha) * y
+```
+
+Live 2D divergence `∇·F` = {{divergence([Fx, Fy], [x, y])}}.
 
 ```math
-plot(vectorField([cos(alpha) * x - sin(alpha) * y, sin(alpha) * x + cos(alpha) * y], [x, y]), x: -3..3, y: -3..3, title: '2D Source–Vortex Flow Field', height: 480)
+plot(vectorField([Fx, Fy], [x, y]), x: -3..3, y: -3..3, title: '2D Source–Vortex Flow Field', height: 480)
 ```
 
 ## Symbolic Divergence & Curl in 3D
@@ -63,7 +68,18 @@ vz := slider(-1..1, initial: 0.35, step: 0.05, label: 'Vertical stretch')
 ```
 
 ```math
-plot3D(vectorField3D([-y, x, vz * z], [x, y, z], grid: 5), x: -2..2, y: -2..2, z: -2..2, title: '3D Helical Swirling Vector Field', height: 420)
+plot3D(
+  [
+    vectorField3D([-y, x, vz * z], [x, y, z], grid: 5, label: 'Velocity field'),
+    ode3D([-y, x, vz * z], [x, y, z], t, initialValue: [1.2, 0, 0.25], range: 0..2, color: '#ef4444', width: 3, label: 'Streamline'),
+    scatter3D([[1.2, 0, 0.25]], size: 5.5, color: '#10b981', labels: ['Start'], label: 'Seed point')
+  ],
+  x: -2..2,
+  y: -2..2,
+  z: -2..2,
+  title: '3D Helical Swirling Vector Field & Streamline',
+  height: 440
+)
 ```
 
 ## Coordinate Transformations & Jacobian Volume Elements
