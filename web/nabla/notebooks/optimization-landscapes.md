@@ -24,12 +24,13 @@ minRight := minimize(f(x), x, range: 0..3)
 ```math
 plot(
   [
+    vertical(-sqrt(2 / 3)..sqrt(2 / 3), color: '#f59e0b', opacity: 0.14, label: 'Non-convex barrier'),
     curve(f(x), label: 'f(x) = x⁴ − 4x² + c·x', color: '#3b82f6'),
-    scatter([minLeft, minRight], label: 'Local minima', color: '#ef4444')
+    scatter([minLeft, minRight], label: 'Local minima', color: '#ef4444', size: 6)
   ],
   x: -2.5..2.5,
   y: -7..4,
-  title: 'Asymmetric Double-Well Potential',
+  title: 'Asymmetric Double-Well Potential & Non-Convex Barrier',
   height: 380
 )
 ```
@@ -56,11 +57,7 @@ solve(derivative(g(x), x, order: 2) > 0, x)
 solve((x - 1) / (x + 2) >= 0, x)
 ```
 
-Between the two inflection points `±√(2/3)` lies the non-convex central barrier. Piecewise convex penalty functions such as the hinge loss take the two-branch form:
-
-$$
-h(x) = \begin{cases} 0 & x \le 1 \\ x - 1 & x > 1 \end{cases}
-$$
+Between the two inflection points `±√(2/3)` lies the shaded non-convex central barrier.
 
 ## The 2D Rosenbrock Banana Valley
 
@@ -75,11 +72,30 @@ rosenbrock(x, y) := (1 - x)^2 + b * (y - x^2)^2
 ```
 
 ```math
-plot(scalarField(ln(1 + rosenbrock(x, y)), [x, y]), x: -2..2, y: -1..3, title: 'Rosenbrock Valley Contours ln(1 + R(x, y))', height: 460)
+plot(
+  [
+    scalarField(ln(1 + rosenbrock(x, y)), [x, y], colormap: 'viridis'),
+    curve(x^2, x, dashed: true, color: '#f97316', label: 'Valley y = x²'),
+    scatter([[1, 1]], color: '#ef4444', size: 6, label: 'Global minimum (1, 1)')
+  ],
+  x: -2..2,
+  y: -1..3,
+  title: 'Rosenbrock Valley Contours ln(1 + R(x, y))',
+  height: 460
+)
 ```
 
 ```math
-plot3D(ln(1 + rosenbrock(x, y)), x: -1.8..1.8, y: -0.5..2.5, title: 'Rosenbrock 3D Banana Landscape ln(1 + R(x, y))', height: 420)
+plot3D(
+  [
+    surface(ln(1 + rosenbrock(x, y)), [x, y], colormap: 'viridis'),
+    scatter3D([[1, 1, 0]], size: 6, color: '#ef4444', labels: ['Min (1, 1)'], label: 'Global minimum')
+  ],
+  x: -1.8..1.8,
+  y: -0.5..2.5,
+  title: 'Rosenbrock 3D Banana Landscape ln(1 + R(x, y))',
+  height: 440
+)
 ```
 
 Verify symbolically that `(1, 1)` is a stationary point with strictly positive-definite Hessian for every $b > 0$:
