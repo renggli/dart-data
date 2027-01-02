@@ -44,24 +44,22 @@ plot(polar(a + cos(t), t, range: 0..2*pi), grid: showGrid, title: 'Limaçon Fami
 
 ## Logarithmic vs. Archimedean Spirals
 
-An **Archimedean spiral** $r(\theta) = c \theta$ maintains constant radial spacing between successive turns, whereas a **logarithmic spiral** $r(\theta) = e^{b \theta}$ is self-similar at every scale and crosses every radial ray at a constant pitch angle. Sweep the logarithmic growth rate $b$ below:
+An **Archimedean spiral** $r(\theta) = \frac{\theta}{2}$ keeps constant radial spacing between successive turns, whereas a **logarithmic spiral** $r(\theta) = e^{b \theta}$ is self-similar at every scale and widens exponentially with each revolution. Sweep the logarithmic growth rate $b$ below to compare both spirals directly over two full turns (`0..4π`):
 
 ```math
-b := slider(0.05..0.3, initial: 0.15, step: 0.025, label: 'Spiral growth rate b')
+b := slider(0.05..0.25, initial: 0.15, step: 0.025, label: 'Logarithmic growth rate b')
 ```
 
 ```math
-plot(polar(exp(b * t), t, range: 0..4*pi), grid: showGrid, title: 'Self-Similar Logarithmic Spiral r = e^(b·θ)', height: 480)
-```
-
-Compare four iconic polar curves over two full revolutions (`0..4*pi`) with the selector below:
-
-```math
-curve := select([1 + cos(t), exp(0.15 * t), t / (2 * pi), 1 + 0.5 * cos(5 * t)], labels: ['Cardioid', 'Logarithmic Spiral', 'Archimedean Spiral', '5-Petal Star'], style: 'segmented', initial: 2, label: 'Polar curve r(θ)')
-```
-
-```math
-plot(polar(curve, t, range: 0..4*pi), grid: showGrid, title: 'Interactive Polar Curve Gallery', height: 480)
+plot(
+  [
+    polar(exp(b * t), t, range: 0..4*pi, color: '#3b82f6', label: 'Logarithmic e^(b·θ)'),
+    polar(t / 2, t, range: 0..4*pi, dashed: true, color: '#f59e0b', label: 'Archimedean θ/2')
+  ],
+  grid: showGrid,
+  title: 'Logarithmic vs. Archimedean Spiral (2 Revolutions)',
+  height: 480
+)
 ```
 
 ## Exact Polar Area & Cardioid Arc Length
