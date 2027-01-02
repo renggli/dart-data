@@ -75,6 +75,8 @@ final class NotebookView {
   bool _stuckSyncScheduled = false;
   double? _pinnedGuardScrollTop;
   int _pinnedGuardToken = 0;
+  bool _pointerDown = false;
+  String? _pendingBlurUid;
 
   /// UID of the currently focused cell, or `null` when no cell is focused.
   String? get focusedUid => _focusedUid;
@@ -308,20 +310,24 @@ final class NotebookView {
   }
 
   /// Switches focus to [uid] in-place without rebuilding the document DOM or
-  /// recreating WebGL plots. Any unsaved Markdown draft on the previously
-  /// focused cell is committed automatically.
-  void focusCell(String? uid, {bool moveToEnd = true}) {
+  /// recreating WebGL plots. Any unsaved Markdown or Math draft on the
+  /// previously focused cell is committed automatically.
+  void focusCell(String? uid, {bool moveToEnd = true, int? caretOffset}) {
     if (uid != null && _isPresentationMode) return;
+    _pendingBlurUid = null;
     final prevUid = _focusedUid;
     if (prevUid == uid) {
       if (uid != null) {
-        _mathViews[uid]?.focusEditor(moveToEnd: moveToEnd);
+        _mathViews[uid]?.focusEditor(
+          moveToEnd: moveToEnd,
+          caretOffset: caretOffset,
+        );
         _mdViews[uid]?.focusEditor(moveToEnd: moveToEnd);
       }
       return;
     }
 
-    // Commit unsaved Markdown edits cleanly when leaving a Markdown cell
+    // Commit unsaved Markdown and Math edits cleanly when leaving a cell
     if (prevUid != null) {
       final prevMd = _mdViews[prevUid];
       if (prevMd != null && prevMd.isEditing) {
@@ -332,7 +338,15 @@ final class NotebookView {
           unawaited(client.updateMarkdown(prevUid, draft));
         }
       }
-      _mathViews[prevUid]?.setFocused(false);
+      final prevMath = _mathViews[prevUid];
+      if (prevMath != null && prevMath.isFocused) {
+        final draft = prevMath.currentSource;
+        final changed = draft != prevMath.cell.source;
+        prevMath.setFocused(false);
+        if (changed) {
+          unawaited(client.evaluateCell(draft, uid: prevUid));
+        }
+      }
     }
 
     _focusedUid = uid;
@@ -341,7 +355,12 @@ final class NotebookView {
       final nextMath = _mathViews[uid];
       final nextMd = _mdViews[uid];
       if (nextMath != null) {
-        nextMath.setFocused(true, focusInput: true, moveToEnd: moveToEnd);
+        nextMath.setFocused(
+          true,
+          focusInput: true,
+          moveToEnd: moveToEnd,
+          caretOffset: caretOffset,
+        );
       } else if (nextMd != null) {
         nextMd.setEditing(true, focusInput: true, moveToEnd: moveToEnd);
       } else {
@@ -534,6 +553,7 @@ final class NotebookView {
             onDuplicate: () => _duplicateCell(cell.uid, isMath: false),
             onConvertToMath: () => _convertCell(cell.uid),
             onDelete: () => _deleteCell(cell.uid),
+            onEditorBlur: (e) => _handleEditorBlur(cell.uid, e),
             onNavigateAnchor: navigateToAnchor,
           );
           _mdViews[cell.uid] = mdView;
@@ -554,7 +574,8 @@ final class NotebookView {
             isFocused: isActive,
             initialPlotHeight: _plotHeights[cell.uid],
             onPlotHeightChanged: (h) => _plotHeights[cell.uid] = h,
-            onFocus: () => focusCell(cell.uid),
+            onFocus: ({int? caretOffset}) =>
+                focusCell(cell.uid, caretOffset: caretOffset),
             onRun:
                 (
                   src, {
@@ -582,6 +603,7 @@ final class NotebookView {
             onConvertToText: () => _convertCell(cell.uid),
             onDelete: () => _deleteCell(cell.uid),
             onBlurExit: () => focusCell(null),
+            onEditorBlur: (e) => _handleEditorBlur(cell.uid, e),
             onUpdateFlags: ({hideCode, hideOutput, pinned}) => unawaited(
               client.updateCellFlags(
                 cell.uid,
@@ -710,7 +732,68 @@ final class NotebookView {
     }).toJS;
   }
 
+  static bool _keepsCellFocus(web.Element? el) =>
+      el != null &&
+      el.closest('.nb-palette, .modal-backdrop, .nb-find-bar') != null;
+
+  void _handleEditorBlur(String uid, web.FocusEvent e) {
+    if (_focusedUid != uid) return;
+    final rel = e.relatedTarget;
+    if (rel != null &&
+        rel.isA<web.Element>() &&
+        _keepsCellFocus(rel as web.Element)) {
+      return;
+    }
+    if (_pointerDown) {
+      // Defer collapsing until pointer release so layout shifts cannot steal
+      // the pending click target.
+      _pendingBlurUid = uid;
+      return;
+    }
+    focusCell(null);
+  }
+
+  void _finishPointerBlur() {
+    _pointerDown = false;
+    final pending = _pendingBlurUid;
+    if (pending == null) return;
+    _pendingBlurUid = null;
+    Timer.run(() {
+      if (_focusedUid != pending) return;
+      final active = web.document.activeElement;
+      if (active != null &&
+          active.isA<web.Element>() &&
+          (_keepsCellFocus(active) || active.closest('.nb-editor') != null)) {
+        return;
+      }
+      focusCell(null);
+    });
+  }
+
   void _attachOutsideClickBlur() {
+    web.document.addEventListener(
+      'mousedown',
+      ((web.MouseEvent _) {
+        _pointerDown = true;
+      }).toJS,
+      true.toJS,
+    );
+    web.window.addEventListener(
+      'mouseup',
+      ((web.MouseEvent _) => _finishPointerBlur()).toJS,
+      true.toJS,
+    );
+    web.window.addEventListener(
+      'pointercancel',
+      ((web.Event _) => _finishPointerBlur()).toJS,
+      true.toJS,
+    );
+    web.window.addEventListener(
+      'blur',
+      ((web.Event _) {
+        _pointerDown = false;
+      }).toJS,
+    );
     web.document.addEventListener(
       'mousedown',
       ((web.MouseEvent e) {
@@ -793,7 +876,7 @@ final class NotebookView {
     final heading = createElement('h2', text: 'Nabla');
     final sub = createElement(
       'p',
-      text: 'Combine Markdown prose, native MathML, and live symbolic computation.',
+      text: 'Combine Markdown prose, live symbolic computation, interactive controls, and 2D/3D visualization.',
     );
 
     final row = createDiv(className: 'nb-empty-actions');

@@ -31,6 +31,7 @@ final class MarkdownCellView {
     required this.onDuplicate,
     required this.onConvertToMath,
     required this.onDelete,
+    this.onEditorBlur,
     this.onNavigateAnchor,
   }) {
     _buildDom();
@@ -48,6 +49,7 @@ final class MarkdownCellView {
   final void Function() onDuplicate;
   final void Function() onConvertToMath;
   final void Function() onDelete;
+  final void Function(web.FocusEvent event)? onEditorBlur;
   final void Function(String anchor)? onNavigateAnchor;
 
   late final web.HTMLDivElement root;
@@ -172,6 +174,7 @@ final class MarkdownCellView {
         onRunAndAdvance: (val) => onCommit(val, advance: true),
         onRunInPlace: (val) => onCommit(val, advance: false),
         onEscape: () => onCommit(currentSource, advance: false),
+        onBlur: onEditorBlur,
       );
       _editor = editor;
       _contentSlot.append(editor.root);

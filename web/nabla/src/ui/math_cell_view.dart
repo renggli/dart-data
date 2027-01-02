@@ -1,4 +1,5 @@
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:web/web.dart' as web;
 
@@ -40,6 +41,7 @@ final class MathCellView {
     required this.onConvertToText,
     required this.onDelete,
     required this.onBlurExit,
+    this.onEditorBlur,
     this.onUpdateFlags,
     this.initialPlotHeight,
     this.onPlotHeightChanged,
@@ -54,7 +56,7 @@ final class MathCellView {
   double? initialPlotHeight;
   final void Function(double height)? onPlotHeightChanged;
 
-  final void Function() onFocus;
+  final void Function({int? caretOffset}) onFocus;
   final void Function(
     String source, {
     required bool advance,
@@ -70,6 +72,7 @@ final class MathCellView {
   final void Function() onConvertToText;
   final void Function() onDelete;
   final void Function() onBlurExit;
+  final void Function(web.FocusEvent event)? onEditorBlur;
   final void Function({bool? hideCode, bool? hideOutput, bool? pinned})?
   onUpdateFlags;
 
@@ -94,9 +97,10 @@ final class MathCellView {
   /// Latest edited source text (falling back to persisted `cell.source`).
   String get currentSource => _editor?.value ?? cell.source;
 
-  /// Focuses the embedded [CodeEditor], optionally moving the caret to the end.
-  void focusEditor({bool moveToEnd = true}) {
-    _editor?.focus(moveToEnd: moveToEnd);
+  /// Focuses the embedded [CodeEditor], placing the caret at [caretOffset] when
+  /// provided or at the end when [moveToEnd] is true.
+  void focusEditor({bool moveToEnd = true, int? caretOffset}) {
+    _editor?.focus(moveToEnd: moveToEnd, caretOffset: caretOffset);
   }
 
   /// Toggles focused/editing state in-place without destroying the output or
@@ -105,9 +109,12 @@ final class MathCellView {
     bool focused, {
     bool focusInput = false,
     bool moveToEnd = true,
+    int? caretOffset,
   }) {
     if (isFocused == focused) {
-      if (focused && focusInput) focusEditor(moveToEnd: moveToEnd);
+      if (focused && focusInput) {
+        focusEditor(moveToEnd: moveToEnd, caretOffset: caretOffset);
+      }
       return;
     }
     if (!focused) {
@@ -125,7 +132,7 @@ final class MathCellView {
       _plotView?.resize();
     }
     if (focused && focusInput) {
-      focusEditor(moveToEnd: moveToEnd);
+      focusEditor(moveToEnd: moveToEnd, caretOffset: caretOffset);
     }
   }
 
@@ -221,13 +228,13 @@ final class MathCellView {
       ..textContent = 'r[${cell.id}]'
       ..title = cell.hideCode
           ? 'Click to edit code (r[${cell.id}])'
-          : 'Reference this result as r[${cell.id}] — click to edit';
+          : 'Reference this result as r[${cell.id}] (click to edit)';
   }
 
   void _syncHiddenStub() {
     final trimmed = cell.source.trim();
     if (trimmed.isEmpty) {
-      _hiddenStubText.textContent = 'Empty hidden cell — click to edit';
+      _hiddenStubText.textContent = 'Empty hidden cell. Click to edit.';
       return;
     }
     final lines = trimmed.split('\n');
@@ -263,7 +270,7 @@ final class MathCellView {
     _inputSlot = createDiv(className: 'nb-math-input-slot');
 
     _hiddenStub = createDiv(className: 'nb-hidden-stub')
-      ..title = 'Hidden cell — click to edit';
+      ..title = 'Hidden cell. Click to edit.';
     _hiddenStub.append(
       createSpan(className: 'nb-hidden-stub-icon')
         ..setAttribute('aria-hidden', 'true')
@@ -335,6 +342,7 @@ final class MathCellView {
         onRunInPlace: (val) => onRun(val, advance: false, approximate: false),
         onApproximate: (val) => onRun(val, advance: false, approximate: true),
         onEscape: onBlurExit,
+        onBlur: onEditorBlur,
       );
       _editor = editor;
       _inputSlot.append(editor.root);
@@ -344,7 +352,7 @@ final class MathCellView {
         ..className = 'nb-math-code-rest'
         ..innerHTML =
             (cell.source.trim().isEmpty
-                    ? '<span class="tok-comment">Empty math cell — click to edit</span>'
+                    ? '<span class="tok-comment">Empty math cell. Click to edit.</span>'
                     : SyntaxHighlighter.highlightMathHtml(
                         cell.source,
                         registry: registry,
@@ -353,9 +361,21 @@ final class MathCellView {
                 .toJS;
       inputPreview
         ..append(pre)
+        ..onmousedown = ((web.MouseEvent e) {
+          if (_isPresentationMode || e.button != 0) return;
+          final offset = _caretOffsetFromPoint(
+            pre,
+            e.clientX.toDouble(),
+            e.clientY.toDouble(),
+            cell.source,
+          );
+          e.preventDefault();
+          e.stopPropagation();
+          onFocus(caretOffset: offset);
+        }).toJS
         ..onclick = ((web.MouseEvent _) {
-          if (_isPresentationMode) return;
-          onFocus();
+          if (_isPresentationMode || isFocused) return;
+          onFocus(caretOffset: _caretOffsetFromSelection(pre, cell.source));
         }).toJS;
       _inputSlot.append(inputPreview);
     }
@@ -533,7 +553,7 @@ final class MathCellView {
     _staleBtn = createButton(
       className: 'nb-stale-pill',
       text: 'Stale',
-      title: 'Cell output is out of date — click to recompute',
+      title: 'Cell output is out of date. Click to recompute.',
     )..style.display = cell.stale ? 'inline-flex' : 'none';
     _staleBtn.onmousedown = ((web.MouseEvent e) {
       e.preventDefault();
@@ -667,4 +687,93 @@ final class MathCellView {
 
     return wrap;
   }
+}
+
+int? _caretOffsetFromPoint(
+  web.HTMLPreElement pre,
+  double clientX,
+  double clientY,
+  String source,
+) {
+  if (source.isEmpty) return 0;
+  final doc = web.document as JSObject;
+  web.Node? targetNode;
+  int? targetOffset;
+  if (doc.has('caretPositionFromPoint')) {
+    final pos = doc.callMethod<JSObject?>(
+      'caretPositionFromPoint'.toJS,
+      clientX.toJS,
+      clientY.toJS,
+    );
+    if (pos != null) {
+      final rawNode = pos['offsetNode'];
+      final rawOffset = pos['offset'];
+      if (rawNode != null && rawNode.isA<web.Node>()) {
+        targetNode = rawNode as web.Node;
+        if (rawOffset != null && rawOffset.isA<JSNumber>()) {
+          targetOffset = (rawOffset as JSNumber).toDartInt;
+        }
+      }
+    }
+  } else if (doc.has('caretRangeFromPoint')) {
+    final range = doc.callMethod<JSObject?>(
+      'caretRangeFromPoint'.toJS,
+      clientX.toJS,
+      clientY.toJS,
+    );
+    if (range != null) {
+      final rawNode = range['startContainer'];
+      final rawOffset = range['startOffset'];
+      if (rawNode != null && rawNode.isA<web.Node>()) {
+        targetNode = rawNode as web.Node;
+        if (rawOffset != null && rawOffset.isA<JSNumber>()) {
+          targetOffset = (rawOffset as JSNumber).toDartInt;
+        }
+      }
+    }
+  }
+  if (targetNode == null || targetOffset == null) return null;
+  final offset = _domOffsetInElement(pre, targetNode, targetOffset);
+  return offset?.clamp(0, source.length);
+}
+
+int? _caretOffsetFromSelection(web.HTMLPreElement pre, String source) {
+  if (source.isEmpty) return 0;
+  final sel = web.window.getSelection();
+  final anchorNode = sel?.anchorNode;
+  if (anchorNode == null || sel == null) return null;
+  final offset = _domOffsetInElement(pre, anchorNode, sel.anchorOffset);
+  return offset?.clamp(0, source.length);
+}
+
+int? _domOffsetInElement(web.Node root, web.Node target, int targetOffset) {
+  if (!root.contains(target)) return null;
+  var total = 0;
+
+  bool walk(web.Node node) {
+    if (node == target) {
+      if (node.nodeType == web.Node.TEXT_NODE) {
+        total += targetOffset;
+      } else {
+        final children = node.childNodes;
+        final limit = targetOffset.clamp(0, children.length);
+        for (var i = 0; i < limit; i++) {
+          total += (children.item(i)?.textContent ?? '').length;
+        }
+      }
+      return true;
+    }
+    if (node.nodeType == web.Node.TEXT_NODE) {
+      total += (node.textContent ?? '').length;
+      return false;
+    }
+    final children = node.childNodes;
+    for (var i = 0; i < children.length; i++) {
+      final child = children.item(i);
+      if (child != null && walk(child)) return true;
+    }
+    return false;
+  }
+
+  return walk(root) ? total : null;
 }

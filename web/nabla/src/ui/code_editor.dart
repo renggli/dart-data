@@ -30,6 +30,7 @@ final class CodeEditor {
     this.onRunInPlace,
     this.onApproximate,
     this.onEscape,
+    this.onBlur,
   }) {
     _buildDom(initialText);
   }
@@ -43,6 +44,7 @@ final class CodeEditor {
   final void Function(String value)? onRunInPlace;
   final void Function(String value)? onApproximate;
   final void Function()? onEscape;
+  final void Function(web.FocusEvent event)? onBlur;
 
   late final web.HTMLDivElement root;
   late final web.HTMLPreElement _backdrop;
@@ -61,11 +63,15 @@ final class CodeEditor {
     _syncHighlightAndSize();
   }
 
-  /// Focuses the editor textarea, optionally moving the caret to the end.
-  void focus({bool moveToEnd = true}) {
+  /// Focuses the editor textarea, placing the caret at [caretOffset] when
+  /// provided or at the end when [moveToEnd] is true.
+  void focus({bool moveToEnd = true, int? caretOffset}) {
     _textarea.focus();
-    if (moveToEnd) {
-      final len = _textarea.value.length;
+    final len = _textarea.value.length;
+    if (caretOffset != null) {
+      final pos = caretOffset.clamp(0, len);
+      _textarea.setSelectionRange(pos, pos);
+    } else if (moveToEnd) {
       _textarea.setSelectionRange(len, len);
     }
     _syncHighlightAndSize();
@@ -137,9 +143,19 @@ final class CodeEditor {
       _refreshCompletion();
     }).toJS;
 
-    _textarea.onblur = ((web.FocusEvent _) {
+    _textarea.onblur = ((web.FocusEvent e) {
       // Delay hiding popup so mousedown on popup item can fire first.
       Timer(const Duration(milliseconds: 120), _hidePopup);
+      // Keep editor open if the browser tab/window lost focus (activeElement
+      // remains the textarea) or focus stayed inside this editor subtree.
+      if (web.document.activeElement == _textarea) return;
+      final rel = e.relatedTarget;
+      if (rel != null &&
+          rel.isA<web.Node>() &&
+          root.contains(rel as web.Node)) {
+        return;
+      }
+      onBlur?.call(e);
     }).toJS;
 
     _textarea.onkeydown = ((web.KeyboardEvent e) {

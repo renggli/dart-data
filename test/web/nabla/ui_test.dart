@@ -44,7 +44,7 @@ void main() {
     environment: env,
     registry: registry,
     isFocused: false,
-    onFocus: () {},
+    onFocus: ({int? caretOffset}) {},
     onRun: (_, {required advance, required approximate}) {},
     onControlChanged: (_, _, {required recordUndo}) {},
     onInsertFollowUp: (_) {},
@@ -224,12 +224,74 @@ void main() {
           minZ: -2,
           maxZ: 2,
         ),
+        const PlotValue(
+          is3d: true,
+          layers: [
+            BoxPlotLayer(
+              xMin: -1.5,
+              xMax: 1.5,
+              yMin: -1.5,
+              yMax: 1.5,
+              zMin: -1.5,
+              zMax: 1.5,
+              opacity: 0.2,
+              wireframe: true,
+              color: '#64748b',
+              label: 'Bounds',
+            ),
+            SpherePlotLayer(
+              cx: 0,
+              cy: 0,
+              cz: 0,
+              radius: 1.0,
+              color: '#3b82f6',
+              opacity: 0.85,
+              label: 'Unit Sphere',
+            ),
+            ScatterPlotLayer(
+              is3d: true,
+              xs: [1, 0, 0],
+              ys: [0, 1, 0],
+              zs: [0, 0, 1],
+              color: '#ef4444',
+              sizes: [6, 6, 6],
+              labels: ['+x', '+y', '+z'],
+              label: 'Poles',
+            ),
+          ],
+          variable: 'x',
+          minX: -1.5,
+          maxX: 1.5,
+          minY: -1.5,
+          maxY: 1.5,
+          minZ: -1.5,
+          maxZ: 1.5,
+          equalAspect: true,
+          title: 'Equal-Aspect 3D Box, Sphere & Depth-Tested Markers',
+        ),
       ];
 
       for (final p in plots) {
         final pv = PlotView(p);
         web.document.body?.append(pv.root);
         check(pv.root.querySelector('.graph-root')).isNotNull();
+        pv.root.remove();
+        pv.dispose();
+      }
+
+      // Toggle legend item visibility on the translucent box + sphere scene.
+      final pv = PlotView(plots.last);
+      web.document.body?.append(pv.root);
+      try {
+        final legendButtons = pv.root.querySelectorAll('.graph-legend-item');
+        check(legendButtons.length).equals(3);
+        for (var i = 0; i < legendButtons.length; i++) {
+          (legendButtons.item(i)! as web.HTMLElement).click();
+        }
+        for (var i = 0; i < legendButtons.length; i++) {
+          (legendButtons.item(i)! as web.HTMLElement).click();
+        }
+      } finally {
         pv.root.remove();
         pv.dispose();
       }
@@ -2350,7 +2412,7 @@ secretVar := 42
         environment: Environment(),
         registry: registry,
         isFocused: false,
-        onFocus: () => focusCount++,
+        onFocus: ({int? caretOffset}) => focusCount++,
         onRun: (_, {required advance, required approximate}) {},
         onControlChanged: (_, _, {required recordUndo}) {},
         onInsertFollowUp: (_) {},
@@ -2457,7 +2519,7 @@ secretVar := 42
         environment: Environment(),
         registry: registry,
         isFocused: true,
-        onFocus: () {},
+        onFocus: ({int? caretOffset}) {},
         onRun: (_, {required advance, required approximate}) {},
         onControlChanged: (_, _, {required recordUndo}) {},
         onInsertFollowUp: (_) {},
@@ -4224,6 +4286,141 @@ ${List.filled(18, 'Lower filler paragraph for anchor clearance test.\n').join('\
           check(outSlot.style.display).equals('none');
         } finally {
           view.dispose();
+          view.root.remove();
+        }
+      },
+    );
+
+    test('single-click on a resting math cell places the caret at the clicked offset', () async {
+      final client = EngineClient();
+      await client.evaluateCell('sin(x^2 + 1)');
+      final view = NotebookView(client);
+      web.document.body!.append(view.root);
+      try {
+        view.render();
+        final pre =
+            view.root.querySelector('.nb-math-code-rest')!
+                as web.HTMLPreElement;
+        // Target the middle of the rendered expression ('x^2' token).
+        final spans = pre.querySelectorAll('span');
+        check(spans.length).isGreaterThan(0);
+        web.Element target = pre;
+        for (var i = 0; i < spans.length; i++) {
+          final el = spans.item(i)! as web.Element;
+          if ((el.textContent ?? '').contains('x')) {
+            target = el;
+            break;
+          }
+        }
+        final rect = target.getBoundingClientRect();
+        final cx = rect.left + rect.width * 0.5;
+        final cy = rect.top + rect.height * 0.5;
+        pre.dispatchEvent(
+          web.MouseEvent(
+            'mousedown',
+            web.MouseEventInit(
+              bubbles: true,
+              cancelable: true,
+              button: 0,
+              clientX: cx.round(),
+              clientY: cy.round(),
+            ),
+          ),
+        );
+        final textarea = view.root.querySelector(
+          '.nb-cell-math textarea',
+        ) as web.HTMLTextAreaElement?;
+        check(textarea).isNotNull();
+        check(web.document.activeElement).equals(textarea);
+        check(textarea!.selectionStart).equals(textarea.selectionEnd);
+        check(textarea.selectionStart).isGreaterThan(0);
+        check(textarea.selectionStart).isLessThan(textarea.value.length);
+      } finally {
+        view.root.remove();
+      }
+    });
+
+    test(
+      'blurring an edited math cell evaluates and exits edit mode',
+      () async {
+        final client = EngineClient();
+        final uid = (await client.evaluateCell('2 + 3'))!;
+        final view = NotebookView(client);
+        web.document.body!.append(view.root);
+        try {
+          view
+            ..render()
+            ..focusCell(uid);
+          final cellEl = view.root.querySelector('[data-uid="$uid"]')!;
+          final textarea =
+              cellEl.querySelector('textarea')! as web.HTMLTextAreaElement;
+          textarea
+            ..value = '10 + 5'
+            ..dispatchEvent(web.Event('input'))
+            ..blur();
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          check(view.focusedUid).isNull;
+          check(cellEl.classList.contains('focused')).isFalse;
+          check(cellEl.querySelector('textarea')).isNull;
+          check(cellEl.querySelector('.nb-math-code-rest')?.textContent)
+              .equals('10 + 5');
+          check((client.document.cellByUid(uid)! as MathCell).value?.toString())
+              .equals('15');
+        } finally {
+          view.root.remove();
+        }
+      },
+    );
+
+    test('blurring an unedited math cell exits edit mode cleanly', () async {
+      final client = EngineClient();
+      final uid = (await client.evaluateCell('2 + 3'))!;
+      final view = NotebookView(client);
+      web.document.body!.append(view.root);
+      try {
+        view
+          ..render()
+          ..focusCell(uid);
+        final cellEl = view.root.querySelector('[data-uid="$uid"]')!;
+        final textarea =
+            cellEl.querySelector('textarea')! as web.HTMLTextAreaElement;
+        textarea.blur();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        check(view.focusedUid).isNull;
+        check(cellEl.classList.contains('focused')).isFalse;
+        check(cellEl.querySelector('textarea')).isNull;
+        check((client.document.cellByUid(uid)! as MathCell).value?.toString())
+            .equals('5');
+      } finally {
+        view.root.remove();
+      }
+    });
+
+    test(
+      'blurring an edited markdown cell commits and exits edit mode',
+      () async {
+        final client = EngineClient();
+        final uid = await client.insertMarkdown('Initial text');
+        final view = NotebookView(client);
+        web.document.body!.append(view.root);
+        try {
+          view
+            ..render()
+            ..focusCell(uid);
+          final cellEl = view.root.querySelector('[data-uid="$uid"]')!;
+          final textarea =
+              cellEl.querySelector('textarea')! as web.HTMLTextAreaElement;
+          textarea
+            ..value = '# Updated Heading'
+            ..dispatchEvent(web.Event('input'))
+            ..blur();
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          check(view.focusedUid).isNull;
+          check(cellEl.classList.contains('focused')).isFalse;
+          check(cellEl.querySelector('textarea')).isNull;
+          check(cellEl.querySelector('.nb-md-prose')?.textContent)
+              .equals('Updated Heading');
+        } finally {
           view.root.remove();
         }
       },
