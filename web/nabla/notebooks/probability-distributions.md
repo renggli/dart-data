@@ -27,6 +27,7 @@ With $\mu$ = {{mu}} and $\sigma$ = {{sigma}}, the variance is {{variance(dist)}}
 ```math
 plot(
   [
+    vertical(mu - sigma..mu + sigma, color: '#3b82f6', opacity: 0.12, label: '±1σ band'),
     curve(dist, label: 'PDF', fill: true, color: '#3b82f6'),
     curve(dist, curve: 'cdf', label: 'CDF', axis: 'right', dashed: true, color: '#10b981'),
     vertical(mu, label: 'Mean μ', color: '#ef4444')
@@ -135,9 +136,10 @@ rho := slider(-0.8..0.8, initial: 0.5, step: 0.2, label: 'Correlation ρ')
 ```
 
 ```math
-mvn := MultivariateNormalDistribution([0, 0], [[1, rho], [rho, 1]])
+mvn := MultivariateNormalDistribution([0, 0], [[1, rho], [rho, 1]]);
+mvnPdf := pdf(mvn, [x, y])
 ```
 
 ```math
-plot3D(pdf(mvn, [x, y]), x: -3..3, y: -3..3, title: 'Bivariate Normal Density', height: 420)
+plot3D(mvnPdf, x: -3..3, y: -3..3, title: 'Bivariate Normal Density', height: 420)
 ```

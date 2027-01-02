@@ -1,6 +1,6 @@
 ---
 title: Matrix Factorizations & Least Squares
-description: RREF, LU elimination, Cholesky SPD factorization, interactive condition-number explosion, and overdetermined QR, SVD, and Moore-Penrose pseudoinverses.
+description: RREF, LU elimination, Cholesky SPD factorization, interactive ill-conditioning, and overdetermined QR, SVD, and Moore-Penrose pseudoinverses.
 ---
 
 # Matrix Factorizations & Least Squares

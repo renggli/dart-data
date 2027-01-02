@@ -1,6 +1,6 @@
 ---
 title: Conformal Maps & the Joukowsky Airfoil
-description: Critical points of the Joukowsky map, interactive thickness and camber airfoil sculpting, and Möbius Blaschke disk automorphisms.
+description: Critical points of the Joukowsky map, interactive airfoil thickness and camber parameters, and Möbius Blaschke disk automorphisms.
 ---
 
 # Conformal Maps & the Joukowsky Airfoil
