@@ -33,40 +33,53 @@ characteristicPolynomial(A, lambda)
 eigenvalues(A)
 ```
 
-Trace `trace(A)` = {{trace(A)}} (constant) and determinant $10 - k^2$ = {{determinant(A)}}. Watch the ellipse below tilt, stretch, and collapse onto a flat line segment right as $abs(k)$ crosses $\sqrt{10}$ (≈ `3.16`), where the determinant flips negative:
+Trace `trace(A)` = {{trace(A)}} (constant) and determinant $10 - k^2$ = {{determinant(A)}}. Comparing the deformed ellipse against the dashed unit circle shows how $A$ stretches and rotates space before collapsing onto a line right as $abs(k)$ crosses $\sqrt{10}$ (≈ `3.16`), where the determinant flips negative:
 
 ```math
-plot(parametric([5 * cos(t) + k * sin(t), k * cos(t) + 2 * sin(t)], t, range: 0..2*pi), title: 'Image of the Unit Circle Under A(k)', height: 460)
+plot(
+  [
+    circle(1, center: [0, 0], dashed: true, color: '#94a3b8', label: 'Unit circle'),
+    parametric([5 * cos(t) + k * sin(t), k * cos(t) + 2 * sin(t)], t, range: 0..2*pi, color: '#3b82f6', label: 'Image A(x)')
+  ],
+  title: 'Unit Circle and Its Image Under A(k)',
+  height: 460
+)
 ```
 
-## Quadratic Form Energy Contours
+## Quadratic Form Energy Contours & 3D Surface
 
-The symmetric matrix $A$ also defines the quadratic form $q(x, y) = 5 x^2 + 2 k x y + 2 y^2$. Sweep the cross-term coupling $k_q$: when both eigenvalues are positive ($abs(k_q) < \sqrt{10}$), level sets are nested ellipses forming a convex bowl; when one eigenvalue turns negative ($abs(k_q) > \sqrt{10}$), they split into hyperbolas forming an indefinite saddle:
+The same symmetric matrix $A$ defines the quadratic form $q(x, y) = 5 x^2 + 2 k x y + 2 y^2$. When both eigenvalues are positive ($abs(k) < \sqrt{10}$), level sets are nested ellipses forming a positive-definite bowl strictly above $z = 0$; when one eigenvalue turns negative ($abs(k) > \sqrt{10}$), the surface drops through the zero plane into an indefinite hyperbolic saddle:
 
 ```math
-kQ := slider(-4..4, initial: 2, step: 0.5, label: 'Quadratic coupling k')
+plot(scalarField(5 * x^2 + 2 * k * x * y + 2 * y^2, [x, y]), x: -3..3, y: -3..3, title: 'Quadratic Form Contours q(x, y) = xᵀ A x', height: 460)
 ```
 
 ```math
-plot(scalarField(5 * x^2 + 2 * kQ * x * y + 2 * y^2, [x, y]), x: -3..3, y: -3..3, title: 'Quadratic Form Contours q(x, y) = xᵀ A x', height: 460)
+plot3D(
+  [
+    surface(5 * x^2 + 2 * k * x * y + 2 * y^2, [x, y], colormap: 'coolwarm'),
+    plane(z = 0, opacity: 0.28, color: '#94a3b8', label: 'Zero plane z = 0')
+  ],
+  x: -2..2,
+  y: -2..2,
+  z: -8..60,
+  title: '3D Quadratic Form Surface vs. Zero Plane',
+  height: 420
+)
 ```
 
 ## Exact Inverse & the Cayley–Hamilton Theorem
 
-Fix the canonical integer matrix `A₀ = [[5, 2], [2, 2]]` to inspect its exact rational inverse and check the **Cayley–Hamilton theorem**: every square matrix satisfies its own characteristic polynomial `A₀² - trace(A₀)·A₀ + determinant(A₀)·I = 0`.
+Because `determinant(A) = 10 - k²` stays nonzero across every half-integer step of $k$, `inverse(A)` exists across the slider range, and $A$ always satisfies its own characteristic polynomial (**Cayley–Hamilton theorem**): `A² - trace(A)·A + determinant(A)·I = 0`.
 
 ```math
-A0 := [[5, 2], [2, 2]]
+invA := inverse(A)
 ```
 
 ```math
-invA0 := inverse(A0)
+A * invA
 ```
 
 ```math
-A0 * invA0
-```
-
-```math
-A0 * A0 - trace(A0) * A0 + determinant(A0) * [[1, 0], [0, 1]]
+A * A - trace(A) * A + determinant(A) * [[1, 0], [0, 1]]
 ```
