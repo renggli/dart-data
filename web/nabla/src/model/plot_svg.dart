@@ -610,6 +610,7 @@ Scene2D buildPlotScene2D(
             colormap: Colormap.parse(layer.colormap, fallback: Colormap.plasma),
             color: layer.color,
             opacity: layer.opacity,
+            scale: layer.scale,
             visible: layer.visible,
           ),
         );
@@ -746,7 +747,7 @@ Scene2D buildPlotScene2D(
           );
         } else if (layer.expr != null) {
           final vName = layer.variable ?? plot.variable;
-          final imagColor = palette[(colorIdx++) % palette.length];
+          final imagColor = palette[colorIdx % palette.length];
           final dsList = _sampleExpressionDatasets(
             idPrefix: id,
             expr: layer.expr!,
@@ -771,6 +772,7 @@ Scene2D buildPlotScene2D(
                 : null,
             mode: _parseCurveMode(layer.mode),
           );
+          if (dsList.length > 1) colorIdx++;
           datasets.addAll(dsList);
         }
       case ParametricPlotLayer()
@@ -946,6 +948,7 @@ Scene2D buildPlotScene2D(
               yAxis: yAxisSide,
               mode: CurveRenderMode.histogram,
               fill: AreaFill(color: color, opacity: layer.opacity),
+              stroke: layer.stroke,
             ),
           );
         } else {
@@ -971,6 +974,7 @@ Scene2D buildPlotScene2D(
               yAxis: yAxisSide,
               mode: CurveRenderMode.histogram,
               fill: AreaFill(color: color, opacity: layer.opacity),
+              stroke: layer.stroke,
             ),
           );
         }
@@ -1525,7 +1529,7 @@ String _renderScene2DToSvg(
     switch (ds) {
       case Field2DDataset():
         if (ds.showVectors) {
-          _writeVectorField2DSvg(buf, ds, mapX, yMapper, plotW, plotH);
+          _writeVectorField2DSvg(buf, ds, mapX, yMapper, plotW, plotH, bounds);
         }
       case Shape2DDataset():
         _writeShape2DSvg(buf, ds, mapX, yMapper);
@@ -1924,7 +1928,7 @@ void _writeFunction2DSvg(
       buf.writeln(
         '    <rect x="${_f(x0)}" y="${_f(top)}" width="${_f(math.max(1.0, x1 - x0))}" '
         'height="${_f(barH)}" fill="${ds.color}" fill-opacity="${_f(opacity)}" '
-        'stroke="${ds.color}" stroke-width="1.2"/>',
+        'stroke="${ds.stroke ?? ds.color}" stroke-width="1.2"/>',
       );
     }
     return;
@@ -2085,6 +2089,7 @@ void _writeVectorField2DSvg(
   double Function(double) mapY,
   double plotW,
   double plotH,
+  Bounds2D bounds,
 ) {
   if (ds.samples.isEmpty || ds.cols <= 0 || ds.rows <= 0) return;
   var maxMag = 0.0;
@@ -2092,13 +2097,18 @@ void _writeVectorField2DSvg(
     if (s.scalar.isFinite && s.scalar > maxMag) maxMag = s.scalar;
   }
   if (maxMag <= 0) return;
-  final maxLen = 0.72 * math.min(plotW / ds.cols, plotH / ds.rows);
+  final maxLen =
+      0.72 *
+      math.min(plotW / ds.cols, plotH / ds.rows) *
+      ds.scale.clamp(0.1, 5.0);
+  final scaleX = plotW / math.max(1e-12, bounds.xSpan);
+  final scaleY = plotH / math.max(1e-12, bounds.ySpan);
   final opAttr = ds.opacity < 0.99 ? ' opacity="${_f(ds.opacity)}"' : '';
   for (final s in ds.samples) {
     if (!s.u.isFinite || !s.v.isFinite || s.scalar <= 1e-12) continue;
     final norm = (s.scalar / maxMag).clamp(0.0, 1.0);
     final len = maxLen * (0.3 + 0.7 * norm);
-    final angle = math.atan2(-s.v, s.u);
+    final angle = math.atan2(-s.v * scaleY, s.u * scaleX);
     final cx = mapX(s.x);
     final cy = mapY(s.y);
     final dx = math.cos(angle) * len * 0.5;
@@ -2388,12 +2398,34 @@ String _renderScene3DToSvg(
           final strokeAttr = ds.stroke != null
               ? ' stroke="${ds.stroke}" stroke-width="1"'
               : '';
-          drawList.add((
-            depth: p.depth,
-            svg:
-                '  <circle cx="${_f(p.sx)}" cy="${_f(p.sy)}" r="${_f(r)}" '
-                'fill="$color" fill-opacity="${_f(alpha)}"$strokeAttr/>',
-          ));
+          final glyphSvg = switch (ds.shape) {
+            PointShape.circle =>
+              '  <circle cx="${_f(p.sx)}" cy="${_f(p.sy)}" r="${_f(r)}" '
+                  'fill="$color" fill-opacity="${_f(alpha)}"$strokeAttr/>',
+            PointShape.square =>
+              '  <rect x="${_f(p.sx - r)}" y="${_f(p.sy - r)}" '
+                  'width="${_f(r * 2)}" height="${_f(r * 2)}" '
+                  'fill="$color" fill-opacity="${_f(alpha)}"$strokeAttr/>',
+            PointShape.diamond =>
+              '  <polygon points="${_f(p.sx)},${_f(p.sy - r * 1.2)} '
+                  '${_f(p.sx + r * 1.2)},${_f(p.sy)} '
+                  '${_f(p.sx)},${_f(p.sy + r * 1.2)} '
+                  '${_f(p.sx - r * 1.2)},${_f(p.sy)}" '
+                  'fill="$color" fill-opacity="${_f(alpha)}"$strokeAttr/>',
+            PointShape.triangle =>
+              '  <polygon points="${_f(p.sx)},${_f(p.sy - r * 1.2)} '
+                  '${_f(p.sx + r * 1.15)},${_f(p.sy + r * 0.9)} '
+                  '${_f(p.sx - r * 1.15)},${_f(p.sy + r * 0.9)}" '
+                  'fill="$color" fill-opacity="${_f(alpha)}"$strokeAttr/>',
+            PointShape.cross =>
+              '  <g stroke="$color" stroke-opacity="${_f(alpha)}" '
+                  'stroke-width="${_f(math.max(1.5, r * 0.4))}">'
+                  '<line x1="${_f(p.sx - r)}" y1="${_f(p.sy - r)}" '
+                  'x2="${_f(p.sx + r)}" y2="${_f(p.sy + r)}"/>'
+                  '<line x1="${_f(p.sx + r)}" y1="${_f(p.sy - r)}" '
+                  'x2="${_f(p.sx - r)}" y2="${_f(p.sy + r)}"/></g>',
+          };
+          drawList.add((depth: p.depth, svg: glyphSvg));
           final lbl = ds.labels != null && i < ds.labels!.length
               ? ds.labels![i]
               : null;

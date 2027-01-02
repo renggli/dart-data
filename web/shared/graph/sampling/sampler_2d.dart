@@ -347,6 +347,7 @@ Field2DDataset sampleVectorField2D({
   Colormap colormap = Colormap.plasma,
   String? color,
   double opacity = 1.0,
+  double scale = 1.0,
   bool visible = true,
   bool showRaster = false,
 }) {
@@ -399,6 +400,7 @@ Field2DDataset sampleVectorField2D({
     colormap: colormap,
     color: color,
     opacity: opacity,
+    scale: scale,
     visible: visible,
     showRaster: showRaster,
     showVectors: true,
@@ -413,6 +415,7 @@ Field2DDataset sampleVectorField2D({
       colormap: colormap,
       color: color,
       opacity: opacity,
+      scale: scale,
       visible: visible,
       showRaster: showRaster,
     ),

@@ -485,6 +485,25 @@ void main() {
       check(inPlot3dRes.items.any((i) => i.label == 'scatter3D')).isTrue;
       check(inPlot3dRes.items.any((i) => i.label == 'scatter')).isFalse;
 
+      const inMathNested = 'sin(sc';
+      final inMathRes = NablaCompletion.suggest(
+        inMathNested,
+        inMathNested.length,
+        registry: registry,
+        environment: env,
+      );
+      check(inMathRes.items.any((i) => i.label == 'scatter')).isFalse;
+      check(inMathRes.items.any((i) => i.label == 'surface')).isFalse;
+
+      const inNamedVal = 'plot(curve(sin(x), color: sc';
+      final inNamedRes = NablaCompletion.suggest(
+        inNamedVal,
+        inNamedVal.length,
+        registry: registry,
+        environment: env,
+      );
+      check(inNamedRes.items.any((i) => i.label == 'scatter')).isFalse;
+
       const dedupSrc = 'ab';
       final dedupRes = NablaCompletion.suggest(
         dedupSrc,

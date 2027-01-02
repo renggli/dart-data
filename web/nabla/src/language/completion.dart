@@ -349,14 +349,24 @@ abstract final class NablaCompletion {
     final enclosingCallName = callCtx?.name;
     final inPlot2d = enclosingCallName == 'plot';
     final inPlot3d = enclosingCallName == 'plot3D';
+    final inControlFlow =
+        enclosingCallName == 'if' ||
+        enclosingCallName == 'match' ||
+        enclosingCallName == 'try';
     for (final cmd in registry.all) {
       if (isNestedCall || inParamValue) {
         if (cmd.category == CommandCategory.session) continue;
         if (cmd.category == CommandCategory.plot) {
+          if (inParamValue) continue;
           final dim = cmd.plotLayerDim;
           if (dim == null) continue;
-          if (inPlot2d && dim != PlotLayerDim.d2) continue;
-          if (inPlot3d && dim != PlotLayerDim.d3) continue;
+          if (inPlot2d) {
+            if (dim != PlotLayerDim.d2) continue;
+          } else if (inPlot3d) {
+            if (dim != PlotLayerDim.d3) continue;
+          } else if (!inControlFlow) {
+            continue;
+          }
         }
       }
       if (cmd.name.toLowerCase().startsWith(q)) {

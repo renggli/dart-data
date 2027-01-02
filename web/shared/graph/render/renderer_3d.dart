@@ -547,6 +547,9 @@ void main() {
     if (n < 2) return;
     final rgb = parseColorToRgb(ds.color);
     final floats = <double>[];
+    var arcLen = 0.0;
+    const dashPeriod = 0.14;
+    const dashDuty = 0.58;
     for (var i = 0; i < n - 1; i++) {
       final x0 = ds.xs[i];
       final y0 = ds.ys[i];
@@ -560,22 +563,67 @@ void main() {
           !x1.isFinite ||
           !y1.isFinite ||
           !z1.isFinite) {
+        arcLen = 0.0;
         continue;
       }
-      floats.addAll([
-        _normX(x0),
-        _normY(y0),
-        _normZ(z0),
-        rgb.r,
-        rgb.g,
-        rgb.b,
-        _normX(x1),
-        _normY(y1),
-        _normZ(z1),
-        rgb.r,
-        rgb.g,
-        rgb.b,
-      ]);
+      final nx0 = _normX(x0);
+      final ny0 = _normY(y0);
+      final nz0 = _normZ(z0);
+      final nx1 = _normX(x1);
+      final ny1 = _normY(y1);
+      final nz1 = _normZ(z1);
+      if (!ds.dashed) {
+        floats.addAll([
+          nx0,
+          ny0,
+          nz0,
+          rgb.r,
+          rgb.g,
+          rgb.b,
+          nx1,
+          ny1,
+          nz1,
+          rgb.r,
+          rgb.g,
+          rgb.b,
+        ]);
+      } else {
+        final dx = nx1 - nx0;
+        final dy = ny1 - ny0;
+        final dz = nz1 - nz0;
+        final segLen = math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (segLen <= 1e-9) continue;
+        // Split long segments into dash/gap sub-segments in normalized space.
+        var pos = 0.0;
+        while (pos < segLen) {
+          final phase = (arcLen + pos) % dashPeriod;
+          final onDash = phase < dashPeriod * dashDuty;
+          final toBoundary = onDash
+              ? (dashPeriod * dashDuty - phase)
+              : (dashPeriod - phase);
+          final step = math.min(segLen - pos, math.max(1e-6, toBoundary));
+          if (onDash) {
+            final t0 = pos / segLen;
+            final t1 = (pos + step) / segLen;
+            floats.addAll([
+              nx0 + dx * t0,
+              ny0 + dy * t0,
+              nz0 + dz * t0,
+              rgb.r,
+              rgb.g,
+              rgb.b,
+              nx0 + dx * t1,
+              ny0 + dy * t1,
+              nz0 + dz * t1,
+              rgb.r,
+              rgb.g,
+              rgb.b,
+            ]);
+          }
+          pos += step;
+        }
+        arcLen += segLen;
+      }
     }
     if (floats.isEmpty) return;
     final vbo = gl.createBuffer();
@@ -802,6 +850,29 @@ void main() {
         web.WebGLRenderingContext.UNSIGNED_INT,
         0,
       );
+      if (aPos >= 0) gl.disableVertexAttribArray(aPos);
+      if (aNormal >= 0) gl.disableVertexAttribArray(aNormal);
+      if (aColor >= 0) gl.disableVertexAttribArray(aColor);
+    }
+
+    void drawLines(_LineBuffers buf, double alpha) {
+      final lineProg = _lineProgram;
+      if (lineProg == null || buf.vertexCount == 0) return;
+      gl.useProgram(lineProg);
+      gl.uniformMatrix4fv(
+        gl.getUniformLocation(lineProg, 'uMvp'),
+        false,
+        mvp.toJS,
+      );
+      gl.uniform1f(gl.getUniformLocation(lineProg, 'uAlpha'), alpha);
+      final aPos = gl.getAttribLocation(lineProg, 'aPos');
+      final aColor = gl.getAttribLocation(lineProg, 'aColor');
+      gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, buf.vbo);
+      _bindFloatAttrib(gl, aPos, 24, 0);
+      _bindFloatAttrib(gl, aColor, 24, 12);
+      gl.drawArrays(web.WebGLRenderingContext.LINES, 0, buf.vertexCount);
+      if (aPos >= 0) gl.disableVertexAttribArray(aPos);
+      if (aColor >= 0) gl.disableVertexAttribArray(aColor);
     }
 
     void drawPoints(Points3DDataset ds) {
@@ -857,9 +928,18 @@ void main() {
         );
       }
       gl.drawArrays(web.WebGLRenderingContext.POINTS, 0, buf.vertexCount);
+      if (aPos >= 0) gl.disableVertexAttribArray(aPos);
+      if (aColor >= 0) gl.disableVertexAttribArray(aColor);
+      if (aSize >= 0) gl.disableVertexAttribArray(aSize);
     }
 
-    // Pass 1: Opaque meshes.
+    double lineOpacity(Dataset3D ds) => switch (ds) {
+      VectorField3DDataset() => ds.opacity.clamp(0.0, 1.0),
+      Curve3DDataset() => ds.opacity.clamp(0.0, 1.0),
+      _ => 1.0,
+    };
+
+    // Pass 1: Opaque meshes, opaque lines/curves/vector fields, and opaque points.
     for (final ds in _scene.datasets) {
       if (!_isVisible(ds)) continue;
       if (ds is Surface3DDataset || ds is Mesh3DDataset) {
@@ -867,44 +947,14 @@ void main() {
         if (alpha >= 0.99) drawMesh(ds, 1.0);
       }
     }
-
-    // Opaque wireframes, vector fields, and 3D curves.
-    final lineProg = _lineProgram;
-    if (lineProg != null) {
-      gl.useProgram(lineProg);
-      final uMvp = gl.getUniformLocation(lineProg, 'uMvp');
-      final uAlpha = gl.getUniformLocation(lineProg, 'uAlpha');
-      gl.uniformMatrix4fv(uMvp, false, mvp.toJS);
-      final aPos = gl.getAttribLocation(lineProg, 'aPos');
-      final aColor = gl.getAttribLocation(lineProg, 'aColor');
-
-      for (final ds in _scene.datasets) {
-        if (!_isVisible(ds)) continue;
-        final wf = _wireframeBuffers[ds.id];
-        if (wf != null && wf.vertexCount > 0) {
-          gl.uniform1f(uAlpha, 0.55);
-          gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, wf.vbo);
-          _bindFloatAttrib(gl, aPos, 24, 0);
-          _bindFloatAttrib(gl, aColor, 24, 12);
-          gl.drawArrays(web.WebGLRenderingContext.LINES, 0, wf.vertexCount);
-        }
-        final buf = _lineBuffers[ds.id];
-        if (buf != null && buf.vertexCount > 0) {
-          final alpha = switch (ds) {
-            VectorField3DDataset() => ds.opacity.clamp(0.0, 1.0),
-            Curve3DDataset() => ds.opacity.clamp(0.0, 1.0),
-            _ => 1.0,
-          };
-          gl.uniform1f(uAlpha, alpha);
-          gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, buf.vbo);
-          _bindFloatAttrib(gl, aPos, 24, 0);
-          _bindFloatAttrib(gl, aColor, 24, 12);
-          gl.drawArrays(web.WebGLRenderingContext.LINES, 0, buf.vertexCount);
-        }
+    for (final ds in _scene.datasets) {
+      if (!_isVisible(ds)) continue;
+      final buf = _lineBuffers[ds.id];
+      if (buf != null && buf.vertexCount > 0) {
+        final alpha = lineOpacity(ds);
+        if (alpha >= 0.99) drawLines(buf, 1.0);
       }
     }
-
-    // Opaque 3D points (depth-tested inside WebGL2).
     for (final ds in _scene.datasets) {
       if (!_isVisible(ds) || ds is! Points3DDataset) continue;
       final buf = _pointBuffers[ds.id];
@@ -913,7 +963,7 @@ void main() {
       }
     }
 
-    // Pass 2: Translucent meshes and translucent point clouds.
+    // Pass 2: Translucent meshes, wireframes, translucent lines/curves, and translucent points.
     gl.enable(web.WebGLRenderingContext.BLEND);
     gl.blendFunc(
       web.WebGLRenderingContext.SRC_ALPHA,
@@ -926,6 +976,18 @@ void main() {
       if (ds is Surface3DDataset || ds is Mesh3DDataset) {
         final alpha = meshOpacity(ds);
         if (alpha < 0.99 && alpha > 0.0) drawMesh(ds, alpha);
+      }
+    }
+    for (final ds in _scene.datasets) {
+      if (!_isVisible(ds)) continue;
+      final wf = _wireframeBuffers[ds.id];
+      if (wf != null && wf.vertexCount > 0) {
+        drawLines(wf, 0.55);
+      }
+      final buf = _lineBuffers[ds.id];
+      if (buf != null && buf.vertexCount > 0) {
+        final alpha = lineOpacity(ds);
+        if (alpha < 0.99 && alpha > 0.0) drawLines(buf, alpha);
       }
     }
     for (final ds in _scene.datasets) {

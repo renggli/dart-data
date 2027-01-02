@@ -809,7 +809,7 @@ void main() {
       plot.width / math.max(2, ds.cols),
       plot.height / math.max(2, ds.rows),
     );
-    final maxArrowLen = math.max(8.0, cellPx * 0.78);
+    final maxArrowLen = math.max(8.0, cellPx * 0.78) * ds.scale.clamp(0.1, 5.0);
     final scaleX = plot.width / _viewBounds.xSpan;
     final scaleY = plot.height / _viewBounds.ySpan;
 
@@ -982,7 +982,7 @@ void main() {
       case CurveRenderMode.histogram:
         final zeroPy = _dataToPxY(0, plot, ds.yAxis);
         final basePy = zeroPy.isFinite ? zeroPy : plot.top + plot.height;
-        ctx.globalAlpha =
+        final barAlpha =
             (ds.fill?.opacity ?? 0.75) * ds.opacity.clamp(0.0, 1.0);
         for (var i = 0; i < n; i++) {
           final px = _dataToPxX(ds.xs[i], plot);
@@ -992,12 +992,17 @@ void main() {
               ? _dataToPxX(ds.xs[i + 1], plot)
               : px + (i > 0 ? px - _dataToPxX(ds.xs[i - 1], plot) : 10.0);
           final barW = math.max(2.0, (nextPx - px).abs() * 0.85);
-          ctx.fillRect(
-            px - barW * 0.5,
-            math.min(py, basePy),
-            barW,
-            (basePy - py).abs(),
-          );
+          final left = px - barW * 0.5;
+          final top = math.min(py, basePy);
+          final barH = (basePy - py).abs();
+          ctx.globalAlpha = barAlpha;
+          ctx.fillRect(left, top, barW, barH);
+          if (ds.stroke != null) {
+            ctx.globalAlpha = ds.opacity.clamp(0.0, 1.0);
+            ctx.strokeStyle = ds.stroke!.toJS;
+            ctx.lineWidth = 1.2;
+            ctx.strokeRect(left, top, barW, barH);
+          }
         }
     }
     ctx.restore();
@@ -1397,7 +1402,11 @@ void main() {
   }
 
   Bounds2D _applyEqualAspect(Bounds2D b) {
-    if (!_scene.equalAspect) return b;
+    if (!_scene.equalAspect ||
+        _scene.xAxis.scale != AxisScale.linear ||
+        _scene.yAxis.scale != AxisScale.linear) {
+      return b;
+    }
     final plot = _plotRect();
     if (plot.width <= 0 || plot.height <= 0) return b;
     final aspect = plot.width / plot.height;

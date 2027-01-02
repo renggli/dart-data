@@ -465,6 +465,36 @@ void main() {
           ),
         );
         check(emptyScene3D.computeBounds()?.zMax).equals(1.0);
+
+        // Parametric2DDataset respects right YAxisSide bounds.
+        const rightParam = Parametric2DDataset(
+          id: 'p-right',
+          label: 'p-right',
+          ts: [0.0, 1.0],
+          xs: [0.0, 2.0],
+          ys: [10.0, 20.0],
+          color: '#10b981',
+          yAxis: YAxisSide.right,
+        );
+        final rpb = rightParam.bounds!;
+        check(rpb.y2Min).equals(10.0);
+        check(rpb.y2Max).equals(20.0);
+
+        // Field2DDataset with solid color uses LineSwatch and stores scale.
+        const solidField = Field2DDataset(
+          id: 'vf-solid',
+          label: 'vf',
+          cols: 2,
+          rows: 2,
+          domain: Bounds2D(xMin: -1, xMax: 1, yMin: -1, yMax: 1),
+          color: '#ef4444',
+          scale: 2.0,
+          showVectors: true,
+          showRaster: false,
+        );
+        check(solidField.swatch).isA<LineSwatch>();
+        check((solidField.swatch as LineSwatch).color).equals('#ef4444');
+        check(solidField.scale).equals(2.0);
       },
     );
   });

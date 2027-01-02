@@ -17,6 +17,7 @@ import '../../../web/nabla/src/model/serialization.dart';
 import '../../../web/nabla/src/model/value.dart';
 import '../../../web/shared/assumptions.dart';
 import '../../../web/shared/graph/model/dataset_2d.dart';
+import '../../../web/shared/graph/model/style.dart';
 
 void main() {
   group('NotebookDocument', () {
@@ -1515,5 +1516,62 @@ autoSimplify: false
         }
       },
     );
+
+    test('assigns consecutive palette colors to real curves and propagates vector scale, histogram stroke, and 3D point shapes', () {
+      final eval = NablaEvaluator();
+      final multi =
+          eval.evaluate('plot([sin(x), cos(x), x], x: -1..1)').value
+              as PlotValue;
+      final scene = buildPlotScene2D(multi);
+      check(scene.datasets.length).equals(3);
+      check((scene.datasets[0] as Function2DDataset).color)
+          .equals(defaultGraphPalette[0]);
+      check((scene.datasets[1] as Function2DDataset).color)
+          .equals(defaultGraphPalette[1]);
+      check((scene.datasets[2] as Function2DDataset).color)
+          .equals(defaultGraphPalette[2]);
+
+      final vf =
+          eval
+                  .evaluate(
+                    'plot(vectorField([1, 1], [x, y], grid: 4, scale: 2.0), x: 0..10, y: 0..1)',
+                  )
+                  .value
+              as PlotValue;
+      final vfScene = buildPlotScene2D(vf);
+      check((vfScene.datasets.single as Field2DDataset).scale).equals(2.0);
+      check(renderPlotToSvg(vf)).contains('<polygon points=');
+
+      final hist =
+          eval
+                  .evaluate(
+                    "plot(histogram([1, 2, 2, 3, 4], bins: 4, stroke: '#111111'))",
+                  )
+                  .value
+              as PlotValue;
+      final histScene = buildPlotScene2D(hist);
+      check((histScene.datasets.single as Function2DDataset).stroke)
+          .equals('#111111');
+      check(renderPlotToSvg(hist)).contains('stroke="#111111"');
+
+      for (final (shape, expectedTag) in [
+        ('square', '<rect '),
+        ('diamond', '<polygon points='),
+        ('triangle', '<polygon points='),
+        ('cross', '<g stroke='),
+      ]) {
+        final p3 =
+            eval
+                    .evaluate(
+                      "plot3D(scatter3D([[0, 0, 0], [1, 1, 1]], shape: '$shape'))",
+                    )
+                    .value
+                as PlotValue;
+        check(
+          renderPlotToSvg(p3),
+          because: 'shape=$shape',
+        ).contains(expectedTag);
+      }
+    });
   });
 }

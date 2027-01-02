@@ -131,6 +131,7 @@ final class Function2DDataset extends Dataset2D {
     this.opacity = 1.0,
     this.mode = CurveRenderMode.continuous,
     this.fill,
+    this.stroke,
     this.evaluator,
   });
 
@@ -157,6 +158,9 @@ final class Function2DDataset extends Dataset2D {
 
   /// Optional area fill.
   final AreaFill? fill;
+
+  /// Optional bar outline CSS color (used by [CurveRenderMode.histogram]).
+  final String? stroke;
 
   /// Optional evaluator used to resample when the viewport bounds change.
   final double Function(double x)? evaluator;
@@ -276,7 +280,7 @@ final class Parametric2DDataset extends Dataset2D {
   LegendSwatch get swatch => LineSwatch(color: color, dashed: dashed);
 
   @override
-  Bounds2D? get bounds => boundsFromPoints(xs, ys);
+  Bounds2D? get bounds => boundsFromPoints(xs, ys, yAxis: yAxis);
 
   @override
   LegendReadout? readout(GraphProbe? probe) {
@@ -345,6 +349,7 @@ final class Field2DDataset extends Dataset2D {
     this.colormap = Colormap.viridis,
     this.color,
     this.opacity = 1.0,
+    this.scale = 1.0,
     this.showVectors = false,
     this.showRaster = true,
     this.rgbaPixels,
@@ -370,6 +375,7 @@ final class Field2DDataset extends Dataset2D {
   }) : cols = 0,
        rows = 0,
        samples = const <Field2DSample>[],
+       scale = 1.0,
        showVectors = false,
        showRaster = true,
        rgbaPixels = null;
@@ -395,6 +401,9 @@ final class Field2DDataset extends Dataset2D {
   /// Layer opacity in `[0, 1]`.
   final double opacity;
 
+  /// Arrow length scale multiplier for vector fields.
+  final double scale;
+
   /// Whether to render vector arrows.
   final bool showVectors;
 
@@ -414,7 +423,9 @@ final class Field2DDataset extends Dataset2D {
   @override
   LegendSwatch get swatch => colormap == Colormap.oklchPhase
       ? const PhaseSwatch()
-      : GradientSwatch(colormap: colormap);
+      : (color != null
+            ? LineSwatch(color: color!)
+            : GradientSwatch(colormap: colormap));
 
   @override
   Bounds2D? get bounds => domain.isValid ? domain : null;
