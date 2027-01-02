@@ -22,7 +22,17 @@ mu := slider(0.1..1.5, initial: 0.4, step: 0.05, label: 'Decay rate μ')
 ```
 
 ```math
-plot(ode(-mu * y + cos(t), y, t, initialValue: 1, range: 0..14), title: 'Harmonically Forced First-Order Response', height: 380)
+plot(
+  [
+    vectorField([1, -mu * y + cos(t)], [t, y], grid: 18, color: '#cbd5e1', label: 'Slope field'),
+    curve(cos(t), t, dashed: true, color: '#94a3b8', label: 'Forcing cos(t)'),
+    ode(-mu * y + cos(t), y, t, initialValue: 1, range: 0..14, color: '#3b82f6', label: 'Response y(t)')
+  ],
+  x: 0..14,
+  y: -1.8..1.8,
+  title: 'Harmonically Forced First-Order Response & Slope Field',
+  height: 440
+)
 ```
 
 ```math
@@ -37,15 +47,23 @@ $$
 \frac{dy}{dt} = -\lambda (y - g(t))
 $$
 
-For modest $\lambda$, the state lags and low-pass filters $g(t)$; as $\lambda$ becomes large, the system turns **stiff**: fast transients decay in time $1 / \lambda$ while the solution tracks $g(t)$ tightly. Explicit steppers struggle under stiffness, whereas the implicit L-stable `radau5` method stays accurate across orders of magnitude. Switch forcing signals or increase $\lambda$ below:
+For modest $\lambda$, the state lags and low-pass filters $g(t)$; as $\lambda$ becomes large, the system turns **stiff**: fast transients decay in time $1 / \lambda$ while the solution tracks $g(t)$ tightly. Explicit steppers struggle under stiffness, whereas the implicit L-stable `radau5` method stays accurate across orders of magnitude. Switch forcing signals or stiffness $\lambda$ below:
 
 ```math
 forcing := select([cos(t), sin(3 * t), exp(-t / 2), t / 3], labels: ['cos(t)', 'sin(3t)', 'exp(−t/2)', 't/3'], style: 'segmented', initial: 0, label: 'Forcing g(t)');
-stiffness := input(5, label: 'Stiffness λ')
+stiffness := select([1, 5, 25, 100], labels: ['λ = 1', 'λ = 5', 'λ = 25', 'λ = 100'], style: 'segmented', initial: 1, label: 'Stiffness λ')
 ```
 
 ```math
-plot(ode(-stiffness * (y - forcing), y, t, initialValue: 0, range: 0..6, method: 'radau5'), title: 'Stiff Relaxation Response (Implicit Radau5)', height: 380)
+plot(
+  [
+    curve(forcing, t, dashed: true, color: '#94a3b8', label: 'Target g(t)'),
+    ode(-stiffness * (y - forcing), y, t, initialValue: 0, range: 0..6, method: 'radau5', color: '#3b82f6', label: 'Response y(t)')
+  ],
+  x: 0..6,
+  title: 'Stiff Relaxation Response vs. Target (Implicit Radau5)',
+  height: 380
+)
 ```
 
 ## Exact Non-Constant & Nonlinear Families
