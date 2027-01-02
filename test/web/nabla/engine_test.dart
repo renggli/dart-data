@@ -2829,6 +2829,36 @@ void main() {
       check((wrongDim3d as ErrorValue).message).contains('vertical()');
       check(eval.evaluate('scatter3D([[0, 0, 0]])').value.toCanonicalText())
           .startsWith('scatter3D(');
+
+      // scatter/scatter3D per-point expressions work even when user variables
+      // are named x, y, z; user-function callbacks bind defaults & check arity.
+      final scEval = NablaEvaluator();
+      scEval.evaluate('x := [1, 2, 3]; y := [4, 5, 6]; z := [7, 8, 9]');
+      final sc2d =
+          scEval.evaluate('scatter(x, y, color: x^2 + y^2, size: x + 2)').value
+              as PlotLayerValue;
+      final sl2d = sc2d.layer as ScatterPlotLayer;
+      check(sl2d.colorValues).isNotNull().deepEquals([17.0, 29.0, 45.0]);
+      check(sl2d.sizes).isNotNull().deepEquals([3.0, 4.0, 5.0]);
+
+      final sc3d =
+          scEval.evaluate('scatter3D(x, y, z, color: x + y + z)').value
+              as PlotLayerValue;
+      check((sc3d.layer as ScatterPlotLayer).colorValues)
+          .isNotNull()
+          .deepEquals([12.0, 15.0, 18.0]);
+
+      scEval.evaluate('scaled(u, v, {scale = 2}) := scale * (u + v)');
+      final fnStyled =
+          scEval.evaluate('scatter(x, y, size: scaled)').value
+              as PlotLayerValue;
+      check((fnStyled.layer as ScatterPlotLayer).sizes)
+          .isNotNull()
+          .deepEquals([10.0, 14.0, 18.0]);
+
+      scEval.evaluate('needsThree(u, v, w) := u + v + w');
+      check(scEval.evaluate('scatter(x, y, size: needsThree)').value)
+          .isA<ErrorValue>();
       check(eval.evaluate("input('')").value).isA<InputValue>();
       check(eval.evaluate("input('1 +')").value).isA<InputValue>();
       check(eval.evaluate('solve(unknownSym > 0, x)').value).isA<ErrorValue>();

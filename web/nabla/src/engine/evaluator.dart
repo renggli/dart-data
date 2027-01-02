@@ -91,19 +91,26 @@ final class NablaEvaluator implements EvaluatorContext {
 
   @override
   double? evalNumericFunction(String name, List<double> args) {
+    if (args.any((a) => !a.isFinite)) return null;
     final userFn = environment.functions[name];
     if (userFn != null) {
       final posParams = [
         for (final p in userFn.params)
           if (p.kind != ParamKind.named) p,
       ];
-      if (posParams.isEmpty) return null;
-      final scope = <String, NablaValue>{};
-      for (var i = 0; i < posParams.length && i < args.length; i++) {
-        scope[posParams[i].name] = ExprValue(RealNumber.fromDouble(args[i]));
+      final requiredPos = posParams
+          .where((p) => p.kind == ParamKind.positional)
+          .length;
+      if (requiredPos > args.length) {
+        throw ArgumentBindingException(
+          "Function '$name' requires $requiredPos positional argument(s) (got ${args.length} coordinate(s))",
+        );
       }
-      final val = _evalNode(
-        userFn.body,
+      NablaValue evalCallbackNode(
+        NablaNode node,
+        Map<String, NablaValue> scope,
+      ) => _evalNode(
+        node,
         resolveRef: (idx, offset) => throw ArgumentBindingException(
           'Result reference r[$idx] is not supported inside plot styling callbacks',
           offset: offset,
@@ -113,6 +120,29 @@ final class NablaEvaluator implements EvaluatorContext {
         localScope: scope,
         boundSymbols: const {},
       );
+
+      final scope = <String, NablaValue>{};
+      for (var i = 0; i < posParams.length; i++) {
+        if (i < args.length) {
+          scope[posParams[i].name] = ExprValue(RealNumber.fromDouble(args[i]));
+        } else if (posParams[i].defaultExpr != null) {
+          scope[posParams[i].name] = evalCallbackNode(
+            posParams[i].defaultExpr!,
+            const {},
+          );
+        }
+      }
+      for (final p in userFn.params) {
+        if (p.kind != ParamKind.named) continue;
+        if (p.defaultExpr == null) {
+          throw ArgumentBindingException(
+            "Function '$name' has required named parameter '${p.name}' and cannot be used as a plot styling callback",
+          );
+        }
+        scope[p.name] = evalCallbackNode(p.defaultExpr!, const {});
+      }
+      var val = evalCallbackNode(userFn.body, scope);
+      if (val is ControlValue) val = val.unwrapped;
       if (val is ExprValue) {
         return exprToDouble(val.expr);
       }

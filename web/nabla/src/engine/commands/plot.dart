@@ -2953,16 +2953,16 @@ const _refNamedParams = [
 ];
 const _scatter2DNamedParams = [
   _labelParam,
-  ParamSpec.named('color', type: ParamType.any),
+  ParamSpec.named('color', type: ParamType.any, scopedSymbols: ['x', 'y']),
   _colormapViridisParam,
-  ParamSpec.named('size', type: ParamType.any),
+  ParamSpec.named('size', type: ParamType.any, scopedSymbols: ['x', 'y']),
   ParamSpec.named(
     'shape',
     type: ParamType.string,
     defaultValue: 'circle',
     enumValues: ['circle', 'square', 'diamond', 'triangle', 'cross'],
   ),
-  ParamSpec.named('opacity', type: ParamType.any),
+  ParamSpec.named('opacity', type: ParamType.any, scopedSymbols: ['x', 'y']),
   ParamSpec.named('stroke', type: ParamType.string),
   ParamSpec.named('labels', type: ParamType.any),
   _axisParam,
@@ -2970,16 +2970,20 @@ const _scatter2DNamedParams = [
 ];
 const _scatter3DNamedParams = [
   _labelParam,
-  ParamSpec.named('color', type: ParamType.any),
+  ParamSpec.named('color', type: ParamType.any, scopedSymbols: ['x', 'y', 'z']),
   _colormapViridisParam,
-  ParamSpec.named('size', type: ParamType.any),
+  ParamSpec.named('size', type: ParamType.any, scopedSymbols: ['x', 'y', 'z']),
   ParamSpec.named(
     'shape',
     type: ParamType.string,
     defaultValue: 'circle',
     enumValues: ['circle', 'square', 'diamond', 'triangle', 'cross'],
   ),
-  ParamSpec.named('opacity', type: ParamType.any),
+  ParamSpec.named(
+    'opacity',
+    type: ParamType.any,
+    scopedSymbols: ['x', 'y', 'z'],
+  ),
   ParamSpec.named('stroke', type: ParamType.string),
   ParamSpec.named('labels', type: ParamType.any),
   _visibleParam,

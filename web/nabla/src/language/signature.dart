@@ -34,7 +34,8 @@ final class ParamSpec {
     this.doc = '',
   }) : isPositional = true,
        isRequired = true,
-       defaultValue = null;
+       defaultValue = null,
+       scopedSymbols = const [];
 
   const new optional(
     this.name, {
@@ -43,7 +44,8 @@ final class ParamSpec {
     this.enumValues,
     this.doc = '',
   }) : isPositional = true,
-       isRequired = false;
+       isRequired = false,
+       scopedSymbols = const [];
 
   const new named(
     this.name, {
@@ -51,6 +53,7 @@ final class ParamSpec {
     bool required = false,
     this.defaultValue,
     this.enumValues,
+    this.scopedSymbols = const [],
     this.doc = '',
   }) : isPositional = false,
        isRequired = required;
@@ -61,6 +64,7 @@ final class ParamSpec {
   final bool isRequired;
   final Object? defaultValue;
   final List<String>? enumValues;
+  final List<String> scopedSymbols;
   final String doc;
 }
 
@@ -535,12 +539,15 @@ abstract final class ArgumentBinder {
           suggestion: suggestion,
         );
       }
+      final argScoped = spec.scopedSymbols.isEmpty
+          ? scopedSymbols
+          : {...scopedSymbols, ...spec.scopedSymbols};
       bound[spec.name] = _convertArg(
         spec.name,
         spec.type,
         arg.value,
         eval,
-        scopedSymbols,
+        argScoped,
         enumValues: spec.enumValues,
       );
     }

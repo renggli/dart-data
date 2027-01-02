@@ -740,7 +740,7 @@ PlotLayer _plotLayerFromJson(Map<String, Object?> json) {
         yAxis: json['yAxis'] as String? ?? 'left',
         label: label,
         color: color,
-        opacity: (json['opacity'] as num?)?.toDouble() ?? 0.9,
+        opacity: opacity,
         visible: visible,
       );
     case 'line':
@@ -769,7 +769,7 @@ PlotLayer _plotLayerFromJson(Map<String, Object?> json) {
         yAxis: json['yAxis'] as String? ?? 'left',
         label: label,
         color: color,
-        opacity: (json['opacity'] as num?)?.toDouble() ?? 0.75,
+        opacity: opacity,
         visible: visible,
       );
     case 'vectorField':
@@ -912,7 +912,7 @@ PlotLayer _plotLayerFromJson(Map<String, Object?> json) {
         wireframe: json['wireframe'] as bool? ?? false,
         label: label,
         color: color,
-        opacity: (json['opacity'] as num?)?.toDouble() ?? 0.35,
+        opacity: opacity,
         visible: visible,
       );
     case 'box':
@@ -926,7 +926,7 @@ PlotLayer _plotLayerFromJson(Map<String, Object?> json) {
         wireframe: json['wireframe'] as bool? ?? false,
         label: label,
         color: color,
-        opacity: (json['opacity'] as num?)?.toDouble() ?? 0.85,
+        opacity: opacity,
         visible: visible,
       );
     case 'sphere':
@@ -939,7 +939,7 @@ PlotLayer _plotLayerFromJson(Map<String, Object?> json) {
         wireframe: json['wireframe'] as bool? ?? false,
         label: label,
         color: color,
-        opacity: (json['opacity'] as num?)?.toDouble() ?? 0.85,
+        opacity: opacity,
         visible: visible,
       );
     default:

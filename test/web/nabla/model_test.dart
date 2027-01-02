@@ -1492,5 +1492,28 @@ autoSimplify: false
       final svg = renderPlotToSvg(steppedPlot);
       check(svg).contains('<circle');
     });
+
+    test(
+      'round-trips PlotLayer opacity 1.0 losslessly across all layer types',
+      () {
+        final eval = NablaEvaluator();
+        final opaqueLayers = [
+          'scatter([[0, 0], [1, 1]], opacity: 1)',
+          'histogram([1, 2, 2, 3], opacity: 1)',
+          'plane(z = 1, opacity: 1)',
+          'box(-1..1, -1..1, -1..1, opacity: 1)',
+          'sphere(1, opacity: 1)',
+          'scatter3D([[0, 0, 0], [1, 1, 1]], opacity: 1)',
+          'histogram3D([0, 1], [0, 1], opacity: 1)',
+        ];
+        for (final src in opaqueLayers) {
+          final layer = eval.evaluate(src).value as PlotLayerValue;
+          check(layer.layer.opacity, because: src).equals(1.0);
+          final roundTrip = valueFromJson(valueToJson(layer)) as PlotLayerValue;
+          check(roundTrip.layer.opacity, because: src).equals(1.0);
+          check(roundTrip, because: src).equals(layer);
+        }
+      },
+    );
   });
 }
