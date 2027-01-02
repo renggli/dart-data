@@ -71,7 +71,16 @@ showContours := toggle(true, label: 'Modulus contours')
 ```
 
 ```math
-plot(complex((z^n - 1) / (z^2 + 1), z, contours: showContours), x: -2.5..2.5, y: -2.5..2.5, title: 'Zeros and Poles of (zⁿ − 1) / (z² + 1)', height: 550)
+plot(
+  [
+    complex((z^n - 1) / (z^2 + 1), z, contours: showContours),
+    circle(1, center: [0, 0], dashed: true, color: '#ffffff', label: 'Unit circle |z| = 1')
+  ],
+  x: -2.5..2.5,
+  y: -2.5..2.5,
+  title: 'Zeros and Poles of (zⁿ − 1) / (z² + 1)',
+  height: 550
+)
 ```
 
 Watch what happens when $n = 4$: two of the four zeros land directly on top of the poles at `±i`, canceling them out and leaving only two zeros at `±1`.

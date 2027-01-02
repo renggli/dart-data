@@ -59,7 +59,15 @@ y0 := slider(-0.2..0.25, initial: 0.1, step: 0.02, label: 'Camber offset y₀')
 ```
 
 ```math
-plot(parametric([xc(t, x0, y0) * (1 + 1 / (xc(t, x0, y0)^2 + yc(t, x0, y0)^2)), yc(t, x0, y0) * (1 - 1 / (xc(t, x0, y0)^2 + yc(t, x0, y0)^2))], t, range: 0..2*pi), title: 'Joukowsky Airfoil Cross-Section', height: 420)
+plot(
+  [
+    circle(rad(x0, y0), center: [x0, y0], dashed: true, color: '#94a3b8', label: 'Source circle'),
+    parametric([xc(t, x0, y0) * (1 + 1 / (xc(t, x0, y0)^2 + yc(t, x0, y0)^2)), yc(t, x0, y0) * (1 - 1 / (xc(t, x0, y0)^2 + yc(t, x0, y0)^2))], t, range: 0..2*pi, color: '#3b82f6', label: 'Joukowsky airfoil'),
+    scatter([[1, 0], [-1, 0]], color: '#ef4444', size: 5.5, label: 'Critical points ±1')
+  ],
+  title: 'Source Circle & Joukowsky Airfoil Cross-Section',
+  height: 440
+)
 ```
 
 Set $y_0 = 0$ for a symmetric teardrop wing; set $x_0 = 0$ and $y_0 > 0$ to collapse the thickness to zero and obtain a pure circular-arc sail.
@@ -73,5 +81,14 @@ a := slider(-0.8..0.8, initial: 0.45, step: 0.05, label: 'Zero position a')
 ```
 
 ```math
-plot(complex((z - a) / (1 - a * z), z), x: -2.5..2.5, y: -2.5..2.5, title: 'Blaschke Disk Automorphism (z − a) / (1 − a·z)', height: 520)
+plot(
+  [
+    complex((z - a) / (1 - a * z), z),
+    circle(1, center: [0, 0], dashed: true, color: '#ffffff', label: 'Unit circle |z| = 1')
+  ],
+  x: -2.5..2.5,
+  y: -2.5..2.5,
+  title: 'Blaschke Disk Automorphism (z − a) / (1 − a·z)',
+  height: 520
+)
 ```
