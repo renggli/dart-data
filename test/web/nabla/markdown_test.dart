@@ -1748,7 +1748,7 @@ derivative(sin(x), x)
         check(nbHtml.contains('app-brand-current')).isFalse;
         check(nbHtml).contains('href="manifest.webmanifest"');
         check(nbHtml).contains('href="icon.svg"');
-        check(nbHtml).contains('id="nb-install-btn"');
+        check(nbHtml.contains('id="nb-install-btn"')).isFalse;
         check(nbHtml).contains("'appinstalled'");
         check(nbHtml).contains('class="nb-loading-state"');
         check(nbHtml).contains('class="nb-loading-spinner"');
