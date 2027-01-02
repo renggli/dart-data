@@ -995,53 +995,240 @@ void _computeGridNormals(
   int nv,
   Float32List normals,
 ) {
-  for (var iv = 0; iv < nv; iv++) {
-    final iv0 = math.max(0, iv - 1);
-    final iv1 = math.min(nv - 1, iv + 1);
+  final count = nu * nv;
+  final acc = Float64List(count * 3);
+
+  // Compute bounding-box diagonal to set a scale-invariant coincidence
+  // tolerance for periodic seam and collapsed-pole welding.
+  var minX = double.infinity;
+  var maxX = double.negativeInfinity;
+  var minY = double.infinity;
+  var maxY = double.negativeInfinity;
+  var minZ = double.infinity;
+  var maxZ = double.negativeInfinity;
+  for (var i = 0; i < count; i++) {
+    if (finite[i] == 0) continue;
+    final b = i * 3;
+    final x = positions[b];
+    final y = positions[b + 1];
+    final z = positions[b + 2];
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  }
+  final diag = minX.isFinite
+      ? math.sqrt(
+          (maxX - minX) * (maxX - minX) +
+              (maxY - minY) * (maxY - minY) +
+              (maxZ - minZ) * (maxZ - minZ),
+        )
+      : 1.0;
+  final eps = math.max(1e-6, diag * 1e-4);
+  final eps2 = eps * eps;
+
+  void addTriNormal(int i0, int i1, int i2) {
+    final b0 = i0 * 3;
+    final b1 = i1 * 3;
+    final b2 = i2 * 3;
+    final e1x = positions[b1] - positions[b0];
+    final e1y = positions[b1 + 1] - positions[b0 + 1];
+    final e1z = positions[b1 + 2] - positions[b0 + 2];
+    final e2x = positions[b2] - positions[b0];
+    final e2y = positions[b2 + 1] - positions[b0 + 1];
+    final e2z = positions[b2 + 2] - positions[b0 + 2];
+    final nx = e1y * e2z - e1z * e2y;
+    final ny = e1z * e2x - e1x * e2z;
+    final nz = e1x * e2y - e1y * e2x;
+    if (!nx.isFinite || !ny.isFinite || !nz.isFinite) return;
+    if (nx == 0.0 && ny == 0.0 && nz == 0.0) return;
+    acc[b0] += nx;
+    acc[b0 + 1] += ny;
+    acc[b0 + 2] += nz;
+    acc[b1] += nx;
+    acc[b1 + 1] += ny;
+    acc[b1 + 2] += nz;
+    acc[b2] += nx;
+    acc[b2 + 1] += ny;
+    acc[b2 + 2] += nz;
+  }
+
+  for (var iv = 0; iv < nv - 1; iv++) {
+    for (var iu = 0; iu < nu - 1; iu++) {
+      final i00 = iv * nu + iu;
+      final i10 = i00 + 1;
+      final i01 = (iv + 1) * nu + iu;
+      final i11 = i01 + 1;
+      if (finite[i00] == 1 && finite[i10] == 1 && finite[i01] == 1) {
+        addTriNormal(i00, i10, i01);
+      }
+      if (finite[i10] == 1 && finite[i11] == 1 && finite[i01] == 1) {
+        addTriNormal(i10, i11, i01);
+      }
+    }
+  }
+
+  bool pointsCoincide(int a, int b) {
+    final ba = a * 3;
+    final bb = b * 3;
+    final dx = positions[ba] - positions[bb];
+    final dy = positions[ba + 1] - positions[bb + 1];
+    final dz = positions[ba + 2] - positions[bb + 2];
+    return dx * dx + dy * dy + dz * dz <= eps2;
+  }
+
+  void weldCollapsedBoundary(List<int> lineIndices) {
+    var firstFinite = -1;
+    var finiteCount = 0;
+    for (final idx in lineIndices) {
+      if (finite[idx] == 0) continue;
+      finiteCount++;
+      if (firstFinite < 0) {
+        firstFinite = idx;
+      } else if (!pointsCoincide(firstFinite, idx)) {
+        return;
+      }
+    }
+    if (finiteCount < 2) return;
+    var sx = 0.0;
+    var sy = 0.0;
+    var sz = 0.0;
+    for (final idx in lineIndices) {
+      if (finite[idx] == 0) continue;
+      final b = idx * 3;
+      sx += acc[b];
+      sy += acc[b + 1];
+      sz += acc[b + 2];
+    }
+    for (final idx in lineIndices) {
+      if (finite[idx] == 0) continue;
+      final b = idx * 3;
+      acc[b] = sx;
+      acc[b + 1] = sy;
+      acc[b + 2] = sz;
+    }
+  }
+
+  // Weld degenerate poles where a boundary row or column collapses to a single
+  // point (e.g. spherical north/south poles at phi = 0 and phi = pi).
+  weldCollapsedBoundary([for (var iu = 0; iu < nu; iu++) iu]);
+  weldCollapsedBoundary([for (var iu = 0; iu < nu; iu++) (nv - 1) * nu + iu]);
+  weldCollapsedBoundary([for (var iv = 0; iv < nv; iv++) iv * nu]);
+  weldCollapsedBoundary([for (var iv = 0; iv < nv; iv++) iv * nu + (nu - 1)]);
+
+  // Weld periodic U seam (iu = 0 and iu = nu - 1 coincide with consistent
+  // orientation, e.g. spherical/cylindrical polar3D and closed parametric tubes).
+  if (nu >= 3) {
+    var closedU = true;
+    var finitePairs = 0;
+    var orientDot = 0.0;
+    for (var iv = 0; iv < nv; iv++) {
+      final a = iv * nu;
+      final b = a + nu - 1;
+      if (finite[a] != finite[b]) {
+        closedU = false;
+        break;
+      }
+      if (finite[a] == 0) continue;
+      finitePairs++;
+      if (!pointsCoincide(a, b)) {
+        closedU = false;
+        break;
+      }
+      final ba = a * 3;
+      final bb = b * 3;
+      orientDot +=
+          acc[ba] * acc[bb] +
+          acc[ba + 1] * acc[bb + 1] +
+          acc[ba + 2] * acc[bb + 2];
+    }
+    if (closedU && finitePairs > 0 && orientDot >= 0.0) {
+      for (var iv = 0; iv < nv; iv++) {
+        final a = iv * nu;
+        final b = a + nu - 1;
+        if (finite[a] == 0) continue;
+        final ba = a * 3;
+        final bb = b * 3;
+        final sx = acc[ba] + acc[bb];
+        final sy = acc[ba + 1] + acc[bb + 1];
+        final sz = acc[ba + 2] + acc[bb + 2];
+        acc[ba] = sx;
+        acc[ba + 1] = sy;
+        acc[ba + 2] = sz;
+        acc[bb] = sx;
+        acc[bb + 1] = sy;
+        acc[bb + 2] = sz;
+      }
+    }
+  }
+
+  // Weld periodic V seam (iv = 0 and iv = nv - 1 coincide, e.g. a torus).
+  if (nv >= 3) {
+    var closedV = true;
+    var finitePairs = 0;
+    var orientDot = 0.0;
     for (var iu = 0; iu < nu; iu++) {
-      final idx = iv * nu + iu;
-      final base = idx * 3;
-      if (finite[idx] == 0) {
-        normals[base] = 0;
-        normals[base + 1] = 0;
-        normals[base + 2] = 1;
-        continue;
+      final a = iu;
+      final b = (nv - 1) * nu + iu;
+      if (finite[a] != finite[b]) {
+        closedV = false;
+        break;
       }
-      final iu0 = math.max(0, iu - 1);
-      final iu1 = math.min(nu - 1, iu + 1);
-      final iL = iv * nu + iu0;
-      final iR = iv * nu + iu1;
-      final iD = iv0 * nu + iu;
-      final iU = iv1 * nu + iu;
-      final l = finite[iL] == 1 ? iL : idx;
-      final r = finite[iR] == 1 ? iR : idx;
-      final d = finite[iD] == 1 ? iD : idx;
-      final u = finite[iU] == 1 ? iU : idx;
-
-      final ux = positions[r * 3] - positions[l * 3];
-      final uy = positions[r * 3 + 1] - positions[l * 3 + 1];
-      final uz = positions[r * 3 + 2] - positions[l * 3 + 2];
-
-      final vx = positions[u * 3] - positions[d * 3];
-      final vy = positions[u * 3 + 1] - positions[d * 3 + 1];
-      final vz = positions[u * 3 + 2] - positions[d * 3 + 2];
-
-      var nx = uy * vz - uz * vy;
-      var ny = uz * vx - ux * vz;
-      var nz = ux * vy - uy * vx;
-      final len = math.sqrt(nx * nx + ny * ny + nz * nz);
-      if (len > 1e-12 && len.isFinite) {
-        nx /= len;
-        ny /= len;
-        nz /= len;
-      } else {
-        nx = 0;
-        ny = 0;
-        nz = 1;
+      if (finite[a] == 0) continue;
+      finitePairs++;
+      if (!pointsCoincide(a, b)) {
+        closedV = false;
+        break;
       }
-      normals[base] = nx;
-      normals[base + 1] = ny;
-      normals[base + 2] = nz;
+      final ba = a * 3;
+      final bb = b * 3;
+      orientDot +=
+          acc[ba] * acc[bb] +
+          acc[ba + 1] * acc[bb + 1] +
+          acc[ba + 2] * acc[bb + 2];
+    }
+    if (closedV && finitePairs > 0 && orientDot >= 0.0) {
+      for (var iu = 0; iu < nu; iu++) {
+        final a = iu;
+        final b = (nv - 1) * nu + iu;
+        if (finite[a] == 0) continue;
+        final ba = a * 3;
+        final bb = b * 3;
+        final sx = acc[ba] + acc[bb];
+        final sy = acc[ba + 1] + acc[bb + 1];
+        final sz = acc[ba + 2] + acc[bb + 2];
+        acc[ba] = sx;
+        acc[ba + 1] = sy;
+        acc[ba + 2] = sz;
+        acc[bb] = sx;
+        acc[bb + 1] = sy;
+        acc[bb + 2] = sz;
+      }
+    }
+  }
+
+  for (var i = 0; i < count; i++) {
+    final b = i * 3;
+    if (finite[i] == 0) {
+      normals[b] = 0;
+      normals[b + 1] = 0;
+      normals[b + 2] = 1;
+      continue;
+    }
+    final nx = acc[b];
+    final ny = acc[b + 1];
+    final nz = acc[b + 2];
+    final len = math.sqrt(nx * nx + ny * ny + nz * nz);
+    if (len > 1e-12 && len.isFinite) {
+      normals[b] = nx / len;
+      normals[b + 1] = ny / len;
+      normals[b + 2] = nz / len;
+    } else {
+      normals[b] = 0;
+      normals[b + 1] = 0;
+      normals[b + 2] = 1;
     }
   }
 }

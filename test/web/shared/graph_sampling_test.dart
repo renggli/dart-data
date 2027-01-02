@@ -367,6 +367,114 @@ void main() {
       check(cb.zMax).isCloseTo(3.0, 1e-6);
     });
 
+    test('samplePolar3D welds periodic seam normals and polar-cap normals smoothly', () {
+      const nu = 32;
+      const nv = 24;
+      final mesh = samplePolar3D(
+        id: 'harmonic',
+        label: 'harmonic',
+        fn: (theta, phi) => 1.0 + 0.3 * math.sin(4 * phi) * math.cos(3 * theta),
+        uMin: 0,
+        uMax: 2 * math.pi,
+        vMin: 0,
+        vMax: math.pi,
+        spherical: true,
+        nu: nu,
+        nv: nv,
+      );
+
+      // Normals along the closed meridian seam theta = 0 (iu = 0) and
+      // theta = 2*pi (iu = nu - 1) must match identically for every phi row.
+      for (var iv = 0; iv < nv; iv++) {
+        final a = (iv * nu) * 3;
+        final b = (iv * nu + (nu - 1)) * 3;
+        check(mesh.normals[a]).isCloseTo(mesh.normals[b], 1e-5);
+        check(mesh.normals[a + 1]).isCloseTo(mesh.normals[b + 1], 1e-5);
+        check(mesh.normals[a + 2]).isCloseTo(mesh.normals[b + 2], 1e-5);
+      }
+
+      // North pole (iv = 0) and south pole (iv = nv - 1) normals must be
+      // unit length and consistently oriented with the adjacent latitude ring
+      // (positive dot product, never flipped).
+      for (var iu = 0; iu < nu; iu++) {
+        final n0 = iu * 3;
+        final n1 = (nu + iu) * 3;
+        final lenNorth = math.sqrt(
+          mesh.normals[n0] * mesh.normals[n0] +
+              mesh.normals[n0 + 1] * mesh.normals[n0 + 1] +
+              mesh.normals[n0 + 2] * mesh.normals[n0 + 2],
+        );
+        check(lenNorth).isCloseTo(1.0, 1e-4);
+        final dotNorth =
+            mesh.normals[n0] * mesh.normals[n1] +
+            mesh.normals[n0 + 1] * mesh.normals[n1 + 1] +
+            mesh.normals[n0 + 2] * mesh.normals[n1 + 2];
+        check(dotNorth).isGreaterThan(0.2);
+
+        final s0 = ((nv - 1) * nu + iu) * 3;
+        final s1 = ((nv - 2) * nu + iu) * 3;
+        final dotSouth =
+            mesh.normals[s0] * mesh.normals[s1] +
+            mesh.normals[s0 + 1] * mesh.normals[s1 + 1] +
+            mesh.normals[s0 + 2] * mesh.normals[s1 + 2];
+        check(dotSouth).isGreaterThan(0.2);
+      }
+    });
+
+    test('sampleParametricSurface3D welds both U and V seams on a closed torus and leaves open spirals unwelded', () {
+      const nu = 24;
+      const nv = 18;
+      final torus = sampleParametricSurface3D(
+        id: 'torus-seam',
+        label: 'torus',
+        fn: (u, v) => (
+          x: (2.0 + 0.6 * math.cos(v)) * math.cos(u),
+          y: (2.0 + 0.6 * math.cos(v)) * math.sin(u),
+          z: 0.6 * math.sin(v),
+        ),
+        uMin: 0,
+        uMax: 2 * math.pi,
+        vMin: 0,
+        vMax: 2 * math.pi,
+        nu: nu,
+        nv: nv,
+      );
+      for (var iv = 0; iv < nv; iv++) {
+        final a = (iv * nu) * 3;
+        final b = (iv * nu + (nu - 1)) * 3;
+        check(torus.normals[a]).isCloseTo(torus.normals[b], 1e-5);
+        check(torus.normals[a + 1]).isCloseTo(torus.normals[b + 1], 1e-5);
+        check(torus.normals[a + 2]).isCloseTo(torus.normals[b + 2], 1e-5);
+      }
+      for (var iu = 0; iu < nu; iu++) {
+        final a = iu * 3;
+        final b = ((nv - 1) * nu + iu) * 3;
+        check(torus.normals[a]).isCloseTo(torus.normals[b], 1e-5);
+        check(torus.normals[a + 1]).isCloseTo(torus.normals[b + 1], 1e-5);
+        check(torus.normals[a + 2]).isCloseTo(torus.normals[b + 2], 1e-5);
+      }
+
+      // Open spiral cylinder (r(0) != r(2*pi)) must not weld across the jump.
+      final spiral = samplePolar3D(
+        id: 'spiral',
+        label: 'spiral',
+        fn: (theta, z) => 1.0 + 0.4 * theta,
+        uMin: 0,
+        uMax: 2 * math.pi,
+        vMin: -1.0,
+        vMax: 1.0,
+        spherical: false,
+        nu: 16,
+        nv: 6,
+      );
+      const a = (3 * 16) * 3;
+      const b = (3 * 16 + 15) * 3;
+      final diff =
+          (spiral.normals[a] - spiral.normals[b]).abs() +
+          (spiral.normals[a + 1] - spiral.normals[b + 1]).abs();
+      check(diff).isGreaterThan(0.05);
+    });
+
     test('sampleComplexLandscape3D clamps height and uses PhaseSwatch', () {
       final mesh = sampleComplexLandscape3D(
         id: 'c3d',

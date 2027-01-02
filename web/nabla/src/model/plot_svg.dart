@@ -2279,13 +2279,15 @@ String _renderScene3DToSvg(
             ds.positions[i2 + 1],
             ds.positions[i2 + 2],
           );
-          final nx = (ds.normals[i0] + ds.normals[i1] + ds.normals[i2]) / 3.0;
-          final ny =
-              (ds.normals[i0 + 1] + ds.normals[i1 + 1] + ds.normals[i2 + 1]) /
-              3.0;
-          final nz =
-              (ds.normals[i0 + 2] + ds.normals[i1 + 2] + ds.normals[i2 + 2]) /
-              3.0;
+          var nx = ds.normals[i0] + ds.normals[i1] + ds.normals[i2];
+          var ny = ds.normals[i0 + 1] + ds.normals[i1 + 1] + ds.normals[i2 + 1];
+          var nz = ds.normals[i0 + 2] + ds.normals[i1 + 2] + ds.normals[i2 + 2];
+          final nLen = math.sqrt(nx * nx + ny * ny + nz * nz);
+          if (nLen > 1e-12) {
+            nx /= nLen;
+            ny /= nLen;
+            nz /= nLen;
+          }
           final diff = (nx * 0.4 + ny * 0.5 + nz * 0.77).abs().clamp(0.0, 1.0);
           final shade = 0.4 + 0.6 * diff;
           final r =
