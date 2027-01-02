@@ -1664,6 +1664,20 @@ autoSimplify: false
       final dualSvg = renderPlotToSvg(dualRef);
       check(dualSvg).contains('Median');
       check(dualSvg).contains('IQR');
+
+      // Log-scale SVG export must never emit NaN or Infinity for filled curves,
+      // parametric/polyline paths, shapes, or reference bands crossing <= 0.
+      final logMixed =
+          eval
+                  .evaluate(
+                    "plot([curve(exp(-x), x, fill: true), parametric([cos(t), exp(-t)], t, range: 0..2*pi), circle(1, center: [0, 1]), vertical(-1..2, label: 'Band'), vertical(-2, label: 'Skip'), horizontal(-1..1, label: 'HBand')], x: 0.1..5, xScale: 'log', yScale: 'log')",
+                  )
+                  .value
+              as PlotValue;
+      final logSvg = renderPlotToSvg(logMixed);
+      check(logSvg.contains('NaN')).isFalse;
+      check(logSvg.contains('Infinity')).isFalse;
+      check(logSvg).contains('<path d="M');
     });
   });
 }

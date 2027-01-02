@@ -1375,6 +1375,7 @@ String _renderScene2DToSvg(
 
   double mapX(double x) {
     if (xLog) {
+      if (!x.isFinite || x <= 0) return double.nan;
       final lx = math.log(x) / math.ln10;
       final lMin = math.log(bounds.xMin) / math.ln10;
       final lMax = math.log(bounds.xMax) / math.ln10;
@@ -1385,6 +1386,7 @@ String _renderScene2DToSvg(
 
   double mapY(double y) {
     if (yLog) {
+      if (!y.isFinite || y <= 0) return double.nan;
       final ly = math.log(y) / math.ln10;
       final lMin = math.log(bounds.yMin) / math.ln10;
       final lMax = math.log(bounds.yMax) / math.ln10;
@@ -1686,8 +1688,11 @@ void _writeReferenceBandSvg(
   if (!band.min.isFinite || !band.max.isFinite) return;
   final dashAttr = band.dashed ? ' stroke-dasharray="5 4"' : '';
   if (band.isVertical) {
-    final p0 = mapX(band.min);
-    final p1 = mapX(band.max);
+    var p0 = mapX(band.min);
+    var p1 = mapX(band.max);
+    if (!p0.isFinite && !p1.isFinite) return;
+    if (!p0.isFinite) p0 = plotLeft;
+    if (!p1.isFinite) p1 = plotLeft;
     final left = math.min(p0, p1);
     final w = (p1 - p0).abs();
     buf.writeln(
@@ -1713,8 +1718,11 @@ void _writeReferenceBandSvg(
       );
     }
   } else {
-    final p0 = mapY(band.min);
-    final p1 = mapY(band.max);
+    var p0 = mapY(band.min);
+    var p1 = mapY(band.max);
+    if (!p0.isFinite && !p1.isFinite) return;
+    if (!p0.isFinite) p0 = plotBottom;
+    if (!p1.isFinite) p1 = plotBottom;
     final top = math.min(p0, p1);
     final h = (p1 - p0).abs();
     buf.writeln(
@@ -1796,12 +1804,17 @@ void _writeShape2DSvg(
 ) {
   final n = math.min(ds.xs.length, ds.ys.length);
   if (n < 2) return;
-  final pts = [
-    for (var i = 0; i < n; i++)
-      if (ds.xs[i].isFinite && ds.ys[i].isFinite)
-        '${_f(mapX(ds.xs[i]))},${_f(mapY(ds.ys[i]))}',
-  ].join(' ');
-  if (pts.isEmpty) return;
+  final validPts = <String>[];
+  for (var i = 0; i < n; i++) {
+    if (!ds.xs[i].isFinite || !ds.ys[i].isFinite) continue;
+    final px = mapX(ds.xs[i]);
+    final py = mapY(ds.ys[i]);
+    if (px.isFinite && py.isFinite) {
+      validPts.add('${_f(px)},${_f(py)}');
+    }
+  }
+  if (validPts.length < 2) return;
+  final pts = validPts.join(' ');
   final fillAttr = ds.fill
       ? 'fill="${ds.color}" fill-opacity="${_f(ds.fillOpacity)}"'
       : 'fill="none"';
@@ -1898,7 +1911,10 @@ void _writeFunction2DSvg(
 
   final opAttr = ds.opacity < 0.99 ? ' stroke-opacity="${_f(ds.opacity)}"' : '';
   if (ds.mode == CurveRenderMode.stem) {
-    final yBase = math.min(plotBottom, mapY(0.0));
+    final rawZeroY = mapY(0.0);
+    final yBase = rawZeroY.isFinite
+        ? math.min(plotBottom, rawZeroY)
+        : plotBottom;
     for (var i = 0; i < n; i++) {
       final x = ds.xs[i];
       final y = ds.ys[i];
@@ -1907,6 +1923,7 @@ void _writeFunction2DSvg(
       }
       final px = mapX(x);
       final py = mapY(y);
+      if (!px.isFinite || !py.isFinite) continue;
       buf
         ..writeln(
           '    <line x1="${_f(px)}" y1="${_f(yBase)}" x2="${_f(px)}" y2="${_f(py)}" '
@@ -1924,7 +1941,10 @@ void _writeFunction2DSvg(
     final spacing = n >= 2
         ? (ds.xs[1] - ds.xs[0]).abs()
         : math.max(1e-6, bounds.xSpan / math.max(1, n));
-    final yBase = math.min(plotBottom, mapY(0.0));
+    final rawZeroY = mapY(0.0);
+    final yBase = rawZeroY.isFinite
+        ? math.min(plotBottom, rawZeroY)
+        : plotBottom;
     for (var i = 0; i < n; i++) {
       final x = ds.xs[i];
       final y = ds.ys[i];
@@ -1932,6 +1952,7 @@ void _writeFunction2DSvg(
       final x0 = mapX(x - spacing * 0.48);
       final x1 = mapX(x + spacing * 0.48);
       final py = mapY(y);
+      if (!x0.isFinite || !x1.isFinite || !py.isFinite) continue;
       final top = math.min(py, yBase);
       final barH = (yBase - py).abs();
       final opacity = (ds.fill?.opacity ?? 0.35) * ds.opacity;
@@ -1947,7 +1968,8 @@ void _writeFunction2DSvg(
   final isStep = ds.mode == CurveRenderMode.step;
   final path = StringBuffer();
   final fillPath = ds.fill != null ? StringBuffer() : null;
-  final fillBaseY = ds.fill != null ? mapY(ds.fill!.baseline) : plotBottom;
+  final rawFillBaseY = ds.fill != null ? mapY(ds.fill!.baseline) : plotBottom;
+  final fillBaseY = rawFillBaseY.isFinite ? rawFillBaseY : plotBottom;
   var open = false;
   double? prevPx;
   double? prevPy;
@@ -2038,6 +2060,10 @@ void _writeParametric2DSvg(
     }
     final px = mapX(x);
     final py = mapY(y);
+    if (!px.isFinite || !py.isFinite) {
+      open = false;
+      continue;
+    }
     if (!open) {
       path.write('M${_f(px)} ${_f(py)}');
       open = true;
@@ -2070,6 +2096,7 @@ void _writeRasterFieldSvg(
   final x1 = mapX(ds.domain.xMax);
   final yTop = mapY(ds.domain.yMax);
   final yBot = mapY(ds.domain.yMin);
+  if (!x0.isFinite || !x1.isFinite || !yTop.isFinite || !yBot.isFinite) return;
   final cellW = (x1 - x0) / ds.cols;
   final cellH = (yBot - yTop) / ds.rows;
   for (var row = 0; row < ds.rows; row++) {
@@ -2121,6 +2148,7 @@ void _writeVectorField2DSvg(
     final angle = math.atan2(-s.v * scaleY, s.u * scaleX);
     final cx = mapX(s.x);
     final cy = mapY(s.y);
+    if (!cx.isFinite || !cy.isFinite) continue;
     final dx = math.cos(angle) * len * 0.5;
     final dy = math.sin(angle) * len * 0.5;
     final x1 = cx - dx;

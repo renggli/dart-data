@@ -284,6 +284,7 @@ final class Renderer2D extends GraphRenderer {
           mode: ds.mode,
           yAxis: ds.yAxis,
           fill: ds.fill,
+          stroke: ds.stroke,
         );
         updated.add(resampled);
         changed = true;
@@ -870,7 +871,8 @@ void main() {
 
     if (ds.fill != null && ds.mode == CurveRenderMode.continuous) {
       final fill = ds.fill!;
-      final basePy = _dataToPxY(fill.baseline, plot, ds.yAxis);
+      final rawBasePy = _dataToPxY(fill.baseline, plot, ds.yAxis);
+      final basePy = rawBasePy.isFinite ? rawBasePy : plot.top + plot.height;
       ctx.save();
       ctx.globalAlpha = fill.opacity;
       ctx.fillStyle = fill.color.toJS;
@@ -880,7 +882,9 @@ void main() {
       for (var i = 0; i < n; i++) {
         final x = ds.xs[i];
         final y = ds.ys[i];
-        if (!x.isFinite || !y.isFinite) {
+        final px = x.isFinite ? _dataToPxX(x, plot) : double.nan;
+        final py = y.isFinite ? _dataToPxY(y, plot, ds.yAxis) : double.nan;
+        if (!px.isFinite || !py.isFinite) {
           if (inSeg) {
             ctx.lineTo(lastPx, basePy);
             ctx.lineTo(firstPx, basePy);
@@ -890,8 +894,6 @@ void main() {
           }
           continue;
         }
-        final px = _dataToPxX(x, plot);
-        final py = _dataToPxY(y, plot, ds.yAxis);
         if (!inSeg) {
           ctx.beginPath();
           ctx.moveTo(px, py);
@@ -1145,8 +1147,14 @@ void main() {
     if (!band.min.isFinite || !band.max.isFinite) return;
     ctx.save();
     if (band.isVertical) {
-      final p0 = _dataToPxX(band.min, plot);
-      final p1 = _dataToPxX(band.max, plot);
+      var p0 = _dataToPxX(band.min, plot);
+      var p1 = _dataToPxX(band.max, plot);
+      if (!p0.isFinite && !p1.isFinite) {
+        ctx.restore();
+        return;
+      }
+      if (!p0.isFinite) p0 = plot.left;
+      if (!p1.isFinite) p1 = plot.left;
       final left = math.min(p0, p1);
       final w = (p1 - p0).abs();
       ctx.globalAlpha = band.opacity.clamp(0.0, 1.0);
@@ -1174,8 +1182,14 @@ void main() {
         ctx.fillText(band.label!, left + w * 0.5, plot.top + 6);
       }
     } else {
-      final p0 = _dataToPxY(band.min, plot, band.yAxis);
-      final p1 = _dataToPxY(band.max, plot, band.yAxis);
+      var p0 = _dataToPxY(band.min, plot, band.yAxis);
+      var p1 = _dataToPxY(band.max, plot, band.yAxis);
+      if (!p0.isFinite && !p1.isFinite) {
+        ctx.restore();
+        return;
+      }
+      if (!p0.isFinite) p0 = plot.top + plot.height;
+      if (!p1.isFinite) p1 = plot.top + plot.height;
       final top = math.min(p0, p1);
       final h = (p1 - p0).abs();
       ctx.globalAlpha = band.opacity.clamp(0.0, 1.0);
@@ -1231,6 +1245,10 @@ void main() {
       }
       final px = _dataToPxX(x, plot);
       final py = _dataToPxY(y, plot, ds.yAxis);
+      if (!px.isFinite || !py.isFinite) {
+        drawing = false;
+        continue;
+      }
       if (!drawing) {
         ctx.moveTo(px, py);
         drawing = true;
@@ -1260,6 +1278,10 @@ void main() {
     ctx.beginPath();
     if (ref.isVertical) {
       final px = _dataToPxX(ref.value, plot);
+      if (!px.isFinite) {
+        ctx.restore();
+        return;
+      }
       ctx.moveTo(px, plot.top);
       ctx.lineTo(px, plot.top + plot.height);
       ctx.stroke();
@@ -1305,6 +1327,10 @@ void main() {
       }
     } else {
       final py = _dataToPxY(ref.value, plot, yAxis);
+      if (!py.isFinite) {
+        ctx.restore();
+        return;
+      }
       ctx.moveTo(plot.left, py);
       ctx.lineTo(plot.left + plot.width, py);
       ctx.stroke();

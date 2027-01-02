@@ -23,6 +23,7 @@ Function2DDataset sampleFunction2D({
   CurveRenderMode mode = CurveRenderMode.continuous,
   YAxisSide yAxis = YAxisSide.left,
   AreaFill? fill,
+  String? stroke,
 }) {
   final count = math.max(8, baseSamples);
   final xs = <double>[];
@@ -101,6 +102,7 @@ Function2DDataset sampleFunction2D({
     mode: mode,
     yAxis: yAxis,
     fill: fill,
+    stroke: stroke,
     evaluator: fn,
   );
 }

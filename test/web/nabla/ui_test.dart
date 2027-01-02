@@ -151,11 +151,62 @@ void main() {
           logX: true,
           logY: true,
         ),
-        const PlotValue(
+        PlotValue(
+          is3d: false,
+          layers: [
+            CurvePlotLayer(
+              expr: Expr.parse('exp(-x)'),
+              variable: 'x',
+              fill: true,
+            ),
+            ParametricPlotLayer(
+              is3d: false,
+              expressions: [Expr.parse('cos(t)'), Expr.parse('exp(-t)')],
+              variables: const ['t'],
+              rangeMins: const [0.0],
+              rangeMaxs: const [6.283185307179586],
+            ),
+            const ReferencePlotLayer(
+              isVertical: true,
+              min: -1.0,
+              max: 2.0,
+              label: 'Band',
+            ),
+            const ReferencePlotLayer(
+              isVertical: false,
+              value: 0.5,
+              yAxis: 'right',
+              label: 'RightRef',
+            ),
+          ],
+          variable: 'x',
+          minX: 0.1,
+          maxX: 5.0,
+          logX: true,
+          logY: true,
+        ),
+        PlotValue(
           is3d: true,
           layers: [
-            SpherePlotLayer(cx: 0, cy: 0, cz: 0, radius: 1.0),
-            ScatterPlotLayer(
+            const SpherePlotLayer(
+              cx: 0,
+              cy: 0,
+              cz: 0,
+              radius: 1.0,
+              wireframe: true,
+              opacity: 1.0,
+            ),
+            VectorFieldPlotLayer(
+              is3d: true,
+              expressions: [
+                Expr.parse('-y'),
+                Expr.parse('x'),
+                Expr.parse('0.5'),
+              ],
+              variables: const ['x', 'y', 'z'],
+              grid: 3,
+            ),
+            const ScatterPlotLayer(
               is3d: true,
               xs: [0, 1],
               ys: [0, 1],
