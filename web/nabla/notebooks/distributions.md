@@ -7,7 +7,7 @@ width: wide
 
 # Probability Distributions Explorer
 
-Explore all **30** probability distributions — 16 continuous, 9 discrete, and 5 multivariate — with live parameters, interactive plots, analytic forms, point and quantile calculators, random sampling, and fitting.
+Explore all **30** probability distributions (16 continuous, 9 discrete, and 5 multivariate) with live parameters, interactive plots, analytic forms, point and quantile calculators, random sampling, and fitting.
 
 Quick jump: [Distribution](#distribution) · [Properties](#properties-and-analytic-forms) · [Evaluator](#point-and-quantile-evaluator) · [Sampling & Fitting](#sampling-and-fitting)
 

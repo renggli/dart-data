@@ -65,7 +65,7 @@ H := [[1, 1], [1, 1 + eps]]
 inverse(H)
 ```
 
-At $\epsilon$ = {{eps}}, the condition number `conditionNumber(H)` = {{conditionNumber(H)}} — growing inversely with $\epsilon$ as the two rows approach linear dependence.
+At $\epsilon$ = {{eps}}, the condition number `conditionNumber(H)` = {{conditionNumber(H)}}, growing inversely with $\epsilon$ as the two rows approach linear dependence.
 
 ## Overdetermined Systems: QR, SVD & Pseudoinverse
 

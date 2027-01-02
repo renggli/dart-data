@@ -5,7 +5,7 @@ description: Interactive wave quadrature, acoustic beat envelopes, Lissajous pha
 
 # Harmonic Waves, Beats & Lissajous Figures
 
-Superposing simple harmonic oscillations $A \sin(\omega t + \phi)$ produces a wide range of acoustic and geometric phenomena — from quadrature phase pairs and slow acoustic beats to closed Lissajous knots and 2D standing membrane waves.
+Superposing simple harmonic oscillations $A \sin(\omega t + \phi)$ produces quadrature phase pairs, acoustic beats, closed Lissajous knots, and 2D standing membrane waves.
 
 ## Interactive Harmonic Wave & Quadrature
 

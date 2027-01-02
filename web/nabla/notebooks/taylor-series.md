@@ -64,7 +64,7 @@ plot(
 
 ## Radius of Convergence & Complex Poles
 
-Even when a real function is infinitely smooth everywhere on the real line, its Taylor series can diverge past a finite radius of convergence. Consider the Witch of Agnesi $g(x) = \frac{1}{1 + x^2}$: although $g(x)$ has no real singularities, its complex poles at `z = ±i` sit at distance $1$ from the origin, restricting convergence strictly to $abs(x) < 1$. Raise degree $m$ below to watch the polynomial cling tightly inside `(-1, 1)` while exploding outside:
+Even when a real function is infinitely smooth everywhere on the real line, its Taylor series can diverge past a finite radius of convergence. Consider the Witch of Agnesi $g(x) = \frac{1}{1 + x^2}$: although $g(x)$ has no real singularities, its complex poles at `z = ±i` sit at distance $1$ from the origin, restricting convergence to $abs(x) < 1$. Raise degree $m$ below to see the polynomial converge inside `(-1, 1)` and diverge outside:
 
 ```math
 m := slider(2..14, initial: 8, step: 2, label: 'Polynomial degree m')

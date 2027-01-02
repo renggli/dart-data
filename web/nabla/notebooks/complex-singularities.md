@@ -39,7 +39,7 @@ plot(complex(monomial, z), x: -2.5..2.5, y: -2.5..2.5, title: 'Zeros (zᵏ) vs. 
 Compare how the patterns change:
 
 - For $z^2$ and $z^3$, the full rainbow repeats $2$ and $3$ times counterclockwise around the black zero at $0$, and the power-of-2 contour rings pack closer together as the modulus grows faster.
-- For $1 / z$ and $1 / z^2$, brightness inverts — the origin erupts into a bright **white** pole fading outward toward dark infinity — and the rainbow winds **clockwise**.
+- For $1 / z$ and $1 / z^2$, brightness inverts (the origin is a bright **white** pole fading outward toward dark infinity) and the rainbow winds **clockwise**.
 
 ## Fundamental Theorem of Algebra & Conjugate Roots
 

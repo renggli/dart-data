@@ -99,7 +99,7 @@ plot(
 
 ## Complex Plane & the Critical Strip
 
-In domain coloring (hue encodes phase angle $arg(\zeta(z))$, brightness encodes modulus $abs(\zeta(z))$, and contour rings mark powers of $2$), zeros appear as counterclockwise rainbow vortices converging on black points — including the trivial zeros at negative even integers and the first three non-trivial zeros along `Re(z) = 1/2` — while the simple pole at $z = 1$ flares bright white:
+In domain coloring (hue encodes phase angle $arg(\zeta(z))$, brightness encodes modulus $abs(\zeta(z))$, and contour rings mark powers of $2$), zeros appear as counterclockwise rainbow vortices around black points (including the trivial zeros at negative even integers and the first three non-trivial zeros along `Re(z) = 1/2`), while the simple pole at $z = 1$ appears bright white:
 
 ```math
 plot(complex(zeta(z), z), x: -6..4, y: -26..26, title: 'Complex Domain Coloring of ζ(z)', height: 600)

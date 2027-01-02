@@ -6,13 +6,13 @@
         {
           "title": "Inline math",
           "syntax": "$sin(x)^2 + cos(x)^2 = 1$",
-          "description": "Renders inline MathML parsed with symbolic syntax or common LaTeX commands (`\\frac`, `\\sqrt`, Greek letters).",
+          "description": "Renders inline mathematical expressions parsed with symbolic syntax or common LaTeX commands (`\\frac`, `\\sqrt`, Greek letters).",
           "snippet": "By Pythagoras, $sin(x)^2 + cos(x)^2 = 1$ for all real $x$."
         },
         {
           "title": "Display math",
           "syntax": "$$\\int_0^\\infty e^{-x^2} \\, dx = \\frac{\\sqrt{\\pi}}{2}$$",
-          "description": "Renders a centered display MathML equation block.",
+          "description": "Renders a centered display equation block.",
           "snippet": "$$\\int_0^\\infty e^{-x^2} \\, dx = \\frac{\\sqrt{\\pi}}{2}$$"
         },
         {

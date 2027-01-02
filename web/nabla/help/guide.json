@@ -1,5 +1,5 @@
 {
-  "intro": "Nabla is an interactive, reactive mathematics notebook powered by `package:data`. Everything runs locally in your browser — combine live symbolic computation, probability distributions, interactive plots, and linked Markdown prose in one document.",
+  "intro": "Nabla is a browser-based math notebook built on `package:data`. Everything runs locally: combine live symbolic computation, probability distributions, interactive controls, 2D/3D plots, and Markdown prose in one document.",
   "capabilities": [
     {
       "title": "Symbolic algebra & calculus",

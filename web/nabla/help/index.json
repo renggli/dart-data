@@ -24,7 +24,7 @@
       "id": "plot",
       "label": "Plotting",
       "file": "help/plot.json",
-      "description": "Interactive 2D/3D plots, composable layers, parametric & polar curves, vector fields, heatmaps, ODE trajectories, complex domain coloring, scatter plots, and histograms."
+      "description": "2D/3D plots with composable layers: curves, surfaces, parametric and polar plots, vector and scalar fields, ODE trajectories, complex domain coloring, scatter plots, and histograms."
     },
     {
       "id": "interactive",

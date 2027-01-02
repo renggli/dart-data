@@ -5,7 +5,7 @@ description: Interactive smooth k-petal roses, the four geometric regimes of lim
 
 # Polar Curves, Roses & Spirals
 
-In polar coordinates, a curve $r(\theta)$ sweeps out Cartesian points $x = r(\theta) \cos(\theta)$ and $y = r(\theta) \sin(\theta)$ as the angle $\theta$ turns around the origin. Whenever $r(\theta)$ turns negative, the point reflects across the origin into the opposite quadrant — a simple geometric rule that produces petal symmetries, inner loops, and spirals.
+In polar coordinates, a curve $r(\theta)$ sweeps out Cartesian points $x = r(\theta) \cos(\theta)$ and $y = r(\theta) \sin(\theta)$ as the angle $\theta$ turns around the origin. Whenever $r(\theta)$ turns negative, the point reflects across the origin into the opposite quadrant, which produces petal symmetries, inner loops, and spirals.
 
 ## Smooth k-Petal Roses
 
@@ -15,7 +15,7 @@ $$
 r(\theta) = \frac{1 + \cos(k \theta)}{2}
 $$
 
-which equals `cos(k * t / 2)^2`, stays strictly non-negative everywhere, and therefore traces **exactly $k$ petals** for every integer $k$ — even or odd. Sweep $k$ or toggle the polar grid (shared across the plots below):
+which equals `cos(k * t / 2)^2`, stays strictly non-negative everywhere, and therefore traces **exactly $k$ petals** for every integer $k$ (even or odd). Sweep $k$ or toggle the polar grid (shared across the plots below):
 
 ```math
 k := slider(2..7, initial: 4, step: 1, label: 'Petals k');

@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Nabla",
   "short_name": "Nabla",
-  "description": "Symbolic math, plotting, and probability notebook with live MathML rendering, 2D/3D/complex plots, distributions, matrix algebra, and symbolic ODEs.",
+  "description": "Browser notebook for symbolic math, interactive controls, 2D/3D visualization, probability distributions, linear algebra, and ODEs.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

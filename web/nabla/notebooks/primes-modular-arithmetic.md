@@ -5,7 +5,7 @@ description: Interactive prime factorization and primality testing, live GCD-LCM
 
 # Primes, Divisibility & Modular Arithmetic
 
-Elementary number theory studies the multiplicative structure of the integers — how every whole number decomposes uniquely into primes, how Euclidean remainders reveal greatest common divisors, and how arithmetic wraps cyclically modulo a prime $p$.
+Elementary number theory studies the multiplicative structure of the integers: how every whole number decomposes uniquely into primes, how Euclidean remainders reveal greatest common divisors, and how arithmetic wraps cyclically modulo a prime $p$.
 
 ## Fundamental Theorem of Arithmetic
 
@@ -56,7 +56,7 @@ lcm(18, 24, 30)
 
 ## Modular Arithmetic & Fermat's Little Theorem
 
-In arithmetic modulo a prime $p$, Fermat's Little Theorem guarantees that every integer $c$ not divisible by $p$ returns to $1$ after $p - 1$ multiplications — that is, `c^(p - 1) ≡ 1 (mod p)`. Choose a base `c < p` and prime modulus $p$ below to verify Fermat's theorem live across every pair, alongside a larger modular power:
+In arithmetic modulo a prime $p$, Fermat's Little Theorem guarantees that every integer $c$ not divisible by $p$ returns to $1$ after $p - 1$ multiplications (`c^(p - 1) ≡ 1 (mod p)`). Choose a base `c < p` and prime modulus $p$ below to check Fermat's theorem across every pair, alongside a larger modular power:
 
 ```math
 c := slider(2..10, initial: 3, step: 1, label: 'Base c');

@@ -53,7 +53,7 @@ plot(scalarField(5 * x^2 + 2 * kQ * x * y + 2 * y^2, [x, y]), x: -3..3, y: -3..3
 
 ## Exact Inverse & the Cayley–Hamilton Theorem
 
-Fix the canonical integer matrix `A₀ = [[5, 2], [2, 2]]` to inspect its exact rational inverse and verify the **Cayley–Hamilton theorem** — every square matrix satisfies its own characteristic polynomial `A₀² - trace(A₀)·A₀ + determinant(A₀)·I = 0`:
+Fix the canonical integer matrix `A₀ = [[5, 2], [2, 2]]` to inspect its exact rational inverse and check the **Cayley–Hamilton theorem**: every square matrix satisfies its own characteristic polynomial `A₀² - trace(A₀)·A₀ + determinant(A₀)·I = 0`.
 
 ```math
 A0 := [[5, 2], [2, 2]]

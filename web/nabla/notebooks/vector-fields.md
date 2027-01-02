@@ -5,7 +5,7 @@ description: Interactive 2D source-vortex superposition, 3D irrotational vs. swi
 
 # Vector Fields, Divergence & Curl
 
-Vector fields assign a direction and magnitude to every point in space — describing fluid velocities, electric forces, or magnetic flux. Two differential invariants decompose any vector field into its physical building blocks: **divergence** measures local expansion out of a point (sources and sinks), while **curl** measures local rotation (vorticity).
+Vector fields assign a direction and magnitude to every point in space, describing fluid velocities, electric forces, or magnetic flux. Two differential invariants break a vector field into expansion and rotation: **divergence** measures local expansion out of a point (sources and sinks), and **curl** measures local rotation (vorticity).
 
 ## Interactive Source–Vortex Superposition in 2D
 

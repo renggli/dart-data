@@ -8,7 +8,7 @@
 [![GitHub Stars](https://img.shields.io/github/stars/renggli/dart-data.svg)](https://github.com/renggli/dart-data/stargazers)
 [![GitHub License](https://img.shields.io/badge/license-MIT-blue.svg)](https://raw.githubusercontent.com/renggli/dart-data/main/LICENSE)
 
-**Dart Data** is a modern, high-performance scientific computing, linear algebra, and data science toolkit for Dart and Flutter. Engineered for speed and memory efficiency, it features N-dimensional tensors with NumPy-style striding, dynamic BLAS/LAPACK/FFT hardware acceleration, Arrow-aligned columnar DataFrames with Arrow C Data / IPC interoperability, exact symbolic calculus, full matrix decompositions, and comprehensive probability distributions.
+**Dart Data** is a scientific computing, linear algebra, and data analysis package for Dart and Flutter. It provides N-dimensional strided tensors, optional native BLAS/LAPACK/FFT acceleration, Apache Arrow DataFrames, symbolic algebra and calculus, matrix decompositions, numerical solvers, and 30 probability distributions.
 
 ## Key Features
 
@@ -40,12 +40,12 @@ For production, Web, and Flutter apps, import only the subsystem library you nee
 
 ## Interactive Web Examples
 
-Explore the interactive web showcase hosted on [GitHub Pages](https://renggli.github.io/dart-data/):
+Live web demos are hosted on [GitHub Pages](https://renggli.github.io/dart-data/):
 
-- **[Library Overview & Showcase](https://renggli.github.io/dart-data/)**: Subsystem overview and direct launchpad into Nabla and its presentation demos.
-- **[Nabla](https://renggli.github.io/dart-data/nabla/)**: Standalone symbolic math, plotting, and probability notebook with live MathML rendering, 2D/3D/complex plots, matrix algebra, symbolic ODEs, reactive controls, and 29 curated notebooks.
-- **[Probability Distributions Explorer](https://renggli.github.io/dart-data/nabla/?open=notebooks/distributions.md)**: Presentation-mode notebook exploring 30 continuous, discrete, and multivariate probability distributions with live plots, quantile evaluation, sampling, and fitting.
-- **[Symbolic Expression Inspector](https://renggli.github.io/dart-data/nabla/?open=notebooks/expressions.md)**: Presentation-mode notebook for symbolic rewriting, exact calculus, transforms, series, limits, equation solving, multivariable calculus, and bytecode VM inspection.
+- **[Library Overview & Showcase](https://renggli.github.io/dart-data/)**: Overview of the library subsystems with links to Nabla and the demos.
+- **[Nabla](https://renggli.github.io/dart-data/nabla/)**: Browser-based notebook for symbolic math, plotting, and probability with live computation, interactive controls, 2D/3D plots, matrix algebra, ODEs, and 29 example notebooks.
+- **[Probability Distributions Explorer](https://renggli.github.io/dart-data/nabla/?open=notebooks/distributions.md)**: Interactive notebook covering 30 continuous, discrete, and multivariate probability distributions with plots, quantiles, sampling, and fitting.
+- **[Symbolic Expression Inspector](https://renggli.github.io/dart-data/nabla/?open=notebooks/expressions.md)**: Interactive notebook for symbolic rewriting, calculus, transforms, series, limits, equation solving, multivariable calculus, and bytecode inspection.
 
 ## Tutorial & Examples
 
@@ -221,13 +221,13 @@ void main() {
 
 ## Interactive Web Demo
 
-Experience the interactive web showcase and Nabla directly in your browser:
+Run the web showcase and Nabla locally:
 
 ```bash
 dart run build_runner serve web
 ```
 
-Then navigate to:
+Then open:
 
 - `http://localhost:8080/` for the Library Overview & Showcase
 - `http://localhost:8080/nabla/` for Nabla

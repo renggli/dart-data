@@ -494,7 +494,7 @@
       },
       {
         "code": "derivative(pdf(NormalDistribution(0, 1), x), x)",
-        "explanation": "Composes seamlessly with symbolic differentiation."
+        "explanation": "Works directly with symbolic differentiation."
       }
     ],
     "related": [

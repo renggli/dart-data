@@ -85,4 +85,4 @@ expm([[a * t0, -b * t0], [b * t0, a * t0]])
 plot(parametric([exp(a * t) * cos(b * t), exp(a * t) * sin(b * t)], t, range: 0..t0), title: 'Continuous Solution Trajectory x(t) = exp(A·t) · x₀', height: 480)
 ```
 
-At $t_0$ = {{t0}}, the trajectory endpoint {{[exp(a * t0) * cos(b * t0), exp(a * t0) * sin(b * t0)]}} matches the first column of `expm(A * t₀)` — every point on the spiral is the matrix exponential acting on `(1, 0)`.
+At $t_0$ = {{t0}}, the trajectory endpoint {{[exp(a * t0) * cos(b * t0), exp(a * t0) * sin(b * t0)]}} matches the first column of `expm(A * t₀)`: every point on the spiral is the matrix exponential acting on `(1, 0)`.

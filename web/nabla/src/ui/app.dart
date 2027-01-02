@@ -517,7 +517,7 @@ final class NablaApp {
     copyToClipboard(url, notify: !tooLong, label: 'Share link');
     if (tooLong) {
       showToast(
-        'Share link copied (${url.length} chars — may exceed URL limits)',
+        'Share link copied (${url.length} chars; may exceed URL limits)',
       );
     }
   }

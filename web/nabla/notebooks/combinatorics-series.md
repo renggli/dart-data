@@ -5,7 +5,7 @@ description: Interactive Pascal binomial identities, the golden ratio and Binet'
 
 # Combinatorics, Fibonacci & Closed-Form Sums
 
-Discrete mathematics uncovers exact closed forms behind counting problems, linear recurrences, and finite or infinite series — revealing how binomial triangles, the golden ratio, and power sums interlock algebraically.
+This notebook covers exact closed forms for counting problems, linear recurrences, and finite or infinite series, including binomial identities, the golden ratio, and power sums.
 
 ## Binomial Coefficients & Pascal's Identity
 

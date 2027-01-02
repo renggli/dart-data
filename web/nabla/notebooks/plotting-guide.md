@@ -1,11 +1,11 @@
 ---
 title: Plotting & Visualization Guide
-description: Hands-on tour of unified 2D (`plot`) and 3D (`plot3D`) plotting, dedicated 2D/3D layers, per-point function styling, geometry primitives, and SVG export.
+description: Guide to 2D (`plot`) and 3D (`plot3D`) plotting, dedicated 2D/3D layers, per-point function styling, geometry primitives, and SVG export.
 ---
 
 # Plotting & Visualization Guide
 
-Every chart in the notebook is built with two top-level scene commands — `plot(...)` for 2D and `plot3D(...)` for 3D — composed from dedicated 2D and 3D layer commands.
+Every chart in the notebook is built with two top-level scene commands (`plot(...)` for 2D and `plot3D(...)` for 3D) composed from dedicated 2D and 3D layer commands.
 
 Quick jump: [1D Curves & Log Axes](#1d-curves-and-logarithmic-axes) · [Composable 2D Layers & Bands](#composable-2d-layers-and-shaded-bands) · [Parametric & Polar](#parametric-and-polar-curves) · [Per-Point Scatter Styling & Lines](#scatter-markers-per-point-functions-and-polylines) · [ODE & Vector Fields](#differential-equations-and-vector-fields) · [Scalar Fields, Rectangles & Circles](#scalar-fields-rectangles-and-circles) · [3D Surfaces, Planes & Geometry](#3d-surfaces-planes-boxes-and-spheres) · [3D Parametric, Polar & ODE](#3d-parametric-polar-and-ode-trajectories) · [3D Histograms & Fields](#3d-histograms-and-vector-fields) · [Complex Coloring](#complex-domain-coloring-and-3d-landscapes) · [Reference](#command-quick-reference)
 
@@ -89,7 +89,7 @@ plot(polar(1 + a * cos(theta), theta, range: 0..2*pi), title: 'Polar Cardioid / 
 
 ## Scatter Markers, Per-Point Functions, and Polylines
 
-`scatter(...)` handles paired `(x, y)` vectors, `[[x, y], ...]` lists, matrices, `extrema(...)` triples, and 1D root lists — plus per-point `color`, `size`, and `opacity` driven by constants, lists, named user functions, or expressions in `(x, y)`:
+`scatter(...)` handles paired `(x, y)` vectors, `[[x, y], ...]` lists, matrices, `extrema(...)` triples, and 1D root lists, plus per-point `color`, `size`, and `opacity` driven by constants, lists, named user functions, or expressions in `(x, y)`:
 
 ```math
 dotSize(x, y) := 3 + 1.5 * sqrt(x^2 + y^2);

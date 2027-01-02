@@ -58,7 +58,7 @@ plot(histogram(xs, bins: bins), title: 'Empirical Distribution of Specimen Lengt
 
 Measure the joint linear scaling between `length` and `width` using sample covariance (`covariance`) and Pearson correlation (`correlation`):
 
-Sample covariance = {{covariance(xs, ys)}}, Pearson correlation $r$ = {{correlation(xs, ys)}} — petal width scales almost strictly linearly with length across all three varieties.
+Sample covariance = {{covariance(xs, ys)}}, Pearson correlation $r$ = {{correlation(xs, ys)}}: petal width scales nearly linearly with length across all three varieties.
 
 ```math
 plot(scatter(xs, ys), title: 'Specimen Length vs. Width', height: 400)
@@ -84,7 +84,7 @@ plot(
 )
 ```
 
-The fitted model gives intercept $b_0$ = {{ols[0]}} and slope $b_1$ = {{ols[1]}} — roughly half a unit of width per unit of length.
+The fitted model gives intercept $b_0$ = {{ols[0]}} and slope $b_1$ = {{ols[1]}} (roughly half a unit of width per unit of length).
 
 ## Welch's Two-Sample t-Test
 

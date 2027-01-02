@@ -5,7 +5,7 @@ description: Interactive k-cusped epicycloids and hypocycloids, pen-offset spiro
 
 # Rolling Circles: Epicycloids & Spirographs
 
-Roll a circle of radius $r$ without slipping around the outside or inside of a fixed circle of radius $R$, and trace a pen attached to the rolling circle. This simple mechanical linkage generates **epicycloids**, **hypocycloids**, and **spirograph trochoids** — classical curves unifying gear teeth, optical caustics, and planetary epicycles.
+Roll a circle of radius $r$ without slipping around the outside or inside of a fixed circle of radius $R$, and trace a pen attached to the rolling circle. This produces **epicycloids**, **hypocycloids**, and **spirograph trochoids**, curves that appear in gear teeth, optical caustics, and planetary epicycles.
 
 ## Epicycloids: Rolling Around the Outside
 
@@ -75,4 +75,4 @@ quadArc := integrate(3 * sin(t) * cos(t), t, 0..pi/2)
 numericIntegrate(sqrt(9 * cos(t)^4 * sin(t)^2 + 9 * sin(t)^4 * cos(t)^2), t, 0..2*pi)
 ```
 
-With $\left(\frac{dx}{dt}\right)^2 + \left(\frac{dy}{dt}\right)^2$ = {{speedSq}}, one quadrant has exact arc length {{quadArc}}, giving total perimeter $4 \cdot \frac{3}{2} = 6$ — matching full-circle numerical quadrature.
+With $\left(\frac{dx}{dt}\right)^2 + \left(\frac{dy}{dt}\right)^2$ = {{speedSq}}, one quadrant has exact arc length {{quadArc}}, giving total perimeter $4 \cdot \frac{3}{2} = 6$, which matches full-circle numerical quadrature.

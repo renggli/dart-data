@@ -37,7 +37,7 @@ $$
 \frac{dy}{dt} = -\lambda (y - g(t))
 $$
 
-For modest $\lambda$, the state lags and low-pass filters $g(t)$; as $\lambda$ becomes large, the system turns **stiff** — fast transients decay in time $1 / \lambda$ while the solution tracks $g(t)$ tightly. Explicit steppers struggle under stiffness, whereas the implicit L-stable `radau5` method stays accurate across orders of magnitude. Switch forcing signals or increase $\lambda$ below:
+For modest $\lambda$, the state lags and low-pass filters $g(t)$; as $\lambda$ becomes large, the system turns **stiff**: fast transients decay in time $1 / \lambda$ while the solution tracks $g(t)$ tightly. Explicit steppers struggle under stiffness, whereas the implicit L-stable `radau5` method stays accurate across orders of magnitude. Switch forcing signals or increase $\lambda$ below:
 
 ```math
 forcing := select([cos(t), sin(3 * t), exp(-t / 2), t / 3], labels: ['cos(t)', 'sin(3t)', 'exp(−t/2)', 't/3'], style: 'segmented', initial: 0, label: 'Forcing g(t)');

@@ -169,7 +169,7 @@ final class RightSidebar {
 
     final intro = createDiv(className: 'nb-guide-intro')
       ..innerHTML = _formatInlineCode(
-        guide?.intro ?? 'Nabla is an interactive, reactive mathematics notebook powered by `package:data`. Everything runs locally in your browser — combine live symbolic computation, probability distributions, interactive plots, and linked Markdown prose in one document.',
+        guide?.intro ?? 'Nabla is a browser-based math notebook built on `package:data`. Everything runs locally: combine live symbolic computation, probability distributions, interactive controls, 2D/3D plots, and Markdown prose in one document.',
       ).toJS;
     _guidePane.append(intro);
 
@@ -482,7 +482,8 @@ final class RightSidebar {
               TextGuideItemDoc(
                 title: 'Inline math & live interpolation',
                 syntax: r'$sin(x)^2 + cos(x)^2 = 1$ · {{r[1]}}',
-                description: 'Render inline MathML and embed live evaluated expressions.',
+                description:
+                    'Render inline math and embed live evaluated expressions.',
                 snippet: r'By Pythagoras, $sin(x)^2 + cos(x)^2 = 1$, and cell 1 is {{r[1]}}.',
               ),
             ],

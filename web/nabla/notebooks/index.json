@@ -54,7 +54,7 @@
     "id": "conformal-maps",
     "category": "Complex Analysis",
     "title": "Conformal Maps & the Joukowsky Airfoil",
-    "description": "Critical points of the Joukowsky map, interactive thickness and camber airfoil sculpting, and Möbius Blaschke disk automorphisms.",
+    "description": "Critical points of the Joukowsky map, interactive airfoil thickness and camber parameters, and Möbius Blaschke disk automorphisms.",
     "file": "notebooks/conformal-maps.md"
   },
   {
@@ -96,7 +96,7 @@
     "id": "matrix-decompositions",
     "category": "Linear Algebra",
     "title": "Matrix Factorizations & Least Squares",
-    "description": "RREF, LU elimination, Cholesky SPD factorization, interactive condition-number explosion, and overdetermined QR, SVD, and Moore-Penrose pseudoinverses.",
+    "description": "RREF, LU elimination, Cholesky SPD factorization, interactive ill-conditioning, and overdetermined QR, SVD, and Moore-Penrose pseudoinverses.",
     "file": "notebooks/matrix-decompositions.md"
   },
   {
@@ -201,7 +201,7 @@
     "id": "plotting-guide",
     "category": "Visualization",
     "title": "Plotting & Visualization Guide",
-    "description": "Hands-on tour of all plotting commands, composable layers, reference lines, distributions, interactive controls, and SVG export.",
+    "description": "Guide to 2D and 3D plotting commands, composable layers, reference lines, distributions, interactive controls, and SVG export.",
     "file": "notebooks/plotting-guide.md"
   }
 ]

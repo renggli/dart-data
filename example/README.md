@@ -8,7 +8,7 @@ Run any example directly from the project root using `dart run`:
 
 ### Quick Tour (`example/example.dart`)
 
-Canonical pub.dev entrypoint demonstrating linear algebra, N-dimensional tensors, DataFrames, numerical integration, probability distributions, and symbolic calculus in one concise script:
+Short script covering linear algebra, N-dimensional tensors, DataFrames, numerical integration, probability distributions, and symbolic calculus:
 
 ```bash
 dart run example/example.dart
@@ -48,7 +48,7 @@ dart run example/magic_square.dart
 
 ### Numerical Algorithms Demo (`example/numeric_demo.dart`)
 
-Demonstrates modern numerical computing algorithms:
+Numerical computing examples:
 
 - **Fast Fourier Transform (FFT)**: 1D complex forward and inverse FFT on time-domain signals.
 - **Numerical Integration**: Adaptive Simpson and Gauss-Kronrod quadrature on `[0, π]`.
@@ -134,7 +134,7 @@ The interactive web showcase and standalone Nabla application located in `web/` 
 dart run build_runner serve web
 ```
 
-- **[Library Overview & Showcase](https://renggli.github.io/dart-data/)**: Subsystem overview and direct launchpad into Nabla and its presentation demos.
-- **[Nabla](https://renggli.github.io/dart-data/nabla/)**: Standalone symbolic math, plotting, and probability notebook with live MathML rendering, 2D/3D/complex plots, matrix algebra, symbolic ODEs, reactive controls, and 29 curated notebooks.
-- **[Probability Distributions Explorer](https://renggli.github.io/dart-data/nabla/?open=notebooks/distributions.md)**: Presentation-mode notebook exploring 30 continuous, discrete, and multivariate probability distributions with live plots, quantile evaluation, sampling, and fitting.
-- **[Symbolic Expression Inspector](https://renggli.github.io/dart-data/nabla/?open=notebooks/expressions.md)**: Presentation-mode notebook for symbolic rewriting, exact calculus, transforms, series, limits, equation solving, multivariable calculus, and bytecode VM inspection.
+- **[Library Overview & Showcase](https://renggli.github.io/dart-data/)**: Overview of the library subsystems with links to Nabla and the demos.
+- **[Nabla](https://renggli.github.io/dart-data/nabla/)**: Browser-based notebook for symbolic math, plotting, and probability with live computation, interactive controls, 2D/3D plots, matrix algebra, ODEs, and 29 example notebooks.
+- **[Probability Distributions Explorer](https://renggli.github.io/dart-data/nabla/?open=notebooks/distributions.md)**: Interactive notebook covering 30 continuous, discrete, and multivariate probability distributions with plots, quantiles, sampling, and fitting.
+- **[Symbolic Expression Inspector](https://renggli.github.io/dart-data/nabla/?open=notebooks/expressions.md)**: Interactive notebook for symbolic rewriting, calculus, transforms, series, limits, equation solving, multivariable calculus, and bytecode inspection.

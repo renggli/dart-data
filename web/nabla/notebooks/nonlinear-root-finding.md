@@ -5,11 +5,11 @@ description: The Dottie fixed point, interactive Kepler orbital equation solver,
 
 # Root Finding & Nonlinear Systems
 
-Most transcendental equations — from fixed-point equations like $\cos(x) = x$ to Kepler's law of planetary motion — cannot be inverted in elementary closed form. Numerical bracketed solvers (`numericSolve`) and multivariate Newton–Raphson (`numericSolveSystem`) converge rapidly to machine precision once geometry narrows down the root.
+Most transcendental equations (like $\cos(x) = x$ or Kepler's equation) have no elementary closed-form solution. Numerical bracketed solvers (`numericSolve`) and multivariate Newton–Raphson (`numericSolveSystem`) converge to machine precision once a bracket or initial guess is close to the root.
 
 ## Fixed Points & the Dottie Number
 
-Where does the cosine curve intersect the diagonal line $y = x$? Plotting $\cos(x)$ alongside $x$ reveals a unique intersection near `x ≈ 0.74` — the **Dottie number**, the global attracting fixed point of repeatedly applying cosine:
+Where does the cosine curve intersect the diagonal line $y = x$? Plotting $\cos(x)$ alongside $x$ reveals a unique intersection near `x ≈ 0.74`: the **Dottie number**, the global attracting fixed point of repeatedly applying cosine.
 
 ```math
 dottie := numericSolve(cos(x) = x, x, range: 0..1)

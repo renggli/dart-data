@@ -82,4 +82,4 @@ The zeros of $P_n(x)$ serve as the optimal abscissas for $n$-point **Gauss–Leg
 solve(legendreP(4, x) = 0, x)
 ```
 
-Because $P_4(x)$ is even, its four nodes sit symmetrically at ±{{numericSolve(legendreP(4, x) = 0, x, range: 0..0.6)}} and ±{{numericSolve(legendreP(4, x) = 0, x, range: 0.6..1)}} — clustering closer to the endpoints ±1 than evenly spaced points, which eliminates Runge's oscillation in high-order polynomial interpolation.
+Because $P_4(x)$ is even, its four nodes sit symmetrically at ±{{numericSolve(legendreP(4, x) = 0, x, range: 0..0.6)}} and ±{{numericSolve(legendreP(4, x) = 0, x, range: 0.6..1)}}. They cluster closer to the endpoints ±1 than evenly spaced points, which eliminates Runge's oscillation in high-order polynomial interpolation.

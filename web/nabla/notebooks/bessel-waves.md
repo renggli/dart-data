@@ -5,7 +5,7 @@ description: Interactive cylindrical order explorer with asymptotic envelopes, i
 
 # Bessel Functions & Circular Waves
 
-When the wave or heat equation is solved in cylindrical or polar coordinates — such as vibrations of a circular drumhead, ripples in a round dish, or electromagnetic waves inside a coaxial waveguide — the radial profile obeys Bessel's differential equation:
+When the wave or heat equation is solved in cylindrical or polar coordinates (for example, vibrations of a circular drumhead, ripples in a round dish, or modes in a coaxial waveguide), the radial profile obeys Bessel's differential equation:
 
 $$
 x^2 \frac{d^2 y}{dx^2} + x \frac{dy}{dx} + (x^2 - \nu^2) y = 0
@@ -71,7 +71,7 @@ z3 := numericSolve(besselJ(0, x) = 0, x, range: 8..9)
 | 1st overtone ($k = 2$) | {{z2}} | {{z2 / z1}} |
 | 2nd overtone ($k = 3$) | {{z3}} | {{z3 / z1}} |
 
-Unlike a guitar string whose overtone ratios are exact integers `2, 3, 4, ...`, a circular drumhead's axisymmetric overtones fall at irrational ratios — explaining why drums sound percussive rather than harmonically pitched.
+Unlike a guitar string whose overtone ratios are exact integers `2, 3, 4, ...`, a circular drumhead's axisymmetric overtones fall at irrational ratios, which is why drums sound percussive rather than harmonically pitched.
 
 ## Radially Symmetric Circular Drumhead in 3D
 

@@ -5,7 +5,7 @@ description: Critical points of the Joukowsky map, interactive thickness and cam
 
 # Conformal Maps & the Joukowsky Airfoil
 
-Any analytic function $w = f(z)$ with nonzero derivative $\frac{df}{dz} \ne 0$ acts locally as a rotation plus uniform scaling, preserving the angle and orientation between intersecting curves. Wherever $\frac{df}{dz} = 0$, conformality breaks down — creating the sharp trailing-edge cusps that make conformal mapping a classic tool of aerodynamics.
+Any analytic function $w = f(z)$ with nonzero derivative $\frac{df}{dz} \ne 0$ acts locally as a rotation plus uniform scaling, preserving the angle and orientation between intersecting curves. Wherever $\frac{df}{dz} = 0$, conformality breaks down, creating sharp cusps such as the trailing edge of an airfoil.
 
 ## The Joukowsky Map & Its Critical Points
 

@@ -23,7 +23,7 @@ abstract final class MarkdownRenderer {
   }) {
     final blocks = MarkdownParser.parseBlocks(source);
     if (blocks.isEmpty) {
-      return '<p class="nb-md-empty">Empty text cell — click to write Markdown or \$math\$.</p>';
+      return '<p class="nb-md-empty">Empty text cell. Click to write Markdown or \$math\$.</p>';
     }
     final slugs = headingSlugCounts ?? <String, int>{};
     return [

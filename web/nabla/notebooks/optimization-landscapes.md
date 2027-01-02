@@ -5,7 +5,7 @@ description: Interactive tilted double-well potentials, symbolic critical points
 
 # Optimization, Critical Points & Convexity
 
-Finding minima of nonlinear objectives blends symbolic calculus — where critical points satisfy $\frac{df}{dx} = 0$ and convexity holds wherever $\frac{d^2 f}{dx^2} > 0$ — with numerical search algorithms (`minimize`) capable of locating optima on non-convex multi-well and curved-valley landscapes.
+Finding minima of nonlinear objectives combines symbolic calculus (critical points satisfy $\frac{df}{dx} = 0$, and convexity holds wherever $\frac{d^2 f}{dx^2} > 0$) with numerical search algorithms (`minimize`) for non-convex multi-well and curved-valley landscapes.
 
 ## Interactive Asymmetric Double-Well Potential
 

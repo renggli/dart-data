@@ -95,4 +95,4 @@ plot(
 )
 ```
 
-Notice the rightward shift compared to the zero-phase Butterworth output — that exact `(9 - 1) / 2 = 4`-sample delay is the linear-phase group delay of a causal 9-tap symmetric FIR kernel.
+Notice the rightward shift compared to the zero-phase Butterworth output. That exact `(9 - 1) / 2 = 4`-sample delay is the linear-phase group delay of a causal 9-tap symmetric FIR kernel.

@@ -5,7 +5,7 @@ description: Harmonic orthogonality, progressive square-wave partial sums and Gi
 
 # Fourier Series & the Gibbs Phenomenon
 
-Joseph Fourier showed that virtually any $2 \pi$-periodic waveform — even one with sharp jump discontinuities — decomposes into an infinite superposition of pure sine and cosine harmonics:
+Joseph Fourier showed that $2 \pi$-periodic waveforms (even ones with jump discontinuities) can be written as an infinite sum of sine and cosine harmonics:
 
 $$
 S_N(x) = \sum_{k=1}^{N} (a_k \cos(k x) + b_k \sin(k x))
@@ -37,7 +37,7 @@ $$
 S_N(x) = \sum_{k=1}^{N} \frac{4}{\pi} \frac{\sin((2 k - 1) x)}{2 k - 1}
 $$
 
-Sweep the number of odd harmonics $N$ below to watch the flat plateaus lock onto ±1 while sharp **Gibbs horns** squeeze toward $x = 0$ and $x$ = ±$\pi$ — yet never shrink below a permanent ≈ `9%` overshoot:
+Sweep the number of odd harmonics $N$ below to see the flat plateaus approach ±1 while the **Gibbs overshoot** narrows toward $x = 0$ and $x$ = ±$\pi$, staying near a permanent ≈ `9%` peak:
 
 ```math
 N := slider(1..15, initial: 5, step: 1, label: 'Odd harmonics N')
