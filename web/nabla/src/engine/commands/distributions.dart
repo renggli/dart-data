@@ -737,7 +737,7 @@ sampleDistributionCurve(
 }) {
   if (dist.family == DistributionFamily.multivariate) {
     throw ArgumentBindingException(
-      '1D curve layer($curve) requires a univariate distribution (got ${dist.displayName})',
+      "1D curve(curve: '$curve') requires a univariate distribution (got ${dist.displayName})",
     );
   }
   if (_hasSymbolicParams(dist)) {

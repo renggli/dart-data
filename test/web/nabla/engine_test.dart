@@ -2423,7 +2423,7 @@ void main() {
           .isA<ErrorValue>();
       check(eval.evaluate("plot(['bad'])").value).isA<ErrorValue>();
       check(eval.evaluate("plot('bad')").value).isA<ErrorValue>();
-      check(eval.evaluate("layer('bad')").value).isA<ErrorValue>();
+      check(eval.evaluate("curve('bad')").value).isA<ErrorValue>();
       check(eval.evaluate('histogram([])').value).isA<ErrorValue>();
     });
 
@@ -2663,8 +2663,13 @@ void main() {
         'mahalanobis(NormalDistribution(0, 1), [0])',
         'mahalanobis(MultivariateNormalDistribution([0, 0], [[1, 0], [0, 1]]), [1, 2, 3])',
         'plot(NormalDistribution(mu, 1))',
-        'plot([layer(NormalDistribution(mu, 1))])',
-        'plot([layer(MultivariateNormalDistribution([0, 0], [[1, 0], [0, 1]]))])',
+        'plot([curve(NormalDistribution(mu, 1))])',
+        'plot([curve(NormalDistribution(mu, 1), x: -3..3)])',
+        'plot([curve(MultivariateNormalDistribution([0, 0], [[1, 0], [0, 1]]))])',
+        'plot(scalarField(MultivariateNormalDistribution([mu, 0], [[1, 0], [0, 1]]), x: -3..3, y: -3..3))',
+        'plot(scalarField(WishartDistribution([[1, 0, 0], [0, 1, 0], [0, 0, 1]], 5), x: -3..3, y: -3..3))',
+        'surface(MultivariateNormalDistribution([mu, 0], [[1, 0], [0, 1]]))',
+        'surface(WishartDistribution([[1, 0, 0], [0, 1, 0], [0, 0, 1]], 5))',
         'plot3D(MultivariateNormalDistribution([mu, 0], [[1, 0], [0, 1]]))',
         'plot3D(MultivariateNormalDistribution([0, 0, 0], [[1, 0, 0], [0, 1, 0], [0, 0, 1]]))',
         'plot3D(DirichletDistribution([1, 2]))',
@@ -2817,6 +2822,32 @@ void main() {
       check(eval.evaluate('ode3D([x, y, z], [x, y, z], x)').value)
           .isA<ErrorValue>();
       check(eval.evaluate('plane(z = 1, [x, y])').value).isA<ErrorValue>();
+
+      // Distribution layers respect layer-local x/y ranges instead of falling
+      // back to unrelated default domains or expanding beyond layer bounds.
+      final partialDist2d =
+          eval
+                  .evaluate(
+                    'plot(scalarField(MultivariateNormalDistribution([0, 0], [[1, 0], [0, 1]]), x: -2..2))',
+                  )
+                  .value
+              as PlotValue;
+      check(partialDist2d.minX).isCloseTo(-2.0, 1e-9);
+      check(partialDist2d.maxX).isCloseTo(2.0, 1e-9);
+      check(partialDist2d.minY).isNotNull().isCloseTo(-3.5, 1e-9);
+      check(partialDist2d.maxY).isNotNull().isCloseTo(3.5, 1e-9);
+
+      final boundedDist3d =
+          eval
+                  .evaluate(
+                    'plot3D(surface(MultivariateNormalDistribution([0, 0], [[1, 0], [0, 1]]), x: -1..1, y: -1..1))',
+                  )
+                  .value
+              as PlotValue;
+      check(boundedDist3d.minX).isCloseTo(-1.0, 1e-9);
+      check(boundedDist3d.maxX).isCloseTo(1.0, 1e-9);
+      check(boundedDist3d.minY).isNotNull().isCloseTo(-1.0, 1e-9);
+      check(boundedDist3d.maxY).isNotNull().isCloseTo(1.0, 1e-9);
 
       // Dimension-mismatch errors and PlotLayerValue text use exact commandName
       final wrongDim2d = eval

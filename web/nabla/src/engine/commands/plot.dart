@@ -170,6 +170,12 @@ final List<Command> plotCommands = [
             'curve() does not support multivariate distribution ${raw.displayName}; use scalarField() or surface() instead',
           );
         }
+        sampleDistributionCurve(
+          raw,
+          curve: curve,
+          explicitRange: xr,
+          samples: 32,
+        );
         return PlotLayerValue(
           CurvePlotLayer(
             distribution: raw,
@@ -678,6 +684,7 @@ final List<Command> plotCommands = [
             'surface() requires a multivariate distribution (got ${raw.displayName}); use curve() in plot()',
           );
         }
+        buildMultivariateDistributionField(raw, xRange: xr, yRange: yr);
         return PlotLayerValue(
           SurfacePlotLayer(
             distribution: raw,
@@ -1348,34 +1355,49 @@ PlotValue _buildScene2DCommand(BoundArgs args) {
     }
     switch (l) {
       case CurvePlotLayer():
-        if (l.minX != null && l.maxX != null) {
-          growX(l.minX!, l.maxX!);
-        } else if (l.distribution != null) {
+        final layerX = (l.minX != null && l.maxX != null)
+            ? (start: l.minX!, end: l.maxX!)
+            : null;
+        if (l.distribution != null) {
           final s = sampleDistributionCurve(
             l.distribution!,
             curve: l.distributionCurve,
-            explicitRange: explicitX,
+            explicitRange: explicitX ?? layerX,
+            samples: 32,
           );
           growX(s.minX, s.maxX);
+        } else if (layerX != null) {
+          growX(layerX.start, layerX.end);
         }
       case ScalarFieldPlotLayer():
-        if (l.minX != null && l.maxX != null) {
-          growX(l.minX!, l.maxX!);
-        } else if (l.distribution != null) {
+        final layerX = (l.minX != null && l.maxX != null)
+            ? (start: l.minX!, end: l.maxX!)
+            : null;
+        final layerY = (l.minY != null && l.maxY != null)
+            ? (start: l.minY!, end: l.maxY!)
+            : null;
+        if (l.distribution != null) {
           final f = buildMultivariateDistributionField(
             l.distribution!,
-            xRange: explicitX,
-            yRange: explicitY,
+            xRange: explicitX ?? layerX,
+            yRange: explicitY ?? layerY,
           );
           growX(f.minX, f.maxX);
           growY(f.minY, f.maxY);
-        } else if (!hasDist && l.xs != null && l.ys != null) {
-          final xb = _finiteBounds(l.xs!);
-          final yb = _finiteBounds(l.ys!);
-          if (xb.hasFinite) growX(xb.min, xb.max);
-          if (yb.hasFinite) growY(yb.min, yb.max);
+        } else {
+          if (layerX != null) {
+            growX(layerX.start, layerX.end);
+          } else if (!hasDist && l.xs != null) {
+            final xb = _finiteBounds(l.xs!);
+            if (xb.hasFinite) growX(xb.min, xb.max);
+          }
+          if (layerY != null) {
+            growY(layerY.start, layerY.end);
+          } else if (!hasDist && l.ys != null) {
+            final yb = _finiteBounds(l.ys!);
+            if (yb.hasFinite) growY(yb.min, yb.max);
+          }
         }
-        if (l.minY != null && l.maxY != null) growY(l.minY!, l.maxY!);
       case VectorFieldPlotLayer():
         if (l.minX != null && l.maxX != null) growX(l.minX!, l.maxX!);
         if (l.minY != null && l.maxY != null) growY(l.minY!, l.maxY!);
@@ -1640,16 +1662,23 @@ PlotValue _buildScene3DCommand(BoundArgs args) {
 
   for (final l in layers) {
     if (l is SurfacePlotLayer) {
-      if (l.minX != null && l.maxX != null) growX(l.minX!, l.maxX!);
-      if (l.minY != null && l.maxY != null) growY(l.minY!, l.maxY!);
+      final layerX = (l.minX != null && l.maxX != null)
+          ? (start: l.minX!, end: l.maxX!)
+          : null;
+      final layerY = (l.minY != null && l.maxY != null)
+          ? (start: l.minY!, end: l.maxY!)
+          : null;
       if (l.distribution != null) {
         final f = buildMultivariateDistributionField(
           l.distribution!,
-          xRange: explicitX,
-          yRange: explicitY,
+          xRange: explicitX ?? layerX,
+          yRange: explicitY ?? layerY,
         );
         growX(f.minX, f.maxX);
         growY(f.minY, f.maxY);
+      } else {
+        if (layerX != null) growX(layerX.start, layerX.end);
+        if (layerY != null) growY(layerY.start, layerY.end);
       }
     } else if (l is VectorFieldPlotLayer) {
       if (l.minX != null && l.maxX != null) growX(l.minX!, l.maxX!);
@@ -1981,6 +2010,7 @@ PlotLayerValue _buildScalarFieldLayer(BoundArgs args) {
         'scalarField() requires a multivariate distribution (got ${raw.displayName}); use curve() instead',
       );
     }
+    buildMultivariateDistributionField(raw, xRange: xr, yRange: yr);
     return PlotLayerValue(
       ScalarFieldPlotLayer(
         distribution: raw,
