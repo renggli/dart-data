@@ -202,14 +202,14 @@ if(
   if(
     plotView == 'surface',
     plot3D(d, grid: 28, title: '3D Joint Density Surface', height: 410),
-    heatmap(d, grid: 28, title: '2D Density Heatmap / Simplex Projection', height: 410)
+    plot(scalarField(d, grid: 28), title: '2D Density Heatmap / Simplex Projection', height: 410)
   ),
   match(
     plotView,
     'hazard', plot(
       [
-        layer(d, curve: 'hazard', label: 'Hazard h(x)', color: '#ec4899'),
-        verticalLine(try(mean(d), '—'), label: 'Mean', color: '#ef4444')
+        curve(d, curve: 'hazard', label: 'Hazard h(x)', color: '#ec4899'),
+        vertical(try(mean(d), '—'), label: 'Mean', color: '#ef4444')
       ],
       title: 'Hazard Rate h(x) = f(x) / S(x)',
       yLabel: 'Hazard Rate',
@@ -217,8 +217,8 @@ if(
     ),
     'logPdf', plot(
       [
-        layer(d, curve: 'logPdf', label: if(isDiscrete, 'Log-PMF', 'Log-Density'), color: '#64748b'),
-        verticalLine(try(mean(d), '—'), label: 'Mean', color: '#ef4444')
+        curve(d, curve: 'logPdf', label: if(isDiscrete, 'Log-PMF', 'Log-Density'), color: '#64748b'),
+        vertical(try(mean(d), '—'), label: 'Mean', color: '#ef4444')
       ],
       title: if(isDiscrete, 'Log-Probability Mass ln(P(X = k))', 'Log-Density ln(f(x))'),
       yLabel: if(isDiscrete, 'ln P(X = k)', 'ln f(x)'),
@@ -226,10 +226,10 @@ if(
     ),
     plot(
       [
-        layer(d, label: if(isDiscrete or fam == 'DegenerateDistribution', 'PMF', 'PDF'), fill: true, color: '#3b82f6'),
-        layer(d, curve: 'cdf', label: 'CDF', axis: 'right', dashed: true, color: '#10b981'),
-        layer(d, curve: 'survival', label: 'Survival', axis: 'right', dashed: true, visible: false, color: '#f59e0b'),
-        verticalLine(try(mean(d), '—'), label: 'Mean', color: '#ef4444')
+        curve(d, label: if(isDiscrete or fam == 'DegenerateDistribution', 'PMF', 'PDF'), fill: true, color: '#3b82f6'),
+        curve(d, curve: 'cdf', label: 'CDF', axis: 'right', dashed: true, color: '#10b981'),
+        curve(d, curve: 'survival', label: 'Survival', axis: 'right', dashed: true, visible: false, color: '#f59e0b'),
+        vertical(try(mean(d), '—'), label: 'Mean', color: '#ef4444')
       ],
       title: 'Distribution Profile (Click Legend to Toggle Layers)',
       yLabel: if(isDiscrete or fam == 'DegenerateDistribution', 'Probability Mass', 'Density'),
@@ -341,17 +341,17 @@ if(
   isMulti,
   match(
     fam,
-    'DirichletDistribution', scatter(draws, xLabel: 'x₁', yLabel: 'x₂', title: 'Observed 2-Simplex Sample Draws (x₁, x₂)', height: 390),
-    'MultinomialDistribution', heatmap(draws, x: 0..max(2, round(p1)), y: 0..max(2, round(p1)), xLabel: 'k₁', yLabel: 'k₂', title: 'Observed 3-Category Sample Frequencies (k₁, k₂)', height: 390),
-    'WishartDistribution', scatter(draws, xLabel: 'W₁₁', yLabel: 'W₂₂', title: 'Observed Diagonal Sample Draws (W₁₁, W₂₂)', height: 390),
-    scatter(draws, xLabel: 'x₁', yLabel: 'x₂', title: 'Observed 2D Sample Draws (x₁, x₂)', height: 390)
+    'DirichletDistribution', plot(scatter(draws), xLabel: 'x₁', yLabel: 'x₂', title: 'Observed 2-Simplex Sample Draws (x₁, x₂)', height: 390),
+    'MultinomialDistribution', plot(scalarField(draws), x: 0..max(2, round(p1)), y: 0..max(2, round(p1)), xLabel: 'k₁', yLabel: 'k₂', title: 'Observed 3-Category Sample Frequencies (k₁, k₂)', height: 390),
+    'WishartDistribution', plot(scatter(draws), xLabel: 'W₁₁', yLabel: 'W₂₂', title: 'Observed Diagonal Sample Draws (W₁₁, W₂₂)', height: 390),
+    plot(scatter(draws), xLabel: 'x₁', yLabel: 'x₂', title: 'Observed 2D Sample Draws (x₁, x₂)', height: 390)
   ),
   try(
     plot(
       [
-        layer(draws, mode: 'histogram', density: true, bins: 24, label: 'Observed Sample', color: '#94a3b8'),
-        layer(fitted, label: 'Fitted', fill: true, color: '#3b82f6'),
-        layer(d, label: 'True Generator', dashed: true, color: '#10b981')
+        histogram(draws, density: true, bins: 24, label: 'Observed Sample', color: '#94a3b8'),
+        curve(fitted, label: 'Fitted', fill: true, color: '#3b82f6'),
+        curve(d, label: 'True Generator', dashed: true, color: '#10b981')
       ],
       title: 'Observed Sample vs Fit',
       yLabel: if(isDiscrete or fam == 'DegenerateDistribution', 'Probability Mass', 'Density'),
@@ -359,8 +359,8 @@ if(
     ),
     plot(
       [
-        layer(draws, mode: 'histogram', density: true, bins: 24, label: 'Observed Sample', color: '#94a3b8'),
-        layer(d, label: 'True Generator', dashed: true, color: '#10b981')
+        histogram(draws, density: true, bins: 24, label: 'Observed Sample', color: '#94a3b8'),
+        curve(d, label: 'True Generator', dashed: true, color: '#10b981')
       ],
       title: 'Observed Sample vs True Distribution (Fitting Unavailable)',
       yLabel: if(isDiscrete or fam == 'DegenerateDistribution', 'Probability Mass', 'Density'),
@@ -377,7 +377,7 @@ if(
     if(
       plotView == 'surface',
       plot3D(fitted, grid: 28, title: 'Fitted 3D Joint Density Surface', height: 390),
-      heatmap(fitted, grid: 28, title: 'Fitted 2D Density Heatmap / Simplex Projection', height: 390)
+      plot(scalarField(fitted, grid: 28), title: 'Fitted 2D Density Heatmap / Simplex Projection', height: 390)
     ),
     'Fitted distribution could not be plotted for this sample.'
   ),

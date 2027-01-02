@@ -24,10 +24,10 @@ nu := slider(1..6, initial: 1, step: 1, label: 'Bessel order ν')
 ```math
 plot(
   [
-    layer(besselJ(0, x), label: 'J₀(x)', color: '#3b82f6'),
-    layer(besselJ(nu, x), label: 'Jν(x)', color: '#ef4444'),
-    layer(sqrt(2 / (pi * x)), label: '+√(2/πx)', dashed: true, color: '#94a3b8'),
-    layer(-sqrt(2 / (pi * x)), label: '−√(2/πx)', dashed: true, color: '#94a3b8')
+    curve(besselJ(0, x), label: 'J₀(x)', color: '#3b82f6'),
+    curve(besselJ(nu, x), label: 'Jν(x)', color: '#ef4444'),
+    curve(sqrt(2 / (pi * x)), label: '+√(2/πx)', dashed: true, color: '#94a3b8'),
+    curve(-sqrt(2 / (pi * x)), label: '−√(2/πx)', dashed: true, color: '#94a3b8')
   ],
   x,
   x: 0.25..18,
@@ -46,9 +46,9 @@ Plot $besselJ(0, x)$, $besselJ(1, x)$, and $besselJ(2, x)$ together to observe h
 ```math
 plot(
   [
-    layer(besselJ(0, x), label: 'J₀(x)', color: '#3b82f6'),
-    layer(besselJ(1, x), label: 'J₁(x)', color: '#10b981'),
-    layer(besselJ(2, x), label: 'J₂(x)', color: '#f59e0b')
+    curve(besselJ(0, x), label: 'J₀(x)', color: '#3b82f6'),
+    curve(besselJ(1, x), label: 'J₁(x)', color: '#10b981'),
+    curve(besselJ(2, x), label: 'J₂(x)', color: '#f59e0b')
   ],
   x,
   x: 0..16,
@@ -88,5 +88,5 @@ plot3D(besselJ(0, kMode * sqrt(x^2 + y^2)), x, y, x: -1..1, y: -1..1, title: 'Ax
 ```
 
 ```math
-heatmap(besselJ(0, kMode * sqrt(x^2 + y^2)), x, y, x: -1..1, y: -1..1, title: 'Concentric Nodal Rings of J₀(k·r)', height: 460)
+plot(scalarField(besselJ(0, kMode * sqrt(x^2 + y^2)), [x, y]), x: -1..1, y: -1..1, title: 'Concentric Nodal Rings of J₀(k·r)', height: 460)
 ```

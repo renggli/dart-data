@@ -104,47 +104,74 @@ void main() {
       tableView.dispose();
     });
 
-    test('renders PlotView for function2d, scatter2d, and histogram2d', () {
+    test('renders PlotView for curve, scatter, and histogram layers', () {
       final plots = [
         PlotValue(
-          expressions: [Expr.parse('sin(x)')],
+          is3d: false,
+          layers: [CurvePlotLayer(expr: Expr.parse('sin(x)'), label: 'sin(x)')],
           variable: 'x',
           minX: -3.14,
           maxX: 3.14,
           showGrid: false,
         ),
         const PlotValue(
-          expressions: [],
+          is3d: false,
+          layers: [
+            ScatterPlotLayer(is3d: false, xs: [1, 2, 3], ys: [2, 4, 6]),
+          ],
           variable: 'x',
           minX: 1,
           maxX: 3,
           minY: 2,
           maxY: 6,
-          plotKind: PlotKind.scatter2d,
-          xs: [1, 2, 3],
-          ys: [2, 4, 6],
         ),
         const PlotValue(
-          expressions: [],
+          is3d: false,
+          layers: [
+            HistogramPlotLayer(is3d: false, xs: [1, 2, 2, 3, 4, 5], bins: 4),
+          ],
           variable: 'x',
           minX: 1,
           maxX: 5,
-          plotKind: PlotKind.histogram2d,
-          xs: [1, 2, 2, 3, 4, 5],
-          bins: 4,
         ),
         const PlotValue(
-          expressions: [],
+          is3d: false,
+          layers: [
+            ScatterPlotLayer(
+              is3d: false,
+              xs: [1, 10, 100],
+              ys: [1, 100, 10000],
+            ),
+          ],
           variable: 'x',
           minX: 1,
           maxX: 100,
           minY: 1,
           maxY: 10000,
-          plotKind: PlotKind.scatter2d,
-          xs: [1, 10, 100],
-          ys: [1, 100, 10000],
           logX: true,
           logY: true,
+        ),
+        const PlotValue(
+          is3d: true,
+          layers: [
+            SpherePlotLayer(cx: 0, cy: 0, cz: 0, radius: 1.0),
+            ScatterPlotLayer(
+              is3d: true,
+              xs: [0, 1],
+              ys: [0, 1],
+              zs: [0, 1],
+              colorValues: [0, 1],
+              colormap: 'plasma',
+              sizes: [4, 7],
+            ),
+          ],
+          variable: 'x',
+          minX: -2,
+          maxX: 2,
+          minY: -2,
+          maxY: 2,
+          minZ: -2,
+          maxZ: 2,
         ),
       ];
 
@@ -1998,8 +2025,9 @@ secretVar := 42
       'PlotView updates dynamic title in-place without rebuilding widget',
       () {
         final p1 = PlotValue(
-          expressions: [Expr.parse('sin(x)')],
+          is3d: false,
           variable: 'x',
+          layers: [CurvePlotLayer(expr: Expr.parse('sin(x)'), variable: 'x')],
           minX: -3.0,
           maxX: 3.0,
           title: 'Initial Title',
@@ -2009,8 +2037,9 @@ secretVar := 42
         try {
           final canvasBefore = pv.root.querySelector('canvas');
           final p2 = PlotValue(
-            expressions: [Expr.parse('cos(x)')],
+            is3d: false,
             variable: 'x',
+            layers: [CurvePlotLayer(expr: Expr.parse('cos(x)'), variable: 'x')],
             minX: -3.0,
             maxX: 3.0,
             title: 'Updated Title',
@@ -2022,8 +2051,9 @@ secretVar := 42
 
           // Removing title deletes the header without rebuilding
           final p3 = PlotValue(
-            expressions: [Expr.parse('cos(x)')],
+            is3d: false,
             variable: 'x',
+            layers: [CurvePlotLayer(expr: Expr.parse('cos(x)'), variable: 'x')],
             minX: -3.0,
             maxX: 3.0,
           );
@@ -2432,8 +2462,9 @@ secretVar := 42
 
     test('MathCellView resizes PlotView when hideOutput toggles off or cell gains focus', () {
       final plotVal = PlotValue(
-        expressions: [Expr.parse('sin(x)')],
+        is3d: false,
         variable: 'x',
+        layers: [CurvePlotLayer(expr: Expr.parse('sin(x)'), variable: 'x')],
         minX: -3.0,
         maxX: 3.0,
       );

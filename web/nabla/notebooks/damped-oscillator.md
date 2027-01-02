@@ -29,9 +29,9 @@ f(t) := exp(-gamma * t) * sin(omega * t)
 ```math
 plot(
   [
-    layer(f(t), label: 'Displacement x(t)', color: '#3b82f6'),
-    layer(exp(-gamma * t), label: '+e⁻ᵞᵗ envelope', dashed: true, color: '#94a3b8'),
-    layer(-exp(-gamma * t), label: '−e⁻ᵞᵗ envelope', dashed: true, color: '#94a3b8')
+    curve(f(t), label: 'Displacement x(t)', color: '#3b82f6'),
+    curve(exp(-gamma * t), label: '+e⁻ᵞᵗ envelope', dashed: true, color: '#94a3b8'),
+    curve(-exp(-gamma * t), label: '−e⁻ᵞᵗ envelope', dashed: true, color: '#94a3b8')
   ],
   t,
   x: 0..12,
@@ -73,7 +73,7 @@ plot(exp(-2 * gamma * t), t, x: 0..10, yScale: 'log', yLabel: 'Energy Envelope',
 Plotting position against velocity `(f(t), v(t))` traces an inward phase-space spiral converging onto the stable equilibrium at the origin `(0, 0)`:
 
 ```math
-plotParametric(f(t), v(t), t, range: 0..12, title: 'Phase-Space Trajectory (x(t), v(t))', height: 480)
+plot(parametric([f(t), v(t)], t, range: 0..12), title: 'Phase-Space Trajectory (x(t), v(t))', height: 480)
 ```
 
 For large deflections, a physical pendulum replaces the linear restoring force $-x$ with $-\sin(x)$. Sweep friction $c$ below to see how the damped pendulum's phase portrait transitions from undamped closed orbits ($c = 0$) into spiral attractors separated by unstable upright saddles at ±$\pi$:
@@ -83,7 +83,7 @@ c := slider(0..1.5, initial: 0.3, step: 0.05, label: 'Pendulum friction c')
 ```
 
 ```math
-plotVectorField(y, -sin(x) - c * y, x, y, x: -5..5, y: -3..3, title: 'Damped Pendulum Phase Portrait (θ, dθ/dt)', height: 450)
+plot(vectorField([y, -sin(x) - c * y], [x, y]), x: -5..5, y: -3..3, title: 'Damped Pendulum Phase Portrait (θ, dθ/dt)', height: 450)
 ```
 
 ## Frequency-Domain Transfer Function & s-Plane Poles
@@ -100,7 +100,7 @@ H := laplaceTransform(exp(-gammaS * t) * sin(omegaS * t), t, s)
 ```
 
 ```math
-plotComplex(H, s, real: -3..1, imaginary: -6..6, title: 's-Plane Transfer Function H(s) Poles', height: 560)
+plot(complex(H, s), x: -3..1, y: -6..6, title: 's-Plane Transfer Function H(s) Poles', height: 560)
 ```
 
 Both poles of $H(s)$ stay strictly in the left half-plane whenever damping is positive.

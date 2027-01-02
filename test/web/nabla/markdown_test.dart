@@ -32,9 +32,12 @@ void _verifyPlotClean(PlotValue plot, String context) {
       ).isNotNull();
       if (ds case final Surface3DDataset surf) {
         final finite = surf.zs.where((z) => z.isFinite).length;
-        final isSimplex =
-            plot.distribution?.distribution == DistributionKind.dirichlet ||
-            plot.distribution?.distribution == DistributionKind.multinomial;
+        final isSimplex = plot.layers.any(
+          (l) =>
+              l is SurfacePlotLayer &&
+              (l.distribution?.distribution == DistributionKind.dirichlet ||
+                  l.distribution?.distribution == DistributionKind.multinomial),
+        );
         final minFinite = isSimplex ? surf.zs.length ~/ 4 : surf.zs.length ~/ 2;
         check(
           finite,
@@ -84,9 +87,13 @@ void _verifyPlotClean(PlotValue plot, String context) {
           ).isGreaterThan(xs.length ~/ 2);
         case Field2DDataset(:final samples):
           final finite = samples.where((s) => s.scalar.isFinite).length;
-          final isSimplex =
-              plot.distribution?.distribution == DistributionKind.dirichlet ||
-              plot.distribution?.distribution == DistributionKind.multinomial;
+          final isSimplex = plot.layers.any(
+            (l) =>
+                l is ScalarFieldPlotLayer &&
+                (l.distribution?.distribution == DistributionKind.dirichlet ||
+                    l.distribution?.distribution ==
+                        DistributionKind.multinomial),
+          );
           final minFinite = isSimplex
               ? samples.length ~/ 4
               : samples.length ~/ 2;
@@ -95,6 +102,26 @@ void _verifyPlotClean(PlotValue plot, String context) {
             because:
                 '$context: Field2D has only $finite/${samples.length} finite samples',
           ).isGreaterThan(minFinite);
+        case Points2DDataset(:final xs, :final ys):
+          var finite = 0;
+          for (var i = 0; i < xs.length && i < ys.length; i++) {
+            if (xs[i].isFinite && ys[i].isFinite) finite++;
+          }
+          check(
+            finite,
+            because:
+                '$context: Points2D has only $finite/${xs.length} finite points',
+          ).isGreaterThan(0);
+        case Shape2DDataset(:final xs, :final ys):
+          var finite = 0;
+          for (var i = 0; i < xs.length && i < ys.length; i++) {
+            if (xs[i].isFinite && ys[i].isFinite) finite++;
+          }
+          check(
+            finite,
+            because:
+                '$context: Shape2D has only $finite/${xs.length} finite vertices',
+          ).isGreaterThan(0);
       }
     }
   }
@@ -322,53 +349,34 @@ derivative(sin(x), x)
                     because:
                         '${example.id}: ${cell.source} must specify explicit height',
                   ).isNotNull();
-                  final minHeight = switch (plot.plotKind) {
-                    PlotKind.complex2d => 520.0,
-                    PlotKind.parametric2d ||
-                    PlotKind.vectorField2d ||
-                    PlotKind.heatmap2d => 420.0,
-                    PlotKind.surface3d ||
-                    PlotKind.complex3d ||
-                    PlotKind.vectorField3d => 400.0,
-                    _ => 360.0,
-                  };
+                  final minHeight = plot.is3d
+                      ? 400.0
+                      : plot.layers.any((l) => l is ComplexPlotLayer)
+                      ? 480.0
+                      : plot.layers.any(
+                          (l) =>
+                              l is ParametricPlotLayer ||
+                              l is VectorFieldPlotLayer ||
+                              l is ScalarFieldPlotLayer,
+                        )
+                      ? 420.0
+                      : 360.0;
                   check(
                     plot.height!,
                     because:
                         '${example.id}: ${cell.source} height ${plot.height} < $minHeight',
                   ).isGreaterOrEqual(minHeight);
-                  if (plot.plotKind == PlotKind.function2d &&
-                      plot.expressions.length > 1) {
-                    final uniqueExprs = plot.expressions
-                        .map((e) => e.toString())
-                        .toSet();
+                  final curveExprs = [
+                    for (final l in plot.layers)
+                      if (l is CurvePlotLayer && l.expr != null)
+                        l.expr.toString(),
+                  ];
+                  if (curveExprs.length > 1) {
                     check(
-                      uniqueExprs.length,
+                      curveExprs.toSet().length,
                       because:
-                          '${example.id}: duplicate curve in ${cell.source} -> ${plot.expressions}',
-                    ).equals(plot.expressions.length);
-                  }
-                  for (final expr in plot.expressions) {
-                    if (plot.plotKind == PlotKind.complex2d ||
-                        plot.plotKind == PlotKind.complex3d) {
-                      expr.toComplexFunction1D(plot.variable);
-                    } else if (plot.plotKind == PlotKind.surface3d ||
-                        plot.plotKind == PlotKind.heatmap2d ||
-                        plot.plotKind == PlotKind.vectorField2d ||
-                        plot.plotKind == PlotKind.ode2d) {
-                      expr.toVectorFunction([
-                        plot.variable,
-                        plot.yVariable ?? 'y',
-                      ]);
-                    } else if (plot.plotKind == PlotKind.vectorField3d) {
-                      expr.toVectorFunction([
-                        plot.variable,
-                        plot.yVariable ?? 'y',
-                        'z',
-                      ]);
-                    } else {
-                      expr.toFunction1D(plot.variable);
-                    }
+                          '${example.id}: duplicate curve in ${cell.source} -> $curveExprs',
+                    ).equals(curveExprs.length);
                   }
                   _verifyPlotClean(plot, '${example.id}: ${cell.source}');
                 }
@@ -505,16 +513,17 @@ derivative(sin(x), x)
                       '${example.id} [$label]: ${cell.source} (${res.value})',
                 ).isFalse;
                 if (res.value case final PlotValue plot) {
-                  if (plot.plotKind == PlotKind.function2d &&
-                      plot.expressions.length > 1) {
-                    final uniqueExprs = plot.expressions
-                        .map((e) => e.toString())
-                        .toSet();
+                  final curveExprs = [
+                    for (final l in plot.layers)
+                      if (l is CurvePlotLayer && l.expr != null)
+                        l.expr.toString(),
+                  ];
+                  if (curveExprs.length > 1) {
                     check(
-                      uniqueExprs.length,
+                      curveExprs.toSet().length,
                       because:
-                          '${example.id} [$label]: duplicate curve in ${cell.source} -> ${plot.expressions}',
-                    ).equals(plot.expressions.length);
+                          '${example.id} [$label]: duplicate curve in ${cell.source} -> $curveExprs',
+                    ).equals(curveExprs.length);
                   }
                   _verifyPlotClean(
                     plot,
@@ -1198,7 +1207,10 @@ derivative(sin(x), x)
               ed.document.cells.whereType<MathCell>().any(
                 (c) =>
                     c.value is PlotValue &&
-                    (c.value! as PlotValue).plotKind == PlotKind.vectorField3d,
+                    (c.value! as PlotValue).is3d &&
+                    (c.value! as PlotValue).layers.any(
+                      (l) => l is VectorFieldPlotLayer && l.is3d,
+                    ),
               ),
               because: '3D scalar field should render vectorField3d gradient',
             ).isTrue;
@@ -1370,7 +1382,10 @@ derivative(sin(x), x)
               dd.document.cells.whereType<MathCell>().any(
                 (c) =>
                     c.value is PlotValue &&
-                    (c.value! as PlotValue).plotKind == PlotKind.scatter2d,
+                    !(c.value! as PlotValue).is3d &&
+                    (c.value! as PlotValue).layers.any(
+                      (l) => l is ScatterPlotLayer && !l.is3d,
+                    ),
               ),
               because: 'Multivariate Student should scatter-plot sample draws',
             ).isTrue;

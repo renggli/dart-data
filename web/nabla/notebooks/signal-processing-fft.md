@@ -35,7 +35,7 @@ noisy := [1.5, 0.5, 1.5, 0.5, 1.5, 0.5, 1.5, 0.5, -0.5, -1.5, -0.5, -1.5, -0.5, 
 ```
 
 ```math
-scatter(idx, noisy, title: 'Raw 16-Sample Signal with Nyquist Ripple', height: 360)
+plot(scatter(idx, noisy), title: 'Raw 16-Sample Signal with Nyquist Ripple', height: 360)
 ```
 
 ```math
@@ -59,8 +59,8 @@ cleanBw := filterSignal(bw, noisy, zeroPhase: true)
 ```math
 plot(
   [
-    scatter(idx, noisy, title: 'Raw signal'),
-    scatter(idx, cleanBw, title: 'Butterworth (zero-phase)')
+    scatter(idx, noisy, label: 'Raw signal'),
+    scatter(idx, cleanBw, label: 'Butterworth (zero-phase)')
   ],
   x: 0..15,
   title: 'Zero-Phase Butterworth Low-Pass Filtering',
@@ -86,8 +86,8 @@ cleanFir := filterSignal(h, noisy)
 ```math
 plot(
   [
-    scatter(idx, noisy, title: 'Raw signal'),
-    scatter(idx, cleanFir, title: '9-tap FIR')
+    scatter(idx, noisy, label: 'Raw signal'),
+    scatter(idx, cleanFir, label: '9-tap FIR')
   ],
   x: 0..15,
   title: 'Causal 9-Tap Windowed-Sinc FIR Filtering',

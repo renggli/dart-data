@@ -22,7 +22,7 @@ mu := slider(0.1..1.5, initial: 0.4, step: 0.05, label: 'Decay rate μ')
 ```
 
 ```math
-plotOde(-mu * y + cos(t), y, t, initialValue: 1, range: 0..14, title: 'Harmonically Forced First-Order Response', height: 380)
+plot(ode(-mu * y + cos(t), y, t, initialValue: 1, range: 0..14), title: 'Harmonically Forced First-Order Response', height: 380)
 ```
 
 ```math
@@ -45,7 +45,7 @@ stiffness := input(5, label: 'Stiffness λ')
 ```
 
 ```math
-plotOde(-stiffness * (y - forcing), y, t, initialValue: 0, range: 0..6, method: 'radau5', title: 'Stiff Relaxation Response (Implicit Radau5)', height: 380)
+plot(ode(-stiffness * (y - forcing), y, t, initialValue: 0, range: 0..6, method: 'radau5'), title: 'Stiff Relaxation Response (Implicit Radau5)', height: 380)
 ```
 
 ## Exact Non-Constant & Nonlinear Families

@@ -22,8 +22,8 @@ Wave $f(x)$ = {{a * sin(w * x + b)}}, instantaneous slope $\frac{df}{dx}$ = {{de
 ```math
 plot(
   [
-    layer(a * sin(w * x + b), label: 'a·sin(ωx + b)', color: '#3b82f6'),
-    layer(a * cos(w * x + b), label: 'a·cos(ωx + b)', dashed: true, color: '#10b981')
+    curve(a * sin(w * x + b), label: 'a·sin(ωx + b)', color: '#3b82f6'),
+    curve(a * cos(w * x + b), label: 'a·cos(ωx + b)', dashed: true, color: '#10b981')
   ],
   x,
   x: -pi..pi,
@@ -51,9 +51,9 @@ f2 := slider(6..14, initial: 11, step: 0.5, label: 'Frequency f₂')
 ```math
 plot(
   [
-    layer(sin(f1 * x) + sin(f2 * x), label: 'Beat wave', color: '#3b82f6'),
-    layer(2 * cos((f2 - f1) * x / 2), label: '+Envelope', dashed: true, color: '#94a3b8'),
-    layer(-2 * cos((f2 - f1) * x / 2), label: '−Envelope', dashed: true, color: '#94a3b8')
+    curve(sin(f1 * x) + sin(f2 * x), label: 'Beat wave', color: '#3b82f6'),
+    curve(2 * cos((f2 - f1) * x / 2), label: '+Envelope', dashed: true, color: '#94a3b8'),
+    curve(-2 * cos((f2 - f1) * x / 2), label: '−Envelope', dashed: true, color: '#94a3b8')
   ],
   x,
   x: 0..4*pi,
@@ -73,7 +73,7 @@ phi := slider(0..pi, initial: 0.785, step: 0.05, label: 'Phase shift φ')
 ```
 
 ```math
-plotParametric(rx * cos(t), cos(t + phi), t, range: 0..2*pi, title: 'Lissajous Phase Ellipse', height: 460)
+plot(parametric([rx * cos(t), cos(t + phi)], t, range: 0..2*pi), title: 'Lissajous Phase Ellipse', height: 460)
 ```
 
 ## Rational-Ratio Lissajous Knots
@@ -87,7 +87,7 @@ delta := slider(0..pi/2, initial: 0.5, step: 0.05, label: 'Phase offset δ')
 ```
 
 ```math
-plotParametric(sin(p * t + delta), sin(q * t), t, range: 0..2*pi, title: 'Harmonic Lissajous Knot (p : q)', height: 500)
+plot(parametric([sin(p * t + delta), sin(q * t)], t, range: 0..2*pi), title: 'Harmonic Lissajous Knot (p : q)', height: 500)
 ```
 
 Setting $\delta = 0$ folds ratios with common factors (like `3 : 6` or `2 : 4`) back on themselves into open arcs, while shifting $\delta$ inflates them into full braided loops.

@@ -273,22 +273,26 @@ class GraphWidget {
         _scene2d?.datasets ??
         _scene3d?.datasets ??
         const <GraphDataset>[];
-    var hasCurveReadout = false;
-    var hasSurfaceReadout = false;
+    var onlyCurves2d = true;
+    var hasAny2d = false;
+    var onlySurfaces3d = true;
+    var hasAny3d = false;
 
     for (final ds in datasets) {
       final entry = _probeRows[ds.id];
       if (entry == null) continue;
       final isVisible = _visibility[ds.id] ?? ds.visible;
+      if (isVisible && ds is Dataset2D) {
+        hasAny2d = true;
+        if (ds is! Function2DDataset) onlyCurves2d = false;
+      } else if (isVisible && ds is Dataset3D) {
+        hasAny3d = true;
+        if (ds is! Surface3DDataset) onlySurfaces3d = false;
+      }
       final readout = isVisible ? ds.readout(probe) : null;
       if (readout == null || readout.valueText == null) {
         entry.row.style.display = 'none';
       } else {
-        if (ds is Function2DDataset || ds is Parametric2DDataset) {
-          hasCurveReadout = true;
-        } else if (ds is Surface3DDataset) {
-          hasSurfaceReadout = true;
-        }
         entry.row.style.display = 'flex';
         entry.value.textContent = readout.detailText != null
             ? '${readout.valueText} (${readout.detailText})'
@@ -300,11 +304,11 @@ class GraphWidget {
     if (coordEl != null) {
       coordEl.textContent = switch (probe) {
         Probe2D() =>
-          hasCurveReadout
+          hasAny2d && onlyCurves2d
               ? 'x = ${formatGraphNumber(probe.x)}'
               : '(${formatGraphNumber(probe.x)}, ${formatGraphNumber(probe.y)})',
         Probe3D() =>
-          hasSurfaceReadout
+          hasAny3d && onlySurfaces3d
               ? '(${formatGraphNumber(probe.x)}, ${formatGraphNumber(probe.y)})'
               : '(${formatGraphNumber(probe.x)}, ${formatGraphNumber(probe.y)}, ${formatGraphNumber(probe.z)})',
       };

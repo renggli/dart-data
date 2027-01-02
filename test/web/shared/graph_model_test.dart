@@ -317,20 +317,71 @@ void main() {
           ).length,
         ).isLessOrEqual(4);
 
-        const scatter = Function2DDataset(
+        const scatter = Points2DDataset(
           id: 'sc',
           label: 'sc',
           xs: [0.0, 2.0],
           ys: [1.0, 5.0],
           color: '#000',
-          mode: CurveRenderMode.scatter,
-          fill: AreaFill(color: '#000'),
-          markers: [PointMarker(x: 1.0, y: 2.0)],
-          references: [ReferenceLine(value: 1.0, isVertical: true)],
+          radii: [3.0, 6.0],
+          shape: PointShape.diamond,
+          labels: ['A', 'B'],
         );
         check(scatter.swatch).isA<MarkerSwatch>();
-        check(scatter.readout(const Probe2D(x: 1.9, y: 0.0))?.valueText)
-            .equals('5.0000');
+        check(scatter.readout(const Probe2D(x: 1.9, y: 5.0))?.valueText)
+            .equals('(2.0000, 5.0000)');
+        check(scatter.readout(const Probe2D(x: 1.9, y: 5.0))?.detailText)
+            .equals('B');
+
+        const colorMapped = Points2DDataset(
+          id: 'cm',
+          label: 'cm',
+          xs: [0.0, 1.0],
+          ys: [0.0, 1.0],
+          color: '#000',
+          colormap: Colormap.plasma,
+          colorValues: [10.0, 20.0],
+        );
+        check(colorMapped.swatch).isA<GradientSwatch>();
+        check(colorMapped.colorAt(0)).equals(Colormap.plasma.sampleCss(0.0));
+        check(colorMapped.colorAt(1)).equals(Colormap.plasma.sampleCss(1.0));
+
+        const shapeDs = Shape2DDataset(
+          id: 'sh',
+          label: 'rect',
+          xs: [0.0, 2.0, 2.0, 0.0],
+          ys: [1.0, 1.0, 3.0, 3.0],
+          color: '#3b82f6',
+        );
+        check(shapeDs.bounds?.xMax).equals(2.0);
+        check(shapeDs.bounds?.yMax).equals(3.0);
+
+        const curve3d = Curve3DDataset(
+          id: 'c3',
+          label: 'helix',
+          xs: [0.0, 1.0],
+          ys: [0.0, 2.0],
+          zs: [0.0, 3.0],
+          ts: [0.0, 1.0],
+          color: '#ef4444',
+        );
+        check(curve3d.bounds).isNotNull();
+        check(curve3d.bounds!.zMax).isGreaterThan(2.9);
+        check(
+          curve3d.readout(const Probe3D(x: 1.0, y: 2.0, z: 3.0))?.detailText,
+        ).equals('t = 1.0000');
+
+        const pts3d = Points3DDataset(
+          id: 'p3',
+          label: 'pts3',
+          xs: [1.0, -1.0],
+          ys: [2.0, 0.0],
+          zs: [3.0, -2.0],
+          color: '#10b981',
+          labels: ['Peak', 'Low'],
+        );
+        check(pts3d.readout(const Probe3D(x: 1.0, y: 2.0, z: 3.0))?.detailText)
+            .equals('Peak');
 
         final withEval = Function2DDataset(
           id: 'ev',

@@ -72,9 +72,9 @@ final class PlotView {
   }
 
   /// Updates the mounted graph widget in-place when [nextPlot] shares the same
-  /// plot kind, returning `false` if a full rebuild is needed.
+  /// dimension (2D or 3D), returning `false` if a full rebuild is needed.
   bool update(PlotValue nextPlot) {
-    if (nextPlot.plotKind != plot.plotKind) {
+    if (nextPlot.is3d != plot.is3d) {
       return false;
     }
     if (nextPlot == plot) return true;

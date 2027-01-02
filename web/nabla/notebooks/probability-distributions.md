@@ -27,9 +27,9 @@ With $\mu$ = {{mu}} and $\sigma$ = {{sigma}}, the variance is {{variance(dist)}}
 ```math
 plot(
   [
-    layer(dist, label: 'PDF', fill: true, color: '#3b82f6'),
-    layer(dist, curve: 'cdf', label: 'CDF', axis: 'right', dashed: true, color: '#10b981'),
-    verticalLine(mu, label: 'Mean μ', color: '#ef4444')
+    curve(dist, label: 'PDF', fill: true, color: '#3b82f6'),
+    curve(dist, curve: 'cdf', label: 'CDF', axis: 'right', dashed: true, color: '#10b981'),
+    vertical(mu, label: 'Mean μ', color: '#ef4444')
   ],
   x: -6..6,
   yLabel: 'Density',
@@ -72,9 +72,9 @@ The integral matches `mean(gam)` = {{mean(gam)}}, and the mode sits at {{mode(ga
 ```math
 plot(
   [
-    layer(GammaDistribution(1, 1), label: 'Gamma(1, 1)', color: '#3b82f6'),
-    layer(GammaDistribution(2, 1), label: 'Gamma(2, 1)', color: '#10b981'),
-    layer(GammaDistribution(5, 1), label: 'Gamma(5, 1)', color: '#f59e0b')
+    curve(GammaDistribution(1, 1), label: 'Gamma(1, 1)', color: '#3b82f6'),
+    curve(GammaDistribution(2, 1), label: 'Gamma(2, 1)', color: '#10b981'),
+    curve(GammaDistribution(5, 1), label: 'Gamma(5, 1)', color: '#f59e0b')
   ],
   x: 0..14,
   yLabel: 'Density',
@@ -116,9 +116,9 @@ The fitted model is {{fitted}} with empirical sample mean {{mean(samples)}} and 
 ```math
 plot(
   [
-    layer(samples, mode: 'histogram', density: true, bins: 18, label: 'Sample (n = 400)', color: '#94a3b8'),
-    layer(fitted, label: 'Fitted', fill: true, color: '#3b82f6'),
-    layer(NormalDistribution(2, 1.5), label: 'True N(2, 1.5)', dashed: true, color: '#10b981')
+    histogram(samples, bins: 18, density: true, label: 'Sample (n = 400)', color: '#94a3b8'),
+    curve(fitted, label: 'Fitted', fill: true, color: '#3b82f6'),
+    curve(NormalDistribution(2, 1.5), label: 'True N(2, 1.5)', dashed: true, color: '#10b981')
   ],
   yLabel: 'Density',
   title: 'Sampled Normal Histogram vs. Fit',

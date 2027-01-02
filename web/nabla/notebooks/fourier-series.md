@@ -46,9 +46,9 @@ N := slider(1..15, initial: 5, step: 1, label: 'Odd harmonics N')
 ```math
 plot(
   [
-    layer(sum((4 / pi) * sin((2 * k - 1) * x) / (2 * k - 1), k, 1..N), label: 'Partial sum Sₙ(x)', color: '#3b82f6'),
-    horizontalLine(1, label: '+1 plateau', color: '#94a3b8'),
-    horizontalLine(-1, label: '−1 plateau', color: '#94a3b8')
+    curve(sum((4 / pi) * sin((2 * k - 1) * x) / (2 * k - 1), k, 1..N), label: 'Partial sum Sₙ(x)', color: '#3b82f6'),
+    horizontal(1, label: '+1 plateau', color: '#94a3b8'),
+    horizontal(-1, label: '−1 plateau', color: '#94a3b8')
   ],
   x,
   x: -pi..pi,
@@ -72,9 +72,9 @@ M := slider(1..9, initial: 5, step: 1, label: 'Harmonics M')
 ```math
 plot(
   [
-    layer(sum((4 / pi) * sin((2 * k - 1) * x) / (2 * k - 1), k, 1..M), label: 'Square', color: '#3b82f6'),
-    layer(sum((2 / pi) * (-1)^(k + 1) * sin(k * x) / k, k, 1..M), label: 'Sawtooth', color: '#f59e0b'),
-    layer(sum((8 / pi^2) * (-1)^(k - 1) * sin((2 * k - 1) * x) / (2 * k - 1)^2, k, 1..M), label: 'Triangle', color: '#10b981')
+    curve(sum((4 / pi) * sin((2 * k - 1) * x) / (2 * k - 1), k, 1..M), label: 'Square', color: '#3b82f6'),
+    curve(sum((2 / pi) * (-1)^(k + 1) * sin(k * x) / k, k, 1..M), label: 'Sawtooth', color: '#f59e0b'),
+    curve(sum((8 / pi^2) * (-1)^(k - 1) * sin((2 * k - 1) * x) / (2 * k - 1)^2, k, 1..M), label: 'Triangle', color: '#10b981')
   ],
   x,
   x: -pi..pi,

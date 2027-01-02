@@ -21,7 +21,7 @@ showKeyContours := toggle(true, label: 'Power-of-2 contours')
 ```
 
 ```math
-plotComplex(z, z, real: -3..3, imaginary: -3..3, contours: showKeyContours, title: 'Color Key: Identity Map f(z) = z', height: 520)
+plot(complex(z, z, contours: showKeyContours), x: -3..3, y: -3..3, title: 'Color Key: Identity Map f(z) = z', height: 520)
 ```
 
 Read the four compass directions directly off the color wheel: positive real values (`+1`, angle `0`) are warm magenta-red, positive imaginary values (`+i`, angle `+π/2`) are yellow-green, negative real values (`−1`, angle `±π`) are cyan-teal, and negative imaginary values (`−i`, angle `−π/2`) are blue-violet. The origin $z = 0$ is pure black, brightness rises outward, and the concentric sawtooth rings sit at radii `|z| = 1/2, 1, 2`.
@@ -33,7 +33,7 @@ monomial := select([z, z^2, z^3, 1 / z, 1 / z^2], labels: ['z', 'z²', 'z³', '1
 ```
 
 ```math
-plotComplex(monomial, z, real: -2.5..2.5, imaginary: -2.5..2.5, title: 'Zeros (zᵏ) vs. Poles (1 / zᵏ)', height: 520)
+plot(complex(monomial, z), x: -2.5..2.5, y: -2.5..2.5, title: 'Zeros (zᵏ) vs. Poles (1 / zᵏ)', height: 520)
 ```
 
 Compare how the patterns change:
@@ -71,7 +71,7 @@ showContours := toggle(true, label: 'Modulus contours')
 ```
 
 ```math
-plotComplex((z^n - 1) / (z^2 + 1), z, real: -2.5..2.5, imaginary: -2.5..2.5, contours: showContours, title: 'Zeros and Poles of (zⁿ − 1) / (z² + 1)', height: 550)
+plot(complex((z^n - 1) / (z^2 + 1), z, contours: showContours), x: -2.5..2.5, y: -2.5..2.5, title: 'Zeros and Poles of (zⁿ − 1) / (z² + 1)', height: 550)
 ```
 
 Watch what happens when $n = 4$: two of the four zeros land directly on top of the poles at `±i`, canceling them out and leaving only two zeros at `±1`.
@@ -85,7 +85,7 @@ m := slider(2..6, initial: 3, step: 1, label: 'Pole order m')
 ```
 
 ```math
-plotComplex3D(1 / (z^m - 1), z, real: -2..2, imaginary: -2..2, title: '3D Analytic Landscape |1 / (zᵐ − 1)|', height: 420)
+plot3D(complex3D(1 / (z^m - 1), z), x: -2..2, y: -2..2, title: '3D Analytic Landscape |1 / (zᵐ − 1)|', height: 420)
 ```
 
 ## Essential Singularities & Picard's Great Theorem
@@ -93,7 +93,7 @@ plotComplex3D(1 / (z^m - 1), z, real: -2..2, imaginary: -2..2, title: '3D Analyt
 Unlike a pole of finite order where $abs(f(z))$ grows uniformly to infinity from every direction, $exp(1 / z)$ has an **essential singularity** at $z = 0$: approaching from the positive real axis shoots to $+\infty$ (white), approaching from the negative real axis collapses to $0$ (black), and along the imaginary axis it oscillates infinitely fast around $abs(w) = 1$. By Picard's Great Theorem, every punctured neighborhood of $z = 0$ assumes every complex value (except $0$) infinitely many times:
 
 ```math
-plotComplex(exp(1 / z), z, real: -1.5..1.5, imaginary: -1.5..1.5, title: 'Essential Singularity exp(1/z)', height: 550)
+plot(complex(exp(1 / z), z), x: -1.5..1.5, y: -1.5..1.5, title: 'Essential Singularity exp(1/z)', height: 550)
 ```
 
 ## Multi-Valued Branch Cuts
@@ -101,5 +101,5 @@ plotComplex(exp(1 / z), z, real: -1.5..1.5, imaginary: -1.5..1.5, title: 'Essent
 The complex logarithm $\ln(z) = \ln(abs(z)) + i \cdot arg(z)$ is inherently multi-valued because looping once around the origin increases $arg(z)$ by $2 \pi$. Choosing the principal branch `-π < arg(z) ≤ π` introduces a sharp **branch cut** discontinuity along the negative real axis, clearly visible as a seam in the color field:
 
 ```math
-plotComplex(ln(z), z, real: -3..3, imaginary: -3..3, title: 'Principal Branch Cut of ln(z)', height: 520)
+plot(complex(ln(z), z), x: -3..3, y: -3..3, title: 'Principal Branch Cut of ln(z)', height: 520)
 ```

@@ -63,7 +63,7 @@ L := slider(0.5..5, initial: 3, step: 0.25, label: 'Truncation window L')
 ```
 
 ```math
-plot(layer(exp(-a * x^2), label: 'e⁻ᵃˣ²', fill: true, color: '#3b82f6'), x, x: -L..L, y: 0..1.1, title: 'Gaussian Bell Curve Over [-L, L]', height: 360)
+plot(curve(exp(-a * x^2), label: 'e⁻ᵃˣ²', fill: true, color: '#3b82f6'), x, x: -L..L, y: 0..1.1, title: 'Gaussian Bell Curve Over [-L, L]', height: 360)
 ```
 
 Over `[-L, L]` with $L$ = {{L}}, adaptive quadrature captures {{numericIntegrate(exp(-a * x^2), x, -L..L)}} compared to the infinite-line limit $\sqrt{\frac{\pi}{a}}$ ≈ {{approximate(sqrt(pi / a))}}.

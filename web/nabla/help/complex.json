@@ -107,7 +107,7 @@
       "abs",
       "polarCoordinates",
       "atan2",
-      "plotComplex"
+      "complex"
     ]
   },
   {

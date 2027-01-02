@@ -39,6 +39,9 @@ enum CommandCategory {
   final String label;
 }
 
+/// Target plot dimension for composable plot layer commands.
+enum PlotLayerDim { d2, d3 }
+
 /// Execution context passed to every command handler.
 abstract interface class EvaluatorContext {
   /// Mutable session environment storing variables, functions, and settings.
@@ -60,6 +63,10 @@ abstract interface class EvaluatorContext {
   /// (e.g. inside `solveOde`), so `derivative(variable, ...)` constructs an
   /// unevaluated [Derivative] node.
   bool isUnevaluatedDerivativeTarget(String variable);
+
+  /// Evaluates a named user-defined function (or single-argument built-in math
+  /// function) with numeric [args], returning `null` if unknown or non-real.
+  double? evalNumericFunction(String name, List<double> args);
 }
 
 /// Declarative definition of a notebook command.
@@ -72,6 +79,7 @@ final class Command {
     required this.run,
     this.examples = const [],
     this.preserveForm = false,
+    this.plotLayerDim,
     this.chipLabel,
     this.appliesTo,
     this.buildChipCall,
@@ -84,6 +92,9 @@ final class Command {
   final NablaValue Function(BoundArgs args, EvaluatorContext ctx) run;
   final List<String> examples;
   final bool preserveForm;
+
+  /// Non-null for composable layer commands targeting 2D (`plot`) or 3D (`plot3D`).
+  final PlotLayerDim? plotLayerDim;
   final String? chipLabel;
   final bool Function(NablaValue value)? appliesTo;
   final String Function(String input, NablaValue value)? buildChipCall;

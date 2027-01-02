@@ -510,7 +510,7 @@
     ],
     "related": [
       "derivative",
-      "plotOde",
+      "ode",
       "laplaceTransform",
       "inverseLaplaceTransform"
     ]
@@ -771,7 +771,7 @@
       "curl",
       "laplacian",
       "gradient",
-      "plotVectorField"
+      "vectorField"
     ]
   },
   {
@@ -803,7 +803,7 @@
     ],
     "related": [
       "divergence",
-      "plotVectorField3D",
+      "vectorField3D",
       "cross"
     ]
   },
@@ -942,7 +942,7 @@
       "derivative",
       "solve",
       "minimize",
-      "markers"
+      "scatter"
     ]
   }
 ]

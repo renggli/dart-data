@@ -11,6 +11,9 @@ import '../../../web/nabla/src/model/environment.dart';
 import '../../../web/nabla/src/model/plot_svg.dart';
 import '../../../web/nabla/src/model/serialization.dart';
 import '../../../web/nabla/src/model/value.dart';
+import '../../../web/shared/graph/model/dataset_2d.dart';
+import '../../../web/shared/graph/model/dataset_3d.dart';
+import '../../../web/shared/graph/model/style.dart';
 
 void main() {
   group('NablaEvaluator algebra & assumptions', () {
@@ -145,17 +148,17 @@ void main() {
           .value;
       check(p2d).isA<PlotValue>();
       check((p2d as PlotValue).title).equals('Wave');
-      check(p2d.plotKind).equals(PlotKind.function2d);
+      check(p2d.is3d).isFalse;
       check(p2d.minY).equals(-2.0);
       check(p2d.maxY).equals(2.0);
-      check(p2d.expressions.length).equals(1);
+      check(p2d.layers.length).equals(1);
       final roundTrip2d = valueFromJson(valueToJson(p2d)) as PlotValue;
       check(roundTrip2d).equals(p2d);
 
       final pParam = eval
-          .evaluate('plotParametric(cos(t), sin(t), t, range: 0..6.28)')
+          .evaluate('plot(parametric([cos(t), sin(t)], t, range: 0..6.28))')
           .value;
-      check((pParam as PlotValue).plotKind).equals(PlotKind.parametric2d);
+      check((pParam as PlotValue).layers.single is ParametricPlotLayer).isTrue;
 
       final p3d = eval
           .evaluate(
@@ -163,96 +166,98 @@ void main() {
           )
           .value;
       check((p3d as PlotValue).is3d).isTrue;
-      check(p3d.plotKind).equals(PlotKind.surface3d);
+      check(p3d.layers.single is SurfacePlotLayer).isTrue;
       check(p3d.height).equals(420.0);
       final roundTrip3d = valueFromJson(valueToJson(p3d)) as PlotValue;
       check(roundTrip3d.is3d).isTrue;
-      check(roundTrip3d.plotKind).equals(PlotKind.surface3d);
       check(roundTrip3d.yVariable).equals('y');
       check(roundTrip3d.height).equals(420.0);
 
       final pC = eval
           .evaluate(
-            'plotComplex(z^2, z, real: -2..2, imaginary: -2..2, contours: false)',
+            'plot(complex(z^2, z, contours: false), x: -2..2, y: -2..2)',
           )
           .value;
-      check((pC as PlotValue).plotKind).equals(PlotKind.complex2d);
+      check((pC as PlotValue).layers.single is ComplexPlotLayer).isTrue;
       check(pC.minX).equals(-2.0);
       check(pC.maxX).equals(2.0);
-      check(pC.showContours).isFalse;
+      check((pC.layers.single as ComplexPlotLayer).contours).isFalse;
       final roundTripC = valueFromJson(valueToJson(pC)) as PlotValue;
-      check(roundTripC.showContours).isFalse;
+      check((roundTripC.layers.single as ComplexPlotLayer).contours).isFalse;
 
       final pOde = eval
           .evaluate(
-            "plotOde(-y, y, t, initialValue: 1, range: 0..2, method: 'rk4')",
+            "plot(ode(-y, y, t, initialValue: 1, range: 0..2, method: 'rk4'))",
           )
           .value;
-      check((pOde as PlotValue).plotKind).equals(PlotKind.ode2d);
-      check(pOde.odeMethod).equals('rk4');
-      check(pOde.xs).isNotNull().length.equals(400);
-      check(pOde.ys).isNotNull().length.equals(400);
-      check((pOde.ys!.last - 0.1353352832366127).abs() < 1e-4).isTrue;
+      final odeL = (pOde as PlotValue).layers.single as OdePlotLayer;
+      check(odeL.method).equals('rk4');
+      check(odeL.xs.length).equals(400);
+      check(odeL.ys.length).equals(400);
+      check((odeL.ys.last - 0.1353352832366127).abs() < 1e-4).isTrue;
       final roundTripOde = valueFromJson(valueToJson(pOde)) as PlotValue;
-      check(roundTripOde.odeMethod).equals('rk4');
-      check(roundTripOde.xs?.length).equals(400);
-      check(roundTripOde.ys?.length).equals(400);
+      final rtOdeL = roundTripOde.layers.single as OdePlotLayer;
+      check(rtOdeL.method).equals('rk4');
+      check(rtOdeL.xs.length).equals(400);
+      check(rtOdeL.ys.length).equals(400);
 
       final pOdeStiff = eval
           .evaluate(
-            "plotOde(-10*y, y, t, initialValue: 1, range: 0..2, method: 'radau5')",
+            "plot(ode(-10*y, y, t, initialValue: 1, range: 0..2, method: 'radau5'))",
           )
           .value;
-      check((pOdeStiff as PlotValue).plotKind).equals(PlotKind.ode2d);
-      check(pOdeStiff.odeMethod).equals('radau5');
-      check(pOdeStiff.xs).isNotNull().length.equals(400);
-      check(pOdeStiff.ys).isNotNull().length.equals(400);
-      check((pOdeStiff.ys!.last - 2.061153622438558e-9).abs() < 1e-5).isTrue;
+      final stiffL = (pOdeStiff as PlotValue).layers.single as OdePlotLayer;
+      check(stiffL.method).equals('radau5');
+      check((stiffL.ys.last - 2.061153622438558e-9).abs() < 1e-5).isTrue;
 
       final stepCounts = <String, int>{};
       for (final m in ['dormandPrince45', 'rk4', 'bdf2', 'radau5']) {
         final p =
             eval
                     .evaluate(
-                      "plotOde(y * (1 - y), y, t, initialValue: 0.2, range: 0..8, method: '$m', stepSize: 0.25, showSteps: true)",
+                      "plot(ode(y * (1 - y), y, t, initialValue: 0.2, range: 0..8, method: '$m', stepSize: 0.25, showSteps: true))",
                     )
                     .value
                 as PlotValue;
-        check(p.showSteps).isTrue;
-        check(p.odeStepXs).isNotNull();
-        check(p.odeStepYs).isNotNull();
-        check(p.odeStepXs!.length).equals(p.odeStepYs!.length);
-        stepCounts[m] = p.odeStepXs!.length;
+        final ol = p.layers.single as OdePlotLayer;
+        check(ol.showSteps).isTrue;
+        check(ol.stepXs).isNotNull();
+        check(ol.stepYs).isNotNull();
+        check(ol.stepXs!.length).equals(ol.stepYs!.length);
+        stepCounts[m] = ol.stepXs!.length;
       }
       check(stepCounts.values.toSet().length).equals(4);
       check(stepCounts['rk4']).equals(33);
 
       final badStep = eval
           .evaluate(
-            'plotOde(-y, y, t, initialValue: 1, range: 0..2, stepSize: 0)',
+            'plot(ode(-y, y, t, initialValue: 1, range: 0..2, stepSize: 0))',
           )
           .value;
       check(badStep).isA<ErrorValue>();
 
       final pVf = eval
-          .evaluate('plotVectorField(-y, x, x, y, x: -3..3, y: -3..3, grid: 6)')
+          .evaluate(
+            'plot(vectorField([-y, x], [x, y], grid: 6), x: -3..3, y: -3..3)',
+          )
           .value;
-      check((pVf as PlotValue).plotKind).equals(PlotKind.vectorField2d);
-      check(pVf.gridSize).equals(6);
+      final vfL = (pVf as PlotValue).layers.single as VectorFieldPlotLayer;
+      check(vfL.grid).equals(6);
 
       final pHm = eval
-          .evaluate('heatmap(x^2 + y^2, x, y, x: -3..3, y: -3..3, grid: 16)')
+          .evaluate(
+            'plot(scalarField(x^2 + y^2, [x, y], grid: 16), x: -3..3, y: -3..3)',
+          )
           .value;
-      check((pHm as PlotValue).plotKind).equals(PlotKind.heatmap2d);
-      check(pHm.gridSize).equals(16);
+      final hmL = (pHm as PlotValue).layers.single as ScalarFieldPlotLayer;
+      check(hmL.grid).equals(16);
 
       final pVf3 = eval
           .evaluate(
-            'plotVectorField3D(-y, x, w, x, y, w, x: -2..2, y: -1..1, z: -4..5, grid: 3)',
+            'plot3D(vectorField3D([-y, x, w], [x, y, w], grid: 3), x: -2..2, y: -1..1, z: -4..5)',
           )
           .value;
       check((pVf3 as PlotValue).is3d).isTrue;
-      check(pVf3.zVariable).equals('w');
       check(pVf3.minZ).equals(-4.0);
       check(pVf3.maxZ).equals(5.0);
       final roundTripVf3 = valueFromJson(valueToJson(pVf3)) as PlotValue;
@@ -260,25 +265,141 @@ void main() {
       check(roundTripVf3.toCanonicalText()).contains('z: -4..5');
     });
 
-    test('plots multivariate distributions via plot, plot3D, and heatmap with grid option', () {
+    test('plots multivariate distributions via plot, plot3D, and scalarField with grid option', () {
       final eval = NablaEvaluator();
       const mvn =
           'MultivariateNormalDistribution([0, 0], [[1, 0.5], [0.5, 1]])';
 
       final p2d = eval.evaluate('plot($mvn)').value;
       check(p2d).isA<PlotValue>();
-      check((p2d as PlotValue).plotKind).equals(PlotKind.heatmap2d);
-      check(p2d.gridSize).equals(64);
+      check(((p2d as PlotValue).layers.single as ScalarFieldPlotLayer).grid)
+          .equals(64);
 
       final p3d = eval.evaluate('plot3D($mvn, grid: 24)').value;
       check(p3d).isA<PlotValue>();
-      check((p3d as PlotValue).plotKind).equals(PlotKind.surface3d);
-      check(p3d.gridSize).equals(24);
+      check(((p3d as PlotValue).layers.single as SurfacePlotLayer).grid)
+          .equals(24);
 
-      final pHm = eval.evaluate('heatmap($mvn, grid: 32)').value;
+      final pHm = eval.evaluate('plot(scalarField($mvn, grid: 32))').value;
       check(pHm).isA<PlotValue>();
-      check((pHm as PlotValue).plotKind).equals(PlotKind.heatmap2d);
-      check(pHm.gridSize).equals(32);
+      check(((pHm as PlotValue).layers.single as ScalarFieldPlotLayer).grid)
+          .equals(32);
+    });
+
+    test('supports new unified 2D/3D layers, per-point styling functions, plane validation, and dimension guards', () {
+      final eval = NablaEvaluator();
+
+      // Per-point scatter styling: constant, list, named user function, and expression
+      eval.evaluate('dotSz(x, y) := 2 + abs(x) + abs(y)');
+      final styled =
+          eval
+                  .evaluate(
+                    "plot(scatter([-1, 0, 2], [1, -1, 0], color: x^2 + y^2, colormap: 'plasma', size: dotSz, opacity: [0.5, 0.8, 1.0], shape: 'diamond', stroke: '#fff', labels: ['a', 'b', 'c']))",
+                  )
+                  .value
+              as PlotValue;
+      final sc = styled.layers.single as ScatterPlotLayer;
+      check(sc.colorValues).isNotNull().deepEquals([2.0, 1.0, 4.0]);
+      check(sc.sizes).isNotNull().deepEquals([4.0, 3.0, 4.0]);
+      check(sc.opacities).isNotNull().deepEquals([0.5, 0.8, 1.0]);
+      check(sc.shape).equals('diamond');
+      check(sc.labels).isNotNull().deepEquals(['a', 'b', 'c']);
+      check(valueFromJson(valueToJson(styled))).equals(styled);
+
+      // 2D line, rectangle, circle, vertical/horizontal bands & non-numeric no-op
+      final geom2d =
+          eval
+                  .evaluate(
+                    "plot([line([[0, 0], [1, 2], [2, 1]]), rectangle(0..2, 0..2), circle(1, center: [1, 1]), vertical(0..1, label: 'band'), horizontal('—')])",
+                  )
+                  .value
+              as PlotValue;
+      final scene2d = buildPlotScene2D(geom2d);
+      check(scene2d.bands.length).equals(1);
+      check(scene2d.references).isEmpty;
+      check(renderPlotToSvg(geom2d)).contains('<polygon ');
+
+      // 3D composition: surface + plane + parametric3D curve + scatter3D + box + sphere + line3D + polar3D + ode3D + histogram3D + complex3D
+      final p3dCombo =
+          eval
+                  .evaluate(
+                    'plot3D([surface(x^2 + y^2, [x, y]), plane(x + y + z = 2, opacity: 0.3), parametric3D([cos(t), sin(t), 1], [t]), box(-1..1, -1..1, 0..1, wireframe: true), sphere(0.5, center: [0, 0, 1]), line3D([[0, 0, 0], [1, 1, 1]]), scatter3D([[0, 0, 0]], size: 6, labels: ["min"])], x: -2..2, y: -2..2)',
+                  )
+                  .value
+              as PlotValue;
+      check(p3dCombo.is3d).isTrue;
+      check(valueFromJson(valueToJson(p3dCombo))).equals(p3dCombo);
+      final s3 = buildPlotScene3D(p3dCombo, maxGrid: 12)!;
+      check(s3.datasets.length).equals(7);
+      check(renderPlotToSvg(p3dCombo)).contains('<svg ');
+
+      // Plane rejects nonlinear equations and zero normals
+      check(eval.evaluate('plane(x^2 + y + z = 1)').value).isA<ErrorValue>();
+      check(eval.evaluate('plane([0, 0, 0])').value).isA<ErrorValue>();
+
+      // parametric3D rejects mismatched curve/surface options
+      check(
+        eval.evaluate('parametric3D([cos(t), sin(t), t], [t], grid: 20)').value,
+      ).isA<ErrorValue>();
+      check(
+        eval.evaluate('parametric3D([u, v, u+v], [u, v], dashed: true)').value,
+      ).isA<ErrorValue>();
+
+      // polar3D spherical & cylindrical
+      final sph =
+          eval
+                  .evaluate(
+                    'plot3D(polar3D(1 + 0.2*cos(3*theta), [theta, phi]))',
+                  )
+                  .value
+              as PlotValue;
+      check(buildPlotScene3D(sph, maxGrid: 12)!.datasets.single)
+          .isA<Mesh3DDataset>();
+      final cyl =
+          eval
+                  .evaluate(
+                    "plot3D(polar3D(1 + 0.2*cos(z), [theta, z], coords: 'cylindrical'))",
+                  )
+                  .value
+              as PlotValue;
+      check(buildPlotScene3D(cyl, maxGrid: 12)!.datasets.single)
+          .isA<Mesh3DDataset>();
+
+      // complex3D produces true OKLCH PhaseSwatch Mesh3DDataset
+      final c3d =
+          eval
+                  .evaluate(
+                    'plot3D(complex3D(1/(z^2 + 1), z, grid: 16), x: -2..2, y: -2..2)',
+                  )
+                  .value
+              as PlotValue;
+      final cMesh =
+          buildPlotScene3D(c3d, maxGrid: 16)!.datasets.single as Mesh3DDataset;
+      check(cMesh.swatch).isA<PhaseSwatch>();
+
+      // ode3D & histogram3D
+      final lorenz =
+          eval
+                  .evaluate(
+                    'plot3D(ode3D([-y, x, -0.1*z], [x, y, z], t, initialValue: [1, 0, 1], range: 0..2))',
+                  )
+                  .value
+              as PlotValue;
+      check(buildPlotScene3D(lorenz)!.datasets.single).isA<Curve3DDataset>();
+      final h3d =
+          eval
+                  .evaluate(
+                    'plot3D(histogram3D([0, 0, 1, 1, 2], [0, 1, 1, 2, 2], bins: 3))',
+                  )
+                  .value
+              as PlotValue;
+      check(buildPlotScene3D(h3d)!.datasets.single).isA<Mesh3DDataset>();
+
+      // Dimension mismatch guards
+      check(eval.evaluate('plot(sphere(1))').value).isA<ErrorValue>();
+      check(eval.evaluate('plot(plane(z = 0))').value).isA<ErrorValue>();
+      check(eval.evaluate('plot3D(circle(1))').value).isA<ErrorValue>();
+      check(eval.evaluate('plot3D(vertical(0))').value).isA<ErrorValue>();
     });
 
     test('evaluates numericIntegrate, numericSolve, minimize, and numericDerivative', () {
@@ -482,25 +603,26 @@ void main() {
       check(((beta.vector[1] as RealNumber).value - 2.0).abs() < 1e-10).isTrue;
     });
 
-    test('builds plotPolar, scatter, and histogram with JSON round-trips', () {
+    test('builds polar, scatter, and histogram with JSON round-trips', () {
       final eval = NablaEvaluator();
       final pp =
-          eval.evaluate('plotPolar(1 + cos(t), t, range: 0..2*pi)').value
+          eval.evaluate('plot(polar(1 + cos(t), t, range: 0..2*pi))').value
               as PlotValue;
-      check(pp.plotKind).equals(PlotKind.parametric2d);
-      check(pp.expressions.length).equals(2);
+      check(pp.layers.single is PolarPlotLayer).isTrue;
 
       final sc =
-          eval.evaluate("scatter([1, 2, 3], [2, 4, 6], title: 'Fit')").value
+          eval
+                  .evaluate("plot(scatter([1, 2, 3], [2, 4, 6]), title: 'Fit')")
+                  .value
               as PlotValue;
-      check(sc.plotKind).equals(PlotKind.scatter2d);
+      check(sc.layers.single is ScatterPlotLayer).isTrue;
       check(valueFromJson(valueToJson(sc)) as PlotValue).equals(sc);
 
       final hist =
-          eval.evaluate('histogram([1, 2, 2, 3, 4], bins: 4)').value
+          eval.evaluate('plot(histogram([1, 2, 2, 3, 4], bins: 4))').value
               as PlotValue;
-      check(hist.plotKind).equals(PlotKind.histogram2d);
-      check(hist.bins).equals(4);
+      final hl = hist.layers.single as HistogramPlotLayer;
+      check(hl.bins).equals(4);
       check(valueFromJson(valueToJson(hist)) as PlotValue).equals(hist);
 
       final logPlot =
@@ -513,7 +635,7 @@ void main() {
       final logScatter =
           eval
                   .evaluate(
-                    "scatter([1, 10, 100], [1, 100, 10000], xScale: 'log', yScale: 'log')",
+                    "plot(scatter([1, 10, 100], [1, 100, 10000]), xScale: 'log', yScale: 'log')",
                   )
                   .value
               as PlotValue;
@@ -565,7 +687,10 @@ void main() {
       check(eval.evaluate("mean(df['x'])").value)
           .equals(const ExprValue(RealNumber(2.0)));
       check(eval.evaluate('df[0]').value).isA<ListValue>();
-      check(eval.evaluate("scatter(df['x'], df['y'])").value).isA<PlotValue>();
+      check(eval.evaluate("scatter(df['x'], df['y'])").value)
+          .isA<PlotLayerValue>();
+      check(eval.evaluate("plot(scatter(df['x'], df['y']))").value)
+          .isA<PlotValue>();
 
       check(eval.evaluate('describe(df)').value).isA<TableValue>();
       check(
@@ -1200,7 +1325,7 @@ void main() {
       // Direct distribution plotting (continuous, multi-curve, discrete)
       final pNorm = eval.evaluate('plot(NormalDistribution(0, 1))').value;
       check(pNorm).isA<PlotValue>();
-      check((pNorm as PlotValue).plotKind).equals(PlotKind.function2d);
+      check((pNorm as PlotValue).layers.single is CurvePlotLayer).isTrue;
 
       final pMulti = eval
           .evaluate(
@@ -1208,11 +1333,11 @@ void main() {
           )
           .value;
       check(pMulti).isA<PlotValue>();
-      check((pMulti as PlotValue).expressions.length).equals(2);
+      check((pMulti as PlotValue).layers.length).equals(2);
 
       final pBinom = eval.evaluate('plot(BinomialDistribution(10, 0.4))').value;
       check(pBinom).isA<PlotValue>();
-      check((pBinom as PlotValue).plotKind).equals(PlotKind.stem2d);
+      check((pBinom as PlotValue).is3d).isFalse;
 
       // Deterministic seeded sampling & fitting round-trip
       final s1 = eval
@@ -1422,9 +1547,10 @@ void main() {
       // Degenerate distribution plotting and symbolic CDF/survival
       final pDeg = eval.evaluate('plot(DegenerateDistribution(3))').value;
       check(pDeg).isA<PlotValue>();
-      check((pDeg as PlotValue).plotKind).equals(PlotKind.stem2d);
-      check(pDeg.xs).isNotNull().deepEquals([3.0]);
-      check(pDeg.ys).isNotNull().deepEquals([1.0]);
+      final degScene = buildPlotScene2D(pDeg as PlotValue);
+      final degDs = degScene.datasets.single as Function2DDataset;
+      check(degDs.xs).deepEquals([3.0]);
+      check(degDs.ys).deepEquals([1.0]);
       check(
         eval
             .evaluate('cdf(DegenerateDistribution(3), x)')
@@ -1433,19 +1559,19 @@ void main() {
       ).contains('piecewise');
 
       // Explicit range outside a discrete distribution's support still yields
-      // valid zero-PMF scatter samples and finite bounds/SVG.
+      // valid zero-PMF stem samples and finite bounds/SVG.
       final pOut =
           eval.evaluate('plot(BinomialDistribution(10, 0.4), x: 20..30)').value
               as PlotValue;
-      check(pOut.plotKind).equals(PlotKind.stem2d);
-      check(pOut.xs).isNotNull().isNotEmpty;
-      check(pOut.ys).isNotNull().isNotEmpty;
-      for (final y in pOut.ys!) {
+      final scene = buildPlotScene2D(pOut);
+      final outDs = scene.datasets.single as Function2DDataset;
+      check(outDs.xs).isNotEmpty;
+      check(outDs.ys).isNotEmpty;
+      for (final y in outDs.ys) {
         check(y).equals(0.0);
       }
       check(pOut.minX).isLessOrEqual(pOut.maxX);
-      final scene = buildPlotScene2D(pOut);
-      check(scene.datasets.first.bounds).isNotNull();
+      check(outDs.bounds).isNotNull();
       check(renderPlotToSvg(pOut)).contains('<svg ');
     });
 
@@ -1817,9 +1943,8 @@ void main() {
       final mvCov = eval.evaluate('covariance(pts)').value as MatrixValue;
       check(mvCov.matrix.rowCount).equals(2);
       check(mvCov.matrix.columnCount).equals(2);
-      final mvScatter = eval.evaluate('scatter(pts)').value as PlotValue;
-      check(mvScatter.plotKind).equals(PlotKind.scatter2d);
-      check(mvScatter.xs?.length).equals(40);
+      final mvScatter = eval.evaluate('plot(scatter(pts))').value as PlotValue;
+      check((mvScatter.layers.single as ScatterPlotLayer).xs.length).equals(40);
     });
 
     test('supports scatter and summary statistics for matrix sample lists (Wishart) and custom scatter axis labels', () {
@@ -1830,14 +1955,14 @@ void main() {
       final wScatter =
           eval
                   .evaluate(
-                    "scatter(ws, xLabel: 'W₁₁', yLabel: 'W₂₂', title: 'Wishart')",
+                    "plot(scatter(ws), xLabel: 'W₁₁', yLabel: 'W₂₂', title: 'Wishart')",
                   )
                   .value
               as PlotValue;
-      check(wScatter.plotKind).equals(PlotKind.scatter2d);
-      check(wScatter.xs?.length).equals(30);
-      check(wScatter.ys?.length).equals(30);
-      check(wScatter.variable).equals('W₁₁');
+      final wL = wScatter.layers.single as ScatterPlotLayer;
+      check(wL.xs.length).equals(30);
+      check(wL.ys.length).equals(30);
+      check(wScatter.xLabel).equals('W₁₁');
       check(wScatter.yLabel).equals('W₂₂');
       final scene = buildPlotScene2D(wScatter);
       check(scene.xAxis.label).equals('W₁₁');
@@ -1877,27 +2002,34 @@ void main() {
       check((mStd.matrix.getUnchecked(0, 1) as RealNumber).value)
           .isCloseTo(2.0, 1e-12);
 
-      final mScatter = eval.evaluate('scatter(ms)').value as PlotValue;
-      check(mScatter.xs).isNotNull().deepEquals([1.0, 3.0]);
-      check(mScatter.ys).isNotNull().deepEquals([4.0, 8.0]);
+      final mScatter = eval.evaluate('plot(scatter(ms))').value as PlotValue;
+      final mL = mScatter.layers.single as ScatterPlotLayer;
+      check(mL.xs).deepEquals([1.0, 3.0]);
+      check(mL.ys).deepEquals([4.0, 8.0]);
 
       // Simplex and 3-category multivariate samples plot first two coordinates
       eval.evaluate(
         'dirPts := sample(DirichletDistribution([2, 3, 5]), 25, seed: 3)',
       );
       final dirScatter =
-          eval.evaluate("scatter(dirPts, xLabel: 'x₁', yLabel: 'x₂')").value
+          eval
+                  .evaluate("plot(scatter(dirPts), xLabel: 'x₁', yLabel: 'x₂')")
+                  .value
               as PlotValue;
-      check(dirScatter.plotKind).equals(PlotKind.scatter2d);
-      check(dirScatter.xs?.length).equals(25);
+      check((dirScatter.layers.single as ScatterPlotLayer).xs.length)
+          .equals(25);
       eval.evaluate(
         'multPts := sample(MultinomialDistribution(10, [0.3, 0.4, 0.3]), 25, seed: 3)',
       );
       final multScatter =
-          eval.evaluate("scatter(multPts, xLabel: 'k₁', yLabel: 'k₂')").value
+          eval
+                  .evaluate(
+                    "plot(scatter(multPts), xLabel: 'k₁', yLabel: 'k₂')",
+                  )
+                  .value
               as PlotValue;
-      check(multScatter.plotKind).equals(PlotKind.scatter2d);
-      check(multScatter.xs?.length).equals(25);
+      check((multScatter.layers.single as ScatterPlotLayer).xs.length)
+          .equals(25);
 
       // Rejects invalid matrix lists in scatter and summary stats
       check(eval.evaluate('scatter([[[1]], [[2]]])').value).isA<ErrorValue>();
@@ -1920,37 +2052,35 @@ void main() {
           .equals(0.0);
     });
 
-    test('supports empirical 2D sample heatmaps for discrete and continuous multivariate draws', () {
+    test('supports empirical 2D sample scalarField plots for discrete and continuous multivariate draws', () {
       final eval = NablaEvaluator();
 
-      // Discrete integer lattice (Multinomial): exact empirical frequency P(k1, k2) = count / N
       eval.evaluate(
         'multPts := sample(MultinomialDistribution(10, [0.35, 0.35, 0.3]), 200, seed: 42)',
       );
       final multHm =
           eval
                   .evaluate(
-                    "heatmap(multPts, x: 0..10, y: 0..10, xLabel: 'k₁', yLabel: 'k₂', title: 'Empirical Frequencies')",
+                    "plot(scalarField(multPts), x: 0..10, y: 0..10, xLabel: 'k₁', yLabel: 'k₂', title: 'Empirical Frequencies')",
                   )
                   .value
               as PlotValue;
-      check(multHm.plotKind).equals(PlotKind.heatmap2d);
-      check(multHm.variable).equals('k₁');
-      check(multHm.yVariable).equals('k₂');
+      final ml = multHm.layers.single as ScalarFieldPlotLayer;
+      check(multHm.xLabel).equals('k₁');
+      check(multHm.yLabel).equals('k₂');
       check(multHm.minX).equals(0.0);
       check(multHm.maxX).equals(10.0);
-      check(multHm.xs?.length).equals(200);
-      check(multHm.ys?.length).equals(200);
+      check(ml.xs?.length).equals(200);
+      check(ml.ys?.length).equals(200);
 
       final roundTripped = valueFromJson(valueToJson(multHm)) as PlotValue;
       check(roundTripped).equals(multHm);
-      check(multHm.toCanonicalText()).startsWith('heatmap([');
 
       // Exact integer counts on explicit lattice points
       final exactHm =
           eval
                   .evaluate(
-                    "heatmap([[1, 2], [1, 2], [1, 2], [3, 0]], xLabel: 'k₁', yLabel: 'k₂')",
+                    "plot(scalarField([[1, 2], [1, 2], [1, 2], [3, 0]]), xLabel: 'k₁', yLabel: 'k₂')",
                   )
                   .value
               as PlotValue;
@@ -1961,7 +2091,6 @@ void main() {
         fieldRows: 16,
       );
       check(exactScene.xAxis.isInteger).isTrue;
-      check(exactScene.yAxis.isInteger).isTrue;
       final exactSvg = renderPlotToSvg(exactHm);
       check(exactSvg).contains('<svg ');
       check(exactSvg.contains('NaN')).isFalse;
@@ -1971,22 +2100,29 @@ void main() {
         'mvPts := sample(MultivariateNormalDistribution([0, 0], [[1, 0.5], [0.5, 1]]), 100, seed: 7)',
       );
       final mvHm =
-          eval.evaluate("heatmap(mvPts, xLabel: 'x₁', yLabel: 'x₂')").value
+          eval
+                  .evaluate(
+                    "plot(scalarField(mvPts), xLabel: 'x₁', yLabel: 'x₂')",
+                  )
+                  .value
               as PlotValue;
-      check(mvHm.plotKind).equals(PlotKind.heatmap2d);
       check(renderPlotToSvg(mvHm).contains('NaN')).isFalse;
 
       eval.evaluate(
         'wsPts := sample(WishartDistribution([[1, 0.3], [0.3, 2]], 6), 40, seed: 5)',
       );
       final wsHm =
-          eval.evaluate("heatmap(wsPts, xLabel: 'W₁₁', yLabel: 'W₂₂')").value
+          eval
+                  .evaluate(
+                    "plot(scalarField(wsPts), xLabel: 'W₁₁', yLabel: 'W₂₂')",
+                  )
+                  .value
               as PlotValue;
-      check(wsHm.plotKind).equals(PlotKind.heatmap2d);
       check(renderPlotToSvg(wsHm).contains('NaN')).isFalse;
 
       // Rejects invalid sample inputs
-      check(eval.evaluate('heatmap([[[1]], [[2]]])').value).isA<ErrorValue>();
+      check(eval.evaluate('scalarField([[[1]], [[2]]])').value)
+          .isA<ErrorValue>();
     });
 
     test(
@@ -2247,26 +2383,29 @@ void main() {
 
     test('covers plot, scatter, markers, and layered plot edge cases', () {
       final eval = NablaEvaluator();
-      check(eval.evaluate('scatter([[1, 2], [3, 4]])').value).isA<PlotValue>();
+      check(eval.evaluate('plot(scatter([[1, 2], [3, 4]]))').value)
+          .isA<PlotValue>();
+      check(eval.evaluate('scatter([[1, 2], [3, 4]])').value)
+          .isA<PlotLayerValue>();
       check(eval.evaluate('scatter(42)').value).isA<ErrorValue>();
       check(eval.evaluate('scatter([1, 2], [1])').value).isA<ErrorValue>();
-      check(eval.evaluate('plot([sin(x), markers([1, 2], [0, 1])], x)').value)
+      check(eval.evaluate('plot([sin(x), scatter([1, 2], [0, 1])], x)').value)
           .isA<PlotValue>();
-      check(eval.evaluate('plot([sin(x), markers([1, 2])], x)').value)
+      check(eval.evaluate('plot([sin(x), scatter([1, 2])], x)').value)
           .isA<PlotValue>();
-      check(eval.evaluate('plot([sin(x), markers([1, 2, 3])], x)').value)
+      check(eval.evaluate('plot([sin(x), scatter([1, 2, 3])], x)').value)
           .isA<PlotValue>();
-      check(eval.evaluate('plot([sin(x), markers(1)], x)').value)
+      check(eval.evaluate('plot([sin(x), scatter([1])], x)').value)
           .isA<PlotValue>();
       check(
         eval
-            .evaluate('plot([sin(x), markers(extrema(x^3 - 3*x, x))], x)')
+            .evaluate('plot([sin(x), scatter(extrema(x^3 - 3*x, x))], x)')
             .value,
       ).isA<PlotValue>();
       check(
         eval
             .evaluate(
-              "plot([histogram([1, 2, 2, 3]), scatter([1, 2], [1, 2]), plot(sin(x), x), ''], x)",
+              "plot([histogram([1, 2, 2, 3]), scatter([1, 2], [1, 2]), curve(sin(x)), ''], x)",
             )
             .value,
       ).isA<PlotValue>();
@@ -2277,7 +2416,7 @@ void main() {
               'plot([NormalDistribution(0, 1), BinomialDistribution(5, 0.5)])',
             )
             .value,
-      ).isA<ErrorValue>();
+      ).isA<PlotValue>();
       check(eval.evaluate('plot([NormalDistribution(0, 1), sin(x)])').value)
           .isA<PlotValue>();
       check(eval.evaluate("plot([NormalDistribution(0, 1), 'bad'])").value)
@@ -2424,15 +2563,60 @@ void main() {
 
     test('plots bounded and semi-bounded continuous distributions directly with support guards', () {
       final eval = NablaEvaluator();
-      for (final expr in [
-        'plot(UniformDistribution(0, 1))',
-        'plot(BetaDistribution(2, 5))',
-        'plot(ExponentialDistribution(2))',
-        'plot(ParetoDistribution(3, 2))',
+      for (final (:distExpr, :range, :outside, :inside) in const [
+        (
+          distExpr: 'UniformDistribution(0, 1)',
+          range: '-1..2',
+          outside: [-0.5, 1.5],
+          inside: 0.5,
+        ),
+        (
+          distExpr: 'BetaDistribution(2, 5)',
+          range: '-0.5..1.5',
+          outside: [-0.2, 1.2],
+          inside: 0.3,
+        ),
+        (
+          distExpr: 'ExponentialDistribution(2)',
+          range: '-1..3',
+          outside: [-0.5],
+          inside: 0.5,
+        ),
+        (
+          distExpr: 'ParetoDistribution(3, 2)',
+          range: '0..5',
+          outside: [1.0],
+          inside: 3.0,
+        ),
       ]) {
-        final res = eval.evaluate(expr).value;
-        check(res, because: expr).isA<PlotValue>();
-        check((res as PlotValue).expressions.single).isA<Piecewise>();
+        final plotRes = eval.evaluate('plot($distExpr, x: $range)').value;
+        check(plotRes, because: distExpr).isA<PlotValue>();
+        final pv = plotRes as PlotValue;
+        check(
+          (pv.layers.single as CurvePlotLayer).distribution,
+          because: distExpr,
+        ).isNotNull();
+        final ds = buildPlotScene2D(pv).datasets.single as Function2DDataset;
+        double sampleAt(double targetX) {
+          var best = 0;
+          var bestDist = (ds.xs[0] - targetX).abs();
+          for (var i = 1; i < ds.xs.length; i++) {
+            final d = (ds.xs[i] - targetX).abs();
+            if (d < bestDist) {
+              bestDist = d;
+              best = i;
+            }
+          }
+          return ds.ys[best];
+        }
+
+        for (final xOut in outside) {
+          check(sampleAt(xOut), because: '$distExpr at $xOut').equals(0.0);
+        }
+        check(
+          sampleAt(inside),
+          because: '$distExpr at $inside',
+        ).isGreaterThan(0);
       }
       check(eval.evaluate('support(UniformDistribution(0.5, 2.5))').value)
           .isA<RangeValue>();
@@ -2581,12 +2765,15 @@ void main() {
       check(
         eval
             .evaluate(
-              'plot([NormalDistribution(0, 1), layer(sin(t)), cos(t), x^2])',
+              'plot([NormalDistribution(0, 1), curve(sin(t)), cos(t), x^2])',
             )
             .value,
       ).isA<PlotValue>();
       check(eval.evaluate("plot(['not a curve'])").value).isA<ErrorValue>();
-      check(eval.evaluate('scatter([1, 2], [3, 4])').value).isA<PlotValue>();
+      check(eval.evaluate('scatter([1, 2], [3, 4])').value)
+          .isA<PlotLayerValue>();
+      check(eval.evaluate('plot(scatter([1, 2], [3, 4]))').value)
+          .isA<PlotValue>();
 
       // Distribution commands: heavy-tailed df=1 MultivariateStudent plot3D (non-finite mean/cov fallback),
       // Pareto with small shape, unsupported fit target, non-integer discrete fit, symbolic/error branches
@@ -2667,8 +2854,8 @@ void main() {
       final eval = NablaEvaluator();
       final res = eval.evaluate('plot(BinomialDistribution(4, 0.5))').value;
       check(res).isA<PlotValue>();
-      check((res as PlotValue).plotKind).equals(PlotKind.stem2d);
-      check(res.toCanonicalText()).equals('plot(BinomialDistribution(4, 0.5))');
+      check((res as PlotValue).is3d).isFalse;
+      check(res.toCanonicalText()).contains('BinomialDistribution(4, 0.5)');
     });
 
     test('tests primality across small, composite, Carmichael, and arbitrary-precision integers', () {

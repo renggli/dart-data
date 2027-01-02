@@ -101,13 +101,15 @@ void main() {
       });
       final updatedPlot =
           dispatcher.document.mathCellById(1)?.value as PlotValue;
-      check(updatedPlot.expressions.first.toString()).contains('cos(x)');
+      check((updatedPlot.layers.first as CurvePlotLayer).expr.toString())
+          .contains('cos(x)');
 
       // Undo formula change -> reverts b back to pi cleanly
       dispatcher.handle({'id': 6, 'type': 'undo'});
       final revertedPlot =
           dispatcher.document.mathCellById(1)?.value as PlotValue;
-      check(revertedPlot.expressions.first.toString()).contains('pi');
+      check((revertedPlot.layers.first as CurvePlotLayer).expr.toString())
+          .contains('pi');
 
       // Diamond dependency updates bottom node once cleanly
       final topUid =

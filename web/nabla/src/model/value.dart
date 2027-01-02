@@ -495,138 +495,1294 @@ final class SeriesValue extends NablaValue {
   int get hashCode => Object.hash(SeriesValue, exprWithOrder);
 }
 
-/// Kind of plot represented by a [PlotValue] across worker boundaries.
-enum PlotKind {
-  function2d,
-  parametric2d,
-  complex2d,
-  ode2d,
-  vectorField2d,
-  heatmap2d,
-  scatter2d,
-  stem2d,
-  histogram2d,
-  layered2d,
-  surface3d,
-  complex3d,
-  vectorField3d,
+/// Sealed hierarchy of composable 2D and 3D plot layers.
+sealed class PlotLayer {
+  const new({this.label, this.color, this.opacity = 1.0, this.visible = true});
+
+  /// Whether this layer belongs in a 3D `plot3D(...)` scene.
+  bool get is3d;
+
+  /// Optional legend label.
+  final String? label;
+
+  /// Optional CSS color override.
+  final String? color;
+
+  /// Opacity in `[0, 1]`.
+  final double opacity;
+
+  /// Whether this layer starts visible in the legend.
+  final bool visible;
+
+  /// Short layer kind tag used for serialization and display.
+  String get layerKind;
 }
 
-/// Kind of composable layer inside a multi-layer 2D [PlotValue].
-enum PlotLayerKind { curve, points, markers, verticalLine, horizontalLine }
-
-/// Serializable specification for a single composable 2D plot layer.
-final class PlotLayer {
+/// 2D explicit curve `y = f(x)` or univariate probability distribution layer.
+final class CurvePlotLayer extends PlotLayer {
   const new({
-    required this.kind,
     this.expr,
+    this.variable,
     this.distribution,
     this.distributionCurve = 'pdf',
-    this.xs,
-    this.ys,
-    this.markerLabels,
-    this.refValue,
-    this.label,
-    this.color,
     this.mode = 'continuous',
     this.dashed = false,
     this.fill = false,
+    this.fillColor,
     this.fillOpacity = 0.2,
     this.fillBaseline = 0.0,
-    this.yAxis = 'left',
-    this.visible = true,
     this.width = 2.0,
-    this.bins,
-    this.density = false,
-    this.isIntegerX = false,
+    this.yAxis = 'left',
+    super.label,
+    super.color,
+    super.opacity = 1.0,
+    super.visible = true,
   });
 
-  final PlotLayerKind kind;
   final Expr? expr;
+  final String? variable;
   final DistributionValue? distribution;
   final String distributionCurve;
-  final List<double>? xs;
-  final List<double>? ys;
-  final List<String?>? markerLabels;
-  final double? refValue;
-  final String? label;
-  final String? color;
   final String mode;
   final bool dashed;
   final bool fill;
+  final String? fillColor;
   final double fillOpacity;
   final double fillBaseline;
-  final String yAxis;
-  final bool visible;
   final double width;
-  final int? bins;
-  final bool density;
-  final bool isIntegerX;
+  final String yAxis;
+
+  @override
+  bool get is3d => false;
+
+  @override
+  String get layerKind => 'curve';
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is PlotLayer &&
-          kind == other.kind &&
+      (other is CurvePlotLayer &&
           expr == other.expr &&
+          variable == other.variable &&
           distribution == other.distribution &&
           distributionCurve == other.distributionCurve &&
-          refValue == other.refValue &&
-          label == other.label &&
-          color == other.color &&
           mode == other.mode &&
           dashed == other.dashed &&
           fill == other.fill &&
+          fillColor == other.fillColor &&
           fillOpacity == other.fillOpacity &&
           fillBaseline == other.fillBaseline &&
-          yAxis == other.yAxis &&
-          visible == other.visible &&
           width == other.width &&
-          bins == other.bins &&
-          density == other.density &&
-          isIntegerX == other.isIntegerX &&
-          const ListEquality<double>().equals(xs, other.xs) &&
-          const ListEquality<double>().equals(ys, other.ys) &&
-          const ListEquality<String?>().equals(
-            markerLabels,
-            other.markerLabels,
-          ));
+          yAxis == other.yAxis &&
+          label == other.label &&
+          color == other.color &&
+          opacity == other.opacity &&
+          visible == other.visible);
 
   @override
   int get hashCode => Object.hash(
-    PlotLayer,
-    kind,
+    CurvePlotLayer,
     expr,
+    variable,
     distribution,
     distributionCurve,
-    refValue,
-    label,
-    color,
     mode,
     dashed,
     fill,
+    fillColor,
     fillOpacity,
     fillBaseline,
-    yAxis,
-    visible,
     width,
-    bins,
-    density,
-    isIntegerX,
+    yAxis,
+    label,
+    color,
+    opacity,
+    visible,
+  );
+}
+
+/// 3D explicit surface `z = f(x, y)` or multivariate probability distribution.
+final class SurfacePlotLayer extends PlotLayer {
+  const new({
+    this.expr,
+    this.xVariable,
+    this.yVariable,
+    this.distribution,
+    this.minX,
+    this.maxX,
+    this.minY,
+    this.maxY,
+    this.grid = 48,
+    this.colormap = 'viridis',
+    this.wireframe = false,
+    super.label,
+    super.color,
+    super.opacity = 1.0,
+    super.visible = true,
+  });
+
+  final Expr? expr;
+  final String? xVariable;
+  final String? yVariable;
+  final DistributionValue? distribution;
+  final double? minX;
+  final double? maxX;
+  final double? minY;
+  final double? maxY;
+  final int grid;
+  final String colormap;
+  final bool wireframe;
+
+  @override
+  bool get is3d => true;
+
+  @override
+  String get layerKind => 'surface';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SurfacePlotLayer &&
+          expr == other.expr &&
+          xVariable == other.xVariable &&
+          yVariable == other.yVariable &&
+          distribution == other.distribution &&
+          minX == other.minX &&
+          maxX == other.maxX &&
+          minY == other.minY &&
+          maxY == other.maxY &&
+          grid == other.grid &&
+          colormap == other.colormap &&
+          wireframe == other.wireframe &&
+          label == other.label &&
+          color == other.color &&
+          opacity == other.opacity &&
+          visible == other.visible);
+
+  @override
+  int get hashCode => Object.hash(
+    SurfacePlotLayer,
+    expr,
+    xVariable,
+    yVariable,
+    distribution,
+    minX,
+    maxX,
+    minY,
+    maxY,
+    grid,
+    colormap,
+    wireframe,
+    label,
+    color,
+    opacity,
+    visible,
+  );
+}
+
+/// 2D parametric curve, 3D parametric space curve, or 3D parametric surface.
+final class ParametricPlotLayer extends PlotLayer {
+  const new({
+    required this.is3d,
+    required this.expressions,
+    required this.variables,
+    required this.rangeMins,
+    required this.rangeMaxs,
+    this.grid = 48,
+    this.colormap = 'viridis',
+    this.width = 2.0,
+    this.dashed = false,
+    this.wireframe = false,
+    this.yAxis = 'left',
+    super.label,
+    super.color,
+    super.opacity = 1.0,
+    super.visible = true,
+  });
+
+  @override
+  final bool is3d;
+  final List<Expr> expressions;
+  final List<String> variables;
+  final List<double> rangeMins;
+  final List<double> rangeMaxs;
+  final int grid;
+  final String colormap;
+  final double width;
+  final bool dashed;
+  final bool wireframe;
+  final String yAxis;
+
+  /// Whether this represents a 2-parameter 3D surface (`parametric3D` with 2 vars).
+  bool get isSurface => is3d && variables.length >= 2;
+
+  @override
+  String get layerKind => 'parametric';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ParametricPlotLayer &&
+          is3d == other.is3d &&
+          grid == other.grid &&
+          colormap == other.colormap &&
+          width == other.width &&
+          dashed == other.dashed &&
+          wireframe == other.wireframe &&
+          yAxis == other.yAxis &&
+          label == other.label &&
+          color == other.color &&
+          opacity == other.opacity &&
+          visible == other.visible &&
+          const ListEquality<Expr>().equals(expressions, other.expressions) &&
+          const ListEquality<String>().equals(variables, other.variables) &&
+          const ListEquality<double>().equals(rangeMins, other.rangeMins) &&
+          const ListEquality<double>().equals(rangeMaxs, other.rangeMaxs));
+
+  @override
+  int get hashCode => Object.hash(
+    ParametricPlotLayer,
+    is3d,
+    grid,
+    colormap,
+    width,
+    dashed,
+    wireframe,
+    yAxis,
+    label,
+    color,
+    opacity,
+    visible,
+    Object.hashAll(expressions),
+    Object.hashAll(variables),
+    Object.hashAll(rangeMins),
+    Object.hashAll(rangeMaxs),
+  );
+}
+
+/// 2D polar curve `r(θ)` or 3D spherical/cylindrical surface.
+final class PolarPlotLayer extends PlotLayer {
+  const new({
+    required this.is3d,
+    required this.radius,
+    required this.variables,
+    required this.rangeMins,
+    required this.rangeMaxs,
+    this.spherical = true,
+    this.grid = 48,
+    this.colormap = 'viridis',
+    this.width = 2.0,
+    this.dashed = false,
+    this.wireframe = false,
+    this.yAxis = 'left',
+    super.label,
+    super.color,
+    super.opacity = 1.0,
+    super.visible = true,
+  });
+
+  @override
+  final bool is3d;
+  final Expr radius;
+  final List<String> variables;
+  final List<double> rangeMins;
+  final List<double> rangeMaxs;
+  final bool spherical;
+  final int grid;
+  final String colormap;
+  final double width;
+  final bool dashed;
+  final bool wireframe;
+  final String yAxis;
+
+  @override
+  String get layerKind => 'polar';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PolarPlotLayer &&
+          is3d == other.is3d &&
+          radius == other.radius &&
+          spherical == other.spherical &&
+          grid == other.grid &&
+          colormap == other.colormap &&
+          width == other.width &&
+          dashed == other.dashed &&
+          wireframe == other.wireframe &&
+          yAxis == other.yAxis &&
+          label == other.label &&
+          color == other.color &&
+          opacity == other.opacity &&
+          visible == other.visible &&
+          const ListEquality<String>().equals(variables, other.variables) &&
+          const ListEquality<double>().equals(rangeMins, other.rangeMins) &&
+          const ListEquality<double>().equals(rangeMaxs, other.rangeMaxs));
+
+  @override
+  int get hashCode => Object.hash(
+    PolarPlotLayer,
+    is3d,
+    radius,
+    spherical,
+    grid,
+    colormap,
+    width,
+    dashed,
+    wireframe,
+    yAxis,
+    label,
+    color,
+    opacity,
+    visible,
+    Object.hashAll(variables),
+    Object.hashAll(rangeMins),
+    Object.hashAll(rangeMaxs),
+  );
+}
+
+/// 2D or 3D scatter/marker cloud supporting per-point styling.
+final class ScatterPlotLayer extends PlotLayer {
+  const new({
+    required this.is3d,
+    required this.xs,
+    required this.ys,
+    this.zs,
+    this.colors,
+    this.colormap,
+    this.colorValues,
+    this.size = 4.0,
+    this.sizes,
+    this.opacities,
+    this.shape = 'circle',
+    this.stroke,
+    this.labels,
+    this.yAxis = 'left',
+    super.label,
+    super.color,
+    super.opacity = 0.9,
+    super.visible = true,
+  });
+
+  @override
+  final bool is3d;
+  final List<double> xs;
+  final List<double> ys;
+  final List<double>? zs;
+  final List<String>? colors;
+  final String? colormap;
+  final List<double>? colorValues;
+  final double size;
+  final List<double>? sizes;
+  final List<double>? opacities;
+  final String shape;
+  final String? stroke;
+  final List<String?>? labels;
+  final String yAxis;
+
+  @override
+  String get layerKind => 'scatter';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ScatterPlotLayer &&
+          is3d == other.is3d &&
+          colormap == other.colormap &&
+          size == other.size &&
+          shape == other.shape &&
+          stroke == other.stroke &&
+          yAxis == other.yAxis &&
+          label == other.label &&
+          color == other.color &&
+          opacity == other.opacity &&
+          visible == other.visible &&
+          const ListEquality<double>().equals(xs, other.xs) &&
+          const ListEquality<double>().equals(ys, other.ys) &&
+          const ListEquality<double>().equals(zs, other.zs) &&
+          const ListEquality<String>().equals(colors, other.colors) &&
+          const ListEquality<double>().equals(colorValues, other.colorValues) &&
+          const ListEquality<double>().equals(sizes, other.sizes) &&
+          const ListEquality<double>().equals(opacities, other.opacities) &&
+          const ListEquality<String?>().equals(labels, other.labels));
+
+  @override
+  int get hashCode => Object.hash(
+    ScatterPlotLayer,
+    is3d,
+    colormap,
+    size,
+    shape,
+    stroke,
+    yAxis,
+    label,
+    color,
+    opacity,
+    visible,
     Object.hash(
-      xs == null ? null : Object.hashAll(xs!),
-      ys == null ? null : Object.hashAll(ys!),
-      markerLabels == null ? null : Object.hashAll(markerLabels!),
+      Object.hashAll(xs),
+      Object.hashAll(ys),
+      zs == null ? null : Object.hashAll(zs!),
+      colors == null ? null : Object.hashAll(colors!),
+      colorValues == null ? null : Object.hashAll(colorValues!),
+      sizes == null ? null : Object.hashAll(sizes!),
+      opacities == null ? null : Object.hashAll(opacities!),
+      labels == null ? null : Object.hashAll(labels!),
     ),
   );
 }
 
-/// First-class composable plot layer value produced by `layer(...)`,
-/// `markers(...)`, `verticalLine(...)`, and `horizontalLine(...)`.
+/// 2D or 3D polyline through ordered points.
+final class LinePlotLayer extends PlotLayer {
+  const new({
+    required this.is3d,
+    required this.xs,
+    required this.ys,
+    this.zs,
+    this.width = 2.0,
+    this.dashed = false,
+    this.yAxis = 'left',
+    super.label,
+    super.color,
+    super.opacity = 1.0,
+    super.visible = true,
+  });
+
+  @override
+  final bool is3d;
+  final List<double> xs;
+  final List<double> ys;
+  final List<double>? zs;
+  final double width;
+  final bool dashed;
+  final String yAxis;
+
+  @override
+  String get layerKind => 'line';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LinePlotLayer &&
+          is3d == other.is3d &&
+          width == other.width &&
+          dashed == other.dashed &&
+          yAxis == other.yAxis &&
+          label == other.label &&
+          color == other.color &&
+          opacity == other.opacity &&
+          visible == other.visible &&
+          const ListEquality<double>().equals(xs, other.xs) &&
+          const ListEquality<double>().equals(ys, other.ys) &&
+          const ListEquality<double>().equals(zs, other.zs));
+
+  @override
+  int get hashCode => Object.hash(
+    LinePlotLayer,
+    is3d,
+    width,
+    dashed,
+    yAxis,
+    label,
+    color,
+    opacity,
+    visible,
+    Object.hashAll(xs),
+    Object.hashAll(ys),
+    zs == null ? null : Object.hashAll(zs!),
+  );
+}
+
+/// 1D (2D bars) or 2D (3D extruded bars) histogram layer.
+final class HistogramPlotLayer extends PlotLayer {
+  const new({
+    required this.is3d,
+    required this.xs,
+    this.ys,
+    this.bins = 15,
+    this.density = false,
+    this.colormap = 'viridis',
+    this.stroke,
+    this.yAxis = 'left',
+    this.isIntegerX = false,
+    super.label,
+    super.color,
+    super.opacity = 0.75,
+    super.visible = true,
+  });
+
+  @override
+  final bool is3d;
+  final List<double> xs;
+  final List<double>? ys;
+  final int bins;
+  final bool density;
+  final String colormap;
+  final String? stroke;
+  final String yAxis;
+  final bool isIntegerX;
+
+  @override
+  String get layerKind => 'histogram';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HistogramPlotLayer &&
+          is3d == other.is3d &&
+          bins == other.bins &&
+          density == other.density &&
+          colormap == other.colormap &&
+          stroke == other.stroke &&
+          yAxis == other.yAxis &&
+          isIntegerX == other.isIntegerX &&
+          label == other.label &&
+          color == other.color &&
+          opacity == other.opacity &&
+          visible == other.visible &&
+          const ListEquality<double>().equals(xs, other.xs) &&
+          const ListEquality<double>().equals(ys, other.ys));
+
+  @override
+  int get hashCode => Object.hash(
+    HistogramPlotLayer,
+    is3d,
+    bins,
+    density,
+    colormap,
+    stroke,
+    yAxis,
+    isIntegerX,
+    label,
+    color,
+    opacity,
+    visible,
+    Object.hashAll(xs),
+    ys == null ? null : Object.hashAll(ys!),
+  );
+}
+
+/// 2D or 3D vector field layer.
+final class VectorFieldPlotLayer extends PlotLayer {
+  const new({
+    required this.is3d,
+    required this.expressions,
+    required this.variables,
+    this.minX,
+    this.maxX,
+    this.minY,
+    this.maxY,
+    this.minZ,
+    this.maxZ,
+    this.grid = 18,
+    this.colormap = 'plasma',
+    this.scale = 1.0,
+    super.label,
+    super.color,
+    super.opacity = 1.0,
+    super.visible = true,
+  });
+
+  @override
+  final bool is3d;
+  final List<Expr> expressions;
+  final List<String> variables;
+  final double? minX;
+  final double? maxX;
+  final double? minY;
+  final double? maxY;
+  final double? minZ;
+  final double? maxZ;
+  final int grid;
+  final String colormap;
+  final double scale;
+
+  @override
+  String get layerKind => 'vectorField';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is VectorFieldPlotLayer &&
+          is3d == other.is3d &&
+          minX == other.minX &&
+          maxX == other.maxX &&
+          minY == other.minY &&
+          maxY == other.maxY &&
+          minZ == other.minZ &&
+          maxZ == other.maxZ &&
+          grid == other.grid &&
+          colormap == other.colormap &&
+          scale == other.scale &&
+          label == other.label &&
+          color == other.color &&
+          opacity == other.opacity &&
+          visible == other.visible &&
+          const ListEquality<Expr>().equals(expressions, other.expressions) &&
+          const ListEquality<String>().equals(variables, other.variables));
+
+  @override
+  int get hashCode => Object.hash(
+    VectorFieldPlotLayer,
+    is3d,
+    minX,
+    maxX,
+    minY,
+    maxY,
+    minZ,
+    maxZ,
+    grid,
+    colormap,
+    scale,
+    label,
+    color,
+    opacity,
+    visible,
+    Object.hashAll(expressions),
+    Object.hashAll(variables),
+  );
+}
+
+/// 2D scalar field / heatmap layer from an expression, multivariate distribution,
+/// or 2D empirical sample draws.
+final class ScalarFieldPlotLayer extends PlotLayer {
+  const new({
+    this.expr,
+    this.xVariable,
+    this.yVariable,
+    this.distribution,
+    this.xs,
+    this.ys,
+    this.minX,
+    this.maxX,
+    this.minY,
+    this.maxY,
+    this.grid = 64,
+    this.colormap = 'viridis',
+    super.label,
+    super.color,
+    super.opacity = 1.0,
+    super.visible = true,
+  });
+
+  final Expr? expr;
+  final String? xVariable;
+  final String? yVariable;
+  final DistributionValue? distribution;
+  final List<double>? xs;
+  final List<double>? ys;
+  final double? minX;
+  final double? maxX;
+  final double? minY;
+  final double? maxY;
+  final int grid;
+  final String colormap;
+
+  @override
+  bool get is3d => false;
+
+  @override
+  String get layerKind => 'scalarField';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ScalarFieldPlotLayer &&
+          expr == other.expr &&
+          xVariable == other.xVariable &&
+          yVariable == other.yVariable &&
+          distribution == other.distribution &&
+          minX == other.minX &&
+          maxX == other.maxX &&
+          minY == other.minY &&
+          maxY == other.maxY &&
+          grid == other.grid &&
+          colormap == other.colormap &&
+          label == other.label &&
+          color == other.color &&
+          opacity == other.opacity &&
+          visible == other.visible &&
+          const ListEquality<double>().equals(xs, other.xs) &&
+          const ListEquality<double>().equals(ys, other.ys));
+
+  @override
+  int get hashCode => Object.hash(
+    ScalarFieldPlotLayer,
+    expr,
+    xVariable,
+    yVariable,
+    distribution,
+    minX,
+    maxX,
+    minY,
+    maxY,
+    grid,
+    colormap,
+    label,
+    color,
+    opacity,
+    visible,
+    xs == null ? null : Object.hashAll(xs!),
+    ys == null ? null : Object.hashAll(ys!),
+  );
+}
+
+/// 2D complex domain coloring or 3D OKLCH analytic landscape layer.
+final class ComplexPlotLayer extends PlotLayer {
+  const new({
+    required this.is3d,
+    required this.expr,
+    required this.variable,
+    this.minX,
+    this.maxX,
+    this.minY,
+    this.maxY,
+    this.grid = 64,
+    this.contours = true,
+    this.maxHeight = 25.0,
+    this.wireframe = false,
+    super.label,
+    super.color,
+    super.opacity = 1.0,
+    super.visible = true,
+  });
+
+  @override
+  final bool is3d;
+  final Expr expr;
+  final String variable;
+  final double? minX;
+  final double? maxX;
+  final double? minY;
+  final double? maxY;
+  final int grid;
+  final bool contours;
+  final double maxHeight;
+  final bool wireframe;
+
+  @override
+  String get layerKind => 'complex';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ComplexPlotLayer &&
+          is3d == other.is3d &&
+          expr == other.expr &&
+          variable == other.variable &&
+          minX == other.minX &&
+          maxX == other.maxX &&
+          minY == other.minY &&
+          maxY == other.maxY &&
+          grid == other.grid &&
+          contours == other.contours &&
+          maxHeight == other.maxHeight &&
+          wireframe == other.wireframe &&
+          label == other.label &&
+          color == other.color &&
+          opacity == other.opacity &&
+          visible == other.visible);
+
+  @override
+  int get hashCode => Object.hash(
+    ComplexPlotLayer,
+    is3d,
+    expr,
+    variable,
+    minX,
+    maxX,
+    minY,
+    maxY,
+    grid,
+    contours,
+    maxHeight,
+    wireframe,
+    label,
+    color,
+    opacity,
+    visible,
+  );
+}
+
+/// Pre-solved 2D scalar ODE or 3D system ODE trajectory layer.
+final class OdePlotLayer extends PlotLayer {
+  const new({
+    required this.is3d,
+    required this.xs,
+    required this.ys,
+    this.zs,
+    this.ts,
+    this.stepXs,
+    this.stepYs,
+    this.showSteps = false,
+    this.method = 'dormandPrince45',
+    this.width = 2.0,
+    this.dashed = false,
+    this.yAxis = 'left',
+    super.label,
+    super.color,
+    super.opacity = 1.0,
+    super.visible = true,
+  });
+
+  @override
+  final bool is3d;
+  final List<double> xs;
+  final List<double> ys;
+  final List<double>? zs;
+  final List<double>? ts;
+  final List<double>? stepXs;
+  final List<double>? stepYs;
+  final bool showSteps;
+  final String method;
+  final double width;
+  final bool dashed;
+  final String yAxis;
+
+  @override
+  String get layerKind => 'ode';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OdePlotLayer &&
+          is3d == other.is3d &&
+          showSteps == other.showSteps &&
+          method == other.method &&
+          width == other.width &&
+          dashed == other.dashed &&
+          yAxis == other.yAxis &&
+          label == other.label &&
+          color == other.color &&
+          opacity == other.opacity &&
+          visible == other.visible &&
+          const ListEquality<double>().equals(xs, other.xs) &&
+          const ListEquality<double>().equals(ys, other.ys) &&
+          const ListEquality<double>().equals(zs, other.zs) &&
+          const ListEquality<double>().equals(ts, other.ts) &&
+          const ListEquality<double>().equals(stepXs, other.stepXs) &&
+          const ListEquality<double>().equals(stepYs, other.stepYs));
+
+  @override
+  int get hashCode => Object.hash(
+    OdePlotLayer,
+    is3d,
+    showSteps,
+    method,
+    width,
+    dashed,
+    yAxis,
+    label,
+    color,
+    opacity,
+    visible,
+    Object.hash(
+      Object.hashAll(xs),
+      Object.hashAll(ys),
+      zs == null ? null : Object.hashAll(zs!),
+      ts == null ? null : Object.hashAll(ts!),
+      stepXs == null ? null : Object.hashAll(stepXs!),
+      stepYs == null ? null : Object.hashAll(stepYs!),
+    ),
+  );
+}
+
+/// 2D vertical or horizontal reference line (`value`) or shaded band (`min..max`).
+final class ReferencePlotLayer extends PlotLayer {
+  const new({
+    required this.isVertical,
+    this.value,
+    this.min,
+    this.max,
+    this.dashed = true,
+    this.width = 1.5,
+    super.label,
+    super.color,
+    super.opacity = 1.0,
+    super.visible = true,
+  });
+
+  final bool isVertical;
+  final double? value;
+  final double? min;
+  final double? max;
+  final bool dashed;
+  final double width;
+
+  bool get isBand => min != null && max != null;
+
+  @override
+  bool get is3d => false;
+
+  @override
+  String get layerKind => 'reference';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ReferencePlotLayer &&
+          isVertical == other.isVertical &&
+          value == other.value &&
+          min == other.min &&
+          max == other.max &&
+          dashed == other.dashed &&
+          width == other.width &&
+          label == other.label &&
+          color == other.color &&
+          opacity == other.opacity &&
+          visible == other.visible);
+
+  @override
+  int get hashCode => Object.hash(
+    ReferencePlotLayer,
+    isVertical,
+    value,
+    min,
+    max,
+    dashed,
+    width,
+    label,
+    color,
+    opacity,
+    visible,
+  );
+}
+
+/// 2D axis-aligned rectangle primitive.
+final class RectanglePlotLayer extends PlotLayer {
+  const new({
+    required this.xMin,
+    required this.xMax,
+    required this.yMin,
+    required this.yMax,
+    this.fill = true,
+    this.fillOpacity = 0.2,
+    this.stroke,
+    this.width = 2.0,
+    this.dashed = false,
+    this.yAxis = 'left',
+    super.label,
+    super.color,
+    super.opacity = 1.0,
+    super.visible = true,
+  });
+
+  final double xMin;
+  final double xMax;
+  final double yMin;
+  final double yMax;
+  final bool fill;
+  final double fillOpacity;
+  final String? stroke;
+  final double width;
+  final bool dashed;
+  final String yAxis;
+
+  @override
+  bool get is3d => false;
+
+  @override
+  String get layerKind => 'rectangle';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RectanglePlotLayer &&
+          xMin == other.xMin &&
+          xMax == other.xMax &&
+          yMin == other.yMin &&
+          yMax == other.yMax &&
+          fill == other.fill &&
+          fillOpacity == other.fillOpacity &&
+          stroke == other.stroke &&
+          width == other.width &&
+          dashed == other.dashed &&
+          yAxis == other.yAxis &&
+          label == other.label &&
+          color == other.color &&
+          opacity == other.opacity &&
+          visible == other.visible);
+
+  @override
+  int get hashCode => Object.hash(
+    RectanglePlotLayer,
+    xMin,
+    xMax,
+    yMin,
+    yMax,
+    fill,
+    fillOpacity,
+    stroke,
+    width,
+    dashed,
+    yAxis,
+    label,
+    color,
+    opacity,
+    visible,
+  );
+}
+
+/// 2D circle primitive.
+final class CirclePlotLayer extends PlotLayer {
+  const new({
+    required this.cx,
+    required this.cy,
+    required this.radius,
+    this.segments = 96,
+    this.fill = false,
+    this.fillOpacity = 0.2,
+    this.stroke,
+    this.width = 2.0,
+    this.dashed = false,
+    this.yAxis = 'left',
+    super.label,
+    super.color,
+    super.opacity = 1.0,
+    super.visible = true,
+  });
+
+  final double cx;
+  final double cy;
+  final double radius;
+  final int segments;
+  final bool fill;
+  final double fillOpacity;
+  final String? stroke;
+  final double width;
+  final bool dashed;
+  final String yAxis;
+
+  @override
+  bool get is3d => false;
+
+  @override
+  String get layerKind => 'circle';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CirclePlotLayer &&
+          cx == other.cx &&
+          cy == other.cy &&
+          radius == other.radius &&
+          segments == other.segments &&
+          fill == other.fill &&
+          fillOpacity == other.fillOpacity &&
+          stroke == other.stroke &&
+          width == other.width &&
+          dashed == other.dashed &&
+          yAxis == other.yAxis &&
+          label == other.label &&
+          color == other.color &&
+          opacity == other.opacity &&
+          visible == other.visible);
+
+  @override
+  int get hashCode => Object.hash(
+    CirclePlotLayer,
+    cx,
+    cy,
+    radius,
+    segments,
+    fill,
+    fillOpacity,
+    stroke,
+    width,
+    dashed,
+    yAxis,
+    label,
+    color,
+    opacity,
+    visible,
+  );
+}
+
+/// 3D plane `a*x + b*y + c*z = d` resolved numerically at command time.
+final class PlanePlotLayer extends PlotLayer {
+  const new({
+    required this.a,
+    required this.b,
+    required this.c,
+    required this.d,
+    this.wireframe = false,
+    super.label,
+    super.color,
+    super.opacity = 0.35,
+    super.visible = true,
+  });
+
+  final double a;
+  final double b;
+  final double c;
+  final double d;
+  final bool wireframe;
+
+  @override
+  bool get is3d => true;
+
+  @override
+  String get layerKind => 'plane';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PlanePlotLayer &&
+          a == other.a &&
+          b == other.b &&
+          c == other.c &&
+          d == other.d &&
+          wireframe == other.wireframe &&
+          label == other.label &&
+          color == other.color &&
+          opacity == other.opacity &&
+          visible == other.visible);
+
+  @override
+  int get hashCode => Object.hash(
+    PlanePlotLayer,
+    a,
+    b,
+    c,
+    d,
+    wireframe,
+    label,
+    color,
+    opacity,
+    visible,
+  );
+}
+
+/// 3D axis-aligned cuboid/box primitive.
+final class BoxPlotLayer extends PlotLayer {
+  const new({
+    required this.xMin,
+    required this.xMax,
+    required this.yMin,
+    required this.yMax,
+    required this.zMin,
+    required this.zMax,
+    this.wireframe = false,
+    super.label,
+    super.color,
+    super.opacity = 0.85,
+    super.visible = true,
+  });
+
+  final double xMin;
+  final double xMax;
+  final double yMin;
+  final double yMax;
+  final double zMin;
+  final double zMax;
+  final bool wireframe;
+
+  @override
+  bool get is3d => true;
+
+  @override
+  String get layerKind => 'box';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BoxPlotLayer &&
+          xMin == other.xMin &&
+          xMax == other.xMax &&
+          yMin == other.yMin &&
+          yMax == other.yMax &&
+          zMin == other.zMin &&
+          zMax == other.zMax &&
+          wireframe == other.wireframe &&
+          label == other.label &&
+          color == other.color &&
+          opacity == other.opacity &&
+          visible == other.visible);
+
+  @override
+  int get hashCode => Object.hash(
+    BoxPlotLayer,
+    xMin,
+    xMax,
+    yMin,
+    yMax,
+    zMin,
+    zMax,
+    wireframe,
+    label,
+    color,
+    opacity,
+    visible,
+  );
+}
+
+/// 3D UV-sphere primitive.
+final class SpherePlotLayer extends PlotLayer {
+  const new({
+    required this.cx,
+    required this.cy,
+    required this.cz,
+    required this.radius,
+    this.segments = 32,
+    this.wireframe = false,
+    super.label,
+    super.color,
+    super.opacity = 0.85,
+    super.visible = true,
+  });
+
+  final double cx;
+  final double cy;
+  final double cz;
+  final double radius;
+  final int segments;
+  final bool wireframe;
+
+  @override
+  bool get is3d => true;
+
+  @override
+  String get layerKind => 'sphere';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SpherePlotLayer &&
+          cx == other.cx &&
+          cy == other.cy &&
+          cz == other.cz &&
+          radius == other.radius &&
+          segments == other.segments &&
+          wireframe == other.wireframe &&
+          label == other.label &&
+          color == other.color &&
+          opacity == other.opacity &&
+          visible == other.visible);
+
+  @override
+  int get hashCode => Object.hash(
+    SpherePlotLayer,
+    cx,
+    cy,
+    cz,
+    radius,
+    segments,
+    wireframe,
+    label,
+    color,
+    opacity,
+    visible,
+  );
+}
+
+/// First-class composable plot layer value produced by 2D and 3D layer commands.
 final class PlotLayerValue extends NablaValue {
   const new(this.layer);
 
   final PlotLayer layer;
+
+  /// Whether this layer belongs in `plot3D(...)` rather than `plot(...)`.
+  bool get is3d => layer.is3d;
 
   @override
   String get kind => 'plot_layer';
@@ -635,8 +1791,10 @@ final class PlotLayerValue extends NablaValue {
   bool get isExact => false;
 
   @override
-  String toCanonicalText() =>
-      'layer(${layer.label ?? layer.expr?.toString() ?? layer.kind.name})';
+  String toCanonicalText() {
+    final desc = layer.label ?? layer.layerKind;
+    return '${layer.layerKind}($desc)';
+  }
 
   @override
   String toMathMl({bool display = false, bool root = true}) =>
@@ -654,10 +1812,11 @@ final class PlotLayerValue extends NablaValue {
   int get hashCode => Object.hash(PlotLayerValue, layer);
 }
 
-/// Interactive 2D, 3D, or complex domain-coloring plot value.
+/// Interactive 2D (`plot(...)`) or 3D (`plot3D(...)`) layered plot scene value.
 final class PlotValue extends NablaValue {
   const new({
-    required this.expressions,
+    required this.is3d,
+    required this.layers,
     required this.variable,
     required this.minX,
     required this.maxX,
@@ -665,72 +1824,41 @@ final class PlotValue extends NablaValue {
     this.maxY,
     this.minZ,
     this.maxZ,
-    this.minT,
-    this.maxT,
-    this.odeY0,
-    this.odeMethod,
-    this.odeStepXs,
-    this.odeStepYs,
-    this.showSteps = false,
-    this.title,
-    this.showGrid = true,
-    this.showContours = true,
-    this.plotKind = PlotKind.function2d,
     this.yVariable,
     this.zVariable,
-    this.gridSize = 48,
-    this.height,
-    this.xs,
-    this.ys,
-    this.bins,
-    this.density = false,
-    this.logX = false,
-    this.logY = false,
+    this.title,
+    this.xLabel,
     this.yLabel,
     this.y2Label,
-    this.layers = const [],
-    this.distribution,
+    this.zLabel,
+    this.showGrid = true,
+    this.logX = false,
+    this.logY = false,
+    this.equalAspect,
+    this.height,
   });
 
-  final List<Expr> expressions;
+  final bool is3d;
+  final List<PlotLayer> layers;
   final String variable;
+  final String? yVariable;
+  final String? zVariable;
   final double minX;
   final double maxX;
   final double? minY;
   final double? maxY;
   final double? minZ;
   final double? maxZ;
-  final double? minT;
-  final double? maxT;
-  final double? odeY0;
-  final String? odeMethod;
-  final List<double>? odeStepXs;
-  final List<double>? odeStepYs;
-  final bool showSteps;
   final String? title;
-  final bool showGrid;
-  final bool showContours;
-  final PlotKind plotKind;
-  final String? yVariable;
-  final String? zVariable;
-  final int gridSize;
-  final double? height;
-  final List<double>? xs;
-  final List<double>? ys;
-  final int? bins;
-  final bool density;
-  final bool logX;
-  final bool logY;
+  final String? xLabel;
   final String? yLabel;
   final String? y2Label;
-  final List<PlotLayer> layers;
-  final DistributionValue? distribution;
-
-  /// Whether this plot renders in 3D WebGL space.
-  bool get is3d =>
-      plotKind == PlotKind.surface3d ||
-      plotKind == PlotKind.complex3d ||
-      plotKind == PlotKind.vectorField3d;
+  final String? zLabel;
+  final bool showGrid;
+  final bool logX;
+  final bool logY;
+  final bool? equalAspect;
+  final double? height;
 
   @override
   String get kind => 'plot';
@@ -740,75 +1868,24 @@ final class PlotValue extends NablaValue {
 
   @override
   String toCanonicalText() {
-    final y0 = minY ?? -3.0;
-    final y1 = maxY ?? 3.0;
-    switch (plotKind) {
-      case PlotKind.complex3d when expressions.isNotEmpty:
-        return 'plotComplex3D(${expressions.first}, $variable, real: ${formatBound(minX)}..${formatBound(maxX)}, imaginary: ${formatBound(y0)}..${formatBound(y1)})';
-      case PlotKind.surface3d when distribution != null:
-        return 'plot3D(${distribution!.toCanonicalText()})';
-      case PlotKind.surface3d when expressions.isNotEmpty:
-        return 'plot3D(${expressions.first}, $variable, ${yVariable ?? 'y'}, x: ${formatBound(minX)}..${formatBound(maxX)}, y: ${formatBound(y0)}..${formatBound(y1)})';
-      case PlotKind.vectorField3d when expressions.length >= 3:
-        final z0 = minZ ?? minX;
-        final z1 = maxZ ?? maxX;
-        return 'plotVectorField3D(${expressions[0]}, ${expressions[1]}, ${expressions[2]}, $variable, ${yVariable ?? 'y'}, ${zVariable ?? 'z'}, x: ${formatBound(minX)}..${formatBound(maxX)}, y: ${formatBound(y0)}..${formatBound(y1)}, z: ${formatBound(z0)}..${formatBound(z1)})';
-      case PlotKind.complex2d when expressions.isNotEmpty:
-        return 'plotComplex(${expressions.first}, $variable, real: ${formatBound(minX)}..${formatBound(maxX)}, imaginary: ${formatBound(y0)}..${formatBound(y1)})';
-      case PlotKind.parametric2d when expressions.length >= 2:
-        final t0 = minT ?? minX;
-        final t1 = maxT ?? maxX;
-        return 'plotParametric(${expressions[0]}, ${expressions[1]}, $variable, range: ${formatBound(t0)}..${formatBound(t1)})';
-      case PlotKind.vectorField2d when expressions.length >= 2:
-        return 'plotVectorField(${expressions[0]}, ${expressions[1]}, $variable, ${yVariable ?? 'y'}, x: ${formatBound(minX)}..${formatBound(maxX)}, y: ${formatBound(y0)}..${formatBound(y1)})';
-      case PlotKind.heatmap2d when distribution != null:
-        return 'heatmap(${distribution!.toCanonicalText()})';
-      case PlotKind.heatmap2d when xs != null && ys != null:
-        final count = math.min(xs!.length, ys!.length);
-        final pts = [
-          for (var i = 0; i < count; i++)
-            '[${formatBound(xs![i])}, ${formatBound(ys![i])}]',
-        ].join(', ');
-        return 'heatmap([$pts])';
-      case PlotKind.heatmap2d when expressions.isNotEmpty:
-        return 'heatmap(${expressions.first}, $variable, ${yVariable ?? 'y'}, x: ${formatBound(minX)}..${formatBound(maxX)}, y: ${formatBound(y0)}..${formatBound(y1)})';
-      case PlotKind.layered2d:
-        return 'plot([${layers.map((l) => l.label ?? l.expr?.toString() ?? l.kind.name).join(', ')}])';
-      case PlotKind.scatter2d when xs != null && ys != null:
-        return 'scatter([${xs!.map(formatBound).join(', ')}], [${ys!.map(formatBound).join(', ')}])';
-      case PlotKind.stem2d when distribution != null:
-        return 'plot(${distribution!.toCanonicalText()})';
-      case PlotKind.stem2d when xs != null && ys != null:
-        return 'scatter([${xs!.map(formatBound).join(', ')}], [${ys!.map(formatBound).join(', ')}])';
-      case PlotKind.histogram2d when xs != null:
-        return 'histogram([${xs!.map(formatBound).join(', ')}], bins: ${bins ?? 15})';
-      case PlotKind.ode2d when expressions.isNotEmpty:
-        final methodArg = odeMethod != null && odeMethod != 'dormandPrince45'
-            ? ", method: '$odeMethod'"
-            : '';
-        final stepsArg = showSteps ? ', showSteps: true' : '';
-        return 'plotOde(${expressions.first}, ${yVariable ?? 'y'}, $variable, initialValue: ${formatBound(odeY0 ?? 1.0)}, range: ${formatBound(minX)}..${formatBound(maxX)}$methodArg$stepsArg)';
-      default:
-        final yArg = minY != null && maxY != null
-            ? ', y: ${formatBound(minY!)}..${formatBound(maxY!)}'
-            : '';
-        if (expressions.length == 1) {
-          return 'plot(${expressions.first}, $variable, x: ${formatBound(minX)}..${formatBound(maxX)}$yArg)';
-        }
-        return 'plot([${expressions.join(', ')}], $variable, x: ${formatBound(minX)}..${formatBound(maxX)}$yArg)';
-    }
+    final fn = is3d ? 'plot3D' : 'plot';
+    final inner = layers.map((l) => l.label ?? l.layerKind).join(', ');
+    final xArg = 'x: ${formatBound(minX)}..${formatBound(maxX)}';
+    final yArg = minY != null && maxY != null
+        ? ', y: ${formatBound(minY!)}..${formatBound(maxY!)}'
+        : '';
+    final zArg = is3d && minZ != null && maxZ != null
+        ? ', z: ${formatBound(minZ!)}..${formatBound(maxZ!)}'
+        : '';
+    return '$fn([$inner], $xArg$yArg$zArg)';
   }
 
   @override
-  String toMathMl({bool display = false, bool root = true}) {
-    final inner = expressions
-        .map((e) => e.toMathMl(root: false))
-        .join('<mo>,</mo><mspace width="0.4em"/>');
-    return _wrapMathMl('<mrow>$inner</mrow>', display: display, root: root);
-  }
+  String toMathMl({bool display = false, bool root = true}) =>
+      _textMathMl(toCanonicalText(), display: display, root: root);
 
   @override
-  String toLatex() => expressions.map((e) => e.toLatex()).join(', ');
+  String toLatex() => '\\text{${escapeLatexText(toCanonicalText())}}';
 
   /// Formats a numeric plot bound compactly, omitting `.0` for exact integers.
   static String formatBound(double v) =>
@@ -818,7 +1895,7 @@ final class PlotValue extends NablaValue {
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is PlotValue &&
-          plotKind == other.plotKind &&
+          is3d == other.is3d &&
           variable == other.variable &&
           yVariable == other.yVariable &&
           zVariable == other.zVariable &&
@@ -828,34 +1905,22 @@ final class PlotValue extends NablaValue {
           maxY == other.maxY &&
           minZ == other.minZ &&
           maxZ == other.maxZ &&
-          minT == other.minT &&
-          maxT == other.maxT &&
-          odeY0 == other.odeY0 &&
-          odeMethod == other.odeMethod &&
-          showSteps == other.showSteps &&
-          showGrid == other.showGrid &&
-          showContours == other.showContours &&
-          gridSize == other.gridSize &&
           title == other.title &&
-          height == other.height &&
-          bins == other.bins &&
-          density == other.density &&
-          logX == other.logX &&
-          logY == other.logY &&
+          xLabel == other.xLabel &&
           yLabel == other.yLabel &&
           y2Label == other.y2Label &&
-          distribution == other.distribution &&
-          const ListEquality<PlotLayer>().equals(layers, other.layers) &&
-          const ListEquality<Expr>().equals(expressions, other.expressions) &&
-          const ListEquality<double>().equals(xs, other.xs) &&
-          const ListEquality<double>().equals(ys, other.ys) &&
-          const ListEquality<double>().equals(odeStepXs, other.odeStepXs) &&
-          const ListEquality<double>().equals(odeStepYs, other.odeStepYs));
+          zLabel == other.zLabel &&
+          showGrid == other.showGrid &&
+          logX == other.logX &&
+          logY == other.logY &&
+          equalAspect == other.equalAspect &&
+          height == other.height &&
+          const ListEquality<PlotLayer>().equals(layers, other.layers));
 
   @override
   int get hashCode => Object.hash(
     PlotValue,
-    plotKind,
+    is3d,
     variable,
     yVariable,
     zVariable,
@@ -865,31 +1930,15 @@ final class PlotValue extends NablaValue {
     maxY,
     minZ,
     maxZ,
-    minT,
-    maxT,
-    odeY0,
-    odeMethod,
-    showGrid,
-    showContours,
-    gridSize,
     title,
-    Object.hash(
-      showSteps,
-      height,
-      bins,
-      density,
-      logX,
-      logY,
-      yLabel,
-      y2Label,
-      distribution,
-      Object.hashAll(layers),
-      Object.hashAll(expressions),
-      xs == null ? null : Object.hashAll(xs!),
-      ys == null ? null : Object.hashAll(ys!),
-      odeStepXs == null ? null : Object.hashAll(odeStepXs!),
-      odeStepYs == null ? null : Object.hashAll(odeStepYs!),
-    ),
+    xLabel,
+    yLabel,
+    y2Label,
+    zLabel,
+    showGrid,
+    logX,
+    logY,
+    Object.hash(equalAspect, height, Object.hashAll(layers)),
   );
 }
 

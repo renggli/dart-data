@@ -193,7 +193,7 @@ final class RightSidebar {
           ),
           (
             title: 'Interactive & multi-layer plots',
-            description: 'Compose multi-layer 2D plots (`layer`, `markers`, `verticalLine`, `horizontalLine`, dual Y-axes, clickable legend toggles), 3D surfaces, all 30 distributions (including 2-simplex & Wishart), polar curves, density histograms, heatmaps, vector fields, ODEs (`radau5`), and complex domain colorings.',
+            description: 'Compose multi-layer 2D (`plot`) and 3D (`plot3D`) scenes with `curve`/`surface`, `parametric`/`parametric3D`, `polar`/`polar3D`, `scatter`/`scatter3D`, `line`/`line3D`, `histogram`/`histogram3D`, `vectorField`/`vectorField3D`, `scalarField`, `complex`/`complex3D`, `ode`/`ode3D`, `vertical`/`horizontal`, `rectangle`/`box`, `circle`/`sphere`, and `plane`.',
           ),
           (
             title: 'Linear algebra, stats & DataFrames',

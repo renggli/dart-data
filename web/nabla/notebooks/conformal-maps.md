@@ -30,7 +30,7 @@ Because $\frac{dJ}{dz}$ vanishes at $z = 1$ and $z = -1$, angles double there: a
 Inspect $J(z) = z + \frac{1}{z}$ across the complex plane. Notice the simple pole at the origin (white flare), the two zeros at `±i` (black rainbow vortices), and the symmetric two-to-one structure outside versus inside the unit circle:
 
 ```math
-plotComplex(J(z), z, real: -2.5..2.5, imaginary: -2.5..2.5, title: 'Domain Coloring of Joukowsky Map J(z) = z + 1/z', height: 550)
+plot(complex(J(z), z), x: -2.5..2.5, y: -2.5..2.5, title: 'Domain Coloring of Joukowsky Map J(z) = z + 1/z', height: 550)
 ```
 
 ## Interactive Joukowsky Airfoil Generator
@@ -59,7 +59,7 @@ y0 := slider(-0.2..0.25, initial: 0.1, step: 0.02, label: 'Camber offset y₀')
 ```
 
 ```math
-plotParametric(xc(t, x0, y0) * (1 + 1 / (xc(t, x0, y0)^2 + yc(t, x0, y0)^2)), yc(t, x0, y0) * (1 - 1 / (xc(t, x0, y0)^2 + yc(t, x0, y0)^2)), t, range: 0..2*pi, title: 'Joukowsky Airfoil Cross-Section', height: 420)
+plot(parametric([xc(t, x0, y0) * (1 + 1 / (xc(t, x0, y0)^2 + yc(t, x0, y0)^2)), yc(t, x0, y0) * (1 - 1 / (xc(t, x0, y0)^2 + yc(t, x0, y0)^2))], t, range: 0..2*pi), title: 'Joukowsky Airfoil Cross-Section', height: 420)
 ```
 
 Set $y_0 = 0$ for a symmetric teardrop wing; set $x_0 = 0$ and $y_0 > 0$ to collapse the thickness to zero and obtain a pure circular-arc sail.
@@ -73,5 +73,5 @@ a := slider(-0.8..0.8, initial: 0.45, step: 0.05, label: 'Zero position a')
 ```
 
 ```math
-plotComplex((z - a) / (1 - a * z), z, real: -2.5..2.5, imaginary: -2.5..2.5, title: 'Blaschke Disk Automorphism (z − a) / (1 − a·z)', height: 520)
+plot(complex((z - a) / (1 - a * z), z), x: -2.5..2.5, y: -2.5..2.5, title: 'Blaschke Disk Automorphism (z − a) / (1 − a·z)', height: 520)
 ```

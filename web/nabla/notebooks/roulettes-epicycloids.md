@@ -29,7 +29,7 @@ k := slider(1..7, initial: 3, step: 1, label: 'Epicycloid cusps k')
 ```
 
 ```math
-plotParametric((k + 1) * cos(t) - cos((k + 1) * t), (k + 1) * sin(t) - sin((k + 1) * t), t, range: 0..2*pi, title: 'k-Cusped Epicycloid', height: 500)
+plot(parametric([(k + 1) * cos(t) - cos((k + 1) * t), (k + 1) * sin(t) - sin((k + 1) * t)], t, range: 0..2*pi), title: 'k-Cusped Epicycloid', height: 500)
 ```
 
 ## Hypocycloids: Rolling Inside the Circle
@@ -41,7 +41,7 @@ m := slider(3..7, initial: 4, step: 1, label: 'Hypocycloid cusps m')
 ```
 
 ```math
-plotParametric((m - 1) * cos(t) + cos((m - 1) * t), (m - 1) * sin(t) - sin((m - 1) * t), t, range: 0..2*pi, title: 'm-Cusped Hypocycloid', height: 500)
+plot(parametric([(m - 1) * cos(t) + cos((m - 1) * t), (m - 1) * sin(t) - sin((m - 1) * t)], t, range: 0..2*pi), title: 'm-Cusped Hypocycloid', height: 500)
 ```
 
 ## Spirograph Hypotrochoids & Pen Offset
@@ -54,7 +54,7 @@ d := slider(0.2..2.2, initial: 1.4, step: 0.1, label: 'Pen offset d')
 ```
 
 ```math
-plotParametric((lobes - 1) * cos(t) + d * cos((lobes - 1) * t), (lobes - 1) * sin(t) - d * sin((lobes - 1) * t), t, range: 0..2*pi, title: 'Spirograph Hypotrochoid (Offset d)', height: 500)
+plot(parametric([(lobes - 1) * cos(t) + d * cos((lobes - 1) * t), (lobes - 1) * sin(t) - d * sin((lobes - 1) * t)], t, range: 0..2*pi), title: 'Spirograph Hypotrochoid (Offset d)', height: 500)
 ```
 
 ## Exact Arc Length of the Astroid

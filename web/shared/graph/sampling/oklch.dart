@@ -72,6 +72,8 @@ Field2DDataset sampleComplexDomainGrid({
   int cols = 480,
   int rows = 320,
   bool showContours = true,
+  double opacity = 1.0,
+  bool visible = true,
   bool lazy = false,
 }) {
   Field2DSample sampleFor(double x, double y, ({double re, double im}) z) =>
@@ -94,6 +96,8 @@ Field2DDataset sampleComplexDomainGrid({
         cols: cols ?? 480,
         rows: rows ?? 320,
         showContours: showContours,
+        opacity: opacity,
+        visible: visible,
       );
 
   if (lazy) {
@@ -102,6 +106,8 @@ Field2DDataset sampleComplexDomainGrid({
       label: label,
       domain: domain,
       colormap: Colormap.oklchPhase,
+      opacity: opacity,
+      visible: visible,
       evaluator: evalAt,
       resampler: resample,
     );
@@ -142,6 +148,8 @@ Field2DDataset sampleComplexDomainGrid({
     domain: domain,
     samples: samples,
     colormap: Colormap.oklchPhase,
+    opacity: opacity,
+    visible: visible,
     showRaster: true,
     showVectors: false,
     rgbaPixels: pixels,

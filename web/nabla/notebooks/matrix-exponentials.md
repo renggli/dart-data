@@ -66,7 +66,7 @@ b := slider(0.5..3, initial: 1.5, step: 0.25, label: 'Rotation speed b')
 ```
 
 ```math
-plotVectorField(a * x - b * y, b * x + a * y, x, y, x: -3..3, y: -3..3, title: 'Linear Phase Portrait dx/dt = A·x', height: 460)
+plot(vectorField([a * x - b * y, b * x + a * y], [x, y]), x: -3..3, y: -3..3, title: 'Linear Phase Portrait dx/dt = A·x', height: 460)
 ```
 
 ## Exact State Transition Matrix & Orbital Spiral
@@ -82,7 +82,7 @@ expm([[a * t0, -b * t0], [b * t0, a * t0]])
 ```
 
 ```math
-plotParametric(exp(a * t) * cos(b * t), exp(a * t) * sin(b * t), t, range: 0..t0, title: 'Continuous Solution Trajectory x(t) = exp(A·t) · x₀', height: 480)
+plot(parametric([exp(a * t) * cos(b * t), exp(a * t) * sin(b * t)], t, range: 0..t0), title: 'Continuous Solution Trajectory x(t) = exp(A·t) · x₀', height: 480)
 ```
 
 At $t_0$ = {{t0}}, the trajectory endpoint {{[exp(a * t0) * cos(b * t0), exp(a * t0) * sin(b * t0)]}} matches the first column of `expm(A * t₀)` — every point on the spiral is the matrix exponential acting on `(1, 0)`.

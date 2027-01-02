@@ -65,8 +65,8 @@ stirling(x) := x * ln(x) - x + 1/2 * ln(2 * pi * x)
 ```math
 plot(
   [
-    layer(ln(gamma(x + 1)), label: 'ln Γ(x + 1)', color: '#3b82f6'),
-    layer(stirling(x), label: 'Stirling S(x)', dashed: true, color: '#f59e0b')
+    curve(ln(gamma(x + 1)), label: 'ln Γ(x + 1)', color: '#3b82f6'),
+    curve(stirling(x), label: 'Stirling S(x)', dashed: true, color: '#f59e0b')
   ],
   x,
   x: 1..12,
@@ -86,7 +86,7 @@ plot(abs(ln(gamma(x + 1)) - stirling(x)), x, x: 1..12, yScale: 'log', yLabel: 'A
 Across the complex plane, $gamma(z)$ has simple poles at every non-positive integer `z = 0, -1, -2, -3, ...` (visible as bright white flares in domain coloring, where hue shows phase angle and brightness shows magnitude) and **never vanishes anywhere** — so not a single black phase vortex appears in the entire plane:
 
 ```math
-plotComplex(gamma(z), z, real: -4.5..4.5, imaginary: -4..4, title: 'Complex Domain Coloring of Γ(z)', height: 550)
+plot(complex(gamma(z), z), x: -4.5..4.5, y: -4..4, title: 'Complex Domain Coloring of Γ(z)', height: 550)
 ```
 
 ## 3D Analytic Modulus Landscape
@@ -94,5 +94,5 @@ plotComplex(gamma(z), z, real: -4.5..4.5, imaginary: -4..4, title: 'Complex Doma
 In 3D, the modulus landscape $abs(gamma(z))$ rises into a wall of sharp peaks along the negative real integers while decaying smoothly into the imaginary directions:
 
 ```math
-plotComplex3D(gamma(z), z, real: -3.5..3.5, imaginary: -3..3, title: 'Analytic Landscape |Γ(z)|', height: 420)
+plot3D(complex3D(gamma(z), z), x: -3.5..3.5, y: -3..3, title: 'Analytic Landscape |Γ(z)|', height: 420)
 ```

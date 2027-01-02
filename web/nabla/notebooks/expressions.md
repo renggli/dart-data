@@ -126,14 +126,14 @@ if(
   freeVariables(f) == ['x', 'y'],
   match(
     plotView,
-    'heatmap', heatmap(f, x, y, x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, title: '2D Heatmap z = f(x, y)', height: 430),
-    'gradient', plotVectorField(derivative(f, x), derivative(f, y), x, y, x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, title: 'Gradient Field ∇f(x, y)', height: 430),
+    'heatmap', plot(scalarField(f, [x, y]), x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, title: '2D Heatmap z = f(x, y)', height: 430),
+    'gradient', plot(vectorField([derivative(f, x), derivative(f, y)], [x, y]), x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, title: 'Gradient Field ∇f(x, y)', height: 430),
     plot3D(f, x, y, x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, title: '3D Surface z = f(x, y)', height: 430)
   ),
   if(
     freeVariables(f) == ['x', 'y', 'z'],
     try(
-      plotVectorField3D(derivative(f, x), derivative(f, y), derivative(f, z), x, y, z, x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, z: min(xmin, xmax - 0.5)..xmax, grid: 5, title: '3D Gradient Field ∇f(x, y, z)', height: 430),
+      plot3D(vectorField3D([derivative(f, x), derivative(f, y), derivative(f, z)], [x, y, z], grid: 5), x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, z: min(xmin, xmax - 0.5)..xmax, title: '3D Gradient Field ∇f(x, y, z)', height: 430),
       '3D gradient field is not available for this expression.'
     ),
     if(
@@ -141,24 +141,24 @@ if(
       match(
         plotView,
         'complex2d', try(
-          plotComplex(f, x, real: min(xmin, xmax - 0.5)..xmax, imaginary: min(xmin, xmax - 0.5)..xmax, title: 'Complex Domain Coloring f(z)', height: 460),
+          plot(complex(f, x), x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, title: 'Complex Domain Coloring f(z)', height: 460),
           'Complex domain coloring is not available for this expression.'
         ),
         'complex3d', try(
-          plotComplex3D(f, x, real: min(xmin, xmax - 0.5)..xmax, imaginary: min(xmin, xmax - 0.5)..xmax, grid: 48, title: 'Complex Analytic Landscape |f(z)|', height: 460),
+          plot3D(complex3D(f, x, grid: 48), x: min(xmin, xmax - 0.5)..xmax, y: min(xmin, xmax - 0.5)..xmax, title: 'Complex Analytic Landscape |f(z)|', height: 460),
           '3D complex landscape is not available for this expression.'
         ),
         try(
           plot(
             [
-              layer(f, label: 'f(x)', color: '#3b82f6'),
-              try(layer(derivative(f, x), label: 'df/dx', color: '#10b981'), ''),
-              try(layer(derivative(f, x, order: 2), label: 'd²f/dx²', color: '#f59e0b', visible: false), ''),
-              try(layer(derivative(f, x, order: 3), label: 'd³f/dx³', color: '#ec4899', visible: false), ''),
-              try(layer(integrate(f, x), label: '∫ f(x) dx', color: '#06b6d4', visible: false), ''),
-              try(markers(solve(f = 0, x), label: 'Roots', color: '#2563eb'), ''),
-              try(markers(extrema(f, x, range: min(xmin, xmax - 0.5)..xmax, kind: 'min'), label: 'Local Min', color: '#10b981'), ''),
-              try(markers(extrema(f, x, range: min(xmin, xmax - 0.5)..xmax, kind: 'max'), label: 'Local Max', color: '#ef4444'), '')
+              curve(f, label: 'f(x)', color: '#3b82f6'),
+              try(curve(derivative(f, x), label: 'df/dx', color: '#10b981'), ''),
+              try(curve(derivative(f, x, order: 2), label: 'd²f/dx²', color: '#f59e0b', visible: false), ''),
+              try(curve(derivative(f, x, order: 3), label: 'd³f/dx³', color: '#ec4899', visible: false), ''),
+              try(curve(integrate(f, x), label: '∫ f(x) dx', color: '#06b6d4', visible: false), ''),
+              try(scatter(solve(f = 0, x), label: 'Roots', color: '#2563eb'), ''),
+              try(scatter(extrema(f, x, range: min(xmin, xmax - 0.5)..xmax, kind: 'min'), label: 'Local Min', color: '#10b981'), ''),
+              try(scatter(extrema(f, x, range: min(xmin, xmax - 0.5)..xmax, kind: 'max'), label: 'Local Max', color: '#ef4444'), '')
             ],
             x,
             x: min(xmin, xmax - 0.5)..xmax,

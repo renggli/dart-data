@@ -101,15 +101,13 @@ void main() {
     final grammar = NablaGrammar();
 
     test('parses range expressions, named arguments, and precedence', () {
-      final stmt = grammar.parse(
-        'plotComplex((z^2 - 1)/(z + 2), z, real: -2..2)',
-      );
+      final stmt = grammar.parse('complex(z^2 - 1, z, x: -2..2)');
       check(stmt).isA<EvalStatement>();
       final call = (stmt as EvalStatement).node as CallNode;
-      check(call.name).equals('plotComplex');
+      check(call.name).equals('complex');
       check(call.positionalArgs.length).equals(2);
       check(call.namedArgs.length).equals(1);
-      check(call.namedArgs[0].name).equals('real');
+      check(call.namedArgs[0].name).equals('x');
       check(call.namedArgs[0].value).isA<RangeNode>();
 
       final rangeStmt = grammar.parse('a + 1..2 * pi') as EvalStatement;
@@ -378,16 +376,16 @@ void main() {
       check(topRes.items.any((i) => i.label == 'chebyshevT')).isTrue;
       check(topRes.items.first.cursorBackOffset).equals(1);
 
-      const srcNamed = 'plotComplex(z^2, z, ';
+      const srcNamed = 'complex(z^2, z, ';
       final namedRes = NablaCompletion.suggest(
         srcNamed,
         srcNamed.length,
         registry: registry,
         environment: env,
       );
-      check(namedRes.items.any((i) => i.label == 'real:')).isTrue;
-      check(namedRes.items.any((i) => i.label == 'imaginary:')).isTrue;
-      check(namedRes.signatureHint?.functionName).equals('plotComplex');
+      check(namedRes.items.any((i) => i.label == 'x:')).isTrue;
+      check(namedRes.items.any((i) => i.label == 'y:')).isTrue;
+      check(namedRes.signatureHint?.functionName).equals('complex');
 
       const srcEnum = "limit(1/x, x, 0, direction: 'r";
       final enumRes = NablaCompletion.suggest(
@@ -445,8 +443,8 @@ void main() {
         ).items,
       ).isEmpty;
 
-      // 5. After param: value slot (`real: `) -> no other named param labels
-      const afterColonSrc = 'plotComplex(z^2, z, real: ';
+      // 5. After param: value slot (`x: `) -> no other named param labels
+      const afterColonSrc = 'complex(z^2, z, x: ';
       final afterColonRes = NablaCompletion.suggest(
         afterColonSrc,
         afterColonSrc.length,
@@ -455,9 +453,9 @@ void main() {
       );
       check(afterColonRes.items.any((i) => i.kind == CompletionKind.paramLabel))
           .isFalse;
-      check(afterColonRes.signatureHint?.activeParamName).equals('real');
+      check(afterColonRes.signatureHint?.activeParamName).equals('x');
 
-      // 6. Nested call suppresses top-level plot/session commands & deduplicates
+      // 6. Nested call suppresses top-level plot/session commands & filters layers by dimension
       const nestedSrc = 'sin(plo';
       final nestedRes = NablaCompletion.suggest(
         nestedSrc,
@@ -466,6 +464,26 @@ void main() {
         environment: env,
       );
       check(nestedRes.items.any((i) => i.label == 'plot')).isFalse;
+
+      const inPlot2dSrc = 'plot([sc';
+      final inPlot2dRes = NablaCompletion.suggest(
+        inPlot2dSrc,
+        inPlot2dSrc.length,
+        registry: registry,
+        environment: env,
+      );
+      check(inPlot2dRes.items.any((i) => i.label == 'scatter')).isTrue;
+      check(inPlot2dRes.items.any((i) => i.label == 'scatter3D')).isFalse;
+
+      const inPlot3dSrc = 'plot3D([sc';
+      final inPlot3dRes = NablaCompletion.suggest(
+        inPlot3dSrc,
+        inPlot3dSrc.length,
+        registry: registry,
+        environment: env,
+      );
+      check(inPlot3dRes.items.any((i) => i.label == 'scatter3D')).isTrue;
+      check(inPlot3dRes.items.any((i) => i.label == 'scatter')).isFalse;
 
       const dedupSrc = 'ab';
       final dedupRes = NablaCompletion.suggest(

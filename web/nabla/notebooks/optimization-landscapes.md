@@ -24,8 +24,8 @@ minRight := minimize(f(x), x, range: 0..3)
 ```math
 plot(
   [
-    layer(f(x), label: 'f(x) = x⁴ − 4x² + c·x', color: '#3b82f6'),
-    markers([minLeft, minRight], label: 'Local minima', color: '#ef4444')
+    curve(f(x), label: 'f(x) = x⁴ − 4x² + c·x', color: '#3b82f6'),
+    scatter([minLeft, minRight], label: 'Local minima', color: '#ef4444')
   ],
   x,
   x: -2.5..2.5,
@@ -76,7 +76,7 @@ rosenbrock(x, y) := (1 - x)^2 + b * (y - x^2)^2
 ```
 
 ```math
-heatmap(ln(1 + rosenbrock(x, y)), x, y, x: -2..2, y: -1..3, title: 'Rosenbrock Valley Contours ln(1 + R(x, y))', height: 460)
+plot(scalarField(ln(1 + rosenbrock(x, y)), [x, y]), x: -2..2, y: -1..3, title: 'Rosenbrock Valley Contours ln(1 + R(x, y))', height: 460)
 ```
 
 ```math

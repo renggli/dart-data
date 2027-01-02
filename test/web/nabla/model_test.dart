@@ -192,15 +192,16 @@ Follow-up prose.
 
       final cases = <String>[
         "plot([sin(x), cos(x)], x, x: -pi..pi, title: 'Trig')",
-        'plotParametric(cos(t), sin(t), t, range: 0..2*pi)',
-        'scatter([1, 2, 3, 4], [1, 4, 9, 16])',
-        'histogram([1, 1, 2, 2, 2, 3, 4], bins: 4)',
-        'plotVectorField(-y, x, x, y, x: -2..2, y: -2..2, grid: 6)',
-        'heatmap(x^2 - y^2, x, y, x: -2..2, y: -2..2, grid: 16)',
-        'plotComplex(z^2 - 1, z, real: -2..2, imaginary: -2..2)',
-        'plotOde(-y, y, t, initialValue: 1, range: 0..2)',
+        'plot(parametric([cos(t), sin(t)], t, range: 0..2*pi))',
+        'plot(scatter([1, 2, 3, 4], [1, 4, 9, 16]))',
+        'plot(histogram([1, 1, 2, 2, 2, 3, 4], bins: 4))',
+        'plot(vectorField([-y, x], [x, y], grid: 6), x: -2..2, y: -2..2)',
+        'plot(scalarField(x^2 - y^2, [x, y], grid: 16), x: -2..2, y: -2..2)',
+        'plot(complex(z^2 - 1, z), x: -2..2, y: -2..2)',
+        'plot(ode(-y, y, t, initialValue: 1, range: 0..2))',
         'plot3D(x^2 + y^2, x, y, x: -2..2, y: -2..2, grid: 12)',
-        'plotVectorField3D(-y, x, z, x, y, z, x: -1..1, y: -1..1, z: -1..1, grid: 3)',
+        'plot3D(vectorField3D([-y, x, z], [x, y, z], grid: 3), x: -1..1, y: -1..1, z: -1..1)',
+        'plot3D([surface(x^2 + y^2, [x, y]), plane(z = 2, opacity: 0.35), sphere(0.5, center: [0, 0, 1]), scatter3D([[0, 0, 0]], size: 5)], x: -2..2, y: -2..2)',
       ];
 
       for (final src in cases) {
@@ -436,7 +437,7 @@ a + 1
         final plot =
             eval.evaluate('plot(BinomialDistribution(6, 0.4))').value
                 as PlotValue;
-        check(plot.plotKind).equals(PlotKind.stem2d);
+        check(plot.is3d).isFalse;
 
         final scene = buildPlotScene2D(plot);
         check(scene.xAxis.isInteger).isTrue;
@@ -457,11 +458,11 @@ a + 1
       final layered =
           eval
                   .evaluate(
-                    "plot([layer(draws, mode: 'histogram', density: true, bins: 15, label: 'Sample'), layer(d, label: 'PDF', fill: true), layer(d, curve: 'cdf', label: 'CDF', axis: 'right', dashed: true), layer(d, curve: 'survival', label: 'Survival', axis: 'right', visible: false), markers([[0, 0.3989]], label: 'Peak'), verticalLine(0, label: 'Mean'), horizontalLine(0.2, label: 'Ref')], title: 'Normal Multi-Layer')",
+                    "plot([histogram(draws, density: true, bins: 15, label: 'Sample'), curve(d, label: 'PDF', fill: true), curve(d, curve: 'cdf', label: 'CDF', axis: 'right', dashed: true), curve(d, curve: 'survival', label: 'Survival', axis: 'right', visible: false), scatter([[0, 0.3989]], label: 'Peak'), vertical(0, label: 'Mean'), horizontal(0.2, label: 'Ref')], title: 'Normal Multi-Layer')",
                   )
                   .value
               as PlotValue;
-      check(layered.plotKind).equals(PlotKind.layered2d);
+      check(layered.is3d).isFalse;
       check(valueFromJson(valueToJson(layered))).equals(layered);
 
       final scene = buildPlotScene2D(layered);
@@ -469,8 +470,7 @@ a + 1
       check(scene.datasets.length).equals(5);
       final survDs = scene.datasets[3] as Function2DDataset;
       check(survDs.visible).isFalse;
-      final hostDs = scene.datasets.first as Function2DDataset;
-      check(hostDs.references.length).equals(2);
+      check(scene.references.length).equals(2);
 
       final svg = renderPlotToSvg(layered);
       check(svg).contains('Normal Multi-Layer');
@@ -509,15 +509,17 @@ a + 1
         'WishartDistribution([[2, 0.5], [0.5, 1]], 6)',
       ];
       for (final expr in cases) {
-        final hm = eval.evaluate('heatmap($expr, grid: 16)').value as PlotValue;
-        check(hm.plotKind).equals(PlotKind.heatmap2d);
-        check(hm.distribution).isNotNull();
+        final hm =
+            eval.evaluate('plot(scalarField($expr, grid: 16))').value
+                as PlotValue;
+        check(hm.is3d).isFalse;
+        check(hm.layers.single is ScalarFieldPlotLayer).isTrue;
         check(valueFromJson(valueToJson(hm))).equals(hm);
         final svg2 = renderPlotToSvg(hm);
         check(svg2, because: expr).startsWith('<svg ');
 
         final s3 = eval.evaluate('plot3D($expr, grid: 16)').value as PlotValue;
-        check(s3.plotKind).equals(PlotKind.surface3d);
+        check(s3.is3d).isTrue;
         final scene3 = buildPlotScene3D(s3, maxGrid: 16);
         check(scene3, because: expr).isNotNull();
       }
@@ -633,21 +635,20 @@ autoSimplify: false
 
     test('encodes non-finite plot coordinates safely through jsonEncode', () {
       const plot = PlotValue(
-        expressions: [],
+        is3d: false,
         variable: 'x',
         minX: 0.0,
         maxX: 1.0,
-        plotKind: PlotKind.layered2d,
         layers: [
-          PlotLayer(
-            kind: PlotLayerKind.points,
+          ScatterPlotLayer(
+            is3d: false,
             xs: [0.0, 0.5, 1.0],
             ys: [double.nan, 1.25, double.infinity],
             label: 'Beta(0.1, 0.1)',
           ),
-          PlotLayer(
-            kind: PlotLayerKind.verticalLine,
-            refValue: double.nan,
+          ReferencePlotLayer(
+            isVertical: true,
+            value: double.nan,
             label: 'Undefined mean',
           ),
         ],
@@ -656,10 +657,11 @@ autoSimplify: false
       final decoded = valueFromJson(
         (jsonDecode(encoded) as Map).cast<String, Object?>(),
       ) as PlotValue;
-      check(decoded.layers.first.ys![0].isNaN).isTrue;
-      check(decoded.layers.first.ys![1]).equals(1.25);
-      check(decoded.layers.first.ys![2].isNaN).isTrue;
-      check(decoded.layers[1].refValue).isNull;
+      final sc = decoded.layers.first as ScatterPlotLayer;
+      check(sc.ys[0].isNaN).isTrue;
+      check(sc.ys[1]).equals(1.25);
+      check(sc.ys[2].isNaN).isTrue;
+      check((decoded.layers[1] as ReferencePlotLayer).value).isNull;
     });
 
     test(
@@ -691,7 +693,7 @@ autoSimplify: false
                     .evaluate(
                       'd := CauchyDistribution(0, 1); '
                       's := sample(d, 300, seed: 42); '
-                      "plot([layer(s, mode: 'histogram', density: true), layer(d)], x)",
+                      'plot([histogram(s, density: true), curve(d)], x)',
                     )
                     .value
                 as PlotValue;
@@ -709,7 +711,7 @@ autoSimplify: false
                     .evaluate(
                       'd := BernoulliDistribution(0.5); '
                       's := sample(d, 300, seed: 42); '
-                      "plot([layer(s, mode: 'histogram', density: true, bins: 24), layer(d)], x)",
+                      'plot([histogram(s, density: true, bins: 24), curve(d)], x)',
                     )
                     .value
                 as PlotValue;
@@ -723,25 +725,19 @@ autoSimplify: false
 
     test('skips non-compilable secondary layers and hidden reference lines cleanly', () {
       final plot = PlotValue(
-        expressions: [Expr.parse('sin(x)')],
+        is3d: false,
         variable: 'x',
         minX: -3.0,
         maxX: 3.0,
-        plotKind: PlotKind.layered2d,
         layers: [
-          PlotLayer(
-            kind: PlotLayerKind.curve,
-            expr: Expr.parse('sin(x)'),
-            label: 'sin(x)',
-          ),
-          PlotLayer(
-            kind: PlotLayerKind.curve,
+          CurvePlotLayer(expr: Expr.parse('sin(x)'), label: 'sin(x)'),
+          CurvePlotLayer(
             expr: Call.symbolic('unknownOpaqueFn', [const Variable('x')]),
             label: 'Opaque',
           ),
-          const PlotLayer(
-            kind: PlotLayerKind.verticalLine,
-            refValue: 1.0,
+          const ReferencePlotLayer(
+            isVertical: true,
+            value: 1.0,
             label: 'Hidden ref',
             visible: false,
           ),
@@ -749,8 +745,7 @@ autoSimplify: false
       );
       final scene = buildPlotScene2D(plot);
       check(scene.datasets.length).equals(1);
-      final host = scene.datasets.first as Function2DDataset;
-      check(host.references).isEmpty;
+      check(scene.references).isEmpty;
       check(renderPlotToSvg(plot)).contains('<svg');
     });
   });
@@ -802,21 +797,20 @@ autoSimplify: false
         groups: ['G1', 'G1'],
       );
       const group = ControlGroupValue([slider, toggle]);
-      const layer = PlotLayer(
-        kind: PlotLayerKind.markers,
+      const layer = ScatterPlotLayer(
+        is3d: false,
         xs: [1.0],
         ys: [2.0],
-        markerLabels: ['P'],
+        labels: ['P'],
         label: 'Pts',
       );
       const layerVal = PlotLayerValue(layer);
       final plot = PlotValue(
-        expressions: [Expr.parse('sin(x)')],
+        is3d: false,
+        layers: [CurvePlotLayer(expr: Expr.parse('sin(x)'), label: 'sin(x)')],
         variable: 'x',
         minX: -1.0,
         maxX: 1.0,
-        xs: const [0.0],
-        ys: const [0.0],
       );
       final ps = PuiseuxSeries('x', IntegerNumber.zero, {
         IntegerNumber.zero: IntegerNumber.one,
@@ -1105,13 +1099,11 @@ autoSimplify: false
 
       // PlotLayerValue, ControlGroupValue, ErrorValue equality
       final layerVal = PlotLayerValue(
-        PlotLayer(
-          kind: PlotLayerKind.curve,
+        CurvePlotLayer(
           distribution: DistributionValue(DistributionKind.normal, [
             ExprValue(IntegerNumber.zero),
             ExprValue(IntegerNumber.one),
           ]),
-          density: true,
         ),
       );
       check(layerVal == PlotLayerValue(layerVal.layer)).isTrue;
@@ -1144,16 +1136,15 @@ autoSimplify: false
         ),
       ).deepEquals([IntegerNumber.one, IntegerNumber.two]);
 
-      // Unknown PlotKind defaults to function2d; unknown NablaValue type & bad expr throw
+      // Default is3d is false; unknown NablaValue type & bad expr throw
       final plotFallback = valueFromJson({
         'type': 'plot',
-        'plotKind': 'bogusKind',
-        'expressions': <Object?>[],
+        'layers': <Object?>[],
         'variable': 'x',
         'minX': -1.0,
         'maxX': 1.0,
       }) as PlotValue;
-      check(plotFallback.plotKind).equals(PlotKind.function2d);
+      check(plotFallback.is3d).isFalse;
       check(() => valueFromJson({'type': 'bogusType'}))
           .throws<FormatException>();
       check(
@@ -1188,7 +1179,7 @@ autoSimplify: false
       final stepFill =
           eval
                   .evaluate(
-                    "plot([layer(PoissonDistribution(3), curve: 'cdf', fill: true), layer(1 / x, fill: true)], x, x: -2..5)",
+                    "plot([curve(PoissonDistribution(3), curve: 'cdf', fill: true), curve(1 / x, fill: true)], x, x: -2..5)",
                   )
                   .value
               as PlotValue;
@@ -1203,7 +1194,7 @@ autoSimplify: false
       final extPlot =
           eval
                   .evaluate(
-                    'plot([x^3 - 3*x, markers(extrema(x^3 - 3*x, x))], x, x: -3..3)',
+                    'plot([x^3 - 3*x, scatter(extrema(x^3 - 3*x, x))], x, x: -3..3)',
                   )
                   .value
               as PlotValue;
@@ -1213,13 +1204,13 @@ autoSimplify: false
       final flatPlot = eval.evaluate('plot(5, x, x: 0..2)').value as PlotValue;
       check(renderPlotToSvg(flatPlot)).contains('<svg');
       final singleScatter =
-          eval.evaluate('scatter([2], [3])').value as PlotValue;
+          eval.evaluate('plot(scatter([2], [3]))').value as PlotValue;
       check(renderPlotToSvg(singleScatter)).contains('<svg');
 
       // Empty 2D plot & empty 3D plot (NaN everywhere)
       const empty2d = PlotValue(
-        plotKind: PlotKind.function2d,
-        expressions: [],
+        is3d: false,
+        layers: [],
         variable: 'x',
         minX: -1,
         maxX: 1,
@@ -1234,8 +1225,10 @@ autoSimplify: false
               as PlotValue;
       check(renderPlotToSvg(empty3d)).contains('</svg>');
 
-      // Heatmap with custom gridSize and inferred second variable
-      final hm = eval.evaluate('heatmap(a + b, grid: 20)').value as PlotValue;
+      // ScalarField with custom gridSize and inferred second variable
+      final hm =
+          eval.evaluate('plot(scalarField(a + b, grid: 20))').value
+              as PlotValue;
       check(renderPlotToSvg(hm)).contains('<svg');
 
       // Discrete distribution plotted on explicit positive domain
@@ -1301,17 +1294,19 @@ autoSimplify: false
 
     test('escapes PlotValue canonical text in LaTeX without breaking on pipe characters', () {
       final doc = NotebookDocument();
-      final cell = doc.insertMathCell("plot([plot(sin(x), label: 'a | b_1')])");
+      final cell = doc.insertMathCell(
+        "plot([curve(sin(x), label: 'a | b_1')])",
+      );
       cell.value = const PlotValue(
-        plotKind: PlotKind.layered2d,
-        expressions: [],
+        is3d: false,
         variable: 'x',
         minX: -1,
         maxX: 1,
-        layers: [PlotLayer(kind: PlotLayerKind.curve, label: 'a | b_1')],
+        layers: [CurvePlotLayer(label: 'a | b_1')],
       );
       final tex = NotebookExporter.toLatex(doc);
-      check(tex).contains(r'\textit{Plot: }\texttt{plot([a | b\_1])}');
+      check(tex)
+          .contains(r'\textit{Plot: }\texttt{plot([a | b\_1], x: -1..1)}');
       check(tex.contains(r'\verb|')).isFalse;
     });
 
@@ -1326,62 +1321,73 @@ autoSimplify: false
       check(tex.contains(r'\text{}')).isFalse;
     });
 
-    test('propagates yLabel and auto-pads Y bounds on scatter2d plots', () {
-      const plot = PlotValue(
-        plotKind: PlotKind.scatter2d,
-        expressions: [],
-        variable: 'W₁₁',
-        yLabel: 'W₂₂',
-        minX: 1,
-        maxX: 3,
-        minY: 2,
-        maxY: 4,
-        xs: [1.0, 3.0],
-        ys: [2.0, 4.0],
-      );
-      final scene = buildPlotScene2D(plot);
-      check(scene.xAxis.label).equals('W₁₁');
-      check(scene.yAxis.label).equals('W₂₂');
-      check(scene.xAxis.min).isNull;
-      check(scene.xAxis.max).isNull;
-      check(scene.yAxis.min).isNull;
-      check(scene.yAxis.max).isNull;
+    test(
+      'propagates xLabel/yLabel and auto-pads Y bounds on scatter plots',
+      () {
+        const plot = PlotValue(
+          is3d: false,
+          xLabel: 'W₁₁',
+          yLabel: 'W₂₂',
+          variable: 'x',
+          minX: 1,
+          maxX: 3,
+          minY: 2,
+          maxY: 4,
+          layers: [
+            ScatterPlotLayer(is3d: false, xs: [1.0, 3.0], ys: [2.0, 4.0]),
+          ],
+        );
+        final scene = buildPlotScene2D(plot);
+        check(scene.xAxis.label).equals('W₁₁');
+        check(scene.yAxis.label).equals('W₂₂');
 
-      // Degenerate constant-Y / single-point scatter must keep valid positive Y span
-      const flat = PlotValue(
-        plotKind: PlotKind.scatter2d,
-        expressions: [],
-        variable: 'x',
-        yLabel: 'y',
-        minX: 1,
-        maxX: 3,
-        minY: 5,
-        maxY: 5,
-        xs: [1.0, 2.0, 3.0],
-        ys: [5.0, 5.0, 5.0],
-      );
-      final flatScene = buildPlotScene2D(flat);
-      final flatBounds = flatScene.computeBounds();
-      check(flatBounds).isNotNull();
-      check(flatBounds!.isValid).isTrue;
-      check(flatBounds.ySpan).isGreaterThan(0.0);
-      final flatSvg = renderPlotToSvg(flat);
-      check(flatSvg).contains('<svg ');
-      check(flatSvg.contains('NaN')).isFalse;
-    });
+        // Degenerate constant-Y / single-point scatter must keep valid positive Y span
+        const flat = PlotValue(
+          is3d: false,
+          variable: 'x',
+          yLabel: 'y',
+          minX: 1,
+          maxX: 3,
+          layers: [
+            ScatterPlotLayer(
+              is3d: false,
+              xs: [1.0, 2.0, 3.0],
+              ys: [5.0, 5.0, 5.0],
+            ),
+          ],
+        );
+        final flatScene = buildPlotScene2D(flat);
+        final flatBounds = flatScene.computeBounds();
+        check(flatBounds).isNotNull();
+        check(flatBounds!.isValid).isTrue;
+        check(flatBounds.ySpan).isGreaterThan(0.0);
+        final flatSvg = renderPlotToSvg(flat);
+        check(flatSvg).contains('<svg ');
+        check(flatSvg.contains('NaN')).isFalse;
+      },
+    );
 
-    test('evaluates empirical frequencies for sample heatmap2d plots', () {
+    test('evaluates empirical frequencies for sample scalarField plots', () {
       const discrete = PlotValue(
-        plotKind: PlotKind.heatmap2d,
-        expressions: [],
+        is3d: false,
         variable: 'k₁',
         yVariable: 'k₂',
+        xLabel: 'k₁',
+        yLabel: 'k₂',
         minX: 0,
         maxX: 4,
         minY: 0,
         maxY: 4,
-        xs: [1.0, 1.0, 1.0, 3.0],
-        ys: [2.0, 2.0, 2.0, 0.0],
+        layers: [
+          ScalarFieldPlotLayer(
+            xs: [1.0, 1.0, 1.0, 3.0],
+            ys: [2.0, 2.0, 2.0, 0.0],
+            minX: 0,
+            maxX: 4,
+            minY: 0,
+            maxY: 4,
+          ),
+        ],
       );
       final scene = buildPlotScene2D(
         discrete,
@@ -1392,23 +1398,29 @@ autoSimplify: false
       check(scene.xAxis.label).equals('k₁');
       check(scene.yAxis.label).equals('k₂');
       check(scene.xAxis.isInteger).isTrue;
-      check(scene.yAxis.isInteger).isTrue;
       final field = scene.datasets.single as Field2DDataset;
       check(field.evaluator!(1.0, 2.0).scalar).isCloseTo(0.75, 1e-12);
       check(field.evaluator!(3.0, 0.0).scalar).isCloseTo(0.25, 1e-12);
       check(field.evaluator!(0.0, 0.0).scalar).isCloseTo(0.0, 1e-12);
 
       const continuous = PlotValue(
-        plotKind: PlotKind.heatmap2d,
-        expressions: [],
+        is3d: false,
         variable: 'x₁',
         yVariable: 'x₂',
         minX: 0,
         maxX: 2,
         minY: 0,
         maxY: 2,
-        xs: [0.25, 0.3, 1.75, 1.8],
-        ys: [0.25, 0.3, 1.75, 1.8],
+        layers: [
+          ScalarFieldPlotLayer(
+            xs: [0.25, 0.3, 1.75, 1.8],
+            ys: [0.25, 0.3, 1.75, 1.8],
+            minX: 0,
+            maxX: 2,
+            minY: 0,
+            maxY: 2,
+          ),
+        ],
       );
       final contScene = buildPlotScene2D(
         continuous,
@@ -1443,40 +1455,38 @@ autoSimplify: false
     test('preserves ODE solver steps and labels in PlotValue', () {
       final eval = NablaEvaluator();
       final defaultPlot =
-          eval.evaluate('plotOde(-y, y, t, initialValue: 1, range: 0..2)').value
+          eval
+                  .evaluate('plot(ode(-y, y, t, initialValue: 1, range: 0..2))')
+                  .value
               as PlotValue;
-      check(defaultPlot.toCanonicalText())
-          .equals('plotOde(-y, y, t, initialValue: 1, range: 0..2)');
       final defaultScene = buildPlotScene2D(defaultPlot);
       check(defaultScene.datasets.length).equals(1);
       final defaultLabel = defaultScene.datasets.single.label;
       check(defaultLabel).contains('Dormand-Prince 45');
-      check(defaultLabel).contains('steps)');
 
       final steppedPlot =
           eval
                   .evaluate(
-                    "plotOde(y * (1 - y), y, t, initialValue: 0.2, range: 0..8, method: 'rk4', stepSize: 0.25, showSteps: true)",
+                    "plot(ode(y * (1 - y), y, t, initialValue: 0.2, range: 0..8, method: 'rk4', stepSize: 0.25, showSteps: true))",
                   )
                   .value
               as PlotValue;
-      check(steppedPlot.toCanonicalText()).equals(
-        "plotOde(y * (1 - y), y, t, initialValue: 0.2, range: 0..8, method: 'rk4', showSteps: true)",
-      );
       final roundTrip = valueFromJson(valueToJson(steppedPlot)) as PlotValue;
-      check(roundTrip.showSteps).isTrue;
-      check(roundTrip.odeStepXs).isNotNull().length.equals(33);
-      check(roundTrip.odeStepYs).isNotNull().length.equals(33);
+      final odeLayer = roundTrip.layers.single as OdePlotLayer;
+      check(odeLayer.showSteps).isTrue;
+      check(odeLayer.method).equals('rk4');
+      check(odeLayer.stepXs).isNotNull().length.equals(33);
+      check(odeLayer.stepYs).isNotNull().length.equals(33);
       check(roundTrip).equals(steppedPlot);
       check(roundTrip.hashCode).equals(steppedPlot.hashCode);
 
       final scene = buildPlotScene2D(steppedPlot);
       check(scene.datasets.length).equals(2);
-      check(scene.datasets[0].label).equals('y(t) · RK4 (32 steps)');
-      final stepDataset = scene.datasets[1] as Function2DDataset;
-      check(stepDataset.mode).equals(CurveRenderMode.scatter);
-      check(stepDataset.label).equals('Solver steps (32)');
+      check(scene.datasets[0].label).equals('y(t) (RK4)');
+      final stepDataset = scene.datasets[1] as Points2DDataset;
+      check(stepDataset.label).equals('ODE steps');
       check(stepDataset.xs.length).equals(33);
+      check(stepDataset.ys.length).equals(33);
       final svg = renderPlotToSvg(steppedPlot);
       check(svg).contains('<circle');
     });

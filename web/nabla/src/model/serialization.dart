@@ -45,76 +45,51 @@ Map<String, Object?> valueToJson(NablaValue value) => switch (value) {
     ],
   },
   PlotValue(
-    :final expressions,
+    :final is3d,
+    :final layers,
     :final variable,
+    :final yVariable,
+    :final zVariable,
     :final minX,
     :final maxX,
     :final minY,
     :final maxY,
     :final minZ,
     :final maxZ,
-    :final minT,
-    :final maxT,
-    :final odeY0,
-    :final odeMethod,
-    :final odeStepXs,
-    :final odeStepYs,
-    :final showSteps,
     :final title,
-    :final showGrid,
-    :final showContours,
-    :final plotKind,
-    :final yVariable,
-    :final zVariable,
-    :final gridSize,
-    :final height,
-    :final xs,
-    :final ys,
-    :final bins,
-    :final density,
-    :final logX,
-    :final logY,
+    :final xLabel,
     :final yLabel,
     :final y2Label,
-    :final layers,
-    :final distribution,
+    :final zLabel,
+    :final showGrid,
+    :final logX,
+    :final logY,
+    :final equalAspect,
+    :final height,
   ) =>
     {
       'type': 'plot',
-      'expressions': [for (final e in expressions) e.toString()],
+      if (is3d) 'is3d': true,
+      'layers': [for (final l in layers) _plotLayerToJson(l)],
       'variable': variable,
+      'yVariable': ?yVariable,
+      'zVariable': ?zVariable,
       'minX': _finiteOrFallback(minX, -10.0),
       'maxX': _finiteOrFallback(maxX, 10.0),
       'minY': ?_finiteOrNull(minY),
       'maxY': ?_finiteOrNull(maxY),
       'minZ': ?_finiteOrNull(minZ),
       'maxZ': ?_finiteOrNull(maxZ),
-      'minT': ?_finiteOrNull(minT),
-      'maxT': ?_finiteOrNull(maxT),
-      'odeY0': ?_finiteOrNull(odeY0),
-      'odeMethod': ?odeMethod,
-      if (odeStepXs != null) 'odeStepXs': _encodeDoubleList(odeStepXs),
-      if (odeStepYs != null) 'odeStepYs': _encodeDoubleList(odeStepYs),
-      if (showSteps) 'showSteps': true,
       'title': ?title,
-      'showGrid': showGrid,
-      'showContours': showContours,
-      'plotKind': plotKind.name,
-      'yVariable': ?yVariable,
-      'zVariable': ?zVariable,
-      'gridSize': gridSize,
-      'height': ?_finiteOrNull(height),
-      if (xs != null) 'xs': _encodeDoubleList(xs),
-      if (ys != null) 'ys': _encodeDoubleList(ys),
-      'bins': ?bins,
-      if (density) 'density': true,
-      if (logX) 'logX': true,
-      if (logY) 'logY': true,
+      'xLabel': ?xLabel,
       'yLabel': ?yLabel,
       'y2Label': ?y2Label,
-      if (layers.isNotEmpty)
-        'layers': [for (final l in layers) _plotLayerToJson(l)],
-      if (distribution != null) 'distribution': valueToJson(distribution),
+      'zLabel': ?zLabel,
+      if (!showGrid) 'showGrid': false,
+      if (logX) 'logX': true,
+      if (logY) 'logY': true,
+      'equalAspect': ?equalAspect,
+      'height': ?_finiteOrNull(height),
     },
   PlotLayerValue(:final layer) => {
     'type': 'plot_layer',
@@ -314,52 +289,30 @@ NablaValue valueFromJson(Map<String, Object?> json) {
       ]);
     case 'plot':
       return PlotValue(
-        expressions: [
-          for (final s in json['expressions']! as List<Object?>)
-            Expr.parse(s! as String),
+        is3d: json['is3d'] as bool? ?? false,
+        layers: [
+          for (final l in json['layers'] as List<Object?>? ?? const [])
+            _plotLayerFromJson((l! as Map).cast<String, Object?>()),
         ],
-        variable: json['variable']! as String,
+        variable: json['variable'] as String? ?? 'x',
+        yVariable: json['yVariable'] as String?,
+        zVariable: json['zVariable'] as String?,
         minX: (json['minX']! as num).toDouble(),
         maxX: (json['maxX']! as num).toDouble(),
         minY: (json['minY'] as num?)?.toDouble(),
         maxY: (json['maxY'] as num?)?.toDouble(),
         minZ: (json['minZ'] as num?)?.toDouble(),
         maxZ: (json['maxZ'] as num?)?.toDouble(),
-        minT: (json['minT'] as num?)?.toDouble(),
-        maxT: (json['maxT'] as num?)?.toDouble(),
-        odeY0: (json['odeY0'] as num?)?.toDouble(),
-        odeMethod: json['odeMethod'] as String?,
-        odeStepXs: _decodeDoubleList(json['odeStepXs'] as List<Object?>?),
-        odeStepYs: _decodeDoubleList(json['odeStepYs'] as List<Object?>?),
-        showSteps: json['showSteps'] as bool? ?? false,
         title: json['title'] as String?,
-        showGrid: json['showGrid'] as bool? ?? true,
-        showContours: json['showContours'] as bool? ?? true,
-        plotKind: PlotKind.values.firstWhere(
-          (k) => k.name == json['plotKind'],
-          orElse: () => PlotKind.function2d,
-        ),
-        yVariable: json['yVariable'] as String?,
-        zVariable: json['zVariable'] as String?,
-        gridSize: (json['gridSize'] as num?)?.toInt() ?? 48,
-        height: (json['height'] as num?)?.toDouble(),
-        xs: _decodeDoubleList(json['xs'] as List<Object?>?),
-        ys: _decodeDoubleList(json['ys'] as List<Object?>?),
-        bins: (json['bins'] as num?)?.toInt(),
-        density: json['density'] as bool? ?? false,
-        logX: json['logX'] as bool? ?? false,
-        logY: json['logY'] as bool? ?? false,
+        xLabel: json['xLabel'] as String?,
         yLabel: json['yLabel'] as String?,
         y2Label: json['y2Label'] as String?,
-        layers: [
-          for (final l in json['layers'] as List<Object?>? ?? const [])
-            _plotLayerFromJson((l! as Map).cast<String, Object?>()),
-        ],
-        distribution: json['distribution'] == null
-            ? null
-            : valueFromJson(
-                (json['distribution']! as Map).cast<String, Object?>(),
-              ) as DistributionValue,
+        zLabel: json['zLabel'] as String?,
+        showGrid: json['showGrid'] as bool? ?? true,
+        logX: json['logX'] as bool? ?? false,
+        logY: json['logY'] as bool? ?? false,
+        equalAspect: json['equalAspect'] as bool?,
+        height: (json['height'] as num?)?.toDouble(),
       );
     case 'plot_layer':
       return PlotLayerValue(
@@ -451,58 +404,546 @@ NablaValue valueFromJson(Map<String, Object?> json) {
 
 const int _kMaxSafeInt = 9007199254740991;
 
-Map<String, Object?> _plotLayerToJson(PlotLayer l) => {
-  'kind': l.kind.name,
-  if (l.expr != null) 'expr': l.expr.toString(),
-  if (l.distribution != null) 'distribution': valueToJson(l.distribution!),
-  if (l.distributionCurve != 'pdf') 'distributionCurve': l.distributionCurve,
-  if (l.xs != null) 'xs': _encodeDoubleList(l.xs!),
-  if (l.ys != null) 'ys': _encodeDoubleList(l.ys!),
-  'markerLabels': ?l.markerLabels,
-  'refValue': ?_finiteOrNull(l.refValue),
-  'label': ?l.label,
-  'color': ?l.color,
-  if (l.mode != 'continuous') 'mode': l.mode,
-  if (l.dashed) 'dashed': true,
-  if (l.fill) 'fill': true,
-  if (l.fillOpacity != 0.2) 'fillOpacity': l.fillOpacity,
-  if (l.fillBaseline != 0.0) 'fillBaseline': l.fillBaseline,
-  if (l.yAxis != 'left') 'yAxis': l.yAxis,
-  if (!l.visible) 'visible': false,
-  if (l.width != 2.0) 'width': l.width,
-  'bins': ?l.bins,
-  if (l.density) 'density': true,
-  if (l.isIntegerX) 'isIntegerX': true,
-};
+Map<String, Object?> _plotLayerToJson(PlotLayer l) {
+  final base = <String, Object?>{
+    'kind': l.layerKind,
+    'label': ?l.label,
+    'color': ?l.color,
+    if (l.opacity != 1.0) 'opacity': l.opacity,
+    if (!l.visible) 'visible': false,
+  };
+  switch (l) {
+    case CurvePlotLayer():
+      if (l.expr != null) base['expr'] = l.expr.toString();
+      if (l.variable != null) base['variable'] = l.variable;
+      if (l.distribution != null) {
+        base['distribution'] = valueToJson(l.distribution!);
+      }
+      if (l.distributionCurve != 'pdf') {
+        base['distributionCurve'] = l.distributionCurve;
+      }
+      if (l.mode != 'continuous') base['mode'] = l.mode;
+      if (l.dashed) base['dashed'] = true;
+      if (l.fill) base['fill'] = true;
+      if (l.fillColor != null) base['fillColor'] = l.fillColor;
+      if (l.fillOpacity != 0.2) base['fillOpacity'] = l.fillOpacity;
+      if (l.fillBaseline != 0.0) base['fillBaseline'] = l.fillBaseline;
+      if (l.width != 2.0) base['width'] = l.width;
+      if (l.yAxis != 'left') base['yAxis'] = l.yAxis;
+    case SurfacePlotLayer():
+      if (l.expr != null) base['expr'] = l.expr.toString();
+      if (l.xVariable != null) base['xVariable'] = l.xVariable;
+      if (l.yVariable != null) base['yVariable'] = l.yVariable;
+      if (l.distribution != null) {
+        base['distribution'] = valueToJson(l.distribution!);
+      }
+      if (l.minX != null) base['minX'] = _finiteOrNull(l.minX);
+      if (l.maxX != null) base['maxX'] = _finiteOrNull(l.maxX);
+      if (l.minY != null) base['minY'] = _finiteOrNull(l.minY);
+      if (l.maxY != null) base['maxY'] = _finiteOrNull(l.maxY);
+      if (l.grid != 48) base['grid'] = l.grid;
+      if (l.colormap != 'viridis') base['colormap'] = l.colormap;
+      if (l.wireframe) base['wireframe'] = true;
+    case ParametricPlotLayer():
+      if (l.is3d) base['is3d'] = true;
+      base['expressions'] = [for (final e in l.expressions) e.toString()];
+      base['variables'] = l.variables;
+      base['rangeMins'] = _encodeDoubleList(l.rangeMins);
+      base['rangeMaxs'] = _encodeDoubleList(l.rangeMaxs);
+      if (l.grid != 48) base['grid'] = l.grid;
+      if (l.colormap != 'viridis') base['colormap'] = l.colormap;
+      if (l.width != 2.0) base['width'] = l.width;
+      if (l.dashed) base['dashed'] = true;
+      if (l.wireframe) base['wireframe'] = true;
+      if (l.yAxis != 'left') base['yAxis'] = l.yAxis;
+    case PolarPlotLayer():
+      if (l.is3d) base['is3d'] = true;
+      base['radius'] = l.radius.toString();
+      base['variables'] = l.variables;
+      base['rangeMins'] = _encodeDoubleList(l.rangeMins);
+      base['rangeMaxs'] = _encodeDoubleList(l.rangeMaxs);
+      if (!l.spherical) base['spherical'] = false;
+      if (l.grid != 48) base['grid'] = l.grid;
+      if (l.colormap != 'viridis') base['colormap'] = l.colormap;
+      if (l.width != 2.0) base['width'] = l.width;
+      if (l.dashed) base['dashed'] = true;
+      if (l.wireframe) base['wireframe'] = true;
+      if (l.yAxis != 'left') base['yAxis'] = l.yAxis;
+    case ScatterPlotLayer():
+      if (l.is3d) base['is3d'] = true;
+      base['xs'] = _encodeDoubleList(l.xs);
+      base['ys'] = _encodeDoubleList(l.ys);
+      if (l.zs != null) base['zs'] = _encodeDoubleList(l.zs!);
+      if (l.colors != null) base['colors'] = l.colors;
+      if (l.colormap != null) base['colormap'] = l.colormap;
+      if (l.colorValues != null) {
+        base['colorValues'] = _encodeDoubleList(l.colorValues!);
+      }
+      if (l.size != 4.0) base['size'] = l.size;
+      if (l.sizes != null) base['sizes'] = _encodeDoubleList(l.sizes!);
+      if (l.opacities != null) {
+        base['opacities'] = _encodeDoubleList(l.opacities!);
+      }
+      if (l.shape != 'circle') base['shape'] = l.shape;
+      if (l.stroke != null) base['stroke'] = l.stroke;
+      if (l.labels != null) base['labels'] = l.labels;
+      if (l.yAxis != 'left') base['yAxis'] = l.yAxis;
+    case LinePlotLayer():
+      if (l.is3d) base['is3d'] = true;
+      base['xs'] = _encodeDoubleList(l.xs);
+      base['ys'] = _encodeDoubleList(l.ys);
+      if (l.zs != null) base['zs'] = _encodeDoubleList(l.zs!);
+      if (l.width != 2.0) base['width'] = l.width;
+      if (l.dashed) base['dashed'] = true;
+      if (l.yAxis != 'left') base['yAxis'] = l.yAxis;
+    case HistogramPlotLayer():
+      if (l.is3d) base['is3d'] = true;
+      base['xs'] = _encodeDoubleList(l.xs);
+      if (l.ys != null) base['ys'] = _encodeDoubleList(l.ys!);
+      if (l.bins != 15) base['bins'] = l.bins;
+      if (l.density) base['density'] = true;
+      if (l.colormap != 'viridis') base['colormap'] = l.colormap;
+      if (l.stroke != null) base['stroke'] = l.stroke;
+      if (l.yAxis != 'left') base['yAxis'] = l.yAxis;
+      if (l.isIntegerX) base['isIntegerX'] = true;
+    case VectorFieldPlotLayer():
+      if (l.is3d) base['is3d'] = true;
+      base['expressions'] = [for (final e in l.expressions) e.toString()];
+      base['variables'] = l.variables;
+      if (l.minX != null) base['minX'] = _finiteOrNull(l.minX);
+      if (l.maxX != null) base['maxX'] = _finiteOrNull(l.maxX);
+      if (l.minY != null) base['minY'] = _finiteOrNull(l.minY);
+      if (l.maxY != null) base['maxY'] = _finiteOrNull(l.maxY);
+      if (l.minZ != null) base['minZ'] = _finiteOrNull(l.minZ);
+      if (l.maxZ != null) base['maxZ'] = _finiteOrNull(l.maxZ);
+      base['grid'] = l.grid;
+      if (l.colormap != 'plasma') base['colormap'] = l.colormap;
+      if (l.scale != 1.0) base['scale'] = l.scale;
+    case ScalarFieldPlotLayer():
+      if (l.expr != null) base['expr'] = l.expr.toString();
+      if (l.xVariable != null) base['xVariable'] = l.xVariable;
+      if (l.yVariable != null) base['yVariable'] = l.yVariable;
+      if (l.distribution != null) {
+        base['distribution'] = valueToJson(l.distribution!);
+      }
+      if (l.xs != null) base['xs'] = _encodeDoubleList(l.xs!);
+      if (l.ys != null) base['ys'] = _encodeDoubleList(l.ys!);
+      if (l.minX != null) base['minX'] = _finiteOrNull(l.minX);
+      if (l.maxX != null) base['maxX'] = _finiteOrNull(l.maxX);
+      if (l.minY != null) base['minY'] = _finiteOrNull(l.minY);
+      if (l.maxY != null) base['maxY'] = _finiteOrNull(l.maxY);
+      if (l.grid != 64) base['grid'] = l.grid;
+      if (l.colormap != 'viridis') base['colormap'] = l.colormap;
+    case ComplexPlotLayer():
+      if (l.is3d) base['is3d'] = true;
+      base['expr'] = l.expr.toString();
+      base['variable'] = l.variable;
+      if (l.minX != null) base['minX'] = _finiteOrNull(l.minX);
+      if (l.maxX != null) base['maxX'] = _finiteOrNull(l.maxX);
+      if (l.minY != null) base['minY'] = _finiteOrNull(l.minY);
+      if (l.maxY != null) base['maxY'] = _finiteOrNull(l.maxY);
+      if (l.grid != 64) base['grid'] = l.grid;
+      if (!l.contours) base['contours'] = false;
+      if (l.maxHeight != 25.0) base['maxHeight'] = l.maxHeight;
+      if (l.wireframe) base['wireframe'] = true;
+    case OdePlotLayer():
+      if (l.is3d) base['is3d'] = true;
+      base['xs'] = _encodeDoubleList(l.xs);
+      base['ys'] = _encodeDoubleList(l.ys);
+      if (l.zs != null) base['zs'] = _encodeDoubleList(l.zs!);
+      if (l.ts != null) base['ts'] = _encodeDoubleList(l.ts!);
+      if (l.stepXs != null) base['stepXs'] = _encodeDoubleList(l.stepXs!);
+      if (l.stepYs != null) base['stepYs'] = _encodeDoubleList(l.stepYs!);
+      if (l.showSteps) base['showSteps'] = true;
+      if (l.method != 'dormandPrince45') base['method'] = l.method;
+      if (l.width != 2.0) base['width'] = l.width;
+      if (l.dashed) base['dashed'] = true;
+      if (l.yAxis != 'left') base['yAxis'] = l.yAxis;
+    case ReferencePlotLayer():
+      base['isVertical'] = l.isVertical;
+      if (l.value != null) base['value'] = _finiteOrNull(l.value);
+      if (l.min != null) base['min'] = _finiteOrNull(l.min);
+      if (l.max != null) base['max'] = _finiteOrNull(l.max);
+      if (!l.dashed) base['dashed'] = false;
+      if (l.width != 1.5) base['width'] = l.width;
+    case RectanglePlotLayer():
+      base['xMin'] = l.xMin;
+      base['xMax'] = l.xMax;
+      base['yMin'] = l.yMin;
+      base['yMax'] = l.yMax;
+      if (!l.fill) base['fill'] = false;
+      if (l.fillOpacity != 0.2) base['fillOpacity'] = l.fillOpacity;
+      if (l.stroke != null) base['stroke'] = l.stroke;
+      if (l.width != 2.0) base['width'] = l.width;
+      if (l.dashed) base['dashed'] = true;
+      if (l.yAxis != 'left') base['yAxis'] = l.yAxis;
+    case CirclePlotLayer():
+      base['cx'] = l.cx;
+      base['cy'] = l.cy;
+      base['radius'] = l.radius;
+      if (l.segments != 96) base['segments'] = l.segments;
+      if (l.fill) base['fill'] = true;
+      if (l.fillOpacity != 0.2) base['fillOpacity'] = l.fillOpacity;
+      if (l.stroke != null) base['stroke'] = l.stroke;
+      if (l.width != 2.0) base['width'] = l.width;
+      if (l.dashed) base['dashed'] = true;
+      if (l.yAxis != 'left') base['yAxis'] = l.yAxis;
+    case PlanePlotLayer():
+      base['a'] = l.a;
+      base['b'] = l.b;
+      base['c'] = l.c;
+      base['d'] = l.d;
+      if (l.wireframe) base['wireframe'] = true;
+    case BoxPlotLayer():
+      base['xMin'] = l.xMin;
+      base['xMax'] = l.xMax;
+      base['yMin'] = l.yMin;
+      base['yMax'] = l.yMax;
+      base['zMin'] = l.zMin;
+      base['zMax'] = l.zMax;
+      if (l.wireframe) base['wireframe'] = true;
+    case SpherePlotLayer():
+      base['cx'] = l.cx;
+      base['cy'] = l.cy;
+      base['cz'] = l.cz;
+      base['radius'] = l.radius;
+      if (l.segments != 32) base['segments'] = l.segments;
+      if (l.wireframe) base['wireframe'] = true;
+  }
+  return base;
+}
 
-PlotLayer _plotLayerFromJson(Map<String, Object?> json) => PlotLayer(
-  kind: PlotLayerKind.values.byName(json['kind']! as String),
-  expr: json['expr'] == null ? null : Expr.parse(json['expr']! as String),
-  distribution: json['distribution'] == null
-      ? null
-      : valueFromJson((json['distribution']! as Map).cast<String, Object?>())
-            as DistributionValue,
-  distributionCurve: json['distributionCurve'] as String? ?? 'pdf',
-  xs: _decodeDoubleList(json['xs'] as List<Object?>?),
-  ys: _decodeDoubleList(json['ys'] as List<Object?>?),
-  markerLabels: (json['markerLabels'] as List<Object?>?)
-      ?.map((e) => e as String?)
-      .toList(),
-  refValue: (json['refValue'] as num?)?.toDouble(),
-  label: json['label'] as String?,
-  color: json['color'] as String?,
-  mode: json['mode'] as String? ?? 'continuous',
-  dashed: json['dashed'] as bool? ?? false,
-  fill: json['fill'] as bool? ?? false,
-  fillOpacity: (json['fillOpacity'] as num?)?.toDouble() ?? 0.2,
-  fillBaseline: (json['fillBaseline'] as num?)?.toDouble() ?? 0.0,
-  yAxis: json['yAxis'] as String? ?? 'left',
-  visible: json['visible'] as bool? ?? true,
-  width: (json['width'] as num?)?.toDouble() ?? 2.0,
-  bins: (json['bins'] as num?)?.toInt(),
-  density: json['density'] as bool? ?? false,
-  isIntegerX: json['isIntegerX'] as bool? ?? false,
-);
+PlotLayer _plotLayerFromJson(Map<String, Object?> json) {
+  final kind = json['kind']! as String;
+  final label = json['label'] as String?;
+  final color = json['color'] as String?;
+  final opacity = (json['opacity'] as num?)?.toDouble() ?? 1.0;
+  final visible = json['visible'] as bool? ?? true;
+  final is3d = json['is3d'] as bool? ?? false;
+
+  switch (kind) {
+    case 'curve':
+      return CurvePlotLayer(
+        expr: json['expr'] == null ? null : Expr.parse(json['expr']! as String),
+        variable: json['variable'] as String?,
+        distribution: json['distribution'] == null
+            ? null
+            : valueFromJson(
+                (json['distribution']! as Map).cast<String, Object?>(),
+              ) as DistributionValue,
+        distributionCurve: json['distributionCurve'] as String? ?? 'pdf',
+        mode: json['mode'] as String? ?? 'continuous',
+        dashed: json['dashed'] as bool? ?? false,
+        fill: json['fill'] as bool? ?? false,
+        fillColor: json['fillColor'] as String?,
+        fillOpacity: (json['fillOpacity'] as num?)?.toDouble() ?? 0.2,
+        fillBaseline: (json['fillBaseline'] as num?)?.toDouble() ?? 0.0,
+        width: (json['width'] as num?)?.toDouble() ?? 2.0,
+        yAxis: json['yAxis'] as String? ?? 'left',
+        label: label,
+        color: color,
+        opacity: opacity,
+        visible: visible,
+      );
+    case 'surface':
+      return SurfacePlotLayer(
+        expr: json['expr'] == null ? null : Expr.parse(json['expr']! as String),
+        xVariable: json['xVariable'] as String?,
+        yVariable: json['yVariable'] as String?,
+        distribution: json['distribution'] == null
+            ? null
+            : valueFromJson(
+                (json['distribution']! as Map).cast<String, Object?>(),
+              ) as DistributionValue,
+        minX: (json['minX'] as num?)?.toDouble(),
+        maxX: (json['maxX'] as num?)?.toDouble(),
+        minY: (json['minY'] as num?)?.toDouble(),
+        maxY: (json['maxY'] as num?)?.toDouble(),
+        grid: (json['grid'] as num?)?.toInt() ?? 48,
+        colormap: json['colormap'] as String? ?? 'viridis',
+        wireframe: json['wireframe'] as bool? ?? false,
+        label: label,
+        color: color,
+        opacity: opacity,
+        visible: visible,
+      );
+    case 'parametric':
+      return ParametricPlotLayer(
+        is3d: is3d,
+        expressions: [
+          for (final s in json['expressions']! as List<Object?>)
+            Expr.parse(s! as String),
+        ],
+        variables: [
+          for (final s in json['variables']! as List<Object?>) s! as String,
+        ],
+        rangeMins:
+            _decodeDoubleList(json['rangeMins'] as List<Object?>?) ?? const [],
+        rangeMaxs:
+            _decodeDoubleList(json['rangeMaxs'] as List<Object?>?) ?? const [],
+        grid: (json['grid'] as num?)?.toInt() ?? 48,
+        colormap: json['colormap'] as String? ?? 'viridis',
+        width: (json['width'] as num?)?.toDouble() ?? 2.0,
+        dashed: json['dashed'] as bool? ?? false,
+        wireframe: json['wireframe'] as bool? ?? false,
+        yAxis: json['yAxis'] as String? ?? 'left',
+        label: label,
+        color: color,
+        opacity: opacity,
+        visible: visible,
+      );
+    case 'polar':
+      return PolarPlotLayer(
+        is3d: is3d,
+        radius: Expr.parse(json['radius']! as String),
+        variables: [
+          for (final s in json['variables']! as List<Object?>) s! as String,
+        ],
+        rangeMins:
+            _decodeDoubleList(json['rangeMins'] as List<Object?>?) ?? const [],
+        rangeMaxs:
+            _decodeDoubleList(json['rangeMaxs'] as List<Object?>?) ?? const [],
+        spherical: json['spherical'] as bool? ?? true,
+        grid: (json['grid'] as num?)?.toInt() ?? 48,
+        colormap: json['colormap'] as String? ?? 'viridis',
+        width: (json['width'] as num?)?.toDouble() ?? 2.0,
+        dashed: json['dashed'] as bool? ?? false,
+        wireframe: json['wireframe'] as bool? ?? false,
+        yAxis: json['yAxis'] as String? ?? 'left',
+        label: label,
+        color: color,
+        opacity: opacity,
+        visible: visible,
+      );
+    case 'scatter':
+      return ScatterPlotLayer(
+        is3d: is3d,
+        xs: _decodeDoubleList(json['xs'] as List<Object?>?) ?? const [],
+        ys: _decodeDoubleList(json['ys'] as List<Object?>?) ?? const [],
+        zs: _decodeDoubleList(json['zs'] as List<Object?>?),
+        colors: (json['colors'] as List<Object?>?)
+            ?.map((e) => e! as String)
+            .toList(),
+        colormap: json['colormap'] as String?,
+        colorValues: _decodeDoubleList(json['colorValues'] as List<Object?>?),
+        size: (json['size'] as num?)?.toDouble() ?? 4.0,
+        sizes: _decodeDoubleList(json['sizes'] as List<Object?>?),
+        opacities: _decodeDoubleList(json['opacities'] as List<Object?>?),
+        shape: json['shape'] as String? ?? 'circle',
+        stroke: json['stroke'] as String?,
+        labels: (json['labels'] as List<Object?>?)
+            ?.map((e) => e as String?)
+            .toList(),
+        yAxis: json['yAxis'] as String? ?? 'left',
+        label: label,
+        color: color,
+        opacity: (json['opacity'] as num?)?.toDouble() ?? 0.9,
+        visible: visible,
+      );
+    case 'line':
+      return LinePlotLayer(
+        is3d: is3d,
+        xs: _decodeDoubleList(json['xs'] as List<Object?>?) ?? const [],
+        ys: _decodeDoubleList(json['ys'] as List<Object?>?) ?? const [],
+        zs: _decodeDoubleList(json['zs'] as List<Object?>?),
+        width: (json['width'] as num?)?.toDouble() ?? 2.0,
+        dashed: json['dashed'] as bool? ?? false,
+        yAxis: json['yAxis'] as String? ?? 'left',
+        label: label,
+        color: color,
+        opacity: opacity,
+        visible: visible,
+      );
+    case 'histogram':
+      return HistogramPlotLayer(
+        is3d: is3d,
+        xs: _decodeDoubleList(json['xs'] as List<Object?>?) ?? const [],
+        ys: _decodeDoubleList(json['ys'] as List<Object?>?),
+        bins: (json['bins'] as num?)?.toInt() ?? 15,
+        density: json['density'] as bool? ?? false,
+        colormap: json['colormap'] as String? ?? 'viridis',
+        stroke: json['stroke'] as String?,
+        yAxis: json['yAxis'] as String? ?? 'left',
+        isIntegerX: json['isIntegerX'] as bool? ?? false,
+        label: label,
+        color: color,
+        opacity: (json['opacity'] as num?)?.toDouble() ?? 0.75,
+        visible: visible,
+      );
+    case 'vectorField':
+      return VectorFieldPlotLayer(
+        is3d: is3d,
+        expressions: [
+          for (final s in json['expressions']! as List<Object?>)
+            Expr.parse(s! as String),
+        ],
+        variables: [
+          for (final s in json['variables']! as List<Object?>) s! as String,
+        ],
+        minX: (json['minX'] as num?)?.toDouble(),
+        maxX: (json['maxX'] as num?)?.toDouble(),
+        minY: (json['minY'] as num?)?.toDouble(),
+        maxY: (json['maxY'] as num?)?.toDouble(),
+        minZ: (json['minZ'] as num?)?.toDouble(),
+        maxZ: (json['maxZ'] as num?)?.toDouble(),
+        grid: (json['grid'] as num?)?.toInt() ?? (is3d ? 6 : 18),
+        colormap: json['colormap'] as String? ?? 'plasma',
+        scale: (json['scale'] as num?)?.toDouble() ?? 1.0,
+        label: label,
+        color: color,
+        opacity: opacity,
+        visible: visible,
+      );
+    case 'scalarField':
+      return ScalarFieldPlotLayer(
+        expr: json['expr'] == null ? null : Expr.parse(json['expr']! as String),
+        xVariable: json['xVariable'] as String?,
+        yVariable: json['yVariable'] as String?,
+        distribution: json['distribution'] == null
+            ? null
+            : valueFromJson(
+                (json['distribution']! as Map).cast<String, Object?>(),
+              ) as DistributionValue,
+        xs: _decodeDoubleList(json['xs'] as List<Object?>?),
+        ys: _decodeDoubleList(json['ys'] as List<Object?>?),
+        minX: (json['minX'] as num?)?.toDouble(),
+        maxX: (json['maxX'] as num?)?.toDouble(),
+        minY: (json['minY'] as num?)?.toDouble(),
+        maxY: (json['maxY'] as num?)?.toDouble(),
+        grid: (json['grid'] as num?)?.toInt() ?? 64,
+        colormap: json['colormap'] as String? ?? 'viridis',
+        label: label,
+        color: color,
+        opacity: opacity,
+        visible: visible,
+      );
+    case 'complex':
+      return ComplexPlotLayer(
+        is3d: is3d,
+        expr: Expr.parse(json['expr']! as String),
+        variable: json['variable']! as String,
+        minX: (json['minX'] as num?)?.toDouble(),
+        maxX: (json['maxX'] as num?)?.toDouble(),
+        minY: (json['minY'] as num?)?.toDouble(),
+        maxY: (json['maxY'] as num?)?.toDouble(),
+        grid: (json['grid'] as num?)?.toInt() ?? 64,
+        contours: json['contours'] as bool? ?? true,
+        maxHeight: (json['maxHeight'] as num?)?.toDouble() ?? 25.0,
+        wireframe: json['wireframe'] as bool? ?? false,
+        label: label,
+        color: color,
+        opacity: opacity,
+        visible: visible,
+      );
+    case 'ode':
+      return OdePlotLayer(
+        is3d: is3d,
+        xs: _decodeDoubleList(json['xs'] as List<Object?>?) ?? const [],
+        ys: _decodeDoubleList(json['ys'] as List<Object?>?) ?? const [],
+        zs: _decodeDoubleList(json['zs'] as List<Object?>?),
+        ts: _decodeDoubleList(json['ts'] as List<Object?>?),
+        stepXs: _decodeDoubleList(json['stepXs'] as List<Object?>?),
+        stepYs: _decodeDoubleList(json['stepYs'] as List<Object?>?),
+        showSteps: json['showSteps'] as bool? ?? false,
+        method: json['method'] as String? ?? 'dormandPrince45',
+        width: (json['width'] as num?)?.toDouble() ?? 2.0,
+        dashed: json['dashed'] as bool? ?? false,
+        yAxis: json['yAxis'] as String? ?? 'left',
+        label: label,
+        color: color,
+        opacity: opacity,
+        visible: visible,
+      );
+    case 'reference':
+      return ReferencePlotLayer(
+        isVertical: json['isVertical'] as bool? ?? true,
+        value: (json['value'] as num?)?.toDouble(),
+        min: (json['min'] as num?)?.toDouble(),
+        max: (json['max'] as num?)?.toDouble(),
+        dashed: json['dashed'] as bool? ?? true,
+        width: (json['width'] as num?)?.toDouble() ?? 1.5,
+        label: label,
+        color: color,
+        opacity: opacity,
+        visible: visible,
+      );
+    case 'rectangle':
+      return RectanglePlotLayer(
+        xMin: (json['xMin']! as num).toDouble(),
+        xMax: (json['xMax']! as num).toDouble(),
+        yMin: (json['yMin']! as num).toDouble(),
+        yMax: (json['yMax']! as num).toDouble(),
+        fill: json['fill'] as bool? ?? true,
+        fillOpacity: (json['fillOpacity'] as num?)?.toDouble() ?? 0.2,
+        stroke: json['stroke'] as String?,
+        width: (json['width'] as num?)?.toDouble() ?? 2.0,
+        dashed: json['dashed'] as bool? ?? false,
+        yAxis: json['yAxis'] as String? ?? 'left',
+        label: label,
+        color: color,
+        opacity: opacity,
+        visible: visible,
+      );
+    case 'circle':
+      return CirclePlotLayer(
+        cx: (json['cx'] as num?)?.toDouble() ?? 0.0,
+        cy: (json['cy'] as num?)?.toDouble() ?? 0.0,
+        radius: (json['radius']! as num).toDouble(),
+        segments: (json['segments'] as num?)?.toInt() ?? 96,
+        fill: json['fill'] as bool? ?? false,
+        fillOpacity: (json['fillOpacity'] as num?)?.toDouble() ?? 0.2,
+        stroke: json['stroke'] as String?,
+        width: (json['width'] as num?)?.toDouble() ?? 2.0,
+        dashed: json['dashed'] as bool? ?? false,
+        yAxis: json['yAxis'] as String? ?? 'left',
+        label: label,
+        color: color,
+        opacity: opacity,
+        visible: visible,
+      );
+    case 'plane':
+      return PlanePlotLayer(
+        a: (json['a']! as num).toDouble(),
+        b: (json['b']! as num).toDouble(),
+        c: (json['c']! as num).toDouble(),
+        d: (json['d']! as num).toDouble(),
+        wireframe: json['wireframe'] as bool? ?? false,
+        label: label,
+        color: color,
+        opacity: (json['opacity'] as num?)?.toDouble() ?? 0.35,
+        visible: visible,
+      );
+    case 'box':
+      return BoxPlotLayer(
+        xMin: (json['xMin']! as num).toDouble(),
+        xMax: (json['xMax']! as num).toDouble(),
+        yMin: (json['yMin']! as num).toDouble(),
+        yMax: (json['yMax']! as num).toDouble(),
+        zMin: (json['zMin']! as num).toDouble(),
+        zMax: (json['zMax']! as num).toDouble(),
+        wireframe: json['wireframe'] as bool? ?? false,
+        label: label,
+        color: color,
+        opacity: (json['opacity'] as num?)?.toDouble() ?? 0.85,
+        visible: visible,
+      );
+    case 'sphere':
+      return SpherePlotLayer(
+        cx: (json['cx'] as num?)?.toDouble() ?? 0.0,
+        cy: (json['cy'] as num?)?.toDouble() ?? 0.0,
+        cz: (json['cz'] as num?)?.toDouble() ?? 0.0,
+        radius: (json['radius']! as num).toDouble(),
+        segments: (json['segments'] as num?)?.toInt() ?? 32,
+        wireframe: json['wireframe'] as bool? ?? false,
+        label: label,
+        color: color,
+        opacity: (json['opacity'] as num?)?.toDouble() ?? 0.85,
+        visible: visible,
+      );
+    default:
+      throw FormatException('Unknown PlotLayer kind: $kind');
+  }
+}
 
 Map<String, Object?> _vectorToJson(Vector<Expr> vector) {
   final n = vector.length;

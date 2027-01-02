@@ -346,13 +346,18 @@ abstract final class NablaCompletion {
     }
 
     // 7. Commands from CommandRegistry.all
+    final enclosingCallName = callCtx?.name;
+    final inPlot2d = enclosingCallName == 'plot';
+    final inPlot3d = enclosingCallName == 'plot3D';
     for (final cmd in registry.all) {
-      // Suppress statement-level plotting and session commands inside nested
-      // function calls or named parameter values.
-      if ((isNestedCall || inParamValue) &&
-          (cmd.category == CommandCategory.plot ||
-              cmd.category == CommandCategory.session)) {
-        continue;
+      if (isNestedCall || inParamValue) {
+        if (cmd.category == CommandCategory.session) continue;
+        if (cmd.category == CommandCategory.plot) {
+          final dim = cmd.plotLayerDim;
+          if (dim == null) continue;
+          if (inPlot2d && dim != PlotLayerDim.d2) continue;
+          if (inPlot3d && dim != PlotLayerDim.d3) continue;
+        }
       }
       if (cmd.name.toLowerCase().startsWith(q)) {
         final hasArgs =

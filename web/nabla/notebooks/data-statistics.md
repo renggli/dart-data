@@ -51,7 +51,7 @@ bins := slider(3..9, initial: 5, step: 1, label: 'Histogram bins')
 ```
 
 ```math
-histogram(xs, bins: bins, title: 'Empirical Distribution of Specimen Lengths', height: 360)
+plot(histogram(xs, bins: bins), title: 'Empirical Distribution of Specimen Lengths', height: 360)
 ```
 
 ## Covariance, Correlation & Scatter Plot
@@ -61,7 +61,7 @@ Measure the joint linear scaling between `length` and `width` using sample covar
 Sample covariance = {{covariance(xs, ys)}}, Pearson correlation $r$ = {{correlation(xs, ys)}} — petal width scales almost strictly linearly with length across all three varieties.
 
 ```math
-scatter(xs, ys, title: 'Specimen Length vs. Width', height: 400)
+plot(scatter(xs, ys), title: 'Specimen Length vs. Width', height: 400)
 ```
 
 ## Ordinary Least Squares Regression
@@ -75,8 +75,8 @@ ols := linearRegression([[2.1], [2.4], [2.8], [3.9], [4.2], [4.6], [5.5], [6.0],
 ```math
 plot(
   [
-    scatter(xs, ys, title: 'Observed specimens'),
-    layer(ols[0] + ols[1] * x, label: 'OLS fit', color: '#ef4444')
+    scatter(xs, ys, label: 'Observed specimens'),
+    curve(ols[0] + ols[1] * x, label: 'OLS fit', color: '#ef4444')
   ],
   x,
   x: 2..6.5,

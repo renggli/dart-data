@@ -36,7 +36,7 @@ eigenvalues(A)
 Trace `trace(A)` = {{trace(A)}} (constant) and determinant $10 - k^2$ = {{determinant(A)}}. Watch the ellipse below tilt, stretch, and collapse onto a flat line segment right as $abs(k)$ crosses $\sqrt{10}$ (≈ `3.16`), where the determinant flips negative:
 
 ```math
-plotParametric(5 * cos(t) + k * sin(t), k * cos(t) + 2 * sin(t), t, range: 0..2*pi, title: 'Image of the Unit Circle Under A(k)', height: 460)
+plot(parametric([5 * cos(t) + k * sin(t), k * cos(t) + 2 * sin(t)], t, range: 0..2*pi), title: 'Image of the Unit Circle Under A(k)', height: 460)
 ```
 
 ## Quadratic Form Energy Contours
@@ -48,7 +48,7 @@ kQ := slider(-4..4, initial: 2, step: 0.5, label: 'Quadratic coupling k')
 ```
 
 ```math
-heatmap(5 * x^2 + 2 * kQ * x * y + 2 * y^2, x, y, x: -3..3, y: -3..3, title: 'Quadratic Form Contours q(x, y) = xᵀ A x', height: 460)
+plot(scalarField(5 * x^2 + 2 * kQ * x * y + 2 * y^2, [x, y]), x: -3..3, y: -3..3, title: 'Quadratic Form Contours q(x, y) = xᵀ A x', height: 460)
 ```
 
 ## Exact Inverse & the Cayley–Hamilton Theorem

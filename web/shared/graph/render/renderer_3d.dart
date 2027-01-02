@@ -46,9 +46,12 @@ final class Renderer3D extends GraphRenderer {
 
   web.WebGLProgram? _meshProgram;
   web.WebGLProgram? _lineProgram;
+  web.WebGLProgram? _pointProgram;
   final Map<String, _SurfaceMeshBuffers> _surfaceMeshes =
       <String, _SurfaceMeshBuffers>{};
   final Map<String, _LineBuffers> _lineBuffers = <String, _LineBuffers>{};
+  final Map<String, _LineBuffers> _wireframeBuffers = <String, _LineBuffers>{};
+  final Map<String, _PointBuffers> _pointBuffers = <String, _PointBuffers>{};
 
   /// Updates the active 3D scene and rebuilds GPU geometry buffers.
   void setScene(Scene3D scene, {bool preserveView = false}) {
@@ -104,6 +107,7 @@ final class Renderer3D extends GraphRenderer {
     if (glCtx != null) {
       if (_meshProgram != null) glCtx.deleteProgram(_meshProgram);
       if (_lineProgram != null) glCtx.deleteProgram(_lineProgram);
+      if (_pointProgram != null) glCtx.deleteProgram(_pointProgram);
     }
     super.dispose();
   }
@@ -129,6 +133,7 @@ void main() {
 
     const meshFrag = '''#version 300 es
 precision mediump float;
+uniform float uAlpha;
 in vec3 vNormal;
 in vec3 vColor;
 out vec4 outColor;
@@ -137,7 +142,7 @@ void main() {
   vec3 lightDir = normalize(vec3(0.45, 0.55, 0.85));
   float diff = abs(dot(n, lightDir));
   float shade = 0.35 + 0.65 * diff;
-  outColor = vec4(vColor * shade, 0.94);
+  outColor = vec4(vColor * shade, uAlpha);
 }''';
 
     const lineVert = '''#version 300 es
@@ -152,14 +157,71 @@ void main() {
 
     const lineFrag = '''#version 300 es
 precision mediump float;
+uniform float uAlpha;
 in vec3 vColor;
 out vec4 outColor;
 void main() {
-  outColor = vec4(vColor, 1.0);
+  outColor = vec4(vColor, uAlpha);
+}''';
+
+    const pointVert = '''#version 300 es
+uniform mat4 uMvp;
+uniform float uDpr;
+in vec3 aPos;
+in vec4 aColor;
+in float aSize;
+out vec4 vColor;
+void main() {
+  vColor = aColor;
+  gl_PointSize = max(1.0, aSize * 2.0 * uDpr);
+  gl_Position = uMvp * vec4(aPos, 1.0);
+}''';
+
+    const pointFrag = '''#version 300 es
+precision mediump float;
+uniform int uShape;
+uniform int uHasStroke;
+uniform vec3 uStrokeColor;
+in vec4 vColor;
+out vec4 outColor;
+void main() {
+  vec2 p = gl_PointCoord - vec2(0.5);
+  float dist = 0.0;
+  bool inside = true;
+  bool edge = false;
+  if (uShape == 0) {
+    dist = length(p);
+    inside = dist <= 0.5;
+    edge = dist > 0.38;
+  } else if (uShape == 1) {
+    float m = max(abs(p.x), abs(p.y));
+    inside = m <= 0.48;
+    edge = m > 0.36;
+  } else if (uShape == 2) {
+    float d = abs(p.x) + abs(p.y);
+    inside = d <= 0.5;
+    edge = d > 0.38;
+  } else if (uShape == 3) {
+    float y = 0.5 - gl_PointCoord.y;
+    float halfW = (0.5 - y) * 0.56;
+    inside = y >= -0.45 && y <= 0.48 && abs(p.x) <= halfW;
+    edge = (y < -0.34 || abs(p.x) > halfW - 0.1);
+  } else {
+    float d1 = abs(p.x - p.y);
+    float d2 = abs(p.x + p.y);
+    inside = (d1 <= 0.14 || d2 <= 0.14) && max(abs(p.x), abs(p.y)) <= 0.45;
+  }
+  if (!inside) discard;
+  if (uHasStroke == 1 && edge && uShape != 4) {
+    outColor = vec4(uStrokeColor, vColor.a);
+  } else {
+    outColor = vColor;
+  }
 }''';
 
     _meshProgram = compileProgram(gl, meshVert, meshFrag);
     _lineProgram = compileProgram(gl, lineVert, lineFrag);
+    _pointProgram = compileProgram(gl, pointVert, pointFrag);
   }
 
   void _clearGpuBuffers() {
@@ -174,6 +236,14 @@ void main() {
       gl.deleteBuffer(l.vbo);
     }
     _lineBuffers.clear();
+    for (final w in _wireframeBuffers.values) {
+      gl.deleteBuffer(w.vbo);
+    }
+    _wireframeBuffers.clear();
+    for (final p in _pointBuffers.values) {
+      gl.deleteBuffer(p.vbo);
+    }
+    _pointBuffers.clear();
   }
 
   void _rebuildBuffers() {
@@ -185,8 +255,14 @@ void main() {
       switch (ds) {
         case Surface3DDataset():
           _buildSurfaceBuffers(gl, ds);
+        case Mesh3DDataset():
+          _buildMeshBuffers(gl, ds);
         case VectorField3DDataset():
           _buildVectorFieldBuffers(gl, ds);
+        case Curve3DDataset():
+          _buildCurveBuffers(gl, ds);
+        case Points3DDataset():
+          _buildPointBuffers(gl, ds);
       }
     }
   }
@@ -199,6 +275,9 @@ void main() {
     final ny = ds.ny;
     if (nx < 2 || ny < 2) return;
 
+    final fixedRgb = ds.solidColor != null
+        ? parseColorToRgb(ds.solidColor)
+        : null;
     // 9 floats per vertex: px, py, pz, nx, ny, nz, r, g, b
     final verts = Float32List(nx * ny * 9);
     for (var j = 0; j < ny; j++) {
@@ -207,10 +286,22 @@ void main() {
         final x = _normX(ds.xs[i]);
         final rawZ = ds.zs[j * nx + i];
         final z = rawZ.isFinite ? _normZ(rawZ) : 0.0;
-        final t = rawZ.isFinite
-            ? ((rawZ - _bounds.zMin) / _bounds.zSpan).clamp(0.0, 1.0)
-            : 0.0;
-        final c = ds.colormap.sampleRgba(t);
+        final double r;
+        final double g;
+        final double b;
+        if (fixedRgb != null) {
+          r = fixedRgb.r;
+          g = fixedRgb.g;
+          b = fixedRgb.b;
+        } else {
+          final t = rawZ.isFinite
+              ? ((rawZ - _bounds.zMin) / _bounds.zSpan).clamp(0.0, 1.0)
+              : 0.0;
+          final c = ds.colormap.sampleRgba(t);
+          r = c.r / 255.0;
+          g = c.g / 255.0;
+          b = c.b / 255.0;
+        }
 
         // Central difference normal in normalized coordinates.
         final iPrev = math.max(0, i - 1);
@@ -238,9 +329,9 @@ void main() {
         verts[base + 3] = -dzdx / nLen;
         verts[base + 4] = -dzdy / nLen;
         verts[base + 5] = 1.0 / nLen;
-        verts[base + 6] = c.r / 255.0;
-        verts[base + 7] = c.g / 255.0;
-        verts[base + 8] = c.b / 255.0;
+        verts[base + 6] = r;
+        verts[base + 7] = g;
+        verts[base + 8] = b;
       }
     }
 
@@ -286,6 +377,262 @@ void main() {
       ibo: ibo,
       indexCount: idxArray.length,
     );
+
+    if (ds.wireframe) {
+      final wf = <double>[];
+      const stride = 2;
+      for (var j = 0; j < ny; j += stride) {
+        for (var i = 0; i < nx - 1; i++) {
+          final z0 = ds.zs[j * nx + i];
+          final z1 = ds.zs[j * nx + i + 1];
+          if (z0.isFinite && z1.isFinite) {
+            wf.addAll([
+              _normX(ds.xs[i]),
+              _normY(ds.ys[j]),
+              _normZ(z0),
+              0.15,
+              0.15,
+              0.18,
+              _normX(ds.xs[i + 1]),
+              _normY(ds.ys[j]),
+              _normZ(z1),
+              0.15,
+              0.15,
+              0.18,
+            ]);
+          }
+        }
+      }
+      for (var i = 0; i < nx; i += stride) {
+        for (var j = 0; j < ny - 1; j++) {
+          final z0 = ds.zs[j * nx + i];
+          final z1 = ds.zs[(j + 1) * nx + i];
+          if (z0.isFinite && z1.isFinite) {
+            wf.addAll([
+              _normX(ds.xs[i]),
+              _normY(ds.ys[j]),
+              _normZ(z0),
+              0.15,
+              0.15,
+              0.18,
+              _normX(ds.xs[i]),
+              _normY(ds.ys[j + 1]),
+              _normZ(z1),
+              0.15,
+              0.15,
+              0.18,
+            ]);
+          }
+        }
+      }
+      _uploadWireframe(gl, ds.id, wf);
+    }
+  }
+
+  void _buildMeshBuffers(web.WebGL2RenderingContext gl, Mesh3DDataset ds) {
+    final vertexCount = ds.positions.length ~/ 3;
+    if (vertexCount == 0 || ds.indices.isEmpty) return;
+
+    final verts = Float32List(vertexCount * 9);
+    final equal = _scene.equalAspect;
+    final sx = _bounds.xSpan;
+    final sy = _bounds.ySpan;
+    final sz = _bounds.zSpan;
+
+    for (var i = 0; i < vertexCount; i++) {
+      final pBase = i * 3;
+      final px = ds.positions[pBase];
+      final py = ds.positions[pBase + 1];
+      final pz = ds.positions[pBase + 2];
+      var nx = ds.normals[pBase];
+      var ny = ds.normals[pBase + 1];
+      var nz = ds.normals[pBase + 2];
+      if (!equal) {
+        // Inverse-transpose normal transform for non-uniform bounding-box scaling.
+        nx *= sx;
+        ny *= sy;
+        nz *= sz;
+      }
+      final nLen = math.sqrt(nx * nx + ny * ny + nz * nz);
+      if (nLen > 1e-9 && nLen.isFinite) {
+        nx /= nLen;
+        ny /= nLen;
+        nz /= nLen;
+      } else {
+        nx = 0;
+        ny = 0;
+        nz = 1;
+      }
+
+      final base = i * 9;
+      verts[base] = px.isFinite ? _normX(px) : 0.0;
+      verts[base + 1] = py.isFinite ? _normY(py) : 0.0;
+      verts[base + 2] = pz.isFinite ? _normZ(pz) : 0.0;
+      verts[base + 3] = nx;
+      verts[base + 4] = ny;
+      verts[base + 5] = nz;
+      verts[base + 6] = ds.colors[pBase];
+      verts[base + 7] = ds.colors[pBase + 1];
+      verts[base + 8] = ds.colors[pBase + 2];
+    }
+
+    final vbo = gl.createBuffer();
+    final ibo = gl.createBuffer();
+    if (vbo == null || ibo == null) {
+      if (vbo != null) gl.deleteBuffer(vbo);
+      if (ibo != null) gl.deleteBuffer(ibo);
+      return;
+    }
+    gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, vbo);
+    gl.bufferData(
+      web.WebGLRenderingContext.ARRAY_BUFFER,
+      verts.toJS,
+      web.WebGLRenderingContext.STATIC_DRAW,
+    );
+    gl.bindBuffer(web.WebGLRenderingContext.ELEMENT_ARRAY_BUFFER, ibo);
+    gl.bufferData(
+      web.WebGLRenderingContext.ELEMENT_ARRAY_BUFFER,
+      ds.indices.toJS,
+      web.WebGLRenderingContext.STATIC_DRAW,
+    );
+    _surfaceMeshes[ds.id] = _SurfaceMeshBuffers(
+      vbo: vbo,
+      ibo: ibo,
+      indexCount: ds.indices.length,
+    );
+
+    final wire = ds.wireframePositions;
+    if (wire != null && wire.length >= 6) {
+      final wc = parseColorToRgb(
+        ds.wireframeColor,
+        fallback: (r: 0.15, g: 0.15, b: 0.2),
+      );
+      final wf = <double>[];
+      for (var i = 0; i + 2 < wire.length; i += 3) {
+        wf.addAll([
+          _normX(wire[i]),
+          _normY(wire[i + 1]),
+          _normZ(wire[i + 2]),
+          wc.r,
+          wc.g,
+          wc.b,
+        ]);
+      }
+      _uploadWireframe(gl, ds.id, wf);
+    }
+  }
+
+  void _uploadWireframe(
+    web.WebGL2RenderingContext gl,
+    String id,
+    List<double> floats,
+  ) {
+    if (floats.isEmpty) return;
+    final vbo = gl.createBuffer();
+    if (vbo == null) return;
+    gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, vbo);
+    gl.bufferData(
+      web.WebGLRenderingContext.ARRAY_BUFFER,
+      Float32List.fromList(floats).toJS,
+      web.WebGLRenderingContext.STATIC_DRAW,
+    );
+    _wireframeBuffers[id] = _LineBuffers(
+      vbo: vbo,
+      vertexCount: floats.length ~/ 6,
+    );
+  }
+
+  void _buildCurveBuffers(web.WebGL2RenderingContext gl, Curve3DDataset ds) {
+    final n = math.min(ds.xs.length, math.min(ds.ys.length, ds.zs.length));
+    if (n < 2) return;
+    final rgb = parseColorToRgb(ds.color);
+    final floats = <double>[];
+    for (var i = 0; i < n - 1; i++) {
+      final x0 = ds.xs[i];
+      final y0 = ds.ys[i];
+      final z0 = ds.zs[i];
+      final x1 = ds.xs[i + 1];
+      final y1 = ds.ys[i + 1];
+      final z1 = ds.zs[i + 1];
+      if (!x0.isFinite ||
+          !y0.isFinite ||
+          !z0.isFinite ||
+          !x1.isFinite ||
+          !y1.isFinite ||
+          !z1.isFinite) {
+        continue;
+      }
+      floats.addAll([
+        _normX(x0),
+        _normY(y0),
+        _normZ(z0),
+        rgb.r,
+        rgb.g,
+        rgb.b,
+        _normX(x1),
+        _normY(y1),
+        _normZ(z1),
+        rgb.r,
+        rgb.g,
+        rgb.b,
+      ]);
+    }
+    if (floats.isEmpty) return;
+    final vbo = gl.createBuffer();
+    if (vbo == null) return;
+    gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, vbo);
+    gl.bufferData(
+      web.WebGLRenderingContext.ARRAY_BUFFER,
+      Float32List.fromList(floats).toJS,
+      web.WebGLRenderingContext.STATIC_DRAW,
+    );
+    _lineBuffers[ds.id] = _LineBuffers(
+      vbo: vbo,
+      vertexCount: floats.length ~/ 6,
+    );
+  }
+
+  void _buildPointBuffers(web.WebGL2RenderingContext gl, Points3DDataset ds) {
+    final n = math.min(ds.xs.length, math.min(ds.ys.length, ds.zs.length));
+    if (n == 0) return;
+    final valueRange = finiteValueRange(ds.colorValues);
+    // 8 floats per vertex: px, py, pz, r, g, b, a, size
+    final floats = <double>[];
+    var hasTranslucent = false;
+    for (var i = 0; i < n; i++) {
+      final x = ds.xs[i];
+      final y = ds.ys[i];
+      final z = ds.zs[i];
+      if (!x.isFinite || !y.isFinite || !z.isFinite) continue;
+      final rgb = parseColorToRgb(ds.colorAt(i, valueRange: valueRange));
+      final a = ds.opacityAt(i);
+      if (a < 0.99) hasTranslucent = true;
+      final r = ds.radiusAt(i);
+      floats.addAll([
+        _normX(x),
+        _normY(y),
+        _normZ(z),
+        rgb.r,
+        rgb.g,
+        rgb.b,
+        a,
+        r,
+      ]);
+    }
+    if (floats.isEmpty) return;
+    final vbo = gl.createBuffer();
+    if (vbo == null) return;
+    gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, vbo);
+    gl.bufferData(
+      web.WebGLRenderingContext.ARRAY_BUFFER,
+      Float32List.fromList(floats).toJS,
+      web.WebGLRenderingContext.STATIC_DRAW,
+    );
+    _pointBuffers[ds.id] = _PointBuffers(
+      vbo: vbo,
+      vertexCount: floats.length ~/ 8,
+      hasTranslucent: hasTranslucent,
+    );
   }
 
   void _buildVectorFieldBuffers(
@@ -300,16 +647,26 @@ void main() {
     }
     if (maxMag <= 0) maxMag = 1.0;
 
+    final fixedRgb = ds.color != null ? parseColorToRgb(ds.color) : null;
     final floats = <double>[];
     final arrowScale = 0.28 * ds.scale;
     for (final s in ds.samples) {
       final mag = s.magnitude;
       if (!mag.isFinite || mag == 0) continue;
       final t = (mag / maxMag).clamp(0.0, 1.0);
-      final c = ds.colormap.sampleRgba(t);
-      final r = c.r / 255.0;
-      final g = c.g / 255.0;
-      final b = c.b / 255.0;
+      final double r;
+      final double g;
+      final double b;
+      if (fixedRgb != null) {
+        r = fixedRgb.r;
+        g = fixedRgb.g;
+        b = fixedRgb.b;
+      } else {
+        final c = ds.colormap.sampleRgba(t);
+        r = c.r / 255.0;
+        g = c.g / 255.0;
+        b = c.b / 255.0;
+      }
 
       final px = _normX(s.x);
       final py = _normY(s.y);
@@ -410,54 +767,177 @@ void main() {
     );
     gl.enable(web.WebGLRenderingContext.DEPTH_TEST);
     gl.depthFunc(web.WebGLRenderingContext.LEQUAL);
+    gl.depthMask(true);
+    gl.disable(web.WebGLRenderingContext.BLEND);
 
-    final meshProg = _meshProgram;
-    if (meshProg != null) {
+    double meshOpacity(Dataset3D ds) => switch (ds) {
+      Surface3DDataset() => ds.opacity.clamp(0.0, 1.0),
+      Mesh3DDataset() => ds.opacity.clamp(0.0, 1.0),
+      _ => 1.0,
+    };
+
+    void drawMesh(Dataset3D ds, double alpha) {
+      final meshProg = _meshProgram;
+      if (meshProg == null) return;
+      final mesh = _surfaceMeshes[ds.id];
+      if (mesh == null || mesh.indexCount == 0) return;
       gl.useProgram(meshProg);
-      final uMvp = gl.getUniformLocation(meshProg, 'uMvp');
-      gl.uniformMatrix4fv(uMvp, false, mvp.toJS);
+      gl.uniformMatrix4fv(
+        gl.getUniformLocation(meshProg, 'uMvp'),
+        false,
+        mvp.toJS,
+      );
+      gl.uniform1f(gl.getUniformLocation(meshProg, 'uAlpha'), alpha);
       final aPos = gl.getAttribLocation(meshProg, 'aPos');
       final aNormal = gl.getAttribLocation(meshProg, 'aNormal');
       final aColor = gl.getAttribLocation(meshProg, 'aColor');
+      gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, mesh.vbo);
+      _bindFloatAttrib(gl, aPos, 36, 0);
+      _bindFloatAttrib(gl, aNormal, 36, 12);
+      _bindFloatAttrib(gl, aColor, 36, 24);
+      gl.bindBuffer(web.WebGLRenderingContext.ELEMENT_ARRAY_BUFFER, mesh.ibo);
+      gl.drawElements(
+        web.WebGLRenderingContext.TRIANGLES,
+        mesh.indexCount,
+        web.WebGLRenderingContext.UNSIGNED_INT,
+        0,
+      );
+    }
 
-      for (final ds in _scene.datasets) {
-        if (!_isVisible(ds) || ds is! Surface3DDataset) continue;
-        final mesh = _surfaceMeshes[ds.id];
-        if (mesh == null || mesh.indexCount == 0) continue;
-
-        gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, mesh.vbo);
-        _bindFloatAttrib(gl, aPos, 36, 0);
-        _bindFloatAttrib(gl, aNormal, 36, 12);
-        _bindFloatAttrib(gl, aColor, 36, 24);
-        gl.bindBuffer(web.WebGLRenderingContext.ELEMENT_ARRAY_BUFFER, mesh.ibo);
-        gl.drawElements(
-          web.WebGLRenderingContext.TRIANGLES,
-          mesh.indexCount,
-          web.WebGLRenderingContext.UNSIGNED_INT,
-          0,
+    void drawPoints(Points3DDataset ds) {
+      final pointProg = _pointProgram;
+      if (pointProg == null) return;
+      final buf = _pointBuffers[ds.id];
+      if (buf == null || buf.vertexCount == 0) return;
+      gl.useProgram(pointProg);
+      gl.uniformMatrix4fv(
+        gl.getUniformLocation(pointProg, 'uMvp'),
+        false,
+        mvp.toJS,
+      );
+      gl.uniform1f(gl.getUniformLocation(pointProg, 'uDpr'), dpr);
+      gl.uniform1i(gl.getUniformLocation(pointProg, 'uShape'), ds.shape.index);
+      final hasStroke = ds.stroke != null;
+      gl.uniform1i(
+        gl.getUniformLocation(pointProg, 'uHasStroke'),
+        hasStroke ? 1 : 0,
+      );
+      final sRgb = parseColorToRgb(ds.stroke, fallback: (r: 0, g: 0, b: 0));
+      gl.uniform3f(
+        gl.getUniformLocation(pointProg, 'uStrokeColor'),
+        sRgb.r,
+        sRgb.g,
+        sRgb.b,
+      );
+      gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, buf.vbo);
+      final aPos = gl.getAttribLocation(pointProg, 'aPos');
+      final aColor = gl.getAttribLocation(pointProg, 'aColor');
+      final aSize = gl.getAttribLocation(pointProg, 'aSize');
+      _bindFloatAttrib(gl, aPos, 32, 0);
+      if (aColor >= 0) {
+        gl.enableVertexAttribArray(aColor);
+        gl.vertexAttribPointer(
+          aColor,
+          4,
+          web.WebGLRenderingContext.FLOAT,
+          false,
+          32,
+          12,
         );
+      }
+      if (aSize >= 0) {
+        gl.enableVertexAttribArray(aSize);
+        gl.vertexAttribPointer(
+          aSize,
+          1,
+          web.WebGLRenderingContext.FLOAT,
+          false,
+          32,
+          28,
+        );
+      }
+      gl.drawArrays(web.WebGLRenderingContext.POINTS, 0, buf.vertexCount);
+    }
+
+    // Pass 1: Opaque meshes.
+    for (final ds in _scene.datasets) {
+      if (!_isVisible(ds)) continue;
+      if (ds is Surface3DDataset || ds is Mesh3DDataset) {
+        final alpha = meshOpacity(ds);
+        if (alpha >= 0.99) drawMesh(ds, 1.0);
       }
     }
 
+    // Opaque wireframes, vector fields, and 3D curves.
     final lineProg = _lineProgram;
     if (lineProg != null) {
       gl.useProgram(lineProg);
       final uMvp = gl.getUniformLocation(lineProg, 'uMvp');
+      final uAlpha = gl.getUniformLocation(lineProg, 'uAlpha');
       gl.uniformMatrix4fv(uMvp, false, mvp.toJS);
       final aPos = gl.getAttribLocation(lineProg, 'aPos');
       final aColor = gl.getAttribLocation(lineProg, 'aColor');
 
       for (final ds in _scene.datasets) {
         if (!_isVisible(ds)) continue;
+        final wf = _wireframeBuffers[ds.id];
+        if (wf != null && wf.vertexCount > 0) {
+          gl.uniform1f(uAlpha, 0.55);
+          gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, wf.vbo);
+          _bindFloatAttrib(gl, aPos, 24, 0);
+          _bindFloatAttrib(gl, aColor, 24, 12);
+          gl.drawArrays(web.WebGLRenderingContext.LINES, 0, wf.vertexCount);
+        }
         final buf = _lineBuffers[ds.id];
-        if (buf == null || buf.vertexCount == 0) continue;
-
-        gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, buf.vbo);
-        _bindFloatAttrib(gl, aPos, 24, 0);
-        _bindFloatAttrib(gl, aColor, 24, 12);
-        gl.drawArrays(web.WebGLRenderingContext.LINES, 0, buf.vertexCount);
+        if (buf != null && buf.vertexCount > 0) {
+          final alpha = switch (ds) {
+            VectorField3DDataset() => ds.opacity.clamp(0.0, 1.0),
+            Curve3DDataset() => ds.opacity.clamp(0.0, 1.0),
+            _ => 1.0,
+          };
+          gl.uniform1f(uAlpha, alpha);
+          gl.bindBuffer(web.WebGLRenderingContext.ARRAY_BUFFER, buf.vbo);
+          _bindFloatAttrib(gl, aPos, 24, 0);
+          _bindFloatAttrib(gl, aColor, 24, 12);
+          gl.drawArrays(web.WebGLRenderingContext.LINES, 0, buf.vertexCount);
+        }
       }
     }
+
+    // Opaque 3D points (depth-tested inside WebGL2).
+    for (final ds in _scene.datasets) {
+      if (!_isVisible(ds) || ds is! Points3DDataset) continue;
+      final buf = _pointBuffers[ds.id];
+      if (buf != null && !buf.hasTranslucent) {
+        drawPoints(ds);
+      }
+    }
+
+    // Pass 2: Translucent meshes and translucent point clouds.
+    gl.enable(web.WebGLRenderingContext.BLEND);
+    gl.blendFunc(
+      web.WebGLRenderingContext.SRC_ALPHA,
+      web.WebGLRenderingContext.ONE_MINUS_SRC_ALPHA,
+    );
+    gl.depthMask(false);
+
+    for (final ds in _scene.datasets) {
+      if (!_isVisible(ds)) continue;
+      if (ds is Surface3DDataset || ds is Mesh3DDataset) {
+        final alpha = meshOpacity(ds);
+        if (alpha < 0.99 && alpha > 0.0) drawMesh(ds, alpha);
+      }
+    }
+    for (final ds in _scene.datasets) {
+      if (!_isVisible(ds) || ds is! Points3DDataset) continue;
+      final buf = _pointBuffers[ds.id];
+      if (buf != null && buf.hasTranslucent) {
+        drawPoints(ds);
+      }
+    }
+
+    gl.depthMask(true);
+    gl.disable(web.WebGLRenderingContext.BLEND);
   }
 
   void _renderHud(Float32List mvp) {
@@ -466,16 +946,22 @@ void main() {
 
     beginHudFrame(ctx, hudCanvas);
 
-    // Bounding box wireframe in data-normalized [-1, 1]^3.
-    const corners = <({double x, double y, double z})>[
-      (x: -1, y: -1, z: -1),
-      (x: 1, y: -1, z: -1),
-      (x: 1, y: 1, z: -1),
-      (x: -1, y: 1, z: -1),
-      (x: -1, y: -1, z: 1),
-      (x: 1, y: -1, z: 1),
-      (x: 1, y: 1, z: 1),
-      (x: -1, y: 1, z: 1),
+    // Bounding box wireframe in normalized data coordinates.
+    final bx0 = _normX(_bounds.xMin);
+    final bx1 = _normX(_bounds.xMax);
+    final by0 = _normY(_bounds.yMin);
+    final by1 = _normY(_bounds.yMax);
+    final bz0 = _normZ(_bounds.zMin);
+    final bz1 = _normZ(_bounds.zMax);
+    final corners = <({double x, double y, double z})>[
+      (x: bx0, y: by0, z: bz0),
+      (x: bx1, y: by0, z: bz0),
+      (x: bx1, y: by1, z: bz0),
+      (x: bx0, y: by1, z: bz0),
+      (x: bx0, y: by0, z: bz1),
+      (x: bx1, y: by0, z: bz1),
+      (x: bx1, y: by1, z: bz1),
+      (x: bx0, y: by1, z: bz1),
     ];
     const edges = <({int from, int to})>[
       (from: 0, to: 1),
@@ -508,20 +994,22 @@ void main() {
       ctx.stroke();
     }
 
-    // Floor gridlines on z = -1 plane.
+    // Floor gridlines on z = bz0 plane.
     const gridSteps = 5;
     for (var i = 1; i < gridSteps; i++) {
-      final t = -1.0 + 2.0 * (i / gridSteps);
-      final x0 = _project(t, -1, -1, mvp);
-      final x1 = _project(t, 1, -1, mvp);
+      final f = i / gridSteps;
+      final gx = bx0 + (bx1 - bx0) * f;
+      final gy = by0 + (by1 - by0) * f;
+      final x0 = _project(gx, by0, bz0, mvp);
+      final x1 = _project(gx, by1, bz0, mvp);
       if (x0 != null && x1 != null) {
         ctx.beginPath();
         ctx.moveTo(x0.x, x0.y);
         ctx.lineTo(x1.x, x1.y);
         ctx.stroke();
       }
-      final y0 = _project(-1, t, -1, mvp);
-      final y1 = _project(1, t, -1, mvp);
+      final y0 = _project(bx0, gy, bz0, mvp);
+      final y1 = _project(bx1, gy, bz0, mvp);
       if (y0 != null && y1 != null) {
         ctx.beginPath();
         ctx.moveTo(y0.x, y0.y);
@@ -534,24 +1022,56 @@ void main() {
     _drawHudAxis(
       ctx,
       mvp,
-      (-1, -1, -1),
-      (1, -1, -1),
+      (bx0, by0, bz0),
+      (bx1, by0, bz0),
       '${_scene.xAxis.label}: ${formatGraphNumber(_bounds.xMin)} .. ${formatGraphNumber(_bounds.xMax)}',
     );
     _drawHudAxis(
       ctx,
       mvp,
-      (-1, -1, -1),
-      (-1, 1, -1),
+      (bx0, by0, bz0),
+      (bx0, by1, bz0),
       '${_scene.yAxis.label}: ${formatGraphNumber(_bounds.yMin)} .. ${formatGraphNumber(_bounds.yMax)}',
     );
     _drawHudAxis(
       ctx,
       mvp,
-      (-1, -1, -1),
-      (-1, -1, 1),
+      (bx0, by0, bz0),
+      (bx0, by0, bz1),
       '${_scene.zAxis.label}: ${formatGraphNumber(_bounds.zMin)} .. ${formatGraphNumber(_bounds.zMax)}',
     );
+
+    // Draw optional 3D point text annotations on the HUD (dots render in WebGL2).
+    for (final ds in _scene.datasets) {
+      if (!_isVisible(ds) || ds is! Points3DDataset || ds.labels == null) {
+        continue;
+      }
+      final labels = ds.labels!;
+      final n = math.min(
+        labels.length,
+        math.min(ds.xs.length, math.min(ds.ys.length, ds.zs.length)),
+      );
+      ctx.font = '11px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      for (var i = 0; i < n; i++) {
+        final label = labels[i];
+        if (label == null || label.isEmpty) continue;
+        final x = ds.xs[i];
+        final y = ds.ys[i];
+        final z = ds.zs[i];
+        if (!x.isFinite || !y.isFinite || !z.isFinite) continue;
+        final p = _project(_normX(x), _normY(y), _normZ(z), mvp);
+        if (p == null) continue;
+        final tx = p.x + ds.radiusAt(i) + 4;
+        final ty = p.y - 2;
+        ctx.strokeStyle = theme.background.toJS;
+        ctx.lineWidth = 3.0;
+        ctx.strokeText(label, tx, ty);
+        ctx.fillStyle = theme.textColor.toJS;
+        ctx.fillText(label, tx, ty);
+      }
+    }
 
     if (_probe != null) {
       final p = _project(
@@ -631,11 +1151,41 @@ void main() {
     return (x: (ndcX * 0.5 + 0.5) * width, y: (0.5 - ndcY * 0.5) * height);
   }
 
-  double _normX(double x) => ((x - _bounds.xMin) / _bounds.xSpan) * 2.0 - 1.0;
+  double _normX(double x) {
+    if (_scene.equalAspect) {
+      final maxSpan = math.max(
+        _bounds.xSpan,
+        math.max(_bounds.ySpan, _bounds.zSpan),
+      );
+      final mid = 0.5 * (_bounds.xMin + _bounds.xMax);
+      return ((x - mid) / maxSpan) * 2.0;
+    }
+    return ((x - _bounds.xMin) / _bounds.xSpan) * 2.0 - 1.0;
+  }
 
-  double _normY(double y) => ((y - _bounds.yMin) / _bounds.ySpan) * 2.0 - 1.0;
+  double _normY(double y) {
+    if (_scene.equalAspect) {
+      final maxSpan = math.max(
+        _bounds.xSpan,
+        math.max(_bounds.ySpan, _bounds.zSpan),
+      );
+      final mid = 0.5 * (_bounds.yMin + _bounds.yMax);
+      return ((y - mid) / maxSpan) * 2.0;
+    }
+    return ((y - _bounds.yMin) / _bounds.ySpan) * 2.0 - 1.0;
+  }
 
-  double _normZ(double z) => ((z - _bounds.zMin) / _bounds.zSpan) * 2.0 - 1.0;
+  double _normZ(double z) {
+    if (_scene.equalAspect) {
+      final maxSpan = math.max(
+        _bounds.xSpan,
+        math.max(_bounds.ySpan, _bounds.zSpan),
+      );
+      final mid = 0.5 * (_bounds.zMin + _bounds.zMax);
+      return ((z - mid) / maxSpan) * 2.0;
+    }
+    return ((z - _bounds.zMin) / _bounds.zSpan) * 2.0 - 1.0;
+  }
 
   void _updateHoverProbe(double offsetX, double offsetY) {
     final mvp = _computeMvpMatrix();
@@ -665,6 +1215,30 @@ void main() {
             for (var i = 0; i < ds.nx; i += stepI) {
               consider(ds.xs[i], ds.ys[j], ds.zs[j * ds.nx + i]);
             }
+          }
+        case Mesh3DDataset():
+          final vCount = ds.positions.length ~/ 3;
+          final step = math.max(1, vCount ~/ 256);
+          for (var i = 0; i < vCount; i += step) {
+            final b = i * 3;
+            consider(ds.positions[b], ds.positions[b + 1], ds.positions[b + 2]);
+          }
+        case Curve3DDataset():
+          final n = math.min(
+            ds.xs.length,
+            math.min(ds.ys.length, ds.zs.length),
+          );
+          final step = math.max(1, n ~/ 200);
+          for (var i = 0; i < n; i += step) {
+            consider(ds.xs[i], ds.ys[i], ds.zs[i]);
+          }
+        case Points3DDataset():
+          final n = math.min(
+            ds.xs.length,
+            math.min(ds.ys.length, ds.zs.length),
+          );
+          for (var i = 0; i < n; i++) {
+            consider(ds.xs[i], ds.ys[i], ds.zs[i]);
           }
         case VectorField3DDataset():
           for (final s in ds.samples) {
@@ -737,6 +1311,18 @@ class _LineBuffers {
 
   final web.WebGLBuffer vbo;
   final int vertexCount;
+}
+
+class _PointBuffers {
+  const new({
+    required this.vbo,
+    required this.vertexCount,
+    required this.hasTranslucent,
+  });
+
+  final web.WebGLBuffer vbo;
+  final int vertexCount;
+  final bool hasTranslucent;
 }
 
 Float32List _perspective(double fovY, double aspect, double near, double far) {

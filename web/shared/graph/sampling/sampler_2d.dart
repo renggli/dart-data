@@ -17,6 +17,7 @@ Function2DDataset sampleFunction2D({
   int baseSamples = 256,
   int maxDepth = 5,
   double width = 2.0,
+  double opacity = 1.0,
   bool visible = true,
   bool dashed = false,
   CurveRenderMode mode = CurveRenderMode.continuous,
@@ -95,6 +96,7 @@ Function2DDataset sampleFunction2D({
     color: color,
     visible: visible,
     width: width,
+    opacity: opacity,
     dashed: dashed,
     mode: mode,
     yAxis: yAxis,
@@ -113,8 +115,10 @@ Parametric2DDataset sampleParametric2D({
   required String color,
   int samples = 360,
   double width = 2.0,
+  double opacity = 1.0,
   bool visible = true,
   bool dashed = false,
+  YAxisSide yAxis = YAxisSide.left,
 }) {
   final count = math.max(8, samples);
   final ts = Float64List(count);
@@ -139,7 +143,85 @@ Parametric2DDataset sampleParametric2D({
     color: color,
     visible: visible,
     width: width,
+    opacity: opacity,
     dashed: dashed,
+    yAxis: yAxis,
+  );
+}
+
+/// Builds a closed 2D rectangle [Shape2DDataset] spanning `[xMin, xMax] × [yMin, yMax]`.
+Shape2DDataset buildRectangle2D({
+  required String id,
+  required String label,
+  required double xMin,
+  required double xMax,
+  required double yMin,
+  required double yMax,
+  required String color,
+  bool fill = true,
+  double fillOpacity = 0.2,
+  String? stroke,
+  double width = 2.0,
+  bool dashed = false,
+  double opacity = 1.0,
+  bool visible = true,
+  YAxisSide yAxis = YAxisSide.left,
+}) => Shape2DDataset(
+  id: id,
+  label: label,
+  xs: Float64List.fromList([xMin, xMax, xMax, xMin]),
+  ys: Float64List.fromList([yMin, yMin, yMax, yMax]),
+  color: color,
+  fill: fill,
+  fillOpacity: fillOpacity,
+  stroke: stroke,
+  width: width,
+  dashed: dashed,
+  opacity: opacity,
+  visible: visible,
+  yAxis: yAxis,
+);
+
+/// Samples a closed 2D circle [Shape2DDataset] centered at `(cx, cy)`.
+Shape2DDataset sampleCircle2D({
+  required String id,
+  required String label,
+  required double cx,
+  required double cy,
+  required double radius,
+  required String color,
+  int segments = 96,
+  bool fill = false,
+  double fillOpacity = 0.2,
+  String? stroke,
+  double width = 2.0,
+  bool dashed = false,
+  double opacity = 1.0,
+  bool visible = true,
+  YAxisSide yAxis = YAxisSide.left,
+}) {
+  final n = segments.clamp(12, 512);
+  final xs = Float64List(n);
+  final ys = Float64List(n);
+  for (var i = 0; i < n; i++) {
+    final theta = (i / n) * 2.0 * math.pi;
+    xs[i] = cx + radius * math.cos(theta);
+    ys[i] = cy + radius * math.sin(theta);
+  }
+  return Shape2DDataset(
+    id: id,
+    label: label,
+    xs: xs,
+    ys: ys,
+    color: color,
+    fill: fill,
+    fillOpacity: fillOpacity,
+    stroke: stroke,
+    width: width,
+    dashed: dashed,
+    opacity: opacity,
+    visible: visible,
+    yAxis: yAxis,
   );
 }
 
@@ -155,6 +237,8 @@ Field2DDataset sampleScalarField2D({
   int cols = 96,
   int rows = 96,
   Colormap colormap = Colormap.viridis,
+  double opacity = 1.0,
+  bool visible = true,
   bool lazy = false,
 }) {
   Field2DDataset resample(Bounds2D nextDomain, {int? cols, int? rows}) =>
@@ -166,6 +250,8 @@ Field2DDataset sampleScalarField2D({
         cols: cols ?? 96,
         rows: rows ?? 96,
         colormap: colormap,
+        opacity: opacity,
+        visible: visible,
       );
 
   Field2DSample evalAt(double x, double y) =>
@@ -177,6 +263,8 @@ Field2DDataset sampleScalarField2D({
       label: label,
       domain: domain,
       colormap: colormap,
+      opacity: opacity,
+      visible: visible,
       evaluator: evalAt,
       resampler: resample,
     );
@@ -238,6 +326,8 @@ Field2DDataset sampleScalarField2D({
     domain: domain,
     samples: samples,
     colormap: colormap,
+    opacity: opacity,
+    visible: visible,
     showRaster: true,
     showVectors: false,
     rgbaPixels: pixels,
@@ -255,6 +345,9 @@ Field2DDataset sampleVectorField2D({
   int cols = 16,
   int rows = 16,
   Colormap colormap = Colormap.plasma,
+  String? color,
+  double opacity = 1.0,
+  bool visible = true,
   bool showRaster = false,
 }) {
   final safeCols = math.max(2, cols);
@@ -304,6 +397,9 @@ Field2DDataset sampleVectorField2D({
     domain: domain,
     samples: samples,
     colormap: colormap,
+    color: color,
+    opacity: opacity,
+    visible: visible,
     showRaster: showRaster,
     showVectors: true,
     rgbaPixels: pixels,
@@ -315,6 +411,9 @@ Field2DDataset sampleVectorField2D({
       cols: safeCols,
       rows: safeRows,
       colormap: colormap,
+      color: color,
+      opacity: opacity,
+      visible: visible,
       showRaster: showRaster,
     ),
   );

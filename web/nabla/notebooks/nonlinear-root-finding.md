@@ -18,9 +18,9 @@ dottie := numericSolve(cos(x) = x, x, range: 0..1)
 ```math
 plot(
   [
-    layer(cos(x), label: 'cos(x)', color: '#3b82f6'),
-    layer(x, label: 'y = x', dashed: true, color: '#94a3b8'),
-    markers([[dottie, dottie]], label: 'Dottie fixed point', color: '#ef4444')
+    curve(cos(x), label: 'cos(x)', color: '#3b82f6'),
+    curve(x, label: 'y = x', dashed: true, color: '#94a3b8'),
+    scatter([[dottie, dottie]], label: 'Dottie fixed point', color: '#ef4444')
   ],
   x,
   x: -0.5..1.5,
@@ -53,10 +53,10 @@ Esol := numericSolve(E - ecc * sin(E) = M, E, range: 0..pi)
 ```math
 plot(
   [
-    layer(E - ecc * sin(E), label: 'E − e·sin(E)', color: '#3b82f6'),
-    horizontalLine(M, label: 'Mean anomaly M', color: '#94a3b8'),
-    verticalLine(Esol, label: 'Eccentric anomaly E', color: '#10b981'),
-    markers([[Esol, M]], label: 'Solution', color: '#ef4444')
+    curve(E - ecc * sin(E), label: 'E − e·sin(E)', color: '#3b82f6'),
+    horizontal(M, label: 'Mean anomaly M', color: '#94a3b8'),
+    vertical(Esol, label: 'Eccentric anomaly E', color: '#10b981'),
+    scatter([[Esol, M]], label: 'Solution', color: '#ef4444')
   ],
   E,
   x: 0..pi,
@@ -92,9 +92,9 @@ pt2 := numericSolveSystem([x^2 + y^2 - 5, x * y - 2], [x, y], [1, 2])
 ```math
 plot(
   [
-    layer(sqrt(5 - x^2), label: 'x² + y² = 5', color: '#3b82f6'),
-    layer(2 / x, label: 'x·y = 2', color: '#10b981'),
-    markers([pt1, pt2], label: 'Intersections', color: '#ef4444')
+    curve(sqrt(5 - x^2), label: 'x² + y² = 5', color: '#3b82f6'),
+    curve(2 / x, label: 'x·y = 2', color: '#10b981'),
+    scatter([pt1, pt2], label: 'Intersections', color: '#ef4444')
   ],
   x,
   x: 0.5..2.2,

@@ -20,7 +20,7 @@ plot3D(V(x, y), x, y, x: -3.5..3.5, y: -3.5..3.5, title: '3D Gaussian Saddle Sur
 ```
 
 ```math
-heatmap(V(x, y), x, y, x: -3.5..3.5, y: -3.5..3.5, title: 'Level Contours of V(x, y)', height: 460)
+plot(scalarField(V(x, y), [x, y]), x: -3.5..3.5, y: -3.5..3.5, title: 'Level Contours of V(x, y)', height: 460)
 ```
 
 The surface rises to twin symmetric peaks along the $x$-axis, plunges into twin valleys along the $y$-axis, and meets at a mountain-pass saddle at the origin `(0, 0)`.
@@ -46,7 +46,7 @@ gradV := gradient(V(x, y), [x, y])
 ```
 
 ```math
-plotVectorField(gradV[0], gradV[1], x, y, x: -3.5..3.5, y: -3.5..3.5, title: 'Gradient Field ∇V (Steepest Ascent)', height: 460)
+plot(vectorField([gradV[0], gradV[1]], [x, y]), x: -3.5..3.5, y: -3.5..3.5, title: 'Gradient Field ∇V (Steepest Ascent)', height: 460)
 ```
 
 Every arrow crosses the level contours of $V$ at right angles, streaming away from the valleys at `(0, ±2)`, sweeping past the saddle at `(0, 0)`, and converging onto the peaks at `(±2, 0)`.

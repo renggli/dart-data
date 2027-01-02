@@ -89,6 +89,48 @@ final class NablaEvaluator implements EvaluatorContext {
     }
   }
 
+  @override
+  double? evalNumericFunction(String name, List<double> args) {
+    final userFn = environment.functions[name];
+    if (userFn != null) {
+      final posParams = [
+        for (final p in userFn.params)
+          if (p.kind != ParamKind.named) p,
+      ];
+      if (posParams.isEmpty) return null;
+      final scope = <String, NablaValue>{};
+      for (var i = 0; i < posParams.length && i < args.length; i++) {
+        scope[posParams[i].name] = ExprValue(RealNumber.fromDouble(args[i]));
+      }
+      final val = _evalNode(
+        userFn.body,
+        resolveRef: (idx, offset) => throw ArgumentBindingException(
+          'Result reference r[$idx] is not supported inside plot styling callbacks',
+          offset: offset,
+        ),
+        referencedSymbols: <String>{},
+        onPreserveForm: () {},
+        localScope: scope,
+        boundSymbols: const {},
+      );
+      if (val is ExprValue) {
+        return exprToDouble(val.expr);
+      }
+      return null;
+    }
+    final unary = ExprSyntax.standardUnaryFunctions[name];
+    if (unary != null && args.isNotEmpty) {
+      return exprToDouble(unary(RealNumber.fromDouble(args.first)));
+    }
+    final binary = ExprSyntax.standardBinaryFunctions[name];
+    if (binary != null && args.length >= 2) {
+      return exprToDouble(
+        binary(RealNumber.fromDouble(args[0]), RealNumber.fromDouble(args[1])),
+      );
+    }
+    return null;
+  }
+
   /// Evaluates a Markdown `{{target}}` interpolation against [doc] without
   /// mutating `doc.environment`. Returns `null` when [target] is an unresolved `r[n]`
   /// reference or unbound bare identifier.

@@ -278,6 +278,8 @@ final class Renderer2D extends GraphRenderer {
           xMax: _viewBounds.xMax,
           color: ds.color,
           width: ds.width,
+          opacity: ds.opacity,
+          visible: ds.visible,
           dashed: ds.dashed,
           mode: ds.mode,
           yAxis: ds.yAxis,
@@ -310,6 +312,8 @@ final class Renderer2D extends GraphRenderer {
         initialBounds: _scene.initialBounds,
         equalAspect: _scene.equalAspect,
         showGrid: _scene.showGrid,
+        references: _scene.references,
+        bands: _scene.bands,
       );
       if (texturesDirty) _syncTextures();
       _staticHudDirty = true;
@@ -345,10 +349,12 @@ void main() {
     const fragSrc = '''#version 300 es
 precision mediump float;
 uniform sampler2D uTex;
+uniform float uAlpha;
 in vec2 vUv;
 out vec4 outColor;
 void main() {
-  outColor = texture(uTex, vUv);
+  vec4 tex = texture(uTex, vUv);
+  outColor = vec4(tex.rgb, tex.a * uAlpha);
 }''';
     _texProgram = compileProgram(gl, vertSrc, fragSrc);
     _quadBuffer = gl.createBuffer();
@@ -433,6 +439,7 @@ void main() {
     final aPos = gl.getAttribLocation(prog, 'aPos');
     final aUv = gl.getAttribLocation(prog, 'aUv');
     final uTex = gl.getUniformLocation(prog, 'uTex');
+    final uAlpha = gl.getUniformLocation(prog, 'uAlpha');
 
     for (final ds in _scene.datasets) {
       if (!_isVisible(ds) || ds is! Field2DDataset || !ds.showRaster) continue;
@@ -494,6 +501,7 @@ void main() {
       gl.activeTexture(web.WebGLRenderingContext.TEXTURE0);
       gl.bindTexture(web.WebGLRenderingContext.TEXTURE_2D, tex);
       gl.uniform1i(uTex, 0);
+      gl.uniform1f(uAlpha, ds.opacity.clamp(0.0, 1.0));
       gl.drawArrays(web.WebGLRenderingContext.TRIANGLE_STRIP, 0, 4);
     }
 
@@ -514,6 +522,8 @@ void main() {
       final w = switch (ds) {
         Function2DDataset() => ds.width,
         Parametric2DDataset() => ds.width,
+        Shape2DDataset() => ds.width,
+        Points2DDataset() => ds.radius,
         Field2DDataset() => 1.5,
       };
       if (w > maxLineWidth) maxLineWidth = w;
@@ -583,6 +593,11 @@ void main() {
     }
     ctx.stroke();
 
+    // Draw scene-level shaded reference bands behind datasets.
+    for (final band in _scene.bands) {
+      _drawReferenceBand(ctx, band, plot);
+    }
+
     // Fallback 2D raster rendering if WebGL2 was unavailable.
     if (gl == null) {
       for (final ds in _scene.datasets) {
@@ -592,23 +607,33 @@ void main() {
       }
     }
 
-    // Draw vector fields, curves, parametric paths, and markers.
-    final placedVerticalLabels = <({double x, double y, double w})>[];
+    // Draw vector fields, shapes, curves, parametric paths, and point clouds.
     for (final ds in _scene.datasets) {
       if (!_isVisible(ds)) continue;
       switch (ds) {
         case Field2DDataset():
           if (ds.showVectors) _drawVectorField(ctx, ds, plot);
+        case Shape2DDataset():
+          _drawShapeDataset(ctx, ds, plot);
         case Function2DDataset():
-          _drawFunctionDataset(
-            ctx,
-            ds,
-            plot,
-            placedVerticalLabels: placedVerticalLabels,
-          );
+          _drawFunctionDataset(ctx, ds, plot);
         case Parametric2DDataset():
           _drawParametricDataset(ctx, ds, plot);
+        case Points2DDataset():
+          _drawPointsDataset(ctx, ds, plot);
       }
+    }
+
+    // Draw scene-level reference lines independently of dataset visibility.
+    final placedVerticalLabels = <({double x, double y, double w})>[];
+    for (final ref in _scene.references) {
+      _drawReferenceLine(
+        ctx,
+        ref,
+        plot,
+        YAxisSide.left,
+        placedVerticalLabels: placedVerticalLabels,
+      );
     }
 
     ctx.restore(); // end clip
@@ -758,7 +783,7 @@ void main() {
         final x = ds.domain.xMin + (col / ds.cols) * ds.domain.xSpan;
         final px = _dataToPxX(x, plot);
         final base = (row * ds.cols + col) * 4;
-        final a = pixels[base + 3] / 255.0;
+        final a = (pixels[base + 3] / 255.0) * ds.opacity.clamp(0.0, 1.0);
         if (a <= 0) continue;
         ctx.fillStyle =
             'rgba(${pixels[base]}, ${pixels[base + 1]}, ${pixels[base + 2]}, $a)'
@@ -788,6 +813,8 @@ void main() {
     final scaleX = plot.width / _viewBounds.xSpan;
     final scaleY = plot.height / _viewBounds.ySpan;
 
+    ctx.save();
+    ctx.globalAlpha = ds.opacity.clamp(0.0, 1.0);
     ctx.lineWidth = 1.4;
     for (final s in ds.samples) {
       if (!s.u.isFinite ||
@@ -797,7 +824,7 @@ void main() {
         continue;
       }
       final t = (s.scalar / maxMag).clamp(0.0, 1.0);
-      final color = ds.colormap.sampleCss(t);
+      final color = ds.color ?? ds.colormap.sampleCss(t);
       final px = _dataToPxX(s.x, plot);
       final py = _dataToPxY(s.y, plot, ds.yAxis);
       final len = maxArrowLen * (0.25 + 0.75 * t);
@@ -830,205 +857,348 @@ void main() {
       ctx.closePath();
       ctx.fill();
     }
+    ctx.restore();
   }
 
   void _drawFunctionDataset(
     web.CanvasRenderingContext2D ctx,
     Function2DDataset ds,
-    _PlotRect plot, {
-    required List<({double x, double y, double w})> placedVerticalLabels,
-  }) {
+    _PlotRect plot,
+  ) {
     final n = math.min(ds.xs.length, ds.ys.length);
-    if (n == 0 && ds.markers.isEmpty && ds.references.isEmpty) return;
+    if (n == 0) return;
 
-    for (final ref in ds.references) {
-      _drawReferenceLine(
-        ctx,
-        ref,
-        plot,
-        ds.yAxis,
-        placedVerticalLabels: placedVerticalLabels,
-      );
-    }
-
-    if (n > 0) {
-      if (ds.fill != null && ds.mode == CurveRenderMode.continuous) {
-        final fill = ds.fill!;
-        final basePy = _dataToPxY(fill.baseline, plot, ds.yAxis);
-        ctx.save();
-        ctx.globalAlpha = fill.opacity;
-        ctx.fillStyle = fill.color.toJS;
-        var inSeg = false;
-        var firstPx = 0.0;
-        var lastPx = 0.0;
-        for (var i = 0; i < n; i++) {
-          final x = ds.xs[i];
-          final y = ds.ys[i];
-          if (!x.isFinite || !y.isFinite) {
-            if (inSeg) {
-              ctx.lineTo(lastPx, basePy);
-              ctx.lineTo(firstPx, basePy);
-              ctx.closePath();
-              ctx.fill();
-              inSeg = false;
-            }
-            continue;
-          }
-          final px = _dataToPxX(x, plot);
-          final py = _dataToPxY(y, plot, ds.yAxis);
-          if (!inSeg) {
-            ctx.beginPath();
-            ctx.moveTo(px, py);
-            firstPx = px;
-            inSeg = true;
-          } else {
-            ctx.lineTo(px, py);
-          }
-          lastPx = px;
-        }
-        if (inSeg) {
-          ctx.lineTo(lastPx, basePy);
-          ctx.lineTo(firstPx, basePy);
-          ctx.closePath();
-          ctx.fill();
-        }
-        ctx.restore();
-      }
-
+    if (ds.fill != null && ds.mode == CurveRenderMode.continuous) {
+      final fill = ds.fill!;
+      final basePy = _dataToPxY(fill.baseline, plot, ds.yAxis);
       ctx.save();
-      ctx.strokeStyle = ds.color.toJS;
-      ctx.fillStyle = ds.color.toJS;
-      ctx.lineWidth = ds.width;
-      if (ds.dashed) {
-        ctx.setLineDash([6.0.toJS, 4.0.toJS].toJS);
+      ctx.globalAlpha = fill.opacity;
+      ctx.fillStyle = fill.color.toJS;
+      var inSeg = false;
+      var firstPx = 0.0;
+      var lastPx = 0.0;
+      for (var i = 0; i < n; i++) {
+        final x = ds.xs[i];
+        final y = ds.ys[i];
+        if (!x.isFinite || !y.isFinite) {
+          if (inSeg) {
+            ctx.lineTo(lastPx, basePy);
+            ctx.lineTo(firstPx, basePy);
+            ctx.closePath();
+            ctx.fill();
+            inSeg = false;
+          }
+          continue;
+        }
+        final px = _dataToPxX(x, plot);
+        final py = _dataToPxY(y, plot, ds.yAxis);
+        if (!inSeg) {
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          firstPx = px;
+          inSeg = true;
+        } else {
+          ctx.lineTo(px, py);
+        }
+        lastPx = px;
       }
-
-      switch (ds.mode) {
-        case CurveRenderMode.continuous:
-          var drawing = false;
-          ctx.beginPath();
-          for (var i = 0; i < n; i++) {
-            final x = ds.xs[i];
-            final y = ds.ys[i];
-            final px = _dataToPxX(x, plot);
-            final py = _dataToPxY(y, plot, ds.yAxis);
-            if (!px.isFinite || !py.isFinite) {
-              drawing = false;
-              continue;
-            }
-            if (!drawing) {
-              ctx.moveTo(px, py);
-              drawing = true;
-            } else {
-              ctx.lineTo(px, py);
-            }
-          }
-          ctx.stroke();
-        case CurveRenderMode.step:
-          ctx.beginPath();
-          var started = false;
-          var prevPy = 0.0;
-          for (var i = 0; i < n; i++) {
-            final x = ds.xs[i];
-            final y = ds.ys[i];
-            final px = _dataToPxX(x, plot);
-            final py = _dataToPxY(y, plot, ds.yAxis);
-            if (!px.isFinite || !py.isFinite) {
-              started = false;
-              continue;
-            }
-            if (!started) {
-              ctx.moveTo(px, py);
-              started = true;
-            } else {
-              ctx.lineTo(px, prevPy);
-              ctx.lineTo(px, py);
-            }
-            prevPy = py;
-          }
-          ctx.stroke();
-        case CurveRenderMode.stem:
-          final zeroPy = _dataToPxY(0, plot, ds.yAxis);
-          final basePy = zeroPy.isFinite ? zeroPy : plot.top + plot.height;
-          for (var i = 0; i < n; i++) {
-            final px = _dataToPxX(ds.xs[i], plot);
-            final py = _dataToPxY(ds.ys[i], plot, ds.yAxis);
-            if (!px.isFinite || !py.isFinite) continue;
-            ctx.beginPath();
-            ctx.moveTo(px, basePy);
-            ctx.lineTo(px, py);
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.arc(px, py, math.max(2.5, ds.width + 1.0), 0, math.pi * 2);
-            ctx.fill();
-          }
-        case CurveRenderMode.histogram:
-          final zeroPy = _dataToPxY(0, plot, ds.yAxis);
-          final basePy = zeroPy.isFinite ? zeroPy : plot.top + plot.height;
-          ctx.globalAlpha = 0.75;
-          for (var i = 0; i < n; i++) {
-            final px = _dataToPxX(ds.xs[i], plot);
-            final py = _dataToPxY(ds.ys[i], plot, ds.yAxis);
-            if (!px.isFinite || !py.isFinite) continue;
-            final nextPx = i + 1 < n
-                ? _dataToPxX(ds.xs[i + 1], plot)
-                : px + (i > 0 ? px - _dataToPxX(ds.xs[i - 1], plot) : 10.0);
-            final barW = math.max(2.0, (nextPx - px).abs() * 0.85);
-            ctx.fillRect(
-              px - barW * 0.5,
-              math.min(py, basePy),
-              barW,
-              (basePy - py).abs(),
-            );
-          }
-        case CurveRenderMode.scatter:
-          final r = n > 500
-              ? math.max(1.8, ds.width)
-              : math.max(2.5, ds.width + 0.8);
-          if (n > 500) {
-            ctx.globalAlpha = 0.4;
-          } else if (n > 150) {
-            ctx.globalAlpha = 0.65;
-          }
-          for (var i = 0; i < n; i++) {
-            final px = _dataToPxX(ds.xs[i], plot);
-            final py = _dataToPxY(ds.ys[i], plot, ds.yAxis);
-            if (!px.isFinite || !py.isFinite) continue;
-            ctx.beginPath();
-            ctx.arc(px, py, r, 0, math.pi * 2);
-            ctx.fill();
-          }
+      if (inSeg) {
+        ctx.lineTo(lastPx, basePy);
+        ctx.lineTo(firstPx, basePy);
+        ctx.closePath();
+        ctx.fill();
       }
       ctx.restore();
     }
 
-    // Markers.
-    for (final m in ds.markers) {
-      if (!m.x.isFinite || !m.y.isFinite) continue;
-      final px = _dataToPxX(m.x, plot);
-      final py = _dataToPxY(m.y, plot, ds.yAxis);
+    ctx.save();
+    ctx.globalAlpha = ds.opacity.clamp(0.0, 1.0);
+    ctx.strokeStyle = ds.color.toJS;
+    ctx.fillStyle = ds.color.toJS;
+    ctx.lineWidth = ds.width;
+    if (ds.dashed) {
+      ctx.setLineDash([6.0.toJS, 4.0.toJS].toJS);
+    }
+
+    switch (ds.mode) {
+      case CurveRenderMode.continuous:
+        var drawing = false;
+        ctx.beginPath();
+        for (var i = 0; i < n; i++) {
+          final x = ds.xs[i];
+          final y = ds.ys[i];
+          final px = _dataToPxX(x, plot);
+          final py = _dataToPxY(y, plot, ds.yAxis);
+          if (!px.isFinite || !py.isFinite) {
+            drawing = false;
+            continue;
+          }
+          if (!drawing) {
+            ctx.moveTo(px, py);
+            drawing = true;
+          } else {
+            ctx.lineTo(px, py);
+          }
+        }
+        ctx.stroke();
+      case CurveRenderMode.step:
+        ctx.beginPath();
+        var started = false;
+        var prevPy = 0.0;
+        for (var i = 0; i < n; i++) {
+          final x = ds.xs[i];
+          final y = ds.ys[i];
+          final px = _dataToPxX(x, plot);
+          final py = _dataToPxY(y, plot, ds.yAxis);
+          if (!px.isFinite || !py.isFinite) {
+            started = false;
+            continue;
+          }
+          if (!started) {
+            ctx.moveTo(px, py);
+            started = true;
+          } else {
+            ctx.lineTo(px, prevPy);
+            ctx.lineTo(px, py);
+          }
+          prevPy = py;
+        }
+        ctx.stroke();
+      case CurveRenderMode.stem:
+        final zeroPy = _dataToPxY(0, plot, ds.yAxis);
+        final basePy = zeroPy.isFinite ? zeroPy : plot.top + plot.height;
+        for (var i = 0; i < n; i++) {
+          final px = _dataToPxX(ds.xs[i], plot);
+          final py = _dataToPxY(ds.ys[i], plot, ds.yAxis);
+          if (!px.isFinite || !py.isFinite) continue;
+          ctx.beginPath();
+          ctx.moveTo(px, basePy);
+          ctx.lineTo(px, py);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(px, py, math.max(2.5, ds.width + 1.0), 0, math.pi * 2);
+          ctx.fill();
+        }
+      case CurveRenderMode.histogram:
+        final zeroPy = _dataToPxY(0, plot, ds.yAxis);
+        final basePy = zeroPy.isFinite ? zeroPy : plot.top + plot.height;
+        ctx.globalAlpha =
+            (ds.fill?.opacity ?? 0.75) * ds.opacity.clamp(0.0, 1.0);
+        for (var i = 0; i < n; i++) {
+          final px = _dataToPxX(ds.xs[i], plot);
+          final py = _dataToPxY(ds.ys[i], plot, ds.yAxis);
+          if (!px.isFinite || !py.isFinite) continue;
+          final nextPx = i + 1 < n
+              ? _dataToPxX(ds.xs[i + 1], plot)
+              : px + (i > 0 ? px - _dataToPxX(ds.xs[i - 1], plot) : 10.0);
+          final barW = math.max(2.0, (nextPx - px).abs() * 0.85);
+          ctx.fillRect(
+            px - barW * 0.5,
+            math.min(py, basePy),
+            barW,
+            (basePy - py).abs(),
+          );
+        }
+    }
+    ctx.restore();
+  }
+
+  void _drawShapeDataset(
+    web.CanvasRenderingContext2D ctx,
+    Shape2DDataset ds,
+    _PlotRect plot,
+  ) {
+    final n = math.min(ds.xs.length, ds.ys.length);
+    if (n < 2) return;
+    ctx.save();
+    ctx.beginPath();
+    var started = false;
+    for (var i = 0; i < n; i++) {
+      final px = _dataToPxX(ds.xs[i], plot);
+      final py = _dataToPxY(ds.ys[i], plot, ds.yAxis);
+      if (!px.isFinite || !py.isFinite) continue;
+      if (!started) {
+        ctx.moveTo(px, py);
+        started = true;
+      } else {
+        ctx.lineTo(px, py);
+      }
+    }
+    if (!started) {
+      ctx.restore();
+      return;
+    }
+    ctx.closePath();
+    if (ds.fill) {
       ctx.save();
-      ctx.fillStyle = (m.color ?? ds.color).toJS;
-      ctx.strokeStyle = theme.background.toJS;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(px, py, m.radius, 0, math.pi * 2);
+      ctx.globalAlpha = ds.fillOpacity.clamp(0.0, 1.0);
+      ctx.fillStyle = ds.color.toJS;
       ctx.fill();
+      ctx.restore();
+    }
+    if (ds.width > 0) {
+      ctx.globalAlpha = ds.opacity.clamp(0.0, 1.0);
+      ctx.strokeStyle = (ds.stroke ?? ds.color).toJS;
+      ctx.lineWidth = ds.width;
+      if (ds.dashed) {
+        ctx.setLineDash([6.0.toJS, 4.0.toJS].toJS);
+      }
       ctx.stroke();
-      if (m.label != null && m.label!.isNotEmpty) {
-        final tx = px + m.radius + 4;
+    }
+    ctx.restore();
+  }
+
+  void _drawPointsDataset(
+    web.CanvasRenderingContext2D ctx,
+    Points2DDataset ds,
+    _PlotRect plot,
+  ) {
+    final n = math.min(ds.xs.length, ds.ys.length);
+    if (n == 0) return;
+    final valueRange = finiteValueRange(ds.colorValues);
+    for (var i = 0; i < n; i++) {
+      final x = ds.xs[i];
+      final y = ds.ys[i];
+      if (!x.isFinite || !y.isFinite) continue;
+      final px = _dataToPxX(x, plot);
+      final py = _dataToPxY(y, plot, ds.yAxis);
+      if (!px.isFinite || !py.isFinite) continue;
+      final r = ds.radiusAt(i);
+      final fillColor = ds.colorAt(i, valueRange: valueRange);
+      final alpha = ds.opacityAt(i);
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = fillColor.toJS;
+      ctx.strokeStyle = (ds.stroke ?? fillColor).toJS;
+      ctx.lineWidth = ds.shape == PointShape.cross
+          ? math.max(1.8, r * 0.4)
+          : 1.25;
+
+      switch (ds.shape) {
+        case PointShape.circle:
+          ctx.beginPath();
+          ctx.arc(px, py, r, 0, math.pi * 2);
+          ctx.fill();
+          if (ds.stroke != null) ctx.stroke();
+        case PointShape.square:
+          ctx.fillRect(px - r, py - r, r * 2, r * 2);
+          if (ds.stroke != null) ctx.strokeRect(px - r, py - r, r * 2, r * 2);
+        case PointShape.diamond:
+          ctx.beginPath();
+          ctx.moveTo(px, py - r * 1.2);
+          ctx.lineTo(px + r * 1.2, py);
+          ctx.lineTo(px, py + r * 1.2);
+          ctx.lineTo(px - r * 1.2, py);
+          ctx.closePath();
+          ctx.fill();
+          if (ds.stroke != null) ctx.stroke();
+        case PointShape.triangle:
+          ctx.beginPath();
+          ctx.moveTo(px, py - r * 1.2);
+          ctx.lineTo(px + r * 1.15, py + r * 0.9);
+          ctx.lineTo(px - r * 1.15, py + r * 0.9);
+          ctx.closePath();
+          ctx.fill();
+          if (ds.stroke != null) ctx.stroke();
+        case PointShape.cross:
+          ctx.strokeStyle = fillColor.toJS;
+          ctx.beginPath();
+          ctx.moveTo(px - r, py - r);
+          ctx.lineTo(px + r, py + r);
+          ctx.moveTo(px + r, py - r);
+          ctx.lineTo(px - r, py + r);
+          ctx.stroke();
+      }
+      ctx.restore();
+
+      final label = ds.labels != null && i < ds.labels!.length
+          ? ds.labels![i]
+          : null;
+      if (label != null && label.isNotEmpty) {
+        final tx = px + r + 4;
         final ty = py - 2;
+        ctx.save();
         ctx.font = '11px system-ui, -apple-system, sans-serif';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'bottom';
         ctx.strokeStyle = theme.background.toJS;
         ctx.lineWidth = 3.0;
-        ctx.strokeText(m.label!, tx, ty);
+        ctx.strokeText(label, tx, ty);
         ctx.fillStyle = theme.textColor.toJS;
-        ctx.fillText(m.label!, tx, ty);
+        ctx.fillText(label, tx, ty);
+        ctx.restore();
       }
-      ctx.restore();
     }
+  }
+
+  void _drawReferenceBand(
+    web.CanvasRenderingContext2D ctx,
+    ReferenceBand band,
+    _PlotRect plot,
+  ) {
+    if (!band.min.isFinite || !band.max.isFinite) return;
+    ctx.save();
+    if (band.isVertical) {
+      final p0 = _dataToPxX(band.min, plot);
+      final p1 = _dataToPxX(band.max, plot);
+      final left = math.min(p0, p1);
+      final w = (p1 - p0).abs();
+      ctx.globalAlpha = band.opacity.clamp(0.0, 1.0);
+      ctx.fillStyle = band.color.toJS;
+      ctx.fillRect(left, plot.top, w, plot.height);
+      if (band.width > 0) {
+        ctx.globalAlpha = math.min(1.0, band.opacity + 0.35);
+        ctx.strokeStyle = band.color.toJS;
+        ctx.lineWidth = band.width;
+        if (band.dashed) ctx.setLineDash([5.0.toJS, 4.0.toJS].toJS);
+        ctx.beginPath();
+        ctx.moveTo(left, plot.top);
+        ctx.lineTo(left, plot.top + plot.height);
+        ctx.moveTo(left + w, plot.top);
+        ctx.lineTo(left + w, plot.top + plot.height);
+        ctx.stroke();
+      }
+      if (band.label != null && band.label!.isNotEmpty) {
+        ctx.setLineDash(<JSNumber>[].toJS);
+        ctx.globalAlpha = 1.0;
+        ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+        ctx.fillStyle = band.color.toJS;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(band.label!, left + w * 0.5, plot.top + 6);
+      }
+    } else {
+      final p0 = _dataToPxY(band.min, plot, YAxisSide.left);
+      final p1 = _dataToPxY(band.max, plot, YAxisSide.left);
+      final top = math.min(p0, p1);
+      final h = (p1 - p0).abs();
+      ctx.globalAlpha = band.opacity.clamp(0.0, 1.0);
+      ctx.fillStyle = band.color.toJS;
+      ctx.fillRect(plot.left, top, plot.width, h);
+      if (band.width > 0) {
+        ctx.globalAlpha = math.min(1.0, band.opacity + 0.35);
+        ctx.strokeStyle = band.color.toJS;
+        ctx.lineWidth = band.width;
+        if (band.dashed) ctx.setLineDash([5.0.toJS, 4.0.toJS].toJS);
+        ctx.beginPath();
+        ctx.moveTo(plot.left, top);
+        ctx.lineTo(plot.left + plot.width, top);
+        ctx.moveTo(plot.left, top + h);
+        ctx.lineTo(plot.left + plot.width, top + h);
+        ctx.stroke();
+      }
+      if (band.label != null && band.label!.isNotEmpty) {
+        ctx.setLineDash(<JSNumber>[].toJS);
+        ctx.globalAlpha = 1.0;
+        ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+        ctx.fillStyle = band.color.toJS;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(band.label!, plot.left + 6, top + h * 0.5);
+      }
+    }
+    ctx.restore();
   }
 
   void _drawParametricDataset(
@@ -1039,6 +1209,7 @@ void main() {
     final n = math.min(ds.xs.length, ds.ys.length);
     if (n == 0) return;
     ctx.save();
+    ctx.globalAlpha = ds.opacity.clamp(0.0, 1.0);
     ctx.strokeStyle = ds.color.toJS;
     ctx.lineWidth = ds.width;
     if (ds.dashed) {
@@ -1075,8 +1246,9 @@ void main() {
   }) {
     if (!ref.value.isFinite) return;
     ctx.save();
+    ctx.globalAlpha = ref.opacity.clamp(0.0, 1.0);
     ctx.strokeStyle = ref.color.toJS;
-    ctx.lineWidth = 1.25;
+    ctx.lineWidth = ref.width;
     if (ref.dashed) {
       ctx.setLineDash([5.0.toJS, 4.0.toJS].toJS);
     }

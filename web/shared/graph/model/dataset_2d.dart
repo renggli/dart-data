@@ -7,7 +7,7 @@ import 'dataset.dart';
 import 'style.dart';
 
 /// Rendering style for 1D-over-X curves and discrete series.
-enum CurveRenderMode { continuous, step, stem, histogram, scatter }
+enum CurveRenderMode { continuous, step, stem, histogram }
 
 /// Area fill configuration under or toward a baseline for a 2D curve.
 class AreaFill {
@@ -24,33 +24,6 @@ class AreaFill {
   final double opacity;
 }
 
-/// Annotated point marker rendered on top of a 2D plot.
-class PointMarker {
-  /// Creates a point marker.
-  const new({
-    required this.x,
-    required this.y,
-    this.label,
-    this.color,
-    this.radius = 4.0,
-  });
-
-  /// X coordinate in data space.
-  final double x;
-
-  /// Y coordinate in data space.
-  final double y;
-
-  /// Optional short label rendered beside the marker.
-  final String? label;
-
-  /// Optional override CSS color.
-  final String? color;
-
-  /// Marker radius in CSS pixels.
-  final double radius;
-}
-
 /// Horizontal or vertical reference rule rendered across a 2D plot.
 class ReferenceLine {
   /// Creates a reference line.
@@ -60,6 +33,8 @@ class ReferenceLine {
     this.label,
     this.color = '#94a3b8',
     this.dashed = true,
+    this.width = 1.5,
+    this.opacity = 1.0,
   });
 
   /// Coordinate value along X (when [isVertical]) or Y.
@@ -76,6 +51,51 @@ class ReferenceLine {
 
   /// Whether the rule is dashed.
   final bool dashed;
+
+  /// Stroke width in CSS pixels.
+  final double width;
+
+  /// Opacity in `[0, 1]`.
+  final double opacity;
+}
+
+/// Shaded horizontal or vertical reference band rendered across a 2D plot.
+class ReferenceBand {
+  /// Creates a reference band spanning `[min, max]`.
+  const new({
+    required this.min,
+    required this.max,
+    this.isVertical = false,
+    this.label,
+    this.color = '#94a3b8',
+    this.opacity = 0.15,
+    this.dashed = false,
+    this.width = 1.0,
+  });
+
+  /// Lower coordinate bound along X (when [isVertical]) or Y.
+  final double min;
+
+  /// Upper coordinate bound along X (when [isVertical]) or Y.
+  final double max;
+
+  /// Whether the band spans vertically (`x in [min, max]`) instead of horizontally.
+  final bool isVertical;
+
+  /// Optional text label.
+  final String? label;
+
+  /// CSS fill and border color.
+  final String color;
+
+  /// Fill opacity in `[0, 1]`.
+  final double opacity;
+
+  /// Whether the band boundary edges are dashed.
+  final bool dashed;
+
+  /// Boundary edge stroke width in CSS pixels.
+  final double width;
 }
 
 /// Base class for all 2D datasets.
@@ -108,10 +128,9 @@ final class Function2DDataset extends Dataset2D {
     super.yAxis = YAxisSide.left,
     this.width = 2.0,
     this.dashed = false,
+    this.opacity = 1.0,
     this.mode = CurveRenderMode.continuous,
     this.fill,
-    this.markers = const <PointMarker>[],
-    this.references = const <ReferenceLine>[],
     this.evaluator,
   });
 
@@ -130,24 +149,20 @@ final class Function2DDataset extends Dataset2D {
   /// Whether the stroke is dashed.
   final bool dashed;
 
+  /// Stroke opacity in `[0, 1]`.
+  final double opacity;
+
   /// Curve rendering mode.
   final CurveRenderMode mode;
 
   /// Optional area fill.
   final AreaFill? fill;
 
-  /// Optional annotated point markers.
-  final List<PointMarker> markers;
-
-  /// Optional reference lines associated with this dataset.
-  final List<ReferenceLine> references;
-
   /// Optional evaluator used to resample when the viewport bounds change.
   final double Function(double x)? evaluator;
 
   @override
-  LegendSwatch get swatch =>
-      mode == CurveRenderMode.scatter || mode == CurveRenderMode.stem
+  LegendSwatch get swatch => mode == CurveRenderMode.stem
       ? MarkerSwatch(color: color)
       : LineSwatch(color: color, dashed: dashed);
 
@@ -172,7 +187,7 @@ final class Function2DDataset extends Dataset2D {
     final n = math.min(xs.length, ys.length);
     if (n == 0) return null;
 
-    if (mode == CurveRenderMode.scatter || mode == CurveRenderMode.stem) {
+    if (mode == CurveRenderMode.stem) {
       var bestIdx = -1;
       var bestDist = double.infinity;
       for (var i = 0; i < n; i++) {
@@ -233,6 +248,7 @@ final class Parametric2DDataset extends Dataset2D {
     super.yAxis = YAxisSide.left,
     this.width = 2.0,
     this.dashed = false,
+    this.opacity = 1.0,
   });
 
   /// Parameter values.
@@ -252,6 +268,9 @@ final class Parametric2DDataset extends Dataset2D {
 
   /// Whether the stroke is dashed.
   final bool dashed;
+
+  /// Stroke opacity in `[0, 1]`.
+  final double opacity;
 
   @override
   LegendSwatch get swatch => LineSwatch(color: color, dashed: dashed);
@@ -324,6 +343,8 @@ final class Field2DDataset extends Dataset2D {
     required this.domain,
     this.samples = const <Field2DSample>[],
     this.colormap = Colormap.viridis,
+    this.color,
+    this.opacity = 1.0,
     this.showVectors = false,
     this.showRaster = true,
     this.rgbaPixels,
@@ -340,6 +361,8 @@ final class Field2DDataset extends Dataset2D {
     required super.label,
     required this.domain,
     required this.colormap,
+    this.color,
+    this.opacity = 1.0,
     required this.evaluator,
     required this.resampler,
     super.visible = true,
@@ -365,6 +388,12 @@ final class Field2DDataset extends Dataset2D {
 
   /// Colormap for scalar fields or phase coloring.
   final Colormap colormap;
+
+  /// Optional solid CSS color override for vector arrows.
+  final String? color;
+
+  /// Layer opacity in `[0, 1]`.
+  final double opacity;
 
   /// Whether to render vector arrows.
   final bool showVectors;
@@ -422,6 +451,195 @@ final class Field2DDataset extends Dataset2D {
   }
 }
 
+/// 2D scatter or marker cloud supporting per-point styling.
+final class Points2DDataset extends Dataset2D {
+  /// Creates a 2D point cloud dataset.
+  const new({
+    required super.id,
+    required super.label,
+    required this.xs,
+    required this.ys,
+    required this.color,
+    this.colors,
+    this.colormap,
+    this.colorValues,
+    this.radius = 4.0,
+    this.radii,
+    this.opacity = 0.9,
+    this.opacities,
+    this.shape = PointShape.circle,
+    this.stroke,
+    this.labels,
+    super.visible = true,
+    super.yAxis = YAxisSide.left,
+  });
+
+  /// Point X coordinates.
+  final List<double> xs;
+
+  /// Point Y coordinates.
+  final List<double> ys;
+
+  /// Default CSS fill color (and legend swatch fallback).
+  final String color;
+
+  /// Optional per-point CSS fill color overrides.
+  final List<String>? colors;
+
+  /// Optional colormap used when [colorValues] is provided.
+  final Colormap? colormap;
+
+  /// Optional per-point numeric values mapped through [colormap].
+  final List<double>? colorValues;
+
+  /// Default point radius in CSS pixels.
+  final double radius;
+
+  /// Optional per-point radius overrides in CSS pixels.
+  final List<double>? radii;
+
+  /// Default point opacity in `[0, 1]`.
+  final double opacity;
+
+  /// Optional per-point opacity overrides in `[0, 1]`.
+  final List<double>? opacities;
+
+  /// Marker glyph shape.
+  final PointShape shape;
+
+  /// Optional CSS outline stroke color.
+  final String? stroke;
+
+  /// Optional per-point annotation labels.
+  final List<String?>? labels;
+
+  /// Resolves the CSS fill color for point index [i].
+  String colorAt(int i, {({double min, double span})? valueRange}) {
+    if (colors != null && i < colors!.length) return colors![i];
+    if (colormap != null && colorValues != null && i < colorValues!.length) {
+      final range = valueRange ?? finiteValueRange(colorValues);
+      if (range != null && colorValues![i].isFinite) {
+        final t = ((colorValues![i] - range.min) / range.span).clamp(0.0, 1.0);
+        return colormap!.sampleCss(t);
+      }
+    }
+    return color;
+  }
+
+  /// Resolves the radius in CSS pixels for point index [i].
+  double radiusAt(int i) =>
+      (radii != null && i < radii!.length && radii![i].isFinite)
+      ? math.max(0.5, radii![i])
+      : radius;
+
+  /// Resolves the opacity in `[0, 1]` for point index [i].
+  double opacityAt(int i) =>
+      (opacities != null && i < opacities!.length && opacities![i].isFinite)
+      ? opacities![i].clamp(0.0, 1.0)
+      : opacity;
+
+  @override
+  LegendSwatch get swatch => colormap != null && colorValues != null
+      ? GradientSwatch(colormap: colormap!)
+      : MarkerSwatch(color: color);
+
+  @override
+  Bounds2D? get bounds => boundsFromPoints(xs, ys, yAxis: yAxis);
+
+  @override
+  LegendReadout? readout(GraphProbe? probe) {
+    if (probe is! Probe2D) return null;
+    final n = math.min(xs.length, ys.length);
+    var bestIdx = -1;
+    var bestD2 = double.infinity;
+    for (var i = 0; i < n; i++) {
+      final x = xs[i];
+      final y = ys[i];
+      if (!x.isFinite || !y.isFinite) continue;
+      final dx = x - probe.x;
+      final dy = y - probe.y;
+      final d2 = dx * dx + dy * dy;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx < 0) return null;
+    final details = <String>[];
+    if (labels != null &&
+        bestIdx < labels!.length &&
+        labels![bestIdx] != null) {
+      details.add(labels![bestIdx]!);
+    }
+    if (colorValues != null &&
+        bestIdx < colorValues!.length &&
+        colorValues![bestIdx].isFinite) {
+      details.add('c = ${formatGraphNumber(colorValues![bestIdx])}');
+    }
+    return LegendReadout(
+      valueText:
+          '(${formatGraphNumber(xs[bestIdx])}, ${formatGraphNumber(ys[bestIdx])})',
+      detailText: details.isEmpty ? null : details.join(', '),
+    );
+  }
+}
+
+/// Closed 2D polygon primitive (e.g. rectangle/box or circle).
+final class Shape2DDataset extends Dataset2D {
+  /// Creates a closed 2D shape dataset.
+  const new({
+    required super.id,
+    required super.label,
+    required this.xs,
+    required this.ys,
+    required this.color,
+    this.fill = true,
+    this.fillOpacity = 0.2,
+    this.stroke,
+    this.width = 2.0,
+    this.dashed = false,
+    this.opacity = 1.0,
+    super.visible = true,
+    super.yAxis = YAxisSide.left,
+  });
+
+  /// Ordered polygon vertex X coordinates.
+  final List<double> xs;
+
+  /// Ordered polygon vertex Y coordinates.
+  final List<double> ys;
+
+  /// CSS fill/default stroke color.
+  final String color;
+
+  /// Whether the interior is filled.
+  final bool fill;
+
+  /// Fill opacity in `[0, 1]`.
+  final double fillOpacity;
+
+  /// Optional outline stroke color (defaults to [color]).
+  final String? stroke;
+
+  /// Outline stroke width in CSS pixels.
+  final double width;
+
+  /// Whether the outline is dashed.
+  final bool dashed;
+
+  /// Stroke opacity in `[0, 1]`.
+  final double opacity;
+
+  @override
+  LegendSwatch get swatch => LineSwatch(color: stroke ?? color, dashed: dashed);
+
+  @override
+  Bounds2D? get bounds => boundsFromPoints(xs, ys, yAxis: yAxis);
+
+  @override
+  LegendReadout? readout(GraphProbe? probe) => null;
+}
+
 /// Complete 2D scene specification passed to `Renderer2D` and `GraphWidget`.
 class Scene2D {
   /// Creates a 2D scene.
@@ -433,6 +651,8 @@ class Scene2D {
     this.initialBounds,
     this.equalAspect = false,
     this.showGrid = true,
+    this.references = const <ReferenceLine>[],
+    this.bands = const <ReferenceBand>[],
   });
 
   /// Ordered datasets to display.
@@ -455,6 +675,12 @@ class Scene2D {
 
   /// Whether background grid lines are rendered.
   final bool showGrid;
+
+  /// Scene-level reference lines independent of dataset visibility.
+  final List<ReferenceLine> references;
+
+  /// Scene-level shaded reference bands independent of dataset visibility.
+  final List<ReferenceBand> bands;
 
   /// Computes effective data bounds from [initialBounds] and visible datasets.
   Bounds2D? computeBounds() {

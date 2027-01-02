@@ -78,7 +78,7 @@ sigma := slider(0..1, initial: 0.5, step: 0.01, label: 'Real part σ')
 ```
 
 ```math
-plotParametric(re(zeta(sigma + i*t)), im(zeta(sigma + i*t)), t, range: 0..34, title: 'ζ(σ + it) Critical-Strip Spiral (t: 0..34)', height: 600)
+plot(parametric([re(zeta(sigma + i*t)), im(zeta(sigma + i*t))], t, range: 0..34), title: 'ζ(σ + it) Critical-Strip Spiral (t: 0..34)', height: 600)
 ```
 
 Plotting the real part, imaginary part, and modulus against $t$ pinpoints the simultaneous zero crossings at $t$ ≈ 14.135, 21.022, 25.011, and 30.425 when $\sigma = 0.5$:
@@ -86,10 +86,10 @@ Plotting the real part, imaginary part, and modulus against $t$ pinpoints the si
 ```math
 plot(
   [
-    layer(re(zeta(sigma + i*t)), label: 'Re ζ(σ + it)', color: '#3b82f6'),
-    layer(im(zeta(sigma + i*t)), label: 'Im ζ(σ + it)', color: '#10b981'),
-    layer(abs(zeta(sigma + i*t)), label: '|ζ(σ + it)|', color: '#f59e0b'),
-    markers([[14.1347, 0], [21.0220, 0], [25.0109, 0], [30.4249, 0]], label: 'Non-trivial zeros', color: '#ef4444')
+    curve(re(zeta(sigma + i*t)), label: 'Re ζ(σ + it)', color: '#3b82f6'),
+    curve(im(zeta(sigma + i*t)), label: 'Im ζ(σ + it)', color: '#10b981'),
+    curve(abs(zeta(sigma + i*t)), label: '|ζ(σ + it)|', color: '#f59e0b'),
+    scatter([[14.1347, 0], [21.0220, 0], [25.0109, 0], [30.4249, 0]], label: 'Non-trivial zeros', color: '#ef4444')
   ],
   t,
   x: 0..34,
@@ -103,7 +103,7 @@ plot(
 In domain coloring (hue encodes phase angle $arg(\zeta(z))$, brightness encodes modulus $abs(\zeta(z))$, and contour rings mark powers of $2$), zeros appear as counterclockwise rainbow vortices converging on black points — including the trivial zeros at negative even integers and the first three non-trivial zeros along `Re(z) = 1/2` — while the simple pole at $z = 1$ flares bright white:
 
 ```math
-plotComplex(zeta(z), z, real: -6..4, imaginary: -26..26, title: 'Complex Domain Coloring of ζ(z)', height: 600)
+plot(complex(zeta(z), z), x: -6..4, y: -26..26, title: 'Complex Domain Coloring of ζ(z)', height: 600)
 ```
 
 Verify the first two non-trivial zeros numerically:
@@ -121,5 +121,5 @@ zeta(0.5 + 21.0220396388*i)
 View the modulus landscape $abs(\zeta(z))$ colored by phase angle across the pole and critical strip:
 
 ```math
-plotComplex3D(zeta(z), z, real: -3..3, imaginary: -16..16, title: 'Analytic Landscape |ζ(z)|', height: 400)
+plot3D(complex3D(zeta(z), z), x: -3..3, y: -16..16, title: 'Analytic Landscape |ζ(z)|', height: 400)
 ```

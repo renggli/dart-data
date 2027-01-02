@@ -23,7 +23,7 @@ showGrid := toggle(true, label: 'Polar grid')
 ```
 
 ```math
-plotPolar(cos(k * t / 2)^2, t, range: 0..2*pi, grid: showGrid, title: 'Smooth k-Petal Rose r = cos²(k·θ/2)', height: 500)
+plot(polar(cos(k * t / 2)^2, t, range: 0..2*pi), grid: showGrid, title: 'Smooth k-Petal Rose r = cos²(k·θ/2)', height: 500)
 ```
 
 ## Limaçons, Cardioids & the Four Geometric Regimes
@@ -39,7 +39,7 @@ a := slider(0.2..2.2, initial: 1, step: 0.1, label: 'Offset a')
 ```
 
 ```math
-plotPolar(a + cos(t), t, range: 0..2*pi, grid: showGrid, title: 'Limaçon Family r = a + cos(θ)', height: 500)
+plot(polar(a + cos(t), t, range: 0..2*pi), grid: showGrid, title: 'Limaçon Family r = a + cos(θ)', height: 500)
 ```
 
 ## Logarithmic vs. Archimedean Spirals
@@ -51,7 +51,7 @@ b := slider(0.05..0.3, initial: 0.15, step: 0.025, label: 'Spiral growth rate b'
 ```
 
 ```math
-plotPolar(exp(b * t), t, range: 0..4*pi, grid: showGrid, title: 'Self-Similar Logarithmic Spiral r = e^(b·θ)', height: 480)
+plot(polar(exp(b * t), t, range: 0..4*pi), grid: showGrid, title: 'Self-Similar Logarithmic Spiral r = e^(b·θ)', height: 480)
 ```
 
 Compare four iconic polar curves over two full revolutions (`0..4*pi`) with the selector below:
@@ -61,7 +61,7 @@ curve := select([1 + cos(t), exp(0.15 * t), t / (2 * pi), 1 + 0.5 * cos(5 * t)],
 ```
 
 ```math
-plotPolar(curve, t, range: 0..4*pi, grid: showGrid, title: 'Interactive Polar Curve Gallery', height: 480)
+plot(polar(curve, t, range: 0..4*pi), grid: showGrid, title: 'Interactive Polar Curve Gallery', height: 480)
 ```
 
 ## Exact Polar Area & Cardioid Arc Length
