@@ -73,12 +73,19 @@ mod(2^10, 97)
 
 ## Prime Density & the Prime Number Theorem
 
-Although primes appear unpredictably at small scales, the **Prime Number Theorem** proves that the asymptotic count of primes below $x$ grows like $x / \ln(x)$, meaning the local density of primes near $x$ decays gently as $1 / \ln(x)$:
+Although primes appear irregularly at small scales, the **Prime Number Theorem** proves that the count of primes below $x$, written $\pi(x)$, grows asymptotically like $x / \ln(x)$, while Legendre's refinement $x / (\ln(x) - 1)$ tracks the actual prime count much more tightly across moderate ranges:
 
 ```math
-plot(1 / ln(x), x: 2..500, yLabel: 'Density', title: 'Asymptotic Prime Density 1 / ln(x)', height: 360)
-```
-
-```math
-plot(x / ln(x), x: 2..1000, yLabel: 'Count', title: 'Prime-Counting Approximation π(x) ≈ x / ln(x)', height: 360)
+plot(
+  [
+    curve(x / ln(x), x, dashed: true, color: '#94a3b8', label: 'x / ln(x)'),
+    curve(x / (ln(x) - 1), x, color: '#3b82f6', label: 'Legendre x / (ln(x) − 1)'),
+    scatter([[10, 4], [25, 9], [50, 15], [100, 25], [200, 46], [300, 62], [500, 95], [750, 132], [1000, 168]], color: '#ef4444', size: 6, label: 'Exact π(x)')
+  ],
+  x: 10..1000,
+  xLabel: 'x',
+  yLabel: 'Prime count',
+  title: 'Prime-Counting Function π(x) vs. Asymptotic Approximations',
+  height: 380
+)
 ```
