@@ -42,29 +42,27 @@ plot(
 
 ## Truncation Error on a Semi-Log Scale
 
-Near $x = 0$, the remainder of a degree-$N$ Taylor polynomial shrinks like `O(|x|^(N + 1))`. Viewing the absolute error $abs(\cos(x) - T_N(x))$ on a semi-log vertical axis (`yScale: 'log'`) against the quadratic baseline makes the order-by-order collapse visible across decades:
-
-```math
-errDeg := slider(4..10, initial: 6, step: 2, label: 'Comparison degree N')
-```
+Near $x = 0$, the remainder of a degree-$N$ Taylor polynomial shrinks like `O(|x|^(N + 1))`. Plotting the absolute errors for $T_2$, $T_4$, $T_6$, and $T_8$ together on a semi-log vertical axis (`yScale: 'log'`) exposes the order-by-order drop across decades:
 
 ```math
 plot(
   [
     curve(abs(cos(x) - taylor(cos(x), x, order: 3)), label: '|cos(x) − T₂(x)|', dashed: true, color: '#94a3b8'),
-    curve(abs(cos(x) - taylor(cos(x), x, order: errDeg + 1)), label: '|cos(x) − Tₙ(x)|', color: '#3b82f6')
+    curve(abs(cos(x) - taylor(cos(x), x, order: 5)), label: '|cos(x) − T₄(x)|', color: '#f59e0b'),
+    curve(abs(cos(x) - taylor(cos(x), x, order: 7)), label: '|cos(x) − T₆(x)|', color: '#10b981'),
+    curve(abs(cos(x) - taylor(cos(x), x, order: 9)), label: '|cos(x) − T₈(x)|', color: '#3b82f6')
   ],
   x: 0.3..2.5,
   yScale: 'log',
   yLabel: 'Absolute Error',
-  title: 'Taylor Truncation Error (Semi-Log)',
-  height: 360
+  title: 'Taylor Truncation Error Across Orders (Semi-Log)',
+  height: 380
 )
 ```
 
 ## Radius of Convergence & Complex Poles
 
-Even when a real function is infinitely smooth everywhere on the real line, its Taylor series can diverge past a finite radius of convergence. Consider the Witch of Agnesi $g(x) = \frac{1}{1 + x^2}$: although $g(x)$ has no real singularities, its complex poles at `z = ±i` sit at distance $1$ from the origin, restricting convergence to $abs(x) < 1$. Raise degree $m$ below to see the polynomial converge inside `(-1, 1)` and diverge outside:
+Even when a real function is infinitely smooth everywhere on the real line, its Taylor series can diverge past a finite radius of convergence. Consider the Witch of Agnesi $g(x) = \frac{1}{1 + x^2}$: although $g(x)$ has no real singularities, its complex poles at `z = ±i` sit at distance $1$ from the origin, restricting convergence to $abs(x) < 1$. Raise degree $m$ below to see the polynomial converge inside the shaded band `(-1, 1)` and diverge outside:
 
 ```math
 m := slider(2..14, initial: 8, step: 2, label: 'Polynomial degree m')
@@ -73,10 +71,9 @@ m := slider(2..14, initial: 8, step: 2, label: 'Polynomial degree m')
 ```math
 plot(
   [
+    vertical(-1..1, color: '#10b981', opacity: 0.12, label: 'Convergent |x| < 1'),
     curve(1 / (1 + x^2), label: '1 / (1 + x²)', color: '#3b82f6'),
-    curve(taylor(1 / (1 + x^2), x, order: m + 1), label: 'Tₘ(x)', dashed: true, color: '#ef4444'),
-    vertical(-1, label: 'x = −1', color: '#94a3b8'),
-    vertical(1, label: 'x = +1', color: '#94a3b8')
+    curve(taylor(1 / (1 + x^2), x, order: m + 1), label: 'Tₘ(x)', dashed: true, color: '#ef4444')
   ],
   x: -1.4..1.4,
   y: -0.5..2,
