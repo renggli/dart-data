@@ -669,6 +669,10 @@ Scene2D buildPlotScene2D(
       case ReferencePlotLayer():
         if (!layer.visible) break;
         final refColor = layer.color ?? '#94a3b8';
+        final yAxisSide = !layer.isVertical && layer.yAxis == 'right'
+            ? YAxisSide.right
+            : YAxisSide.left;
+        if (yAxisSide == YAxisSide.right) hasY2 = true;
         if (layer.isBand) {
           bands.add(
             ReferenceBand(
@@ -680,6 +684,7 @@ Scene2D buildPlotScene2D(
               opacity: layer.opacity,
               dashed: layer.dashed,
               width: layer.width,
+              yAxis: yAxisSide,
             ),
           );
         } else if (layer.value != null && layer.value!.isFinite) {
@@ -692,6 +697,7 @@ Scene2D buildPlotScene2D(
               dashed: layer.dashed,
               width: layer.width,
               opacity: layer.opacity,
+              yAxis: yAxisSide,
             ),
           );
         }
@@ -1488,7 +1494,7 @@ String _renderScene2DToSvg(
       buf,
       band,
       mapX,
-      mapY,
+      band.yAxis == YAxisSide.right ? mapY2 : mapY,
       plotLeft: padLeft,
       plotRight: padLeft + plotW,
       plotTop: padTop,
@@ -1567,7 +1573,7 @@ String _renderScene2DToSvg(
       buf,
       ref,
       mapX,
-      mapY,
+      ref.yAxis == YAxisSide.right ? mapY2 : mapY,
       plotLeft: padLeft,
       plotRight: padLeft + plotW,
       plotTop: padTop,

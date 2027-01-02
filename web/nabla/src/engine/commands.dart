@@ -64,9 +64,10 @@ abstract interface class EvaluatorContext {
   /// unevaluated [Derivative] node.
   bool isUnevaluatedDerivativeTarget(String variable);
 
-  /// Evaluates a named user-defined function (or single-argument built-in math
-  /// function) with numeric [args], returning `null` if unknown or non-real.
-  double? evalNumericFunction(String name, List<double> args);
+  /// Evaluates a named user-defined function (or unary/binary built-in math
+  /// function) with numeric [args], returning `null` if unknown or if any
+  /// argument is non-finite.
+  NablaValue? evalCallbackFunction(String name, List<double> args);
 }
 
 /// Declarative definition of a notebook command.

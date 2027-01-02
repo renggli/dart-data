@@ -517,7 +517,7 @@ final List<Command> plotCommands = [
     plotLayerDim: PlotLayerDim.d2,
     signature: const FunctionSignature(
       positional: [ParamSpec.positional('value', type: ParamType.any)],
-      named: _refNamedParams,
+      named: _horizontalRefNamedParams,
     ),
     doc: 'Creates a horizontal reference line y = v or shaded band y in a..b for plot(...).',
     examples: ["plot([exp(-x), horizontal(0.5, label: 'half')], x: 0..4)"],
@@ -743,7 +743,11 @@ final List<Command> plotCommands = [
         ParamSpec.named('grid', type: ParamType.integer),
         _labelParam,
         _colorStrParam,
-        ParamSpec.named('colormap', type: ParamType.string),
+        ParamSpec.named(
+          'colormap',
+          type: ParamType.string,
+          enumValues: ['viridis', 'plasma', 'inferno', 'coolwarm'],
+        ),
         ParamSpec.named('width', type: ParamType.number),
         ParamSpec.named('dashed', type: ParamType.boolean),
         _opacityOneParam,
@@ -1731,6 +1735,7 @@ PlotLayerValue _buildScatterLayer(
   }
 
   final n = xs.length;
+  final cmdName = is3d ? 'scatter3D' : 'scatter';
   final colormapName = args.stringOrNull('colormap') ?? 'viridis';
 
   // Color: string, list of strings, numeric vector/list, UserFunction, or Expr.
@@ -1744,9 +1749,32 @@ PlotLayerValue _buildScatterLayer(
   } else if (rawColor is ListValue &&
       rawColor.elements.isNotEmpty &&
       rawColor.elements.every((e) => e is StringValue)) {
+    if (rawColor.elements.length != n) {
+      throw ArgumentBindingException(
+        '$cmdName() color length (${rawColor.elements.length}) must match point count ($n)',
+      );
+    }
     perPointColors = [
       for (final e in rawColor.elements) (e as StringValue).value,
     ];
+  } else if (rawColor is ExprValue &&
+      rawColor.expr is Variable &&
+      _isCallbackFunction((rawColor.expr as Variable).name, ctx)) {
+    final fnName = (rawColor.expr as Variable).name;
+    final resolved = _evalColorCallbackPerPoint(
+      fnName,
+      xs: xs,
+      ys: ys,
+      zs: zs,
+      ctx: ctx,
+      commandName: cmdName,
+    );
+    if (resolved.colors != null) {
+      perPointColors = resolved.colors;
+    } else {
+      colorValues = resolved.values;
+      usedColormap = colormapName;
+    }
   } else if (rawColor != null) {
     colorValues = _resolvePerPointNumeric(
       rawColor,
@@ -1755,7 +1783,7 @@ PlotLayerValue _buildScatterLayer(
       zs: zs,
       ctx: ctx,
       paramName: 'color',
-      commandName: is3d ? 'scatter3D' : 'scatter',
+      commandName: cmdName,
     );
     usedColormap = colormapName;
   }
@@ -2242,6 +2270,7 @@ PlotLayerValue _buildRefLayer(BoundArgs args, {required bool isVertical}) {
   final color = args.stringOrNull('color');
   final dashed = args.boolean('dashed');
   final width = args.number('width').clamp(0.0, 10.0);
+  final yAxis = isVertical ? 'left' : args.string('axis');
   final visible = args.boolean('visible');
   final rawOpacity = args.raw('opacity');
 
@@ -2258,6 +2287,7 @@ PlotLayerValue _buildRefLayer(BoundArgs args, {required bool isVertical}) {
           max: math.max(bounds.start, bounds.end),
           dashed: dashed,
           width: width,
+          yAxis: yAxis,
           label: label,
           color: color,
           opacity: op,
@@ -2274,6 +2304,7 @@ PlotLayerValue _buildRefLayer(BoundArgs args, {required bool isVertical}) {
       value: val,
       dashed: dashed,
       width: width,
+      yAxis: yAxis,
       label: label,
       color: color,
       opacity: op,
@@ -2645,12 +2676,18 @@ _extractPoints3D(
   if (raw is ExprValue) {
     if (raw.expr is Variable) {
       final name = (raw.expr as Variable).name;
-      if (ctx.environment.functions.containsKey(name) ||
-          ExprSyntax.standardUnaryFunctions.containsKey(name) ||
-          ExprSyntax.standardBinaryFunctions.containsKey(name)) {
+      if (_isCallbackFunction(name, ctx)) {
         return (
           scalar: null,
-          list: _evalFunctionPerPoint(name, xs, ys, zs, ctx),
+          list: _evalFunctionPerPoint(
+            name,
+            xs,
+            ys,
+            zs,
+            ctx,
+            paramName: paramName,
+            commandName: commandName,
+          ),
         );
       }
     }
@@ -2698,10 +2735,16 @@ List<double> _resolvePerPointNumeric(
   if (raw is ExprValue) {
     if (raw.expr is Variable) {
       final name = (raw.expr as Variable).name;
-      if (ctx.environment.functions.containsKey(name) ||
-          ExprSyntax.standardUnaryFunctions.containsKey(name) ||
-          ExprSyntax.standardBinaryFunctions.containsKey(name)) {
-        return _evalFunctionPerPoint(name, xs, ys, zs, ctx);
+      if (_isCallbackFunction(name, ctx)) {
+        return _evalFunctionPerPoint(
+          name,
+          xs,
+          ys,
+          zs,
+          ctx,
+          paramName: paramName,
+          commandName: commandName,
+        );
       }
     }
     final vars = zs != null ? const ['x', 'y', 'z'] : const ['x', 'y'];
@@ -2725,22 +2768,94 @@ List<double> _resolvePerPointNumeric(
   );
 }
 
+bool _isCallbackFunction(String name, EvaluatorContext ctx) =>
+    ctx.environment.functions.containsKey(name) ||
+    ExprSyntax.standardUnaryFunctions.containsKey(name) ||
+    ExprSyntax.standardBinaryFunctions.containsKey(name);
+
+({List<String>? colors, List<double>? values}) _evalColorCallbackPerPoint(
+  String fnName, {
+  required List<double> xs,
+  required List<double> ys,
+  required List<double>? zs,
+  required EvaluatorContext ctx,
+  required String commandName,
+}) {
+  final n = xs.length;
+  final rawResults = [
+    for (var i = 0; i < n; i++)
+      ctx.evalCallbackFunction(
+        fnName,
+        zs != null ? [xs[i], ys[i], zs[i]] : [xs[i], ys[i]],
+      ),
+  ];
+  var sawString = false;
+  var sawExpr = false;
+  for (final val in rawResults) {
+    if (val == null) continue;
+    if (val is StringValue) {
+      sawString = true;
+    } else if (val is ExprValue) {
+      sawExpr = true;
+    } else {
+      throw ArgumentBindingException(
+        "$commandName() color callback '$fnName' must return numeric values or CSS color strings (got ${val.kind})",
+      );
+    }
+  }
+  if (sawString && sawExpr) {
+    throw ArgumentBindingException(
+      "$commandName() color callback '$fnName' must consistently return either numeric values or CSS color strings",
+    );
+  }
+  if (sawString) {
+    return (
+      colors: [
+        for (final val in rawResults)
+          if (val case StringValue(:final value)) value else '#60a5fa',
+      ],
+      values: null,
+    );
+  }
+  return (
+    colors: null,
+    values: [
+      for (final val in rawResults)
+        if (val case ExprValue(:final expr))
+          exprToDouble(expr) ?? double.nan
+        else
+          double.nan,
+    ],
+  );
+}
+
 List<double> _evalFunctionPerPoint(
   String fnName,
   List<double> xs,
   List<double> ys,
   List<double>? zs,
-  EvaluatorContext ctx,
-) {
+  EvaluatorContext ctx, {
+  required String paramName,
+  required String commandName,
+}) {
   final n = xs.length;
-  return [
-    for (var i = 0; i < n; i++)
-      ctx.evalNumericFunction(
-            fnName,
-            zs != null ? [xs[i], ys[i], zs[i]] : [xs[i], ys[i]],
-          ) ??
-          double.nan,
-  ];
+  final out = <double>[];
+  for (var i = 0; i < n; i++) {
+    final val = ctx.evalCallbackFunction(
+      fnName,
+      zs != null ? [xs[i], ys[i], zs[i]] : [xs[i], ys[i]],
+    );
+    if (val == null) {
+      out.add(double.nan);
+    } else if (val is ExprValue) {
+      out.add(exprToDouble(val.expr) ?? double.nan);
+    } else {
+      throw ArgumentBindingException(
+        "$commandName() $paramName callback '$fnName' must return a numeric value (got ${val.kind})",
+      );
+    }
+  }
+  return out;
 }
 
 String _infer1DVariable(List<Expr> exprs) {
@@ -2959,6 +3074,15 @@ const _refNamedParams = [
   ParamSpec.named('dashed', type: ParamType.boolean, defaultValue: true),
   ParamSpec.named('width', type: ParamType.number, defaultValue: 1.5),
   ParamSpec.named('opacity', type: ParamType.number),
+  _visibleParam,
+];
+const _horizontalRefNamedParams = [
+  _labelParam,
+  _colorStrParam,
+  ParamSpec.named('dashed', type: ParamType.boolean, defaultValue: true),
+  ParamSpec.named('width', type: ParamType.number, defaultValue: 1.5),
+  ParamSpec.named('opacity', type: ParamType.number),
+  _axisParam,
   _visibleParam,
 ];
 const _scatter2DNamedParams = [

@@ -2859,6 +2859,40 @@ void main() {
       scEval.evaluate('needsThree(u, v, w) := u + v + w');
       check(scEval.evaluate('scatter(x, y, size: needsThree)').value)
           .isA<ErrorValue>();
+
+      // CSS-color-returning callbacks, string-list length check, non-numeric size check
+      scEval.evaluate("pickColor(u, v) := if(u > 1.5, '#10b981', '#ef4444')");
+      final strColored =
+          scEval.evaluate('scatter(x, y, color: pickColor)').value
+              as PlotLayerValue;
+      check((strColored.layer as ScatterPlotLayer).colors)
+          .isNotNull()
+          .deepEquals(['#ef4444', '#10b981', '#10b981']);
+      check((strColored.layer as ScatterPlotLayer).colorValues).isNull;
+      check(scEval.evaluate("scatter(x, y, color: ['#ef4444'])").value)
+          .isA<ErrorValue>();
+      check(scEval.evaluate('scatter(x, y, size: pickColor)').value)
+          .isA<ErrorValue>();
+
+      // parametric3D validates colormap enum values
+      check(
+        eval
+            .evaluate(
+              "parametric3D([cos(u)*sin(v), sin(u)*sin(v), cos(v)], [u, v], colormap: 'bogus')",
+            )
+            .value,
+      ).isA<ErrorValue>();
+
+      // horizontal() supports secondary Y-axis and PlotValue uses commandName
+      final hRight =
+          eval.evaluate("horizontal(0.5, axis: 'right', label: 'Mid')").value
+              as PlotLayerValue;
+      check((hRight.layer as ReferencePlotLayer).yAxis).equals('right');
+      check(
+        eval.evaluate('plot3D(scatter3D([[0, 0, 0]]))').value.toCanonicalText(),
+      ).contains('scatter3D');
+      check(eval.evaluate('plot(vertical(1))').value.toCanonicalText())
+          .contains('vertical');
       check(eval.evaluate("input('')").value).isA<InputValue>();
       check(eval.evaluate("input('1 +')").value).isA<InputValue>();
       check(eval.evaluate('solve(unknownSym > 0, x)').value).isA<ErrorValue>();

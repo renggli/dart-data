@@ -35,6 +35,7 @@ class ReferenceLine {
     this.dashed = true,
     this.width = 1.5,
     this.opacity = 1.0,
+    this.yAxis = YAxisSide.left,
   });
 
   /// Coordinate value along X (when [isVertical]) or Y.
@@ -57,6 +58,9 @@ class ReferenceLine {
 
   /// Opacity in `[0, 1]`.
   final double opacity;
+
+  /// Vertical axis this horizontal reference line is bound to.
+  final YAxisSide yAxis;
 }
 
 /// Shaded horizontal or vertical reference band rendered across a 2D plot.
@@ -71,6 +75,7 @@ class ReferenceBand {
     this.opacity = 0.15,
     this.dashed = false,
     this.width = 1.0,
+    this.yAxis = YAxisSide.left,
   });
 
   /// Lower coordinate bound along X (when [isVertical]) or Y.
@@ -96,6 +101,9 @@ class ReferenceBand {
 
   /// Boundary edge stroke width in CSS pixels.
   final double width;
+
+  /// Vertical axis this horizontal reference band is bound to.
+  final YAxisSide yAxis;
 }
 
 /// Base class for all 2D datasets.

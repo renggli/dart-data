@@ -16,6 +16,7 @@ import '../../../web/nabla/src/model/plot_svg.dart';
 import '../../../web/nabla/src/model/serialization.dart';
 import '../../../web/nabla/src/model/value.dart';
 import '../../../web/shared/assumptions.dart';
+import '../../../web/shared/graph/model/axis.dart';
 import '../../../web/shared/graph/model/dataset_2d.dart';
 import '../../../web/shared/graph/model/style.dart';
 
@@ -1646,6 +1647,23 @@ autoSimplify: false
       final fixedScene = buildPlotScene2D(fixedScatter);
       check(fixedScene.xAxis.min).equals(0.0);
       check(fixedScene.xAxis.max).equals(4.0);
+
+      // Right-axis horizontal reference line and band round-trip and bind to y2.
+      final dualRef =
+          eval
+                  .evaluate(
+                    "plot([curve(NormalDistribution(0, 1)), curve(NormalDistribution(0, 1), curve: 'cdf', axis: 'right'), horizontal(0.5, axis: 'right', label: 'Median'), horizontal(0.25..0.75, axis: 'right', label: 'IQR')], x: -3..3)",
+                  )
+                  .value
+              as PlotValue;
+      check(valueFromJson(valueToJson(dualRef))).equals(dualRef);
+      final dualScene = buildPlotScene2D(dualRef);
+      check(dualScene.y2Axis).isNotNull();
+      check(dualScene.references.single.yAxis).equals(YAxisSide.right);
+      check(dualScene.bands.single.yAxis).equals(YAxisSide.right);
+      final dualSvg = renderPlotToSvg(dualRef);
+      check(dualSvg).contains('Median');
+      check(dualSvg).contains('IQR');
     });
   });
 }

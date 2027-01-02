@@ -1406,6 +1406,7 @@ final class ReferencePlotLayer extends PlotLayer {
     this.max,
     this.dashed = true,
     this.width = 1.5,
+    this.yAxis = 'left',
     super.label,
     super.color,
     super.opacity = 1.0,
@@ -1418,6 +1419,7 @@ final class ReferencePlotLayer extends PlotLayer {
   final double? max;
   final bool dashed;
   final double width;
+  final String yAxis;
 
   bool get isBand => min != null && max != null;
 
@@ -1440,6 +1442,7 @@ final class ReferencePlotLayer extends PlotLayer {
           max == other.max &&
           dashed == other.dashed &&
           width == other.width &&
+          yAxis == other.yAxis &&
           label == other.label &&
           color == other.color &&
           opacity == other.opacity &&
@@ -1454,6 +1457,7 @@ final class ReferencePlotLayer extends PlotLayer {
     max,
     dashed,
     width,
+    yAxis,
     label,
     color,
     opacity,
@@ -1895,7 +1899,7 @@ final class PlotValue extends NablaValue {
   @override
   String toCanonicalText() {
     final fn = is3d ? 'plot3D' : 'plot';
-    final inner = layers.map((l) => l.label ?? l.layerKind).join(', ');
+    final inner = layers.map((l) => l.label ?? l.commandName).join(', ');
     final xArg = 'x: ${formatBound(minX)}..${formatBound(maxX)}';
     final yArg = minY != null && maxY != null
         ? ', y: ${formatBound(minY!)}..${formatBound(maxY!)}'

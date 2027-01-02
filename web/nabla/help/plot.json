@@ -1462,6 +1462,18 @@
         "description": "Opacity in [0, 1] (defaults to 1.0 for lines, 0.15 for bands)."
       },
       {
+        "name": "axis",
+        "kind": "named",
+        "required": false,
+        "type": "string",
+        "default": "left",
+        "values": [
+          "left",
+          "right"
+        ],
+        "description": "Vertical Y-axis ('left' or 'right')."
+      },
+      {
         "name": "visible",
         "kind": "named",
         "required": false,
@@ -1885,6 +1897,12 @@
         "kind": "named",
         "required": false,
         "type": "string",
+        "values": [
+          "viridis",
+          "plasma",
+          "inferno",
+          "coolwarm"
+        ],
         "description": "Colormap (2-parameter surfaces only)."
       },
       {

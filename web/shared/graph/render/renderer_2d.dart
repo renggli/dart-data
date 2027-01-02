@@ -631,7 +631,7 @@ void main() {
         ctx,
         ref,
         plot,
-        YAxisSide.left,
+        ref.yAxis,
         placedVerticalLabels: placedVerticalLabels,
       );
     }
@@ -1174,8 +1174,8 @@ void main() {
         ctx.fillText(band.label!, left + w * 0.5, plot.top + 6);
       }
     } else {
-      final p0 = _dataToPxY(band.min, plot, YAxisSide.left);
-      final p1 = _dataToPxY(band.max, plot, YAxisSide.left);
+      final p0 = _dataToPxY(band.min, plot, band.yAxis);
+      final p1 = _dataToPxY(band.max, plot, band.yAxis);
       final top = math.min(p0, p1);
       final h = (p1 - p0).abs();
       ctx.globalAlpha = band.opacity.clamp(0.0, 1.0);

@@ -90,7 +90,7 @@ final class NablaEvaluator implements EvaluatorContext {
   }
 
   @override
-  double? evalNumericFunction(String name, List<double> args) {
+  NablaValue? evalCallbackFunction(String name, List<double> args) {
     if (args.any((a) => !a.isFinite)) return null;
     final userFn = environment.functions[name];
     if (userFn != null) {
@@ -143,18 +143,15 @@ final class NablaEvaluator implements EvaluatorContext {
       }
       var val = evalCallbackNode(userFn.body, scope);
       if (val is ControlValue) val = val.unwrapped;
-      if (val is ExprValue) {
-        return exprToDouble(val.expr);
-      }
-      return null;
+      return val;
     }
     final unary = ExprSyntax.standardUnaryFunctions[name];
     if (unary != null && args.isNotEmpty) {
-      return exprToDouble(unary(RealNumber.fromDouble(args.first)));
+      return ExprValue(unary(RealNumber.fromDouble(args.first)));
     }
     final binary = ExprSyntax.standardBinaryFunctions[name];
     if (binary != null && args.length >= 2) {
-      return exprToDouble(
+      return ExprValue(
         binary(RealNumber.fromDouble(args[0]), RealNumber.fromDouble(args[1])),
       );
     }

@@ -573,6 +573,7 @@ Map<String, Object?> _plotLayerToJson(PlotLayer l) {
       if (l.max != null) base['max'] = _finiteOrNull(l.max);
       if (!l.dashed) base['dashed'] = false;
       if (l.width != 1.5) base['width'] = l.width;
+      if (l.yAxis != 'left') base['yAxis'] = l.yAxis;
     case RectanglePlotLayer():
       base['xMin'] = l.xMin;
       base['xMax'] = l.xMax;
@@ -870,6 +871,7 @@ PlotLayer _plotLayerFromJson(Map<String, Object?> json) {
         max: (json['max'] as num?)?.toDouble(),
         dashed: json['dashed'] as bool? ?? true,
         width: (json['width'] as num?)?.toDouble() ?? 1.5,
+        yAxis: json['yAxis'] as String? ?? 'left',
         label: label,
         color: color,
         opacity: opacity,
