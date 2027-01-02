@@ -3219,13 +3219,29 @@ ${List.filled(18, 'Lower filler paragraph for anchor clearance test.\n').join('\
       check(
         firstSection.querySelector('.nb-empty-examples-heading')?.textContent,
       ).equals('Interactive Presentations');
-      check(firstSection.querySelectorAll('.nb-empty-presentation-card').length)
-          .equals(2);
+      final presentationCards = firstSection.querySelectorAll(
+        '.nb-empty-presentation-card',
+      );
+      check(presentationCards.length).equals(2);
+      final firstPresentation = presentationCards.item(0)! as web.Element;
+      final secondPresentation = presentationCards.item(1)! as web.Element;
+      check(firstPresentation.tagName).equals('A');
+      check(firstPresentation.getAttribute('href'))
+          .equals('?open=notebooks/distributions.md');
+      check(secondPresentation.tagName).equals('A');
+      check(secondPresentation.getAttribute('href'))
+          .equals('?open=notebooks/expressions.md');
       check(
         secondSection.querySelector('.nb-empty-examples-heading')?.textContent,
       ).equals('Example Notebooks');
-      check(secondSection.querySelectorAll('.nb-empty-example-card').length)
-          .equals(1);
+      final exampleCards = secondSection.querySelectorAll(
+        '.nb-empty-example-card',
+      );
+      check(exampleCards.length).equals(1);
+      final firstExample = exampleCards.item(0)! as web.Element;
+      check(firstExample.tagName).equals('A');
+      check(firstExample.getAttribute('href'))
+          .equals('?open=notebooks/riemann-zeta.md');
       check(
         secondSection.querySelectorAll('.nb-empty-presentation-card').length,
       ).equals(0);
@@ -3249,7 +3265,96 @@ ${List.filled(18, 'Lower filler paragraph for anchor clearance test.\n').join('\
       check(installBtn.hasAttribute('hidden')).isTrue;
     });
 
-    test('NablaApp reveals install controls on beforeinstallprompt and triggers prompt', () async {
+    test('empty home cards load in-place on plain click and allow native new-tab clicks', () {
+      final loaded = <NotebookExample>[];
+      final view = NotebookView(EngineClient(), onLoadExample: loaded.add)
+        ..setExamples(const [
+          NotebookExample(
+            id: 'distributions',
+            category: 'Probability & Statistics',
+            title: 'Probability Distributions Explorer',
+            description: 'Explore 30 distributions.',
+            file: 'notebooks/distributions.md',
+            presentation: true,
+          ),
+          NotebookExample(
+            id: 'riemann-zeta',
+            category: 'Number Theory',
+            title: 'The Riemann Zeta Function',
+            description: 'Basel values and analytic continuation.',
+            file: 'notebooks/riemann-zeta.md',
+          ),
+        ]);
+
+      var defaultPreventedByCard = false;
+      view.root.addEventListener(
+        'click',
+        ((web.Event event) {
+          defaultPreventedByCard = event.defaultPrevented;
+          event.preventDefault();
+        }).toJS,
+      );
+
+      final cards = view.root.querySelectorAll('a.nb-empty-example-card');
+      check(cards.length).equals(2);
+      final presentationCard = cards.item(0)! as web.HTMLAnchorElement;
+      final exampleCard = cards.item(1)! as web.HTMLAnchorElement;
+
+      // Plain left-click intercepts navigation and invokes onLoadExample.
+      presentationCard.dispatchEvent(
+        web.MouseEvent(
+          'click',
+          web.MouseEventInit(bubbles: true, cancelable: true),
+        ),
+      );
+      check(defaultPreventedByCard).isTrue;
+      check(loaded.map((e) => e.id).toList()).deepEquals(['distributions']);
+
+      exampleCard.dispatchEvent(
+        web.MouseEvent(
+          'click',
+          web.MouseEventInit(bubbles: true, cancelable: true),
+        ),
+      );
+      check(defaultPreventedByCard).isTrue;
+      check(loaded.map((e) => e.id).toList())
+          .deepEquals(['distributions', 'riemann-zeta']);
+
+      // Modified and middle clicks must pass through to browser link handling.
+      final passthroughEvents = [
+        web.MouseEventInit(bubbles: true, cancelable: true, ctrlKey: true),
+        web.MouseEventInit(bubbles: true, cancelable: true, metaKey: true),
+        web.MouseEventInit(bubbles: true, cancelable: true, shiftKey: true),
+        web.MouseEventInit(bubbles: true, cancelable: true, altKey: true),
+        web.MouseEventInit(bubbles: true, cancelable: true, button: 1),
+      ];
+      for (final card in [presentationCard, exampleCard]) {
+        for (final init in passthroughEvents) {
+          loaded.clear();
+          defaultPreventedByCard = true;
+          card.dispatchEvent(web.MouseEvent('click', init));
+          check(defaultPreventedByCard).isFalse;
+          check(loaded).isEmpty;
+        }
+      }
+
+      // Pre-prevented click events are ignored.
+      view.root.addEventListener(
+        'click',
+        ((web.Event event) => event.preventDefault()).toJS,
+        true.toJS,
+      );
+      loaded.clear();
+      exampleCard.dispatchEvent(
+        web.MouseEvent(
+          'click',
+          web.MouseEventInit(bubbles: true, cancelable: true),
+        ),
+      );
+      check(loaded).isEmpty;
+    });
+
+    test('NablaApp reveals footer install button on beforeinstallprompt and triggers prompt', () async {
       await NablaPersistence.init();
       await NablaPersistence.clearAll();
       NablaPersistence.createFile(name: 'Untitled Notebook');
@@ -3268,9 +3373,6 @@ ${List.filled(18, 'Lower filler paragraph for anchor clearance test.\n').join('\
       mount('button', 'nb-undo');
       mount('button', 'nb-redo');
       mount('button', 'nb-help-btn');
-      final installHeaderBtn =
-          mount('button', 'nb-install-btn') as web.HTMLButtonElement
-            ..hidden = true.toJS;
       mount('aside', 'nb-left-sidebar');
       mount('aside', 'nb-right-sidebar');
       final main = mount('div', 'nabla-mount');
@@ -3282,7 +3384,6 @@ ${List.filled(18, 'Lower filler paragraph for anchor clearance test.\n').join('\
         final footerInstallBtn =
             main.querySelector('.nb-empty-install-btn')!
                 as web.HTMLButtonElement;
-        check(installHeaderBtn.hasAttribute('hidden')).isTrue;
         check(footerInstallBtn.hasAttribute('hidden')).isTrue;
 
         var prompted = false;
@@ -3299,13 +3400,11 @@ ${List.filled(18, 'Lower filler paragraph for anchor clearance test.\n').join('\
 
         web.window.dispatchEvent(fakeEvent);
         check(fakeEvent.defaultPrevented).isTrue;
-        check(installHeaderBtn.hasAttribute('hidden')).isFalse;
         check(footerInstallBtn.hasAttribute('hidden')).isFalse;
 
         footerInstallBtn.click();
         await Future<void>.delayed(const Duration(milliseconds: 20));
         check(prompted).isTrue;
-        check(installHeaderBtn.hasAttribute('hidden')).isTrue;
         check(footerInstallBtn.hasAttribute('hidden')).isTrue;
         final toast = web.document.getElementById('global-copy-toast');
         check(toast?.textContent).equals('Nabla installed');
@@ -3315,17 +3414,15 @@ ${List.filled(18, 'Lower filler paragraph for anchor clearance test.\n').join('\
         web.window.dispatchEvent(web.Event('appinstalled'));
         check(toast?.textContent).equals('sentinel');
 
-        // Dispatch another prompt and verify appinstalled hides both controls
+        // Dispatch another prompt and verify appinstalled hides the control
         // and notifies once (e.g. browser omnibox install).
         final secondEvent = web.Event(
           'beforeinstallprompt',
           web.EventInit(cancelable: true),
         );
         web.window.dispatchEvent(secondEvent);
-        check(installHeaderBtn.hasAttribute('hidden')).isFalse;
         check(footerInstallBtn.hasAttribute('hidden')).isFalse;
         web.window.dispatchEvent(web.Event('appinstalled'));
-        check(installHeaderBtn.hasAttribute('hidden')).isTrue;
         check(footerInstallBtn.hasAttribute('hidden')).isTrue;
         check(toast?.textContent).equals('Nabla installed');
 
@@ -3338,10 +3435,10 @@ ${List.filled(18, 'Lower filler paragraph for anchor clearance test.\n').join('\
           StateError('prompt rejected'),
         ).toJS).toJS;
         web.window.dispatchEvent(failingEvent);
-        check(installHeaderBtn.hasAttribute('hidden')).isFalse;
-        installHeaderBtn.click();
+        check(footerInstallBtn.hasAttribute('hidden')).isFalse;
+        footerInstallBtn.click();
         await Future<void>.delayed(const Duration(milliseconds: 20));
-        check(installHeaderBtn.hasAttribute('hidden')).isTrue;
+        check(footerInstallBtn.hasAttribute('hidden')).isTrue;
         check(toast?.textContent)
             .equals('Use your browser menu to install this app');
       } finally {
@@ -3376,9 +3473,6 @@ ${List.filled(18, 'Lower filler paragraph for anchor clearance test.\n').join('\
         mount('button', 'nb-undo');
         mount('button', 'nb-redo');
         mount('button', 'nb-help-btn');
-        final installHeaderBtn =
-            mount('button', 'nb-install-btn') as web.HTMLButtonElement
-              ..hidden = true.toJS;
         mount('aside', 'nb-left-sidebar');
         mount('aside', 'nb-right-sidebar');
         final main = mount('div', 'nabla-mount');
@@ -3403,13 +3497,11 @@ ${List.filled(18, 'Lower filler paragraph for anchor clearance test.\n').join('\
           final footerInstallBtn =
               main.querySelector('.nb-empty-install-btn')!
                   as web.HTMLButtonElement;
-          check(installHeaderBtn.hasAttribute('hidden')).isFalse;
           check(footerInstallBtn.hasAttribute('hidden')).isFalse;
 
-          installHeaderBtn.click();
+          footerInstallBtn.click();
           await Future<void>.delayed(const Duration(milliseconds: 20));
           check(prompted).isTrue;
-          check(installHeaderBtn.hasAttribute('hidden')).isTrue;
           check(footerInstallBtn.hasAttribute('hidden')).isTrue;
         } finally {
           globalContext['__nablaInstallPrompt'] = null;

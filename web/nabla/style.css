@@ -2438,6 +2438,7 @@ body.nb-body.sidebar-collapsed .main-content.nb-main {
   flex-direction: column;
   align-items: flex-start;
   text-align: left;
+  text-decoration: none;
   gap: 6px;
   padding: 14px 16px;
   border-radius: 10px;

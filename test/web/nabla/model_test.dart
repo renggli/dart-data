@@ -1019,7 +1019,17 @@ autoSimplify: false
       );
       check(examples.length).equals(1);
       check(examples.first.file).equals('notebooks/demo.md');
+      check(examples.first.openUrl).equals('?open=notebooks/demo.md');
       check(examples.first.presentation).isTrue;
+
+      const special = NotebookExample(
+        id: 'special',
+        category: 'Test',
+        title: 'Special',
+        description: 'Desc',
+        file: 'notebooks/a&b c.md',
+      );
+      check(special.openUrl).equals('?open=notebooks/a%26b%20c.md');
     });
 
     test('covers frontmatter copyWith/hashCode, YAML unescape/fallbacks, tombstones, and applyCellProgress', () {

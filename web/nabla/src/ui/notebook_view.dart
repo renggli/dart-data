@@ -914,11 +914,12 @@ final class NotebookView {
 
     final grid = createDiv(className: 'nb-empty-examples-grid');
     for (final ex in items) {
-      final card = createButton(
+      final card = createElement(
+        'a',
         className: isPresentation
             ? 'nb-empty-example-card nb-empty-presentation-card'
             : 'nb-empty-example-card',
-      );
+      ) as web.HTMLAnchorElement..setAttribute('href', ex.openUrl);
       final metaHtml = isPresentation
           ? '<span class="nb-empty-example-meta">'
                 '<span class="nb-empty-example-cat">${escapeHtml(ex.category)}</span>'
@@ -930,7 +931,20 @@ final class NotebookView {
                   '<span class="nb-empty-example-title">${escapeHtml(ex.title)}</span>'
                   '<span class="nb-empty-example-desc">${escapeHtml(ex.description)}</span>'
               .toJS;
-      card.onclick = ((web.MouseEvent _) => onLoadExample?.call(ex)).toJS;
+      card.onclick = ((web.MouseEvent event) {
+        if (event.defaultPrevented ||
+            event.button != 0 ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.shiftKey ||
+            event.altKey) {
+          return;
+        }
+        final onLoad = onLoadExample;
+        if (onLoad == null) return;
+        event.preventDefault();
+        onLoad(ex);
+      }).toJS;
       grid.append(card);
     }
     section.append(grid);

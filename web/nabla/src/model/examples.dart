@@ -30,6 +30,10 @@ final class NotebookExample {
   final String file;
   final bool presentation;
 
+  /// Relative Nabla URL that opens this example or presentation directly.
+  String get openUrl =>
+      '?open=${file.split('/').map(Uri.encodeComponent).join('/')}';
+
   /// Decodes a JSON array string into a list of [NotebookExample] entries.
   static List<NotebookExample> parseJson(String raw) {
     final decoded = jsonDecode(raw);

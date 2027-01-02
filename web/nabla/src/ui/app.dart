@@ -46,7 +46,6 @@ final class NablaApp {
   late final web.HTMLButtonElement _undoBtn;
   late final web.HTMLButtonElement _redoBtn;
   late final web.HTMLButtonElement _helpBtn;
-  web.HTMLButtonElement? _installBtn;
   _BeforeInstallPromptEvent? _installPrompt;
   bool _installNotified = false;
 
@@ -1053,17 +1052,6 @@ final class NablaApp {
             );
             _setRightOpen(nextOpen);
           }).toJS;
-    final installEl = web.document.getElementById('nb-install-btn');
-    if (installEl != null && installEl.isA<web.HTMLButtonElement>()) {
-      final btn = installEl as web.HTMLButtonElement
-        ..innerHTML = NablaIcons.install.toJS
-        ..onclick = ((web.MouseEvent _) {
-          trackAction(ActionType.button, 'install_app', group: 'app');
-          unawaited(_installApp());
-        }).toJS;
-      setHidden(btn, true);
-      _installBtn = btn;
-    }
 
     setupSidebarToggle(
       onToggled: (collapsed) {
@@ -1208,8 +1196,7 @@ final class NablaApp {
     web.window.addEventListener(
       'beforeinstallprompt',
       ((web.Event event) {
-        if (!_notebookView.root.isConnected &&
-            !(_installBtn?.isConnected ?? false)) {
+        if (!_notebookView.root.isConnected) {
           return;
         }
         event.preventDefault();
@@ -1224,8 +1211,7 @@ final class NablaApp {
     web.window.addEventListener(
       'appinstalled',
       ((web.Event _) {
-        if (!_notebookView.root.isConnected &&
-            !(_installBtn?.isConnected ?? false)) {
+        if (!_notebookView.root.isConnected) {
           return;
         }
         _installPrompt = null;
@@ -1238,10 +1224,6 @@ final class NablaApp {
 
   void _syncInstallAvailability() {
     final canInstall = _installPrompt != null && !_isStandaloneDisplayMode();
-    final btn = _installBtn;
-    if (btn != null) {
-      setHidden(btn, !canInstall);
-    }
     _notebookView.setCanInstall(canInstall);
   }
 
