@@ -43,7 +43,7 @@ For production, Web, and Flutter apps, import only the subsystem library you nee
 Live web demos are hosted on [GitHub Pages](https://renggli.github.io/dart-data/):
 
 - **[Library Overview & Showcase](https://renggli.github.io/dart-data/)**: Overview of the library subsystems with links to Nabla and the demos.
-- **[Nabla](https://renggli.github.io/dart-data/nabla/)**: Browser-based notebook for symbolic math, plotting, and probability with live computation, interactive controls, 2D/3D plots, matrix algebra, ODEs, and 29 example notebooks.
+- **[Nabla](https://renggli.github.io/dart-data/nabla/)**: Browser-based notebook for symbolic math, plotting, and probability with live computation, interactive controls, 2D/3D plots, matrix algebra, ODEs, and 30 example notebooks.
 - **[Probability Distributions Explorer](https://renggli.github.io/dart-data/nabla/?open=notebooks/distributions.md)**: Interactive notebook covering 30 continuous, discrete, and multivariate probability distributions with plots, quantiles, sampling, and fitting.
 - **[Symbolic Expression Inspector](https://renggli.github.io/dart-data/nabla/?open=notebooks/expressions.md)**: Interactive notebook for symbolic rewriting, calculus, transforms, series, limits, equation solving, multivariable calculus, and bytecode inspection.
 

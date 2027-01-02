@@ -238,7 +238,7 @@ derivative(sin(x), x)
         final rawJson = File('web/nabla/notebooks/index.json')
             .readAsStringSync();
         final examples = NotebookExample.parseJson(rawJson);
-        check(examples.length).equals(29);
+        check(examples.length).equals(30);
         final presentations = examples.where((e) => e.presentation).toList();
         check(presentations.map((e) => e.id).toList())
             .deepEquals(['distributions', 'expressions']);

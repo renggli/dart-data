@@ -184,6 +184,13 @@
     "file": "notebooks/probability-distributions.md"
   },
   {
+    "id": "conic-sections",
+    "category": "Geometry",
+    "title": "Conic Sections & Plane Intersections",
+    "description": "Circular, elliptic, parabolic, and hyperbolic intersections of a double cone with translucent 3D cutting planes, Dandelin spheres, foci, and unified polar eccentricity.",
+    "file": "notebooks/conic-sections.md"
+  },
+  {
     "id": "polar-geometry",
     "category": "Geometry",
     "title": "Polar Curves, Roses & Spirals",
